@@ -3,17 +3,19 @@
 Status: proposal, 23 December 2026. Nothing here is agreed with the maintainers or
 scheduled in [`ROADMAP.md`](../ROADMAP.md) yet.
 
-The goal is dashboards that look like well-designed web pages, written in ODL. Reading
-existing HTML or CSS is out of scope, and nothing is rendered by a browser. Work starts with
-text and card finish, which make the most visible difference and need no new layout engine.
-Flexbox and Grid follow in a new `box` container, laid out by Taffy, a Rust layout library.
-Existing layouts keep today's engine and today's pixels.
+The goal is to make dashboards easy to compose, easy to restyle and readable at every size,
+using ODL on Home Assistant Green. Reading existing HTML or CSS is out of scope. All drawing
+stays in the backend. Work starts with text and card finish, which make the most visible
+difference and need no new layout engine. Flexbox and Grid follow in a new `box` container,
+laid out by Taffy, a Rust layout library. Existing layouts keep today's engine and today's
+pixels.
 
 Two things are fixed. `odl-renderer`, `odl-layout` and Taffy together produce an image source in
 Home Assistant, and that must run easily on a Home Assistant Green.
 
 - [Requirements](#requirements)
 - [Where we start](#where-we-start)
+- [Widget design](#widget-design)
 - [Steps](#steps)
 - [Design](#design)
 - [Coverage](#coverage)
@@ -39,7 +41,8 @@ process. There is no browser, app, extra service or cloud step, and no firmware 
 
 ### Home Assistant Green
 
-The Green is the reference device: four Cortex-A55 cores at 1.8 GHz, 4 GB of memory, aarch64.
+The [Green](https://www.home-assistant.io/green/) has four Cortex-A55 cores at 1.8 GHz
+and 4 GB of memory (aarch64).
 Every step must meet these rules on it:
 
 - **Nothing is compiled on the device.** Every package installs from a ready-made wheel for the
@@ -49,7 +52,7 @@ Every step must meet these rules on it:
   and layout, which has no limit today, gets the same one.
 - **Speed:** an 800×480 dashboard becomes a PNG in under 0.5 s, and a 1200×1600 one in under
   1.5 s.
-- **Memory:** the layout engine adds less than 10 MB.
+- **Memory:** the layout engine, including its text cache, adds less than 10 MB.
 
 The speed and memory limits are proposals. Nothing has run on a Green yet; the
 [performance targets](#performance-targets) show the estimates behind them.
@@ -59,6 +62,7 @@ The speed and memory limits are proposals. Nothing has run on a Green yet; the
 Versions read: Studio 0.3.0, `odl-layout` 0.1.2 (Studio pins 0.1.1), `odl-renderer` 0.5.19
 (Studio requires `>=0.5.13`).
 
+The [Studio inventory](studio-functionality.md) covers the current editors and delivery path.
 Studio has three layout systems. Containers in the advanced editor are absolute only. A basic
 dashboard is a grid of equal cells (`sdk/layout.py`). `odl-layout` is the only engine that
 sizes things to their content, and only widget code reaches it, through `sdk.compose`.
@@ -75,6 +79,80 @@ Known problems this plan has to deal with:
    with `parse_colors` than without.
 6. With `max_width` set, the renderer removes the line breaks the user typed.
 7. ODL has no clipping.
+
+## Widget design
+
+Studio already gives the editor and the display the same pixels through the backend. Keep that
+path. This section is about what an author can build and what stays legible when space runs out.
+These are proposed requirements.
+
+### Make widgets work together
+
+1. **Consistent cards.** Keep colour separate from typography, spacing and shape, and share
+   layouts for common kinds of content. Extend Studio's
+   [Look](../custom_components/opendisplay_studio/sdk/look.py) with optional dashboard
+   defaults for paper, ink, accent and rules, resolved against the display palette. Pair
+   them with a separate density and type preset. Start with a shared title, a value and
+   unit, a list row and a chart with a caption. Use these in Sensor card, Agenda, Weather
+   and Sensor chart. Changing density must leave colour choices intact. In monochrome, keep
+   warnings distinguishable by an icon, label or inversion.
+2. **Content that fits its frame.** Show less detail in a small frame. A wide, short strip
+   and a narrow column on the same dashboard need different choices. Use the allocated inner
+   width **and** height. Reserve space for the main value and unit first. Then fit whole
+   rows, shorten the forecast, or drop a legend before shrinking text below its readable
+   minimum. Count any omitted events in a final “+N more” row when it fits. If even the
+   primary reading cannot fit, return a size warning and a compact placeholder. Reuse
+   [steady digit fitting](../custom_components/opendisplay_studio/sdk/fitting.py) so updates
+   from 11.1 to 88.8 keep the same type size. Check the result at the minimum font size
+   before drawing. Never truncate a number into a different reading.
+3. **Independent content size.** Offer a per-widget text scale, separate from canvas zoom.
+   Increasing it reduces the space available for secondary content. At 2×,
+   choose detail for half the inner width and height, then draw once at the requested size.
+   Keep the shared title and one-pixel rules steady. Measure at the actual output font size.
+4. **Reusable parts.** Let people place the parts of a widget separately. Start with a
+   manifest option for a full Weather card, current conditions or forecast. Each placement
+   has its own frame and options. Reuse the existing [data
+   resolver](../custom_components/opendisplay_studio/data_providers/resolver.py) for
+   matching provider, source and parameter sets within a render. Different forecast requests
+   stay separate. Add a library shortcut only if the option proves useful.
+5. **A useful starting point.** Offer starter dashboards. Start with Advanced examples
+   through Studio's validated JSON import. For smaller compositions use the group templates
+   in [phase 9.13](../ROADMAP.md#phase-9--widget-catalog). Leave sources unbound, show the
+   missing-source state and let people pick their own entities. Preserve the destination
+   display and mode. Reject incompatible examples before replacing anything. The [v1
+   file](../custom_components/opendisplay_studio/dashboard_files.py) omits mode, regions and
+   dashboard styles. Require a versioned round trip for those fields before offering Basic
+   or styled examples. Generate static thumbnails offline so opening the library costs no
+   live renders.
+
+Steps 1 and 2 can deliver the shared components and compact views in today's fixed frames.
+In step 3 a widget in a flexible track contributes a declared minimum and preferred size.
+Allocate its frame first, then select its content once. Hidden rows cannot change the parent
+track size. Step 4 adds dashboard presets and explicit overrides. Step 5 exposes the controls
+and warnings in both editors where applicable. Keep Basic's region model and Advanced's
+free placement. This scope excludes a CSS editor, theme scripts, a marketplace, device
+scheduling and touch control. None is needed to deliver a dashboard image.
+
+### Acceptance dashboards
+
+Use Studio's [community mockups](design/community/README.md) as reproducible design briefs.
+Store the dashboard JSON, fixed time, simulated provider responses, fonts and expected PNGs.
+Compare the visible information and alignment with the brief. Use exact pixel comparisons
+between Studio outputs, including the cropped and rotated preview and Media Source.
+
+- **Home overview (02 and 07, 800×480).** Compose weather over an image, a metric strip,
+  agenda and status cards. Swap the background without moving text. Align titles and
+  value baselines.
+- **Sensor (03 and 08, 296×128 and 400×300).** Show the same sensor in a strip and a column.
+  Keep the value and unit together at 1× and 2×. Remove optional history first.
+- **Dense dashboard (06, 1200×1600).** Combine charts, tables, weather and events. Show long
+  labels, missing data and a full agenda without partial rows or obscured chart values.
+
+Run each brief in monochrome and six colours. Change the preset, override one card, reset it,
+save and reopen. Verify that only the intended properties change. In the widget devkit add
+wide and shallow, tall and narrow, and one pixel either side of each detail threshold to
+`preview.yml`. Generate these previews sequentially, including failure states and layout
+warnings. Review the pictures before accepting new golden images.
 
 ## Steps
 
@@ -99,7 +177,8 @@ Widgets can use steps 1 and 2 as soon as Studio raises its version pins.
 - [ ] Agree the new names (`rich_text`, `group`, `box`) with the maintainers.
 - [ ] Check that the Pillow installed by Home Assistant includes libraqm.
 - [ ] Record every current `odl-layout` example as a fixture: element lists and PNGs.
-- [ ] Collect three or four dashboard designs to match. They guide every later step.
+- [ ] Build baseline fixtures for the three [acceptance dashboards](#acceptance-dashboards).
+      Record what is missing today and which step should close each gap.
 - [ ] Try the throwaway Taffy binding on a Green, inside the Home Assistant container: does the
       wheel load, and how long do layout, drawing and PNG encoding take?
 - [ ] Agree with the maintainers that a Rust package is acceptable and where it lives.
@@ -118,8 +197,8 @@ If a target is missed, the plan changes before step 1 starts.
 - [ ] Fonts by family, weight and style. Fallback per character, with a warning when no font
       has the character.
 - [ ] Letter and word spacing in `odl-renderer`; underline and strikethrough drawn as lines.
-- [ ] In Studio: raise the pins, make `with_font` cover list items and spans, and move one
-      widget to `rich_text` as proof.
+- [ ] In Studio, raise the pins and make `with_font` cover list items and spans. Prove the
+      shared title, mixed-size reading and content scale in an opt-in Sensor card view.
 
 **Exit:** a property test draws random text in random boxes. The ink never leaves the measured
 box, the line count always matches, and existing fixtures are unchanged.
@@ -133,7 +212,8 @@ Every new field is opt-in.
 - [ ] Borders on single sides, with a color and width for each.
 - [ ] Dividers between the children of a row, column or list, drawn inside the existing gap so
       nothing moves.
-- [ ] In Studio: turn on `layout_report` warnings, so overflow is visible.
+- [ ] Turn on `layout_report` warnings. Test the Agenda row limit, Weather views and chart
+      caption in fixed frames before adding a new engine.
 
 **Exit:** nested and rounded clips match golden images, and existing fixtures are unchanged.
 
@@ -166,19 +246,21 @@ panels, in portrait and landscape. The same input always gives the same output.
       `odl-layout` with item ids as node ids, and the returned boxes become `itemBounds`.
 - [ ] Controls for layout mode, tracks, spans, spacing and overflow. Dragging reorders
       children; "Convert to absolute" is one undo step.
-- [ ] Dashboard styles: create, apply, override and reset.
+- [ ] Create, apply, override and reset a dashboard preset. Map its colours on import.
+      Include the preset and overrides in the export tests.
 - [ ] Move the basic-mode grid onto the same engine. This may shift existing frames by a pixel,
       so it needs a before/after comparison and its own decision.
 
-The Code view stays flat, absolute ODL. `ROADMAP.md` gets a new phase, and its "Children
-clipped to parent" deviation is updated.
+Keep absolute coordinates in Code view. A clipped `group` would introduce nesting into
+today's flat ODL. Resolve that format change with maintainers before exposing clipping in
+Studio. Update the roadmap and its clipping deviation if approved.
 
 **Exit:** save, reload and export keep every property, and the preview equals the Media Source
 picture pixel for pixel.
 
 ### Step 6: release
 
-- [ ] Publish benchmarks, the feature matrix and the known differences from CSS.
+- [ ] Publish the acceptance pictures, Green measurements, feature matrix and CSS differences.
 - [ ] Publish example dashboards: responsive cards, a complex grid, a table and mixed-style
       text.
 - [ ] Drop the experimental label from `box`.
@@ -420,6 +502,38 @@ among them) and hardly at all from Python, so the binding would be ours to maint
 - **Fonts:** golden images use bundled fonts and record the Pillow and libraqm versions, because
   shaping can differ between builds.
 
+### How to test on a Green
+
+Use the actual [delivery path](../custom_components/opendisplay_studio/delivery.py)
+inside Home Assistant on aarch64. A Taffy microbenchmark cannot establish the cost of
+the finished picture. Record HA, Python, wheel and font versions and background load.
+
+- Run the same fixtures on the current and proposed builds. Measure first use after restart
+  separately, then 30 warm runs per case. Report median, p95 and peak process RSS. Apply the
+  whole-picture targets below to warm p95 with fixed local data. Also report wall time from
+  request to PNG with live providers, including time in the queue. Keep data, compilation,
+  drawing and encoding times separate using Studio's existing timing log.
+- Measure the layout-only RSS increase over the same loaded baseline before drawing, with
+  the binding loaded and cache full. Separately report peak memory for the entire pipeline.
+  A 1200×1600 display with Studio's 256 px margin needs a 1712×2112 working image. A single
+  RGBA copy is about 13.8 MiB. Clip to the visible intersection, allocate masks only for
+  that area and release temporary layers as each group finishes. Include nested clips,
+  rotated items and large backgrounds in the test.
+- Limit CPU work to two concurrent jobs across preview and Media Source. Acquire a slot
+  for layout or drawing in a worker, release it between stages and never hold it during
+  provider I/O. Replace superseded pending previews for the same editor with the newest
+  request. Never discard a Media Source request. Burst ten edits while requesting a
+  display image. Verify the last preview and the display both finish, and record queue
+  depth and event-loop delay against the baseline.
+- Bound the text cache by bytes, include font identity and shaping settings in the key,
+  and invalidate changed fonts. Repeat with changing readings and long unique labels.
+  After the cache fills, memory should plateau. Keep the existing per-render data sharing.
+  Avoid a persistent rendered-dashboard cache with stale time or entity values.
+
+If the budget fails, publish which stage exceeded it. Keep the fixed-frame improvements
+available independently and defer enabling `box` until it passes. Never silently alter the
+requested layout on slower hardware.
+
 ### Performance targets
 
 The Green targets decide whether a step is done. The PC times are measured. The Green estimates
@@ -441,7 +555,7 @@ A whole picture is layout, drawing and PNG encoding. Its estimates add the 14-bo
 drawing time. Fetching data, dithering and sending to the display come on top and are timed
 separately.
 
-Memory is not a concern so far. On the PC the binding added about 2 MB for 400 boxes and 3.5 MB
+On the PC the binding added about 2 MB for 400 boxes and 3.5 MB
 for 5,000, and did not grow over 5,000 repeated layouts.
 
 Text measuring dominates layout, so the cache comes before any engine tuning. Today's engine
@@ -480,6 +594,3 @@ benchmarks need a deep-nesting case.
 - [Stretchable repository](https://github.com/mortencombat/stretchable) and
   [PyPI page](https://pypi.org/p/stretchable)
 - Source of Home Assistant 2026.7, `odl-layout` 0.1.2, `odl-renderer` 0.5.19 and Studio 0.3.0
-
-Four reference renderers (hass-eink-dashboard, tesserae, trmnl-framework, satori) have not been
-examined, and nothing above relies on them.

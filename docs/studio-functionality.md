@@ -1,0 +1,202 @@
+# OpenDisplay Studio functionality
+
+Studio turns one dashboard into one e-paper image at a chosen resolution. An administrator
+designs the dashboard in Home Assistant (HA). The backend reads live data, compiles OpenDisplay
+Language (ODL) elements and draws a PNG with `odl-renderer`. The same design can be previewed,
+sent once to a device or published as a dynamic HA Media Source.
+
+This inventory covers the implementation at `6b03815` (Studio 0.3.0). It follows the source and
+existing behavior tests. It does not measure hardware performance or verify a live installation.
+The [roadmap](../ROADMAP.md) describes intended behavior and future work. The
+[layout plan](layout-plan.md) proposes improvements for Home Assistant Green.
+
+## Setup and dashboard management
+
+Install through HACS, restart HA when prompted, add OpenDisplay Studio under Devices & services
+and confirm the single local entry. HACS specifies HA 2026.7.0 or later. The sidebar panel and
+editing WebSocket commands require an administrator. The integration loads the renderer in HA.
+A physical display is optional for design and Media Source use.
+
+- The gallery opens, creates, renames, duplicates, configures and deletes dashboards. Cards show
+  display proportions, mode and status. Duplicating creates a separate Draft with a new ID.
+- Choose Advanced (default) or Basic on creation. The editor offers no mode conversion.
+  Older documents without a mode open in Advanced.
+- Start from a loaded OpenDisplay device, a predefined profile or custom dimensions. Device
+  discovery takes the first display of each loaded OpenDisplay entry. It supplies size and
+  palette and associates a device ID for sending. Check the orientation in the display preview.
+- Display settings include background, padding, rotation, snap size and Media Source orientation.
+  The eight palette choices span monochrome, red and/or yellow, Spectra 6, seven colors and
+  4- or 16-level grayscale. Profiles can restrict the choices.
+- The panel follows HA's language with English fallback and German and Polish translations.
+  The dashboard stores its own language for widget content.
+- Save persists the current document in HA Store under `opendisplay_studio.dashboards`.
+  Edits and the Draft/Ready toggle affect the working copy until saved. Undo and redo use
+  in-memory snapshots with up to 100 undo steps.
+
+See [HACS requirements](../hacs.json),
+[manifest](../custom_components/opendisplay_studio/manifest.json),
+[device discovery](../custom_components/opendisplay_studio/devices.py),
+[gallery and editor](../frontend-src/src/ods-app.ts) and [history](../frontend-src/src/history.ts).
+
+## Two ways to arrange content
+
+### Basic
+
+Start with a 2 × 2 grid. In Layout, set columns and rows independently from 1 to 12, gap from
+0 to 64 px and outer padding. Choose opposite corners to merge whole regions into a rectangle.
+Every cell belongs to exactly one region. Double-clicking a merged region splits it back into
+cells. The backend computes pixel frames for the preview and saved dashboard.
+
+In Widgets, drop a widget into an empty region or click to use the selected free region,
+falling back to the first free one. Edit its sources and appearance on the right. Regions
+determine position and size. There is no free placement, structure tree or arrange bar.
+
+**Changing the grid can remove widgets.** Merging retains the first occupied region in reading
+order. Splitting preserves its widget in the first cell. Shrinking the grid removes every
+region that no longer fits, including any widget inside it. Undo restores the prior layout.
+
+See [region operations](../frontend-src/src/grid-layout.ts),
+[widget placement](../frontend-src/src/basic-ops.ts) and
+[layout validation](../custom_components/opendisplay_studio/basic_layout.py).
+
+### Advanced
+
+Add primitives, widgets and containers from the library. The canvas and searchable structure
+tree share selection. Properties follow the selection. The browser overlays handles, guides,
+outlines and drop targets on the backend image using measured item bounds.
+
+- Pan, zoom, fit the display, snap to the grid, drag, resize and nudge by 1 px or the snap
+  step. Rotate individual primitives except the canvas-wide debug grid. Shift snaps turns
+  to 15° increments. Whole-display rotation is separate.
+- Select multiple items, align edges or centers and distribute gaps horizontally or vertically.
+  The reference can be the selection, parent container or display working area.
+- Rename, hide, lock, reorder, cut, copy, paste at a position, duplicate and delete. The last
+  sibling draws on top. Context menus, toolbars and keyboard commands share the command
+  registry. Press `?` for shortcuts and Escape to abandon a gesture.
+- Containers store children relative to their top-left corner and can draw a background.
+  Moving a container moves its subtree. Reparenting preserves the visual position. Children
+  may extend beyond the container and remain visible. Groups omit the background, select as
+  a unit and scale their contents when resized. Enter or double-click to edit members.
+- The 16 primitive definitions cover text (`text`, `multiline`), symbols (`icon`,
+  `icon_sequence`, `qrcode`), images (`dlimg`), drawing (`line`, `rectangle`,
+  `rectangle_pattern`, `circle`, `ellipse`, `arc`, `polygon`), data (`progress_bar`, `plot`)
+  and diagnostics (`debug_grid`). The inspector uses definitions for defaults and controls,
+  including fonts, palette colors, anchors, polygon points and chart series.
+
+See [commands](../frontend-src/src/commands.ts),
+[alignment](../frontend-src/src/align-selection.ts),
+[rotation](../frontend-src/src/rotation.ts),
+[primitive definitions](../custom_components/opendisplay_studio/primitives/)
+and [field coverage](odl-coverage.md).
+
+## Widgets and live data
+
+The [widget catalog](widgets/README.md) gives sizes, options and pictured examples for the
+11 built-ins. Widgets combine source selections with presentation options. Shared controls
+include frame visibility, corner radius, foreground, background and font.
+
+| Widget | Input and result |
+|---|---|
+| Agenda | Merge calendars into upcoming events with optional grouping, time and location |
+| Calendar | Show calendar events by day, as an agenda or in a week grid |
+| School timetable | Arrange one calendar by weekday and lesson slot, highlighting active lessons |
+| Waste collection | Highlight upcoming collections from up to four calendars |
+| Weather | Show current conditions and a daily or hourly forecast |
+| Sensor card | Fit one entity reading to a tile |
+| Sensor list | Show several entity readings in rows |
+| Sensor chart | Combine one reading and its historical line chart |
+| Battery | Show a charge percentage and filled battery symbol |
+| Gauge | Place a value on a half dial with a marker or arc |
+| Thermometer | Place a temperature needle on a round dial |
+
+The compiler resolves HA Jinja expressions, flattens the tree and requests data for visible
+widgets. Shared providers cover entity state, entity history, calendar events and weather
+forecasts. Equivalent requests are shared within a render. Python widget renderers receive
+data, time, language, display and frame information and return ODL. The compiler warns and
+drops elements whose integer anchor lies outside the widget frame. It does not check the
+entire drawing, so text or shapes can still extend beyond the edge.
+
+The `{}` control keeps a literal alongside a template. Primitive fields and item visibility
+can use expressions. Widget options and container geometry have no general template support.
+Nested coordinate templates require a single expression so the parent offset can be added.
+Expression-driven geometry restricts moves and resize handles. A failed evaluation skips the
+affected item and reports a warning. The preview watches tracked HA state changes with a
+500 ms delay and refreshes clock-dependent templates every minute.
+
+Images can come from web or data URLs, camera or image entities, allowed local files under
+`/local/` or `/media/`, or Media Sources that resolve to readable files. Local image files
+have a 16 MiB limit. The backend can omit unavailable local images and plots without numeric
+Recorder history and report warnings.
+
+See [compiler](../custom_components/opendisplay_studio/compiler.py),
+[providers](../custom_components/opendisplay_studio/data_providers/),
+[refresh logic](../frontend-src/src/preview-refresh.ts),
+[images](../custom_components/opendisplay_studio/images.py) and
+[plot history](../custom_components/opendisplay_studio/history.py).
+
+## Preview, delivery and reuse
+
+| Action | What the recipient gets |
+|---|---|
+| Design | Working PNG with a margin of 40% of the shorter side, capped at 256 px |
+| Send to device | Current design, including unsaved edits or a Draft, sent to the linked display |
+| Save as Ready | Browsable image rendered from saved content and live data on each request |
+| Code | Read-only ODL YAML with absolute coordinates, primitive templates and expanded widgets |
+| Export | Version 1 JSON with name, display settings (device ID omitted) and item tree |
+
+For periodic delivery, use an HA automation to request the Ready Media Source at
+`media-source://opendisplay_studio/<dashboard-id>`. Preview refresh
+alone never updates hardware. Media Source output normally follows device rotation, with an
+option to keep the design orientation. Direct send applies device rotation once
+and calls `opendisplay.upload_image` with the cropped image.
+The [renderer](../custom_components/opendisplay_studio/rendering.py) limits drawing and PNG
+encoding to two concurrent jobs. Earlier layout work runs outside that limit.
+The PNG cache holds up to 32 entries for up to
+300 seconds. Anyone with a valid temporary image URL can read it until expiry or eviction.
+Keep the stable Media Source identifier in automations.
+
+**Import replaces items only.** The backend checks the JSON version, adjusts geometry to the
+target's permitted ranges and offers mappings for missing palette colors. This can leave items
+off-screen. Confirmation replaces the tree in one undo step. The target keeps its identity,
+name and display. Save separately. Fonts, widget packages and HA entities must be available
+on the destination. Generated YAML cannot restore the editable design.
+
+**Basic layout portability is incomplete.** The shared header exposes file actions in both
+modes. JSON omits mode and grid layout while retaining widget region IDs. Import preparation
+checks items against the target display. Full validation later rejects absent region IDs in
+Basic and region assignments in Advanced. For a complete Basic copy within one installation,
+use Duplicate in the gallery.
+
+See [rendering](../custom_components/opendisplay_studio/delivery.py),
+[Media Source](../custom_components/opendisplay_studio/media_source.py),
+[HTTP endpoint](../custom_components/opendisplay_studio/http.py),
+[file format](../custom_components/opendisplay_studio/dashboard_files.py),
+[import](../custom_components/opendisplay_studio/dashboard_import.py) and
+[mode checks](../custom_components/opendisplay_studio/dashboards.py).
+
+## Administration, limits and extension points
+
+- Settings shows usage totals, font samples, affected dashboards, installed widgets and
+  package failures. Install TTF or OTF files up to 2 MiB each or confirm removal. Widget
+  installation and removal still require filesystem access.
+- Place trusted packages in `/config/opendisplay_studio/widgets/<widget_id>/`. They execute
+  Python inside HA. Reload through the panel or `opendisplay_studio.reload_widgets`.
+  Broken packages are skipped individually. Missing widgets preserve configuration and
+  draw a placeholder. Stored versions alone provide no automatic configuration migration.
+- The store allows 100 dashboards. Names allow 100 characters. Each dashboard supports
+  256 items and eight container levels. Each display dimension is 64–4096 px. Snap is
+  1–256 px. Padding is 0–1024 px and must leave a working area. Position limits extend
+  one display length beyond either edge. Templates allow 2,048 characters.
+- Schema version 1 skips invalid stored records on load. Keep HA backups before upgrades.
+  Gallery cards depict the display housing. Rendered dashboard thumbnails, editable YAML,
+  multiple screens per dashboard and general Flexbox layout remain outside this implementation.
+
+The [widget SDK](widget-sdk.md) covers manifests, translations, optional providers and pure
+renderers. The SDK provides layout, text fitting, dial, formatting and ODL helpers. Run
+`python -m scripts.widget_devkit serve` with simulated states for local preview or use
+`python -m scripts.widget_devkit render --out <folder>` for images. Regenerate the catalog
+with `python -m scripts.widget_docs`.
+
+Verification references include [widget image tests](../tests/widgets/),
+[preview and output comparisons](../tests/test_output_matches_preview.py),
+[import tests](../tests/test_dashboard_import.py) and [editor scenarios](../frontend-src/e2e/).
