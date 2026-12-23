@@ -1263,7 +1263,7 @@ How color works is in the [color spec](docs/color-spec.md). Read it before any o
   it is shown at and stores it with the dashboard. It travels in the file, and is a `data:` address
   in the Code view. There is a limit for one dashboard, set after measuring how it affects saving.
 - [ ] **17.10 SVG drawings.** Pasted as an element and drawn in the backend, within the
-  [SVG limits](docs/feature-targets.md#svg-limits). First compare the libraries on a Green. If none
+  [SVG limits](FEATURES.md#svg-limits). First compare the libraries on a Green. If none
   keeps the limits, ask the maintainers before going on.
 - [ ] **17.11 Photo frame.** An Inklet that shows a picture from a media folder and changes it daily
   or at another interval, in order or mixed. It tells 14.4 when the next one is due.

@@ -1,15 +1,15 @@
 # Studio features: current and target
 
-Last changed 23 December 2026. This file ranks below the [vision](../VISION.md) and above the
-[roadmap](../ROADMAP.md). "Current" describes Studio 0.3.0 at `6b03815`; the
-[functionality inventory](studio-functionality.md) has the details. "Target" is what we want
+Last changed 23 December 2026. This file ranks below the [vision](VISION.md) and above the
+[roadmap](ROADMAP.md). "Current" describes Studio 0.3.0 at `6b03815`; the
+[functionality inventory](docs/studio-functionality.md) has the details. "Target" is what we want
 Studio to do, not a promise or a date.
 
 Each target says where it comes from:
 
-- **R** and a number: an open step in the [roadmap](../ROADMAP.md).
-- **L** and a number: a step in the [layout plan](layout-plan.md), which is itself a proposal, so
-  these targets are not agreed yet.
+- **R** and a number: an open step in the [roadmap](ROADMAP.md).
+- **L** and a number: a step in the [layout plan](docs/layout-plan.md), which is itself a proposal,
+  so these targets are not agreed yet.
 
 "Keep" means the feature already does what we want.
 
@@ -50,7 +50,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Borders and dividers | Same border on all sides of a container or card | Single-side borders and dividers between children (L 2) |
 | Shared look | Colors, frame, corners and font are set on each Inklet | Dashboard presets: colors separate from density and type, with overrides per Inklet (L 4, 5) |
 | Your own look | Not possible | Save colors, font and spacing as your own look and use it on other dashboards. Builds on the presets above (R 19.9) |
-| Shades made of dots | Only the display's own colors can be picked | Extra fill colors made of dots of the display's own colors, such as light gray or pink ([color spec](color-spec.md), R 17.5) |
+| Shades made of dots | Only the display's own colors can be picked | Extra fill colors made of dots of the display's own colors, such as light gray or pink ([color spec](docs/color-spec.md), R 17.5) |
 | **Primitives and data** | | |
 | ODL primitives | All 16 types | Keep |
 | Value of an entity in a text | The user writes a template | Pick the entity, its decimals and its unit in a Text element (R 19.3) |
@@ -88,7 +88,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | **Inklet packages** | | |
 | Installing | Copy a folder to `/config`, then reload without a restart | Upload, remove, and turn on or off in Settings (R 10.4) |
 | Notice before installing | Uploading is not possible yet | Before an uploaded Inklet is installed, Studio says who made it and that its code can do anything in Home Assistant (R 20.1) |
-| Inklets from other integrations | Not possible | Another Home Assistant integration can supply Inklets. They appear in the library by themselves, equal to the built-in ones, and are updated with that integration (V3 in the [vision](../VISION.md), R 20.4) |
+| Inklets from other integrations | Not possible | Another Home Assistant integration can supply Inklets. They appear in the library by themselves, equal to the built-in ones, and are updated with that integration (V3 in the [vision](VISION.md), R 20.4) |
 | Updates | The version is stored, but old options are not converted | Packages convert old options themselves (R 8.3.4) |
 | Studio version an Inklet needs | Only a fixed format number is checked | An Inklet can name the Studio version it needs, and Studio says so when it is too old (R 20.2) |
 | Options of an Inklet | All options always show | An option can appear only when it matters, such as chart settings only when the chart is on (R 18.1) |
@@ -103,10 +103,10 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | A picture fails to load | A web address that fails stops the whole dashboard. Other pictures are left out with a warning | Only that picture is left out, with a warning, wherever it comes from (R 13.6) |
 | **Rendering** | | |
 | Preview | Drawn by the backend, with the same pixels the display is sent | Keep |
-| Photos in the preview | Shown in full color, so they can look very different on the display | The editor shows the picture as it is sent, already dithered. A switch shows it without that, for comparison ([color spec](color-spec.md), R 17.4) |
-| Dithering only parts | The OpenDisplay integration dithers the whole picture with one method | Dithering can be turned on or off for each element, Inklet or container, such as on for a photo and off for a chart. Parts without it use the nearest colors of the display. Photos start with it on ([color spec](color-spec.md), R 17.3) |
-| Native colors of the display | Studio knows them and its color picker offers only those. Photos keep their full color, and saving accepts a color that only another display has | An option for each dashboard to use only native colors, on by default. Any other color, such as one from an SVG drawing, a template or another display, then snaps to the nearest native one. A part with dithering turned on is made of dots in native colors instead. With the option off, any color can be picked, and it is dithered ([color spec](color-spec.md), R 17.2) |
-| Who dithers | The OpenDisplay integration | Studio, with the same library, so the preview and the display have the same pixels. Needs OpenDisplay from HACS; without it Studio sends full color as today ([color spec](color-spec.md), R 17.2) |
+| Photos in the preview | Shown in full color, so they can look very different on the display | The editor shows the picture as it is sent, already dithered. A switch shows it without that, for comparison ([color spec](docs/color-spec.md), R 17.4) |
+| Dithering only parts | The OpenDisplay integration dithers the whole picture with one method | Dithering can be turned on or off for each element, Inklet or container, such as on for a photo and off for a chart. Parts without it use the nearest colors of the display. Photos start with it on ([color spec](docs/color-spec.md), R 17.3) |
+| Native colors of the display | Studio knows them and its color picker offers only those. Photos keep their full color, and saving accepts a color that only another display has | An option for each dashboard to use only native colors, on by default. Any other color, such as one from an SVG drawing, a template or another display, then snaps to the nearest native one. A part with dithering turned on is made of dots in native colors instead. With the option off, any color can be picked, and it is dithered ([color spec](docs/color-spec.md), R 17.2) |
+| Who dithers | The OpenDisplay integration | Studio, with the same library, so the preview and the display have the same pixels. Needs OpenDisplay from HACS; without it Studio sends full color as today ([color spec](docs/color-spec.md), R 17.2) |
 | Home Assistant Green | Never measured. Layout runs outside the limit of two jobs at a time | 800×480 in under 0.5 s and 1200×1600 in under 1.5 s, with layout under the same limit (L, requirements) |
 | Display output | Draws the preview margin, then cuts it off | No margin when nothing hangs out or is turned, if that saves enough time (R 14.6) |
 | **Delivery** | | |

@@ -1,7 +1,7 @@
 # Color and dithering
 
 Written 23 December 2026. **Nothing here is built yet.** This spec belongs to the color targets in
-the [feature targets](feature-targets.md): photos in the preview, dithering only parts, native
+the [feature targets](../FEATURES.md): photos in the preview, dithering only parts, native
 colors, and shades made of dots. It ranks below the [vision](../VISION.md) and the feature targets.
 The steps are in phase 17 of the [roadmap](../ROADMAP.md).
 

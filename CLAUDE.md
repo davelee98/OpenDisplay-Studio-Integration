@@ -6,7 +6,7 @@ below before changing code.
 **Priority of documents.** When they disagree, the higher one wins:
 
 1. [`VISION.md`](VISION.md): **why** we build, and the principles and hard limits.
-2. [`docs/feature-targets.md`](docs/feature-targets.md): **what** each feature does and should do.
+2. [`FEATURES.md`](FEATURES.md): **what** each feature does and should do.
 3. [`ROADMAP.md`](ROADMAP.md): the **steps**, their order, and how each feature must behave.
 
 Tell the user about a disagreement and update the lower document in the same change. Any other doc
