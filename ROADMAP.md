@@ -1,9 +1,10 @@
 # ROADMAP — OpenDisplay Studio editor
 
-The complete plan for turning the current editor into a clone of a reference
-LVGL designer that produces OpenDisplay Language.
+The complete plan for Studio. The Advanced editor follows a reference LVGL designer but
+produces OpenDisplay Language; being easy for a beginner comes before matching it.
 Phases are ordered; each lists what we add, how it must behave, and how it is
-accepted. Rules for *how* to build are in [`CLAUDE.md`](CLAUDE.md).
+accepted. Rules for *how* to build are in [`CLAUDE.md`](CLAUDE.md). *Why* we build, and the
+principles every step must respect, are in [`VISION.md`](VISION.md).
 
 Tick a step's box in the same change that completes it.
 
@@ -34,9 +35,18 @@ Tick a step's box in the same change that completes it.
 | 10 | Finishing | all |
 | 11 | Import and export of dashboards | 1, 8 |
 | 12 | Basic editor (a grid of regions, a widget in each) | 8, 9 |
+| 13 | Reliability (no dashboard is lost, a failure stays in its Inklet) | 8 |
+| 14 | Delivery to displays | 8, 13 |
+| 15 | Scheduling | 13, 14 |
 
 Phases 3 and 5 may run in parallel once phase 2 has landed the inspector shell.
 Phase 8 may start in parallel with phases 4–7.
+Phases 13 and 14 build only on finished steps of phase 8, so they need not wait for its
+open ones.
+
+**Inklet** is the working name for a Studio widget, always written with a capital I so that it
+is easy to find and replace. Code, file names and `widget.yml` keep the word `widget`.
+Phases 0–12 were written before the name and still say widget.
 
 ---
 
@@ -60,8 +70,8 @@ its `[project]` table, `package-lock.json`, `playwright.config.ts`, whose
   ship together, no aliases.
 - [x] **0.4 Frontend rename.** Type `Dashboard`, state, CSS classes, dev
   harness, e2e specs.
-- [x] **0.5 Guard.** `tests/test_vocabulary.py` scans the source tree and file
-  names and fails on the forbidden word.
+- [x] **0.5 Guard.** A test failed on the old word in the source tree and file names. It was
+  removed in December 2026 together with the ban; `dashboard` stays the name.
 
 **Accepted when:** the guard test passes and all backend and frontend tests are
 green. (Met.)
@@ -952,8 +962,9 @@ and out of backups. Deliberately simple: export writes a file, import reads a fi
 
 A second editor beside the full one. A dashboard is created in one of two **modes** and
 keeps it: `advanced` (everything above, the default, and what a stored dashboard without a
-`mode` is) or `basic`. There is no conversion in either direction. A basic dashboard is a
-grid cut into **regions**, with one widget in each; nothing is dragged, resized or aligned.
+`mode` is) or `basic`. A basic one can be copied as an advanced one (12.7), never the other
+way. A basic dashboard is a grid cut into **regions**, with one widget in each; nothing is
+dragged, resized or aligned.
 It renders through the same pipeline as an advanced one, and everything that reaches a
 display is still ODL drawn by `odl-renderer`.
 
@@ -991,6 +1002,121 @@ display is still ODL drawn by `odl-renderer`.
   Frontend unit: region operations and lettering, placing a widget, hit testing, display
   shape and rotation motion. E2E: choosing the editor, the grid, joining and removing
   regions, filling them, saving, the gallery marks, selection and borders, the preview.
+- [ ] **12.7 Copy as Advanced.** A Basic dashboard in the list has the action `Copy as Advanced`.
+  It makes a new Advanced dashboard, as a Draft with its own id and address, and leaves the Basic
+  one as it is. Each Inklet keeps its content, options and the frame its region had; the grid and
+  the regions are gone. The copy must give exactly the same picture as the original, and a test
+  compares them. There is no way from Advanced to Basic: overlapping, turned and freely placed
+  items do not fit a grid.
+
+---
+
+## Phase 13 — Reliability
+
+A display is often far from anyone who could fix it, so one faulty part must not leave it
+without a picture. A failure stays in the Inklet it happens in, and the rest is drawn.
+
+- [ ] **13.1 A dashboard that fails to load is never lost.** Today a stored dashboard that
+  fails validation is skipped at startup without a message, and the next save of any dashboard
+  erases it. That happens, for example, when an update of an Inklet package removes an option
+  a dashboard still stores. Instead the stored record is kept exactly as it was and written
+  back on every save. The list shows the dashboard as broken, with the reason, and offers to
+  export its stored record or delete it; it cannot be edited or sent. It is validated again
+  at every start and after a reload of the packages, and works again once it is valid.
+  Converting old options is 8.3.4.
+- [ ] **13.2 A failing Inklet is contained.** When a renderer raises any exception or returns
+  something that is not a list of ODL elements, its frame shows a readable placeholder and
+  the render returns a warning `<name>: <message>`. The full error goes to the log. Today a
+  `ValueError` stops the whole dashboard, and an `IndexError` is not caught at all.
+- [ ] **13.3 A failing data source is contained.** Any exception of a provider is caught, not
+  only the expected ones. The Inklet gets the last data that source returned for the same
+  request, marked as old, and the warning says how old it is. With no earlier data it gets
+  the provider's placeholder, as today. The last data is kept in memory with a size limit,
+  so it is gone after a restart. The SDK tells a renderer that its data is old, so it can
+  show that.
+- [ ] **13.4 A time limit for data.** Each source has 10 s; after that it counts as failed
+  (13.3). Sources are read at the same time, so one that hangs cannot hold the picture up
+  for longer than that. The same limit covers the history of a plot and images.
+- [ ] **13.5 Tests.** A stored dashboard whose package dropped an option survives a restart and
+  a save of another dashboard unchanged, is listed as broken, and loads again when the option
+  is back. One good and one failing Inklet: the good one is drawn pixel for pixel as it is
+  alone, for `ValueError`, `IndexError` and a wrong return value. A provider that raises, one
+  that hangs, and one that works and then fails.
+
+**Accepted when:** no update of a package can erase a stored dashboard. With one failing
+Inklet, one failing source and one hanging source on a dashboard, the Media Source still
+returns a picture in which every other Inklet is right, and the editor names all three.
+
+---
+
+## Phase 14 — Delivery to displays
+
+Studio makes sending a dashboard simple and cheap for the battery. **When** to send is phase 15,
+or a Home Assistant automation of the user's own.
+
+- [ ] **14.1 Dithering and refresh mode.** Two optional display settings of a dashboard, with
+  the choices of `opendisplay.upload_image`. Left unset, the defaults of that action apply,
+  as today. Sending passes them on.
+- [ ] **14.2 An action that sends a dashboard.** `opendisplay_studio.send_dashboard` renders a
+  Ready dashboard and sends it to its device. The button in the editor uses the same code.
+  The picture still travels as a Media Source to Home Assistant's own action
+  `opendisplay.upload_image`, and the address of the dashboard stays as it is.
+- [ ] **14.3 Unchanged pictures are not sent.** Studio remembers a digest of the last picture
+  each device accepted, with its settings, and 14.2 skips a send that would repeat it. It is
+  stored only after a successful send. `force: true` sends anyway, for a display that was
+  written to by something else. The button in the editor always sends. An automation that
+  calls `opendisplay.upload_image` itself is not affected.
+- [ ] **14.4 When the content goes out of date.** Providers and renderers may give the time at
+  which what they show changes, for example when the next event starts or ends. The earliest
+  one is returned by 14.2 as `next_change_at`, or nothing when no Inklet knows.
+- **14.5** was an automation blueprint. Phase 15 replaces it; the number is not used again.
+- [ ] **14.6 No margin where it is not needed.** A picture for a display is drawn with the
+  editor's margin and then cut, because an element that hangs out of the display or is turned
+  would otherwise be drawn differently. When no element does either, draw it at the size of
+  the display. Measure the gain first and drop this step if it is small. The test that
+  compares preview and output at every rotation must keep passing.
+
+**Accepted when:** an automation that uses 14.2 sends a dashboard, sends nothing while the
+picture stays the same, and the display receives exactly the pixels the editor shows.
+
+---
+
+## Phase 15 — Scheduling
+
+Studio keeps each display up to date and can switch what it shows, without an automation
+(`VISION.md`, D1). Everything here belongs to a **display**, not to a dashboard, and is stored
+beside the dashboards in the HA `Store`. Each display has one **normal dashboard**, which it
+shows when no rule says otherwise. Only a Ready dashboard made for the size of that display can
+be chosen. Studio uses Home Assistant's own triggers and builds no trigger of its own.
+
+- [ ] **15.1 Automatic refreshing.** A switch per display, on when a dashboard is first chosen
+  for it. Studio sends the dashboard again when an entity it uses changes, at `next_change_at`
+  (14.4), and after a longest interval. Changes close together become one send. A shortest time
+  between sends (15 minutes at first, to be tested on battery displays) and optional quiet hours
+  limit it. Unchanged pictures are skipped (14.3). A failed send is tried again later with the
+  newest picture. Find out first what `opendisplay.upload_image` does when a display is asleep.
+- [ ] **15.2 Rules for times and events.** A rule is: when this happens, show this dashboard on
+  this display, for a duration or until a time if wanted. The trigger is picked with Home
+  Assistant's trigger selector and runs through its trigger helpers, so every trigger works,
+  a time included. There are no conditions, delays or other actions: those belong in a Home
+  Assistant automation that uses 14.2. A rule can be marked urgent, which skips the shortest
+  time between sends, but not quiet hours.
+- [ ] **15.3 Overlaps and restarts.** The newest rule wins. When a timed one ends, the display
+  goes back to its normal dashboard, or to an earlier rule that still runs. After a restart of
+  Home Assistant the display shows what it should show at that moment.
+- [ ] **15.4 Entities.** On the device of each display: a `select` for the dashboard, a button to
+  send now, a switch for automatic refreshing and a sensor with the time of the last update, so
+  that dashboards, automations and voice can use them. Choosing a dashboard with the `select`
+  changes the normal dashboard.
+- [ ] **15.5 Why it changed.** For each display Studio shows the last sends: when, which
+  dashboard, what caused it, and whether it was sent, skipped or failed, with the reason.
+- [ ] **15.6 Tests.** With simulated time: a burst of changes gives one send, the shortest time
+  and quiet hours hold, a timed rule ends, two rules overlap, a restart in the middle of a timed
+  rule, a failed send, and a trigger that fires all the time.
+
+**Accepted when:** a new user chooses a display and a dashboard and the display stays up to date
+with nothing else to set up; "Morning" is shown from 6:00 to 9:00; and "Laundry" is shown for
+10 minutes when the washing machine finishes.
 
 ---
 
@@ -1012,4 +1138,4 @@ display is still ODL drawn by `odl-renderer`.
 | Fixed 5 px grid | Grid step is the dashboard `snapSize`; all other thresholds as measured | Displays differ in resolution; user already sets snap size |
 | — (not an LVGL matter) | Document `schemaVersion` stays 1 and shape changes ship without migrations until the first public release of the dashboard model | Pre-release; the model changes shape every phase (flat list → tree → containers) |
 | One field holds either a literal or an expression | Item `expressions` map beside the literals | Literals keep their shape (typed TS/Python, `ha-form`), switching the `{}` toggle off restores the value without loss |
-| — (not an LVGL matter) | A dashboard has a `mode`; a basic one is a grid of regions with a widget in each, edited in its own editor | A simpler way to make a screen for those who do not need free placement; no conversion between the editors |
+| — (not an LVGL matter) | A dashboard has a `mode`; a basic one is a grid of regions with a widget in each, edited in its own editor | A simpler way to make a screen for those who do not need free placement; a basic dashboard can only be copied as an advanced one |

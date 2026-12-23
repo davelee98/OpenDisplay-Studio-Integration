@@ -1,0 +1,1100 @@
+# Inklet specification
+
+Status: Part 1 describes Studio 0.3.0 at commit `6b03815`. Part 2, the future specification, is
+empty.
+
+> **Inklet** is the working name for a Studio widget, always written with a capital I so that it
+> is easy to find and replace. Code, file names and `widget.yml` keep the word `widget`.
+
+Part 1 was extracted from the code, which is the truth when it and this page differ. Paths without
+a folder are in `custom_components/opendisplay_studio/`. Statements marked *(tested)* were checked
+by running the code for this page; the rest were read from it.
+
+- [Part 1: Current specification](#part-1-current-specification)
+- [Where the docs and the code disagree](#where-the-docs-and-the-code-disagree)
+- [Part 2: Future Inklet specification](#part-2-future-inklet-specification)
+
+---
+
+## Part 1: Current specification
+
+### What an Inklet is
+
+An Inklet is a package folder that turns Home Assistant data into OpenDisplay Language (ODL)
+elements inside a rectangular frame. The user picks **what** to show (its *sources*) and **how** it
+looks (its *options*). The Inklet decides the layout. It produces ordinary ODL, so preview, Media
+Source and device output share one path. An Inklet cannot draw anything ODL cannot.
+
+From package to picture:
+
+1. **Load.** [`WidgetRegistry`][registry] reads every package once at setup, and again on reload.
+2. **Offer.** The panel gets each manifest, with labels in the user's language, from `bootstrap`.
+3. **Place.** Dropping an Inklet from the Library stores an item with empty sources and default
+   options.
+4. **Validate.** On save, preview, send and at startup, the stored item is checked against the
+   manifest.
+5. **Plan.** For every visible Inklet, the compiler registers one data request per pick.
+6. **Resolve.** Each distinct request is fetched once, all at the same time.
+7. **Render.** The renderer gets a `WidgetContext` and returns ODL elements. Elements that start
+   outside the frame are dropped.
+8. **Draw.** All elements of the dashboard are drawn by `odl-renderer` into one picture, in item
+   order.
+
+Steps 5 to 7 are in [`compiler.py`][compiler].
+
+### Package layout
+
+Sources: [`widgets/__init__.py`][registry], [`widget_reload.py`][reload],
+[`widgets/preview.py`][previewpy].
+
+| File | Required | Read by | Purpose |
+|---|---|---|---|
+| `widget.yml` | Yes. A folder without it is ignored silently | Loader | The [manifest](#manifest-widgetyml) |
+| `renderer.py` | Yes, or the file named by the manifest's `renderer` | Loader | Exports `RENDERER`, a callable |
+| `translations/en.json` | Yes | Loader | English labels and runtime strings; may be `{}` |
+| `translations/<language>.json` | No | Loader | Other languages |
+| `provider.py` | Only when the manifest names it with `provider` | Loader | Exports `PROVIDER`, an instance of `DataProvider` |
+| `preview.png` | No | Loader | Picture in Settings: a PNG of at most 400 × 240 px and 200 KB (200 × 1024 bytes) |
+| `states.yml` | No; a test requires it for built-ins | Devkit, tests, docs | Simulated states |
+| `preview.yml` | No | Devkit, docs | Sizes, palette and documentation pictures |
+| `about.md` | No | Docs generator | Extra text on the generated catalog page |
+| `__init__.py` | No; every built-in has one | Python | Makes a built-in a regular Python package |
+
+A `preview.png` that breaks a limit is left out with a warning in the log. The Inklet still loads.
+
+**Folder and id.** The folder name must equal the `id` with every `-` replaced by `_`:
+`school-timetable` lives in `school_timetable/`.
+
+**Two roots.** Both use the same format.
+
+| Root | Contents | Loaded |
+|---|---|---|
+| `custom_components/opendisplay_studio/widgets/` | Built-in packages | First |
+| `<config>/opendisplay_studio/widgets/` | Packages an administrator installed. The folder is created at setup | Second |
+
+Within a root, folders load in alphabetical order. Only direct subfolders are read.
+
+**Id collisions.** The first package with an id wins. A later one is reported as
+`id <id> is already installed; copy a package under a new id to customise it`. A user package
+therefore cannot replace a built-in.
+
+**Trust.** A package is Python code that runs inside Home Assistant without a sandbox. Nothing is
+uploaded or downloaded from the panel.
+
+### Manifest: `widget.yml`
+
+Source: [`widgets/manifest.py`][manifest]. The file is read with `yaml.safe_load` and checked with
+voluptuous. Unknown keys are errors at every level except inside `selector`, `default` and the
+parameters under `data`.
+
+| Key | Type | Required | Default | Limits and effect |
+|---|---|---|---|---|
+| `api` | integer | Yes | | Must be `1`, the only widget API |
+| `id` | string | Yes | | Kebab-case: `^[a-z0-9]+(?:-[a-z0-9]+)*$`. Unique across all packages |
+| `name` | string | Yes | | Not empty. Used when no translation has `name` |
+| `version` | string | Yes | | `MAJOR.MINOR.PATCH`, with an optional `-suffix` |
+| `description` | string | Yes | | Not empty. Shown and searched in the Library |
+| `icon` | string | Yes | | Not empty. Used as an `ha-icon` name, such as `mdi:calendar-text`; not checked |
+| `category` | string | No | `General` | Not empty. Groups the Library |
+| `author` | string | No | `""` | Sent to the panel, which does not show it |
+| `layout.defaultSize` | `{width, height}` | Yes | | Integers from 1 to 4096. Size of a new item |
+| `layout.minSize` | `{width, height}` | Yes | | Integers from 1 to 4096. Limits resizing by mouse only |
+| `sources` | list | No | `[]` | See [Sources](#sources) |
+| `options` | list of sections | No | `[]` | See [Options](#options) |
+| `data` | map | No | `{}` | Provider name to parameters. See below |
+| `renderer` | string | No | `renderer.py` | File that exports `RENDERER` |
+| `provider` | string | No | none | File that exports `PROVIDER`. Without this key a `provider.py` is ignored *(tested)* |
+
+`minSize` is not compared with `defaultSize`.
+
+**Parameters.** `data` gives each provider its parameters. A string that starts with `@options.`
+is replaced by the value of that option at render time. A reference to an unknown option is a load
+error. The parameters belong to the provider, so all sources that use it share them. From
+[Agenda][agenda-yml]:
+
+```yaml
+data:
+  calendar_events:
+    days: "@options.days"
+```
+
+**Keys** of sources, options and `perSource` fields match `^[A-Za-z][A-Za-z0-9_]*$`. Option keys
+must be unique across all sections, and source keys across all sources. Duplicate `perSource` keys
+are not detected.
+
+**Errors** name the folder, the path and the reason. Only the first schema error is reported:
+
+```text
+agenda/widget.yml: sources[0].selector: must hold exactly one Home Assistant selector
+```
+
+**What loading does not check:**
+
+- whether an option's `default` is valid for its selector *(tested)*;
+- whether the name of a selector is known *(tested)*;
+- whether `data` names a provider that exists. Only the `data` key of a source is checked.
+
+### Sources
+
+Schema: [`widgets/manifest.py`][manifest]. Validation of picks: [`widgets/options.py`][options].
+
+| Key | Type | Required | Default | Effect |
+|---|---|---|---|---|
+| `key` | name | Yes | | Key in `context.sources` and `context.data` |
+| `label` | string | Yes | | Not empty. Label of the picker |
+| `selector` | map with exactly one entry | Yes | | The Home Assistant selector shown in the panel |
+| `required` | boolean | No | `false` | Marks the picker as required in the panel. The backend does not enforce it |
+| `max` | integer from 1 to 100 | No | `10` | Most picks the backend accepts |
+| `data` | string | No | none | The provider that reads each pick. It must exist, or the package is rejected |
+| `perSource` | list of fields | No | `[]` | Extra fields stored with each pick |
+
+A `perSource` field has only `key`, `label` and `selector`. It has no default and is always
+optional.
+
+**Single or multiple.** The panel allows several picks when the selector's configuration has a key
+called `multiple`, whatever its value. `max` does not affect the picker, so a source for one entity
+needs a selector without `multiple` as well as `max: 1`.
+
+**Validation of a stored pick.** `id` is text of 1 to 255 characters. It is not checked against the
+selector, the domain or the entities that exist. Any other key must be a `perSource` field, checked
+like an [option](#options). A field that is absent stays absent. A source that is absent is stored
+as `[]`. Duplicate ids are accepted.
+
+From [Agenda][agenda-yml]:
+
+```yaml
+sources:
+  - key: calendars
+    label: Calendars
+    selector:
+      entity: { filter: { domain: calendar }, multiple: true }
+    required: true
+    max: 10
+    data: calendar_events
+    perSource:
+      - key: color
+        label: Color
+        selector: { opendisplay_color: {} }
+```
+
+The code accepts any selector, but the four shared providers read entities, and all built-ins use
+`entity`. A `device` or `area` source needs a provider of its own.
+
+### Options
+
+Sources: [`widgets/manifest.py`][manifest], [`widgets/options.py`][options],
+[`validation.py`][validation].
+
+`options` is a list of sections. Each has a `section` name and a list of `fields`, both required.
+Section names are only labels and translation keys.
+
+| Field key | Type | Required | Default | Effect |
+|---|---|---|---|---|
+| `key` | name | Yes | | Key in `context.options` |
+| `label` | string | Yes | | Not empty |
+| `selector` | map with exactly one entry | Yes | | Sets the control, validation and neutral default |
+| `default` | anything | No | see below | Value of a new item, and of a stored item without the option |
+| `optional` | boolean | No | `false` | The option may be `null`, which a renderer reads as "automatic" |
+
+**Default.** An option with `optional: true` and no `default` starts as `None`. Any other option
+starts with its declared default, or else the neutral one below.
+
+#### Field types
+
+| Selector | Accepted value | Neutral default |
+|---|---|---|
+| `boolean` | `true` or `false` | `false` |
+| `number` | A number, not a boolean, within `min` and `max` where given. `step` is not checked | `min`, or `0` |
+| `select` | One of `options`, each compared as text | The first choice, or `""` |
+| `text` | Text of at most 4096 characters | `""` |
+| `opendisplay_color` | A color of any palette, `accent` or `transparent` | `black` |
+| `opendisplay_font` | A file name matching `^[A-Za-z0-9][A-Za-z0-9 _.\-]{0,127}$`. It need not be installed | `ppb.ttf` |
+| `opendisplay_ranges` | A list of colored ranges, at most `max` (12 if not given) | `[]` |
+| Any other, such as `entity` | Text of at most 256 characters, or a list of at most 100 such texts | `""` |
+
+Values are checked, never converted. `"5"` is not a number. A `select` always works with text, so a
+`select` default must be quoted when it looks like a number: `default: 5` fails validation, and
+`default: "5"` works *(tested)*.
+
+**Colors.** The accepted values are the colors of every palette in [`palettes.json`][palettes], so a
+color the display lacks is still valid: `black`, `white`, `red`, `yellow`, `green`, `blue`, the
+grays from `#111111` to `#eeeeee`, the orange `#ff8000`, plus `accent` and `transparent`.
+
+**Colored ranges.** Each entry is `{from, color}`. `from` is a number, or `null` for the start of
+the scale. `color` is required. The order is not checked. [`spans_of`](#the-sdk) turns the list into
+stretches of a scale. From [Gauge][gauge-yml]:
+
+```yaml
+- section: ranges
+  fields:
+    - key: ranges
+      label: Ranges
+      default: []
+      selector: { opendisplay_ranges: { max: 8 } }
+```
+
+**Not supported.** There are no conditions: a field cannot be shown or hidden depending on another.
+A `select` with `multiple: true` does not work, because the backend compares the whole value with
+each choice. Options cannot hold expressions.
+
+**Validation.** An unknown option is an error, a missing one takes its default. The result holds
+every declared option, so a renderer may read `context.options["key"]` directly.
+
+#### Shared appearance options
+
+By convention an Inklet has a section `appearance` with these fields. The loader does not require
+or add them, so each manifest declares them.
+
+| Key | Selector | Default | Read by |
+|---|---|---|---|
+| `showFrame` | `boolean` | `true` | `Look` |
+| `cornerRadius` | `number`, 0 to 24 | `6` | `Look` |
+| `color` | `opendisplay_color` | `black` | `Look`, as the ink |
+| `background` | `opendisplay_color` | `white` | `Look`, as the paper |
+| `font` | `opendisplay_font` | `ppb.ttf` | The compiler and `compose` |
+| `textSize` | `number`, 10 to 128, `optional` | none | `size_limit`. Only Agenda, Calendar and Sensor list have it |
+
+All built-ins have the first five. The key `font` has special meaning in the backend: the compiler,
+[`font_usage.py`][font-usage] and `compose` look for exactly that key.
+
+### Translations
+
+Sources: [`widgets/__init__.py`][registry], [`widgets/translations/`][shared-translations].
+
+Each file in `translations/` is a flat JSON object of text by key. The file name without `.json` is
+the language.
+
+| Key | Translates |
+|---|---|
+| `name`, `description` | The Inklet's name and description |
+| `categories.<category>` | The category |
+| `sources.<key>` | Label of a source |
+| `sources.<key>.<field>` | Label of a `perSource` field |
+| `sections.<section>` | Heading of an option section |
+| `options.<key>` | Label of an option |
+| `options.<key>.<choice>` | Label of one choice of a `select` |
+| `runtime.<key>` | Text the renderer draws, read with `context.t("<key>")` |
+
+- **Panel labels** use the language of the Home Assistant user. For each key the order is: the exact
+  language (`pt-BR`), its base (`pt`), English, then the text in the manifest.
+- **Runtime strings** use the language of the dashboard. English is overlaid with the base language
+  and then the exact one. An unknown key is drawn as the key itself.
+- **Placeholders** use Python's `str.format`, for example `"Hello, {who}!"` with
+  `context.t("greeting", who="Ola")`. Without arguments the text is not formatted.
+- **Shared words.** [`widgets/translations/`][shared-translations] holds words for every package in
+  English, German and Polish, such as `options.showFrame`, `sections.appearance` and
+  `runtime.choose_entity`. The package's own text wins within the same language. An override in
+  `en.json` alone does not replace a shared German or Polish word.
+- **Choices written as `{value, label}`** lose their label. The panel shows the raw object as text
+  unless a translation exists *(tested)*. Use plain values with translations instead.
+
+### The stored item
+
+Sources: [`items.py`][items], [`dashboards.py`][dashboards], [`basic_layout.py`][basic-layout].
+
+```json
+{
+  "id": "item-1",
+  "kind": "widget",
+  "name": "agenda_1",
+  "locked": false,
+  "hidden": false,
+  "widget": {
+    "type": "agenda",
+    "version": "1.0.0",
+    "sources": { "calendars": [{ "id": "calendar.ola", "label": "Ola", "color": "red" }] },
+    "options": { "maxEvents": 5, "days": 14 }
+  },
+  "frame": { "x": 20, "y": 20, "width": 360, "height": 240 },
+  "layout": { "padding": 0 },
+  "expressions": { "visible": "{{ is_state('sun.sun', 'above_horizon') }}" }
+}
+```
+
+After validation `options` holds every declared option, not only these two.
+
+| Field | Rule |
+|---|---|
+| `id` | 1 to 64 characters, unique in the dashboard |
+| `name` | At most 100 characters. Default `<type>_<n>` |
+| `locked`, `hidden` | Boolean, default `false` |
+| `widget.type` | 1 to 64 characters. The Inklet's `id` |
+| `widget.version` | 1 to 64 characters. Default: the installed version |
+| `frame.x`, `frame.y` | Integers from minus one to two times the display's size along that side |
+| `frame.width`, `frame.height` | Integers from 1 to twice the display's size. `minSize` is not checked |
+| `layout.padding` | 0 to 128, default 0. Shrinks the box the renderer gets |
+| `expressions.visible` | A Home Assistant template. The only expression an Inklet can have |
+| `region` | Basic dashboards only |
+
+**Position.** An Inklet is a leaf; it cannot have children. It can be at the root or in a container
+or group, where `x` and `y` are relative to the container.
+
+**Version.** The panel stores the package version when it creates the item. Nothing reads it again:
+it is never compared with the installed version or updated, and there are no migrations.
+
+**When the package is not installed**, `sources` and `options` are kept as they are, without checks.
+
+**Basic dashboards.** Every item must be an Inklet with a `region`: the id of one region of the
+dashboard's `layout`. A region holds at most one Inklet. The backend replaces `frame` with the
+region's rectangle on every validation. An advanced dashboard with a `region` is rejected.
+
+**Import.** [`item_fit.py`][item-fit] first moves and shrinks frames into the allowed range.
+[`color_mapping.py`][color-mapping] then replaces colors the palette lacks, in
+`opendisplay_color` and `opendisplay_ranges` options and in `opendisplay_color` fields of picks.
+Inklets that are not installed are skipped in this step. See
+[`dashboard_import.py`][dashboard-import].
+
+### Data providers
+
+Sources: [`data_providers/`][providers], [`resolver.py`][resolver].
+
+A renderer never reads Home Assistant. A provider does, and returns plain data for one pick:
+
+```python
+class DataProvider(ABC):
+    name: str
+
+    async def async_fetch(self, hass, source_id, params, language) -> Any: ...
+    def placeholder(self, source_id) -> Any: ...
+```
+
+`async_fetch` is abstract. The default `placeholder` returns `{"id": source_id, "missing": True}`.
+`language` is that of the dashboard.
+
+**Requests.** A request is the provider name, the source id and the sorted parameters. Equal
+requests are fetched once per render, for all Inklets together, and all requests run concurrently
+in the event loop. There is no time limit and nothing is kept between renders. Parameter values must
+be hashable: a parameter that refers to an `opendisplay_ranges` option raises an uncaught
+`TypeError` *(tested)*. Hidden Inklets request nothing.
+
+**In the renderer**, `context.data[key][i]` belongs to `context.sources[key][i]`. A source without
+`data` in the manifest has no key in `context.data`.
+
+#### Shared providers
+
+| Provider | Parameters | Reads |
+|---|---|---|
+| `entity_state` | none | The state object |
+| `entity_history` | `hours`, default 24 | The state object and the recorder |
+| `calendar_events` | `days`, default 14; `week`: empty, `current` or `next` | The action `calendar.get_events` |
+| `weather_forecast` | `type`, default `daily` | The state object and the action `weather.get_forecasts` |
+
+**`entity_state`** ([source][entity-state]):
+
+| Key | Value | When the entity is missing |
+|---|---|---|
+| `id` | The entity id | same |
+| `missing` | `False` | `True` |
+| `name` | `friendly_name`, or the entity id | The entity id |
+| `state` | The raw state, as text | `"unavailable"` |
+| `display_state` | The state in the dashboard's language if the locale file has a word for it, else the raw state | `"—"` |
+| `unit` | `unit_of_measurement`, or `""` | `""` |
+| `icon` | An icon name without `mdi:`, from the device class or domain | From the domain |
+| `device_class` | Text or `None` | `None` |
+| `available` | `False` for `unavailable` and `unknown` | `False` |
+| `last_changed` | ISO 8601 text | `""` |
+
+**`entity_history`** ([source][entity-history]) returns the same, plus `points`: a list of
+`{"datetime": datetime, "value": float}`, oldest first. States that are not numbers are left out.
+More than 240 values are averaged in equal groups down to at most 240. `points` is `[]` without a
+recorder and in the placeholder.
+
+**`calendar_events`** ([source][calendar-events]) returns `id`, `missing`, `icon` (the entity's own,
+or `None`) and `events`. The range starts at today's midnight. With `week: current` it starts on
+this week's Monday, and with `week: next` on the next Monday when today is a weekend. The
+placeholder has `icon: None` and `events: []`. Each event:
+
+| Key | Value |
+|---|---|
+| `summary`, `location`, `description` | Text, `""` when absent |
+| `start`, `end` | `datetime` in Home Assistant's time zone. A date becomes midnight |
+| `all_day` | `True` when the start was a date |
+| `source` | The calendar's entity id |
+
+**`weather_forecast`** ([source][weather-forecast]):
+
+| Key | Value | Placeholder |
+|---|---|---|
+| `id`, `missing`, `name` | As in `entity_state` | `missing: True`, `name`: the entity id |
+| `condition` | The state, such as `partlycloudy` | `"unknown"` |
+| `temperature`, `apparent_temperature`, `humidity`, `wind_speed` | The attribute, or `None` | `None` |
+| `temperature_unit` | The attribute, or `"°C"` | `"°C"` |
+| `wind_speed_unit` | The attribute, or `""` | `""` |
+| `forecast` | List of `{datetime, condition, temperature, templow, precipitation}`. `datetime` is local or `None`; the others may be `None` | `[]` |
+
+The forecast is passed on as returned, past entries included.
+
+#### Package providers
+
+A package may ship one provider. The manifest names the file with `provider: provider.py`, the
+file exports `PROVIDER = MyProvider()`, and sources refer to it as `<widget id>:<name>`, where
+`name` is the provider's attribute. An Inklet can also use a provider of a package that loaded
+before it.
+
+| Provider | Parameters | Returns per calendar | Placeholder |
+|---|---|---|---|
+| `waste-collection:next` ([source][waste-provider]) | none | `id`, `missing`, `name`, `start` (local `datetime` of the next event, or `None`) | `name`: the entity id, `start: None` |
+| `calendar:events` ([source][calendar-provider]) | `view`, `lookahead`, `firstDay`, `monthMode` | `id`, `missing`, `name`, `range_start` (ISO date), `events` as above | Empty text and `events: []` |
+
+### Renderer contract
+
+Sources: [`odl.py`][odl], [`compiler.py`][compiler], [`sdk/typeface.py`][typeface].
+
+```python
+def render(context: WidgetContext) -> list[dict[str, Any]]: ...
+
+
+RENDERER = render
+```
+
+#### `WidgetContext`
+
+A frozen dataclass:
+
+| Attribute | Type | Meaning |
+|---|---|---|
+| `instance_id` | `str` | Id of the item. `"devkit"` in the devkit |
+| `box` | `Box` | Where to draw, in display pixels: the frame, moved by its containers and shrunk by the padding |
+| `display` | `DisplayContext` | `width`, `height`, `palette` (its id), `background`, `accent_color` and `font_dirs` |
+| `language` | `str` | Language of the dashboard |
+| `options` | `dict[str, Any]` | Every option, with defaults filled in |
+| `sources` | `dict[str, list[dict]]` | The picks: `id` plus the `perSource` fields that are set |
+| `data` | `dict[str, list[Any]]` | What the providers returned, in the order of the picks |
+| `now` | `datetime` | Local time, the same for every Inklet of a render |
+| `strings` | `dict[str, str]` | Runtime strings, without the prefix `runtime.` |
+| `t(key, **values)` | method | The runtime string for `key`, formatted when values are given |
+
+`box` does not start at 0, 0. Its size is at least 1 × 1 and can be below `minSize`.
+
+#### What to return
+
+A list of ODL elements in absolute display coordinates, drawn in list order. Studio does not
+validate them; `odl-renderer` is the first to reject a wrong field. In particular:
+
+- `dlimg` elements have their image loaded, and `plot` elements their history, after rendering. One
+  that cannot be loaded is dropped with a warning.
+- A text without `font` gets the font of the option `font`. A font that is not installed was
+  already replaced by `ppb.ttf`, with a warning. This check covers only the option, not a font the
+  renderer names in an element.
+
+**Outside the frame.** The compiler looks at one point of each element: `x`, `y` or `x_start`,
+`y_start`. If both are integers and the point is outside the box, the element is dropped with a
+warning. The right and bottom edges count as inside. Elements without such a point, such as a
+polygon, are always kept. An element that starts inside and runs out is drawn as it is, because ODL
+has no clipping.
+
+#### Rules
+
+| Rule | Enforced |
+|---|---|
+| Pure and deterministic: no Home Assistant, storage, network or clock but `context.now` | No |
+| Stay inside `context.box` | Only as described above |
+| Finish within 200 ms | No. A warning after the fact; the result is used |
+| Draw a readable message when a required source is empty | No; a test does so for built-ins |
+| Adapt to small and large frames | No |
+
+**Threads.** Each renderer runs in a worker thread, one after another within a dashboard. Several
+dashboards can render at the same time, so module-level state is not safe.
+
+**Imports.** These names work in every package: `opendisplay_studio`, `opendisplay_studio.sdk`,
+`opendisplay_studio.odl` and `opendisplay_studio.data_providers`. Built-ins use
+`custom_components.opendisplay_studio.…` instead.
+
+A user package cannot import another file of its own folder: both `from .helper import x` and
+`from helper import x` fail to load *(tested)*. All code of a user package has to be in
+`renderer.py` and `provider.py`. Built-ins can split their code, as Calendar does.
+
+### The SDK
+
+Source: [`sdk/__init__.py`][sdk]. Every name below is imported from `opendisplay_studio.sdk`.
+Coordinates and sizes are integers in pixels.
+
+**Context and geometry** ([`odl.py`][odl], [`sdk/layout.py`][sdk-layout])
+
+| Export | What it does |
+|---|---|
+| `WidgetContext` | The renderer's input, described above |
+| `DisplayContext` | The display's settings, described above |
+| `Box(x, y, width, height)` | A rectangle. Has `right` and `bottom` (exclusive), `inset(amount)`, `moved(dx, dy)` and `as_dict()` |
+| `clamp(value, minimum, maximum)` | Limits an integer to a range |
+| `rows(box, weights, gap=0)` | Splits a box from top to bottom. `weights` is a count or a list of shares |
+| `columns(box, weights, gap=0)` | The same, from left to right |
+| `grid(box, column_count, row_count, gap=0)` | Equal cells in reading order |
+| `inset(box, amount)` | Shrinks a box on every side, to at least 1 × 1 |
+
+**Layout and look** ([`sdk/compose.py`][compose], [`sdk/look.py`][look])
+
+| Export | What it does |
+|---|---|
+| `compose(context, root)` | Lays out a container, or a list of them, inside `context.box` and returns ODL |
+| `Look.of(context)` | Reads the shared appearance options into `ink`, `paper`, `framed` and `radius` |
+
+Methods of `Look`: `frame()` returns the container fields for the frame and background, or `{}` when
+it is off. `text(value, **fields)`, `icon(name, **fields)`, `divider(**fields)` and
+`vertical_divider(height, **fields)` return nodes in the ink color. `message(box, message)` returns
+a framed column with one centered line, for a missing source. These return nodes for `compose`, not
+finished ODL.
+
+**Single ODL elements** ([`odl.py`][odl])
+
+| Export | What it does |
+|---|---|
+| `text(value, *, x, y, size=20, color="black", anchor="lt", max_width=None, truncate=False)` | A `text` element. `truncate` has an effect only with `max_width` |
+| `icon(name, *, x, y, size, color="black", anchor="lt")` | An `icon` element |
+| `rectangle(box, *, fill=None, outline="black", width=1, radius=0)` | A `rectangle` covering `box` |
+| `line(start, end, *, color="black", width=1)` | A `line` between two `(x, y)` points |
+| `progress_bar(box, *, progress, fill="black", background="white", outline="black")` | A bar filled from the left; `progress` is limited to 0 to 100 |
+
+**Measuring text** ([`sdk/fitting.py`][fitting]). All use the renderer's own fonts, in the font the
+user chose.
+
+| Export | What it does |
+|---|---|
+| `text_width(value, size)` | Width in pixels |
+| `line_height(size)` | Height of one line |
+| `fit_text(value, width, maximum, minimum=10, *, steady_digits=False)` | Largest size that fits `width`. Returns `minimum` even when that is too wide. `steady_digits` makes the size independent of which digits are shown |
+| `truncate(value, width, size)` | Cuts text with an ellipsis |
+| `size_limit(options, default)` | The option `textSize`, or `default` when it is unset |
+
+**Dates, times and icons** ([`sdk/formatting.py`][formatting], [`sdk/locale.py`][locale])
+
+| Export | Example or meaning |
+|---|---|
+| `format_time(moment, *, use_24h=True)` | `14:05` or `2:05 PM` |
+| `format_date(day)` | `12.08`, in every language |
+| `format_long_date(day, language)` | `28 September`. The same as `long_date` |
+| `format_relative_day(day, today, context)` | `today` and `tomorrow` from the runtime strings, else `Wed 12.08` |
+| `week_start(today, *, next_on_weekend=False)` | Monday of the week, or of the next week on a weekend |
+| `weekday_name(day, language, *, full=False)` | `Wed` or `Wednesday` |
+| `month_name(month, language, form="alone")` | `form` is `alone`, `of` (as used after a day) or `short` |
+| `month_year(day, language)` | `October 2026` |
+| `short_date(day, language)` | `Aug 12` |
+| `long_date(day, language)` | `28 September` |
+| `day_heading(day, language, style)` | `numeric`: `12.08`. `full`: `Wednesday, 12 August`. Anything else: `Wed, Aug 12` |
+| `state_word(raw_state, language)` | The word for a state such as `on` or `not_home`, or `None` |
+| `condition_icon(condition)` | Icon for a weather condition, `weather-cloudy` when unknown |
+| `entity_icon(entity_id, device_class=None)` | Icon from the device class or domain, `help-circle-outline` when unknown |
+
+The locale files are English, German and Polish. Any other language gets English names and patterns.
+
+**Sensor values** ([`sdk/readings.py`][readings]). These follow the option names of the built-in
+sensor Inklets.
+
+| Export | What it does |
+|---|---|
+| `Reading(name, icon, value, unit, color)` | What one entity shows. `text` joins value and unit |
+| `readings_of(context, ink)` | A `Reading` per pick. Needs a source `entities` and the options `decimals`, `showUnit` and, with alerts, `alertColor` |
+| `format_value(state, display_state, decimals)` | A number with `decimals` places, or as reported for `"auto"`. Other states give `display_state` |
+| `number_of(value)` | The number in a text, or `None` |
+| `limit_of(options, key)` | The number in a text option, or `None` |
+| `is_alert(state, options)` | Whether the state is below `alertBelow` or above `alertAbove` |
+
+**Dials and ranges** ([`sdk/dial.py`][dial], [`sdk/ranges.py`][ranges])
+
+| Export | What it does |
+|---|---|
+| `Dial(x, y, radius, start, sweep, low, high)` | A scale along an arc. Has `angle(value)`, `point(angle, distance)`, `place(value, distance)` and `end` |
+| `Stroke(color, width)` | Color and thickness of a part |
+| `dial` | The module with the drawing functions below |
+| `Span(first, last, color)` | A stretch of a scale in one color |
+| `spans_of(ranges, low, high)` | Turns an `opendisplay_ranges` value into sorted spans |
+
+Functions of `dial`, all taking a `Dial` first: `band(first, last, *, thickness, color)`,
+`outline_band(first, last, *, thickness, stroke)`, `ticks(values, *, inner, outer, stroke)`,
+`pointer(value, *, inner, outer, stroke)`, `needle(value, *, length, stroke)` and
+`hub(radius, color)`. Angles are in degrees, clockwise from three o'clock. `band`, `outline_band`
+and `ticks` return lists; `pointer`, `needle` and `hub` return one element.
+
+#### What `compose` accepts
+
+`compose` calls [`odl-layout`](https://github.com/OpenDisplay/odl-layout), pinned to 0.1.1 in
+[`manifest.json`][ha-manifest]. This summary was read from that version:
+
+| Container | Fields of its own |
+|---|---|
+| `row`, `column` | `children`, `justify` (`start`, `center`, `end`, `space-between`), `align` (`start`, `center`, `end`, `stretch`; default `center` in a row and `stretch` in a column) |
+| `stack` | `children` on top of each other, `align` and `valign` (default `stretch`). A child with `position: absolute` uses `x` and `y` |
+| `grid` | `children`, `cols` (default 1). A child may have `span` |
+| `list` | `items`, `cols` or `max_cols`, `overflow_counter`, `overflow_text`, `overflow_size`, `overflow_color`. Hides items that do not fit |
+
+- **Every container** also takes `gap`, `padding` (one, two or four values), `background`,
+  `border`, `border_width` and `radius`.
+- **Every child** takes `w`, `h`, `grow` and `align_self`. `{type: spacer}` takes free space.
+- **Leaves** are the ODL types `text`, `multiline`, `icon`, `icon_sequence`, `qrcode`, `dlimg`,
+  `rectangle`, `ellipse`, `progress_bar`, `plot`, `line`, `circle`, `arc` and `polygon`. Any other
+  type inside a container raises `LayoutError`.
+- **Sizes** are pixels, a percentage, or `xs`, `sm`, `md`, `lg`, `xl`, `xxl`. The names scale with
+  the shorter side of the Inklet's own box, not of the display.
+- **Content that does not fit** is only written to the log.
+
+Two limits come from Studio: the chosen `font` reaches `children` but not the `items` of a `list`,
+and a dial has to be placed by arithmetic rather than by `compose`.
+
+The smallest complete renderer is [`hello_world/renderer.py`][hello-renderer].
+
+### Failure behaviour
+
+Sources: [`widgets/__init__.py`][registry], [`compiler.py`][compiler], [`resolver.py`][resolver],
+[`websocket.py`][websocket], [`media_source.py`][media-source].
+
+| What goes wrong | Result |
+|---|---|
+| A package fails to load, for any reason | It is skipped, listed in `widgetErrors` and logged. Others load |
+| The package is not installed | The item is kept and drawn as a hatched frame with its type. Warning `<name>: widget <type> is not installed` |
+| A provider raises `HomeAssistantError`, `KeyError` or `ValueError`, or a subclass | The pick gets the provider's placeholder. Warning `<source id>: <error>` |
+| A provider raises anything else | The whole render stops with that exception |
+| A provider hangs | The render waits; Studio has no time limit |
+| An entity does not exist | The shared state, history and weather providers return a placeholder without a warning |
+| A renderer raises `KeyError`, `TypeError`, `ValueError`, or a subclass such as `LayoutError` | `DashboardCompileError: Item <id>: <error>`. The whole dashboard stops ([line 305][compiler-305]) |
+| A renderer raises anything else, such as `IndexError`, `ZeroDivisionError` or `AttributeError` | Not caught by the compiler. The whole dashboard stops with that exception |
+| A renderer returns `None` or something without a length | `TypeError`, handled as above |
+| A renderer returns an element `odl-renderer` rejects | `OdlRenderError` for `TypeError`, `ValueError` and `OSError`. The whole dashboard stops |
+| Rendering takes longer than 200 ms | Warning `<name>: rendering took longer than 200 ms`. The result is used |
+| Elements start outside the frame | They are dropped. One warning per Inklet: `<name>: elements outside the frame were dropped` |
+| Nothing is picked | No error. `context.sources[key]` and `context.data[key]` are `[]`, and the renderer has to draw a message |
+| Stored sources or options are invalid | `DashboardValidationError`. Saving or preview is refused. At startup the dashboard is not loaded |
+
+What the caller sees when the whole dashboard stops:
+
+| Caller | `DashboardCompileError`, `OdlRenderError` | Any other exception |
+|---|---|---|
+| Preview | Error `preview_failed`, and a warning in the log | Error `preview_failed`, with the traceback in the log |
+| Send to device | Error `render_failed` | Not caught by Studio, except `HomeAssistantError`, which gives `send_failed` |
+| Media Source | `Unresolvable`, and an error in the log | Not caught by Studio |
+
+The preview shows warnings in the editor. For the Media Source and for sending they are discarded.
+
+### Loading and reload
+
+Sources: [`widget_reload.py`][reload], [`widgets/__init__.py`][registry].
+
+Packages load at setup and on each of these:
+
+| Trigger | Access | Result |
+|---|---|---|
+| **Reload widgets** in the Library, in Settings, and on an Inklet that is not installed | Admin | Calls the command below, updates the catalog, shows a notice and refreshes the preview |
+| WebSocket command `opendisplay_studio/reload_widgets`, optional `language` (default `en`) | Admin | `{"widgets": [...], "widgetErrors": [{"folder", "message"}]}` |
+| Action `opendisplay_studio.reload_widgets`, no fields | Whoever may call actions | Nothing. An open panel is not told |
+
+All use `async_reload_widgets`, which builds a new registry in the executor and then swaps it in.
+Reloading the config entry does not reload packages.
+
+**Per package**, in order: read `widget.yml`, check the manifest, check the folder name, load the
+renderer, load the provider, load translations, read `preview.png`, check that the `data` of every
+source exists, check that the id is free.
+
+**Module names.** A user package's file is run from source under
+`opendisplay_studio_widget_<folder>_<file>_<digest>`, where the digest covers all `*.py` files of
+the folder. Changed code is therefore really loaded again. A built-in is imported normally, so
+Python keeps its modules: a reload picks up a changed `widget.yml`, translation or picture, but
+changed Python code only after a restart.
+
+**Stored dashboards** are not checked again after a reload. See
+[Limits and known gaps](#limits-and-known-gaps).
+
+### What the panel receives and shows
+
+Sources: [`widgets/__init__.py`][registry], [`websocket.py`][websocket],
+[`widget-fields.ts`][widget-fields], [`ods-inspector.ts`][inspector], [`ods-library.ts`][library].
+
+`opendisplay_studio/bootstrap` returns `widgets` and `widgetErrors`. Each definition, sorted by id:
+
+| Key | Content |
+|---|---|
+| `id`, `version`, `icon`, `author`, `layout` | From the manifest |
+| `name`, `description`, `category` | Translated |
+| `builtin` | `false` for a package an administrator installed |
+| `preview` | `preview.png` as a data URL, or `null` |
+| `sources` | From the manifest, with translated labels |
+| `options` | From the manifest, with translated labels, a `default` for every field, and `select` choices as `{value, label}` |
+
+`data`, `renderer`, `provider` and `api` are not sent.
+
+**Controls.** `widgetFieldAsPrimitive` describes an option or `perSource` field like a field of a
+primitive, so both use the same controls:
+
+| Selector | Control |
+|---|---|
+| `boolean` | Switch |
+| `number` | Number field with `min`, `max` and `unit_of_measurement`. Rounds to whole numbers unless `step: any` |
+| `select`, single | Choice of the translated labels |
+| `text` | One line, or several with `multiline: true` |
+| `opendisplay_color` | Color picker with the display's colors. An `optional` field has an Auto choice |
+| `opendisplay_font` | Font list |
+| `opendisplay_ranges` | List of ranges |
+| Anything else | Home Assistant's `ha-form` |
+
+An unset `optional` field shows "Auto". Sources always use `ha-form` with the manifest's selector.
+Below the picker, each pick has an expandable row with its `perSource` fields.
+
+**Properties panel.** Order: `Layout` (position, size, padding, visibility; not in a Basic
+dashboard), `Data sources`, then the option sections, of which the first is open. A section with
+changed values can be reset. An Inklet that is not installed shows a warning and a reload button.
+
+**Library.** Entries are grouped by category and show icon, name and description. User packages have
+a "user" badge, and packages that failed are listed. `preview.png` appears only in Settings.
+
+**Placing.** A new item gets `defaultSize`, reduced to the working area, and empty sources. In a
+Basic dashboard it goes to the chosen region if that is free, or else to the first free one.
+Resizing by mouse stops at `minSize`; typed sizes and regions do not.
+
+### Preview refresh and dependencies
+
+Sources: [`compiler.py`][compiler], [`preview-refresh.ts`][preview-refresh].
+
+- Every picked id that a provider reads is added to `dependencies.entities` in the preview's
+  result, along with the entities the templates use.
+- When one of those states changes, the panel composes the preview again after 500 ms.
+- The panel also composes every minute, but only when a **template** reads the clock. An Inklet
+  cannot ask for that. Times such as "in 2 days" or a lesson in progress stay as drawn until
+  something else causes a render.
+- Entities that a renderer uses by itself, for example in a `plot` or `dlimg`, are not dependencies.
+- The Media Source renders on every request, so nothing there depends on this.
+
+### Development and testing
+
+Sources: [`scripts/widget_devkit/`][devkit], [`scripts/widget_docs.py`][docs-generator],
+[`tests/widgets/`][golden-tests]. The guide is [`widget-sdk.md`](widget-sdk.md). The devkit needs
+the integration's Python packages, but no running Home Assistant.
+
+**`states.yml`** maps a state id to one scenario:
+
+| Key | Required | Meaning |
+|---|---|---|
+| `name` | No | Title in the preview page |
+| `language` | Yes | Language of the runtime strings |
+| `now` | Yes | ISO 8601 time, used as `context.now` |
+| `options` | Yes, may be `{}` | Overrides of the defaults. Not validated |
+| `sources` | Yes, may be `{}` | Picks by source key |
+| `data` | Yes, may be `{}` | What the provider would return for each pick, in the same order |
+
+At any depth, text under the keys `now`, `start`, `end` and `datetime` becomes a `datetime`. From
+[Weather][weather-states]:
+
+```yaml
+missing-sources:
+  name: No weather entity chosen yet
+  language: en
+  now: "2026-09-30T08:30:00+02:00"
+  options: {}
+  sources:
+    weather: []
+  data:
+    weather: []
+```
+
+**`preview.yml`**:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `palette` | `bw` | A palette id |
+| `sizes` | 800 × 480, 800 × 240, 400 × 480 and 400 × 240 | List of `{name, width, height}` |
+| `docs` | none | Documentation pictures: `{title, state, size, options, palette}`. The last two are optional. `size` is the name of a size |
+
+**Commands**, from the repository root:
+
+| Command | Does |
+|---|---|
+| `python -m scripts.widget_devkit serve [--root <folder>] [--port 8765]` | Preview page on 127.0.0.1. Draws each size, with state, options, palette and data to change. Watches `.py`, `.yml` and `.json` files |
+| `python -m scripts.widget_devkit render --out <folder> [--root <folder>] [--widget <id>] [--option KEY=VALUE]` | Writes a PNG per state and size. `--option` can be repeated |
+| `python -m scripts.widget_docs` | Rewrites [`widgets/README.md`](widgets/README.md), its pictures and each built-in's `preview.png` |
+
+`--root` defaults to the built-ins; use `examples/widgets` for the example package.
+
+**What the devkit does not show:** warnings, dropping of elements outside the frame, padding,
+validation of options and fonts installed by the user. The palette sets only `palette` and
+`accent_color`; the picture is not reduced to the display's colors.
+
+**Tests of built-ins.** Each state is drawn at the minimum, default and a large size (twice the
+default, at most 800 × 480):
+
+- in `bw`, compared pixel for pixel with `tests/widgets/golden/<id>/<state>-<size>.png`;
+- in `spectra6`, checked only for size.
+
+In both, no element may start outside the frame. Every built-in needs a state `missing-sources` that
+draws text. `UPDATE_GOLDEN=1 python -m pytest tests/widgets` writes the pictures again. Another test
+fails when the generated catalog page is out of date.
+
+**Example.** [`examples/widgets/hello_world/`][hello] is a complete user package.
+[`tests/test_example_widget.py`][example-test] installs and renders it.
+
+### Catalog
+
+The generated [catalog page](widgets/README.md) has every option and pictures. In short:
+
+| Id | Source and most picks | Default size | Minimum size | Provider | Distinctive options |
+|---|---|---|---|---|---|
+| [`agenda`][w-agenda] | `calendars`, 10 | 360 × 240 | 180 × 90 | `calendar_events` | `maxEvents`, `days`, `groupByDay`, `emptyText` |
+| [`battery`][w-battery] | `entities`, 1 | 200 × 100 | 24 × 24 | `entity_state` | `style`, `percentagePlacement`, `orientation`, `lowLevel` |
+| [`calendar`][w-calendar] | `calendars`, 10 | 800 × 480 | 240 × 140 | `calendar:events` | `view` (`upcoming`, `agenda`, `weeks`), `monthMode`, `ignore` |
+| [`gauge`][w-gauge] | `entities`, 1 | 240 × 160 | 96 × 64 | `entity_state` | `style` (`needle`, `arc`), `min`, `max`, `ranges` |
+| [`school-timetable`][w-school] | `calendars`, 1 | 800 × 480 | 360 × 200 | `calendar_events` | `days`, `weekend`, `aliases`, `stripText`, `highlightColor` |
+| [`sensor-card`][w-card] | `entities`, 1 | 280 × 160 | 120 × 80 | `entity_state` | `valueSize`, `align`, `alertBelow`, `alertAbove` |
+| [`sensor-chart`][w-chart] | `entities`, 1 | 385 × 225 | 200 × 120 | `entity_history` | `hours`, `smoothing`, `placement`, `showMinMax` |
+| [`sensor-list`][w-list] | `entities`, 12 | 280 × 200 | 160 × 80 | `entity_state` | `showDividers`, `alertBelow`, `alertAbove` |
+| [`thermometer`][w-thermometer] | `entities`, 1 | 200 × 200 | 96 × 96 | `entity_state` | `min`, `max`, `majorStep`, `ranges`, `needleColor` |
+| [`waste-collection`][w-waste] | `bins`, 4 | 296 × 128 | 160 × 96 | `waste-collection:next` | `highlightDays`, `alertColor` |
+| [`weather`][w-weather] | `weather`, 1 | 360 × 200 | 160 × 100 | `weather_forecast` | `forecastType`, `forecastItems`, `showWind` |
+
+Each has one source, marked `required`. All are version 1.0.0 except Sensor card, which is 2.0.0.
+All have English, German and Polish translations.
+
+### Limits and known gaps
+
+| Limit | Value |
+|---|---|
+| Items per dashboard, all kinds | 256 |
+| Depth of containers | 8 |
+| Picks per source | `max`, at most 100 |
+| Text option | 4096 characters |
+| Entries of a list option | 100, or 12 ranges by default |
+| Renderer time before a warning | 200 ms |
+| Points of history | 240 |
+
+- **A package update can lose dashboards.** An option or source removed from a manifest makes stored
+  items that still have it invalid. Editing then fails. At the next start the whole dashboard is
+  [skipped without a message][dashboards-load], and the next save of any dashboard writes the store
+  without it *(tested)*. The same happens when limits or choices become stricter.
+- **A new source key can stop a render.** After a reload, a stored item has no picks under a key the
+  manifest just gained, so `context.sources[key]` raises `KeyError` until the item is validated.
+- **Version numbers have no effect**, and there are no migrations.
+- **One failure stops the whole dashboard.** See [Failure behaviour](#failure-behaviour).
+- **An optional option cannot return to Auto in the panel.** `optionsFromForm` drops `null`
+  ([`widget-fields.ts`][widget-fields]), so clearing Text size or resetting its section keeps the
+  old value. Read from the code, not tried in a browser.
+- **A user package cannot split its code** into helper files.
+- **Overflow is not reported.** Only an element's starting point is checked, and `odl-layout`
+  writes overflow to the log only.
+- **No clock refresh** of the preview for Inklets that show times.
+- **Options take no expressions** and have no conditions.
+- **`minSize` is a hint**: Basic regions, typed sizes and the backend ignore it.
+
+---
+
+## Where the docs and the code disagree
+
+Line numbers of `ROADMAP.md` are those of the working copy on 23 December 2026.
+
+| Doc | Says | Code |
+|---|---|---|
+| [`WIDGET_CONTRACT.md` 55][contract-55], [`ROADMAP.md` 617][roadmap-617] | Three shared providers | Four: `entity_history` is missing from the lists ([`__init__.py` 63][dp-63]). The roadmap still plans it as `history` |
+| [`WIDGET_CONTRACT.md` 12][contract-12], [58][contract-58] | A package may ship `provider.py` exporting `PROVIDER` | It is ignored unless the manifest has `provider: provider.py` ([line 131][loader-131]). The keys `provider`, `renderer`, `author` are not described there |
+| [`WIDGET_CONTRACT.md` 96][contract-96], [`ROADMAP.md` 690][roadmap-690] | Reload loads changed code without a restart | True for user packages. Built-in Python modules stay cached ([line 91][loader-91]) |
+| [`ROADMAP.md` 538][roadmap-538] | `preview.png` is a Library thumbnail | Shown only in Settings ([`ods-settings-widgets.ts` 130][settings-130]) |
+| [`ROADMAP.md` 623][roadmap-623] | `entity_state` returns `attributes` | It does not. It also returns `missing` and `available` ([`entity_state.py` 41][es-41]) |
+| [`ROADMAP.md` 630][roadmap-630] | `display_state` uses Home Assistant's translations | It uses ten words from Studio's own locale files ([`entity_state.py` 18][es-18]) |
+| [`ROADMAP.md` 642][roadmap-642] | `from opendisplay_studio.sdk import WidgetContext, odl` | The SDK does not export `odl` ([`sdk/__init__.py` 51][sdk-51]). `format_datetime` (line 663) does not exist either |
+| [`ROADMAP.md` 657][roadmap-657] | `data` always has a list per source | Only for sources with a `data` key ([`compiler.py` 128][compiler-128]) |
+| [`ROADMAP.md` 670][roadmap-670] | A renderer may return warnings | It can return only elements ([`compiler.py` 204][compiler-204]) |
+| [`ROADMAP.md` 708][roadmap-708], [comment in `ods-inspector.ts` 1120][inspector-1120] | Data sources first, `Layout` last | `Layout` comes first ([line 1122][inspector-1122]), as `CLAUDE.md` says |
+| [`ROADMAP.md` 745][roadmap-745] | Sensor card takes several entities and has list and grid layouts | One entity, no such option ([`widget.yml`][w-card-yml]). Sensor list is a package of its own |
+| [`ROADMAP.md` 867][roadmap-867] | Every devkit request sees the current code | Not for helper modules of a built-in, such as `calendar/events.py`, which Python caches ([import][calendar-import]) |
+| [`ROADMAP.md` 873][roadmap-873] | Default sizes include a small one | There are four, without a small one ([`scenario.py` 38][scenario-38]) |
+| [`widget-sdk.md` 60][sdkdoc-60] | `Look` carries two options, draws a white background, and draws in black or white | Four options, and any color the user picks ([`look.py` 33][look-33]) |
+
+---
+
+## Part 2: Future Inklet specification
+
+This part is space for the future specification. "Related" names open steps of the
+[roadmap](../ROADMAP.md) (R) and the [layout plan](layout-plan.md) (L) that would change the area.
+
+### What an Inklet is
+
+_To be written._
+
+Related: R 8.5.4
+
+### Package layout
+
+_To be written._
+
+Related: R 8.3.4, R 10.3
+
+### Manifest: `widget.yml`
+
+_To be written._
+
+Related: R 10.3, L 3
+
+### Sources
+
+_To be written._
+
+Related: R 8.2.1, R 9.8, R 9.11
+
+### Options
+
+_To be written._
+
+Related: R 8.3.4, R 9.5, L 4, L 5
+
+### Translations
+
+_To be written._
+
+### The stored item
+
+_To be written._
+
+Related: R 8.3.4, R 8.5.3, R 13.1, L 5
+
+### Data providers
+
+_To be written._
+
+Related: R 8.2.1, R 13.3, R 13.4, R 14.4
+
+### Renderer contract
+
+_To be written._
+
+Related: R 13.2, R 13.3, R 14.4, L 1, L 2, L 3
+
+### The SDK
+
+_To be written._
+
+Related: R 8.3.2, R 13.3, L 1, L 2, L 3, L 4
+
+### Failure behaviour
+
+_To be written._
+
+Related: R 13.1, R 13.2, R 13.3, R 13.4, R 13.5
+
+### Loading and reload
+
+_To be written._
+
+### What the panel receives and shows
+
+_To be written._
+
+Related: R 8.5.3, R 8.5.4, L 5
+
+### Preview refresh and dependencies
+
+_To be written._
+
+Related: R 14.4, R 15.1
+
+### Development and testing
+
+_To be written._
+
+Related: R 10.3, R 13.5, L 0
+
+### Catalog
+
+_To be written._
+
+Related: R 9.4, R 9.5, R 9.6, R 9.7, R 9.8, R 9.9, R 9.10, R 9.11, R 9.13
+
+### Limits and known gaps
+
+_To be written._
+
+Related: R 8.3.4, R 13.1, R 13.2, R 13.3, R 13.4, L 2
+
+### Open questions
+
+_To be written._
+
+[agenda-yml]: ../custom_components/opendisplay_studio/widgets/agenda/widget.yml
+[basic-layout]: ../custom_components/opendisplay_studio/basic_layout.py
+[calendar-events]: ../custom_components/opendisplay_studio/data_providers/calendar_events.py
+[calendar-import]: ../custom_components/opendisplay_studio/widgets/calendar/provider.py#L17
+[calendar-provider]: ../custom_components/opendisplay_studio/widgets/calendar/provider.py
+[color-mapping]: ../custom_components/opendisplay_studio/color_mapping.py
+[compiler]: ../custom_components/opendisplay_studio/compiler.py
+[compiler-128]: ../custom_components/opendisplay_studio/compiler.py#L128
+[compiler-204]: ../custom_components/opendisplay_studio/compiler.py#L204
+[compiler-305]: ../custom_components/opendisplay_studio/compiler.py#L305
+[compose]: ../custom_components/opendisplay_studio/sdk/compose.py
+[contract-12]: ../WIDGET_CONTRACT.md#L12
+[contract-55]: ../WIDGET_CONTRACT.md#L55
+[contract-58]: ../WIDGET_CONTRACT.md#L58
+[contract-96]: ../WIDGET_CONTRACT.md#L96
+[dashboard-import]: ../custom_components/opendisplay_studio/dashboard_import.py
+[dashboards]: ../custom_components/opendisplay_studio/dashboards.py
+[dashboards-load]: ../custom_components/opendisplay_studio/dashboards.py#L136
+[devkit]: ../scripts/widget_devkit
+[dial]: ../custom_components/opendisplay_studio/sdk/dial.py
+[docs-generator]: ../scripts/widget_docs.py
+[dp-63]: ../custom_components/opendisplay_studio/data_providers/__init__.py#L63
+[entity-history]: ../custom_components/opendisplay_studio/data_providers/entity_history.py
+[entity-state]: ../custom_components/opendisplay_studio/data_providers/entity_state.py
+[es-18]: ../custom_components/opendisplay_studio/data_providers/entity_state.py#L18
+[es-41]: ../custom_components/opendisplay_studio/data_providers/entity_state.py#L41
+[example-test]: ../tests/test_example_widget.py
+[fitting]: ../custom_components/opendisplay_studio/sdk/fitting.py
+[font-usage]: ../custom_components/opendisplay_studio/font_usage.py
+[formatting]: ../custom_components/opendisplay_studio/sdk/formatting.py
+[gauge-yml]: ../custom_components/opendisplay_studio/widgets/gauge/widget.yml
+[golden-tests]: ../tests/widgets
+[ha-manifest]: ../custom_components/opendisplay_studio/manifest.json
+[hello]: ../examples/widgets/hello_world
+[hello-renderer]: ../examples/widgets/hello_world/renderer.py
+[inspector]: ../frontend-src/src/ods-inspector.ts
+[inspector-1120]: ../frontend-src/src/ods-inspector.ts#L1120
+[inspector-1122]: ../frontend-src/src/ods-inspector.ts#L1122
+[item-fit]: ../custom_components/opendisplay_studio/item_fit.py
+[items]: ../custom_components/opendisplay_studio/items.py
+[library]: ../frontend-src/src/ods-library.ts
+[loader-131]: ../custom_components/opendisplay_studio/widgets/__init__.py#L131
+[loader-91]: ../custom_components/opendisplay_studio/widgets/__init__.py#L91
+[locale]: ../custom_components/opendisplay_studio/sdk/locale.py
+[look]: ../custom_components/opendisplay_studio/sdk/look.py
+[look-33]: ../custom_components/opendisplay_studio/sdk/look.py#L33
+[manifest]: ../custom_components/opendisplay_studio/widgets/manifest.py
+[media-source]: ../custom_components/opendisplay_studio/media_source.py
+[odl]: ../custom_components/opendisplay_studio/odl.py
+[options]: ../custom_components/opendisplay_studio/widgets/options.py
+[palettes]: ../custom_components/opendisplay_studio/palettes.json
+[preview-refresh]: ../frontend-src/src/preview-refresh.ts
+[previewpy]: ../custom_components/opendisplay_studio/widgets/preview.py
+[providers]: ../custom_components/opendisplay_studio/data_providers/__init__.py
+[ranges]: ../custom_components/opendisplay_studio/sdk/ranges.py
+[readings]: ../custom_components/opendisplay_studio/sdk/readings.py
+[registry]: ../custom_components/opendisplay_studio/widgets/__init__.py
+[reload]: ../custom_components/opendisplay_studio/widget_reload.py
+[resolver]: ../custom_components/opendisplay_studio/data_providers/resolver.py
+[roadmap-538]: ../ROADMAP.md#L538
+[roadmap-617]: ../ROADMAP.md#L617
+[roadmap-623]: ../ROADMAP.md#L623
+[roadmap-630]: ../ROADMAP.md#L630
+[roadmap-642]: ../ROADMAP.md#L642
+[roadmap-657]: ../ROADMAP.md#L657
+[roadmap-670]: ../ROADMAP.md#L670
+[roadmap-690]: ../ROADMAP.md#L690
+[roadmap-708]: ../ROADMAP.md#L708
+[roadmap-745]: ../ROADMAP.md#L745
+[roadmap-867]: ../ROADMAP.md#L867
+[roadmap-873]: ../ROADMAP.md#L873
+[scenario-38]: ../scripts/widget_devkit/scenario.py#L38
+[sdk]: ../custom_components/opendisplay_studio/sdk/__init__.py
+[sdk-51]: ../custom_components/opendisplay_studio/sdk/__init__.py#L51
+[sdk-layout]: ../custom_components/opendisplay_studio/sdk/layout.py
+[sdkdoc-60]: widget-sdk.md#L60
+[settings-130]: ../frontend-src/src/ods-settings-widgets.ts#L130
+[shared-translations]: ../custom_components/opendisplay_studio/widgets/translations
+[typeface]: ../custom_components/opendisplay_studio/sdk/typeface.py
+[validation]: ../custom_components/opendisplay_studio/validation.py
+[w-agenda]: ../custom_components/opendisplay_studio/widgets/agenda
+[w-battery]: ../custom_components/opendisplay_studio/widgets/battery
+[w-calendar]: ../custom_components/opendisplay_studio/widgets/calendar
+[w-card]: ../custom_components/opendisplay_studio/widgets/sensor_card
+[w-card-yml]: ../custom_components/opendisplay_studio/widgets/sensor_card/widget.yml
+[w-chart]: ../custom_components/opendisplay_studio/widgets/sensor_chart
+[w-gauge]: ../custom_components/opendisplay_studio/widgets/gauge
+[w-list]: ../custom_components/opendisplay_studio/widgets/sensor_list
+[w-school]: ../custom_components/opendisplay_studio/widgets/school_timetable
+[w-thermometer]: ../custom_components/opendisplay_studio/widgets/thermometer
+[w-waste]: ../custom_components/opendisplay_studio/widgets/waste_collection
+[w-weather]: ../custom_components/opendisplay_studio/widgets/weather
+[waste-provider]: ../custom_components/opendisplay_studio/widgets/waste_collection/provider.py
+[weather-forecast]: ../custom_components/opendisplay_studio/data_providers/weather_forecast.py
+[weather-states]: ../custom_components/opendisplay_studio/widgets/weather/states.yml
+[websocket]: ../custom_components/opendisplay_studio/websocket.py
+[widget-fields]: ../frontend-src/src/widget-fields.ts
