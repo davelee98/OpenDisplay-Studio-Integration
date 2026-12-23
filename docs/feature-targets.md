@@ -52,7 +52,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Borders and dividers | Same border on all sides of a container or card | Single-side borders and dividers between children (L 2) |
 | Shared look | Colors, frame, corners and font are set on each Inklet | Dashboard presets: colors separate from density and type, with overrides per Inklet (L 4, 5) |
 | Your own look | Not possible | Save colors, font and spacing as your own look and use it on other dashboards. Builds on the presets above (G) |
-| Shades made of dots | Only the display's own colors can be picked | Extra fill colors made of dots of the display's own colors, such as light gray or pink (G) |
+| Shades made of dots | Only the display's own colors can be picked | Extra fill colors made of dots of the display's own colors, such as light gray or pink ([color spec](color-spec.md), G) |
 | **Primitives and data** | | |
 | ODL primitives | All 16 types | Keep |
 | Value of an entity in a text | The user writes a template | Pick the entity, its decimals and its unit in a Text element (G) |
@@ -105,10 +105,10 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | A picture fails to load | A web address that fails stops the whole dashboard. Other pictures are left out with a warning | Only that picture is left out, with a warning, wherever it comes from (G) |
 | **Rendering** | | |
 | Preview | Drawn by the backend, with the same pixels the display is sent | Keep |
-| Photos in the preview | Shown in full color, so they can look very different on the display | A switch in the editor shows the picture dithered, as the display will show it. It uses the same dithering and settings as the OpenDisplay integration (G) |
-| Dithering only parts | The OpenDisplay integration dithers the whole picture with one method | Dithering can be turned on or off for each element, Inklet or container, such as on for a photo and off for a chart. Parts without it use the nearest colors of the display (G) |
-| Native colors of the display | Studio knows them and its color picker offers only those. Photos keep their full color, and saving accepts a color that only another display has | An option for each dashboard to use only native colors, on by default. Any other color, such as one from an SVG drawing, a template or another display, then snaps to the nearest native one. A part with dithering turned on is made of dots in native colors instead. With the option off, any color can be picked, and it is dithered (G) |
-| Spec for color and dithering | None | One spec that says how native colors, shades made of dots, dithering of parts and the dithered preview work together. It is written and agreed before any of them is built; see [what it must answer](#color-and-dithering-spec) (G) |
+| Photos in the preview | Shown in full color, so they can look very different on the display | The editor shows the picture as it is sent, already dithered. A switch shows it without that, for comparison ([color spec](color-spec.md), G) |
+| Dithering only parts | The OpenDisplay integration dithers the whole picture with one method | Dithering can be turned on or off for each element, Inklet or container, such as on for a photo and off for a chart. Parts without it use the nearest colors of the display. Photos start with it on ([color spec](color-spec.md), G) |
+| Native colors of the display | Studio knows them and its color picker offers only those. Photos keep their full color, and saving accepts a color that only another display has | An option for each dashboard to use only native colors, on by default. Any other color, such as one from an SVG drawing, a template or another display, then snaps to the nearest native one. A part with dithering turned on is made of dots in native colors instead. With the option off, any color can be picked, and it is dithered ([color spec](color-spec.md), G) |
+| Who dithers | The OpenDisplay integration | Studio, with the same library, so the preview and the display have the same pixels. Needs OpenDisplay from HACS; without it Studio sends full color as today ([color spec](color-spec.md), G) |
 | Home Assistant Green | Never measured. Layout runs outside the limit of two jobs at a time | 800×480 in under 0.5 s and 1200×1600 in under 1.5 s, with layout under the same limit (L, requirements) |
 | Display output | Draws the preview margin, then cuts it off | No margin when nothing hangs out or is turned, if that saves enough time (R 14.6) |
 | **Delivery** | | |
@@ -139,7 +139,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Staying in control | Not possible | Changes by an assistant show in the open editor, and can be undone in one step (G) |
 | **Editor** | | |
 | Canvas | Snap, guides, align, distribute, rotate, zoom and keyboard shortcuts | Add touch panning and zooming, and a column grid to snap to (R 2.10, 9.13) |
-| Rotating | Primitives only | Also Inklets and containers with everything in them, in Advanced (G) |
+| Rotating | Primitives only | Also Inklets and containers with everything in them, in Advanced. Quarter turns come first: one click turns by 90 degrees, and dragging snaps to them. Any other angle is possible too (G) |
 | Selecting and sizing | Shift or Ctrl and click, or a selection box | Also select all, and make widths or heights equal (G) |
 | Editing several elements at once | Only their position and size | Also the settings they share, such as color or font (G) |
 | Narrow screens | Below 900 px the library and properties panels are hidden | Side panels fold away and properties open from the bottom (R 7.2) |
@@ -161,27 +161,6 @@ A pasted SVG drawing comes from outside, so these limits always apply:
 - **Never breaks a dashboard.** A drawing that fails later shows a placeholder, and the rest is
   drawn.
 - **Light to install.** The library that draws it must be small, need no browser and run on a Green.
-
-## Color and dithering spec
-
-Still to be written. It must answer:
-
-1. **Photos.** Are they dithered by default while a dashboard uses only native colors?
-   Recommended: yes, because snapping leaves a photo flat.
-2. **Which setting wins** when a dashboard, a container, an Inklet and an element differ?
-3. **Nearest color.** How is it chosen, and does it use the ideal colors of the display or the
-   measured ones, where OpenDisplay has them?
-4. **Who dithers.** Does Studio dither the parts itself, or does the OpenDisplay integration? What
-   Studio has already dithered must not be dithered again.
-5. **Preview.** How does it get the same result as the display, with the same dithering method,
-   settings and measured colors?
-6. **Shades made of dots.** Which shades does each kind of display offer, and do they count as
-   native colors?
-7. **Soft edges.** What happens to the in-between colors at the edges of pictures, icons and SVG
-   drawings?
-8. **Another display.** What happens to colors when a dashboard is moved to a display with other
-   colors?
-9. **Speed.** What does it cost on a Home Assistant Green?
 
 ## Not targets
 

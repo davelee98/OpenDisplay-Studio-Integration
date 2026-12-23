@@ -79,17 +79,19 @@ This is where we are heading. These are not steps and have no order or dates.
 ### D1. From a design tool to a display that just works
 
 Scheduling is built into Studio. Choosing a display and a dashboard is enough to start, and nobody
-has to write an automation. Studio offers three kinds:
+has to write an automation. Studio offers four kinds:
 
 - **Refreshing:** the picture is updated when its content changes.
 - **Switching by time:** different dashboards are shown at different times, such as "Morning" from
   6:00 to 9:00.
 - **Switching by event:** something that happens at home shows a dashboard, such as "Laundry" for
   10 minutes when the washing machine finishes.
+- **Taking turns:** a display moves through a list of dashboards, by itself or with a button.
 
 Studio uses Home Assistant's own triggers for this. A rule stays simple: when this happens, show
-this dashboard on this display, for this long if wanted. Anything longer belongs in a Home Assistant
-automation, which can also send dashboards. Serves V2 and V4.
+this dashboard, or the next one in a list, on this display, for this long if wanted. A display can
+also be paused. Anything longer belongs in a Home Assistant automation, which can also send
+dashboards. Serves V2 and V4.
 
 ### D2. From placing shapes to choosing content
 
