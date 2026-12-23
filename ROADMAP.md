@@ -36,10 +36,11 @@ Tick a step's box in the same change that completes it.
 | 10 | Finishing | See milestone order for each step |
 | 11 | Import and export of dashboards | 1, 8 |
 | 12 | Basic editor (a grid of regions, a widget in each) | 8, 9 |
+| L | Lean Taffy and dashboard YAML | Completed editor and Inklet work, 11, 12.1–12.6 |
 | 13 | Reliability (no dashboard is lost, a failure stays in its Inklet) | 8 |
 | 14 | Delivery to displays | 8, 13 |
 | 15 | Scheduling | 13, 14 |
-| 16 | First dashboard | 11, 12, 13 |
+| 16 | First dashboard | 11, 12.1–12.6 for imports. Also 13 from 16.5 onward |
 | 17 | Color and photos | 14 |
 | 18 | More Inklets | 8, 9 |
 | 19 | Easier editing | 5, 6 |
@@ -55,15 +56,16 @@ Phases 13 and 14 need only the completed steps of phase 8.
 Follow the milestones in order, then the steps as listed within each milestone.
 Step numbers stay fixed so [FEATURES.md](FEATURES.md) and existing links keep working.
 
-1. [Dependable](#milestone-1--dependable) · Protect saved work, contain failures and measure
-   performance on Home Assistant Green (13).
+0. [Lean Taffy](#milestone-0--lean-taffy) · Start with L0. Deliver automatic layout, the
+   limited inspector and dashboard YAML (L0–L3, L5, 16.1–16.4, 19.10–19.11, L6).
+1. [Dependable](#milestone-1--dependable) · Protect saved work and contain failures (13).
 2. [Everyday use](#milestone-2--everyday-use) · Set up one display and keep it current
-   (16.1–16.9, 10.1, 16.12–16.13, 14.1–14.4, 14.7, 15.1, 15.4–15.5, 15.10).
+   (16.5–16.9, 10.1, 16.12–16.13, 14.1–14.4, 14.7, 15.1, 15.4–15.5, 15.10).
 3. [Advanced capabilities](#milestone-3--advanced-capabilities) · Finish 16, 14 and 15, then
    work through 17–22 and the earlier steps listed there.
 
 Phase 15 starts after the milestone 2 delivery steps. Finish 14 before resuming 15.
-Phase 16 can start with 12.1–12.6 complete. Update the documents in 10.2 as work lands.
+Update the documents in 10.2 as work lands.
 An Inklet from 9 or 18 can come earlier if a step needs it.
 
 **Inklet** is the working name for a Studio widget, always written with a capital I so that it
@@ -926,11 +928,11 @@ fixture.
     on or off, removing it and adding a package are shown disabled, as coming soon.
   - *(done)* **Overview:** dashboards, elements, widgets and fonts, and which widgets the
     dashboards use.
-  - *(open)* Turning widgets on and off, uploading and removing a package; adding a widget
-    to a dashboard straight from the list; more statistics.
+  - *(open)* Turning widgets on and off, removing a package, adding a widget to a dashboard
+    straight from the list and more statistics. Upload and installation belong to 20.1.
 
-Not planned without a separate decision: editable Code view / YAML import,
-several screens per dashboard.
+Dashboard YAML import and editing are planned in 19.10–19.11. Several screens per dashboard
+remain out of scope.
 
 ---
 
@@ -1033,10 +1035,92 @@ display is still ODL drawn by `odl-renderer`.
 
 ---
 
+## Milestone 0 — Lean Taffy
+
+Start here. Studio owns [coordination and integration](LAYOUT.md#repository-ownership).
+Use `studio_v2` in the Studio fork and both upstream libraries. Follow the
+[frozen layout plan](LAYOUT.md#steps) in the order below. The reusable API and engine
+work live in the [odl-layout specification][engine]. Test the matching library builds
+in Studio before marking their integration steps complete.
+Keep Absolute as the default. Existing dashboards and Basic must work without the binding.
+
+[engine]: https://github.com/OpenDisplay/odl-layout/blob/studio_v2/LAYOUT.md
+
+- [ ] **L0 Prepare.** Confirm who publishes `odl-taffy` from `odl-layout`. Test Studio
+  installation with and without the wheel, measure the baseline on available hardware
+  and capture legacy fixtures.
+- [ ] **L1 Text.** Verify `odl-renderer` metrics against drawn text. Use those metrics
+  in `odl-layout` for fitting and bounded caching. Verify legacy pixels in Studio.
+- [ ] **L2 Warnings.** Map `odl-layout` diagnostics to named dashboard items in Studio.
+  Preserve overhang in the editor margin.
+- [ ] **L3 Automatic layout.** Implement `box` and the native binding in `odl-layout`.
+  In Studio, integrate Flexbox, Grid and Masonry through its public API. Validate the
+  dashboard in Python and TypeScript. Resolve Inklet frames and return backend bounds.
+  Include layout in the shared two-job limit for existing callers.
+- [ ] **L5 Inspector.** Add the [common controls](LAYOUT.md#step-5-studio-editor).
+  Preserve custom rules through visual edits. Complete the file and tab work below
+  before L6.
+
+### Dashboard files and YAML
+
+- [ ] **16.1 Import makes a new dashboard.** `Import` is in the list of dashboards and creates one
+  from the file, as a Draft. Replacing content (11.3) stays a second choice in the editor.
+- [ ] **16.2 A file is complete and checked.** File version 2 adds mode, language, time format
+  (when set in 16.5) and the entire Basic layout, including empty regions. Keep `schemaVersion`
+  at 1. Name missing Inklets and fonts before import.
+  - Version 1 omitted mode and layout. Read files without region references as Advanced, including
+    empty files whose mode is unknowable. For Inklets with region references, explain that the
+    grid is lost. With confirmation, recover only as a new Advanced Draft using valid saved
+    frames and removing region references. Never guess a grid. Refuse invalid frames or mixed
+    content without changing anything.
+  - Replace only within the same mode. Keep the open dashboard's identity, status and display
+    settings (11.3). Import language and time format when present. In Basic, replace the layout
+    and items together and derive frames for the destination (12.1). Validate the whole result
+    before applying it in one undo step. Cancel or failure leaves the editor unchanged.
+  - Test version 1 Advanced, empty, recoverable and invalid files. Round-trip both modes in
+    version 2 and compare settings and pixels. Replace a different Basic grid, undo and check
+    both grids and their Inklets. Reject both directions of mixed-mode replacement.
+- [ ] **16.3 Web addresses are named.** Before importing, Studio lists every web address the
+  dashboard would load, templates included, and each can be removed. Nothing is loaded before the
+  user agrees.
+- [ ] **16.4 Choosing your own entities.** After importing, one dialog lists every entity, calendar
+  and other source the dashboard uses, with a picker for your own. An entity used in several places
+  is asked for once. Templates that name an entity are listed too. Skipping keeps imported ids.
+  Starters (16.12) use the same pickers for named slots without ids. Each slot identifies its
+  Inklets and source keys. Check each choice against all their manifest selectors, including
+  type, filters and number of choices. Ask once per slot, fill all its uses and leave skipped
+  slots empty. Save only normal source bindings.
+- [ ] **19.10 Dashboard YAML import and export.** Offer YAML alongside JSON for the same
+  versioned dashboard document. Use the same validation and import rules (16.1–16.4).
+  Keep Home Assistant Store for persistence. Reject duplicate keys and unsupported types.
+  Test both modes through YAML and JSON, including empty regions, Inklet options, raw
+  templates and all supported layout settings. Edit a common property in Design and check
+  that rules without a visual control survive. Compare the document and rendered pixels.
+- [ ] **19.11 Editable dashboard YAML tab.** After 19.10, add YAML alongside Design and
+  read-only ODL (3.6). Open the current dashboard including unsaved edits. Keep typing
+  local to the draft. Apply uses the backend validation and source checks from 19.10.
+  Preserve identity and mode. A valid change updates Design and the preview in one undo
+  step. Save remains manual. On error, show the location or field and keep the draft,
+  dashboard, preview and history intact. Cancel discards only the draft. Protect pending
+  edits on tab changes. Test both modes, failed validation, recovery, Cancel, undo, redo
+  and reload against the [tab behaviour](LAYOUT.md#dashboard-yaml-and-rendered-odl).
+
+### Layout release
+
+- [ ] **L6 Verify and document.** Publish the [acceptance dashboards](LAYOUT.md#acceptance-dashboards)
+  and run the [regression tests](LAYOUT.md#testing). Record all three tested revisions
+  and their results together in Studio.
+
+**Accepted when** all three layouts render through the backend, legacy pixels match with
+and without the wheel, and both editors preserve supported settings through YAML and JSON.
+Apply is one undo step. Cancel and failed validation leave the dashboard unchanged.
+
+---
+
 ## Milestone 1 — Dependable
 
 Start with 13.1. Protect saved work and keep a useful picture on the display when a source
-or an Inklet fails. Measure the cost of rendering before adding automatic updates.
+or an Inklet fails.
 
 ### Phase 13 — Reliability
 
@@ -1082,17 +1166,11 @@ without a picture. A failure stays in the Inklet it happens in, and the rest is 
 - [ ] **13.9 Problem report.** Home Assistant's diagnostics for Studio: versions, installed Inklets
   with their load errors, displays, and the structure of the dashboards. Names, texts, templates,
   entity ids and addresses are left out.
-- [ ] **13.10 Measure on Home Assistant Green.** Run the current renderer through the
-  [Green test plan](docs/layout-plan.md#how-to-test-on-a-green). Record cold and warm timings,
-  peak memory and Home Assistant responsiveness at 800 × 480 and 1200 × 1600. Include a burst
-  of edits during a Media Source request. Report queueing and data waits separately from layout,
-  drawing and PNG encoding. Keep the results for comparison with scheduling and dithering.
 
 **Accepted when:** no update of a package can erase a stored dashboard. With one failing
 Inklet, one failing source, one hanging source and one web picture that does not load on a
 dashboard, the Media Source still returns a picture in which everything else is right, and the
 editor names all four. Of two people who save the same dashboard, neither loses work unnoticed.
-The Green baseline records whether the latest preview and the display request both complete.
 
 ---
 
@@ -1107,19 +1185,6 @@ send for the guided start, then connect it to the shared delivery action in 14.2
 A beginner gets from an installed Studio to a filled dashboard on the wall in a few clicks, without
 writing anything (`VISION.md`, V2).
 
-- [ ] **16.1 Import makes a new dashboard.** `Import` is in the list of dashboards and creates one
-  from the file, as a Draft. Replacing the elements of the open dashboard (11.3) stays as a second
-  choice in the editor.
-- [ ] **16.2 A file is complete and checked.** The file also holds the mode, the grid and the
-  regions, as a new `version`; files of version 1 still open. Before importing, Studio names the
-  Inklets and fonts that are missing here. A Basic file never goes into an Advanced dashboard, or
-  the other way round.
-- [ ] **16.3 Web addresses are named.** Before importing, Studio lists every web address the
-  dashboard would load, templates included, and each can be removed. Nothing is loaded before the
-  user agrees.
-- [ ] **16.4 Choosing your own entities.** After importing, one dialog lists every entity, calendar
-  and other source the dashboard uses, with a picker for your own. An entity used in several places
-  is asked for once. Templates that name an entity are listed too. Skipping is possible.
 - [ ] **16.5 Language, time and numbers.** The language of a dashboard can be changed at any time,
   and 12 or 24 hours is chosen once for all its Inklets. The switches of single Inklets go away
   through 8.3.4, or keep working until then. Numbers are written the way of that language, such as
@@ -1138,11 +1203,18 @@ writing anything (`VISION.md`, V2).
 Finish **10.1** (gallery thumbnails) before the starter dashboards.
 
 - [ ] **16.12 Starter dashboards.** At least five, Basic and Advanced, made only with built-in
-  Inklets. They are files of 16.2 without entities, with pictures made in advance, and use 16.4 and
-  16.6. They must look right at every display size they are offered for.
+  Inklets. Use version 2 files with named source slots (16.4) and no installation ids. Label
+  gallery examples and editor samples (16.6). Test each offered size, one weather slot shared
+  by two Inklets, a rejected sensor of the wrong type and a skipped calendar.
 - [ ] **16.13 A guided start.** With no dashboards yet, Studio leads through three steps: pick a
   display, pick a starter, send it. Each step can be skipped, and the guide can be opened again.
-  Without a display it explains how to add one, and a size can be picked instead.
+  Pick sources within the starter step. Before sending, show the backend display picture with
+  real data and missing-source messages. Name the destination and explain automatic refreshing.
+  One confirmation saves the dashboard as Ready, links it to the display and sends it once.
+  In 15.1 this same confirmation selects it as the normal dashboard and enables refreshing.
+  Show any existing schedule changes before confirmation. Skipping send keeps a Draft without
+  scheduling it. Without a display, explain how to add one and offer a size and Draft instead.
+  Test both skips and compare the final preview with the sent PNG for a skipped source.
 
 **Accepted when:** on a new installation with one OpenDisplay display, a filled dashboard with the
 user's own entities is on that display without typing, and someone who has never seen Studio can do
@@ -1160,14 +1232,26 @@ or a Home Assistant automation of the user's own.
   refresh mode.
 - [ ] **14.2 An action that sends a dashboard.** `opendisplay_studio.send_dashboard` renders a
   Ready dashboard and sends it to its own device, or to one or more others that are chosen in the
-  action and have the same size. The button in the editor uses the same code.
+  action and have the same size. Only saved Ready dashboards qualify for automations and
+  schedules. The editor uses the shared delivery path but can send the current working copy
+  once, even a Draft, without saving, publishing or changing the schedule. Test unsaved pixels,
+  unchanged stored status and schedule, and refusal of a Draft by the action.
   The picture still travels as a Media Source to Home Assistant's own action
   `opendisplay.upload_image`, and the address of the dashboard stays as it is.
+  - Apply the [Studio send rules](FEATURES.md#studio-refresh-and-pause) independently per
+    destination as 15.1 and 15.9 land. An automation calling this action goes through Studio.
+    Never intercept, delay or block direct OpenDisplay uploads or other external senders.
+    Reading a Studio Media Source alone is never a Studio send.
 - [ ] **14.3 Unchanged pictures are not sent.** Studio remembers a digest of the last picture
   each device accepted, with its settings, and 14.2 skips a send that would repeat it. It is
-  stored only after a successful send. `force: true` sends anyway, for a display that was
+  stored only after a successful send. `force: true` bypasses this check alone, for a display
   written to by something else. The button in the editor always sends. An automation that
   calls `opendisplay.upload_image` itself is not affected.
+  - If Studio observes that another sender changed the display, stop using the previous
+    digest to skip sends until a new Studio delivery is confirmed. Keep delivery history.
+    The outside update never resets the interval, changes the pause or triggers a corrective
+    send by itself. When the change cannot be observed, a manual send or `force` can restore
+    the picture. Neither requires Studio to manage OpenDisplay's queue.
 - [ ] **14.4 When the content goes out of date.** Providers and renderers may give the time at
   which what they show changes, for example when the next event starts or ends. The earliest
   one is returned by 14.2 as `next_change_at`, or nothing when no Inklet knows.
@@ -1177,6 +1261,9 @@ or a Home Assistant automation of the user's own.
   or was dropped. The editor shows this instead of always saying "Sent to the device". A queued
   picture counts as accepted for 14.3 only when it has arrived. If the integration gives no
   delivery status, keep the existing upload behaviour and show delivery as unconfirmed.
+  - Track pending uploads separately for each destination. A match with the last confirmed
+    picture cannot suppress a correction while a different picture could still arrive.
+    Match each delivery or drop to its upload, even if events arrive out of order.
 
 **Accepted when:** an automation that uses 14.2 sends a dashboard, sends nothing while the
 picture stays the same, and the display receives exactly the pixels the editor shows.
@@ -1190,11 +1277,34 @@ Schedules are stored beside the dashboards in the HA `Store`. Each display has o
 that display can be chosen. Studio uses Home Assistant's own triggers.
 
 - [ ] **15.1 Automatic refreshing.** A switch per display, on when a dashboard is first chosen
-  for it. Studio sends the dashboard again when an entity it uses changes, at `next_change_at`
-  (14.4), and after a longest interval. Changes close together become one send. A shortest time
-  between sends (15 minutes at first, to be tested on battery displays) and optional quiet hours
-  limit it. Unchanged pictures are skipped (14.3). A failed send is tried again later with the
-  newest picture. Find out first what `opendisplay.upload_image` does when a display is asleep.
+  for it. Connect the confirmation in 16.13 here. Test that after one initial send and a
+  restart the linked Ready dashboard is still selected and a changed entity updates the display
+  without further setup. Studio refreshes when an entity it uses changes, at `next_change_at`
+  (14.4), and after a longest interval. Quiet hours hold only automatic content refresh.
+  - **Minimum refresh interval.** Set it per physical display, even within groups. Trial
+    defaults are 15 minutes on battery or unknown power and one minute on external power.
+    Validate them on hardware. Warn about frequent battery refreshes. Explain that both
+    this setting and Pause Studio updates apply only to Studio.
+  - Use one scheduling decision per display before rendering. Follow the
+    [send table](FEATURES.md#studio-refresh-and-pause). Check again before handing off to
+    OpenDisplay. Keep one pending update per display, replace superseded requests and
+    render with current data when eligible. Report a deferred action and its earliest
+    eligible time per destination. Show the pending reason and time in 15.5.
+  - Restart the interval on successful Studio delivery, including manual and urgent sends.
+    A skipped, failed, dropped or queued attempt does not restart it. While an upload is
+    pending, avoid duplicate submissions. On arrival use its delivery time (14.7). If HA
+    provides no delivery status, use successful handoff time for pacing alone and keep the
+    delivery unconfirmed. Retry failures with backoff and recheck eligibility each time.
+  - Test a 15-minute interval with Studio delivery at 10:00 and an observed direct
+    OpenDisplay upload at 10:05. Request the original picture through Studio at 10:06.
+    It must go out at 10:15. Repeat with a manual Studio delivery at 10:10. Several
+    changes and a forced automation must wait until 10:25 and send only the latest
+    request. Cover skipped, queued, confirmed, unconfirmed and failed attempts.
+  - Before enabling automatic refresh by default, include scheduled work in the shared
+    two-job limit for layout, drawing and encoding. Release slots during provider
+    I/O. Test ten rapid edits during a scheduled refresh and a Media Source request.
+    Verify that the latest preview, scheduled refresh and Media Source request all
+    finish and that no more than two CPU jobs run at once.
 - [ ] **15.4 Entities.** On the device of each display: a `select` for the dashboard, a button to
   send now, a switch for automatic refreshing and a sensor with the time of the last update, so
   that dashboards, automations and voice can use them. Choosing a dashboard with the `select`
@@ -1208,8 +1318,7 @@ that display can be chosen. Studio uses Home Assistant's own triggers.
 **Milestone complete when** a first-time user can send a starter with their own data and
 see whether delivery is confirmed, queued or unconfirmed. With simulated time, check that a
 burst of changes produces one automatic update, quiet hours hold, unchanged pictures are
-skipped and a failed send retries with the latest data. Repeat the Green test from 13.10
-with automatic refresh running alongside the editor.
+skipped and a failed send retries with the latest data.
 
 ---
 
@@ -1277,24 +1386,53 @@ the same display.
   this display, for a duration or until a time if wanted. The trigger is picked with Home
   Assistant's trigger selector and runs through its trigger helpers, so every trigger works,
   a time included. There are no conditions, delays or other actions: those belong in a Home
-  Assistant automation that uses 14.2. A rule can be marked urgent, which skips the shortest
-  time between sends. A rule started by a button or touch of a display is always urgent. Quiet
-  hours do not hold back any rule: they pause only the automatic refreshing of 15.1.
+  Assistant automation that uses 14.2. Timed rules start and end when due, even within the
+  shortest interval of 15.1. Untimed rules respect it unless marked urgent. Buttons and touch
+  are always urgent. Quiet hours hold only automatic refreshing. Pause (15.9) takes precedence.
 - [ ] **15.3 Overlaps and restarts.** The newest rule wins. When a timed one ends, the display
   goes back to its normal dashboard, or to an earlier rule that still runs. After a restart of
-  Home Assistant the display shows what it should show at that moment.
+  Home Assistant the display shows what it should show at that moment. Count duration from the
+  trigger. At expiry or retry, recompute what is due and discard any expired request in Studio.
 - [ ] **15.6 Tests.** With simulated time: a burst of changes gives one send, the shortest time
   and quiet hours hold, a rule runs during quiet hours, a timed rule ends, two rules overlap, a
   restart in the middle of a timed rule, a failed send, and a trigger that fires all the time.
+  With a 15-minute minimum, refresh just before quiet hours start. During quiet hours trigger
+  Laundry one minute later and verify immediate dispatch and return exactly ten minutes later.
+  Repeat with a failed dispatch and verify no retry sends Laundry after expiry.
+  - Start with the normal dashboard confirmed. Queue Laundry on a sleeping display and
+    let the rule expire. Test both late delivery and a drop, including after pause and
+    resume. When an obsolete upload settles, recheck the latest intended picture and
+    correct it if needed. While paused, record the result and defer automatic correction
+    until resume. Never retry the expired rule or overwrite a newer manual send on arrival.
 - [ ] **15.7 Lists of dashboards.** The normal dashboard of a display can be a list. Each dashboard
   in it can have its own time, after which the next one is shown. A rule can also go to the next or
   the previous one, for example with the buttons of the display. A dashboard without a time stays
-  until a rule moves on. The shortest time between sends holds for the times, not for a button.
+  until a rule moves on. Automatic turns respect the minimum interval, even during quiet hours.
+  Explain when a turn is too short and offer to lower the minimum before saving. Test a
+  10-minute turn with a 10-minute minimum and an immediate button press during that turn.
 - [ ] **15.8 What comes next.** For each display, the changes until midnight that are already known:
   time rules, the end of a running rule, and turns of a list.
 - [ ] **15.9 Pause.** A display can be paused for a set time or until it is resumed, in Studio and
-  with a switch in Home Assistant. Neither refreshing nor a rule changes it. A send by hand or by an
-  automation (14.2) still works. After the pause it shows what it should show at that moment.
+  with a switch in Home Assistant. Block automated and triggered Studio sends, including
+  refreshes, list turns, automations calling Studio (even with `force`), urgent button and
+  touch rules, triggered messages and automatic retries. Manual sends, including history
+  resends, work without lifting the pause.
+  Report the pause per destination and discard pending automatic sends in Studio. Warn that
+  uploads already handed to OpenDisplay may still arrive and direct uploads outside Studio
+  are beyond its control.
+  - Decide by the origin of the request. A person choosing Send now directly is a manual
+    send. An automation invoking the same control respects both the interval and the pause.
+    If HA cannot establish direct user intent, apply both controls and offer the explicit
+    send in Studio. Test both origins and an unknown origin during pause and during the
+    interval alone. No send changes the pause deadline.
+  - Keep schedule time running. On resume, evaluate once and apply 15.1 and 14.3 to what
+    is due now. Resume alone never bypasses the interval. Never replay missed sends.
+    Test timed and manual resume across a restart, a rule expiring during pause, blocked
+    forced automations and urgent rules, a manual send followed by a still-blocked refresh,
+    and a queued upload arriving during pause.
+  - Run the same automation once through Studio and once directly through OpenDisplay using
+    the Studio Media Source. During pause only the direct upload proceeds. Check that the
+    pause deadline and next eligible Studio send time stay unchanged by the outside upload.
 - [ ] **15.11 Low battery.** A small mark in a corner when the battery sensor of the display is at
   15 % or less. It can be turned off for each display. It is ODL like everything else, and the
   editor and the Media Source show it for the linked display, so all pictures stay the same.
@@ -1351,7 +1489,7 @@ Steps 15.7–15.9 and 15.11–15.16 each bring their own tests with simulated ti
 **Accepted when:** a new user chooses a display and a dashboard and the display stays up to date
 with nothing else to set up; "Morning" is shown from 6:00 to 9:00; and "Laundry" is shown for
 10 minutes when the washing machine finishes. Two dashboards take turns, a button of the display
-goes to the next one, and nothing changes while the display is paused.
+goes to the next one, and only manual sends get through a pause in Studio.
 
 ---
 
@@ -1360,7 +1498,7 @@ goes to the next one, and nothing changes while the display is paused.
 How color works is in the [color spec](docs/color-spec.md). Read it before any of 17.1–17.5.
 
 - [ ] **17.1 Prepare.** `py-opendisplay` offers `get_palette_for_display` publicly. Dithering is
-  timed on a Home Assistant Green, alone and together with drawing. The rest waits for the result.
+  timed on available hardware, alone and together with drawing.
 - [ ] **17.2 Studio dithers.** One module talks to `epaper-dithering`. Each dashboard has `Use only
   native colors`, on by default. Preview, Media Source and send have the same pixels. Without a
   fitting library Studio sends full color, as today, and says so.
@@ -1379,7 +1517,7 @@ How color works is in the [color spec](docs/color-spec.md). Read it before any o
   it is shown at and stores it with the dashboard. It travels in the file, and is a `data:` address
   in the Code view. There is a limit for one dashboard, set after measuring how it affects saving.
 - [ ] **17.10 SVG drawings.** Pasted as an element and drawn in the backend, within the
-  [SVG limits](FEATURES.md#svg-limits). First compare the libraries on a Green. If none
+  [SVG limits](FEATURES.md#svg-limits). Compare the libraries against those limits. If none
   keeps the limits, ask the maintainers before going on.
 - [ ] **17.11 Photo frame.** An Inklet that shows a picture from a media folder and changes it daily
   or at another interval, in order or mixed. It tells 14.4 when the next one is due.
@@ -1436,8 +1574,8 @@ dashboard without any setting.
 
 ### Phase 19 — Easier editing
 
-Finish the open steps in phases 2, 4, 7 and 8.5 here. The [layout plan](docs/layout-plan.md)
-remains a proposal. If agreed, it can start after phase 15. Only 19.8 and 19.9 wait for it.
+Finish the open steps in phases 2, 4, 7 and 8.5 here. Steps 19.10–19.11 are part of
+[Lean Taffy](#milestone-0--lean-taffy). Step 19.9 depends on the [layout backlog](LAYOUT_BACKLOG.md).
 
 - [ ] **19.1 Select all and same size.** `Ctrl+A` selects all, and several elements can get the same
   width or height as the first one.
@@ -1455,9 +1593,9 @@ remains a proposal. If agreed, it can start after phase 15. Only 19.8 and 19.9 w
   button turns by 90 degrees and dragging snaps to quarter turns; any other angle is possible.
   Quarter turns come first. The renderer turns each element around its own center today, so other
   angles probably need an addition to `odl-renderer`; find that out first.
-- [ ] **19.8 Text that shrinks to fit a box.** Waits for step 1 of the layout plan.
+- [ ] **19.8 Text that shrinks to fit a box.** Use the text fitting from L1.
 - [ ] **19.9 Your own look.** Colors, font and spacing saved under a name and used on other
-  dashboards. Waits for step 4 of the layout plan.
+  dashboards. Waits for [styles and presets](LAYOUT_BACKLOG.md#step-4-styles-and-responsive-variants).
 
 **Accepted when:** a text with a sensor value that turns red above 25 is made without writing a
 template, and an Inklet turned by 90 degrees has the same pixels in the preview and on the display.
@@ -1466,11 +1604,21 @@ template, and an Inklet turned by 90 degrees has the same pixels in the preview 
 
 ### Phase 20 — Everyone's Inklets
 
-Anyone can make Inklets, and every one is treated the same (`VISION.md`, V3). Finish 8.3.2, 8.3.4
-and the open parts of 10.3 and 10.4 first.
+In Studio, choose a ready-made Inklet, place it and configure its sources and options.
+Authors create packages outside the visual editor with the SDK and devkit. Anyone can
+make Inklets, and every package uses the same contract (`VISION.md`, V3). Finish 8.3.2,
+8.3.4 and the open parts of 10.3 and 10.4 first.
 
-- [ ] **20.1 Notice before installing.** Before an uploaded package is installed, Studio shows its
-  name, version and author, and says that its code can do anything in Home Assistant.
+- [ ] **20.1 Upload and confirm installation.** In Settings, read the uploaded manifest as
+  data only. Show the name, version and declared author, or “Author not provided” if absent.
+  Identify any package it would replace and explain that its Python code runs with
+  Home Assistant's permissions.
+  Require explicit administrator confirmation for that exact upload before installation,
+  replacement, import or execution. A changed upload requires fresh confirmation.
+  - Test a new package without an author and an update. Both require confirmation.
+    Cancel, dismiss or submit an invalid manifest and
+    verify that the installed catalog stays unchanged and no uploaded code runs. Confirm
+    a valid upload and check that it becomes available through the normal loader.
 - [ ] **20.2 The Studio version an Inklet needs.** `widget.yml` can name the oldest one. If Studio
   is older, the package is reported and skipped, with the version it needs.
 - [ ] **20.3 One command to check an Inklet.** `widget_devkit check` draws every state at every size
@@ -1514,16 +1662,26 @@ tap during a refresh does nothing.
 Optional and off by default. Studio has no AI, keys or cloud service of its own, and everything
 works without it.
 
-- [ ] **22.1 Building dashboards.** Studio offers tools through Home Assistant's own support for AI:
-  list, read, create and change dashboards, list Inklets and displays, and check a dashboard, which
-  returns its warnings and the place of each element. They cannot delete a dashboard or send one to
-  a display. The same validation applies as in the editor.
-- [ ] **22.2 Staying in control.** Changes by an assistant appear in the open editor, are marked in
-  the earlier versions (13.8), and are undone in one step. Unsaved changes of the user are never
-  overwritten (13.7).
+- [ ] **22.1 Proposing dashboards.** Through Home Assistant's AI tools, list and read
+  dashboards, list Inklets and displays, and propose a new dashboard or changes to an
+  existing one. Check proposals with the editor's validation and report warnings and
+  element positions. Apply the address review in 16.3 before fetching external content,
+  including during checks and previews. Only the user can approve those requests.
+  - A proposal stays separate from the working copy and saved dashboard. The tools cannot
+    approve proposals, save, delete, send, change Ready status or modify schedules.
+- [ ] **22.2 Reviewing changes.** Show the proposed changes in Studio with Apply and Discard.
+  Applying creates an unsaved Draft or edits the working copy in one undo step. If the
+  working copy or saved version changed since the proposal, preserve both and require a
+  fresh review against the latest edits. Offer a separate Draft to avoid overwriting work.
+  - Only an explicit user save publishes edits to a Ready dashboard. Before saving, name
+    affected schedules and explain that the Media Source will change. Check for conflicts
+    (13.7) and mark saved assistant changes in version history (13.8).
 
-**Accepted when:** an assistant in Home Assistant makes a dashboard from one sentence, and the user
-takes the last change back with one click.
+**Accepted when:** an assistant proposes a dashboard from one sentence and the user can
+review it as a Draft. With a scheduled Ready dashboard and fixed data, trigger a refresh
+and fetch the Media Source while changes are pending, discarded or applied but unsaved.
+Both still show the saved picture. Test undo, concurrent edits and a user save that makes
+the approved version visible on the next refresh.
 
 **Milestone complete when** the remaining phases meet their acceptance criteria and the
 milestone 2 workflow still works with advanced options left at their defaults. Record any
@@ -1539,7 +1697,7 @@ steps waiting on upstream support or a layout decision separately and leave them
 | Children clipped to parent | Not clipped; warning badge | ODL has no clipping |
 | Tree re-parent resets position to 0,0 | Visual position preserved | Less surprising; matches canvas re-parenting |
 | Reparent to Root inserts at index 0 | Inserted after former parent | Keeps z-order predictable |
-| Import and export YAML (`Ctrl+I`, `Ctrl+E`) | Header buttons that export and import the dashboard document as JSON (phase 11); `Ctrl+E` opens the Code view | The Code view's ODL YAML is flat and cannot be turned back into a dashboard |
+| Import and export YAML (`Ctrl+I`, `Ctrl+E`) | Header buttons for dashboard JSON (phase 11) and YAML (19.10). `Ctrl+E` opens read-only ODL | The YAML tab applies dashboard edits explicitly (19.11). Flat ODL loses layout instructions. |
 | Preview mode (`Ctrl+P`) | — | The canvas already is the rendered preview |
 | Styles/states, Tabview, Tileview, several screens | — | No ODL equivalent |
 | Size badge says `auto` for an intrinsic size | Always the measured pixel size (`W × H`) | The backend measures every element; the real size is more useful than `auto` |

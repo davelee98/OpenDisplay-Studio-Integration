@@ -27,21 +27,21 @@ is going. It describes the goal, **not what Studio does today**.
 - **Dashboard:** one screen, designed in Studio for a display.
 - **Inklet:** the working name for a Studio widget, a building block that shows chosen data. Code
   says `widget`.
-- **Green:** Home Assistant Green, the small computer Studio must run well on.
+- **Green:** Home Assistant Green, a small computer we aim to support.
 - **Media Source:** Home Assistant's own way to offer images to the rest of the system.
 
 ## Principles
 
 These are always true. A feature that breaks one is changed or dropped.
 
-### V1. Light enough for a Home Assistant Green
+### V1. Keep Home Assistant responsive
 
-Studio runs inside Home Assistant and must run well on a Green. No browser takes part in making a
-picture, and nothing is a screenshot.
+Studio runs inside Home Assistant. We aim to support Home Assistant Green. Test compatibility
+at the end of the roadmap when hardware is available. The result is advisory.
 
-- **So we:** draw pictures in the backend, and measure speed and memory on a Green.
+- **So we:** draw pictures in the backend and measure speed and memory on available hardware.
 - **So we never:** add a browser, a second service or a cloud step to make a picture.
-- **Check:** is it fast enough on a Green, and does Home Assistant stay responsive?
+- **Check:** does Home Assistant stay responsive while Studio draws and sends pictures?
 
 ### V2. Easy first, powerful later
 
@@ -118,11 +118,11 @@ colors and slow refresh, and not borrowed from screens. Serves V2.
 These are never crossed, whatever the benefit. Only the maintainers can change them.
 
 - **N1. No browser and no screenshots** to make a picture (V1).
-- **N2. No need for a powerful computer or a cloud service.** Everything runs on a Green (V1).
+- **N2. No need for a powerful computer or a cloud service.** Keep resource use bounded (V1).
 
 ## How to decide
 
-When two good ideas compete, choose the one that helps **a beginner on a Green**.
+When two good ideas compete, choose the one that helps **a beginner using modest hardware**.
 
 For a new feature or a change, ask in this order:
 

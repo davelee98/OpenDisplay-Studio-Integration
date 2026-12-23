@@ -897,7 +897,8 @@ Line numbers of `ROADMAP.md` are those of the working copy on 23 December 2026.
 ## Part 2: Future Inklet specification
 
 This part is space for the future specification. "Related" names open steps of the
-[roadmap](../ROADMAP.md) (R) and the [layout plan](layout-plan.md) (L) that would change the area.
+[roadmap](../ROADMAP.md) (R) and [Lean Taffy](../LAYOUT.md) (L) that would change the area.
+[B numbers](../LAYOUT_BACKLOG.md) identify deferred enhancements.
 
 ### What an Inklet is
 
@@ -927,7 +928,7 @@ Related: R 8.2.1, R 9.8, R 9.11
 
 _To be written._
 
-Related: R 8.3.4, R 9.5, L 4, L 5
+Related: R 8.3.4, R 9.5, B11, B32, L 5
 
 ### Translations
 
@@ -955,7 +956,7 @@ Related: R 13.2, R 13.3, R 14.4, L 1, L 2, L 3
 
 _To be written._
 
-Related: R 8.3.2, R 13.3, L 1, L 2, L 3, L 4
+Related: R 8.3.2, R 13.3, L 1, L 2, L 3, B11, B32
 
 ### Failure behaviour
 

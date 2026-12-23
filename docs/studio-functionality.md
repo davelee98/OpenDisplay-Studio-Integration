@@ -8,7 +8,7 @@ sent once to a device or published as a dynamic HA Media Source.
 This inventory covers the implementation at `6b03815` (Studio 0.3.0). It follows the source and
 existing behavior tests. It does not measure hardware performance or verify a live installation.
 The [roadmap](../ROADMAP.md) describes intended behavior and future work. The
-[layout plan](layout-plan.md) proposes improvements for Home Assistant Green.
+[layout plan](../LAYOUT.md) coordinates Studio with the layout and rendering libraries.
 
 ## Setup and dashboard management
 

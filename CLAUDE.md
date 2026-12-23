@@ -13,6 +13,26 @@ Tell the user about a disagreement and update the lower document in the same cha
 that disagrees with these or with this file is wrong; update it too. Only a roadmap step is
 permission to build.
 
+## Lean Taffy across repositories
+
+Keep coordination documents in Studio. Read [LAYOUT.md](LAYOUT.md#repository-ownership)
+and [milestone 0](ROADMAP.md#milestone-0--lean-taffy) before changing the integration.
+Use `studio_v2` for this work in each checkout. Check the remote and branch before edits.
+
+| Checkout | Branch tracks | Owns |
+|---|---|---|
+| Studio | `davelee98/OpenDisplay-Studio-Integration:studio_v2` | Dashboard model, editor, SDK and delivery |
+| `../odl-layout` | `OpenDisplay/odl-layout:studio_v2` | Reusable layout API, geometry and optional `odl-taffy` |
+| `../odl-renderer` | `OpenDisplay/odl-renderer:studio_v2` | Font metrics, drawing and ODL primitives |
+
+Change reusable layout rules and their fixtures in `odl-layout`. Its `LAYOUT.md` defines
+the engine. Studio consumes the public Python API and keeps its own YAML validation and
+TypeScript types aligned. Verify text metrics against actual renderer output. Test the
+matching library revisions together in Studio, including legacy dashboards without the
+native wheel. Record revisions and integration results here in the Studio repository.
+Each repository releases independently. Check installed versions and Studio's manifest
+before relying on a library change. The branch name alone does not select a dependency.
+
 ## Always
 
 - **Ask before** committing, pushing, bumping versions, tagging or releasing.

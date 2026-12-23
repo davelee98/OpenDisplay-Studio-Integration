@@ -8,8 +8,10 @@ Studio to do, not a promise or a date.
 Each target says where it comes from:
 
 - **R** and a number: an open step in the [roadmap](ROADMAP.md).
-- **L** and a number: a step in the [layout plan](docs/layout-plan.md), which is itself a proposal,
-  so these targets are not agreed yet.
+- **L** numbers refer to the [frozen Lean Taffy release](LAYOUT.md#steps), the
+  [first milestone](ROADMAP.md#milestone-0--lean-taffy) in the remaining work.
+- **B** numbers refer to the [layout backlog](LAYOUT_BACKLOG.md). Its priorities and
+  estimates are provisional. Only a roadmap step authorises implementation.
 
 "Keep" means the feature already does what we want.
 
@@ -20,11 +22,11 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 |---|---|---|
 | **Dashboards** | | |
 | Gallery | Create, rename, duplicate, configure and delete. Cards draw the display, not its content | Cards show the last rendered picture (R 10.1) |
-| Starting points | A device, a display profile or a custom size, always empty | Example dashboards to start from, with entities left to pick (R 16.12) |
-| First dashboard | An empty list, then a dialog that makes an empty dashboard | With no dashboards yet, Studio leads through three steps: pick a display, pick a starter dashboard, send it (R 16.13) |
+| Starting points | A device, a display profile or a custom size, always empty | Starters ask once for each named source, such as an outdoor temperature sensor. Skip any and see the actual missing-source message before sending (R 16.4, 16.12) |
+| First dashboard | An empty list, then a dialog that makes an empty dashboard | Pick a display and a starter, then confirm once to save it as Ready, link it as the normal dashboard, send it and turn on automatic refreshing (R 16.13, 15.1) |
 | Editors | Basic (grid of regions) and Advanced (free placement), chosen at creation, with no conversion | Keep both. A Basic dashboard can be copied as an Advanced one; there is no way back from Advanced to Basic (R 12.7) |
-| Import and export | JSON file with color mapping. Leaves out the mode and the grid, so Basic dashboards do not carry over | Every dashboard survives a round trip, including mode and regions (R 16.2), and later styles (L, starter dashboards) |
-| Importing a file | Replaces the elements of the open dashboard | Creates a new dashboard. Replacing the open one stays as a second choice (R 16.1) |
+| Import and export | JSON file with color mapping. Leaves out the mode and the grid, so Basic dashboards do not carry over | New files preserve mode, layout, language and time format. Old Basic files can recover Inklets in a new Advanced Draft if their frames survive (R 16.2, 16.5), and later files include styles ([starter dashboards](LAYOUT_BACKLOG.md#make-inklets-work-together)). Offer the same dashboard file in JSON and YAML (R 19.10) |
+| Importing a file | Replaces the elements of the open dashboard | Create a Draft or replace the content of a dashboard in the same mode. In Basic the layout and Inklets change together in one undo step (R 16.1, 16.2) |
 | Checking a file | Asks about missing colors only. A file from the other editor is accepted, and the dashboard is then invalid | Before importing, Studio names missing Inklets and fonts, and refuses to mix Basic and Advanced (R 16.2) |
 | Entities in a file | The file keeps the entities of whoever made it; each Inklet is fixed by hand | After importing, Studio asks which of your entities to use. Starter dashboards use the same step (R 16.4) |
 | Web addresses in a file | Loaded without a question. A template in an address could send the state of an entity to someone else's server | Before importing, Studio lists every web address the dashboard would load, and the user can remove them (R 16.3) |
@@ -36,22 +38,22 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Undo and saving | Up to 100 undo steps in memory; saving is manual | Keep |
 | Earlier versions | Undo works only until the editor is closed | Studio keeps the last few saved versions of each dashboard, and the user can go back to one (R 13.8) |
 | **Layout** | | |
-| Advanced containers | Absolute positions only; groups scale their content | Optional flex and grid layout for a container. Absolute stays the default (L 3, 5) |
-| Basic grid | Equal cells, up to 12 × 12, merged into rectangles | Start with equal cells. Drag a divider or use the keyboard to resize neighbouring regions (R 16.15). Moving to the shared layout engine remains a separate decision (L 5) |
+| Advanced containers | Absolute positions only; groups scale their content | Keep Absolute as the default. Offer Row, Column, Grid and Masonry with [common controls](LAYOUT.md#step-5-studio-editor). Preserve additional settings in dashboard YAML (L 3, 5) |
+| Basic grid | Equal cells, up to 12 × 12, merged into rectangles | Start with equal cells. Drag a divider or use the keyboard to resize neighbouring regions (R 16.15). Moving to the shared layout engine remains a [separate decision](LAYOUT_BACKLOG.md#basic-regions) |
 | Splitting a Basic region | A merged region can be broken back into its original cells | Split any region into two, side by side or one above the other, keeping its Inklet (R 16.16) |
 | Basic layouts | Every dashboard starts at 2 × 2; the user joins cells | Ready-made layouts to pick from, such as one large area on top, two columns or three rows (R 16.9) |
 | Moving Inklets in Basic | Not possible | Drag an Inklet to another region; if that region is taken, the two swap (R 16.10) |
 | Changing a Basic layout | Inklets in removed regions are taken away | Inklets are kept. Studio says first which ones will not fit (R 16.11) |
-| Different display sizes | One dashboard fits one size | Variants by screen size and orientation (L 4) |
-| Clipping | None; content can stick out of a container or Inklet | Optional clipping with rounded corners (L 2) |
-| Overflow warnings | Only when an element's anchor point is outside its Inklet | A warning whenever content does not fit (L 2) |
+| Different display sizes | One dashboard fits one size | Variants by screen size and orientation (B12) |
+| Clipping | None; content can stick out of a container or Inklet | Keep overhang visible in Lean Taffy. Later add per-axis Hidden and Clip with nested and rounded clips (B10, B23, B24) |
+| Overflow warnings | Only when an element's anchor point is outside its Inklet | Name the overflowing item (L 2). Later add ink measurements and interactive guides (B47, B48) |
 | **Text and style** | | |
-| Text | One font and size per element; colors can change within the text | Mixed sizes, fonts and colors on one baseline, with line height and line limits (L 1) |
+| Text | One font and size per element; colors can change within the text | Mixed sizes, fonts and colors on one baseline, with line height and line limits (B25) |
 | Text that fits | A Text element has a fixed size; only text inside Inklets can shrink | A Text element can shrink its text to fit a box (R 19.8) |
 | Numbers | A sensor value with a set number of decimals always gets a point: 21.5 | Written the local way, such as 21,5 in German and Polish (R 16.5) |
-| Fonts | Bundled and uploaded TTF or OTF files, picked by file | Family, weight and style, with fallback for missing characters (L 1) |
-| Borders and dividers | Same border on all sides of a container or card | Single-side borders and dividers between children (L 2) |
-| Shared look | Colors, frame, corners and font are set on each Inklet | Dashboard presets: colors separate from density and type, with overrides per Inklet (L 4, 5) |
+| Fonts | Bundled and uploaded TTF or OTF files, picked by file | Family, weight and style, with fallback for missing characters (B26, B27) |
+| Borders and dividers | Same border on all sides of a container or card | Single-side borders and dividers between children (B30, B31) |
+| Shared look | Colors, frame, corners and font are set on each Inklet | Dashboard presets: colors separate from density and type, with overrides per Inklet (B11, B32, B34) |
 | Your own look | Not possible | Save colors, font and spacing as your own look and use it on other dashboards. Builds on the presets above (R 19.9) |
 | Shades made of dots | Only the display's own colors can be picked | Extra fill colors made of dots of the display's own colors, such as light gray or pink ([color spec](docs/color-spec.md), R 17.5) |
 | **Primitives and data** | | |
@@ -76,7 +78,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Calendar and tasks | Agenda, calendar, school timetable and waste collection | Add to-do; show "+N more" in Agenda as Calendar already does (R 9.8, 9.13) |
 | Day and week against the hours | Calendar shows days as lists of events only | A view in the Calendar Inklet for one day or a week, with events as blocks at their time, overlapping ones side by side and all-day events on top. The user sets the first and last hour. A line for the current time is optional and off by default (R 18.5) |
 | Room or person status | Only Agenda and Calendar, which show the titles of events | An Inklet that shows free or busy, until when, and what is next, from a calendar. Titles are hidden by default. Also for a home office door (R 18.4) |
-| Weather | One Inklet with current conditions and a forecast | Add a large hero view, and place conditions and forecast separately (R 9.4; L, reusable parts) |
+| Weather | One Inklet with current conditions and a forecast | Add a large hero view, and place conditions and forecast separately (R 9.4, [reusable parts](LAYOUT_BACKLOG.md#make-inklets-work-together)) |
 | Hourly weather chart | An hourly forecast as text and icons, without rain | A temperature curve with rain (R 18.6) |
 | Energy overview | Single values only | Solar, grid, battery and home, now and today (R 18.9) |
 | Photo frame | An Image element shows one fixed picture | A picture from a media folder, changed daily or at another interval (R 17.11) |
@@ -84,13 +86,13 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Countdown | Only with a template | Days until a date the user enters, or until the next event of a calendar (R 18.10) |
 | Sun and moon | Only with templates | Sunrise, sunset, day length and moon phase (R 18.11) |
 | Status strip | Only by picking each sensor by hand | An Inklet with the time of the last update and the battery and signal of the dashboard's own display, without any setup (R 18.3) |
-| Fitting the frame | Each Inklet decides for itself | Main value first, then whole rows; never a cut-off number (L, content that fits) |
-| Text size | A text size option in some Inklets | A text scale for every Inklet, separate from canvas zoom (L, content size) |
+| Fitting the frame | Each Inklet decides for itself | Main value first, then whole rows; never a cut-off number ([content that fits](LAYOUT_BACKLOG.md#make-inklets-work-together)) |
+| Text size | A text size option in some Inklets | A text scale for every Inklet, separate from canvas zoom (B34) |
 | Reusable compositions | Copy and paste, or duplicate a group | Save a group as a template, drop it from the library and share it as a file (R 9.13) |
-| Editing beyond the options | Not possible | Convert an Inklet to editable elements (R 8.5.4) |
+| Editing beyond the options | Not possible | Convert an instance to a static snapshot of editable dashboard elements (R 8.5.4). Its package stays unchanged |
 | **Inklet packages** | | |
-| Installing | Copy a folder to `/config`, then reload without a restart | Upload, remove, and turn on or off in Settings (R 10.4) |
-| Notice before installing | Uploading is not possible yet | Before an uploaded Inklet is installed, Studio says who made it and that its code can do anything in Home Assistant (R 20.1) |
+| Installing | Copy a folder to `/config`, then reload without a restart | Manage packages in Settings (R 10.4). Upload and installation ship together with the confirmation in R 20.1. |
+| Notice before installing | Uploading is not possible yet | Show the declared author, name and version. Explain that the code runs with Home Assistant's permissions. Require an administrator to confirm before installing or running any uploaded code, including updates (R 20.1). |
 | Inklets from other integrations | Not possible | Another Home Assistant integration can supply Inklets. They appear in the library by themselves, equal to the built-in ones, and are updated with that integration (V3 in the [vision](VISION.md), R 20.4) |
 | Updates | The version is stored, but old options are not converted | Packages convert old options themselves (R 8.3.4) |
 | Studio version an Inklet needs | Only a fixed format number is checked | An Inklet can name the Studio version it needs, and Studio says so when it is too old (R 20.2) |
@@ -112,16 +114,16 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Dithering only parts | The OpenDisplay integration dithers the whole picture with one method | Dithering can be turned on or off for each element, Inklet or container, such as on for a photo and off for a chart. Parts without it use the nearest colors of the display. Photos start with it on ([color spec](docs/color-spec.md), R 17.3) |
 | Native colors of the display | Studio knows them and its color picker offers only those. Photos keep their full color, and saving accepts a color that only another display has | An option for each dashboard to use only native colors, on by default. Any other color, such as one from an SVG drawing, a template or another display, then snaps to the nearest native one. A part with dithering turned on is made of dots in native colors instead. With the option off, any color can be picked, and it is dithered ([color spec](docs/color-spec.md), R 17.2) |
 | Who dithers | The OpenDisplay integration | Studio, with the same library, so the preview and the display have the same pixels. Needs OpenDisplay from HACS; without it Studio sends full color as today ([color spec](docs/color-spec.md), R 17.2) |
-| Home Assistant Green | Never measured. Layout runs outside the limit of two jobs at a time | 800×480 in under 0.5 s and 1200×1600 in under 1.5 s, with layout under the same limit (L, requirements) |
+| Home Assistant Green | Compatibility untested | Aim to support Green and [check compatibility](#home-assistant-green) at the end of the roadmap when hardware is available. |
 | Display output | Draws the preview margin, then cuts it off | No margin when nothing hangs out or is turned, if that saves enough time (R 14.6) |
 | **Delivery** | | |
 | Media Source | Fixed address, rendered on every request | Keep |
-| Send to device | Manual, from the editor; no action for automations. Dithering and refresh mode use HA defaults | Also an action for automations, with dithering and refresh mode set per dashboard (R 14.1, 14.2) |
+| Send to device | Manual, from the editor; no action for automations. Dithering and refresh mode use HA defaults | Automations send saved Ready dashboards. The editor can still send a Draft or unsaved edits once without changing the schedule. Set dithering and refresh mode per dashboard (R 14.1, 14.2) |
 | Choosing where to send | Only to the one display the dashboard is linked to | To any display of the right size, or to several at once, from the editor or an automation (R 14.2 for the action, 14.8 for the editor) |
 | Waiting for a display | Studio says "Sent to the device" even when the display is asleep and the picture is only queued | Studio says that the picture is waiting, and later whether it arrived or was dropped (R 14.7) |
-| Refreshing | The user writes an HA automation | Studio sends the dashboard again when its content changes, with a shortest time between sends. Quiet hours pause only this automatic refreshing (R 15.1) |
-| Switching dashboards | The user writes an HA automation | Simple rules in Studio, by time or by any HA trigger, for a set time if wanted. They also work during quiet hours (R 15.2, 15.3) |
-| Response to a button or touch | Not possible | Instant: a rule started by a button or touch is sent at once and never waits for the shortest time between sends (R 15.2) |
+| Refreshing | The user writes an HA automation | Studio combines changes and renders the latest data when due. Set a [minimum refresh interval](#studio-refresh-and-pause) per display. Quiet hours hold only automatic content refresh (R 15.1). |
+| Switching dashboards | The user writes an HA automation | Rules by time or HA trigger work during quiet hours. Timed switches and returns happen when due, even inside the refresh interval (R 15.2, 15.3) |
+| Response to a button or touch | Not possible | A button or touch rule runs immediately unless the display is paused (R 15.2, 15.9) |
 | Next and previous dashboard | Not possible | A rule can move through a list of dashboards the user chooses, for example with the left and right buttons of the display (R 15.7) |
 | Dashboards that take turns | Not possible | A display moves through a list of dashboards by itself, each shown for its own time, such as weather for 30 minutes and then the calendar for 10 (R 15.7) |
 | Touch areas | Not possible | An Inklet or element can be marked as a touch area. A tap on it can start a rule in Studio or a Home Assistant automation. Needs OpenDisplay from HACS, 4.3.0 or newer (R 21.1) |
@@ -137,23 +139,62 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Why a display changed | Not shown | The last sends, with their cause and result (R 15.5) |
 | Resend a picture | Sending again draws the dashboard with current data | Preview a picture in delivery history and resend that exact picture to the same display while it is still available (R 15.16) |
 | What comes next | Not possible | For each display, the timed changes for the rest of the day (R 15.8) |
-| Pausing a display | Not possible | Paused for a set time or until resumed. Nothing changes on it, not even by a rule. This goes further than quiet hours, which pause only automatic refreshing (R 15.9) |
+| Pause Studio updates | Not possible | Pause automated and triggered Studio sends for a set time or until resumed. Manual sends override the pause without ending it. Other senders remain independent (R 15.9). |
 | A display that cannot be updated | Only an error in the editor, when the user sends by hand | When a display has failed for some time, a message appears in Home Assistant with the reason (R 15.10) |
-| Unchanged pictures | Sent again | Skipped, to save battery and refreshes (R 14.3) |
+| Unchanged pictures | Sent again | Studio skips confirmed repeats. An observed outside update invalidates the comparison. Manual sends and `force` bypass this check (R 14.3). |
 | When to update next | Unknown | The dashboard reports when its content goes out of date, such as when the next event starts (R 14.4) |
 | **AI assistants** | | |
-| Building dashboards with AI | Not possible | An assistant can create and change dashboards, through Home Assistant's own support for AI tools. Optional and off by default. Studio has no AI, keys or cloud service of its own, and everything works without it (R 22.1) |
-| Staying in control | Not possible | Changes by an assistant show in the open editor, and can be undone in one step (R 22.2) |
+| Building dashboards with AI | Not possible | An assistant can propose a new dashboard or edits through Home Assistant's AI tools. Optional and off by default. Studio has no AI, keys or cloud service of its own (R 22.1). |
+| Staying in control | Not possible | Review changes in Studio. Only a user can apply them. New dashboards start as Drafts. Existing dashboards keep their saved content until the user saves. Applying edits is one undo step (R 22.2). |
 | **Editor** | | |
 | Canvas | Snap, guides, align, distribute, rotate, zoom and keyboard shortcuts | Add touch panning and zooming, and a column grid to snap to (R 2.10, 9.13) |
 | Rotating | Primitives only | Also Inklets and containers with everything in them, in Advanced. Quarter turns come first: one click turns by 90 degrees, and dragging snaps to them. Any other angle is possible too (R 19.7) |
 | Selecting and sizing | Shift or Ctrl and click, or a selection box | Also select all, and make widths or heights equal (R 19.1) |
 | Editing several elements at once | Only their position and size | Also the settings they share, such as color or font (R 19.2) |
 | Narrow screens | Below 900 px the library and properties panels are hidden | Side panels fold away and properties open from the bottom (R 7.2) |
-| Code view | Read-only ODL YAML with absolute coordinates | Keep read-only. Clipping needs a decision on nested output (L 5) |
+| Code view | Read-only ODL YAML with absolute coordinates | Keep read-only. Clipping needs a decision on nested output (B10, B24) |
+| Dashboard YAML | No editable dashboard YAML | Import and export files (R 19.10). Edit the complete dashboard in the YAML tab. Apply validates and updates Design in one undo step. Cancel discards the draft (R 19.11). |
 | Languages | Panel in English, German and Polish. The language of a dashboard is set when it is created and cannot be changed | Panel: keep. The language of a dashboard can be changed at any time (R 16.5) |
 | Time format | Three Inklets have their own 24-hour switch; Weather always uses 24 hours | 12 or 24 hours is chosen once per dashboard, for all Inklets (R 16.5) |
 | Languages of Inklets | English, German and Polish | More languages (R 20.5) |
+
+## Studio refresh and pause
+
+Both controls apply only to sends through Studio. An HA automation that calls
+`opendisplay_studio.send_dashboard` uses Studio. One that calls `opendisplay.upload_image`
+directly stays independent, even if it reads a Studio Media Source. External updates never
+reset Studio's timer or change its pause. OpenDisplay still manages its own queue and hardware.
+
+| Send origin | Minimum interval | During a Studio pause |
+|---|---|---|
+| Automatic content refresh or list rotation | Wait | Blocked |
+| Ordinary untimed Studio rule | Wait | Blocked |
+| HA automation using Studio's dashboard action (even with `force`) or Send now | Wait | Blocked |
+| Timed rule start or return, urgent rule, button or touch rule, timed message | Bypass | Blocked |
+| Direct manual send or history resend | Bypass | Allowed |
+| Direct OpenDisplay upload or other outside sender | Unaffected | Unaffected |
+
+**Minimum refresh interval** sets how long Studio waits after a successful Studio delivery,
+including a manual or urgent one. Skipped, failed and dropped sends do not restart it.
+A queued upload counts only on delivery, which can occur during a pause. If OpenDisplay
+cannot report delivery status, start the timer at successful handoff and show delivery as
+unconfirmed. On resume, Studio checks what is due now and respects the remaining interval.
+It never replays missed sends.
+
+**Pause Studio updates** leaves manual control available. A person choosing Send now is
+different from a button that triggers a rule. An automation cannot override pause by invoking
+Send now or setting `force`. Force only bypasses the unchanged-picture check.
+
+## Home Assistant Green
+
+Green compatibility is a goal. At the end of the roadmap, use the
+[Green test procedure](LAYOUT.md#how-to-test-on-a-green) when a device is available.
+Report the results and any limitations. Missing hardware or missed targets do not block
+development, automatic refresh or release.
+
+On all hardware, limit layout, drawing and encoding to two concurrent CPU jobs in total.
+Check that the latest preview, Media Source request and scheduled refresh all finish
+under concurrent load (R 15.1).
 
 ## SVG limits
 
@@ -162,17 +203,18 @@ A pasted SVG drawing comes from outside, so these limits always apply:
 - **Drawing only.** Scripts, animation and embedded HTML are ignored.
 - **Nothing is loaded.** Links to web addresses, files, fonts or other pictures are ignored.
 - **Limited in size.** There is a cap on the size of the pasted text, on the number of shapes and on
-  the time to draw. The numbers are set after measuring on a Home Assistant Green.
+  the time to draw. The numbers are set using measurements on available hardware.
 - **Checked when pasted.** A drawing that is broken or too large is refused with a message that says
   why. If something was ignored, Studio says so.
 - **Never breaks a dashboard.** A drawing that fails later shows a placeholder, and the rest is
   drawn.
-- **Light to install.** The library that draws it must be small, need no browser and run on a Green.
+- **Light to install.** The library that draws it must be small and work without a browser.
 
 ## Not targets
 
 - HTML, CSS, Liquid or browser rendering
-- Editable Code view or YAML import
+- Creating Inklet packages in the visual editor. Users arrange ready-made Inklets and configure
+  their sources and options. Authors use the [SDK](docs/widget-sdk.md) and devkit.
 - Several screens in one dashboard
 - An Inklet marketplace
 - Switches and sliders drawn on the display. E-paper refreshes too slowly for them to feel right
@@ -181,6 +223,5 @@ A pasted SVG drawing comes from outside, so these limits always apply:
 
 ## To decide
 
-1. When does the layout plan come, if it is agreed? Recommended: after scheduling (phase 15).
-2. Which Inklets come first? Recommended: section title, to-do and status list, because none of
+1. Which Inklets come first? Recommended: section title, to-do and status list, because none of
    them needs the new layout engine.

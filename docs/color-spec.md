@@ -112,9 +112,8 @@ Not tested: version 5.0.6 itself, a real display, and anything on a Home Assista
 ## Speed
 
 - Dithering runs in the same job as drawing, under the same limit of two at a time.
-- Time it on a Green before building the rest. Together with drawing it must stay within the limits
-  of the [layout plan](layout-plan.md). If it does not, the preview is dithered only when editing
-  pauses.
+- Measure dithering alone and with drawing on available hardware (R 17.1). If it delays
+  editing, dither the preview when editing pauses.
 
 ## Tests
 
