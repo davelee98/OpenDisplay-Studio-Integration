@@ -1058,7 +1058,8 @@ or a Home Assistant automation of the user's own.
   the choices of `opendisplay.upload_image`. Left unset, the defaults of that action apply,
   as today. Sending passes them on.
 - [ ] **14.2 An action that sends a dashboard.** `opendisplay_studio.send_dashboard` renders a
-  Ready dashboard and sends it to its device. The button in the editor uses the same code.
+  Ready dashboard and sends it to its own device, or to one or more others that are chosen in the
+  action and have the same size. The button in the editor uses the same code.
   The picture still travels as a Media Source to Home Assistant's own action
   `opendisplay.upload_image`, and the address of the dashboard stays as it is.
 - [ ] **14.3 Unchanged pictures are not sent.** Studio remembers a digest of the last picture
@@ -1100,7 +1101,8 @@ be chosen. Studio uses Home Assistant's own triggers and builds no trigger of it
   Assistant's trigger selector and runs through its trigger helpers, so every trigger works,
   a time included. There are no conditions, delays or other actions: those belong in a Home
   Assistant automation that uses 14.2. A rule can be marked urgent, which skips the shortest
-  time between sends, but not quiet hours.
+  time between sends. A rule started by a button or touch of a display is always urgent. Quiet
+  hours do not hold back any rule: they pause only the automatic refreshing of 15.1.
 - [ ] **15.3 Overlaps and restarts.** The newest rule wins. When a timed one ends, the display
   goes back to its normal dashboard, or to an earlier rule that still runs. After a restart of
   Home Assistant the display shows what it should show at that moment.
@@ -1111,8 +1113,8 @@ be chosen. Studio uses Home Assistant's own triggers and builds no trigger of it
 - [ ] **15.5 Why it changed.** For each display Studio shows the last sends: when, which
   dashboard, what caused it, and whether it was sent, skipped or failed, with the reason.
 - [ ] **15.6 Tests.** With simulated time: a burst of changes gives one send, the shortest time
-  and quiet hours hold, a timed rule ends, two rules overlap, a restart in the middle of a timed
-  rule, a failed send, and a trigger that fires all the time.
+  and quiet hours hold, a rule runs during quiet hours, a timed rule ends, two rules overlap, a
+  restart in the middle of a timed rule, a failed send, and a trigger that fires all the time.
 
 **Accepted when:** a new user chooses a display and a dashboard and the display stays up to date
 with nothing else to set up; "Morning" is shown from 6:00 to 9:00; and "Laundry" is shown for
