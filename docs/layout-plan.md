@@ -6,18 +6,53 @@ scheduled in [`ROADMAP.md`](../ROADMAP.md) yet.
 The goal is dashboards that look like well-designed web pages, written in ODL. Reading
 existing HTML or CSS is out of scope, and nothing is rendered by a browser. Work starts with
 text and card finish, which make the most visible difference and need no new layout engine.
-Flexbox and Grid follow in a new `box` container, and the choice between Taffy and pure
-Python is made then. Existing layouts keep today's engine and today's pixels.
+Flexbox and Grid follow in a new `box` container, laid out by Taffy, a Rust layout library.
+Existing layouts keep today's engine and today's pixels.
 
+Two things are fixed. `odl-renderer`, `odl-layout` and Taffy together produce an image source in
+Home Assistant, and that must run easily on a Home Assistant Green.
+
+- [Requirements](#requirements)
 - [Where we start](#where-we-start)
 - [Steps](#steps)
 - [Design](#design)
 - [Coverage](#coverage)
-- [Layout engine options](#layout-engine-options)
+- [Why Taffy](#why-taffy)
 - [Packaging, testing and performance](#packaging-testing-and-performance)
 - [Risks](#risks)
 - [Open decisions](#open-decisions)
 - [Sources](#sources)
+
+## Requirements
+
+### Architecture
+
+```
+dashboard ─▶ odl-layout ─▶ Taffy ─▶ odl-layout ─▶ odl-renderer ─▶ PNG ─▶ image source in HA
+             styles, text   boxes    flat ODL      drawing
+             measuring
+```
+
+The image source is Studio's existing Media Source,
+`media-source://opendisplay_studio/<dashboard-id>`. Everything runs inside the Home Assistant
+process. There is no browser, app, extra service or cloud step, and no firmware change.
+
+### Home Assistant Green
+
+The Green is the reference device: four Cortex-A55 cores at 1.8 GHz, 4 GB of memory, aarch64.
+Every step must meet these rules on it:
+
+- **Nothing is compiled on the device.** Every package installs from a ready-made wheel for the
+  Home Assistant container on aarch64.
+- **Home Assistant stays responsive.** Layout, drawing and PNG encoding run in worker threads,
+  never on the event loop. Drawing and encoding keep Studio's limit of two pictures at a time,
+  and layout, which has no limit today, gets the same one.
+- **Speed:** an 800×480 dashboard becomes a PNG in under 0.5 s, and a 1200×1600 one in under
+  1.5 s.
+- **Memory:** the layout engine adds less than 10 MB.
+
+The speed and memory limits are proposals. Nothing has run on a Green yet; the
+[performance targets](#performance-targets) show the estimates behind them.
 
 ## Where we start
 
@@ -43,7 +78,8 @@ Known problems this plan has to deal with:
 
 ## Steps
 
-Each step ships on its own and has an exit test. Size counts reviewable pull requests: S is
+Each step ships on its own and has an exit test. From step 1 on, that includes a timing run on a
+Green. Size counts reviewable pull requests: S is
 1–2, M is 3–5, L is 6–10.
 
 | Step | What people see | Where | Size | Depends on |
@@ -51,7 +87,7 @@ Each step ships on its own and has an exit test. Size counts reviewable pull req
 | 0. Agree and prepare | Nothing yet | All | S | Nothing |
 | 1. Text | Mixed sizes on one baseline, font families and weights, line height | `odl-renderer`, `odl-layout` | L | 0 |
 | 2. Card finish | Clipped rounded cards, borders on single sides, dividers | `odl-renderer`, `odl-layout` | M | 0; can run beside 1 |
-| 3. Layout | `box` with flex and grid | `odl-layout` | L | 1 |
+| 3. Layout | `box` with flex and grid | `odl-layout`, `odl-taffy` | L | 1 |
 | 4. Styles | One "card" or "heading" reused everywhere, variants per screen size | `odl-layout` | M | 1; `box` variants need 3 |
 | 5. Studio editor | All of it in the visual editor | Studio | L | 1–4 |
 | 6. Release | Benchmarks, documentation, examples | All | M | 5 |
@@ -63,15 +99,19 @@ Widgets can use steps 1 and 2 as soon as Studio raises its version pins.
 - [ ] Agree the new names (`rich_text`, `group`, `box`) with the maintainers.
 - [ ] Check that the Pillow installed by Home Assistant includes libraqm.
 - [ ] Record every current `odl-layout` example as a fixture: element lists and PNGs.
-- [ ] Collect three or four dashboard designs to match. They guide every later step and settle
-      the engine question in step 3.
+- [ ] Collect three or four dashboard designs to match. They guide every later step.
+- [ ] Try the throwaway Taffy binding on a Green, inside the Home Assistant container: does the
+      wheel load, and how long do layout, drawing and PNG encoding take?
+- [ ] Agree with the maintainers that a Rust package is acceptable and where it lives.
 
-**Exit:** names agreed in writing, fixtures committed, designs chosen.
+**Exit:** names agreed in writing, fixtures committed, designs chosen, and Green timings recorded.
+If a target is missed, the plan changes before step 1 starts.
 
 ### Step 1: text
 
 - [ ] Shared text measurer in `odl-renderer`: width, narrowest width, height, first baseline,
-      lines and a cache.
+      lines and a cache. The cache has a size limit and survives between pictures, because
+      measuring text is the slowest part of layout.
 - [ ] `rich_text` in `odl-layout`: spans with their own size, font and color, line height,
       alignment, ellipsis and line limit. It works inside today's rows, columns, grids and
       lists.
@@ -99,25 +139,14 @@ Every new field is opt-in.
 
 ### Step 3: layout
 
-First, choose the engine. Sketch the designs from step 0 as `box` trees.
-
-- If any needs columns or rows sized by their content, above all under spanning items, use
-  Taffy.
-- If `fr`, pixel and percentage tracks are enough, write `box` in Python. It follows CSS rules,
-  and anything unsupported gives an error, never an approximation. Taffy can then replace it
-  later without changing people's layouts.
-
-Then build:
-
-- [ ] Taffy only: the `odl-taffy` package, tested in the Home Assistant container on amd64 and
-      aarch64 and timed on a Raspberry Pi.
+- [ ] The `odl-taffy` package, tested in the Home Assistant container on amd64 and aarch64.
 - [ ] Box model: four rectangles, borders, percentages, aspect ratio.
 - [ ] Flexbox, then grid placement and spans, then track sizing, then named areas. One pull
       request each.
 - [ ] Nesting between `box` and the old containers, in both directions.
 
 **Exit:** every supported feature has a Chrome reference fixture that matches within 0.5 px
-before rounding. All designs from step 0 can be built.
+before rounding. All designs from step 0 can be built and meet the Green targets.
 
 ### Step 4: styles
 
@@ -162,12 +191,13 @@ picture pixel for pixel.
 |---|---|
 | Studio | Stores the layout settings, edits them, shows the boxes the backend returns |
 | `odl-layout` (stays pure Python) | Public API, validation, styles, text and image measuring, building the tree, turning boxes into ODL |
-| `odl-taffy` (Rust, working name; only if step 3 chooses Taffy) | One function: styled tree and measure callback in, boxes out. No ODL knowledge |
+| `odl-taffy` (Rust, working name) | One function: styled tree and measure callback in, boxes out. No ODL knowledge |
 | `odl-renderer` | Drawing, fonts, the shared text measurer, clipping |
 | Firmware and BLE protocol | No change |
 
 `odl-layout` reaches the engine through a small `GeometryEngine` interface. No Taffy name or
-type appears in the public API, so the engine can be replaced.
+type appears in the public API, so a Taffy upgrade or replacement doesn't change people's
+layouts.
 
 ### Text
 
@@ -295,7 +325,7 @@ shows the resolved values.
 
 ## Coverage
 
-A layout engine supplies only the geometry. Text, clipping, styles and the editor are ours to
+Taffy supplies only the geometry. Text, clipping, styles and the editor are ours to
 build in any case.
 
 | Requirement | Built in | Step |
@@ -306,12 +336,12 @@ build in any case.
 | Font family, weight, style and per-character fallback | `odl-renderer` | 1 |
 | `overflow: hidden` with nested and rounded clips | `odl-renderer` `group` | 2 |
 | Single-side borders and colors, mixed corner radii | `odl-layout`, `odl-renderer` | 2 |
-| Margins (auto, negative), padding, `box-sizing`, min/max, percentages, aspect ratio | Layout engine | 3 |
-| Flexbox: direction, wrap, grow, shrink, basis, alignment, gaps, baseline | Layout engine | 3 |
+| Margins (auto, negative), padding, `box-sizing`, min/max, percentages, aspect ratio | Taffy | 3 |
+| Flexbox: direction, wrap, grow, shrink, basis, alignment, gaps, baseline | Taffy | 3 |
 | `order` | `odl-layout` | 3 |
-| Grid: spans, explicit and automatic placement, named lines and areas | Layout engine | 3 |
-| Tracks: px, %, `fr`, `repeat()`, `auto-fill`, `auto-fit` | Layout engine | 3 |
-| Content-sized tracks: `auto`, `min-content`, `max-content`, content-based `minmax()`, `fit-content()` | Taffy only | 3 |
+| Grid: spans, explicit and automatic placement, named lines and areas | Taffy | 3 |
+| Tracks: px, %, `fr`, `repeat()`, `auto-fill`, `auto-fit` | Taffy | 3 |
+| Content-sized tracks: `auto`, `min-content`, `max-content`, content-based `minmax()`, `fit-content()` | Taffy | 3 |
 | Named styles, inheritance, responsive variants | `odl-layout` | 4 |
 | Editor support | Studio | 5 |
 
@@ -325,12 +355,11 @@ Left out, and documented as such:
 - **`overflow: clip`:** same result as `hidden` when nothing scrolls.
 - **SVG through resvg:** separate, optional work.
 
-## Layout engine options
+## Why Taffy
 
-This is the evidence for the choice in step 3. Taffy, a Rust layout library, is the leading
-candidate, through a small binding of our own. Pure Python is enough if the chosen designs need
-only fixed and proportional tracks. Stretchable, the existing Python binding for Taffy, is
-ruled out.
+Taffy already follows the CSS rules for flexbox and grid, and it is fast enough to leave most of
+a Green's time for drawing. We use it through a small binding of our own, because Stretchable,
+the existing Python binding, doesn't install in Home Assistant.
 
 A throwaway binding over Taffy 0.17.0 matched Chrome 148 within 0.05 px on all five test
 layouts. They covered nested grid and flex, row and column spans, `fr`, `minmax()`,
@@ -345,19 +374,20 @@ layouts. They covered nested grid and flex, row and column spans, `fr`, `minmax(
 | Nested grid, 14 boxes | 18.1 ms | 1.2 ms | Not run |
 | 400 text cells | 550 ms | 37 ms (22 ms with a text cache) | 86 ms |
 
-Times are medians on one x86-64 PC and include building the tree. A Raspberry Pi will be
-slower, and step 3 measures that.
+Times are medians on one x86-64 PC and include building the tree. The
+[performance targets](#performance-targets) cover the Green.
 
 Stretchable placed a footer with `grid-column: 1 / span 2` in columns 2–3 when a sidebar spanned
 the rows beside it. Taffy 0.17.0 places it correctly.
 
+The alternatives were rejected:
+
 - **Fix Stretchable upstream.** It would need a jump from Taffy 0.7.7 to 0.17.0 and a looser
   `attrs` pin, on someone else's schedule. Much of its cost is also in its Python style
   objects: building 400 cells took 225 ms before any layout ran.
-- **Write a CSS subset in Python.** Still open. It covers `fr`, pixel and percentage tracks,
-  spans, named areas, flex with min/max sizes, and wrapping. Content-sized tracks under
-  spanning items are the hard part, and would be left out.
-- **Extend today's engine.** Rejected for CSS layout, but it stays for existing layouts.
+- **Write a CSS subset in Python.** Content-sized tracks under spanning items are the hard part
+  and would be left out.
+- **Extend today's engine.** It doesn't follow CSS rules. It stays for existing layouts.
 
 Taffy is widely used in Rust (28 million downloads, 370 dependent packages; Servo, Bevy and Zed
 among them) and hardly at all from Python, so the binding would be ours to maintain.
@@ -366,7 +396,7 @@ among them) and hardly at all from Python, so the binding would be ours to maint
 
 ### Packaging
 
-This applies only if step 3 chooses Taffy. Steps 1 and 2 stay pure Python.
+`odl-taffy` is the only new package with compiled code. Steps 1 and 2 stay pure Python.
 
 - **Platforms:** Home Assistant builds only for amd64 and aarch64, so ARMv7 is not required
   there. The build matrix of `epaper-dithering`, which already ships Rust to the same users,
@@ -392,24 +422,38 @@ This applies only if step 3 chooses Taffy. Steps 1 and 2 stay pure Python.
 
 ### Performance targets
 
-Proposed for x86-64, to be adjusted after the Raspberry Pi run. Layout, text measuring, drawing
-and dithering are timed separately.
+The Green targets decide whether a step is done. The PC times are measured. The Green estimates
+are those times multiplied by 15 to 20, a guess at the difference per core that step 0 replaces
+with real timings.
 
-| Case | Target | Proof of concept |
-|---|---|---|
-| Typical dashboard, about 15 boxes | under 5 ms | 1.2 ms |
-| 400 text cells | under 50 ms | 37 ms |
-| 400 cells without text | under 5 ms | 0.24 ms |
+| Case | PC, measured | Green, estimated | Green target |
+|---|---|---|---|
+| Layout: nested grid, 14 boxes with text | 1.2 ms | 18–24 ms | under 50 ms |
+| Layout: 400 text cells, empty text cache | 37 ms | 0.6–0.7 s | under 1 s |
+| Layout: 400 text cells, filled text cache | 22 ms | 0.3–0.4 s | under 0.5 s |
+| Layout: 400 cells without text | 0.24 ms | 4–5 ms | under 10 ms |
+| Draw and encode: 800×480, 48 elements | 8.6 ms | 0.13–0.17 s | see below |
+| Draw and encode: 1200×1600, 96 elements | 29 ms | 0.4–0.6 s | see below |
+| Whole picture: 800×480 | Not run | 0.15–0.2 s | under 0.5 s |
+| Whole picture: 1200×1600 | Not run | 0.5–0.6 s | under 1.5 s |
 
-Text measuring dominates, so the cache comes before any engine tuning. Today's engine also slows
-sharply with depth, from 1.3 ms at 5 nested containers to 23 ms at 14, so the benchmarks need a
-deep-nesting case.
+A whole picture is layout, drawing and PNG encoding. Its estimates add the 14-box layout to the
+drawing time. Fetching data, dithering and sending to the display come on top and are timed
+separately.
+
+Memory is not a concern so far. On the PC the binding added about 2 MB for 400 boxes and 3.5 MB
+for 5,000, and did not grow over 5,000 repeated layouts.
+
+Text measuring dominates layout, so the cache comes before any engine tuning. Today's engine
+also slows sharply with depth, from 1.3 ms at 5 nested containers to 23 ms at 14, so the
+benchmarks need a deep-nesting case.
 
 ## Risks
 
 | Risk | Response |
 |---|---|
-| If chosen: Taffy is pre-1.0 and changes often | Pin the exact version; upgrade only when every Chrome fixture still passes |
+| Too slow on a Green | Step 0 measures it before anything is built. Then: keep measured text between pictures, and simplify PNG encoding |
+| Taffy is pre-1.0 and changes often | Pin the exact version; upgrade only when every Chrome fixture still passes |
 | Two layout engines to maintain | Freeze the old one: bug fixes and the opt-in drawing fields only. Consider merging after step 3, if a comparison shows identical pixels |
 | A `group` reaches a renderer that doesn't know it | Raise the minimum renderer version in each consumer; emit `group` only when needed |
 | Font shaping differs between machines | Check the libraqm version at start-up and warn |
@@ -417,17 +461,17 @@ deep-nesting case.
 
 ## Open decisions
 
+- [ ] In step 0: do the maintainers accept a Rust package, and where does it live? Recommended:
+      inside the `odl-layout` repository, released as its own package.
+- [ ] In step 0: are the proposed Green limits right, and who has a Green to test on?
 - [ ] Before step 1: do the maintainers accept `rich_text`, `group` and, later, `box`?
       `odl-layout` and `odl-renderer` belong to OpenDisplay, and Studio to Misiu.
 - [ ] Before step 1: should existing `text` keep its two known bugs for compatibility?
       Recommended: yes, with an opt-in `white_space` field for the line breaks.
 - [ ] Before step 1: add `text-transform` and tabular numbers? Recommended: yes, both are small.
-- [ ] Before step 3: Taffy or pure Python? Decided by the designs collected in step 0.
 - [ ] Before step 3: is `box` the right name? The alternative is a `css: true` switch on `row`,
       `column` and `grid`, which gives one name two behaviours.
 - [ ] Before step 4: add style variables, one place for colors and spacing? Recommended: yes.
-- [ ] Only with Taffy: is a Rust package accepted, and where does it live? Recommended: inside
-      the `odl-layout` repository, released as its own package.
 
 ## Sources
 
