@@ -30,12 +30,15 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Web addresses in a file | Loaded without a question. A template in an address could send the state of an entity to someone else's server | Before importing, Studio lists every web address the dashboard would load, and the user can remove them (R 16.3) |
 | Display of a dashboard | Linked to a device only when it is created from one | Chosen or changed at any time (R 16.7) |
 | Which way up a display hangs | The user picks 0, 90, 180 or 270 degrees, with a drawing as help | Studio can send a card with numbers to the display. The user says which number is at the top left, and Studio sets the rotation (R 16.8) |
+| Display margins | Dashboard padding is the same on every side | Set how many pixels the frame covers on each edge of a display. All dashboards on that display fit inside the visible area (R 16.14) |
+| Preview on another display | The preview uses the dashboard's own display settings | Try another display or profile, including its size, orientation, colors and margins, without changing the dashboard or where it is sent (R 16.17) |
 | Editing in two places | The last save wins, without a message | A warning before saving over changes made in another tab or by another person (R 13.7) |
 | Undo and saving | Up to 100 undo steps in memory; saving is manual | Keep |
 | Earlier versions | Undo works only until the editor is closed | Studio keeps the last few saved versions of each dashboard, and the user can go back to one (R 13.8) |
 | **Layout** | | |
 | Advanced containers | Absolute positions only; groups scale their content | Optional flex and grid layout for a container. Absolute stays the default (L 3, 5) |
-| Basic grid | Equal cells, up to 12 × 12, merged into rectangles | The same, on the shared layout engine (L 5, needs its own decision) |
+| Basic grid | Equal cells, up to 12 × 12, merged into rectangles | Start with equal cells. Drag a divider or use the keyboard to resize neighbouring regions (R 16.15). Moving to the shared layout engine remains a separate decision (L 5) |
+| Splitting a Basic region | A merged region can be broken back into its original cells | Split any region into two, side by side or one above the other, keeping its Inklet (R 16.16) |
 | Basic layouts | Every dashboard starts at 2 × 2; the user joins cells | Ready-made layouts to pick from, such as one large area on top, two columns or three rows (R 16.9) |
 | Moving Inklets in Basic | Not possible | Drag an Inklet to another region; if that region is taken, the two swap (R 16.10) |
 | Changing a Basic layout | Inklets in removed regions are taken away | Inklets are kept. Studio says first which ones will not fit (R 16.11) |
@@ -104,6 +107,8 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | **Rendering** | | |
 | Preview | Drawn by the backend, with the same pixels the display is sent | Keep |
 | Photos in the preview | Shown in full color, so they can look very different on the display | The editor shows the picture as it is sent, already dithered. A switch shows it without that, for comparison ([color spec](docs/color-spec.md), R 17.4) |
+| Low contrast | No warning when colors are hard to tell apart | Warn when text or icons are hard to distinguish from their background in the colors of the display being previewed (R 17.12) |
+| Display calibration | No built-in calibration pictures | Preview and send test pictures for colors, shades, text, alignment and the visible edges of a display (R 17.13) |
 | Dithering only parts | The OpenDisplay integration dithers the whole picture with one method | Dithering can be turned on or off for each element, Inklet or container, such as on for a photo and off for a chart. Parts without it use the nearest colors of the display. Photos start with it on ([color spec](docs/color-spec.md), R 17.3) |
 | Native colors of the display | Studio knows them and its color picker offers only those. Photos keep their full color, and saving accepts a color that only another display has | An option for each dashboard to use only native colors, on by default. Any other color, such as one from an SVG drawing, a template or another display, then snaps to the nearest native one. A part with dithering turned on is made of dots in native colors instead. With the option off, any color can be picked, and it is dithered ([color spec](docs/color-spec.md), R 17.2) |
 | Who dithers | The OpenDisplay integration | Studio, with the same library, so the preview and the display have the same pixels. Needs OpenDisplay from HACS; without it Studio sends full color as today ([color spec](docs/color-spec.md), R 17.2) |
@@ -126,7 +131,11 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Controls in HA | None | Entities for each display: dashboard, send now, automatic refreshing and last update (R 15.4) |
 | Short messages | Not possible | An action shows a short text on a display for a set time. Then the display goes back to what it should show (R 15.12) |
 | Low battery | Only with a battery Inklet the user sets up | A small mark is added to the picture when the battery of that display is low. It can be turned off (R 15.11) |
+| Display health dashboard | No overview of all displays | The Displays page shows which displays need attention, their battery and signal, the last confirmed picture, pending or failed sends and the next scheduled change (R 15.13) |
+| Display groups and mirroring | Displays cannot share a schedule | Name a group of compatible displays and keep them on the same dashboard or sequence with one shared schedule. Each display can pause and catch up independently (R 15.14) |
+| Copying schedules | No schedules in Studio | Copy a schedule to another compatible display. Review what will change first. Afterwards each schedule can be edited independently (R 15.15) |
 | Why a display changed | Not shown | The last sends, with their cause and result (R 15.5) |
+| Resend a picture | Sending again draws the dashboard with current data | Preview a picture in delivery history and resend that exact picture to the same display while it is still available (R 15.16) |
 | What comes next | Not possible | For each display, the timed changes for the rest of the day (R 15.8) |
 | Pausing a display | Not possible | Paused for a set time or until resumed. Nothing changes on it, not even by a rule. This goes further than quiet hours, which pause only automatic refreshing (R 15.9) |
 | A display that cannot be updated | Only an error in the editor, when the user sends by hand | When a display has failed for some time, a message appears in Home Assistant with the reason (R 15.10) |

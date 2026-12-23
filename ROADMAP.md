@@ -33,7 +33,7 @@ Tick a step's box in the same change that completes it.
 | 7 | Group scaling and responsive layout | 5, 6 |
 | 8 | Widget platform (package format, sources, SDK, dynamic loading) | 1, 2, 3 |
 | 9 | Widget catalog (Sensor card, Agenda, Weather, …) | 8 |
-| 10 | Finishing | all |
+| 10 | Finishing | See milestone order for each step |
 | 11 | Import and export of dashboards | 1, 8 |
 | 12 | Basic editor (a grid of regions, a widget in each) | 8, 9 |
 | 13 | Reliability (no dashboard is lost, a failure stays in its Inklet) | 8 |
@@ -47,24 +47,24 @@ Tick a step's box in the same change that completes it.
 | 21 | Touch and slideshow | 15 |
 | 22 | AI assistants | 13, 16 |
 
-Phases 3 and 5 may run in parallel once phase 2 has landed the inspector shell.
-Phase 8 may start in parallel with phases 4–7.
-Phases 13 and 14 build only on finished steps of phase 8, so they need not wait for its
-open ones.
+After 2's inspector shell, 3 and 5 can run together. Phase 8 can run alongside 4–7.
+Phases 13 and 14 need only the completed steps of phase 8.
 
 ### Order of the open phases
 
-**13, 16, 14, 15, 17, 18, 19, 20, 21, 22.** The numbers do not follow the order, because other
-documents refer to them.
+Follow the milestones in order, then the steps as listed within each milestone.
+Step numbers stay fixed so [FEATURES.md](FEATURES.md) and existing links keep working.
 
-- Reliability comes first, because dashboards can be lost today. Then comes what a beginner meets
-  first, and then what keeps a display up to date.
-- Open steps of older phases are done with a later one: 10.1 and 12.7 with phase 16; 8.2.1 and
-  9.4–9.13 with phase 18; those of phases 2, 4 and 7 and 8.5 with phase 19; 8.3.2, 8.3.4, 10.3 and
-  10.4 with phase 20. The documents of 10.2 are updated along the way.
-- An Inklet of phase 9 or 18 can be built earlier when an earlier phase needs it.
-- The [layout plan](docs/layout-plan.md) is still a proposal. If it is agreed, it fits after
-  scheduling (phase 15). Only 19.8 and 19.9 wait for it.
+1. [Dependable](#milestone-1--dependable) · Protect saved work, contain failures and measure
+   performance on Home Assistant Green (13).
+2. [Everyday use](#milestone-2--everyday-use) · Set up one display and keep it current
+   (16.1–16.9, 10.1, 16.12–16.13, 14.1–14.4, 14.7, 15.1, 15.4–15.5, 15.10).
+3. [Advanced capabilities](#milestone-3--advanced-capabilities) · Finish 16, 14 and 15, then
+   work through 17–22 and the earlier steps listed there.
+
+Phase 15 starts after the milestone 2 delivery steps. Finish 14 before resuming 15.
+Phase 16 can start with 12.1–12.6 complete. Update the documents in 10.2 as work lands.
+An Inklet from 9 or 18 can come earlier if a step needs it.
 
 **Inklet** is the working name for a Studio widget, always written with a capital I so that it
 is easy to find and replace. Code, file names and `widget.yml` keep the word `widget`.
@@ -985,8 +985,8 @@ and out of backups. Deliberately simple: export writes a file, import reads a fi
 A second editor beside the full one. A dashboard is created in one of two **modes** and
 keeps it: `advanced` (everything above, the default, and what a stored dashboard without a
 `mode` is) or `basic`. A basic one can be copied as an advanced one (12.7), never the other
-way. A basic dashboard is a grid cut into **regions**, with one widget in each; nothing is
-dragged, resized or aligned.
+way. A basic dashboard is a grid cut into **regions**, with at most one widget in each.
+The region sets the widget's frame. Phase 16 adds moving widgets and resizing and splitting regions.
 It renders through the same pipeline as an advanced one, and everything that reaches a
 display is still ODL drawn by `odl-renderer`.
 
@@ -1033,7 +1033,12 @@ display is still ODL drawn by `odl-renderer`.
 
 ---
 
-## Phase 13 — Reliability
+## Milestone 1 — Dependable
+
+Start with 13.1. Protect saved work and keep a useful picture on the display when a source
+or an Inklet fails. Measure the cost of rendering before adding automatic updates.
+
+### Phase 13 — Reliability
 
 A display is often far from anyone who could fix it, so one faulty part must not leave it
 without a picture. A failure stays in the Inklet it happens in, and the rest is drawn.
@@ -1077,119 +1082,27 @@ without a picture. A failure stays in the Inklet it happens in, and the rest is 
 - [ ] **13.9 Problem report.** Home Assistant's diagnostics for Studio: versions, installed Inklets
   with their load errors, displays, and the structure of the dashboards. Names, texts, templates,
   entity ids and addresses are left out.
+- [ ] **13.10 Measure on Home Assistant Green.** Run the current renderer through the
+  [Green test plan](docs/layout-plan.md#how-to-test-on-a-green). Record cold and warm timings,
+  peak memory and Home Assistant responsiveness at 800 × 480 and 1200 × 1600. Include a burst
+  of edits during a Media Source request. Report queueing and data waits separately from layout,
+  drawing and PNG encoding. Keep the results for comparison with scheduling and dithering.
 
 **Accepted when:** no update of a package can erase a stored dashboard. With one failing
 Inklet, one failing source, one hanging source and one web picture that does not load on a
 dashboard, the Media Source still returns a picture in which everything else is right, and the
 editor names all four. Of two people who save the same dashboard, neither loses work unnoticed.
+The Green baseline records whether the latest preview and the display request both complete.
 
 ---
 
-## Phase 14 — Delivery to displays
+## Milestone 2 — Everyday use
 
-Studio makes sending a dashboard simple and cheap for the battery. **When** to send is phase 15,
-or a Home Assistant automation of the user's own.
+A beginner picks a display and a starter, chooses their own entities and sends a dashboard.
+It stays current without a handwritten automation. Use the existing Basic grid and manual
+send for the guided start, then connect it to the shared delivery action in 14.2.
 
-- [ ] **14.1 Dithering and refresh mode.** Two optional display settings of a dashboard, with
-  the choices of `opendisplay.upload_image`. Left unset, the defaults of that action apply,
-  as today. Sending passes them on. Once Studio dithers itself
-  ([color spec](docs/color-spec.md)), it applies the dithering method and passes on only the
-  refresh mode.
-- [ ] **14.2 An action that sends a dashboard.** `opendisplay_studio.send_dashboard` renders a
-  Ready dashboard and sends it to its own device, or to one or more others that are chosen in the
-  action and have the same size. The button in the editor uses the same code.
-  The picture still travels as a Media Source to Home Assistant's own action
-  `opendisplay.upload_image`, and the address of the dashboard stays as it is.
-- [ ] **14.3 Unchanged pictures are not sent.** Studio remembers a digest of the last picture
-  each device accepted, with its settings, and 14.2 skips a send that would repeat it. It is
-  stored only after a successful send. `force: true` sends anyway, for a display that was
-  written to by something else. The button in the editor always sends. An automation that
-  calls `opendisplay.upload_image` itself is not affected.
-- [ ] **14.4 When the content goes out of date.** Providers and renderers may give the time at
-  which what they show changes, for example when the next event starts or ends. The earliest
-  one is returned by 14.2 as `next_change_at`, or nothing when no Inklet knows.
-- **14.5** was an automation blueprint. Phase 15 replaces it; the number is not used again.
-- [ ] **14.6 No margin where it is not needed.** A picture for a display is drawn with the
-  editor's margin and then cut, because an element that hangs out of the display or is turned
-  would otherwise be drawn differently. When no element does either, draw it at the size of
-  the display. Measure the gain first and drop this step if it is small. The test that
-  compares preview and output at every rotation must keep passing.
-- [ ] **14.7 Waiting for a display.** `opendisplay.upload_image` answers whether a picture was
-  delivered or only queued for a display that is asleep, and events report later whether it arrived
-  or was dropped. The editor shows this instead of always saying "Sent to the device". A queued
-  picture counts as accepted for 14.3 only when it has arrived. An OpenDisplay integration that does
-  not answer is treated as today.
-- [ ] **14.8 Choosing where to send.** The button in the editor sends to the dashboard's own
-  display, and its menu to any others of the same size, one or several. It reports the result for
-  each.
-
-**Accepted when:** an automation that uses 14.2 sends a dashboard, sends nothing while the
-picture stays the same, and the display receives exactly the pixels the editor shows.
-
----
-
-## Phase 15 — Scheduling
-
-Studio keeps each display up to date and can switch what it shows, without an automation
-(`VISION.md`, D1). Everything here belongs to a **display**, not to a dashboard, and is stored
-beside the dashboards in the HA `Store`. Each display has one **normal dashboard**, which it
-shows when no rule says otherwise. Only a Ready dashboard made for the size of that display can
-be chosen. Studio uses Home Assistant's own triggers and builds no trigger of its own.
-
-- [ ] **15.1 Automatic refreshing.** A switch per display, on when a dashboard is first chosen
-  for it. Studio sends the dashboard again when an entity it uses changes, at `next_change_at`
-  (14.4), and after a longest interval. Changes close together become one send. A shortest time
-  between sends (15 minutes at first, to be tested on battery displays) and optional quiet hours
-  limit it. Unchanged pictures are skipped (14.3). A failed send is tried again later with the
-  newest picture. Find out first what `opendisplay.upload_image` does when a display is asleep.
-- [ ] **15.2 Rules for times and events.** A rule is: when this happens, show this dashboard on
-  this display, for a duration or until a time if wanted. The trigger is picked with Home
-  Assistant's trigger selector and runs through its trigger helpers, so every trigger works,
-  a time included. There are no conditions, delays or other actions: those belong in a Home
-  Assistant automation that uses 14.2. A rule can be marked urgent, which skips the shortest
-  time between sends. A rule started by a button or touch of a display is always urgent. Quiet
-  hours do not hold back any rule: they pause only the automatic refreshing of 15.1.
-- [ ] **15.3 Overlaps and restarts.** The newest rule wins. When a timed one ends, the display
-  goes back to its normal dashboard, or to an earlier rule that still runs. After a restart of
-  Home Assistant the display shows what it should show at that moment.
-- [ ] **15.4 Entities.** On the device of each display: a `select` for the dashboard, a button to
-  send now, a switch for automatic refreshing and a sensor with the time of the last update, so
-  that dashboards, automations and voice can use them. Choosing a dashboard with the `select`
-  changes the normal dashboard.
-- [ ] **15.5 Why it changed.** For each display Studio shows the last sends: when, which
-  dashboard, what caused it, and whether it was sent, skipped or failed, with the reason.
-- [ ] **15.6 Tests.** With simulated time: a burst of changes gives one send, the shortest time
-  and quiet hours hold, a rule runs during quiet hours, a timed rule ends, two rules overlap, a
-  restart in the middle of a timed rule, a failed send, and a trigger that fires all the time.
-- [ ] **15.7 Lists of dashboards.** The normal dashboard of a display can be a list. Each dashboard
-  in it can have its own time, after which the next one is shown. A rule can also go to the next or
-  the previous one, for example with the buttons of the display. A dashboard without a time stays
-  until a rule moves on. The shortest time between sends holds for the times, not for a button.
-- [ ] **15.8 What comes next.** For each display, the changes until midnight that are already known:
-  time rules, the end of a running rule, and turns of a list.
-- [ ] **15.9 Pause.** A display can be paused for a set time or until it is resumed, in Studio and
-  with a switch in Home Assistant. Neither refreshing nor a rule changes it. A send by hand or by an
-  automation (14.2) still works. After the pause it shows what it should show at that moment.
-- [ ] **15.10 A display that cannot be updated.** When sends to a display have failed for 24 hours,
-  a repair issue in Home Assistant names the display and the reason. It goes away after the next
-  send that works.
-- [ ] **15.11 Low battery.** A small mark in a corner when the battery sensor of the display is at
-  15 % or less. It can be turned off for each display. It is ODL like everything else, and the
-  editor and the Media Source show it for the linked display, so all pictures stay the same.
-- [ ] **15.12 Short messages.** `opendisplay_studio.show_message` shows a text on one or more
-  displays for a set time, as large as it fits. It works like an urgent rule, so the display then
-  goes back to what it should show.
-
-Steps 15.7–15.12 each bring their own tests with simulated time.
-
-**Accepted when:** a new user chooses a display and a dashboard and the display stays up to date
-with nothing else to set up; "Morning" is shown from 6:00 to 9:00; and "Laundry" is shown for
-10 minutes when the washing machine finishes. Two dashboards take turns, a button of the display
-goes to the next one, and nothing changes while the display is paused.
-
----
-
-## Phase 16 — First dashboard
+### Phase 16 — First dashboard
 
 A beginner gets from an installed Studio to a filled dashboard on the wall in a few clicks, without
 writing anything (`VISION.md`, V2).
@@ -1221,11 +1134,9 @@ writing anything (`VISION.md`, V2).
   which one is at the top left, and sets the rotation.
 - [ ] **16.9 Ready-made Basic layouts.** When a Basic dashboard is made, and later in the `Layout`
   tab, layouts to pick from: one large area on top, two columns, three rows and others.
-- [ ] **16.10 Moving Inklets in Basic.** An Inklet can be dragged to another region, also with the
-  keyboard. If that region is taken, the two swap. It is one undo step.
-- [ ] **16.11 Changing a layout keeps Inklets.** They move to the regions of the new layout in
-  reading order. If there are too few regions, Studio names the ones that will not fit before it
-  changes anything.
+
+Finish **10.1** (gallery thumbnails) before the starter dashboards.
+
 - [ ] **16.12 Starter dashboards.** At least five, Basic and Advanced, made only with built-in
   Inklets. They are files of 16.2 without entities, with pictures made in advance, and use 16.4 and
   16.6. They must look right at every display size they are offered for.
@@ -1237,9 +1148,214 @@ writing anything (`VISION.md`, V2).
 user's own entities is on that display without typing, and someone who has never seen Studio can do
 it without help.
 
+### Phase 14 — Delivery to displays
+
+Studio makes sending a dashboard simple and cheap for the battery. **When** to send is phase 15,
+or a Home Assistant automation of the user's own.
+
+- [ ] **14.1 Dithering and refresh mode.** Two optional display settings of a dashboard, with
+  the choices of `opendisplay.upload_image`. Left unset, the defaults of that action apply,
+  as today. Sending passes them on. Once Studio dithers itself
+  ([color spec](docs/color-spec.md)), it applies the dithering method and passes on only the
+  refresh mode.
+- [ ] **14.2 An action that sends a dashboard.** `opendisplay_studio.send_dashboard` renders a
+  Ready dashboard and sends it to its own device, or to one or more others that are chosen in the
+  action and have the same size. The button in the editor uses the same code.
+  The picture still travels as a Media Source to Home Assistant's own action
+  `opendisplay.upload_image`, and the address of the dashboard stays as it is.
+- [ ] **14.3 Unchanged pictures are not sent.** Studio remembers a digest of the last picture
+  each device accepted, with its settings, and 14.2 skips a send that would repeat it. It is
+  stored only after a successful send. `force: true` sends anyway, for a display that was
+  written to by something else. The button in the editor always sends. An automation that
+  calls `opendisplay.upload_image` itself is not affected.
+- [ ] **14.4 When the content goes out of date.** Providers and renderers may give the time at
+  which what they show changes, for example when the next event starts or ends. The earliest
+  one is returned by 14.2 as `next_change_at`, or nothing when no Inklet knows.
+- **14.5** was an automation blueprint. Phase 15 replaces it; the number is not used again.
+- [ ] **14.7 Waiting for a display.** `opendisplay.upload_image` answers whether a picture was
+  delivered or only queued for a display that is asleep, and events report later whether it arrived
+  or was dropped. The editor shows this instead of always saying "Sent to the device". A queued
+  picture counts as accepted for 14.3 only when it has arrived. If the integration gives no
+  delivery status, keep the existing upload behaviour and show delivery as unconfirmed.
+
+**Accepted when:** an automation that uses 14.2 sends a dashboard, sends nothing while the
+picture stays the same, and the display receives exactly the pixels the editor shows.
+
+### Phase 15 — Scheduling
+
+Studio keeps each display up to date and can switch what it shows, without an automation
+(`VISION.md`, D1). A **display** can follow its own schedule or share one with a group (15.14).
+Schedules are stored beside the dashboards in the HA `Store`. Each display has one
+**normal dashboard**, shown when no rule applies. Only a Ready dashboard made for the size of
+that display can be chosen. Studio uses Home Assistant's own triggers.
+
+- [ ] **15.1 Automatic refreshing.** A switch per display, on when a dashboard is first chosen
+  for it. Studio sends the dashboard again when an entity it uses changes, at `next_change_at`
+  (14.4), and after a longest interval. Changes close together become one send. A shortest time
+  between sends (15 minutes at first, to be tested on battery displays) and optional quiet hours
+  limit it. Unchanged pictures are skipped (14.3). A failed send is tried again later with the
+  newest picture. Find out first what `opendisplay.upload_image` does when a display is asleep.
+- [ ] **15.4 Entities.** On the device of each display: a `select` for the dashboard, a button to
+  send now, a switch for automatic refreshing and a sensor with the time of the last update, so
+  that dashboards, automations and voice can use them. Choosing a dashboard with the `select`
+  changes the normal dashboard.
+- [ ] **15.5 Why it changed.** For each display Studio shows the last sends: when, which
+  dashboard, what caused it, and whether it was sent, skipped or failed, with the reason.
+- [ ] **15.10 A display that cannot be updated.** When sends to a display have failed for 24 hours,
+  a repair issue in Home Assistant names the display and the reason. It goes away after the next
+  send that works. Test both transitions with simulated time.
+
+**Milestone complete when** a first-time user can send a starter with their own data and
+see whether delivery is confirmed, queued or unconfirmed. With simulated time, check that a
+burst of changes produces one automatic update, quiet hours hold, unchanged pictures are
+skipped and a failed send retries with the latest data. Repeat the Green test from 13.10
+with automatic refresh running alongside the editor.
+
 ---
 
-## Phase 17 — Color and photos
+## Milestone 3 — Advanced capabilities
+
+Finish the layout, delivery and scheduling steps below. Then add color and photos, more
+Inklets, editing tools, package support, touch and optional AI assistance.
+
+### Phase 16 continued — Basic layout and display previews
+
+- [ ] **16.10 Moving Inklets in Basic.** An Inklet can be dragged to another region, also with the
+  keyboard. If that region is taken, the two swap. It is one undo step.
+- [ ] **16.11 Changing a layout keeps Inklets.** They move to the regions of the new layout in
+  reading order. If there are too few regions, Studio names the ones that will not fit before it
+  changes anything.
+- [ ] **16.14 Display margins.** In display settings, set the number of pixels hidden by the
+  physical frame on the top, right, bottom and left. Each starts at zero. Show the visible area
+  as the values change and refuse values that leave no room for a picture. The margins belong to
+  the display and stay with its physical edges when the dashboard turns. They apply to every
+  dashboard shown there and stay out of dashboard exports. Fit the dashboard inside that area
+  without stretching it or changing its saved positions, padding or the size of the output PNG.
+  Test unequal margins at all four rotations. Preview, Media Source and send must agree for the
+  same display. With zero margins the pixels stay exactly as before.
+- [ ] **16.15 Adjustable boundaries in Basic.** In `Layout`, drag the divider between regions
+  or focus it and use the arrow keys. Show the resulting sizes and offer easy stops at quarters,
+  thirds and halfway. Only regions along the moved divider change size. Keep them rectangular,
+  keep the gap and leave each Inklet in its region. Stop before a region would collapse.
+  Save the proportions so they carry over to another display size. The backend supplies the
+  frames as in 12.1. One drag is one undo step. Test that old grids still give the same pixels.
+- [ ] **16.16 Split any Basic region.** In `Layout`, select a region, even a single cell,
+  and choose `Side by side` or `One above the other`. Start with two equal parts separated by
+  the usual gap. The left or top part keeps the original region's id and Inklet. The other starts
+  empty. Its divider can be moved as in 16.15 without cutting through neighbouring regions.
+  Keep the existing way to break a merged region back into cells. If there is too little space
+  for a split, explain why and leave the layout alone. One undo restores the original region.
+  Test both directions on single and merged regions, including a filled one.
+- [ ] **16.17 Preview on another display.** In either editor, choose a display or a profile
+  to preview the current dashboard, including unsaved edits. Show which display is being tried.
+  Use its size, colors and margins (16.14) and let the user try each orientation. Apply the
+  same layout rules as changing displays (16.7) to the preview alone. One click returns to
+  the original view. Neither saving nor sending uses the temporary settings. Test both editors
+  with a smaller monochrome display and a larger color one. On return the original pixels,
+  unsaved edits, undo history and linked display must all be unchanged.
+
+Finish **12.7** (copy as Advanced) with the new region shapes.
+
+**Accepted when:** split one region, move its divider and check that the other regions stay put.
+Saving and reopening, exporting and importing, and copying as Advanced preserve the picture on
+the same display.
+
+### Phase 14 continued — Display output and multiple destinations
+
+- [ ] **14.6 No margin where it is not needed.** A picture for a display is drawn with the
+  editor's margin and then cut, because an element that hangs out of the display or is turned
+  would otherwise be drawn differently. When no element does either, draw it at the size of
+  the display. Measure the gain first and drop this step if it is small. The test that
+  compares preview and output at every rotation must keep passing.
+- [ ] **14.8 Choosing where to send.** The button in the editor sends to the dashboard's own
+  display, and its menu to any others of the same size, one or several. It reports the result for
+  each.
+
+### Phase 15 continued — Rules, lists and display management
+
+- [ ] **15.2 Rules for times and events.** A rule is: when this happens, show this dashboard on
+  this display, for a duration or until a time if wanted. The trigger is picked with Home
+  Assistant's trigger selector and runs through its trigger helpers, so every trigger works,
+  a time included. There are no conditions, delays or other actions: those belong in a Home
+  Assistant automation that uses 14.2. A rule can be marked urgent, which skips the shortest
+  time between sends. A rule started by a button or touch of a display is always urgent. Quiet
+  hours do not hold back any rule: they pause only the automatic refreshing of 15.1.
+- [ ] **15.3 Overlaps and restarts.** The newest rule wins. When a timed one ends, the display
+  goes back to its normal dashboard, or to an earlier rule that still runs. After a restart of
+  Home Assistant the display shows what it should show at that moment.
+- [ ] **15.6 Tests.** With simulated time: a burst of changes gives one send, the shortest time
+  and quiet hours hold, a rule runs during quiet hours, a timed rule ends, two rules overlap, a
+  restart in the middle of a timed rule, a failed send, and a trigger that fires all the time.
+- [ ] **15.7 Lists of dashboards.** The normal dashboard of a display can be a list. Each dashboard
+  in it can have its own time, after which the next one is shown. A rule can also go to the next or
+  the previous one, for example with the buttons of the display. A dashboard without a time stays
+  until a rule moves on. The shortest time between sends holds for the times, not for a button.
+- [ ] **15.8 What comes next.** For each display, the changes until midnight that are already known:
+  time rules, the end of a running rule, and turns of a list.
+- [ ] **15.9 Pause.** A display can be paused for a set time or until it is resumed, in Studio and
+  with a switch in Home Assistant. Neither refreshing nor a rule changes it. A send by hand or by an
+  automation (14.2) still works. After the pause it shows what it should show at that moment.
+- [ ] **15.11 Low battery.** A small mark in a corner when the battery sensor of the display is at
+  15 % or less. It can be turned off for each display. It is ODL like everything else, and the
+  editor and the Media Source show it for the linked display, so all pictures stay the same.
+- [ ] **15.12 Short messages.** `opendisplay_studio.show_message` shows a text on one or more
+  displays for a set time, as large as it fits. It works like an urgent rule, so the display then
+  goes back to what it should show.
+
+- [ ] **15.13 Display health dashboard.** A `Displays` page in Studio lists all displays known
+  to Studio, even those without a schedule. Flag low batteries (15.11) and failed deliveries.
+  Show battery, signal, availability and last contact where Home Assistant reports them.
+  Mark missing readings as unknown. Show firmware and capabilities in the display details
+  when available.
+  - Show the scheduled dashboard, any active rule or pause and the next known change (15.8).
+    Link to the schedule and send history (15.5).
+  - Show the last confirmed delivery time and dashboard, with the actual picture if available.
+    Show queued, dropped or failed sends separately with their reason (14.7). Never substitute
+    a fresh render or claim delivery when the integration cannot confirm it.
+  - Test two displays together. Queue a new picture on one, then drop it. Its last confirmed
+    picture must stay in place. Pause the other and check that missing battery data raises
+    no low-battery warning.
+
+- [ ] **15.14 Display groups and mirroring.** On the `Displays` page, name a group of displays
+  of the same size and choose one member's schedule to share. Show which displays will change
+  before confirming. Each display can follow one group at a time. Leaving restores its own
+  schedule. Removing a group restores every member's schedule.
+  - Edit the shared schedule once for the group. A rule or a move to the next dashboard
+    advances the group once. Each member uses its own rotation, margins and colors.
+  - Track delivery, retries and pauses per display. A sleeping, paused or unavailable member
+    never holds up the others. When it returns, send what is due now and skip missed turns.
+  - Test a shared list across a restart, a paused member, a failed send and leaving the group.
+    Check that a size mismatch leaves the group unchanged.
+- [ ] **15.15 Copy a schedule.** Choose another display and review the changes before replacing
+  its schedule. Copy the normal dashboard or list, timings, rules, refresh settings and quiet
+  hours. Keep the destination's display settings, pause and delivery history. Leave the source
+  untouched. The two schedules can then be edited independently.
+  - Check every referenced dashboard against the destination as in 14.2. Explain any mismatch
+    before changing anything. If the destination follows a group, offer to leave it as part of
+    the confirmed copy. Never replace the group's schedule through a member.
+  - Test cancellation, an incompatible dashboard in a rule and a successful copy. Edit the
+    copy and check after a restart that only the destination follows the new times.
+
+- [ ] **15.16 Resend a picture from delivery history.** In a display's history (15.5), show
+  the original picture, its time and the destination. `Resend` sends the same PNG with the
+  original delivery settings, even if the dashboard or its data has changed. Never draw it
+  again. Keep recent pictures in memory with a total byte limit. If a picture has expired or
+  Home Assistant has restarted, explain why it cannot be resent wherever its entry remains.
+  - Treat this as a manual send (14.3) to that display alone. Leave its schedule and group
+    unchanged. Record a new entry with the result (14.7) and keep the original entry intact.
+  - Test that changing a sensor and editing the dashboard still gives a byte-for-byte match
+    on resend. Check a repeated send, a queued send, a failed send and an evicted picture.
+
+Steps 15.7–15.9 and 15.11–15.16 each bring their own tests with simulated time.
+
+**Accepted when:** a new user chooses a display and a dashboard and the display stays up to date
+with nothing else to set up; "Morning" is shown from 6:00 to 9:00; and "Laundry" is shown for
+10 minutes when the washing machine finishes. Two dashboards take turns, a button of the display
+goes to the next one, and nothing changes while the display is paused.
+
+---
+
+### Phase 17 — Color and photos
 
 How color works is in the [color spec](docs/color-spec.md). Read it before any of 17.1–17.5.
 
@@ -1267,15 +1383,29 @@ How color works is in the [color spec](docs/color-spec.md). Read it before any o
   keeps the limits, ask the maintainers before going on.
 - [ ] **17.11 Photo frame.** An Inklet that shows a picture from a media folder and changes it daily
   or at another interval, in order or mixed. It tells 14.4 when the next one is due.
+- [ ] **17.12 Low contrast warnings.** Check text and icons against their backgrounds after
+  color conversion for the display being previewed, including a temporary one (16.17).
+  Name the element or Inklet and explain when its colors are too close or become identical.
+  Let the user select it from the warning. Keep warnings out of the picture and leave the
+  colors alone. Test a pair that becomes identical on monochrome, a low-contrast pair that
+  stays distinct, and clear black on white. Changing displays must refresh the warnings.
+- [ ] **17.13 Display calibration pictures.** From display settings, preview native color
+  swatches, a gray ramp, solid fills, text at several sizes and an alignment grid with
+  numbered edge marks. Let the user compare the grid with and without the margins (16.14)
+  to see how many pixels the frame hides. Show the destination and send only on request,
+  without creating or changing a dashboard. Use the same backend ODL rendering, color and
+  delivery path as dashboards. Compare preview and sent pixels on monochrome and color
+  displays at all four rotations, including a display with unequal margins.
 
 **Accepted when:** a photo and a chart are on one dashboard, the photo is dithered and the chart is
 not, and the display gets exactly the pixels the editor shows, in `bwr` and `spectra6`.
 
 ---
 
-## Phase 18 — More Inklets
+### Phase 18 — More Inklets
 
-Each follows phase 8 and the acceptance of phase 9. The open steps 9.4–9.13 belong here too.
+Finish 8.2.1 and the open steps of 9.4–9.13 here. Each Inklet follows phase 8 and the
+acceptance of phase 9.
 
 - [ ] **18.1 Options that hide.** An option in `widget.yml` can name the option and the value it
   needs, and shows only then. A hidden option keeps its value.
@@ -1304,7 +1434,10 @@ dashboard without any setting.
 
 ---
 
-## Phase 19 — Easier editing
+### Phase 19 — Easier editing
+
+Finish the open steps in phases 2, 4, 7 and 8.5 here. The [layout plan](docs/layout-plan.md)
+remains a proposal. If agreed, it can start after phase 15. Only 19.8 and 19.9 wait for it.
 
 - [ ] **19.1 Select all and same size.** `Ctrl+A` selects all, and several elements can get the same
   width or height as the first one.
@@ -1331,10 +1464,10 @@ template, and an Inklet turned by 90 degrees has the same pixels in the preview 
 
 ---
 
-## Phase 20 — Everyone's Inklets
+### Phase 20 — Everyone's Inklets
 
-Anyone can make Inklets, and every one is treated the same (`VISION.md`, V3). Steps 8.3.4 and the
-open parts of 10.3 and 10.4 come first.
+Anyone can make Inklets, and every one is treated the same (`VISION.md`, V3). Finish 8.3.2, 8.3.4
+and the open parts of 10.3 and 10.4 first.
 
 - [ ] **20.1 Notice before installing.** Before an uploaded package is installed, Studio shows its
   name, version and author, and says that its code can do anything in Home Assistant.
@@ -1354,7 +1487,7 @@ tell from a built-in one, and `widget_devkit check` finds a text that is cut off
 
 ---
 
-## Phase 21 — Touch and slideshow
+### Phase 21 — Touch and slideshow
 
 Touch needs an OpenDisplay integration that reports it; the one from HACS does since 4.3.0.
 
@@ -1376,7 +1509,7 @@ tap during a refresh does nothing.
 
 ---
 
-## Phase 22 — AI assistants
+### Phase 22 — AI assistants
 
 Optional and off by default. Studio has no AI, keys or cloud service of its own, and everything
 works without it.
@@ -1391,6 +1524,10 @@ works without it.
 
 **Accepted when:** an assistant in Home Assistant makes a dashboard from one sentence, and the user
 takes the last change back with one click.
+
+**Milestone complete when** the remaining phases meet their acceptance criteria and the
+milestone 2 workflow still works with advanced options left at their defaults. Record any
+steps waiting on upstream support or a layout decision separately and leave them unchecked.
 
 ---
 
