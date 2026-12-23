@@ -3,6 +3,7 @@
 Written 23 December 2026. **Nothing here is built yet.** This spec belongs to the color targets in
 the [feature targets](feature-targets.md): photos in the preview, dithering only parts, native
 colors, and shades made of dots. It ranks below the [vision](../VISION.md) and the feature targets.
+The steps are in phase 17 of the [roadmap](../ROADMAP.md).
 
 **Native colors** are the colors a display can really show, such as black, white and red.
 **Dithering** mixes dots of native colors to imitate the ones it cannot show.

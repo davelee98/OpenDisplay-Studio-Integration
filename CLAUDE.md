@@ -20,8 +20,8 @@ permission to build.
   in `docs/design/`. Where the roadmap is silent, do the same as it does. If ODL makes that
   impossible, or it would be hard for a beginner, ask the user and record the answer under
   "Deviations from LVGL" in the roadmap.
-- **One change = one roadmap step.** Work in phase order, start a phase only when the phases it
-  depends on are done, and tick the step in the same change.
+- **One change = one roadmap step.** Follow the order of the open phases in the roadmap, start a
+  phase only when the phases it depends on are done, and tick the step in the same change.
 - **Test first.** No feature or fix without a test that fails before and passes after.
 - **No Liquid, TRMNL, HTML or browser rendering.** Everything on a display is ODL drawn by
   `odl-renderer` in the backend.
@@ -55,8 +55,9 @@ dashboard ─▶ validate ─▶ expressions ─▶ widget data ─▶ absolute 
   editor's picture has a margin to show what hangs out; it is cut off for a display.
 - **Rendering is bounded** by the semaphore in `rendering.py`. Never add a second render path,
   process or browser.
-- **Dashboards are the only stored state** (HA `Store`), from ROADMAP phase 15 also the schedule of
-  each display. `localStorage` is only for conveniences such as panel widths, in a try/catch.
+- **Dashboards are the only stored state** (HA `Store`). Later also their earlier versions (ROADMAP
+  13.8), the schedule of each display (phase 15) and the user's own looks (19.9). `localStorage` is
+  only for conveniences such as panel widths, in a try/catch.
 - **The Code view is clean, flat ODL**: valid fields and absolute coordinates, no editor metadata.
 - `custom_components/opendisplay_studio/frontend/` is build output. Never edit it by hand.
 

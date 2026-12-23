@@ -1,10 +1,11 @@
 # ROADMAP — OpenDisplay Studio editor
 
 The complete plan for Studio. The Advanced editor follows a reference LVGL designer but
-produces OpenDisplay Language; being easy for a beginner comes before matching it.
-Phases are ordered; each lists what we add, how it must behave, and how it is
-accepted. Rules for *how* to build are in [`CLAUDE.md`](CLAUDE.md). *Why* we build, and the
-principles every step must respect, are in [`VISION.md`](VISION.md).
+produces OpenDisplay Language; being easy for a beginner comes before matching it. Each
+phase lists what we add, how it must behave, and how it is accepted. The order is under
+[Order of the open phases](#order-of-the-open-phases). Rules for *how* to build are in
+[`CLAUDE.md`](CLAUDE.md). *Why* we build, and the principles every step must respect, are in
+[`VISION.md`](VISION.md).
 
 Tick a step's box in the same change that completes it.
 
@@ -38,11 +39,32 @@ Tick a step's box in the same change that completes it.
 | 13 | Reliability (no dashboard is lost, a failure stays in its Inklet) | 8 |
 | 14 | Delivery to displays | 8, 13 |
 | 15 | Scheduling | 13, 14 |
+| 16 | First dashboard | 11, 12, 13 |
+| 17 | Color and photos | 14 |
+| 18 | More Inklets | 8, 9 |
+| 19 | Easier editing | 5, 6 |
+| 20 | Everyone's Inklets | 8, 13 |
+| 21 | Touch and slideshow | 15 |
+| 22 | AI assistants | 13, 16 |
 
 Phases 3 and 5 may run in parallel once phase 2 has landed the inspector shell.
 Phase 8 may start in parallel with phases 4–7.
 Phases 13 and 14 build only on finished steps of phase 8, so they need not wait for its
 open ones.
+
+### Order of the open phases
+
+**13, 16, 14, 15, 17, 18, 19, 20, 21, 22.** The numbers do not follow the order, because other
+documents refer to them.
+
+- Reliability comes first, because dashboards can be lost today. Then comes what a beginner meets
+  first, and then what keeps a display up to date.
+- Open steps of older phases are done with a later one: 10.1 and 12.7 with phase 16; 8.2.1 and
+  9.4–9.13 with phase 18; those of phases 2, 4 and 7 and 8.5 with phase 19; 8.3.2, 8.3.4, 10.3 and
+  10.4 with phase 20. The documents of 10.2 are updated along the way.
+- An Inklet of phase 9 or 18 can be built earlier when an earlier phase needs it.
+- The [layout plan](docs/layout-plan.md) is still a proposal. If it is agreed, it fits after
+  scheduling (phase 15). Only 19.8 and 19.9 wait for it.
 
 **Inklet** is the working name for a Studio widget, always written with a capital I so that it
 is easy to find and replace. Code, file names and `widget.yml` keep the word `widget`.
@@ -1042,10 +1064,24 @@ without a picture. A failure stays in the Inklet it happens in, and the rest is 
   is back. One good and one failing Inklet: the good one is drawn pixel for pixel as it is
   alone, for `ValueError`, `IndexError` and a wrong return value. A provider that raises, one
   that hangs, and one that works and then fails.
+- [ ] **13.6 A failing picture is contained.** A picture that cannot be loaded is left out with a
+  warning, wherever it comes from. Today that works for files and entities, but a web address that
+  fails stops the whole dashboard.
+- [ ] **13.7 Two people, one dashboard.** Saving sends the `updatedAt` the editor opened. If the
+  stored dashboard is newer, nothing is saved, and the editor offers to open the newer one, to save
+  this one as a copy, or to overwrite.
+- [ ] **13.8 Earlier versions.** Studio keeps the last 10 saved versions of each dashboard in a
+  store of their own, which is read only when someone asks for it. The list of dashboards shows them
+  with their time and picture. Going back makes a new version, so nothing is lost by it. Deleting a
+  dashboard deletes its versions.
+- [ ] **13.9 Problem report.** Home Assistant's diagnostics for Studio: versions, installed Inklets
+  with their load errors, displays, and the structure of the dashboards. Names, texts, templates,
+  entity ids and addresses are left out.
 
 **Accepted when:** no update of a package can erase a stored dashboard. With one failing
-Inklet, one failing source and one hanging source on a dashboard, the Media Source still
-returns a picture in which every other Inklet is right, and the editor names all three.
+Inklet, one failing source, one hanging source and one web picture that does not load on a
+dashboard, the Media Source still returns a picture in which everything else is right, and the
+editor names all four. Of two people who save the same dashboard, neither loses work unnoticed.
 
 ---
 
@@ -1078,6 +1114,14 @@ or a Home Assistant automation of the user's own.
   would otherwise be drawn differently. When no element does either, draw it at the size of
   the display. Measure the gain first and drop this step if it is small. The test that
   compares preview and output at every rotation must keep passing.
+- [ ] **14.7 Waiting for a display.** `opendisplay.upload_image` answers whether a picture was
+  delivered or only queued for a display that is asleep, and events report later whether it arrived
+  or was dropped. The editor shows this instead of always saying "Sent to the device". A queued
+  picture counts as accepted for 14.3 only when it has arrived. An OpenDisplay integration that does
+  not answer is treated as today.
+- [ ] **14.8 Choosing where to send.** The button in the editor sends to the dashboard's own
+  display, and its menu to any others of the same size, one or several. It reports the result for
+  each.
 
 **Accepted when:** an automation that uses 14.2 sends a dashboard, sends nothing while the
 picture stays the same, and the display receives exactly the pixels the editor shows.
@@ -1117,10 +1161,236 @@ be chosen. Studio uses Home Assistant's own triggers and builds no trigger of it
 - [ ] **15.6 Tests.** With simulated time: a burst of changes gives one send, the shortest time
   and quiet hours hold, a rule runs during quiet hours, a timed rule ends, two rules overlap, a
   restart in the middle of a timed rule, a failed send, and a trigger that fires all the time.
+- [ ] **15.7 Lists of dashboards.** The normal dashboard of a display can be a list. Each dashboard
+  in it can have its own time, after which the next one is shown. A rule can also go to the next or
+  the previous one, for example with the buttons of the display. A dashboard without a time stays
+  until a rule moves on. The shortest time between sends holds for the times, not for a button.
+- [ ] **15.8 What comes next.** For each display, the changes until midnight that are already known:
+  time rules, the end of a running rule, and turns of a list.
+- [ ] **15.9 Pause.** A display can be paused for a set time or until it is resumed, in Studio and
+  with a switch in Home Assistant. Neither refreshing nor a rule changes it. A send by hand or by an
+  automation (14.2) still works. After the pause it shows what it should show at that moment.
+- [ ] **15.10 A display that cannot be updated.** When sends to a display have failed for 24 hours,
+  a repair issue in Home Assistant names the display and the reason. It goes away after the next
+  send that works.
+- [ ] **15.11 Low battery.** A small mark in a corner when the battery sensor of the display is at
+  15 % or less. It can be turned off for each display. It is ODL like everything else, and the
+  editor and the Media Source show it for the linked display, so all pictures stay the same.
+- [ ] **15.12 Short messages.** `opendisplay_studio.show_message` shows a text on one or more
+  displays for a set time, as large as it fits. It works like an urgent rule, so the display then
+  goes back to what it should show.
+
+Steps 15.7–15.12 each bring their own tests with simulated time.
 
 **Accepted when:** a new user chooses a display and a dashboard and the display stays up to date
 with nothing else to set up; "Morning" is shown from 6:00 to 9:00; and "Laundry" is shown for
-10 minutes when the washing machine finishes.
+10 minutes when the washing machine finishes. Two dashboards take turns, a button of the display
+goes to the next one, and nothing changes while the display is paused.
+
+---
+
+## Phase 16 — First dashboard
+
+A beginner gets from an installed Studio to a filled dashboard on the wall in a few clicks, without
+writing anything (`VISION.md`, V2).
+
+- [ ] **16.1 Import makes a new dashboard.** `Import` is in the list of dashboards and creates one
+  from the file, as a Draft. Replacing the elements of the open dashboard (11.3) stays as a second
+  choice in the editor.
+- [ ] **16.2 A file is complete and checked.** The file also holds the mode, the grid and the
+  regions, as a new `version`; files of version 1 still open. Before importing, Studio names the
+  Inklets and fonts that are missing here. A Basic file never goes into an Advanced dashboard, or
+  the other way round.
+- [ ] **16.3 Web addresses are named.** Before importing, Studio lists every web address the
+  dashboard would load, templates included, and each can be removed. Nothing is loaded before the
+  user agrees.
+- [ ] **16.4 Choosing your own entities.** After importing, one dialog lists every entity, calendar
+  and other source the dashboard uses, with a picker for your own. An entity used in several places
+  is asked for once. Templates that name an entity are listed too. Skipping is possible.
+- [ ] **16.5 Language, time and numbers.** The language of a dashboard can be changed at any time,
+  and 12 or 24 hours is chosen once for all its Inklets. The switches of single Inklets go away
+  through 8.3.4, or keep working until then. Numbers are written the way of that language, such as
+  21,5 in German and Polish.
+- [ ] **16.6 Example data.** An Inklet without a source shows example data in the editor, clearly
+  marked. It comes from its `states.yml`. A display and the Media Source never get example data, but
+  the message as today.
+- [ ] **16.7 Changing the display.** The display of a dashboard can be chosen or changed at any
+  time. Colors that the new one lacks go through the color step of the import. In a Basic dashboard
+  the regions adapt. In an Advanced one, elements keep their place and Studio names those outside.
+- [ ] **16.8 Which way up.** Studio sends a card with a number in each corner to the display, asks
+  which one is at the top left, and sets the rotation.
+- [ ] **16.9 Ready-made Basic layouts.** When a Basic dashboard is made, and later in the `Layout`
+  tab, layouts to pick from: one large area on top, two columns, three rows and others.
+- [ ] **16.10 Moving Inklets in Basic.** An Inklet can be dragged to another region, also with the
+  keyboard. If that region is taken, the two swap. It is one undo step.
+- [ ] **16.11 Changing a layout keeps Inklets.** They move to the regions of the new layout in
+  reading order. If there are too few regions, Studio names the ones that will not fit before it
+  changes anything.
+- [ ] **16.12 Starter dashboards.** At least five, Basic and Advanced, made only with built-in
+  Inklets. They are files of 16.2 without entities, with pictures made in advance, and use 16.4 and
+  16.6. They must look right at every display size they are offered for.
+- [ ] **16.13 A guided start.** With no dashboards yet, Studio leads through three steps: pick a
+  display, pick a starter, send it. Each step can be skipped, and the guide can be opened again.
+  Without a display it explains how to add one, and a size can be picked instead.
+
+**Accepted when:** on a new installation with one OpenDisplay display, a filled dashboard with the
+user's own entities is on that display without typing, and someone who has never seen Studio can do
+it without help.
+
+---
+
+## Phase 17 — Color and photos
+
+How color works is in the [color spec](docs/color-spec.md). Read it before any of 17.1–17.5.
+
+- [ ] **17.1 Prepare.** `py-opendisplay` offers `get_palette_for_display` publicly. Dithering is
+  timed on a Home Assistant Green, alone and together with drawing. The rest waits for the result.
+- [ ] **17.2 Studio dithers.** One module talks to `epaper-dithering`. Each dashboard has `Use only
+  native colors`, on by default. Preview, Media Source and send have the same pixels. Without a
+  fitting library Studio sends full color, as today, and says so.
+- [ ] **17.3 Dithering parts.** On, off, or the same as what it is in, for each element, Inklet and
+  container. The closest setting wins, and Image elements start with it on.
+- [ ] **17.4 Comparing.** The editor shows the picture as it is sent. A switch shows it before color
+  handling and changes only the view.
+- [ ] **17.5 Shades made of dots.** The color picker offers them for fills, for the display of the
+  dashboard.
+- [ ] **17.6 Uploading a photo.** From the Image element, by picker or by dropping a file. It is
+  saved in Home Assistant's media folder through Home Assistant's own upload.
+- [ ] **17.7 Cropping.** For a photo that fills its frame, the user drags to choose which part
+  stays. The choice holds when the frame changes size.
+- [ ] **17.8 Adjusting.** Brightness, contrast and color strength for each Image element.
+- [ ] **17.9 Pictures inside a dashboard.** A bitmap can be embedded. Studio shrinks it to the size
+  it is shown at and stores it with the dashboard. It travels in the file, and is a `data:` address
+  in the Code view. There is a limit for one dashboard, set after measuring how it affects saving.
+- [ ] **17.10 SVG drawings.** Pasted as an element and drawn in the backend, within the
+  [SVG limits](docs/feature-targets.md#svg-limits). First compare the libraries on a Green. If none
+  keeps the limits, ask the maintainers before going on.
+- [ ] **17.11 Photo frame.** An Inklet that shows a picture from a media folder and changes it daily
+  or at another interval, in order or mixed. It tells 14.4 when the next one is due.
+
+**Accepted when:** a photo and a chart are on one dashboard, the photo is dithered and the chart is
+not, and the display gets exactly the pixels the editor shows, in `bwr` and `spectra6`.
+
+---
+
+## Phase 18 — More Inklets
+
+Each follows phase 8 and the acceptance of phase 9. The open steps 9.4–9.13 belong here too.
+
+- [ ] **18.1 Options that hide.** An option in `widget.yml` can name the option and the value it
+  needs, and shows only then. A hidden option keeps its value.
+- [ ] **18.2 Attributes.** Sensor Inklets can show an attribute of an entity instead of its state,
+  such as the target temperature of a thermostat.
+- [ ] **18.3 Status strip.** The time of the last update, and the battery and signal of the
+  dashboard's own display, without any setup. Values the display does not report are left out.
+- [ ] **18.4 Room or person status.** Free or busy, until when, and what is next, from a calendar.
+  Titles are hidden by default.
+- [ ] **18.5 Day and week against the hours.** A view of the Calendar Inklet for one day or a week:
+  events as blocks at their time, overlapping ones side by side, all-day events on top. The user
+  sets the first and last hour. A line for the current time is off by default.
+- [ ] **18.6 Hourly weather chart.** A temperature curve with rain, from the hourly forecast.
+- [ ] **18.7 Long-term statistics.** The history provider also reads Home Assistant's long-term
+  statistics, for charts over weeks, months and years.
+- [ ] **18.8 Bar charts.** The History chart Inklet (9.10) can draw bars, such as rain or energy per
+  day.
+- [ ] **18.9 Energy overview.** Solar, grid, battery and home, now and today. It starts with the
+  sources of Home Assistant's energy dashboard.
+- [ ] **18.10 Countdown.** Days until a date, or until the next event of a calendar.
+- [ ] **18.11 Sun and moon.** Sunrise, sunset, day length and moon phase, calculated without a web
+  service.
+
+**Accepted when:** the acceptance of phase 9 holds for each, and a status strip works on a new
+dashboard without any setting.
+
+---
+
+## Phase 19 — Easier editing
+
+- [ ] **19.1 Select all and same size.** `Ctrl+A` selects all, and several elements can get the same
+  width or height as the first one.
+- [ ] **19.2 Shared settings.** With several elements selected, the properties show the settings
+  they share, such as color or font. Different values show as mixed. A change is one undo step.
+- [ ] **19.3 The value of an entity in a text.** In a Text element the user picks an entity, its
+  decimals and its unit, with text before and after, and writes no template.
+- [ ] **19.4 Suggestions in templates.** Entities, by name and id, are suggested while typing.
+- [ ] **19.5 The result of a template** is shown next to its field while editing, or its error. The
+  backend evaluates it, as always.
+- [ ] **19.6 Simple rules.** Without a template: a color or the visibility depends on the state of
+  an entity, such as red above 25, or shown only when the door is open. The backend evaluates a rule
+  the same way as a template, and the Code view shows its result.
+- [ ] **19.7 Turning Inklets and containers.** With everything in them, in the Advanced editor. A
+  button turns by 90 degrees and dragging snaps to quarter turns; any other angle is possible.
+  Quarter turns come first. The renderer turns each element around its own center today, so other
+  angles probably need an addition to `odl-renderer`; find that out first.
+- [ ] **19.8 Text that shrinks to fit a box.** Waits for step 1 of the layout plan.
+- [ ] **19.9 Your own look.** Colors, font and spacing saved under a name and used on other
+  dashboards. Waits for step 4 of the layout plan.
+
+**Accepted when:** a text with a sensor value that turns red above 25 is made without writing a
+template, and an Inklet turned by 90 degrees has the same pixels in the preview and on the display.
+
+---
+
+## Phase 20 — Everyone's Inklets
+
+Anyone can make Inklets, and every one is treated the same (`VISION.md`, V3). Steps 8.3.4 and the
+open parts of 10.3 and 10.4 come first.
+
+- [ ] **20.1 Notice before installing.** Before an uploaded package is installed, Studio shows its
+  name, version and author, and says that its code can do anything in Home Assistant.
+- [ ] **20.2 The Studio version an Inklet needs.** `widget.yml` can name the oldest one. If Studio
+  is older, the package is reported and skipped, with the version it needs.
+- [ ] **20.3 One command to check an Inklet.** `widget_devkit check` draws every state at every size
+  and reports errors, cut-off text, drawing outside the frame and missing translations.
+- [ ] **20.4 Inklets from other integrations.** An integration can offer a folder of packages
+  through Home Assistant's integration platforms. They have the same format and loader, appear in
+  the library by themselves, are updated with that integration, and go away with it; their items
+  then show the placeholder of a missing package.
+- [ ] **20.5 More languages for Inklets.** People who speak them add them. The list is agreed when
+  this step starts.
+
+**Accepted when:** an example integration outside this repository supplies an Inklet that no one can
+tell from a built-in one, and `widget_devkit check` finds a text that is cut off.
+
+---
+
+## Phase 21 — Touch and slideshow
+
+Touch needs an OpenDisplay integration that reports it; the one from HACS does since 4.3.0.
+
+- [ ] **21.1 Touch areas.** An element, Inklet or container can be marked as a touch area with a
+  name. A tap on it can start a rule (15.2), and is an event for Home Assistant automations. Areas
+  are at least as large as a fingertip on that display.
+- [ ] **21.2 Taps on an outdated picture do nothing.** Studio knows which picture a display shows,
+  and uses the areas of that one. While a new picture is on its way, taps are ignored. 21.1 is not
+  released without this.
+- [ ] **21.3 Swipes.** Studio recognizes left, right, up and down from touch down, move and up. A
+  swipe can start a rule, such as the next dashboard.
+- [ ] **21.4 Slideshow.** Several pictures, dashboards or photos, are loaded into the flash memory
+  of a display in one go, in the order the user chooses. The display then moves through them by
+  itself, with a button or on a timer. Starts when released firmware and OpenDisplay actions for it
+  exist.
+
+**Accepted when:** a tap on an area and a swipe each change the dashboard of a real display, and a
+tap during a refresh does nothing.
+
+---
+
+## Phase 22 — AI assistants
+
+Optional and off by default. Studio has no AI, keys or cloud service of its own, and everything
+works without it.
+
+- [ ] **22.1 Building dashboards.** Studio offers tools through Home Assistant's own support for AI:
+  list, read, create and change dashboards, list Inklets and displays, and check a dashboard, which
+  returns its warnings and the place of each element. They cannot delete a dashboard or send one to
+  a display. The same validation applies as in the editor.
+- [ ] **22.2 Staying in control.** Changes by an assistant appear in the open editor, are marked in
+  the earlier versions (13.8), and are undone in one step. Unsaved changes of the user are never
+  overwritten (13.7).
+
+**Accepted when:** an assistant in Home Assistant makes a dashboard from one sentence, and the user
+takes the last change back with one click.
 
 ---
 

@@ -877,19 +877,19 @@ Line numbers of `ROADMAP.md` are those of the working copy on 23 December 2026.
 
 | Doc | Says | Code |
 |---|---|---|
-| [`WIDGET_CONTRACT.md` 55][contract-55], [`ROADMAP.md` 617][roadmap-617] | Three shared providers | Four: `entity_history` is missing from the lists ([`__init__.py` 63][dp-63]). The roadmap still plans it as `history` |
+| [`WIDGET_CONTRACT.md` 55][contract-55], [`ROADMAP.md` 639][roadmap-639] | Three shared providers | Four: `entity_history` is missing from the lists ([`__init__.py` 63][dp-63]). The roadmap still plans it as `history` |
 | [`WIDGET_CONTRACT.md` 12][contract-12], [58][contract-58] | A package may ship `provider.py` exporting `PROVIDER` | It is ignored unless the manifest has `provider: provider.py` ([line 131][loader-131]). The keys `provider`, `renderer`, `author` are not described there |
-| [`WIDGET_CONTRACT.md` 96][contract-96], [`ROADMAP.md` 690][roadmap-690] | Reload loads changed code without a restart | True for user packages. Built-in Python modules stay cached ([line 91][loader-91]) |
-| [`ROADMAP.md` 538][roadmap-538] | `preview.png` is a Library thumbnail | Shown only in Settings ([`ods-settings-widgets.ts` 130][settings-130]) |
-| [`ROADMAP.md` 623][roadmap-623] | `entity_state` returns `attributes` | It does not. It also returns `missing` and `available` ([`entity_state.py` 41][es-41]) |
-| [`ROADMAP.md` 630][roadmap-630] | `display_state` uses Home Assistant's translations | It uses ten words from Studio's own locale files ([`entity_state.py` 18][es-18]) |
-| [`ROADMAP.md` 642][roadmap-642] | `from opendisplay_studio.sdk import WidgetContext, odl` | The SDK does not export `odl` ([`sdk/__init__.py` 51][sdk-51]). `format_datetime` (line 663) does not exist either |
-| [`ROADMAP.md` 657][roadmap-657] | `data` always has a list per source | Only for sources with a `data` key ([`compiler.py` 128][compiler-128]) |
-| [`ROADMAP.md` 670][roadmap-670] | A renderer may return warnings | It can return only elements ([`compiler.py` 204][compiler-204]) |
-| [`ROADMAP.md` 708][roadmap-708], [comment in `ods-inspector.ts` 1120][inspector-1120] | Data sources first, `Layout` last | `Layout` comes first ([line 1122][inspector-1122]), as `CLAUDE.md` says |
-| [`ROADMAP.md` 745][roadmap-745] | Sensor card takes several entities and has list and grid layouts | One entity, no such option ([`widget.yml`][w-card-yml]). Sensor list is a package of its own |
-| [`ROADMAP.md` 867][roadmap-867] | Every devkit request sees the current code | Not for helper modules of a built-in, such as `calendar/events.py`, which Python caches ([import][calendar-import]) |
-| [`ROADMAP.md` 873][roadmap-873] | Default sizes include a small one | There are four, without a small one ([`scenario.py` 38][scenario-38]) |
+| [`WIDGET_CONTRACT.md` 96][contract-96], [`ROADMAP.md` 712][roadmap-712] | Reload loads changed code without a restart | True for user packages. Built-in Python modules stay cached ([line 91][loader-91]) |
+| [`ROADMAP.md` 560][roadmap-560] | `preview.png` is a Library thumbnail | Shown only in Settings ([`ods-settings-widgets.ts` 130][settings-130]) |
+| [`ROADMAP.md` 645][roadmap-645] | `entity_state` returns `attributes` | It does not. It also returns `missing` and `available` ([`entity_state.py` 41][es-41]) |
+| [`ROADMAP.md` 652][roadmap-652] | `display_state` uses Home Assistant's translations | It uses ten words from Studio's own locale files ([`entity_state.py` 18][es-18]) |
+| [`ROADMAP.md` 664][roadmap-664] | `from opendisplay_studio.sdk import WidgetContext, odl` | The SDK does not export `odl` ([`sdk/__init__.py` 51][sdk-51]). `format_datetime` (line 663) does not exist either |
+| [`ROADMAP.md` 679][roadmap-679] | `data` always has a list per source | Only for sources with a `data` key ([`compiler.py` 128][compiler-128]) |
+| [`ROADMAP.md` 692][roadmap-692] | A renderer may return warnings | It can return only elements ([`compiler.py` 204][compiler-204]) |
+| [`ROADMAP.md` 730][roadmap-730], [comment in `ods-inspector.ts` 1120][inspector-1120] | Data sources first, `Layout` last | `Layout` comes first ([line 1122][inspector-1122]), as `CLAUDE.md` says |
+| [`ROADMAP.md` 767][roadmap-767] | Sensor card takes several entities and has list and grid layouts | One entity, no such option ([`widget.yml`][w-card-yml]). Sensor list is a package of its own |
+| [`ROADMAP.md` 889][roadmap-889] | Every devkit request sees the current code | Not for helper modules of a built-in, such as `calendar/events.py`, which Python caches ([import][calendar-import]) |
+| [`ROADMAP.md` 895][roadmap-895] | Default sizes include a small one | There are four, without a small one ([`scenario.py` 38][scenario-38]) |
 | [`widget-sdk.md` 60][sdkdoc-60] | `Look` carries two options, draws a white background, and draws in black or white | Four options, and any color the user picks ([`look.py` 33][look-33]) |
 
 ---
@@ -1060,18 +1060,18 @@ _To be written._
 [registry]: ../custom_components/opendisplay_studio/widgets/__init__.py
 [reload]: ../custom_components/opendisplay_studio/widget_reload.py
 [resolver]: ../custom_components/opendisplay_studio/data_providers/resolver.py
-[roadmap-538]: ../ROADMAP.md#L538
-[roadmap-617]: ../ROADMAP.md#L617
-[roadmap-623]: ../ROADMAP.md#L623
-[roadmap-630]: ../ROADMAP.md#L630
-[roadmap-642]: ../ROADMAP.md#L642
-[roadmap-657]: ../ROADMAP.md#L657
-[roadmap-670]: ../ROADMAP.md#L670
-[roadmap-690]: ../ROADMAP.md#L690
-[roadmap-708]: ../ROADMAP.md#L708
-[roadmap-745]: ../ROADMAP.md#L745
-[roadmap-867]: ../ROADMAP.md#L867
-[roadmap-873]: ../ROADMAP.md#L873
+[roadmap-560]: ../ROADMAP.md#L560
+[roadmap-639]: ../ROADMAP.md#L639
+[roadmap-645]: ../ROADMAP.md#L645
+[roadmap-652]: ../ROADMAP.md#L652
+[roadmap-664]: ../ROADMAP.md#L664
+[roadmap-679]: ../ROADMAP.md#L679
+[roadmap-692]: ../ROADMAP.md#L692
+[roadmap-712]: ../ROADMAP.md#L712
+[roadmap-730]: ../ROADMAP.md#L730
+[roadmap-767]: ../ROADMAP.md#L767
+[roadmap-889]: ../ROADMAP.md#L889
+[roadmap-895]: ../ROADMAP.md#L895
 [scenario-38]: ../scripts/widget_devkit/scenario.py#L38
 [sdk]: ../custom_components/opendisplay_studio/sdk/__init__.py
 [sdk-51]: ../custom_components/opendisplay_studio/sdk/__init__.py#L51
