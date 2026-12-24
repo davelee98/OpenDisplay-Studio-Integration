@@ -266,15 +266,14 @@ def test_cached_flat_interval_stops_at_the_read_or_outage(*, closed):
         assert 350 < curve["x_end"] < 380
 
 
-@pytest.mark.parametrize(
-    ("empty_count", "expected"), [(0, {"red", "blue"}), (1, {"blue"}), (2, set())]
-)
-def test_only_the_first_two_units_have_axes_and_curves(empty_count, expected):
+def three_units(empty_count, frame, language="en", **options):
     context = context_for(
         DEFAULT_REGISTRY,
         WIDGET,
-        STATES["temperature-and-humidity"],
-        (800, 400),
+        with_options(
+            {**STATES["temperature-and-humidity"], "language": language}, options
+        ),
+        frame,
         "spectra6",
     )
     entities = context.data["entities"]
@@ -282,7 +281,40 @@ def test_only_the_first_two_units_have_axes_and_curves(empty_count, expected):
     entities.append({**entities[0], "unit": "W", "name": "Power"})
     for entity in entities[:empty_count]:
         entity["runs"] = []
-    drawn = DEFAULT_REGISTRY.renderer(WIDGET)(context)
+    return render_in_font(DEFAULT_REGISTRY.renderer(WIDGET), context)
+
+
+@pytest.mark.parametrize("language", ["en", "de", "pl"])
+@pytest.mark.parametrize("show_legend", [True, False])
+@pytest.mark.parametrize("font", ["ppb.ttf", "IBMPlexMono-Medium.ttf"])
+def test_legend_only_message_stays_inside_small_frames(language, font, *, show_legend):
+    for frame in (
+        (200, 20),
+        (200, 1),
+        (1, 200),
+        (12, 100),
+        (64, 40),
+        (120, 50),
+        (200, 52),
+        (200, 53),
+        (200, 54),
+        (200, 100),
+    ):
+        drawn = three_units(2, frame, language, showLegend=show_legend, font=font)
+        assert_inside(drawn, frame)
+        labels = [primitive_box(e, frame) for e in drawn if e["type"] == "text"]
+        assert not any(overlap(*pair) for pair in combinations(labels, 2)), frame
+        if frame in {(200, 20), (200, 1), (1, 200)}:
+            assert not labels
+        if frame == (200, 100):
+            assert len(labels) == (4 if show_legend else 1)
+
+
+@pytest.mark.parametrize(
+    ("empty_count", "expected"), [(0, {"red", "blue"}), (1, {"blue"}), (2, set())]
+)
+def test_only_the_first_two_units_have_axes_and_curves(empty_count, expected):
+    drawn = three_units(empty_count, (800, 400))
     assert any(e.get("value") == "Power 21.5 W" for e in drawn)
     assert all(e.get("value") != "No history yet" for e in drawn)
     assert {e["fill"] for e in curves(drawn) if e["y_start"] > 100} == expected
@@ -314,3 +346,12 @@ def test_extreme_finite_values_do_not_lose_either_curve(values):
     drawn = DEFAULT_REGISTRY.renderer(WIDGET)(context)
     assert_inside(drawn, (400, 200))
     assert {e["fill"] for e in curves(drawn)} == {"red", "blue"}
+
+
+@pytest.mark.parametrize("state", ["missing-sources", "no-history"])
+@pytest.mark.parametrize("frame", [(200, 1), (1, 200), (12, 100), (200, 20)])
+def test_tiny_frames_omit_empty_messages_that_cannot_fit(state, frame):
+    drawn = elements(state, frame)
+    assert_inside(drawn, frame)
+    assert [element["type"] for element in drawn] == ["rectangle"]
+    assert elements(state, frame, showFrame=False) == []

@@ -186,6 +186,10 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
     """Draw a legend and a step chart or a message when there is no history."""
     look = Look.of(context)
     box = context.box
+    frame_node = {"type": "column", **look.frame(), "children": []}
+    # Even an empty-state message needs a line and four pixels of padding per side.
+    if box.height < line_height(10) + 8 or box.width < text_width("...", 10) + 8:
+        return compose(context, frame_node)
     if not context.sources["entities"]:
         return compose(context, look.message(box, context.t("choose_entities")))
     end = context.now.timestamp()
@@ -199,7 +203,7 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
             )
     if not any(item.runs for item in series):
         return compose(context, look.message(box, context.t("no_history")))
-    frame = compose(context, {"type": "column", **look.frame(), "children": []})
+    frame = compose(context, frame_node)
     inner = box.inset(clamp(min(box.width, box.height) // 18, 4, 18))
     size = clamp(min(inner.height // 12, inner.width // 24), 10, 22)
     width = clamp(inner.height // 55, 2, 5)
@@ -212,14 +216,20 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
     )
     if not any(groups.values()):
         # Only legend entries have data. Explain why their curves are absent.
-        message = look.text(
-            truncate(context.t("first_two_units"), inner.width, size),
-            size=size,
-            x=inner.x + inner.width // 2,
-            y=(top + inner.bottom) // 2,
-            anchor="mm",
-        )
-        return [*frame, *legend, message]
+        label = truncate(context.t("first_two_units"), inner.width, size)
+        if (
+            inner.bottom - top >= line_height(size)
+            and text_width(label, size) <= inner.width
+        ):
+            message = look.text(
+                label,
+                size=size,
+                x=inner.x + inner.width // 2,
+                y=(top + inner.bottom) // 2,
+                anchor="mm",
+            )
+            frame.extend([*legend, message])
+        return frame
     height = inner.bottom - top - 2 * line_height(size)
     steps = clamp((height - 1) // (line_height(size) + 3), 2, 6)
     scales = {
