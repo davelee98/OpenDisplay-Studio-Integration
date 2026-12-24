@@ -21,6 +21,9 @@
   and today's lowest and highest, to read from across the room.
 - Add the Hourly weather chart: the temperature of the next hours as a curve, with the amount or the
   chance of rain as bars below it.
+- Keep the rest of a dashboard when a widget fails: a frame with its name takes its place on the
+  display, and the editor and the log say what went wrong. An element that cannot be drawn is
+  left out with a warning.
 - Draw pictures for displays faster, most of all for dashboards with many elements. The text of
   the Code view is now written only for the editor.
 - Keep keyboard shortcuts away from the dashboard while a picker of the properties, the list
