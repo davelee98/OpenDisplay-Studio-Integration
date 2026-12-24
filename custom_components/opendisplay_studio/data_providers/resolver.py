@@ -15,6 +15,8 @@ if TYPE_CHECKING:
 type RequestKey = tuple[str, str, ParamsKey]
 
 OPTION_REFERENCE_PREFIX = "@options."
+# The source id of data about the home itself, which is not an entity.
+HOME = ""
 
 
 def provider_params(
@@ -62,7 +64,7 @@ class DataResolver:
         try:
             return await provider.async_fetch(hass, source_id, dict(params), language)
         except (HomeAssistantError, KeyError, ValueError) as err:
-            self.warnings.append(f"{source_id}: {err}")
+            self.warnings.append(f"{source_id or provider_name}: {err}")
             return provider.placeholder(source_id)
 
     def value(self, key: RequestKey) -> Any:
@@ -72,4 +74,4 @@ class DataResolver:
     @property
     def source_ids(self) -> set[str]:
         """Return every source read, so the preview can refresh when one changes."""
-        return {source_id for _, source_id, _ in self._keys}
+        return {source_id for _, source_id, _ in self._keys if source_id != HOME}

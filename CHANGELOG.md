@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add Sun and moon: sunrise, sunset, day length and the phase of the moon, calculated for the
+  location in Home Assistant without a web service.
 - Add the Status list: doors, windows, lights, locks and more, one line each with an icon that
   follows the state, the name and the state in words. It can show only what is active.
 

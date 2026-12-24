@@ -242,7 +242,7 @@ class WidgetRegistry:
         offered = self.providers.keys() | package.providers.keys()
         wanted = {
             source["data"] for source in package.manifest["sources"] if "data" in source
-        }
+        } | set(package.manifest["homeData"].values())
         missing = sorted(wanted - offered)
         if missing:
             message = (

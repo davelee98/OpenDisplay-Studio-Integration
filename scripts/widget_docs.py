@@ -114,6 +114,8 @@ def _source_type(selector: dict[str, Any]) -> str:
 
 
 def _sources_table(definition: dict[str, Any]) -> list[str]:
+    if not definition["sources"]:
+        return ["None. There is nothing to pick for this widget."]
     lines = ["| Source | What to pick | Per pick |", "|---|---|---|"]
     for source in definition["sources"]:
         extras = ", ".join(extra["label"] for extra in source["perSource"]) or "—"

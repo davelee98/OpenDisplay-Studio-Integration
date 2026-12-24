@@ -17,7 +17,17 @@ from custom_components.opendisplay_studio.odl import (
 from . import dial
 from .compose import compose
 from .dial import Dial, Stroke
-from .fitting import fit_text, line_height, size_limit, text_width, truncate
+from .fitting import (
+    SIZE_SCALE,
+    fit_height,
+    fit_text,
+    largest_size,
+    line_height,
+    size_limit,
+    text_width,
+    truncate,
+    widest_digits,
+)
 from .formatting import (
     condition_icon,
     drawable_icon,
@@ -50,6 +60,7 @@ from .readings import (
 )
 
 __all__ = [
+    "SIZE_SCALE",
     "Box",
     "Dial",
     "DisplayContext",
@@ -66,6 +77,7 @@ __all__ = [
     "dial",
     "drawable_icon",
     "entity_icon",
+    "fit_height",
     "fit_text",
     "format_date",
     "format_long_date",
@@ -76,6 +88,7 @@ __all__ = [
     "icon",
     "inset",
     "is_alert",
+    "largest_size",
     "limit_of",
     "line",
     "line_height",
@@ -96,4 +109,5 @@ __all__ = [
     "truncate",
     "week_start",
     "weekday_name",
+    "widest_digits",
 ]
