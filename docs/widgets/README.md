@@ -582,7 +582,10 @@ are left out, so the dial itself is as big as it can be.
 
 Shows what is open, on or unlocked: one line for each entity, with an icon that follows its
 state, its name and its state in the language of the dashboard. A door is "Open" or
-"Closed", not "On" or "Off". The words and icons are those of Home Assistant.
+"Closed", not "On" or "Off". The words are those of Home Assistant, also for entities that
+an integration has given words of their own. So are the icons. An icon you set for an entity in
+Home Assistant is used only when the usual icon does not follow the state either, so that an
+open door always looks open.
 
 **Show only what is active** leaves out what needs no attention. When nothing is left, the
 widget says so, with **Text when nothing is active** if you typed one. This is what counts
@@ -608,11 +611,15 @@ may be open.
 
 Active entries are drawn in **Color when active**. The color is never the only sign: the
 word differs too, and for most kinds of entity the icon. For each entity you can type a
-label and two icons of your own, one for when it is active and one for when it is not.
+label and two icons of your own, one for when it is active and one for when it is not. A
+name that is not an icon is ignored.
 
 With **Columns** on automatic the widget adds columns when that shows more entries or
-larger text. Long names are shortened, and the last line counts the entries that did not
-fit.
+larger text. Long names are shortened.
+
+When not everything fits, what is active gets a place first, then what cannot be read, in the
+order you picked. The last line counts the rest and says when some of it is active or
+unavailable, such as "+5 more, 2 active". An open door is never left out for a closed one.
 
 ### Sources
 

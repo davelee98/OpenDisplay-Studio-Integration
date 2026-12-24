@@ -405,8 +405,9 @@ be hashable: a parameter that refers to an `opendisplay_ranges` option raises an
 
 **`entity_status`** ([source][entity-status]) returns the same keys, worded for the kind of entity.
 `display_state` is Home Assistant's own word in the dashboard's language, such as `Open` for a door
-that is `on`, and `icon` follows the state. An entity that is missing, `unavailable` or `unknown` has
-the icon `help-circle-outline`, so it does not look closed or locked.
+that is `on`, and `icon` follows the state. A state it has no word for stays as it is. An entity
+that is missing, `unavailable`, `unknown` or empty is not `available`, has the word for that and the
+icon `help-circle-outline`, so it does not look closed or locked.
 
 **`entity_history`** ([source][entity-history]) returns the same as `entity_state`, plus `points`: a list of
 `{"datetime": datetime, "value": float}`, oldest first. States that are not numbers are left out.
@@ -590,6 +591,7 @@ user chose.
 | `long_date(day, language)` | `28 September` |
 | `day_heading(day, language, style)` | `numeric`: `12.08`. `full`: `Wednesday, 12 August`. Anything else: `Wed, Aug 12` |
 | `state_word(raw_state, language)` | The word for a state such as `on` or `not_home`, or `None` |
+| `drawable_icon(name, fallback)` | An icon someone typed, or `fallback` when no icon has that name |
 | `condition_icon(condition)` | Icon for a weather condition, `weather-cloudy` when unknown |
 | `entity_icon(entity_id, device_class=None)` | Icon from the device class or domain, `help-circle-outline` when unknown |
 

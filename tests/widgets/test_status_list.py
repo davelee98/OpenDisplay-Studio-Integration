@@ -21,6 +21,7 @@ from scripts.widget_devkit.scenario import (
     load_states,
     with_options,
 )
+from tests.test_entity_status import word_of
 from tests.test_widgets import compile_widget, texts, widget_item
 
 if TYPE_CHECKING:
@@ -67,10 +68,11 @@ def drawn(
     size: tuple[int, int] = DEFAULT_SIZE,
     picks: list[dict[str, Any]] | None = None,
     palette: str = "bwr",
+    language: str = "en",
     **options: Any,
 ) -> list[dict[str, Any]]:
     state = {
-        "language": "en",
+        "language": language,
         "now": "2026-09-30T08:30:00+02:00",
         "options": options,
         "sources": {"entities": picks or [{"id": item["id"]} for item in entries]},
@@ -242,8 +244,91 @@ def test_what_does_not_fit_is_counted() -> None:
     elements = drawn([entry(n) for n in range(12)], (160, 80))
 
     names = [text for text in captions(elements) if text.startswith("Door")]
-    assert captions(elements)[-1] == f"+{12 - len(names)} more"
+    left = 12 - len(names)
+    assert captions(elements)[-1] == f"+{left} more, {left} active"
     assert len(names) == 2
+
+
+def doors(states: str) -> list[dict[str, Any]]:
+    """Return a door for each letter: open, closed or unreadable."""
+    kinds = {
+        "o": entry,
+        "c": lambda number: entry(number, state="off"),
+        "u": unreadable,
+    }
+    return [kinds[letter](number) for number, letter in enumerate(states, start=1)]
+
+
+def names_of(elements: list[dict[str, Any]]) -> list[str]:
+    return [text for text in captions(elements) if text.startswith("Door")]
+
+
+def test_an_open_door_is_never_left_out_for_a_closed_one() -> None:
+    elements = drawn(doors("ccccccccocu"))
+
+    names = names_of(elements)
+    assert "Door 9" in names
+    assert "Door 11" in names
+    assert names == sorted(names, key=lambda name: int(name.split()[1]))
+    assert captions(elements)[-1] == "+3 more"
+    assert one(elements, "+3 more")["color"] == "black"
+
+
+@pytest.mark.parametrize(
+    ("states", "language", "counter", "color"),
+    [
+        ("ooooo", "en", "+3 more, 3 active", "red"),
+        ("oouuc", "en", "+3 more, 2 unavailable", "black"),
+        ("ooooc", "de", "+3 weitere, 2 aktiv", "red"),
+        ("ooooc", "pl", "+3 więcej, aktywne: 2", "red"),
+    ],
+)
+def test_the_counter_says_when_something_that_matters_is_left_out(
+    states: str, language: str, counter: str, color: str
+) -> None:
+    elements = drawn(doors(states), (180, 80), language=language)
+
+    assert captions(elements)[-1] == counter
+    assert one(elements, counter)["color"] == color
+
+
+def test_a_wide_counter_names_the_active_and_the_unreadable() -> None:
+    wide = captions(drawn(doors("oooouu"), (280, 80), columns="1"))[-1]
+    narrow = captions(drawn(doors("oooouu"), (160, 80), columns="1"))[-1]
+
+    assert wide == "+4 more, 2 active, 2 unavailable"
+    assert narrow == "+4 more, 2 active"
+
+
+@pytest.mark.parametrize("field", ["activeIcon", "inactiveIcon"])
+def test_a_mistyped_icon_leaves_the_icon_of_the_state(field: str) -> None:
+    picks = [{"id": str(number), field: "door-opened"} for number in range(2)]
+
+    assert icons(drawn(doors("oc"), picks=picks)) == ["door-open", "door-closed"]
+
+
+@pytest.mark.parametrize("columns", ["auto", "1", "2", "3"])
+@pytest.mark.parametrize(
+    "size",
+    [
+        (1, 1),
+        (24, 24),
+        (400, 1),
+        (400, 18),
+        (400, 19),
+        (738, 18),
+        (1600, 18),
+        (400, 30),
+        (400, 45),
+    ],
+)
+async def test_a_low_frame_can_be_drawn(size: tuple[int, int], columns: str) -> None:
+    state = with_options(STATES["mixed"], {"columns": columns})
+    context = context_for(DEFAULT_REGISTRY, WIDGET, state, size, "bw")
+
+    image, _ = await draw(context, DEFAULT_REGISTRY.renderer(WIDGET))
+
+    assert image.size == size
 
 
 def test_a_list_that_fits_counts_nothing() -> None:
@@ -290,17 +375,15 @@ async def test_open_and_closed_differ_without_color() -> None:
     assert pictures[0] != pictures[1]
 
 
-@pytest.mark.parametrize(
-    ("language", "words"),
-    [
-        ("en", ["Open", "Locked", "Off"]),
-        ("de", ["Geöffnet", "Abgeschlossen", "Aus"]),
-        ("pl", ["Otwarto", "Zablokowano", "Wyłączono"]),
-    ],
-)
+@pytest.mark.parametrize("language", ["en", "de", "pl"])
 async def test_a_dashboard_shows_the_states_in_its_language(
-    hass: HomeAssistant, language: str, words: list[str]
+    hass: HomeAssistant, language: str
 ) -> None:
+    words = [
+        word_of(language, "binary_sensor", "door", "on"),
+        word_of(language, "lock", "_", "locked"),
+        word_of(language, "light", "_", "off"),
+    ]
     hass.states.async_set("binary_sensor.door", "on", {"device_class": "door"})
     hass.states.async_set("lock.front", "locked")
     hass.states.async_set("light.hall", "off")

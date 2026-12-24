@@ -12,5 +12,7 @@
   "options.columns.1": "1",
   "options.columns.2": "2",
   "options.columns.3": "3",
-  "runtime.nothing_active": "Wszystko w porządku"
+  "runtime.nothing_active": "Wszystko w porządku",
+  "runtime.more_active": "aktywne: {count}",
+  "runtime.more_unavailable": "niedostępne: {count}"
 }

@@ -10,6 +10,8 @@ from custom_components.opendisplay_studio.sdk import (
     WidgetContext,
     clamp,
     compose,
+    drawable_icon,
+    fit_text,
     size_limit,
     text_width,
 )
@@ -46,13 +48,15 @@ class Entry:
 
 @dataclass(frozen=True, slots=True)
 class Plan:
-    """How the entries are arranged: the grid, the size of the text, what is left."""
+    """How the entries are arranged: which ones, the grid and the size of the text."""
 
+    shown: list[Entry]
+    left_out: list[Entry]
     columns: int
     rows: int
     row_height: int
     size: int
-    left_out: int
+    has_counter: bool
 
 
 def _entry(pick: dict[str, Any], data: dict[str, Any]) -> Entry:
@@ -63,7 +67,7 @@ def _entry(pick: dict[str, Any], data: dict[str, Any]) -> Entry:
         name=pick.get("label") or data["name"],
         state=data["display_state"],
         # An icon picked for "closed" would say that an unreadable door is closed.
-        icon=picked if picked and available else data["icon"],
+        icon=drawable_icon(picked, data["icon"]) if available else data["icon"],
         active=active,
         available=available,
     )
@@ -125,22 +129,44 @@ def _text_size(
     return smallest
 
 
+def _chosen(entries: list[Entry], places: int) -> tuple[list[Entry], list[Entry]]:
+    """
+    Return the entries that get a place and those that do not.
+
+    What is active comes first, then what cannot be read, so that an open door is never
+    left out for a closed one. Both lists keep the order in which the user picked.
+    """
+    by_importance = sorted(
+        range(len(entries)),
+        key=lambda index: (not entries[index].active, entries[index].available, index),
+    )
+    placed = set(by_importance[:places])
+    shown = [entry for index, entry in enumerate(entries) if index in placed]
+    left_out = [entry for index, entry in enumerate(entries) if index not in placed]
+    return shown, left_out
+
+
 def _plan(context: WidgetContext, entries: list[Entry], columns: int) -> Plan:
     """Arrange as many entries as fit in this number of columns."""
     height = context.box.height
     rows = max(1, height // MIN_ROW_HEIGHT)
-    if len(entries) > rows * columns:
-        rows = max(1, (height - COUNTER_HEIGHT) // MIN_ROW_HEIGHT)
+    has_counter = (
+        len(entries) > rows * columns and height >= MIN_ROW_HEIGHT + COUNTER_HEIGHT
+    )
+    if has_counter:
         height -= COUNTER_HEIGHT
+        rows = height // MIN_ROW_HEIGHT
     rows = min(rows, -(-len(entries) // columns))
-    shown = entries[: rows * columns]
+    shown, left_out = _chosen(entries, rows * columns)
     width = _column_width(context, columns)
     return Plan(
+        shown=shown,
+        left_out=left_out,
         columns=columns,
         rows=rows,
         row_height=height // rows,
         size=_text_size(context, shown, width, height // rows),
-        left_out=len(entries) - len(shown),
+        has_counter=has_counter,
     )
 
 
@@ -153,7 +179,7 @@ def _best_plan(context: WidgetContext, entries: list[Entry]) -> Plan:
         return _plan(context, entries, columns)
     most = clamp(width // ROOMY_COLUMN_WIDTH, 1, MAX_COLUMNS)
     plans = [_plan(context, entries, columns) for columns in range(1, most + 1)]
-    return max(plans, key=lambda plan: (-plan.left_out, plan.size, -plan.columns))
+    return max(plans, key=lambda plan: (len(plan.shown), plan.size, -plan.columns))
 
 
 def _active_color(context: WidgetContext, look: Look) -> str:
@@ -203,10 +229,46 @@ def _row(
     """Return the entries that are next to each other, a line between two of them."""
     children: list[dict[str, Any]] = []
     for entry in entries:
-        if children and context.options["showDividers"]:
+        # A frame of a few pixels has no room for the line.
+        if children and context.options["showDividers"] and plan.row_height > 1:
             children.append(look.vertical_divider(plan.row_height - 1))
         children.append(_line(context, look, entry, plan))
     return {"type": "row", "grow": 1, "children": children}
+
+
+def _counter_text(context: WidgetContext, plan: Plan) -> str:
+    """Return how many entries are left out, and how many of them matter."""
+    active = sum(entry.active for entry in plan.left_out)
+    unreadable = sum(not entry.available for entry in plan.left_out)
+    text = context.t("more", count=len(plan.left_out))
+    if active:
+        text += ", " + context.t("more_active", count=active)
+    if unreadable:
+        longer = text + ", " + context.t("more_unavailable", count=unreadable)
+        room = context.box.width - 2 * GAP
+        if not active or _width_of(longer, COUNTER_SIZE) <= room:
+            return longer
+    return text
+
+
+def _counter(context: WidgetContext, look: Look, plan: Plan) -> dict[str, Any]:
+    """Return the last line, in the color of what is active if some of that is left."""
+    any_active = any(entry.active for entry in plan.left_out)
+    text = _counter_text(context, plan)
+    more = look.text(
+        text,
+        size=fit_text(text, context.box.width - 2 * GAP - SLACK, COUNTER_SIZE),
+        color=_active_color(context, look) if any_active else look.ink,
+        align="right",
+        truncate=True,
+        grow=1,
+    )
+    return {
+        "type": "row",
+        "h": COUNTER_HEIGHT,
+        "padding": [0, GAP],
+        "children": [more],
+    }
 
 
 def _list(context: WidgetContext, look: Look, entries: list[Entry]) -> dict[str, Any]:
@@ -216,23 +278,10 @@ def _list(context: WidgetContext, look: Look, entries: list[Entry]) -> dict[str,
     for start in range(0, plan.rows * plan.columns, plan.columns):
         if children and context.options["showDividers"]:
             children.append(look.divider())
-        neighbours = entries[start : start + plan.columns]
+        neighbours = plan.shown[start : start + plan.columns]
         children.append(_row(context, look, neighbours, plan))
-    if plan.left_out:
-        more = look.text(
-            context.t("more", count=plan.left_out),
-            size=COUNTER_SIZE,
-            align="right",
-            grow=1,
-        )
-        children.append(
-            {
-                "type": "row",
-                "h": COUNTER_HEIGHT,
-                "padding": [0, GAP],
-                "children": [more],
-            }
-        )
+    if plan.has_counter:
+        children.append(_counter(context, look, plan))
     return {"type": "column", **look.frame(), "children": children}
 
 
