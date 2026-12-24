@@ -122,7 +122,7 @@ def _error(
     err: Exception,
 ) -> None:
     code = ERROR_CODES.get(type(err), "invalid_dashboard")
-    if isinstance(err, DashboardFileError):
+    if isinstance(err, DashboardFileError | DashboardValidationError):
         code = err.code
     connection.send_error(msg["id"], code, str(err))
 

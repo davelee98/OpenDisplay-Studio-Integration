@@ -112,6 +112,10 @@ export const german: StringsOverride = {
     saveUnconfirmed:
       "Speichern konnte nicht bestätigt werden. Deine Änderungen sind noch da. Versuche es erneut.",
     saveFailed: "Das Dashboard konnte nicht gespeichert werden",
+    layoutDoesNotFit:
+      "Das Layout passt nicht auf das Display. Mit diesen Abständen und diesem Rand läge ein Widget zu weit außerhalb. Nimm weniger Spalten oder Zeilen oder verkleinere „Abstand“ oder „Äußerer Rand“.",
+    modeIsFixed:
+      "Ein Dashboard bleibt immer im einfachen oder im erweiterten Editor. Erstelle für den anderen Editor ein neues Dashboard.",
     dashboardChanged:
       "Dieses Dashboard wurde an anderer Stelle geändert oder gelöscht. Lade die Seite neu, um den aktuellen Stand zu sehen.",
     newerLoaded:

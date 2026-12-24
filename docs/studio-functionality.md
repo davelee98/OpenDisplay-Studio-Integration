@@ -86,7 +86,9 @@ See [HACS requirements](../hacs.json),
 
 Pick a ready-made layout when you create the dashboard or later in Layout; 2 × 2 is the default,
 and only layouts that suit the display are offered. In Layout, you can also set columns and rows
-independently from 1 to 12, gap from 0 to 64 px and outer padding. Choose opposite corners to merge whole regions into a rectangle.
+independently from 1 to 12, gap from 0 to 64 px and outer padding. A layout
+that puts a widget too far outside the display is refused with a message, and the open dashboard
+keeps your changes. Choose opposite corners to merge whole regions into a rectangle.
 Every cell belongs to exactly one region. Double-clicking a merged region splits it back into
 cells. The backend computes pixel frames for the preview and saved dashboard.
 
