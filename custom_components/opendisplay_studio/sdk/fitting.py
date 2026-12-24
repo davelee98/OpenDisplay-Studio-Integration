@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from math import ceil
 from typing import Any, Final
 
 from custom_components.opendisplay_studio.measure import text_size
@@ -14,11 +15,23 @@ DIGITS = "0123456789"
 MIN_TEXT: Final = 10
 # How large a widget draws what it is about, for the choices of its size option.
 SIZE_SCALE: Final = {"auto": 1.0, "small": 0.55, "medium": 0.8, "large": 1.0}
+# The layout also counts the empty space beside the last letter, which grows with the
+# size. A line that gets this part of its size as spare width is never broken.
+SPARE_WIDTH: Final = 0.15
 
 
 def text_width(value: str, size: int) -> int:
-    """Return how many pixels wide `value` is when drawn at `size`."""
-    return text_size(value, size, current_font())[0]
+    """
+    Return how many pixels wide `value` is when drawn at `size`.
+
+    Color markup such as `[red]` counts as text, because a widget draws it like that.
+    """
+    return text_size(value, size, current_font(), parse_colors=False)[0]
+
+
+def spare_width(size: int) -> int:
+    """Return the width a box needs beside a text of `size` to keep it on one line."""
+    return ceil(size * SPARE_WIDTH)
 
 
 def size_limit(options: dict[str, Any], default: int) -> int:

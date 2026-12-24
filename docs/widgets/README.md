@@ -33,6 +33,7 @@ a display with red and yellow you can have yellow on red. A few widgets also hav
 | <a href="#countdown"><img src="images/countdown-1.png" width="150" alt="Countdown"></a> | [**Countdown**](#countdown) | Days until a date, or until the next event of a calendar. The number is the one of the last refresh of the display. |
 | <a href="#gauge"><img src="images/gauge-1.png" width="150" alt="Gauge"></a> | [**Gauge**](#gauge) | The value of a sensor on a half dial, with a marker or a filled arc. |
 | <a href="#school-timetable"><img src="images/school-timetable-1.png" width="150" alt="School timetable"></a> | [**School timetable**](#school-timetable) | A school week of one calendar as a table of days and lesson slots. |
+| <a href="#section-title"><img src="images/section-title-1.png" width="150" alt="Section title"></a> | [**Section title**](#section-title) | A heading for a part of a dashboard, with an icon and a line if you like. |
 | <a href="#sensor-card"><img src="images/sensor-card-1.png" width="150" alt="Sensor card"></a> | [**Sensor card**](#sensor-card) | The value of one entity as a tile that follows the shape of its frame. |
 | <a href="#sensor-chart"><img src="images/sensor-chart-1.png" width="150" alt="Sensor chart"></a> | [**Sensor chart**](#sensor-chart) | The value of one entity with its history as a line chart. |
 | <a href="#sensor-list"><img src="images/sensor-list-1.png" width="150" alt="Sensor list"></a> | [**Sensor list**](#sensor-list) | The values of several entities, one line each. |
@@ -597,6 +598,55 @@ are left out, so the dial itself is as big as it can be.
 <tr><td align="center" valign="top"><img src="images/school-timetable-8.png" alt="White on black without grid lines" width="380"><br><sub>White on black without grid lines</sub></td><td align="center" valign="top"><img src="images/school-timetable-9.png" alt="No lessons" width="380"><br><sub>No lessons</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/school-timetable-10.png" alt="In Carlito, the look of Calibri" width="380"><br><sub>In Carlito, the look of Calibri</sub></td><td align="center" valign="top"><img src="images/school-timetable-11.png" alt="In Atkinson Hyperlegible on half of a display" width="380"><br><sub>In Atkinson Hyperlegible on half of a display</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/school-timetable-12.png" alt="In Inter on a small frame" width="380"><br><sub>In Inter on a small frame</sub></td></tr>
+</table>
+
+---
+
+## Section title
+
+*A heading for a part of a dashboard, with an icon and a line if you like.*
+
+| Default size | Smallest | Id |
+|---|---|---|
+| 280 × 48 px | 80 × 24 px | `section-title` |
+
+<p align="center"><img src="images/section-title-1.png" alt="A title with an icon and a line" width="280"><br><sub>A title with an icon and a line</sub></p>
+
+The text is drawn exactly as you type it, always on one line. It is plain text: a template such as
+`{{ states('sensor.name') }}` is shown as it stands. Without a text the widget shows the word
+"Title" in the language of the dashboard, so a new one is never an empty frame.
+
+The text is as high as the frame allows. Titles in frames of the same height have the same size, as
+long as they fit. A longer one gets smaller, down to 12 pixels, and is then cut with "…".
+**Small** and **Medium** leave more space around it.
+
+The line runs under the whole width. Turn off **Show frame** to place the title straight onto the
+dashboard. An icon that the display cannot draw is left out. In a frame below the smallest size the
+line goes first, then the icon, and then the text.
+
+### Sources
+
+None. There is nothing to pick for this widget.
+
+### Options
+
+**Content**
+
+| Option | Key | Values | Default |
+|---|---|---|---|
+| Text | `text` | text | empty |
+| Icon | `icon` | icon | empty |
+| Alignment | `align` | one of `left`, `center`, `right` | `left` |
+| Show line | `showLine` | on / off | on |
+| Size | `size` | one of `auto`, `small`, `medium` | `auto` |
+
+### Examples
+
+<table>
+<tr><td align="center" valign="top"><img src="images/section-title-2.png" alt="Without a frame it lies straight on the dashboard" width="280"><br><sub>Without a frame it lies straight on the dashboard</sub></td><td align="center" valign="top"><img src="images/section-title-3.png" alt="White on red, in the middle, without a line" width="280"><br><sub>White on red, in the middle, without a line</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/section-title-4.png" alt="At the right side, in blue" width="280"><br><sub>At the right side, in blue</sub></td><td align="center" valign="top"><img src="images/section-title-5.png" alt="A flat and wide frame" width="380"><br><sub>A flat and wide frame</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/section-title-6.png" alt="A long title gets smaller, then it is cut" width="280"><br><sub>A long title gets smaller, then it is cut</sub></td><td align="center" valign="top"><img src="images/section-title-7.png" alt="Size set to small, in Barlow Condensed" width="280"><br><sub>Size set to small, in Barlow Condensed</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/section-title-8.png" alt="A new one, in German, until you type a text" width="280"><br><sub>A new one, in German, until you type a text</sub></td><td align="center" valign="top"><img src="images/section-title-9.png" alt="In a region of a Basic dashboard" width="380"><br><sub>In a region of a Basic dashboard</sub></td></tr>
 </table>
 
 ---

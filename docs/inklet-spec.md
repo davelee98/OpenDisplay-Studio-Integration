@@ -602,7 +602,8 @@ user chose.
 
 | Export | What it does |
 |---|---|
-| `text_width(value, size)` | Width in pixels |
+| `text_width(value, size)` | Width in pixels. Color markup such as `[red]` counts as text |
+| `spare_width(size)` | The width a box needs beside a text of `size` to keep it on one line |
 | `line_height(size)` | Height of one line |
 | `fit_text(value, width, maximum, minimum=10, *, steady_digits=False)` | Largest size that fits `width`. Returns `minimum` even when that is too wide. `steady_digits` makes the size independent of which digits are shown |
 | `fit_height(height, maximum, minimum=10)` | Largest size whose line fits `height`. Returns `minimum` even when that is too high |
@@ -908,6 +909,7 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`countdown`][w-countdown] | `calendar`, 1 (optional) | 240 × 160 | 160 × 80 | `calendar_events` | `title`, `date`, `yearly`, `showDate`, `ignore` |
 | [`gauge`][w-gauge] | `entities`, 1 | 240 × 160 | 96 × 64 | `entity_state` | `style` (`needle`, `arc`), `min`, `max`, `ranges` |
 | [`school-timetable`][w-school] | `calendars`, 1 | 800 × 480 | 360 × 200 | `calendar_events` | `days`, `weekend`, `aliases`, `stripText`, `highlightColor` |
+| [`section-title`][w-section] | none | 280 × 48 | 80 × 24 | none | `text`, `icon`, `align`, `showLine`, `size` |
 | [`sensor-card`][w-card] | `entities`, 1 | 280 × 160 | 120 × 80 | `entity_state` | `valueSize`, `align`, `alertBelow`, `alertAbove` |
 | [`sensor-chart`][w-chart] | `entities`, 1 | 385 × 225 | 200 × 120 | `entity_history` | `hours`, `smoothing`, `placement`, `showMinMax` |
 | [`sensor-list`][w-list] | `entities`, 12 | 280 × 200 | 160 × 80 | `entity_state` | `showDividers`, `alertBelow`, `alertAbove` |
@@ -917,7 +919,7 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`waste-collection`][w-waste] | `bins`, 4 | 296 × 128 | 160 × 96 | `waste-collection:next` | `highlightDays`, `alertColor` |
 | [`weather`][w-weather] | `weather`, 1 | 360 × 200 | 160 × 100 | `weather_forecast` | `forecastType`, `forecastItems`, `showWind` |
 
-Clock and date and Sun and moon have no source. Each other one has one, marked `required` except in
+Clock and date, Section title and Sun and moon have no source. Each other one has one, marked `required` except in
 Countdown, which can use a typed date instead. All are version 1.0.0 except Sensor card, which is 2.0.0.
 All have English, German and Polish translations.
 
@@ -1008,7 +1010,7 @@ Related: R 8.2.1, R 9.8, R 9.11
 
 _To be written._
 
-Related: R 8.3.4, R 9.5, B11, B32, L 5
+Related: R 8.3.4, B11, B32, L 5
 
 ### Translations
 
@@ -1070,7 +1072,7 @@ Related: R 10.3, R 13.5, L 0
 
 _To be written._
 
-Related: R 9.4, R 9.5, R 9.6, R 9.7, R 9.8, R 9.9, R 9.10, R 9.11, R 9.13
+Related: R 9.4, R 9.6, R 9.7, R 9.8, R 9.9, R 9.10, R 9.11, R 9.13
 
 ### Limits and known gaps
 
@@ -1180,6 +1182,7 @@ _To be written._
 [w-gauge]: ../custom_components/opendisplay_studio/widgets/gauge
 [w-list]: ../custom_components/opendisplay_studio/widgets/sensor_list
 [w-school]: ../custom_components/opendisplay_studio/widgets/school_timetable
+[w-section]: ../custom_components/opendisplay_studio/widgets/section_title
 [w-status]: ../custom_components/opendisplay_studio/widgets/status_list
 [w-sun]: ../custom_components/opendisplay_studio/widgets/sun_and_moon
 [w-thermometer]: ../custom_components/opendisplay_studio/widgets/thermometer

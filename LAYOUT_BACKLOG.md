@@ -695,7 +695,7 @@ overrides pause without ending it. The [SVG limits](FEATURES.md#svg-limits) appl
 | Uploading a photo | R17.6 | Other | HA stores uploads and Studio references the result. |
 | SVG drawings | R17.10 | Open | Prove bounded offline SVG drawing. |
 | Bar charts | R18.8 | Shared | Fit ODL bars to time buckets and measured axes. |
-| Expressions | R9.5 | Shared | Resolve headings before measuring. Keep templates. |
+| Expressions | None yet | Shared | Resolve templates in Inklet options before measuring. Keep templates. |
 | Writing a template | R19.4 | Other | The editor suggests entity names and IDs. |
 | Result of a template | R19.5 | Other | The backend reports field values and errors. |
 | Rules instead of templates | R19.6 | Shared | Resolve visibility and colour before layout. |

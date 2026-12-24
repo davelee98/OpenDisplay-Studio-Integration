@@ -101,6 +101,8 @@
   "widgets/preview.py",
   "widgets/school_timetable/__init__.py",
   "widgets/school_timetable/renderer.py",
+  "widgets/section_title/__init__.py",
+  "widgets/section_title/renderer.py",
   "widgets/sensor_card/__init__.py",
   "widgets/sensor_card/renderer.py",
   "widgets/sensor_chart/__init__.py",

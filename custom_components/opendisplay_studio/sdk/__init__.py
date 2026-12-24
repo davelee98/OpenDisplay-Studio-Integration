@@ -25,6 +25,7 @@ from .fitting import (
     largest_size,
     line_height,
     size_limit,
+    spare_width,
     text_width,
     truncate,
     widest_digits,
@@ -60,7 +61,7 @@ from .locale import (
     short_date,
     state_word,
 )
-from .look import Look
+from .look import ALIGN_JUSTIFY, Look
 from .ranges import Span, spans_of
 from .readings import (
     Reading,
@@ -72,6 +73,7 @@ from .readings import (
 )
 
 __all__ = [
+    "ALIGN_JUSTIFY",
     "LIST_GAP",
     "SIZE_SCALE",
     "Box",
@@ -125,6 +127,7 @@ __all__ = [
     "short_date",
     "size_limit",
     "spans_of",
+    "spare_width",
     "state_word",
     "text",
     "text_room",

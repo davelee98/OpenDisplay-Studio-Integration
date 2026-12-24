@@ -10,9 +10,5 @@
   "options.valueSize.medium": "Mittel",
   "options.valueSize.large": "Groß",
   "options.showSeparator": "Trennlinie zeigen",
-  "options.align": "Ausrichtung",
-  "options.align.auto": "Automatisch",
-  "options.align.left": "Links",
-  "options.align.center": "Mitte",
-  "options.align.right": "Rechts"
+  "options.align.auto": "Automatisch"
 }
