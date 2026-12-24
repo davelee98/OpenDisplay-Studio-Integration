@@ -7,7 +7,6 @@
   "options.highlightDays": "Wyróżnij na tyle dni przed",
   "options.alertColor": "Kolor wyróżnienia",
   "options.showIcon": "Pokaż kosz pośrodku",
-  "options.showDividers": "Pokaż linie podziału",
   "runtime.today": "Dziś",
   "runtime.tomorrow": "Jutro",
   "runtime.in_days": "za {count} dni"
