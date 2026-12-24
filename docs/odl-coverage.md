@@ -33,6 +33,19 @@ the backend validates from the same data.
 | `plot` | box | x_start, y_start, x_end, y_end | data (1-4 series), duration, low, high, round_values, font, debug, ylegend, yaxis, xlegend, xaxis |
 | `debug_grid` | canvas | none | spacing, line_color, dashed, dash_length, space_length, show_labels, label_step, label_color, label_font_size, font |
 
+### In an automatic container
+
+A container that arranges its elements decides the position of a primitive, and often its
+size. LAYOUT.md has the [rules for each type](../LAYOUT.md#automatic-primitive-placement).
+Studio then sends absolute ODL as always, with these differences from the stored fields:
+
+- `text` and `multiline` get `exact_layout: true`, a `max_width` from their frame (`text`
+  only) and an anchor that starts at the top.
+- `icon` and `icon_sequence` get the anchor `la`.
+- A `rectangle` too small for its outline is filled with the color of the outline, and one with
+  single round corners gets a radius that fits.
+- A `progress_bar` or `plot` leaves out its percentage, labels or axes when they have no room.
+
 ### Rotation
 
 Every type but `debug_grid` has an optional `rotation` (degrees clockwise, -360 to 360,

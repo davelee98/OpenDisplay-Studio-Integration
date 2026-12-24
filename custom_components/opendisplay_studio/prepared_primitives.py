@@ -25,6 +25,8 @@ class PreparedPrimitive:
     element: dict[str, Any] | None
     box: Box
     warnings: list[RenderWarning]
+    # The fields that the frame decided, for a primitive in an automatic container.
+    frame_fields: frozenset[str] = frozenset()
 
 
 def _needs_exact_text(element: dict[str, Any]) -> bool:

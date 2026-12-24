@@ -210,7 +210,7 @@ test("reveals an accessible dashboard menu on hover and renames in place", async
   await expect(trigger).toHaveCSS("opacity", "0");
 
   let menu = await openDashboardMenu(page, "Kitchen display");
-  await expect(menu.getByRole("menuitem")).toHaveCount(4);
+  await expect(menu.getByRole("menuitem")).toHaveCount(5);
   await expect(
     menu.getByRole("menuitem", { name: "Rename", exact: true })
   ).toBeVisible();

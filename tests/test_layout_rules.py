@@ -19,7 +19,7 @@ from custom_components.opendisplay_studio.dashboard_import import (
 )
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
 from custom_components.opendisplay_studio.fonts import BUNDLED_FONTS
-from custom_components.opendisplay_studio.items import validate_item_tree
+from custom_components.opendisplay_studio.items import validate_items
 from custom_components.opendisplay_studio.layout_rules import (
     LAYOUT_MODES,
     LAYOUT_PROPERTIES,
@@ -64,7 +64,7 @@ VALID: list[tuple[dict[str, Any], str | None]] = [
     ({**FLEX, "padding": 4}, None),
     ({**FLEX, "padding": [4, 8]}, None),
     ({**FLEX, "padding": [1, 2, 3, 4]}, None),
-    ({**FLEX, "w": "50%", "min_h": "auto", "max_h": 10000}, None),
+    ({**FLEX, "w": "50%", "min_h": "auto", "max_h": 10000}, "flex"),
     (GRID, None),
     ({"display": "grid", "columns": ["2fr", "0.5fr"], "rows": 2}, None),
     ({"display": "grid", "columns": 2.0, "rows": ["1fr"]}, None),
@@ -141,6 +141,10 @@ INVALID: list[tuple[dict[str, Any], str | None, str]] = [
 ]
 
 
+# They set the size of an item in an automatic container. An outermost one has the size
+# of its own width and height instead, which the library does not know.
+SIZE_RULES = ("w", "h", "min_w", "min_h", "max_w", "max_h", "aspect_ratio")
+
 # Every property with a default, in each role and mode it applies to.
 DEFAULTS = [
     (name, role, mode)
@@ -199,9 +203,7 @@ def container(children: list[dict[str, Any]], **overrides: Any) -> dict[str, Any
 
 
 def tree(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    return validate_item_tree(
-        items, DEFAULT_REGISTRY, DEFAULT_PRIMITIVES, WIDTH, HEIGHT
-    )
+    return validate_items(items, DEFAULT_REGISTRY, DEFAULT_PRIMITIVES, WIDTH, HEIGHT)
 
 
 def dashboard(items: list[dict[str, Any]]) -> dict[str, Any]:
@@ -239,7 +241,7 @@ class TestRules:
         rules = {name: LAYOUT_PROPERTIES[name]["default"]}
 
         if role == "container":
-            assert rules_of({**CONTAINERS[mode], **rules}, None)
+            assert rules_of({**CONTAINERS[mode], **rules}, "flex")
         else:
             assert rules_of(rules, mode) == rules
 
@@ -247,6 +249,28 @@ class TestRules:
         for name in ("w", "h", "min_w", "min_h", "max_w", "max_h"):
             for role, mode in product(("container", "child"), LAYOUT_MODES):
                 assert (name, role, mode) in DEFAULTS
+
+    @pytest.mark.parametrize("name", SIZE_RULES)
+    @pytest.mark.parametrize("mode", LAYOUT_MODES)
+    def test_an_outermost_container_has_no_rule_for_its_size(
+        self, name: str, mode: str
+    ) -> None:
+        rules = {**CONTAINERS[mode], name: 1}
+        message = (
+            f"^Sensors.layoutRules.{name} applies only inside an automatic container; "
+            "this one has the size of its width and height$"
+        )
+
+        assert rules_of(rules, "flex") == rules
+        with pytest.raises(DashboardValidationError, match=message):
+            rules_of(rules, None)
+
+    def test_the_outermost_container_can_be_in_an_absolute_one(self) -> None:
+        inner = container([], id="inner", name="Inner", layoutRules={**FLEX, "w": 9})
+        absolute = container([inner], id="absolute", name="Absolute")
+
+        with pytest.raises(DashboardValidationError, match=r"^Inner\.layoutRules\.w "):
+            tree([container([absolute], layoutRules=FLEX)])
 
     def test_the_result_does_not_share_the_input(self) -> None:
         rules = {**FLEX, "padding": [4, 8]}
@@ -300,6 +324,8 @@ class TestLibraryAgreement:
         ]
         names = [name for name in LAYOUT_PROPERTIES if name != "display"]
         for (mode, parent), name, value in product(nodes, names, values):
+            if parent is None and name in SIZE_RULES:
+                continue
             rules = {**(CONTAINERS[mode] if mode else {}), name: value}
             try:
                 rules_of(rules, parent)
@@ -499,31 +525,31 @@ class TestDirectPlacement:
         assert tree([container([item], layoutRules=FLEX)])
 
 
-class TestRefusal:
-    """Until Studio can draw automatic layouts (L3.3b), no dashboard may have one."""
+class TestAcceptance:
+    """A dashboard and a file may have automatic containers at any depth."""
 
-    MESSAGE = "^Sensors.layoutRules: automatic layouts cannot be drawn yet"
+    BOX = container([container([primitive_item()], id="grid", layoutRules=GRID)])
 
-    def test_a_dashboard_with_an_automatic_container_is_refused(self) -> None:
-        box = container([primitive_item()], layoutRules=FLEX)
+    @pytest.mark.parametrize("outer_rules", [{}, {"layoutRules": FLEX}])
+    def test_a_dashboard_keeps_its_automatic_containers(
+        self, outer_rules: dict[str, Any]
+    ) -> None:
+        [box] = validate_dashboard(
+            dashboard([{**self.BOX, **outer_rules}]), DEFAULT_REGISTRY
+        )["items"]
 
-        with pytest.raises(DashboardValidationError, match=self.MESSAGE):
-            validate_dashboard(dashboard([box]), DEFAULT_REGISTRY)
+        assert box.get("layoutRules") == outer_rules.get("layoutRules")
+        assert box["children"][0]["layoutRules"] == GRID
 
-    def test_a_nested_automatic_container_is_refused(self) -> None:
-        box = container([container([], layoutRules=GRID)], id="outer", name="Outer")
-
-        with pytest.raises(DashboardValidationError, match=self.MESSAGE):
-            validate_dashboard(dashboard([box]), DEFAULT_REGISTRY)
-
-    def test_a_file_with_an_automatic_container_is_refused(self) -> None:
+    def test_a_file_keeps_its_automatic_containers(self) -> None:
         display = {"width": WIDTH, "height": HEIGHT, "palette": "bw"}
-        design = {"display": display, "items": [container([], layoutRules=FLEX)]}
+        design = {"display": display, "items": [self.BOX]}
         file = {"format": FILE_FORMAT, "version": 1, "dashboard": design}
-
         installation = Installation(DEFAULT_REGISTRY, DEFAULT_PRIMITIVES, BUNDLED_FONTS)
-        with pytest.raises(DashboardValidationError, match=self.MESSAGE):
-            prepare_import(file, "advanced", display, Choices(), installation)
+
+        result = prepare_import(file, "advanced", display, Choices(), installation)
+
+        assert result["content"]["items"][0]["children"][0]["layoutRules"] == GRID
 
 
 def test_validation_never_changes_the_items() -> None:

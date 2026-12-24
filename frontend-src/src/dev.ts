@@ -20,6 +20,7 @@ import {
 import "./dev-entity-picker";
 import { mockAutomaticFrames } from "./dev-automatic-layout";
 import { mockLayoutFrames, withRegionFrames } from "./dev-layout";
+import { hasSameContent } from "./dashboards";
 import { createId } from "./ids";
 import { loadPrimitiveDefinitions } from "./primitive-definitions";
 import { primitiveBounds } from "./primitive-shape";
@@ -29,6 +30,7 @@ import { optionDefaults } from "./widget-fields";
 import { loadWidgetDefinitions } from "./widget-definitions";
 import type {
   BrokenDashboard,
+  DashboardVersion,
   WidgetDefinition,
   WidgetLoadError,
   HomeAssistant,
@@ -43,6 +45,7 @@ import type {
   WidgetItem,
   GridLayout,
   RenderWarning,
+  SavedDashboard,
 } from "./types";
 
 const primitiveDefinitions = loadPrimitiveDefinitions();
@@ -1035,7 +1038,13 @@ const dashboardErrors = new Map<string, string>();
 /** Home Assistant rejects a command with a code and a message, not an `Error`. */
 const notFound = () => ({ code: "not_found", message: "'demo'" });
 
+/** The earlier versions of each dashboard, newest first, and what is wrong with some. */
+const MAX_VERSIONS = 10;
+const versionsOf = new Map<string, Dashboard[]>();
+const versionErrors = new Map<string, string>();
+
 const removeStored = (dashboardId: string): void => {
+  versionsOf.delete(dashboardId);
   dashboards = dashboards.filter(({ id }) => id !== dashboardId);
 };
 
@@ -1045,8 +1054,39 @@ const storedDashboard = (dashboardId: string): Dashboard => {
   return stored;
 };
 
+/** Whether the disk is full for earlier versions, as an e2e test wants it. */
+let versionsAreLost = false;
+
+/** Keeps the version that a save replaces, as the backend does. */
+const keepVersion = (replaced: Dashboard): void => {
+  const others = versionsOf.get(replaced.id) ?? [];
+  versionsOf.set(replaced.id, [replaced, ...others].slice(0, MAX_VERSIONS));
+  const error = dashboardErrors.get(replaced.id);
+  if (error !== undefined) versionErrors.set(replaced.updatedAt, error);
+};
+
+const usableVersion = (dashboardId: string, updatedAt: string): Dashboard => {
+  const { id } = storedDashboard(dashboardId);
+  const version = versionsOf
+    .get(id)
+    ?.find((entry) => entry.updatedAt === updatedAt);
+  if (!version) {
+    throw { code: "version_not_found", message: "no such version any more" };
+  }
+  const error = versionErrors.get(updatedAt);
+  if (error !== undefined) throw { code: "invalid_dashboard", message: error };
+  return version;
+};
+
+const hasChanged = (stored: Dashboard, saved: Dashboard): boolean =>
+  dashboardErrors.has(stored.id) || !hasSameContent(stored, saved);
+
 /** A valid edit replaces what is stored, broken or not, and is always a later version. */
-const storeUpdate = (stored: Dashboard, content: Dashboard): Dashboard => {
+const storeUpdate = (
+  stored: Dashboard,
+  content: Dashboard,
+  mustKeepVersion = false
+): SavedDashboard => {
   const later = new Date(Date.parse(stored.updatedAt) + 1);
   const saved: Dashboard = {
     ...content,
@@ -1054,9 +1094,14 @@ const storeUpdate = (stored: Dashboard, content: Dashboard): Dashboard => {
     createdAt: stored.createdAt,
     updatedAt: later.toISOString().replace("Z", "+00:00"),
   };
+  const versionLost = hasChanged(stored, saved) && versionsAreLost;
+  if (versionLost && mustKeepVersion) {
+    throw { code: "version_not_kept", message: "the version cannot be stored" };
+  }
+  if (hasChanged(stored, saved) && !versionLost) keepVersion(stored);
   dashboards = dashboards.map((item) => (item.id === saved.id ? saved : item));
   dashboardErrors.delete(saved.id);
-  return saved;
+  return { dashboard: saved, versionLost };
 };
 
 /** The dashboards as the backend sorts them out: those that can be used, and the others. */
@@ -1450,7 +1495,7 @@ const hass: HomeAssistant = {
       if (dashboard.updatedAt !== stored.updatedAt) {
         return refuse("dashboard_changed", "the dashboard was saved since");
       }
-      return { dashboard: storeUpdate(stored, dashboard) } as T;
+      return storeUpdate(stored, dashboard, message.overwrite === true) as T;
     }
     if (message.type === "opendisplay_studio/get_dashboard") {
       const dashboard = storedDashboard(String(message.dashboard_id));
@@ -1458,6 +1503,30 @@ const hass: HomeAssistant = {
         ({ id }) => id === dashboard.id
       );
       return (brokenDashboard ? { brokenDashboard } : { dashboard }) as T;
+    }
+    if (message.type === "opendisplay_studio/list_versions") {
+      const { id } = storedDashboard(String(message.dashboard_id));
+      const versions = (versionsOf.get(id) ?? []).map(
+        ({ updatedAt, name, status }): DashboardVersion => {
+          const error = versionErrors.get(updatedAt) ?? "";
+          return { updatedAt, name, status, error };
+        }
+      );
+      return { versions } as T;
+    }
+    if (message.type === "opendisplay_studio/preview_version") {
+      const { dashboard_id: dashboardId, version } = message;
+      const dashboard = usableVersion(String(dashboardId), String(version));
+      return { imageUrl: preview(dashboard) } as T;
+    }
+    if (message.type === "opendisplay_studio/restore_version") {
+      const { dashboard_id: dashboardId, version } = message;
+      const content = usableVersion(String(dashboardId), String(version));
+      const stored = storedDashboard(String(dashboardId));
+      if (message.updated_at !== stored.updatedAt) {
+        return refuse("dashboard_changed", "the dashboard was saved since");
+      }
+      return { dashboard: storeUpdate(stored, content, true).dashboard } as T;
     }
     if (message.type === "opendisplay_studio/delete_dashboard") {
       if (!dashboards.some(({ id }) => id === message.dashboard_id)) {
@@ -1507,6 +1576,8 @@ declare global {
       setWarnings: (warnings: RenderWarning[]) => void;
       /** Saves a dashboard with some changes behind the panel's back. */
       saveElsewhere: (dashboardId: string, changes: Partial<Dashboard>) => void;
+      /** Lets saves lose the version they replace, or keep it again. */
+      loseVersions: (lost: boolean) => void;
       hassRevision: () => number;
     };
   }
@@ -1542,6 +1613,9 @@ window.__ODS_E2E__ = {
   },
   setWarnings: (warnings) => {
     renderWarnings = warnings;
+  },
+  loseVersions: (lost) => {
+    versionsAreLost = lost;
   },
   hassRevision: () => hassRevision,
 };
