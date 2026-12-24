@@ -692,9 +692,11 @@ library revisions selected in the workflow.
 It has four jobs:
 
 - **Build the library wheels** looks up the four revisions once. The other jobs use them.
-- **Checks** runs `ruff`, `mypy` and all tests with the oldest Home Assistant in `hacs.json`
-  and with the newest one that `pytest-homeassistant-custom-component` supports. A skipped
-  test fails the run.
+- **Checks** runs `mypy`, checks the layout schema and runs the full test suite on both
+  the oldest Home Assistant in `hacs.json` and the newest version supported by
+  `pytest-homeassistant-custom-component`. Each environment uses four `pytest-xdist` workers
+  with `--dist worksteal`. A skipped test fails the run. Ruff checks lint and formatting
+  once, in the oldest environment.
 - **Set up Studio without a wheel of odl-taffy** starts the latest stable Home Assistant
   with a version of the library that has no wheel for the computer, then adds the wheel.
   Home Assistant has to keep running, the log has to give the reason, stored dashboards must
@@ -710,6 +712,12 @@ It has four jobs:
 The artifacts hold the revisions, hashes, installed packages, test results and the pictures
 that differ. The scripts behind the jobs are in `scripts/integration`. There is no nightly
 run.
+
+On pull requests, `.github/workflows/validate.yml` also runs hassfest, HACS and the frontend
+checks. One `npm ci` supplies a tar archive of `node_modules` for the frontend and four
+isolated Playwright shards. The frontend runs ESLint, Prettier and Vitest, checks types
+with `tsc` during the build and verifies the committed bundle. Each failing shard uploads
+its own report and test results.
 
 `main` and releases use the released libraries (`validate.yml`). The golden images in
 `tests/widgets/golden` show the development renderer, so run them in the environment above.
