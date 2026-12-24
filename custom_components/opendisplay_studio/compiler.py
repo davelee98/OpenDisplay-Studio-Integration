@@ -343,13 +343,16 @@ def _code(
 
 
 async def _async_arrange(
-    items: list[dict[str, Any]], registry: WidgetRegistry, run_job: RunJob
+    items: list[dict[str, Any]],
+    registry: WidgetRegistry,
+    display: DisplayContext,
+    run_job: RunJob,
 ) -> Arrangement:
     """Calculate the automatic layouts of a dashboard, if it has any."""
     if not has_automatic_containers(items):
         return Arrangement()
     try:
-        arrangement: Arrangement = await run_job(arrange, items, registry)
+        arrangement: Arrangement = await run_job(arrange, items, registry, display)
     except LayoutError as err:
         raise DashboardCompileError(str(err)) from err
     return arrangement
@@ -379,6 +382,17 @@ async def _async_primitives(
         prepare_primitives, absolute, (display.width, display.height)
     )
     return prepared | arrangement.primitives
+
+
+def _skip_drawing(
+    placed: Placed, bounds: Box, arrangement: Arrangement, failures: ItemFailures
+) -> bool:
+    """Keep selection bounds for hidden, failed and empty items."""
+    item = placed.item
+    if (error := arrangement.failures.get(item["id"])) is not None:
+        failures.report(item, error)
+        return True
+    return placed.hidden or (item["kind"] == "widget" and bounds.is_empty)
 
 
 async def async_compile_dashboard(
@@ -417,12 +431,12 @@ async def async_compile_dashboard(
     warnings.extend(resolver.warnings)
     resolution.entities |= resolver.source_ids
     data_done = monotonic()
-    arrangement = await _async_arrange(items, registry, run_job)
-    warnings.extend(arrangement.warnings)
-    placed_items = _place_items(items, arrangement, jobs)
     # Only widgets lay text out by font name; most dashboards never need the folder.
     font_dirs = font_directories(hass) if jobs else ()
     display = _display_context(display_value, font_dirs)
+    arrangement = await _async_arrange(items, registry, display, run_job)
+    warnings.extend(arrangement.warnings)
+    placed_items = _place_items(items, arrangement, jobs)
     primitives = await _async_primitives(placed_items, arrangement, display)
     elements: list[dict[str, Any]] = []
     widget_elements: dict[str, list[dict[str, Any]]] = {}
@@ -433,7 +447,7 @@ async def async_compile_dashboard(
         try:
             bounds = _bounds(placed, primitives)
             item_bounds[item["id"]] = bounds.as_dict()
-            if placed.hidden or (item["kind"] == "widget" and bounds.is_empty):
+            if _skip_drawing(placed, bounds, arrangement, failures):
                 continue
             if item["kind"] != "widget":
                 drawn = _own_elements(placed, primitives, warnings)

@@ -7,6 +7,7 @@ import threading
 from base64 import b64encode
 from copy import deepcopy
 from io import BytesIO
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar
 
 import pytest
@@ -36,7 +37,6 @@ from .test_widgets import HELLO_MANIFEST, package, widget_item
 
 if TYPE_CHECKING:
     from collections.abc import Callable
-    from pathlib import Path
 
     from homeassistant.core import HomeAssistant
 
@@ -715,8 +715,9 @@ class TestPlaces:
 
     BOX: ClassVar = [automatic("box", FLEX, [block("a", 9, 9)])]
 
+    @pytest.mark.parametrize("cancel", [False, True])
     async def test_a_layout_waits_for_a_place(
-        self, draw: Studio, studio: OpenDisplayStudioData
+        self, draw: Studio, studio: OpenDisplayStudioData, *, cancel: bool
     ) -> None:
         studio.renderer = OdlRenderService(None, concurrency=1)  # type: ignore[arg-type]
         release = threading.Event()
@@ -729,6 +730,10 @@ class TestPlaces:
 
         occupied = asyncio.create_task(studio.renderer.async_run_job(busy))
         await started.wait()
+        if cancel:
+            occupied.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await occupied
         drawing = asyncio.create_task(draw.picture(self.BOX))
         plain = asyncio.create_task(draw.compiled([text()]))
         try:
@@ -737,7 +742,8 @@ class TestPlaces:
             assert not drawing.done()
         finally:
             release.set()
-        await occupied
+        if not cancel:
+            await occupied
 
         assert ink(await asyncio.wait_for(drawing, 10)) == (100, 50, 109, 59)
 
@@ -764,6 +770,67 @@ class TestPlaces:
 
 
 class TestErrors:
+    @pytest.mark.usefixtures("black_inklet")
+    @pytest.mark.parametrize("kind", ["dlimg", "widget"])
+    @pytest.mark.parametrize(
+        "rules",
+        [
+            {"w": 2 * WIDTH + 1, "h": 20},
+            {"w": 20, "h": 2 * HEIGHT + 1},
+            {"w": 1000, "aspect_ratio": 0.01},
+        ],
+    )
+    async def test_oversized_frames_never_reach_the_renderer(
+        self, draw: Studio, kind: str, rules: Item
+    ) -> None:
+        if kind == "widget":
+            large = inklet("large")
+        else:
+            large = primitive("large", kind)
+            large["primitive"]["url"] = (
+                f"data:image/png;base64,{b64encode(png()).decode()}"
+            )
+        large.update(name="Too big", layoutRules={**rules, "shrink": 0})
+        items = [
+            automatic(
+                "box", FLEX, [block("ok", 9, 9, layoutRules={"shrink": 0}), large]
+            )
+        ]
+
+        compiled = await draw.compiled(items)
+
+        assert len(compiled.elements) == len(yaml.safe_load(compiled.yaml)) == 1
+        assert "large" in compiled.item_bounds
+        assert any(w.item_name == "Too big" for w in compiled.warnings)
+        assert ink(await draw.picture(items)) == (100, 50, 109, 59)
+
+    @pytest.mark.parametrize(
+        ("kind", "fields"),
+        [
+            ("progress_bar", {"show_percentage": True, "font_name": "broken.ttf"}),
+            ("plot", {"font": "broken.ttf", "ylegend": {"size": 10}}),
+        ],
+    )
+    async def test_unreadable_font_leaves_only_its_frame_blank(
+        self, draw: Studio, studio: OpenDisplayStudioData, kind: str, fields: Item
+    ) -> None:
+        font = Path(studio.fonts.directories[0]) / "broken.ttf"
+        font.parent.mkdir(parents=True, exist_ok=True)
+        font.write_bytes(b"not a font")
+        broken = primitive("bad", kind, name="Broken", layoutRules={"w": 150, "h": 90})
+        broken["primitive"].update(fields)
+        items = [automatic("box", FLEX, [broken, block("ok", 9, 9)])]
+        try:
+            compiled = await draw.compiled(items)
+            assert frames(compiled)["bad"] == (100, 50, 150, 90)
+            assert [(w.code, w.item_name) for w in compiled.warnings] == [
+                ("element_failed", "Broken")
+            ]
+            assert len(yaml.safe_load(compiled.yaml)) == 1
+            assert ink(await draw.picture(items)) == (250, 50, 259, 59)
+        finally:
+            font.unlink()
+
     async def test_what_the_engine_refuses_names_the_container(
         self, draw: Studio
     ) -> None:

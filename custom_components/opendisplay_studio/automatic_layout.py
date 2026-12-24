@@ -31,7 +31,7 @@ from .frame_primitives import (
 from .items import every_item
 from .layout_rules import LAYOUT_RULES, layout_mode
 from .measure import font_directories_in_use, refresh_fonts
-from .odl import Box
+from .odl import Box, DisplayContext
 from .prepared_primitives import PreparedPrimitive
 from .primitives import DEFAULT_PRIMITIVES
 from .render_warnings import (
@@ -41,6 +41,7 @@ from .render_warnings import (
     item_warning,
     shortages_by_item,
 )
+from .validation import size_limit
 from .widgets import WidgetPackageError, WidgetRegistry
 
 type _Item = dict[str, Any]
@@ -64,6 +65,7 @@ class Arrangement:
     hidden_containers: set[str] = field(default_factory=set)
     # How the primitives directly in an automatic container are drawn.
     primitives: dict[str, PreparedPrimitive] = field(default_factory=dict)
+    failures: dict[str, Exception] = field(default_factory=dict)
     warnings: list[RenderWarning] = field(default_factory=list)
 
     def place(self, items: list[_Item]) -> list[_Item]:
@@ -105,7 +107,9 @@ def has_automatic_containers(items: list[_Item]) -> bool:
     return any(layout_mode(item) is not None for item in every_item(items))
 
 
-def arrange(items: list[_Item], registry: WidgetRegistry) -> Arrangement:
+def arrange(
+    items: list[_Item], registry: WidgetRegistry, display: DisplayContext
+) -> Arrangement:
     """
     Calculate where the automatic containers in `items` put what is in them.
 
@@ -114,7 +118,7 @@ def arrange(items: list[_Item], registry: WidgetRegistry) -> Arrangement:
     `LayoutError` that names the item when something cannot be calculated.
     """
     refresh_fonts()
-    arranger = _Arranger(registry, TextMeasurer(font_directories_in_use()))
+    arranger = _Arranger(registry, TextMeasurer(font_directories_in_use()), display)
     arranger.visit(items, Box(0, 0, 0, 0), is_hidden=False, is_arranged=False)
     return arranger.result
 
@@ -122,10 +126,14 @@ def arrange(items: list[_Item], registry: WidgetRegistry) -> Arrangement:
 class _Arranger:
     """One pass over a dashboard."""
 
-    def __init__(self, registry: WidgetRegistry, texts: TextMeasurer) -> None:
+    def __init__(
+        self, registry: WidgetRegistry, texts: TextMeasurer, display: DisplayContext
+    ) -> None:
         self.result = Arrangement()
         self._registry = registry
         self._texts = texts
+        self._max_width = size_limit(display.width)
+        self._max_height = size_limit(display.height)
 
     def visit(
         self, items: list[_Item], parent: Box, *, is_hidden: bool, is_arranged: bool
@@ -234,17 +242,43 @@ class _Arranger:
             frame = replace(on_display, x=box.x - around.x, y=box.y - around.y)
             self.result.frames[item["id"]] = frame
             self._report(item, frame, shortages)
-            if item["kind"] == "primitive":
-                element = DEFAULT_PRIMITIVES.element(item["primitive"])
-                self.result.primitives[item["id"]] = fit_primitive(
-                    item, element, on_display, self._texts
-                )
+            if item["kind"] != "container":
+                self._fit_leaf(item, on_display)
             elif layout_mode(item) is not None:
                 self._settle(item, geometry, origin, shortages)
-            elif item["kind"] == "container":
+            else:
                 self.visit(
                     item["children"], on_display, is_hidden=False, is_arranged=True
                 )
+
+    def _check_size(self, item: _Item, frame: Box) -> None:
+        # Pictures and Inklets can allocate a bitmap as large as the entire
+        # frame, even when most of it lies outside the display.
+        if (
+            not frame.is_empty
+            and (item["kind"] == "widget" or item["primitive"]["type"] == "dlimg")
+            and (frame.width > self._max_width or frame.height > self._max_height)
+        ):
+            message = (
+                f"Frame {frame.width} x {frame.height} exceeds the maximum "
+                f"of {self._max_width} x {self._max_height} pixels"
+            )
+            raise ValueError(message)
+
+    def _fit_leaf(self, item: _Item, frame: Box) -> None:
+        """Keep the frame but skip drawing when the item cannot safely fill it."""
+        is_primitive = item["kind"] == "primitive"
+        try:
+            self._check_size(item, frame)
+            if is_primitive:
+                element = DEFAULT_PRIMITIVES.element(item["primitive"])
+                self.result.primitives[item["id"]] = fit_primitive(
+                    item, element, frame, self._texts
+                )
+        except (KeyError, TypeError, ValueError, OSError) as error:
+            self.result.failures[item["id"]] = error
+            if is_primitive:
+                self.result.primitives[item["id"]] = PreparedPrimitive(None, frame, [])
 
     def _report(
         self, item: _Item, frame: Box, shortages: dict[str, list[Shortage]]

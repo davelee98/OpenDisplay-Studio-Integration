@@ -295,6 +295,10 @@ containers skips this step.
 - **A failing Inklet** or one that is not installed keeps its frame and shows its
   placeholder there. An Image that cannot be loaded leaves its frame empty. The other
   elements stay where they are.
+- **Images and Inklets** wider than twice the display width or taller than twice its
+  height leave their frames empty. This keeps a layout rule from allocating a huge
+  picture. A primitive that fails while fitting its frame also leaves it empty.
+  In both cases a warning names the item and the frame stays selectable.
 - **The ODL tab** shows the elements in the same frames. Templates stay, except for a field
   that the frame decides: the position, `anchor`, `max_width`, `radius`, `xsize`, `ysize`,
   the labels and axes of a plot, and in a small frame an outline or a percentage.

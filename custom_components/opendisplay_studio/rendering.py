@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
 from io import BytesIO
 from time import monotonic
@@ -117,6 +117,22 @@ class OdlRenderService:
         self._semaphore = asyncio.Semaphore(concurrency)
         self._ink_boxes: dict[str, InkBox | None] = {}
 
+    async def _async_in_slot[Result](
+        self, start: Callable[[], Coroutine[Any, Any, Result]]
+    ) -> Result:
+        """Hold a place until the work ends, even if its caller is cancelled."""
+        await self._semaphore.acquire()
+
+        def finished(task: asyncio.Task[Result]) -> None:
+            self._semaphore.release()
+            if not task.cancelled():
+                task.exception()  # The caller may have stopped waiting.
+
+        work = asyncio.create_task(start())
+        work.add_done_callback(finished)
+        await asyncio.wait([work])
+        return work.result()
+
     async def async_run_job[Result, **Arguments](
         self,
         job: Callable[Arguments, Result],
@@ -128,9 +144,9 @@ class OdlRenderService:
 
         Do not call it from a job, and do not wait for a render inside of one.
         """
-        async with self._semaphore:
-            result: Result = await asyncio.to_thread(job, *args, **kwargs)
-        return result
+        return await self._async_in_slot(
+            lambda: asyncio.to_thread(job, *args, **kwargs)
+        )
 
     async def async_render(  # noqa: PLR0913
         self,
@@ -152,7 +168,8 @@ class OdlRenderService:
         off the PNG, unless `show_margin` keeps it for the editor to look at.
         """
         requested_at = monotonic()
-        async with self._semaphore:
+
+        async def render() -> OdlRenderResult:
             started_at = monotonic()
             picture = {
                 "width": width,
@@ -178,15 +195,17 @@ class OdlRenderService:
                 _encode_png, image, rotation, margin, show_margin=show_margin
             )
             completed_at = monotonic()
-        return OdlRenderResult(
-            png=png,
-            timings={
-                "queue": round((started_at - requested_at) * 1000, 2),
-                "render": round((rendered_at - started_at) * 1000, 2),
-                "encode": round((completed_at - rendered_at) * 1000, 2),
-                "total": round((completed_at - requested_at) * 1000, 2),
-            },
-        )
+            return OdlRenderResult(
+                png=png,
+                timings={
+                    "queue": round((started_at - requested_at) * 1000, 2),
+                    "render": round((rendered_at - started_at) * 1000, 2),
+                    "encode": round((completed_at - rendered_at) * 1000, 2),
+                    "total": round((completed_at - requested_at) * 1000, 2),
+                },
+            )
+
+        return await self._async_in_slot(render)
 
     async def _async_render_error(
         self, error: Exception, elements: list[dict[str, Any]], **picture: Any
