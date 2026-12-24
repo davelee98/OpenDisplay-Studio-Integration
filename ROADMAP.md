@@ -1198,7 +1198,7 @@ validation failures. Prototype wheels load on all required Linux targets.
 
 ### Stage 2 — Layout engine
 
-- [ ] **L1.1 Shared text metrics (G06, option A).** Extend `odl_renderer.measure_text()`
+- [x] **L1.1 Shared text metrics (G06, option A).** Extend `odl_renderer.measure_text()`
   as the common API for measurement and drawing. Use the same font selection, line breaks,
   wrapping, spacing, baselines, line limits, truncation and existing color markup handling.
   Preserve explicit breaks even with a maximum width. Opt into changed behavior so legacy
@@ -1211,10 +1211,22 @@ validation failures. Prototype wheels load on all required Linux targets.
     spacing, line limits, truncation, long labels, changing digits, accents, existing
     color markup and different fonts and sizes. Require unchanged legacy snapshots.
     Verify preview and Media Source pixels in Studio under L1.2.
-- [ ] **L1.2 Text fitting and integration.** In `odl-layout`, use the renderer API at the
+  - Merged in `odl-renderer` as `b47951b`. Its CI compared measured and drawn text on Linux,
+    and on Windows in the job "Text Measurement (Windows)". `tests/test_exact_text.py` in
+    Studio compares preview, Media Source and bounds.
+- [x] **L1.2 Text fitting and integration.** In `odl-layout`, use the renderer API at the
   available width for fitting, readable minimums and bounded measurement caching. In
   Studio, pass the selected font and text settings, validate inputs and display fit
   warnings. Check legacy pixels and preview and Media Source parity.
+  - In Studio, `exact_text.py` fits text with `odl_layout.TextMeasurer`, once per render and
+    in the executor. A `text` with several lines at a top or bottom anchor uses it. That text
+    used to make the whole picture fail. All other text keeps its element, pixels and box.
+  - The pinned libraries cannot do this yet. With them, only that text is left out, with a
+    warning that names it. `compat.py` checks the capability and never stops the setup.
+  - Tested on Studio `a2fbd8d` with `odl-layout` `fd26e99` and `odl-renderer` `7285bc4`. All
+    665 fixtures of the render comparison are identical before and after the change.
+  - Moved: structured and translated warnings to L2, the startup check and text in automatic
+    layouts to L3.3b, SDK text measurements to L3.4, shrinking text to 19.8.
 - [ ] **L2 Visible overflow and structured warnings (G10, option A).** Map layout
   diagnostics to stable dashboard item ids and names. Include a warning code, affected
   axis and, when measurable, available, required and excess pixels. Show translated
@@ -1283,6 +1295,8 @@ Legacy layout payloads still produce identical ODL.
   synchronous and bounded, with no network or Home Assistant access. Validate the
   dashboard in Python and TypeScript and return backend bounds.
   Include layout in the shared two-job limit for existing callers.
+  - Measure and draw direct text with `TextFitter` from `exact_text.py` (L1.2). From this
+    step on, `compat.py` stops the setup when the libraries cannot measure exact text (G27).
   - Verify all 14 direct primitives in Flexbox, Grid and Masonry against renderer
     output (G29). Compare frames, absolute ODL and pixels. Include diagonal lines,
     offset polygons, circular shapes in nonsquare frames and integer QR module sizes.
@@ -1343,6 +1357,8 @@ Legacy layout payloads still produce identical ODL.
     defaults. Include a fixed-width Masonry column and an older dashboard.
   - Keep existing packages, Basic regions, absolute placement and manual resize limits
     (8.5.2) unchanged. Content-dependent Inklet measurement stays in B22.
+  - Offer Inklets the exact text measurement of L1.2 through the SDK. Keep the results of
+    the existing `sdk/fitting.py` helpers and the golden images of built-in Inklets.
   - Test both axes, explicit overrides and undersized frames in Flexbox, Grid and Masonry.
     With sizing inputs and visibility unchanged, new readings or appointment counts must leave
     Inklet frames and sibling positions unchanged.
@@ -1509,7 +1525,9 @@ without a picture. A failure stays in the Inklet it happens in, and the rest is 
 - [ ] **13.2 A failing Inklet is contained.** When a renderer raises any exception or returns
   something that is not a list of ODL elements, its frame shows a readable placeholder and
   the render returns a warning `<name>: <message>`. The full error goes to the log. Today a
-  `ValueError` stops the whole dashboard, and an `IndexError` is not caught at all.
+  `ValueError` stops the whole dashboard, and an `IndexError` is not caught at all. Contain an
+  element that the ODL renderer cannot draw too: an Inklet that emits text with several lines
+  and a top or bottom anchor makes the whole picture fail today.
 - [ ] **13.3 A failing data source is contained.** Any exception of a provider is caught, not
   only the expected ones. The Inklet gets the last data that source returned for the same
   request, marked as old, and the warning says how old it is. With no earlier data it gets
@@ -1962,7 +1980,8 @@ Finish the open steps in phases 2, 4, 7 and 8.5 here. Steps 19.10–19.11 are pa
   button turns by 90 degrees and dragging snaps to quarter turns; any other angle is possible.
   Quarter turns come first. The renderer turns each element around its own center today, so other
   angles probably need an addition to `odl-renderer`; find that out first.
-- [ ] **19.8 Text that shrinks to fit a box.** Use the text fitting from L1.
+- [ ] **19.8 Text that shrinks to fit a box.** Use the text fitting from L1
+  (`TextFitter.fit` with `min_size`).
 - [ ] **19.9 Your own look.** Colors, font and spacing saved under a name and used on other
   dashboards. Waits for [styles and presets](LAYOUT_BACKLOG.md#step-4-styles-and-responsive-variants).
 

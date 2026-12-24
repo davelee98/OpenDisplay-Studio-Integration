@@ -21,16 +21,15 @@ from .flatten import (
     Placed,
     background_element,
     flatten_items,
-    shift_primitive,
     without_turn,
 )
 from .font_fallback import InstalledFonts, with_installed_fonts
 from .fonts import font_directories
 from .history import RecordedHistory, async_prefetch_history
 from .images import async_load_images
-from .measure import primitive_box
 from .odl import Box, DisplayContext, WidgetContext, rectangle, text
 from .palette import accent_color_for_palette
+from .prepared_primitives import PreparedPrimitive, prepare_primitives
 from .raw_yaml import raw_elements
 from .sdk.typeface import render_in_font
 from .widgets import WidgetPackage, WidgetPackageError, WidgetRegistry
@@ -78,26 +77,35 @@ def _frame_box(frame: dict[str, int]) -> Box:
     return Box(frame["x"], frame["y"], frame["width"], frame["height"])
 
 
-def _measure_primitives(
-    primitives: dict[str, dict[str, Any]], display: tuple[int, int]
-) -> dict[str, dict[str, int]]:
-    """Measure every primitive as the renderer draws it (loads fonts, so not async)."""
+def _turned_primitives(
+    placed_items: list[Placed], primitives: dict[str, PreparedPrimitive]
+) -> dict[str, dict[str, Any]]:
+    """Return the shown primitives that are turned, as they are drawn upright."""
+    shown = {placed.item["id"] for placed in placed_items if not placed.hidden}
     return {
-        item_id: primitive_box(primitive, display).as_dict()
+        item_id: without_turn(primitive.element)
         for item_id, primitive in primitives.items()
+        if item_id in shown
+        and primitive.element is not None
+        and primitive.element.get("rotation")
     }
 
 
-def _turned_primitives(placed_items: list[Placed]) -> dict[str, dict[str, Any]]:
-    """Return the shown primitives that are turned, as they are drawn upright."""
+def _draw_primitive(
+    primitive: PreparedPrimitive, elements: list[dict[str, Any]], warnings: list[str]
+) -> None:
+    """Add the element of a shown primitive, unless it cannot be drawn, and its warnings."""
+    warnings.extend(primitive.warnings)
+    if primitive.element is not None:
+        elements.append(primitive.element)
+
+
+def _exact_texts(primitives: dict[str, PreparedPrimitive]) -> set[str]:
+    """Return the ids of the texts drawn with the renderer's exact text layout."""
     return {
-        placed.item["id"]: without_turn(
-            shift_primitive(placed.item["primitive"], placed.x, placed.y)
-        )
-        for placed in placed_items
-        if placed.item["kind"] == "primitive"
-        and not placed.hidden
-        and placed.item["primitive"].get("rotation")
+        item_id
+        for item_id, primitive in primitives.items()
+        if primitive.element is not None and primitive.element.get("exact_layout")
     }
 
 
@@ -248,16 +256,8 @@ async def async_compile_dashboard(
         # Only widgets lay text out by font name; most dashboards never need the folder.
         font_dirs=tuple(font_directories(hass)) if jobs else (),
     )
-    primitive_bounds = await asyncio.to_thread(
-        _measure_primitives,
-        {
-            placed.item["id"]: shift_primitive(
-                placed.item["primitive"], placed.x, placed.y
-            )
-            for placed in placed_items
-            if placed.item["kind"] == "primitive"
-        },
-        (display.width, display.height),
+    primitives = await asyncio.to_thread(
+        prepare_primitives, placed_items, (display.width, display.height)
     )
     elements: list[dict[str, Any]] = []
     widget_elements: dict[str, list[dict[str, Any]]] = {}
@@ -277,11 +277,9 @@ async def async_compile_dashboard(
                     elements.append(background_element(item, placed.x, placed.y))
                 continue
             if item["kind"] == "primitive":
-                item_bounds[item["id"]] = primitive_bounds[item["id"]]
+                item_bounds[item["id"]] = primitives[item["id"]].box.as_dict()
                 if not placed.hidden:
-                    elements.append(
-                        shift_primitive(item["primitive"], placed.x, placed.y)
-                    )
+                    _draw_primitive(primitives[item["id"]], elements, warnings)
                 continue
             frame = _frame_box(item["frame"]).moved(placed.x, placed.y)
             item_bounds[item["id"]] = frame.as_dict()
@@ -313,12 +311,16 @@ async def async_compile_dashboard(
         warnings=warnings,
         dependencies=resolution,
         yaml=yaml.safe_dump(
-            raw_elements(flatten_items(dashboard["items"]), widget_elements),
+            raw_elements(
+                flatten_items(dashboard["items"]),
+                widget_elements,
+                _exact_texts(primitives),
+            ),
             sort_keys=False,
             allow_unicode=True,
         ),
         data_ms=round((data_done - started) * 1000, 2),
         compile_ms=round((compiled_done - data_done) * 1000, 2),
         history=history,
-        turned=_turned_primitives(placed_items),
+        turned=_turned_primitives(placed_items, primitives),
     )
