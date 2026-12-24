@@ -110,6 +110,7 @@ include frame visibility, corner radius, foreground, background and font.
 |---|---|
 | Agenda | Merge calendars into upcoming events with optional grouping, time and location |
 | Calendar | Show calendar events by day, as an agenda or in a week grid |
+| Clock and date | Show the time of the last refresh, the date or both, in the dashboard's language |
 | Countdown | Count the days until a date or the next event of a calendar |
 | School timetable | Arrange one calendar by weekday and lesson slot, highlighting active lessons |
 | Waste collection | Highlight upcoming collections from up to four calendars |
