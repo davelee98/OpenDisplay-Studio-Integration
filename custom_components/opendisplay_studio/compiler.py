@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any, Final
 import yaml  # type: ignore[import-untyped]
 from homeassistant.util import dt as dt_util
 
-from .data_providers.resolver import DataResolver, RequestKey, provider_params
+from .data_providers.resolver import HOME, DataResolver, RequestKey, provider_params
 from .expressions import (
     Resolution,
     async_resolve_expressions,
@@ -150,6 +150,9 @@ def _plan_widgets(
                 resolver.request(provider_name, pick["id"], params)
                 for pick in job.picks.get(source["key"], [])
             ]
+        for key, provider_name in manifest["homeData"].items():
+            params = provider_params(manifest, provider_name, options)
+            job.requests[key] = [resolver.request(provider_name, HOME, params)]
         jobs[item["id"]] = job
     return jobs
 

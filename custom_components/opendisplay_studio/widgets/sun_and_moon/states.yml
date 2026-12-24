@@ -1,0 +1,123 @@
+# Simulated states of this widget. The preview tool and the tests draw each one.
+# The places are invented.
+
+both:
+  name: Sun and moon
+  language: en
+  now: "2026-10-22T08:30:00+02:00"
+  options: {}
+  sources: {}
+  data:
+    sky:
+      - sun: {start: "2026-10-22T07:38:00+02:00", end: "2026-10-22T18:06:00+02:00", always: null, minutes: 628}
+        moon: {phase: waxing_gibbous, angle: 128.0}
+        southern: false
+
+longest-english:
+  name: The longest times, 12 hours
+  language: en
+  now: "2026-06-05T12:00:00+02:00"
+  options: {use24h: false}
+  sources: {}
+  data:
+    sky:
+      - sun: {start: "2026-06-05T04:44:00+02:00", end: "2026-06-05T22:08:00+02:00", always: null, minutes: 1044}
+        moon: {phase: waning_crescent, angle: 315.0}
+        southern: false
+
+german:
+  name: German
+  language: de
+  now: "2026-12-24T12:00:00+01:00"
+  options: {}
+  sources: {}
+  data:
+    sky:
+      - sun: {start: "2026-12-24T08:16:00+01:00", end: "2026-12-24T16:24:00+01:00", always: null, minutes: 488}
+        moon: {phase: full_moon, angle: 181.0}
+        southern: false
+
+polish-south:
+  name: Polish, on the southern half of the earth
+  language: pl
+  now: "2026-01-23T12:00:00+11:00"
+  options: {}
+  sources: {}
+  data:
+    sky:
+      - sun: {start: "2026-01-23T06:04:00+11:00", end: "2026-01-23T20:32:00+11:00", always: null, minutes: 868}
+        moon: {phase: waxing_crescent, angle: 55.0}
+        southern: true
+
+polar-day:
+  name: The sun does not set
+  language: en
+  now: "2026-06-29T12:00:00+02:00"
+  options: {}
+  sources: {}
+  data:
+    sky:
+      - sun: {start: null, end: null, always: up, minutes: 1440}
+        moon: {phase: full_moon, angle: 176.0}
+        southern: false
+
+polar-night:
+  name: The sun does not rise
+  language: en
+  now: "2026-12-17T12:00:00+01:00"
+  options: {}
+  sources: {}
+  data:
+    sky:
+      - sun: {start: null, end: null, always: down, minutes: 0}
+        moon: {phase: first_quarter, angle: 92.0}
+        southern: false
+
+no-sunset:
+  name: The first day on which the sun does not set
+  language: en
+  now: "2026-05-18T12:00:00+02:00"
+  options: {}
+  sources: {}
+  data:
+    sky:
+      - sun: {start: "2026-05-18T00:51:00+02:00", end: null, always: null, minutes: 1430}
+        moon: {phase: waxing_crescent, angle: 25.0}
+        southern: false
+
+only-moon:
+  name: Only the moon
+  language: en
+  now: "2026-11-02T12:00:00+01:00"
+  options: {show: moon}
+  sources: {}
+  data:
+    sky:
+      - sun: null
+        moon: {phase: last_quarter, angle: 270.0}
+        southern: false
+
+only-sun:
+  name: Only the sun
+  language: en
+  now: "2026-10-22T08:30:00+02:00"
+  options: {show: sun}
+  sources: {}
+  data:
+    sky:
+      - sun: {start: "2026-10-22T07:38:00+02:00", end: "2026-10-22T18:06:00+02:00", always: null, minutes: 628}
+        moon: {phase: waxing_gibbous, angle: 128.0}
+        southern: false
+
+# This widget has nothing to pick. What can be missing is the place of the home.
+missing-sources:
+  name: Home Assistant does not know where the home is
+  language: en
+  now: "2026-11-12T12:00:00+01:00"
+  options: {}
+  sources: {}
+  data:
+    sky:
+      - sun: null
+        moon: {phase: waxing_crescent, angle: 38.0}
+        southern: false

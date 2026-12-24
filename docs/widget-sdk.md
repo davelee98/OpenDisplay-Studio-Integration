@@ -103,6 +103,18 @@ The renderer receives the picks in `context.sources["calendars"]` (each with its
 `label`, `color`) and what the provider returned in `context.data["calendars"]`, one
 entry per pick in the same order.
 
+A widget can also show something about the home itself, for which there is nothing to pick.
+**Sun and moon** needs the location of the home, and asks its own provider for what it can
+be used for:
+
+```yaml
+homeData:
+  sky: sun-and-moon:sky       # a name for context.data, and a provider
+```
+
+`context.data["sky"]` is then a list with one entry. The location of a home is private: let
+the provider return what follows from it, and not the location.
+
 ## 3. Draw inside the box
 
 ```python

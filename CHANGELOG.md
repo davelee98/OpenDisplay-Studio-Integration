@@ -2,12 +2,16 @@
 
 ## Unreleased
 
+- Add Sun and moon: sunrise, sunset, day length and the phase of the moon, calculated for the
+  location in Home Assistant without a web service.
 - Add the Countdown: the days until a date, which can repeat every year, or until the next
   event of a calendar, as one large number.
 - Add the Status list: doors, windows, lights, locks and more, one line each with an icon that
   follows the state, the name and the state in words. It can show only what is active.
 - Add Clock and date: the time, the date or both, as they were when the display was last
   refreshed, written the way of your language and as large as the frame allows.
+- Add the Battery overview: all your batteries in one list with a small bar and the percentage,
+  the lowest first, and a warning for those that are low.
 
 ## 0.3.0
 

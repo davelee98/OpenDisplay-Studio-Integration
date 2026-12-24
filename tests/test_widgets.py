@@ -133,6 +133,8 @@ class TestBuiltInCatalog:
             "thermometer",
             "countdown",
             "status-list",
+            "battery-overview",
+            "sun-and-moon",
         }
 
     def test_labels_come_in_the_dashboard_language(self) -> None:
@@ -168,7 +170,9 @@ class TestBuiltInCatalog:
             "battery",
             "countdown",
             "status-list",
+            "sun-and-moon",
             "clock",
+            "battery-overview",
         ],
     )
     def test_every_language_translates_everything_english_does(
@@ -191,7 +195,9 @@ class TestBuiltInCatalog:
             "battery",
             "countdown",
             "status-list",
+            "sun-and-moon",
             "clock",
+            "battery-overview",
         ],
     )
     def test_every_label_the_panel_shows_is_translated(self, widget_id: str) -> None:
@@ -391,6 +397,36 @@ class TestLoading:
         registry = WidgetRegistry.from_directories(BUILTIN_WIDGET_DIRECTORY, tmp_path)
 
         assert "unknown data provider nothing" in registry.errors[0].message
+
+    @pytest.mark.parametrize(
+        ("home_data", "message"),
+        [
+            ("  sky: nothing\n", "unknown data provider nothing"),
+            ("  sky: entity_state\n  2: entity_state\n", "homeData"),
+        ],
+    )
+    def test_a_package_may_ask_for_data_about_the_home(
+        self, tmp_path: Path, home_data: str, message: str
+    ) -> None:
+        text = HELLO_MANIFEST.format(widget_id="reader") + "homeData:\n" + home_data
+        package(tmp_path, "reader", text, HELLO_RENDERER.format(greeting="Hi"))
+
+        registry = WidgetRegistry.from_directories(BUILTIN_WIDGET_DIRECTORY, tmp_path)
+
+        assert message in registry.errors[0].message
+        assert "widget.yml: homeData" in registry.errors[0].message
+
+    def test_data_about_the_home_needs_a_name_of_its_own(self, tmp_path: Path) -> None:
+        text = HELLO_MANIFEST.format(widget_id="reader") + (
+            "sources:\n  - key: things\n    label: Things\n"
+            "    selector: { entity: {} }\n    data: entity_state\n"
+            "homeData:\n  things: entity_state\n"
+        )
+        package(tmp_path, "reader", text, HELLO_RENDERER.format(greeting="Hi"))
+
+        registry = WidgetRegistry.from_directories(BUILTIN_WIDGET_DIRECTORY, tmp_path)
+
+        assert "homeData: duplicate key things" in registry.errors[0].message
 
 
 class TestStoredWidgets:

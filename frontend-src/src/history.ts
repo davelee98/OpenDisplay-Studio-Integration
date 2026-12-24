@@ -34,6 +34,12 @@ export class History<T> {
     return next;
   }
 
+  /** Changes every step, for what undo and redo must not take back. */
+  update(change: (snapshot: T) => T): void {
+    this.undoStack = this.undoStack.map(change);
+    this.redoStack = this.redoStack.map(change);
+  }
+
   clear(): void {
     this.undoStack = [];
     this.redoStack = [];

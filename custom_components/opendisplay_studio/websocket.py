@@ -21,6 +21,7 @@ from .dashboard_import import (
 )
 from .dashboards import (
     MODES,
+    DashboardConflictError,
     DashboardStore,
     DashboardValidationError,
     validate_dashboard,
@@ -104,6 +105,8 @@ def _error(
     code = "not_found" if isinstance(err, KeyError) else "invalid_dashboard"
     if isinstance(err, DashboardFileError):
         code = err.code
+    if isinstance(err, DashboardConflictError):
+        code = "dashboard_changed"
     connection.send_error(msg["id"], code, str(err))
 
 
@@ -174,10 +177,35 @@ async def websocket_update_dashboard(
         dashboard = await _store(hass).async_update(
             msg["dashboard_id"], msg["dashboard"]
         )
-    except (KeyError, DashboardValidationError) as err:
+    except (KeyError, DashboardConflictError, DashboardValidationError) as err:
         _error(connection, msg, err)
         return
     connection.send_result(msg["id"], {"dashboard": dashboard})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "opendisplay_studio/get_dashboard",
+        vol.Required("dashboard_id"): str,
+    }
+)
+@websocket_api.require_admin
+def websocket_get_dashboard(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Return the stored version of one dashboard, or why it cannot be used."""
+    dashboard_id = msg["dashboard_id"]
+    store = _store(hass)
+    dashboard = store.get(dashboard_id)
+    broken = store.broken_entry(dashboard_id)
+    if dashboard is not None:
+        connection.send_result(msg["id"], {"dashboard": dashboard})
+    elif broken is not None:
+        connection.send_result(msg["id"], {"brokenDashboard": broken})
+    else:
+        _error(connection, msg, KeyError(dashboard_id))
 
 
 @websocket_api.websocket_command(
@@ -473,5 +501,6 @@ def async_register_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, websocket_reload_widgets)
     websocket_api.async_register_command(hass, websocket_create_dashboard)
     websocket_api.async_register_command(hass, websocket_update_dashboard)
+    websocket_api.async_register_command(hass, websocket_get_dashboard)
     websocket_api.async_register_command(hass, websocket_delete_dashboard)
     websocket_api.async_register_command(hass, websocket_compose_preview)

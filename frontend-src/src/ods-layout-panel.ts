@@ -1,11 +1,12 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { emit, type OdsEvent } from "./events";
+import { clamp } from "./math";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles } from "./studio-styles";
 import type { Dashboard, GridLayout, LayoutLimits } from "./types";
 import "./ods-layout-picker";
-import "./ods-property-field";
+import { OdsPropertyField } from "./ods-property-field";
 
 type GridKey = "columns" | "rows" | "gap";
 
@@ -83,16 +84,22 @@ export class OdsLayoutPanel extends LitElement {
   @property({ attribute: false }) public limits!: LayoutLimits;
   /** The display: its size, and its padding, the space kept free around the grid. */
   @property({ attribute: false }) public display!: Dashboard["display"];
-  /** Whether a change of the layout can take a widget away. */
-  @property({ type: Boolean }) public hasWidgets = false;
+
+  private withinLimits(key: GridKey, value: number): number {
+    const { minLines, maxLines, maxGap } = this.limits;
+    const [low, high] = key === "gap" ? [0, maxGap] : [minLines, maxLines];
+    return clamp(Math.round(value), low, high);
+  }
 
   private onFieldChange(event: OdsEvent<"field-change">): void {
     event.stopPropagation();
     const { key, value } = event.detail;
     const number = Number(value);
-    if (!Number.isFinite(number)) return;
+    // The field shows a new value once the grid has it: the user may be asked first.
+    if (event.target instanceof OdsPropertyField) event.target.showValue();
+    if (value === "" || !Number.isFinite(number)) return;
     if (isGridKey(key)) {
-      emit(this, "grid-change", { [key]: number });
+      emit(this, "grid-change", { [key]: this.withinLimits(key, number) });
     }
     if (key === PADDING_KEY) {
       emit(this, "display-number-change", { key: PADDING_KEY, value: number });
@@ -122,13 +129,6 @@ export class OdsLayoutPanel extends LitElement {
     return html`
       <div class="section">
         <h3>${strings.basic.readyMadeHeading}</h3>
-        ${
-          this.hasWidgets
-            ? html`
-                <p>${strings.basic.readyMadeRemoves}</p>
-              `
-            : nothing
-        }
         <ods-layout-picker
           .space=${this.display}
           .layout=${this.layout}

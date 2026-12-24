@@ -12,6 +12,7 @@ import type {
   ImportPlan,
   LayoutFrames,
   ReloadWidgetsResponse,
+  StoredDashboard,
 } from "./types";
 
 /** The `opendisplay_studio/*` WebSocket commands, one function each. */
@@ -67,6 +68,16 @@ export const updateDashboard = async (
   });
   return result.dashboard;
 };
+
+/** What is stored for a dashboard now, whatever the panel knows about it. */
+export const getDashboard = (
+  hass: HomeAssistant,
+  dashboardId: string
+): Promise<StoredDashboard> =>
+  hass.callWS<StoredDashboard>({
+    type: "opendisplay_studio/get_dashboard",
+    dashboard_id: dashboardId,
+  });
 
 export const deleteDashboard = async (
   hass: HomeAssistant,

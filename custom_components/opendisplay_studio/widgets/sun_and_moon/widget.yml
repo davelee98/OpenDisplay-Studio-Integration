@@ -1,0 +1,63 @@
+api: 1
+id: sun-and-moon
+name: Sun and moon
+version: 1.0.0
+description: Sunrise, sunset, day length and the phase of the moon for your home.
+icon: mdi:weather-sunset
+category: Weather
+author: OpenDisplay Studio
+provider: provider.py
+
+layout:
+  defaultSize: { width: 360, height: 160 }
+  minSize: { width: 120, height: 64 }
+
+homeData:
+  sky: sun-and-moon:sky
+
+options:
+  # The heading of this section tells the user which day the display shows.
+  - section: refresh
+    fields:
+      - key: show
+        label: Show
+        default: both
+        selector:
+          select:
+            options: [both, sun, moon]
+      - key: showDayLength
+        label: Show day length
+        default: true
+        selector: { boolean: {} }
+      - key: use24h
+        label: 24 h clock
+        default: true
+        selector: { boolean: {} }
+      - key: size
+        label: Size
+        default: auto
+        selector:
+          select:
+            options: [auto, small, medium]
+  - section: appearance
+    fields:
+      - key: showFrame
+        label: Show frame
+        default: true
+        selector: { boolean: {} }
+      - key: cornerRadius
+        label: Corner radius
+        default: 6
+        selector: { number: { min: 0, max: 24, mode: box } }
+      - key: color
+        label: Color
+        default: black
+        selector: { opendisplay_color: {} }
+      - key: background
+        label: Background
+        default: white
+        selector: { opendisplay_color: {} }
+      - key: font
+        label: Font
+        default: ppb.ttf
+        selector: { opendisplay_font: {} }

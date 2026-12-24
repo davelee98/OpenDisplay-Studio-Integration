@@ -3,6 +3,9 @@ import {
   copyName,
   dashboardAccent,
   dashboardDate,
+  dashboardTime,
+  draftCopy,
+  freeName,
   dashboardFormData,
   dashboardFormHelper,
   dashboardFormLabel,
@@ -18,7 +21,7 @@ import {
   listDashboards,
 } from "./dashboards";
 import { dashboardWith } from "./test-support";
-import type { DisplayDevice } from "./types";
+import type { Dashboard, DisplayDevice } from "./types";
 
 describe("freshDashboard", () => {
   it("is an empty draft sized from the chosen display profile", () => {
@@ -161,6 +164,50 @@ describe("gallery list", () => {
     const copy = [...all];
     listDashboards(all, "", "name", "en");
     expect(all).toEqual(copy);
+  });
+});
+
+describe("freeName", () => {
+  it("keeps a name that no other dashboard has", () => {
+    expect(freeName({ name: "Hall" }, [{ name: "Kitchen" }], "en")).toBe(
+      "Hall"
+    );
+  });
+
+  it("names a copy when the name is in use", () => {
+    expect(freeName({ name: "Hall" }, [{ name: "hall" }], "en")).toBe(
+      "Hall copy"
+    );
+  });
+});
+
+describe("draftCopy", () => {
+  it("is a new draft with the same content", () => {
+    const original: Dashboard = {
+      ...dashboardWith(),
+      id: "hall",
+      status: "ready",
+      createdAt: "sunday",
+      updatedAt: "monday",
+    };
+
+    expect(draftCopy(original, "Hall copy")).toEqual({
+      ...original,
+      id: "",
+      name: "Hall copy",
+      status: "draft",
+      createdAt: "",
+      updatedAt: "",
+    });
+  });
+});
+
+describe("dashboardTime", () => {
+  it("has the date and the time, or nothing for no date", () => {
+    const at = { updatedAt: "2026-07-27T09:00:00+00:00" };
+
+    expect(dashboardTime(at, "en")).toMatch(/Jul 2[678], 2026, \d+:\d\d/);
+    expect(dashboardTime({ updatedAt: "" }, "en")).toBe("");
   });
 });
 
