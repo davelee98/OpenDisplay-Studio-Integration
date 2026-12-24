@@ -309,6 +309,10 @@ def _render_widget(
         },
         now=now,
         strings=registry.strings(item["widget"]["type"], language),
+        old_data={
+            key: [resolver.old_since(request) for request in requests]
+            for key, requests in job.requests.items()
+        },
     )
     started = monotonic()
     rendered, overflows = render_with_overflows(job.package.renderer, context)
@@ -424,7 +428,9 @@ async def async_compile_dashboard(
     warnings.extend(resolution.warnings)
     installed = await InstalledFonts.for_items(hass, resolution.items)
     items = with_installed_fonts(resolution.items, installed, warnings)
-    resolver = DataResolver(registry.providers)
+    resolver = DataResolver(
+        registry.providers, registry.last_data, registry.failure_log
+    )
     failures = ItemFailures(registry.failure_log, dashboard.get("id"), warnings)
     jobs = _plan_widgets(flatten_items(items), registry, resolver, installed, failures)
     await resolver.async_resolve(hass, dashboard["language"])
@@ -470,7 +476,9 @@ async def async_compile_dashboard(
         except (KeyError, TypeError, ValueError) as err:
             raise DashboardCompileError(f"Item {item['id']}: {err}") from err
     elements = await async_load_images(hass, elements, warnings)
-    elements, history = await async_prefetch_history(hass, elements, warnings)
+    elements, history = await async_prefetch_history(
+        hass, elements, warnings, registry.failure_log
+    )
     elements, element_items = _without_marks(elements)
     compiled_done = monotonic()
     return CompiledDashboard(

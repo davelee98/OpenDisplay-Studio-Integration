@@ -153,8 +153,9 @@ arrives, and to move an element smoothly during a drag.
   The backend (`history.py`) reads the recorder once per compile, for the longest
   span any plot asks for, and hands the renderer that history. A plot without
   numeric history, or without a running recorder, is left out with a warning
-  instead of failing the picture. The renderer cannot draw a time label with several
-  lines, so a line break in `xlegend.format` is drawn as a space.
+  instead of failing the picture. When the recorder fails or takes longer than 10 s,
+  all plots are left out with one warning. The renderer cannot draw a time label with
+  several lines, so a line break in `xlegend.format` is drawn as a space.
   The grid styles of `yaxis` and `xaxis` are `dotted`, `dashed` and `lines`, which the
   inspector calls Solid. The renderer draws no grid for any other style. Studio used to
   offer `solid`; a stored or imported `solid` is read as `lines`.

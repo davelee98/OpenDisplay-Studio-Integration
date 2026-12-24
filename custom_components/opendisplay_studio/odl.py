@@ -81,7 +81,9 @@ class WidgetContext:
 
     `sources` holds what the user picked for each source key, in pick order, with
     its per-source fields; `data` holds what the provider resolved for the same
-    picks, so `data[key][i]` belongs to `sources[key][i]`.
+    picks, so `data[key][i]` belongs to `sources[key][i]`. When a source could not be
+    read, `data[key][i]` can be its last data, and `old_data[key][i]` is when that was
+    read. It is None for data of this render.
     """
 
     instance_id: str
@@ -93,6 +95,11 @@ class WidgetContext:
     data: dict[str, list[Any]]
     now: datetime
     strings: dict[str, str] = field(default_factory=dict)
+    old_data: dict[str, list[datetime | None]] = field(default_factory=dict)
+
+    def old_data_from(self, key: str) -> datetime | None:
+        """Return when the oldest data of `key` was read, or None when all is new."""
+        return min((read for read in self.old_data.get(key, []) if read), default=None)
 
     def t(self, key: str, **values: object) -> str:
         """Return the package's runtime string for the dashboard language."""
