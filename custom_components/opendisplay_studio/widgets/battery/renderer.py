@@ -13,6 +13,7 @@ from custom_components.opendisplay_studio.sdk import (
     compose,
     fit_text,
     line_height,
+    show_old_data,
     text_width,
 )
 
@@ -327,6 +328,9 @@ def _draw(
     padding = clamp(min(context.box.width, context.box.height) // 12, 4, 16)
     if bare:
         padding = FRAME_GAP if look.framed else 0
+        # Leave room for the fill above the clock even in a 24 px square.
+        if context.old_data_from("entities"):
+            padding = min(padding, context.box.height // 5)
     inner_w = context.box.width - 2 * padding
     inner_h = context.box.height - 2 * padding
     direction = _orientation(options, context.box.width, context.box.height)
@@ -400,6 +404,7 @@ def _is_unfit(element: dict[str, Any], box: Box) -> bool:
     )
 
 
+@show_old_data
 def render(context: WidgetContext) -> list[dict[str, Any]]:
     """
     Draw the battery of the picked entity, or say that none is picked.

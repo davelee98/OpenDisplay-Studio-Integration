@@ -105,16 +105,22 @@ entry per pick in the same order.
 
 When a source fails or takes longer than 10 seconds, `context.data` holds what it returned
 last, up to 24 hours old. `context.old_data_from("calendars")` tells you since when: it
-returns the time the oldest of that data was read, or `None` when all of it is new. Show it
-if old data could mislead:
+returns the time the oldest of that data was read, or `None` when all of it is new.
+
+Every built-in widget with a data source or `homeData` uses the SDK's warning strip.
+Other packages can opt in the same way. At the end of `renderer.py`, wrap your renderer
+when you export it, or put `@show_old_data` above its definition. Use just one of these.
 
 ```python
-since = context.old_data_from("calendars")
-if since is not None:
-    children.append(
-        {"type": "text", "value": context.t("as_of", time=f"{since:%H:%M}")}
-    )
+from opendisplay_studio.sdk import show_old_data
+
+RENDERER = show_old_data(render)
 ```
+
+When a pick includes earlier data, the SDK gives your renderer a shorter `context.box`.
+Fit the content to that box, even at the widget's minimum size. Below it the SDK draws
+one clock with an exclamation mark and, where it fits, “Some data is old” in the dashboard
+language. Fresh data leaves the box unchanged.
 
 `context.old_data["calendars"]` has the time of each pick. Without earlier data you get the
 placeholder of the provider, with `missing` set. For a weather entity, a history or a
