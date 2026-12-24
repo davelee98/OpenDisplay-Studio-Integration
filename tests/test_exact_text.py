@@ -233,6 +233,32 @@ async def test_a_replaced_font_is_measured_as_it_is_drawn(
     assert same_picture(picture(picture_now.picture.png), picture(expected.picture.png))
 
 
+@needs_exact_text
+def test_a_font_replaced_between_two_renders_is_not_kept_under_its_new_version(
+    replace_font: Callable[[str], None], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Both look the font up; the file is replaced before the second one is done."""
+    narrow, wide = "BarlowCondensed-Bold.ttf", "IBMPlexMono-Medium.ttf"
+    replace_font(narrow)
+    measure.refresh_fonts()
+    narrow_size = measure.text_size("Living room", 23, narrow)
+    wide_size = measure.text_size("Living room", 23, wide)
+    find_font = measure.FontManager.get_font
+
+    def first_render_overtakes(manager: Any, name: str, size: int) -> Any:
+        found = find_font(manager, name, size)
+        monkeypatch.setattr(measure.FontManager, "get_font", find_font)
+        assert measure.text_size("Living room", 23, "Custom.ttf") == narrow_size
+        replace_font(wide)
+        return found
+
+    monkeypatch.setattr(measure.FontManager, "get_font", first_render_overtakes)
+    measure.text_size("Living room", 23, "Custom.ttf")
+
+    measure.refresh_fonts()
+    assert measure.text_size("Living room", 23, "Custom.ttf") == wide_size
+
+
 async def test_lines_are_counted_once_for_the_same_text(
     hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -43,12 +43,9 @@ class _FontFiles:
             finder = FontManager(self._directories)
             path = Path(finder.get_font(name, _VERSION_LOOKUP_SIZE).path)
             stat = path.stat()
-            self._versions[name] = (
-                str(path),
-                stat.st_mtime_ns,
-                stat.st_size,
-                stat.st_ino,
-            )
+            version = (str(path), stat.st_mtime_ns, stat.st_size, stat.st_ino)
+            # Another render may have been first, and `_manager` may hold its font.
+            return self._versions.setdefault(name, version)
         return self._versions[name]
 
     def font(self, name: str, size: int) -> ImageFont.FreeTypeFont:
