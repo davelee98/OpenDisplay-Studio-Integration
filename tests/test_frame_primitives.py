@@ -592,8 +592,10 @@ def test_a_frame_without_an_area_draws_nothing_and_warns_for_each_axis(
 
     assert primitive.element is None
     assert primitive.box == frame
-    assert [warning.split()[2] for warning in primitive.warnings] == axes
-    assert all(warning.startswith("Item: ") for warning in primitive.warnings)
+    assert [warning.as_dict() for warning in primitive.warnings] == [
+        {"code": "frame_empty", "itemId": "item", "itemName": "Item", "axis": axis}
+        for axis in axes
+    ]
 
 
 # -- with the layout engine -------------------------------------------------

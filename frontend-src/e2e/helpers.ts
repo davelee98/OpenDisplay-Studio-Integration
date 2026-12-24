@@ -233,6 +233,19 @@ export const watchRequests = (page: Page): string[] => {
   return requests;
 };
 
+/** Choose a JSON file in the editor; a dialog then asks about it. */
+export const importFile = async (page: Page, content: string) => {
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+  await (
+    await chooser
+  ).setFiles({
+    name: "dashboard.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(content),
+  });
+};
+
 /** Goes from what a file needs to its entities. */
 export const showEntities = (page: Page) =>
   page

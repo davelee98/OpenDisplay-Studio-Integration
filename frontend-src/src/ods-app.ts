@@ -142,6 +142,7 @@ import { snapToGrid, workingArea } from "./geometry";
 import { FocusSource } from "./focus-source";
 import { History } from "./history";
 import { strings } from "./strings";
+import { warningKey, warningText } from "./warning-text";
 import { alignInParent } from "./align";
 import {
   applyMoves,
@@ -184,6 +185,7 @@ import type {
   LayoutFrames,
   LayoutLimits,
   PrimitiveDefinition,
+  RenderWarning,
   StudioItem,
   WidgetLoadError,
   WidgetDefinition,
@@ -378,9 +380,24 @@ export class OdsApp extends LitElement {
           ),
           var(--primary-background-color, #f5f7f8);
       }
+      /* Over the canvas, so that a hint that comes or goes does not move it. */
+      .narrow-warning {
+        display: none;
+        position: absolute;
+        z-index: 30;
+        right: 8px;
+        bottom: 56px;
+        left: 8px;
+        border-radius: 8px;
+        background: var(--studio-surface);
+        box-shadow: 0 8px 24px rgba(28, 38, 48, 0.14);
+      }
       @media (max-width: 900px) {
         .layout {
           grid-template-columns: minmax(0, 1fr) !important;
+        }
+        .narrow-warning {
+          display: block;
         }
         /* The tools scroll by themselves and leave room for the canvas below them. */
         .layout.basic {
@@ -399,6 +416,10 @@ export class OdsApp extends LitElement {
   /** Stored dashboards that no longer validate; they can only be exported or deleted. */
   @state() private brokenDashboards: BrokenDashboard[] = [];
   @state() private view: EditorView = "dashboards";
+  /** The hints over the canvas that the user closed, until they go away. */
+  @state() private closedWarnings: string[] = [];
+  /** Until the next preview: its hints are about other items, so none of them is closed. */
+  private itemsReplaced = false;
   @state() private widgets: WidgetDefinition[] = [];
   @state() private widgetErrors: WidgetLoadError[] = [];
   @state() private notice = "";
@@ -988,6 +1009,7 @@ export class OdsApp extends LitElement {
   private forgetReplacedItems(): void {
     this.pendingLayout = undefined;
     this.pendingDeleteIds = [];
+    this.itemsReplaced = true;
     this.clearSelection();
   }
   private openAction(dashboard: Dashboard, action: DashboardDialog): void {
@@ -1637,6 +1659,7 @@ export class OdsApp extends LitElement {
     try {
       const result = await api.composePreview(this.hass, composedFrom);
       if (request === this.previewRequest) {
+        this.keepClosedWarnings(composedFrom.id, result.warnings);
         this.preview = { ...result, composedFrom };
         this.scheduleClockRefresh();
       }
@@ -2688,6 +2711,50 @@ export class OdsApp extends LitElement {
     `;
   }
 
+  /** A hint stays closed while it lasts, but not in another dashboard or new content. */
+  private keepClosedWarnings(
+    dashboardId: string,
+    warnings: RenderWarning[]
+  ): void {
+    const isSameContent =
+      !this.itemsReplaced && this.preview?.composedFrom.id === dashboardId;
+    this.itemsReplaced = false;
+    const current = isSameContent ? warnings.map(warningKey) : [];
+    this.closedWarnings = this.closedWarnings.filter((key) =>
+      current.includes(key)
+    );
+  }
+
+  private closeWarnings(): void {
+    this.closedWarnings = (this.preview?.warnings ?? []).map(warningKey);
+  }
+
+  /** On a narrow screen there is no properties panel to show the warnings. */
+  private renderNarrowWarning(): TemplateResult | typeof nothing {
+    const warnings = (this.preview?.warnings ?? []).filter(
+      (warning) => !this.closedWarnings.includes(warningKey(warning))
+    );
+    const [first] = warnings;
+    if (!first) {
+      return nothing;
+    }
+    return html`
+      <div class="narrow-warning">
+        <ha-alert
+          alert-type="warning"
+          dismissable
+          @alert-dismissed-clicked=${this.closeWarnings}
+        >
+          ${
+            warnings.length === 1
+              ? warningText(first)
+              : strings.warnings.several(warnings.length)
+          }
+        </ha-alert>
+      </div>
+    `;
+  }
+
   private renderEditorBody(dashboard: Dashboard): TemplateResult {
     return dashboard.mode === "basic"
       ? this.renderBasicDesign(dashboard)
@@ -2721,7 +2788,10 @@ export class OdsApp extends LitElement {
             ? html`
                 <ods-code-view .preview=${this.preview}></ods-code-view>
               `
-            : this.renderEditorBody(dashboard)
+            : html`
+                ${this.renderNarrowWarning()}
+                ${this.renderEditorBody(dashboard)}
+              `
         }
       </div>
     `;

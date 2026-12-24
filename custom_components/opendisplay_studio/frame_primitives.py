@@ -31,6 +31,7 @@ from .fonts import DEFAULT_FONT
 from .measure import primitive_box
 from .odl import Box
 from .prepared_primitives import PreparedPrimitive
+from .render_warnings import WarningCode, item_warning
 
 # What the renderer uses when a rectangle has `corners` but no `radius`.
 _DEFAULT_CORNER_RADIUS: Final = 10
@@ -100,7 +101,7 @@ def fit_primitive(
     empty_axes = [axis for axis in ("width", "height") if getattr(frame, axis) <= 0]
     if empty_axes:
         warnings = [
-            f"{item['name']}: its {axis} is 0 px, so it is not drawn"
+            item_warning(item, WarningCode.FRAME_EMPTY, axis=axis)
             for axis in empty_axes
         ]
         return PreparedPrimitive(None, frame, warnings)
