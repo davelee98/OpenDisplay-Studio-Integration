@@ -22,21 +22,25 @@ Use `studio_v2` for this work in each checkout. Check the remote and branch befo
 | Checkout | Branch tracks | Owns |
 |---|---|---|
 | Studio | `davelee98/OpenDisplay-Studio-Integration:studio_v2` | Dashboard model, editor, SDK and delivery |
-| `../odl-layout` | `OpenDisplay/odl-layout:studio_v2` | Reusable layout API, geometry and native engine |
+| `../odl-layout` | `OpenDisplay/odl-layout:studio_v2` | Reusable layout API, measurement and geometry |
+| `../odl-taffy` | `OpenDisplay/odl-taffy:studio_v2` | Taffy binding and native wheels |
 | `../odl-renderer` | `OpenDisplay/odl-renderer:studio_v2` | Font metrics, drawing and ODL primitives |
 
 Change reusable layout rules and their fixtures in `odl-layout`. Its `LAYOUT.md` defines
 the engine. Studio consumes the public Python API and keeps its own YAML validation and
 TypeScript types aligned. Verify text metrics against actual renderer output. Test the
 matching library revisions together in Studio against the approved L0.2a pixel baseline.
-The native engine ships inside `odl-layout`. Raise Studio's pin only after wheel coverage
-passes L0.2b and L6.1. Record revisions and integration results here in the Studio repository.
+The native engine moves to `odl-taffy` under L0.2c. Raise Studio's pin only after wheel coverage
+passes L0.2c and L6.1. Record revisions and integration results here in the Studio repository.
 Each repository releases independently. Check installed versions and Studio's manifest
 before relying on a library change. The branch name alone does not select a dependency.
 
 ## Always
 
-- **Ask before** committing, pushing, bumping versions, tagging or releasing.
+- **Standing approval for work branches.** Commit and push authorized changes to the assigned
+  work branch without asking again. Verify the remote and destination branch before pushing.
+  Never push to `main` or force-push. Update `studio_v2` through reviewed pull requests only.
+- **Ask before** bumping versions, tagging or releasing.
 - **Easy for a beginner comes first** (V2). The Advanced editor follows the reference LVGL designer
   in `docs/design/`. Where the roadmap is silent, do the same as it does. If ODL makes that
   impossible, or it would be hard for a beginner, ask the user and record the answer under
