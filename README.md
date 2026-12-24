@@ -485,8 +485,8 @@ rest.
 
 Home Assistant adds a part of its own around `data`:
 
-- your time zone, the kind of installation, the operating system and the type of processor, with
-  versions
+- your time zone and the kind of installation
+- the operating system and its version, and the type of processor
 - what Studio's `manifest.json` says, how long Studio took to start, and its open repair issues
 - every custom integration you use, with its version, requirements and a link to its
   documentation. **The link of a private integration can show who you are.**

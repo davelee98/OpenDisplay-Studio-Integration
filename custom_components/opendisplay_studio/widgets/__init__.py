@@ -25,7 +25,7 @@ from custom_components.opendisplay_studio.safe_values import (
     describe_error,
 )
 
-from .manifest import ManifestError, parse_manifest
+from .manifest import MANIFEST_KEYS, ManifestError, parse_manifest
 from .options import option_defaults
 from .preview import read_preview
 
@@ -258,7 +258,7 @@ class WidgetRegistry:
         self, folder: str, error: Exception, files: dict[Path, str], *, builtin: bool
     ) -> None:
         message = str(error) or type(error).__name__
-        reason = describe_error(error, files)
+        reason = describe_error(error, files, MANIFEST_KEYS)
         self.errors.append(LoadError(folder, message, builtin, reason))
 
     def _check_providers(self, package: WidgetPackage) -> None:

@@ -18,16 +18,34 @@ from pathlib import Path
 from traceback import walk_tb
 from typing import Any, Final
 
+from .const import LOGGER
+
 UNKNOWN: Final = "unknown"
 # Far more than a display or its settings need, and too small for a phone number.
 LARGEST_NUMBER: Final = 10_000
 PACKAGE_FOLDER: Final = Path(__file__).parent
 SHIPPED_LIST: Final = PACKAGE_FOLDER / "shipped_files.json"
+
+
+def read_shipped_files(path: Path) -> frozenset[str]:
+    """Return the files that Studio ships; without the list the report names none."""
+    try:
+        files = json.loads(path.read_text(encoding="utf-8"))
+    except OSError, ValueError:
+        files = None
+    if isinstance(files, list) and all(isinstance(file, str) for file in files):
+        return frozenset(files)
+    LOGGER.warning(
+        "The problem report names no files and no Inklets, because %s is missing or "
+        "damaged",
+        path,
+    )
+    return frozenset()
+
+
 # A user can add files to the folder of the integration, with any name. Only these are
 # Studio's own. `scripts/shipped_files.py` writes the list.
-SHIPPED_FILES: Final[frozenset[str]] = frozenset(
-    json.loads(SHIPPED_LIST.read_text(encoding="utf-8"))
-)
+SHIPPED_FILES: Final = read_shipped_files(SHIPPED_LIST)
 SHIPPED_INKLETS: Final[frozenset[str]] = frozenset(
     Path(file).parent.name.replace("_", "-")
     for file in SHIPPED_FILES
@@ -43,6 +61,8 @@ PACKAGE_VERSION: Final = re.compile(
 )
 # Too short for a phone number or an address in a network.
 INKLET_VERSION: Final = re.compile(r"[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}(?=[-+]|$)")
+# A step in the path of a setting: a key, and the positions in the lists below it.
+FIELD_STEP: Final = re.compile(r"([^.[\]]+)(?:\[[0-9]{1,3}\])*")
 
 
 def whole_number(value: object) -> int | str:
@@ -85,7 +105,7 @@ class SafeError:
     """The kind of an error and where it was met, without its message."""
 
     kind: str
-    # Files, lines and functions of Studio, the innermost last.
+    # Files and lines of Studio, and the functions of its core, the innermost last.
     steps: tuple[str, ...] = ()
     # The setting that is wrong, by its name in Studio's own definitions.
     field: str | None = None
@@ -104,28 +124,35 @@ class SafeError:
 
 
 def describe_error(
-    error: BaseException, inklet_files: Mapping[Path, str] | None = None
+    error: BaseException,
+    inklet_files: Mapping[Path, str] | None = None,
+    known_fields: Collection[str] = (),
 ) -> SafeError:
     """
     Say what went wrong without the message, which holds names, values and paths.
 
     The line in Studio that raised the error tells a developer which check failed. Of
     `inklet_files`, the code of an installed Inklet, only the role and line are told.
+    The setting that is wrong is told by its path, if that has only `known_fields`.
     It never raises: it runs while Inklets are loaded, whose errors can be anything.
     """
     try:
-        return _describe(error, inklet_files or {})
+        return _describe(error, inklet_files or {}, known_fields)
     except Exception:  # noqa: BLE001 - see above
         return SafeError("Exception")
 
 
-def _describe(error: BaseException, inklet_files: Mapping[Path, str]) -> SafeError:
+def _describe(
+    error: BaseException,
+    inklet_files: Mapping[Path, str],
+    known_fields: Collection[str],
+) -> SafeError:
     places = [
         (Path(frame.f_code.co_filename), line, frame.f_code.co_name)
         for frame, line in walk_tb(error.__traceback__)
     ]
     steps = [
-        f"{name}:{line} {function}"
+        _step(name, line, function)
         for path, line, function in places
         if (name := _shipped_name(path)) is not None
     ]
@@ -140,10 +167,28 @@ def _describe(error: BaseException, inklet_files: Mapping[Path, str]) -> SafeErr
     return SafeError(
         kind=next(kind.__name__ for kind in type(error).__mro__ if _is_known(kind)),
         steps=tuple(steps[-MAX_ERROR_STEPS:]),
-        field=getattr(error, "field", None) if _is_of_studio(type(error)) else None,
+        field=_field(error, known_fields),
         inklet_file=inklet_files[own[-1][0]] if own else None,
         inklet_line=whole_number(own[-1][1]) if own else UNKNOWN,
     )
+
+
+def _step(file: str, line: int, function: str) -> str:
+    """Name a place in Studio; in a built-in Inklet a user may have added functions."""
+    in_inklet = fnmatch(file, "widgets/*/*")
+    return f"{file}:{line}" if in_inklet else f"{file}:{line} {function}"
+
+
+def _field(error: BaseException, known: Collection[str]) -> str | None:
+    """Return the setting an error of Studio is about; an Inklet can raise one too."""
+    field = getattr(error, "field", None) if _is_of_studio(type(error)) else None
+    if field is None:
+        return None
+    if type(field) is not str:
+        return UNKNOWN
+    steps = [FIELD_STEP.fullmatch(step) for step in field.split(".")]
+    allowed = all(step and (step[1] in known or step[1] == UNKNOWN) for step in steps)
+    return field if allowed else UNKNOWN
 
 
 def _shipped_name(path: Path) -> str | None:

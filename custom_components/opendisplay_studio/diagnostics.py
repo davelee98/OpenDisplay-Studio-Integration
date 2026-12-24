@@ -43,6 +43,11 @@ if TYPE_CHECKING:
 PACKAGES: Final = ("odl-renderer", "odl-layout", "Pillow")
 # The parts of Pillow that decide how wide a text is.
 TEXT_LIBRARIES: Final = ("raqm", "fribidi", "harfbuzz", "freetype2")
+PRIMITIVE_FIELDS: Final = frozenset(
+    field
+    for primitive_type in DEFAULT_PRIMITIVES.types
+    for field in DEFAULT_PRIMITIVES.field_keys(primitive_type)
+)
 # What the report lists at most, so that it stays small enough for an issue. The broken
 # dashboards have limits of their own, so that neither kind can push out the other.
 MAX_DISPLAYS: Final = 100
@@ -278,5 +283,5 @@ def _broken_reason(record: object, registry: WidgetRegistry) -> Outline | str:
     try:
         validate_dashboard(record, registry)
     except Exception as err:  # noqa: BLE001 - whatever is wrong with it is the answer
-        return describe_error(err).as_dict()
+        return describe_error(err, known_fields=PRIMITIVE_FIELDS).as_dict()
     return "its id is missing or belongs to another dashboard"

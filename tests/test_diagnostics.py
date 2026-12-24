@@ -704,18 +704,19 @@ async def test_an_inklet_that_a_user_put_among_the_built_in_ones_is_numbered(
     "file", [f"{MARKER}.py", f"widgets/{MARKER}/renderer.py", f"sdk/{MARKER}.py"]
 )
 def test_a_file_that_a_user_added_to_the_integration_is_not_named(file: str) -> None:
-    path = safe_values.PACKAGE_FOLDER / file
+    error = raise_in(safe_values.PACKAGE_FOLDER / file)
+
+    assert error == {"kind": "ValueError", "raisedAt": []}
+
+
+def raise_in(path: Path) -> dict[str, Any]:
+    """Describe an error from a function in a file, which need not exist."""
     code = compile(f"def {MARKER}():\n    raise ValueError\n", str(path), "exec")
     names: dict[str, Any] = {}
     exec(code, names)  # noqa: S102 - the code is written above
-
     with pytest.raises(ValueError) as caught:  # noqa: PT011 - it has no message
         names[MARKER]()
-
-    assert describe_error(caught.value).as_dict() == {
-        "kind": "ValueError",
-        "raisedAt": [],
-    }
+    return describe_error(caught.value).as_dict()
 
 
 async def install_and_report(
@@ -762,14 +763,31 @@ async def test_an_error_in_a_provider_has_its_line(
     assert error["inInklet"] == {"file": "provider", "line": line}
 
 
+# Keys that YAML does not read as a text. The date could be a birthday.
+YAML_KEYS = ("yes", "1987-06-05", "1987-06-05 04:03:02", "52.5163", "null")
+
+
 @pytest.mark.parametrize(
     ("change", "field"),
     [
         (("width: 200", f"width: {MARKER}"), "layout.defaultSize.width"),
         (("name: Hello", f"{MARKER}: Hello"), "unknown"),
         (("api: 1", f"api: 1\ndata:\n  {MARKER}:\n    a: '@options.b'"), "data"),
+        (("api: 1", f"api: 1\n{NUMBER_MARKER}: 1"), "unknown"),
+        (("layout:", f"layout:\n  {NUMBER_MARKER}: 1"), "layout.unknown"),
+        (("api: 1", f"api: 1\ndata:\n  {NUMBER_MARKER}: 1"), "data.unknown"),
+        (
+            ("api: 1", f"api: 1\ndata: {{{{a: {{{{{NUMBER_MARKER}: 1}}}}}}}}"),
+            "data.unknown.unknown",
+        ),
+        (("api: 1", "api: 1\nsources: [1]"), "sources[0]"),
+        (
+            ("api: 1", f"api: 1\nsources: [{{{{{NUMBER_MARKER}: 1}}}}]"),
+            "sources[0].unknown",
+        ),
+        *((("layout:", f"layout:\n  {key}: 1"), "layout.unknown") for key in YAML_KEYS),
+        *((("api: 1", f"api: 1\n{key}: 1"), "unknown") for key in YAML_KEYS),
     ],
-    ids=["known", "unknown", "reference"],
 )
 async def test_a_wrong_manifest_names_only_keys_of_studio(
     hass: HomeAssistant,
@@ -783,6 +801,60 @@ async def test_a_wrong_manifest_names_only_keys_of_studio(
     error = await install_and_report(hass, entry, storage, manifest, {})
 
     assert (error["kind"], error["field"]) == ("ManifestError", field)
+
+
+@pytest.mark.parametrize("field", ["anna.smith", "layout[4915551234567]", 5, ["id"]])
+async def test_an_inklet_cannot_choose_the_field_of_its_error(
+    hass: HomeAssistant, entry: ConfigEntry, storage: dict[str, Any], field: object
+) -> None:
+    code = (
+        "from custom_components.opendisplay_studio.widgets.manifest import (\n"
+        "    ManifestError,\n)\n\n"
+        f"raise ManifestError('x', {field!r})\n"
+    )
+
+    error = await install_and_report(
+        hass, entry, storage, HELLO_MANIFEST, {"renderer.py": code}
+    )
+
+    assert (error["kind"], error["field"]) == ("ManifestError", "unknown")
+
+
+def test_an_edited_file_of_a_shipped_inklet_shows_only_the_line() -> None:
+    path = safe_values.PACKAGE_FOLDER / "widgets" / "battery" / "renderer.py"
+
+    assert raise_in(path)["raisedAt"] == ["widgets/battery/renderer.py:2"]
+
+
+@pytest.mark.parametrize("content", [None, "", "{", "null", "5", '{"a": 1}', "[1]"])
+def test_studio_starts_without_a_usable_list_of_its_files(
+    content: str | None, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    path = tmp_path / "shipped_files.json"
+    if content is not None:
+        path.write_text(content, encoding="utf-8")
+
+    assert safe_values.read_shipped_files(path) == frozenset()
+    assert "shipped_files.json" in caplog.text
+
+
+async def test_without_the_list_every_inklet_is_a_number(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    storage: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(safe_values, "SHIPPED_FILES", frozenset())
+    monkeypatch.setattr(diagnostics, "SHIPPED_INKLETS", frozenset())
+    await load(hass, storage, advanced_dashboard(), automatic_dashboard())
+
+    report = await async_get_config_entry_diagnostics(hass, entry)
+
+    inklets = report["inklets"]["list"]
+    assert len(inklets) == len(DEFAULT_REGISTRY.widget_types)
+    assert all(inklet["inklet"].startswith("installed-") for inklet in inklets)
+    assert report["brokenDashboards"]["list"][0]["reason"]["raisedAt"] == []
+    assert_private(report)
 
 
 HOSTILE_ERROR = """

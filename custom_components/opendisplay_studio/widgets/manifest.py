@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Collection, Iterator
+from collections.abc import Callable, Iterator
 from typing import Any, Final
 
 import voluptuous as vol
+
+from custom_components.opendisplay_studio.safe_values import UNKNOWN
 
 WIDGET_API: Final = 1
 WIDGET_ID_PATTERN: Final = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -143,16 +145,36 @@ def _schema_keys(schema: object) -> Iterator[str]:
 MANIFEST_KEYS: Final = frozenset(_schema_keys(MANIFEST_SCHEMA))
 
 
-def _path(error: vol.Invalid, keys: Collection[str] | None = None) -> str:
-    """Return where an error is; a step that is not in `keys` is not repeated."""
+def _path(error: vol.Invalid) -> str:
+    """Return where an error is, for the person who wrote the manifest."""
     parts: list[str] = []
     for step in error.path:
         if isinstance(step, int):
             parts[-1:] = [f"{parts[-1]}[{step}]"] if parts else [f"[{step}]"]
         else:
-            name = str(step)
-            parts.append(name if keys is None or name in keys else "unknown")
+            parts.append(str(step))
     return ".".join(parts)
+
+
+def _safe_path(error: vol.Invalid, raw: Any) -> str | None:
+    """
+    Return where an error is, without the keys that the author chose.
+
+    YAML also has keys that are no text, such as a number, which only the manifest
+    tells apart from a position in a list.
+    """
+    path = ""
+    value = raw
+    for step in error.path:
+        key = step.schema if isinstance(step, vol.Marker) else step
+        if isinstance(value, list) and isinstance(key, int):
+            path += f"[{key}]"
+            value = value[key]
+        else:
+            known = isinstance(key, str) and key in MANIFEST_KEYS
+            path += f".{key if known else UNKNOWN}"
+            value = value.get(key) if isinstance(value, dict) else None
+    return path.removeprefix(".") or None
 
 
 def parse_manifest(raw: object, folder: str) -> dict[str, Any]:
@@ -165,7 +187,7 @@ def parse_manifest(raw: object, folder: str) -> dict[str, Any]:
     except vol.MultipleInvalid as err:
         first = err.errors[0]
         message = f"{folder}/widget.yml: {_path(first) or 'manifest'}: {first.msg}"
-        raise ManifestError(message, _path(first, MANIFEST_KEYS) or None) from err
+        raise ManifestError(message, _safe_path(first, raw)) from err
     _check_references(manifest, folder)
     return manifest
 
