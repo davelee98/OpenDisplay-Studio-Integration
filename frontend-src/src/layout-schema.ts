@@ -81,8 +81,9 @@ export interface LayoutRuleValues {
    * column when aligned with `stretch` and follows the content otherwise, fills
    * the cells in grid and the column in masonry. A top-level box fills the
    * width passed to `resolve_layout()`. A box is never narrower than its
-   * padding. Accepts pixels as a number from 0 to 10000; or a percentage below
-   * 1000, written like "50%" or "0.5%"; or "auto".
+   * padding, unless its `min_w` is a percentage. Accepts pixels as a number
+   * from 0 to 10000; or a percentage below 1000, written like "50%" or "0.5%";
+   * or "auto".
    * @default "auto"
    */
   w: number | `${number}%` | "auto";
@@ -95,8 +96,9 @@ export interface LayoutRuleValues {
    * masonry, fills the line of a flex row when aligned with `stretch` and
    * follows the content otherwise, and fills the cells in grid. A top-level box
    * fills the height passed to `resolve_layout()`. A box is never shorter than
-   * its padding. Accepts pixels as a number from 0 to 10000; or a percentage
-   * below 1000, written like "50%" or "0.5%"; or "auto".
+   * its padding, unless its `min_h` is a percentage. Accepts pixels as a number
+   * from 0 to 10000; or a percentage below 1000, written like "50%" or "0.5%";
+   * or "auto".
    * @default "auto"
    */
   h: number | `${number}%` | "auto";
@@ -151,9 +153,12 @@ export interface LayoutRuleValues {
    * is used and the other one follows, for example the column width in masonry
    * or the stretched side in flex. The width is used if both sides would fill,
    * as in grid and for a top-level box, or if neither would. In flex, `grow`
-   * and `shrink` then change only the size along the direction. The ratio has
-   * no effect when `w` and `h` are both set. Without it, the two are
-   * independent. Accepts width divided by height as a number from 0.01 to 100.
+   * and `shrink` change the size along the direction, and the other one follows
+   * from it unless it is set. The ratio has no effect when `w` and `h` are both
+   * set. A limit on one side also limits the other, so a ratio of 2 with `w:
+   * 100` and `max_h: 20` gives 40 by 20 pixels. Outside flex, a limit in
+   * percent may limit only its own side. Accepts width divided by height as a
+   * number from 0.01 to 100.
    */
   aspect_ratio: number;
   /**
