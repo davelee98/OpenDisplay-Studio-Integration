@@ -315,6 +315,13 @@ The widgets that come with Studio:
       A heading for a part of a dashboard, with an icon and a line if you like.
     </td>
   </tr>
+  <tr>
+    <td width="50%" valign="top" align="center">
+      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/todo-list-1.png" alt="To-do list" width="360"><br>
+      <b>To-do list</b><br>
+      What is left to do on one or more to-do lists, the first due on top, with a warning for what is overdue.
+    </td>
+  </tr>
 </table>
 
 <p align="center">

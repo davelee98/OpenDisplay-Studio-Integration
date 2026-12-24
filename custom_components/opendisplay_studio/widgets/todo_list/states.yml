@@ -1,0 +1,166 @@
+# Simulated states of this widget. The preview tool and the tests draw each one.
+
+two-lists:
+  name: Two lists, with a late item and one for today
+  language: en
+  now: "2026-10-28T11:30:00+01:00"
+  options: {}
+  sources:
+    lists:
+      - {id: todo.home, label: Home, color: green}
+      - {id: todo.shopping, label: Shopping, color: blue}
+  data:
+    lists:
+      - id: todo.home
+        missing: false
+        name: Home
+        items:
+          - {summary: Water the plants, completed: false, due: "2026-10-29T00:00:00+01:00", due_has_time: false, source: todo.home}
+          - {summary: Pay the electricity bill, completed: false, due: "2026-10-26T00:00:00+01:00", due_has_time: false, source: todo.home}
+          - {summary: Call the dentist, completed: false, due: "2026-10-28T15:00:00+01:00", due_has_time: true, source: todo.home}
+          - {summary: Tidy up the garage, completed: false, due: null, due_has_time: false, source: todo.home}
+      - id: todo.shopping
+        missing: false
+        name: Shopping list
+        items:
+          - {summary: Milk, completed: false, due: null, due_has_time: false, source: todo.shopping}
+          - {summary: Birthday cake, completed: false, due: "2026-10-31T00:00:00+01:00", due_has_time: false, source: todo.shopping}
+
+long-german:
+  name: More items than fit, with long texts, in German
+  language: de
+  now: "2026-10-28T11:30:00+01:00"
+  options: {}
+  sources:
+    lists:
+      - {id: todo.haushalt}
+  data:
+    lists:
+      - id: todo.haushalt
+        missing: false
+        name: Haushalt
+        items:
+          - {summary: Steuererklärung mit allen Belegen beim Finanzamt einreichen, completed: false, due: "2026-10-20T00:00:00+02:00", due_has_time: false, source: todo.haushalt}
+          - {summary: Winterreifen aufziehen lassen, completed: false, due: "2026-10-27T00:00:00+01:00", due_has_time: false, source: todo.haushalt}
+          - {summary: Versicherungsunterlagen für das Auto heraussuchen, completed: false, due: "2026-10-28T00:00:00+01:00", due_has_time: false, source: todo.haushalt}
+          - {summary: Elternabend in der Grundschule am Marktplatz, completed: false, due: "2026-10-28T19:30:00+01:00", due_has_time: true, source: todo.haushalt}
+          - {summary: Müll hinausbringen, completed: false, due: "2026-10-29T00:00:00+01:00", due_has_time: false, source: todo.haushalt}
+          - {summary: Geburtstagsgeschenk für Großmutter besorgen, completed: false, due: "2026-10-30T00:00:00+01:00", due_has_time: false, source: todo.haushalt}
+          - {summary: Heizung entlüften, completed: false, due: "2026-10-31T00:00:00+01:00", due_has_time: false, source: todo.haushalt}
+          - {summary: Dachrinne reinigen, completed: false, due: "2026-11-02T00:00:00+01:00", due_has_time: false, source: todo.haushalt}
+          - {summary: Zahnarzttermin vereinbaren, completed: false, due: null, due_has_time: false, source: todo.haushalt}
+          - {summary: Rasenmäher winterfest machen, completed: false, due: null, due_has_time: false, source: todo.haushalt}
+          - {summary: Kellerregal aufbauen, completed: false, due: null, due_has_time: false, source: todo.haushalt}
+          - {summary: Fenster putzen, completed: false, due: null, due_has_time: false, source: todo.haushalt}
+          - {summary: Bücher zurückbringen, completed: false, due: null, due_has_time: false, source: todo.haushalt}
+          - {summary: Fahrrad reparieren, completed: false, due: null, due_has_time: false, source: todo.haushalt}
+          - {summary: Fotos sortieren, completed: false, due: null, due_has_time: false, source: todo.haushalt}
+
+polish:
+  name: One list in Polish
+  language: pl
+  now: "2026-10-28T11:30:00+01:00"
+  options: {}
+  sources:
+    lists:
+      - {id: todo.dom, label: Dom}
+  data:
+    lists:
+      - id: todo.dom
+        missing: false
+        name: Dom
+        items:
+          - {summary: Zapłacić rachunek za prąd, completed: false, due: "2026-10-27T00:00:00+01:00", due_has_time: false, source: todo.dom}
+          - {summary: Odebrać paczkę, completed: false, due: "2026-10-28T17:15:00+01:00", due_has_time: true, source: todo.dom}
+          - {summary: Podlać kwiaty, completed: false, due: "2026-10-29T00:00:00+01:00", due_has_time: false, source: todo.dom}
+          - {summary: Umówić się do fryzjera, completed: false, due: "2026-11-04T00:00:00+01:00", due_has_time: false, source: todo.dom}
+          - {summary: Kupić żarówki, completed: false, due: null, due_has_time: false, source: todo.dom}
+
+with-completed:
+  name: Completed items at the end
+  language: en
+  now: "2026-10-28T11:30:00+01:00"
+  options:
+    showCompleted: true
+  sources:
+    lists:
+      - {id: todo.shopping, color: blue}
+  data:
+    lists:
+      - id: todo.shopping
+        missing: false
+        name: Shopping list
+        items:
+          - {summary: Bread, completed: true, due: null, due_has_time: false, source: todo.shopping}
+          - {summary: Milk, completed: false, due: null, due_has_time: false, source: todo.shopping}
+          - {summary: Apples, completed: false, due: null, due_has_time: false, source: todo.shopping}
+          - {summary: Coffee, completed: true, due: "2026-10-27T00:00:00+01:00", due_has_time: false, source: todo.shopping}
+          - {summary: Birthday cake, completed: false, due: "2026-10-31T00:00:00+01:00", due_has_time: false, source: todo.shopping}
+
+nothing-to-do:
+  name: Nothing left to do
+  language: en
+  now: "2026-10-28T11:30:00+01:00"
+  options: {}
+  sources:
+    lists:
+      - {id: todo.home, label: Home, color: green}
+      - {id: todo.shopping, label: Shopping, color: blue}
+  data:
+    lists:
+      - id: todo.home
+        missing: false
+        name: Home
+        items: []
+      - id: todo.shopping
+        missing: false
+        name: Shopping list
+        items: []
+
+one-unavailable:
+  name: One of two lists cannot be read
+  language: en
+  now: "2026-10-28T11:30:00+01:00"
+  options: {}
+  sources:
+    lists:
+      - {id: todo.home, label: Home, color: green}
+      - {id: todo.shopping, label: Shopping, color: blue}
+  data:
+    lists:
+      - id: todo.home
+        missing: false
+        name: Home
+        items:
+          - {summary: Pay the electricity bill, completed: false, due: "2026-10-26T00:00:00+01:00", due_has_time: false, source: todo.home}
+          - {summary: Water the plants, completed: false, due: "2026-10-29T00:00:00+01:00", due_has_time: false, source: todo.home}
+          - {summary: Tidy up the garage, completed: false, due: null, due_has_time: false, source: todo.home}
+      - id: todo.shopping
+        missing: true
+        name: todo.shopping
+        items: []
+
+unavailable:
+  name: The only list cannot be read
+  language: en
+  now: "2026-10-28T11:30:00+01:00"
+  options: {}
+  sources:
+    lists:
+      - {id: todo.home}
+  data:
+    lists:
+      - id: todo.home
+        missing: true
+        name: todo.home
+        items: []
+
+missing-sources:
+  name: No list chosen yet
+  language: en
+  now: "2026-10-28T11:30:00+01:00"
+  options: {}
+  sources:
+    lists: []
+  data:
+    lists: []

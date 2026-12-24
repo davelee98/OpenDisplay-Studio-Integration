@@ -638,7 +638,7 @@ data:                               # provider parameters, may reference options
 
 ### 8.2 Data providers
 
-- [ ] **8.2.1 Shared built-in providers** *(3 of 6: `entity_state`, `calendar_events`, `weather_forecast`; `entity_status` adds Home Assistant's words and icons to the first; `todo_items`, `history`, `device_entities` arrive with 9.7–9.11)* in
+- [ ] **8.2.1 Shared built-in providers** *(4 of 6: `entity_state`, `calendar_events`, `weather_forecast`, `todo_items`; `entity_status` adds Home Assistant's words and icons to the first; `history` and `device_entities` arrive with 9.10 and 9.11)* in
   `custom_components/opendisplay_studio/data_providers/`, one per data kind,
   deduplicated across **all** widget instances of a render:
 
@@ -647,7 +647,7 @@ data:                               # provider parameters, may reference options
   | `entity_state` | entity ids | `id, name, state, display_state, unit, icon, device_class, attributes, last_changed` |
   | `calendar_events` | calendar ids, `days` | events `summary, start, end, all_day, location, description, source` |
   | `weather_forecast` | weather ids, `type` (daily/hourly) | current conditions + forecast list |
-  | `todo_items` | todo ids | items `summary, status, due` |
+  | `todo_items` | todo ids, `completed` | items `summary, completed, due, due_has_time, source` |
   | `history` | entity ids, `hours` | series for charts (recorder) |
   | `device_entities` | device ids | device `name, model, area` + its entities grouped by domain/device_class, with states |
 
@@ -815,9 +815,13 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
   *Done as `status-list`.* A new shared provider, `entity_status`, gives the words and icons
   of Home Assistant for a state. What counts as active is one table in `activity.py`, explained
   on the widgets page. An entity that cannot be read is never hidden and never looks closed.
-- [ ] **9.8 To-do.** Sources: one or more todo lists (per-source label).
+- [x] **9.8 To-do.** Sources: one or more todo lists (per-source label).
   Options: number of items, hide completed, show due date. Merged list like
   Agenda, sorted by due date then list order.
+  *Done as `todo-list`.* A new shared provider, `todo_items`, reads the lists and never changes one.
+  "Hide completed" is the option `showCompleted`, which is off. An overdue item has a warning sign
+  as well as a color, and gets a place before the others. A list that cannot be read is never shown
+  as finished: the last line, or the whole Inklet, says so.
 - [x] **9.9 Battery overview.** Sources: multiple devices or battery sensors.
   Options: warn below X %, sort lowest first, max rows. Each row: name,
   percentage, small progress bar (accent below threshold).

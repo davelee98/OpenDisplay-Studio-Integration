@@ -5,6 +5,9 @@
 - For authors of Inklets: `python -m scripts.widget_devkit check` says what is wrong with an
   Inklet: errors, text that is cut off, drawing outside the frame and missing translations, each
   with the state, size and language.
+- Add the To-do list: what is left to do on one or more to-do lists of Home Assistant, the first
+  due on top, with a warning for what is overdue. It never changes a list, and it says so when a
+  list cannot be read.
 - Add Room status, a sign for the door of a meeting room or a home office: free or busy, until
   when, and what is next, from a calendar. The titles of events are hidden unless you turn them on.
 - Add two views to the Calendar: one day and one week by the hour. Events are blocks at their

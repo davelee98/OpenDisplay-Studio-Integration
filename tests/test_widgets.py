@@ -140,6 +140,7 @@ class TestBuiltInCatalog:
             "hero-weather",
             "hourly-weather-chart",
             "room-status",
+            "todo-list",
         }
 
     def test_labels_come_in_the_dashboard_language(self) -> None:

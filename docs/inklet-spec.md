@@ -179,7 +179,7 @@ sources:
         selector: { opendisplay_color: {} }
 ```
 
-The code accepts any selector, but the five shared providers read entities, and all built-ins use
+The code accepts any selector, but the six shared providers read entities, and all built-ins use
 `entity`. A `device` or `area` source needs a provider of its own.
 
 An import asks for the user's own entities in every source, option and `perSource` field with an
@@ -263,7 +263,7 @@ or add them, so each manifest declares them.
 | `color` | `opendisplay_color` | `black` | `Look`, as the ink |
 | `background` | `opendisplay_color` | `white` | `Look`, as the paper |
 | `font` | `opendisplay_font` | `ppb.ttf` | The compiler and `compose` |
-| `textSize` | `number`, 10 to 128, `optional` | none | `size_limit`. Only Agenda, Battery overview, Calendar, Sensor list and Status list have it |
+| `textSize` | `number`, 10 to 128, `optional` | none | `size_limit`. Only Agenda, Battery overview, Calendar, Sensor list, Status list and To-do list have it |
 
 All built-ins have the first five. The key `font` has special meaning in the backend: the compiler,
 [`font_usage.py`][font-usage] and `compose` look for exactly that key.
@@ -430,6 +430,7 @@ provider. The panel shows nothing for `homeData`.
 | `entity_status` | none | The state object, and Home Assistant's translations and icons |
 | `entity_history` | `hours`, default 24 | The state object and the recorder |
 | `calendar_events` | `days`, default 14; `week`: empty, `current` or `next` | The action `calendar.get_events` |
+| `todo_items` | `completed`, default `false` | The state object and the action `todo.get_items` |
 | `weather_forecast` | `type`, default `daily`; `optional`, default `false` | The state object and the action `weather.get_forecasts` |
 
 **`entity_state`** ([source][entity-state]):
@@ -472,6 +473,20 @@ placeholder has `icon: None` and `events: []`. Each event:
 | `start`, `end` | `datetime` in Home Assistant's time zone. A date becomes midnight |
 | `all_day` | `True` when the start was a date |
 | `source` | The calendar's entity id |
+
+**`todo_items`** ([source][todo-items]) returns `id`, `missing`, `name` as in `entity_state`, and
+`items` in the order of the list: the open ones, or all with `completed: true`. An item without a
+status is open. A list that Home Assistant has not read yet (`unknown`) [fails](#failure-behaviour),
+because it would look like an empty one. The placeholder has `items: []`. Descriptions are not
+passed on. Each item:
+
+| Key | Value |
+|---|---|
+| `summary` | Text, `""` when absent |
+| `completed` | `True` or `False` |
+| `due` | `datetime` in Home Assistant's time zone, or `None` when absent or unreadable. A date becomes midnight |
+| `due_has_time` | `False` when `due` was a date or is `None` |
+| `source` | The entity id of the list |
 
 **`weather_forecast`** ([source][weather-forecast]):
 
@@ -1025,6 +1040,7 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`status-list`][w-status] | `entities`, 24 | 280 × 200 | 160 × 80 | `entity_status` | `onlyActive`, `emptyText`, `columns`, `activeColor` |
 | [`sun-and-moon`][w-sun] | none | 360 × 160 | 120 × 64 | `sun-and-moon:sky` | `show` (`both`, `sun`, `moon`), `showDayLength`, `size` |
 | [`thermometer`][w-thermometer] | `entities`, 1 | 200 × 200 | 96 × 96 | `entity_state` | `min`, `max`, `majorStep`, `ranges`, `needleColor` |
+| [`todo-list`][w-todo] | `lists`, 10 | 280 × 200 | 160 × 80 | `todo_items` | `maxItems`, `showCompleted`, `showDue`, `emptyText`, `overdueColor` |
 | [`waste-collection`][w-waste] | `bins`, 4 | 296 × 128 | 160 × 96 | `waste-collection:next` | `highlightDays`, `alertColor` |
 | [`weather`][w-weather] | `weather`, 1 | 360 × 200 | 160 × 100 | `weather_forecast` | `forecastType`, `forecastItems`, `showWind` |
 
@@ -1071,7 +1087,7 @@ Line numbers of `ROADMAP.md` are those of the working copy on 23 December 2026.
 
 | Doc | Says | Code |
 |---|---|---|
-| [`WIDGET_CONTRACT.md` 55][contract-55], [`ROADMAP.md` 639][roadmap-639] | Three shared providers | Five: `entity_history` is missing from the lists ([`__init__.py` 79][dp-79]). The roadmap still plans it as `history` |
+| [`WIDGET_CONTRACT.md` 55][contract-55], [`ROADMAP.md` 639][roadmap-639] | Five shared providers | Six: `entity_history` is missing from the lists ([`__init__.py` 83][dp-83]). The roadmap still plans it as `history` |
 | [`WIDGET_CONTRACT.md` 12][contract-12], [58][contract-58] | A package may ship `provider.py` exporting `PROVIDER` | It is ignored unless the manifest has `provider: provider.py` ([line 131][loader-131]). The keys `provider`, `renderer`, `author` are not described there |
 | [`WIDGET_CONTRACT.md` 98][contract-98], [`ROADMAP.md` 712][roadmap-712] | Reload loads changed code without a restart | True for user packages. Built-in Python modules stay cached ([line 91][loader-91]) |
 | [`ROADMAP.md` 560][roadmap-560] | `preview.png` is a Library thumbnail | Shown only in Settings ([`ods-settings-widgets.ts` 130][settings-130]) |
@@ -1222,7 +1238,7 @@ _To be written._
 [devkit]: ../scripts/widget_devkit
 [dial]: ../custom_components/opendisplay_studio/sdk/dial.py
 [docs-generator]: ../scripts/widget_docs.py
-[dp-79]: ../custom_components/opendisplay_studio/data_providers/__init__.py#L79
+[dp-83]: ../custom_components/opendisplay_studio/data_providers/__init__.py#L83
 [entity-history]: ../custom_components/opendisplay_studio/data_providers/entity_history.py
 [entity-state]: ../custom_components/opendisplay_studio/data_providers/entity_state.py
 [entity-status]: ../custom_components/opendisplay_studio/data_providers/entity_status.py
@@ -1283,6 +1299,7 @@ _To be written._
 [shared-translations]: ../custom_components/opendisplay_studio/widgets/translations
 [sun-provider]: ../custom_components/opendisplay_studio/widgets/sun_and_moon/provider.py
 [sun-yml]: ../custom_components/opendisplay_studio/widgets/sun_and_moon/widget.yml
+[todo-items]: ../custom_components/opendisplay_studio/data_providers/todo_items.py
 [typeface]: ../custom_components/opendisplay_studio/sdk/typeface.py
 [validation]: ../custom_components/opendisplay_studio/validation.py
 [w-agenda]: ../custom_components/opendisplay_studio/widgets/agenda
@@ -1304,6 +1321,7 @@ _To be written._
 [w-status]: ../custom_components/opendisplay_studio/widgets/status_list
 [w-sun]: ../custom_components/opendisplay_studio/widgets/sun_and_moon
 [w-thermometer]: ../custom_components/opendisplay_studio/widgets/thermometer
+[w-todo]: ../custom_components/opendisplay_studio/widgets/todo_list
 [w-waste]: ../custom_components/opendisplay_studio/widgets/waste_collection
 [w-weather]: ../custom_components/opendisplay_studio/widgets/weather
 [waste-provider]: ../custom_components/opendisplay_studio/widgets/waste_collection/provider.py

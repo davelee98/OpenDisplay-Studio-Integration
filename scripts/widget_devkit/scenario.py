@@ -34,7 +34,7 @@ from custom_components.opendisplay_studio.widgets.options import option_defaults
 
 STATES_FILE = "states.yml"
 PREVIEW_FILE = "preview.yml"
-DATETIME_KEYS = {"now", "start", "end", "datetime"}
+DATETIME_KEYS = {"now", "start", "end", "datetime", "due"}
 DEFAULT_PALETTE = "bw"
 CATALOG_LIMIT = (800, 480)
 DEFAULT_SIZES = (

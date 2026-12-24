@@ -1,0 +1,69 @@
+"""The items of several to-do lists as one list: their order, and which are late."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
+
+
+@dataclass(frozen=True, slots=True)
+class Task:
+    """One item, with the label and the color picked for the list it is on."""
+
+    title: str
+    label: str
+    color: str | None
+    due: datetime | None
+    has_time: bool
+    completed: bool
+    late: bool
+
+
+def on_one_line(text: str) -> str:
+    """Return a text without line breaks and extra spaces."""
+    return " ".join(text.split())
+
+
+def _is_late(item: dict[str, Any], now: datetime) -> bool:
+    """Return whether the time of an open item has passed, or else its whole day."""
+    due: datetime | None = item["due"]
+    if due is None or item["completed"]:
+        return False
+    if item["due_has_time"]:
+        # The clock shows an hour twice when summer time ends, so it cannot tell.
+        return due.timestamp() < now.timestamp()
+    return due.date() < now.date()
+
+
+def _order(task: Task) -> tuple[Any, ...]:
+    """
+    Return what sorts the tasks: by due date, then those without one, then the done.
+
+    Within a day those without a time come first. A tie keeps the order of the lists.
+    """
+    if task.completed:
+        return (2,)
+    if task.due is None:
+        return (1,)
+    return 0, task.due.date(), task.has_time, task.due.timestamp()
+
+
+def tasks_of(
+    picks: list[dict[str, Any]], lists: list[dict[str, Any]], now: datetime
+) -> list[Task]:
+    """Merge the lists into one, in the order in which the tasks are shown."""
+    tasks = [
+        Task(
+            title=on_one_line(item["summary"]),
+            label=on_one_line(pick.get("label") or ""),
+            color=pick.get("color"),
+            due=item["due"],
+            has_time=item["due_has_time"],
+            completed=item["completed"],
+            late=_is_late(item, now),
+        )
+        for pick, data in zip(picks, lists, strict=True)
+        for item in data["items"]
+    ]
+    return sorted(tasks, key=_order)
