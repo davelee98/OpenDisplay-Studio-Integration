@@ -1,4 +1,4 @@
-"""The checks of the test that starts Home Assistant without a wheel of odl-layout."""
+"""The checks of the test that starts Home Assistant without a wheel of odl-taffy."""
 
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ def failed_start(**changes: Any) -> dict[str, Any]:
         "studio": ["not_loaded"],
         "picture size": 0,
         "native engine": None,
-        "odl-layout": "0.1.2",
+        "odl-taffy": "0.1.2",
         "notifications": ["Could not be set up: opendisplay_studio"],
         "messages": [
             message(1, "Attempting install of pyotp==2.10.0"),
@@ -99,7 +99,7 @@ def test_a_failure_that_only_stops_studio_is_fine() -> None:
         ({"studio": ["loaded"]}, "set up without its library"),
         ({"messages": []}, "does not explain"),
         ({"notifications": []}, "not told"),
-        ({"odl-layout": None}, "odl-layout None is installed"),
+        ({"odl-taffy": None}, "odl-taffy None is installed"),
         (
             {
                 "messages": [
@@ -124,7 +124,7 @@ def test_a_start_with_the_wheel_has_to_draw_the_stored_dashboard() -> None:
         "studio": ["loaded"],
         "picture size": 600,
         "native engine": "loaded",
-        "odl-layout": "2",
+        "odl-taffy": "2",
     }
 
     assert working_start_problems(working, "2") == []
@@ -137,7 +137,7 @@ def test_a_wheel_with_a_broken_native_engine_is_reported() -> None:
         "studio": ["loaded"],
         "picture size": 600,
         "native engine": "ImportError: invalid ELF header",
-        "odl-layout": "2",
+        "odl-taffy": "2",
     }
 
     (problem,) = working_start_problems(state, "2")
