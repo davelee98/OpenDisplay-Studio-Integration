@@ -31,7 +31,7 @@ From package to picture:
 2. **Offer.** The panel gets each manifest, with labels in the user's language, from `bootstrap`.
 3. **Place.** Dropping an Inklet from the Library stores an item with empty sources and default
    options.
-4. **Validate.** On save, preview, send and at startup, the stored item is checked against the
+4. **Validate.** On save, preview, send, at startup and after a reload, the stored item is checked against the
    manifest.
 5. **Plan.** For every visible Inklet, the compiler registers one data request per pick.
 6. **Resolve.** Each distinct request is fetched once, all at the same time.
@@ -652,7 +652,7 @@ Sources: [`widgets/__init__.py`][registry], [`compiler.py`][compiler], [`resolve
 | Rendering takes longer than 200 ms | Warning `<name>: rendering took longer than 200 ms`. The result is used |
 | Elements start outside the frame | They are dropped. One warning per Inklet: `<name>: elements outside the frame were dropped` |
 | Nothing is picked | No error. `context.sources[key]` and `context.data[key]` are `[]`, and the renderer has to draw a message |
-| Stored sources or options are invalid | `DashboardValidationError`. Saving or preview is refused. At startup the dashboard is not loaded |
+| Stored sources or options are invalid | `DashboardValidationError`. Saving or preview is refused. At startup and after a reload the dashboard is kept unchanged and shown as broken |
 
 What the caller sees when the whole dashboard stops:
 
@@ -673,7 +673,7 @@ Packages load at setup and on each of these:
 | Trigger | Access | Result |
 |---|---|---|
 | **Reload widgets** in the Library, in Settings, and on an Inklet that is not installed | Admin | Calls the command below, updates the catalog, shows a notice and refreshes the preview |
-| WebSocket command `opendisplay_studio/reload_widgets`, optional `language` (default `en`) | Admin | `{"widgets": [...], "widgetErrors": [{"folder", "message"}]}` |
+| WebSocket command `opendisplay_studio/reload_widgets`, optional `language` (default `en`) | Admin | `{"widgets": [...], "widgetErrors": [{"folder", "message"}], "dashboards": [...], "brokenDashboards": [{"id", "name", "updatedAt", "error"}]}` |
 | Action `opendisplay_studio.reload_widgets`, no fields | Whoever may call actions | Nothing. An open panel is not told |
 
 All use `async_reload_widgets`, which builds a new registry in the executor and then swaps it in.
@@ -689,8 +689,8 @@ the folder. Changed code is therefore really loaded again. A built-in is importe
 Python keeps its modules: a reload picks up a changed `widget.yml`, translation or picture, but
 changed Python code only after a restart.
 
-**Stored dashboards** are not checked again after a reload. See
-[Limits and known gaps](#limits-and-known-gaps).
+**Stored dashboards** are checked again after a reload. One that no longer validates is shown as
+broken and keeps its stored record. One that validates again returns by itself.
 
 ### What the panel receives and shows
 
@@ -851,12 +851,10 @@ All have English, German and Polish translations.
 | Renderer time before a warning | 200 ms |
 | Points of history | 240 |
 
-- **A package update can lose dashboards.** An option or source removed from a manifest makes stored
-  items that still have it invalid. Editing then fails. At the next start the whole dashboard is
-  [skipped without a message][dashboards-load], and the next save of any dashboard writes the store
-  without it *(tested)*. The same happens when limits or choices become stricter.
-- **A new source key can stop a render.** After a reload, a stored item has no picks under a key the
-  manifest just gained, so `context.sources[key]` raises `KeyError` until the item is validated.
+- **A package update can break dashboards.** An option or source removed from a manifest makes stored
+  items that still have it invalid. The whole dashboard is then [kept as broken][dashboards-record]
+  and cannot be shown, edited or sent until the option returns. The same happens when limits or
+  choices become stricter.
 - **Version numbers have no effect**, and there are no migrations.
 - **One failure stops the whole dashboard.** See [Failure behaviour](#failure-behaviour).
 - **An optional option cannot return to Auto in the panel.** `optionsFromForm` drops `null`
@@ -1019,7 +1017,7 @@ _To be written._
 [contract-96]: ../WIDGET_CONTRACT.md#L96
 [dashboard-import]: ../custom_components/opendisplay_studio/dashboard_import.py
 [dashboards]: ../custom_components/opendisplay_studio/dashboards.py
-[dashboards-load]: ../custom_components/opendisplay_studio/dashboards.py#L136
+[dashboards-record]: ../custom_components/opendisplay_studio/dashboards.py
 [devkit]: ../scripts/widget_devkit
 [dial]: ../custom_components/opendisplay_studio/sdk/dial.py
 [docs-generator]: ../scripts/widget_docs.py

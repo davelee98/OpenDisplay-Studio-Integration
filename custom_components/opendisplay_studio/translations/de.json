@@ -12,6 +12,9 @@
     }
   },
   "exceptions": {
+    "dashboard_broken": {
+      "message": "Dieses Dashboard ist defekt und kann nicht angezeigt werden. Es bleibt unverändert gespeichert. Öffne OpenDisplay Studio, um zu sehen, was nicht stimmt und was du tun kannst."
+    },
     "render_failed": {
       "message": "OpenDisplay Studio konnte diesen Bildschirm nicht erzeugen."
     }

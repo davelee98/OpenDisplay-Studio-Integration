@@ -19,6 +19,13 @@ A physical display is optional for design and Media Source use.
 
 - The gallery opens, creates, renames, duplicates, configures and deletes dashboards. Cards show
   display proportions, mode and status. Duplicating creates a separate Draft with a new ID.
+- A stored dashboard that no longer validates, for example because a package update removed an
+  option, stays in the gallery as Broken with the reason. Its record is never changed. It
+  cannot be opened, renamed, duplicated, sent or used as a Media Source. It can be exported
+  exactly as stored, which Import cannot read, or deleted. Studio checks the records again at
+  startup and after each reload of the widgets, so the dashboard returns by itself with its
+  Draft or Ready status. Saving a valid edit from an editor that was already open also repairs
+  it.
 - Choose Advanced (default) or Basic on creation. The editor offers no mode conversion.
   Older documents without a mode open in Advanced.
 - Start from a loaded OpenDisplay device, a predefined profile or custom dimensions. Device
@@ -187,7 +194,8 @@ See [rendering](../custom_components/opendisplay_studio/delivery.py),
   256 items and eight container levels. Each display dimension is 64–4096 px. Snap is
   1–256 px. Padding is 0–1024 px and must leave a working area. Position limits extend
   one display length beyond either edge. Templates allow 2,048 characters.
-- Schema version 1 skips invalid stored records on load. Keep HA backups before upgrades.
+- Schema version 1 has no migrations. Records that fail validation are kept as
+  [broken dashboards](#setup-and-dashboard-management). Keep HA backups before upgrades.
   Gallery cards depict the display housing. Rendered dashboard thumbnails, editable YAML,
   multiple screens per dashboard and general Flexbox layout remain outside this implementation.
 

@@ -20,6 +20,7 @@ import { allItems } from "./tree";
 import { optionDefaults } from "./widget-fields";
 import { loadWidgetDefinitions } from "./widget-definitions";
 import type {
+  BrokenDashboard,
   WidgetDefinition,
   WidgetLoadError,
   HomeAssistant,
@@ -1012,6 +1013,20 @@ let dashboards = (
 ).map((dashboard) => structuredClone(dashboard));
 const calls: Array<Record<string, unknown>> = [];
 
+/** What the backend finds wrong with dashboards an e2e test broke, by dashboard id. */
+const dashboardErrors = new Map<string, string>();
+
+/** The dashboards as the backend sorts them out: those that can be used, and the others. */
+const mockLibrary = () => ({
+  dashboards: dashboards.filter(({ id }) => !dashboardErrors.has(id)),
+  brokenDashboards: dashboards.flatMap(
+    ({ id, name, updatedAt }): BrokenDashboard[] => {
+      const error = dashboardErrors.get(id);
+      return error === undefined ? [] : [{ id, name, updatedAt, error }];
+    }
+  ),
+});
+
 /** Packages an e2e test "installs" in the user folder; a reload picks them up. */
 const installedPackages = new Set<"hello" | "broken">();
 let loadedPackages = new Set<"hello" | "broken">();
@@ -1231,7 +1246,7 @@ const hass: HomeAssistant = {
       await new Promise((resolve) => window.setTimeout(resolve, 60));
       return {
         version: "0.3.0",
-        dashboards,
+        ...mockLibrary(),
         widgets: installedWidgets(hass.language),
         widgetErrors: widgetErrors(),
         primitives: primitiveDefinitions,
@@ -1283,7 +1298,12 @@ const hass: HomeAssistant = {
       return {
         widgets: installedWidgets(hass.language),
         widgetErrors: widgetErrors(),
+        ...mockLibrary(),
       } as T;
+    }
+    if (message.type === "opendisplay_studio/export_broken_dashboard") {
+      const { dashboard_id } = message;
+      return { record: dashboards.find(({ id }) => id === dashboard_id) } as T;
     }
     if (message.type === "opendisplay_studio/compose_preview") {
       const dashboard = message.dashboard as Dashboard;
@@ -1370,6 +1390,8 @@ declare global {
       setState: (entityId: string, state: string) => void;
       installPackage: (name: "hello" | "broken") => void;
       uninstallPackage: (name: "hello" | "broken") => void;
+      /** From the next reload on, a dashboard fails validation; no error repairs it. */
+      breakDashboard: (dashboardId: string, error?: string) => void;
       hassRevision: () => number;
     };
   }
@@ -1383,6 +1405,10 @@ window.__ODS_E2E__ = {
   },
   uninstallPackage: (name) => {
     installedPackages.delete(name);
+  },
+  breakDashboard: (dashboardId, error) => {
+    if (error === undefined) dashboardErrors.delete(dashboardId);
+    else dashboardErrors.set(dashboardId, error);
   },
   setState: (entityId, state) => {
     hass.states = { ...hass.states, [entityId]: { state } };

@@ -136,6 +136,21 @@ export const polish: StringsOverride = {
       settings: "Ustawienia wyświetlacza",
       delete: "Usuń",
     },
+    broken: {
+      status: "Uszkodzony",
+      count: (count: number): string =>
+        `${count} ${plural(count, "uszkodzony", "uszkodzone", "uszkodzonych")}`,
+      unnamed: "Dashboard bez nazwy",
+      open: (name: string): string => `Co jest nie tak z ${name}`,
+      hint: "Nie można otworzyć. Wybierz, aby zobaczyć, co możesz zrobić.",
+      title: "Nie można otworzyć tego dashboardu",
+      kept: "Nie pasuje już do Twoich widżetów albo do tej wersji OpenDisplay Studio. Nic nie przepadło: jest zapisany dokładnie tak, jak go zostawiono, ale nie można go wyświetlić, edytować ani wysłać.",
+      reason: "Co nie pasuje:",
+      recover:
+        "Jeśli widżet został zaktualizowany lub podmieniony, przywróć jego wcześniejszą wersję. Następnie w Ustawieniach otwórz Widżety i wybierz „Przeładuj widżety”. Dashboard wróci sam.",
+      copy: "Możesz też zapisać dokładną kopię jako kopię zapasową lub do prośby o pomoc albo usunąć dashboard. Import nie odczyta tej kopii.",
+      export: "Eksportuj dokładną kopię",
+    },
     deleteTitle: "Usunąć dashboard?",
     deleteBody: "oraz wszystkie jego elementy zostaną trwale usunięte.",
     deleteWarning: "Tej operacji nie można cofnąć.",
