@@ -18,6 +18,8 @@
   "options.showUnit": "Einheit anzeigen",
   "options.textSize": "Textgröße",
   "options.use24h": "24-Stunden-Uhr",
+  "runtime.calendar_missing": "Kalender nicht verfügbar",
+  "runtime.choose_calendar": "Kalender wählen",
   "runtime.choose_calendars": "Kalender wählen",
   "runtime.choose_entities": "Entitäten wählen",
   "runtime.choose_entity": "Entität wählen",

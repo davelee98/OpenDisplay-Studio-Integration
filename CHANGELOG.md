@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add Room status, a sign for the door of a meeting room or a home office: free or busy, until
+  when, and what is next, from a calendar. The titles of events are hidden unless you turn them on.
 - Add Sun and moon: sunrise, sunset, day length and the phase of the moon, calculated for the
   location in Home Assistant without a web service.
 - Add the Countdown: the days until a date, which can repeat every year, or until the next

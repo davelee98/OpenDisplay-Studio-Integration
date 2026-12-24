@@ -2131,8 +2131,12 @@ acceptance of phase 9.
   such as the target temperature of a thermostat.
 - [ ] **18.3 Status strip.** The time of the last update, and the battery and signal of the
   dashboard's own display, without any setup. Values the display does not report are left out.
-- [ ] **18.4 Room or person status.** Free or busy, until when, and what is next, from a calendar.
+- [x] **18.4 Room or person status.** Free or busy, until when, and what is next, from a calendar.
   Titles are hidden by default.
+  *Done as `room-status`.* "Busy" is a filled block and "Free" an outline, so they differ without
+  color. Events without a gap between them are one busy time. An event of the whole day means busy,
+  as in the state of the calendar in Home Assistant. It looks at today and the next 13 days. A
+  calendar that cannot be read is said to be so and never looks free.
 - [ ] **18.5 Day and week against the hours.** A view of the Calendar Inklet for one day or a week:
   events as blocks at their time, overlapping ones side by side, all-day events on top. The user
   sets the first and last hour. A line for the current time is off by default.
