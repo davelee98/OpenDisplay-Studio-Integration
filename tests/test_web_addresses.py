@@ -18,6 +18,7 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import (
 )
 from yarl import URL
 
+from custom_components.opendisplay_studio import web_servers
 from custom_components.opendisplay_studio.dashboard_files import (
     DashboardFileError,
     export_file,
@@ -38,6 +39,7 @@ from custom_components.opendisplay_studio.web_addresses import (
     address_id,
     without_web_addresses,
 )
+from custom_components.opendisplay_studio.web_servers import MAX_READINGS
 from custom_components.opendisplay_studio.widgets import (
     BUILTIN_WIDGET_DIRECTORY,
     DEFAULT_REGISTRY,
@@ -197,6 +199,10 @@ class TestSharedCases:
             assert settings_by_id(result["design"]["items"]) == case["kept"]
 
 
+# yarl raises an IndexError for these.
+PARSER_FAILURES = ["https://[]@/a.png", "https://[a]@", "https://][@/"]
+
+
 class TestServers:
     """The server is the one that aiohttp contacts, whatever the address looks like."""
 
@@ -237,6 +243,7 @@ class TestServers:
             "https://a.example, b.example/",
             "https://\u200bevil.example/",
             "https://a.example{{ x }}.example/",
+            *PARSER_FAILURES,
         ],
     )
     def test_of_an_address_that_cannot_be_read_is_unknown(self, address: str) -> None:
@@ -302,11 +309,57 @@ class TestServers:
         texts = {
             "a": "https://",
             "b": f"https://photos.example{' ' * 5000}@evil.example/",
+            "c": PARSER_FAILURES,
         }
 
         found = addresses(advanced(widget_item("ghost", options=texts)))
 
-        assert [entry["serverUnknown"] for entry in found] == [True, True]
+        assert [entry["servers"] for entry in found] == [[]] * 5
+        assert [entry["serverUnknown"] for entry in found] == [True] * 5
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            f"https://{','.join(f'@{n}.example' for n in range(200))}/",
+            " ".join(f"https://{n}.example/" for n in range(MAX_READINGS + 1)),
+        ],
+        ids=["in one address", "in many addresses"],
+    )
+    def test_of_an_option_with_very_many_are_the_first_and_unknown(
+        self, text: str
+    ) -> None:
+        (found,) = addresses(advanced(widget_item("ghost", options={"a": text})))
+
+        assert 0 < len(found["servers"]) <= MAX_READINGS
+        assert found["serverUnknown"] is True
+
+    def test_an_address_is_read_once_however_often_it_is_used(self) -> None:
+        text = f"https://{',@' * 2000}/"
+        file = advanced(
+            image(PHOTO, "a"),
+            image(PHOTO, "b"),
+            widget_item("ghost", options={"all": [text] * 200, "one": PHOTO}),
+        )
+        choice = address_id(PHOTO)
+
+        with patch.object(web_servers, "URL", wraps=URL) as parser:
+            addresses(file)
+            asked = parser.call_count
+            parser.reset_mock()
+            prepare_new(file, HERE, Choices(leave_out=frozenset({choice})))
+
+        # The photo once as an Image and once as an option.
+        assert asked <= MAX_READINGS + 2
+        assert parser.call_count <= MAX_READINGS
+
+    def test_a_choice_does_not_get_around_the_limit(self) -> None:
+        many = [f"https://a{index}.example/" for index in range(MAX_WEB_ADDRESSES + 1)]
+        file = advanced(widget_item("ghost", options={"all": many}))
+
+        with pytest.raises(DashboardFileError) as raised:
+            new(file, many[0])
+
+        assert raised.value.code == "too_many_addresses"
 
 
 class TestNaming:
@@ -324,7 +377,7 @@ class TestNaming:
         with pytest.raises(DashboardFileError) as raised:
             new(file([*many, "https://more.example/"]))
 
-        assert sum(len(entry["servers"]) for entry in found) == MAX_WEB_ADDRESSES
+        assert len(found) == (1 if in_one_text else MAX_WEB_ADDRESSES)
         assert raised.value.code == "too_many_addresses"
 
     @pytest.mark.parametrize(

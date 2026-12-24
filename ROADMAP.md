@@ -1438,7 +1438,7 @@ Legacy layout payloads still produce identical ODL.
     address as well, the import is refused.
   - Each address is shown with the server it contacts, as the parser of `aiohttp` reads it and in
     ASCII. A server that cannot be told for certain, such as one a template fills in, is called
-    not known. Of an Inklet's text, every server it could mean is named.
+    not known. Of an Inklet's text, every server it could mean is named, up to ten.
   - The backend applies the choices to the file and validates the result again. A choice that does
     not match the file imports nothing. A file with more than 100 addresses is refused.
 - [ ] **16.4 Choosing your own entities.** After importing, one dialog lists every entity, calendar

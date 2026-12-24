@@ -12,6 +12,9 @@ const FIXED_SERVER = /^https?:\/\/([a-z0-9.-]+(?::\d+)?)[/?#]/;
 const ADDRESSES_IN_TEXT = /https?:\/\/([^\s/?#"'<>,]+)/gi;
 const ADDRESS_IN_TEXT = /https?:\/\//i;
 
+/** The most servers one text of a widget names. */
+const MAX_SERVERS = 10;
+
 /** One address of an element, as the element uses it. */
 interface Use {
   address: string;
@@ -37,16 +40,23 @@ const useOfImage = (address: string, template: boolean): Use => {
   };
 };
 
+const serversIn = (text: string): string[] => [
+  ...new Set([...text.matchAll(ADDRESSES_IN_TEXT)].map(([, server]) => server)),
+];
+
+/** How many addresses a text counts for. */
+export const addressCount = (text: string): number =>
+  Math.max(1, serversIn(text).length);
+
 const useOfText = (address: string): Use => {
   const template = hasTemplate(address);
-  const servers = [...address.matchAll(ADDRESSES_IN_TEXT)].map(
-    ([, server]) => server
-  );
+  const servers = serversIn(address);
   return {
     address,
     template,
-    servers: [...new Set(servers)],
-    serverUnknown: template || servers.length === 0,
+    servers: servers.slice(0, MAX_SERVERS),
+    serverUnknown:
+      template || servers.length === 0 || servers.length > MAX_SERVERS,
   };
 };
 

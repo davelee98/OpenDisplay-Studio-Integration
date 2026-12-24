@@ -195,10 +195,11 @@ cannot be listed.
 **Each address comes with its server.** The backend reads the server with the parser that loads the
 address and returns it in ASCII, because a user name before an `@`, blank characters or letters that
 look like others can hide it. A server is called not known when the address cannot be read, or when
-a template could change it. Of a widget's text, every server it could mean is named. The panel writes
-out characters that cannot be seen. A server can redirect to another one, which nobody can know
-before. A media source is resolved by the Home Assistant integration behind it, which can contact its
-own service. A file with more than 100 different addresses is refused.
+a template could change it. Of a widget's text, every server it could mean is named, up to ten. With
+more, the dialog says that there may be another. The panel writes out characters that cannot be
+seen. A server can redirect to another one, which nobody can know before. A media source is resolved
+by the Home Assistant integration behind it, which can contact its own service. A file with more
+than 100 different addresses is refused.
 
 **Files of version 1 are still read.** They have no mode, language or grid. Without region
 references they are Advanced, also when they are empty. A file with widgets in regions has lost

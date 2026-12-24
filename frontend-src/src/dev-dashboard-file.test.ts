@@ -147,25 +147,28 @@ describe("the web addresses of the harness", () => {
     if (kept) expect(settingsById(design.items)).toEqual(kept);
   });
 
-  it("are refused when there are too many", () => {
-    expect(MAX_WEB_ADDRESSES).toBe(shared.limit);
-    const [widget] = shared.cases.flatMap(({ items }) =>
-      items.filter(({ kind }) => kind === "widget")
-    );
-    const read = (count: number) => () => {
-      const all = Array.from(
-        { length: count },
-        (_, n) => `https://a${n}.example`
+  it.each([false, true])(
+    "are refused when too many (in one text: %s)",
+    (inOneText) => {
+      expect(MAX_WEB_ADDRESSES).toBe(shared.limit);
+      const [widget] = shared.cases.flatMap(({ items }) =>
+        items.filter(({ kind }) => kind === "widget")
       );
-      const options = { all };
-      const item = {
-        ...widget,
-        widget: { type: "ghost", options, sources: {} },
+      const read = (count: number) => () => {
+        const all = Array.from(
+          { length: count },
+          (_, n) => `https://a${n}.example`
+        );
+        const options = { all: inOneText ? all.join(" ") : all };
+        const item = {
+          ...widget,
+          widget: { type: "ghost", options, sources: {} },
+        };
+        return readNewDashboard(fileWith([item]), installed);
       };
-      return readNewDashboard(fileWith([item]), installed);
-    };
 
-    expect(codeOf(read(MAX_WEB_ADDRESSES))).toBeUndefined();
-    expect(codeOf(read(MAX_WEB_ADDRESSES + 1))).toBe("too_many_addresses");
-  });
+      expect(codeOf(read(MAX_WEB_ADDRESSES))).toBeUndefined();
+      expect(codeOf(read(MAX_WEB_ADDRESSES + 1))).toBe("too_many_addresses");
+    }
+  );
 });

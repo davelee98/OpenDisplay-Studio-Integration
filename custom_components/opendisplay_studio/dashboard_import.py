@@ -28,7 +28,7 @@ from custom_components.opendisplay_studio.palette import PALETTE_COLORS
 from custom_components.opendisplay_studio.primitives import PrimitiveRegistry
 from custom_components.opendisplay_studio.validation import fail, string
 from custom_components.opendisplay_studio.web_addresses import (
-    web_addresses,
+    addresses_by_id,
     without_web_addresses,
 )
 from custom_components.opendisplay_studio.widgets import WidgetRegistry
@@ -119,18 +119,13 @@ def _report(
     )
 
 
-def _found_addresses(design: dict[str, Any]) -> dict[str, str]:
-    """Return the web addresses of a validated design by their ids."""
-    return {entry["id"]: entry["address"] for entry in web_addresses(design["items"])}
-
-
 def _without_left_out(
     design: dict[str, Any], leave_out: frozenset[str], installation: Installation
 ) -> dict[str, Any]:
     """Take the addresses the user does not want out of a validated design."""
     if not leave_out:
         return design
-    found = _found_addresses(design)
+    found = addresses_by_id(design["items"])
     if not leave_out <= found.keys():
         raise DashboardFileError(
             "choice_not_in_file",
@@ -141,7 +136,7 @@ def _without_left_out(
     design = _validated({**design, "items": items}, installation)
     # An option that is left out takes its default. That can be an address too: the same
     # one, or one the user was not asked about.
-    if not _found_addresses(design).keys() <= found.keys() - leave_out:
+    if not addresses_by_id(design["items"]).keys() <= found.keys() - leave_out:
         raise DashboardFileError(
             "address_stays",
             "A widget uses a web address by default, so it cannot be left out",

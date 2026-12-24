@@ -34,6 +34,8 @@ END_IN_TEXT: Final = re.compile(r"[\s\"'<>,;|()\\]+")
 LINE_BREAKS: Final = str.maketrans("", "", "\t\r\n")
 # Longer than any name; a text this long that still has no end is not worth reading.
 MAX_AUTHORITY_LENGTH: Final = 4096
+# The most readings of one text that are tried, and so the most servers it names.
+MAX_READINGS: Final = 10
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,7 +58,7 @@ def _server(address: str) -> str | None:
     """Return the server aiohttp would contact, in ASCII and with its own port."""
     try:
         name = URL(address).host_port_subcomponent
-    except ValueError:
+    except ValueError, IndexError:  # the second for brackets it does not expect
         return None
     return name if name and SERVER.fullmatch(name) else None
 
@@ -94,14 +96,28 @@ def authorities_in_text(text: str) -> list[str]:
 
 
 def servers_in_text(text: str) -> Servers:
-    """Return every server the text of an Inklet's option could stand for."""
-    names: dict[str, None] = {}
+    """
+    Return every server the text of an Inklet's option could stand for.
+
+    Of a text that could stand for very many, only the first are read, and there may be
+    another one.
+    """
+    read: dict[str, str | None] = {}
     unknown = has_template(text)
     for authority in authorities_in_text(text):
         if len(authority) > MAX_AUTHORITY_LENGTH:
             unknown = True
             continue
-        found = [_server(f"https://{reading}") for reading in _readings(authority)]
-        unknown = unknown or not any(found)
-        names.update(dict.fromkeys(name for name in found if name))
-    return Servers(tuple(names), unknown)
+        readings = dict.fromkeys(_readings(authority))
+        for reading in readings:
+            if reading in read:
+                continue
+            if len(read) == MAX_READINGS:
+                return Servers(_named(read), unknown=True)
+            read[reading] = _server(f"https://{reading}")
+        unknown = unknown or not any(read[reading] for reading in readings)
+    return Servers(_named(read), unknown)
+
+
+def _named(read: dict[str, str | None]) -> tuple[str, ...]:
+    return tuple(dict.fromkeys(name for name in read.values() if name))

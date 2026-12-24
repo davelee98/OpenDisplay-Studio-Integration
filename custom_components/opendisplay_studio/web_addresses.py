@@ -97,14 +97,15 @@ def _users(items: list[dict[str, Any]]) -> Iterator[tuple[str, bool, str, str]]:
         yield from _users(item.get("children", []))
 
 
-def web_addresses(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _uses_by_address(
+    items: list[dict[str, Any]],
+) -> dict[str, dict[tuple[str, bool], dict[str, None]]]:
     """
-    Return each address of validated elements once, in the order of the elements.
+    Return the names of the elements that use each address, by kind and template.
 
-    `images` and `widgets` name the elements that use it, `servers` whom it contacts.
-    With `serverUnknown` that can be another server as well. Too many are refused.
+    Too many addresses are refused.
     """
-    found: dict[str, dict[str, Any]] = {}
+    found: dict[str, dict[tuple[str, bool], dict[str, None]]] = {}
     count = 0
     for address, template, users, name in _users(items):
         if address not in found:
@@ -114,27 +115,50 @@ def web_addresses(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
                     "too_many_addresses",
                     f"The file has more than {MAX_WEB_ADDRESSES} web addresses",
                 )
-            found[address] = {
-                "id": address_id(address),
-                "address": address,
-                "servers": [],
-                "serverUnknown": False,
-                "template": False,
-                "images": [],
-                "widgets": [],
-            }
-        entry = found[address]
-        servers = (
+        found.setdefault(address, {}).setdefault((users, template), {})[name] = None
+    return found
+
+
+def addresses_by_id(items: list[dict[str, Any]]) -> dict[str, str]:
+    """Return the addresses of validated elements by what they are chosen with."""
+    return {address_id(address): address for address in _uses_by_address(items)}
+
+
+def web_addresses(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """
+    Return each address of validated elements once, in the order of the elements.
+
+    `images` and `widgets` name the elements that use it, `servers` whom it contacts.
+    With `serverUnknown` that can be another server as well.
+    """
+    return [
+        _described(address, uses) for address, uses in _uses_by_address(items).items()
+    ]
+
+
+def _described(
+    address: str, uses: dict[tuple[str, bool], dict[str, None]]
+) -> dict[str, Any]:
+    names: dict[str, dict[str, None]] = {"images": {}, "widgets": {}}
+    servers: dict[str, None] = {}
+    unknown = False
+    for (users, template), users_names in uses.items():
+        names[users].update(users_names)
+        contacted = (
             image_server(address, template=template)
             if users == "images"
             else servers_in_text(address)
         )
-        entry["servers"] = list(dict.fromkeys([*entry["servers"], *servers.names]))
-        entry["serverUnknown"] = entry["serverUnknown"] or servers.unknown
-        entry["template"] = entry["template"] or template
-        if name not in entry[users]:
-            entry[users].append(name)
-    return list(found.values())
+        servers.update(dict.fromkeys(contacted.names))
+        unknown = unknown or contacted.unknown
+    return {
+        "id": address_id(address),
+        "address": address,
+        "servers": list(servers),
+        "serverUnknown": unknown,
+        "template": any(template for _, template in uses),
+        **{users: list(found) for users, found in names.items()},
+    }
 
 
 def _without(value: Any, left_out: Collection[str]) -> Any:

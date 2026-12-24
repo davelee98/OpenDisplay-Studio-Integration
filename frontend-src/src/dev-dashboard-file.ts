@@ -1,6 +1,10 @@
 import { MAX_WEB_ADDRESSES } from "./dashboard-file";
 import { withRegionFrames } from "./dev-layout";
-import { webAddresses, withoutWebAddresses } from "./dev-web-addresses";
+import {
+  addressCount,
+  webAddresses,
+  withoutWebAddresses,
+} from "./dev-web-addresses";
 import { PALETTE_COLORS, PALETTE_IDS } from "./palettes";
 import type {
   Dashboard,
@@ -106,7 +110,7 @@ const withDefaults = (
 const checkedAddresses = (items: StudioItem[]): WebAddress[] => {
   const found = webAddresses(items);
   const count = found.reduce(
-    (sum, { servers }) => sum + Math.max(1, servers.length),
+    (sum, { address }) => sum + addressCount(address),
     0
   );
   if (count > MAX_WEB_ADDRESSES) {

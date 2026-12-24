@@ -405,6 +405,53 @@
       ]
     },
     {
+      "name": "only the first servers of a text with very many",
+      "items": [
+        {
+          "id": "w",
+          "name": "widget-w",
+          "kind": "widget",
+          "frame": {
+            "x": 0,
+            "y": 0,
+            "width": 200,
+            "height": 100
+          },
+          "widget": {
+            "type": "ghost",
+            "options": {
+              "text": "https://a0.example/ https://a1.example/ https://a2.example/ https://a3.example/ https://a4.example/ https://a5.example/ https://a6.example/ https://a7.example/ https://a8.example/ https://a9.example/ https://a10.example/"
+            },
+            "sources": {}
+          }
+        }
+      ],
+      "leaveOut": [],
+      "found": [
+        {
+          "address": "https://a0.example/ https://a1.example/ https://a2.example/ https://a3.example/ https://a4.example/ https://a5.example/ https://a6.example/ https://a7.example/ https://a8.example/ https://a9.example/ https://a10.example/",
+          "servers": [
+            "a0.example",
+            "a1.example",
+            "a2.example",
+            "a3.example",
+            "a4.example",
+            "a5.example",
+            "a6.example",
+            "a7.example",
+            "a8.example",
+            "a9.example"
+          ],
+          "serverUnknown": true,
+          "template": false,
+          "images": [],
+          "widgets": [
+            "widget-w"
+          ]
+        }
+      ]
+    },
+    {
       "name": "images that are left out are gone",
       "items": [
         {
