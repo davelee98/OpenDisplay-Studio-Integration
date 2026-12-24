@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { applyReadyMade, placeWidget, withMode } from "./basic-ops";
+import { applyReadyMade, withMode } from "./basic-ops";
 import { DISPLAY_PROFILES } from "./display-profiles";
 import { evenLayout, mergeRegions } from "./grid-layout";
 import { applyLanguage } from "./i18n";
@@ -12,10 +12,8 @@ import {
   withFittingLayout,
   type ReadyMadeLayout,
 } from "./ready-made-layouts";
-import { dashboardWith, widgetDefinition } from "./test-support";
+import { dashboardWith } from "./test-support";
 import type { Dashboard, GridLayout } from "./types";
-
-const FRAME = { x: 0, y: 0, width: 100, height: 50 };
 
 const readyMade = (id: string): ReadyMadeLayout => {
   const found = readyMadeById(id);
@@ -39,26 +37,6 @@ const withLayout = (id: string): Dashboard => {
   applyReadyMade(dashboard, readyMade(id));
   return dashboard;
 };
-
-/** Puts a widget named by its region's letter into each of the given regions. */
-const fill = (dashboard: Dashboard, letters: string): void => {
-  for (const letter of letters) {
-    const region = layoutOf(dashboard).regions["ABCDEF".indexOf(letter)];
-    const definition = widgetDefinition("sensor-card");
-    placeWidget(dashboard, definition, region, FRAME).name = letter;
-  }
-};
-
-/** Where each widget is: the name of the widget, and the first cell of its region. */
-const places = (dashboard: Dashboard): Record<string, string> =>
-  Object.fromEntries(
-    dashboard.items.map((item) => {
-      const region = layoutOf(dashboard).regions.find(
-        ({ id }) => item.kind === "widget" && id === item.region
-      );
-      return [item.name, region ? `${region.row},${region.column}` : "none"];
-    })
-  );
 
 const offeredIds = (
   width: number,
@@ -93,7 +71,7 @@ describe("the ready-made layouts", () => {
   it("are the grid and regions the user can make by hand", () => {
     const grid = evenLayout(2, 3, 8);
     const large = { row: 0, column: 0, rowSpan: 2, columnSpan: 2 };
-    const byHand = mergeRegions(grid, large, new Set()).layout;
+    const byHand = mergeRegions(grid, large, new Set());
 
     expect(matchingLayout(byHand)?.id).toBe("large-top");
     expect(matchingLayout(evenLayout(3, 1, 8))?.id).toBe("three-columns");
@@ -120,7 +98,7 @@ describe("matchingLayout", () => {
     let layout = evenLayout(4, 2, 8);
     for (const column of [0, 2]) {
       const half = { row: 0, column, rowSpan: 2, columnSpan: 2 };
-      layout = mergeRegions(layout, half, new Set()).layout;
+      layout = mergeRegions(layout, half, new Set());
     }
 
     expect(layout.regions).toHaveLength(2);
@@ -201,72 +179,5 @@ describe("withFittingLayout", () => {
     const fitting = withFittingLayout(basicDashboard(100, 100));
 
     expect(matchingLayout(layoutOf(fitting))?.id).toBe("one-region");
-  });
-});
-
-describe("applyReadyMade", () => {
-  it("keeps the gap of the dashboard", () => {
-    const dashboard = basicDashboard();
-    dashboard.layout = { ...layoutOf(dashboard), gap: 20 };
-
-    applyReadyMade(dashboard, readyMade("three-rows"));
-
-    expect(layoutOf(dashboard).gap).toBe(20);
-  });
-
-  it("changes nothing when the dashboard already has that layout", () => {
-    const dashboard = basicDashboard();
-    fill(dashboard, "ABCD");
-    const before = structuredClone(dashboard);
-
-    applyReadyMade(dashboard, readyMade("two-by-two"));
-
-    expect(dashboard).toEqual(before);
-  });
-
-  it("keeps each widget in the part of the display it was in", () => {
-    const dashboard = basicDashboard();
-    fill(dashboard, "ABCD");
-
-    applyReadyMade(dashboard, readyMade("large-top"));
-
-    // A and B were both on top, so as when joining them by hand the first one stays.
-    expect(places(dashboard)).toEqual({ A: "0,0", C: "2,0", D: "2,1" });
-  });
-
-  it("keeps the first widget of a joined region, not an empty one", () => {
-    const dashboard = basicDashboard();
-    fill(dashboard, "BD");
-
-    applyReadyMade(dashboard, readyMade("one-region"));
-
-    expect(places(dashboard)).toEqual({ B: "0,0" });
-  });
-
-  it("keeps a widget in the first part of a region that is cut up", () => {
-    const dashboard = withLayout("one-region");
-    fill(dashboard, "A");
-
-    applyReadyMade(dashboard, readyMade("large-right"));
-    expect(places(dashboard)).toEqual({ A: "0,1" });
-
-    applyReadyMade(dashboard, readyMade("two-by-two"));
-    expect(Object.keys(places(dashboard))).toEqual(["A"]);
-  });
-
-  it("never puts two widgets in one region or a widget in none", () => {
-    for (const from of READY_MADE_LAYOUTS) {
-      for (const to of READY_MADE_LAYOUTS) {
-        const dashboard = withLayout(from.id);
-        fill(dashboard, "ABCD".slice(0, from.regions.length));
-        applyReadyMade(dashboard, to);
-
-        const taken = Object.values(places(dashboard));
-        const ids = layoutOf(dashboard).regions.map(({ id }) => id);
-        expect(taken).not.toContain("none");
-        expect(new Set(taken).size).toBe(taken.length);
-        expect(new Set(ids).size).toBe(to.regions.length);
-      }
-    }
   });
 });

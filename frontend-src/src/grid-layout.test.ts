@@ -9,7 +9,6 @@ import {
   regionIdAtPoint,
   regionLetter,
   regionsIn,
-  replaceLayout,
   resizeGrid,
   splitRegion,
 } from "./grid-layout";
@@ -58,17 +57,12 @@ describe("mergeRegions", () => {
       { row: 0, column: 1 }
     );
 
-    const { layout: merged, removedRegionIds } = mergeRegions(
-      layout,
-      rectangle,
-      new Set()
-    );
+    const merged = mergeRegions(layout, rectangle, new Set());
 
     expect(merged.regions).toHaveLength(3);
     expect(regionAt(merged, { row: 0, column: 1 })).toEqual(
       regionAt(merged, { row: 0, column: 0 })
     );
-    expect(removedRegionIds).toHaveLength(1);
   });
 
   it("keeps the region that holds a widget and releases the others", () => {
@@ -79,14 +73,9 @@ describe("mergeRegions", () => {
       { row: 0, column: 1 }
     );
 
-    const { layout: merged, removedRegionIds } = mergeRegions(
-      layout,
-      rectangle,
-      new Set([second])
-    );
+    const merged = mergeRegions(layout, rectangle, new Set([second]));
 
     expect(ids(merged.regions)).toEqual([second]);
-    expect(removedRegionIds).toEqual([layout.regions[0].id]);
   });
 
   it("refuses a rectangle that would cut a larger region in two", () => {
@@ -94,7 +83,7 @@ describe("mergeRegions", () => {
       evenLayout(3, 1, 8),
       rectangleBetween({ row: 0, column: 0 }, { row: 0, column: 1 }),
       new Set()
-    ).layout;
+    );
 
     const cutting = rectangleBetween(
       { row: 0, column: 1 },
@@ -108,6 +97,12 @@ describe("mergeRegions", () => {
         rectangleBetween({ row: 0, column: 0 }, { row: 0, column: 2 })
       )
     ).toBe(true);
+  });
+
+  it("refuses a rectangle that reaches beyond the grid", () => {
+    const beyond = { row: 0, column: 0, rowSpan: 2, columnSpan: 2 };
+
+    expect(canMerge(evenLayout(2, 1, 8), beyond)).toBe(false);
   });
 
   it("does not merge a single cell with itself", () => {
@@ -129,7 +124,7 @@ describe("splitRegion", () => {
       layout,
       rectangleBetween({ row: 0, column: 0 }, { row: 1, column: 1 }),
       new Set()
-    ).layout;
+    );
     const [only] = merged.regions;
 
     const split = splitRegion(merged, only.id);
@@ -146,10 +141,9 @@ describe("resizeGrid", () => {
   it("keeps the regions that still fit and fills the new cells", () => {
     const layout = evenLayout(2, 2, 8);
 
-    const { layout: grown, removedRegionIds } = resizeGrid(layout, 3, 2);
+    const grown = resizeGrid(layout, 3, 2);
 
     expect(grown.regions).toHaveLength(6);
-    expect(removedRegionIds).toEqual([]);
     expect(ids(grown.regions)).toEqual(
       expect.arrayContaining(ids(layout.regions))
     );
@@ -160,47 +154,23 @@ describe("resizeGrid", () => {
       evenLayout(2, 1, 8),
       rectangleBetween({ row: 0, column: 0 }, { row: 0, column: 1 }),
       new Set()
-    ).layout;
+    );
 
-    const { layout: shrunk, removedRegionIds } = resizeGrid(merged, 1, 1);
+    const shrunk = resizeGrid(merged, 1, 1);
 
-    expect(removedRegionIds).toEqual([merged.regions[0].id]);
+    expect(ids(shrunk.regions)).not.toContain(merged.regions[0].id);
     expect(shrunk.regions).toHaveLength(1);
     expect(cellsOf(shrunk.regions[0])).toEqual([{ row: 0, column: 0 }]);
   });
 
   it("covers every cell of the new grid exactly once", () => {
-    const { layout } = resizeGrid(evenLayout(3, 3, 8), 2, 4);
+    const layout = resizeGrid(evenLayout(3, 3, 8), 2, 4);
 
     const covered = layout.regions.flatMap((region) => cellsOf(region));
     expect(covered).toHaveLength(8);
     expect(
       regionsIn(layout, { row: 0, column: 0, rowSpan: 4, columnSpan: 2 })
     ).toHaveLength(8);
-  });
-});
-
-describe("replaceLayout", () => {
-  it("removes the regions of the old layout that no new one took over", () => {
-    const rows = {
-      columns: 1,
-      rows: 3,
-      regions: [0, 1, 2].map((row) => ({
-        row,
-        column: 0,
-        rowSpan: 1,
-        columnSpan: 1,
-      })),
-    };
-
-    const change = replaceLayout(evenLayout(2, 2, 8), rows, new Set());
-
-    expect(change.removedRegionIds).toEqual(["region-2", "region-4"]);
-    expect(ids(change.layout.regions)).toEqual([
-      "region-1",
-      "region-5",
-      "region-3",
-    ]);
   });
 });
 
@@ -245,7 +215,7 @@ describe("the order regions are named in", () => {
         { row: to[0], column: to[1] }
       ),
       new Set()
-    ).layout;
+    );
 
   const firstCells = (layout: Layout): string[] =>
     layout.regions.map((region) => `${region.row},${region.column}`);

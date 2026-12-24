@@ -780,8 +780,6 @@ export const strings = {
     layoutTitle: "Layout",
     layoutHeading: "Regions",
     readyMadeHeading: "Ready-made layouts",
-    readyMadeRemoves:
-      "Of the widgets in one part of the display, a new region keeps the first. The others are removed, even if another region is empty. Undo brings them back.",
     readyMade: {
       "one-region": "One region",
       "two-columns": "Two columns",
@@ -794,6 +792,13 @@ export const strings = {
       "large-left": "Large on the left",
       "large-right": "Large on the right",
     },
+    leftOutTitle: (count: number): string =>
+      count === 1 ? "One widget does not fit" : `${count} widgets do not fit`,
+    leftOutBody: (count: number): string =>
+      count === 1
+        ? "The new layout has too few regions. This widget will be removed. You can restore it with Undo."
+        : "The new layout has too few regions. These widgets will be removed. You can restore them with Undo.",
+    changeLayout: "Change layout",
     gridHeading: "Grid",
     columns: "Columns",
     rows: "Rows",

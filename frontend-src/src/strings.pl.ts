@@ -786,8 +786,6 @@ export const polish: StringsOverride = {
     layoutTitle: "Układ",
     layoutHeading: "Regiony",
     readyMadeHeading: "Gotowe układy",
-    readyMadeRemoves:
-      "Z widżetów w jednej części wyświetlacza nowy region zachowuje pierwszy. Pozostałe zostaną usunięte, nawet jeśli inny region jest pusty. Cofnij je przywróci.",
     readyMade: {
       "one-region": "Jeden region",
       "two-columns": "Dwie kolumny",
@@ -800,6 +798,13 @@ export const polish: StringsOverride = {
       "large-left": "Duży po lewej",
       "large-right": "Duży po prawej",
     },
+    leftOutTitle: (count: number): string =>
+      `${count} ${plural(count, "widżet się nie mieści", "widżety się nie mieszczą", "widżetów się nie mieści")}`,
+    leftOutBody: (count: number): string =>
+      count === 1
+        ? "Nowy układ ma za mało regionów. Ten widżet zostanie usunięty. Możesz go przywrócić poleceniem Cofnij."
+        : "Nowy układ ma za mało regionów. Te widżety zostaną usunięte. Możesz je przywrócić poleceniem Cofnij.",
+    changeLayout: "Zmień układ",
     gridHeading: "Siatka",
     columns: "Kolumny",
     rows: "Wiersze",
