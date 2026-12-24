@@ -86,6 +86,8 @@
   "widgets/calendar/text.py",
   "widgets/calendar/upcoming.py",
   "widgets/calendar/weeks.py",
+  "widgets/clock/__init__.py",
+  "widgets/clock/renderer.py",
   "widgets/countdown/__init__.py",
   "widgets/countdown/renderer.py",
   "widgets/countdown/target.py",

@@ -1,0 +1,22 @@
+# Sizes and palette the preview tool draws every state at.
+palette: bw
+sizes:
+  - {name: full, width: 800, height: 480}
+  - {name: quadrant, width: 400, height: 240}
+  - {name: default, width: 280, height: 140}
+  - {name: small, width: 296, height: 128}
+  - {name: strip, width: 400, height: 60}
+  - {name: tall, width: 160, height: 400}
+  - {name: minimum, width: 120, height: 64}
+docs:
+  - {title: "Time and date in the colors of a Spectra 6 display", state: time-and-date, size: quadrant, palette: spectra6, options: {color: blue}}
+  - {title: "Time and date", state: time-and-date, size: default}
+  - {title: "12 hours, without the weekday", state: longest-english, size: default, options: {showWeekday: false}}
+  - {title: "German", state: longest-german, size: quadrant}
+  - {title: "Polish", state: longest-polish, size: quadrant}
+  - {title: "On a strip the date stands beside the time", state: time-and-date, size: strip}
+  - {title: "Only the time, white on black", state: only-time, size: default, options: {color: white, background: black}}
+  - {title: "Only the date", state: only-date, size: default}
+  - {title: "A tall frame, without frame and background", state: time-and-date, size: tall, options: {showFrame: false}}
+  - {title: "Size set to medium, in Barlow Condensed", state: time-and-date, size: small, palette: spectra6, options: {size: medium, font: BarlowCondensed-Bold.ttf, color: red}}
+  - {title: "A small frame uses the short names", state: time-and-date, size: minimum}
