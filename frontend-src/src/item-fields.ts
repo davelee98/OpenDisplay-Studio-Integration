@@ -204,6 +204,15 @@ const nestedFields = (
     ])
   );
 
+/** The options of an `ha-form` select, with a label where a value has a name of its own. */
+const selectOptions = (
+  field: PrimitiveField
+): Array<string | { value: string; label: string }> =>
+  (field.options ?? []).map((value) => {
+    const label = field.optionLabels?.[value];
+    return label === undefined ? value : { value, label };
+  });
+
 const formSelector = (
   field: PrimitiveField,
   colors: string[]
@@ -212,7 +221,7 @@ const formSelector = (
     case "boolean":
       return { boolean: {} };
     case "enum":
-      return { select: { options: field.options ?? [] } };
+      return { select: { options: selectOptions(field) } };
     case "flags":
       return { select: { options: field.options ?? [], multiple: true } };
     case "font":

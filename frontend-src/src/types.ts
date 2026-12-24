@@ -488,6 +488,8 @@ export interface PrimitiveField {
   options?: string[];
   /** What to call each option, where it is not the value itself. */
   optionLabels?: Record<string, string>;
+  /** Values the field used to offer, each with the option the backend stores instead. */
+  aliases?: Record<string, string>;
   maxLength?: number;
   maxBytes?: number;
   /** False for fields the backend fixes and the panel never shows. */

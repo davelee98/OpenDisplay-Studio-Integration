@@ -125,6 +125,9 @@ arrives, and to move an element smoothly during a drag.
   span any plot asks for, and hands the renderer that history. A plot without
   numeric history, or without a running recorder, is left out with a warning
   instead of failing the picture.
+  The grid styles of `yaxis` and `xaxis` are `dotted`, `dashed` and `lines`, which the
+  inspector calls Solid. The renderer draws no grid for any other style. Studio used to
+  offer `solid`; a stored or imported `solid` is read as `lines`.
 - **Fonts.** A font is a file name, never a path. The renderer searches
   `<config>/opendisplay_studio/fonts` (passed as `font_dirs`, and used for measuring too)
   before the fonts that come with it: `ppb.ttf` and `rbm.ttf` of the renderer, and Carlito,

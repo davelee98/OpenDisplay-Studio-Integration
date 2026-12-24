@@ -296,6 +296,19 @@ class TestLoader:
         with pytest.raises(PrimitiveDefinitionError, match="default"):
             PrimitiveRegistry.from_directory(tmp_path)
 
+    @pytest.mark.parametrize("aliases", ["{old: missing}", "{new: new}", "[old]"])
+    def test_rejects_an_alias_that_does_not_lead_to_an_option(
+        self, tmp_path: Path, aliases: str
+    ) -> None:
+        text = self.valid() + (
+            "  - key: style\n    label: Style\n    shape: enum\n    options: [new]\n"
+            f"    aliases: {aliases}\n    default: new\n    section: appearance\n"
+        )
+        self.write(tmp_path, "dot", text)
+
+        with pytest.raises(PrimitiveDefinitionError, match="alias"):
+            PrimitiveRegistry.from_directory(tmp_path)
+
 
 def test_primitives_are_labelled_in_the_language_asked_for() -> None:
     polish = {d["type"]: d for d in DEFAULT_PRIMITIVES.localized("pl-PL")}
