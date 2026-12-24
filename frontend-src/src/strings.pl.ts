@@ -90,6 +90,9 @@ export const polish: StringsOverride = {
       `Plik zawiera za dużo danych. Dashboard w pliku może mieć najwyżej ${size}.`,
     fileTooDeep: "Plik jest zbyt głęboko zagnieżdżony, aby był dashboardem",
     notAJsonFile: "To nie jest plik JSON",
+    notAYamlFile: "To nie jest plik YAML",
+    numberNotFinite:
+      "Plik zawiera liczbę, która jest za duża lub nie jest liczbą",
     fileIsBasic:
       "Plik zawiera dashboard podstawowy, a ten jest zaawansowany. Użyj przycisku Importuj na liście dashboardów, aby utworzyć z niego nowy dashboard.",
     fileIsAdvanced:
@@ -213,10 +216,32 @@ export const polish: StringsOverride = {
     creating: "Tworzenie…",
   },
 
+  yamlFile: {
+    invalid: (line: number): string =>
+      `Plik nie jest poprawnym plikiem YAML. Sprawdź wiersz ${line}.`,
+    otherVersion:
+      "Plik nie jest przeznaczony dla YAML 1.2, czyli wersji, którą odczytuje Studio",
+    severalDocuments:
+      "Plik zawiera więcej niż jeden dokument YAML. W pliku może być tylko jeden dashboard.",
+    tooManyValues: "Plik zawiera zbyt wiele wartości, aby był dashboardem",
+    templateWithoutQuotes: (line: number): string =>
+      `Wiersz ${line} ma szablon bez cudzysłowu. Umieść tekst z {{ }} lub {% %} w cudzysłowie.`,
+    repeatedKey: (line: number): string =>
+      `Wiersz ${line} powtarza nazwę, która jest już użyta w tym samym miejscu`,
+    keyIsNotText: (line: number): string =>
+      `Wiersz ${line} ma nazwę, która nie jest tekstem. Umieść ją w cudzysłowie.`,
+    tag: (line: number): string =>
+      `Wiersz ${line} ma znacznik YAML (!), którego nie można użyć w pliku dashboardu`,
+    reference: (line: number): string =>
+      `Wiersz ${line} ma odwołanie YAML (*). Wpisz to, co ono oznacza.`,
+  },
+
   header: {
     help: "Skróty klawiszowe",
     exportDashboard: "Eksportuj",
     exportTitle: "Pobierz ten dashboard jako plik",
+    exportAs: "Eksportuj jako",
+    formats: { json: "Plik JSON", yaml: "Plik YAML" },
     importDashboard: "Importuj",
     importTitle: "Zastąp elementy elementami z pliku dashboardu",
     dashboards: "Dashboardy",

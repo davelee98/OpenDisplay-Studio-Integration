@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  DASHBOARD_FILE_ACCEPT,
+  dashboardFile,
   exportFileName,
   importFailure,
   MAX_DASHBOARD_BYTES,
@@ -12,20 +14,72 @@ import { strings } from "./strings";
 
 describe("exportFileName", () => {
   it("turns the name of a dashboard into a safe file name", () => {
-    expect(exportFileName("Kitchen display")).toBe("kitchen-display.json");
-    expect(exportFileName("  Hall / 2nd floor!  ")).toBe("hall-2nd-floor.json");
+    expect(exportFileName("Kitchen display", "json")).toBe(
+      "kitchen-display.json"
+    );
+    expect(exportFileName("  Hall / 2nd floor!  ", "json")).toBe(
+      "hall-2nd-floor.json"
+    );
   });
 
   it("drops accents, as a name in Polish or German has them", () => {
-    expect(exportFileName("Łazienka na parterze")).toBe(
+    expect(exportFileName("Łazienka na parterze", "json")).toBe(
       "lazienka-na-parterze.json"
     );
-    expect(exportFileName("Küche")).toBe("kuche.json");
+    expect(exportFileName("Küche", "json")).toBe("kuche.json");
   });
 
   it("falls back to a name when nothing is left", () => {
-    expect(exportFileName("")).toBe("dashboard.json");
-    expect(exportFileName("???")).toBe("dashboard.json");
+    expect(exportFileName("", "json")).toBe("dashboard.json");
+    expect(exportFileName("???", "json")).toBe("dashboard.json");
+  });
+});
+
+describe("the format of a file", () => {
+  const content = { name: "on", list: [1, null] };
+
+  it("gives YAML its own file name, type and text", () => {
+    expect(exportFileName("Küche", "yaml")).toBe("kuche.yaml");
+    expect(dashboardFile(content, "json")).toEqual({
+      text: '{\n  "name": "on",\n  "list": [\n    1,\n    null\n  ]\n}',
+      type: "application/json",
+    });
+    expect(dashboardFile(content, "yaml")).toEqual({
+      text: 'name: "on"\nlist:\n  - 1\n  - null\n',
+      type: "application/yaml",
+    });
+  });
+
+  it.each(["a.yaml", "a.yml", "A.YAML", "a.json.Yml"])(
+    "reads %s as YAML",
+    async (name) => {
+      const file = new File(['name: "on"\nlist: [1, ~]'], name);
+
+      expect(await readDashboardFile(file)).toEqual(content);
+    }
+  );
+
+  it("knows YAML by its type when the name does not say it", async () => {
+    const file = new File(["a: 1"], "download", { type: "text/yaml" });
+
+    expect(await readDashboardFile(file)).toEqual({ a: 1 });
+  });
+
+  it.each(["a.json", "yaml", "a.yaml.json", "a.txt"])(
+    "reads %s as JSON",
+    async (name) => {
+      await expect(readDashboardFile(new File(["a: 1"], name))).rejects.toThrow(
+        "not a JSON file"
+      );
+    }
+  );
+
+  it("offers both in the file chooser", () => {
+    const accepted = DASHBOARD_FILE_ACCEPT.split(",");
+
+    for (const kind of [".json", ".yaml", ".yml", "application/json"]) {
+      expect(accepted).toContain(kind);
+    }
   });
 });
 
@@ -124,5 +178,56 @@ describe("readDashboardFile", () => {
     file.text = () => Promise.reject(new Error("The file was read"));
 
     await expect(readDashboardFile(file)).rejects.toThrow("at most 16.0 MB");
+  });
+
+  const yamlFile = (...parts: BlobPart[]) => new File(parts, "a.yaml");
+
+  it("sets the same limits for YAML", async () => {
+    const levels = (count: number) => "[".repeat(count) + "]".repeat(count);
+
+    expect(await readDashboardFile(yamlFile(levels(201)))).toHaveLength(1);
+    await expect(readDashboardFile(yamlFile(levels(202)))).rejects.toThrow(
+      "nested too deeply"
+    );
+    await expect(
+      readDashboardFile(yamlFile("a: ", "x".repeat(MAX_DASHBOARD_BYTES)))
+    ).rejects.toThrow("at most 3.5 MB");
+    await expect(
+      readDashboardFile(yamlFile(new Uint8Array(MAX_FILE_BYTES + 1)))
+    ).rejects.toThrow("at most 16.0 MB");
+    await expect(
+      readDashboardFile(yamlFile(String.raw`a: "\ud83d"`))
+    ).rejects.toThrow("not a YAML file");
+  });
+
+  it("refuses a number that is not finite in both formats", async () => {
+    const files = [
+      new File(['{"a": [1e400]}'], "a.json"),
+      ...[".inf", "-.INF", ".nan", "1e400"].map((number) =>
+        yamlFile(`a: [${number}]`)
+      ),
+    ];
+
+    for (const file of files) {
+      await expect(readDashboardFile(file)).rejects.toThrow("too large");
+    }
+  });
+
+  it("reads a file with a mark of its encoding in both formats", async () => {
+    const json = new File(['\ufeff{"a": 1}'], "a.json");
+
+    expect(await readDashboardFile(json)).toEqual({ a: 1 });
+    expect(await readDashboardFile(yamlFile("\ufeffa: 1"))).toEqual({ a: 1 });
+  });
+
+  it("reads the largest dashboard that Export can write as YAML", async () => {
+    const points = Array.from({ length: 256 }, (_, index) => [index, index]);
+    const items = Array.from({ length: 256 }, () => ({
+      primitive: { points },
+    }));
+    const content = { dashboard: { items } };
+    const { text } = dashboardFile(content, "yaml");
+
+    expect(await readDashboardFile(yamlFile(text))).toEqual(content);
   });
 });

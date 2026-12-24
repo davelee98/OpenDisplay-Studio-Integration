@@ -74,6 +74,9 @@ export const german: StringsOverride = {
       `Die Datei enthält zu viel. Das Dashboard darin darf höchstens ${size} groß sein.`,
     fileTooDeep: "Die Datei ist zu tief verschachtelt für ein Dashboard",
     notAJsonFile: "Die Datei ist keine JSON-Datei",
+    notAYamlFile: "Die Datei ist keine YAML-Datei",
+    numberNotFinite:
+      "Die Datei enthält eine Zahl, die zu groß oder keine Zahl ist",
     fileIsBasic:
       "Die Datei enthält ein einfaches Dashboard, dieses ist ein erweitertes. Erstelle daraus ein neues Dashboard mit „Importieren“ in der Liste der Dashboards.",
     fileIsAdvanced:
@@ -198,10 +201,33 @@ export const german: StringsOverride = {
     creating: "Wird erstellt…",
   },
 
+  yamlFile: {
+    invalid: (line: number): string =>
+      `Die Datei ist kein gültiges YAML. Sieh dir Zeile ${line} an.`,
+    otherVersion:
+      "Die Datei ist nicht für YAML 1.2 gemacht, die Version, die Studio liest",
+    severalDocuments:
+      "Die Datei enthält mehr als ein YAML-Dokument. Eine Datei darf nur ein Dashboard enthalten.",
+    tooManyValues: "Die Datei hat zu viele Werte für ein Dashboard",
+    templateWithoutQuotes: (line: number): string =>
+      `Zeile ${line} hat eine Vorlage ohne Anführungszeichen. ` +
+      "Setze Text mit {{ }} oder {% %} in Anführungszeichen.",
+    repeatedKey: (line: number): string =>
+      `Zeile ${line} wiederholt einen Namen, den es an derselben Stelle schon gibt`,
+    keyIsNotText: (line: number): string =>
+      `Zeile ${line} hat einen Namen, der kein Text ist. Setze ihn in Anführungszeichen.`,
+    tag: (line: number): string =>
+      `Zeile ${line} hat ein YAML-Tag (!), das in einer Dashboard-Datei nicht erlaubt ist`,
+    reference: (line: number): string =>
+      `Zeile ${line} hat einen YAML-Verweis (*). Schreibe aus, wofür er steht.`,
+  },
+
   header: {
     help: "Tastenkürzel",
     exportDashboard: "Exportieren",
     exportTitle: "Dieses Dashboard als Datei herunterladen",
+    exportAs: "Exportieren als",
+    formats: { json: "JSON-Datei", yaml: "YAML-Datei" },
     importDashboard: "Importieren",
     importTitle: "Die Elemente durch die einer Dashboard-Datei ersetzen",
     dashboards: "Dashboards",
