@@ -32,6 +32,20 @@ const splitLine = (
   return spans;
 };
 
+/** Whether every column and row has a pixel besides the gaps; the backend refuses others. */
+export const layoutFits = (
+  dashboard: Pick<Dashboard, "layout" | "display">
+): boolean => {
+  const { layout, display } = dashboard;
+  if (!layout) return true;
+  const { width, height, padding } = display;
+  const needed = (count: number): number => count + layout.gap * (count - 1);
+  return (
+    needed(layout.columns) <= width - 2 * padding &&
+    needed(layout.rows) <= height - 2 * padding
+  );
+};
+
 export const mockLayoutFrames = (
   dashboard: Pick<Dashboard, "layout" | "display">
 ): LayoutFrames => {

@@ -18,8 +18,22 @@ COLORS = SUPPORTED_COLORS | {"accent", "transparent"}
 class DashboardValidationError(ValueError):
     """A dashboard submitted by the frontend is invalid."""
 
+    # What the panel knows this failure by. It is stable, unlike the message.
+    code: str = "invalid_dashboard"
     # The field of Studio's own definitions that is wrong, when it is known.
     field: str | None = None
+
+
+class LayoutDoesNotFitError(DashboardValidationError):
+    """The grid of a basic dashboard needs more room than the display has."""
+
+    code = "layout_does_not_fit"
+
+
+class ModeIsFixedError(DashboardValidationError):
+    """A basic dashboard cannot become an advanced one, and the other way round."""
+
+    code = "mode_is_fixed"
 
 
 def fail(message: str) -> NoReturn:

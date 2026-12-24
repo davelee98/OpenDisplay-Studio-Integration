@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { lastCall, openGallery } from "./helpers";
+import { lastCall, openDashboardMenu, openGallery } from "./helpers";
 
 /** The basic editor: choose it when a dashboard is created, cut the screen, fill the regions. */
 
@@ -357,4 +357,82 @@ test("a selected region with a widget is outlined, so its picture stays in view"
     (element) => getComputedStyle(element).backgroundColor
   );
   expect(tint).toBe("rgba(0, 0, 0, 0)");
+});
+
+test.describe("a layout that does not fit the display", () => {
+  const MESSAGE = "The layout does not fit the display.";
+
+  test("is not saved, and stays open until it fits", async ({ page }) => {
+    await createBasicDashboard(page, "Basic board");
+    const save = page.getByRole("button", { name: "Save", exact: true });
+    const alert = page.locator("ods-app ha-alert[alert-type='error']");
+
+    await setNumber(page, "Rows", "12");
+    await setNumber(page, "Gap", "64");
+    await expect(alert).toContainText(MESSAGE);
+    await save.click();
+
+    await expect(alert).toContainText(MESSAGE);
+    await expect(save).toBeEnabled();
+    await expect(
+      page.locator("ods-layout-panel").getByRole("spinbutton", { name: "Gap" })
+    ).toHaveValue("64");
+
+    await setNumber(page, "Gap", "8");
+    await expect(alert).toHaveCount(0);
+    await save.click();
+    await expect(save).toBeDisabled();
+    const sent = await lastCall(page, "opendisplay_studio/update_dashboard");
+    expect(sent?.dashboard).toMatchObject({ layout: { rows: 12, gap: 8 } });
+  });
+
+  test("is told in the display settings too, which stay open", async ({
+    page,
+  }) => {
+    await createBasicDashboard(page, "Basic board");
+    await setNumber(page, "Columns", "12");
+    await setNumber(page, "Gap", "50");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByRole("button", { name: "Dashboards", exact: true }).click();
+    const menu = await openDashboardMenu(page, "Basic board");
+    await menu
+      .getByRole("menuitem", { name: "Display Settings", exact: true })
+      .click();
+    const dialog = page.getByRole("dialog");
+    const width = dialog.getByRole("spinbutton", { name: /width/i });
+
+    await width.fill("400");
+    await dialog.getByRole("button", { name: /^Save/ }).click();
+
+    await expect(dialog).toContainText(MESSAGE);
+    await expect(width).toHaveValue("400");
+  });
+
+  for (const [language, message] of [
+    ["de", "Das Layout passt nicht auf das Display."],
+    ["pl", "Układ nie mieści się na wyświetlaczu."],
+  ]) {
+    test(`is told in the language of the user: ${language}`, async ({
+      page,
+    }) => {
+      await createBasicDashboard(page, "Basic board");
+      await setNumber(page, "Rows", "12");
+      await page.evaluate((lang) => {
+        const panel = document.querySelector("ods-app") as HTMLElement & {
+          hass: { language: string };
+        };
+        panel.hass = { ...panel.hass, language: lang };
+      }, language);
+      const gap = page
+        .locator("ods-layout-panel")
+        .getByRole("spinbutton")
+        .nth(2);
+      await gap.fill("64");
+      await gap.press("Enter");
+
+      await expect(
+        page.locator("ods-app ha-alert[alert-type='error']")
+      ).toContainText(message);
+    });
+  }
 });

@@ -19,7 +19,7 @@ import {
 } from "./dev-dashboard-file";
 import "./dev-entity-picker";
 import { mockAutomaticFrames } from "./dev-automatic-layout";
-import { mockLayoutFrames, withRegionFrames } from "./dev-layout";
+import { layoutFits, mockLayoutFrames, withRegionFrames } from "./dev-layout";
 import { createId } from "./ids";
 import { loadPrimitiveDefinitions } from "./primitive-definitions";
 import { primitiveBounds } from "./primitive-shape";
@@ -1230,6 +1230,9 @@ const mockInstallation = (): MockInstallation => ({
 const refuse = (code: string, message: string): Promise<never> =>
   Promise.reject({ code, message });
 
+const refuseLayout = (): Promise<never> =>
+  refuse("layout_does_not_fit", "layout does not fit the display");
+
 const installMockFont = (
   message: Record<string, unknown>
 ): Promise<unknown> => {
@@ -1401,6 +1404,7 @@ const hass: HomeAssistant = {
     }
     if (message.type === "opendisplay_studio/compose_preview") {
       const dashboard = message.dashboard as Dashboard;
+      if (!layoutFits(dashboard)) return refuseLayout();
       const problem = dashboardErrors.get(dashboard.id);
       if (problem) throw { code: "invalid_dashboard", message: problem };
       const yaml = allItems(dashboard.items)
@@ -1435,6 +1439,7 @@ const hass: HomeAssistant = {
       } as T;
     }
     if (message.type === "opendisplay_studio/create_dashboard") {
+      if (!layoutFits(message.dashboard as Dashboard)) return refuseLayout();
       const dashboard = {
         ...(message.dashboard as Dashboard),
         id: createId(),
@@ -1450,6 +1455,7 @@ const hass: HomeAssistant = {
       if (dashboard.updatedAt !== stored.updatedAt) {
         return refuse("dashboard_changed", "the dashboard was saved since");
       }
+      if (!layoutFits(dashboard)) return refuseLayout();
       return { dashboard: storeUpdate(stored, dashboard) } as T;
     }
     if (message.type === "opendisplay_studio/get_dashboard") {

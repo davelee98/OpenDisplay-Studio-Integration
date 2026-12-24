@@ -109,6 +109,10 @@ export const german: StringsOverride = {
     sentToDevice: "An das Gerät gesendet",
     sendFailed: "Das Dashboard konnte nicht an das Gerät gesendet werden",
     saveFailed: "Das Dashboard konnte nicht gespeichert werden",
+    layoutDoesNotFit:
+      "Das Layout passt nicht auf das Display. Abstände und Rand lassen keinen Platz für die Bereiche. Nimm weniger Spalten oder Zeilen oder verkleinere „Abstand“ oder „Äußerer Rand“.",
+    modeIsFixed:
+      "Ein Dashboard bleibt immer im einfachen oder im erweiterten Editor. Erstelle für den anderen Editor ein neues Dashboard.",
     dashboardChanged:
       "Dieses Dashboard wurde an anderer Stelle geändert oder gelöscht. Lade die Seite neu, um den aktuellen Stand zu sehen.",
     newerLoaded:

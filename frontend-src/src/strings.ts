@@ -110,6 +110,10 @@ export const strings = {
     sentToDevice: "Sent to the device",
     sendFailed: "Could not send the dashboard to the device",
     saveFailed: "Could not save the dashboard",
+    layoutDoesNotFit:
+      "The layout does not fit the display. Its gaps and padding leave no room for the regions. Use fewer columns or rows, or a smaller Gap or Outer padding.",
+    modeIsFixed:
+      "A dashboard stays Basic or Advanced. Create a new dashboard for the other editor.",
     dashboardChanged:
       "This dashboard was changed or deleted somewhere else. Reload the page to see how it is now.",
     newerLoaded:

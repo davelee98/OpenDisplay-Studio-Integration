@@ -6,7 +6,7 @@ from typing import Any, Final
 
 from .odl import Box
 from .sdk.layout import grid
-from .validation import fail, integer, string
+from .validation import LayoutDoesNotFitError, fail, integer, string
 
 MIN_LINES: Final = 1
 MAX_LINES: Final = 12
@@ -104,6 +104,61 @@ def validate_layout(value: object) -> Layout:
     return {"columns": columns, "rows": rows, "gap": gap, "regions": regions}
 
 
+def check_fit(layout: Layout, display: dict[str, int]) -> None:
+    """
+    Refuse a layout with more lines and gaps than the display has pixels.
+
+    Otherwise its regions would reach over the edge, some so far that the dashboard
+    could not be loaded again. Every line needs one pixel at least.
+    """
+    area = working_area(display["width"], display["height"], display["padding"])
+    gap = layout["gap"]
+    for lines, available, side in (
+        ("columns", area.width, "width"),
+        ("rows", area.height, "height"),
+    ):
+        count = layout[lines]
+        needed = count + gap * (count - 1)
+        if needed > available:
+            message = (
+                f"layout does not fit the display: {count} {lines} with a gap of {gap} "
+                f"need a {side} of at least {needed} px, but {available} px are left "
+                f"inside the padding of a display of {display[side]} px; use fewer "
+                f"{lines}, a smaller gap or a smaller padding"
+            )
+            raise LayoutDoesNotFitError(message)
+
+
+def _frames(layout: Layout, display: dict[str, int]) -> dict[str, dict[str, int]]:
+    """Return the frame of each region by its id."""
+    columns = layout["columns"]
+    area = working_area(display["width"], display["height"], display["padding"])
+    cells = grid_cells(area, columns, layout["rows"], layout["gap"])
+    return {
+        region["id"]: region_frame(cells, columns, region)
+        for region in layout["regions"]
+    }
+
+
+def in_regions(items: object, layout: Layout, display: dict[str, int]) -> object:
+    """
+    Return the items of a client that are not checked yet, in the frames of the layout.
+
+    The frames a client sends can still be those of a bigger display.
+    """
+    if not isinstance(items, list):
+        return items
+    frames = _frames(layout, display)
+    return [
+        {**item, "frame": frames[item["region"]]}
+        if isinstance(item, dict)
+        and isinstance(item.get("region"), str)
+        and item["region"] in frames
+        else item
+        for item in items
+    ]
+
+
 def apply_layout(
     items: list[dict[str, Any]], layout: Layout, display: dict[str, int]
 ) -> None:
@@ -113,18 +168,15 @@ def apply_layout(
     A basic dashboard holds widgets only, each in a region of its own. The frame a
     client sent is replaced: the layout is the one place that says where a widget is.
     """
-    columns = layout["columns"]
-    area = working_area(display["width"], display["height"], display["padding"])
-    cells = grid_cells(area, columns, layout["rows"], layout["gap"])
-    regions = {region["id"]: region for region in layout["regions"]}
+    frames = _frames(layout, display)
     taken: set[str] = set()
     for item in items:
         if item["kind"] != "widget":
             fail("a basic dashboard holds widgets only")
         region_id = item.get("region")
-        if not isinstance(region_id, str) or region_id not in regions:
+        if not isinstance(region_id, str) or region_id not in frames:
             fail(f"{item['id']} needs a region of the layout")
         if region_id in taken:
             fail("a region holds one widget")
         taken.add(region_id)
-        item["frame"] = region_frame(cells, columns, regions[region_id])
+        item["frame"] = frames[region_id]

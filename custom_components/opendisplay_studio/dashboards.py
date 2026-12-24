@@ -13,13 +13,14 @@ from uuid import uuid4
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 
-from .basic_layout import apply_layout, validate_layout
+from .basic_layout import apply_layout, check_fit, in_regions, validate_layout
 from .const import LOGGER, SCHEMA_VERSION, STORAGE_KEY, STORAGE_VERSION
 from .items import validate_items
 from .palette import PALETTE_COLORS
 from .primitives import DEFAULT_PRIMITIVES, PrimitiveRegistry
 from .validation import (
     DashboardValidationError,
+    ModeIsFixedError,
     boolean,
     check_nesting,
     color,
@@ -75,8 +76,15 @@ def validate_dashboard(
     value: object,
     registry: WidgetRegistry,
     primitives: PrimitiveRegistry = DEFAULT_PRIMITIVES,
+    *,
+    stored: bool = False,
 ) -> Dashboard:
-    """Normalize one complete freeform dashboard."""
+    """
+    Normalize one complete freeform dashboard.
+
+    With `stored`, the layout of a basic one may reach over the edge of the display: it
+    was stored before that was refused.
+    """
     if not isinstance(value, dict):
         raise DashboardValidationError("dashboard must be an object")
     check_nesting(value)
@@ -97,7 +105,13 @@ def validate_dashboard(
     media_as_designed = boolean(
         display.get("mediaAsDesigned", False), "display.mediaAsDesigned"
     )
-    items = validate_items(value.get("items", []), registry, primitives, width, height)
+    raw_items = value.get("items", [])
+    if value.get("mode") == "basic" and not stored:
+        size = {"width": width, "height": height, "padding": padding}
+        layout = validate_layout(value.get("layout"))
+        check_fit(layout, size)
+        raw_items = in_regions(raw_items, layout, size)
+    items = validate_items(raw_items, registry, primitives, width, height)
     language = value.get("language", "en")
     if not isinstance(language, str) or LANGUAGE_PATTERN.fullmatch(language) is None:
         raise DashboardValidationError("language is invalid")
@@ -168,6 +182,13 @@ class _Record:
         """Return a text of the stored record, or "" when it has none under `key`."""
         return _text(self.stored, key)
 
+    def mode(self) -> str | None:
+        """Return the mode, of a broken dashboard too; None when nothing tells it."""
+        if not isinstance(self.stored, dict):
+            return None
+        mode = self.stored.get("mode", "advanced")
+        return mode if isinstance(mode, str) and mode in MODES else None
+
     def check(self, record_id: str, registry: WidgetRegistry) -> None:
         """
         Validate the stored record; one that fails is broken until it passes again.
@@ -177,7 +198,7 @@ class _Record:
         """
         self.dashboard = None
         try:
-            dashboard = validate_dashboard(self.stored, registry)
+            dashboard = validate_dashboard(self.stored, registry, stored=True)
         except DashboardValidationError as err:
             self.error = str(err)
         except (AttributeError, KeyError, TypeError, ValueError) as err:
@@ -302,7 +323,7 @@ class DashboardStore:
 
         The `updatedAt` of `value` names the version it was made from. Any other than
         the stored one raises `DashboardConflictError`, and so does a missing one,
-        unless the stored record has none either.
+        unless the stored record has none either. The mode never changes.
         """
         async with self._lock:
             current = self._records[dashboard_id]
@@ -312,6 +333,11 @@ class DashboardStore:
                     "the dashboard was saved since this version was opened"
                 )
             dashboard = validate_dashboard(value, self._registry)
+            if current.mode() not in (None, dashboard["mode"]):
+                raise ModeIsFixedError(
+                    f"the dashboard is {current.mode()} and stays so; create a new one "
+                    f"to use the {dashboard['mode']} editor"
+                )
             updated_at = _next_version(version)
             dashboard.update(
                 {

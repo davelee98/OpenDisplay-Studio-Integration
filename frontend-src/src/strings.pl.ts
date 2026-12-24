@@ -124,6 +124,10 @@ export const polish: StringsOverride = {
     sentToDevice: "Wysłano na urządzenie",
     sendFailed: "Nie udało się wysłać dashboardu na urządzenie",
     saveFailed: "Nie udało się zapisać dashboardu",
+    layoutDoesNotFit:
+      "Układ nie mieści się na wyświetlaczu. Odstępy i margines nie zostawiają miejsca na obszary. Użyj mniejszej liczby kolumn lub wierszy albo zmniejsz „Odstęp” lub „Margines zewnętrzny”.",
+    modeIsFixed:
+      "Dashboard na zawsze pozostaje podstawowy lub zaawansowany. Utwórz nowy dashboard dla drugiego edytora.",
     dashboardChanged:
       "Ten dashboard został zmieniony lub usunięty w innym miejscu. Odśwież stronę, aby zobaczyć aktualny stan.",
     newerLoaded:

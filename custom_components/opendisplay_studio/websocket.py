@@ -103,7 +103,7 @@ def _error(
     err: Exception,
 ) -> None:
     code = "not_found" if isinstance(err, KeyError) else "invalid_dashboard"
-    if isinstance(err, DashboardFileError):
+    if isinstance(err, DashboardFileError | DashboardValidationError):
         code = err.code
     if isinstance(err, DashboardConflictError):
         code = "dashboard_changed"

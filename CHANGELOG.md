@@ -33,6 +33,9 @@
   like. A long title gets smaller before it is cut.
 - Fit text that contains square brackets, such as `[red]`, in every widget. It could be wider
   than its room.
+- Refuse a Basic layout that does not fit its display, and say what to change. Before, a grid with
+  large gaps on a small display could be saved but not opened again. A Basic dashboard can now
+  also be given a much smaller display.
 
 ## 0.3.0
 
