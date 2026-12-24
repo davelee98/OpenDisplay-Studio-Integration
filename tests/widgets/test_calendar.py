@@ -27,7 +27,7 @@ from custom_components.opendisplay_studio.widgets.calendar.provider import (
 from scripts.widget_devkit.scenario import context_for, load_states, with_options
 from tests.test_widgets import compile_widget, serve_calendars, widget_item
 from tests.widgets.test_catalog import widget_folder
-from tests.widgets.text_boxes import outside, overlapping
+from tests.widgets.text_boxes import outside, overlapping, text_box
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -1005,3 +1005,23 @@ def test_an_item_leaves_space_for_the_count_of_hidden_bars() -> None:
 
     assert overlapping(elements) == []
     assert any(value.startswith("+2") for value in _texts(elements))
+
+
+@pytest.mark.parametrize("week_numbers", [False, True])
+@pytest.mark.parametrize("extra", [0, 2])
+def test_the_event_count_clears_todays_highlight(
+    extra: int, *, week_numbers: bool
+) -> None:
+    state = _state("weeks")
+    events = state["data"]["calendars"][0]["events"]
+    for index in range(extra):
+        events.append(_raw_event(f"Call {index}", _day(12, "11:00"), _day(12, "11:30")))
+
+    elements = _draw(state, (240, 140), weekNumbers=week_numbers)
+    count = text_box(_text(elements, f"+{8 + extra}"))
+    highlight = next(e for e in _rectangles(elements) if e.get("radius") == 4)
+    today = text_box(_text(elements, "12"))
+
+    assert count.right < highlight["x_start"]
+    assert highlight["x_start"] <= today.x < today.right <= highlight["x_end"]
+    assert overlapping(elements) == []

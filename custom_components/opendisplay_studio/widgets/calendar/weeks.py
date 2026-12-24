@@ -49,6 +49,7 @@ MAX_ROWS: Final = 6
 MARK_WIDTH: Final = 3
 LANE_SHARE: Final = 0.45
 CELL_PADDING: Final = 3
+PILL_PADDING: Final = 4
 THURSDAY: Final = 3
 
 
@@ -247,28 +248,32 @@ def _number(
     elements: list[Element] = []
     date_of_day = grid.day(day.row, day.column)
     cell = grid.cell(day.row, day.column)
+    marked = date_of_day == context.now.date() and context.options["highlightToday"]
+    count_width = text_width(count, grid.small) if count else 0
+    padding = PILL_PADDING if marked else 0
+    right = cell.right - CELL_PADDING - 2
     label = str(date_of_day.day)
     if date_of_day.day == 1:
         first = short_date(date_of_day, context.language)
-        room = cell.width - 2 * CELL_PADDING - 2
-        if (
-            not count
-            or text_width(first, grid.small) + text_width(count, grid.small) < room
-        ):
+        room = right - cell.x - CELL_PADDING - padding - count_width
+        if not count or text_width(first, grid.small) < room:
             label = first
-    if count:
-        point = (cell.x + CELL_PADDING, cell.y + 3)
-        elements.append(text_at(look, count, point, grid.small))
     width = text_width(label, grid.small)
-    right = cell.x + cell.width - CELL_PADDING - 2
-    marked = date_of_day == context.now.date() and context.options["highlightToday"]
+    if count:
+        # Leave a pixel at each edge and one between the count and the date.
+        spare = max(0, cell.width - width - count_width - 3)
+        padding = min(padding, spare // 2)
+        right = max(right, cell.right - 1 - (spare - padding))
+        left = max(cell.x + 1, right - width - padding - count_width - 1)
+        point = (min(cell.x + CELL_PADDING, left), cell.y + 3)
+        elements.append(text_at(look, count, point, grid.small))
     if marked:
         elements.append(
             {
                 "type": "rectangle",
-                "x_start": right - width - 4,
+                "x_start": right - width - padding,
                 "y_start": cell.y + 2,
-                "x_end": right + 3,
+                "x_end": right + max(0, padding - 1),
                 "y_end": cell.y + grid.number_height - 2,
                 "fill": look.ink,
                 "outline": look.ink,
