@@ -41,6 +41,6 @@ from typing import Final
 
 # The Studio commit whose code and fixtures draw the baseline. It changes only together
 # with a reviewed, intended change of legacy pictures, as described above.
-APPROVED_STUDIO: Final = "936fa593b2730e2a20d6d860578465587b78dd1f"
+APPROVED_STUDIO: Final = "ee75baafea95c9fd6be6aff335a436e1f9943a40"
 APPROVED_RENDERER: Final = "0.5.19"
 APPROVED_LAYOUT: Final = "0.1.1"
