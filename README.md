@@ -452,18 +452,20 @@ On Windows the second command is `.venv-dev\Scripts\python -m pytest`. The scrip
 both checkouts in editable mode in `.venv-dev`, together with the rest of
 `requirements_test.txt` in the versions Home Assistant supports. It then verifies that both
 libraries are imported from the checkouts and prints the three revisions with their
-uncommitted changes. Keep that report with your test results.
+branches and uncommitted changes. Keep that report with your test results.
 
 - **Other checkouts:** add `--odl-layout PATH` and `--odl-renderer PATH`, for example
   `--odl-layout ../odl-layout-agent-1`. Add `--environment PATH` to keep several
   environments.
 - **Python changes** in a checkout are used by the next run without installing again.
-- **Rust changes** need a new build. When `odl-layout` contains the native engine, install
-  Rust, and run the script again with the same options after every Rust change. To rebuild
-  only the binding, run
+- **Rust or dependency changes** need the script again, with the same options. This applies
+  after an edit, and after a pull or a branch switch that changes Rust sources or the
+  dependencies in a checkout's `pyproject.toml`. When `odl-layout` contains the native
+  engine, building it needs Rust. To rebuild only the binding, run
   `.venv-dev/bin/python -m pip install --no-deps --editable ../odl-layout`.
 - **Before a test run,** `python -m scripts.dev_environment --check` verifies the imports
-  and prints the revisions again without installing anything. Give it the same paths.
+  and prints the revisions again without installing anything. Give it the same paths. It
+  cannot detect an outdated native build: it reports the revision of the sources.
 - **To start over,** delete `.venv-dev`.
 
 This environment is only for development. Compare rendering baselines and verify releases

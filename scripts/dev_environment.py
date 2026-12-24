@@ -6,9 +6,10 @@ Both libraries are installed in editable mode beside the rest of
 
     python -m scripts.dev_environment
 
-to create or update the environment, and again after changing Rust sources. Python
-changes in a checkout need no new run. `--check` installs nothing: it verifies which
-libraries the environment uses and reports the revisions under test.
+to create or update the environment. Run it again after editing, pulling or switching
+to a branch with other Rust sources or dependencies. Python changes in a checkout need
+no new run. `--check` installs nothing: it verifies which libraries the environment uses
+and reports the revisions under test. It cannot detect an outdated native build.
 """
 
 from __future__ import annotations
@@ -20,11 +21,14 @@ import shutil
 import subprocess
 import sys
 import sysconfig
+import tempfile
 import tomllib
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
+STUDIO_PROJECT = ROOT / "pyproject.toml"
 REQUIREMENTS = ROOT / "requirements_test.txt"
 DEFAULT_ENVIRONMENT = ROOT / ".venv-dev"
 # The distribution name of each local library and the module it provides.
@@ -35,6 +39,7 @@ import importlib, json, sys
 files = {name: importlib.import_module(name).__file__ for name in sys.argv[1:]}
 print(json.dumps(files))
 """
+PRINT_VERSION = "import json, sys; print(json.dumps(sys.version_info[:3]))"
 PRINT_CONSTRAINTS = """\
 import homeassistant, pathlib
 print(pathlib.Path(homeassistant.__file__).with_name("package_constraints.txt"))
@@ -68,11 +73,30 @@ def check_checkout(name: str, path: Path) -> Path:
     if not project_file.is_file():
         message = f"{name}: no pyproject.toml in {checkout}"
         raise DevEnvironmentError(message)
-    project = tomllib.loads(project_file.read_text(encoding="utf-8")).get("project", {})
+    try:
+        project = _project(project_file)
+    except ValueError as err:
+        message = f"{name}: cannot read {project_file}: {err}"
+        raise DevEnvironmentError(message) from err
     if project.get("name") != name:
         message = f"{name}: {checkout} contains {project.get('name')!r}"
         raise DevEnvironmentError(message)
     return checkout
+
+
+def _project(project_file: Path) -> dict[str, Any]:
+    content = tomllib.loads(project_file.read_text(encoding="utf-8"))
+    project: dict[str, Any] = content.get("project", {})
+    return project
+
+
+def _check_python_version(version: Sequence[int], owner: str) -> None:
+    """Raise when a Python is older than the one Studio requires."""
+    required = _project(STUDIO_PROJECT)["requires-python"].removeprefix(">=")
+    if tuple(version) < tuple(int(part) for part in required.split(".")):
+        actual = ".".join(str(part) for part in version)
+        message = f"Python {required} or newer is required, but {owner} uses {actual}"
+        raise DevEnvironmentError(message)
 
 
 def check_imports(
@@ -88,76 +112,108 @@ def check_imports(
 
 
 def revision_report(repositories: Mapping[str, Path]) -> str:
-    """Return the revision and the uncommitted changes of every repository."""
+    """Return the revision, branch and uncommitted changes of every repository."""
     lines: list[str] = []
     for name, path in repositories.items():
-        revision = _revision(name, path)
-        changes = _run("git", "-C", str(path), "status", "--porcelain").splitlines()
+        # A copy without its own repository would report the one that surrounds it.
+        if not (path / ".git").exists():
+            message = f"{name}: {path} is not the root of a Git checkout"
+            raise DevEnvironmentError(message)
+        revision = _git(name, path, "rev-parse", "HEAD").strip()
+        branch = _git(name, path, "branch", "--show-current").strip() or "detached"
+        changes = _git(name, path, "status", "--porcelain").splitlines()
         summary = "uncommitted changes" if changes else "no uncommitted changes"
-        lines.append(f"{name} {revision}: {summary}")
+        lines.append(f"{name} {revision} ({branch}): {summary}")
         lines.extend(f"  {change}" for change in changes)
     return "\n".join(lines) + "\n"
 
 
-def _revision(name: str, path: Path) -> str:
-    # A copy without its own repository would report the one that surrounds it.
-    if not (path / ".git").exists():
-        message = f"{name}: {path} is not the root of a Git checkout"
+def _git(name: str, path: Path, *arguments: str) -> str:
+    # Without the option, `git status` may rewrite the index of the checkout.
+    command = ["git", "--no-optional-locks", "-C", str(path), *arguments]
+    return _run(command, f"{name}: Git cannot read {path}")
+
+
+def _run(command: Sequence[str], failure: str, *, capture: bool = True) -> str:
+    """Run a command and return its captured output; its errors go to the terminal."""
+    try:
+        result = subprocess.run(  # noqa: S603 - commands on the developer's own paths
+            command,
+            check=True,
+            stdout=subprocess.PIPE if capture else None,
+            encoding="utf-8",
+            cwd=ROOT,
+        )
+    except subprocess.CalledProcessError as err:
+        raise DevEnvironmentError(failure) from err
+    return result.stdout or ""
+
+
+def _start_over(environment: Path) -> str:
+    return f"If this happens again, delete {environment} and run the script anew"
+
+
+def _environment_python(environment: Path) -> str:
+    """Return the Python of a virtual environment that Studio can use."""
+    # A folder with a Python may be a system installation, which must stay as it is.
+    if not (environment / "pyvenv.cfg").is_file():
+        message = f"{environment} is not a virtual environment"
         raise DevEnvironmentError(message)
-    return _run("git", "-C", str(path), "rev-parse", "HEAD").strip()
-
-
-def _run(*command: str) -> str:
-    """Run a command and return its output; its errors go to the terminal."""
-    result = subprocess.run(  # noqa: S603 - fixed commands on the developer's own paths
-        command, check=True, stdout=subprocess.PIPE, encoding="utf-8", cwd=ROOT
-    )
-    return result.stdout
-
-
-def _environment_python(environment: Path) -> str | None:
     scripts = sysconfig.get_path("scripts", "venv", {"base": str(environment)})
-    return shutil.which("python", path=scripts)
+    python = shutil.which("python", path=scripts)
+    if python is None:
+        message = f"{environment} is incomplete. Delete it and run the script again"
+        raise DevEnvironmentError(message)
+    failure = f"Python does not start. {_start_over(environment)}"
+    version = json.loads(_run([python, "-I", "-c", PRINT_VERSION], failure))
+    _check_python_version(version, str(environment))
+    return python
 
 
 def _create_environment(environment: Path) -> None:
-    if environment.exists() and any(environment.iterdir()):
-        message = f"{environment} is not a virtual environment and is not empty"
-        raise DevEnvironmentError(message)
+    _check_python_version(sys.version_info[:3], "this script")
     # The command links to the interpreter where a copy would not run.
-    _run(sys.executable, "-m", "venv", str(environment))
+    _run(
+        [sys.executable, "-m", "venv", str(environment)],
+        f"Cannot create the environment. Delete {environment} before trying again",
+    )
 
 
 def _install(python: str, environment: Path, checkouts: Mapping[str, Path]) -> None:
-    remaining = environment / "remaining-requirements.txt"
-    remaining.write_text(
-        remaining_requirements(REQUIREMENTS.read_text(encoding="utf-8"), checkouts),
-        encoding="utf-8",
-    )
-    requirements = ("-r", str(remaining))
+    failure = f"Installation failed, see above. {_start_over(environment)}"
+    # Isolated, because pip would count packages on PYTHONPATH as installed.
+    pip_install = (python, "-I", "-m", "pip", "install")
     editables = [
         argument
         for checkout in checkouts.values()
         for argument in ("--editable", str(checkout))
     ]
-    # Home Assistant ships the versions it works with, so it has to be there first.
-    # Without them pip picks newer packages that Home Assistant's test plugin breaks on.
-    _pip_install(python, "--no-deps", *requirements)
-    constraints = _run(python, "-c", PRINT_CONSTRAINTS).strip()
-    # One command, so that pip resolves the libraries' dependencies on each other
-    # with the checkouts instead of with released versions.
-    _pip_install(python, "--constraint", constraints, *requirements, *editables)
+    with tempfile.TemporaryDirectory() as folder:
+        remaining = Path(folder) / "requirements.txt"
+        remaining.write_text(
+            remaining_requirements(REQUIREMENTS.read_text(encoding="utf-8"), checkouts),
+            encoding="utf-8",
+        )
+        requirements = ("-r", str(remaining))
+        # Home Assistant ships the versions it works with, so it has to be there first.
+        # Otherwise pip picks newer packages that break Home Assistant's test plugin.
+        _run([*pip_install, "--no-deps", *requirements], failure, capture=False)
+        constraints = _run([python, "-I", "-c", PRINT_CONSTRAINTS], failure).strip()
+        # One command, so that pip resolves the libraries' dependencies on each other
+        # with the checkouts instead of with released versions.
+        _run(
+            [*pip_install, "--constraint", constraints, *requirements, *editables],
+            failure,
+            capture=False,
+        )
 
 
-def _pip_install(python: str, *arguments: str) -> None:
-    subprocess.run(  # noqa: S603 - the developer chooses which checkouts to install
-        [python, "-m", "pip", "install", *arguments], check=True
-    )
-
-
-def _imported_files(python: str) -> dict[str, Path]:
+def _imported_files(python: str, environment: Path, *options: str) -> dict[str, Path]:
     modules: dict[str, str] = json.loads(
-        _run(python, "-c", PRINT_MODULE_FILES, *LIBRARIES.values())
+        _run(
+            [python, *options, "-c", PRINT_MODULE_FILES, *LIBRARIES.values()],
+            f"The libraries cannot be imported. {_start_over(environment)}",
+        )
     )
     return {name: Path(modules[module]) for name, module in LIBRARIES.items()}
 
@@ -170,16 +226,16 @@ def prepare(
     environment = environment.resolve()
     repositories = {"Studio": ROOT, **checkouts}
     revision_report(repositories)  # fails before the slow installation
-    python = _environment_python(environment)
-    if python is None and install:
+    is_new = not environment.exists() or not any(environment.iterdir())
+    if install and is_new:
         _create_environment(environment)
-        python = _environment_python(environment)
-    if python is None:
-        message = f"no virtual environment in {environment}"
-        raise DevEnvironmentError(message)
+    python = _environment_python(environment)
     if install:
         _install(python, environment, checkouts)
-    check_imports(_imported_files(python), checkouts, environment)
+    # What the environment holds by itself, then what a test run gets: PYTHONPATH can
+    # hide a released library, or put another checkout in front of the right one.
+    check_imports(_imported_files(python, environment, "-I"), checkouts, environment)
+    check_imports(_imported_files(python, environment), checkouts, environment)
     return revision_report(repositories)
 
 
@@ -207,13 +263,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--check",
         action="store_true",
-        help="verify and report without installing anything",
+        help="verify imports and report revisions without installing or rebuilding",
     )
     args = parser.parse_args(argv)
     checkouts = {name: getattr(args, name) for name in LIBRARIES}
     try:
         report = prepare(checkouts, args.environment, install=not args.check)
-    except (DevEnvironmentError, OSError, subprocess.CalledProcessError) as err:
+    except (DevEnvironmentError, OSError) as err:
         sys.stderr.write(f"Development environment failed: {err}\n")
         return 1
     sys.stdout.write(f"\nBoth libraries are imported from their checkouts.\n{report}")

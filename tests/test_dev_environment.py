@@ -1,10 +1,15 @@
 """Tests for the development environment with local layout and renderer checkouts."""
 
+import os
+import shutil
 import subprocess
+import sys
+import sysconfig
 from pathlib import Path
 
 import pytest
 
+from scripts import dev_environment
 from scripts.dev_environment import (
     LIBRARIES,
     DevEnvironmentError,
@@ -16,6 +21,25 @@ from scripts.dev_environment import (
 )
 
 ROOT = Path(__file__).parents[1]
+# Stands in for pip, so that an installation needs no network. It installs editable
+# checkouts through a .pth file and records the requirements it was given.
+FAKE_PIP = """\
+import pathlib, sys
+site = pathlib.Path(__file__).parents[1]
+arguments = sys.argv[1:]
+requirements = pathlib.Path(arguments[arguments.index("-r") + 1]).read_text()
+if "--no-deps" in arguments:
+    (site / "homeassistant").mkdir()
+    (site / "homeassistant" / "__init__.py").touch()
+    sys.exit()
+constraints = pathlib.Path(arguments[arguments.index("--constraint") + 1])
+assert constraints == site / "homeassistant" / "package_constraints.txt"
+paths = [
+    path for option, path in zip(arguments, arguments[1:]) if option == "--editable"
+]
+(site / "local.pth").write_text("".join(f"{path}/src\\n" for path in paths))
+(site / "requirements.txt").write_text(requirements)
+"""
 
 
 def _library(folder: Path, name: str) -> Path:
@@ -24,6 +48,12 @@ def _library(folder: Path, name: str) -> Path:
         f'[project]\nname = "{name}"\n', encoding="utf-8"
     )
     return folder
+
+
+def _module(folder: Path, name: str) -> None:
+    package = folder / LIBRARIES.get(name, name)
+    package.mkdir(parents=True)
+    (package / "__init__.py").write_text("ORIGIN = 'start'\n", encoding="utf-8")
 
 
 def _git(folder: Path, *arguments: str) -> str:
@@ -39,7 +69,8 @@ def _git(folder: Path, *arguments: str) -> str:
 
 def _repository(folder: Path, name: str) -> Path:
     _library(folder, name)
-    _git(folder, "init", "--quiet")
+    _module(folder / "src", name)
+    _git(folder, "init", "--quiet", "--initial-branch=studio_v2")
     _git(folder, "add", ".")
     _git(folder, "commit", "--quiet", "--no-gpg-sign", "-m", "Start")
     return folder
@@ -113,14 +144,17 @@ def test_import_from_another_checkout_is_rejected(tmp_path) -> None:
 def test_report_names_revision_and_uncommitted_changes(tmp_path) -> None:
     clean = _repository(tmp_path / "clean", "odl-layout")
     changed = _repository(tmp_path / "changed", "odl-renderer")
+    _git(changed, "checkout", "--quiet", "--detach")
     (changed / "pyproject.toml").write_text("", encoding="utf-8")
     (changed / "new.py").write_text("", encoding="utf-8")
 
     report = revision_report({"odl-layout": clean, "odl-renderer": changed})
 
     assert report == (
-        f"odl-layout {_git(clean, 'rev-parse', 'HEAD')}: no uncommitted changes\n"
-        f"odl-renderer {_git(changed, 'rev-parse', 'HEAD')}: uncommitted changes\n"
+        f"odl-layout {_git(clean, 'rev-parse', 'HEAD')} (studio_v2): "
+        "no uncommitted changes\n"
+        f"odl-renderer {_git(changed, 'rev-parse', 'HEAD')} (detached): "
+        "uncommitted changes\n"
         "   M pyproject.toml\n"
         "  ?? new.py\n"
     )
@@ -147,20 +181,168 @@ def test_wrong_path_stops_before_an_environment_is_created(tmp_path, capsys) -> 
     assert not environment.exists()
 
 
-def test_folder_that_is_no_environment_is_left_alone(tmp_path, capsys) -> None:
-    layout = _repository(tmp_path / "layout", "odl-layout")
-    renderer = _repository(tmp_path / "renderer", "odl-renderer")
-    environment = tmp_path / "documents"
-    environment.mkdir()
-    (environment / "note.txt").write_text("keep", encoding="utf-8")
-    arguments = [
-        "--odl-layout",
-        str(layout),
-        "--odl-renderer",
-        str(renderer),
-        "--environment",
-        str(environment),
+def test_invalid_project_file_is_reported(tmp_path, capsys) -> None:
+    checkout = _library(tmp_path / "layout", "odl-layout")
+    (checkout / "pyproject.toml").write_text("[project", encoding="utf-8")
+    assert main(["--odl-layout", str(checkout)]) == 1
+    assert "odl-layout: cannot read" in capsys.readouterr().err
+
+
+@pytest.fixture
+def workspace(tmp_path, monkeypatch) -> Path:
+    """Two library checkouts, and a clean place for an environment."""
+    monkeypatch.delenv("PYTHONPATH", raising=False)
+    for name in LIBRARIES:
+        _repository(tmp_path / name, name)
+    return tmp_path
+
+
+def _arguments(workspace: Path, *options: str) -> list[str]:
+    checkouts = [
+        argument
+        for name in LIBRARIES
+        for argument in (f"--{name}", str(workspace / name))
     ]
-    assert main(arguments) == 1
+    return [*options, *checkouts, "--environment", str(workspace / "environment")]
+
+
+def _site_packages(workspace: Path) -> Path:
+    variables = {"base": str(workspace / "environment")}
+    return Path(sysconfig.get_path("purelib", "venv", variables))
+
+
+def _create_environment(workspace: Path) -> Path:
+    """Create an environment without packages and return its site-packages."""
+    environment = str(workspace / "environment")
+    subprocess.run(  # noqa: S603
+        [sys.executable, "-m", "venv", "--without-pip", environment], check=True
+    )
+    return _site_packages(workspace)
+
+
+def _use_checkouts(workspace: Path, site_packages: Path) -> None:
+    lines = [f"{workspace / name / 'src'}\n" for name in LIBRARIES]
+    (site_packages / "local.pth").write_text("".join(lines), encoding="utf-8")
+
+
+def _python(workspace: Path) -> str:
+    variables = {"base": str(workspace / "environment")}
+    scripts = sysconfig.get_path("scripts", "venv", variables)
+    python = shutil.which("python", path=scripts)
+    assert python is not None
+    return python
+
+
+def test_check_reports_checkouts_and_sees_edits(workspace, capsys) -> None:
+    _use_checkouts(workspace, _create_environment(workspace))
+    assert main(_arguments(workspace, "--check")) == 0
+    layout = workspace / "odl-layout"
+    revision = _git(layout, "rev-parse", "HEAD")
+    output = capsys.readouterr().out
+    assert "Both libraries are imported from their checkouts.\n" in output
+    assert f"odl-layout {revision} (studio_v2): " in output
+
+    source = layout / "src" / "odl_layout" / "__init__.py"
+    source.write_text("ORIGIN = 'edited locally'\n", encoding="utf-8")
+
+    result = subprocess.run(  # noqa: S603
+        [_python(workspace), "-c", "import odl_layout; print(odl_layout.ORIGIN)"],
+        check=True,
+        capture_output=True,
+        encoding="utf-8",
+    )
+    assert result.stdout == "edited locally\n"
+    assert main(_arguments(workspace, "--check")) == 0
+    assert "M src/odl_layout/__init__.py" in capsys.readouterr().out
+
+
+def test_check_rejects_a_released_library(workspace, capsys) -> None:
+    site_packages = _create_environment(workspace)
+    _use_checkouts(workspace, site_packages)
+    _module(site_packages, "odl-renderer")
+    assert main(_arguments(workspace, "--check")) == 1
+    assert "odl-renderer is imported from" in capsys.readouterr().err
+
+
+def test_python_path_does_not_hide_released_libraries(
+    workspace, capsys, monkeypatch
+) -> None:
+    site_packages = _create_environment(workspace)
+    for name in LIBRARIES:
+        _module(site_packages, name)
+    sources = [str(workspace / name / "src") for name in LIBRARIES]
+    monkeypatch.setenv("PYTHONPATH", os.pathsep.join(sources))
+    assert main(_arguments(workspace, "--check")) == 1
+    assert "odl-layout is imported from" in capsys.readouterr().err
+
+
+def test_python_path_to_another_checkout_is_rejected(
+    workspace, capsys, monkeypatch
+) -> None:
+    _use_checkouts(workspace, _create_environment(workspace))
+    other = _repository(workspace / "odl-layout-agent-1", "odl-layout")
+    monkeypatch.setenv("PYTHONPATH", str(other / "src"))
+    assert main(_arguments(workspace, "--check")) == 1
+    assert "odl-layout is imported from" in capsys.readouterr().err
+
+
+def test_run_installs_checkouts_and_remaining_requirements(workspace) -> None:
+    site_packages = _create_environment(workspace)
+    (site_packages / "pip").mkdir()
+    (site_packages / "pip" / "__main__.py").write_text(FAKE_PIP, encoding="utf-8")
+
+    assert main(_arguments(workspace)) == 0
+
+    released = (ROOT / "requirements_test.txt").read_text(encoding="utf-8")
+    installed = (site_packages / "requirements.txt").read_text(encoding="utf-8")
+    assert installed == remaining_requirements(released, LIBRARIES)
+
+
+def test_failed_installation_says_how_to_start_over(workspace, capsys) -> None:
+    _create_environment(workspace)  # without pip, as after an interrupted creation
+    assert main(_arguments(workspace)) == 1
+    error = capsys.readouterr().err
+    assert "Installation failed" in error
+    assert f"delete {workspace / 'environment'} and run the script" in error
+
+
+def test_folder_with_a_python_is_not_an_environment(workspace, capsys) -> None:
+    # Such as /usr/local or a Conda installation.
+    site_packages = _create_environment(workspace)
+    _use_checkouts(workspace, site_packages)
+    (workspace / "environment" / "pyvenv.cfg").unlink()
+    before = sorted((workspace / "environment").rglob("*"))
+    assert main(_arguments(workspace)) == 1
     assert "is not a virtual environment" in capsys.readouterr().err
-    assert [entry.name for entry in environment.iterdir()] == ["note.txt"]
+    assert sorted((workspace / "environment").rglob("*")) == before
+
+
+def test_environment_without_python_is_incomplete(workspace, capsys) -> None:
+    (workspace / "environment").mkdir()
+    (workspace / "environment" / "pyvenv.cfg").touch()
+    assert main(_arguments(workspace)) == 1
+    assert "is incomplete. Delete it" in capsys.readouterr().err
+
+
+@pytest.fixture
+def newer_python_required(tmp_path, monkeypatch) -> None:
+    project = tmp_path / "studio.toml"
+    project.write_text('[project]\nrequires-python = ">=99.1"\n', encoding="utf-8")
+    monkeypatch.setattr(dev_environment, "STUDIO_PROJECT", project)
+
+
+@pytest.mark.usefixtures("newer_python_required")
+def test_old_python_creates_no_environment(workspace, capsys) -> None:
+    assert main(_arguments(workspace)) == 1
+    error = capsys.readouterr().err
+    assert "Python 99.1 or newer is required, but this script uses" in error
+    assert not (workspace / "environment").exists()
+
+
+@pytest.mark.usefixtures("newer_python_required")
+def test_environment_with_old_python_is_not_reused(workspace, capsys) -> None:
+    _use_checkouts(workspace, _create_environment(workspace))
+    assert main(_arguments(workspace, "--check")) == 1
+    error = capsys.readouterr().err
+    assert "Python 99.1 or newer is required" in error
+    assert str(workspace / "environment") in error
