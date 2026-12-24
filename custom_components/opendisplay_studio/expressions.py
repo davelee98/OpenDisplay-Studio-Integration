@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.helpers.template import Template
 
 from .primitives import DEFAULT_PRIMITIVES, PrimitiveRegistry
+from .render_warnings import RenderWarning, WarningCode, item_warning
 from .validation import DashboardValidationError
 
 if TYPE_CHECKING:
@@ -24,7 +25,7 @@ class Resolution:
     """The item tree with its templates applied, and what they depend on."""
 
     items: list[dict[str, Any]]
-    warnings: list[str] = field(default_factory=list)
+    warnings: list[RenderWarning] = field(default_factory=list)
     entities: set[str] = field(default_factory=set)
     domains: set[str] = field(default_factory=set)
     all_states: bool = False
@@ -74,7 +75,11 @@ class _Resolver:
         return info.result()
 
     def _warn(self, item: dict[str, Any], key: str, message: str) -> None:
-        self.resolution.warnings.append(f"{item['name']}.{key}: {message}")
+        self.resolution.warnings.append(
+            item_warning(
+                item, WarningCode.EXPRESSION_FAILED, field=key, message=message
+            )
+        )
 
     def _resolve_item(self, item: dict[str, Any], *, relative: bool) -> dict[str, Any]:
         resolved = deepcopy(item)

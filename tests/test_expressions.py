@@ -31,6 +31,13 @@ async def compile_items(
     return await async_compile_dashboard(hass, validated, DEFAULT_REGISTRY)
 
 
+def failed_field(compiled: CompiledDashboard) -> tuple[str | None, str | int]:
+    """Return the item and the field of the first warning about a template."""
+    warning = compiled.warnings[0]
+    assert warning.code == "expression_failed"
+    return warning.item_name, warning.details["field"]
+
+
 async def test_a_text_shows_the_state_of_an_entity(hass: HomeAssistant) -> None:
     hass.states.async_set("sensor.t", "21.5")
 
@@ -80,7 +87,7 @@ async def test_a_broken_template_names_the_item_and_field_and_draws_nothing(
 
     assert compiled.elements == []
     assert len(compiled.warnings) == 1
-    assert compiled.warnings[0].startswith("text_1.value: ")
+    assert failed_field(compiled) == ("text_1", "value")
 
 
 async def test_a_result_of_the_wrong_type_is_a_warning_not_a_guess(
@@ -93,15 +100,15 @@ async def test_a_result_of_the_wrong_type_is_a_warning_not_a_guess(
     )
 
     assert compiled.elements == []
-    assert compiled.warnings[0].startswith("text_1.size: ")
-    assert "unavailable" in compiled.warnings[0]
+    assert failed_field(compiled) == ("text_1", "size")
+    assert "unavailable" in compiled.warnings[0].details["message"]
 
 
 async def test_a_color_outside_the_palette_is_rejected(hass: HomeAssistant) -> None:
     compiled = await compile_items(hass, [expressed(text(), color="{{ 'pink' }}")])
 
     assert compiled.elements == []
-    assert compiled.warnings[0].startswith("text_1.color: ")
+    assert failed_field(compiled) == ("text_1", "color")
 
 
 async def test_fields_that_are_fine_alone_but_draw_nothing_together_are_reported(
@@ -122,7 +129,7 @@ async def test_fields_that_are_fine_alone_but_draw_nothing_together_are_reported
     compiled = await compile_items(hass, [expressed(box, x_end="{{ 5 }}")])
 
     assert compiled.elements == []
-    assert compiled.warnings[0].startswith("rectangle_1.geometry: ")
+    assert failed_field(compiled) == ("rectangle_1", "geometry")
 
 
 async def test_one_broken_item_does_not_stop_the_others(hass: HomeAssistant) -> None:
@@ -168,7 +175,7 @@ async def test_visible_must_produce_a_boolean(hass: HomeAssistant) -> None:
     compiled = await compile_items(hass, [expressed(text(), visible="{{ 'maybe' }}")])
 
     assert compiled.elements == []
-    assert compiled.warnings[0].startswith("text_1.visible: ")
+    assert failed_field(compiled) == ("text_1", "visible")
 
 
 async def test_the_entities_a_dashboard_depends_on_are_collected(

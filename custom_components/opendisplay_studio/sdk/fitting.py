@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from math import ceil
 from typing import Any, Final
 
 from custom_components.opendisplay_studio.measure import text_size
@@ -12,6 +13,9 @@ from .typeface import current_font
 ELLIPSIS = "…"
 DIGITS = "0123456789"
 MIN_TEXT: Final = 10
+# The layout also counts the empty space beside the last letter, which grows with the
+# size. A line that gets this part of its size as spare width is never broken.
+SPARE_WIDTH: Final = 0.15
 # How large a widget draws what it is about, for the choices of its size option.
 SIZE_SCALE: Final = {"auto": 1.0, "small": 0.55, "medium": 0.8, "large": 1.0}
 
@@ -90,6 +94,11 @@ def truncate(value: str, width: int, size: int) -> str:
         else:
             high = middle - 1
     return value[:low].rstrip() + ELLIPSIS if low else ELLIPSIS
+
+
+def line_width(value: str, size: int) -> int:
+    """Return the width a line of text needs so that the layout never breaks it."""
+    return text_width(value, size) + ceil(size * SPARE_WIDTH)
 
 
 def line_height(size: int) -> int:

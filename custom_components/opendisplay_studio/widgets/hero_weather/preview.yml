@@ -1,0 +1,21 @@
+# Sizes and palette the preview tool draws every state at.
+palette: bw
+sizes:
+  - {name: full, width: 800, height: 480}
+  - {name: quadrant, width: 400, height: 240}
+  - {name: default, width: 320, height: 200}
+  - {name: small, width: 296, height: 128}
+  - {name: strip, width: 400, height: 60}
+  - {name: tall, width: 160, height: 400}
+  - {name: minimum, width: 160, height: 80}
+docs:
+  - {title: "In the colors of a Spectra 6 display", state: partly-cloudy, size: quadrant, palette: spectra6}
+  - {title: "In black and white", state: partly-cloudy, size: default}
+  - {title: "White on black", state: cold-german, size: default, options: {color: white, background: black}}
+  - {title: "Without decimals, without frame and background", state: partly-cloudy, size: quadrant, palette: spectra6, options: {decimals: "0", showFrame: false, accentColor: blue}}
+  - {title: "Polish, in Barlow Condensed", state: longest-polish, size: small, palette: spectra6, options: {font: BarlowCondensed-Bold.ttf}}
+  - {title: "On a strip everything is in one row", state: partly-cloudy, size: strip}
+  - {title: "In a tall frame the icon is above the temperature", state: partly-cloudy, size: tall}
+  - {title: "Without a forecast for today", state: no-forecast, size: default}
+  - {title: "In the smallest size", state: partly-cloudy, size: minimum}
+  - {title: "Nothing chosen yet", state: missing-sources, size: small}

@@ -450,6 +450,63 @@ export const german: StringsOverride = {
     fit: "Einpassen",
   },
 
+  warnings: {
+    contentOverflow: {
+      width: (name: string, excess: number): string =>
+        `${name}: Der Inhalt braucht ${excess} px mehr Breite`,
+      height: (name: string, excess: number): string =>
+        `${name}: Der Inhalt braucht ${excess} px mehr Höhe`,
+    },
+    belowMinimumSize: {
+      width: (name: string, required: number, available: number): string =>
+        `${name}: Das Widget braucht ${required} px Breite und hat ${available} px`,
+      height: (name: string, required: number, available: number): string =>
+        `${name}: Das Widget braucht ${required} px Höhe und hat ${available} px`,
+    },
+    textOverflow: {
+      width: (name: string, excess: number): string =>
+        `${name}: Der Text braucht ${excess} px mehr Breite`,
+      height: (name: string, excess: number): string =>
+        `${name}: Der Text braucht ${excess} px mehr Höhe`,
+    },
+    withDroppedParts: (text: string): string =>
+      `${text}. Einige Teile werden nicht gezeichnet.`,
+    textAnchorUnsupported: (name: string, anchor: string): string =>
+      `${name}: Mehrzeiliger Text wird am Anker ${anchor} noch nicht gezeichnet. ` +
+      "Wähle einen mittleren Anker.",
+    elementsDropped: (name: string): string =>
+      `${name}: Teile außerhalb des Rahmens werden nicht gezeichnet`,
+    frameEmpty: {
+      width: (name: string): string =>
+        `${name}: Die Breite ist 0 px, deshalb wird nichts gezeichnet`,
+      height: (name: string): string =>
+        `${name}: Die Höhe ist 0 px, deshalb wird nichts gezeichnet`,
+    },
+    widgetNotInstalled: (name: string, widget: string): string =>
+      `${name}: Das Widget ${widget} ist nicht installiert`,
+    widgetSlow: (name: string, budget: number): string =>
+      `${name}: Das Zeichnen des Widgets hat länger als ${budget} ms gedauert`,
+    fontNotInstalled: (
+      name: string,
+      font: string,
+      replacement: string
+    ): string =>
+      `${name}: Die Schrift ${font} ist nicht installiert, daher wird ${replacement} verwendet`,
+    imageFailed: (url: string, message: string): string =>
+      `Bild ${url}: ${message}`,
+    recorderNotRunning: "Verlaufsdiagramm: Der Recorder läuft nicht",
+    historyEmpty: (entities: string): string =>
+      `Verlaufsdiagramm: Kein Verlauf mit Zahlen für ${entities}`,
+    unknown: (name: string | undefined, code: string): string =>
+      name
+        ? `${name}: Unbekannter Hinweis ${code}`
+        : `Unbekannter Hinweis ${code}`,
+    several: (count: number): string =>
+      `${count} Hinweise zu diesem Dashboard. Die Code-Ansicht listet sie auf.`,
+    count: (count: number): string =>
+      count === 1 ? "1 Hinweis" : `${count} Hinweise`,
+  },
+
   code: {
     eyebrow: "Erzeugte Ausgabe",
     title: "Erzeugtes ODL-YAML",

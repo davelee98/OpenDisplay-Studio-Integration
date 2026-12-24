@@ -127,6 +127,7 @@ include frame visibility, corner radius, foreground, background and font.
 | School timetable | Arrange one calendar by weekday and lesson slot, highlighting active lessons |
 | Waste collection | Highlight upcoming collections from up to four calendars |
 | Weather | Show current conditions and a daily or hourly forecast |
+| Hero weather | Show the temperature as one large number, with the condition and today's lowest and highest |
 | Sun and moon | Show sunrise, sunset, day length and the phase of the moon for the home |
 | Sensor card | Fit one entity reading to a tile |
 | Sensor list | Show several entity readings in rows |
@@ -140,9 +141,10 @@ include frame visibility, corner radius, foreground, background and font.
 The compiler resolves HA Jinja expressions, flattens the tree and requests data for visible
 widgets. Shared providers cover entity state, entity history, calendar events and weather
 forecasts. Equivalent requests are shared within a render. Python widget renderers receive
-data, time, language, display and frame information and return ODL. The compiler warns and
-drops elements whose integer anchor lies outside the widget frame. It does not check the
-entire drawing, so text or shapes can still extend beyond the edge.
+data, time, language, display and frame information and return ODL. The compiler warns when
+the content of a widget does not fit or the widget is below its minimum size. It drops
+elements whose integer anchor lies outside the widget frame. It does not check the entire
+drawing, so text or shapes can still extend beyond the edge.
 
 The `{}` control keeps a literal alongside a template. Primitive fields and item visibility
 can use expressions. Widget options and container geometry have no general template support.
