@@ -1,0 +1,397 @@
+format: opendisplay-studio-dashboard
+version: 2
+exportedAt: "2026-12-01T08:00:00+00:00"
+dashboard:
+  name: "no"
+  mode: advanced
+  language: en
+  display:
+    profileId: custom
+    width: 640
+    height: 384
+    palette: bwr
+    background: white
+    padding: 10
+    snapSize: 5
+    rotation: 0
+    mediaAsDesigned: false
+  items:
+    - id: t0
+      locked: false
+      hidden: false
+      name: switch
+      kind: primitive
+      primitive:
+        type: text
+        value: "on"
+        x: 10
+        y: 10
+        size: 16
+        color: black
+        anchor: null
+        max_width: null
+        truncate: false
+        font: ppb.ttf
+        align: left
+        spacing: 5
+        stroke_width: 0
+        stroke_fill: white
+        parse_colors: false
+        rotation: null
+    - id: t1
+      locked: false
+      hidden: false
+      name: answer
+      kind: primitive
+      primitive:
+        type: text
+        value: "no"
+        x: 165
+        y: 10
+        size: 16
+        color: black
+        anchor: null
+        max_width: null
+        truncate: false
+        font: ppb.ttf
+        align: left
+        spacing: 5
+        stroke_width: 0
+        stroke_fill: white
+        parse_colors: false
+        rotation: null
+    - id: t2
+      locked: false
+      hidden: false
+      name: date
+      kind: primitive
+      primitive:
+        type: text
+        value: "2026-12-24"
+        x: 320
+        y: 10
+        size: 16
+        color: black
+        anchor: null
+        max_width: null
+        truncate: false
+        font: ppb.ttf
+        align: left
+        spacing: 5
+        stroke_width: 0
+        stroke_fill: white
+        parse_colors: false
+        rotation: null
+    - id: t3
+      locked: false
+      hidden: false
+      name: house number
+      kind: primitive
+      primitive:
+        type: text
+        value: "010"
+        x: 475
+        y: 10
+        size: 16
+        color: black
+        anchor: null
+        max_width: null
+        truncate: false
+        font: ppb.ttf
+        align: left
+        spacing: 5
+        stroke_width: 0
+        stroke_fill: white
+        parse_colors: false
+        rotation: null
+    - id: t4
+      locked: false
+      hidden: false
+      name: long number
+      kind: primitive
+      primitive:
+        type: text
+        value: "123456789012345678901234567890"
+        x: 10
+        y: 46
+        size: 16
+        color: black
+        anchor: null
+        max_width: null
+        truncate: false
+        font: ppb.ttf
+        align: left
+        spacing: 5
+        stroke_width: 0
+        stroke_fill: white
+        parse_colors: false
+        rotation: null
+    - id: t5
+      locked: false
+      hidden: false
+      name: exponent
+      kind: primitive
+      primitive:
+        type: text
+        value: "1e5"
+        x: 165
+        y: 46
+        size: 16
+        color: black
+        anchor: null
+        max_width: null
+        truncate: false
+        font: ppb.ttf
+        align: left
+        spacing: 5
+        stroke_width: 0
+        stroke_fill: white
+        parse_colors: false
+        rotation: null
+    - id: t6
+      locked: false
+      hidden: false
+      name: tilde
+      kind: primitive
+      primitive:
+        type: text
+        value: "~"
+        x: 320
+        y: 46
+        size: 16
+        color: black
+        anchor: null
+        max_width: null
+        truncate: false
+        font: ppb.ttf
+        align: left
+        spacing: 5
+        stroke_width: 0
+        stroke_fill: white
+        parse_colors: false
+        rotation: null
+    - id: t7
+      locked: false
+      hidden: false
+      name: time
+      kind: primitive
+      primitive:
+        type: text
+        value: "12:30"
+        x: 475
+        y: 46
+        size: 16
+        color: black
+        anchor: null
+        max_width: null
+        truncate: false
+        font: ppb.ttf
+        align: left
+        spacing: 5
+        stroke_width: 0
+        stroke_fill: white
+        parse_colors: false
+        rotation: null
+    - id: t8
+      locked: false
+      hidden: false
+      name: comment
+      kind: primitive
+      primitive:
+        type: text
+        value: "# 5: a - b"
+        x: 10
+        y: 82
+        size: 16
+        color: black
+        anchor: null
+        max_width: null
+        truncate: false
+        font: ppb.ttf
+        align: left
+        spacing: 5
+        stroke_width: 0
+        stroke_fill: white
+        parse_colors: false
+        rotation: null
+    - id: t9
+      locked: false
+      hidden: false
+      name: lines
+      kind: primitive
+      primitive:
+        type: text
+        value: |-
+          First line
+          Second line
+
+            Fourth line
+        x: 165
+        y: 82
+        size: 16
+        color: black
+        anchor: null
+        max_width: null
+        truncate: false
+        font: ppb.ttf
+        align: left
+        spacing: 5
+        stroke_width: 0
+        stroke_fill: white
+        parse_colors: false
+        rotation: null
+    - id: t10
+      locked: false
+      hidden: false
+      name: windows lines
+      kind: primitive
+      primitive:
+        type: text
+        value: "One\r\nTwo"
+        x: 320
+        y: 82
+        size: 16
+        color: black
+        anchor: null
+        max_width: null
+        truncate: false
+        font: ppb.ttf
+        align: left
+        spacing: 5
+        stroke_width: 0
+        stroke_fill: white
+        parse_colors: false
+        rotation: null
+    - id: t11
+      locked: false
+      hidden: false
+      name: Polish
+      kind: primitive
+      primitive:
+        type: text
+        value: Zażółć gęślą jaźń 🏠
+        x: 475
+        y: 82
+        size: 16
+        color: black
+        anchor: null
+        max_width: null
+        truncate: false
+        font: ppb.ttf
+        align: left
+        spacing: 5
+        stroke_width: 0
+        stroke_fill: white
+        parse_colors: false
+        rotation: null
+    - id: t12
+      locked: false
+      hidden: false
+      name: separators
+      kind: primitive
+      primitive:
+        type: text
+        value: "a b\u2028c\x85d\ufeffe"
+        x: 10
+        y: 118
+        size: 16
+        color: black
+        anchor: null
+        max_width: null
+        truncate: false
+        font: ppb.ttf
+        align: left
+        spacing: 5
+        stroke_width: 0
+        stroke_fill: white
+        parse_colors: false
+        rotation: null
+    - id: t13
+      locked: false
+      hidden: false
+      name: escapes
+      kind: primitive
+      primitive:
+        type: text
+        value: C:\new "quoted" 'text'
+        x: 165
+        y: 118
+        size: 16
+        color: black
+        anchor: null
+        max_width: null
+        truncate: false
+        font: ppb.ttf
+        align: left
+        spacing: 5
+        stroke_width: 0
+        stroke_fill: white
+        parse_colors: false
+        rotation: null
+    - id: t20
+      locked: false
+      hidden: false
+      name: template
+      kind: primitive
+      primitive:
+        type: text
+        value: Garden
+        x: 10
+        y: 190
+        size: 16
+        color: red
+        anchor: null
+        max_width: null
+        truncate: false
+        font: ppb.ttf
+        align: left
+        spacing: 5
+        stroke_width: 0
+        stroke_fill: white
+        parse_colors: false
+        rotation: null
+      expressions:
+        value: |
+          {% set t = states('sensor.garden') | float(0) %}
+          {% if t > 25 %}
+            Warm: {{ '%.1f' | format(t) }} °C
+          {% else %}
+            {{ t }} # not a comment
+          {% endif %}
+        x: "{{ 10 + 5 }}"
+        color: "{{ 'red' if is_state('sun.sun', 'on') else \"black\" }}"
+    - id: gauge
+      locked: false
+      hidden: false
+      name: gauge
+      kind: widget
+      widget:
+        type: gauge
+        version: "1.0.0"
+        sources:
+          entities:
+            - id: sensor.garden
+              label: "off"
+        options:
+          showName: true
+          showValue: true
+          showUnit: true
+          decimals: "1"
+          style: needle
+          showTicks: true
+          showLimits: true
+          min: 0
+          max: 100
+          ranges: []
+          showFrame: true
+          cornerRadius: 6
+          color: black
+          background: white
+          font: ppb.ttf
+      frame:
+        x: 440
+        y: 200
+        width: 180
+        height: 170
+      layout:
+        padding: 0
