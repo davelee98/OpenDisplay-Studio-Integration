@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from dataclasses import dataclass
 from io import BytesIO
 from time import monotonic
-from typing import Any
+from typing import Any, Final
 
 from aiohttp import ClientSession
 from odl_renderer import generate_image  # type: ignore[import-untyped]
@@ -19,9 +20,35 @@ type InkBox = tuple[int, int, int, int]
 
 INK_BOX_CACHE_LIMIT = 256
 
+# How the renderer names the element it cannot draw, counted from 1.
+FAILED_ELEMENT: Final = re.compile(r"Element (\d+)(?=:| \(type )")
+
 
 class OdlRenderError(RuntimeError):
     """ODL could not be converted into an exact-size PNG."""
+
+
+class OdlElementError(OdlRenderError):
+    """The renderer cannot draw one of the elements."""
+
+    def __init__(self, index: int, error: Exception) -> None:
+        """Keep the position of the element, from 0, and what is wrong with it."""
+        super().__init__(str(error))
+        self.index = index
+        self.reason: BaseException = error.__cause__ or error
+
+
+def _render_error(error: Exception, elements: list[dict[str, Any]]) -> OdlRenderError:
+    """Say which element the renderer could not draw, if it tells."""
+    if match := FAILED_ELEMENT.match(str(error)):
+        return OdlElementError(int(match[1]) - 1, error)
+    # A font outside the font folders is refused by its name alone.
+    source = getattr(error, "source", None)
+    if source is not None:
+        for index, element in enumerate(elements):
+            if element.get("font") == source:
+                return OdlElementError(index, error)
+    return OdlRenderError(str(error))
 
 
 @dataclass(frozen=True, slots=True)
@@ -125,7 +152,7 @@ class OdlRenderService:
                     font_dirs=self._font_dirs,
                 )
             except (TypeError, ValueError, OSError) as err:
-                raise OdlRenderError(str(err)) from err
+                raise _render_error(err, elements) from err
             rendered_at = monotonic()
             if image.size != (width, height):
                 message = (

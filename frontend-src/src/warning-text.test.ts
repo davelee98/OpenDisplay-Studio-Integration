@@ -97,6 +97,14 @@ describe("the text of a warning", () => {
     [{ ...item, code: "widget_not_installed", widget: "gone" }, ["gone"]],
     [{ ...item, code: "widget_slow", budget: 200 }, ["200 ms"]],
     [
+      { ...item, code: "widget_failed", message: "IndexError: list" },
+      ["Weather", "IndexError: list"],
+    ],
+    [
+      { ...item, code: "element_failed", message: "ValueError: icon" },
+      ["Weather", "ValueError: icon"],
+    ],
+    [
       {
         ...item,
         code: "font_not_installed",

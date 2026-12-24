@@ -14,6 +14,9 @@
   the lowest first, and a warning for those that are low.
 - Add Hero weather: the temperature as one large number with the icon and name of the condition,
   and today's lowest and highest, to read from across the room.
+- Keep the rest of a dashboard when a widget fails: a frame with its name takes its place on the
+  display, and the editor and the log say what went wrong. An element that cannot be drawn is
+  left out with a warning.
 
 ## 0.3.0
 

@@ -418,6 +418,8 @@ var e = "partial-panel-resolver", t = "lovelace", n = async (n, r) => {
 		},
 		widgetNotInstalled: (e, t) => `${e}: the widget ${t} is not installed`,
 		widgetSlow: (e, t) => `${e}: drawing the widget took longer than ${t} ms`,
+		widgetFailed: (e, t) => `${e}: the widget could not be drawn. ${t}`,
+		elementFailed: (e, t) => `${e}: left out, because it cannot be drawn. ${t}`,
 		fontNotInstalled: (e, t, n) => `${e}: the font ${t} is not installed, so ${n} is used`,
 		imageFailed: (e, t) => `Image ${e}: ${t}`,
 		recorderNotRunning: "History plot: the recorder is not running",
@@ -1135,6 +1137,8 @@ var e = "partial-panel-resolver", t = "lovelace", n = async (n, r) => {
 		},
 		widgetNotInstalled: (e, t) => `${e}: Das Widget ${t} ist nicht installiert`,
 		widgetSlow: (e, t) => `${e}: Das Zeichnen des Widgets hat länger als ${t} ms gedauert`,
+		widgetFailed: (e, t) => `${e}: Das Widget konnte nicht gezeichnet werden. ${t}`,
+		elementFailed: (e, t) => `${e}: weggelassen, weil es nicht gezeichnet werden kann. ${t}`,
 		fontNotInstalled: (e, t, n) => `${e}: Die Schrift ${t} ist nicht installiert, daher wird ${n} verwendet`,
 		imageFailed: (e, t) => `Bild ${e}: ${t}`,
 		recorderNotRunning: "Verlaufsdiagramm: Der Recorder läuft nicht",
@@ -1864,6 +1868,8 @@ var e = "partial-panel-resolver", t = "lovelace", n = async (n, r) => {
 		},
 		widgetNotInstalled: (e, t) => `${e}: widżet ${t} nie jest zainstalowany`,
 		widgetSlow: (e, t) => `${e}: rysowanie widżetu trwało dłużej niż ${t} ms`,
+		widgetFailed: (e, t) => `${e}: nie udało się narysować widżetu. ${t}`,
+		elementFailed: (e, t) => `${e}: pominięto, bo nie można tego narysować. ${t}`,
 		fontNotInstalled: (e, t, n) => `${e}: czcionka ${t} nie jest zainstalowana, więc użyto ${n}`,
 		imageFailed: (e, t) => `Obraz ${e}: ${t}`,
 		recorderNotRunning: "Wykres historii: rejestrator nie działa",
@@ -9675,6 +9681,8 @@ var Dl = {
 		case "frame_empty": return t.frameEmpty[e.axis]?.(e.itemName) ?? Qp(e);
 		case "widget_not_installed": return t.widgetNotInstalled(e.itemName, e.widget);
 		case "widget_slow": return t.widgetSlow(e.itemName, e.budget);
+		case "widget_failed": return t.widgetFailed(e.itemName, e.message);
+		case "element_failed": return t.elementFailed(e.itemName, e.message);
 		case "font_not_installed": return t.fontNotInstalled(e.itemName, e.font, e.replacement);
 		case "expression_failed": return `${e.itemName}.${e.field}: ${e.message}`;
 		case "source_failed": return `${e.source}: ${e.message}`;

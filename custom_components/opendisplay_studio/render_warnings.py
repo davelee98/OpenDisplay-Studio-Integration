@@ -29,6 +29,8 @@ class WarningCode(StrEnum):
     FRAME_EMPTY = "frame_empty"
     WIDGET_NOT_INSTALLED = "widget_not_installed"
     WIDGET_SLOW = "widget_slow"
+    WIDGET_FAILED = "widget_failed"
+    ELEMENT_FAILED = "element_failed"
     FONT_NOT_INSTALLED = "font_not_installed"
     EXPRESSION_FAILED = "expression_failed"
     SOURCE_FAILED = "source_failed"

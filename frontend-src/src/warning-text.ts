@@ -42,6 +42,10 @@ export const warningText = (warning: RenderWarning): string => {
       return texts.widgetNotInstalled(warning.itemName, warning.widget);
     case "widget_slow":
       return texts.widgetSlow(warning.itemName, warning.budget);
+    case "widget_failed":
+      return texts.widgetFailed(warning.itemName, warning.message);
+    case "element_failed":
+      return texts.elementFailed(warning.itemName, warning.message);
     case "font_not_installed":
       return texts.fontNotInstalled(
         warning.itemName,

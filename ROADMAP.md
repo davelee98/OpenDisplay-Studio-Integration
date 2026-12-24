@@ -1701,12 +1701,13 @@ and keep a useful picture on the display when a source or an Inklet fails.
 A display is often far from anyone who could fix it, so one faulty part must not leave it
 without a picture. A failure stays in the Inklet it happens in, and the rest is drawn.
 
-- [ ] **13.2 A failing Inklet is contained.** When a renderer raises any exception or returns
+- [x] **13.2 A failing Inklet is contained.** When a renderer raises any exception or returns
   something that is not a list of ODL elements, its frame shows a readable placeholder and
-  the render returns a warning `<name>: <message>`. The full error goes to the log. Today a
-  `ValueError` stops the whole dashboard, and an `IndexError` is not caught at all. Contain an
-  element that the ODL renderer cannot draw too: an Inklet that emits text with several lines
-  and a top or bottom anchor makes the whole picture fail today.
+  the render returns a warning `<name>: <message>`. The full error goes to the log. An
+  element that the ODL renderer cannot draw is contained too: the placeholder replaces the
+  whole Inklet, because a part that is silently missing on the wall can mislead. A primitive
+  is left out with a warning. The placeholder says "Weather could not be drawn" in the
+  language of the dashboard; the error is only in the editor and the log.
 - [ ] **13.3 A failing data source is contained.** Any exception of a provider is caught, not
   only the expected ones. The Inklet gets the last data that source returned for the same
   request, marked as old, and the warning says how old it is. With no earlier data it gets
@@ -1720,8 +1721,8 @@ without a picture. A failure stays in the Inklet it happens in, and the rest is 
   is drawn pixel for pixel as it is alone, for `ValueError`, `IndexError` and a wrong
   return value. Test a provider that raises, one that hangs and one that works then fails.
 - [ ] **13.6 A failing picture is contained.** A picture that cannot be loaded is left out with a
-  warning, wherever it comes from. Today that works for files and entities, but a web address that
-  fails stops the whole dashboard.
+  warning, wherever it comes from. Today a web address that fails in
+  an Inklet replaces the whole Inklet (13.2).
 - [x] **13.7 Two people, one dashboard.** Saving sends the `updatedAt` the editor opened. If the
   stored dashboard is newer, nothing is saved, and the editor offers to open the newer one, to save
   this one as a copy, or to overwrite.

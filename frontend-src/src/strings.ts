@@ -492,6 +492,10 @@ export const strings = {
       `${name}: the widget ${widget} is not installed`,
     widgetSlow: (name: string, budget: number): string =>
       `${name}: drawing the widget took longer than ${budget} ms`,
+    widgetFailed: (name: string, message: string): string =>
+      `${name}: the widget could not be drawn. ${message}`,
+    elementFailed: (name: string, message: string): string =>
+      `${name}: left out, because it cannot be drawn. ${message}`,
     fontNotInstalled: (
       name: string,
       font: string,

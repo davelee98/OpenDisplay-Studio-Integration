@@ -490,6 +490,10 @@ export const polish: StringsOverride = {
       `${name}: widżet ${widget} nie jest zainstalowany`,
     widgetSlow: (name: string, budget: number): string =>
       `${name}: rysowanie widżetu trwało dłużej niż ${budget} ms`,
+    widgetFailed: (name: string, message: string): string =>
+      `${name}: nie udało się narysować widżetu. ${message}`,
+    elementFailed: (name: string, message: string): string =>
+      `${name}: pominięto, bo nie można tego narysować. ${message}`,
     fontNotInstalled: (
       name: string,
       font: string,

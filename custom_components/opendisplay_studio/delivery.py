@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from functools import partial
 from time import monotonic
 from typing import TYPE_CHECKING, Any, Final
 
 from .compiler import CompiledDashboard, async_compile_dashboard
 from .const import DOMAIN, LOGGER
-from .debug_grid import expand_debug_grids
-from .flatten import translate_elements
+from .contained_drawing import ContainedDrawing
 from .palette import accent_color_for_palette
 from .pivots import async_find_pivots
 from .rendering import OdlRenderResult
@@ -69,13 +69,11 @@ async def async_render_dashboard(
     """
     started = monotonic()
     data = hass.data[DOMAIN]
-    compiled = await async_compile_dashboard(hass, dashboard, data.widgets)
+    registry = data.widgets
+    compiled = await async_compile_dashboard(hass, dashboard, registry)
     display = dashboard["display"]
     margin = preview_margin(display)
-    explicit = expand_debug_grids(
-        compiled.elements, display["width"], display["height"]
-    )
-    elements = translate_elements(explicit, margin, margin)
+    drawing = ContainedDrawing(dashboard, compiled, registry, margin)
     accent_color = accent_color_for_palette(display["palette"])
     pivots = (
         await async_find_pivots(
@@ -89,17 +87,20 @@ async def async_render_dashboard(
         if with_margin
         else {}
     )
-    picture = await data.renderer.async_render(
-        width=display["width"] + 2 * margin,
-        height=display["height"] + 2 * margin,
-        elements=elements,
-        history=compiled.history,
-        background=display["background"],
-        accent_color=accent_color,
-        rotation=display["rotation"] if for_device else 0,
-        margin=margin,
-        show_margin=with_margin,
+    picture = await drawing.async_draw(
+        partial(
+            data.renderer.async_render,
+            width=display["width"] + 2 * margin,
+            height=display["height"] + 2 * margin,
+            history=compiled.history,
+            background=display["background"],
+            accent_color=accent_color,
+            rotation=display["rotation"] if for_device else 0,
+            margin=margin,
+            show_margin=with_margin,
+        )
     )
+    compiled = replace(compiled, warnings=drawing.warnings)
     pipeline_ms = round((monotonic() - started) * 1000, 2)
     LOGGER.info(
         "Rendered dashboard=%s canvas=%dx%d rotation=%d queue=%.2f ms data=%.2f ms "
