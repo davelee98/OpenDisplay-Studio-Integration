@@ -133,6 +133,7 @@ class TestBuiltInCatalog:
             "thermometer",
             "countdown",
             "status-list",
+            "battery-overview",
             "sun-and-moon",
         }
 
@@ -171,6 +172,7 @@ class TestBuiltInCatalog:
             "status-list",
             "sun-and-moon",
             "clock",
+            "battery-overview",
         ],
     )
     def test_every_language_translates_everything_english_does(
@@ -195,6 +197,7 @@ class TestBuiltInCatalog:
             "status-list",
             "sun-and-moon",
             "clock",
+            "battery-overview",
         ],
     )
     def test_every_label_the_panel_shows_is_translated(self, widget_id: str) -> None:

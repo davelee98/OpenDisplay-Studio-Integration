@@ -27,7 +27,7 @@ display can fetch.
   and pick it for any text or widget, previewed in its own letters. Removing a font that
   dashboards use asks first, and nothing breaks if it is gone.
 - **Live widgets**: Sensor card, Sensor list, Status list, Sensor chart, Gauge, Thermometer,
-  Calendar, Agenda, Countdown, School timetable, Waste collection, Battery and Weather read your entities, calendars and forecasts.
+  Calendar, Agenda, Countdown, School timetable, Waste collection, Battery, Battery overview and Weather read your entities, calendars and forecasts.
   Clock and date shows when the display was last refreshed, and Sun and moon shows sunrise, sunset, day
   length and the moon without a web service. Write
   your own widget as a small Python package (see
@@ -274,6 +274,11 @@ The widgets that come with Studio:
     </td>
   </tr>
   <tr>
+    <td width="50%" valign="top" align="center">
+      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/battery-overview-1.png" alt="Battery overview" width="360"><br>
+      <b>Battery overview</b><br>
+      All your batteries in one list, the ones to charge or replace first, with a warning for those that are low.
+    </td>
     <td width="50%" valign="top" align="center">
       <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/sun-and-moon-1.png" alt="Sun and moon" width="360"><br>
       <b>Sun and moon</b><br>
