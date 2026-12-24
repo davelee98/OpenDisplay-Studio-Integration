@@ -390,15 +390,19 @@ the supported visual controls through the same checks.
 
 Open YAML from the current dashboard, including unsaved Design changes. Typing changes
 only a temporary draft. If a user tries to leave with pending changes, let them apply,
-discard or keep editing. Never silently discard the draft.
+discard or keep editing. Never silently discard the draft. Reloading or closing the page
+shows the leave warning of the browser. The one exception is leaving through the Home
+Assistant sidebar, which does not ask yet. A follow-up will cover it together with unsaved
+Design changes.
 
 - **Apply** uses the same backend validation and source checks as R 19.10. Review web
-  addresses that the dashboard does not have yet, including templates, before loading
-  anything from them (R 16.3). Preserve dashboard identity, status and mode, and the
-  device unless the display gets another size. On success, update Design, refresh the
+  addresses that the dashboard does not have yet or that it uses in a new way, including
+  templates, before loading anything from them (R 16.3). Refuse a setting that Studio does
+  not know, which a file import ignores. Preserve dashboard identity, status and mode, and the
+  device unless the display gets another size, and say so when the device goes. On success, update Design, refresh the
   preview as one undoable change and return to Design.
   Save remains a separate action. On failure, keep the draft and identify the location
-  or field and the problem. Leave the dashboard, preview and undo history unchanged.
+  or the element and field, and the problem. Leave the dashboard, preview and undo history unchanged.
 - **Cancel** discards only the YAML draft and returns to Design. Earlier unsaved changes
   remain intact.
 

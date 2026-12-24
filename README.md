@@ -388,13 +388,17 @@ changes.
   Nothing is saved until you save.
 - **Cancel** discards the text and goes back to **Design**. If you go anywhere else
   with changes in the text, Studio asks whether to apply or discard them.
-- If something is wrong, Studio names the line or the field and keeps your text, so
-  you can correct it and apply again. The dashboard stays as it was.
-- If the text adds web addresses, Studio lists them first and you can leave out each
-  one.
+- If something is wrong, Studio names the line, or the element and the field, and keeps
+  your text, so you can correct it and apply again. The dashboard stays as it was. A
+  setting that Studio does not know is refused too, so a typing mistake is not lost.
+- If the text adds web addresses or uses one in a new way, Studio lists them first and
+  you can leave out each one.
+- If you reload or close the page with changes in the text, the browser asks first.
+  Another page of Home Assistant opens without a question.
 
 A dashboard stays Basic or Advanced. Its status and device are not in the text. If you
-change the size of the display, choose the device again. Comments are not kept.
+change the size of the display, Studio says that the dashboard is no longer linked to its
+device. Comments are not kept.
 
 ## Move a design between dashboards
 

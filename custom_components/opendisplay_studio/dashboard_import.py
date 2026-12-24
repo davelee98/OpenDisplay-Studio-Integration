@@ -28,9 +28,13 @@ from custom_components.opendisplay_studio.entity_places import EntityPlaces
 from custom_components.opendisplay_studio.home_entities import HomeEntities
 from custom_components.opendisplay_studio.import_report import import_report
 from custom_components.opendisplay_studio.item_fit import fit_items
+from custom_components.opendisplay_studio.items import element_label
 from custom_components.opendisplay_studio.palette import PALETTE_COLORS
 from custom_components.opendisplay_studio.primitives import PrimitiveRegistry
 from custom_components.opendisplay_studio.source_slots import read_slots
+from custom_components.opendisplay_studio.unknown_settings import (
+    refuse_unknown_settings,
+)
 from custom_components.opendisplay_studio.validation import fail, string
 from custom_components.opendisplay_studio.web_addresses import (
     addresses_by_id,
@@ -81,13 +85,20 @@ def _validated(design: dict[str, Any], installation: Installation) -> dict[str, 
     return {key: dashboard[key] for key in design if key in dashboard}
 
 
-def _has_region(items: object) -> bool:
-    """Return whether an element, at any depth, refers to a region of a layout."""
-    return isinstance(items, list) and any(
-        isinstance(item, dict)
-        and ("region" in item or _has_region(item.get("children")))
-        for item in items
-    )
+def _in_region(items: object, place: str = "items") -> str | None:
+    """Return what to call the first element, at any depth, that is in a region."""
+    if not isinstance(items, list):
+        return None
+    for index, item in enumerate(items):
+        if not isinstance(item, dict):
+            continue
+        label = element_label(item, f"{place}[{index}]")
+        if "region" in item:
+            return label
+        found = _in_region(item.get("children"), f"{label}.children")
+        if found is not None:
+            return found
+    return None
 
 
 def _without_regions(items: list[Any]) -> list[dict[str, Any]]:
@@ -114,10 +125,11 @@ def _read(raw_file: object) -> tuple[DashboardFile, bool]:
     """Return what a file holds, and whether it lost the grid its widgets were in."""
     file = read_file(raw_file)
     design = file.design
-    if design["mode"] != "advanced" or not _has_region(design["items"]):
+    in_region = _in_region(design["items"]) if design["mode"] == "advanced" else None
+    if in_region is None:
         return file, False
     if file.version > 1:
-        fail("region belongs to a basic dashboard")
+        fail(f"{in_region}.region belongs to a basic dashboard")
     return file, True
 
 
@@ -197,7 +209,8 @@ def prepare_new(
 
     Returns its design, what the user has to know first and the entities to ask for. The
     elements stay on the display they were made for, so nothing is fitted or recolored.
-    The widgets of a grid that is lost keep the frames they were saved with.
+    The widgets of a grid that is lost keep the frames they were saved with. A setting
+    that Studio does not know is refused in the edited YAML and ignored in a file.
     """
     if open_mode is None:
         file, grid_lost = _read(raw_file)
@@ -207,6 +220,8 @@ def prepare_new(
     if grid_lost:
         design["items"] = _without_regions(design["items"])
     design = _validated(design, installation)
+    if open_mode is not None:
+        refuse_unknown_settings(raw_file, design)
     questions = _questions(file, design["items"], installation)
     design = _with_choices(design, questions, choices, installation)
     return {

@@ -198,6 +198,28 @@ describe("withSettingsSaved", () => {
       updatedAt: "friday",
     });
   });
+
+  it("never mixes the shapes of two displays", () => {
+    const wide = { ...display, width: 800, height: 480, deviceId: "hallway" };
+    const stored = named("hall", { display: { ...wide, rotation: 0 } });
+    const open = named("hall", {
+      display: { ...wide, width: 480, height: 800, rotation: 90, padding: 12 },
+    });
+    const turned = named("hall", { display: { ...wide, rotation: 180 } });
+
+    expect(withSettingsSaved(open, stored, turned).display).toEqual({
+      ...wide,
+      rotation: 180,
+      padding: 12,
+    });
+
+    const square = { width: 480, deviceId: null, profileId: "custom" };
+    const resized = named("hall", { display: { ...wide, ...square } });
+    expect(withSettingsSaved(open, stored, resized).display).toEqual({
+      ...resized.display,
+      padding: 12,
+    });
+  });
 });
 
 describe("saveFailure", () => {

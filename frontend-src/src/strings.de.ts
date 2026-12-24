@@ -614,6 +614,8 @@ export const german: StringsOverride = {
     leaveBody: "Deine Änderungen am YAML sind noch nicht im Dashboard.",
     discard: "Änderungen verwerfen",
     reviewTitle: "Neue Webadressen prüfen",
+    displayUnlinked:
+      "Dieses Dashboard ist nicht mehr mit seinem Display verbunden, weil sich die Größe geändert hat.",
     addressStays:
       "Ein Widget verwendet von sich aus eine Webadresse, daher lässt sie sich nicht weglassen. Übernimm die Änderungen noch einmal und behalte die Adresse, oder ändere das Widget.",
   },

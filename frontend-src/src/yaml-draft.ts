@@ -2,8 +2,9 @@
 
 import { importFailure } from "./dashboard-file";
 import { writeYaml, YamlLineError } from "./dashboard-yaml";
-import { canvasSize } from "./dashboards";
+import { canvasSize, hasSameCanvas } from "./dashboards";
 import { codeFrom } from "./error-message";
+import { sortedJson } from "./sorted-json";
 import { strings } from "./strings";
 import type {
   Dashboard,
@@ -11,6 +12,7 @@ import type {
   ImportReport,
   WebAddress,
 } from "./types";
+import { isRecord } from "./widget-fields";
 
 const FILE_FORMAT = "opendisplay-studio-dashboard";
 const FILE_VERSION = 2;
@@ -50,14 +52,26 @@ export const dashboardYaml = (dashboard: Dashboard): string =>
 export const yamlFile = (text: string): File =>
   new File([text], "dashboard.yaml", { type: "application/yaml" });
 
+/**
+ * Whether a file says what the open dashboard has, so only comments or the order changed.
+ * A name the header changed since the edit began is no change of the text.
+ */
+export const changesNothing = (
+  file: unknown,
+  open: Dashboard,
+  draftedName: string
+): boolean => {
+  const { dashboard } = dashboardContent({ ...open, name: draftedName });
+  return isRecord(file) && sortedJson(file.dashboard) === sortedJson(dashboard);
+};
+
 /** The size of the display itself, whichever way the picture is turned on it. */
 const hasSameSize = (
   before: Dashboard["display"],
   after: Dashboard["display"]
 ): boolean => {
   const first = canvasSize(before, before.rotation);
-  const second = canvasSize(after, after.rotation);
-  return first.width === second.width && first.height === second.height;
+  return hasSameCanvas(first, canvasSize(after, after.rotation));
 };
 
 /**
@@ -90,13 +104,18 @@ export const applyDesign = (
   return dashboard;
 };
 
-/** The addresses of a text that the open dashboard does not have, so nobody saw them yet. */
+/**
+ * The addresses of a text that the open dashboard does not use in the same way, so nobody
+ * agreed to that yet.
+ */
 export const unknownAddresses = (
   addresses: WebAddress[],
   known: WebAddress[]
 ): WebAddress[] => {
-  const ids = new Set(known.map(({ id }) => id));
-  return addresses.filter(({ id }) => !ids.has(id));
+  const knownUses = new Map(known.map(({ id, uses }) => [id, uses]));
+  return addresses.filter(
+    ({ id, uses }) => !uses.every((use) => knownUses.get(id)?.includes(use))
+  );
 };
 
 /** What to ask before a text is applied; the preview tells what is not installed. */

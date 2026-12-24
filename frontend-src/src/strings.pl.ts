@@ -620,6 +620,8 @@ export const polish: StringsOverride = {
     leaveBody: "Dashboard nie zawiera jeszcze zmian wprowadzonych w jego YAML.",
     discard: "Odrzuć zmiany",
     reviewTitle: "Sprawdź nowe adresy internetowe",
+    displayUnlinked:
+      "Ten dashboard nie jest już połączony ze swoim wyświetlaczem, ponieważ zmienił się rozmiar.",
     addressStays:
       "Widżet sam z siebie używa adresu internetowego, więc nie można go pominąć. Zastosuj zmiany jeszcze raz i zostaw ten adres albo zmień widżet.",
   },

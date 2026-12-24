@@ -101,6 +101,7 @@ import {
   dashboardIsValid,
   freshDashboard,
   profileTimeFormat,
+  hasSameCanvas,
   hasSameContent,
   type DashboardSource,
   versionTime,
@@ -214,6 +215,7 @@ import type {
 } from "./types";
 import {
   applyDesign,
+  changesNothing,
   dashboardContent,
   dashboardYaml,
   onlyAddresses,
@@ -484,7 +486,7 @@ export class OdsApp extends LitElement {
   /** Counts the attempts to apply; the answer to one that was given up is void. */
   private yamlRound = 0;
   private yamlCache?: { dashboard: Dashboard; text: string };
-  /** Counts the files imported in the gallery; a file chooser opened before is void. */
+  /** Counts the files chosen in the gallery and the views; an import from before is void. */
   private importRound = 0;
   private noticeTimer?: number;
   @state() private primitives: PrimitiveDefinition[] = [];
@@ -574,6 +576,7 @@ export class OdsApp extends LitElement {
   connectedCallback(): void {
     super.connectedCallback();
     window.addEventListener("keydown", this.onKeyDown);
+    this.guardYamlDraft();
   }
   protected firstUpdated(): void {
     this.ensureBootstrap();
@@ -589,6 +592,7 @@ export class OdsApp extends LitElement {
       this.ensureBootstrap();
       this.refreshOnStateChange(changed.get("hass"));
     }
+    this.guardYamlDraft();
     void this.refreshLayoutFrames();
   }
   disconnectedCallback(): void {
@@ -598,6 +602,7 @@ export class OdsApp extends LitElement {
     if (this.clockTimer) window.clearTimeout(this.clockTimer);
     if (this.noticeTimer) window.clearTimeout(this.noticeTimer);
     window.removeEventListener("keydown", this.onKeyDown);
+    window.removeEventListener("beforeunload", this.onBeforeUnload);
   }
 
   // --- loading -------------------------------------------------------------------------------
@@ -995,18 +1000,21 @@ export class OdsApp extends LitElement {
   private async chooseImport(): Promise<void> {
     const open = this.current;
     if (!this.hass || !open) return;
+    const round = this.importRound;
+    // In another view the answer would come over what the user does there.
+    const isWanted = (): boolean =>
+      round === this.importRound && this.isBeingEdited(open.id);
     const chosen = await chooseFile(DASHBOARD_FILE_ACCEPT);
     // The user may have changed the display settings or left while the file was chosen.
     const { current } = this;
-    if (!chosen || !current || !this.isBeingEdited(open.id)) return;
+    if (!chosen || !current || !isWanted()) return;
     this.clearErrors();
     try {
       const file = await readDashboardFile(chosen);
       const plan = await api.prepareImport(this.hass, file, current);
-      if (!this.isBeingEdited(open.id)) return;
-      this.importing = { into: "open", file, plan };
+      if (isWanted()) this.importing = { into: "open", file, plan };
     } catch (error) {
-      this.error = importFailure(error);
+      if (isWanted()) this.error = importFailure(error);
     }
   }
 
@@ -1428,12 +1436,14 @@ export class OdsApp extends LitElement {
   }
   private restore(snapshot: Dashboard | undefined): void {
     if (!snapshot || !this.current) return;
+    const before = this.current.display;
     // Undo takes back what the user did, not that the dashboard was saved since then.
     this.current = asVersion(snapshot, this.current);
     this.dirty = true;
     this.keepExistingSelection(snapshot);
     this.syncHistory();
-    this.schedulePreview();
+    if (hasSameCanvas(before, snapshot.display)) this.schedulePreview();
+    else this.showNewCanvas();
   }
   private undo = (): void => {
     if (this.current) this.restore(this.history.undo(this.current));
@@ -1975,6 +1985,11 @@ export class OdsApp extends LitElement {
       chain.includes(entered) || ancestorIds(dashboard, entered).includes(id)
     );
   }
+  /** The old picture and view do not fit a display of another size. */
+  private showNewCanvas(): void {
+    this.preview = undefined;
+    void this.composePreview().then(() => this.showWholeCanvas());
+  }
   private showWholeCanvas(): void {
     this.canvas?.resetView();
     requestAnimationFrame(() => this.canvas?.fitView());
@@ -1997,8 +2012,22 @@ export class OdsApp extends LitElement {
     if (!this.current) return;
     const name = this.yamlDraft?.name ?? this.current.name;
     const isChanged = text !== this.appliedYaml;
+    this.yamlProblem = undefined;
     this.yamlDraft = isChanged ? { text, name } : undefined;
   }
+
+  /** Lets the browser ask before a reload loses the edited YAML, and only then. */
+  private guardYamlDraft(): void {
+    if (this.yamlDraft) {
+      window.addEventListener("beforeunload", this.onBeforeUnload);
+    } else {
+      window.removeEventListener("beforeunload", this.onBeforeUnload);
+    }
+  }
+
+  private onBeforeUnload = (event: BeforeUnloadEvent): void => {
+    event.preventDefault();
+  };
 
   /** Forgets the edited YAML, and an attempt to apply it that is on its way. */
   private closeYaml(): void {
@@ -2072,7 +2101,10 @@ export class OdsApp extends LitElement {
           next,
         };
       } else {
-        this.takeYaml(design, draft);
+        this.closeYaml();
+        if (!changesNothing(file, current, draft.name)) {
+          this.takeYaml(design, draft);
+        }
         next();
       }
     } catch (error) {
@@ -2101,18 +2133,15 @@ export class OdsApp extends LitElement {
   /** One undo step, like any other change; nothing is saved. */
   private takeYaml(design: DashboardDesign, draft: YamlDraft): void {
     const before = this.current?.display;
-    this.closeYaml();
     this.mutate((next) => applyDesign(next, design, draft.name), false);
     const { current } = this;
     if (!before || !current) return;
     this.keepExistingSelection(current);
-    const { width, height } = current.display;
-    const isResized = width !== before.width || height !== before.height;
-    // The old picture does not fit another display.
-    if (isResized) this.preview = undefined;
-    void this.composePreview().then(() => {
-      if (isResized) this.showWholeCanvas();
-    });
+    if (before.deviceId && !current.display.deviceId) {
+      this.showNotice(strings.yaml.displayUnlinked);
+    }
+    if (hasSameCanvas(before, current.display)) void this.composePreview();
+    else this.showNewCanvas();
   }
 
   private renderLeaveYamlDialog(): TemplateResult | typeof nothing {
@@ -2579,6 +2608,7 @@ export class OdsApp extends LitElement {
   /** Shows a view. An import that waits for an answer was meant for the one before it. */
   private show(view: EditorView): void {
     this.importing = undefined;
+    this.importRound += 1;
     this.closeYaml();
     this.view = view;
   }

@@ -5,12 +5,15 @@ import { dashboardWith, textItem } from "./test-support";
 import type { Dashboard, DashboardDesign, WebAddress } from "./types";
 import {
   applyDesign,
+  changesNothing,
+  dashboardContent,
   dashboardYaml,
   unknownAddresses,
   yamlFile,
   yamlProblem,
 } from "./yaml-draft";
 import { readDashboardFile } from "./dashboard-file";
+import shared from "../../tests/fixtures/applied_yaml.json";
 
 const FILES = import.meta.glob<string>(
   "../../tests/fixtures/dashboard_files/*.yaml",
@@ -64,6 +67,14 @@ describe("applying a design to the open dashboard", () => {
 
   it("keeps the identity, status and device", () => {
     expect(applied(open, design)).toEqual({ ...open, items: design.items });
+  });
+
+  it("makes the dashboard that the tests of the backend draw", () => {
+    const { open: before, design: read, applied: after } = shared;
+
+    expect(
+      applied(before as Dashboard, read as unknown as DashboardDesign)
+    ).toEqual(after);
   });
 
   it("changes the language and removes a time format that is gone", () => {
@@ -120,18 +131,64 @@ describe("applying a design to the open dashboard", () => {
   });
 });
 
-describe("web addresses", () => {
-  it("are asked about unless the open dashboard has them already", () => {
-    const address = (id: string): WebAddress => ({
-      id,
-      address: id,
-      servers: [],
-      serverUnknown: true,
-      template: false,
-      images: [],
-      widgets: [],
-    });
+describe("a text without changes", () => {
+  const open = { ...dashboardWith([textItem("a")]), timeFormat: undefined };
+  const file = () => structuredClone(dashboardContent(open));
 
+  it("is known whatever the order of its keys is", () => {
+    const { dashboard, ...rest } = file();
+    const items = dashboard.items.map((item) =>
+      Object.fromEntries(Object.entries(item).reverse())
+    );
+    const reordered = { dashboard: { items, ...dashboard }, ...rest };
+    reordered.dashboard.items = items as typeof dashboard.items;
+
+    expect(changesNothing(reordered, open, open.name)).toBe(true);
+  });
+
+  it("stays without changes when the header changes the name", () => {
+    const renamed = { ...open, name: "Hall" };
+
+    expect(changesNothing(file(), renamed, open.name)).toBe(true);
+    expect(changesNothing(file(), renamed, "Hall")).toBe(false);
+  });
+
+  it("has changes when an element has other values or another place", () => {
+    const changed = file();
+    changed.dashboard.items = [textItem("b")];
+
+    expect(changesNothing(changed, open, open.name)).toBe(false);
+    expect(changesNothing(undefined, open, open.name)).toBe(false);
+  });
+});
+
+describe("web addresses", () => {
+  const address = (id: string, uses = ["image"]): WebAddress => ({
+    id,
+    address: id,
+    servers: [],
+    serverUnknown: true,
+    template: false,
+    uses,
+    images: [],
+    widgets: [],
+  });
+
+  it("are asked about when they are used in a new way", () => {
+    const known = [address("a"), address("b", ["widget:a"]), address("c")];
+    const used = [
+      address("a", ["image", "imageTemplate"]),
+      address("b", ["widget:b"]),
+      address("c"),
+    ];
+
+    expect(unknownAddresses(used, known).map(({ id }) => id)).toEqual([
+      "a",
+      "b",
+    ]);
+  });
+
+  it("are asked about unless the open dashboard has them already", () => {
     expect(
       unknownAddresses([address("a"), address("b")], [address("a")])
     ).toEqual([address("b")]);

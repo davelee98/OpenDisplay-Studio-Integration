@@ -7,6 +7,7 @@ import {
   finishCommands,
   importFile,
   lastCall,
+  libraryItem,
   onCommand,
   openDashboard,
   openGallery,
@@ -23,6 +24,7 @@ import {
 
 const PREVIEW = "opendisplay_studio/compose_preview";
 const READ = "opendisplay_studio/read_dashboard_file";
+const PREPARE = "opendisplay_studio/prepare_import";
 const NOTICE =
   "Positions reflect the current layout. Use dashboard YAML or Media Source to retain automatic reflow.";
 
@@ -326,6 +328,240 @@ test.describe("in an Advanced dashboard", () => {
     await expect(button(page, "Undo")).toBeDisabled();
   });
 
+  for (const from of ["Design", "ODL"] as const) {
+    test(`an import begun in ${from} does not come over the YAML`, async ({
+      page,
+    }) => {
+      await tab(page, from).click();
+      await onCommand(page, PREPARE, "wait");
+      await importFile(page, storedDashboardFile("version-2-advanced"));
+      await page.waitForTimeout(50);
+      await openYaml(page);
+      await edit(page, "name: Kitchen display", "name: Hall");
+      const draft = await editor(page).inputValue();
+      await finishCommands(page);
+      await page.waitForTimeout(50);
+
+      await expect(review(page)).toHaveCount(0);
+      await expect(editor(page)).toHaveValue(draft);
+      await apply(page);
+      await expect(nameField(page)).toHaveValue("Hall");
+      await expect(layers(page)).toHaveCount(1);
+    });
+  }
+
+  test("only a comment is no undo step and keeps what can be redone", async ({
+    page,
+  }) => {
+    for (const name of ["Text", "Rectangle"]) {
+      await libraryItem(page, name).click();
+    }
+    await button(page, "Undo").click();
+    await expect(layers(page)).toHaveCount(2);
+
+    await openYaml(page);
+    await edit(page, /^dashboard:$/m, "# My dashboard\ndashboard:");
+    await apply(page);
+
+    await button(page, "Redo").click();
+    await expect(layers(page)).toHaveCount(3);
+    await button(page, "Undo").click();
+    await button(page, "Undo").click();
+    await expect(layers(page)).toHaveCount(1);
+    await expect(button(page, "Undo")).toBeDisabled();
+  });
+
+  test("another size unlinks the display and says so", async ({ page }) => {
+    await expect(button(page, "Send to device")).toBeVisible();
+    await openYaml(page);
+    await edit(page, "width: 800", "width: 400");
+    await apply(page);
+
+    await expect(page.locator("ha-alert.notice")).toContainText(
+      "no longer linked to its display"
+    );
+    await expect(button(page, "Send to device")).toHaveCount(0);
+    expect((await lastCall(page, PREVIEW))?.dashboard).toMatchObject({
+      display: { width: 400, deviceId: null, profileId: "custom" },
+    });
+
+    await button(page, "Undo").click();
+    await expect(button(page, "Send to device")).toBeVisible();
+  });
+
+  test("the picture of another size goes, also after Undo and Redo", async ({
+    page,
+  }) => {
+    const image = page.getByAltText("Authoritative rendered display preview");
+    const width = async () => (await image.boundingBox())?.width ?? 0;
+    const before = await width();
+    await openYaml(page);
+    await edit(page, "width: 800", "width: 200");
+    await apply(page);
+    await expect(image).toBeVisible();
+    await expect.poll(width).not.toBe(before);
+    const narrow = await width();
+
+    for (const [action, expected] of [
+      ["Undo", before],
+      ["Redo", narrow],
+    ] as const) {
+      await onCommand(page, PREVIEW, "wait");
+      await button(page, action).click();
+      await expect(image).toHaveCount(0);
+      await page.waitForTimeout(200);
+      await finishCommands(page);
+      await expect(image).toBeVisible();
+      await expect.poll(width).toBeCloseTo(expected, 0);
+      await page.evaluate(() => window.__ODS_E2E__.replaceHass());
+    }
+  });
+
+  test("a name typed in the header while the text is applied stays", async ({
+    page,
+  }) => {
+    await openYaml(page);
+    await edit(page, "  language: en\n", "  language: de\n");
+    await onCommand(page, READ, "wait");
+    await button(page, "Apply").click();
+    await nameField(page).fill("Hall");
+    await nameField(page).blur();
+    await page.waitForTimeout(50);
+    await finishCommands(page);
+
+    await expect(page.locator("ods-yaml-view")).toHaveCount(0);
+    await expect(nameField(page)).toHaveValue("Hall");
+    expect((await lastCall(page, PREVIEW))?.dashboard).toMatchObject({
+      name: "Hall",
+      language: "de",
+    });
+  });
+
+  test("Save during an edit stores the dashboard and keeps the text", async ({
+    page,
+  }) => {
+    await nameField(page).fill("Hall");
+    await nameField(page).blur();
+    await openYaml(page);
+    await edit(page, "  language: en\n", "  language: de\n");
+    const draft = await editor(page).inputValue();
+    await button(page, "Save").click();
+    await expect(button(page, "Save")).toBeDisabled();
+
+    const [stored] = await storedDashboards(page);
+    expect(stored).toMatchObject({ name: "Hall", language: "en" });
+    await expect(editor(page)).toHaveValue(draft);
+    await apply(page);
+    await expect(button(page, "Save")).toBeEnabled();
+  });
+
+  test("the newer version of a conflict takes the place of the text", async ({
+    page,
+  }) => {
+    await nameField(page).fill("Mine");
+    await nameField(page).blur();
+    await openYaml(page);
+    await edit(page, "  language: en\n", "  language: de\n");
+    await page.evaluate(() =>
+      window.__ODS_E2E__.saveElsewhere("demo", { name: "Theirs" })
+    );
+    await button(page, "Save").click();
+    await page.getByRole("button", { name: /^Open the newer version/ }).click();
+
+    await expect(nameField(page)).toHaveValue("Theirs");
+    const text = await openYaml(page);
+    expect(text).toContain("name: Theirs\n");
+    expect(text).toContain("language: en\n");
+    await expect(button(page, "Apply")).toBeDisabled();
+    await expect(leaveDialog(page)).toHaveCount(0);
+  });
+
+  test("a message goes as soon as the text changes", async ({ page }) => {
+    await openYaml(page);
+    await edit(page, "name: Kitchen display", "name: [");
+    await button(page, "Apply").click();
+    await expect(problem(page)).toBeVisible();
+
+    await edit(page, "name: [", "name: Kitchen display");
+    await expect(problem(page)).toHaveCount(0);
+    await expect(button(page, "Apply")).toBeDisabled();
+  });
+
+  test("leaving the page asks only while the text has changes", async ({
+    page,
+  }) => {
+    const asks = () =>
+      page.evaluate(() => {
+        const leave = new Event("beforeunload", { cancelable: true });
+        return !window.dispatchEvent(leave);
+      });
+    await nameField(page).fill("Not saved");
+    await openYaml(page);
+    expect(await asks()).toBe(false);
+
+    const change = () => edit(page, "name: Not saved", "name: Hall");
+    await change();
+    await expect.poll(asks).toBe(true);
+    await button(page, "Cancel").click();
+    await expect.poll(asks).toBe(false);
+
+    await openYaml(page);
+    await change();
+    await apply(page);
+    await expect.poll(asks).toBe(false);
+
+    await openYaml(page);
+    await edit(page, "name: Hall", "name: Bath");
+    await expect.poll(asks).toBe(true);
+    await page.evaluate(() => {
+      const panel = document.querySelector("ods-app");
+      const parent = panel?.parentElement;
+      panel?.remove();
+      Object.assign(window, {
+        putBack: () => panel && parent?.append(panel),
+      });
+    });
+    expect(await asks()).toBe(false);
+    await page.evaluate(() =>
+      (window as unknown as { putBack: () => void }).putBack()
+    );
+    await expect.poll(asks).toBe(true);
+  });
+
+  test("the browser warns before a reload loses the text", async ({ page }) => {
+    await openYaml(page);
+    await editor(page).press("End");
+    await page.keyboard.type("# note");
+    const warnings: string[] = [];
+    page.on("dialog", (dialog) => {
+      warnings.push(dialog.type());
+      void dialog.accept();
+    });
+    await page.reload();
+
+    expect(warnings).toEqual(["beforeunload"]);
+  });
+
+  test("an address that becomes a template is reviewed", async ({ page }) => {
+    const file = parse(await openYaml(page));
+    const [, spy] = JSON.parse(fileWithAddresses()).dashboard.items;
+    const literal = { ...spy, expressions: undefined };
+    literal.primitive = { ...spy.primitive, url: TEMPLATE_ADDRESS };
+    file.dashboard.items.push(literal);
+    await editor(page).fill(JSON.stringify(file));
+    await button(page, "Apply").click();
+    await review(page)
+      .getByRole("button", { name: "Apply", exact: true })
+      .click();
+    await expect(layers(page)).toHaveCount(2);
+
+    await openYaml(page);
+    file.dashboard.items[1] = spy;
+    await editor(page).fill(JSON.stringify(file));
+    await button(page, "Apply").click();
+    await expect(review(page)).toContainText(TEMPLATE_ADDRESS);
+  });
+
   test("new web addresses are reviewed before anything loads them", async ({
     page,
   }) => {
@@ -386,6 +622,40 @@ test("a Basic dashboard keeps its mode and grid", async ({ page }) => {
     layout: { ...dashboard.layout, gap: gap + 4 },
   });
   await button(page, "Undo").click();
+  expect(await openYaml(page)).toBe(text);
+  await tab(page, "Design").click();
+  await button(page, "Redo").click();
+  const applied = await openYaml(page);
+  expect(parse(applied).dashboard.layout.gap).toBe(gap + 4);
+
+  await button(page, "Save").click();
+  await expect(button(page, "Save")).toBeDisabled();
+  await button(page, "Dashboards").click();
+  await button(page, "Open dashboard Hall").click();
+  expect(await openYaml(page)).toBe(applied);
+});
+
+test("a refused text and Cancel change nothing in a Basic dashboard", async ({
+  page,
+}) => {
+  await openWithWidgets(page, "AB");
+  // The picture of the last widget is composed a moment later.
+  await page.waitForTimeout(300);
+  const canUndo = await button(page, "Undo").isEnabled();
+  const text = await openYaml(page);
+  const previews = await callCount(page, PREVIEW);
+
+  await edit(page, "mode: basic", "mode: advanced");
+  await button(page, "Apply").click();
+  await expect(problem(page)).toContainText("stays Basic or Advanced");
+  await edit(page, "mode: advanced", "mode: [");
+  await button(page, "Apply").click();
+  await expect(problem(page)).toContainText("not valid YAML");
+  await button(page, "Cancel").click();
+
+  await expect(page.locator("ods-basic-steps")).toBeVisible();
+  expect(await callCount(page, PREVIEW)).toBe(previews);
+  expect(await button(page, "Undo").isEnabled()).toBe(canUndo);
   expect(await openYaml(page)).toBe(text);
 });
 

@@ -1739,11 +1739,16 @@ Legacy layout payloads still produce identical ODL.
   - Apply and Cancel both lead to Design. Leaving with changes asks to apply, discard or keep
     editing, also for the list of dashboards and Import. A YAML mistake selects its line.
   - Status, identity and device are not in the text and stay as they are. A display of another
-    size lets go of its device, as in Dashboard settings. A name changed in the header
+    size lets go of its device, as in Dashboard settings, and a notice says so. A name changed in the header
     meanwhile stays, unless the text changes the name too.
-  - Web addresses that the open dashboard does not have yet are reviewed before anything
-    loads them. Those it has are loaded by its picture already. Entities are not asked about,
-    because they are the user's own.
+  - A refusal names the element and the field. Apply also refuses a setting that Studio does
+    not know, `status` included. Importing a file still ignores those.
+  - Web addresses that the open dashboard does not have yet, or uses in another way or
+    setting, are reviewed before anything loads them. Entities are not asked about, because
+    they are the user's own.
+  - Reloading or closing the page with changes shows the warning of the browser.
+    *Still open:* leaving through the Home Assistant sidebar does not ask, neither here nor
+    for unsaved changes in Design.
   - *Checked:* `test_dashboard_yaml.py` and `dashboard-yaml.spec.ts` run Checkpoint 3 with the
     fixed pair `three-layouts`, whose frames are worked out by hand.
 

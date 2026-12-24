@@ -96,12 +96,17 @@ const widgetTypes = (items: StudioItem[]): string[] =>
     return item.kind === "widget" ? [item.widget.type] : [];
   });
 
-/** The elements with the default of every option an installed widget does not have set. */
+/**
+ * The elements with the default of every option an installed widget does not have set. Their
+ * keys come in the order of the backend, which is not that of a new element of the panel.
+ */
 const withDefaults = (
   items: StudioItem[],
   installed: MockInstallation
 ): StudioItem[] =>
-  items.map((item) => {
+  items.map((entry) => {
+    const { id, locked, hidden, name, ...body } = entry;
+    const item = { id, locked, hidden, name, ...body } as StudioItem;
     if (item.kind === "container") {
       return { ...item, children: withDefaults(item.children, installed) };
     }

@@ -18,9 +18,17 @@ const MAX_SERVERS = 10;
 /** One address of an element, as the element uses it. */
 interface Use {
   address: string;
+  /** What it is used for. */
+  use: string;
   template: boolean;
   servers: string[];
   serverUnknown: boolean;
+}
+
+/** A text of a widget and where it is in the settings. */
+interface PlacedText {
+  text: string;
+  place: string;
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -34,6 +42,7 @@ const useOfImage = (address: string, template: boolean): Use => {
     : URL.parse(address)?.host;
   return {
     address,
+    use: template ? "imageTemplate" : "image",
     template,
     servers: server ? [server] : [],
     serverUnknown: !server,
@@ -48,11 +57,12 @@ const serversIn = (text: string): string[] => [
 export const addressCount = (text: string): number =>
   Math.max(1, serversIn(text).length);
 
-const useOfText = (address: string): Use => {
+const useOfText = ({ text: address, place }: PlacedText): Use => {
   const template = hasTemplate(address);
   const servers = serversIn(address);
   return {
     address,
+    use: `widget:${place}`,
     template,
     servers: servers.slice(0, MAX_SERVERS),
     serverUnknown:
@@ -60,21 +70,27 @@ const useOfText = (address: string): Use => {
   };
 };
 
-/** Every text in the settings of a widget, the names of the settings too. */
-const textsOf = (value: unknown): string[] => {
-  if (typeof value === "string") return [value];
-  if (Array.isArray(value)) return value.flatMap(textsOf);
+/**
+ * Every text in the settings of a widget, the names of the settings too. The entries of a list
+ * have the same place.
+ */
+const textsOf = (value: unknown, place: string): PlacedText[] => {
+  if (typeof value === "string") return [{ text: value, place }];
+  if (Array.isArray(value)) {
+    return value.flatMap((entry) => textsOf(entry, place));
+  }
   if (!isObject(value)) return [];
-  return Object.entries(value).flatMap(([key, entry]) => [
-    key,
-    ...textsOf(entry),
-  ]);
+  return Object.entries(value).flatMap(([key, entry]) => {
+    const inner = `${place}.${key}`;
+    return [{ text: key, place: inner }, ...textsOf(entry, inner)];
+  });
 };
 
 const usesOf = (item: StudioItem): Use[] => {
   if (item.kind === "widget") {
-    return textsOf([item.widget.options, item.widget.sources])
-      .filter((text) => ADDRESS_IN_TEXT.test(text))
+    const { type, options, sources } = item.widget;
+    return textsOf({ options, sources }, type)
+      .filter(({ text }) => ADDRESS_IN_TEXT.test(text))
       .map(useOfText);
   }
   if (item.kind !== "primitive" || item.primitive.type !== "dlimg") return [];
@@ -98,16 +114,18 @@ export const leavingOut = (item: StudioItem): string[] =>
 export const webAddresses = (items: StudioItem[]): WebAddress[] => {
   const found = new Map<string, WebAddress>();
   for (const item of allItems(items)) {
-    for (const use of usesOf(item)) {
-      const { address } = use;
+    for (const { use, ...described } of usesOf(item)) {
+      const { address } = described;
       const entry = found.get(address) ?? {
-        ...use,
+        ...described,
+        uses: [],
         id: addressId(address),
         images: [],
         widgets: [],
       };
       const users = item.kind === "widget" ? entry.widgets : entry.images;
       if (!users.includes(item.name)) users.push(item.name);
+      if (!entry.uses.includes(use)) entry.uses.push(use);
       found.set(address, entry);
     }
   }

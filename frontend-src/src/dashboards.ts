@@ -48,6 +48,11 @@ export const canvasSize = (
     ? { width: size.height, height: size.width }
     : { width: size.width, height: size.height };
 
+export const hasSameCanvas = (
+  first: { width: number; height: number },
+  second: { width: number; height: number }
+): boolean => first.width === second.width && first.height === second.height;
+
 /** The canvas after the picture is turned from one rotation to another. */
 export const turnedCanvas = (
   size: { width: number; height: number },

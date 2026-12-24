@@ -617,6 +617,8 @@ export const strings = {
       "The dashboard does not have the changes you made to its YAML yet.",
     discard: "Discard changes",
     reviewTitle: "Check the new web addresses",
+    displayUnlinked:
+      "This dashboard is no longer linked to its display because the size changed.",
     addressStays:
       "A widget uses a web address by default, so the address cannot be left out. Apply again and keep it, or change the widget.",
   },
