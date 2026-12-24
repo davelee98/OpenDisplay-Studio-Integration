@@ -345,7 +345,8 @@ test("the old cells take no clicks until the backend has placed the new ones", a
   await expect(page.locator("ods-region-layer .cell")).toHaveCount(2);
   await cell(page, 1, 1).click();
 
-  await expect(page.getByRole("status")).toContainText("Click a second cell");
+  // This is the first corner of a region, not the second.
+  await expect(page.locator("ods-region-layer .cell.corner")).toHaveCount(1);
   await expect(page.locator("ods-region-layer .outline")).toHaveCount(2);
   await expect(layout(page, "Two columns")).toBeChecked();
 });
