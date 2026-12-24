@@ -1,0 +1,17 @@
+# Sizes and palette the preview tool draws every state at.
+palette: bw
+sizes:
+  - {name: full, width: 800, height: 480}
+  - {name: half horizontal, width: 800, height: 240}
+  - {name: half vertical, width: 400, height: 480}
+  - {name: quadrant, width: 400, height: 240}
+  - {name: small, width: 296, height: 128}
+docs:
+  - {title: "Lowest first on a Spectra 6 display", state: mixed, size: quadrant, palette: spectra6}
+  - {title: "The same in black and white", state: mixed, size: quadrant}
+  - {title: "More batteries than fit, in German", state: many-german, size: small, palette: spectra6}
+  - {title: "At most four rows, in Polish", state: polish, size: quadrant}
+  - {title: "In the order you picked, some cannot be read", state: unreadable, size: quadrant, palette: spectra6}
+  - {title: "White on black without dividers", state: mixed, size: quadrant, options: {color: white, background: black, alertColor: white, showDividers: false}}
+  - {title: "Without a frame", state: mixed, size: small, options: {showFrame: false}}
+  - {title: "Nothing chosen yet", state: missing-sources, size: small}

@@ -28,6 +28,7 @@ describe("the built-in widget definitions", () => {
     expect(english).toEqual([
       "Agenda",
       "Battery",
+      "Battery overview",
       "Calendar",
       "Clock and date",
       "Countdown",
@@ -37,6 +38,7 @@ describe("the built-in widget definitions", () => {
       "Sensor chart",
       "Sensor list",
       "Status list",
+      "Sun and moon",
       "Thermometer",
       "Waste collection",
       "Weather",
@@ -44,6 +46,7 @@ describe("the built-in widget definitions", () => {
     expect(polish).toEqual([
       "Agenda",
       "Bateria",
+      "Przegląd baterii",
       "Kalendarz",
       "Zegar i data",
       "Odliczanie",
@@ -53,6 +56,7 @@ describe("the built-in widget definitions", () => {
       "Wykres czujnika",
       "Lista czujników",
       "Lista stanów",
+      "Słońce i Księżyc",
       "Termometr",
       "Wywóz śmieci",
       "Pogoda",

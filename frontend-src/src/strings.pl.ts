@@ -96,6 +96,9 @@ export const polish: StringsOverride = {
       `Plik zawiera za dużo danych. Dashboard w pliku może mieć najwyżej ${size}.`,
     fileTooDeep: "Plik jest zbyt głęboko zagnieżdżony, aby był dashboardem",
     notAJsonFile: "To nie jest plik JSON",
+    notAYamlFile: "To nie jest plik YAML",
+    numberNotFinite:
+      "Plik zawiera liczbę, która jest za duża lub nie jest liczbą",
     fileIsBasic:
       "Plik zawiera dashboard podstawowy, a ten jest zaawansowany. Użyj przycisku Importuj na liście dashboardów, aby utworzyć z niego nowy dashboard.",
     fileIsAdvanced:
@@ -123,6 +126,10 @@ export const polish: StringsOverride = {
     saveFailed: "Nie udało się zapisać dashboardu",
     dashboardChanged:
       "Ten dashboard został zmieniony lub usunięty w innym miejscu. Odśwież stronę, aby zobaczyć aktualny stan.",
+    newerLoaded:
+      "Ten dashboard zapisano w międzyczasie w innym miejscu, więc Twojej zmiany nie zapisano. Widzisz teraz najnowszą wersję. Sprawdź ją i wprowadź zmianę jeszcze raz.",
+    newerIsBroken:
+      "Ten dashboard zapisano w międzyczasie w innym miejscu, więc Twojej zmiany nie zapisano. Najnowszej wersji nie można tu otworzyć. Wybierz ją, aby zobaczyć, co możesz zrobić.",
     deleteFailed: "Nie udało się usunąć dashboardu",
     renameFailed: "Nie udało się zmienić nazwy dashboardu",
     duplicateFailed: "Nie udało się zduplikować dashboardu",
@@ -137,6 +144,31 @@ export const polish: StringsOverride = {
     deleteElementBody:
       "Element zostanie usunięty z dashboardu. Możesz go przywrócić przyciskiem Cofnij.",
     deleteElement: "Usuń element",
+  },
+
+  conflict: {
+    eyebrow: "Nie zapisano",
+    newerTitle: "Istnieje nowsza wersja",
+    newerBody: (time: string): string =>
+      `Ten dashboard zapisano w innym miejscu po tym, jak go otwarto${time && ` (${time})`}. ` +
+      "Co zrobić z Twoimi zmianami?",
+    brokenBody: (time: string, reason: string): string =>
+      `Ten dashboard zapisano w innym miejscu po tym, jak go otwarto${time && ` (${time})`}. ` +
+      `Nowszej wersji nie można tu otworzyć: ${reason}`,
+    deletedTitle: "Ten dashboard został usunięty",
+    deletedBody:
+      "Usunięto go w innym miejscu po tym, jak go otwarto. Twoja wersja jest teraz tylko w tym oknie.",
+    open: "Otwórz nowszą wersję",
+    openHelp: "Twoje niezapisane zmiany zostaną utracone.",
+    copy: "Zapisz moją wersję jako kopię",
+    copyHelp: "Obie wersje zostaną zachowane. Dalej pracujesz w kopii.",
+    copyDeletedHelp: "Z Twojej wersji powstanie nowy dashboard.",
+    overwrite: "Zastąp nowszą wersję",
+    overwriteHelp: "To, co zapisano w innym miejscu, zostanie utracone.",
+    keepEditing: "Edytuj dalej",
+    changedAgain:
+      "Dashboard znów zapisano w innym miejscu, więc niczego nie zastąpiono.",
+    savedAsCopy: (name: string): string => `Zapisano jako „${name}”`,
   },
 
   gallery: {
@@ -219,10 +251,32 @@ export const polish: StringsOverride = {
     creating: "Tworzenie…",
   },
 
+  yamlFile: {
+    invalid: (line: number): string =>
+      `Plik nie jest poprawnym plikiem YAML. Sprawdź wiersz ${line}.`,
+    otherVersion:
+      "Plik nie jest przeznaczony dla YAML 1.2, czyli wersji, którą odczytuje Studio",
+    severalDocuments:
+      "Plik zawiera więcej niż jeden dokument YAML. W pliku może być tylko jeden dashboard.",
+    tooManyValues: "Plik zawiera zbyt wiele wartości, aby był dashboardem",
+    templateWithoutQuotes: (line: number): string =>
+      `Wiersz ${line} ma szablon bez cudzysłowu. Umieść tekst z {{ }} lub {% %} w cudzysłowie.`,
+    repeatedKey: (line: number): string =>
+      `Wiersz ${line} powtarza nazwę, która jest już użyta w tym samym miejscu`,
+    keyIsNotText: (line: number): string =>
+      `Wiersz ${line} ma nazwę, która nie jest tekstem. Umieść ją w cudzysłowie.`,
+    tag: (line: number): string =>
+      `Wiersz ${line} ma znacznik YAML (!), którego nie można użyć w pliku dashboardu`,
+    reference: (line: number): string =>
+      `Wiersz ${line} ma odwołanie YAML (*). Wpisz to, co ono oznacza.`,
+  },
+
   header: {
     help: "Skróty klawiszowe",
     exportDashboard: "Eksportuj",
     exportTitle: "Pobierz ten dashboard jako plik",
+    exportAs: "Eksportuj jako",
+    formats: { json: "Plik JSON", yaml: "Plik YAML" },
     importDashboard: "Importuj",
     importTitle: "Zastąp elementy elementami z pliku dashboardu",
     dashboards: "Dashboardy",

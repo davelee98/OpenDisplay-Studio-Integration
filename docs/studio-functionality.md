@@ -39,6 +39,13 @@ A physical display is optional for design and Media Source use.
 - Save persists the current document in HA Store under `opendisplay_studio.dashboards`.
   Edits and the Draft/Ready toggle affect the working copy until saved. Undo and redo use
   in-memory snapshots with up to 100 undo steps.
+- A save names the version it was made from with its `updatedAt`, which changes on every save. If
+  the stored dashboard has another one, or the save names none, nothing is saved and the backend
+  answers `dashboard_changed`. The editor then asks: open the newer version, save this one as a
+  copy (a Draft), or overwrite the version it showed. A deleted dashboard can only be saved as a
+  copy, and a newer version that is broken cannot be opened. Escape keeps the unsaved changes.
+  Renaming and Display Settings in the gallery show the newer version and ask for the change
+  again.
 
 See [HACS requirements](../hacs.json),
 [manifest](../custom_components/opendisplay_studio/manifest.json),
@@ -120,11 +127,13 @@ include frame visibility, corner radius, foreground, background and font.
 | School timetable | Arrange one calendar by weekday and lesson slot, highlighting active lessons |
 | Waste collection | Highlight upcoming collections from up to four calendars |
 | Weather | Show current conditions and a daily or hourly forecast |
+| Sun and moon | Show sunrise, sunset, day length and the phase of the moon for the home |
 | Sensor card | Fit one entity reading to a tile |
 | Sensor list | Show several entity readings in rows |
 | Status list | Show doors, lights, locks and similar entities with their state in words, or only the active ones |
 | Sensor chart | Combine one reading and its historical line chart |
 | Battery | Show a charge percentage and filled battery symbol |
+| Battery overview | List many batteries with a bar and percentage, the lowest first, with a warning for low ones |
 | Gauge | Place a value on a half dial with a marker or arc |
 | Thermometer | Place a temperature needle on a round dial |
 
@@ -161,7 +170,7 @@ See [compiler](../custom_components/opendisplay_studio/compiler.py),
 | Send to device | Current design, including unsaved edits or a Draft, sent to the linked display |
 | Save as Ready | Browsable image rendered from saved content and live data on each request |
 | Code | Read-only ODL YAML with absolute coordinates, primitive templates and expanded widgets |
-| Export | Version 2 JSON with name, mode, language, display settings (device ID omitted), item tree and, in Basic, the whole grid |
+| Export | Version 2 file, as JSON or YAML, with name, mode, language, display settings (device ID omitted), item tree and, in Basic, the whole grid |
 
 For periodic delivery, use an HA automation to request the Ready Media Source at
 `media-source://opendisplay_studio/<dashboard-id>`. Preview refresh
@@ -248,7 +257,7 @@ slots stay empty.
 
 ### The dashboard file
 
-A file is one JSON object:
+A file is one object, written as JSON or as YAML:
 
 | Key | Meaning |
 |---|---|
@@ -283,6 +292,21 @@ them empty.
 - A slot takes as many entities as the source with the lowest limit: `max` when the selector has
   `multiple`, otherwise one.
 - A widget that is not installed is not filled. A slot with no other widget is not asked for.
+
+**YAML is another way to write the same file.** Studio reads a file named `.yaml` or `.yml` as YAML
+and checks what is in it as it does for JSON. Files are YAML 1.2, in which `on`, `no` and dates
+without quotes are text. Export puts them in quotes, so other programs read them as text too.
+
+Studio refuses these, and names the line where it can:
+
+- a key twice in the same place, or a key that is not text, such as `1:`
+- a tag, such as `!!str`, `!!binary` or `!secret`
+- a reference (`*name`); an anchor that nothing refers to is ignored
+- more than one document, or a file that says it is YAML 1.1, where `on` and `no` are not text
+- a file with more than two million parts (names, values, signs and line ends)
+- `.inf`, `.nan` and numbers too large for JSON, which a JSON file cannot have either
+
+Comments are read and then lost: a dashboard does not store them.
 
 **Files of version 1 are still read.** They have no mode, language or grid. Without region
 references they are Advanced, also when they are empty. A file with widgets in regions has lost

@@ -6,7 +6,7 @@ import asyncio
 import re
 from copy import deepcopy
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid4
 
@@ -40,6 +40,35 @@ LANGUAGE_PATTERN = re.compile(r"^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")
 PALETTES = frozenset(PALETTE_COLORS)
 # Advanced: a free canvas. Basic: a grid of regions with a widget in each.
 MODES = frozenset({"advanced", "basic"})
+
+
+class DashboardConflictError(Exception):
+    """Somebody saved the dashboard after the version that this save is based on."""
+
+
+def _text(record: object, key: str) -> str:
+    """Return a text of a record, or "" when it has none under `key`."""
+    value = record.get(key) if isinstance(record, dict) else None
+    return value if isinstance(value, str) else ""
+
+
+def _next_version(previous: str) -> str:
+    """
+    Return the `updatedAt` of a save that replaces the version `previous`.
+
+    It is the time of the save, but always later than `previous`: the clock can stand
+    still between two saves or go back, and two versions must never look the same.
+    """
+    now = datetime.now(UTC)
+    try:
+        earliest = datetime.fromisoformat(previous)
+        if earliest.tzinfo is None:
+            earliest = earliest.replace(tzinfo=UTC)
+        earliest = earliest.astimezone(UTC) + timedelta(microseconds=1)
+    except OverflowError, ValueError:
+        # Not a time that Studio wrote, so this one differs from it anyway.
+        return now.isoformat()
+    return max(now, earliest).isoformat()
 
 
 def validate_dashboard(
@@ -137,8 +166,7 @@ class _Record:
 
     def text(self, key: str) -> str:
         """Return a text of the stored record, or "" when it has none under `key`."""
-        value = self.stored.get(key) if isinstance(self.stored, dict) else None
-        return value if isinstance(value, str) else ""
+        return _text(self.stored, key)
 
     def check(self, record_id: str, registry: WidgetRegistry) -> None:
         """
@@ -215,16 +243,20 @@ class DashboardStore:
 
     def broken(self) -> list[BrokenDashboard]:
         """Return what identifies each dashboard that cannot be used, and why."""
-        return [
-            {
-                "id": record_id,
-                "name": record.text("name").strip(),
-                "updatedAt": record.text("updatedAt"),
-                "error": record.error,
-            }
-            for record_id, record in self._records.items()
-            if record.dashboard is None
-        ]
+        entries = map(self.broken_entry, self._records)
+        return [entry for entry in entries if entry is not None]
+
+    def broken_entry(self, dashboard_id: str) -> BrokenDashboard | None:
+        """Return the same for one dashboard; None for a usable or unknown one."""
+        record = self._records.get(dashboard_id)
+        if record is None or record.dashboard is not None:
+            return None
+        return {
+            "id": dashboard_id,
+            "name": record.text("name").strip(),
+            "updatedAt": record.text("updatedAt"),
+            "error": record.error,
+        }
 
     def broken_record(self, dashboard_id: str) -> Any:
         """Return the original record of a broken dashboard, or raise `KeyError`."""
@@ -265,16 +297,27 @@ class DashboardStore:
             return await self._async_put(dashboard)
 
     async def async_update(self, dashboard_id: str, value: object) -> Dashboard:
-        """Replace a dashboard, a broken one too, once the new content is valid."""
+        """
+        Replace a dashboard, a broken one too, once the new content is valid.
+
+        The `updatedAt` of `value` names the version it was made from. Any other than
+        the stored one raises `DashboardConflictError`, and so does a missing one,
+        unless the stored record has none either.
+        """
         async with self._lock:
             current = self._records[dashboard_id]
+            version = current.text("updatedAt")
+            if _text(value, "updatedAt") != version:
+                raise DashboardConflictError(
+                    "the dashboard was saved since this version was opened"
+                )
             dashboard = validate_dashboard(value, self._registry)
-            now = datetime.now(UTC).isoformat()
+            updated_at = _next_version(version)
             dashboard.update(
                 {
                     "id": dashboard_id,
-                    "createdAt": current.text("createdAt") or now,
-                    "updatedAt": now,
+                    "createdAt": current.text("createdAt") or updated_at,
+                    "updatedAt": updated_at,
                 }
             )
             return await self._async_put(dashboard)

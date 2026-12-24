@@ -1,0 +1,11 @@
+{
+  "name": "Przegląd baterii",
+  "description": "Wszystkie baterie na jednej liście, najpierw te do naładowania lub wymiany.",
+  "sources.entities": "Baterie",
+  "options.sortLowest": "Najniższe najpierw",
+  "options.maxRows": "Maksymalna liczba wierszy",
+  "options.alertColor": "Kolor słabej baterii",
+  "runtime.choose_batteries": "Wybierz baterie",
+  "runtime.more_low": "słabe: {count}",
+  "runtime.more_to_check": "sprawdź: {count}"
+}

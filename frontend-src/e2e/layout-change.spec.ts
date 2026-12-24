@@ -6,7 +6,14 @@ import {
   undo,
   widgetsInRegions,
 } from "./basic-helpers";
-import { expectFocusStaysIn } from "./helpers";
+import {
+  expectFocusStaysIn,
+  finishCommands,
+  onCommand,
+  showEntities,
+  skipEntities,
+  storedDashboardFile,
+} from "./helpers";
 
 /** What happens to the widgets of a basic dashboard when its layout changes. */
 
@@ -325,4 +332,97 @@ test("a widget can be added before the backend has placed the new regions", asyn
   await expect(page.locator("ods-region-layer .slot:not(.empty)")).toHaveCount(
     1
   );
+});
+
+/** Somebody else saves the open dashboard, as it was when it was made. */
+const saveElsewhere = (page: Page) =>
+  page.evaluate(() => {
+    const { dashboards, saveElsewhere: saveChanges } = window.__ODS_E2E__;
+    const hall = dashboards().find(({ name }) => name === "Hall");
+    if (!hall) throw new Error("Hall is not stored");
+    saveChanges(hall.id, { status: "ready" });
+  });
+
+const conflictDialog = (page: Page) => page.locator("ods-conflict-dialog");
+
+test("a changed layout is saved in place of a newer version, and undo still works", async ({
+  page,
+}) => {
+  await openWithWidgets(page, "ABC");
+  await layout(page, "Two columns").click();
+  await dialog(page).getByRole("button", { name: "Change layout" }).click();
+  await expect(layout(page, "Two columns")).toBeChecked();
+  await saveElsewhere(page);
+
+  await page.keyboard.press("Control+s");
+  await conflictDialog(page)
+    .getByRole("button", { name: /^Overwrite/ })
+    .click();
+
+  await expect(conflictDialog(page)).toHaveCount(0);
+  const hall = await page.evaluate(() =>
+    window.__ODS_E2E__.dashboards().find(({ name }) => name === "Hall")
+  );
+  expect(hall?.layout?.regions).toHaveLength(2);
+  expect(hall?.items).toHaveLength(2);
+  await undo(page).click();
+  expect(await widgetsInRegions(page)).toEqual([
+    "sensor-card_1",
+    "sensor-card_2",
+    "sensor-card_3",
+    "",
+  ]);
+});
+
+test("the question goes away with the version of the dashboard it was about", async ({
+  page,
+}) => {
+  await openWithWidgets(page, "ABC");
+  await onCommand(page, "opendisplay_studio/update_dashboard", "wait");
+  await saveElsewhere(page);
+  await page.keyboard.press("Control+s");
+  await layout(page, "Two columns").click();
+  await expect(dialog(page)).toHaveCount(1);
+
+  await finishCommands(page);
+  await conflictDialog(page)
+    .getByRole("button", { name: /^Open the newer version/ })
+    .click();
+
+  await expect(conflictDialog(page)).toHaveCount(0);
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(layout(page, "Two by two")).toBeChecked();
+});
+
+test("the question goes away when a file replaces the widgets it was about", async ({
+  page,
+}) => {
+  await openWithWidgets(page, "ABC");
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+  await onCommand(page, "opendisplay_studio/prepare_import", "wait");
+  await (
+    await chooser
+  ).setFiles({
+    name: "dashboard.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(storedDashboardFile("version-2-basic")),
+  });
+  await layout(page, "One region").click();
+  await expect(dialog(page)).toHaveCount(1);
+
+  await finishCommands(page);
+  await showEntities(page);
+  await skipEntities(page);
+  // Putting the content in uses the same command as reading the file.
+  await finishCommands(page);
+
+  await expect(page.locator("ods-import-dialog")).toHaveCount(0);
+  await expect(dialog(page)).toHaveCount(0);
+  expect(await widgetsInRegions(page)).toEqual([
+    "sensor-card_1",
+    "sensor-card_2",
+    "",
+    "",
+  ]);
 });
