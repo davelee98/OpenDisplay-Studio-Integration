@@ -50,6 +50,8 @@
     "src/ods-region-layer.ts",
     "src/basic-ops.ts",
     "src/grid-layout.ts",
+    "src/ready-made-layouts.ts",
+    "src/ods-layout-picker.ts",
     "src/dev-layout.ts",
     "src/dev-dashboard-file.ts",
     "src/dev-web-addresses.ts",

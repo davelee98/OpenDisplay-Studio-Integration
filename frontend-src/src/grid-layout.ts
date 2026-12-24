@@ -216,6 +216,90 @@ export const resizeGrid = (
   };
 };
 
+/** How a grid is cut, without the gap and the names of the regions. */
+export interface GridCut {
+  columns: number;
+  rows: number;
+  regions: CellRectangle[];
+}
+
+/** How much of two grids' lines, cut in different numbers, lies over each other. */
+const sharedLength = (
+  first: { start: number; span: number; lines: number },
+  second: { start: number; span: number; lines: number }
+): number => {
+  const start = Math.max(
+    first.start * second.lines,
+    second.start * first.lines
+  );
+  const end = Math.min(
+    (first.start + first.span) * second.lines,
+    (second.start + second.span) * first.lines
+  );
+  return Math.max(0, end - start);
+};
+
+const sharedArea = (
+  layout: GridCut,
+  region: CellRectangle,
+  next: GridCut,
+  target: CellRectangle
+): number =>
+  sharedLength(
+    { start: region.column, span: region.columnSpan, lines: layout.columns },
+    { start: target.column, span: target.columnSpan, lines: next.columns }
+  ) *
+  sharedLength(
+    { start: region.row, span: region.rowSpan, lines: layout.rows },
+    { start: target.row, span: target.rowSpan, lines: next.rows }
+  );
+
+/** The new region that takes up most of the place a region had, the first of equals. */
+const successorOf = (
+  layout: GridCut,
+  region: CellRectangle,
+  next: GridCut
+): CellRectangle => {
+  const share = (target: CellRectangle): number =>
+    sharedArea(layout, region, next, target);
+  return next.regions.reduce((best, target) =>
+    share(target) > share(best) ? target : best
+  );
+};
+
+/**
+ * Cuts the grid in another way, which decides what happens to the widgets. As when regions
+ * are joined by hand, a new region keeps the id of the first region with a widget that lay
+ * there, or else of the first one; the widgets of the others are released.
+ */
+export const replaceLayout = (
+  layout: GridLayout,
+  next: GridCut,
+  occupied: ReadonlySet<string>
+): LayoutChange => {
+  const used = new Set(layout.regions.map((region) => region.id));
+  const earlier = layout.regions.toSorted(readingOrder);
+  const keptIds = new Set<string>();
+  const regions = next.regions.map((target) => {
+    const covered = earlier.filter(
+      (region) => successorOf(layout, region, next) === target
+    );
+    const kept =
+      covered.find((region) => occupied.has(region.id)) ?? covered[0];
+    if (kept) keptIds.add(kept.id);
+    return { id: kept?.id ?? unusedRegionId(used), ...target };
+  });
+  return {
+    layout: {
+      columns: next.columns,
+      rows: next.rows,
+      gap: layout.gap,
+      regions: inCreationOrder(regions),
+    },
+    removedRegionIds: [...used].filter((id) => !keptIds.has(id)),
+  };
+};
+
 /** The id of the region whose frame contains a point of the display, if there is one. */
 export const regionIdAtPoint = (
   frames: LayoutFrames,
