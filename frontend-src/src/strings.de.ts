@@ -111,6 +111,8 @@ export const german: StringsOverride = {
     createFailed: "Das Dashboard konnte nicht erstellt werden",
     sentToDevice: "An das Gerät gesendet",
     sendFailed: "Das Dashboard konnte nicht an das Gerät gesendet werden",
+    saveUnconfirmed:
+      "Speichern konnte nicht bestätigt werden. Deine Änderungen sind noch da. Versuche es erneut.",
     saveFailed: "Das Dashboard konnte nicht gespeichert werden",
     dashboardChanged:
       "Dieses Dashboard wurde an anderer Stelle geändert oder gelöscht. Lade die Seite neu, um den aktuellen Stand zu sehen.",
@@ -156,11 +158,51 @@ export const german: StringsOverride = {
       "Beide Versionen bleiben erhalten. Du machst in der Kopie weiter.",
     copyDeletedHelp: "Deine Version wird zu einem neuen Dashboard.",
     overwrite: "Neuere Version überschreiben",
-    overwriteHelp: "Was an anderer Stelle gespeichert wurde, geht verloren.",
+    overwriteHelp:
+      "Was an anderer Stelle gespeichert wurde, bleibt in den früheren Versionen.",
     keepEditing: "Weiter bearbeiten",
     changedAgain:
       "Das Dashboard wurde noch einmal an anderer Stelle gespeichert, daher wurde nichts überschrieben.",
     savedAsCopy: (name: string): string => `Als „${name}“ gespeichert`,
+  },
+
+  versions: {
+    title: "Frühere Versionen",
+    hint: "Studio behält die letzten 10 gespeicherten Versionen. Wenn du zurückkehrst, wird das als neue Version gespeichert, es geht also nichts verloren. Die Bilder zeigen die Daten von jetzt, nicht die von damals.",
+    current: (time: string): string =>
+      `Die aktuelle Version wurde am ${time} gespeichert.`,
+    list: "Frühere Versionen, neueste zuerst",
+    empty:
+      "Es gibt noch keine früheren Versionen. Studio behält jedes Mal eine, wenn du eine Änderung speicherst.",
+    loading: "Versionen werden geladen…",
+    loadFailed: "Die früheren Versionen konnten nicht geladen werden",
+    unreadable:
+      "Die früheren Versionen lassen sich nicht lesen. Das Dashboard selbst ist nicht betroffen.",
+    drawing: "Wird gezeichnet…",
+    picture: (time: string): string => `Bild der Version vom ${time}`,
+    noPicture: "Kein Bild",
+    noTime: "Zeit unbekannt",
+    broken: "Lässt sich nicht mehr verwenden:",
+    restore: "Zu dieser Version zurückkehren",
+    restoreLabel: (time: string): string =>
+      `Zu dieser Version zurückkehren, gespeichert am ${time}`,
+    restored: (time: string): string =>
+      `Das Dashboard ist jetzt wieder so, wie es am ${time} gespeichert wurde. ` +
+      "Die Version davor steht oben in der Liste.",
+    sameAlready: (time: string): string =>
+      `Das Dashboard war schon so, wie es am ${time} gespeichert wurde. Es wurde nichts geändert.`,
+    restoreFailed: "Die Rückkehr zu dieser Version ist fehlgeschlagen",
+    notKept:
+      "Die Version, die ersetzt würde, konnte nicht als frühere Version aufbewahrt werden. Es wurde deshalb nichts geändert. Vielleicht ist der Speicher von Home Assistant voll. Mehr steht im Protokoll.",
+    lost: (names: string[]): string =>
+      "Gespeichert, aber die Version davor konnte nicht aufbewahrt werden: " +
+      `${names.map((name) => `„${name}“`).join(", ")}. ` +
+      "Es gibt keinen Weg zurück zum vorherigen Stand. Vielleicht ist der Speicher von Home Assistant voll. Mehr steht im Protokoll.",
+    changedMeanwhile:
+      "Das Dashboard wurde inzwischen an anderer Stelle gespeichert, daher wurde nichts geändert. Du siehst jetzt die neueste Liste. Bitte wähle noch einmal.",
+    discardChanges:
+      "Dieses Dashboard ist mit Änderungen geöffnet, die du nicht gespeichert hast. Sie gehen verloren, wenn du zu einer früheren Version zurückkehrst. Trotzdem zurückkehren?",
+    close: "Schließen",
   },
 
   gallery: {
@@ -191,6 +233,7 @@ export const german: StringsOverride = {
       rename: "Umbenennen",
       duplicate: "Duplizieren",
       settings: "Display-Einstellungen",
+      versions: "Frühere Versionen",
       delete: "Löschen",
     },
     broken: {
@@ -204,12 +247,15 @@ export const german: StringsOverride = {
       reason: "Das passt nicht:",
       recover:
         "Wenn du ein Widget aktualisiert oder ersetzt hast, stelle die frühere Version wieder her. Öffne dann in den Einstellungen den Bereich Widgets und wähle „Widgets neu laden“. Das Dashboard kommt von selbst zurück.",
+      versions:
+        "Oder kehre zu einer früheren Version zurück, die noch funktioniert:",
       copy: "Du kannst auch eine genaue Kopie als Sicherung oder für eine Hilfeanfrage speichern oder das Dashboard löschen. Der Import kann diese Kopie nicht lesen.",
       export: "Genaue Kopie exportieren",
     },
     deleteTitle: "Dashboard löschen?",
     deleteBody: "und alle seine Elemente werden endgültig entfernt.",
-    deleteWarning: "Diese Aktion kann nicht rückgängig gemacht werden.",
+    deleteWarning:
+      "Auch die früheren Versionen werden gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.",
     deleteAction: "Dashboard löschen",
     deleting: "Wird gelöscht…",
     settingsTitle: "Display-Einstellungen",

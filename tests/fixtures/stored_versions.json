@@ -1,0 +1,163 @@
+{
+  "version": 1,
+  "minor_version": 1,
+  "key": "opendisplay_studio.versions.kitchen",
+  "data": {
+    "versions": [
+      {
+        "schemaVersion": 1,
+        "name": "Newest",
+        "status": "ready",
+        "mode": "advanced",
+        "language": "en",
+        "display": {
+          "profileId": null,
+          "width": 400,
+          "height": 300,
+          "palette": "bw",
+          "background": "white",
+          "padding": 0,
+          "snapSize": 5,
+          "rotation": 0,
+          "deviceId": null,
+          "mediaAsDesigned": false
+        },
+        "items": [
+          {
+            "id": "t",
+            "name": "Text",
+            "kind": "primitive",
+            "locked": false,
+            "hidden": false,
+            "primitive": {
+              "type": "text",
+              "value": "Newest",
+              "x": 10,
+              "y": 10,
+              "size": 24
+            }
+          }
+        ],
+        "id": "kitchen",
+        "createdAt": "2026-01-01T00:00:00+00:00",
+        "updatedAt": "2026-01-01T12:00:00+00:00"
+      },
+      {
+        "schemaVersion": 1,
+        "name": "Gone option",
+        "status": "ready",
+        "mode": "advanced",
+        "language": "en",
+        "display": {
+          "profileId": null,
+          "width": 400,
+          "height": 300,
+          "palette": "bw",
+          "background": "white",
+          "padding": 0,
+          "snapSize": 5,
+          "rotation": 0,
+          "deviceId": null,
+          "mediaAsDesigned": false
+        },
+        "items": [
+          {
+            "id": "w",
+            "name": "Hello",
+            "kind": "widget",
+            "locked": false,
+            "hidden": false,
+            "widget": {
+              "type": "hello",
+              "version": "1.0.0",
+              "sources": {},
+              "options": {
+                "greeting": "Welcome"
+              }
+            },
+            "frame": {
+              "x": 0,
+              "y": 0,
+              "width": 200,
+              "height": 100
+            },
+            "layout": {
+              "padding": 0
+            }
+          }
+        ],
+        "id": "kitchen",
+        "createdAt": "2026-01-01T00:00:00+00:00",
+        "updatedAt": "2025-12-20T00:00:00+00:00"
+      },
+      {
+        "schemaVersion": 99,
+        "name": "Later form",
+        "status": "ready",
+        "mode": "advanced",
+        "language": "en",
+        "display": {
+          "profileId": null,
+          "width": 400,
+          "height": 300,
+          "palette": "bw",
+          "background": "white",
+          "padding": 0,
+          "snapSize": 5,
+          "rotation": 0,
+          "deviceId": null,
+          "mediaAsDesigned": false
+        },
+        "items": [
+          {
+            "id": "t",
+            "name": "Text",
+            "kind": "primitive",
+            "locked": false,
+            "hidden": false,
+            "primitive": {
+              "type": "text",
+              "value": "Later",
+              "x": 10,
+              "y": 10,
+              "size": 24
+            }
+          }
+        ],
+        "id": "kitchen",
+        "createdAt": "2026-01-01T00:00:00+00:00",
+        "updatedAt": "2025-12-10T00:00:00+00:00"
+      },
+      {
+        "schemaVersion": 1,
+        "name": "Oldest",
+        "status": "draft",
+        "language": "en",
+        "display": {
+          "width": 400,
+          "height": 300,
+          "palette": "bw"
+        },
+        "items": [
+          {
+            "id": "t",
+            "name": "Text",
+            "kind": "primitive",
+            "locked": false,
+            "hidden": false,
+            "primitive": {
+              "type": "text",
+              "value": "Oldest",
+              "x": 10,
+              "y": 10,
+              "size": 24
+            }
+          }
+        ],
+        "id": "kitchen",
+        "createdAt": "2026-01-01T00:00:00+00:00",
+        "updatedAt": "2025-12-01T00:00:00+00:00"
+      }
+    ]
+  }
+}

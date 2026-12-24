@@ -36,7 +36,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Preview on another display | The preview uses the dashboard's own display settings | Try another display or profile, including its size, orientation, colors and margins, without changing the dashboard or where it is sent (R 16.17) |
 | Editing in two places | Saving never replaces a version the user has not seen. When the dashboard was saved in another tab or by another person, the editor offers to open the newer version, to save this one as a copy, or to overwrite. When it was deleted, it offers the copy | As today |
 | Undo and saving | Up to 100 undo steps in memory; saving is manual | Keep |
-| Earlier versions | Undo works only until the editor is closed | Studio keeps the last few saved versions of each dashboard, and the user can go back to one (R 13.8) |
+| Earlier versions | Studio confirms each save by reading it back. If confirmation fails, edits stay open for another try. Studio keeps the last 10 saved versions of each dashboard. The list of dashboards shows them with their time, name and a picture drawn with today's data. Going back is a save of its own, so it can be undone the same way. It also works for a dashboard that is broken. When the version before cannot be stored, a save goes on and says so, but overwriting and going back stop and change nothing. Deleting a dashboard deletes its versions, and exports do not hold them | As today |
 | **Layout** | | |
 | Advanced containers | Absolute positions; groups scale their content. A dashboard file can also have containers that arrange their elements in a row, column, grid or masonry. Studio draws and sends them, but has no controls for them yet | Keep Absolute as the default. Offer Row, Column, Grid and Masonry with [common controls](LAYOUT.md#step-5-studio-editor). Preserve additional settings in dashboard YAML (L 3, 5) |
 | Basic grid | Equal cells, up to 12 × 12, merged into rectangles | Start with equal cells. Drag a divider or use the keyboard to resize neighbouring regions (R 16.15). Moving to the shared layout engine remains a [separate decision](LAYOUT_BACKLOG.md#basic-regions) |
@@ -99,7 +99,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Studio version an Inklet needs | Only a fixed format number is checked | An Inklet can name the Studio version it needs, and Studio says so when it is too old (R 20.2) |
 | Options of an Inklet | All options always show | An option can appear only when it matters, such as chart settings only when the chart is on (R 18.1) |
 | Development tools | Local preview with simulated states, and golden-image tests | Add generated YAML and layout warnings to the preview, and a VS Code setup (R 10.3) |
-| Checking an Inklet | Only the manifest is checked | One command checks an Inklet at every size for errors, cut-off text and missing translations (R 20.3) |
+| Checking an Inklet | One command checks an Inklet at every size for errors, cut-off text, drawing outside the frame and missing translations | Keep |
 | **Reliability** | | |
 | A saved dashboard no longer passes validation | Kept unchanged, shown as broken with the reason, and never overwritten. It can be exported or deleted, and comes back by itself once it validates again | Keep |
 | An Inklet fails while drawing | Only that Inklet shows a placeholder with its name. The editor and the log say why | Keep |
