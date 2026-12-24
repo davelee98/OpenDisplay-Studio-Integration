@@ -183,7 +183,7 @@ Test each change as it lands.
       delivery rules. Preserve existing Inklet filtering and legacy layout output.
       For example, when Calendar needs 184 px of height in a 160 px frame, report
       24 px of vertical overflow by name. Omit unavailable measurements.
-- [ ] With automatic containers in L3, warn about their overflow in the same way. Keep
+- [x] With automatic containers in L3, warn about their overflow in the same way. Keep
       overflowing children visible. Only the display edge crops the delivered picture.
       Show overhang in the editor margin.
 
@@ -193,19 +193,19 @@ Test each change as it lands.
       `odl-layout` wheel. Generate and commit Studio's TypeScript types and validation
       metadata at build time. Check for stale output in CI. Studio owns the visual
       subset and versions its dashboard format independently.
-- [ ] Integrate the [engine specification][engine] through `odl-layout`. Map opt-in
+- [x] Integrate the [engine specification][engine] through `odl-layout`. Map opt-in
       `box` containers to Flexbox, Grid and vertical Masonry. Validate the supported
       properties in Python and TypeScript. Keep the original rules in the dashboard.
-- [ ] Resolve nested frames before drawing. Preserve template-driven geometry.
+- [x] Resolve nested frames before drawing. Preserve template-driven geometry.
       Reject incompatible placement changes with an item and field error.
-- [ ] Resolve visibility before measuring automatic layouts (L3.3b, G18). Reflow
+- [x] Resolve visibility before measuring automatic layouts (L3.3b, G18). Reflow
       visible siblings when a child hides or returns. Keep collapsed subtrees in the
       editor tree without canvas bounds. To reserve space, keep an explicitly sized
       wrapper visible and hide its contents.
-- [ ] Preserve zero-area automatic placements in `itemBounds` and the tree (L3.3b, G28).
+- [x] Preserve zero-area automatic placements in `itemBounds` and the tree (L3.3b, G28).
       Skip their own drawing and canvas interaction, warn by name and allow delivery.
       Restore normal behavior when the frame regains positive width and height.
-- [ ] Return stable ids, resolved frames in `itemBounds` and warnings through the existing
+- [x] Return stable ids, resolved frames in `itemBounds` and warnings through the existing
       backend path. Preserve the tree limits and hidden subtrees from R 1.5.
       Use the allocated frame for Inklets. Keep unsupported primitives in absolute mode.
       Preserve Basic grid rounding and the existing algorithms for legacy dashboards.
@@ -242,9 +242,15 @@ stores as JSON.
 | Any item of an absolute layout | None, and rules without a `display` are an error | Not passed on |
 
 - `x`, `y`, `width` and `height` of the outermost automatic container place it on the display.
-  Its `width` and `height` are the size passed to `resolve_layout()`.
-- The stored position and size of an item inside an automatic container (`frame`, `x`,
-  `x_start` and so on) are kept, but place nothing. Set a size with `w` and `h`.
+  Its `width` and `height` are the size passed to `resolve_layout()`. It cannot have `w`,
+  `h`, `min_w`, `min_h`, `max_w`, `max_h` or `aspect_ratio`, because two sizes would
+  contradict each other. An automatic container inside an absolute one is an outermost one
+  too, also when that absolute container is itself in an automatic one.
+- The stored position of an item inside an automatic container (`frame`, `x`, `x_start` and
+  so on) is kept, but places nothing. Set a size with `w` and `h`. Without them, an absolute
+  container uses its stored `width` and `height`, an Image its `xsize` and `ysize`, and a
+  Circle or Arc its radius. An Inklet uses the `defaultSize` of its package, or 100 × 100
+  pixels when it is not installed (L3.4 completes this). It can shrink to any size.
 - `widget.layout.padding` stays the space inside an Inklet's frame. `layoutRules.padding` is
   only for containers that arrange. The `layout` of a Basic dashboard is unrelated.
 - Rules hold literal values. Templates in them are rejected.
@@ -262,9 +268,47 @@ on stale files, another schema version or a schema change it does not support. A
 the check when the installed library has the schema and is skipped otherwise. The released
 0.1.1 has none.
 
-**Not drawn yet.** Until the compiler of L3.3b, the dashboard validator refuses every
-automatic container (`_refuse_automatic_containers` in `items.py`), so none can be saved,
-imported or applied.
+**In the editor.** Until the controls of L5, an automatic container comes only from a
+dashboard file. An element that is moved out of one, or into one with another `display`,
+loses the rules that do not apply there (`misplaced-rules.ts`), in the same undo step. The
+backend would refuse to draw or save the dashboard with them. For the same reason an
+automatic container cannot be made a group. L3.5 protects the rest.
+
+### From rules to frames
+
+[`automatic_layout.py`](custom_components/opendisplay_studio/automatic_layout.py) runs after
+the templates are evaluated and the data is loaded, and before anything is drawn. Every
+outermost automatic container is one call of `resolve_layout()`. The result is a copy of the
+item tree in which each item has a position and a size, so the rest of the compiler, the
+Media Source and sending treat it like an absolute layout. A dashboard without automatic
+containers skips this step.
+
+- **Hidden items** take no space, whether by their switch or by `visible`. They and what is
+  in them have no `itemBounds` and are not in the ODL tab. This also goes for the items of an
+  absolute container inside an automatic one. A hidden outermost container keeps its own
+  bounds, as in an absolute layout (R 1.5).
+- **Empty frames**, with a width or height of 0, are in `itemBounds` and give a warning for
+  each side. The item draws nothing, not even a placeholder. The elements in an empty
+  container are still drawn.
+- **Warnings** name the item, the side and the missing pixels: `text_overflow` for text and
+  `content_overflow` for any other item, also for a container whose children do not fit.
+  Nothing is cut or left out. The edge of the display gives no warning.
+- **A failing Inklet** or one that is not installed keeps its frame and shows its
+  placeholder there. An Image that cannot be loaded leaves its frame empty. The other
+  elements stay where they are.
+- **Images and Inklets** wider than twice the display width or taller than twice its
+  height leave their frames empty. This keeps a layout rule from allocating a huge
+  picture. A primitive that fails while fitting its frame also leaves it empty.
+  In both cases a warning names the item and the frame stays selectable.
+- **The ODL tab** shows the elements in the same frames. Templates stay, except for a field
+  that the frame decides: the position, `anchor`, `max_width`, `radius`, `xsize`, `ysize`,
+  the labels and axes of a plot, and in a small frame an outline or a percentage.
+- **Limits:** the calculation takes one of the two places for renders. It gives the place
+  back before the picture waits for one. Measured on a desktop computer: up to 50 ms for a
+  dashboard with the most items allowed (256), and up to 0.5 s once, while the fonts are
+  still being read.
+- An error of the engine, such as a grid with too many rows, names the item and stops the
+  preview or the delivery of this dashboard.
 
 [rules]: custom_components/opendisplay_studio/layout_rules.py
 
@@ -288,7 +332,6 @@ Images, circles, arcs and the types without a size of their own can shrink to an
 less space, an image or circle wants both sides smaller by the same factor. The other types
 keep their size, and start at the top left corner of a frame that is too small. The rules are
 in [`frame_primitives.py`](custom_components/opendisplay_studio/frame_primitives.py).
-The compiler does not use them before L3.3b is complete.
 
 Keep `rectangle_pattern`, `debug_grid`, individually rotated primitives and items with
 coordinate expressions that conflict with automatic placement in absolute containers.
@@ -304,7 +347,7 @@ dividers. Keep that legacy behavior unchanged.
 ### Dashboard files
 
 - [ ] Implement dashboard YAML file import and export alongside JSON (R 19.10). Done for
-      all that can be drawn; automatic layouts wait for L3.3b and `fallbackSize` for L3.4.
+      all that can be drawn, automatic layouts included; `fallbackSize` waits for L3.4.
       Reuse the versioned document and all import checks in R 16.1–16.4. Reject duplicate keys
       and unsupported types. Offer a new Draft or same-mode replacement. Keep Home
       Assistant Store for persistence.

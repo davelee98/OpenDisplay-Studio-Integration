@@ -6,6 +6,7 @@ import {
   ancestors,
   commonParent,
   inDrawingOrder,
+  isAutomatic,
   isContainer,
   locate,
   moveItem,
@@ -60,12 +61,17 @@ export const boundingBox = (boxes: ItemBounds[]): ItemBounds => {
 /** What the backend measured for an item, if it has rendered it. */
 export type Measure = (item: StudioItem) => ItemBounds | undefined;
 
-/** Whether `Make group` applies: items of one parent, or one plain container. */
+/**
+ * Whether `Make group` applies: items of one parent, or one plain container that does
+ * not arrange its children. A group is as large as its members, so it cannot.
+ */
 export const canGroup = (dashboard: Dashboard, ids: string[]): boolean => {
   if (!commonParent(dashboard.items, ids)) return false;
   const [only] = ids;
   const item = only ? locate(dashboard.items, only)?.item : undefined;
-  if (ids.length === 1 && item && isContainer(item)) return !item.grouped;
+  if (ids.length === 1 && item && isContainer(item)) {
+    return !item.grouped && !isAutomatic(item);
+  }
   return ids.every((id) => !locate(dashboard.items, id)?.item.locked);
 };
 

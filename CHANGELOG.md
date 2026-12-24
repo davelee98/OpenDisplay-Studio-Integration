@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Draw containers that arrange their elements themselves, in a row, a column, a grid or a
+  masonry. For now they come from a dashboard file that you import; there are no controls for
+  them in the editor yet. A hidden element makes room for the others, and a hint names what
+  does not fit.
+- For authors of Inklets: `python -m scripts.widget_devkit check` says what is wrong with an
+  Inklet: errors, text that is cut off, drawing outside the frame and missing translations, each
+  with the state, size and language.
 - Add Room status, a sign for the door of a meeting room or a home office: free or busy, until
   when, and what is next, from a calendar. The titles of events are hidden unless you turn them on.
 - Add two views to the Calendar: one day and one week by the hour. Events are blocks at their

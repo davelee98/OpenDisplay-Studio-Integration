@@ -377,7 +377,9 @@ See [rendering](../custom_components/opendisplay_studio/delivery.py),
 The [widget SDK](widget-sdk.md) covers manifests, translations, optional providers and pure
 renderers. The SDK provides layout, text fitting, dial, formatting and ODL helpers. Run
 `python -m scripts.widget_devkit serve` with simulated states for local preview or use
-`python -m scripts.widget_devkit render --out <folder>` for images. Regenerate the catalog
+`python -m scripts.widget_devkit render --out <folder>` for images.
+`python -m scripts.widget_devkit check` reports errors, cut-off text, drawing outside the
+frame and missing translations, with the state, size and language. Regenerate the catalog
 with `python -m scripts.widget_docs`.
 
 Verification references include [widget image tests](../tests/widgets/),

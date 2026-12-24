@@ -85,6 +85,11 @@ def _check_allowed(
         fail(f"{name}.{key} is not a layout property")
     definition = LAYOUT_PROPERTIES[str(key)]
     roles, modes = definition["roles"], definition["modes"]
+    if parent_mode is None and {"container", "child"} <= set(roles):
+        fail(
+            f"{name}.{key} applies only inside an automatic container; this one has "
+            "the size of its width and height"
+        )
     if ("container" in roles and mode in modes) or (
         "child" in roles and parent_mode in modes
     ):

@@ -1,11 +1,13 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   finishCommands,
+  holdRowOverRoot,
+  lastCall,
   onCommand,
   openDashboard,
   openGallery,
 } from "./helpers";
-import type { ContainerItem, Dashboard } from "../src/types";
+import type { ContainerItem, Dashboard, StudioItem } from "../src/types";
 
 /**
  * The canvas over a container that arranges its children. The backend decides where they
@@ -178,4 +180,24 @@ test("an element that gets a size back can be clicked again", async ({
 
   await expect(row(page, "rest")).toHaveClass(/active/);
   await expect(page.locator(".selection-size")).toHaveText("200 × 60");
+});
+
+test("an element taken out of its container leaves the rules of the container behind", async ({
+  page,
+}) => {
+  const sentItems = async (): Promise<StudioItem[]> => {
+    const call = (await lastCall(page, PREVIEW)) as { dashboard: Dashboard };
+    return call.dashboard.items;
+  };
+
+  await holdRowOverRoot(page, "wide");
+  await page.mouse.up();
+
+  await expect.poll(async () => (await sentItems()).length).toBe(2);
+  const items = await sentItems();
+  const wide = items.find((item) => item.id === "wide");
+  const container = items.find((item) => item.id === "row");
+  expect(wide).toBeDefined();
+  expect(wide).not.toHaveProperty("layoutRules");
+  expect(container?.layoutRules).toEqual({ display: "flex" });
 });

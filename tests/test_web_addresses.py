@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 from copy import deepcopy
-from functools import partial
 from io import BytesIO
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -32,12 +31,10 @@ from custom_components.opendisplay_studio.dashboard_import import (
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
 from custom_components.opendisplay_studio.delivery import async_render_dashboard
 from custom_components.opendisplay_studio.fonts import BUNDLED_FONTS
-from custom_components.opendisplay_studio.items import validate_item_tree
 from custom_components.opendisplay_studio.primitives import DEFAULT_PRIMITIVES
 from custom_components.opendisplay_studio.web_addresses import (
     MAX_WEB_ADDRESSES,
     address_id,
-    without_web_addresses,
 )
 from custom_components.opendisplay_studio.web_servers import MAX_READINGS
 from custom_components.opendisplay_studio.widgets import (
@@ -457,25 +454,23 @@ class TestLeavingOut:
         edited = validate_dashboard({"schemaVersion": 1, **design}, DEFAULT_REGISTRY)
         assert edited["items"][0]["children"][0]["id"] == "t"
 
+    @pytest.mark.usefixtures("studio")
     @pytest.mark.parametrize("mode", ["flex", "grid", "masonry"])
-    def test_an_automatic_container_without_its_images_stays_valid(
-        self, mode: str
+    async def test_an_automatic_container_without_its_images_is_still_drawn(
+        self, hass: HomeAssistant, mode: str
     ) -> None:
-        # Nothing can draw one yet, so an import still refuses it.
         rules = {"display": mode, **({} if mode == "flex" else {"columns": 2})}
-        box = container("box", children=[image(PHOTO)], layoutRules=rules)
-        validate = partial(
-            validate_item_tree,
-            registry=DEFAULT_REGISTRY,
-            primitives=DEFAULT_PRIMITIVES,
-            width=400,
-            height=300,
-        )
+        pictures = [image(PHOTO, "a"), image(PHOTO, "b")]
+        file = advanced(container("box", children=pictures, layoutRules=rules))
 
-        (left,) = validate(without_web_addresses(validate([box]), {PHOTO}))
+        design = new(file, PHOTO)["design"]
 
-        assert left["children"] == []
-        assert left["layoutRules"]["display"] == mode
+        dashboard = validate_dashboard({"schemaVersion": 1, **design}, DEFAULT_REGISTRY)
+        rendered = await async_render_dashboard(hass, dashboard, for_device=True)
+        (box,) = dashboard["items"]
+        assert (box["children"], box["layoutRules"]) == ([], rules)
+        assert list(rendered.compiled.item_bounds) == ["box"]
+        assert rendered.compiled.warnings == []
 
     def test_the_open_dashboard_gets_the_content_without_the_address(self) -> None:
         file = advanced(image(PHOTO, "a"), text())
