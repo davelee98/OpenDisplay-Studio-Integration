@@ -638,7 +638,9 @@ data:                               # provider parameters, may reference options
 
 ### 8.2 Data providers
 
-- [ ] **8.2.1 Shared built-in providers** *(4 of 6: `entity_state`, `entity_history`, `calendar_events`, `weather_forecast`; `entity_status` adds Home Assistant's words and icons to the first; `todo_items` and `device_entities` arrive with 9.8 and 9.11)* in
+- [ ] **8.2.1 Shared built-in providers** *(5 of 6: `entity_state`, `entity_history`,
+  `calendar_events`, `weather_forecast`, `todo_items`. `entity_status` adds Home Assistant's
+  words and icons to the first. `device_entities` arrives with 9.11.)* in
   `custom_components/opendisplay_studio/data_providers/`, one per data kind,
   deduplicated across **all** widget instances of a render:
 
@@ -647,7 +649,7 @@ data:                               # provider parameters, may reference options
   | `entity_state` | entity ids | `id, name, state, display_state, unit, icon, device_class, attributes, last_changed` |
   | `calendar_events` | calendar ids, `days` | events `summary, start, end, all_day, location, description, source` |
   | `weather_forecast` | weather ids, `type` (daily/hourly) | current conditions + forecast list |
-  | `todo_items` | todo ids | items `summary, status, due` |
+  | `todo_items` | todo ids, `completed` | items `summary, completed, due, due_has_time, source` |
   | `entity_history` | entity ids, `hours`, optional `runs` | current state, averaged points and optional runs separated by gaps |
   | `device_entities` | device ids | device `name, model, area` + its entities grouped by domain/device_class, with states |
 
@@ -815,9 +817,14 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
   *Done as `status-list`.* A new shared provider, `entity_status`, gives the words and icons
   of Home Assistant for a state. What counts as active is one table in `activity.py`, explained
   on the widgets page. An entity that cannot be read is never hidden and never looks closed.
-- [ ] **9.8 To-do.** Sources: one or more todo lists (per-source label).
+- [x] **9.8 To-do.** Sources: one or more todo lists (per-source label).
   Options: number of items, hide completed, show due date. Merged list like
   Agenda, sorted by due date then list order.
+  *Done as `todo-list`.* A new shared provider, `todo_items`, reads the lists and never changes one.
+  "Hide completed" is the option `showCompleted`, which is off. An overdue item has a warning sign
+  as well as a color, and gets a place before the others. A clock marks reused data (13.10).
+  Overdue items still reflect the current time. Without saved data, the last line or the whole
+  Inklet says the list is unavailable.
 - [x] **9.9 Battery overview.** Sources: multiple devices or battery sensors.
   Options: warn below X %, sort lowest first, max rows. Each row: name,
   percentage, small progress bar (accent below threshold).
@@ -901,6 +908,22 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
     gutter) that snapping can use, as in sheet 01.
   - *Acceptance:* the main dashboard of mockup 02 is rebuilt at 800 × 480 from
     catalog widgets, groups and one background, with no widget created just for it.
+
+- [x] **9.14 Small sizes.** Battery, Calendar, Sensor card, Sensor chart, Sensor list,
+  Waste collection and Weather lose nothing between their minimum and default size. Only
+  pictures that lost something change. Agenda draws a title with line breaks on one line.
+  - Battery leaves out a percentage or word that is wider than the frame and keeps the name.
+    Infinite levels show "Unknown" in the dashboard language. Other invalid states show "--".
+  - Sensor card lies down when its lines are too high for the frame. Sensor chart leaves out
+    the entity id when only the time of the update fits. Sensor list writes a row smaller,
+    and only that row, when no letter of the name would show or the value is higher than
+    the row.
+  - Calendar, view `weeks`: when there is no room below the bars, the count of hidden
+    events goes beside the day number. In a week too low for bars the count includes all
+    events. The month name is left out if the count needs its space. Times wider than a
+    day are left out.
+  - The message of an Inklet without a source is written smaller before it is cut.
+  - Weather writes nothing for a condition without words, and no temperature is "-0°".
 
 **Accepted when:** every catalog widget renders correctly at its minimum,
 default, and a large size with fixture data, in `bw` and `spectra6` palettes,
@@ -1068,7 +1091,7 @@ display is still ODL drawn by `odl-renderer`.
   Frontend unit: region operations and lettering, placing a widget, hit testing, display
   shape and rotation motion. E2E: choosing the editor, the grid, joining and removing
   regions, filling them, saving, the gallery marks, selection and borders, the preview.
-- [ ] **12.7 Copy as Advanced.** A Basic dashboard in the list has the action `Copy as Advanced`.
+- [x] **12.7 Copy as Advanced.** A Basic dashboard in the list has the action `Copy as Advanced`.
   It makes a new Advanced dashboard, as a Draft with its own id and address, and leaves the Basic
   one as it is. Each Inklet keeps its content, options and the frame its region had; the grid and
   the regions are gone. The copy must give exactly the same picture as the original, and a test
@@ -1386,9 +1409,8 @@ validation failures. Prototype wheels load on all required Linux targets.
   - All built-in Inklets were drawn at their minimum and default size, in every state and
     in all three languages, and a test checks sizes in between. A hint appears only where
     something is really cut off or overlaps, all below the default size: battery,
-    calendar, sensor-card, sensor-chart, sensor-list and weather. Repairing those changes
-    their pictures, so step 9.14 does it. `KNOWN_DEFECTS` in
-    `scripts/widget_devkit/known_defects.py` lists each case.
+    calendar, sensor-card, sensor-chart, sensor-list and weather. Repairing those changed
+    their pictures, so step 9.14 did it.
   - Needs the `odl-layout` that lists `frame_overflows`. It reports what is drawn, on both
     axes, also for a single text or icon. All fixtures of the render comparison are
     identical to `b33462d`.
@@ -1541,7 +1563,7 @@ Legacy layout payloads still produce identical ODL.
     partly protected until then: an element loses rules that do not apply in its new place,
     and an automatic container cannot be made a group. Dropping an element that cannot be
     placed there, such as a rotated text, gives an error that says what to do.
-- [ ] **L3.4 Inklet sizing (G07, option A).** For each axis in an automatic layout,
+- [x] **L3.4 Inklet sizing (G07, option A).** For each axis in an automatic layout,
   use an explicit dashboard size first, then the parent allocation, then the Inklet's
   `layout.defaultSize` for any unresolved dimension. Apply dashboard size constraints
   and aspect ratio. If the resulting frame falls below `layout.minSize` on either axis,
@@ -1649,7 +1671,7 @@ Legacy layout payloads still produce identical ODL.
   - A version 2 file can have `slots` beside `dashboard`, as
     [the file format](docs/studio-functionality.md#the-dashboard-file) says. No dashboard stores
     them and no export writes them.
-- [ ] **19.10 Dashboard YAML import and export.** Offer YAML alongside JSON for the same
+- [x] **19.10 Dashboard YAML import and export.** Offer YAML alongside JSON for the same
   versioned dashboard document. Use the same validation and import rules (16.1–16.4).
   Keep Home Assistant Store for persistence. Reject duplicate keys and unsupported types.
   Test both modes through YAML and JSON, including empty regions, Inklet options, raw
@@ -1677,8 +1699,8 @@ Legacy layout payloads still produce identical ODL.
     A new case is a new pair and its name in the list of `test_dashboard_file_versions.py`.
   - Automatic layouts are read, written and drawn the same in both formats (L3.3b). The pair
     `automatic-layouts` has every layout setting.
-  - *Still open, L3.4:* add a pair with `widget.fallbackSize` for an Inklet that is not installed.
-    The pairs of today are the older files without it.
+  - The `missing-inklet` pair keeps `widget.fallbackSize` without the package. The
+    `automatic-layouts` pair checks an older file without that field (L3.4).
 - [ ] **19.11 Editable dashboard YAML tab.** After 19.10, add YAML alongside Design and
   read-only ODL (3.6). Open the current dashboard including unsaved edits. Keep typing
   local to the draft. Apply uses the backend validation and source checks from 19.10.
@@ -2351,7 +2373,7 @@ make Inklets, and every package uses the same contract (`VISION.md`, V3). Finish
   size in `preview.yml`. Each problem names the affected states, sizes and languages.
   The built-in tests sample nine grid sizes as in milestone 0 and keep all extra sizes.
   They check the full grid for states in `scripts/widget_devkit/known_defects.py` and states
-  with identical inputs. Step 9.14 repairs those defects.
+  with identical inputs. Step 9.14 cleared the list of defects.
 - [ ] **20.4 Inklets from other integrations.** An integration can offer a folder of packages
   through Home Assistant's integration platforms. They have the same format and loader, appear in
   the library by themselves, are updated with that integration, and go away with it; their items

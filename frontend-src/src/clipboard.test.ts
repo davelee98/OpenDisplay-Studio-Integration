@@ -13,6 +13,7 @@ import {
   dashboardWith,
   rectangleItem,
   textItem,
+  widgetItem,
 } from "./test-support";
 import { allItems, bringToFront, locate, sendToBack, stepItems } from "./tree";
 import type { Dashboard, StudioItem } from "./types";
@@ -32,6 +33,24 @@ const sample = (): Dashboard =>
   ]);
 
 describe("copyItems", () => {
+  it("keeps an Inklet's fallback size through paste and duplicate", () => {
+    const item = widgetItem();
+    const fallbackSize = { width: 120, height: 70 };
+    item.widget.fallbackSize = fallbackSize;
+    const dashboard = dashboardWith([item]);
+
+    const data = copyItems(dashboard, [item.id]);
+    const pasted = pasteItems(dashboard, data, {}, { delta: { x: 1, y: 1 } });
+    const duplicate = duplicateItems(dashboard, [item.id]);
+
+    expect([...pasted, ...duplicate]).toHaveLength(2);
+    for (const id of [...pasted, ...duplicate]) {
+      expect(locate(dashboard.items, id)?.item).toMatchObject({
+        widget: { fallbackSize },
+      });
+    }
+  });
+
   it("copies an element with its position on the display", () => {
     const data = copyItems(sample(), ["inside"]);
 

@@ -25,6 +25,7 @@ from custom_components.opendisplay_studio.sdk import (
 
 WIDE_RATIO: Final = 1.3
 MIN_TEXT: Final = 10
+MIN_ICON: Final = 10
 COLUMN_WIDTH: Final = 56
 ROW_HEIGHT: Final = 26
 SECTION_GAP: Final = 8
@@ -33,7 +34,8 @@ CLEARANCE: Final = 2
 
 
 def _condition_label(context: WidgetContext, condition: str) -> str:
-    return context.t(f"condition.{condition}") if condition else ""
+    """Return the condition in words, or nothing for one that has none, as "unknown"."""
+    return context.strings.get(f"condition.{condition}", "")
 
 
 def _forecast(context: WidgetContext, data: dict[str, Any]) -> list[dict[str, Any]]:
@@ -124,7 +126,13 @@ def _current(
     temperature = format_temperature(
         data["temperature"], data["temperature_unit"], context.options["decimals"]
     )
+    reach = SECTION_GAP - CLEARANCE
     room = head.width - icon_size - 8
+    missing = text_width(temperature, MIN_TEXT) - room - reach
+    if missing > 0:  # the icon gives way, because the smallest text has no room
+        given = min(missing, icon_size - MIN_ICON)
+        icon_size -= given
+        room += given
     temperature_size = fit_text(temperature, room, clamp(head.height, 12, 96))
     children: list[dict[str, Any]] = [
         {
@@ -136,7 +144,7 @@ def _current(
                 _reaching(
                     look.text(temperature, size=temperature_size, align="center"),
                     room,
-                    SECTION_GAP - CLEARANCE,
+                    reach,
                     grow=1,
                 ),
             ],
@@ -229,6 +237,35 @@ def _forecast_columns(
     return {"type": "row", "w": area.width, "h": area.height, "children": cells}
 
 
+def _usual_row_size(row: Box) -> int:
+    """Return the size of the texts in a forecast row that has room for them."""
+    return clamp(row.height - 6, MIN_TEXT, 20)
+
+
+def _temperature_room(row: Box) -> int:
+    """Return the width for the temperatures at the end of a forecast row."""
+    texts_width = row.width - _row_icon_size(row)
+    return texts_width - texts_width // 2
+
+
+def _row_icon_size(row: Box) -> int:
+    return clamp(row.height - 4, 16, 40)
+
+
+def _row_text_size(
+    context: WidgetContext, slots: list[Box], items: list[dict[str, Any]], padding: int
+) -> int:
+    """Return the size every row fits at, once one has too much for its room."""
+    decimals = context.options["decimals"]
+    texts = [_temperatures(item, decimals) for item in items]
+    usual = max(_usual_row_size(row) for row in slots)
+    room = min(_temperature_room(row) for row in slots)
+    reach = padding - CLEARANCE
+    if all(text_width(text, usual) <= room + reach for text in texts):
+        return usual
+    return min(fit_text(text, room, usual, MIN_TEXT) for text in texts)
+
+
 def _forecast_rows(
     context: WidgetContext,
     look: Look,
@@ -239,10 +276,11 @@ def _forecast_rows(
     """Forecast as rows: label, icon and temperatures side by side."""
     count = max(1, min(len(items), area.height // ROW_HEIGHT))
     lines: list[dict[str, Any]] = []
-    for row, item in zip(rows(area, count), items[:count], strict=False):
-        size = clamp(row.height - 6, MIN_TEXT, 20)
-        icon_size = clamp(row.height - 4, 16, 40)
-        texts_width = row.width - icon_size
+    slots = rows(area, count)
+    largest = _row_text_size(context, slots, items[:count], padding)
+    for row, item in zip(slots, items[:count], strict=False):
+        size = min(largest, _usual_row_size(row))
+        icon_size = _row_icon_size(row)
         lines.append(
             {
                 "type": "column",
@@ -263,7 +301,7 @@ def _forecast_rows(
                                     size=size,
                                     align="right",
                                 ),
-                                texts_width - texts_width // 2,
+                                _temperature_room(row),
                                 padding - CLEARANCE,
                                 grow=1,
                             ),

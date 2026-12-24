@@ -12,6 +12,7 @@ from custom_components.opendisplay_studio.sdk import (
     compose,
     day_heading,
     line_height,
+    one_line,
     size_limit,
     text_width,
 )
@@ -21,7 +22,6 @@ from custom_components.opendisplay_studio.widgets.calendar.events import (
     group_by_day,
 )
 from custom_components.opendisplay_studio.widgets.calendar.style import sizes_for
-from custom_components.opendisplay_studio.widgets.calendar.text import one_line
 
 GAP: Final = 3
 INLINE_GAP: Final = 8

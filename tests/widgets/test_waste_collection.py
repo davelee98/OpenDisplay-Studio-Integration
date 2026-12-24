@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 from PIL import Image
 
+from custom_components.opendisplay_studio.sdk import text_width
 from custom_components.opendisplay_studio.widgets import (
     BUILTIN_WIDGET_DIRECTORY,
     DEFAULT_REGISTRY,
@@ -235,3 +236,15 @@ async def test_nothing_leaves_the_frame_at_any_size(
         if x is not None and y is not None:
             assert 0 <= x <= size[0]
             assert 0 <= y <= size[1]
+
+
+@pytest.mark.parametrize("width", [254, 262, 269, 274])
+async def test_the_widest_word_fits_its_cell_and_not_only_the_longest(
+    width: int,
+) -> None:
+    """ "in 88 days" has more letters than "Tomorrow" and is narrower."""
+    _, elements = await drawn("three-bins", (width, 110))
+
+    cell = (width - 2 * 4) // 3
+    tomorrow = next(e for e in text_elements(elements) if e["value"] == "Tomorrow")
+    assert text_width(tomorrow["value"], tomorrow["size"]) <= cell - 2 * 4 + 3

@@ -11,6 +11,9 @@
 - For authors of Inklets: `python -m scripts.widget_devkit check` says what is wrong with an
   Inklet: errors, text that is cut off, drawing outside the frame and missing translations, each
   with the state, size and language.
+- Add the To-do list: what is left to do on one or more to-do lists of Home Assistant, the first
+  due on top, with a warning for what is overdue. It never changes a list, and it says so when a
+  list cannot be read.
 - Add Room status, a sign for the door of a meeting room or a home office: free or busy, until
   when, and what is next, from a calendar. The titles of events are hidden unless you turn them on.
 - Add two views to the Calendar: one day and one week by the hour. Events are blocks at their
@@ -28,6 +31,8 @@
   the lowest first, and a warning for those that are low.
 - Add Hero weather: the temperature as one large number with the icon and name of the condition,
   and today's lowest and highest, to read from across the room.
+- Copy a Basic dashboard as an Advanced one that looks exactly the same, to go on without the
+  grid. "Copy as Advanced" is in the menu of the dashboard in the list; the Basic one stays.
 - Add the Hourly weather chart: the temperature of the next hours as a curve, with the amount or the
   chance of rain as bars below it.
 - Keep the rest of a dashboard when a widget fails: a frame with its name takes its place on the
@@ -44,6 +49,9 @@
 - Keep keyboard shortcuts away from the dashboard while a picker of the properties, the list
   of export formats or a context menu is open. Delete, the arrow keys or Ctrl+D no longer
   change the selected element behind it. The arrow keys now walk through a context menu.
+- Fix two ways to change an element by accident in the layers panel. Space and drag moves the
+  view again after a click on a layer. A layer that is let go behind a question stays where
+  it was.
 - Fix dashboards arriving as a narrow strip on a display that is configured with a rotation of
   90 or 270 degrees. A new dashboard for such a display now has the right size. One you already
   have keeps its size: make a new one for the display.
@@ -51,6 +59,15 @@
   like. A long title gets smaller before it is cut.
 - Fit text that contains square brackets, such as `[red]`, in every widget. It could be wider
   than its room.
+- Show everything in small frames: Battery, Calendar, Sensor card, Sensor chart, Sensor list,
+  Waste collection and Weather no longer cut off or cover a text below their usual size.
+- Write a message such as "Choose a weather entity" smaller before cutting it off.
+- Draw an event of the Agenda on one line when its title or location has line breaks.
+- Show "Unknown" for a Battery whose sensor reports an infinite level.
+- Leave out the words of an unknown weather condition, and write 0° instead of -0°.
+- Refuse a Basic layout that does not fit its display, and say what to change. Before, a grid with
+  large gaps on a small display could be saved but not opened again. A Basic dashboard can now
+  also be given a much smaller display.
 - Leave out only the picture that cannot be loaded, with a warning, and draw the rest. A web
   address that failed, or a file that was no picture, stopped the whole dashboard. All pictures
   now load at the same time, each for at most 10 seconds.

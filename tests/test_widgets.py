@@ -141,6 +141,7 @@ class TestBuiltInCatalog:
             "hero-weather",
             "hourly-weather-chart",
             "room-status",
+            "todo-list",
         }
 
     def test_labels_come_in_the_dashboard_language(self) -> None:
@@ -179,6 +180,17 @@ class TestManifest:
         assert manifest["category"] == "General"
         assert manifest["sources"] == []
         assert manifest["renderer"] == "renderer.py"
+
+    @pytest.mark.parametrize("size", ["defaultSize", "minSize"])
+    @pytest.mark.parametrize("axis", ["width", "height"])
+    def test_an_inklet_size_cannot_be_a_boolean(self, size: str, axis: str) -> None:
+        manifest = yaml.safe_load(HELLO_MANIFEST.format(widget_id="hello"))
+        manifest["layout"][size][axis] = True
+
+        with pytest.raises(ManifestError) as caught:
+            parse_manifest(manifest, "hello")
+
+        assert caught.value.field == f"layout.{size}.{axis}"
 
     def test_an_unknown_api_major_is_rejected_with_the_file_and_field(self) -> None:
         text = HELLO_MANIFEST.format(widget_id="hello").replace("api: 1", "api: 2")

@@ -44,6 +44,7 @@ a display with red and yellow you can have yellow on red. A few widgets also hav
 | <a href="#status-list"><img src="images/status-list-1.png" width="150" alt="Status list"></a> | [**Status list**](#status-list) | What is open, on or unlocked: doors, windows, lights and locks, one line each. |
 | <a href="#sun-and-moon"><img src="images/sun-and-moon-1.png" width="150" alt="Sun and moon"></a> | [**Sun and moon**](#sun-and-moon) | Sunrise, sunset, day length and the phase of the moon for your home. |
 | <a href="#thermometer"><img src="images/thermometer-1.png" width="150" alt="Thermometer"></a> | [**Thermometer**](#thermometer) | A temperature on a classic round dial with a needle. |
+| <a href="#to-do-list"><img src="images/todo-list-1.png" width="150" alt="To-do list"></a> | [**To-do list**](#to-do-list) | What is left to do on one or more to-do lists, the first due on top. |
 | <a href="#waste-collection"><img src="images/waste-collection-1.png" width="150" alt="Waste collection"></a> | [**Waste collection**](#waste-collection) | When each bin is collected, from up to four calendars, with the nearest dates highlighted. |
 | <a href="#weather"><img src="images/weather-1.png" width="150" alt="Weather"></a> | [**Weather**](#weather) | Current conditions and a daily or hourly forecast of a weather entity. |
 
@@ -1305,6 +1306,82 @@ the dial stays as big as it can be.
 <tr><td align="center" valign="top"><img src="images/thermometer-10.png" alt="White on black, without the frame" width="200"><br><sub>White on black, without the frame</sub></td><td align="center" valign="top"><img src="images/thermometer-11.png" alt="Nothing chosen yet" width="200"><br><sub>Nothing chosen yet</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/thermometer-12.png" alt="In Barlow Condensed" width="200"><br><sub>In Barlow Condensed</sub></td><td align="center" valign="top"><img src="images/thermometer-13.png" alt="In IBM Plex Mono" width="200"><br><sub>In IBM Plex Mono</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/thermometer-14.png" alt="In Inter on a wide frame" width="296"><br><sub>In Inter on a wide frame</sub></td><td align="center" valign="top"><img src="images/thermometer-15.png" alt="In Atkinson Hyperlegible, the processor" width="160"><br><sub>In Atkinson Hyperlegible, the processor</sub></td></tr>
+</table>
+
+---
+
+## To-do list
+
+*What is left to do on one or more to-do lists, the first due on top.*
+
+| Default size | Smallest | Id |
+|---|---|---|
+| 280 × 200 px | 160 × 80 px | `todo-list` |
+
+<p align="center"><img src="images/todo-list-1.png" alt="Two lists on a Spectra 6 display" width="380"><br><sub>Two lists on a Spectra 6 display</sub></p>
+
+Shows what is left to do on up to ten of your to-do lists as one list. It only reads them: nothing
+on a list is ever changed.
+
+What is due first is on top. Within a day, items without a time come before those with one. Then
+come the items without a due date, in the order of your lists and of each list. With **Show
+completed items** the completed ones are at the end, with a marked box.
+
+At the right is the day an item is due, or the time when that is today. An item is overdue once its
+time has passed, or when its day is over if it has no time. An overdue item has a warning sign, and
+its day is drawn in **Overdue color**. The sign says the same on a display without colors, and it
+stays when you turn off **Show due date**.
+
+Each list can have a label and a color. The color is used for the boxes and the label of the list.
+
+**Maximum number of items** limits how many are shown; empty means as many as fit. When not all are
+shown, the overdue ones get a place first. The last line counts the others, such as
+"+4 more, 2 overdue". A narrow widget leaves out the labels first and then the due days, so that
+enough of each text can be read. The warning sign stays.
+
+If a list does not answer, a clock marks the last data read, kept for up to 24 hours. Overdue
+items still reflect the current time. If the list has no saved data, the last line says
+"1 list unavailable", or the whole widget says "List not available" when there is nothing else
+to show. The unavailable count stays visible even when the last line is short.
+
+A display gets the lists as they are when it is refreshed. The preview in the editor refreshes by
+itself when the number of open items changes, but not when only a text or a due date does, because
+Home Assistant does not report that.
+
+### Sources
+
+| Source | What to pick | Per pick |
+|---|---|---|
+| To-do lists | one or more todo entity | Label, Color |
+
+### Options
+
+**Content**
+
+| Option | Key | Values | Default |
+|---|---|---|---|
+| Maximum number of items | `maxItems` | number 1 to 50 | automatic |
+| Show completed items | `showCompleted` | on / off | off |
+| Show due date | `showDue` | on / off | on |
+| 24 h clock | `use24h` | on / off | on |
+| Text when nothing is left to do | `emptyText` | text | empty |
+| Overdue color | `overdueColor` | color | `accent` |
+| Show dividers | `showDividers` | on / off | on |
+
+**Appearance**
+
+| Option | Key | Values | Default |
+|---|---|---|---|
+| Text size | `textSize` | number 10 to 128 | automatic |
+
+### Examples
+
+<table>
+<tr><td align="center" valign="top"><img src="images/todo-list-2.png" alt="One list with a label, in Polish and black and white" width="380"><br><sub>One list with a label, in Polish and black and white</sub></td><td align="center" valign="top"><img src="images/todo-list-3.png" alt="More items than fit, in German" width="380"><br><sub>More items than fit, in German</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/todo-list-4.png" alt="Long texts on a small display" width="296"><br><sub>Long texts on a small display</sub></td><td align="center" valign="top"><img src="images/todo-list-5.png" alt="With completed items" width="380"><br><sub>With completed items</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/todo-list-6.png" alt="Without due dates" width="380"><br><sub>Without due dates</sub></td><td align="center" valign="top"><img src="images/todo-list-7.png" alt="One list cannot be read" width="296"><br><sub>One list cannot be read</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/todo-list-8.png" alt="White on black without dividers" width="296"><br><sub>White on black without dividers</sub></td><td align="center" valign="top"><img src="images/todo-list-9.png" alt="Nothing left to do" width="296"><br><sub>Nothing left to do</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/todo-list-10.png" alt="Nothing chosen yet" width="296"><br><sub>Nothing chosen yet</sub></td></tr>
 </table>
 
 ---

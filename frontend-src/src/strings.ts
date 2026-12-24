@@ -82,6 +82,8 @@ export const strings = {
       `The file is too large. A dashboard file can be at most ${size}.`,
     contentTooLarge: (size: string): string =>
       `The file holds too much. The dashboard in it can be at most ${size}.`,
+    invalidFallbackSize: (name: string) =>
+      `${name}.widget.fallbackSize: width and height must be whole numbers from 1 to 4096`,
     fileTooDeep: "The file is nested too deeply to be a dashboard",
     notAJsonFile: "The file is not a JSON file",
     notAYamlFile: "The file is not a YAML file",
@@ -114,6 +116,10 @@ export const strings = {
     saveUnconfirmed:
       "Couldn’t confirm the save. Your edits are still here. Try again.",
     saveFailed: "Could not save the dashboard",
+    layoutDoesNotFit:
+      "The layout does not fit the display. With these gaps and this padding, a widget would lie too far outside it. Use fewer columns or rows, or a smaller Gap or Outer padding.",
+    modeIsFixed:
+      "A dashboard stays Basic or Advanced. Create a new dashboard for the other editor.",
     dashboardChanged:
       "This dashboard was changed or deleted somewhere else. Reload the page to see how it is now.",
     newerLoaded:
@@ -123,6 +129,7 @@ export const strings = {
     deleteFailed: "Could not delete the dashboard",
     renameFailed: "Could not rename the dashboard",
     duplicateFailed: "Could not duplicate the dashboard",
+    copyAsAdvancedFailed: "Could not copy the dashboard as Advanced",
     settingsFailed: "Could not update dashboard settings",
     previewFailed: "Could not render the preview",
     renameEmpty: "Dashboard name cannot be empty",
@@ -229,6 +236,7 @@ export const strings = {
     menu: {
       rename: "Rename",
       duplicate: "Duplicate",
+      copyAsAdvanced: "Copy as Advanced",
       settings: "Display Settings",
       versions: "Earlier versions",
       delete: "Delete",

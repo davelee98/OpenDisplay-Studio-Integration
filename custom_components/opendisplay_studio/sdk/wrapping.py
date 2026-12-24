@@ -2,26 +2,22 @@
 
 from __future__ import annotations
 
-from typing import Final
-
-from .fitting import text_width
-
-ELLIPSIS: Final = "..."
+from .fitting import CUT_MARK, text_width, without_line_breaks
 
 
 def shorten(word: str, width: int, size: int) -> str:
     """Cut `word` so that it fits `width` with the dots after it."""
-    while word and text_width(word + ELLIPSIS, size) > width:
+    while word and text_width(word + CUT_MARK, size) > width:
         word = word[:-1]
-    return word + ELLIPSIS
+    return word + CUT_MARK
 
 
 def one_line(text: str, width: int, size: int) -> str:
     """Return `text` on a single line: whole if it fits, else cut with three dots."""
-    text = " ".join(text.split())
+    text = without_line_breaks(text)
     if text_width(text, size) <= width:
         return text
-    return shorten(text.removesuffix(ELLIPSIS), width, size)
+    return shorten(text.removesuffix(CUT_MARK), width, size)
 
 
 def wrap(text: str, width: int, size: int) -> list[str]:
@@ -47,5 +43,5 @@ def clip(text: str, width: int, size: int, max_lines: int) -> list[str]:
     lines = wrap(text, width, size)
     if len(lines) <= max_lines:
         return lines
-    last = lines[max_lines - 1].removesuffix(ELLIPSIS)
+    last = lines[max_lines - 1].removesuffix(CUT_MARK)
     return [*lines[: max_lines - 1], shorten(last, width, size)]

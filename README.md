@@ -64,8 +64,12 @@ You choose the editor when you create a dashboard, and the dashboard keeps it.
 **Advanced** is the full editor described below: place and arrange every element
 freely. **Basic** cuts the screen into regions and puts one widget in each; there is
 nothing to align, so a screen is made in a few clicks. Advanced is the default, and
-the list of dashboards marks each one as Basic or Advanced. A dashboard is never
-converted from one to the other.
+the list of dashboards marks each one as Basic or Advanced.
+
+When you want to do more with a Basic dashboard than its regions allow, choose **Copy as
+Advanced** in its menu in the list. You get a new Advanced dashboard, as a Draft, that looks
+exactly the same: every widget is where its region was. The Basic one stays as it is. There
+is no way back, because freely placed elements do not fit a grid.
 
 <p align="center">
   <img src="docs/images/basic-new-dashboard.webp" alt="The new dashboard dialog with the Basic editor chosen" width="400">
@@ -313,6 +317,13 @@ The widgets that come with Studio:
       <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/section-title-1.png" alt="Section title" width="280"><br>
       <b>Section title</b><br>
       A heading for a part of a dashboard, with an icon and a line if you like.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top" align="center">
+      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/todo-list-1.png" alt="To-do list" width="360"><br>
+      <b>To-do list</b><br>
+      What is left to do on one or more to-do lists, the first due on top, with a warning for what is overdue.
     </td>
   </tr>
 </table>

@@ -179,7 +179,7 @@ sources:
         selector: { opendisplay_color: {} }
 ```
 
-The code accepts any selector, but the five shared providers read entities, and all built-ins use
+The code accepts any selector, but the six shared providers read entities, and all built-ins use
 `entity`. A `device` or `area` source needs a provider of its own.
 
 An import asks for the user's own entities in every source, option and `perSource` field with an
@@ -263,7 +263,7 @@ or add them, so each manifest declares them.
 | `color` | `opendisplay_color` | `black` | `Look`, as the ink |
 | `background` | `opendisplay_color` | `white` | `Look`, as the paper |
 | `font` | `opendisplay_font` | `ppb.ttf` | The compiler and `compose` |
-| `textSize` | `number`, 10 to 128, `optional` | none | `size_limit`. Only Agenda, Battery overview, Calendar, Sensor list and Status list have it |
+| `textSize` | `number`, 10 to 128, `optional` | none | `size_limit`. Only Agenda, Battery overview, Calendar, Sensor list, Status list and To-do list have it |
 
 All built-ins have the first five. The key `font` has special meaning in the backend: the compiler,
 [`font_usage.py`][font-usage] and `compose` look for exactly that key.
@@ -436,6 +436,7 @@ provider. The panel shows nothing for `homeData`.
 | `entity_status` | none | The state object, and Home Assistant's translations and icons |
 | `entity_history` | `hours`, default 24, `runs`, default false | The state object and the recorder |
 | `calendar_events` | `days`, default 14; `week`: empty, `current` or `next` | The action `calendar.get_events` |
+| `todo_items` | `completed`, default `false` | The state object and the action `todo.get_items` |
 | `weather_forecast` | `type`, default `daily`; `optional`, default `false` | The state object and the action `weather.get_forecasts` |
 
 **`entity_state`** ([source][entity-state]):
@@ -486,6 +487,20 @@ placeholder has `icon: None` and `events: []`. Each event:
 | `start`, `end` | `datetime` in Home Assistant's time zone. A date becomes midnight |
 | `all_day` | `True` when the start was a date |
 | `source` | The calendar's entity id |
+
+**`todo_items`** ([source][todo-items]) returns `id`, `missing`, `name` as in `entity_state`, and
+`items` in the order of the list: the open ones, or all with `completed: true`. An item without a
+status is open. A list that Home Assistant has not read yet (`unknown`) [fails](#failure-behaviour),
+because it would look like an empty one. The placeholder has `items: []`. Descriptions are not
+passed on. Each item:
+
+| Key | Value |
+|---|---|
+| `summary` | Text, `""` when absent |
+| `completed` | `True` or `False` |
+| `due` | `datetime` in Home Assistant's time zone, or `None` when absent or unreadable. A date becomes midnight |
+| `due_has_time` | `False` when `due` was a date or is `None` |
+| `source` | The entity id of the list |
 
 **`weather_forecast`** ([source][weather-forecast]):
 
@@ -652,6 +667,7 @@ renderer's own fonts, in the font the user chose.
 
 | Export | What it does |
 |---|---|
+| `fit_exact_text(element, *, width=None, height=None, min_size=None)` | Returns the text element to draw, its exact layout box and any shortages. Uses the current font unless the element names one |
 | `text_width(value, size)` | Width in pixels. Color markup such as `[red]` counts as text |
 | `line_height(size)` | Height of one line |
 | `line_width(value, size)` | `text_width` with the spare room that keeps the layout from breaking the line |
@@ -660,6 +676,9 @@ renderer's own fonts, in the font the user chose.
 | `largest_size(maximum, fits, minimum)` | Largest size for which `fits(size)` is true, by halving the range |
 | `widest_digits(value, size)` | `value` with every digit replaced by the widest one |
 | `truncate(value, width, size)` | Cuts text with an ellipsis |
+| `without_line_breaks(value)` | `value` without its line breaks |
+| `CUT_MARK` | The dots that a text with `truncate` ends with when the layout cuts it |
+| `REACH` | How many pixels too much still look right and give no hint |
 | `one_line(text, width, size)` | The text on one line, cut with three dots when it is too wide |
 | `wrap(text, width, size)` | A list of lines broken at words. A word wider than a line is cut |
 | `clip(text, width, size, max_lines)` | The same with at most `max_lines` lines; the last one then ends in three dots |
@@ -700,7 +719,7 @@ sensor Inklets.
 | `Reading(name, icon, value, unit, color)` | What one entity shows. `text` joins value and unit |
 | `readings_of(context, ink)` | A `Reading` per pick. Needs a source `entities` and the options `decimals`, `showUnit` and, with alerts, `alertColor` |
 | `format_value(state, display_state, decimals)` | A number with `decimals` places, or as reported for `"auto"`. Other states give `display_state` |
-| `format_temperature(value, unit, decimals)` | A number with its unit, `°` when that is empty, or `—` for anything but a number |
+| `format_temperature(value, unit, decimals)` | A number with its unit, `°` when that is empty, or `—` for anything but a number. Never "-0" |
 | `number_of(value)` | The number in a text, or `None` |
 | `limit_of(options, key)` | The number in a text option, or `None` |
 | `is_alert(state, options)` | Whether the state is below `alertBelow` or above `alertAbove` |
@@ -915,6 +934,18 @@ a "user" badge, and packages that failed are listed. `preview.png` appears only 
 Basic dashboard it goes to the chosen region if that is free, or else to the first free one.
 Resizing by mouse stops at `minSize`; typed sizes and regions do not, but give a warning.
 
+**Automatic layouts.** For each dimension, the dashboard size rule comes first, then the
+space allocated by Flexbox, Grid or Masonry, then the package's `layout.defaultSize`.
+The layout engine applies the dashboard's constraints and aspect ratio. A frame below
+`layout.minSize` gives a warning and stays that size. Changing readings or missing source
+data never changes the frame.
+
+Studio copies the package default into `widget.fallbackSize` when validating a new item in
+an automatic container. It has exactly two fields, `width` and `height`, whole numbers
+from 1 to 4096. If the package is missing, its placeholder uses the saved size for open
+dimensions, or 100 px each without it. Reinstalling a package makes its current defaults
+count again and leaves the saved size alone.
+
 ### Preview refresh and dependencies
 
 Sources: [`compiler.py`][compiler], [`preview-refresh.ts`][preview-refresh].
@@ -1040,6 +1071,7 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`status-list`][w-status] | `entities`, 24 | 280 × 200 | 160 × 80 | `entity_status` | `onlyActive`, `emptyText`, `columns`, `activeColor` |
 | [`sun-and-moon`][w-sun] | none | 360 × 160 | 120 × 64 | `sun-and-moon:sky` | `show` (`both`, `sun`, `moon`), `showDayLength`, `size` |
 | [`thermometer`][w-thermometer] | `entities`, 1 | 200 × 200 | 96 × 96 | `entity_state` | `min`, `max`, `majorStep`, `ranges`, `needleColor` |
+| [`todo-list`][w-todo] | `lists`, 10 | 280 × 200 | 160 × 80 | `todo_items` | `maxItems`, `showCompleted`, `showDue`, `emptyText`, `overdueColor` |
 | [`waste-collection`][w-waste] | `bins`, 4 | 296 × 128 | 160 × 96 | `waste-collection:next` | `highlightDays`, `alertColor` |
 | [`weather`][w-weather] | `weather`, 1 | 360 × 200 | 160 × 100 | `weather_forecast` | `forecastType`, `forecastItems`, `showWind` |
 
@@ -1091,7 +1123,7 @@ Line numbers of `ROADMAP.md` are those of the working copy on 23 December 2026.
 | [`ROADMAP.md` 560][roadmap-560] | `preview.png` is a Library thumbnail | Shown only in Settings ([`ods-settings-widgets.ts` 130][settings-130]) |
 | [`ROADMAP.md` 645][roadmap-645] | `entity_state` returns `attributes` | It does not. It also returns `missing` and `available` ([`entity_state.py` 41][es-41]) |
 | [`ROADMAP.md` 652][roadmap-652] | `display_state` uses Home Assistant's translations | It uses ten words from Studio's own locale files; only `entity_status` uses Home Assistant's ([`entity_state.py` 18][es-18]) |
-| [`ROADMAP.md` 664][roadmap-664] | `from opendisplay_studio.sdk import WidgetContext, odl` | The SDK does not export `odl` ([`sdk/__init__.py` 76][sdk-76]). `format_datetime` (line 663) does not exist either |
+| [`ROADMAP.md` 664][roadmap-664] | `from opendisplay_studio.sdk import WidgetContext, odl` | The SDK does not export `odl` ([`sdk/__init__.py` 80][sdk-80]). `format_datetime` (line 663) does not exist either |
 | [`ROADMAP.md` 679][roadmap-679] | `data` always has a list per source | Only for sources with a `data` key (`_plan_widgets` in [`compiler.py`][compiler]) |
 | [`ROADMAP.md` 692][roadmap-692] | A renderer may return warnings | It can return only elements (`_render_widget` in [`compiler.py`][compiler]) |
 | [`ROADMAP.md` 730][roadmap-730], comment above the sections of an item in [`ods-inspector.ts`][inspector] | Data sources first, `Layout` last | `Layout` comes first in the code below it, as `CLAUDE.md` says |
@@ -1226,7 +1258,6 @@ _To be written._
 [render-warnings]: ../custom_components/opendisplay_studio/render_warnings.py
 [compose]: ../custom_components/opendisplay_studio/sdk/compose.py
 [contract-12]: ../WIDGET_CONTRACT.md#L12
-[contract-55]: ../WIDGET_CONTRACT.md#L55
 [contract-58]: ../WIDGET_CONTRACT.md#L58
 [contract-98]: ../WIDGET_CONTRACT.md#L98
 [dashboard-import]: ../custom_components/opendisplay_studio/dashboard_import.py
@@ -1236,7 +1267,6 @@ _To be written._
 [devkit]: ../scripts/widget_devkit
 [dial]: ../custom_components/opendisplay_studio/sdk/dial.py
 [docs-generator]: ../scripts/widget_docs.py
-[dp-79]: ../custom_components/opendisplay_studio/data_providers/__init__.py#L79
 [entity-history]: ../custom_components/opendisplay_studio/data_providers/entity_history.py
 [entity-state]: ../custom_components/opendisplay_studio/data_providers/entity_state.py
 [entity-status]: ../custom_components/opendisplay_studio/data_providers/entity_status.py
@@ -1277,7 +1307,6 @@ _To be written._
 [last-data]: ../custom_components/opendisplay_studio/data_providers/last_data.py
 [resolver]: ../custom_components/opendisplay_studio/data_providers/resolver.py
 [roadmap-560]: ../ROADMAP.md#L560
-[roadmap-639]: ../ROADMAP.md#L639
 [roadmap-645]: ../ROADMAP.md#L645
 [roadmap-652]: ../ROADMAP.md#L652
 [roadmap-664]: ../ROADMAP.md#L664
@@ -1290,13 +1319,14 @@ _To be written._
 [roadmap-895]: ../ROADMAP.md#L895
 [scenario-38]: ../scripts/widget_devkit/scenario.py#L38
 [sdk]: ../custom_components/opendisplay_studio/sdk/__init__.py
-[sdk-76]: ../custom_components/opendisplay_studio/sdk/__init__.py#L76
+[sdk-80]: ../custom_components/opendisplay_studio/sdk/__init__.py#L80
 [sdk-layout]: ../custom_components/opendisplay_studio/sdk/layout.py
 [sdkdoc-60]: widget-sdk.md#L60
 [settings-130]: ../frontend-src/src/ods-settings-widgets.ts#L130
 [shared-translations]: ../custom_components/opendisplay_studio/widgets/translations
 [sun-provider]: ../custom_components/opendisplay_studio/widgets/sun_and_moon/provider.py
 [sun-yml]: ../custom_components/opendisplay_studio/widgets/sun_and_moon/widget.yml
+[todo-items]: ../custom_components/opendisplay_studio/data_providers/todo_items.py
 [typeface]: ../custom_components/opendisplay_studio/sdk/typeface.py
 [validation]: ../custom_components/opendisplay_studio/validation.py
 [w-agenda]: ../custom_components/opendisplay_studio/widgets/agenda
@@ -1319,6 +1349,7 @@ _To be written._
 [w-status]: ../custom_components/opendisplay_studio/widgets/status_list
 [w-sun]: ../custom_components/opendisplay_studio/widgets/sun_and_moon
 [w-thermometer]: ../custom_components/opendisplay_studio/widgets/thermometer
+[w-todo]: ../custom_components/opendisplay_studio/widgets/todo_list
 [w-waste]: ../custom_components/opendisplay_studio/widgets/waste_collection
 [w-weather]: ../custom_components/opendisplay_studio/widgets/weather
 [waste-provider]: ../custom_components/opendisplay_studio/widgets/waste_collection/provider.py
