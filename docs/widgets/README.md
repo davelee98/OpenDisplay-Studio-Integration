@@ -28,7 +28,7 @@ a display with red and yellow you can have yellow on red. A few widgets also hav
 | <a href="#agenda"><img src="images/agenda-1.png" width="150" alt="Agenda"></a> | [**Agenda**](#agenda) | Upcoming events from one or more calendars on one list. |
 | <a href="#battery"><img src="images/battery-1.png" width="150" alt="Battery"></a> | [**Battery**](#battery) | The charge of a battery as a battery that fills up, with its percentage. |
 | <a href="#battery-overview"><img src="images/battery-overview-1.png" width="150" alt="Battery overview"></a> | [**Battery overview**](#battery-overview) | All your batteries in one list, the ones to charge or replace first. |
-| <a href="#calendar"><img src="images/calendar-1.png" width="150" alt="Calendar"></a> | [**Calendar**](#calendar) | Events of one or more calendars as upcoming days, an agenda or a grid of weeks. |
+| <a href="#calendar"><img src="images/calendar-1.png" width="150" alt="Calendar"></a> | [**Calendar**](#calendar) | Events of one or more calendars as upcoming days, an agenda, by the hour or in weeks. |
 | <a href="#clock-and-date"><img src="images/clock-1.png" width="150" alt="Clock and date"></a> | [**Clock and date**](#clock-and-date) | The time and date when the display was last refreshed. |
 | <a href="#countdown"><img src="images/countdown-1.png" width="150" alt="Countdown"></a> | [**Countdown**](#countdown) | Days until a date, or until the next event of a calendar. The number is the one of the last refresh of the display. |
 | <a href="#gauge"><img src="images/gauge-1.png" width="150" alt="Gauge"></a> | [**Gauge**](#gauge) | The value of a sensor on a half dial, with a marker or a filled arc. |
@@ -253,7 +253,7 @@ pixels has room for the most urgent battery only, and not for the line that coun
 
 ## Calendar
 
-*Events of one or more calendars as upcoming days, an agenda or a grid of weeks.*
+*Events of one or more calendars as upcoming days, an agenda, by the hour or in weeks.*
 
 | Default size | Smallest | Id |
 |---|---|---|
@@ -261,7 +261,7 @@ pixels has room for the most urgent battery only, and not for the line that coun
 
 <p align="center"><img src="images/calendar-1.png" alt="Upcoming events in the colors of a Spectra 6 display" width="380"><br><sub>Upcoming events in the colors of a Spectra 6 display</sub></p>
 
-One widget with three views of the same calendars, chosen with **View**. Pick one or
+One widget with five views of the same calendars, chosen with **View**. Pick one or
 more calendars; give each a label, a color and an icon of its own. Events of several
 calendars are merged, identical ones are shown once, and the color of the calendar
 marks its events.
@@ -273,14 +273,25 @@ marks its events.
   as `+N more`.
 * **Agenda** gives every day with events a bar and every event a line: when it starts,
   its title and description, when it ends. It shows as many days as the frame holds.
+* **One day by the hour** and **One week by the hour** draw events as blocks at their time,
+  between the first and the last hour you set. The week starts on the *First day of the week*,
+  and *Shade weekends* applies to it too. Events at the same time stand side by side; when there
+  are too many, the last block counts them. A block has the title, then the time, the label (with
+  several calendars), the place and the description, as far as there is room. All-day events and
+  events of 24 hours or more are bars on top, and an event over midnight is on both days. What
+  lies before or after your hours is named above or below them beside a small arrow, and an arrow
+  in a block says that the event goes on there. If the last hour is not after the first one, the
+  view ends at midnight. The optional line for the current time stands at the last refresh of the
+  display and does not move until the next one. In a frame too small for the hours you see the
+  agenda of the same days.
 * **Weeks** is a grid of up to six weeks, starting from this week or from the first of
   the month, on the weekday you choose. All-day and multi-day events are bars over
   their days (across rows too), events of a day are listed in its cell, weekends are
   dotted and today is marked. Week numbers and the month can be added.
 
 Events that have ended are hidden in the two lists (turn that off with *Hide events
-that have ended*), and events can be left out by a word they contain or by their exact
-name. An event without a title is shown as "Busy".
+that have ended*) and stay in the other views. Events can be left out by a word they
+contain or by their exact name. An event without a title is shown as "Busy".
 
 Home Assistant gives a calendar no guests and no color per event, so there is no filter
 for declined invitations, and the color is that of the calendar.
@@ -297,7 +308,7 @@ for declined invitations, and the color is that of the calendar.
 
 | Option | Key | Values | Default |
 |---|---|---|---|
-| View | `view` | one of `upcoming`, `agenda`, `weeks` | `upcoming` |
+| View | `view` | one of `upcoming`, `agenda`, `day`, `week`, `weeks` | `upcoming` |
 
 **Content**
 
@@ -325,6 +336,14 @@ for declined invitations, and the color is that of the calendar.
 | Vertical alignment (upcoming) | `alignment` | one of `top`, `center`, `bottom` | `top` |
 | Larger text | `zoom` | on / off | off |
 | Text size | `textSize` | number 10 to 128 | automatic |
+
+**One day or week by the hour**
+
+| Option | Key | Values | Default |
+|---|---|---|---|
+| First hour | `firstHour` | number 0 to 23 | `7` |
+| Last hour | `lastHour` | number 1 to 24 | `21` |
+| Line at the time of the last refresh | `showNow` | on / off | off |
 
 **Weeks**
 
@@ -356,6 +375,9 @@ for declined invitations, and the color is that of the calendar.
 <tr><td align="center" valign="top"><img src="images/calendar-14.png" alt="White on black" width="380"><br><sub>White on black</sub></td><td align="center" valign="top"><img src="images/calendar-15.png" alt="Nothing planned" width="296"><br><sub>Nothing planned</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/calendar-16.png" alt="Upcoming events in Inter" width="380"><br><sub>Upcoming events in Inter</sub></td><td align="center" valign="top"><img src="images/calendar-17.png" alt="A smaller text size fits more of the agenda" width="380"><br><sub>A smaller text size fits more of the agenda</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/calendar-18.png" alt="Weeks in Carlito, the look of Calibri" width="380"><br><sub>Weeks in Carlito, the look of Calibri</sub></td><td align="center" valign="top"><img src="images/calendar-19.png" alt="Upcoming events in IBM Plex Mono" width="380"><br><sub>Upcoming events in IBM Plex Mono</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/calendar-20.png" alt="One week by the hour: overlapping events side by side, all-day events on top" width="380"><br><sub>One week by the hour: overlapping events side by side, all-day events on top</sub></td><td align="center" valign="top"><img src="images/calendar-21.png" alt="One day by the hour, with a line at the time of the last refresh" width="380"><br><sub>One day by the hour, with a line at the time of the last refresh</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/calendar-22.png" alt="One day by the hour in a narrow frame" width="380"><br><sub>One day by the hour in a narrow frame</sub></td><td align="center" valign="top"><img src="images/calendar-23.png" alt="One week from 08:00 to 18:00, with arrows to what lies before and after" width="380"><br><sub>One week from 08:00 to 18:00, with arrows to what lies before and after</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/calendar-24.png" alt="One week with more events that fill whole days than there is room for" width="380"><br><sub>One week with more events that fill whole days than there is room for</sub></td></tr>
 </table>
 
 ---
