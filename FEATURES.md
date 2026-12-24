@@ -97,7 +97,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Updates | The version is stored, but old options are not converted | Packages convert old options themselves (R 8.3.4) |
 | Studio version an Inklet needs | Only a fixed format number is checked | An Inklet can name the Studio version it needs, and Studio says so when it is too old (R 20.2) |
 | Options of an Inklet | All options always show | An option can appear only when it matters, such as chart settings only when the chart is on (R 18.1) |
-| Development tools | Local preview with simulated states, and golden-image tests | Add generated YAML and layout warnings to the preview, and a VS Code setup (R 10.3) |
+| Development tools | Local preview, golden-image tests and a [VS Code example](docs/widget-sdk.md#use-vs-code) with YAML schemas and single-state debugging | Add generated YAML and layout warnings to the preview (R 10.3) |
 | Checking an Inklet | Only the manifest is checked | One command checks an Inklet at every size for errors, cut-off text and missing translations (R 20.3) |
 | **Reliability** | | |
 | A saved dashboard no longer passes validation | Kept unchanged, shown as broken with the reason, and never overwritten. It can be exported or deleted, and comes back by itself once it validates again | Keep |

@@ -242,6 +242,26 @@ Leave out `--root` to preview the built-in widgets.
 `python -m scripts.widget_devkit render --out pictures` writes a PNG per state and
 size instead (`--option showFrame=false` sets an option; repeat it for more).
 
+### Use VS Code
+
+1. Set up the [development environment](../README.md#working-on-the-layout-and-renderer-libraries)
+   with `python -m scripts.dev_environment` from the Studio repository root. Install the
+   Python, Python Debugger and Red Hat YAML extensions in VS Code.
+2. Open **examples/widgets/hello_world** as the workspace folder. Use **Python: Select
+   Interpreter** to choose the repository's `.venv-dev` Python. The YAML extension checks
+   `widget.yml` and `states.yml` against the two local schemas.
+3. Run **Tasks: Run Task** and choose **Preview widgets**. Open <http://127.0.0.1:8765>.
+4. Set a breakpoint inside `render` in `renderer.py` and press F5 to **Debug one state**.
+   After you continue, the Debug Console shows the ODL for `default` at the first size
+   in `preview.yml`. Change the last argument in `.vscode/launch.json` to `long-name`
+   to try the Polish greeting.
+
+Keep your copy under `examples/widgets/` while developing and replace `hello-world` in
+the launch arguments with your widget ID. You can install the whole folder unchanged.
+The loader checks cross-references and duplicate keys when it loads the package. If you
+change Studio's manifest rules, regenerate the example's `widget.schema.json` from the
+repository root with `python -m scripts.widget_schema`.
+
 ### The picture in the list of widgets
 
 Put a `preview.png` in the folder of your widget and the Settings view shows it on the card
