@@ -433,6 +433,31 @@ Check loaded capabilities once at Studio setup (G27).
 Test candidate and published packages with Studio alone, with both OpenDisplay startup
 orders and after an upgrade and restart (L6.0–L6.1). Keep the compatibility record in Studio.
 
+### Taffy 0.1.0 candidate
+
+The first standalone [release candidate][taffy-pr] uses version `0.1.0` at commit
+`eaaa6326aac7a7e39b96945377f5a1883ca19ec3`. Publication awaits PyPI Trusted Publishing
+and release approval. Use the [temporary local setup](README.md#testing-the-taffy-candidate-locally)
+for development testing. Studio's production requirements are unchanged.
+
+- All 26 jobs in [candidate run 51638581269][taffy-run] passed. The six wheels and
+  source archive matched the [recorded SHA-256 hashes](docs/odl-taffy-0.1.0.sha256).
+  All 12 clean installs matched the wheel hashes on Python 3.11 and 3.14 across Linux
+  x86-64 and arm64 with glibc and musl, Windows x64 and Apple Silicon macOS.
+- On Linux x86-64, the candidate wheel passed 1,571 layout tests plus a separate
+  installed-resource test pointed at the candidate file. Studio `b3ec4f9` passed all
+  8,500 tests in a clean Home Assistant 2026.10.4 environment with renderer `b045241`.
+  The temporary layout wheel from `15a6d46` removed the development Git source and
+  required `odl-taffy==0.1.0`. Its SHA-256 is
+  `387dbaf8fee4a87c39fcb7e7376bbe8e342c98daefcfe5e9d4f27533e90b63fb`.
+
+The GitHub artifact expires on 2027-03-24. L6.0 still requires verification of the
+complete release set. If the artifact expires, rebuild and repeat verification and
+approval. L6.1 verifies the published wheels before Studio changes its pins.
+
+[taffy-pr]: https://github.com/OpenDisplay/odl-taffy/pull/3
+[taffy-run]: https://github.com/OpenDisplay/odl-taffy/actions/runs/51638581269
+
 ### Testing
 
 - **Compatibility:** compare legacy geometry, ODL element lists, image dimensions and

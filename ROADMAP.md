@@ -1696,6 +1696,11 @@ Verify backend previews, selection bounds and undo without requiring hand-writte
   across the L0.2 matrix without source builds. Run the L0.3 Studio suite against
   that set, including the G27 startup tests in L6.1. Record revisions, artifact hashes
   and results in Studio. Repeat verification for any changed artifact.
+  - **In progress.** The [Taffy 0.1.0 candidate](LAYOUT.md#taffy-010-candidate) passed
+    standalone checks and a Linux Studio run with a test build of the layout library.
+    While Trusted Publishing is delayed, use the
+    [local workaround](README.md#testing-the-taffy-candidate-locally). Verify the final
+    layout candidate with the approved binding before completing this step.
   - After all checks pass, obtain explicit release approval for the tested revisions,
     workflow runs and hashes. Each owning repository retrieves the approved files,
     verifies their hashes again and publishes them without rebuilding. Publish in
