@@ -1060,19 +1060,18 @@ before reducing committed functionality.
 Apply 10.2 throughout milestone 0. Keep coordination and integration setup in Studio.
 Document dashboard YAML and Apply in Stage 3 and the visual controls and their limits
 in Stage 4. Update `docs/inklet-spec.md` and `docs/widget-sdk.md` for Inklet sizing and
-placement. In `odl-layout`, document layout properties, Python APIs and native wheel
+placement. In `odl-layout`, document layout properties, Python APIs and wheel
 installation. In `odl-renderer`, document how text measurement matches drawing.
 
 ### Lean Taffy review status
 
-Decisions G01–G30 are recorded. Implementation progress is tracked by the checkboxes
-below. The review paused before a decision on G31. Three questions remain open.
+Decisions G01–G30 and G33 are recorded. Implementation progress is tracked by the
+checkboxes below. Two questions remain open.
 
 | Gap | Decision pending | Relevant steps |
 |---|---|---|
 | G31 | Which editing actions are available when a hidden or unplaced item has no frame? | L3.5, L5.2 |
 | G32 | How should internal Inklet layout warnings reach Studio through `sdk.compose()`? | L2, L3.4 |
-| G33 | Which Home Assistant versions should release verification cover? | L0.3, L6.1 |
 
 ### Stage 1 — Foundation
 
@@ -1086,9 +1085,10 @@ below. The review paused before a decision on G31. Three questions remain open.
     when Rust changes. Record the three tested revisions and any uncommitted changes.
   - Use matching development revisions for routine Studio tests. Keep the one-time
     L0.2a comparison and L6 release verification in clean, isolated environments.
-- [ ] **L0.2 Mandatory Studio dependency (G02 and G13, option C).** Confirm who publishes
-  `odl-taffy` from `odl-layout`. Prove wheel availability before requiring it in Studio.
-  Keep native support optional for standalone `odl-layout` consumers using legacy layouts.
+- [ ] **L0.2 Mandatory Studio dependency (G02 and G13, option C).** Ship the native
+  engine inside `odl-layout`. Prove wheel availability before raising Studio's pin.
+  - **Home Assistant versions (G33).** Test the oldest version in `hacs.json` (2026.7.0
+    today) and the latest stable release here, in L0.3 and in L6.1.
   - Require wheels for supported Home Assistant Python versions on Linux amd64 and
     aarch64, both glibc and musl. Target Windows x64 and Apple Silicon macOS for
     development. Use the stable ABI where supported.
@@ -1105,16 +1105,16 @@ below. The review paused before a decision on G31. Three questions remain open.
   - Thereafter require exact legacy geometry, ODL element lists, image dimensions and
     decoded pixels per platform. Ignore PNG compression and metadata. Require review
     and approval for later intentional changes. Keep new Taffy fixtures separate.
-- [ ] **L0.2b Independent packages (G17, option A).** Keep the pure Python Hatchling
-  project at the root of `odl-layout`. Add `odl-taffy/` with its own `pyproject.toml`,
-  Cargo manifest and lockfile, sources and tests. Build a minimal Taffy binding with
-  PyO3 and Maturin.
-  - Configure Release Please with independent paths and versions. Keep `test.yml` and
-    `release.yml` for the root project. Add `native-test.yml` and `native-release.yml`
-    for wheels. Scope builds and releases to changed packages. Exclude native-only
-    changes from root releases. Configure PyPI trusted publishing gated by L6.0.
+- [ ] **L0.2b One package (G17, revised).** Build the Taffy binding into `odl-layout` as a
+  private extension module. Replace Hatchling with Maturin and PyO3 and add the Cargo
+  manifest, lockfile and Rust sources. Keep one version, one changelog and the public
+  Python API. Start with a minimal binding. Agree the change with the package's
+  maintainers before merging it.
+  - Publish one stable-ABI wheel per platform and a source distribution. Keep `test.yml`
+    and `release.yml` and extend them to build and test the wheels. Keep the existing
+    Release Please setup and PyPI project. Gate publishing by L6.0.
   - **Build once (G26, option A).** Split candidate builds from publication in both
-    libraries' `release.yml` workflows and in `odl-layout`'s `native-release.yml`.
+    libraries' `release.yml` workflows.
     Each owning repository stores its final-version distributions as GitHub Actions
     artifacts with the source revision, workflow run, filenames and SHA-256 hashes.
     Keep publishing permissions in the owning repository. Studio reads the artifacts
@@ -1148,8 +1148,7 @@ below. The review paused before a decision on G31. Three questions remain open.
     recurring failures.
   - Extend every combined run as features land. Cover text metrics in L1, actual wheel
     installation, Flexbox, Grid and Masonry in L3, YAML round trips and Apply in
-    19.10–19.11, then visual editing in L5. Test legacy layouts without the wheel
-    separately in standalone `odl-layout`.
+    19.10–19.11, then visual editing in L5.
   - **Startup compatibility (G27, option A).** Extend Studio's `compat.py` as each
     dependency becomes necessary. Once per setup, before reading dashboards, check
     the loaded renderer's measurement API and extended metrics (L1), the compatible
@@ -1207,12 +1206,12 @@ validation failures. Prototype wheels load on all required Linux targets.
     preview with Media Source output and check that warnings do not block sends.
 - [ ] **L3.1 Shared layout schema (G04, option A).** Define reusable properties once in
   YAML in `odl-layout`. Generate JSON Schema for external tools. Derive Studio's Python
-  validation and TypeScript types from the same definitions without the native wheel.
+  validation and TypeScript types from the same definitions.
   - **Package and version the layout schema (G20, option A).** Ship the YAML definitions
-    and generated JSON Schema as resources in the pure Python `odl-layout` wheel. Version
+    and generated JSON Schema as resources in the `odl-layout` wheel. Version
     the layout schema independently of package releases, dashboard `schemaVersion` and
-    file format versions. Test resource access from a clean wheel install without Rust,
-    `odl-taffy` or a source checkout. Require no runtime schema downloads.
+    file format versions. Test resource access from a clean wheel install without Rust
+    or a source checkout. Require no runtime schema downloads.
   - At build time, generate Studio's TypeScript types and validation metadata from the
     selected layout package. Commit the generated files with their schema version.
     Regenerate in L0.3 CI using the selected branch wheel and fail on stale output,
@@ -1421,21 +1420,21 @@ Verify backend previews, selection bounds and undo without requiring hand-writte
   - After all checks pass, obtain explicit release approval for the tested revisions,
     workflow runs and hashes. Each owning repository retrieves the approved files,
     verifies their hashes again and publishes them without rebuilding. Publish in
-    dependency order (`odl-renderer`, `odl-taffy`, `odl-layout`), skipping unchanged packages.
+    dependency order (`odl-renderer`, `odl-layout`), skipping unchanged packages.
   - Verify that missing approval, expired artifacts or mismatched files block publication.
     Any replacement build must repeat candidate verification and approval.
 - [ ] **L6.1 Exact release pins (G14, option A).** Keep editable installs for local
   development and exact commit revisions for branch CI. For production, select exact
-  published versions of `odl-renderer`, `odl-taffy` and `odl-layout`.
+  published versions of `odl-renderer` and `odl-layout`.
   Verify published artifacts against the approved hashes before updating pins.
   - Repeat the L0.2b installation checks with published wheels. Require a compatible wheel from the
-    intended package source for every supported production target before adding
-    `odl-taffy` to Studio's manifest. Missing coverage blocks the dependency change
+    intended package source for every supported production target before raising
+    the `odl-layout` pin in Studio's manifest. Missing coverage blocks the dependency change
     and release.
   - Check the proposed pins against the libraries' requirements and the OpenDisplay
     integration's renderer constraint and extras. Resolve conflicts before changing
     pins. Use identical `==` versions in Studio's manifest and release test requirements.
-    Fail CI if the three pins differ between them.
+    Fail CI if the two pins differ between them.
   - On each `odl-layout` upgrade, repeat L3.1 generation with the pinned wheel and
     include any changed artifacts with the pin update. Verify existing dashboard
     fixtures still validate and round-trip through YAML and JSON.

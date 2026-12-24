@@ -25,7 +25,7 @@ checks and [cross-repository backlog](LAYOUT_BACKLOG.md) in Studio.
 | Repository | Responsibility |
 |---|---|
 | [Studio fork](https://github.com/davelee98/OpenDisplay-Studio-Integration/tree/studio_v2) | Dashboard schema, editor, Inklet frames, Home Assistant and end-to-end tests |
-| [odl-layout](https://github.com/OpenDisplay/odl-layout/tree/studio_v2) | Layout properties, measurement, geometry, diagnostics and `odl-taffy` wheels |
+| [odl-layout](https://github.com/OpenDisplay/odl-layout/tree/studio_v2) | Layout properties, measurement, geometry, diagnostics and native wheels |
 | [odl-renderer](https://github.com/OpenDisplay/odl-renderer/tree/studio_v2) | Text metrics, ODL primitives and drawing |
 
 Use the [engine specification][engine] for reusable behavior. Studio validates dashboard
@@ -156,8 +156,7 @@ Test each change as it lands.
       Use matching development revisions on `studio_v2` and check legacy dashboards
       on every combined run (G25). Keep normal validation on `main`. Isolate the
       L0.2a baseline comparison and L6 release checks from development testing.
-- [ ] Confirm maintainer acceptance of the [packaging decision](#packaging) and agree
-      who publishes the wheels.
+- [ ] Confirm maintainer acceptance of the [packaging decision](#packaging).
 - [ ] Follow L0.2b to build and test prototype wheels on the L0.2 platform matrix.
 - [ ] Record cold and warm baseline results. Verify text metrics in L1 and the full
       [layout memory budget](#resource-limits) with the completed binding and cache in L6.
@@ -347,13 +346,13 @@ Continue to evaluate Home Assistant templates only in supported fields.
 
 ### Packaging
 
-Studio will require `odl-taffy` through its Home Assistant manifest once the platform
-checks in [L0.2b and L6.1](ROADMAP.md#milestone-0--lean-taffy) pass. Verify prototype wheels
+The native engine ships inside `odl-layout`, as one package with one version. Raise the
+`odl-layout` pin in Studio's manifest once the platform checks in
+[L0.2b and L6.1](ROADMAP.md#milestone-0--lean-taffy) pass. Verify prototype wheels
 first and published release wheels before changing the manifest. An installation failure
-can prevent Studio setup. Keep legacy layouts usable without the native module in
-standalone `odl-layout`.
+can prevent Studio setup. A platform without a wheel needs Rust to install the package.
 
-Use matching exact published versions of all three libraries in Studio's production
+Use matching exact published versions of both libraries in Studio's production
 manifest and release tests. Check loaded capabilities once at Studio setup (G27).
 Test candidate and published packages with Studio alone, with both OpenDisplay startup
 orders and after an upgrade and restart (L6.0–L6.1). Keep the compatibility record in Studio.
