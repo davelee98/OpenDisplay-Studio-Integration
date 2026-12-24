@@ -15,6 +15,8 @@ from typing import TYPE_CHECKING, Any, Final
 
 from homeassistant.exceptions import HomeAssistantError
 
+from .render_warnings import RenderWarning, WarningCode
+
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
@@ -39,7 +41,7 @@ class ImageSourceError(Exception):
 
 
 async def async_load_images(
-    hass: HomeAssistant, elements: list[dict[str, Any]], warnings: list[str]
+    hass: HomeAssistant, elements: list[dict[str, Any]], warnings: list[RenderWarning]
 ) -> list[dict[str, Any]]:
     """
     Return `elements` with every `dlimg` source replaced by the image bytes.
@@ -55,7 +57,8 @@ async def async_load_images(
         try:
             source = await _async_load(hass, str(element["url"]))
         except ImageSourceError as err:
-            warnings.append(f"Image {element['url']}: {err}")
+            details = {"url": str(element["url"]), "message": str(err)}
+            warnings.append(RenderWarning(WarningCode.IMAGE_FAILED, details=details))
             continue
         loaded.append({**element, "url": source})
     return loaded
