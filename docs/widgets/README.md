@@ -296,7 +296,7 @@ None. There is nothing to pick for this widget.
 
 ### Options
 
-**Time of the last refresh**
+**Shows the last refresh, not live time**
 
 | Option | Key | Values | Default |
 |---|---|---|---|

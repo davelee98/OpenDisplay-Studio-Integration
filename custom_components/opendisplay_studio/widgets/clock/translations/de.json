@@ -1,7 +1,7 @@
 {
   "name": "Uhrzeit und Datum",
   "description": "Uhrzeit und Datum der letzten Aktualisierung des Displays.",
-  "sections.refresh": "Zeit der letzten Aktualisierung",
+  "sections.refresh": "Stand der letzten Aktualisierung, nicht live",
   "options.format": "Anzeigen",
   "options.format.both": "Uhrzeit und Datum",
   "options.format.time": "Uhrzeit",

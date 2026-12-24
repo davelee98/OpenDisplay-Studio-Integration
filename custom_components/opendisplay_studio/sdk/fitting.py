@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any, Final
 
 from custom_components.opendisplay_studio.measure import text_size
@@ -37,6 +38,23 @@ def widest_digits(value: str, size: int) -> str:
     return "".join(widest if character.isdigit() else character for character in value)
 
 
+def largest_size(maximum: int, fits: Callable[[int], bool], minimum: int) -> int:
+    """
+    Return the largest size between the limits that `fits`, or else the minimum.
+
+    A size must fit when a larger one does. Half of the range is ruled out by each try,
+    because measuring large text is slow.
+    """
+    low, high = minimum, max(minimum, maximum)
+    while low < high:
+        middle = (low + high + 1) // 2
+        if fits(middle):
+            low = middle
+        else:
+            high = middle - 1
+    return low
+
+
 def fit_text(
     value: str,
     width: int,
@@ -52,15 +70,12 @@ def fit_text(
     the text instead. With `steady_digits` the size depends on how long the value is
     and not on which digits it has, so cards showing 24.1 and 25.4 get the same size.
     """
-    low, high = minimum, max(minimum, maximum)
-    while low < high:
-        middle = (low + high + 1) // 2
-        measured = widest_digits(value, middle) if steady_digits else value
-        if text_width(measured, middle) <= width:
-            low = middle
-        else:
-            high = middle - 1
-    return low
+
+    def fits(size: int) -> bool:
+        measured = widest_digits(value, size) if steady_digits else value
+        return text_width(measured, size) <= width
+
+    return largest_size(maximum, fits, minimum)
 
 
 def truncate(value: str, width: int, size: int) -> str:
@@ -84,7 +99,6 @@ def line_height(size: int) -> int:
 
 def fit_height(height: int, maximum: int, minimum: int = MIN_TEXT) -> int:
     """Return the largest size between the limits whose line of text fits `height`."""
-    size = maximum
-    while size > minimum and line_height(size) > height:
-        size -= 1
-    return size
+    if maximum <= minimum:
+        return maximum
+    return largest_size(maximum, lambda size: line_height(size) <= height, minimum)

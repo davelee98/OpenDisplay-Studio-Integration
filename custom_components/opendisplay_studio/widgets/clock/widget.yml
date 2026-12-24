@@ -12,7 +12,7 @@ layout:
   minSize: { width: 120, height: 64 }
 
 options:
-  # The heading of this section tells the user which time the display shows.
+  # The heading of this section tells the user that the time stands still.
   - section: refresh
     fields:
       - key: format

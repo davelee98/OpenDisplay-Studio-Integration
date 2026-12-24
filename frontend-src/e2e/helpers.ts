@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { globSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, type Page } from "@playwright/test";
 
@@ -77,6 +77,15 @@ export const chooseAnchor = async (page: Page, anchor: string) => {
     .getByRole("button", { name: ANCHOR_NAMES[anchor], exact: true })
     .click();
 };
+
+/** How many widgets the repository ships, which are the ones the dev harness offers. */
+export const builtinWidgetCount = (): number =>
+  globSync("*/widget.yml", {
+    cwd: path.join(
+      import.meta.dirname,
+      "../../custom_components/opendisplay_studio/widgets"
+    ),
+  }).length;
 
 /** The text of a dashboard file that the tests of the backend use too. */
 export const storedDashboardFile = (name: string): string =>

@@ -565,6 +565,8 @@ user chose.
 | `line_height(size)` | Height of one line |
 | `fit_text(value, width, maximum, minimum=10, *, steady_digits=False)` | Largest size that fits `width`. Returns `minimum` even when that is too wide. `steady_digits` makes the size independent of which digits are shown |
 | `fit_height(height, maximum, minimum=10)` | Largest size whose line fits `height`. Returns `minimum` even when that is too high |
+| `largest_size(maximum, fits, minimum)` | Largest size for which `fits(size)` is true, by halving the range |
+| `widest_digits(value, size)` | `value` with every digit replaced by the widest one |
 | `truncate(value, width, size)` | Cuts text with an ellipsis |
 | `size_limit(options, default)` | The option `textSize`, or `default` when it is unset |
 | `SIZE_SCALE` | The share of the automatic size for the choices `auto`, `small`, `medium` and `large` of a size option |

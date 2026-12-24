@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add Clock and date: the time, the date or both, as they were when the display was last
+  refreshed, written the way of your language and as large as the frame allows.
+
 ## 0.3.0
 
 - Add the Basic editor. When you create a dashboard you choose the editor: Advanced is the

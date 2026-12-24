@@ -2,16 +2,21 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
 import pytest
 
+from custom_components.opendisplay_studio import measure
+from custom_components.opendisplay_studio.fonts import STUDIO_FOLDER
 from custom_components.opendisplay_studio.measure import primitive_box, text_lines
+from custom_components.opendisplay_studio.odl import Box
 from custom_components.opendisplay_studio.sdk import fit_height, line_height
+from custom_components.opendisplay_studio.sdk.typeface import measuring_with
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
-from scripts.widget_devkit.scenario import catalog_sizes, context_for
+from scripts.widget_devkit.scenario import catalog_sizes, context_for, draw
 from tests.test_widgets import compile_widget, widget_item
 
 if TYPE_CHECKING:
@@ -193,6 +198,8 @@ def test_a_smaller_size_shrinks_everything_and_still_follows_the_frame() -> None
         )
         assert automatic[0] > medium[0] > small[0]
         assert automatic[1] > medium[1] >= small[1]
+    # The date stays readable where the frame has room for it.
+    assert sizes("small", "default")[1] >= 14
     assert sizes("small", "large")[0] > sizes("small", "default")[0]
     assert min(sizes("small", "min")) >= 10
 
@@ -218,9 +225,68 @@ def test_no_weekday_or_month_breaks_a_line_or_leaves_the_frame(
                 assert box.bottom <= frame[1]
 
 
+SMALL_SIDES = (1, 8, 14, 18, 24, 31, 46, 60)
+
+
+@pytest.mark.parametrize("shown", ["both", "time", "date"])
+@pytest.mark.parametrize(
+    "frame",
+    [
+        *((width, height) for width in SMALL_SIDES for height in SMALL_SIDES),
+        *((800, height) for height in SMALL_SIDES),
+        *((width, 480) for width in SMALL_SIDES),
+    ],
+)
+async def test_a_tiny_frame_leaves_out_what_does_not_fit(
+    frame: tuple[int, int], shown: str
+) -> None:
+    width, height = frame
+    state = state_of(MORNING, "en", {"format": shown, "showFrame": False})
+    context = context_for(DEFAULT_REGISTRY, WIDGET, state, frame)
+    elements = DEFAULT_REGISTRY.renderer(WIDGET)(context)
+    # Room around the frame shows what would leave it.
+    margin = 40
+    moved = [{**e, "x": e["x"] + margin, "y": e["y"] + margin} for e in elements]
+    surroundings = Box(0, 0, width + 2 * margin, height + 2 * margin)
+
+    image, _ = await draw(replace(context, box=surroundings), lambda _: moved)
+
+    ink = image.convert("L").point(lambda level: 255 - level).getbbox()
+    if ink is not None:
+        assert ink[0] >= margin
+        assert ink[1] >= margin
+        assert ink[2] <= margin + width
+        assert ink[3] <= margin + height
+
+
+def test_a_text_that_does_not_fit_is_never_cut_off() -> None:
+    assert texts(frame=(36, 36)) == []
+    assert texts(frame=(46, 14)) == []
+
+
+@pytest.mark.parametrize("shown", ["both", "time", "date"])
+@pytest.mark.parametrize("frame", [(400, 300), (800, 480), (1600, 1200)])
+def test_a_large_frame_needs_few_measurements(
+    frame: tuple[int, int], shown: str
+) -> None:
+    measure._measured_size.cache_clear()
+
+    elements_of(frame=frame, format=shown)
+
+    assert measure._measured_size.cache_info().misses <= 90
+
+
+def test_a_line_never_gets_lower_as_its_text_grows() -> None:
+    for font in sorted(path.name for path in STUDIO_FOLDER.glob("*.ttf")):
+        with measuring_with(font):
+            heights = [line_height(size) for size in range(8, 400)]
+        assert heights == sorted(heights), font
+
+
 def test_the_tallest_text_that_fits_a_height() -> None:
     size = fit_height(40, maximum=200)
 
     assert line_height(size) <= 40 < line_height(size + 1)
     assert fit_height(40, maximum=12) == 12
     assert fit_height(4, maximum=200) == 10
+    assert fit_height(4, maximum=6) == 6

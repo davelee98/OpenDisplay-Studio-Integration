@@ -1,7 +1,7 @@
 {
   "name": "Clock and date",
   "description": "The time and date when the display was last refreshed.",
-  "sections.refresh": "Time of the last refresh",
+  "sections.refresh": "Shows the last refresh, not live time",
   "options.format": "Show",
   "options.format.both": "Time and date",
   "options.format.time": "Time",

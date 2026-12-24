@@ -1,7 +1,7 @@
 {
   "name": "Zegar i data",
   "description": "Godzina i data ostatniego odświeżenia wyświetlacza.",
-  "sections.refresh": "Czas ostatniego odświeżenia",
+  "sections.refresh": "Stan z ostatniego odświeżenia, nie na żywo",
   "options.format": "Pokaż",
   "options.format.both": "Godzina i data",
   "options.format.time": "Godzina",

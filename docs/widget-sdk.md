@@ -124,6 +124,7 @@ calendar's label and colour. Use the SDK instead of measuring by hand:
 | `text`, `icon`, `rectangle`, `line`, `progress_bar` | Build single ODL elements. |
 | `fit_text(value, width, maximum)` | Largest font size at which `value` fits, measured with the renderer's own fonts. |
 | `fit_height(height, maximum)` | Largest font size whose line of text fits `height`. |
+| `largest_size(maximum, fits, minimum)` | Largest size for which your own test `fits(size)` is true, found with few tries. |
 | `truncate(value, width, size)` | Cut with an ellipsis. |
 | `size_limit(context.options, default)` | The largest text size the user allows (the `textSize` option, empty means automatic), else `default`. |
 | `SIZE_SCALE[choice]` | How much of the automatic size the choices `auto`, `small`, `medium` and `large` of a size option use. |
