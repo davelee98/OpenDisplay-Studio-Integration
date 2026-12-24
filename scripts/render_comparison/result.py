@@ -11,8 +11,10 @@ from __future__ import annotations
 
 import json
 import shutil
+from base64 import b64decode
 from dataclasses import asdict, dataclass
 from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
 from typing import Any
 
@@ -52,8 +54,15 @@ class RenderedFixture:
     without_icons: Image.Image | None = None
 
 
+def _picture_hash(image: Image.Image) -> str:
+    content = f"{image.mode} {image.size}".encode() + image.tobytes()
+    return f"picture:{sha256(content).hexdigest()}"
+
+
 def _as_json(value: Any) -> str:
-    """Write what JSON has no form for: image data as its hash, the rest as text."""
+    """Write what JSON has no form for: images as their hash, the rest as text."""
+    if isinstance(value, Image.Image):
+        return _picture_hash(value)
     if isinstance(value, bytes):
         return f"sha256:{sha256(value).hexdigest()}"
     return str(value)
@@ -91,6 +100,15 @@ def save_fixture(folder: Path, name: str, fixture: RenderedFixture) -> None:
         fixture.without_icons.save(_path(folder, name, WITHOUT_ICONS))
 
 
+def _with_picture_hash(element: dict[str, Any]) -> dict[str, Any]:
+    """Return an image with its hash, also from a Studio that kept its data address."""
+    _, mark, content = str(element.get("url")).partition(";base64,")
+    if element.get("type") != "dlimg" or not mark:
+        return element
+    with Image.open(BytesIO(b64decode(content))) as image:
+        return {**element, "url": _picture_hash(image)}
+
+
 def _load_picture(path: Path) -> Image.Image:
     with Image.open(path) as image:
         return image.convert("RGB")
@@ -102,7 +120,7 @@ def load_fixture(folder: Path, name: str) -> RenderedFixture:
     without_icons = _path(folder, name, WITHOUT_ICONS)
     return RenderedFixture(
         picture=_load_picture(_path(folder, name, ".png")),
-        elements=output["elements"],
+        elements=[_with_picture_hash(element) for element in output["elements"]],
         item_bounds=output["item_bounds"],
         warnings=output["warnings"],
         areas=[Area(**area) for area in output["areas"]],

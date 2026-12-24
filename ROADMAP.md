@@ -1716,12 +1716,15 @@ without a picture. A failure stays in the Inklet it happens in, and the rest is 
 - [ ] **13.4 A time limit for data.** Each source has 10 s; after that it counts as failed
   (13.3). Sources are read at the same time, so one that hangs cannot hold the picture up
   for longer than that. The same limit covers the history of a plot and images.
+  Images are done (13.6).
 - [ ] **13.5 Tests.** With one good and one failing Inklet, verify that the good one
   is drawn pixel for pixel as it is alone, for `ValueError`, `IndexError` and a wrong
   return value. Test a provider that raises, one that hangs and one that works then fails.
-- [ ] **13.6 A failing picture is contained.** A picture that cannot be loaded is left out with a
-  warning, wherever it comes from. Today that works for files and entities, but a web address that
-  fails stops the whole dashboard.
+- [x] **13.6 A failing picture is contained.** A picture that cannot be loaded is left out with a
+  warning, wherever it comes from. Studio loads and decodes every picture itself, all at the same
+  time and each for at most 10 s. A picture smaller than its frame is enlarged for `cover` and
+  `crop`, and a line break in the time format of a plot becomes a space: both stopped the whole
+  dashboard.
 - [x] **13.7 Two people, one dashboard.** Saving sends the `updatedAt` the editor opened. If the
   stored dashboard is newer, nothing is saved, and the editor offers to open the newer one, to save
   this one as a copy, or to overwrite.

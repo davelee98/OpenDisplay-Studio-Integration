@@ -14,6 +14,11 @@
   the lowest first, and a warning for those that are low.
 - Add Hero weather: the temperature as one large number with the icon and name of the condition,
   and today's lowest and highest, to read from across the room.
+- Leave out only the picture that cannot be loaded, with a warning, and draw the rest. A web
+  address that failed, or a file that was no picture, stopped the whole dashboard. All pictures
+  now load at the same time, each for at most 10 seconds.
+- Enlarge a picture that is smaller than its frame when it is set to cover or crop, and draw a
+  line break in the times of a history plot as a space. Both stopped the whole dashboard.
 
 ## 0.3.0
 

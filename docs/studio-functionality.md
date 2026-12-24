@@ -151,8 +151,9 @@ affected item and reports a warning. The preview watches tracked HA state change
 
 Images can come from web or data URLs, camera or image entities, allowed local files under
 `/local/` or `/media/`, or Media Sources that resolve to readable files. Local image files
-have a 16 MiB limit. The backend can omit unavailable local images and plots without numeric
-Recorder history and report warnings.
+have a 16 MiB limit, web images 32 MiB. Each image has 10 s to load. The backend leaves out any
+image that cannot be loaded or decoded, and plots without numeric Recorder history, and reports
+warnings.
 
 See [compiler](../custom_components/opendisplay_studio/compiler.py),
 [providers](../custom_components/opendisplay_studio/data_providers/),

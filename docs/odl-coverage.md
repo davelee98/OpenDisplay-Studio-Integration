@@ -130,14 +130,18 @@ arrives, and to move an element smoothly during a drag.
   which would read any file the process can and block the event loop. The
   backend (`images.py`) resolves `camera.*` and `image.*` entities, `/local/...`
   and `/media/<source>/...` to bytes (read in the executor, only inside the folders
-  Home Assistant serves, at most 16 MB) and leaves `http(s)://` addresses and
-  data URIs to the renderer. An image that cannot be loaded is left out and
-  reported as a warning; the renderer would fail the whole picture.
+  Home Assistant serves, at most 16 MB), reads `http(s)://` addresses (at most 32 MB)
+  and base64 data URIs, and gives the renderer the decoded picture. All images load at
+  the same time, each for at most 10 s. An image that cannot be loaded or decoded is left
+  out and reported as a warning; the renderer would fail the whole picture. It also fails
+  for `cover` and `crop` when the image is smaller than its frame on both axes, so the
+  backend enlarges the middle of such an image to fill the frame.
 - **`plot`.** The renderer asks a `DataProvider` for history while it draws.
   The backend (`history.py`) reads the recorder once per compile, for the longest
   span any plot asks for, and hands the renderer that history. A plot without
   numeric history, or without a running recorder, is left out with a warning
-  instead of failing the picture.
+  instead of failing the picture. The renderer cannot draw a time label with several
+  lines, so a line break in `xlegend.format` is drawn as a space.
   The grid styles of `yaxis` and `xaxis` are `dotted`, `dashed` and `lines`, which the
   inspector calls Solid. The renderer draws no grid for any other style. Studio used to
   offer `solid`; a stored or imported `solid` is read as `lines`.

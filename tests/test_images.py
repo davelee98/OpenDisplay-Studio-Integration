@@ -2,30 +2,66 @@
 
 from __future__ import annotations
 
+import asyncio
+from base64 import b64encode
+from contextlib import nullcontext
+from http import HTTPStatus
 from io import BytesIO
+from time import monotonic
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from aiohttp import ClientConnectionError, InvalidURL
 from homeassistant.components.media_source import PlayMedia, Unresolvable
 from PIL import Image
 
+from custom_components.opendisplay_studio import images
+from custom_components.opendisplay_studio.dashboards import validate_dashboard
+from custom_components.opendisplay_studio.delivery import async_render_dashboard
 from custom_components.opendisplay_studio.images import async_load_images
 from custom_components.opendisplay_studio.render_warnings import RenderWarning
+from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
 
+from .test_items import dashboard as dashboard_with
 from .test_measure import ink_box, render
+from .test_media_rotation import media_picture
+from .test_rotation import SQUARE, use_services
 
 if TYPE_CHECKING:
+    from collections.abc import AsyncIterator
     from pathlib import Path
 
     from homeassistant.core import HomeAssistant
+    from pytest_homeassistant_custom_component.test_util.aiohttp import (
+        AiohttpClientMocker,
+    )
 
 
-def png(color: str = "black") -> bytes:
+def png(color: str = "black", size: tuple[int, int] = (10, 10)) -> bytes:
     output = BytesIO()
-    Image.new("RGB", (10, 10), color).save(output, format="PNG")
+    Image.new("RGB", size, color).save(output, format="PNG")
     return output.getvalue()
+
+
+def photo(image_format: str) -> bytes:
+    """Return a picture with many colors, larger than the frame of `image_element`."""
+    output = BytesIO()
+    picture = Image.merge(
+        "RGB",
+        [
+            Image.linear_gradient("L"),
+            Image.radial_gradient("L"),
+            Image.linear_gradient("L").rotate(90),
+        ],
+    )
+    picture.resize((120, 90)).save(output, format=image_format)
+    return output.getvalue()
+
+
+def primitive_item(primitive: dict[str, Any]) -> dict[str, Any]:
+    return {"id": "picture", "kind": "primitive", "primitive": primitive}
 
 
 def image_element(url: str) -> dict[str, Any]:
@@ -149,13 +185,306 @@ async def test_sources_outside_the_served_folders_are_reported_not_drawn(
     assert warnings[0].details["url"] == url
 
 
-async def test_web_addresses_are_left_for_the_renderer_to_fetch(
+WEB = "https://example.org/cover.png"
+BROKEN_WEB_ANSWERS: dict[str, tuple[dict[str, Any], str]] = {
+    "missing": ({"status": HTTPStatus.NOT_FOUND}, "the server answered 404"),
+    "server error": ({"status": 500, "content": png()}, "the server answered 500"),
+    "no connection": (
+        {"exc": ClientConnectionError("secret")},
+        "the server cannot be reached",
+    ),
+    "wrong address": ({"exc": InvalidURL(WEB)}, "this is not a web address"),
+    "web page": ({"text": "<html></html>"}, "this is not a picture Studio can read"),
+    "nothing": ({"content": b""}, "this is not a picture Studio can read"),
+    "cut off": ({"content": png()[:40]}, "this is not a picture Studio can read"),
+}
+
+
+@pytest.mark.parametrize("case", BROKEN_WEB_ANSWERS)
+async def test_a_web_picture_that_fails_is_left_out_and_the_rest_stays(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, case: str
+) -> None:
+    answer, message = BROKEN_WEB_ANSWERS[case]
+    aioclient_mock.get(WEB, **answer)
+    text = {"type": "text", "value": "a", "x": 1, "y": 2}
+    warnings: list[RenderWarning] = []
+
+    loaded = await async_load_images(hass, [image_element(WEB), text], warnings)
+
+    assert loaded == [text]
+    assert [warning.as_dict() for warning in warnings] == [
+        {"code": "image_failed", "url": WEB, "message": message}
+    ]
+
+
+async def test_a_web_picture_that_is_too_large_is_not_read_to_its_end(
     hass: HomeAssistant,
 ) -> None:
-    loaded, warnings = await load(hass, "https://example.org/cover.png")
+    pieces = [bytes(60)] * 10
+    read: list[bytes] = []
+
+    async def chunks(_size: int) -> AsyncIterator[bytes]:
+        for piece in pieces:
+            read.append(piece)
+            yield piece
+
+    response = SimpleNamespace(
+        status=200,
+        content=SimpleNamespace(iter_chunked=chunks),
+        raise_for_status=lambda: None,
+    )
+    session = SimpleNamespace(get=lambda _url: nullcontext(response))
+    with (
+        patch.object(images, "async_get_clientsession", return_value=session),
+        patch.object(images, "MAX_WEB_IMAGE_BYTES", 100),
+    ):
+        loaded, warnings = await load(hass, WEB)
+
+    assert loaded == []
+    assert "larger than" in str(warnings[0].details["message"])
+    assert len(read) == 2
+
+
+async def test_servers_that_never_answer_cost_one_time_limit_together(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    asked: list[str] = []
+
+    async def never(_method: str, url: Any, _data: Any) -> None:
+        asked.append(str(url))
+        await asyncio.Event().wait()
+
+    addresses = [f"https://example.org/{number}.png" for number in range(5)]
+    for address in addresses:
+        aioclient_mock.get(address, side_effect=never)
+    warnings: list[RenderWarning] = []
+    started = monotonic()
+
+    with patch.object(images, "DATA_TIMEOUT_SECONDS", 0.3):
+        loaded = await async_load_images(
+            hass, [image_element(address) for address in addresses], warnings
+        )
+
+    assert monotonic() - started < 1
+    assert loaded == []
+    assert asked == addresses
+    assert [warning.details["url"] for warning in warnings] == addresses
+    assert "no answer within" in str(warnings[0].details["message"])
+
+
+async def test_a_picture_used_twice_is_loaded_once(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    aioclient_mock.get(WEB, content=png())
+    first, second = image_element(WEB), {**image_element(WEB), "x": 200}
+
+    loaded = await async_load_images(hass, [first, second], [])
+
+    assert aioclient_mock.call_count == 1
+    assert ink_box(await render(loaded)) == (20, 30, 250, 70)
+
+
+async def test_a_picture_that_fails_twice_is_reported_once(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    aioclient_mock.get(WEB, status=404)
+    warnings: list[RenderWarning] = []
+
+    loaded = await async_load_images(hass, [image_element(WEB)] * 2, warnings)
+
+    assert loaded == []
+    assert len(warnings) == 1
+
+
+@pytest.mark.parametrize("image_format", ["PNG", "JPEG", "GIF"])
+@pytest.mark.parametrize("method", ["stretch", "cover", "contain", "crop"])
+@pytest.mark.parametrize("rotate", [0, 30])
+async def test_a_web_picture_has_the_pixels_the_renderer_draws_from_its_bytes(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    image_format: str,
+    method: str,
+    rotate: int,
+) -> None:
+    content = photo(image_format)
+    aioclient_mock.get(WEB, content=content)
+    element = {**image_element(WEB), "resize_method": method, "rotate": rotate}
+
+    loaded = await async_load_images(hass, [element], [])
+
+    drawn = await render(loaded)
+    assert drawn.tobytes() == (await render([{**element, "url": content}])).tobytes()
+
+
+async def test_a_picture_inside_its_address_is_drawn(hass: HomeAssistant) -> None:
+    address = f"data:image/png;base64,{b64encode(png()).decode()}"
+
+    loaded, warnings = await load(hass, address)
 
     assert warnings == []
-    assert loaded[0]["url"] == "https://example.org/cover.png"
+    assert ink_box(await render(loaded)) == (20, 30, 70, 70)
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        f"data:image/png;base64,{b64encode(png()[:40]).decode()}",
+        "data:image/png;base64,A",
+        f"data:image/png,{'A' * 5000}",
+        "data:" + "A" * 5000,
+    ],
+)
+async def test_a_broken_picture_inside_its_address_has_a_short_warning(
+    hass: HomeAssistant, address: str
+) -> None:
+    loaded, warnings = await load(hass, address)
+
+    assert loaded == []
+    shown = str(warnings[0].details["url"])
+    assert address.startswith(shown)
+    assert len(shown) < 50
+
+
+async def test_a_file_that_is_no_picture_is_left_out(
+    hass: HomeAssistant, tmp_path: Path
+) -> None:
+    (tmp_path / "logo.png").write_text("not a picture", encoding="utf-8")
+    hass.config.media_dirs = {"local": str(tmp_path)}
+    hass.config.allowlist_external_dirs = {str(tmp_path)}
+
+    loaded, warnings = await load(hass, "/media/local/logo.png")
+
+    assert loaded == []
+    assert warnings[0].details["message"] == "this is not a picture Studio can read"
+
+
+async def test_a_picture_with_far_too_many_pixels_is_left_out(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    aioclient_mock.get(WEB, content=png())
+
+    with patch.object(Image, "MAX_IMAGE_PIXELS", 10):
+        loaded, warnings = await load(hass, WEB)
+
+    assert loaded == []
+    assert warnings[0].details["message"] == "the picture has too many pixels"
+
+
+async def test_an_unexpected_error_is_logged_and_leaves_only_its_picture_out(
+    hass: HomeAssistant, caplog: pytest.LogCaptureFixture
+) -> None:
+    with patch(
+        "homeassistant.components.camera.async_get_image",
+        AsyncMock(side_effect=RuntimeError("driver broke")),
+    ):
+        loaded, warnings = await load(hass, "camera.door")
+
+    assert loaded == []
+    assert warnings[0].as_dict() == {
+        "code": "image_failed",
+        "url": "camera.door",
+        "message": "the picture cannot be loaded; the log says why",
+    }
+    assert "driver broke" in caplog.text
+
+
+@pytest.mark.parametrize("change", [{"url": None}, {"url": ""}, {"url": b"bytes"}])
+async def test_an_image_without_an_address_is_left_out(
+    hass: HomeAssistant, change: dict[str, Any]
+) -> None:
+    missing = image_element("")
+    del missing["url"]
+    warnings: list[RenderWarning] = []
+
+    loaded = await async_load_images(
+        hass, [{**image_element(""), **change}, missing], warnings
+    )
+
+    assert loaded == []
+    assert [warning.details for warning in warnings] == [
+        {"url": "", "message": "the image has no address"}
+    ]
+
+
+@pytest.mark.parametrize("method", ["cover", "crop"])
+@pytest.mark.parametrize("rotate", [0, 90, 45])
+@pytest.mark.parametrize("size", [(100, 100), (300, 41), (41, 300), (800, 480)])
+async def test_a_picture_smaller_than_its_frame_is_enlarged_to_fill_it(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    method: str,
+    rotate: int,
+    size: tuple[int, int],
+) -> None:
+    aioclient_mock.get(WEB, content=png(size=(20, 10)))
+    element = {
+        **image_element(WEB),
+        "x": 0,
+        "y": 0,
+        "xsize": size[0],
+        "ysize": size[1],
+        "resize_method": method,
+        "rotate": rotate,
+    }
+
+    loaded = await async_load_images(hass, [element], [])
+
+    drawn = await render(loaded)
+    if rotate == 45:
+        assert ink_box(drawn) is not None
+    else:
+        assert ink_box(drawn) == (0, 0, *size)
+
+
+async def test_an_enlarged_picture_keeps_its_proportions_and_its_middle(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    picture = Image.new("RGB", (40, 20), "white")
+    picture.paste("black", (15, 5, 25, 15))
+    output = BytesIO()
+    picture.save(output, format="PNG")
+    aioclient_mock.get(WEB, content=output.getvalue())
+    element = {
+        **image_element(WEB),
+        "x": 0,
+        "y": 0,
+        "xsize": 200,
+        "ysize": 200,
+        "resize_method": "cover",
+    }
+
+    [loaded] = await async_load_images(hass, [element], [])
+
+    gray = (await render([loaded])).convert("L")
+    dark = gray.point([255 if value < 128 else 0 for value in range(256)])
+    # The square of 10 px in the middle is drawn ten times as large.
+    assert dark.getbbox() == (50, 50, 150, 150)
+
+
+@pytest.mark.parametrize("command", ["compose_preview", "media source"])
+async def test_a_dashboard_with_a_failing_picture_still_gives_its_other_elements(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, command: str
+) -> None:
+    aioclient_mock.get(WEB, status=404)
+    dashboard = dashboard_with([SQUARE, primitive_item(image_element(WEB))])
+    dashboard |= {"id": "hall", "status": "ready"}
+    dashboard = validate_dashboard(dashboard, DEFAULT_REGISTRY)
+
+    if command == "media source":
+        png_bytes = await media_picture(hass, dashboard)
+    else:
+        use_services(hass)
+        rendered = await async_render_dashboard(
+            hass, dashboard, for_device=False, with_margin=True
+        )
+        png_bytes = rendered.picture.png
+        codes = [warning.code for warning in rendered.compiled.warnings]
+        assert codes == ["image_failed"]
+        assert WEB in rendered.compiled.yaml
+
+    with Image.open(BytesIO(png_bytes)) as picture:
+        extrema = picture.convert("L").getextrema()
+    assert extrema == (0, 255)
 
 
 async def test_other_elements_pass_through_untouched(hass: HomeAssistant) -> None:
