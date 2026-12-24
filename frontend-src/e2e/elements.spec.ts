@@ -588,6 +588,51 @@ test.describe("ods-canvas", () => {
     await expect(xField(page)).toHaveValue("40");
   });
 
+  for (const [name, layer] of [
+    ["a layer", ".layer-row"],
+    ["the root of the layers", ".root-row"],
+  ]) {
+    test(`Space and drag moves the view after a click on ${name}`, async ({
+      page,
+    }) => {
+      await openKitchen(page);
+      await kitchenWidget(page).click();
+      await expect(xField(page)).toHaveValue("40");
+      await page.locator(layer).click();
+      await expect(page.locator(layer)).toBeFocused();
+      const viewport = page.locator(".canvas-viewport");
+      const transformBefore = await viewport.getAttribute("style");
+
+      await page.keyboard.down("Space");
+      await page.keyboard.down("Space");
+      await dragBy(page, kitchenWidget(page), 50, 30);
+      await page.keyboard.up("Space");
+
+      expect(await viewport.getAttribute("style")).not.toBe(transformBefore);
+      await kitchenWidget(page).click();
+      await expect(xField(page)).toHaveValue("40");
+    });
+  }
+
+  test("Space selects a layer that was reached with the keyboard", async ({
+    page,
+  }) => {
+    await openKitchen(page);
+    const layer = page.locator(".layer-row");
+    const root = page.locator(".root-row");
+    await root.focus();
+    await page.keyboard.press("Tab");
+    await expect(layer).toBeFocused();
+
+    await page.keyboard.press("Space");
+    await expect(layer).toHaveClass(/active/);
+
+    await page.keyboard.press("Shift+Tab");
+    await expect(root).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(layer).not.toHaveClass(/active/);
+  });
+
   test("Space presses a button that was reached with the keyboard", async ({
     page,
   }) => {
