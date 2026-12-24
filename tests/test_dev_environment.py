@@ -298,12 +298,29 @@ def test_run_installs_checkouts_and_remaining_requirements(workspace) -> None:
     assert installed == remaining_requirements(released, LIBRARIES)
 
 
-def test_failed_installation_says_how_to_start_over(workspace, capsys) -> None:
+def test_failed_installation_never_advises_deleting(workspace, capsys) -> None:
     _create_environment(workspace)  # without pip, as after an interrupted creation
     assert main(_arguments(workspace)) == 1
     error = capsys.readouterr().err
-    assert "Installation failed" in error
-    assert f"delete {workspace / 'environment'} and run the script" in error
+    assert "Installation failed, see above" in error
+    assert "Use a new --environment path" in error
+    assert "delete" not in error.lower()
+
+
+def test_failed_import_points_to_the_installation(workspace, capsys) -> None:
+    _create_environment(workspace)
+    assert main(_arguments(workspace, "--check")) == 1
+    error = capsys.readouterr().err
+    assert "cannot be imported, see above" in error
+    assert "run the script without it to install" in error
+
+
+def test_check_before_the_first_setup_says_what_to_run(workspace, capsys) -> None:
+    assert main(_arguments(workspace, "--check")) == 1
+    error = capsys.readouterr().err
+    assert f"No environment in {workspace / 'environment'} yet" in error
+    assert "Run the script without --check" in error
+    assert not (workspace / "environment").exists()
 
 
 def test_folder_with_a_python_is_not_an_environment(workspace, capsys) -> None:
@@ -321,7 +338,7 @@ def test_environment_without_python_is_incomplete(workspace, capsys) -> None:
     (workspace / "environment").mkdir()
     (workspace / "environment" / "pyvenv.cfg").touch()
     assert main(_arguments(workspace)) == 1
-    assert "is incomplete. Delete it" in capsys.readouterr().err
+    assert "is incomplete. Use a new --environment path" in capsys.readouterr().err
 
 
 @pytest.fixture
@@ -346,3 +363,4 @@ def test_environment_with_old_python_is_not_reused(workspace, capsys) -> None:
     error = capsys.readouterr().err
     assert "Python 99.1 or newer is required" in error
     assert str(workspace / "environment") in error
+    assert "Use a new --environment path" in error

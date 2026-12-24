@@ -39,6 +39,8 @@ import importlib, json, sys
 files = {name: importlib.import_module(name).__file__ for name in sys.argv[1:]}
 print(json.dumps(files))
 """
+# Never advise deleting: the folder may be an environment that others use.
+USE_NEW_ENVIRONMENT = "Use a new --environment path"
 PRINT_VERSION = "import json, sys; print(json.dumps(sys.version_info[:3]))"
 PRINT_CONSTRAINTS = """\
 import homeassistant, pathlib
@@ -90,12 +92,15 @@ def _project(project_file: Path) -> dict[str, Any]:
     return project
 
 
-def _check_python_version(version: Sequence[int], owner: str) -> None:
+def _check_python_version(version: Sequence[int], owner: str, advice: str) -> None:
     """Raise when a Python is older than the one Studio requires."""
     required = _project(STUDIO_PROJECT)["requires-python"].removeprefix(">=")
     if tuple(version) < tuple(int(part) for part in required.split(".")):
         actual = ".".join(str(part) for part in version)
-        message = f"Python {required} or newer is required, but {owner} uses {actual}"
+        message = (
+            f"Python {required} or newer is required, "
+            f"but {owner} uses {actual}. {advice}"
+        )
         raise DevEnvironmentError(message)
 
 
@@ -149,38 +154,37 @@ def _run(command: Sequence[str], failure: str, *, capture: bool = True) -> str:
     return result.stdout or ""
 
 
-def _start_over(environment: Path) -> str:
-    return f"If this happens again, delete {environment} and run the script anew"
-
-
 def _environment_python(environment: Path) -> str:
     """Return the Python of a virtual environment that Studio can use."""
     # A folder with a Python may be a system installation, which must stay as it is.
     if not (environment / "pyvenv.cfg").is_file():
-        message = f"{environment} is not a virtual environment"
+        message = f"{environment} is not a virtual environment. {USE_NEW_ENVIRONMENT}"
         raise DevEnvironmentError(message)
     scripts = sysconfig.get_path("scripts", "venv", {"base": str(environment)})
     python = shutil.which("python", path=scripts)
     if python is None:
-        message = f"{environment} is incomplete. Delete it and run the script again"
+        message = f"{environment} is incomplete. {USE_NEW_ENVIRONMENT}"
         raise DevEnvironmentError(message)
-    failure = f"Python does not start. {_start_over(environment)}"
+    failure = f"Python does not start, see above. {USE_NEW_ENVIRONMENT}"
     version = json.loads(_run([python, "-I", "-c", PRINT_VERSION], failure))
-    _check_python_version(version, str(environment))
+    _check_python_version(version, str(environment), USE_NEW_ENVIRONMENT)
     return python
 
 
 def _create_environment(environment: Path) -> None:
-    _check_python_version(sys.version_info[:3], "this script")
+    _check_python_version(sys.version_info[:3], "this script", "Run it with that one")
     # The command links to the interpreter where a copy would not run.
     _run(
         [sys.executable, "-m", "venv", str(environment)],
-        f"Cannot create the environment. Delete {environment} before trying again",
+        f"Cannot create the environment, see above. {USE_NEW_ENVIRONMENT}",
     )
 
 
-def _install(python: str, environment: Path, checkouts: Mapping[str, Path]) -> None:
-    failure = f"Installation failed, see above. {_start_over(environment)}"
+def _install(python: str, checkouts: Mapping[str, Path]) -> None:
+    failure = (
+        "Installation failed, see above. "
+        f"If the environment is damaged: {USE_NEW_ENVIRONMENT}"
+    )
     # Isolated, because pip would count packages on PYTHONPATH as installed.
     pip_install = (python, "-I", "-m", "pip", "install")
     editables = [
@@ -208,11 +212,12 @@ def _install(python: str, environment: Path, checkouts: Mapping[str, Path]) -> N
         )
 
 
-def _imported_files(python: str, environment: Path, *options: str) -> dict[str, Path]:
+def _imported_files(python: str, *options: str) -> dict[str, Path]:
     modules: dict[str, str] = json.loads(
         _run(
             [python, *options, "-c", PRINT_MODULE_FILES, *LIBRARIES.values()],
-            f"The libraries cannot be imported. {_start_over(environment)}",
+            "The libraries cannot be imported, see above. "
+            "After --check, run the script without it to install the checkouts",
         )
     )
     return {name: Path(modules[module]) for name, module in LIBRARIES.items()}
@@ -227,15 +232,18 @@ def prepare(
     repositories = {"Studio": ROOT, **checkouts}
     revision_report(repositories)  # fails before the slow installation
     is_new = not environment.exists() or not any(environment.iterdir())
-    if install and is_new:
+    if is_new and not install:
+        message = f"No environment in {environment} yet. Run the script without --check"
+        raise DevEnvironmentError(message)
+    if is_new:
         _create_environment(environment)
     python = _environment_python(environment)
     if install:
-        _install(python, environment, checkouts)
+        _install(python, checkouts)
     # What the environment holds by itself, then what a test run gets: PYTHONPATH can
     # hide a released library, or put another checkout in front of the right one.
-    check_imports(_imported_files(python, environment, "-I"), checkouts, environment)
-    check_imports(_imported_files(python, environment), checkouts, environment)
+    check_imports(_imported_files(python, "-I"), checkouts, environment)
+    check_imports(_imported_files(python), checkouts, environment)
     return revision_report(repositories)
 
 
