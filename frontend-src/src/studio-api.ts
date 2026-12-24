@@ -3,6 +3,7 @@ import type {
   ComposePreviewResponse,
   Dashboard,
   DashboardImport,
+  DashboardVersion,
   DisplayDevice,
   FontInfo,
   HomeAssistant,
@@ -78,6 +79,47 @@ export const getDashboard = (
     type: "opendisplay_studio/get_dashboard",
     dashboard_id: dashboardId,
   });
+
+/** The earlier versions that are kept of a dashboard, newest first. */
+export const listVersions = async (
+  hass: HomeAssistant,
+  dashboardId: string
+): Promise<DashboardVersion[]> => {
+  const result = await hass.callWS<{ versions: DashboardVersion[] }>({
+    type: "opendisplay_studio/list_versions",
+    dashboard_id: dashboardId,
+  });
+  return result.versions;
+};
+
+/** The address of a picture of an earlier version, drawn with the data of now. */
+export const previewVersion = async (
+  hass: HomeAssistant,
+  dashboardId: string,
+  version: string
+): Promise<string> => {
+  const result = await hass.callWS<{ imageUrl: string }>({
+    type: "opendisplay_studio/preview_version",
+    dashboard_id: dashboardId,
+    version,
+  });
+  return result.imageUrl;
+};
+
+/** Saves an earlier version again, in place of the version the user knows about. */
+export const restoreVersion = async (
+  hass: HomeAssistant,
+  dashboard: Pick<Dashboard, "id" | "updatedAt">,
+  version: string
+): Promise<Dashboard> => {
+  const result = await hass.callWS<{ dashboard: Dashboard }>({
+    type: "opendisplay_studio/restore_version",
+    dashboard_id: dashboard.id,
+    version,
+    updated_at: dashboard.updatedAt,
+  });
+  return result.dashboard;
+};
 
 export const deleteDashboard = async (
   hass: HomeAssistant,

@@ -8,6 +8,7 @@ import type {
   BrokenDashboard,
   Dashboard,
   DashboardMode,
+  DashboardVersion,
   StudioItem,
   WidgetPick,
 } from "./types";
@@ -16,8 +17,12 @@ import type { Viewport } from "./viewport";
 export type EditorView = "dashboards" | "design" | "code" | "settings";
 /** The two tabs of the basic editor: cut the screen into regions, then fill them. */
 export type BasicStep = "layout" | "widgets";
-export type DashboardAction = "rename" | "duplicate" | "settings" | "delete";
-export type DashboardDialog = Exclude<DashboardAction, "duplicate">;
+export type DashboardAction =
+  "rename" | "duplicate" | "settings" | "versions" | "delete";
+export type DashboardDialog = Exclude<
+  DashboardAction,
+  "duplicate" | "versions"
+>;
 /** What to do with a dashboard that somebody else saved or deleted in the meantime. */
 export type ConflictChoice = "open" | "copy" | "overwrite";
 /** Enough of a dashboard, broken or not, to ask the user about it. */
@@ -53,7 +58,11 @@ export interface OdsEventMap {
   "broken-dashboard-open": { dashboardId: string };
   "broken-dashboard-close": undefined;
   "broken-dashboard-export": { dashboard: BrokenDashboard };
+  "broken-dashboard-versions": { dashboard: BrokenDashboard };
   "broken-dashboard-delete": { dashboard: BrokenDashboard };
+  // earlier versions of a dashboard
+  "version-restore": { version: DashboardVersion };
+  "versions-close": undefined;
   "new-dashboard-change": { value: Partial<DashboardFormData> };
   "new-dashboard-close": undefined;
   "new-dashboard-source": { source: DashboardSource };

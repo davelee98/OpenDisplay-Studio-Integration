@@ -47,9 +47,22 @@ A physical display is optional for design and Media Source use.
   Renaming and Display Settings in the gallery show the newer version and ask for the change
   again.
 
+- Every save that changes something keeps the version it replaces: Save in the editor, also when it
+  overwrites or stores an import, Rename, Display Settings and going back. Unsaved edits and a save
+  without a change make no version. A new dashboard, a copy and an imported one start without any.
+- The versions of a dashboard are in a store of their own, `opendisplay_studio.versions.<id>`: the
+  last 10, exactly as they were stored, or fewer when they are over 5 MB together. It is read only
+  for a save of this dashboard and for Earlier versions in the gallery. A replaced version is stored
+  before the save, and a failure is logged and does not stop the save.
+- Earlier versions shows the time, name, status and picture of each. The pictures are drawn one
+  after another with the data of now. A version that no longer validates says why and cannot be
+  chosen. Going back restores everything, also the name and the Draft or Ready status. It names the
+  current version as any save does, so a newer one of somebody else is shown first.
+
 See [HACS requirements](../hacs.json),
 [manifest](../custom_components/opendisplay_studio/manifest.json),
 [device discovery](../custom_components/opendisplay_studio/devices.py),
+[earlier versions](../custom_components/opendisplay_studio/versions.py),
 [gallery and editor](../frontend-src/src/ods-app.ts) and [history](../frontend-src/src/history.ts).
 
 ## Two ways to arrange content

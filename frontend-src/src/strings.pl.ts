@@ -155,11 +155,41 @@ export const polish: StringsOverride = {
     copyHelp: "Obie wersje zostaną zachowane. Dalej pracujesz w kopii.",
     copyDeletedHelp: "Z Twojej wersji powstanie nowy dashboard.",
     overwrite: "Zastąp nowszą wersję",
-    overwriteHelp: "To, co zapisano w innym miejscu, zostanie utracone.",
+    overwriteHelp:
+      "To, co zapisano w innym miejscu, pozostanie we wcześniejszych wersjach.",
     keepEditing: "Edytuj dalej",
     changedAgain:
       "Dashboard znów zapisano w innym miejscu, więc niczego nie zastąpiono.",
     savedAsCopy: (name: string): string => `Zapisano jako „${name}”`,
+  },
+
+  versions: {
+    title: "Wcześniejsze wersje",
+    hint: "Studio przechowuje 10 ostatnich zapisanych wersji. Powrót zapisuje się jako nowa wersja, więc nic nie przepada. Obrazy pokazują dane z tej chwili, a nie z tamtego czasu.",
+    current: (time: string): string => `Używaną wersję zapisano ${time}.`,
+    list: "Wcześniejsze wersje, od najnowszej",
+    empty:
+      "Nie ma jeszcze wcześniejszych wersji. Studio zachowuje jedną za każdym razem, gdy zapisujesz zmianę.",
+    loading: "Wczytywanie wersji…",
+    loadFailed: "Nie udało się wczytać wcześniejszych wersji",
+    unreadable:
+      "Nie można odczytać wcześniejszych wersji. Samego dashboardu to nie dotyczy.",
+    drawing: "Rysowanie…",
+    picture: (time: string): string => `Obraz wersji z ${time}`,
+    noPicture: "Brak obrazu",
+    noTime: "Czas nieznany",
+    broken: "Nie można już jej użyć:",
+    restore: "Wróć do tej wersji",
+    restoreLabel: (time: string): string =>
+      `Wróć do tej wersji, zapisanej ${time}`,
+    restored: (time: string): string =>
+      `Dashboard jest znów taki, jak zapisano go ${time}. Poprzednia wersja jest na górze listy.`,
+    restoreFailed: "Nie udało się wrócić do tej wersji",
+    changedMeanwhile:
+      "Dashboard zapisano w międzyczasie w innym miejscu, więc nic nie zmieniono. Widzisz teraz najnowszą listę. Wybierz jeszcze raz.",
+    discardChanges:
+      "Ten dashboard jest otwarty i ma niezapisane zmiany. Zostaną utracone, jeśli wrócisz do wcześniejszej wersji. Czy mimo to wrócić?",
+    close: "Zamknij",
   },
 
   gallery: {
@@ -190,6 +220,7 @@ export const polish: StringsOverride = {
       rename: "Zmień nazwę",
       duplicate: "Duplikuj",
       settings: "Ustawienia wyświetlacza",
+      versions: "Wcześniejsze wersje",
       delete: "Usuń",
     },
     broken: {
@@ -204,12 +235,15 @@ export const polish: StringsOverride = {
       reason: "Co nie pasuje:",
       recover:
         "Jeśli widget został zaktualizowany lub podmieniony, przywróć jego wcześniejszą wersję. Następnie w Ustawieniach otwórz Widgety i wybierz „Przeładuj widgety”. Dashboard wróci sam.",
+      versions:
+        "Możesz też wrócić do wcześniejszej wersji, która nadal działa:",
       copy: "Możesz też zapisać dokładną kopię jako kopię zapasową lub do prośby o pomoc albo usunąć dashboard. Import nie odczyta tej kopii.",
       export: "Eksportuj dokładną kopię",
     },
     deleteTitle: "Usunąć dashboard?",
     deleteBody: "oraz wszystkie jego elementy zostaną trwale usunięte.",
-    deleteWarning: "Tej operacji nie można cofnąć.",
+    deleteWarning:
+      "Wcześniejsze wersje też zostaną usunięte. Tej operacji nie można cofnąć.",
     deleteAction: "Usuń dashboard",
     deleting: "Usuwanie…",
     settingsTitle: "Ustawienia wyświetlacza",

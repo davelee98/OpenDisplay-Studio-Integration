@@ -513,3 +513,13 @@ export const dashboardTime = (
     dateStyle: "medium",
     timeStyle: "short",
   });
+
+/** The time of a version, with seconds, because two saves can follow each other quickly. */
+export const versionTime = (
+  version: Pick<Dashboard, "updatedAt">,
+  language: string
+): string =>
+  formatUpdate(version, language, {
+    dateStyle: "medium",
+    timeStyle: "medium",
+  }) || strings.versions.noTime;

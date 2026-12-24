@@ -47,6 +47,11 @@ const menu = (): Array<ContextMenuEntry & { id: DashboardAction }> => [
     icon: "mdi:cog-outline",
   },
   {
+    id: "versions",
+    label: strings.gallery.menu.versions,
+    icon: "mdi:history",
+  },
+  {
     id: "delete",
     label: strings.gallery.menu.delete,
     icon: "mdi:delete-outline",

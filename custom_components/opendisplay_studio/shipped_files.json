@@ -65,6 +65,7 @@
   "source_slots.py",
   "template_entities.py",
   "validation.py",
+  "versions.py",
   "web_addresses.py",
   "web_servers.py",
   "websocket.py",

@@ -371,6 +371,7 @@ export class OdsGallery extends LitElement {
         .saving=${this.saving}
         .error=${this.failureInDialog}
         @broken-dashboard-close=${this.closeBroken}
+        @broken-dashboard-versions=${this.closeBroken}
         @broken-dashboard-delete=${this.closeBroken}
       ></ods-broken-dialog>
     `;

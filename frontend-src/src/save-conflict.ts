@@ -9,7 +9,12 @@ export type SaveConflict =
   | { kind: "broken"; dashboard: BrokenDashboard }
   | { kind: "deleted" };
 
-const CONFLICT_CODES = new Set(["dashboard_changed", "not_found"]);
+/** An earlier version is only dropped when somebody saves, so that is a conflict too. */
+const CONFLICT_CODES = new Set([
+  "dashboard_changed",
+  "not_found",
+  "version_not_found",
+]);
 
 /**
  * The conflict that made a save fail, or `undefined` when it failed for another reason.

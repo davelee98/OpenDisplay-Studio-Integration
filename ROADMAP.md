@@ -1655,7 +1655,7 @@ without a picture. A failure stays in the Inklet it happens in, and the rest is 
 - [x] **13.7 Two people, one dashboard.** Saving sends the `updatedAt` the editor opened. If the
   stored dashboard is newer, nothing is saved, and the editor offers to open the newer one, to save
   this one as a copy, or to overwrite.
-- [ ] **13.8 Earlier versions.** Studio keeps the last 10 saved versions of each dashboard in a
+- [x] **13.8 Earlier versions.** Studio keeps the last 10 saved versions of each dashboard in a
   store of their own, which is read only when someone asks for it. The list of dashboards shows them
   with their time and picture. Going back makes a new version, so nothing is lost by it. Deleting a
   dashboard deletes its versions.

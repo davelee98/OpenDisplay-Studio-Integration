@@ -28,11 +28,15 @@ from .validation import (
     rotation,
     string,
 )
+from .versions import StoredVersion, StoredVersions, VersionNotFoundError, VersionStore
 from .widgets import WidgetRegistry
 
 type Dashboard = dict[str, Any]
 # What the gallery shows of a dashboard that cannot be used: id, name, date and error.
 type BrokenDashboard = dict[str, str]
+# What the list of versions shows of one: updatedAt, name, status and error.
+type DashboardVersion = dict[str, str]
+type DashboardVersions = list[DashboardVersion]
 
 MAX_DASHBOARDS = 100
 MAX_NAME_LENGTH = 100
@@ -50,6 +54,12 @@ def _text(record: object, key: str) -> str:
     """Return a text of a record, or "" when it has none under `key`."""
     value = record.get(key) if isinstance(record, dict) else None
     return value if isinstance(value, str) else ""
+
+
+def _content(dashboard: Dashboard) -> Dashboard:
+    """Return what the user makes of a dashboard, without what a save adds to it."""
+    added = ("id", "createdAt", "updatedAt")
+    return {key: value for key, value in dashboard.items() if key not in added}
 
 
 def _next_version(previous: str) -> str:
@@ -196,6 +206,7 @@ class DashboardStore:
     def __init__(self, hass: HomeAssistant, registry: WidgetRegistry) -> None:
         self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, STORAGE_KEY)
         self._registry = registry
+        self._versions = VersionStore(hass)
         # What the storage holds; whatever is there besides the dashboards is kept.
         self._data: dict[str, Any] = {}
         self._records: dict[str, _Record] = {}
@@ -303,6 +314,10 @@ class DashboardStore:
         The `updatedAt` of `value` names the version it was made from. Any other than
         the stored one raises `DashboardConflictError`, and so does a missing one,
         unless the stored record has none either.
+
+        The version that is replaced is kept, unless the new one has the same content.
+        It is kept before the new one is stored: if Home Assistant stops in between,
+        both hold the same version, and none is lost.
         """
         async with self._lock:
             current = self._records[dashboard_id]
@@ -320,12 +335,77 @@ class DashboardStore:
                     "updatedAt": updated_at,
                 }
             )
+            replaced = current.dashboard
+            if replaced is None or _content(replaced) != _content(dashboard):
+                await self._versions.async_keep(dashboard_id, current.stored)
             return await self._async_put(dashboard)
 
     async def async_delete(self, dashboard_id: str) -> None:
+        """Delete a dashboard and its earlier versions, which go first."""
         async with self._lock:
+            if dashboard_id not in self._records:
+                raise KeyError(dashboard_id)
+            await self._versions.async_remove(dashboard_id)
             del self._records[dashboard_id]
             await self._async_save()
+
+    async def _async_earlier(self, dashboard_id: str) -> StoredVersions:
+        """Return the stored earlier versions of a dashboard, newest first."""
+        current = self._records[dashboard_id].text("updatedAt")
+        return [
+            version
+            for version in await self._versions.async_load(dashboard_id)
+            # Left by a save that Home Assistant did not finish.
+            if _text(version, "updatedAt") != current
+        ]
+
+    def _checked(self, dashboard_id: str, version: StoredVersion) -> _Record:
+        record = _Record({**version, "id": dashboard_id})
+        record.check(dashboard_id, self._registry)
+        return record
+
+    async def async_versions(self, dashboard_id: str) -> DashboardVersions:
+        """
+        Return what identifies each earlier version, newest first.
+
+        `error` says why a version cannot be used any more; it is empty for the others.
+        """
+        records = [
+            self._checked(dashboard_id, version)
+            for version in await self._async_earlier(dashboard_id)
+        ]
+        return [
+            {
+                "updatedAt": record.text("updatedAt"),
+                "name": record.text("name").strip(),
+                "status": record.text("status"),
+                "error": record.error,
+            }
+            for record in records
+        ]
+
+    async def async_version(self, dashboard_id: str, version: str) -> Dashboard:
+        """Return the earlier version saved at `version`, if it can still be used."""
+        for stored in await self._async_earlier(dashboard_id):
+            if _text(stored, "updatedAt") == version:
+                record = self._checked(dashboard_id, stored)
+                if record.dashboard is None:
+                    raise DashboardValidationError(record.error)
+                return record.dashboard
+        raise VersionNotFoundError("the dashboard has no such version any more")
+
+    async def async_restore(
+        self, dashboard_id: str, version: str, updated_at: str
+    ) -> Dashboard:
+        """
+        Save an earlier version again, in place of the version `updated_at`.
+
+        It is a save like any other, so the version it replaces is kept.
+        """
+        dashboard = await self.async_version(dashboard_id, version)
+        return await self.async_update(
+            dashboard_id, {**dashboard, "updatedAt": updated_at}
+        )
 
     async def _async_put(self, dashboard: Dashboard) -> Dashboard:
         """Store what the user saved, which becomes the record that is kept."""
