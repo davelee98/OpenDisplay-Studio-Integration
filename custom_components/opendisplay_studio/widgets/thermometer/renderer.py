@@ -19,6 +19,7 @@ from custom_components.opendisplay_studio.sdk import (
     line_height,
     number_of,
     readings_of,
+    show_old_data,
     spans_of,
 )
 
@@ -242,6 +243,7 @@ def _needle(
     ]
 
 
+@show_old_data
 def render(context: WidgetContext) -> list[dict[str, Any]]:
     """Draw the thermometer of the picked entity, or say that none is picked."""
     look = Look.of(context)

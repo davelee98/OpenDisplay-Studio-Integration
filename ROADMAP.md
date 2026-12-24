@@ -1801,9 +1801,14 @@ without a picture. A failure stays in the Inklet it happens in, and the rest is 
   entity ids and addresses are left out. The report is built from a list of what is known to be
   safe (`diagnostics.py`, `dashboard_outline.py`, `safe_values.py`), so a new field stays out
   until it is added there.
-- [ ] **13.10 Old data on the display.** Studio's own Inklets show that their data is old, because
-  nobody at the display sees the warning in the editor. Decide the look first: it changes
-  pictures.
+- [x] **13.10 Old data on the display.** Built-in Inklets that use data opt in with
+  `@show_old_data`. When any part of a source is reused, reserve one strip at the bottom
+  for a clock with an exclamation mark and “Some data is old” in the dashboard language.
+  Show just the symbol in tight spaces. Keep the age in the editor because a picture
+  can stay on the display for hours and a current reading can sit beside an old forecast.
+  The [source tests](tests/test_failing_sources.py) verify recovery and matching display
+  and preview pixels. The [Inklet tests](tests/widgets/test_old_data.py) check the strip
+  at minimum and default sizes, including inverse colors and frameless Inklets.
 
 **Accepted when:** no update of a package can erase a stored dashboard. With one failing
 Inklet, one failing source, one hanging source and one web picture that does not load on a

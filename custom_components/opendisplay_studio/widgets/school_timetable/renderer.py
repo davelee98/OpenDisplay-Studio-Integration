@@ -18,6 +18,7 @@ from custom_components.opendisplay_studio.sdk import (
     format_long_date,
     format_time,
     line_height,
+    show_old_data,
     text_width,
     week_start,
     weekday_name,
@@ -369,6 +370,7 @@ def _layout(
     return root, _grid_lines(grid_color, x_edges, y_edges)
 
 
+@show_old_data
 def render(context: WidgetContext) -> list[dict[str, Any]]:
     """Draw the week, or say why there is nothing to draw."""
     look = Look.of(context)
