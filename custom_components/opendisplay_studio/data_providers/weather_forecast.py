@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, override
 
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 
 from . import DataProvider, response_items
@@ -20,7 +21,29 @@ def _forecast_item(raw: dict[str, Any]) -> dict[str, Any]:
         "temperature": raw.get("temperature"),
         "templow": raw.get("templow"),
         "precipitation": raw.get("precipitation"),
+        "precipitation_probability": raw.get("precipitation_probability"),
     }
+
+
+async def _forecast(
+    hass: HomeAssistant, source_id: str, params: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """Return the forecast; an `optional` one that cannot be read is empty."""
+    try:
+        response = await hass.services.async_call(
+            "weather",
+            "get_forecasts",
+            {"entity_id": source_id, "type": params.get("type", "daily")},
+            blocking=True,
+            return_response=True,
+        )
+    except HomeAssistantError:
+        if params.get("optional", False):
+            return []
+        raise
+    return [
+        _forecast_item(item) for item in response_items(response, source_id, "forecast")
+    ]
 
 
 class WeatherForecastProvider(DataProvider):
@@ -41,13 +64,6 @@ class WeatherForecastProvider(DataProvider):
         if state is None:
             return self.placeholder(source_id)
         attributes = state.attributes
-        response = await hass.services.async_call(
-            "weather",
-            "get_forecasts",
-            {"entity_id": source_id, "type": params.get("type", "daily")},
-            blocking=True,
-            return_response=True,
-        )
         return {
             "id": source_id,
             "missing": False,
@@ -59,10 +75,8 @@ class WeatherForecastProvider(DataProvider):
             "wind_speed": attributes.get("wind_speed"),
             "temperature_unit": str(attributes.get("temperature_unit", "°C")),
             "wind_speed_unit": str(attributes.get("wind_speed_unit", "")),
-            "forecast": [
-                _forecast_item(item)
-                for item in response_items(response, source_id, "forecast")
-            ],
+            "precipitation_unit": str(attributes.get("precipitation_unit", "")),
+            "forecast": await _forecast(hass, source_id, params),
         }
 
     @override
@@ -78,5 +92,6 @@ class WeatherForecastProvider(DataProvider):
             "wind_speed": None,
             "temperature_unit": "°C",
             "wind_speed_unit": "",
+            "precipitation_unit": "",
             "forecast": [],
         }

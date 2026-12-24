@@ -652,7 +652,8 @@ async def test_a_calendar_without_an_answer_never_looks_free(
         compiled = await compile_widget(hass, picked(entity_id))
 
     assert texts(compiled) == ["Calendar not available"]
-    assert any(entity_id in warning for warning in compiled.warnings)
+    sources = [warning.details.get("source") for warning in compiled.warnings]
+    assert sources == [entity_id]
 
 
 async def test_titles_leave_no_trace_unless_they_are_shown(

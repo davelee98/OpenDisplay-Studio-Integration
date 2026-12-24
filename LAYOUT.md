@@ -90,10 +90,10 @@ sizes things to their content, and only Inklet code reaches it, through `sdk.com
 The existing implementation has the following limitations. Some need later work.
 
 1. `sdk/typeface.py` sets the Inklet's font on `children` but skips the `items` of a `list`.
-2. Studio pins `odl-layout` 0.1.1, so it has no `layout_report`, row spans or readable-text
+2. Studio pins `odl-layout` 0.1.1, so it has no overflow report, row spans or readable-text
    floor.
-3. `sdk.compose` calls `layout()`, so overflow never becomes a warning. `_inside` in
-   `compiler.py` checks only an element's anchor point.
+3. Studio reports overflow only for what `sdk.compose` places. For other elements,
+   `widget_fit.py` checks only the anchor point.
 4. `sdk/layout.py` and `odl-layout` compute the same grid with different rounding.
 5. Text is measured in three places. In a test render, three lines at 20 px drew 7 px higher
    with `parse_colors` than without.
@@ -178,12 +178,13 @@ Test each change as it lands.
 
 ### Step 2: warnings
 
-- [ ] Follow [L2](ROADMAP.md#milestone-0--lean-taffy) for structured warnings and
+- [x] Follow [L2](ROADMAP.md#milestone-0--lean-taffy) for structured warnings and
       delivery rules. Preserve existing Inklet filtering and legacy layout output.
-      Automatic containers keep overflowing children visible. Only the display edge
-      crops the delivered picture. Show overhang in the editor margin.
       For example, when Calendar needs 184 px of height in a 160 px frame, report
       24 px of vertical overflow by name. Omit unavailable measurements.
+- [ ] With automatic containers in L3, warn about their overflow in the same way. Keep
+      overflowing children visible. Only the display edge crops the delivered picture.
+      Show overhang in the editor margin.
 
 ### Step 3: layout
 
@@ -273,14 +274,20 @@ and nested containers remain supported. Use the resolved frame for placement.
 
 | Primitive | Sizing and placement |
 |---|---|
-| `text`, `multiline` | Measure with renderer metrics at the allocated width. Honor wrapping and explicit breaks. |
-| `icon`, `icon_sequence` | Use configured icon size, sequence direction and spacing. |
-| `dlimg` | Use explicit dimensions or parent allocation. Natural image sizing stays in B35. |
-| `qrcode` | Preserve a square with whole-pixel modules and the configured border. |
-| `rectangle`, `ellipse`, `progress_bar`, `plot` | Fill the allocated frame. |
-| `line` | Translate both endpoints together, preserving direction and relative offsets. |
-| `circle`, `arc` | Center in the frame and fit the diameter to its shorter side. |
-| `polygon` | Translate local points together to preserve shape. |
+| `text`, `multiline` | Measure with renderer metrics at the allocated width. Honor wrapping and explicit breaks. In a larger frame the anchor decides where the text sits. |
+| `icon`, `icon_sequence` | Use configured icon size, sequence direction, spacing and stroke. In a larger frame the anchor decides where the square of the icon sits. |
+| `dlimg` | Want the stored `xsize` and `ysize`, and fill the allocated frame. Natural image sizing stays in B35. |
+| `qrcode` | Preserve a square with the configured module size and border. Center it in a larger frame. |
+| `rectangle`, `ellipse`, `progress_bar`, `plot` | Fill the allocated frame. They want no size of their own. A progress bar leaves out a percentage that has no room, and a plot its labels and axes. |
+| `line` | Translate both endpoints together, preserving direction and relative offsets. Its size includes the line width. Center it in a larger frame. |
+| `circle`, `arc` | Want the stored diameter. Center in the frame and fit the diameter to its shorter side. |
+| `polygon` | Translate local points together to preserve shape. Center it in a larger frame. |
+
+Images, circles, arcs and the types without a size of their own can shrink to any frame. In
+less space, an image or circle wants both sides smaller by the same factor. The other types
+keep their size, and start at the top left corner of a frame that is too small. The rules are
+in [`frame_primitives.py`](custom_components/opendisplay_studio/frame_primitives.py).
+The compiler does not use them before L3.3b is complete.
 
 Keep `rectangle_pattern`, `debug_grid`, individually rotated primitives and items with
 coordinate expressions that conflict with automatic placement in absolute containers.

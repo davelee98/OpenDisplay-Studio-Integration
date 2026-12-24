@@ -1,9 +1,6 @@
 {
   "name": "Sensor chart",
   "description": "The value of one entity with its history as a line chart.",
-  "sections.chart": "Chart",
-  "sections.details": "Details",
-  "options.hours": "Hours to show",
   "options.smoothing": "Smoothing",
   "options.placement": "Chart placement",
   "options.placement.auto": "Automatic",

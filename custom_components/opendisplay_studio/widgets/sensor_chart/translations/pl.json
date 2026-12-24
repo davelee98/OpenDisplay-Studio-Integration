@@ -1,9 +1,6 @@
 {
   "name": "Wykres czujnika",
   "description": "Wartość jednej encji razem z jej historią na wykresie liniowym.",
-  "sections.chart": "Wykres",
-  "sections.details": "Szczegóły",
-  "options.hours": "Ile godzin pokazać",
   "options.smoothing": "Wygładzanie",
   "options.placement": "Położenie wykresu",
   "options.placement.auto": "Automatyczne",

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
-from math import ceil
 from typing import Any, Final
 
 from custom_components.opendisplay_studio.sdk import (
@@ -17,7 +16,7 @@ from custom_components.opendisplay_studio.sdk import (
     format_time,
     largest_size,
     line_height,
-    text_width,
+    line_width,
     widest_digits,
 )
 from custom_components.opendisplay_studio.widgets.sun_and_moon.picture import (
@@ -35,9 +34,6 @@ ICON_SHARE: Final = 1.25
 ICON_GAP: Final = 0.4
 COLUMN_GAP: Final = 0.8
 LINE_GAP: Final = 0.3
-# The layout also counts the empty space beside the last letter, which grows with the
-# size. A line that gets this part of its size as spare width is never broken.
-SPARE_WIDTH: Final = 0.15
 # Which digit is the widest is looked up once, at this size.
 DIGIT_SIZE: Final = 40
 # The moon is beside the times in a frame this much wider than high, else under them.
@@ -73,8 +69,7 @@ class Line:
 
 def _width(texts: list[str], size: int) -> int:
     """Return the width of the widest text, with room for the space beside it."""
-    widest = max((text_width(text, size) for text in texts if text), default=0)
-    return widest + ceil(size * SPARE_WIDTH) if widest else 0
+    return max((line_width(text, size) for text in texts if text), default=0)
 
 
 def _scaled(size: int, factor: float) -> int:

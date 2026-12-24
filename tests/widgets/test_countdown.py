@@ -413,7 +413,8 @@ async def test_a_calendar_that_does_not_exist_is_not_an_empty_one(
     compiled = await compile_widget(hass, item)
 
     assert texts(compiled) == ["Calendar not available"]
-    assert any("calendar.gone" in warning for warning in compiled.warnings)
+    sources = [warning.details.get("source") for warning in compiled.warnings]
+    assert sources == ["calendar.gone"]
 
 
 async def test_the_events_come_from_the_calendar_up_to_a_year_ahead(
