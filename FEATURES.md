@@ -84,7 +84,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Photo frame | An Image element shows one fixed picture | A picture from a media folder, changed daily or at another interval (R 17.11) |
 | Headings and time | Clock and date, with the time of the last refresh. Headings are built by hand from primitives | Section title (R 9.5) |
 | Countdown | Days until a date the user enters, which can repeat every year, or until the next event of a calendar | Keep |
-| Sun and moon | Only with templates | Sunrise, sunset, day length and moon phase (R 18.11) |
+| Sun and moon | Sunrise, sunset, day length and moon phase, calculated for the location of Home Assistant without a web service | Keep |
 | Status strip | Only by picking each sensor by hand | An Inklet with the time of the last update and the battery and signal of the dashboard's own display, without any setup (R 18.3) |
 | Fitting the frame | Each Inklet decides for itself | Main value first, then whole rows; never a cut-off number ([content that fits](LAYOUT_BACKLOG.md#make-inklets-work-together)) |
 | Text size | A text size option in some Inklets | A text scale for every Inklet, separate from canvas zoom (B34) |
