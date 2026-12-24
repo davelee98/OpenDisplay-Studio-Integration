@@ -1094,14 +1094,29 @@ checkboxes below. Two questions remain open.
     development. Use the stable ABI where supported.
   - Keep the production manifest unchanged until L6.1. Capture legacy fixtures and
     baseline measurements before introducing the prototype.
-- [ ] **L0.2a Review the legacy rendering baseline (G16, option A).** Before L0.3,
+- [x] **L0.2a Review the legacy rendering baseline (G16, option A).** Before L0.3,
   render the existing dashboard and Inklet fixtures with `odl-renderer` 0.5.13 and
   candidate 0.5.19 on Linux and Windows. Hold the layout version, fonts, data, clock
   and other inputs fixed per platform. Record versions and publish comparison images
   and pixel differences for review, including icons and icon sequences.
   - Investigate every difference. Obtain explicit approval for intentional renderer
-    changes before updating snapshots on both platforms. Resolve unexpected changes
-    before freezing the approved 0.5.19 baseline. Keep production pins unchanged.
+    changes and resolve unexpected ones. Keep production pins unchanged.
+  - **Approved on 2026-12-23** by the maintainer. Between 0.5.13 and 0.5.19, 178 of 665
+    fixtures differ, the same ones on Linux and Windows, and all only in their icons.
+    Approved changes:
+    - Icon names that stood for another icon now draw their own.
+    - Some icons have a new drawing, and some that were blank now show.
+    - Icons have no grey edges, and may shift by up to 1 px. Icons with a stroke keep
+      grey edges.
+    - Six icon names are gone: `invoice-add`, `invoice-receive`, `invoice-receive-outline`,
+      `invoice-schedule`, `invoice-schedule-outline` and `receipt-text-pending`.
+  - **The approved baseline is what the released 0.5.19 draws**, not a stored set of
+    pictures. A check draws it again beside the candidate, on the same platform, with
+    `scripts/render_comparison` and `--exact`. The golden images in `tests/widgets/`
+    still show 0.5.13. Update them when Studio's pin is raised (L6.1), not here.
+  - The `solid` grid of a history plot was missing in both versions, because Studio
+    passed on a name the renderer does not know. A separate fix draws it, so the
+    fixture `fields/plots` changes on purpose once that fix merges.
   - Thereafter require exact legacy geometry, ODL element lists, image dimensions and
     decoded pixels per platform. Ignore PNG compression and metadata. Require review
     and approval for later intentional changes. Keep new Taffy fixtures separate.
