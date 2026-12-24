@@ -89,7 +89,7 @@ dashboard ─▶ validate ─▶ expressions ─▶ widget data ─▶ absolute 
   model. After that, every change needs a migration in `dashboards.py` and a test with a stored
   fixture of the old version.
 - A stored dashboard that stops validating is never dropped or overwritten. It is kept and shown as
-  broken (ROADMAP 13.1, not built yet).
+  broken until it validates again, or the user deletes it or saves a valid edit.
 - A dashboard is `advanced` (the default) or `basic`, for good. A basic one is a grid of regions
   with one widget in each, and the backend sets the frames. It may be copied as an advanced one
   (ROADMAP 12.7, not built yet), never the other way.

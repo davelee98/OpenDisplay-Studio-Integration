@@ -15,7 +15,12 @@ import { PALETTE_COLORS, PALETTE_LABELS } from "./display-profiles";
 import { emit, type DashboardAction, type OdsEvent } from "./events";
 import type { ContextMenuEntry } from "./ods-context-menu";
 import { strings } from "./strings";
-import { baseStyles, chromeStyles, tileStyles } from "./studio-styles";
+import {
+  baseStyles,
+  cardStyles,
+  chromeStyles,
+  tileStyles,
+} from "./studio-styles";
 import type { Size } from "./display-shape";
 import type { Dashboard } from "./types";
 import "./ods-context-menu";
@@ -56,44 +61,13 @@ export class OdsDashboardCard extends LitElement {
     baseStyles,
     chromeStyles,
     tileStyles,
+    cardStyles,
     css`
       :host {
         display: contents;
       }
-      .dashboard-card {
-        position: relative;
-        display: grid;
-        grid-template-rows: 150px auto;
-      }
       .dashboard-card.menu-open {
         z-index: 20;
-      }
-      .dashboard-card-open {
-        position: absolute;
-        inset: 0;
-        z-index: 1;
-        padding: 0;
-        border: 0;
-        border-radius: inherit;
-        background: transparent;
-      }
-      .dashboard-card-open:focus-visible {
-        outline: 2px solid var(--studio-accent);
-        outline-offset: 2px;
-      }
-      .dashboard-card-preview {
-        position: relative;
-        display: grid;
-        place-items: center;
-        overflow: hidden;
-        padding: 35px 23px 23px;
-        border-radius: 12px 12px 0 0;
-        background: color-mix(
-          in srgb,
-          var(--primary-background-color, #f5f7f8) 70%,
-          var(--studio-surface)
-        );
-        pointer-events: none;
       }
       .dashboard-resolution {
         position: absolute;
@@ -101,32 +75,6 @@ export class OdsDashboardCard extends LitElement {
         bottom: 8px;
         color: var(--studio-muted);
         font: 9px var(--code-font-family, monospace);
-      }
-      .dashboard-card-copy {
-        min-width: 0;
-        display: grid;
-        align-content: start;
-        gap: 7px;
-        padding: 13px 15px 15px;
-        border-radius: 0 0 12px 12px;
-        pointer-events: none;
-      }
-      .dashboard-card-title {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-      }
-      .dashboard-card-title strong {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        font-size: 14px;
-      }
-      .dashboard-card-title .status {
-        flex: none;
-        padding: 3px 7px;
-        font-size: 8px;
       }
       .dashboard-rename-input {
         position: relative;
@@ -142,10 +90,6 @@ export class OdsDashboardCard extends LitElement {
         font-size: 13px;
         font-weight: 700;
         pointer-events: auto;
-      }
-      .dashboard-card-copy small {
-        color: var(--studio-muted);
-        font-size: 10px;
       }
       .mode-badge {
         position: absolute;

@@ -12,6 +12,9 @@
     }
   },
   "exceptions": {
+    "dashboard_broken": {
+      "message": "Ten dashboard jest uszkodzony i nie można go wyświetlić. Pozostaje zapisany bez zmian. Otwórz OpenDisplay Studio, aby zobaczyć, co jest nie tak i co możesz zrobić."
+    },
     "render_failed": {
       "message": "OpenDisplay Studio nie mogło wygenerować tego ekranu."
     }

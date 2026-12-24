@@ -1160,7 +1160,7 @@ checkboxes below. Two questions remain open.
     Test with an incompatible module already loaded even when installed versions match.
     Stop Studio setup with an error naming the package, missing capability and recovery
     steps. Leave OpenDisplay and stored dashboards untouched.
-- [ ] **13.1 Preserve stored dashboards (G03, option A).** Before L1, protect stored
+- [x] **13.1 Preserve stored dashboards (G03, option A).** Before L1, protect stored
   records across restarts, package reloads and saves of other dashboards. Keep the
   original record intact until a user explicitly deletes it or saves a valid edit.
   - Keep dashboard validation separate from dependency installation. A failed Studio
@@ -1171,7 +1171,7 @@ checkboxes below. Two questions remain open.
   - Test a removed Inklet option through restart and a save of another dashboard.
     Verify unchanged storage and export, then restore the option and check recovery.
     Repeat the L0.2b dependency failure and recovery test with a real `box`
-    dashboard in L3.
+    dashboard in L3. *(Still open; it belongs to L3.)*
 
 **Checkpoint 1** — All three repositories work together in CI. Stored dashboards survive
 validation failures. Prototype wheels load on all required Linux targets.

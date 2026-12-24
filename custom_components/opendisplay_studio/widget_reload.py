@@ -35,11 +35,11 @@ async def async_load_registry(hass: HomeAssistant) -> WidgetRegistry:
 
 
 async def async_reload_widgets(hass: HomeAssistant) -> WidgetRegistry:
-    """Build a new registry and swap it in for every user of the old one."""
+    """Build a new registry, swap it in and check the dashboards against it."""
     registry = await async_load_registry(hass)
     data = hass.data[DOMAIN]
     data.widgets = registry
-    data.dashboards.registry = registry
+    data.dashboards.revalidate(registry)
     return registry
 
 

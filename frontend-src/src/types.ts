@@ -584,9 +584,21 @@ export interface FontInfo {
   usedBy: FontUse[];
 }
 
+/**
+ * A stored dashboard that no longer validates. The backend keeps its record unchanged and
+ * says why it cannot be used; `name` is empty when the record has none.
+ */
+export interface BrokenDashboard {
+  id: string;
+  name: string;
+  updatedAt: string;
+  error: string;
+}
+
 export interface BootstrapResponse {
   version: string;
   dashboards: Dashboard[];
+  brokenDashboards: BrokenDashboard[];
   widgets: WidgetDefinition[];
   widgetErrors: WidgetLoadError[];
   primitives: PrimitiveDefinition[];
@@ -595,6 +607,8 @@ export interface BootstrapResponse {
 }
 
 export interface ReloadWidgetsResponse {
+  dashboards: Dashboard[];
+  brokenDashboards: BrokenDashboard[];
   widgets: WidgetDefinition[];
   widgetErrors: WidgetLoadError[];
 }
