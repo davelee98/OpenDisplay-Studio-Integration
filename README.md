@@ -294,6 +294,17 @@ save.
 Studio tells you before the import when the file uses widgets or fonts that you do
 not have. You can import it anyway and install them later.
 
+It also lists every web address the dashboard can load, for example of a photo, and
+you can leave out each one. A template in an address can send values from your Home
+Assistant to that server, so look at those with care. Nothing is loaded before you
+import. The code of a widget can make up an address by itself, and Studio cannot
+list that: install only widgets you trust.
+
+Every address is shown with the server it contacts, or with a note that the server is
+not known. A server can still send Studio on to another one. A photo from a media source
+comes from the Home Assistant integration behind it, which can contact its own service,
+and is not listed. A file with more than 100 different web addresses is refused.
+
 Files from older versions still work. They do not have the grid of a Basic
 dashboard, so such a file becomes a new Advanced dashboard with every widget where
 it was.
@@ -506,12 +517,8 @@ It has three jobs:
   how to compare locally, also two versions of the renderer.
 
 The artifacts hold the revisions, hashes, installed packages, test results and the pictures
-that differ. **Nightly integration** does the same every night. Start it by hand in the
-Actions tab to test other revisions, such as `refs/pull/5/head` for an open pull request of a
-library. Read that pull request first: its code runs as part of `main` and can reach its
-caches. GitHub offers both only once `integration-nightly.yml` is on `main`, and scheduled
-runs in a fork only after someone enables them in the Actions tab. The scripts behind the
-jobs are in `scripts/integration`.
+that differ. The scripts behind the jobs are in `scripts/integration`. There is no nightly
+run.
 
 `main` and releases use the released libraries (`validate.yml`). The golden images in
 `tests/widgets/golden` show the development renderer, so run them in the environment above.

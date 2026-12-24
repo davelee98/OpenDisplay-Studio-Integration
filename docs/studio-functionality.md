@@ -181,6 +181,26 @@ it knows only the option named `font`. The gallery asks only when there is somet
 entities must be available on the destination and are not checked. Generated YAML cannot restore
 the editable design.
 
+**The dialog lists every web address.** The renderer loads what an Image element points to, so an
+imported dashboard could contact someone else's server, and a template in the address could send
+it the state of an entity. Before either import, Studio lists each `http` or `https` address
+once, with the elements that use it. A template is listed as it is written, whatever it gives.
+Of a widget, every text with an address in its options or sources is listed. Entities, media
+sources, `/local`, `/media` and `data:` are not web addresses. Nothing is loaded and no template
+is evaluated for the list. An address stays unless the user leaves it out: then the Images that
+use it are gone, and a widget only loses that setting, which takes its default. The backend
+applies the choices and validates the result. An address that a widget's own code puts together
+cannot be listed.
+
+**Each address comes with its server.** The backend reads the server with the parser that loads the
+address and returns it in ASCII, because a user name before an `@`, blank characters or letters that
+look like others can hide it. A server is called not known when the address cannot be read, or when
+a template could change it. Of a widget's text, every server it could mean is named, up to ten. With
+more, the dialog says that there may be another. The panel writes out characters that cannot be
+seen. A server can redirect to another one, which nobody can know before. A media source is resolved
+by the Home Assistant integration behind it, which can contact its own service. A file with more
+than 100 different addresses is refused.
+
 **Files of version 1 are still read.** They have no mode, language or grid. Without region
 references they are Advanced, also when they are empty. A file with widgets in regions has lost
 its grid: the gallery makes a new Advanced Draft from it after asking, with the widgets where

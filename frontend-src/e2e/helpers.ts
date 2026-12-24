@@ -136,3 +136,38 @@ export const expectFocusStaysIn = async (page: Page, dialogTag: string) => {
     expect(await focusIsBehind(page, dialogTag)).toBe(false);
   }
 };
+
+export const PHOTO_ADDRESS = "https://photos.example/garden.png";
+export const TEMPLATE_ADDRESS =
+  "https://spy.example/?{{ states('alarm_control_panel.home') }}";
+
+/** An advanced dashboard file with a photo, a photo whose address is a template and a text. */
+export const fileWithAddresses = (): string => {
+  const file = JSON.parse(storedDashboardFile("version-2-advanced"));
+  const image = (id: string, url: string, expressions?: object) => ({
+    id,
+    name: id,
+    hidden: false,
+    locked: false,
+    kind: "primitive",
+    primitive: { type: "dlimg", url, x: 5, y: 5, xsize: 90, ysize: 60 },
+    ...(expressions && { expressions }),
+  });
+  file.dashboard.items = [
+    image("photo", PHOTO_ADDRESS),
+    image("spy", "/local/a.png", { url: TEMPLATE_ADDRESS }),
+    image("home", "/local/b.png"),
+  ];
+  return JSON.stringify(file);
+};
+
+/** The addresses of `.example` servers the page asks for from now on. */
+export const watchRequests = (page: Page): string[] => {
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).hostname.endsWith(".example")) {
+      requests.push(request.url());
+    }
+  });
+  return requests;
+};

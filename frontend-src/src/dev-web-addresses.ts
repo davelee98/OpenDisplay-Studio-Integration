@@ -1,0 +1,150 @@
+import { allItems } from "./tree";
+import type { StudioItem, WebAddress } from "./types";
+
+/**
+ * The harness's stand-in for `web_addresses.py`. Both pass the cases of
+ * `tests/fixtures/web_addresses.json`. Only how a server is read is simpler here: the tests of
+ * the backend cover the addresses that try to hide it.
+ */
+
+const IMAGE_ADDRESS = /^https?:\/\//;
+const FIXED_SERVER = /^https?:\/\/([a-z0-9.-]+(?::\d+)?)[/?#]/;
+const ADDRESSES_IN_TEXT = /https?:\/\/([^\s/?#"'<>,]+)/gi;
+const ADDRESS_IN_TEXT = /https?:\/\//i;
+
+/** The most servers one text of a widget names. */
+const MAX_SERVERS = 10;
+
+/** One address of an element, as the element uses it. */
+interface Use {
+  address: string;
+  template: boolean;
+  servers: string[];
+  serverUnknown: boolean;
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const hasTemplate = (text: string): boolean => /\{\{|\{%/.test(text);
+
+const useOfImage = (address: string, template: boolean): Use => {
+  const server = template
+    ? FIXED_SERVER.exec(address)?.[1]
+    : URL.parse(address)?.host;
+  return {
+    address,
+    template,
+    servers: server ? [server] : [],
+    serverUnknown: !server,
+  };
+};
+
+const serversIn = (text: string): string[] => [
+  ...new Set([...text.matchAll(ADDRESSES_IN_TEXT)].map(([, server]) => server)),
+];
+
+/** How many addresses a text counts for. */
+export const addressCount = (text: string): number =>
+  Math.max(1, serversIn(text).length);
+
+const useOfText = (address: string): Use => {
+  const template = hasTemplate(address);
+  const servers = serversIn(address);
+  return {
+    address,
+    template,
+    servers: servers.slice(0, MAX_SERVERS),
+    serverUnknown:
+      template || servers.length === 0 || servers.length > MAX_SERVERS,
+  };
+};
+
+/** Every text in the settings of a widget, the names of the settings too. */
+const textsOf = (value: unknown): string[] => {
+  if (typeof value === "string") return [value];
+  if (Array.isArray(value)) return value.flatMap(textsOf);
+  if (!isObject(value)) return [];
+  return Object.entries(value).flatMap(([key, entry]) => [
+    key,
+    ...textsOf(entry),
+  ]);
+};
+
+const usesOf = (item: StudioItem): Use[] => {
+  if (item.kind === "widget") {
+    return textsOf([item.widget.options, item.widget.sources])
+      .filter((text) => ADDRESS_IN_TEXT.test(text))
+      .map(useOfText);
+  }
+  if (item.kind !== "primitive" || item.primitive.type !== "dlimg") return [];
+  const { url } = item.primitive;
+  const template = item.expressions?.url;
+  return [
+    ...(template === undefined ? [] : [useOfImage(template, true)]),
+    ...(IMAGE_ADDRESS.test(url) ? [useOfImage(url, false)] : []),
+  ];
+};
+
+export const webAddresses = (items: StudioItem[]): WebAddress[] => {
+  const found = new Map<string, WebAddress>();
+  for (const item of allItems(items)) {
+    for (const use of usesOf(item)) {
+      const { address } = use;
+      const entry = found.get(address) ?? {
+        ...use,
+        id: `address:${address}`,
+        images: [],
+        widgets: [],
+      };
+      const users = item.kind === "widget" ? entry.widgets : entry.images;
+      if (!users.includes(item.name)) users.push(item.name);
+      found.set(address, entry);
+    }
+  }
+  return [...found.values()];
+};
+
+/** The settings of a widget without the left-out texts; `undefined` when nothing is left. */
+const without = (value: unknown, leftOut: ReadonlySet<string>): unknown => {
+  if (typeof value === "string") return leftOut.has(value) ? undefined : value;
+  if (Array.isArray(value)) {
+    return value
+      .map((entry) => without(entry, leftOut))
+      .filter((entry) => entry !== undefined);
+  }
+  if (!isObject(value)) return value;
+  const kept = entriesWithout(value, leftOut);
+  // A pick of a source is nothing without what it picks.
+  return "id" in value && !("id" in kept) ? undefined : kept;
+};
+
+const entriesWithout = <T extends object>(
+  settings: T,
+  leftOut: ReadonlySet<string>
+): T =>
+  Object.fromEntries(
+    Object.entries(settings)
+      .filter(([key]) => !leftOut.has(key))
+      .map(([key, entry]) => [key, without(entry, leftOut)])
+      .filter(([, entry]) => entry !== undefined)
+  ) as T;
+
+export const withoutWebAddresses = (
+  items: StudioItem[],
+  leftOut: ReadonlySet<string>
+): StudioItem[] =>
+  items.flatMap((item): StudioItem[] => {
+    if (item.kind === "container") {
+      const children = withoutWebAddresses(item.children, leftOut);
+      return [{ ...item, children }];
+    }
+    if (item.kind === "primitive") {
+      return usesOf(item).some(({ address }) => leftOut.has(address))
+        ? []
+        : [item];
+    }
+    const options = entriesWithout(item.widget.options, leftOut);
+    const sources = entriesWithout(item.widget.sources, leftOut);
+    return [{ ...item, widget: { ...item.widget, options, sources } }];
+  });

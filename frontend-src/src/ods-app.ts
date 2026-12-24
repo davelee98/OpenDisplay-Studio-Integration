@@ -134,7 +134,7 @@ import {
   type DistributeAxis,
   type Move,
 } from "./align-selection";
-import { importNotes } from "./import-notes";
+import { hasSomethingToTell } from "./import-notes";
 import * as api from "./studio-api";
 import { clamp } from "./math";
 import { baseStyles, chromeStyles } from "./studio-styles";
@@ -146,6 +146,7 @@ import type {
   DashboardDesign,
   DisplayDevice,
   HomeAssistant,
+  ImportChoices,
   ImportPlan,
   ImportReport,
   LayoutFrames,
@@ -235,7 +236,7 @@ const NOTICE_MS = 5000;
 /** A dashboard file for a new dashboard, whose report the user has to see first. */
 interface NewImport {
   into: "new";
-  design: DashboardDesign;
+  file: unknown;
   report: ImportReport;
 }
 
@@ -639,8 +640,8 @@ export class OdsApp extends LitElement {
     try {
       const file = await readDashboardFile(chosen);
       const { design, report } = await api.readDashboardFile(this.hass, file);
-      if (importNotes(report).length > 0) {
-        this.importing = { into: "new", design, report };
+      if (hasSomethingToTell(report)) {
+        this.importing = { into: "new", file, report };
       } else {
         await this.createImported(this.hass, design);
       }
@@ -664,10 +665,14 @@ export class OdsApp extends LitElement {
   }
 
   /** Makes the dashboard of a file whose report the user has seen; a failure makes nothing. */
-  private async confirmNewImport(design: DashboardDesign): Promise<void> {
+  private async confirmNewImport(
+    file: unknown,
+    choices: ImportChoices
+  ): Promise<void> {
     if (!this.hass || this.saving) return;
     this.saving = true;
     try {
+      const { design } = await api.readDashboardFile(this.hass, file, choices);
       await this.createImported(this.hass, design);
     } catch (error) {
       this.galleryFailure = { message: importFailure(error) };
@@ -709,16 +714,19 @@ export class OdsApp extends LitElement {
 
   private onImportConfirm(event: OdsEvent<"import-confirm">): void {
     const { importing } = this;
-    if (importing?.into === "new") void this.confirmNewImport(importing.design);
+    const { choices } = event.detail;
+    if (importing?.into === "new") {
+      void this.confirmNewImport(importing.file, choices);
+    }
     if (importing?.into === "open") {
-      void this.replaceContent(importing, event.detail.colorMap);
+      void this.replaceContent(importing, choices);
     }
   }
 
   /** Replaces the content with that of the file: one undo step, nothing saved. */
   private async replaceContent(
     importing: ReplacingImport,
-    colorMap: Record<string, string>
+    choices: ImportChoices
   ): Promise<void> {
     const { hass, current } = this;
     if (!hass || !current) return;
@@ -730,7 +738,7 @@ export class OdsApp extends LitElement {
         hass,
         importing.file,
         current,
-        colorMap
+        choices
       );
       if (!isWanted()) return;
       this.mutate((next) => Object.assign(next, content));

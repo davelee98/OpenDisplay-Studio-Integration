@@ -286,28 +286,21 @@ def _workflow(name: str) -> dict[Any, Any]:
     return {**content, "on": content[True]}
 
 
-def test_the_nightly_run_uses_studio_v2_of_all_three_repositories() -> None:
-    nightly = _workflow("integration-nightly.yml")
-    inputs = _workflow("integration.yml")["on"]["workflow_call"]["inputs"]
+def test_the_checks_use_studio_v2_of_the_libraries_and_only_read() -> None:
+    workflow = _workflow("integration.yml")
 
-    assert nightly["on"]["workflow_dispatch"]["inputs"] == inputs
-    assert set(inputs) == {"studio", *LIBRARIES}
-    assert {entry["default"] for entry in inputs.values()} == {"studio_v2"}
-    job = nightly["jobs"]["integration"]
-    assert job["uses"].endswith("/integration.yml@studio_v2")
-    # A scheduled run has no inputs, so every one needs a value of its own.
-    assert job["with"] == {
-        name: f"${{{{ inputs.{name} || 'studio_v2' }}}}" for name in inputs
-    }
-
-
-@pytest.mark.parametrize("name", ["integration.yml", "integration-nightly.yml"])
-def test_the_workflows_only_read(name: str) -> None:
-    workflow = _workflow(name)
-
+    assert workflow["on"]["push"]["branches"] == ["studio_v2"]
+    assert workflow["on"]["pull_request"]["branches"] == ["studio_v2"]
+    checkouts = [step.get("with", {}) for step in workflow["jobs"]["build"]["steps"]]
+    assert {
+        entry["repository"]: entry["ref"]
+        for entry in checkouts
+        if "repository" in entry
+    } == {f"OpenDisplay/{name}": "studio_v2" for name in LIBRARIES}
     assert workflow["permissions"] == {"contents": "read"}
     assert not [job for job in workflow["jobs"].values() if "permissions" in job]
-    assert "secrets." not in (WORKFLOWS / name).read_text(encoding="utf-8")
+    text = (WORKFLOWS / "integration.yml").read_text(encoding="utf-8")
+    assert "secrets." not in text
 
 
 def test_the_constraints_are_found_without_importing_home_assistant(

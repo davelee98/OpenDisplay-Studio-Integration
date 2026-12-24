@@ -29,6 +29,7 @@ import type {
   WidgetDefinition,
   WidgetLoadError,
   HomeAssistant,
+  ImportChoices,
   Dashboard,
   DisplayDevice,
   FontInfo,
@@ -1099,6 +1100,9 @@ const describeFonts = (): FontInfo[] =>
 const mockInstallation = (): MockInstallation => ({
   widgets: installedWidgets("en").map(({ id }) => id),
   fonts: mockFonts.map(({ name }) => name),
+  defaults: Object.fromEntries(
+    installedWidgets("en").map((widget) => [widget.id, optionDefaults(widget)])
+  ),
 });
 
 const refuse = (code: string, message: string): Promise<never> =>
@@ -1238,12 +1242,16 @@ const hass: HomeAssistant = {
           mode: message.mode as Dashboard["mode"],
           display: message.display as Dashboard["display"],
         },
-        (message.colorMap ?? {}) as Record<string, string>,
+        (message.choices ?? {}) as Partial<ImportChoices>,
         mockInstallation()
       ) as T;
     }
     if (message.type === "opendisplay_studio/read_dashboard_file") {
-      return readNewDashboard(message.file, mockInstallation()) as T;
+      return readNewDashboard(
+        message.file,
+        mockInstallation(),
+        (message.choices ?? {}) as Partial<ImportChoices>
+      ) as T;
     }
     if (message.type === "opendisplay_studio/list_devices") {
       return { devices: DISPLAY_DEVICES } as T;

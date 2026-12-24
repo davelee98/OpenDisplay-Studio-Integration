@@ -8,6 +8,7 @@ import type {
   HomeAssistant,
   IconCatalog,
   GridLayout,
+  ImportChoices,
   ImportPlan,
   LayoutFrames,
   ReloadWidgetsResponse,
@@ -134,31 +135,33 @@ export const exportBrokenDashboard = async (
 
 /**
  * Checks a dashboard file against the open dashboard and returns the content that replaces
- * its own. `colorMap` says which color of the dashboard's palette each color
- * of the file becomes.
+ * its own, with the choices of the user applied. Nothing the file points to is loaded for it.
  */
 export const prepareImport = (
   hass: HomeAssistant,
   file: unknown,
   open: Pick<Dashboard, "mode" | "display">,
-  colorMap: Record<string, string> = {}
+  choices?: ImportChoices
 ): Promise<ImportPlan> =>
   hass.callWS<ImportPlan>({
     type: "opendisplay_studio/prepare_import",
     file,
     mode: open.mode,
     display: open.display,
-    colorMap,
+    ...(choices && { choices }),
   });
 
 /** Checks a dashboard file for a new dashboard and says what the user has to know first. */
 export const readDashboardFile = (
   hass: HomeAssistant,
-  file: unknown
+  file: unknown,
+  choices?: ImportChoices
 ): Promise<DashboardImport> =>
   hass.callWS<DashboardImport>({
     type: "opendisplay_studio/read_dashboard_file",
     file,
+    // A new dashboard keeps the palette of the file, so there are no colors to map.
+    ...(choices && { choices: { leaveOut: choices.leaveOut } }),
   });
 
 let iconCatalog: Promise<IconCatalog> | undefined;

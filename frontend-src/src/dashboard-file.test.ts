@@ -39,6 +39,9 @@ describe("importFailure", () => {
     expect(failure("file_is_basic")).toBe(app.fileIsBasic);
     expect(failure("file_is_advanced")).toBe(app.fileIsAdvanced);
     expect(failure("mode_unknown")).toBe(app.fileHasNoMode);
+    expect(failure("address_stays")).toBe(app.addressStays);
+    expect(failure("choice_not_in_file")).toBe(app.choiceNotInFile);
+    expect(failure("too_many_addresses")).toBe(app.tooManyAddresses(100));
     expect(failure("grid_lost")).toBe(app.fileLostGrid);
     expect(failure("invalid_dashboard")).toBe("from the backend");
     expect(importFailure({})).toBe(app.importFailed);

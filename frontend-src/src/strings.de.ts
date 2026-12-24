@@ -82,6 +82,13 @@ export const german: StringsOverride = {
       "Die Datei stammt aus einer älteren Version von Studio und sagt nicht, für welchen Editor sie ist. Sie kann daher kein einfaches Dashboard ersetzen. Erstelle daraus ein neues erweitertes Dashboard mit „Importieren“ in der Liste der Dashboards.",
     fileLostGrid:
       "Die Datei stammt aus einer älteren Version von Studio, die das Raster eines einfachen Dashboards nicht gespeichert hat. Erstelle daraus ein neues erweitertes Dashboard mit „Importieren“ in der Liste der Dashboards.",
+    addressStays:
+      "Ein Widget verwendet von sich aus eine Webadresse, daher lässt sie sich nicht weglassen. Importiere die Datei noch einmal und behalte die Adresse, oder brich ab.",
+    choiceNotInFile:
+      "Die Auswahl passt nicht zur Datei. Importiere sie noch einmal.",
+    tooManyAddresses: (limit: number): string =>
+      `Die Datei hat mehr als ${limit} verschiedene Webadressen. ` +
+      "So viele kann niemand prüfen, daher lässt sie sich nicht importieren.",
     imported: (count: number): string => `${count} Elemente importiert`,
     loading: "OpenDisplay Studio wird geladen…",
     loadFailed: "OpenDisplay Studio konnte nicht geladen werden",
@@ -599,6 +606,24 @@ export const german: StringsOverride = {
     missingFonts: {
       title: "Nicht installierte Schriften",
       help: "Text in diesen Schriften wird in einer anderen Schrift gezeichnet, bis du sie in den Einstellungen hinzufügst.",
+    },
+    webAddresses: {
+      title: "Bilder aus dem Internet",
+      help: "Das Dashboard kann diese Adressen jedes Mal laden, wenn es gezeichnet wird. Ihre Server sehen das und auch die Internetadresse deines Zuhauses. Zu jeder steht der Server, der Studio an einen anderen weiterleiten kann. Lass jede Adresse weg, der du nicht vertraust. Vor dem Import wird nichts geladen.",
+      usedBy: (names: string): string => `Verwendet von: ${names}`,
+      template:
+        "Das ist eine Vorlage. Sie kann Werte aus deinem Home Assistant an den Server senden.",
+      shortened: (count: number): string =>
+        `Der Text ist noch ${count} Zeichen länger.`,
+      leaveOut: "Weglassen:",
+      serverUnknown: "Server nicht bekannt",
+      otherServerUnknown: "Vielleicht ein weiterer Server, nicht bekannt",
+      leaveAllOut: "Alle weglassen",
+      keepAll: "Alle behalten",
+      imagesLeftOut: (names: string): string =>
+        `Diese Bilder fehlen dann im Dashboard: ${names}`,
+      optionsLeftOut: (names: string): string =>
+        `Diese Widgets bleiben, ohne die Einstellung mit der Adresse: ${names}`,
     },
     adjusted:
       "Die Datei wurde für eine größere Anzeige erstellt, daher wurden einige Elemente verkleinert oder näher gerückt. Verschiebe sie nach dem Import, wohin du möchtest.",

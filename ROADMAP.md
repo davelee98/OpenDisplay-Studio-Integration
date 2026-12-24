@@ -970,7 +970,7 @@ and out of backups. Deliberately simple: export writes a file, import reads a fi
   - The dialog lists what is missing here: widgets and fonts (16.2). It does not list a font
     that an expression chooses, and of a user's widget it knows only the option named `font`.
     The import in the list of dashboards (16.1) shows the same dialog, but only when there is
-    something to tell.
+    something to tell. Both list the web addresses of the file (16.3).
   - **Color mapping.** When the file uses colors the dashboard's palette does not have, the
     dialog warns ("The file was made for another set of colors") and lists one row for each
     such color the file really uses, from its items, containers and widgets: the **source
@@ -1159,13 +1159,13 @@ checkboxes below. Two questions remain open.
   pull request checks and run its own tests on pushes to `studio_v2`. Include Python
   3.14 in the layout library tests. Studio owns the combined GitHub Actions workflow.
   - **Development testing only (G25, option B).** Run combined checks on Studio
-    `studio_v2` pushes, pull requests targeting that branch, nightly and on request.
+    `studio_v2` pushes and pull requests targeting that branch, and on request.
     Use matching development wheels for all Studio checks that need the libraries,
     including existing validation jobs. Keep normal validation on `main`. Do not add
     a second job testing developing Studio against old release pins. Leave production
     pins unchanged until L6.1.
-    Verify the nightly trigger from the default branch targets `studio_v2` in all
-    three repositories. Library pushes require no cross-repository write access.
+    Use `studio_v2` of all three repositories. Library pushes require no
+    cross-repository write access.
   - Update the golden images on Linux and Windows in the same change that switches the
     checks on `studio_v2` to the development libraries. L6.1 changes only the production
     pins. Until those change, `requirements_test.txt` keeps 0.5.13, so run the golden
@@ -1199,8 +1199,11 @@ checkboxes below. Two questions remain open.
     - The 50 golden images that changed are the ones L0.2a lists, all only in icons. There
       is one set of golden images, drawn on Linux. It never matched the text Windows draws,
       so there is no Windows set to update. L0.2a compared Windows.
-    - Still open: `integration-nightly.yml` on `main` with its first scheduled run, and
-      Python 3.14 in the layout library's tests, which comes with L0.2b.
+    - **No nightly run.** The maintainer decided on 2026-12-23 not to add it. Pushes and
+      pull requests of `studio_v2` start the checks. GitHub offers a run on request only once
+      `integration.yml` is on `main`.
+    - Still open: Python 3.14 in the layout library's tests (its pull request 5), which comes
+      with L0.2b, and the startup checks below for what L3 needs.
   - **Startup compatibility (G27, option A).** Extend Studio's `compat.py` as each
     dependency becomes necessary. Once per setup, before reading dashboards, check
     the loaded renderer's measurement API and extended metrics (L1), the compatible
@@ -1323,6 +1326,7 @@ Legacy layout payloads still produce identical ODL.
   synchronous and bounded, with no network or Home Assistant access. Validate the
   dashboard in Python and TypeScript and return backend bounds.
   Include layout in the shared two-job limit for existing callers.
+  Test that an automatic container renders after an import left out all its Images (16.3).
   - Measure and draw direct text with `TextFitter` from `exact_text.py` (L1.2). From this
     step on, `compat.py` stops the setup when the libraries cannot measure exact text (G27).
   - Verify all 14 direct primitives in Flexbox, Grid and Masonry against renderer
@@ -1423,9 +1427,20 @@ Legacy layout payloads still produce identical ODL.
   - Test version 1 Advanced, empty, recoverable and invalid files. Round-trip both modes in
     version 2 and compare settings and pixels. Replace a different Basic grid, undo and check
     both grids and their Inklets. Reject both directions of mixed-mode replacement.
-- [ ] **16.3 Web addresses are named.** Before importing, Studio lists every web address the
+- [x] **16.3 Web addresses are named.** Before importing, Studio lists every web address the
   dashboard would load, templates included, and each can be removed. Nothing is loaded before the
   user agrees.
+  - Counted are the addresses of Image elements, every template in such an address as it is
+    written, and every text with a web address in the options or sources of an Inklet. An address
+    that the code of an Inklet puts together itself cannot be found.
+  - Addresses are kept unless the user leaves them out. Leaving one out removes the Images that
+    use it. Of an Inklet only the setting goes, and it takes its default. If the default is a web
+    address as well, the import is refused.
+  - Each address is shown with the server it contacts, as the parser of `aiohttp` reads it and in
+    ASCII. A server that cannot be told for certain, such as one a template fills in, is called
+    not known. Of an Inklet's text, every server it could mean is named, up to ten.
+  - The backend applies the choices to the file and validates the result again. A choice that does
+    not match the file imports nothing. A file with more than 100 addresses is refused.
 - [ ] **16.4 Choosing your own entities.** After importing, one dialog lists every entity, calendar
   and other source the dashboard uses, with a picker for your own. An entity used in several places
   is asked for once. Templates that name an entity are listed too. Skipping keeps imported ids.

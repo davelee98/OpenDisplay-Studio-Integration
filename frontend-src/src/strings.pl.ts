@@ -98,6 +98,12 @@ export const polish: StringsOverride = {
       "Plik pochodzi ze starszej wersji Studio i nie podaje, dla którego edytora jest, więc nie może zastąpić dashboardu podstawowego. Użyj przycisku Importuj na liście dashboardów, aby utworzyć z niego nowy dashboard zaawansowany.",
     fileLostGrid:
       "Plik pochodzi ze starszej wersji Studio, która nie zapisywała siatki dashboardu podstawowego. Użyj przycisku Importuj na liście dashboardów, aby utworzyć z niego nowy dashboard zaawansowany.",
+    addressStays:
+      "Widżet sam z siebie używa adresu internetowego, więc nie można go pominąć. Zaimportuj plik jeszcze raz i zostaw ten adres albo anuluj.",
+    choiceNotInFile: "Wybór nie pasuje do pliku. Zaimportuj go jeszcze raz.",
+    tooManyAddresses: (limit: number): string =>
+      `Plik ma więcej różnych adresów internetowych niż ${limit}. ` +
+      "Nikt nie sprawdzi aż tylu, więc nie można go zaimportować.",
     imported: (count: number): string => `Zaimportowano elementy: ${count}`,
     loading: "Ładowanie OpenDisplay Studio…",
     loadFailed: "Nie udało się załadować OpenDisplay Studio",
@@ -609,6 +615,24 @@ export const polish: StringsOverride = {
     missingFonts: {
       title: "Niezainstalowane czcionki",
       help: "Tekst w tych czcionkach jest rysowany inną czcionką, dopóki nie dodasz ich w ustawieniach.",
+    },
+    webAddresses: {
+      title: "Obrazy z internetu",
+      help: "Dashboard może wczytywać te adresy za każdym razem, gdy jest rysowany. Ich serwery to widzą, razem z adresem internetowym Twojego domu. Przy każdym jest jego serwer, który może skierować Studio do innego. Pomiń każdy adres, któremu nie ufasz. Przed importem nic nie jest wczytywane.",
+      usedBy: (names: string): string => `Używają go: ${names}`,
+      template:
+        "To jest szablon. Może wysłać wartości z Twojego Home Assistanta do serwera.",
+      shortened: (count: number): string =>
+        `Tekst jest dłuższy. Dalszych znaków: ${count}`,
+      leaveOut: "Pomiń:",
+      serverUnknown: "Serwer nieznany",
+      otherServerUnknown: "Może też inny serwer, nieznany",
+      leaveAllOut: "Pomiń wszystkie",
+      keepAll: "Zostaw wszystkie",
+      imagesLeftOut: (names: string): string =>
+        `Te obrazy znikną z dashboardu: ${names}`,
+      optionsLeftOut: (names: string): string =>
+        `Te widżety zostaną, ale bez ustawienia z tym adresem: ${names}`,
     },
     adjusted:
       "Plik powstał dla większego wyświetlacza, więc część elementów zmniejszono lub przysunięto. Po imporcie przesuń je, gdzie chcesz.",

@@ -3,17 +3,30 @@ import version1Basic from "../../tests/fixtures/dashboard_files/version-1-basic.
 import version1Empty from "../../tests/fixtures/dashboard_files/version-1-empty.json";
 import version2Advanced from "../../tests/fixtures/dashboard_files/version-2-advanced.json";
 import version2Basic from "../../tests/fixtures/dashboard_files/version-2-basic.json";
+import shared from "../../tests/fixtures/web_addresses.json";
+import { MAX_WEB_ADDRESSES } from "./dashboard-file";
 import { freshDashboard } from "./dashboards";
 import {
   exportedFile,
   preparedImport,
   readNewDashboard,
 } from "./dev-dashboard-file";
+import { allItems } from "./tree";
+import type { StudioItem } from "./types";
 
 /** The harness has to agree with the files the tests of the backend use. */
 
-const INSTALLED = { widgets: ["sensor-card"], fonts: ["ppb.ttf"] };
-const NOTHING = { missingWidgets: [], missingFonts: [], gridLost: false };
+const INSTALLED = {
+  widgets: ["sensor-card"],
+  fonts: ["ppb.ttf"],
+  defaults: {},
+};
+const NOTHING = {
+  missingWidgets: [],
+  missingFonts: [],
+  webAddresses: [],
+  gridLost: false,
+};
 
 const created = (file: unknown) => ({
   ...freshDashboard("en"),
@@ -53,11 +66,13 @@ describe("the dashboard files of the harness", () => {
     const { report } = readNewDashboard(version2Basic, {
       widgets: [],
       fonts: [],
+      defaults: {},
     });
 
     expect(report).toEqual({
       missingWidgets: ["sensor-card"],
       missingFonts: ["ppb.ttf"],
+      webAddresses: [],
       gridLost: false,
     });
   });
@@ -74,4 +89,86 @@ describe("the dashboard files of the harness", () => {
     expect(into("advanced")(version1Basic)).toBe("grid_lost");
     expect(into("basic")(version1Empty)).toBe("mode_unknown");
   });
+
+  it("take the defaults of an installed widget", () => {
+    const installed = {
+      ...INSTALLED,
+      defaults: { "sensor-card": { later: "default" } },
+    };
+
+    const [item] = readNewDashboard(version2Basic, installed).design.items;
+
+    expect(item).toMatchObject({ widget: { options: { later: "default" } } });
+  });
+});
+
+/** The elements that are left, each with the options and sources of a widget. */
+const settingsById = (items: StudioItem[]): Record<string, unknown> =>
+  Object.fromEntries(
+    allItems(items).map((item) => {
+      if (item.kind !== "widget") return [item.id, null];
+      const { options, sources } = item.widget;
+      return [item.id, { options, sources }];
+    })
+  );
+
+describe("the web addresses of the harness", () => {
+  const installed = {
+    widgets: Object.keys(shared.installed),
+    fonts: [],
+    defaults: shared.installed,
+  };
+  const fileWith = (items: unknown[]) => ({
+    ...version2Advanced,
+    dashboard: { ...version2Advanced.dashboard, items },
+  });
+
+  it.each(shared.cases)("$name", ({ items, leaveOut, found, kept, error }) => {
+    const file = fileWith(items);
+    const read = (addresses: string[]) => {
+      const { webAddresses } = readNewDashboard(file, installed).report;
+      const idOf = (address: string) =>
+        webAddresses.find((entry) => entry.address === address)?.id ?? address;
+      return readNewDashboard(file, installed, {
+        leaveOut: addresses.map(idOf),
+      });
+    };
+    if (error !== undefined) {
+      expect(codeOf(() => read(leaveOut))).toBe(error);
+      return;
+    }
+    const { design, report } = read(leaveOut);
+
+    const withoutIds = report.webAddresses.map((entry) => ({
+      ...entry,
+      id: undefined,
+    }));
+    expect(withoutIds).toEqual(found);
+    if (kept) expect(settingsById(design.items)).toEqual(kept);
+  });
+
+  it.each([false, true])(
+    "are refused when too many (in one text: %s)",
+    (inOneText) => {
+      expect(MAX_WEB_ADDRESSES).toBe(shared.limit);
+      const [widget] = shared.cases.flatMap(({ items }) =>
+        items.filter(({ kind }) => kind === "widget")
+      );
+      const read = (count: number) => () => {
+        const all = Array.from(
+          { length: count },
+          (_, n) => `https://a${n}.example`
+        );
+        const options = { all: inOneText ? all.join(" ") : all };
+        const item = {
+          ...widget,
+          widget: { type: "ghost", options, sources: {} },
+        };
+        return readNewDashboard(fileWith([item]), installed);
+      };
+
+      expect(codeOf(read(MAX_WEB_ADDRESSES))).toBeUndefined();
+      expect(codeOf(read(MAX_WEB_ADDRESSES + 1))).toBe("too_many_addresses");
+    }
+  );
 });

@@ -9,6 +9,9 @@ import {
   openKitchen,
   storedDashboardFile,
   withoutRandomUuid,
+  fileWithAddresses,
+  PHOTO_ADDRESS,
+  watchRequests,
 } from "./helpers";
 
 /** Exporting a dashboard to a JSON file and importing a file into the open dashboard. */
@@ -355,3 +358,32 @@ for (const leave of ["cancelling", "leaving the view"]) {
     await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
   });
 }
+
+test("an address left out of a file does not reach the open dashboard", async ({
+  page,
+}) => {
+  const requests = watchRequests(page);
+  const layers = page.locator(".layer-row");
+  const before = await layers.count();
+  await importFile(page, fileWithAddresses());
+  await expect(dialog(page)).toContainText(PHOTO_ADDRESS);
+  expect(JSON.stringify(await sentItems(page))).not.toContain(".example");
+  expect(requests).toEqual([]);
+
+  await dialog(page).getByRole("button", { name: "Leave out all" }).click();
+  await expect(
+    dialog(page).getByRole("checkbox", { checked: true })
+  ).toHaveCount(2);
+  await dialog(page).getByRole("button", { name: "Import" }).click();
+
+  await expect(layers).toHaveCount(1);
+  await expect
+    .poll(async () => JSON.stringify(await sentItems(page)))
+    .toContain("/local/b.png");
+  expect(JSON.stringify(await sentItems(page))).not.toContain(".example");
+  expect(requests).toEqual([]);
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(layers).toHaveCount(before);
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+});

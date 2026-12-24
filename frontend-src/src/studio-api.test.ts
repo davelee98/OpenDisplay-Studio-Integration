@@ -84,19 +84,34 @@ describe("studio API", () => {
 
   it("checks a file against the editor and the display of the open dashboard", async () => {
     const plan = { content: { items: [] } };
+    const choices = { colorMap: { red: "black" }, leaveOut: ["1a2b"] };
     const { hass, messages } = fakeHass(plan);
     const dashboard = dashboardWith();
-    expect(
-      await api.prepareImport(hass, "file", dashboard, { red: "black" })
-    ).toBe(plan);
+    expect(await api.prepareImport(hass, "file", dashboard, choices)).toBe(
+      plan
+    );
     expect(messages).toEqual([
       {
         type: "opendisplay_studio/prepare_import",
         file: "file",
         mode: dashboard.mode,
         display: dashboard.display,
-        colorMap: { red: "black" },
+        choices,
       },
+    ]);
+  });
+
+  it("reads a file for a new dashboard without the addresses left out", async () => {
+    const { hass, messages } = fakeHass();
+    await api.readDashboardFile(hass, "file");
+    await api.readDashboardFile(hass, "file", {
+      colorMap: {},
+      leaveOut: ["1a2b"],
+    });
+    const type = "opendisplay_studio/read_dashboard_file";
+    expect(messages).toEqual([
+      { type, file: "file" },
+      { type, file: "file", choices: { leaveOut: ["1a2b"] } },
     ]);
   });
 

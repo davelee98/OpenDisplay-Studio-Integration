@@ -84,6 +84,12 @@ export const strings = {
       "The file comes from an older version of Studio and does not say which editor it is for, so it cannot replace a Basic dashboard. Use Import in the list of dashboards to make a new Advanced dashboard from it.",
     fileLostGrid:
       "The file comes from an older version of Studio, which did not save the grid of a Basic dashboard. Use Import in the list of dashboards to make a new Advanced dashboard from it.",
+    addressStays:
+      "A widget uses a web address by default, so the address cannot be left out. Import the file again and keep it, or cancel.",
+    choiceNotInFile: "The choices do not match the file. Import it again.",
+    tooManyAddresses: (limit: number): string =>
+      `The file has more than ${limit} different web addresses. ` +
+      "Nobody can check so many, so it cannot be imported.",
     imported: (count: number): string => `Imported ${count} elements`,
     loading: "Loading OpenDisplay Studio…",
     loadFailed: "Could not load OpenDisplay Studio",
@@ -604,6 +610,24 @@ export const strings = {
     missingFonts: {
       title: "Fonts that are not installed",
       help: "Text in these fonts is drawn in another font until you add them in the settings.",
+    },
+    webAddresses: {
+      title: "Pictures from the web",
+      help: "The dashboard can load these addresses each time it is drawn. Their servers can see that, and your home's internet address. Each is shown with its server, which can send Studio on to another one. Leave out every address you do not trust. Nothing is loaded before you import.",
+      usedBy: (names: string): string => `Used by: ${names}`,
+      template:
+        "This is a template. It can send values from your Home Assistant to the server.",
+      shortened: (count: number): string =>
+        `The text goes on for ${count} more characters.`,
+      leaveOut: "Leave out:",
+      serverUnknown: "Server not known",
+      otherServerUnknown: "Maybe another server, not known",
+      leaveAllOut: "Leave out all",
+      keepAll: "Keep all",
+      imagesLeftOut: (names: string): string =>
+        `These images are left out of the dashboard: ${names}`,
+      optionsLeftOut: (names: string): string =>
+        `These widgets stay, without the setting that has the address: ${names}`,
     },
     adjusted:
       "The file was made for a larger display, so some elements were made smaller or moved nearer. Move them where you want after the import.",

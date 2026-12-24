@@ -9,25 +9,9 @@ on:
   pull_request:
     branches:
       - studio_v2
-  # Called by integration-nightly.yml, every night and for runs with other revisions.
-  workflow_call:
-    inputs:
-      studio:
-        description: Studio branch, tag or full commit SHA
-        type: string
-        default: studio_v2
-      odl-layout:
-        description: >-
-          odl-layout branch, tag, full commit SHA or refs/pull/NUMBER/head. Read a pull
-          request before you name it, because its code runs here.
-        type: string
-        default: studio_v2
-      odl-renderer:
-        description: >-
-          odl-renderer branch, tag, full commit SHA or refs/pull/NUMBER/head. Read a pull
-          request before you name it, because its code runs here.
-        type: string
-        default: studio_v2
+  # GitHub offers this only once the file is on the default branch. Then a run can be
+  # started for any branch that has this file.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -54,19 +38,17 @@ jobs:
       - uses: actions/checkout@v7
         id: studio
         with:
-          # A push or a pull request tests its own commit.
-          ref: ${{ inputs.studio || github.sha }}
           persist-credentials: false
       - uses: actions/checkout@v7
         with:
           repository: OpenDisplay/odl-layout
-          ref: ${{ inputs.odl-layout || 'studio_v2' }}
+          ref: studio_v2
           path: build/libraries/odl-layout
           persist-credentials: false
       - uses: actions/checkout@v7
         with:
           repository: OpenDisplay/odl-renderer
-          ref: ${{ inputs.odl-renderer || 'studio_v2' }}
+          ref: studio_v2
           path: build/libraries/odl-renderer
           persist-credentials: false
       - uses: actions/setup-python@v6

@@ -13,6 +13,7 @@ import pytest
 
 from custom_components.opendisplay_studio.dashboard_files import FILE_FORMAT
 from custom_components.opendisplay_studio.dashboard_import import (
+    Choices,
     Installation,
     prepare_import,
 )
@@ -522,7 +523,7 @@ class TestRefusal:
 
         installation = Installation(DEFAULT_REGISTRY, DEFAULT_PRIMITIVES, BUNDLED_FONTS)
         with pytest.raises(DashboardValidationError, match=self.MESSAGE):
-            prepare_import(file, "advanced", display, {}, installation)
+            prepare_import(file, "advanced", display, Choices(), installation)
 
 
 def test_validation_never_changes_the_items() -> None:
