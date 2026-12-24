@@ -1,7 +1,7 @@
 """
-Set up a virtual environment that uses local `odl-layout` and `odl-renderer` checkouts.
+Use local `odl-layout`, `odl-taffy` and `odl-renderer` checkouts.
 
-Both libraries are installed in editable mode beside the rest of
+All three libraries are installed in editable mode beside the rest of
 `requirements_test.txt`, so their released versions never replace the checkouts. Run
 
     python -m scripts.dev_environment
@@ -32,7 +32,11 @@ STUDIO_PROJECT = ROOT / "pyproject.toml"
 REQUIREMENTS = ROOT / "requirements_test.txt"
 DEFAULT_ENVIRONMENT = ROOT / ".venv-dev"
 # The distribution name of each local library and the module it provides.
-LIBRARIES = {"odl-layout": "odl_layout", "odl-renderer": "odl_renderer"}
+LIBRARIES = {
+    "odl-layout": "odl_layout",
+    "odl-renderer": "odl_renderer",
+    "odl-taffy": "odl_taffy",
+}
 REQUIREMENT_NAME = re.compile(r"\s*([A-Za-z0-9][A-Za-z0-9._-]*)")
 PRINT_MODULE_FILES = """\
 import importlib, json, sys
@@ -298,7 +302,9 @@ def main(argv: list[str] | None = None) -> int:
     except (DevEnvironmentError, OSError) as err:
         sys.stderr.write(f"Development environment failed: {err}\n")
         return 1
-    sys.stdout.write(f"\nBoth libraries are imported from their checkouts.\n{report}")
+    sys.stdout.write(
+        f"\nAll three libraries are imported from their checkouts.\n{report}"
+    )
     return 0
 
 

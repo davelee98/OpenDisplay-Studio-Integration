@@ -607,7 +607,8 @@ After adding, renaming or removing a Python file of the integration, also of an 
 ### Working on the layout and renderer libraries
 
 To run Studio with local checkouts of
-[odl-layout](https://github.com/OpenDisplay/odl-layout) and
+[odl-layout](https://github.com/OpenDisplay/odl-layout),
+[odl-taffy](https://github.com/OpenDisplay/odl-taffy) and
 [odl-renderer](https://github.com/OpenDisplay/odl-renderer) instead of their released
 versions, clone them beside this repository and run this from the repository root, with
 Python 3.14.2 or newer:
@@ -618,20 +619,19 @@ python -m scripts.dev_environment
 ```
 
 On Windows the second command is `.venv-dev\Scripts\python -m pytest`. The script installs
-both checkouts in editable mode in `.venv-dev`, together with the rest of
-`requirements_test.txt` in the versions Home Assistant supports. It then verifies that both
-libraries are imported from the checkouts and prints the three revisions with their
+all three checkouts in editable mode in `.venv-dev`, together with the rest of
+`requirements_test.txt` in the versions Home Assistant supports. It then verifies that all three
+libraries are imported from the checkouts and prints the four revisions with their
 branches and uncommitted changes. Keep that report with your test results.
 
-- **Other checkouts:** add `--odl-layout PATH` and `--odl-renderer PATH`, for example
+- **Other checkouts:** add `--odl-layout PATH`, `--odl-taffy PATH` and `--odl-renderer PATH`, for example
   `--odl-layout ../odl-layout-agent-1`. Add `--environment PATH` to keep several
   environments.
 - **Python changes** in a checkout are used by the next run without installing again.
 - **Rust or dependency changes** need the script again, with the same options. This applies
   after an edit, and after a pull or a branch switch that changes Rust sources or the
-  dependencies in a checkout's `pyproject.toml`. When `odl-layout` contains the native
-  engine, building it needs Rust. To rebuild only the binding, run
-  `.venv-dev/bin/python -m pip install --no-deps --editable ../odl-layout`.
+  dependencies in a checkout's `pyproject.toml`. Building `odl-taffy` needs Rust. To rebuild only the binding, run
+  `.venv-dev/bin/python -m pip install --no-deps --editable ../odl-taffy`.
 - **Before a test run,** `python -m scripts.dev_environment --check` verifies the imports
   and prints the revisions again without installing anything. Give it the same paths. It
   cannot detect an outdated native build: it reports the revision of the sources.
@@ -643,14 +643,14 @@ in a clean environment with released packages.
 ### Checks of `studio_v2`
 
 `.github/workflows/integration.yml` tests every push and pull request of `studio_v2` with
-wheels built from the `studio_v2` branches of both libraries, instead of the released ones.
+wheels built from the three library revisions selected in the workflow, instead of the released ones.
 It has four jobs:
 
-- **Build the library wheels** looks up the three revisions once. The other jobs use them.
+- **Build the library wheels** looks up the four revisions once. The other jobs use them.
 - **Checks** runs `ruff`, `mypy` and all tests with the oldest Home Assistant in `hacs.json`
   and with the newest one that `pytest-homeassistant-custom-component` supports. A skipped
   test fails the run.
-- **Set up Studio without a wheel of odl-layout** starts the latest stable Home Assistant
+- **Set up Studio without a wheel of odl-taffy** starts the latest stable Home Assistant
   with a version of the library that has no wheel for the computer, then adds the wheel.
   Home Assistant has to keep running, the log has to give the reason, stored dashboards must
   not change, and Studio has to work again after a restart.

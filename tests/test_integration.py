@@ -202,6 +202,7 @@ def test_a_build_records_its_revisions_and_the_hash_of_each_wheel(
     build_file = wheels.load_build(tmp_path / "out")
     assert build_file.revisions == {
         "studio": "commit of studio",
+        "odl-taffy": "commit of odl-taffy",
         "odl-layout": "commit of odl-layout",
         "odl-renderer": "commit of odl-renderer",
         "studio pull request": "head",
@@ -236,9 +237,9 @@ def test_the_rust_version_is_the_one_for_the_layout_library(
     rustc.write_text("#!/bin/sh\ncat rust-version\n", encoding="utf-8")
     rustc.chmod(0o755)
     monkeypatch.setenv("PATH", str(tmp_path), prepend=os.pathsep)
-    (checkouts["odl-layout"] / "rust-version").write_text("rustc 1.2.3\n")
+    (checkouts["odl-taffy"] / "rust-version").write_text("rustc 1.2.3\n")
 
-    assert RUST_VERSION(checkouts["odl-layout"]) == "rustc 1.2.3"
+    assert RUST_VERSION(checkouts["odl-taffy"]) == "rustc 1.2.3"
 
 
 def test_two_wheels_of_one_library_are_refused(tmp_path: Path) -> None:
@@ -303,17 +304,20 @@ def _workflow(name: str) -> dict[Any, Any]:
     return {**content, "on": content[True]}
 
 
-def test_the_checks_use_studio_v2_of_the_libraries_and_only_read() -> None:
+def test_the_checks_select_all_libraries_and_only_read() -> None:
     workflow = _workflow("integration.yml")
 
     assert workflow["on"]["push"]["branches"] == ["studio_v2"]
     assert workflow["on"]["pull_request"]["branches"] == ["studio_v2"]
     checkouts = [step.get("with", {}) for step in workflow["jobs"]["build"]["steps"]]
-    assert {
+    sources = {
         entry["repository"]: entry["ref"]
         for entry in checkouts
         if "repository" in entry
-    } == {f"OpenDisplay/{name}": "studio_v2" for name in LIBRARIES}
+    }
+    assert set(sources) == {f"OpenDisplay/{name}" for name in LIBRARIES}
+    for ref in sources.values():
+        assert ref == "studio_v2" or (len(ref) == 40 and int(ref, 16))
     assert workflow["permissions"] == {"contents": "read"}
     assert not [job for job in workflow["jobs"].values() if "permissions" in job]
     text = (WORKFLOWS / "integration.yml").read_text(encoding="utf-8")
@@ -337,7 +341,7 @@ def test_the_layout_library_is_built_with_the_rust_version_it_asks_for(
     steps = _workflow("integration.yml")["jobs"][job]["steps"]
     install = _position(steps, "rustup toolchain install")
 
-    assert steps[install]["working-directory"] == "build/libraries/odl-layout"
+    assert steps[install]["working-directory"] == "build/libraries/odl-taffy"
     assert install < _position(steps, module)
 
 
