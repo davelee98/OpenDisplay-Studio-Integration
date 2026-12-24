@@ -181,9 +181,7 @@ async def test_a_missing_font_is_replaced_and_named(hass: HomeAssistant) -> None
 
     result = await compiled(hass, missing)
 
-    assert result.warnings == [
-        "text_1: font Gone.ttf is not installed, using ppb.ttf",
-    ]
+    assert [warning.details["font"] for warning in result.warnings] == ["Gone.ttf"]
     assert result.item_bounds == (await compiled(hass, default)).item_bounds
     assert same_picture(
         await shown_in_the_editor(hass, dashboard(missing)),
@@ -305,7 +303,17 @@ async def test_a_word_wider_than_the_wrap_width_is_drawn_with_a_warning(
 
     width = result.item_bounds["label"]["width"]
     assert width > 60
-    assert result.warnings == [f"text_1: the text needs {width} px of width but has 60"]
+    assert [warning.as_dict() for warning in result.warnings] == [
+        {
+            "code": "text_overflow",
+            "itemId": "label",
+            "itemName": "text_1",
+            "axis": "width",
+            "available": 60,
+            "required": width,
+            "excess": width - 60,
+        }
+    ]
     assert len(result.elements) == 1
 
 
@@ -385,9 +393,12 @@ async def test_without_the_new_libraries_only_that_text_is_left_out(
     )
 
     (warning,) = rendered.compiled.warnings
-    assert warning.startswith("text_1: ")
-    assert "anchor rt" in warning
-    assert "choose anchor lm, mm or rm" in warning
+    assert warning.as_dict() == {
+        "code": "text_anchor_unsupported",
+        "itemId": "label",
+        "itemName": "text_1",
+        "anchor": "rt",
+    }
     assert [element["value"] for element in rendered.compiled.elements] == ["Other"]
     assert set(rendered.compiled.item_bounds) == {"label", "other"}
     assert same_picture(
@@ -434,7 +445,3 @@ def test_fitting_reports_the_axes_that_are_too_small(
         ("height", 8, fails.box.height),
     ]
     assert fails.shortages[0].excess == fails.box.width - 30
-    assert fails.warnings("Label") == [
-        f"Label: the text needs {fails.box.width} px of width but has 30",
-        f"Label: the text needs {fails.box.height} px of height but has 8",
-    ]

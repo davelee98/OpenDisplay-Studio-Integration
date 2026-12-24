@@ -91,7 +91,15 @@ async def test_a_text_whose_font_is_gone_is_drawn_with_the_default_and_a_warning
     compiled = await compile_dashboard(hass, [text(font=GONE)])
 
     assert fonts_of(compiled) == {DEFAULT_FONT}
-    assert compiled.warnings == [f"text_1: font {GONE} is not installed, using ppb.ttf"]
+    assert [warning.as_dict() for warning in compiled.warnings] == [
+        {
+            "code": "font_not_installed",
+            "itemId": "t",
+            "itemName": "text_1",
+            "font": GONE,
+            "replacement": DEFAULT_FONT,
+        }
+    ]
 
 
 async def test_a_font_that_is_gone_stays_in_the_stored_dashboard(
@@ -164,7 +172,7 @@ async def test_a_widget_whose_font_is_gone_is_drawn_with_the_default_and_a_warni
     compiled = await compile_dashboard(hass, [item])
 
     assert fonts_of(compiled) == {DEFAULT_FONT}
-    assert any(f"font {GONE} is not installed" in w for w in compiled.warnings)
+    assert any(w.details.get("font") == GONE for w in compiled.warnings)
 
 
 async def test_a_text_size_caps_the_text_of_a_list(
