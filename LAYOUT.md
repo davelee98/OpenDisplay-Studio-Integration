@@ -495,9 +495,10 @@ medians in milliseconds, memory is in MiB.
   1200×1600, so the full ones are new: a calendar, the weather, a history chart, a sensor
   list, four sensor cards, a photo and German text. All data is local and changes with the
   clock, which was not frozen. The peak includes the 1600×1200 photo.
-- **Other** is mostly the YAML of the Code view, which Studio writes for every picture.
-  One drawing at a time never waits in the queue. Studio does no dithering or color
-  conversion yet.
+- **Other** is mostly the YAML of the Code view, which Studio wrote for every picture then.
+  Since 2026-12-24 it writes it only for the editor. Other is now 0.2 ms or less, which
+  saves a fifth to a quarter of the time of the full dashboards. One drawing at a time never
+  waits in the queue. Studio does no dithering or color conversion yet.
 - **Computer:** Intel Core Ultra 7 265KF, 20 threads, 32 GB, Linux 6.18 in WSL 2. Home
   Assistant 2026.12.3, Python 3.14.6, Pillow 13.0.0, Studio `16082bf`, `odl-layout`
   `c0967d2` (0.1.2) and `odl-renderer` `b045241` (0.5.19) with its fonts. The system counts

@@ -1,0 +1,71 @@
+api: 1
+id: hourly-weather-chart
+name: Hourly weather chart
+version: 1.0.0
+description: The temperature of the next hours as a curve, with the rain as bars below it.
+icon: mdi:chart-bell-curve
+category: Weather
+author: OpenDisplay Studio
+
+layout:
+  defaultSize: { width: 400, height: 200 }
+  minSize: { width: 200, height: 100 }
+
+sources:
+  - key: weather
+    label: Weather entity
+    selector:
+      entity: { filter: { domain: weather } }
+    required: true
+    max: 1
+    data: weather_forecast
+
+options:
+  - section: chart
+    fields:
+      - key: hours
+        label: Hours to show
+        default: 24
+        selector: { number: { min: 6, max: 48, mode: box } }
+      - key: rain
+        label: Rain
+        default: auto
+        selector:
+          select:
+            options: [auto, amount, chance, none]
+      - key: use24h
+        label: 24 h clock
+        default: true
+        selector: { boolean: {} }
+  - section: appearance
+    fields:
+      - key: showFrame
+        label: Show frame
+        default: true
+        selector: { boolean: {} }
+      - key: cornerRadius
+        label: Corner radius
+        default: 6
+        selector: { number: { min: 0, max: 24, mode: box } }
+      - key: color
+        label: Color
+        default: black
+        selector: { opendisplay_color: {} }
+      - key: accentColor
+        label: Rain color
+        default: accent
+        selector: { opendisplay_color: {} }
+      - key: background
+        label: Background
+        default: white
+        selector: { opendisplay_color: {} }
+      - key: font
+        label: Font
+        default: ppb.ttf
+        selector: { opendisplay_font: {} }
+
+data:
+  weather_forecast:
+    type: hourly
+    # An entity without an hourly forecast is told apart from one that cannot be read.
+    optional: true
