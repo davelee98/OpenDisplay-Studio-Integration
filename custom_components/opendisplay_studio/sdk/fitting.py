@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Callable
+from typing import Any, Final
 
 from custom_components.opendisplay_studio.measure import text_size
 
 from .typeface import current_font
 
 ELLIPSIS = "…"
+CUT_MARK: Final = "..."
+REACH: Final = 3
 DIGITS = "0123456789"
 
 
@@ -32,6 +35,23 @@ def widest_digits(value: str, size: int) -> str:
     """
     widest = max(DIGITS, key=lambda digit: text_width(digit, size))
     return "".join(widest if character.isdigit() else character for character in value)
+
+
+def largest_size(maximum: int, fits: Callable[[int], bool], minimum: int) -> int:
+    """
+    Return the largest size between the limits that `fits`, or else the minimum.
+
+    A size must fit when a larger one does. Half of the range is ruled out by each try,
+    because measuring large text is slow.
+    """
+    low, high = minimum, max(minimum, maximum)
+    while low < high:
+        middle = (low + high + 1) // 2
+        if fits(middle):
+            low = middle
+        else:
+            high = middle - 1
+    return low
 
 
 def fit_text(
