@@ -1,0 +1,58 @@
+# Simulated states of this widget. The preview tool and the tests draw each one.
+
+time-and-date:
+  name: The time and the date
+  language: en
+  now: "2026-09-30T08:30:00+02:00"
+  options: {}
+  sources: {}
+  data: {}
+
+longest-english:
+  name: The longest day and month, 12 hours
+  language: en
+  now: "2026-09-30T22:08:00+02:00"
+  options: {use24h: false}
+  sources: {}
+  data: {}
+
+longest-german:
+  name: The longest day and month in German
+  language: de
+  now: "2026-09-24T20:00:00+02:00"
+  options: {}
+  sources: {}
+  data: {}
+
+longest-polish:
+  name: The longest day and month in Polish
+  language: pl
+  now: "2026-10-26T20:00:00+01:00"
+  options: {}
+  sources: {}
+  data: {}
+
+only-time:
+  name: Only the time
+  language: en
+  now: "2026-09-30T08:30:00+02:00"
+  options: {format: time}
+  sources: {}
+  data: {}
+
+only-date:
+  name: Only the date
+  language: en
+  now: "2026-09-30T08:30:00+02:00"
+  options: {format: date}
+  sources: {}
+  data: {}
+
+# This widget has nothing to pick, so it draws the same as always.
+missing-sources:
+  name: Nothing has to be chosen
+  language: en
+  now: "2026-09-30T08:30:00+02:00"
+  options: {}
+  sources: {}
+  data: {}

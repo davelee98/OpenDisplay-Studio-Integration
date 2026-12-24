@@ -252,3 +252,18 @@ test.describe("the properties of a widget", () => {
     expect(widgets.at(-1)).toMatchObject({ options: { days: 7 } });
   });
 });
+
+test("the clock says in its properties that it does not show live time", async ({
+  page,
+}) => {
+  await libraryItem(page, "Clock and date").click();
+  await expect(
+    page.getByRole("heading", { name: "clock_1", exact: true })
+  ).toBeVisible();
+
+  await expect(
+    page
+      .locator("ods-inspector summary")
+      .filter({ hasText: "Shows the last refresh, not live time" })
+  ).toBeVisible();
+});
