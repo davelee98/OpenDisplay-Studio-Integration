@@ -16,6 +16,7 @@ from custom_components.opendisplay_studio.sdk import (
     largest_size,
     line_height,
     line_width,
+    show_old_data,
     widest_digits,
 )
 
@@ -316,6 +317,7 @@ def _content(context: WidgetContext, data: dict[str, Any]) -> Content | None:
     )
 
 
+@show_old_data
 def render(context: WidgetContext) -> list[dict[str, Any]]:
     """Draw the weather of now and today, or say why there is none."""
     look = Look.of(context)

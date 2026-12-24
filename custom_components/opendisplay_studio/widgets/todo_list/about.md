@@ -17,10 +17,10 @@ shown, the overdue ones get a place first. The last line counts the others, such
 "+4 more, 2 overdue". A narrow widget leaves out the labels first and then the due days, so that
 enough of each text can be read. The warning sign stays.
 
-A list that does not answer is shown as it was last read, for up to 24 hours. Without that, it never
-looks finished: the last line says "1 list unavailable", or the whole widget says "List not
-available" when there is nothing else to show. Where the last line is too short for everything, this
-part of it stays.
+If a list does not answer, a clock marks the last data read, kept for up to 24 hours. Overdue
+items still reflect the current time. If the list has no saved data, the last line says
+"1 list unavailable", or the whole widget says "List not available" when there is nothing else
+to show. The unavailable count stays visible even when the last line is short.
 
 A display gets the lists as they are when it is refreshed. The preview in the editor refreshes by
 itself when the number of open items changes, but not when only a text or a due date does, because

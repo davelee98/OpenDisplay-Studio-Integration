@@ -4,7 +4,7 @@ import { libraryItem, openDashboard, openGallery } from "./helpers";
 /**
  * The arrange bar under the canvas toolbar: align, space out evenly and stack the
  * selection. The Hallway dashboard is a 1280 × 800 display; the rectangles of these tests
- * are added from the library and placed with the fields of the inspector.
+ * are placed through the inspector once and loaded from storage for the other scenarios.
  */
 
 const bar = (page: Page) =>
@@ -49,24 +49,57 @@ const geometryOf = async (page: Page, name: string) => {
   };
 };
 
-const FIRST_NEW_RECTANGLE = 4;
+// The Hallway dashboard already has three rectangles.
+const boxes = [
+  { x: 100, y: 100, width: 100, height: 60 },
+  { x: 300, y: 260, width: 200, height: 100 },
+  { x: 900, y: 150, width: 150, height: 40 },
+];
+const names = boxes.map((_, index) => `rectangle_${index + 4}`);
 
-/** Adds three rectangles of different sizes and leaves nothing selected. */
-const addRectangles = async (page: Page): Promise<string[]> => {
-  const boxes = [
-    { x: 100, y: 100, width: 100, height: 60 },
-    { x: 300, y: 260, width: 200, height: 100 },
-    { x: 900, y: 150, width: 150, height: 40 },
-  ];
-  const names: string[] = [];
-  for (const [index, box] of boxes.entries()) {
-    await libraryItem(page, "Rectangle").click();
-    // The Hallway dashboard already holds rectangle_1 to rectangle_3.
-    names.push(`rectangle_${index + FIRST_NEW_RECTANGLE}`);
-    await place(page, box);
+const openHallway = async (page: Page) => {
+  await openDashboard(page, "Hallway overview");
+  await expect(
+    page.getByAltText("Authoritative rendered display preview")
+  ).toBeVisible();
+};
+
+const openWithRectangles = async (page: Page) => {
+  const hallway = await page.evaluate(() =>
+    window.__ODS_E2E__.dashboards().find(({ id }) => id === "hallway")
+  );
+  const panel = hallway?.items.find(({ id }) => id === "panel");
+  const chip = panel?.kind === "container" && panel.children[0];
+  if (
+    !hallway ||
+    !chip ||
+    chip.kind !== "primitive" ||
+    chip.primitive.type !== "rectangle"
+  ) {
+    throw new Error("Missing Hallway rectangle");
   }
-  await page.locator(".root-row").click();
-  return names;
+
+  const rectangle = chip.primitive;
+  const rectangles = boxes.map(({ x, y, width, height }, index) => ({
+    ...chip,
+    id: names[index],
+    name: names[index],
+    primitive: {
+      ...rectangle,
+      x_start: x,
+      y_start: y,
+      x_end: x + width - 1,
+      y_end: y + height - 1,
+    },
+  }));
+  await page.addInitScript(
+    (stored) => {
+      window.__ODS_PROMO__ = { dashboards: [stored] };
+    },
+    { ...hallway, items: [...hallway.items, ...rectangles] }
+  );
+  await openGallery(page);
+  await openHallway(page);
 };
 
 /** The box of an element on the canvas, found through the id its layer row carries. */
@@ -85,16 +118,13 @@ const selectWithCtrl = async (page: Page, names: string[]) => {
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1500, height: 1100 });
   await openGallery(page);
-  await openDashboard(page, "Hallway overview");
-  await expect(
-    page.getByAltText("Authoritative rendered display preview")
-  ).toBeVisible();
 });
 
 test.describe("the arrange bar", () => {
   test("is always there, and nothing on it works while nothing is selected", async ({
     page,
   }) => {
+    await openHallway(page);
     await expect(bar(page)).toBeVisible();
 
     for (const name of [
@@ -109,6 +139,7 @@ test.describe("the arrange bar", () => {
   });
 
   test("sits below the undo, pan, grid and snap controls", async ({ page }) => {
+    await openHallway(page);
     const history = await page
       .getByRole("button", { name: /^Undo/ })
       .boundingBox();
@@ -121,7 +152,12 @@ test.describe("the arrange bar", () => {
   test("enables stacking and aligning for one item, but not spacing out", async ({
     page,
   }) => {
-    const names = await addRectangles(page);
+    await openHallway(page);
+    for (const box of boxes) {
+      await libraryItem(page, "Rectangle").click();
+      await place(page, box);
+    }
+    await page.locator(".root-row").click();
     await row(page, names[0]).click();
 
     await expect(button(page, "Bring to front")).toBeEnabled();
@@ -136,7 +172,7 @@ test.describe("the arrange bar", () => {
   test("enables aligning for two items and spacing out for three", async ({
     page,
   }) => {
-    const names = await addRectangles(page);
+    await openWithRectangles(page);
 
     await selectWithCtrl(page, names.slice(0, 2));
     await expect(button(page, "Align left edges")).toBeEnabled();
@@ -152,7 +188,7 @@ test.describe("the arrange bar", () => {
 
 test.describe("selecting with Ctrl", () => {
   test("the first click selects, the second deselects", async ({ page }) => {
-    const names = await addRectangles(page);
+    await openWithRectangles(page);
     await row(page, names[0]).click();
 
     await row(page, names[1]).click({ modifiers: ["Control"] });
@@ -163,7 +199,7 @@ test.describe("selecting with Ctrl", () => {
   });
 
   test("works on the canvas as well", async ({ page }) => {
-    const names = await addRectangles(page);
+    await openWithRectangles(page);
     await row(page, names[0]).click();
 
     const second = await canvasBox(page, names[1]);
@@ -179,7 +215,7 @@ test.describe("aligning", () => {
   test("puts one element at the edge or in the middle of the working area, in one undo step", async ({
     page,
   }) => {
-    const names = await addRectangles(page);
+    await openWithRectangles(page);
     await row(page, names[0]).click();
     const before = await geometryOf(page, names[0]);
 
@@ -206,7 +242,7 @@ test.describe("aligning", () => {
   test("puts the left edges of the selection on one line, in one undo step", async ({
     page,
   }) => {
-    const names = await addRectangles(page);
+    await openWithRectangles(page);
     await selectWithCtrl(page, names);
 
     await button(page, "Align left edges").click();
@@ -221,7 +257,7 @@ test.describe("aligning", () => {
   });
 
   test("centres the items on a horizontal line", async ({ page }) => {
-    const names = await addRectangles(page);
+    await openWithRectangles(page);
     await selectWithCtrl(page, names);
 
     await button(page, "Align centers vertically").click();
@@ -236,7 +272,7 @@ test.describe("aligning", () => {
   });
 
   test("puts one item in the middle of the working area", async ({ page }) => {
-    const names = await addRectangles(page);
+    await openWithRectangles(page);
     await row(page, names[0]).click();
     await bar(page)
       .getByRole("button", {
@@ -254,7 +290,7 @@ test.describe("spacing out", () => {
   test("makes the gaps between three items equal and keeps the outer ones", async ({
     page,
   }) => {
-    const names = await addRectangles(page);
+    await openWithRectangles(page);
     await selectWithCtrl(page, names);
 
     await button(page, "Space out evenly, left to right").click();
@@ -274,7 +310,7 @@ test.describe("spacing out", () => {
   test("does nothing, and records nothing, when the gaps are already equal", async ({
     page,
   }) => {
-    const names = await addRectangles(page);
+    await openWithRectangles(page);
     await selectWithCtrl(page, names);
     await button(page, "Space out evenly, left to right").click();
     await selectWithCtrl(page, names);
@@ -282,6 +318,8 @@ test.describe("spacing out", () => {
     await button(page, "Space out evenly, left to right").click();
     await page.getByRole("button", { name: /^Undo/ }).click();
 
+    // Undo returns to the stored dashboard, with no earlier setup edits.
+    await expect(page.getByRole("button", { name: /^Undo/ })).toBeDisabled();
     // The second press changed nothing, so one undo undoes the first.
     expect((await geometryOf(page, names[1])).x).toBe(300);
   });
@@ -289,7 +327,7 @@ test.describe("spacing out", () => {
   test("makes a column from three items with the vertical button", async ({
     page,
   }) => {
-    const names = await addRectangles(page);
+    await openWithRectangles(page);
     await selectWithCtrl(page, names);
 
     await button(page, "Space out evenly, top to bottom").click();
@@ -310,7 +348,7 @@ test.describe("spacing out", () => {
 
 test.describe("stacking", () => {
   test("brings the selection to the front from the bar", async ({ page }) => {
-    const names = await addRectangles(page);
+    await openWithRectangles(page);
     await row(page, names[0]).click();
 
     await button(page, "Bring to front").click();

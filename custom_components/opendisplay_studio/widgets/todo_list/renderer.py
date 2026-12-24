@@ -19,6 +19,7 @@ from custom_components.opendisplay_studio.sdk import (
     list_rows,
     list_text_size,
     most_important,
+    show_old_data,
     without_line_breaks,
 )
 from custom_components.opendisplay_studio.widgets.todo_list.tasks import (
@@ -237,6 +238,7 @@ def _message(context: WidgetContext, unreadable: int) -> str:
     )
 
 
+@show_old_data
 def render(context: WidgetContext) -> list[dict[str, Any]]:
     """Draw the tasks of all picked lists, or say why there are none."""
     look = Look.of(context)

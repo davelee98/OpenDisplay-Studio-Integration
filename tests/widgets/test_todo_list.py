@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+from datetime import timedelta
 from time import perf_counter
 from typing import TYPE_CHECKING, Any
 
@@ -160,6 +162,17 @@ def test_a_late_item_is_marked_by_a_sign_and_a_color() -> None:
     assert one(elements, LATE)["color"] == "red"
     assert one(elements, "Mon 26.10")["color"] == "red"
     assert one(elements, "Fri 30.10")["color"] == "black"
+
+
+def test_an_item_that_became_late_since_the_last_read_shows_both_warnings() -> None:
+    context = context_of([to_do(item("A", "2026-10-28T11:00:00+01:00"))])
+    last_read = context.now - timedelta(hours=1)
+
+    elements = RENDERER(replace(context, old_data={"lists": [last_read]}))
+
+    assert "A" in words(elements)
+    assert LATE in icons(elements)
+    assert "clock-alert-outline" in icons(elements)
 
 
 def test_a_completed_item_is_never_late() -> None:

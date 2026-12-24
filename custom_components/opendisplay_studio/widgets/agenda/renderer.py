@@ -14,6 +14,7 @@ from custom_components.opendisplay_studio.sdk import (
     format_relative_day,
     format_time,
     line_height,
+    show_old_data,
     size_limit,
     text_width,
     without_line_breaks,
@@ -225,6 +226,7 @@ def _list(
     return _card(look, children)
 
 
+@show_old_data
 def render(context: WidgetContext) -> list[dict[str, Any]]:
     """Draw the merged agenda, or say why there is nothing to show."""
     look = Look.of(context)

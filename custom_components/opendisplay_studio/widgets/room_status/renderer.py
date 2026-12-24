@@ -15,6 +15,7 @@ from custom_components.opendisplay_studio.sdk import (
     fit_text,
     largest_size,
     line_height,
+    show_old_data,
     text_width,
     truncate,
     without_line_breaks,
@@ -257,6 +258,7 @@ def _card(context: WidgetContext, look: Look) -> dict[str, Any]:
     return {**card, "padding": padding, **look.frame()}
 
 
+@show_old_data
 def render(context: WidgetContext) -> list[dict[str, Any]]:
     """Draw the status, or say why there is none. Without an answer nobody is free."""
     look = Look.of(context)

@@ -25,7 +25,10 @@ import yaml  # type: ignore[import-untyped]
 from odl_renderer import generate_image  # type: ignore[import-untyped]
 
 from custom_components.opendisplay_studio.fonts import STUDIO_FOLDER
-from custom_components.opendisplay_studio.measure import use_font_directories
+from custom_components.opendisplay_studio.measure import (
+    font_directories_in_use,
+    use_font_directories,
+)
 from custom_components.opendisplay_studio.odl import Box, DisplayContext, WidgetContext
 from custom_components.opendisplay_studio.palette import accent_color_for_palette
 from custom_components.opendisplay_studio.sdk.typeface import render_in_font
@@ -142,16 +145,6 @@ def with_datetimes(value: Any) -> Any:
     return value
 
 
-_MEASURING: dict[str, bool] = {"ready": False}
-
-
-def _measure_with_our_fonts() -> None:
-    """Measure text in the fonts that come with the integration, once."""
-    if not _MEASURING["ready"]:
-        use_font_directories([str(STUDIO_FOLDER)])
-        _MEASURING["ready"] = True
-
-
 def context_for(
     registry: WidgetRegistry,
     widget_id: str,
@@ -160,7 +153,10 @@ def context_for(
     palette: str = DEFAULT_PALETTE,
 ) -> WidgetContext:
     """Build what a renderer receives for `state` drawn at `size`."""
-    _measure_with_our_fonts()
+    # Another render may have changed the search path since the previous preview.
+    directories = [str(STUDIO_FOLDER)]
+    if font_directories_in_use() != directories:
+        use_font_directories(directories)
     width, height = size
     resolved = with_datetimes(state)
     language = resolved["language"]
@@ -173,7 +169,7 @@ def context_for(
             palette,
             "white",
             accent_color_for_palette(palette),
-            font_dirs=(str(STUDIO_FOLDER),),
+            font_dirs=tuple(directories),
         ),
         language=language,
         options={

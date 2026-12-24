@@ -65,6 +65,7 @@ from .locale import (
     state_word,
 )
 from .look import ALIGN_JUSTIFY, Look
+from .old_data import show_old_data
 from .ranges import Span, spans_of
 from .readings import (
     Reading,
@@ -136,6 +137,7 @@ __all__ = [
     "rectangle",
     "rows",
     "short_date",
+    "show_old_data",
     "size_limit",
     "spans_of",
     "state_word",

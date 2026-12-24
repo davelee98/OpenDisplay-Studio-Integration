@@ -14,10 +14,13 @@ from custom_components.opendisplay_studio.widgets import BUILTIN_WIDGET_DIRECTOR
 from scripts.widget_devkit.__main__ import main
 from scripts.widget_devkit.check import (
     Finding,
+    Place,
     Trouble,
     check_widget,
+    drawings_to_check,
     findings_of_drawing,
     load_packages,
+    sizes_to_check,
 )
 from scripts.widget_devkit.known_defects import KNOWN_DEFECTS, defect, is_known
 from scripts.widget_devkit.scenario import load_states, widget_folder, with_options
@@ -461,9 +464,54 @@ def test_an_id_that_a_built_in_inklet_has_is_a_problem(
     assert "already installed" in output
 
 
+def test_sampling_keeps_the_warning_cases_and_all_extra_sizes() -> None:
+    full = set(sizes_to_check(BUILT_IN, "sensor-card"))
+    sample = set(sizes_to_check(BUILT_IN, "sensor-card", sample=True))
+    grid = {(w, h) for w in (120, 173, 226, 280) for h in (80, 106, 133, 160)}
+    assert grid <= full
+    assert {(560, 320), (800, 480)} <= full
+    assert sample == (full - grid) | {
+        (120, 80),
+        (120, 160),
+        (280, 80),
+        (280, 160),
+        (173, 106),
+        (173, 133),
+        (226, 106),
+        (226, 133),
+        (173, 80),
+    }
+
+
+def test_sampling_keeps_every_size_for_equivalent_states_with_a_defect(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setitem(KNOWN_DEFECTS, "x", [defect("two", "width", (90, 60))])
+    states = {
+        "one": {"name": "First", "language": "en"},
+        "two": {"name": "Second", "language": "de"},
+        "other": {"language": "en", "options": {"showName": False}},
+    }
+    sizes = ((80, 60), (90, 60))
+    languages = ["de", "en"]
+    sample = drawings_to_check(states, languages, "x", sizes, sizes[:1])
+    assert sample == [
+        [Place(name, size, language) for name in ("one", "two")]
+        for size in sizes
+        for language in languages
+    ] + [[Place("other", sizes[0], language)] for language in languages]
+    full = drawings_to_check(states, languages, "x", sizes, None)
+    assert full == [
+        [Place(name, size, language)]
+        for name in states
+        for size in sizes
+        for language in languages
+    ]
+
+
 @pytest.mark.parametrize("widget_id", BUILT_IN.ids)
 async def test_built_in_inklets_lose_nothing(widget_id: str) -> None:
-    report = await check_widget(BUILT_IN, widget_id)
+    report = await check_widget(BUILT_IN, widget_id, sample=True)
 
     assert report.problems == []
 

@@ -18,6 +18,7 @@ from custom_components.opendisplay_studio.sdk import (
     fit_text,
     line_height,
     readings_of,
+    show_old_data,
     text_width,
 )
 
@@ -255,6 +256,7 @@ def _tile(
     }
 
 
+@show_old_data
 def render(context: WidgetContext) -> list[dict[str, Any]]:
     """Draw the picked entity as a tile whose layout follows the shape of the frame."""
     look = Look.of(context)

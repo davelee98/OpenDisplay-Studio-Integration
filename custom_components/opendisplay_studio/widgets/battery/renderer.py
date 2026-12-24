@@ -14,6 +14,7 @@ from custom_components.opendisplay_studio.sdk import (
     compose,
     fit_text,
     line_height,
+    show_old_data,
     state_word,
     text_width,
 )
@@ -330,6 +331,15 @@ def _padding(box: Box) -> int:
     return clamp(min(box.width, box.height) // 12, 4, 16)
 
 
+def _bare_padding(context: WidgetContext, look: Look) -> int:
+    """Leave room for the fill above the clock even in a 24 px square."""
+    if not look.framed:
+        return 0
+    if context.old_data_from("entities"):
+        return min(FRAME_GAP, context.box.height // 5)
+    return FRAME_GAP
+
+
 def _draw(
     context: WidgetContext, look: Look, options: dict[str, Any]
 ) -> list[dict[str, Any]]:
@@ -343,9 +353,7 @@ def _draw(
     beside = options["showPercentage"] and not inside
     # With no name and nothing beside it the battery is all there is: it fills it.
     bare = not options["showName"] and not beside
-    padding = _padding(context.box)
-    if bare:
-        padding = FRAME_GAP if look.framed else 0
+    padding = _bare_padding(context, look) if bare else _padding(context.box)
     inner_w = context.box.width - 2 * padding
     inner_h = context.box.height - 2 * padding
     direction = _orientation(options, context.box.width, context.box.height)
@@ -460,6 +468,7 @@ def _draw_what_fits(
     return [element for element in elements if not _is_unfit(element, context.box)]
 
 
+@show_old_data
 def render(context: WidgetContext) -> list[dict[str, Any]]:
     """Draw the battery of the picked entity, or say that none is picked."""
     look = Look.of(context)
