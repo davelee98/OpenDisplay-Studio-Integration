@@ -297,7 +297,8 @@ class PrimitiveRegistry:
 
     def field(self, primitive_type: str, key: str) -> dict[str, Any]:
         """One field definition; raises `KeyError` for an unknown type or field."""
-        for field in self._definitions[primitive_type]["fields"]:
+        fields: list[dict[str, Any]] = self._definitions[primitive_type]["fields"]
+        for field in fields:
             if field["key"] == key:
                 return deepcopy(field)
         raise KeyError(key)
