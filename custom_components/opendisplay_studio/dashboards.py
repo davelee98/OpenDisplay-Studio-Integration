@@ -363,14 +363,17 @@ class DashboardStore:
             )
             replaced = current.dashboard
             has_changed = replaced is None or _content(replaced) != _content(dashboard)
-            version_lost = has_changed and not await self._versions.async_keep(
-                dashboard_id, current.stored
-            )
-            if version_lost and must_keep_version:
-                raise VersionNotKeptError(
-                    "the version that would be replaced cannot be stored"
-                )
-            return SavedDashboard(await self._async_put(dashboard), version_lost)
+            staged: StoredVersions = []
+            if has_changed:
+                staged = await self._versions.async_keep(dashboard_id, current.stored)
+                if not staged and must_keep_version:
+                    raise VersionNotKeptError(
+                        "the version that would be replaced cannot be stored"
+                    )
+            saved = await self._async_put(dashboard)
+            if staged:
+                await self._versions.async_prune(dashboard_id, staged)
+            return SavedDashboard(saved, version_lost=has_changed and not staged)
 
     async def async_delete(self, dashboard_id: str) -> None:
         """Remove earlier versions only after the dashboard is gone."""
@@ -383,12 +386,13 @@ class DashboardStore:
     async def _async_earlier(self, dashboard_id: str) -> StoredVersions:
         """Return the stored earlier versions of a dashboard, newest first."""
         current = self._records[dashboard_id].text("updatedAt")
-        return [
+        # A staged copy of the current dashboard must not displace an earlier one.
+        earlier = [
             version
             for version in await self._versions.async_load(dashboard_id)
-            # Left by a save that Home Assistant did not finish.
             if _text(version, "updatedAt") != current
         ]
+        return await self._versions.async_limit(earlier)
 
     def _checked(self, dashboard_id: str, version: StoredVersion) -> _Record:
         record = _Record({**version, "id": dashboard_id})

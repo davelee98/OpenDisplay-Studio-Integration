@@ -559,6 +559,69 @@ class TestFiles:
         assert await listed_names(call, current["id"]) == ["Tree"]
         assert (await change())["success"]
 
+    @pytest.fixture(params=["count", "bytes"])
+    async def full_history(
+        self,
+        request: pytest.FixtureRequest,
+        call: Call,
+        opened: dict[str, Any],
+        file: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> tuple[dict[str, Any], Path, int]:
+        """Fill the history, then leave a dashboard that will displace one or all."""
+        limit = request.param
+        count = versions.MAX_VERSIONS
+        latest = opened
+        if limit == "bytes":
+            count = 3
+            monkeypatch.setattr(versions, "MAX_BYTES", 3000)
+        for index in range(count - 1):
+            latest = await save(call, latest, name=f"Earlier {index}")
+        items = [text(value="x" * 3500)] if limit == "bytes" else [text()]
+        latest = await save(call, latest, name="Current", items=items)
+        return latest, file, count
+
+    @pytest.mark.parametrize("prune_fails", [False, True])
+    async def test_retry_oldest_after_restart_with_full_history(
+        self,
+        hass: HomeAssistant,
+        call: Call,
+        full_history: tuple[dict[str, Any], Path, int],
+        monkeypatch: pytest.MonkeyPatch,
+        *,
+        prune_fails: bool,
+    ) -> None:
+        latest, file, count = full_history
+        dashboard_id = latest["id"]
+        before = await listed(call, dashboard_id)
+        assert len(before) == count
+        oldest = before[-1]["updatedAt"]
+
+        with monkeypatch.context() as patched:
+            fail_for_store(
+                patched, "_async_write_data", WriteError("full"), prefix=STORAGE_KEY
+            )
+            for _ in range(2):
+                failed = await go_back(call, latest, oldest)
+                assert failed["error"]["code"] == "save_unconfirmed"
+                assert await listed(call, dashboard_id) == before
+                assert len(read(file)["data"]["versions"]) <= count + 1
+
+        await restart(hass)
+        assert await listed(call, dashboard_id) == before
+        with monkeypatch.context() as patched:
+            if prune_fails:
+                fail_for_store(patched, "async_save", OSError("read only"))
+            restored = await go_back(call, latest, oldest)
+        assert restored["result"]["dashboard"]["name"] == "Tree"
+        expected = ["Current"]
+        if count == versions.MAX_VERSIONS:
+            expected.extend(entry["name"] for entry in before[:-1])
+        await restart(hass)
+        assert await listed_names(call, dashboard_id) == expected
+        if not prune_fails:
+            assert len(read(file)["data"]["versions"]) == len(expected)
+
     async def test_a_failed_readback_does_not_publish_the_edit(
         self, call: Call, opened: dict[str, Any], monkeypatch: pytest.MonkeyPatch
     ) -> None:
