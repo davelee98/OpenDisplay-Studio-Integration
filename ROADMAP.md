@@ -1216,7 +1216,7 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
     `odl-layout` also have to agree to the compiled package before `main`. L6.0 tests the
     workflows and publishes `odl-renderer` first. The missing wheel was not tested in Home
     Assistant's own Alpine container, on musl or on aarch64; L6.1 does that.
-- [ ] **L0.3 Studio-owned integration CI (G09, option A).** Keep each repository's
+- [x] **L0.3 Studio-owned integration CI (G09, option A).** Keep each repository's
   pull request checks and run its own tests on pushes to `studio_v2`. Include Python
   3.14 in the layout library tests. Studio owns the combined GitHub Actions workflow.
   - **Development testing only (G25, option B).** Run combined checks on Studio
@@ -1264,7 +1264,6 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
       pull requests of `studio_v2` start the checks. GitHub offers a run on request only once
       `integration.yml` is on `main`.
     - The layout library's tests include Python 3.14 since its pull request 5.
-    - Still open: the startup checks below for what L3 needs.
   - **Startup compatibility (G27, option A).** Extend Studio's `compat.py` as each
     dependency becomes necessary. Once per setup, before reading dashboards, check
     the loaded renderer's measurement API and extended metrics (L1), the compatible
@@ -1272,6 +1271,10 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
     Test with an incompatible module already loaded even when installed versions match.
     Stop Studio setup with an error naming the package, missing capability and recovery
     steps. Leave OpenDisplay and stored dashboards untouched.
+    - *Done in L3.3b:* `compat.py` checks this when Studio is imported, so before it reads the
+      dashboards. It asks the loaded libraries and not their version numbers, and lays out one
+      item in each mode. Without the capabilities the setup stops, also with the versions that
+      `manifest.json` pins now. L6.1 raises those.
 - [x] **13.1 Preserve stored dashboards (G03, option A).** Before L1, protect stored
   records across restarts, package reloads and saves of other dashboards. Keep the
   original record intact until a user explicitly deletes it or saves a valid edit.
@@ -1313,8 +1316,8 @@ validation failures. Prototype wheels load on all required Linux targets.
   - In Studio, `exact_text.py` fits text with `odl_layout.TextMeasurer`, once per render and
     in the executor. A `text` with several lines at a top or bottom anchor uses it. That text
     used to make the whole picture fail. All other text keeps its element, pixels and box.
-  - The pinned libraries cannot do this yet. With them, only that text is left out, with a
-    warning that names it. `compat.py` checks the capability and never stops the setup.
+  - The pinned libraries cannot do this yet. Since the startup check of L3.3b, Studio does not
+    start with them.
   - Tested on Studio `a2fbd8d` with `odl-layout` `fd26e99` and `odl-renderer` `7285bc4`. All
     665 fixtures of the render comparison are identical before and after the change.
   - Moved: structured and translated warnings to L2, the startup check and text in automatic
@@ -1353,11 +1356,11 @@ validation failures. Prototype wheels load on all required Linux targets.
     their pictures, so step 9.14 does it. `KNOWN_DEFECTS` in `tests/test_render_warnings.py`
     lists each case.
   - Needs the `odl-layout` that lists `frame_overflows`. It reports what is drawn, on both
-    axes, also for a single text or icon. With the pinned 0.1.1, only the warnings about
-    content are missing. All fixtures of the render comparison are identical to `b33462d`.
+    axes, also for a single text or icon. All fixtures of the render comparison are
+    identical to `b33462d`.
     That comparison no longer compares warnings, which are not part of what a display
     shows.
-- [ ] **L3.1 Shared layout schema (G04, option A).** Define reusable properties once in
+- [x] **L3.1 Shared layout schema (G04, option A).** Define reusable properties once in
   YAML in `odl-layout`. Generate JSON Schema for external tools. Derive Studio's Python
   validation and TypeScript types from the same definitions.
   - **Package and version the layout schema (G20, option A).** Ship the YAML definitions
@@ -1385,10 +1388,11 @@ validation failures. Prototype wheels load on all required Linux targets.
   - *Done:* the schema in the wheel, the generated files and their check, the validation of
     rules and direct placement, and the [mapping](LAYOUT.md#layout-rules-in-the-dashboard).
     The dashboard validator refuses automatic containers until L3.3b.
-    *Still open:* run the check and the agreement tests in L0.3 CI with the branch wheel and
-    make sure they are not skipped there. Apply the placement rules in YAML Apply (19.11) and
+    `integration.yml` runs the check and the agreement tests with the wheel of the branch, and
+    fails when a test is skipped.
+    *Still open:* apply the placement rules in YAML Apply (19.11) and
     in Design (L3.5, L5). Check the YAML-only settings in 19.10 and L5.
-- [ ] **L3.2 Geometry API (G05, option A).** Add `resolve_layout()` in `odl-layout`
+- [x] **L3.2 Geometry API (G05, option A).** Add `resolve_layout()` in `odl-layout`
   with the completed private native binding. Automate standalone tests and clean
   wheel installation and import checks across the L0.2 matrix on native changes.
   Return rectangles by stable id, overflow diagnostics,
@@ -1399,8 +1403,11 @@ validation failures. Prototype wheels load on all required Linux targets.
     offsets and padding. Keep fractional values internally and round shared edges once.
     Test the typed measurement callback with constrained, intrinsic and zero sizes.
     Return a reason code and no rectangle for each unplaced id.
-- [ ] **L3.3a Automatic layout.** Implement `box` in `odl-layout` for Flexbox, Grid and
+  - Merged in `odl-layout` as `b4c706d`, with Flexbox. Its CI builds and tests the wheels.
+- [x] **L3.3a Automatic layout.** Implement `box` in `odl-layout` for Flexbox, Grid and
   vertical Masonry. Verify nested frames, overflow, rounding and repeatable placement.
+  - Merged in `odl-layout` as `c4cd424`. Its tests compare all three modes with Chromium and
+    with random trees.
 
 **Checkpoint 2** — All three modes pass standalone geometry and compatibility tests.
 Legacy layout payloads still produce identical ODL.
@@ -1414,7 +1421,8 @@ Legacy layout payloads still produce identical ODL.
   Include layout in the shared two-job limit for existing callers.
   Test that an automatic container renders after an import left out all its Images (16.3).
   - Measure and draw direct text with `TextFitter` from `exact_text.py` (L1.2). From this
-    step on, `compat.py` stops the setup when the libraries cannot measure exact text (G27).
+    step on, `compat.py` stops the setup when the libraries cannot measure exact text (G27,
+    done).
   - Verify all 14 direct primitives in Flexbox, Grid and Masonry against renderer
     output (G29). Compare frames, absolute ODL and pixels. Include diagonal lines,
     offset polygons, circular shapes in nonsquare frames and integer QR module sizes.

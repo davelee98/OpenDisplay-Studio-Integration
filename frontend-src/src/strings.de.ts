@@ -471,9 +471,6 @@ export const german: StringsOverride = {
     },
     withDroppedParts: (text: string): string =>
       `${text}. Einige Teile werden nicht gezeichnet.`,
-    textAnchorUnsupported: (name: string, anchor: string): string =>
-      `${name}: Mehrzeiliger Text wird am Anker ${anchor} noch nicht gezeichnet. ` +
-      "Wähle einen mittleren Anker.",
     elementsDropped: (name: string): string =>
       `${name}: Teile außerhalb des Rahmens werden nicht gezeichnet`,
     frameEmpty: {

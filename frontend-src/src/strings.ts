@@ -483,9 +483,6 @@ export const strings = {
     },
     withDroppedParts: (text: string): string =>
       `${text}. Some parts are not drawn.`,
-    textAnchorUnsupported: (name: string, anchor: string): string =>
-      `${name}: text with several lines is not drawn at anchor ${anchor} yet. ` +
-      "Choose a middle anchor.",
     elementsDropped: (name: string): string =>
       `${name}: parts outside the frame are not drawn`,
     frameEmpty: {

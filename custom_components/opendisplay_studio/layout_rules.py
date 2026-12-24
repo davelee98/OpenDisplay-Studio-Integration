@@ -19,6 +19,7 @@ from .validation import fail
 _SCHEMA: Final[dict[str, Any]] = json.loads(
     (Path(__file__).parent / "layout_schema.json").read_text(encoding="utf-8")
 )
+LAYOUT_SCHEMA_VERSION: Final[str] = _SCHEMA["layoutSchemaVersion"]
 LAYOUT_MODES: Final[tuple[str, ...]] = tuple(_SCHEMA["modes"])
 LAYOUT_PROPERTIES: Final[dict[str, dict[str, Any]]] = _SCHEMA["properties"]
 _VALUES: Final[dict[str, dict[str, Any]]] = _SCHEMA["values"]

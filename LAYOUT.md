@@ -188,7 +188,7 @@ Test each change as it lands.
 
 ### Step 3: layout
 
-- [ ] For L3.1, use the [versioned schema resources][engine] from the selected
+- [x] For L3.1, use the [versioned schema resources][engine] from the selected
       `odl-layout` wheel. Generate and commit Studio's TypeScript types and validation
       metadata at build time. Check for stale output in CI. Studio owns the visual
       subset and versions its dashboard format independently.

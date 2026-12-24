@@ -529,15 +529,20 @@ font lists of the editor.
 
 It works on Home Assistant OS, Supervised, Container and Core.
 
-### Troubleshooting: `cannot import name 'TextMetrics' from 'odl_renderer'`
+### Troubleshooting: Studio does not start because of `odl-renderer` or `odl-layout`
+
+The log of Home Assistant says "OpenDisplay Studio does not work with the odl-renderer … that
+is loaded" and names what is missing. Your dashboards stay as they are.
+
+If it says "could not load" instead, the package is missing, damaged or not made for your
+computer. Update Studio and Home Assistant, then restart. If that does not help, report a
+problem with the message from the log.
 
 Studio and the OpenDisplay integration from HACS both use the `odl-renderer` package, and
-Home Assistant keeps only one copy of it. Studio needs 0.5.13 or newer, while the released
-OpenDisplay 3.1.0 and older pin 0.5.12. (The OpenDisplay integration that ships with Home
-Assistant does not use `odl-renderer`.) Until the HACS OpenDisplay is released with
-`odl-renderer` 0.5.13 or newer, which its development branch already has, the two cannot
-be installed together, and the log says so. Update OpenDisplay to such a version, then
-restart Home Assistant. A restart is always needed after a package changes.
+Home Assistant keeps only one copy of it. An OpenDisplay that needs an older version than
+Studio, such as 3.1.0 with 0.5.12, cannot be installed together with Studio. (The OpenDisplay
+integration that ships with Home Assistant does not use `odl-renderer`.) Update both
+integrations, then restart Home Assistant. A restart is always needed after a package changes.
 
 ### Report a problem
 
