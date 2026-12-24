@@ -42,6 +42,16 @@ describe("History", () => {
     expect(history.undo(0)).toBe(104);
   });
 
+  it("changes the steps of both stacks", () => {
+    const history = new History<number>();
+    history.record(1);
+    history.record(2);
+    expect(history.undo(3)).toBe(2);
+    history.update((step) => step * 10);
+    expect(history.redo(2)).toBe(30);
+    expect([history.undo(30), history.undo(2)]).toEqual([2, 10]);
+  });
+
   it("clears both stacks", () => {
     const history = new History<number>();
     history.record(1);
