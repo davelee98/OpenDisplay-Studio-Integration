@@ -137,6 +137,8 @@ class TestBuiltInCatalog:
             "section-title",
             "sun-and-moon",
             "hero-weather",
+            "hourly-weather-chart",
+            "room-status",
         }
 
     def test_labels_come_in_the_dashboard_language(self) -> None:
@@ -174,8 +176,10 @@ class TestBuiltInCatalog:
             "status-list",
             "sun-and-moon",
             "hero-weather",
+            "hourly-weather-chart",
             "clock",
             "battery-overview",
+            "room-status",
             "section-title",
         ],
     )
@@ -201,8 +205,10 @@ class TestBuiltInCatalog:
             "status-list",
             "sun-and-moon",
             "hero-weather",
+            "hourly-weather-chart",
             "clock",
             "battery-overview",
+            "room-status",
             "section-title",
         ],
     )

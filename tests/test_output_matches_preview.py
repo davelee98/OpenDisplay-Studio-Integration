@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
 import pytest
+import yaml  # type: ignore[import-untyped]
 from PIL import Image, ImageChops
 
 from custom_components.opendisplay_studio.const import DOMAIN
@@ -21,6 +22,8 @@ from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
 from .test_items import dashboard as dashboard_with
 
 if TYPE_CHECKING:
+    from collections.abc import Callable, Coroutine
+
     from homeassistant.core import HomeAssistant
 
 RENDERER = OdlRenderService(None, concurrency=1)  # type: ignore[arg-type]
@@ -167,3 +170,30 @@ async def test_the_display_receives_what_the_editor_shows(
     display = await received_by_the_display(hass, value)
 
     assert same_picture(editor, display)
+
+
+async def test_only_the_editor_receives_the_text_of_the_code_view(
+    hass: HomeAssistant,
+) -> None:
+    hass.data[DOMAIN] = SimpleNamespace(widgets=DEFAULT_REGISTRY, renderer=RENDERER)
+    value = dashboard([rectangle_item(), agenda_item()])
+
+    editor = await async_render_dashboard(
+        hass, value, for_device=False, with_margin=True
+    )
+    display = await async_render_dashboard(hass, value, for_device=True)
+
+    in_code = yaml.safe_load(editor.compiled.yaml)
+    assert in_code == editor.compiled.elements
+    assert len(in_code) > 1
+    assert display.compiled.yaml == ""
+    assert display.compiled.elements == editor.compiled.elements
+
+
+async def test_a_preview_answers_with_the_text_of_the_code_view(
+    call: Callable[..., Coroutine[Any, Any, dict[str, Any]]],
+) -> None:
+    response = await call("compose_preview", dashboard=dashboard([rectangle_item()]))
+
+    in_code = yaml.safe_load(response["result"]["yaml"])
+    assert [element["type"] for element in in_code] == ["rectangle"]

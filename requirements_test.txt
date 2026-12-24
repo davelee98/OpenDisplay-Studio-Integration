@@ -9,6 +9,9 @@ pytest
 pytest-aiohttp
 pytest-cov
 pytest-homeassistant-custom-component
+# The library that Home Assistant's OpenDisplay integration uploads with. The tests run its image
+# code. Change it together with the Home Assistant version, to the one in the integration's manifest.
+py-opendisplay==7.15.0
 odl-layout==0.1.1
 odl-renderer==0.5.13
 ruff

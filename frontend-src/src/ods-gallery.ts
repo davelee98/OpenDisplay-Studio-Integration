@@ -263,10 +263,7 @@ export class OdsGallery extends LitElement {
   };
   private onKeyDown = (event: KeyboardEvent): void => {
     if (event.key !== "Escape") return;
-    if (this.menuDashboardId) {
-      this.menuDashboardId = "";
-      event.stopPropagation();
-    } else if (this.brokenDashboardId) {
+    if (this.brokenDashboardId) {
       this.closeBroken();
       event.stopPropagation();
     } else if (this.dialog) {

@@ -36,6 +36,12 @@ export const german: StringsOverride = {
       up: "Nach oben schieben",
       down: "Nach unten schieben",
     },
+    moveToRegion: {
+      left: "In den Bereich links verschieben",
+      right: "In den Bereich rechts verschieben",
+      up: "In den Bereich darüber verschieben",
+      down: "In den Bereich darunter verschieben",
+    },
     undo: "Rückgängig",
     redo: "Wiederholen",
     delete: "Löschen",
@@ -875,6 +881,17 @@ export const german: StringsOverride = {
     region: (name: string): string => `Bereich ${name}`,
     emptyRegion: "Leerer Bereich",
     emptyRegionHint: "Wähle ein Widget aus der Liste.",
+    moveHere: "Hierher verschieben",
+    swapWith: (name: string): string => `Mit ${name} tauschen`,
+    movedTo: (name: string, region: string): string =>
+      `${name} ist jetzt in Bereich ${region}`,
+    swapped: (
+      name: string,
+      region: string,
+      other: string,
+      otherRegion: string
+    ): string =>
+      `${name} ist jetzt in Bereich ${region}, ${other} in Bereich ${otherRegion}`,
     noEmptyRegion: "Jeder Bereich enthält schon ein Widget.",
     layoutStepHint:
       "Zeichne zuerst die Bereiche und fülle sie dann im Tab Widgets.",

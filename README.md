@@ -27,7 +27,7 @@ display can fetch.
   and pick it for any text or widget, previewed in its own letters. Removing a font that
   dashboards use asks first, and nothing breaks if it is gone.
 - **Live widgets**: Sensor card, Sensor list, Status list, Sensor chart, Gauge, Thermometer,
-  Calendar, Agenda, Countdown, School timetable, Waste collection, Battery, Battery overview, Weather and Hero weather read your entities, calendars and forecasts.
+  Calendar, Agenda, Room status, Countdown, School timetable, Waste collection, Battery, Battery overview, Weather, Hero weather and Hourly weather chart read your entities, calendars and forecasts.
   Clock and date shows when the display was last refreshed, and Sun and moon shows sunrise, sunset, day
   length and the moon without a web service. Section title is a heading for a part of a dashboard. Write
   your own widget as a small Python package (see
@@ -102,6 +102,13 @@ tree and no alignment tools there is more room for them.
 
 <p align="center">
   <img src="docs/images/basic-widgets.webp" alt="Four widgets in four regions, the weather widget selected" width="900">
+</p>
+
+Drag a widget to move it to another region, or select it and press an arrow key. If there is a
+widget already, the two swap. One undo puts both back.
+
+<p align="center">
+  <img src="docs/images/basic-move.webp" alt="The weather widget dragged over the calendar, whose region is marked and offers to swap the two" width="900">
 </p>
 
 Only empty regions are drawn with a border. Click beside the regions to let go of the
@@ -209,7 +216,7 @@ The widgets that come with Studio:
     <td width="50%" valign="top" align="center">
       <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/calendar-1.png" alt="Calendar" width="360"><br>
       <b>Calendar</b><br>
-      Events of one or more calendars as upcoming days, an agenda or a grid of weeks.
+      Events of one or more calendars as upcoming days, an agenda, one day or week by the hour, or a grid of weeks.
     </td>
   </tr>
   <tr>
@@ -289,6 +296,18 @@ The widgets that come with Studio:
       <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/hero-weather-1.png" alt="Hero weather" width="360"><br>
       <b>Hero weather</b><br>
       The temperature as one large number, with the condition and today's lowest and highest.
+    </td>
+    <td width="50%" valign="top" align="center">
+      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/hourly-weather-chart-1.png" alt="Hourly weather chart" width="360"><br>
+      <b>Hourly weather chart</b><br>
+      The temperature of the next hours as a curve, with the rain as bars below it.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top" align="center">
+      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/room-status-1.png" alt="Room status" width="360"><br>
+      <b>Room status</b><br>
+      Whether a room or a person is free or busy, until when, and what is next, from a calendar whose titles stay hidden.
     </td>
     <td width="50%" valign="top" align="center">
       <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/section-title-1.png" alt="Section title" width="280"><br>
@@ -391,6 +410,7 @@ it was.
 | Middle button, or <kbd>Space</kbd> + drag | Move the view |
 | <kbd>Shift</kbd> or <kbd>Ctrl</kbd> / <kbd>⌘</kbd> + click | Add to the selection; click an element again to take it out |
 | Arrow keys, <kbd>Shift</kbd> + arrow | Nudge by 1 px, or by the grid size |
+| Arrow keys in Basic, on the *Widgets* tab | Move the widget to the next region, or swap the two |
 | <kbd>Ctrl</kbd> + <kbd>G</kbd> | Group the selection |
 | <kbd>Ctrl</kbd> + <kbd>D</kbd>, <kbd>Ctrl</kbd> + <kbd>C</kbd> / <kbd>V</kbd> | Duplicate, copy and paste |
 | <kbd>Ctrl</kbd> + <kbd>Z</kbd> / <kbd>Y</kbd> | Undo and redo |
@@ -399,7 +419,9 @@ it was.
 ## Commands
 
 Every action is one command, and the toolbar buttons, the keyboard, the two context menus
-and the shortcut list (<kbd>?</kbd>) all use the same ones.
+and the shortcut list (<kbd>?</kbd>) all use the same ones. Shortcuts wait while you type in
+a field and while a menu, a dialog, a picker or the list of export formats is open;
+<kbd>Esc</kbd> closes it.
 
 | Command | Shortcut | What it does |
 |---|---|---|
@@ -415,7 +437,7 @@ and the shortcut list (<kbd>?</kbd>) all use the same ones.
 | Bring to front, Move up, Move down, Send to back | arrange bar, context menus | Change the drawing order; the last element is on top |
 | Align | arrange bar | Put the edges or the middles of the selection on one line |
 | Space out evenly | arrange bar | Make the gaps between the elements equal |
-| Nudge | arrow keys, <kbd>Shift</kbd> + arrow keys | Move by 1 px, or by the snap size |
+| Nudge | arrow keys, <kbd>Shift</kbd> + arrow keys | Move by 1 px, or by the snap size. In Basic the arrow keys move the widget to the next region |
 | Save | <kbd>Ctrl</kbd> + <kbd>S</kbd> | Save the dashboard |
 | Design / Code | <kbd>Ctrl</kbd> + <kbd>E</kbd> | Switch between the canvas and the generated YAML |
 | Zoom in, out, reset | <kbd>Ctrl</kbd> + <kbd>=</kbd> / <kbd>-</kbd> / <kbd>0</kbd> | Change the view |
@@ -426,6 +448,7 @@ and the shortcut list (<kbd>?</kbd>) all use the same ones.
 Right-click an element on the canvas or a layer in the tree. The two menus offer what
 suits where you are: the canvas menu has Duplicate and the drawing order, the tree menu
 has Move up and down, Hide, Lock and Rename. Commands that cannot run now are dimmed.
+In an open menu the arrow keys go from entry to entry and <kbd>Enter</kbd> chooses one.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/context-menu-canvas.webp" alt="The context menu of an element on the canvas" width="260">

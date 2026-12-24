@@ -1,4 +1,4 @@
-"""The calendar widget: events, the range it asks for and what its three views draw."""
+"""The calendar widget: its events, the range it asks for and what its views draw."""
 
 from __future__ import annotations
 
