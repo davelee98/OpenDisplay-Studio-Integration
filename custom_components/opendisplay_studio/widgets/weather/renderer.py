@@ -13,9 +13,10 @@ from custom_components.opendisplay_studio.sdk import (
     compose,
     condition_icon,
     fit_text,
+    format_temperature,
     format_time,
-    format_value,
     inset,
+    line_height,
     rows,
     text_width,
     weekday_name,
@@ -26,12 +27,8 @@ MIN_TEXT: Final = 10
 COLUMN_WIDTH: Final = 56
 ROW_HEIGHT: Final = 26
 SECTION_GAP: Final = 8
-
-
-def _degrees(value: object, unit: str, decimals: str) -> str:
-    if not isinstance(value, int | float):
-        return "—"
-    return f"{format_value(str(value), '', decimals)}{unit or '°'}"
+# What stays free of a gap or padding that a text reaches into.
+CLEARANCE: Final = 2
 
 
 def _condition_label(context: WidgetContext, condition: str) -> str:
@@ -63,9 +60,9 @@ def _label(context: WidgetContext, item: dict[str, Any]) -> str:
 
 
 def _temperatures(item: dict[str, Any], decimals: str) -> str:
-    high = _degrees(item["temperature"], "°", decimals)
+    high = format_temperature(item["temperature"], "°", decimals)
     if isinstance(item["templow"], int | float):
-        return f"{high}/{_degrees(item['templow'], '°', decimals)}"
+        return f"{high}/{format_temperature(item['templow'], '°', decimals)}"
     return high
 
 
@@ -75,7 +72,7 @@ def _details(context: WidgetContext, data: dict[str, Any]) -> list[str]:
     if options["showHumidity"] and data["humidity"] is not None:
         details.append(context.t("humidity", value=round(data["humidity"])))
     if options["showFeelsLike"] and data["apparent_temperature"] is not None:
-        feels = _degrees(
+        feels = format_temperature(
             data["apparent_temperature"],
             data["temperature_unit"],
             context.options["decimals"],
@@ -92,6 +89,29 @@ def _line_size(value: str, width: int, ceiling: int) -> int:
     return fit_text(value, width, ceiling, MIN_TEXT)
 
 
+def _slot(text: dict[str, Any], height: int) -> dict[str, Any]:
+    """
+    Place a line at the top of a slot of `height`.
+
+    A slot is a little lower than a line, because its size follows the slot. Only the
+    tails of letters reach out of it, into the space that is left below every slot.
+    """
+    line = {**text, "position": "absolute", "x": 0, "y": 0, "w": "100%"}
+    return {"type": "stack", "h": height, "children": [line]}
+
+
+def _reaching(
+    text: dict[str, Any], room: int, reach: int, **fields: Any
+) -> dict[str, Any]:
+    """Let a value take up to `reach` pixels right of its room, rather than cut it."""
+    needed = text_width(text["value"], text["size"])
+    if not room < needed <= room + reach:
+        return {**text, **fields}
+    value = {**text, "position": "absolute", "x": 0, "y": 0, "w": needed}
+    height = line_height(text["size"])
+    return {"type": "stack", "h": height, "children": [value], **fields}
+
+
 def _current(
     context: WidgetContext, look: Look, area: Box, data: dict[str, Any]
 ) -> dict[str, Any]:
@@ -100,12 +120,11 @@ def _current(
     parts = rows(area, [3, 1, *[1] * len(details)], gap=2)
     head, condition_row, *detail_rows = parts
     icon_size = clamp(min(head.height, head.width // 3), 20, 96)
-    temperature = _degrees(
+    temperature = format_temperature(
         data["temperature"], data["temperature_unit"], context.options["decimals"]
     )
-    temperature_size = fit_text(
-        temperature, head.width - icon_size - 8, clamp(head.height, 12, 96)
-    )
+    room = head.width - icon_size - 8
+    temperature_size = fit_text(temperature, room, clamp(head.height, 12, 96))
     children: list[dict[str, Any]] = [
         {
             "type": "row",
@@ -113,7 +132,12 @@ def _current(
             "h": head.height,
             "children": [
                 look.icon(condition_icon(data["condition"]), size=icon_size),
-                look.text(temperature, size=temperature_size, grow=1, align="center"),
+                _reaching(
+                    look.text(temperature, size=temperature_size, align="center"),
+                    room,
+                    SECTION_GAP - CLEARANCE,
+                    grow=1,
+                ),
             ],
         },
         _line(
@@ -140,7 +164,7 @@ def _current(
 
 def _line(look: Look, value: str, row: Box, ceiling: int) -> dict[str, Any]:
     size = _line_size(value, row.width, ceiling)
-    return look.text(value, size=size, truncate=True, h=row.height)
+    return _slot(look.text(value, size=size, truncate=True), row.height)
 
 
 def _shared_size(values: list[str], slots: list[Box], line: Box) -> int:
@@ -177,11 +201,11 @@ def _forecast_columns(
                 "w": cell.width,
                 "h": cell.height,
                 "children": [
-                    look.text(
-                        _label(context, item),
-                        size=label_size,
-                        align="center",
-                        h=parts[0].height,
+                    _slot(
+                        look.text(
+                            _label(context, item), size=label_size, align="center"
+                        ),
+                        parts[0].height,
                     ),
                     {
                         "type": "row",
@@ -194,11 +218,9 @@ def _forecast_columns(
                             )
                         ],
                     },
-                    look.text(
-                        temperatures,
-                        size=temperature_size,
-                        align="center",
-                        h=parts[2].height,
+                    _slot(
+                        look.text(temperatures, size=temperature_size, align="center"),
+                        parts[2].height,
                     ),
                 ],
             }
@@ -207,13 +229,19 @@ def _forecast_columns(
 
 
 def _forecast_rows(
-    context: WidgetContext, look: Look, area: Box, items: list[dict[str, Any]]
+    context: WidgetContext,
+    look: Look,
+    area: Box,
+    items: list[dict[str, Any]],
+    padding: int,
 ) -> dict[str, Any]:
     """Forecast as rows: label, icon and temperatures side by side."""
     count = max(1, min(len(items), area.height // ROW_HEIGHT))
     lines: list[dict[str, Any]] = []
     for row, item in zip(rows(area, count), items[:count], strict=False):
         size = clamp(row.height - 6, MIN_TEXT, 20)
+        icon_size = clamp(row.height - 4, 16, 40)
+        texts_width = row.width - icon_size
         lines.append(
             {
                 "type": "column",
@@ -226,13 +254,17 @@ def _forecast_rows(
                             look.text(_label(context, item), size=size, grow=1),
                             look.icon(
                                 condition_icon(item["condition"] or ""),
-                                size=clamp(row.height - 4, 16, 40),
+                                size=icon_size,
                             ),
-                            look.text(
-                                _temperatures(item, context.options["decimals"]),
-                                size=size,
+                            _reaching(
+                                look.text(
+                                    _temperatures(item, context.options["decimals"]),
+                                    size=size,
+                                    align="right",
+                                ),
+                                texts_width - texts_width // 2,
+                                padding - CLEARANCE,
                                 grow=1,
-                                align="right",
                             ),
                         ],
                     },
@@ -283,7 +315,7 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
         forecast = _forecast_columns(context, look, forecast_area, items)
     else:
         current_area, forecast_area = rows(area, [1, 1], gap=6)
-        forecast = _forecast_rows(context, look, forecast_area, items)
+        forecast = _forecast_rows(context, look, forecast_area, items, padding)
     current = _current(context, look, current_area, data)
     direction = "row" if wide else "column"
     return compose(context, _card(look, padding, direction, [current, forecast]))

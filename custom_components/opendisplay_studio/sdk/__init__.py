@@ -24,6 +24,7 @@ from .fitting import (
     fit_text,
     largest_size,
     line_height,
+    line_width,
     size_limit,
     text_width,
     truncate,
@@ -64,6 +65,7 @@ from .look import Look
 from .ranges import Span, spans_of
 from .readings import (
     Reading,
+    format_temperature,
     format_value,
     is_alert,
     limit_of,
@@ -99,6 +101,7 @@ __all__ = [
     "format_date",
     "format_long_date",
     "format_relative_day",
+    "format_temperature",
     "format_time",
     "format_value",
     "grid",
@@ -110,6 +113,7 @@ __all__ = [
     "limit_of",
     "line",
     "line_height",
+    "line_width",
     "lines_of",
     "list_counter",
     "list_rows",

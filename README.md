@@ -27,7 +27,7 @@ display can fetch.
   and pick it for any text or widget, previewed in its own letters. Removing a font that
   dashboards use asks first, and nothing breaks if it is gone.
 - **Live widgets**: Sensor card, Sensor list, Status list, Sensor chart, Gauge, Thermometer,
-  Calendar, Agenda, Countdown, School timetable, Waste collection, Battery, Battery overview and Weather read your entities, calendars and forecasts.
+  Calendar, Agenda, Countdown, School timetable, Waste collection, Battery, Battery overview, Weather and Hero weather read your entities, calendars and forecasts.
   Clock and date shows when the display was last refreshed, and Sun and moon shows sunrise, sunset, day
   length and the moon without a web service. Write
   your own widget as a small Python package (see
@@ -284,11 +284,25 @@ The widgets that come with Studio:
       Sunrise, sunset, day length and the phase of the moon for your home, without a web service.
     </td>
   </tr>
+  <tr>
+    <td width="50%" valign="top" align="center">
+      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/hero-weather-1.png" alt="Hero weather" width="360"><br>
+      <b>Hero weather</b><br>
+      The temperature as one large number, with the condition and today's lowest and highest.
+    </td>
+  </tr>
 </table>
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/widget-properties.webp" alt="The properties of a sensor card widget" width="900">
 </p>
+
+### When something does not fit
+
+Make a widget too small for what it shows, and the panel on the right says so, for example
+"Weather: the content needs 40 px more height". Nothing extra appears in the picture, and
+the dashboard can still be sent. An element that you place over the edge of the display on
+purpose gives no hint.
 
 ## Undo, redo and a safety net
 

@@ -98,7 +98,7 @@ parameters under `data`.
 | `category` | string | No | `General` | Not empty. Groups the Library |
 | `author` | string | No | `""` | Sent to the panel, which does not show it |
 | `layout.defaultSize` | `{width, height}` | Yes | | Integers from 1 to 4096. Size of a new item |
-| `layout.minSize` | `{width, height}` | Yes | | Integers from 1 to 4096. Limits resizing by mouse only |
+| `layout.minSize` | `{width, height}` | Yes | | Integers from 1 to 4096. Limits resizing by mouse. A smaller Inklet gives a warning |
 | `sources` | list | No | `[]` | See [Sources](#sources) |
 | `homeData` | map | No | `{}` | Name to provider. See [Data about the home](#data-about-the-home) |
 | `options` | list of sections | No | `[]` | See [Options](#options) |
@@ -331,7 +331,7 @@ After validation `options` holds every declared option, not only these two.
 | `widget.type` | 1 to 64 characters. The Inklet's `id` |
 | `widget.version` | 1 to 64 characters. Default: the installed version |
 | `frame.x`, `frame.y` | Integers from minus one to two times the display's size along that side |
-| `frame.width`, `frame.height` | Integers from 1 to twice the display's size. `minSize` is not checked |
+| `frame.width`, `frame.height` | Integers from 1 to twice the display's size. Below `minSize` the editor shows a warning |
 | `layout.padding` | 0 to 128, default 0. Shrinks the box the renderer gets |
 | `expressions.visible` | A Home Assistant template. The only expression an Inklet can have |
 | `region` | Basic dashboards only |
@@ -404,7 +404,7 @@ provider. The panel shows nothing for `homeData`.
 | `entity_status` | none | The state object, and Home Assistant's translations and icons |
 | `entity_history` | `hours`, default 24 | The state object and the recorder |
 | `calendar_events` | `days`, default 14; `week`: empty, `current` or `next` | The action `calendar.get_events` |
-| `weather_forecast` | `type`, default `daily` | The state object and the action `weather.get_forecasts` |
+| `weather_forecast` | `type`, default `daily`; `optional`, default `false` | The state object and the action `weather.get_forecasts` |
 
 **`entity_state`** ([source][entity-state]):
 
@@ -455,7 +455,9 @@ placeholder has `icon: None` and `events: []`. Each event:
 | `wind_speed_unit` | The attribute, or `""` | `""` |
 | `forecast` | List of `{datetime, condition, temperature, templow, precipitation}`. `datetime` is local or `None`; the others may be `None` | `[]` |
 
-The forecast is passed on as returned, past entries included.
+The forecast is passed on as returned, past entries included. When it cannot be read, for example
+because the entity offers no daily one, the pick gets the placeholder and a warning. With
+`optional: true` only `forecast` is empty, without a warning, for an Inklet that can do without it.
 
 #### Package providers
 
@@ -529,9 +531,9 @@ validate them; `odl-renderer` is the first to reject a wrong field. In particula
 
 **Outside the frame.** The compiler looks at one point of each element: `x`, `y` or `x_start`,
 `y_start`. If both are integers and the point is outside the box, the element is dropped with a
-warning. The right and bottom edges count as inside. Elements without such a point, such as a
-polygon, are always kept. An element that starts inside and runs out is drawn as it is, because ODL
-has no clipping.
+warning, unless a warning about the content already explains it. The right and bottom edges count as
+inside. Elements without such a point, such as a polygon, are always kept. An element that starts
+inside and runs out is drawn as it is, because ODL has no clipping.
 
 #### Rules
 
@@ -604,6 +606,7 @@ renderer's own fonts, in the font the user chose.
 |---|---|
 | `text_width(value, size)` | Width in pixels |
 | `line_height(size)` | Height of one line |
+| `line_width(value, size)` | `text_width` with the spare room that keeps the layout from breaking the line |
 | `fit_text(value, width, maximum, minimum=10, *, steady_digits=False)` | Largest size that fits `width`. Returns `minimum` even when that is too wide. `steady_digits` makes the size independent of which digits are shown |
 | `fit_height(height, maximum, minimum=10)` | Largest size whose line fits `height`. Returns `minimum` even when that is too high |
 | `largest_size(maximum, fits, minimum)` | Largest size for which `fits(size)` is true, by halving the range |
@@ -649,6 +652,7 @@ sensor Inklets.
 | `Reading(name, icon, value, unit, color)` | What one entity shows. `text` joins value and unit |
 | `readings_of(context, ink)` | A `Reading` per pick. Needs a source `entities` and the options `decimals`, `showUnit` and, with alerts, `alertColor` |
 | `format_value(state, display_state, decimals)` | A number with `decimals` places, or as reported for `"auto"`. Other states give `display_state` |
+| `format_temperature(value, unit, decimals)` | A number with its unit, `°` when that is empty, or `—` for anything but a number |
 | `number_of(value)` | The number in a text, or `None` |
 | `limit_of(options, key)` | The number in a text option, or `None` |
 | `is_alert(state, options)` | Whether the state is below `alertBelow` or above `alertAbove` |
@@ -703,12 +707,38 @@ and `ticks` return lists; `pointer`, `needle` and `hub` return one element.
   type inside a container raises `LayoutError`.
 - **Sizes** are pixels, a percentage, or `xs`, `sm`, `md`, `lg`, `xl`, `xxl`. The names scale with
   the shorter side of the Inklet's own box, not of the display.
-- **Content that does not fit** is only written to the log.
+- **Lines of a text** are limited with `clamp`. `max_lines` limits nothing here: the layout keeps
+  room for all lines and the renderer draws them, except with `exact_layout`.
+- **Content that does not fit** is still returned, and the editor shows a warning. See
+  [Content that does not fit](#content-that-does-not-fit).
 
 Two limits come from Studio: the chosen `font` reaches `children` but not the `items` of a `list`,
 and a dial has to be placed by arithmetic rather than by `compose`.
 
 The smallest complete renderer is [`hello_world/renderer.py`][hello-renderer].
+
+#### Content that does not fit
+
+Sources: [`sdk/layout_overflow.py`][layout-overflow], [`widget_fit.py`][widget-fit],
+[`render_warnings.py`][render-warnings].
+
+The editor shows a hint automatically. A renderer does nothing for it and stays a pure function.
+
+- `compose` notes what `odl-layout` reports for the render that is running. Its result is the same.
+  This needs an `odl-layout` whose report lists `frame_overflows`; the pinned 0.1.1 has none, so
+  there is no hint about the content.
+- What counts is what is drawn, not the frames: blank space below the letters is no overflow. The
+  report names the axis, for a row, column, grid or stack and for a single text or icon.
+- Only layouts whose elements the renderer returns count, as they are or as copies. Copies may have
+  other colors. For copies that are changed in another way, or that two layouts could explain, there
+  is no hint.
+- More than 3 px has to be missing. Up to that, only the edge of a letter touches what is next to it.
+- An Inklet smaller than `minSize` gives a hint too. Each axis has at most one: the one with the
+  larger shortage. If elements were dropped as well, the hint says that parts are not drawn.
+- Rows that a `list` leaves out and text shortened by `clamp` or `truncate` give no hint.
+- Not reported: anything placed without `compose`, a layout made in an earlier render and kept by the
+  renderer, and one made in a thread that the renderer starts itself. The report also stays silent
+  where the library cannot know what is drawn, such as text with `parse_colors`.
 
 ### Failure behaviour
 
@@ -718,17 +748,18 @@ Sources: [`widgets/__init__.py`][registry], [`compiler.py`][compiler], [`resolve
 | What goes wrong | Result |
 |---|---|
 | A package fails to load, for any reason | It is skipped, listed in `widgetErrors` and logged. Others load |
-| The package is not installed | The item is kept and drawn as a hatched frame with its type. Warning `<name>: widget <type> is not installed` |
-| A provider raises `HomeAssistantError`, `KeyError` or `ValueError`, or a subclass | The pick gets the provider's placeholder. Warning `<source id>: <error>` |
+| The package is not installed | The item is kept and drawn as a hatched frame with its type. Warning `widget_not_installed` |
+| A provider raises `HomeAssistantError`, `KeyError` or `ValueError`, or a subclass | The pick gets the provider's placeholder. Warning `source_failed` with the source and the error |
 | A provider raises anything else | The whole render stops with that exception |
 | A provider hangs | The render waits; Studio has no time limit |
 | An entity does not exist | The shared state, history and weather providers return a placeholder without a warning |
-| A renderer raises `KeyError`, `TypeError`, `ValueError`, or a subclass such as `LayoutError` | `DashboardCompileError: Item <id>: <error>`. The whole dashboard stops ([line 305][compiler-305]) |
+| A renderer raises `KeyError`, `TypeError`, `ValueError`, or a subclass such as `LayoutError` | `DashboardCompileError: Item <id>: <error>`. The whole dashboard stops (`async_compile_dashboard` in [`compiler.py`][compiler]) |
 | A renderer raises anything else, such as `IndexError`, `ZeroDivisionError` or `AttributeError` | Not caught by the compiler. The whole dashboard stops with that exception |
 | A renderer returns `None` or something without a length | `TypeError`, handled as above |
 | A renderer returns an element `odl-renderer` rejects | `OdlRenderError` for `TypeError`, `ValueError` and `OSError`. The whole dashboard stops |
-| Rendering takes longer than 200 ms | Warning `<name>: rendering took longer than 200 ms`. The result is used |
-| Elements start outside the frame | They are dropped. One warning per Inklet: `<name>: elements outside the frame were dropped` |
+| Rendering takes longer than 200 ms | Warning `widget_slow`. The result is used |
+| Elements start outside the frame | They are dropped. One warning `elements_dropped` per Inklet, unless a `content_overflow` on the same axis explains it |
+| Content does not fit, or the Inklet is below `minSize` | It is drawn. Warning `content_overflow` or `below_minimum_size` with the axis and the pixels |
 | Nothing is picked | No error. `context.sources[key]` and `context.data[key]` are `[]`, and the renderer has to draw a message |
 | Stored sources or options are invalid | `DashboardValidationError`. Saving or preview is refused. At startup and after a reload the dashboard is kept unchanged and shown as broken |
 
@@ -740,7 +771,9 @@ What the caller sees when the whole dashboard stops:
 | Send to device | Error `render_failed` | Not caught by Studio, except `HomeAssistantError`, which gives `send_failed` |
 | Media Source | `Unresolvable`, and an error in the log | Not caught by Studio |
 
-The preview shows warnings in the editor. For the Media Source and for sending they are discarded.
+A warning is a code with the item's id and name and its values. The panel turns it into text in the
+language of Home Assistant. For the Media Source and for sending, warnings are discarded: they never
+appear in the picture and never stop it.
 
 ### Loading and reload
 
@@ -814,7 +847,7 @@ a "user" badge, and packages that failed are listed. `preview.png` appears only 
 
 **Placing.** A new item gets `defaultSize`, reduced to the working area, and empty sources. In a
 Basic dashboard it goes to the chosen region if that is free, or else to the first free one.
-Resizing by mouse stops at `minSize`; typed sizes and regions do not.
+Resizing by mouse stops at `minSize`; typed sizes and regions do not, but give a warning.
 
 ### Preview refresh and dependencies
 
@@ -910,6 +943,7 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`clock`][w-clock] | none | 280 × 140 | 120 × 64 | none | `format` (`both`, `time`, `date`), `showWeekday`, `size` |
 | [`countdown`][w-countdown] | `calendar`, 1 (optional) | 240 × 160 | 160 × 80 | `calendar_events` | `title`, `date`, `yearly`, `showDate`, `ignore` |
 | [`gauge`][w-gauge] | `entities`, 1 | 240 × 160 | 96 × 64 | `entity_state` | `style` (`needle`, `arc`), `min`, `max`, `ranges` |
+| [`hero-weather`][w-hero] | `weather`, 1 | 320 × 200 | 160 × 80 | `weather_forecast` | `decimals`, `accentColor` |
 | [`school-timetable`][w-school] | `calendars`, 1 | 800 × 480 | 360 × 200 | `calendar_events` | `days`, `weekend`, `aliases`, `stripText`, `highlightColor` |
 | [`sensor-card`][w-card] | `entities`, 1 | 280 × 160 | 120 × 80 | `entity_state` | `valueSize`, `align`, `alertBelow`, `alertAbove` |
 | [`sensor-chart`][w-chart] | `entities`, 1 | 385 × 225 | 200 × 120 | `entity_history` | `hours`, `smoothing`, `placement`, `showMinMax` |
@@ -946,11 +980,10 @@ All have English, German and Polish translations.
   ([`widget-fields.ts`][widget-fields]), so clearing Text size or resetting its section keeps the
   old value. Read from the code, not tried in a browser.
 - **A user package cannot split its code** into helper files.
-- **Overflow is not reported.** Only an element's starting point is checked, and `odl-layout`
-  writes overflow to the log only.
+- **Not every overflow is reported.** See [Content that does not fit](#content-that-does-not-fit).
 - **No clock refresh** of the preview for Inklets that show times, such as Clock and date.
 - **Options take no expressions** and have no conditions.
-- **`minSize` is a hint**: Basic regions, typed sizes and the backend ignore it.
+- **`minSize` is not enforced**: Basic regions and typed sizes can go below it, with a warning.
 
 ---
 
@@ -966,10 +999,10 @@ Line numbers of `ROADMAP.md` are those of the working copy on 23 December 2026.
 | [`ROADMAP.md` 560][roadmap-560] | `preview.png` is a Library thumbnail | Shown only in Settings ([`ods-settings-widgets.ts` 130][settings-130]) |
 | [`ROADMAP.md` 645][roadmap-645] | `entity_state` returns `attributes` | It does not. It also returns `missing` and `available` ([`entity_state.py` 41][es-41]) |
 | [`ROADMAP.md` 652][roadmap-652] | `display_state` uses Home Assistant's translations | It uses ten words from Studio's own locale files; only `entity_status` uses Home Assistant's ([`entity_state.py` 18][es-18]) |
-| [`ROADMAP.md` 664][roadmap-664] | `from opendisplay_studio.sdk import WidgetContext, odl` | The SDK does not export `odl` ([`sdk/__init__.py` 74][sdk-74]). `format_datetime` (line 663) does not exist either |
-| [`ROADMAP.md` 679][roadmap-679] | `data` always has a list per source | Only for sources with a `data` key ([`compiler.py` 128][compiler-128]) |
-| [`ROADMAP.md` 692][roadmap-692] | A renderer may return warnings | It can return only elements ([`compiler.py` 204][compiler-204]) |
-| [`ROADMAP.md` 730][roadmap-730], [comment in `ods-inspector.ts` 1120][inspector-1120] | Data sources first, `Layout` last | `Layout` comes first ([line 1122][inspector-1122]), as `CLAUDE.md` says |
+| [`ROADMAP.md` 664][roadmap-664] | `from opendisplay_studio.sdk import WidgetContext, odl` | The SDK does not export `odl` ([`sdk/__init__.py` 76][sdk-76]). `format_datetime` (line 663) does not exist either |
+| [`ROADMAP.md` 679][roadmap-679] | `data` always has a list per source | Only for sources with a `data` key (`_plan_widgets` in [`compiler.py`][compiler]) |
+| [`ROADMAP.md` 692][roadmap-692] | A renderer may return warnings | It can return only elements (`_render_widget` in [`compiler.py`][compiler]) |
+| [`ROADMAP.md` 730][roadmap-730], comment above the sections of an item in [`ods-inspector.ts`][inspector] | Data sources first, `Layout` last | `Layout` comes first in the code below it, as `CLAUDE.md` says |
 | [`ROADMAP.md` 767][roadmap-767] | Sensor card takes several entities and has list and grid layouts | One entity, no such option ([`widget.yml`][w-card-yml]). Sensor list is a package of its own |
 | [`ROADMAP.md` 889][roadmap-889] | Every devkit request sees the current code | Not for helper modules of a built-in, such as `calendar/events.py`, which Python caches ([import][calendar-import]) |
 | [`ROADMAP.md` 895][roadmap-895] | Default sizes include a small one | There are four, without a small one ([`scenario.py` 38][scenario-38]) |
@@ -1092,9 +1125,9 @@ _To be written._
 [calendar-provider]: ../custom_components/opendisplay_studio/widgets/calendar/provider.py
 [color-mapping]: ../custom_components/opendisplay_studio/color_mapping.py
 [compiler]: ../custom_components/opendisplay_studio/compiler.py
-[compiler-128]: ../custom_components/opendisplay_studio/compiler.py#L128
-[compiler-204]: ../custom_components/opendisplay_studio/compiler.py#L204
-[compiler-305]: ../custom_components/opendisplay_studio/compiler.py#L305
+[layout-overflow]: ../custom_components/opendisplay_studio/sdk/layout_overflow.py
+[widget-fit]: ../custom_components/opendisplay_studio/widget_fit.py
+[render-warnings]: ../custom_components/opendisplay_studio/render_warnings.py
 [compose]: ../custom_components/opendisplay_studio/sdk/compose.py
 [contract-12]: ../WIDGET_CONTRACT.md#L12
 [contract-55]: ../WIDGET_CONTRACT.md#L55
@@ -1124,8 +1157,6 @@ _To be written._
 [hello]: ../examples/widgets/hello_world
 [hello-renderer]: ../examples/widgets/hello_world/renderer.py
 [inspector]: ../frontend-src/src/ods-inspector.ts
-[inspector-1120]: ../frontend-src/src/ods-inspector.ts#L1120
-[inspector-1122]: ../frontend-src/src/ods-inspector.ts#L1122
 [item-fit]: ../custom_components/opendisplay_studio/item_fit.py
 [items]: ../custom_components/opendisplay_studio/items.py
 [library]: ../frontend-src/src/ods-library.ts
@@ -1162,7 +1193,7 @@ _To be written._
 [roadmap-895]: ../ROADMAP.md#L895
 [scenario-38]: ../scripts/widget_devkit/scenario.py#L38
 [sdk]: ../custom_components/opendisplay_studio/sdk/__init__.py
-[sdk-74]: ../custom_components/opendisplay_studio/sdk/__init__.py#L74
+[sdk-76]: ../custom_components/opendisplay_studio/sdk/__init__.py#L76
 [sdk-layout]: ../custom_components/opendisplay_studio/sdk/layout.py
 [sdkdoc-60]: widget-sdk.md#L60
 [settings-130]: ../frontend-src/src/ods-settings-widgets.ts#L130
@@ -1181,6 +1212,7 @@ _To be written._
 [w-clock]: ../custom_components/opendisplay_studio/widgets/clock
 [w-countdown]: ../custom_components/opendisplay_studio/widgets/countdown
 [w-gauge]: ../custom_components/opendisplay_studio/widgets/gauge
+[w-hero]: ../custom_components/opendisplay_studio/widgets/hero_weather
 [w-list]: ../custom_components/opendisplay_studio/widgets/sensor_list
 [w-school]: ../custom_components/opendisplay_studio/widgets/school_timetable
 [w-status]: ../custom_components/opendisplay_studio/widgets/status_list
