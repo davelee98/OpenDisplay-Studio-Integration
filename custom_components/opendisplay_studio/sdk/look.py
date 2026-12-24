@@ -63,10 +63,10 @@ class Look:
 
     def highlight(self, color: str, display: DisplayContext) -> str:
         """
-        Return the color for what stands out, as this display can show it.
+        Return the color picked for what needs attention, as the display can show it.
 
-        The renderer draws "accent" in red even on a display without colors, where
-        red turns into a pattern of dots.
+        The renderer draws "accent" in red even on a display without colors, where red
+        text turns into a pattern of dots.
         """
         return self.visible(display.accent_color if color == ACCENT else color)
 

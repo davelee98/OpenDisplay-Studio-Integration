@@ -18,10 +18,8 @@ import "./ods-series-field";
 import "./ods-font-field";
 import "./ods-ranges-field";
 import "./ods-image-field";
-import "./ods-popover";
+import { REOPEN_GUARD_MS } from "./ods-popover";
 
-/** How soon after a popover closed a click on its trigger is the click that closed it. */
-const REOPEN_GUARD_MS = 250;
 const SEGMENTED_MAXIMUM = 4;
 
 /** The anchor the renderer uses when none is set: the top left of the text. */

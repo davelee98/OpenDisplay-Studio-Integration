@@ -295,8 +295,9 @@ dividers. Keep that legacy behavior unchanged.
 
 ### Dashboard files
 
-- [ ] Implement dashboard YAML file import and export alongside JSON (R 19.10). Reuse
-      the versioned document and all import checks in R 16.1–16.4. Reject duplicate keys
+- [ ] Implement dashboard YAML file import and export alongside JSON (R 19.10). Done for
+      all that can be drawn; automatic layouts wait for L3.3b and `fallbackSize` for L3.4.
+      Reuse the versioned document and all import checks in R 16.1–16.4. Reject duplicate keys
       and unsupported types. Offer a new Draft or same-mode replacement. Keep Home
       Assistant Store for persistence.
 - [ ] Add the [editable YAML tab](#dashboard-yaml-and-rendered-odl) with Apply and Cancel

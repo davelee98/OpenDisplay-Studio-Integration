@@ -18,6 +18,25 @@ export const openDashboard = async (page: Page, name: string) => {
   ).toBeVisible();
 };
 
+/** Opens the menu of a dashboard in the gallery; its button shows once it is pointed at. */
+export const openDashboardMenu = async (page: Page, name: string) => {
+  await page
+    .getByRole("button", { name: `Open dashboard ${name}`, exact: true })
+    .hover();
+  const trigger = page.getByRole("button", {
+    name: `Dashboard actions for ${name}`,
+    exact: true,
+  });
+  await expect(trigger).toHaveCSS("opacity", "1");
+  await trigger.click();
+  const menu = page.getByRole("menu", {
+    name: `Actions for ${name}`,
+    exact: true,
+  });
+  await expect(menu).toBeVisible();
+  return menu;
+};
+
 export const openKitchen = async (page: Page) => {
   await openGallery(page);
   await openDashboard(page, "Kitchen display");
@@ -78,6 +97,18 @@ export const chooseAnchor = async (page: Page, anchor: string) => {
     .click();
 };
 
+/** Exports the open dashboard; gives the name and the text of the file. */
+export const exportAs = async (page: Page, format: "JSON" | "YAML") => {
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  await page.getByRole("button", { name: `${format} file` }).click();
+  const saved = await download;
+  return {
+    name: saved.suggestedFilename(),
+    text: readFileSync(await saved.path(), "utf-8"),
+  };
+};
+
 /** How many widgets the repository ships, which are the ones the dev harness offers. */
 export const builtinWidgetCount = (): number =>
   globSync("*/widget.yml", {
@@ -88,28 +119,49 @@ export const builtinWidgetCount = (): number =>
   }).length;
 
 /** The text of a dashboard file that the tests of the backend use too. */
-export const storedDashboardFile = (name: string): string =>
+export const storedDashboardFile = (
+  name: string,
+  format: "json" | "yaml" = "json"
+): string =>
   readFileSync(
     path.join(
       import.meta.dirname,
       "../../tests/fixtures/dashboard_files",
-      `${name}.json`
+      `${name}.${format}`
     ),
     "utf-8"
   );
 
-/** Stands between the panel and the backend for one command, which fails or has to wait. */
-export const onCommand = (page: Page, type: string, how: "refuse" | "wait") =>
+/**
+ * Stands between the panel and the backend for one command, which fails or has to wait. The
+ * connection breaks once with `drop`, before the backend gets the command, and with `lose`,
+ * after the backend carried it out.
+ */
+export const onCommand = (
+  page: Page,
+  type: string,
+  how: "refuse" | "wait" | "drop" | "lose"
+) =>
   page.evaluate(
     ([command, behaviour]) => {
       const panel = document.querySelector("ods-app") as HTMLElement & {
         hass: { callWS: (message: { type: string }) => Promise<unknown> };
       };
       const { hass } = panel;
+      let lost = false;
       const answer = async (message: { type: string }): Promise<unknown> => {
         if (message.type !== command) return hass.callWS(message);
         if (behaviour === "refuse") {
-          throw { message: "dashboard limit reached" };
+          throw {
+            code: "invalid_dashboard",
+            message: "dashboard limit reached",
+          };
+        }
+        if (behaviour === "drop" || behaviour === "lose") {
+          if (lost) return hass.callWS(message);
+          lost = true;
+          if (behaviour === "lose") await hass.callWS(message);
+          throw { code: 3, message: "Connection lost" };
         }
         await new Promise((resolve) =>
           window.addEventListener("finish-commands", resolve, { once: true })

@@ -13,6 +13,5 @@
   "options.columns.2": "2",
   "options.columns.3": "3",
   "runtime.nothing_active": "Alles in Ordnung",
-  "runtime.more_active": "{count} aktiv",
-  "runtime.more_unavailable": "{count} nicht verfügbar"
+  "runtime.more_active": "{count} aktiv"
 }

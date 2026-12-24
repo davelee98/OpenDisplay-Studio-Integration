@@ -1,0 +1,26 @@
+# Sizes and palette the preview tool draws every state at.
+palette: bw
+sizes:
+  - {name: full, width: 800, height: 480}
+  - {name: quadrant, width: 400, height: 240}
+  - {name: default, width: 360, height: 160}
+  - {name: small, width: 296, height: 128}
+  - {name: strip, width: 400, height: 60}
+  - {name: tall, width: 160, height: 400}
+  - {name: square, width: 200, height: 200}
+  - {name: minimum, width: 120, height: 64}
+docs:
+  - {title: "Sun and moon in the colors of a Spectra 6 display", state: both, size: default, palette: spectra6, options: {color: blue}}
+  - {title: "Sun and moon", state: both, size: default}
+  - {title: "12 hours", state: longest-english, size: quadrant}
+  - {title: "German", state: german, size: quadrant}
+  - {title: "Polish, on the southern half of the earth", state: polish-south, size: quadrant}
+  - {title: "A small frame uses icons instead of words", state: both, size: small}
+  - {title: "On a strip everything is on one line", state: both, size: strip}
+  - {title: "A tall frame, without frame and background", state: both, size: tall, options: {showFrame: false}}
+  - {title: "Only the moon, white on black", state: only-moon, size: square, options: {color: white, background: black}}
+  - {title: "Only the sun, without the day length", state: only-sun, size: small, options: {showDayLength: false}}
+  - {title: "The sun does not set", state: polar-day, size: default}
+  - {title: "The sun does not rise", state: polar-night, size: default}
+  - {title: "The first day without a sunset", state: no-sunset, size: default}
+  - {title: "Home Assistant does not know where the home is", state: missing-sources, size: default}
