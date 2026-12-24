@@ -17,7 +17,7 @@ from custom_components.opendisplay_studio.widgets import (
     WidgetRegistry,
 )
 
-from .test_items import dashboard
+from .test_items import container, dashboard
 from .test_media_rotation import media_picture
 from .test_widgets import HELLO_MANIFEST, package, widget_item
 
@@ -253,11 +253,16 @@ async def test_editor_picture_is_not_a_sent_media_item(hass, studio, call):
         )
 
 
-async def test_send_names_only_visible_source_prompts(hass, call):
+@pytest.fixture
+def accept_uploads(hass):
     async def upload(service):
         pass
 
     hass.services.async_register("opendisplay", "upload_image", upload)
+
+
+@pytest.mark.usefixtures("accept_uploads")
+async def test_send_names_only_visible_source_prompts(call):
     value = dashboard(
         [
             {
@@ -282,3 +287,34 @@ async def test_send_names_only_visible_source_prompts(hass, call):
     response = await call("send_to_device", dashboard=value)
     assert response["success"], response
     assert response["result"]["sourcePrompts"] == ["Visible"]
+
+
+@pytest.mark.usefixtures("accept_uploads")
+async def test_send_reports_only_prompts_intersecting_the_display(call):
+    def agenda(name, x, y=0):
+        frame = {"x": x, "y": y, "width": 400, "height": 200}
+        return {**widget_item("agenda", item_id=name, frame=frame), "name": name}
+
+    value = dashboard(
+        [
+            agenda("visible", 0),
+            agenda("outside", 900),
+            agenda("above", 0, -200),
+            agenda("left", -400),
+            agenda("below", 0, 480),
+            container(children=[agenda("edge", 700), agenda("partial", 600)]),
+        ]
+    )
+    value["display"]["deviceId"] = "test-device"
+    preview = (await call("compose_preview", dashboard=value))["result"]
+    assert set(preview["exampleItems"]) == {
+        "visible",
+        "outside",
+        "above",
+        "left",
+        "below",
+        "edge",
+        "partial",
+    }
+    response = await call("send_to_device", dashboard=value)
+    assert response["result"]["sourcePrompts"] == ["visible", "partial"]

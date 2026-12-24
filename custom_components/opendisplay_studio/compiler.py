@@ -114,6 +114,16 @@ def _bounds(placed: Placed, primitives: dict[str, PreparedPrimitive]) -> Box:
     return box.moved(placed.x, placed.y)
 
 
+def _on_display(bounds: Box, display: DisplayContext) -> bool:
+    """Whether a nonempty absolute frame survives the device crop."""
+    return (
+        bounds.x < display.width
+        and bounds.right > 0
+        and bounds.y < display.height
+        and bounds.bottom > 0
+    )
+
+
 def _own_elements(
     placed: Placed,
     primitives: dict[str, PreparedPrimitive],
@@ -518,7 +528,9 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
         source_prompts={
             item_id: jobs[item_id].placed.item["name"]
             for item_id, drawn in widget_elements.items()
-            if drawn and jobs[item_id].awaiting_source
+            if drawn
+            and jobs[item_id].awaiting_source
+            and _on_display(Box(**item_bounds[item_id]), display)
         },
         item_bounds=item_bounds,
         warnings=warnings,
