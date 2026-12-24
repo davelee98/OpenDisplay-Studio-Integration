@@ -47,8 +47,8 @@ UNDER_TEST = (
     "studio font ",
 )
 # Approved changes of the renderer's own dependencies, by their name in the report, such
-# as "package pillow", with the old and the new version, or None where it is missing. The
-# pictures still have to be the same. Each new version needs a review.
+# as "package pillow", with the old and the new version, or None where it is missing.
+# The pictures still have to be the same. Each new version needs a review.
 APPROVED_INPUTS: dict[str, tuple[str | None, str | None]] = {}
 
 
