@@ -70,9 +70,17 @@ def test_editor_size_limits_match_the_manifest():
                     SIZE_SCHEMA({"width": 1, "height": 1, dimension: value})
 
 
-def test_state_schema_requires_the_inputs_the_devkit_reads():
-    schema = json.loads((EXAMPLE / "states.schema.json").read_text(encoding="utf-8"))
-    state_schema = schema["additionalProperties"]
+@pytest.fixture
+def states_schema():
+    return json.loads((EXAMPLE / "states.schema.json").read_text(encoding="utf-8"))
+
+
+def test_state_schema_rejects_an_empty_mapping(states_schema):
+    assert states_schema["minProperties"] == 1
+
+
+def test_state_schema_requires_the_inputs_the_devkit_reads(states_schema):
+    state_schema = states_schema["additionalProperties"]
     registry = load_registry(EXAMPLE.parent)
     state = load_states(EXAMPLE)["default"]
     assert set(state_schema["properties"]) == state.keys()

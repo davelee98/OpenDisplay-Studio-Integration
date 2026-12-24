@@ -2,6 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "Widget preview states",
   "type": "object",
+  "minProperties": 1,
   "additionalProperties": {
     "type": "object",
     "required": ["language", "now", "options", "sources", "data"],

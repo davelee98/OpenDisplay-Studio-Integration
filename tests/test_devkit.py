@@ -79,45 +79,59 @@ async def test_the_server_lists_states_and_sizes_of_a_widget() -> None:
 
 
 @pytest.mark.usefixtures("socket_enabled")
+@pytest.mark.parametrize(
+    ("renderer", "height", "warning_code"),
+    [
+        ("return compose(context, column(90, 50))", 100, "content_overflow"),
+        ("return compose(context, column(90, 50))", 160, None),
+        ("return [text('Hello', x=-1, y=10)]", 100, "elements_dropped"),
+    ],
+)
 async def test_preview_pairs_each_png_with_its_odl_and_layout_warnings(
     tmp_path: Path,
+    renderer: str,
+    height: int,
+    warning_code: str | None,
 ) -> None:
     package(
         tmp_path,
         "hello",
         HELLO_MANIFEST.format(widget_id="hello"),
-        RENDERER.format(body="return compose(context, column(90, 50))"),
+        RENDERER.format(body=renderer),
     )
     registry = load_registry(tmp_path)
     state = load_states(AGENDA)["empty"]
     async with TestClient(TestServer(create_app(tmp_path))) as client:
-        for height in (100, 160):
-            response = await client.post(
-                "/api/render",
-                headers={"Accept": "application/json"},
-                json={
-                    "widget": "hello",
-                    "state": state,
-                    "width": 200,
-                    "height": height,
-                    "palette": "bwr",
-                    "options": {},
-                },
-            )
-            assert response.status == 200
-            body = await response.json()
-            context = context_for(registry, "hello", state, (200, height), "bwr")
-            expected, elements = await draw(context, registry.renderer("hello"))
-            picture = base64.b64decode(body["png"])
-            assert picture == png_bytes(expected)
-            assert yaml.safe_load(body["yaml"]) == elements
-            if height == 100:
-                (warning,) = body["warnings"]
-                assert warning["code"] == "content_overflow"
-                assert warning["axis"] == "height"
-                assert warning["excess"] == 40
-            else:
-                assert body["warnings"] == []
+        response = await client.post(
+            "/api/render",
+            headers={"Accept": "application/json"},
+            json={
+                "widget": "hello",
+                "state": state,
+                "width": 200,
+                "height": height,
+                "palette": "bwr",
+                "options": {},
+            },
+        )
+        assert response.status == 200
+        body = await response.json()
+        context = context_for(registry, "hello", state, (200, height), "bwr")
+        expected, elements = await draw(context, registry.renderer("hello"))
+        picture = base64.b64decode(body["png"])
+        assert picture == png_bytes(expected)
+        assert yaml.safe_load(body["yaml"]) == elements
+        if warning_code is None:
+            assert body["warnings"] == []
+            return
+        (warning,) = body["warnings"]
+        assert warning["code"] == warning_code
+        if warning_code == "content_overflow":
+            assert warning["axis"] == "height"
+            assert warning["excess"] == 40
+        else:
+            assert elements[0]["x"] == -1
+            assert expected.getextrema()[0][0] == 0
 
 
 def test_render_writes_every_state_at_every_size(tmp_path: Path) -> None:

@@ -921,14 +921,14 @@ Sources: [`scripts/widget_devkit/`][devkit], [`scripts/widget_docs.py`][docs-gen
 [`tests/widgets/`][golden-tests]. The guide is [`widget-sdk.md`](widget-sdk.md). The devkit needs
 the integration's Python packages, but no running Home Assistant.
 
-**`states.yml`** maps a state id to one scenario:
+**`states.yml`** maps each state ID to a scenario. Include at least one state.
 
 | Key | Required | Meaning |
 |---|---|---|
 | `name` | No | Title in the preview page |
 | `language` | Yes | Language of the runtime strings |
 | `now` | Yes | ISO 8601 time, used as `context.now` |
-| `options` | Yes, may be `{}` | Overrides of the defaults. Not validated |
+| `options` | Yes, may be `{}` | Overrides of the defaults. Only `check` validates them |
 | `sources` | Yes, may be `{}` | Picks by source key |
 | `data` | Yes, may be `{}` | What the provider would return for each pick, in the same order |
 
@@ -984,9 +984,14 @@ Below the minimum size only errors count. The exit code is 0 without a problem, 
 no package was found. Known defects of built-ins are listed in
 `scripts/widget_devkit/known_defects.py` and are not reported.
 
-**What the preview and the pictures do not show:** warnings, dropping of elements outside the frame,
-padding, validation of options and fonts installed by the user. The palette sets only `palette` and
-`accent_color`; the picture is not reduced to the display's colors.
+**What the preview shows.** Each size has its own layout warnings and an expandable
+**ODL YAML** section with the elements used to draw that picture. The preview and the PNGs
+from `render` send all elements to `odl-renderer`, so part of a label may still be visible
+when its anchor is outside the frame. Studio and `check` drop elements anchored outside the
+frame before drawing.
+
+The preview and `render` omit dashboard padding, option validation and fonts installed by the
+user. The palette sets only `palette` and `accent_color`. The picture keeps its original colors.
 
 **Tests of built-ins.** Each state is drawn at the minimum, default and a large size (twice the
 default, at most 800 × 480):
