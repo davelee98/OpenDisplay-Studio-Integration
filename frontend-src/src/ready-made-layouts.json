@@ -1,0 +1,234 @@
+[
+  {
+    "id": "one-region",
+    "columns": 1,
+    "rows": 1,
+    "regions": [
+      {
+        "row": 0,
+        "column": 0,
+        "rowSpan": 1,
+        "columnSpan": 1
+      }
+    ]
+  },
+  {
+    "id": "two-columns",
+    "columns": 2,
+    "rows": 1,
+    "regions": [
+      {
+        "row": 0,
+        "column": 0,
+        "rowSpan": 1,
+        "columnSpan": 1
+      },
+      {
+        "row": 0,
+        "column": 1,
+        "rowSpan": 1,
+        "columnSpan": 1
+      }
+    ]
+  },
+  {
+    "id": "two-rows",
+    "columns": 1,
+    "rows": 2,
+    "regions": [
+      {
+        "row": 0,
+        "column": 0,
+        "rowSpan": 1,
+        "columnSpan": 1
+      },
+      {
+        "row": 1,
+        "column": 0,
+        "rowSpan": 1,
+        "columnSpan": 1
+      }
+    ]
+  },
+  {
+    "id": "three-columns",
+    "columns": 3,
+    "rows": 1,
+    "regions": [
+      {
+        "row": 0,
+        "column": 0,
+        "rowSpan": 1,
+        "columnSpan": 1
+      },
+      {
+        "row": 0,
+        "column": 1,
+        "rowSpan": 1,
+        "columnSpan": 1
+      },
+      {
+        "row": 0,
+        "column": 2,
+        "rowSpan": 1,
+        "columnSpan": 1
+      }
+    ]
+  },
+  {
+    "id": "three-rows",
+    "columns": 1,
+    "rows": 3,
+    "regions": [
+      {
+        "row": 0,
+        "column": 0,
+        "rowSpan": 1,
+        "columnSpan": 1
+      },
+      {
+        "row": 1,
+        "column": 0,
+        "rowSpan": 1,
+        "columnSpan": 1
+      },
+      {
+        "row": 2,
+        "column": 0,
+        "rowSpan": 1,
+        "columnSpan": 1
+      }
+    ]
+  },
+  {
+    "id": "two-by-two",
+    "columns": 2,
+    "rows": 2,
+    "regions": [
+      {
+        "row": 0,
+        "column": 0,
+        "rowSpan": 1,
+        "columnSpan": 1
+      },
+      {
+        "row": 0,
+        "column": 1,
+        "rowSpan": 1,
+        "columnSpan": 1
+      },
+      {
+        "row": 1,
+        "column": 0,
+        "rowSpan": 1,
+        "columnSpan": 1
+      },
+      {
+        "row": 1,
+        "column": 1,
+        "rowSpan": 1,
+        "columnSpan": 1
+      }
+    ]
+  },
+  {
+    "id": "large-top",
+    "columns": 2,
+    "rows": 3,
+    "regions": [
+      {
+        "row": 0,
+        "column": 0,
+        "rowSpan": 2,
+        "columnSpan": 2
+      },
+      {
+        "row": 2,
+        "column": 0,
+        "rowSpan": 1,
+        "columnSpan": 1
+      },
+      {
+        "row": 2,
+        "column": 1,
+        "rowSpan": 1,
+        "columnSpan": 1
+      }
+    ]
+  },
+  {
+    "id": "large-bottom",
+    "columns": 2,
+    "rows": 3,
+    "regions": [
+      {
+        "row": 1,
+        "column": 0,
+        "rowSpan": 2,
+        "columnSpan": 2
+      },
+      {
+        "row": 0,
+        "column": 0,
+        "rowSpan": 1,
+        "columnSpan": 1
+      },
+      {
+        "row": 0,
+        "column": 1,
+        "rowSpan": 1,
+        "columnSpan": 1
+      }
+    ]
+  },
+  {
+    "id": "large-left",
+    "columns": 3,
+    "rows": 2,
+    "regions": [
+      {
+        "row": 0,
+        "column": 0,
+        "rowSpan": 2,
+        "columnSpan": 2
+      },
+      {
+        "row": 0,
+        "column": 2,
+        "rowSpan": 1,
+        "columnSpan": 1
+      },
+      {
+        "row": 1,
+        "column": 2,
+        "rowSpan": 1,
+        "columnSpan": 1
+      }
+    ]
+  },
+  {
+    "id": "large-right",
+    "columns": 3,
+    "rows": 2,
+    "regions": [
+      {
+        "row": 0,
+        "column": 1,
+        "rowSpan": 2,
+        "columnSpan": 2
+      },
+      {
+        "row": 0,
+        "column": 0,
+        "rowSpan": 1,
+        "columnSpan": 1
+      },
+      {
+        "row": 1,
+        "column": 0,
+        "rowSpan": 1,
+        "columnSpan": 1
+      }
+    ]
+  }
+]

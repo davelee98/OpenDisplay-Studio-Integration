@@ -118,13 +118,14 @@ export const storedDashboardFile = (name: string): string =>
   );
 
 /**
- * Stands between the panel and the backend for one command, which fails or has to wait. With
- * `lose` the backend carries it out once, but the connection breaks before the answer.
+ * Stands between the panel and the backend for one command, which fails or has to wait. The
+ * connection breaks once with `drop`, before the backend gets the command, and with `lose`,
+ * after the backend carried it out.
  */
 export const onCommand = (
   page: Page,
   type: string,
-  how: "refuse" | "wait" | "lose"
+  how: "refuse" | "wait" | "drop" | "lose"
 ) =>
   page.evaluate(
     ([command, behaviour]) => {
@@ -141,10 +142,10 @@ export const onCommand = (
             message: "dashboard limit reached",
           };
         }
-        if (behaviour === "lose") {
-          const response = await hass.callWS(message);
-          if (lost) return response;
+        if (behaviour === "drop" || behaviour === "lose") {
+          if (lost) return hass.callWS(message);
           lost = true;
+          if (behaviour === "lose") await hass.callWS(message);
           throw { code: 3, message: "Connection lost" };
         }
         await new Promise((resolve) =>

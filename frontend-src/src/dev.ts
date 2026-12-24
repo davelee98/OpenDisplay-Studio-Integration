@@ -1405,10 +1405,6 @@ const hass: HomeAssistant = {
       const stored = storedDashboard(String(message.dashboard_id));
       const dashboard = structuredClone(message.dashboard as Dashboard);
       if (dashboard.updatedAt !== stored.updatedAt) {
-        const saysTheSame =
-          JSON.stringify({ ...dashboard, updatedAt: stored.updatedAt }) ===
-          JSON.stringify(stored);
-        if (saysTheSame) return { dashboard: stored } as T;
         return refuse("dashboard_changed", "the dashboard was saved since");
       }
       return { dashboard: storeUpdate(stored, dashboard) } as T;

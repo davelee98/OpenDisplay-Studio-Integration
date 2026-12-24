@@ -41,12 +41,11 @@ A physical display is optional for design and Media Source use.
   in-memory snapshots with up to 100 undo steps.
 - A save names the version it was made from with its `updatedAt`, which changes on every save. If
   the stored dashboard has another one, or the save names none, nothing is saved and the backend
-  answers `dashboard_changed`, unless it is asked to save exactly what is stored already: that is
-  how the editor knows its own version again after a lost answer. The editor then asks: open the
-  newer version, save this one as a copy (a Draft), or overwrite the version it showed. A deleted
-  dashboard can only be saved as a copy, and a newer version that is broken cannot be opened.
-  Escape keeps the unsaved changes. Renaming and Display Settings in the gallery show the newer
-  version and ask for the change again.
+  answers `dashboard_changed`. The editor then asks: open the newer version, save this one as a
+  copy (a Draft), or overwrite the version it showed. A deleted dashboard can only be saved as a
+  copy, and a newer version that is broken cannot be opened. Escape keeps the unsaved changes.
+  Renaming and Display Settings in the gallery show the newer version and ask for the change
+  again.
 
 See [HACS requirements](../hacs.json),
 [manifest](../custom_components/opendisplay_studio/manifest.json),
@@ -57,8 +56,9 @@ See [HACS requirements](../hacs.json),
 
 ### Basic
 
-Start with a 2 × 2 grid. In Layout, set columns and rows independently from 1 to 12, gap from
-0 to 64 px and outer padding. Choose opposite corners to merge whole regions into a rectangle.
+Pick a ready-made layout when you create the dashboard or later in Layout; 2 × 2 is the default,
+and only layouts that suit the display are offered. In Layout, you can also set columns and rows
+independently from 1 to 12, gap from 0 to 64 px and outer padding. Choose opposite corners to merge whole regions into a rectangle.
 Every cell belongs to exactly one region. Double-clicking a merged region splits it back into
 cells. The backend computes pixel frames for the preview and saved dashboard.
 
@@ -68,9 +68,12 @@ determine position and size. There is no free placement, structure tree or arran
 
 **Changing the grid can remove widgets.** Merging retains the first occupied region in reading
 order. Splitting preserves its widget in the first cell. Shrinking the grid removes every
-region that no longer fits, including any widget inside it. Undo restores the prior layout.
+region that no longer fits, including any widget inside it. A ready-made layout keeps each
+widget in the part of the display it was in. If several share a new region, the first occupied
+one in reading order stays. Undo restores the prior layout.
 
 See [region operations](../frontend-src/src/grid-layout.ts),
+[ready-made layouts](../frontend-src/src/ready-made-layouts.ts),
 [widget placement](../frontend-src/src/basic-ops.ts) and
 [layout validation](../custom_components/opendisplay_studio/basic_layout.py).
 
