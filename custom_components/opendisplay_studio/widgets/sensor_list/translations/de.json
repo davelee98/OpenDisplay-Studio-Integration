@@ -4,7 +4,5 @@
   "options.alertColor": "Alarmfarbe",
   "name": "Sensorliste",
   "description": "Die Werte mehrerer Entitäten, eine Zeile pro Entität.",
-  "sources.entities": "Entitäten",
-  "options.showDividers": "Trennlinien zeigen",
-  "runtime.choose_entities": "Entitäten wählen"
+  "sources.entities": "Entitäten"
 }

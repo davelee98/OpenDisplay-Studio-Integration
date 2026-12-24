@@ -56,6 +56,5 @@
   "runtime.no_events": "Brak nadchodzących wydarzeń",
   "runtime.no_events_today": "Brak wydarzeń na dziś",
   "runtime.upcoming_events": "Nadchodzące wydarzenia",
-  "runtime.busy": "Zajęty",
-  "runtime.more": "+{count} więcej"
+  "runtime.busy": "Zajęty"
 }

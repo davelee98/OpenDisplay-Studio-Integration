@@ -1,0 +1,126 @@
+# Simulated states of this widget. The preview tool and the tests draw each one.
+
+mixed:
+  name: Doors, a light, a lock and a motion sensor
+  language: en
+  now: "2026-09-30T08:30:00+02:00"
+  options: {}
+  sources:
+    entities:
+      - {id: binary_sensor.front_door, label: Front door}
+      - {id: binary_sensor.kitchen_window, label: Kitchen window}
+      - {id: light.hall, label: Hall}
+      - {id: lock.garage, label: Garage}
+      - {id: binary_sensor.garden, label: Garden}
+  data:
+    entities:
+      - {id: binary_sensor.front_door, missing: false, name: Front door, state: "on", display_state: Open, unit: "", icon: door-open, device_class: door, available: true, last_changed: ""}
+      - {id: binary_sensor.kitchen_window, missing: false, name: Kitchen window, state: "off", display_state: Closed, unit: "", icon: window-closed, device_class: window, available: true, last_changed: ""}
+      - {id: light.hall, missing: false, name: Hall, state: "on", display_state: "On", unit: "", icon: lightbulb, device_class: null, available: true, last_changed: ""}
+      - {id: lock.garage, missing: false, name: Garage, state: "locked", display_state: Locked, unit: "", icon: lock, device_class: null, available: true, last_changed: ""}
+      - {id: binary_sensor.garden, missing: false, name: Garden, state: "off", display_state: Clear, unit: "", icon: motion-sensor-off, device_class: motion, available: true, last_changed: ""}
+
+only-active:
+  name: Only what is active, with a door that cannot be read
+  language: en
+  now: "2026-09-30T08:30:00+02:00"
+  options:
+    onlyActive: true
+  sources:
+    entities:
+      - {id: binary_sensor.front_door, label: Front door}
+      - {id: binary_sensor.terrace_door, label: Terrace door}
+      - {id: lock.garage, label: Garage}
+      - {id: binary_sensor.cellar_window, label: Cellar window}
+      - {id: light.hall, label: Hall}
+  data:
+    entities:
+      - {id: binary_sensor.front_door, missing: false, name: Front door, state: "off", display_state: Closed, unit: "", icon: door-closed, device_class: door, available: true, last_changed: ""}
+      - {id: binary_sensor.terrace_door, missing: false, name: Terrace door, state: "on", display_state: Open, unit: "", icon: door-open, device_class: door, available: true, last_changed: ""}
+      - {id: lock.garage, missing: false, name: Garage, state: "unlocked", display_state: Unlocked, unit: "", icon: lock-open-variant, device_class: null, available: true, last_changed: ""}
+      - {id: binary_sensor.cellar_window, missing: false, name: Cellar window, state: "unavailable", display_state: Unavailable, unit: "", icon: help-circle-outline, device_class: window, available: false, last_changed: ""}
+      - {id: light.hall, missing: false, name: Hall, state: "off", display_state: "Off", unit: "", icon: lightbulb-off, device_class: null, available: true, last_changed: ""}
+
+nothing-active:
+  name: Nothing is active
+  language: en
+  now: "2026-09-30T08:30:00+02:00"
+  options:
+    onlyActive: true
+  sources:
+    entities:
+      - {id: binary_sensor.front_door, label: Front door}
+      - {id: lock.garage, label: Garage}
+  data:
+    entities:
+      - {id: binary_sensor.front_door, missing: false, name: Front door, state: "off", display_state: Closed, unit: "", icon: door-closed, device_class: door, available: true, last_changed: ""}
+      - {id: lock.garage, missing: false, name: Garage, state: "locked", display_state: Locked, unit: "", icon: lock, device_class: null, available: true, last_changed: ""}
+
+polish:
+  name: Two columns in Polish
+  language: pl
+  now: "2026-09-30T08:30:00+02:00"
+  options:
+    columns: "2"
+  sources:
+    entities:
+      - {id: binary_sensor.a, label: Drzwi wejściowe}
+      - {id: binary_sensor.b, label: Okno w kuchni}
+      - {id: light.c, label: Salon}
+      - {id: lock.d, label: Garaż}
+      - {id: alarm_control_panel.e, label: Alarm}
+  data:
+    entities:
+      - {id: binary_sensor.a, missing: false, name: Drzwi wejściowe, state: "off", display_state: Zamknięto, unit: "", icon: door-closed, device_class: door, available: true, last_changed: ""}
+      - {id: binary_sensor.b, missing: false, name: Okno w kuchni, state: "on", display_state: Otwarto, unit: "", icon: window-open, device_class: window, available: true, last_changed: ""}
+      - {id: light.c, missing: false, name: Salon, state: "on", display_state: Włączono, unit: "", icon: lightbulb, device_class: null, available: true, last_changed: ""}
+      - {id: lock.d, missing: false, name: Garaż, state: "locked", display_state: Zablokowano, unit: "", icon: lock, device_class: null, available: true, last_changed: ""}
+      - {id: alarm_control_panel.e, missing: false, name: Alarm, state: "armed_home", display_state: Uzbrojony (w domu), unit: "", icon: shield-home, device_class: null, available: true, last_changed: ""}
+
+many-german:
+  name: More entities than fit, with long names, in German
+  language: de
+  now: "2026-09-30T08:30:00+02:00"
+  options: {}
+  sources:
+    entities:
+      - {id: binary_sensor.a, label: Haustür}
+      - {id: binary_sensor.b, label: Terrassentür im Wohnzimmer}
+      - {id: binary_sensor.c, label: Fenster im Arbeitszimmer unter dem Dach}
+      - {id: binary_sensor.d, label: Badezimmerfenster}
+      - {id: lock.e, label: Gartenhaus}
+      - {id: lock.f, label: Nebeneingang}
+      - {id: light.g, label: Küche}
+      - {id: light.h, label: Flur}
+      - {id: cover.i, label: Garagentor}
+      - {id: binary_sensor.j, label: Keller}
+      - {id: alarm_control_panel.k, label: Alarmanlage}
+      - {id: light.l, label: Treppenhaus}
+      - {id: binary_sensor.m, label: Dachfenster}
+      - {id: binary_sensor.n, label: Router}
+  data:
+    entities:
+      - {id: binary_sensor.a, missing: false, name: Haustür, state: "off", display_state: Geschlossen, unit: "", icon: door-closed, device_class: door, available: true, last_changed: ""}
+      - {id: binary_sensor.b, missing: false, name: Terrassentür im Wohnzimmer, state: "on", display_state: Geöffnet, unit: "", icon: door-open, device_class: door, available: true, last_changed: ""}
+      - {id: binary_sensor.c, missing: false, name: Fenster im Arbeitszimmer unter dem Dach, state: "off", display_state: Geschlossen, unit: "", icon: window-closed, device_class: window, available: true, last_changed: ""}
+      - {id: binary_sensor.d, missing: false, name: Badezimmerfenster, state: "on", display_state: Geöffnet, unit: "", icon: window-open, device_class: window, available: true, last_changed: ""}
+      - {id: lock.e, missing: false, name: Gartenhaus, state: "jammed", display_state: Verklemmt, unit: "", icon: lock-alert, device_class: null, available: true, last_changed: ""}
+      - {id: lock.f, missing: false, name: Nebeneingang, state: "locked", display_state: Abgeschlossen, unit: "", icon: lock, device_class: null, available: true, last_changed: ""}
+      - {id: light.g, missing: false, name: Küche, state: "on", display_state: Ein, unit: "", icon: lightbulb, device_class: null, available: true, last_changed: ""}
+      - {id: light.h, missing: false, name: Flur, state: "off", display_state: Aus, unit: "", icon: lightbulb-off, device_class: null, available: true, last_changed: ""}
+      - {id: cover.i, missing: false, name: Garagentor, state: "opening", display_state: Wird geöffnet, unit: "", icon: arrow-up-box, device_class: garage, available: true, last_changed: ""}
+      - {id: binary_sensor.j, missing: false, name: Keller, state: "unknown", display_state: Unbekannt, unit: "", icon: help-circle-outline, device_class: moisture, available: false, last_changed: ""}
+      - {id: alarm_control_panel.k, missing: false, name: Alarmanlage, state: "disarmed", display_state: Deaktiviert, unit: "", icon: shield-off, device_class: null, available: true, last_changed: ""}
+      - {id: light.l, missing: false, name: Treppenhaus, state: "off", display_state: Aus, unit: "", icon: lightbulb-off, device_class: null, available: true, last_changed: ""}
+      - {id: binary_sensor.m, missing: false, name: Dachfenster, state: "off", display_state: Geschlossen, unit: "", icon: window-closed, device_class: window, available: true, last_changed: ""}
+      - {id: binary_sensor.n, missing: false, name: Router, state: "off", display_state: Getrennt, unit: "", icon: close-network-outline, device_class: connectivity, available: true, last_changed: ""}
+
+missing-sources:
+  name: No entity chosen yet
+  language: en
+  now: "2026-09-30T08:30:00+02:00"
+  options: {}
+  sources:
+    entities: []
+  data:
+    entities: []

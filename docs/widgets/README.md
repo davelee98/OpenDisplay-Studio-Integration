@@ -33,6 +33,7 @@ a display with red and yellow you can have yellow on red. A few widgets also hav
 | <a href="#sensor-card"><img src="images/sensor-card-1.png" width="150" alt="Sensor card"></a> | [**Sensor card**](#sensor-card) | The value of one entity as a tile that follows the shape of its frame. |
 | <a href="#sensor-chart"><img src="images/sensor-chart-1.png" width="150" alt="Sensor chart"></a> | [**Sensor chart**](#sensor-chart) | The value of one entity with its history as a line chart. |
 | <a href="#sensor-list"><img src="images/sensor-list-1.png" width="150" alt="Sensor list"></a> | [**Sensor list**](#sensor-list) | The values of several entities, one line each. |
+| <a href="#status-list"><img src="images/status-list-1.png" width="150" alt="Status list"></a> | [**Status list**](#status-list) | What is open, on or unlocked: doors, windows, lights and locks, one line each. |
 | <a href="#thermometer"><img src="images/thermometer-1.png" width="150" alt="Thermometer"></a> | [**Thermometer**](#thermometer) | A temperature on a classic round dial with a needle. |
 | <a href="#waste-collection"><img src="images/waste-collection-1.png" width="150" alt="Waste collection"></a> | [**Waste collection**](#waste-collection) | When each bin is collected, from up to four calendars, with the nearest dates highlighted. |
 | <a href="#weather"><img src="images/weather-1.png" width="150" alt="Weather"></a> | [**Weather**](#weather) | Current conditions and a daily or hourly forecast of a weather entity. |
@@ -565,6 +566,93 @@ are left out, so the dial itself is as big as it can be.
 <tr><td align="center" valign="top"><img src="images/sensor-list-6.png" alt="Nothing chosen yet" width="296"><br><sub>Nothing chosen yet</sub></td><td align="center" valign="top"><img src="images/sensor-list-7.png" alt="A smaller text size" width="380"><br><sub>A smaller text size</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/sensor-list-8.png" alt="Numbers that line up in IBM Plex Mono" width="380"><br><sub>Numbers that line up in IBM Plex Mono</sub></td><td align="center" valign="top"><img src="images/sensor-list-9.png" alt="In Barlow Condensed" width="380"><br><sub>In Barlow Condensed</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/sensor-list-10.png" alt="In Atkinson Hyperlegible on a tall frame" width="380"><br><sub>In Atkinson Hyperlegible on a tall frame</sub></td></tr>
+</table>
+
+---
+
+## Status list
+
+*What is open, on or unlocked: doors, windows, lights and locks, one line each.*
+
+| Default size | Smallest | Id |
+|---|---|---|
+| 280 × 200 px | 160 × 80 px | `status-list` |
+
+<p align="center"><img src="images/status-list-1.png" alt="Doors, windows, lights and locks on a Spectra 6 display" width="380"><br><sub>Doors, windows, lights and locks on a Spectra 6 display</sub></p>
+
+Shows what is open, on or unlocked: one line for each entity, with an icon that follows its
+state, its name and its state in the language of the dashboard. A door is "Open" or
+"Closed", not "On" or "Off". The words are those of Home Assistant, also for entities that
+an integration has given words of their own. So are the icons. An icon you set for an entity in
+Home Assistant is used only when the usual icon does not follow the state either, so that an
+open door always looks open.
+
+**Show only what is active** leaves out what needs no attention. When nothing is left, the
+widget says so, with **Text when nothing is active** if you typed one. This is what counts
+as active:
+
+| Kind of entity | Active | Not active |
+|---|---|---|
+| Doors, windows, motion, smoke, leaks, problems and other yes/no sensors (`binary_sensor`) | On: open, detected, problem, unlocked | Off |
+| Connection sensors (`binary_sensor` with the device class `connectivity`) | Off: disconnected | On: connected |
+| Locks (`lock`) | Unlocked, open, jammed, locking or unlocking | Locked |
+| Covers and valves (`cover`, `valve`) | Open, opening or closing | Closed |
+| Alarms (`alarm_control_panel`) | Triggered, pending, arming or armed | Disarmed |
+| Lights, switches and other devices (`light`, `switch`, `fan`, `siren`, `humidifier`, `input_boolean`) | On | Off |
+| Heating, cooling and hot water (`climate`, `water_heater`) | Any mode | Off |
+| Media players (`media_player`) | On, playing, paused or buffering | Off, idle or standby |
+| Robots (`vacuum`, `lawn_mower`) | Working, returning or error | Docked, idle, paused or off |
+| People and devices (`person`, `device_tracker`) | At home or in another zone | Away |
+| Updates (`update`) | Update available | Up to date |
+
+An entity that is unavailable or unknown never looks closed or off. It has a question mark
+and says so, and it stays on the list of what is active, because a door that cannot be read
+may be open.
+
+Active entries are drawn in **Color when active**. The color is never the only sign: the
+word differs too, and for most kinds of entity the icon. For each entity you can type a
+label and two icons of your own, one for when it is active and one for when it is not. A
+name that is not an icon is ignored.
+
+With **Columns** on automatic the widget adds columns when that shows more entries or
+larger text. Long names are shortened.
+
+When not everything fits, what is active gets a place first, then what cannot be read, in the
+order you picked. The last line counts the rest and says when some of it is active or
+unavailable, such as "+5 more, 2 active". An open door is never left out for a closed one.
+
+### Sources
+
+| Source | What to pick | Per pick |
+|---|---|---|
+| Entities | one or more alarm_control_panel or binary_sensor or climate or cover or device_tracker or fan or humidifier or input_boolean or lawn_mower or light or lock or media_player or person or siren or switch or update or vacuum or valve or water_heater entity | Label, Icon when active, Icon when not active |
+
+### Options
+
+**Content**
+
+| Option | Key | Values | Default |
+|---|---|---|---|
+| Show only what is active | `onlyActive` | on / off | off |
+| Text when nothing is active | `emptyText` | text | empty |
+| Columns | `columns` | one of `auto`, `1`, `2`, `3` | `auto` |
+| Show icon | `showIcon` | on / off | on |
+| Show dividers | `showDividers` | on / off | on |
+| Color when active | `activeColor` | color | `accent` |
+
+**Appearance**
+
+| Option | Key | Values | Default |
+|---|---|---|---|
+| Text size | `textSize` | number 10 to 128 | automatic |
+
+### Examples
+
+<table>
+<tr><td align="center" valign="top"><img src="images/status-list-2.png" alt="The same in black and white" width="380"><br><sub>The same in black and white</sub></td><td align="center" valign="top"><img src="images/status-list-3.png" alt="Only what is active, and what cannot be read" width="380"><br><sub>Only what is active, and what cannot be read</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/status-list-4.png" alt="Nothing is active" width="296"><br><sub>Nothing is active</sub></td><td align="center" valign="top"><img src="images/status-list-5.png" alt="Two columns in Polish" width="380"><br><sub>Two columns in Polish</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/status-list-6.png" alt="More entities than fit, in German" width="296"><br><sub>More entities than fit, in German</sub></td><td align="center" valign="top"><img src="images/status-list-7.png" alt="White on black without icons" width="380"><br><sub>White on black without icons</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/status-list-8.png" alt="Without frame and dividers" width="380"><br><sub>Without frame and dividers</sub></td><td align="center" valign="top"><img src="images/status-list-9.png" alt="Nothing chosen yet" width="296"><br><sub>Nothing chosen yet</sub></td></tr>
 </table>
 
 ---

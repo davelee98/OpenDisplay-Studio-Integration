@@ -49,6 +49,12 @@ class Look:
             "radius": self.radius,
         }
 
+    def visible(self, color: str | None) -> str:
+        """Return a picked color, or the ink when none is picked or it is the paper."""
+        if color is None or (self.framed and color == self.paper):
+            return self.ink
+        return color
+
     def message(self, box: Box, message: str) -> dict[str, Any]:
         """Return the frame of a widget with one centered line, for a missing source."""
         size = clamp(min(box.height // 5, box.width // 14), 10, 22)
