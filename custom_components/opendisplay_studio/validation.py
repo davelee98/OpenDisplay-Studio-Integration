@@ -18,6 +18,9 @@ COLORS = SUPPORTED_COLORS | {"accent", "transparent"}
 class DashboardValidationError(ValueError):
     """A dashboard submitted by the frontend is invalid."""
 
+    # The field of Studio's own definitions that is wrong, when it is known.
+    field: str | None = None
+
 
 def fail(message: str) -> NoReturn:
     """Reject the dashboard with a message naming the field."""
