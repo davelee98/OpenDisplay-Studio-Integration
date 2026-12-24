@@ -398,6 +398,13 @@ export class OdsRegionLayer extends LitElement {
     }
   }
 
+  /** Ends a drag, or a press that would become one, without moving the widget. */
+  public cancelDrag(): void {
+    // After a drag the gesture goes on, so that letting go is not taken for a click.
+    if (!this.drag) this.stopGesture?.();
+    this.drag = undefined;
+  }
+
   private onSlotPointerDown(event: PointerEvent, itemId: string): void {
     if (event.button !== 0 || this.movesView(event)) return;
     this.stopGesture?.();
@@ -456,7 +463,7 @@ export class OdsRegionLayer extends LitElement {
   private cancelDragOnEscape = (event: KeyboardEvent): void => {
     if (event.key !== "Escape" || !this.drag) return;
     event.preventDefault();
-    this.drag = undefined;
+    this.cancelDrag();
   };
 
   private onSlotClick(regionId: string): void {

@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  conflictDialog,
   openWithWidgets,
+  saveElsewhere,
   showStep,
   slots,
   undo,
@@ -9,6 +11,7 @@ import {
 import {
   expectFocusStaysIn,
   finishCommands,
+  importFile,
   onCommand,
   showEntities,
   skipEntities,
@@ -334,17 +337,6 @@ test("a widget can be added before the backend has placed the new regions", asyn
   );
 });
 
-/** Somebody else saves the open dashboard, as it was when it was made. */
-const saveElsewhere = (page: Page) =>
-  page.evaluate(() => {
-    const { dashboards, saveElsewhere: saveChanges } = window.__ODS_E2E__;
-    const hall = dashboards().find(({ name }) => name === "Hall");
-    if (!hall) throw new Error("Hall is not stored");
-    saveChanges(hall.id, { status: "ready" });
-  });
-
-const conflictDialog = (page: Page) => page.locator("ods-conflict-dialog");
-
 test("a changed layout is saved in place of a newer version, and undo still works", async ({
   page,
 }) => {
@@ -398,16 +390,8 @@ test("the question goes away when a file replaces the widgets it was about", asy
   page,
 }) => {
   await openWithWidgets(page, "ABC");
-  const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Import", exact: true }).click();
   await onCommand(page, "opendisplay_studio/prepare_import", "wait");
-  await (
-    await chooser
-  ).setFiles({
-    name: "dashboard.json",
-    mimeType: "application/json",
-    buffer: Buffer.from(storedDashboardFile("version-2-basic")),
-  });
+  await importFile(page, storedDashboardFile("version-2-basic"));
   await layout(page, "One region").click();
   await expect(dialog(page)).toHaveCount(1);
 

@@ -3,6 +3,7 @@ import {
   expectFocusStaysIn,
   exportAs,
   finishCommands,
+  importFile,
   lastCall,
   showEntities,
   skipEntities,
@@ -40,18 +41,6 @@ const exportFile = async (page: Page): Promise<DashboardFile> => {
   const { name, text } = await exportAs(page, "JSON");
   expect(name).toBe("kitchen-display.json");
   return JSON.parse(text);
-};
-
-const importFile = async (page: Page, content: string) => {
-  const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Import", exact: true }).click();
-  await (
-    await chooser
-  ).setFiles({
-    name: "dashboard.json",
-    mimeType: "application/json",
-    buffer: Buffer.from(content),
-  });
 };
 
 const kitchenWidget = (page: Page) =>
@@ -366,6 +355,36 @@ test("leaving the view drops an import that waits for an answer", async ({
   await kitchenWidget(page).click();
   await page.keyboard.press("Delete");
   await expect(page.locator("ods-confirm-dialog")).toHaveCount(1);
+});
+
+test("a drag ends when a file replaces the elements, and undo puts them back", async ({
+  page,
+}) => {
+  const before = await kitchenWidget(page).boundingBox();
+  if (!before) throw new Error("The widget is not on the canvas");
+  const place = (await kitchenWidget(page).getAttribute("style")) ?? "";
+  await onCommand(page, "opendisplay_studio/prepare_import", "wait");
+  await importFile(page, storedDashboardFile("version-1-advanced"));
+  await page.mouse.move(before.x + 40, before.y + 40);
+  await page.mouse.down();
+  await page.mouse.move(before.x + 90, before.y + 70, { steps: 4 });
+  await expect(kitchenWidget(page)).not.toHaveAttribute("style", place);
+
+  await finishCommands(page);
+  for (const name of ["Next", "Skip"]) {
+    await dialog(page)
+      .getByRole("button", { name, exact: true })
+      .press("Enter");
+  }
+  await finishCommands(page);
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(kitchenWidget(page)).toHaveCount(0);
+  await page.mouse.move(before.x + 120, before.y + 90, { steps: 3 });
+  await page.mouse.up();
+
+  await page.keyboard.press("Control+z");
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+  await expect(kitchenWidget(page)).toHaveAttribute("style", place);
 });
 
 for (const leave of ["cancelling", "leaving the view"]) {

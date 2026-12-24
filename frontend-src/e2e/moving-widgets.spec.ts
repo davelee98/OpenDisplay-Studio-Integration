@@ -1,11 +1,19 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  conflictDialog,
   openWithWidgets,
+  saveElsewhere,
   showStep,
   slots,
   undo,
   widgetsInRegions,
 } from "./basic-helpers";
+import {
+  finishCommands,
+  importFile,
+  onCommand,
+  storedDashboardFile,
+} from "./helpers";
 
 /** Moving a widget of a basic dashboard to another region: by dragging and with the keyboard. */
 
@@ -328,3 +336,94 @@ test("the help names the arrow keys by what they do here", async ({ page }) => {
     page.getByRole("dialog", { name: "Keyboard shortcuts" })
   ).toContainText("Move to the region on the left");
 });
+
+/** The version 2 file, with the ids that the widgets of the open dashboard have. */
+const fileWithSameWidgets = async (page: Page): Promise<string> => {
+  const file = JSON.parse(storedDashboardFile("version-2-basic"));
+  const ids = await page.evaluate(() => {
+    const call = window.__ODS_E2E__
+      .calls()
+      .findLast((sent) => sent.type === "opendisplay_studio/compose_preview");
+    const { items } = call?.dashboard as { items: { id: string }[] };
+    return items.map(({ id }) => id);
+  });
+  file.dashboard.items.forEach((item: { id: string }, index: number) => {
+    item.id = ids[index];
+  });
+  return JSON.stringify(file);
+};
+
+test("a drag ends when a newer version is opened, and moves nothing in it", async ({
+  page,
+}) => {
+  await openToMove(page, "AB");
+  await page.keyboard.press("Control+s");
+  await expect(
+    page.getByRole("button", { name: "Save", exact: true })
+  ).toBeDisabled();
+  // There and back: something to save, with every widget in its old region.
+  await slots(page).nth(A).click();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowUp");
+  await saveElsewhere(page);
+  const free = await middleOf(page, D);
+  await holdOver(page, A, free);
+  await expect(ghost(page)).toHaveCount(1);
+
+  await page.keyboard.press("Control+s");
+  await conflictDialog(page)
+    .getByRole("button", { name: /^Open the newer version/ })
+    .press("Enter");
+  await expect(conflictDialog(page)).toHaveCount(0);
+
+  await expect(ghost(page)).toHaveCount(0);
+  await page.mouse.move(free.x + 5, free.y + 5, { steps: 3 });
+  await expect(target(page)).toHaveCount(0);
+  await page.mouse.up();
+  await expect(undo(page)).toBeDisabled();
+  expect(await widgetsInRegions(page)).toEqual([
+    "sensor-card_1",
+    "sensor-card_2",
+    "",
+    "",
+  ]);
+});
+
+for (const moved of [true, false]) {
+  const state = moved ? "drag" : "press that is not a drag yet";
+  test(`a ${state} ends when a file replaces the widgets, and moves none of them`, async ({
+    page,
+  }) => {
+    await openToMove(page, "AB");
+    const file = await fileWithSameWidgets(page);
+    await onCommand(page, "opendisplay_studio/prepare_import", "wait");
+    await importFile(page, file);
+    await holdOver(page, A, await middleOf(page, moved ? D : A));
+    await expect(ghost(page)).toHaveCount(moved ? 1 : 0);
+
+    await finishCommands(page);
+    const importDialog = page.locator("ods-import-dialog");
+    for (const name of ["Next", "Skip"]) {
+      await importDialog
+        .getByRole("button", { name, exact: true })
+        .press("Enter");
+    }
+    await finishCommands(page);
+    await expect(importDialog).toHaveCount(0);
+
+    const free = await middleOf(page, D);
+    await page.mouse.move(free.x, free.y, { steps: 3 });
+    await expect(ghost(page)).toHaveCount(0);
+    await page.mouse.up();
+    expect(await widgetsInRegions(page)).toEqual([
+      "sensor-card_1",
+      "sensor-card_2",
+      "",
+      "",
+    ]);
+    // The import is one step; the one before it added the second widget.
+    await undo(page).click();
+    await undo(page).click();
+    expect(await widgetsInRegions(page)).toEqual(["sensor-card_1", "", "", ""]);
+  });
+}

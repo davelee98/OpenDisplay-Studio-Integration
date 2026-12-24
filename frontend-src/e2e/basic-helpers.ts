@@ -52,3 +52,15 @@ export const widgetsInRegions = async (page: Page): Promise<string[]> => {
   await showStep(page, "Layout");
   return names;
 };
+
+/** Somebody else saves the open dashboard, as it was when it was made. */
+export const saveElsewhere = (page: Page) =>
+  page.evaluate(() => {
+    const { dashboards, saveElsewhere: saveChanges } = window.__ODS_E2E__;
+    const hall = dashboards().find(({ name }) => name === "Hall");
+    if (!hall) throw new Error("Hall is not stored");
+    saveChanges(hall.id, { status: "ready" });
+  });
+
+export const conflictDialog = (page: Page) =>
+  page.locator("ods-conflict-dialog");

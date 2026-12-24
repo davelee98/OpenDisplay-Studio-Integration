@@ -240,6 +240,19 @@ export const showEntities = (page: Page) =>
     .getByRole("button", { name: "Next", exact: true })
     .click();
 
+/** Chooses a file to import into the open dashboard. */
+export const importFile = async (page: Page, content: string) => {
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+  await (
+    await chooser
+  ).setFiles({
+    name: "dashboard.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(content),
+  });
+};
+
 /** Imports with the entities of the file. */
 export const skipEntities = (page: Page) =>
   page

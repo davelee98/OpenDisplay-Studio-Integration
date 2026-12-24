@@ -85,6 +85,7 @@ import {
   zoomStep,
   type Viewport,
 } from "./viewport";
+import type { OdsRegionLayer } from "./ods-region-layer";
 import "./ods-region-layer";
 import "./ods-zoom-bar";
 
@@ -674,6 +675,7 @@ export class OdsCanvas extends LitElement {
   @property({ attribute: false }) public viewport: Viewport = DEFAULT_VIEWPORT;
   @query(".canvas") private canvas?: HTMLElement;
   @query(".canvas-stage") private stage?: HTMLElement;
+  @query("ods-region-layer") private regionLayer?: OdsRegionLayer;
   /** The container a dragged element would drop into. */
   @state() private dropContainerId = "";
   /** The box being dragged out on empty canvas, on the display. */
@@ -689,6 +691,8 @@ export class OdsCanvas extends LitElement {
   /** While Space is held a drag moves the view, whatever is under the pointer. */
   @state() private spaceHeld = false;
   private stopGesture?: () => void;
+  /** Ends a gesture that changes items and puts them back. */
+  private cancelChange?: () => void;
 
   connectedCallback(): void {
     super.connectedCallback();
@@ -703,6 +707,12 @@ export class OdsCanvas extends LitElement {
     window.removeEventListener("keyup", this.onSpaceUp);
     window.removeEventListener("blur", this.releaseSpace);
     this.stopGesture?.();
+  }
+
+  /** Ends what the pointer is changing, as Escape does. */
+  public cancelDrag(): void {
+    this.cancelChange?.();
+    this.regionLayer?.cancelDrag();
   }
 
   /** The display pixel under a screen point, or undefined outside the canvas. */
@@ -1035,15 +1045,22 @@ export class OdsCanvas extends LitElement {
    * in the capture phase so the shell does not also treat the key as "deselect".
    */
   private watchEscape(before: Dashboard, cleanup: () => void): () => void {
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
+    const cancel = (): void => {
       this.stopGesture?.();
       cleanup();
       emit(this, "gesture-cancel", { before });
     };
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      cancel();
+    };
+    this.cancelChange = cancel;
     window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
+    return () => {
+      this.cancelChange = undefined;
+      window.removeEventListener("keydown", onKeyDown, true);
+    };
   }
 
   private beginResize(

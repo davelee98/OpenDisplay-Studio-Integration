@@ -441,6 +441,32 @@ test.describe("the user's own saves", () => {
     expect(await storedName(page)).toBe("Two");
   });
 
+  test("a drag ends when the newer version is opened", async ({ page }) => {
+    await openKitchen(page);
+    await rename(page, "Mine");
+    await saveElsewhere(page, { name: "Theirs" });
+    const widget = page.locator('.selection[data-item-id="temperature"]');
+    const box = await widget.boundingBox();
+    if (!box) throw new Error("The widget is not on the canvas");
+    await page.mouse.move(box.x + 40, box.y + 40);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 90, box.y + 70, { steps: 4 });
+    await save(page);
+    await newer(page)
+      .getByRole("button", { name: /^Open the newer version/ })
+      .press("Enter");
+    await expect(nameField(page)).toHaveValue("Theirs");
+
+    await page.mouse.move(box.x + 120, box.y + 90, { steps: 3 });
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+
+    await expect(nameField(page)).toHaveValue("Theirs");
+    await expect(saveButton(page)).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+    expect(await widget.boundingBox()).toEqual(box);
+  });
+
   test("go on after undo and redo", async ({ page }) => {
     await openKitchen(page);
     await rename(page, "One");
