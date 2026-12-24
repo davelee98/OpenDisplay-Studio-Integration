@@ -4,10 +4,8 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Iterable
-from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
-from .flatten import Placed
 from .font_usage import fonts_used_by
 from .fonts import BUNDLED_FONTS, DEFAULT_FONT, available_fonts, font_directories
 from .primitives import DEFAULT_PRIMITIVES
@@ -60,30 +58,46 @@ def _primitive_fonts(primitive: dict[str, Any]) -> dict[str, str]:
 
 
 def _with_installed_font(
-    placed: Placed, installed: InstalledFonts, warnings: list[RenderWarning]
-) -> Placed:
-    """Return `placed` with the installed fonts of its primitive, without editing it."""
-    item = placed.item
+    item: dict[str, Any],
+    installed: InstalledFonts,
+    warnings: list[RenderWarning],
+    *,
+    is_hidden: bool,
+) -> dict[str, Any]:
+    """Return `item` with the installed fonts of its primitive, without editing it."""
+    hidden = is_hidden or item.get("hidden", False)
+    if item["kind"] == "container":
+        children = with_installed_fonts(
+            item["children"], installed, warnings, is_hidden=hidden
+        )
+        return {**item, "children": children}
     if item["kind"] != "primitive":
-        return placed
+        return item
     # A hidden primitive is measured too, so it needs a font, but is not warned about.
     unheard: list[RenderWarning] = []
-    sink = unheard if placed.hidden else warnings
+    sink = unheard if hidden else warnings
     chosen = _primitive_fonts(item["primitive"])
     resolved = {
         key: installed.resolve(name, item, sink) for key, name in chosen.items()
     }
     if resolved == chosen:
-        return placed
-    return replace(
-        placed, item={**item, "primitive": {**item["primitive"], **resolved}}
-    )
+        return item
+    return {**item, "primitive": {**item["primitive"], **resolved}}
 
 
 def with_installed_fonts(
-    placed_items: list[Placed], installed: InstalledFonts, warnings: list[RenderWarning]
-) -> list[Placed]:
-    """Replace the fonts of primitives that are not installed, as `resolve` does."""
+    items: list[dict[str, Any]],
+    installed: InstalledFonts,
+    warnings: list[RenderWarning],
+    *,
+    is_hidden: bool = False,
+) -> list[dict[str, Any]]:
+    """
+    Return a tree of items whose primitives use only installed fonts, as in `resolve`.
+
+    `is_hidden` says that `items` are in a hidden container.
+    """
     return [
-        _with_installed_font(placed, installed, warnings) for placed in placed_items
+        _with_installed_font(item, installed, warnings, is_hidden=is_hidden)
+        for item in items
     ]
