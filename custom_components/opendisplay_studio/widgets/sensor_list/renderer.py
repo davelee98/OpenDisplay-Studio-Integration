@@ -11,6 +11,7 @@ from custom_components.opendisplay_studio.sdk import (
     clamp,
     compose,
     readings_of,
+    show_old_data,
     size_limit,
 )
 
@@ -54,6 +55,7 @@ def _list(context: WidgetContext, look: Look, found: list[Reading]) -> dict[str,
     return {"type": "column", **look.frame(), "children": children}
 
 
+@show_old_data
 def render(context: WidgetContext) -> list[dict[str, Any]]:
     """Draw the picked entities as lines, or say that none is picked."""
     look = Look.of(context)
