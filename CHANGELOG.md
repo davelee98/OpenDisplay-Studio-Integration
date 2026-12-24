@@ -14,6 +14,8 @@
   the lowest first, and a warning for those that are low.
 - Add Hero weather: the temperature as one large number with the icon and name of the condition,
   and today's lowest and highest, to read from across the room.
+- Draw pictures for displays faster, most of all for dashboards with many elements. The text of
+  the Code view is now written only for the editor.
 
 ## 0.3.0
 
