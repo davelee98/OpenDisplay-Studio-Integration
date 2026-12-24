@@ -954,7 +954,7 @@ and out of backups. Deliberately simple: export writes a file, import reads a fi
 - [x] **11.2 Export.** An `Export` button in the header, next to `Save`, asks for JSON
   or YAML (19.10) and downloads the dashboard as `<dashboard name as a slug>.json` or `.yaml`
   (`dashboard.json` when the name is empty). There is no preview and no clipboard. Exporting
-  does not save or change the dashboard. It is a command in the registry like every other action.
+  does not save or change the dashboard.
 - [x] **11.3 Import.** An `Import` button in the header opens a file chooser for a `.json`,
   `.yaml` or `.yml` file; there is no paste area. The file is validated by the backend
   (`opendisplay_studio/prepare_import`, which runs the same `validate_dashboard` as
@@ -1487,8 +1487,10 @@ Legacy layout payloads still produce identical ODL.
     YAML 1.1 would take for something else. Text of several lines, such as a template, is
     written as a block when every reader gives it back exactly, and otherwise with escapes.
   - Refused, with the line where it can be named: a repeated key, a key that is not text, a tag
-    (also `!!str`), a reference (`*name`), another version of YAML and several documents. The
-    limits on size and depth are those of JSON. A number that is not finite is refused in both.
+    (also `!!str`), a reference (`*name`), YAML 1.1 and several documents. The
+    limits on size and depth are those of JSON. A file with more than two million parts (names,
+    values, signs, line ends) is refused before it is parsed, so it cannot freeze the page; the
+    most points a dashboard can have take less than half of that. A number that is not finite is refused in both.
     A repeated key in a JSON file is not noticed: the last one counts, as before.
   - **References are refused altogether**, not only those that expand without limit. No export has
     one, and a limit on what they expand to would be a rule that JSON does not have.

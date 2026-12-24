@@ -211,6 +211,9 @@ export const strings = {
     otherVersion: "The file is not made for YAML 1.2, the version Studio reads",
     severalDocuments:
       "The file has more than one YAML document. Keep one dashboard in a file.",
+    tooManyValues: "The file has too many values to be a dashboard",
+    templateWithoutQuotes: (line: number): string =>
+      `Line ${line} has a template without quotes. Put text with {{ }} or {% %} in quotes.`,
     repeatedKey: (line: number): string =>
       `Line ${line} repeats a name that is already used in the same place`,
     keyIsNotText: (line: number): string =>

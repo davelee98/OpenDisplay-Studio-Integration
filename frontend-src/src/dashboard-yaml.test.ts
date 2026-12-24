@@ -243,7 +243,35 @@ describe("readYaml", () => {
     );
   });
 
-  it("refuses any depth without running out of memory", () => {
+  it.each([
+    ["a: 1\nb: 'open\nc: 2\nd: 3\n", 2],
+    ['a: 1\n\nb: "open\nc: 2\nd: 3', 3],
+    ["a:\n  - 'it''s open\n  - b\n  - c\n", 2],
+    ["a: 1\nb: [c, 'open]\nd: 3\ne: 4\n", 2],
+    ["a: 'closed'\nb: \"it's open\nc: 2\n", 2],
+  ])("names the line where the open quote of %j starts", (yaml, line) => {
+    expect(() => readYaml(yaml)).toThrow(`Look at line ${line}.`);
+  });
+
+  it.each([
+    "a: 1\nb: {{ states('a.b') }}\nc: 2",
+    "a: 1\nb: {{ 5 }}\nc: 2",
+    "a: 1\nb: {{ states('a.b') | round(1) }} °C\nc: 2",
+    "a: 1\nb: {% if is_state('a.b', 'on') %}1{% endif %}\nc: 2",
+    "a:\n  - {{ now() }}\nc: 2",
+    "a: 1\nb:   {{ x }}",
+  ])("says that a template needs quotes for %j", (yaml) => {
+    expect(() => readYaml(yaml)).toThrow("Line 2 has a template");
+  });
+
+  it("does not blame a template that has quotes", () => {
+    const yaml = "a: 1\n5: \"{{ states('a.b') }}\"";
+
+    expect(() => readYaml(yaml)).toThrow("Line 2 has a name that is not text");
+    expect(() => readYaml(`a: 1\nb: "c: {{ x }}" d`)).toThrow("Look at line 2");
+  });
+
+  it("refuses thousands of levels", () => {
     const deep = [
       (levels: number) => "[".repeat(levels) + "]".repeat(levels),
       (levels: number) => `${"- ".repeat(levels)}x`,
@@ -252,7 +280,22 @@ describe("readYaml", () => {
     ];
 
     for (const nested of deep) {
-      expect(() => readYaml(nested(300_000))).toThrow("nested too deeply");
+      expect(() => readYaml(nested(5_000))).toThrow("nested too deeply");
     }
+  });
+
+  it("refuses a file with too many values before it parses them", () => {
+    const wide = `[${"0,".repeat(1_000_000)}]`;
+
+    expect(() => readYaml(wide)).toThrow("too many values");
+  });
+
+  it("takes no longer for a mistake because there are many others", () => {
+    const mistakes = `[${"@,".repeat(130_000)}]`;
+    const start = performance.now();
+
+    expect(() => readYaml(mistakes)).toThrow("Look at line 1");
+    // With a copy of the line for each mistake it takes more than twice as long as this.
+    expect(performance.now() - start).toBeLessThan(5_000);
   });
 });

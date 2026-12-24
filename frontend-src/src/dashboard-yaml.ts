@@ -10,6 +10,7 @@ import {
   isNode,
   isScalar,
   isSeq,
+  Lexer,
   LineCounter,
   parseDocument,
   Scalar,
@@ -21,6 +22,19 @@ import { strings } from "./strings";
 
 /** The only version read: in YAML 1.1, `on` and `no` are not text. */
 const YAML_VERSION = "1.2";
+
+/**
+ * The most parts (names, values, signs, line ends) a file may have. The parser needs seconds
+ * for more, in which the page stands still. The most points a dashboard can have, 256 in each
+ * of 256 polygons, take less than half of this.
+ */
+const MAX_TOKENS = 2_000_000;
+
+/** What the parser says of a quote that nothing closes; it has no code of its own. */
+const OPEN_QUOTE = /^Missing closing ['"]quote/;
+
+/** A template that is the start of a value, without a quote before it. */
+const TEMPLATE_WITHOUT_QUOTES = /^[^'"]*[-:,[] *\{[{%]/;
 
 /**
  * Texts that any reader gives back exactly from a block of lines: more than one line, of
@@ -109,36 +123,73 @@ const jsonValue = (node: unknown, refuse: Refuse): unknown => {
   return isScalar(node) ? node.value : null;
 };
 
-const syntaxMessage = (code: string, line: number): string => {
+/**
+ * Counts the parts of a text one by one, before the parser builds something of each. Gives
+ * where the last quoted text starts, which is where a quote is open if the parser misses one.
+ */
+const checkSize = (text: string): number => {
+  let tokens = 0;
+  let lastQuoted = "";
+  for (const token of new Lexer().lex(text)) {
+    tokens += 1;
+    if (tokens > MAX_TOKENS) throw new Error(strings.yamlFile.tooManyValues);
+    if (/^['"]/.test(token)) lastQuoted = token;
+  }
+  // An open quote takes everything to the end of the text.
+  return text.length - lastQuoted.length;
+};
+
+const syntaxMessage = (
+  code: string,
+  line: number,
+  hasTemplate: boolean
+): string => {
   switch (code) {
     case "MULTIPLE_DOCS":
       return strings.yamlFile.severalDocuments;
     case "RESOURCE_EXHAUSTION":
       return strings.app.fileTooDeep;
     default:
-      return strings.yamlFile.invalid(line);
+      return hasTemplate
+        ? strings.yamlFile.templateWithoutQuotes(line)
+        : strings.yamlFile.invalid(line);
   }
 };
 
 /** The value in a YAML text; a text that is no use raises a message for the user. */
 export const readYaml = (text: string): unknown => {
+  const openQuote = checkSize(text);
   const lineCounter = new LineCounter();
   const document = parseDocument(text, {
     lineCounter,
+    // Would copy the line to every error, which takes long for a long line with many.
+    prettyErrors: false,
     schema: "core",
     // The reader finds repeated keys itself: the library compares each key with all others.
     uniqueKeys: false,
     version: YAML_VERSION,
   });
   const lineAt = (offset: number): number => lineCounter.linePos(offset).line;
+  const hasOpenTemplate = (line: number): boolean => {
+    const [start, end] = lineCounter.lineStarts.slice(line - 1, line + 1);
+    return TEMPLATE_WITHOUT_QUOTES.test(text.slice(start, end));
+  };
   const [problem] = document.errors;
   if (problem) {
-    throw new Error(syntaxMessage(problem.code, lineAt(problem.pos[0])));
+    const isOpenQuote = OPEN_QUOTE.test(problem.message);
+    const line = lineAt(isOpenQuote ? openQuote : problem.pos[0]);
+    const hasTemplate = !isOpenQuote && hasOpenTemplate(line);
+    throw new Error(syntaxMessage(problem.code, line, hasTemplate));
   }
   if (document.directives.yaml.version !== YAML_VERSION) {
     throw new Error(strings.yamlFile.otherVersion);
   }
   return jsonValue(document.contents, (message, node) => {
-    throw new Error(message(lineAt(node.range?.[0] ?? 0)));
+    const line = lineAt(node.range?.[0] ?? 0);
+    const isTemplate =
+      message === strings.yamlFile.keyIsNotText && hasOpenTemplate(line);
+    throw new Error(
+      isTemplate ? strings.yamlFile.templateWithoutQuotes(line) : message(line)
+    );
   });
 };

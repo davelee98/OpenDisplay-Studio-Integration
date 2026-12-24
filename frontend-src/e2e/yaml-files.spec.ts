@@ -145,6 +145,7 @@ test("what YAML has beyond a dashboard is refused with the line", async ({
     ["a: &a [1]\nb: *a", "Line 2 has a YAML reference"],
     ["a: 1\n---\nb: 2", "more than one YAML document"],
     ["a: 1\nb: [", "not valid YAML. Look at line 2"],
+    ["a: {{ states('sensor.a') }}", "Line 1 has a template without quotes"],
     ["a: .inf", "a number that is too large"],
     ["hello: world", "This is not a dashboard file"],
     ["just text", "This is not a dashboard file"],

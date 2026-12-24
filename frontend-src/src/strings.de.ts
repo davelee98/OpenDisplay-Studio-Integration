@@ -208,6 +208,10 @@ export const german: StringsOverride = {
       "Die Datei ist nicht für YAML 1.2 gemacht, die Version, die Studio liest",
     severalDocuments:
       "Die Datei enthält mehr als ein YAML-Dokument. Eine Datei darf nur ein Dashboard enthalten.",
+    tooManyValues: "Die Datei hat zu viele Werte für ein Dashboard",
+    templateWithoutQuotes: (line: number): string =>
+      `Zeile ${line} hat eine Vorlage ohne Anführungszeichen. ` +
+      "Setze Text mit {{ }} oder {% %} in Anführungszeichen.",
     repeatedKey: (line: number): string =>
       `Zeile ${line} wiederholt einen Namen, den es an derselben Stelle schon gibt`,
     keyIsNotText: (line: number): string =>

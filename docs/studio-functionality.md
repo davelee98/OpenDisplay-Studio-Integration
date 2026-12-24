@@ -281,7 +281,8 @@ Studio refuses these, and names the line where it can:
 - a key twice in the same place, or a key that is not text, such as `1:`
 - a tag, such as `!!str`, `!!binary` or `!secret`
 - a reference (`*name`); an anchor that nothing refers to is ignored
-- more than one document, or a file that says it is another version of YAML
+- more than one document, or a file that says it is YAML 1.1, where `on` and `no` are not text
+- a file with more than two million parts (names, values, signs and line ends)
 - `.inf`, `.nan` and numbers too large for JSON, which a JSON file cannot have either
 
 Comments are read and then lost: a dashboard does not store them.

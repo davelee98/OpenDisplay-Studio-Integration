@@ -223,6 +223,9 @@ export const polish: StringsOverride = {
       "Plik nie jest przeznaczony dla YAML 1.2, czyli wersji, którą odczytuje Studio",
     severalDocuments:
       "Plik zawiera więcej niż jeden dokument YAML. W pliku może być tylko jeden dashboard.",
+    tooManyValues: "Plik zawiera zbyt wiele wartości, aby był dashboardem",
+    templateWithoutQuotes: (line: number): string =>
+      `Wiersz ${line} ma szablon bez cudzysłowu. Umieść tekst z {{ }} lub {% %} w cudzysłowie.`,
     repeatedKey: (line: number): string =>
       `Wiersz ${line} powtarza nazwę, która jest już użyta w tym samym miejscu`,
     keyIsNotText: (line: number): string =>
