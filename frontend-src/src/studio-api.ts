@@ -119,6 +119,18 @@ export const exportDashboard = async (
   return result.file;
 };
 
+/** The record of a broken dashboard, exactly as it is stored. */
+export const exportBrokenDashboard = async (
+  hass: HomeAssistant,
+  dashboardId: string
+): Promise<unknown> => {
+  const result = await hass.callWS<{ record: unknown }>({
+    type: "opendisplay_studio/export_broken_dashboard",
+    dashboard_id: dashboardId,
+  });
+  return result.record;
+};
+
 /**
  * Checks a dashboard file against the display of the open dashboard and returns the
  * elements to import. `colorMap` says which color of the dashboard's palette each color

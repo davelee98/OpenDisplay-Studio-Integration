@@ -92,6 +92,8 @@ export const polish: StringsOverride = {
     sentToDevice: "Wysłano na urządzenie",
     sendFailed: "Nie udało się wysłać dashboardu na urządzenie",
     saveFailed: "Nie udało się zapisać dashboardu",
+    dashboardChanged:
+      "Ten dashboard został zmieniony lub usunięty w innym miejscu. Odśwież stronę, aby zobaczyć aktualny stan.",
     deleteFailed: "Nie udało się usunąć dashboardu",
     renameFailed: "Nie udało się zmienić nazwy dashboardu",
     duplicateFailed: "Nie udało się zduplikować dashboardu",
@@ -135,6 +137,21 @@ export const polish: StringsOverride = {
       duplicate: "Duplikuj",
       settings: "Ustawienia wyświetlacza",
       delete: "Usuń",
+    },
+    broken: {
+      status: "Uszkodzony",
+      count: (count: number): string =>
+        `${count} ${plural(count, "uszkodzony", "uszkodzone", "uszkodzonych")}`,
+      unnamed: "Dashboard bez nazwy",
+      open: (name: string): string => `Co jest nie tak z ${name}`,
+      hint: "Nie można otworzyć. Wybierz, aby zobaczyć, co możesz zrobić.",
+      title: "Nie można otworzyć tego dashboardu",
+      kept: "Nie pasuje już do Twoich widgetów albo do tej wersji OpenDisplay Studio. Nic nie przepadło: jest zapisany dokładnie tak, jak go zostawiono, ale nie można go wyświetlić, edytować ani wysłać.",
+      reason: "Co nie pasuje:",
+      recover:
+        "Jeśli widget został zaktualizowany lub podmieniony, przywróć jego wcześniejszą wersję. Następnie w Ustawieniach otwórz Widgety i wybierz „Przeładuj widgety”. Dashboard wróci sam.",
+      copy: "Możesz też zapisać dokładną kopię jako kopię zapasową lub do prośby o pomoc albo usunąć dashboard. Import nie odczyta tej kopii.",
+      export: "Eksportuj dokładną kopię",
     },
     deleteTitle: "Usunąć dashboard?",
     deleteBody: "oraz wszystkie jego elementy zostaną trwale usunięte.",
