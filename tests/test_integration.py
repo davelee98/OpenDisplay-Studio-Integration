@@ -128,6 +128,7 @@ def test_home_assistant_decides_the_versions_of_what_it_ships() -> None:
     assert "homeassistant==2026.12.3" in lines
     assert {"habluetooth", "home-assistant-frontend", "pyturbojpeg"} < set(lines)
     assert home_assistant.TEST_PLUGIN in lines
+    assert "pytest-xdist" in lines
     assert not [
         line for line in lines if line.startswith(("odl-", "homeassistant==2026.8"))
     ]
@@ -376,3 +377,49 @@ def test_the_constraints_are_found_without_importing_home_assistant(
     found = dev_environment.constraints_file(sys.executable, "not found")
 
     assert found == str(package / "package_constraints.txt")
+
+
+def test_validate_shares_frontend_dependencies() -> None:
+    jobs = _workflow("validate.yml")["jobs"]
+    installs = [
+        name
+        for name, job in jobs.items()
+        for step in job["steps"]
+        if "npm ci" in step.get("run", "")
+    ]
+    assert installs == ["frontend-install"]
+    assert jobs["frontend"]["needs"] == "frontend-install"
+    browser = jobs["editor-e2e"]
+    assert browser["needs"] == "frontend-install"
+    assert browser["strategy"]["fail-fast"] is False
+    assert browser["strategy"]["matrix"]["shard"] == [1, 2, 3, 4]
+    shard = "--shard=${{ matrix.shard }}/${{ strategy.job-total }}"
+    assert any(shard in step.get("run", "") for step in browser["steps"])
+
+
+def test_home_assistant_files_are_private_to_each_test(hass, tmp_path: Path) -> None:
+    assert Path(hass.config.path()).is_relative_to(tmp_path)
+
+
+def test_each_home_assistant_runs_the_full_suite_in_parallel() -> None:
+    checks = _workflow("integration.yml")["jobs"]["checks"]
+    assert checks["strategy"]["matrix"] == {
+        "home-assistant": "${{ fromJSON(needs.build.outputs.tested) }}"
+    }
+    steps = checks["steps"]
+    test = steps[_position(steps, "python -m pytest")]
+    report = "build/results/pytest.xml"
+    assert test["run"].split() == [
+        "python",
+        "-m",
+        "pytest",
+        "-n",
+        "4",
+        "--dist",
+        "worksteal",
+        "--basetemp=build/pytest",
+        f"--junitxml={report}",
+    ]
+    guard = steps[_position(steps, "scripts.integration.skipped_tests")]
+    assert report in guard["run"]
+    assert "steps.test.outcome == 'success'" in guard["if"]

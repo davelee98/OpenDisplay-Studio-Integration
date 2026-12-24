@@ -112,16 +112,22 @@ default it watches the picked id.
 
 When a source fails or takes longer than 10 seconds, `context.data` holds what it returned
 last, up to 24 hours old. `context.old_data_from("calendars")` tells you since when: it
-returns the time the oldest of that data was read, or `None` when all of it is new. Show it
-if old data could mislead:
+returns the time the oldest of that data was read, or `None` when all of it is new.
+
+Every built-in widget with a data source or `homeData` uses the SDK's warning strip.
+Other packages can opt in the same way. At the end of `renderer.py`, wrap your renderer
+when you export it, or put `@show_old_data` above its definition. Use just one of these.
 
 ```python
-since = context.old_data_from("calendars")
-if since is not None:
-    children.append(
-        {"type": "text", "value": context.t("as_of", time=f"{since:%H:%M}")}
-    )
+from opendisplay_studio.sdk import show_old_data
+
+RENDERER = show_old_data(render)
 ```
+
+When a pick includes earlier data, the SDK gives your renderer a shorter `context.box`.
+Fit the content to that box, even at the widget's minimum size. Below it the SDK draws
+one clock with an exclamation mark and, where it fits, “Some data is old” in the dashboard
+language. Fresh data leaves the box unchanged.
 
 `context.old_data["calendars"]` has the time of each pick. Without earlier data you get the
 placeholder of the provider, with `missing` set. For a weather entity, a history or a
@@ -316,9 +322,10 @@ One command looks for everything that is easy to miss in the preview:
 python -m scripts.widget_devkit check --root examples/widgets
 ```
 
-It draws every state in every language you translated, at the sizes of `preview.yml` and at
-sizes from the minimum to the default, and says in plain words what is wrong: errors, text
-that is cut off, drawing outside the frame and missing translations. For example:
+It draws every state in every language you translated. It checks a grid of 16 sizes from
+the minimum to the default, twice the default size (up to 800 × 480) and all sizes in
+`preview.yml`. It reports errors, cut-off text, drawing outside the frame and missing
+translations. Here is an example.
 
 ```text
 hello-world
@@ -338,8 +345,9 @@ widgets. On `studio_v2` the command needs the development libraries, see the
 
 Built-in widgets are drawn from their `states.yml` at their minimum, default and a
 large size, through the real `odl-renderer`, and compared with golden images. A state
-that cannot be drawn without leaving the frame fails the test. Another test runs the check above
-on every built-in widget and expects no problem. Run
+that cannot be drawn without leaving the frame fails the test. Another test checks every
+built-in widget using nine of the 16 grid sizes plus all preview sizes and the large size.
+States with known defects and those with identical inputs keep the full grid. Run
 `UPDATE_GOLDEN=1 python -m pytest tests/widgets`, look at the PNGs, and commit them
 with the widget. On `studio_v2` run it on Linux with `.venv-dev/bin/python`, made by
 `python -m scripts.dev_environment`, because the released renderer draws old icons.

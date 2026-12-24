@@ -19,6 +19,7 @@ from custom_components.opendisplay_studio.sdk import (
     list_text_size,
     most_important,
     number_of,
+    show_old_data,
     state_word,
     text_room,
     value_width,
@@ -278,6 +279,7 @@ def _list(
     return {"type": "column", **look.frame(), "children": children}
 
 
+@show_old_data
 def render(context: WidgetContext) -> list[dict[str, Any]]:
     """Draw the picked batteries, or say that none is picked."""
     look = Look.of(context)

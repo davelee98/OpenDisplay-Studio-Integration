@@ -15,6 +15,7 @@ from custom_components.opendisplay_studio.sdk import (
     format_value,
     line_width,
     list_text_size,
+    show_old_data,
     size_limit,
 )
 from custom_components.opendisplay_studio.widgets.device_card.choice import (
@@ -155,6 +156,7 @@ def _card(context: WidgetContext, look: Look, device: Entity) -> dict[str, Any]:
     return {"type": "column", **look.frame(), "padding": [GAP, 0], "children": children}
 
 
+@show_old_data
 def render(context: WidgetContext) -> list[dict[str, Any]]:
     """Draw the device, or explain why it cannot be shown."""
     look = Look.of(context)

@@ -515,6 +515,8 @@ frame shows two columns. **Maximum readings** limits the total across both colum
 
 Hidden and disabled entities and configuration settings stay off the card. A reading that becomes
 unavailable keeps its place. If all readings are unavailable, the card says so once.
+If Studio reuses earlier readings after a failed update, a clock appears below the card. It
+disappears when the readings are fresh again.
 
 To choose each entity yourself, use **Sensor list** for readings or **Status list** for states.
 

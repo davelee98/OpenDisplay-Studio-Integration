@@ -10,6 +10,9 @@ testpaths = ["tests"]
 
 [tool.coverage.run]
 branch = true
+# The devkit also loads built-in widgets under temporary module names. Trace their
+# files even when a worker encounters the devkit import before the package import.
+source_dirs = ["custom_components/opendisplay_studio/widgets"]
 
 [tool.ruff]
 target-version = "py314"

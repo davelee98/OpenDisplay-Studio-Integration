@@ -33,6 +33,8 @@
   of that source, up to 24 hours old, and the editor says how old it is. A value that Home
   Assistant knows now, such as the temperature beside a missing forecast, is always the current
   one. Each source, and the history of a plot, has 10 seconds.
+- Mark old data on the display with a clock and an exclamation mark below the affected
+  widget. Where space allows, it also says “Some data is old” in the dashboard language.
 - Draw pictures for displays faster, most of all for dashboards with many elements. The text of
   the Code view is now written only for the editor.
 - Keep keyboard shortcuts away from the dashboard while a picker of the properties, the list

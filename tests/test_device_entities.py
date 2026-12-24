@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+from unittest.mock import patch
 
 import pytest
 from homeassistant.const import EntityCategory
@@ -220,3 +221,29 @@ async def test_preview_watches_registered_entities_during_reload(
         compiled = await compile_widget(hass, item)
         assert compiled.dependencies.entities == {switch.entity_id}
         assert (state.title() if state else "Nothing to show") in texts(compiled)
+
+
+async def test_card_marks_reused_readings_until_the_device_recovers(
+    hass: HomeAssistant, device: dr.DeviceEntry
+) -> None:
+    switch = er.async_get(hass).async_get_or_create(
+        "switch", "hue", "main", device_id=device.id
+    )
+    item = widget_item("device-card", sources={"device": [{"id": device.id}]})
+    hass.states.async_set(switch.entity_id, "on")
+    fresh = await compile_widget(hass, item)
+    assert "On" in texts(fresh)
+    assert "Some data is old" not in texts(fresh)
+
+    hass.states.async_set(switch.entity_id, "off")
+    with patch.object(
+        er, "async_entries_for_device", side_effect=ValueError("offline")
+    ):
+        old = await compile_widget(hass, item)
+    assert "On" in texts(old)
+    assert texts(old).count("Some data is old") == 1
+    assert old.dependencies.entities == {switch.entity_id}
+
+    recovered = await compile_widget(hass, item)
+    assert "Off" in texts(recovered)
+    assert "Some data is old" not in texts(recovered)
