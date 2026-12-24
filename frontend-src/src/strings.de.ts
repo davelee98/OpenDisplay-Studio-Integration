@@ -181,6 +181,11 @@ export const german: StringsOverride = {
     sameAlready: (time: string): string =>
       `Das Dashboard war schon so, wie es am ${time} gespeichert wurde. Es wurde nichts geändert.`,
     restoreFailed: "Die Rückkehr zu dieser Version ist fehlgeschlagen",
+    notKept:
+      "Die Version, die ersetzt würde, konnte nicht als frühere Version aufbewahrt werden. Es wurde deshalb nichts geändert. Vielleicht ist der Speicher von Home Assistant voll. Mehr steht im Protokoll.",
+    lost: (name: string): string =>
+      `„${name}“ ist gespeichert, aber die Version davor ging verloren. ` +
+      "Sie konnte nicht aufbewahrt werden. Vielleicht ist der Speicher von Home Assistant voll. Mehr steht im Protokoll.",
     changedMeanwhile:
       "Das Dashboard wurde inzwischen an anderer Stelle gespeichert, daher wurde nichts geändert. Du siehst jetzt die neueste Liste. Bitte wähle noch einmal.",
     discardChanges:

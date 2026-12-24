@@ -157,6 +157,7 @@ import {
   asVersion,
   conflictFrom,
   renewedDraft,
+  saveFailure,
   withSettingsSaved,
   withStored,
   type DashboardLists,
@@ -478,6 +479,8 @@ export class OdsApp extends LitElement {
   /** The dashboard whose earlier versions are shown, and how the last choice went. */
   @state() private versionsOf = "";
   @state() private versionsNotice = "";
+  /** The dashboard whose last save lost the version before, until the user closes the hint. */
+  @state() private versionLostOf = "";
   @state() private versionsError = "";
   @state() private layoutLimits?: LayoutLimits;
   /** Where the cells and regions of the open basic dashboard are on its display. */
@@ -659,15 +662,20 @@ export class OdsApp extends LitElement {
   }
 
   /** Saves the open dashboard in place of the stored version the user knows about. */
-  private async storeChanges(version: string): Promise<void> {
+  private async storeChanges(
+    version: string,
+    overwrite = false
+  ): Promise<void> {
     const { hass, current: sent } = this;
     if (!hass || !sent) return;
     this.saving = true;
     try {
-      const saved = await api.updateDashboard(hass, {
-        ...sent,
-        updatedAt: version,
-      });
+      const { dashboard: saved, versionLost } = await api.updateDashboard(
+        hass,
+        { ...sent, updatedAt: version },
+        overwrite
+      );
+      if (versionLost) this.versionLostOf = saved.name;
       this.renewOpenDraft(saved);
       this.showLists(withStored(this.lists, saved));
       this.takeSaved(sent, saved);
@@ -717,7 +725,7 @@ export class OdsApp extends LitElement {
     } catch (reason) {
       failure = reason;
     }
-    const message = messageFrom(failure, strings.app.saveFailed);
+    const message = saveFailure(failure, strings.app.saveFailed);
     if (overwriting) {
       this.conflictError = message;
     } else {
@@ -751,7 +759,7 @@ export class OdsApp extends LitElement {
     }
     if (conflict.kind === "deleted") return;
     if (choice === "overwrite") {
-      void this.storeChanges(conflict.dashboard.updatedAt);
+      void this.storeChanges(conflict.dashboard.updatedAt, true);
     } else if (conflict.kind === "newer") {
       this.openNewer(conflict.dashboard);
     }
@@ -1103,7 +1111,7 @@ export class OdsApp extends LitElement {
     } catch (reason) {
       failure = reason;
     }
-    this.versionsError = messageFrom(failure, strings.versions.restoreFailed);
+    this.versionsError = saveFailure(failure, strings.versions.restoreFailed);
   }
   private closeAction(): void {
     const subject = this.deleting ?? this.dashboardDraft;
@@ -1125,7 +1133,11 @@ export class OdsApp extends LitElement {
     this.saving = true;
     this.clearErrors();
     try {
-      const saved = await api.updateDashboard(hass, dashboard);
+      const { dashboard: saved, versionLost } = await api.updateDashboard(
+        hass,
+        dashboard
+      );
+      if (versionLost) this.versionLostOf = saved.name;
       this.showLists(withStored(this.lists, saved));
       this.takeSettings(before ?? saved, saved);
       return saved;
@@ -2603,6 +2615,7 @@ export class OdsApp extends LitElement {
 
   private renderGallery(): TemplateResult {
     return html`
+      ${this.renderVersionLost()}
       <ods-gallery
         .dashboards=${this.dashboards}
         .brokenDashboards=${this.brokenDashboards}
@@ -2833,6 +2846,26 @@ export class OdsApp extends LitElement {
     `;
   }
 
+  private closeVersionLost(): void {
+    this.versionLostOf = "";
+  }
+
+  private renderVersionLost(): TemplateResult | typeof nothing {
+    if (!this.versionLostOf) {
+      return nothing;
+    }
+    return html`
+      <ha-alert
+        class="version-lost"
+        alert-type="warning"
+        dismissable
+        @alert-dismissed-clicked=${this.closeVersionLost}
+      >
+        ${strings.versions.lost(this.versionLostOf)}
+      </ha-alert>
+    `;
+  }
+
   /** A hint stays closed while it lasts, but not in another dashboard or new content. */
   private keepClosedWarnings(
     dashboardId: string,
@@ -2904,7 +2937,7 @@ export class OdsApp extends LitElement {
             this.shortcutsOpen = true;
           }}
         ></ods-header>
-        ${this.renderError()} ${this.renderNotice()}
+        ${this.renderError()} ${this.renderVersionLost()} ${this.renderNotice()}
         ${
           this.view === "code"
             ? html`

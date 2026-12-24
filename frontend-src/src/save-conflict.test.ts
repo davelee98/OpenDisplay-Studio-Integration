@@ -4,9 +4,11 @@ import {
   asVersion,
   conflictFrom,
   renewedDraft,
+  saveFailure,
   withSettingsSaved,
   withStored,
 } from "./save-conflict";
+import { strings } from "./strings";
 import { dashboardWith } from "./test-support";
 import type { BrokenDashboard, Dashboard, HomeAssistant } from "./types";
 
@@ -195,5 +197,15 @@ describe("withSettingsSaved", () => {
       display: { ...display, padding: 12, background: "black" },
       updatedAt: "friday",
     });
+  });
+});
+
+describe("saveFailure", () => {
+  it("explains in the panel's language that a version cannot be kept", () => {
+    const lost = { code: "version_not_kept", message: "cannot be stored" };
+
+    expect(saveFailure(lost, "Failed")).toBe(strings.versions.notKept);
+    expect(saveFailure({ code: "x", message: "Why" }, "Failed")).toBe("Why");
+    expect(saveFailure(undefined, "Failed")).toBe("Failed");
   });
 });

@@ -7,7 +7,7 @@ import re
 from copy import deepcopy
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, NamedTuple
 from uuid import uuid4
 
 from homeassistant.core import HomeAssistant
@@ -28,7 +28,13 @@ from .validation import (
     rotation,
     string,
 )
-from .versions import StoredVersion, StoredVersions, VersionNotFoundError, VersionStore
+from .versions import (
+    StoredVersion,
+    StoredVersions,
+    VersionNotFoundError,
+    VersionNotKeptError,
+    VersionStore,
+)
 from .widgets import WidgetRegistry
 
 type Dashboard = dict[str, Any]
@@ -200,6 +206,14 @@ class _Record:
             self.error = ""
 
 
+class SavedDashboard(NamedTuple):
+    """A dashboard as it was stored, and what became of the version it replaced."""
+
+    dashboard: Dashboard
+    # True when there was one to keep, but it could not be stored.
+    version_lost: bool
+
+
 class DashboardStore:
     """Serialize dashboard mutations and persist them through HA Store."""
 
@@ -307,7 +321,9 @@ class DashboardStore:
             dashboard.update({"id": str(uuid4()), "createdAt": now, "updatedAt": now})
             return await self._async_put(dashboard)
 
-    async def async_update(self, dashboard_id: str, value: object) -> Dashboard:
+    async def async_update(
+        self, dashboard_id: str, value: object, *, must_keep_version: bool = False
+    ) -> SavedDashboard:
         """
         Replace a dashboard, a broken one too, once the new content is valid.
 
@@ -318,6 +334,9 @@ class DashboardStore:
         The version that is replaced is kept, unless the new one has the same content.
         It is kept before the new one is stored: if Home Assistant stops in between,
         both hold the same version, and none is lost.
+
+        When it cannot be kept, the save goes on and the answer says so. With
+        `must_keep_version` nothing is saved and `VersionNotKeptError` is raised.
         """
         async with self._lock:
             current = self._records[dashboard_id]
@@ -336,9 +355,15 @@ class DashboardStore:
                 }
             )
             replaced = current.dashboard
-            if replaced is None or _content(replaced) != _content(dashboard):
-                await self._versions.async_keep(dashboard_id, current.stored)
-            return await self._async_put(dashboard)
+            has_changed = replaced is None or _content(replaced) != _content(dashboard)
+            version_lost = has_changed and not await self._versions.async_keep(
+                dashboard_id, current.stored
+            )
+            if version_lost and must_keep_version:
+                raise VersionNotKeptError(
+                    "the version that would be replaced cannot be stored"
+                )
+            return SavedDashboard(await self._async_put(dashboard), version_lost)
 
     async def async_delete(self, dashboard_id: str) -> None:
         """Delete a dashboard and its earlier versions, which go first."""
@@ -400,12 +425,15 @@ class DashboardStore:
         """
         Save an earlier version again, in place of the version `updated_at`.
 
-        It is a save like any other, so the version it replaces is kept.
+        It is a save like any other, but only when the version it replaces is kept.
         """
         dashboard = await self.async_version(dashboard_id, version)
-        return await self.async_update(
-            dashboard_id, {**dashboard, "updatedAt": updated_at}
+        saved = await self.async_update(
+            dashboard_id,
+            {**dashboard, "updatedAt": updated_at},
+            must_keep_version=True,
         )
+        return saved.dashboard
 
     async def _async_put(self, dashboard: Dashboard) -> Dashboard:
         """Store what the user saved, which becomes the record that is kept."""

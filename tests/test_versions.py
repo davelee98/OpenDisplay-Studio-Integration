@@ -13,7 +13,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util.file import WriteError
 
 from custom_components.opendisplay_studio import versions
-from custom_components.opendisplay_studio.const import DOMAIN
+from custom_components.opendisplay_studio.const import DOMAIN, STORAGE_KEY
 from custom_components.opendisplay_studio.dashboard_files import export_file
 from custom_components.opendisplay_studio.versions import VersionStore, storage_key
 
@@ -410,6 +410,18 @@ async def test_the_problem_report_does_not_know_the_versions(
     assert "Secret" not in json.dumps(report)
 
 
+async def update(
+    call: Call, opened: dict[str, Any], *, overwrite: bool = False, **changes: Any
+) -> dict[str, Any]:
+    """Save a dashboard with some changes and return the whole answer."""
+    return await call(
+        "update_dashboard",
+        dashboard_id=opened["id"],
+        dashboard={**opened, **changes},
+        overwrite=overwrite,
+    )
+
+
 def write(file: Path, content: object) -> None:
     file.write_text(json.dumps(content), "utf-8")
 
@@ -504,6 +516,66 @@ class TestFiles:
         assert read(file)["data"]["versions"] == [second, opened]
         write(file, {**read(file), "version": 2})
         assert not await store.async_keep(opened["id"], {**opened, "name": "Third"})
+
+    async def test_an_ordinary_save_says_that_it_lost_the_version(
+        self,
+        call: Call,
+        opened: dict[str, Any],
+        file: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        with monkeypatch.context() as patched:
+            fail_for_versions(patched, "_async_write_data", WriteError("full"))
+            lost = await update(call, opened, name="Second")
+            same = await update(call, lost["result"]["dashboard"])
+
+        assert lost["result"]["versionLost"] is True
+        assert same["result"]["versionLost"] is False
+        assert read(file) is None
+        dashboards = read(file.with_name(STORAGE_KEY))["data"]["dashboards"]
+        assert [record["name"] for record in dashboards] == ["Second"]
+
+        kept = await update(call, same["result"]["dashboard"], name="Third")
+        assert kept["result"]["versionLost"] is False
+        assert await listed_names(call, opened["id"]) == ["Second"]
+
+    @pytest.mark.parametrize("way", ["overwrite", "going back"])
+    async def test_what_would_lose_the_version_stops_and_changes_nothing(
+        self,
+        call: Call,
+        opened: dict[str, Any],
+        file: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        way: str,
+    ) -> None:
+        theirs = await save(call, opened, name="Theirs")
+
+        async def replace() -> dict[str, Any]:
+            if way == "going back":
+                return await go_back(call, theirs, opened["updatedAt"])
+            return await update(call, theirs, overwrite=True, name="Mine")
+
+        dashboards = file.with_name(STORAGE_KEY)
+        before = (read(dashboards), read(file))
+
+        with monkeypatch.context() as patched:
+            fail_for_versions(patched, "_async_write_data", WriteError("full"))
+            refused = await replace()
+
+        assert refused["error"]["code"] == "version_not_kept"
+        assert (read(dashboards), read(file)) == before
+        assert "Theirs" in (await library(call))[0]
+        assert await listed_names(call, opened["id"]) == ["Tree"]
+
+        assert (await replace())["success"]
+        assert await listed_names(call, opened["id"]) == ["Theirs", "Tree"]
+
+    async def test_an_overwrite_without_a_change_has_no_version_to_lose(
+        self, call: Call, opened: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        with monkeypatch.context() as patched:
+            fail_for_versions(patched, "_async_write_data", WriteError("full"))
+            assert (await update(call, opened, overwrite=True))["success"]
 
     async def test_a_version_that_is_written_at_shutdown_counts_as_kept(
         self, hass: HomeAssistant, opened: dict[str, Any], file: Path

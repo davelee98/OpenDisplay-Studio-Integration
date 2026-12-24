@@ -7,6 +7,7 @@ import type {
   DisplayDevice,
   FontInfo,
   HomeAssistant,
+  SavedDashboard,
   IconCatalog,
   GridLayout,
   ImportChoices,
@@ -58,17 +59,18 @@ export const createDashboard = async (
   return result.dashboard;
 };
 
-export const updateDashboard = async (
+/** With `overwrite` nothing is saved unless the version that is replaced can be kept. */
+export const updateDashboard = (
   hass: HomeAssistant,
-  dashboard: Dashboard
-): Promise<Dashboard> => {
-  const result = await hass.callWS<{ dashboard: Dashboard }>({
+  dashboard: Dashboard,
+  overwrite = false
+): Promise<SavedDashboard> =>
+  hass.callWS<SavedDashboard>({
     type: "opendisplay_studio/update_dashboard",
     dashboard_id: dashboard.id,
     dashboard,
+    overwrite,
   });
-  return result.dashboard;
-};
 
 /** What is stored for a dashboard now, whatever the panel knows about it. */
 export const getDashboard = (

@@ -3,6 +3,7 @@ import {
   callCount,
   expectFocusStaysIn,
   finishCommands,
+  loseVersions,
   onCommand,
   openDashboard,
   openDashboardMenu,
@@ -33,6 +34,11 @@ const reloadList = async (page: Page) => {
 
 const dialog = (page: Page) =>
   page.getByRole("dialog", { name: "Earlier versions" });
+
+const versionLost = (page: Page) =>
+  page.locator("ha-alert.version-lost", {
+    hasText: "the version before could not be kept",
+  });
 
 const entries = (page: Page) => dialog(page).getByRole("listitem");
 
@@ -206,6 +212,39 @@ test("a dashboard deleted in the meantime closes the dialog", async ({
   await expect(page.getByText("changed or deleted somewhere")).toBeVisible();
 });
 
+test("a version that cannot be kept stops the way back", async ({ page }) => {
+  await openThree(page);
+  await loseVersions(page, true);
+
+  await goBack(page, 0).click();
+
+  await expect(dialog(page).getByRole("alert")).toContainText(
+    "could not be kept as an earlier version, so nothing was changed"
+  );
+  expect(await storedName(page)).toBe("Third");
+  await expectNames(page, ["Second", "First", "Kitchen display"]);
+
+  await loseVersions(page, false);
+  await goBack(page, 0).click();
+  await expect(dialog(page).getByRole("status")).toBeVisible();
+  await expect(dialog(page).getByRole("alert")).toHaveCount(0);
+  expect(await storedName(page)).toBe("Second");
+});
+
+test("a rename says that the version before is lost", async ({ page }) => {
+  await openGallery(page);
+  await loseVersions(page, true);
+  const menu = await openDashboardMenu(page, "Kitchen display");
+  await menu.getByRole("menuitem", { name: "Rename" }).click();
+  await page.keyboard.type("Renamed");
+  await page.keyboard.press("Enter");
+
+  await expect(versionLost(page)).toContainText("“Renamed” is saved");
+  expect(await storedName(page)).toBe("Renamed");
+  await versionLost(page).getByRole("button", { name: "Dismiss" }).click();
+  await expect(versionLost(page)).toHaveCount(0);
+});
+
 test.describe("with the dashboard open in the editor", () => {
   const nameField = (page: Page) => page.getByLabel("Dashboard name");
 
@@ -261,6 +300,23 @@ test.describe("with the dashboard open in the editor", () => {
     await openDashboard(page, "Kitchen display");
 
     await expect(nameField(page)).toHaveValue("Kitchen display");
+  });
+
+  test("they stay when the version in use cannot be kept", async ({ page }) => {
+    await openTwoAndChange(page, "Unsaved");
+    await loseVersions(page, true);
+    page.once("dialog", (question) => question.accept());
+    await goBack(page, 0).click();
+    await expect(dialog(page).getByRole("alert")).toContainText(
+      "nothing was changed"
+    );
+    await page.keyboard.press("Escape");
+    await openDashboard(page, "Second");
+
+    await expect(nameField(page)).toHaveValue("Unsaved");
+    await loseVersions(page, false);
+    await page.keyboard.press("Control+s");
+    await expect.poll(() => storedName(page)).toBe("Unsaved");
   });
 
   test("they stay when going back fails", async ({ page }) => {

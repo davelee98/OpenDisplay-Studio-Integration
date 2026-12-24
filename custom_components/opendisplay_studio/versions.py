@@ -36,6 +36,10 @@ class VersionsUnreadableError(Exception):
     """The versions of a dashboard are stored but cannot be read."""
 
 
+class VersionNotKeptError(Exception):
+    """The version that would be replaced cannot be stored, so nothing was saved."""
+
+
 def storage_key(dashboard_id: str) -> str:
     """Return the name of the file with the versions of a dashboard."""
     name = dashboard_id
