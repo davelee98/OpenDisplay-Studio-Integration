@@ -96,7 +96,13 @@ import {
   type DashboardSource,
   versionTime,
 } from "./dashboards";
-import { chooseFile, downloadFile, isMacPlatform, isTypingTarget } from "./dom";
+import {
+  chooseFile,
+  downloadFile,
+  focusOnce,
+  isMacPlatform,
+  isTypingTarget,
+} from "./dom";
 import {
   DASHBOARD_FILE_ACCEPT,
   dashboardFile,
@@ -350,6 +356,7 @@ export class OdsApp extends LitElement {
         flex-direction: column;
         overflow: hidden;
         overflow-anchor: none;
+        outline-offset: -2px;
       }
       .layout {
         flex: 1;
@@ -479,8 +486,8 @@ export class OdsApp extends LitElement {
   /** The dashboard whose earlier versions are shown, and how the last choice went. */
   @state() private versionsOf = "";
   @state() private versionsNotice = "";
-  /** The dashboard whose last save lost the version before, until the user closes the hint. */
-  @state() private versionLostOf = "";
+  /** The names, by id, of the dashboards that lost a version, until the user closes the hint. */
+  @state() private versionsLostOf: ReadonlyMap<string, string> = new Map();
   @state() private versionsError = "";
   @state() private layoutLimits?: LayoutLimits;
   /** Where the cells and regions of the open basic dashboard are on its display. */
@@ -490,6 +497,7 @@ export class OdsApp extends LitElement {
 
   @query("ods-canvas") private canvas?: OdsCanvas;
   @query("ods-gallery") private gallery?: OdsGallery;
+  @query(".shell") private editor?: HTMLElement;
 
   private previewTimer?: number;
   private stateTimer?: number;
@@ -675,7 +683,7 @@ export class OdsApp extends LitElement {
         { ...sent, updatedAt: version },
         overwrite
       );
-      if (versionLost) this.versionLostOf = saved.name;
+      if (versionLost) this.noteLostVersion(saved);
       this.renewOpenDraft(saved);
       this.showLists(withStored(this.lists, saved));
       this.takeSaved(sent, saved);
@@ -1137,7 +1145,7 @@ export class OdsApp extends LitElement {
         hass,
         dashboard
       );
-      if (versionLost) this.versionLostOf = saved.name;
+      if (versionLost) this.noteLostVersion(saved);
       this.showLists(withStored(this.lists, saved));
       this.takeSettings(before ?? saved, saved);
       return saved;
@@ -2846,12 +2854,24 @@ export class OdsApp extends LitElement {
     `;
   }
 
+  private noteLostVersion({ id, name }: DashboardReference): void {
+    this.versionsLostOf = new Map(this.versionsLostOf).set(id, name);
+  }
+
   private closeVersionLost(): void {
-    this.versionLostOf = "";
+    this.versionsLostOf = new Map();
+    void this.focusPage();
+  }
+
+  /** After a hint is closed, because the button that closed it is gone by then. */
+  private async focusPage(): Promise<void> {
+    await this.updateComplete;
+    this.gallery?.focus();
+    if (this.editor) focusOnce(this.editor);
   }
 
   private renderVersionLost(): TemplateResult | typeof nothing {
-    if (!this.versionLostOf) {
+    if (this.versionsLostOf.size === 0) {
       return nothing;
     }
     return html`
@@ -2861,7 +2881,7 @@ export class OdsApp extends LitElement {
         dismissable
         @alert-dismissed-clicked=${this.closeVersionLost}
       >
-        ${strings.versions.lost(this.versionLostOf)}
+        ${strings.versions.lost([...this.versionsLostOf.values()])}
       </ha-alert>
     `;
   }
@@ -2882,6 +2902,7 @@ export class OdsApp extends LitElement {
 
   private closeWarnings(): void {
     this.closedWarnings = (this.preview?.warnings ?? []).map(warningKey);
+    void this.focusPage();
   }
 
   /** On a narrow screen there is no properties panel to show the warnings. */

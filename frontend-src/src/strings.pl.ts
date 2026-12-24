@@ -192,9 +192,10 @@ export const polish: StringsOverride = {
     restoreFailed: "Nie udało się wrócić do tej wersji",
     notKept:
       "Nie udało się zachować wersji, która miała zostać zastąpiona, więc nic nie zmieniono. Być może w Home Assistant brakuje miejsca. Więcej informacji jest w dzienniku.",
-    lost: (name: string): string =>
-      `Zapisano „${name}”, ale nie udało się zachować poprzedniej wersji. ` +
-      "Nie można do niej wrócić. Być może w Home Assistant brakuje miejsca. Więcej informacji jest w dzienniku.",
+    lost: (names: string[]): string =>
+      "Zapisano, ale nie udało się zachować poprzedniej wersji: " +
+      `${names.map((name) => `„${name}”`).join(", ")}. ` +
+      "Nie można wrócić do poprzedniego stanu. Być może w Home Assistant brakuje miejsca. Więcej informacji jest w dzienniku.",
     changedMeanwhile:
       "Dashboard zapisano w międzyczasie w innym miejscu, więc nic nie zmieniono. Widzisz teraz najnowszą listę. Wybierz jeszcze raz.",
     discardChanges:

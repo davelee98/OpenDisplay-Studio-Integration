@@ -317,7 +317,7 @@ test("an ordinary save goes on and says that the version before is lost", async 
 
   const warning = page.locator("ha-alert.version-lost");
   await expect(warning).toContainText(
-    "“Mine” is saved, but the version before could not be kept"
+    "Saved, but the version before could not be kept: “Mine”."
   );
   await expect(saveButton(page)).toBeDisabled();
   expect(await storedName(page)).toBe("Mine");
@@ -328,8 +328,10 @@ test("an ordinary save goes on and says that the version before is lost", async 
   await save(page);
   await expect(saveButton(page)).toBeDisabled();
   await expect(warning).toBeVisible();
-  await warning.getByRole("button", { name: "Dismiss" }).click();
+  await warning.getByRole("button", { name: "Dismiss" }).focus();
+  await page.keyboard.press("Enter");
   await expect(warning).toHaveCount(0);
+  await expect(page.locator("ods-app .shell")).toBeFocused();
 });
 
 test("a lost overwrite and a later save do not replace what somebody saved", async ({

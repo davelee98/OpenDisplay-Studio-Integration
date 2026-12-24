@@ -239,10 +239,41 @@ test("a rename says that the version before is lost", async ({ page }) => {
   await page.keyboard.type("Renamed");
   await page.keyboard.press("Enter");
 
-  await expect(versionLost(page)).toContainText("“Renamed” is saved");
+  await expect(versionLost(page)).toContainText("“Renamed”");
   expect(await storedName(page)).toBe("Renamed");
   await versionLost(page).getByRole("button", { name: "Dismiss" }).click();
   await expect(versionLost(page)).toHaveCount(0);
+});
+
+test("the hint names every dashboard that lost a version", async ({ page }) => {
+  await openGallery(page);
+  await loseVersions(page, true);
+  for (const [name, next] of [
+    ["Kitchen display", "First"],
+    ["Hallway overview", "Second"],
+    ["First", "Third"],
+  ]) {
+    const menu = await openDashboardMenu(page, name);
+    await menu.getByRole("menuitem", { name: "Rename" }).click();
+    await page.keyboard.type(next);
+    await page.keyboard.press("Enter");
+    await expect(
+      page.getByRole("button", { name: `Open dashboard ${next}` })
+    ).toBeVisible();
+  }
+
+  await expect(versionLost(page)).toContainText(": “Third”, “Second”.");
+  await versionLost(page).getByRole("button", { name: "Dismiss" }).focus();
+  await page.keyboard.press("Enter");
+
+  await expect(versionLost(page)).toHaveCount(0);
+  const library = page.locator("ods-gallery .dashboard-library");
+  await expect(library).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(library).not.toHaveAttribute("tabindex");
+  await expect(
+    library.getByRole("button", { name: "Open settings" })
+  ).toBeFocused();
 });
 
 test.describe("with the dashboard open in the editor", () => {

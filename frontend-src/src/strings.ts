@@ -181,9 +181,10 @@ export const strings = {
     restoreFailed: "Could not go back to this version",
     notKept:
       "The version that would be replaced could not be kept as an earlier version, so nothing was changed. The storage of Home Assistant may be full. Its log says more.",
-    lost: (name: string): string =>
-      `“${name}” is saved, but the version before could not be kept. ` +
-      "You cannot go back to it. The storage of Home Assistant may be full. Its log says more.",
+    lost: (names: string[]): string =>
+      "Saved, but the version before could not be kept: " +
+      `${names.map((name) => `“${name}”`).join(", ")}. ` +
+      "There is no way back to what was saved before. The storage of Home Assistant may be full. Its log says more.",
     changedMeanwhile:
       "The dashboard was saved somewhere else in the meantime, so nothing was changed. You see the newest list now. Please choose again.",
     discardChanges:

@@ -80,6 +80,18 @@ export const chooseFile = (accept: string): Promise<File | undefined> =>
     input.click();
   });
 
+/**
+ * Puts the focus on a part of the page that does not take it by itself, for when the control
+ * that had it is gone. Tab goes on from there, and a later click does not focus it.
+ */
+export const focusOnce = (element: HTMLElement): void => {
+  element.tabIndex = -1;
+  element.addEventListener("blur", () => element.removeAttribute("tabindex"), {
+    once: true,
+  });
+  element.focus({ preventScroll: true });
+};
+
 /** The element that has the focus, also inside of web components. */
 export const focusedElement = (): HTMLElement | undefined => {
   let focused = document.activeElement;
