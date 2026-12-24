@@ -21,8 +21,9 @@ steps:
 7. validate exact PNG dimensions and publish a short-lived token URL.
 
 The frontend receives the PNG, generated YAML, authoritative item bounds,
-warnings, and timings. The editing overlay uses those bounds for selection and
-only applies an optimistic local position while a pointer gesture is active.
+warnings, and timings. The YAML is written only for this preview. The editing
+overlay uses those bounds for selection and only applies an optimistic local
+position while a pointer gesture is active.
 
 Rendering is protected by a bounded semaphore. Timings cover queue wait, data
 resolution, compilation, ODL rendering, PNG encoding, and the complete
