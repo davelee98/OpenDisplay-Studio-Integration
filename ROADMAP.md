@@ -1113,7 +1113,7 @@ checkboxes below. Two questions remain open.
   - **The approved baseline is what the released 0.5.19 draws**, not a stored set of
     pictures. A check draws it again beside the candidate, on the same platform, with
     `scripts/render_comparison` and `--exact`. The golden images in `tests/widgets/`
-    still show 0.5.13. Update them when Studio's pin is raised (L6.1), not here.
+    still show 0.5.13. They are updated in L0.3, not here.
   - The `solid` grid of a history plot was missing in both versions, because Studio
     passed on a name the renderer does not know. A separate fix draws it, so the
     fixture `fields/plots` changes on purpose once that fix merges.
@@ -1150,6 +1150,10 @@ checkboxes below. Two questions remain open.
     pins unchanged until L6.1.
     Verify the nightly trigger from the default branch targets `studio_v2` in all
     three repositories. Library pushes require no cross-repository write access.
+  - Update the golden images on Linux and Windows in the same change that switches the
+    checks on `studio_v2` to the development libraries. L6.1 changes only the production
+    pins. Until those change, `requirements_test.txt` keeps 0.5.13, so run the golden
+    tests locally in the environment of `scripts.dev_environment` (L0.1).
   - Resolve each revision once per run. On Linux amd64, build wheels
     from the selected revisions and install them into a clean environment. Compare
     legacy dashboards against the approved L0.2a baseline on every combined run.
