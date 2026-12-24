@@ -45,6 +45,7 @@ export class ModalDialog implements ReactiveController {
 
   public hostConnected(): void {
     this.focusedBefore = focusedElement();
+    window.addEventListener("keydown", this.onWindowKeyDown, true);
   }
 
   public hostUpdated(): void {
@@ -61,6 +62,7 @@ export class ModalDialog implements ReactiveController {
   }
 
   public hostDisconnected(): void {
+    window.removeEventListener("keydown", this.onWindowKeyDown, true);
     this.focusedBefore?.focus({ preventScroll: true });
   }
 
@@ -75,7 +77,17 @@ export class ModalDialog implements ReactiveController {
     if (event.target === this.dialog) this.onCancel();
   };
 
-  /** The shortcuts of the page behind the dialog must not run. */
+  /**
+   * The shortcuts of the page behind the dialog must not run, whatever has the focus. It
+   * falls out of the dialog when the element that has it is disabled or removed. Such a key
+   * is stopped here, and one pressed in the dialog once the dialog has seen it.
+   */
+  private readonly onWindowKeyDown = (event: Event): void => {
+    const inDialog =
+      this.dialog !== undefined && event.composedPath().includes(this.dialog);
+    if (!inDialog) event.stopPropagation();
+  };
+
   private readonly onKeyDown = (event: Event): void => {
     event.stopPropagation();
   };

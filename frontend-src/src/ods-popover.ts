@@ -1,5 +1,6 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
+import { focusedElement } from "./dom";
 import { emit } from "./events";
 import { strings } from "./strings";
 import { baseStyles } from "./studio-styles";
@@ -11,7 +12,8 @@ const MARGIN = 8;
  * A small panel that opens next to the control that asked for it, as the color and
  * anchor pickers of the reference designer do. It stays inside the window (below the control,
  * or above when there is no room) and closes on Escape, on a click outside it, or with
- * its close button, which it reports with `popover-close`.
+ * its close button, which it reports with `popover-close`. The control gets the focus back,
+ * except after a click outside, which says itself where the focus goes.
  */
 @customElement("ods-popover")
 export class OdsPopover extends LitElement {
@@ -75,8 +77,11 @@ export class OdsPopover extends LitElement {
 
   @query(".popover") private panel?: HTMLElement;
 
+  private focusedBefore?: HTMLElement;
+
   connectedCallback(): void {
     super.connectedCallback();
+    this.focusedBefore = focusedElement();
     window.addEventListener("pointerdown", this.onOutsidePointer, true);
     window.addEventListener("keydown", this.onKey, true);
   }
@@ -86,6 +91,7 @@ export class OdsPopover extends LitElement {
     window.removeEventListener("keydown", this.onKey, true);
     this.resizeObserver.disconnect();
     super.disconnectedCallback();
+    this.focusedBefore?.focus({ preventScroll: true });
   }
 
   /** The picker grows when its content arrives; keep it on screen as it does. */
@@ -103,7 +109,9 @@ export class OdsPopover extends LitElement {
   }
 
   private readonly onOutsidePointer = (event: PointerEvent): void => {
-    if (!event.composedPath().includes(this)) this.close();
+    if (event.composedPath().includes(this)) return;
+    this.focusedBefore = undefined;
+    this.close();
   };
 
   private readonly onKey = (event: KeyboardEvent): void => {

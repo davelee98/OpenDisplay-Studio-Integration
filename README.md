@@ -284,12 +284,12 @@ language, display settings and, for a Basic dashboard, the grid of the file.
 
 **Import** in an open dashboard replaces its elements with those of the file,
 keeping its name, status and display settings. The language comes from the file
-too, if it has one. A Basic dashboard takes only a
-Basic file, and its grid is replaced too; an Advanced one takes only an Advanced
-file. If the file was made for a display with more colours than yours, the import
-lists the colours your palette lacks and lets you pick a colour of your own for
-each; colours both displays have are kept. This import is one undo step and is not
-saved until you save.
+too, if it has one. A Basic dashboard takes only a Basic file, and its grid is
+replaced too; an Advanced one takes only an Advanced file. If the file was made
+for a display with more colours than yours, the import lists the colours your
+palette lacks and lets you pick a colour of your own for each; colours both
+displays have are kept. This import is one undo step and is not saved until you
+save.
 
 Studio tells you before the import when the file uses widgets or fonts that you do
 not have. You can import it anyway and install them later.

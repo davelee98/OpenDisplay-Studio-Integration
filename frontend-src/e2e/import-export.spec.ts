@@ -156,6 +156,44 @@ test("colors the dashboard's palette lacks are mapped, and the rest are kept", a
     .toBe("black");
 });
 
+test("after a color is chosen, keys still do not reach the dashboard", async ({
+  page,
+}) => {
+  await libraryItem(page, "Rectangle").click();
+  const exported = await exportFile(page);
+  const rectangle = exported.dashboard.items.at(-1)?.primitive;
+  if (!rectangle) throw new Error("The exported rectangle is missing");
+  rectangle.fill = "green";
+  await page.getByRole("button", { name: "Undo" }).click();
+  await kitchenWidget(page).click();
+  await importFile(page, JSON.stringify(exported));
+  const opener = dialog(page)
+    .locator("[data-source-color]")
+    .getByRole("button")
+    .first();
+
+  await opener.click();
+  await dialog(page)
+    .locator("ods-color-picker")
+    .getByRole("button")
+    .first()
+    .click();
+  await expect(dialog(page).locator("ods-popover")).toHaveCount(0);
+  await expect(opener).toBeFocused();
+
+  // The focus also falls out of the dialog when the button that has it is disabled.
+  await opener.evaluate((button: HTMLElement) => button.blur());
+  for (const key of ["Delete", "ArrowRight", "Control+z", "Control+Shift+z"]) {
+    await page.keyboard.press(key);
+  }
+  await expect(page.locator("ods-confirm-dialog")).toHaveCount(0);
+
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Redo" })).toBeEnabled();
+});
+
 /** Makes the basic dashboard "Hall", three columns by two rows, and leaves it open. */
 const openHall = async (page: Page) => {
   await page.getByRole("button", { name: "Dashboards", exact: true }).click();

@@ -177,9 +177,9 @@ display. Save separately.
 **A dialog says what is missing.** Before either import, Studio lists the widgets and fonts that
 are not installed. The widgets keep their settings and draw a placeholder; the text is drawn in
 another font. The list leaves out a font that an expression chooses, and of a widget of your own
-it knows only the option named `font`. The gallery asks only when there is something to tell. HA entities must be
-available on the destination and are not checked. Generated YAML cannot restore the editable
-design.
+it knows only the option named `font`. The gallery asks only when there is something to tell. HA
+entities must be available on the destination and are not checked. Generated YAML cannot restore
+the editable design.
 
 **Files of version 1 are still read.** They have no mode, language or grid. Without region
 references they are Advanced, also when they are empty. A file with widgets in regions has lost
