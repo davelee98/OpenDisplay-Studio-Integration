@@ -111,6 +111,8 @@ export const strings = {
     createFailed: "Could not create the dashboard",
     sentToDevice: "Sent to the device",
     sendFailed: "Could not send the dashboard to the device",
+    saveUnconfirmed:
+      "Couldn’t confirm the save. Your edits are still here. Try again.",
     saveFailed: "Could not save the dashboard",
     dashboardChanged:
       "This dashboard was changed or deleted somewhere else. Reload the page to see how it is now.",
@@ -155,11 +157,49 @@ export const strings = {
     copyHelp: "Both versions are kept. You go on in the copy.",
     copyDeletedHelp: "Your version becomes a new dashboard.",
     overwrite: "Overwrite the newer version",
-    overwriteHelp: "What was saved somewhere else is lost.",
+    overwriteHelp:
+      "What was saved somewhere else stays in the earlier versions.",
     keepEditing: "Keep editing",
     changedAgain:
       "The dashboard was saved somewhere else once more, so nothing was overwritten.",
     savedAsCopy: (name: string): string => `Saved as “${name}”`,
+  },
+
+  versions: {
+    title: "Earlier versions",
+    hint: "Studio keeps the last 10 saved versions. Going back is saved as a new version, so nothing is lost. The pictures use the data of right now, not of back then.",
+    current: (time: string): string => `The version in use was saved ${time}.`,
+    list: "Earlier versions, newest first",
+    empty:
+      "There are no earlier versions yet. Studio keeps one each time you save a change.",
+    loading: "Loading the versions…",
+    loadFailed: "Could not load the earlier versions",
+    unreadable:
+      "The earlier versions cannot be read. The dashboard itself is not affected.",
+    drawing: "Drawing…",
+    picture: (time: string): string => `Picture of the version of ${time}`,
+    noPicture: "No picture",
+    noTime: "Time unknown",
+    broken: "Cannot be used any more:",
+    restore: "Go back to this version",
+    restoreLabel: (time: string): string =>
+      `Go back to this version, saved ${time}`,
+    restored: (time: string): string =>
+      `The dashboard is now as it was saved ${time}. The version before is at the top of the list.`,
+    sameAlready: (time: string): string =>
+      `The dashboard already was as it was saved ${time}, so nothing was changed.`,
+    restoreFailed: "Could not go back to this version",
+    notKept:
+      "The version that would be replaced could not be kept as an earlier version, so nothing was changed. The storage of Home Assistant may be full. Its log says more.",
+    lost: (names: string[]): string =>
+      "Saved, but the version before could not be kept: " +
+      `${names.map((name) => `“${name}”`).join(", ")}. ` +
+      "There is no way back to what was saved before. The storage of Home Assistant may be full. Its log says more.",
+    changedMeanwhile:
+      "The dashboard was saved somewhere else in the meantime, so nothing was changed. You see the newest list now. Please choose again.",
+    discardChanges:
+      "This dashboard is open with changes you have not saved. They are lost if you go back to an earlier version. Go back anyway?",
+    close: "Close",
   },
 
   gallery: {
@@ -190,6 +230,7 @@ export const strings = {
       rename: "Rename",
       duplicate: "Duplicate",
       settings: "Display Settings",
+      versions: "Earlier versions",
       delete: "Delete",
     },
     broken: {
@@ -203,12 +244,14 @@ export const strings = {
       reason: "What does not fit:",
       recover:
         "If you updated or replaced a widget, put the earlier version back. Then go to Settings, open Widgets, and select Reload widgets. The dashboard comes back on its own.",
+      versions: "Or go back to an earlier version that still works:",
       copy: "You can also save an exact copy as a backup or to ask for help, or delete the dashboard. Import cannot read this copy.",
       export: "Export exact copy",
     },
     deleteTitle: "Delete dashboard?",
     deleteBody: "and all of its elements will be permanently removed.",
-    deleteWarning: "This action cannot be undone.",
+    deleteWarning:
+      "Its earlier versions are deleted too. This action cannot be undone.",
     deleteAction: "Delete dashboard",
     deleting: "Deleting…",
     settingsTitle: "Display settings",
