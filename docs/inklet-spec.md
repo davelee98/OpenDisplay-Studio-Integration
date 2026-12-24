@@ -180,6 +180,10 @@ sources:
 The code accepts any selector, but the four shared providers read entities, and all built-ins use
 `entity`. A `device` or `area` source needs a provider of its own.
 
+An import asks for the user's own entities in every source, option and `perSource` field with an
+`entity` selector, and offers only what its filters allow. It cannot find an entity in a field with
+another selector, such as `text`.
+
 ### Options
 
 Sources: [`widgets/manifest.py`][manifest], [`widgets/options.py`][options],

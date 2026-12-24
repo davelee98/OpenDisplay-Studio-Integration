@@ -177,9 +177,8 @@ display. Save separately.
 **A dialog says what is missing.** Before either import, Studio lists the widgets and fonts that
 are not installed. The widgets keep their settings and draw a placeholder; the text is drawn in
 another font. The list leaves out a font that an expression chooses, and of a widget of your own
-it knows only the option named `font`. The gallery asks only when there is something to tell. HA
-entities must be available on the destination and are not checked. Generated YAML cannot restore
-the editable design.
+it knows only the option named `font`. The gallery asks only when there is something to tell.
+Generated YAML cannot restore the editable design.
 
 **The dialog lists every web address.** The renderer loads what an Image element points to, so an
 imported dashboard could contact someone else's server, and a template in the address could send
@@ -200,6 +199,63 @@ more, the dialog says that there may be another. The panel writes out characters
 seen. A server can redirect to another one, which nobody can know before. A media source is resolved
 by the Home Assistant integration behind it, which can contact its own service. A file with more
 than 100 different addresses is refused.
+
+**Then the dialog asks for the user's own entities.** This is its second step, before anything is
+imported. It lists each entity of the file once, with the elements that use it and whether it
+exists here, the missing ones first. Entities are found in the sources, options and per-source
+fields of a widget that have an `entity` selector, in the series of a plot, in an Image with a
+camera or image entity, and in templates. The picker offers only what fits every use. An empty row
+keeps the entity of the file, and `Skip` keeps all of them. Two entities can become the same one,
+or change places. A widget that is not installed has no manifest, so it keeps its entities.
+
+**The backend decides what fits.** It applies the filters of the selectors: domain, device class,
+integration, supported features, unit, device, and included or excluded entities. A filter this
+version of Home Assistant does not know offers nothing. The backend checks each choice again,
+applies all of them to the file at once and validates the result. A choice that does not match
+the file or a selector imports nothing.
+
+**Templates are read, not run.** An entity in a template is a quoted text that is an id as a whole,
+or `states.domain.object`. Only these are replaced. A template that puts an id together from parts,
+or that is not valid, is listed so the user can check it, and that part stays. A file with more
+than 200 different entities, or with more than 512 KB of templates, is refused.
+
+### The dashboard file
+
+A file is one JSON object:
+
+| Key | Meaning |
+|---|---|
+| `format` | `"opendisplay-studio-dashboard"` |
+| `version` | `2`; version 1 is still read |
+| `exportedAt` | When it was exported; not read |
+| `dashboard` | `name`, `mode`, `language`, `display`, `items` and, for a Basic one, `layout` |
+| `slots` | Optional: sources its maker leaves for the user to fill |
+
+`slots` is for files made for others, such as a starter without entities of its own. Export never
+writes it, and no dashboard stores it. The import asks once for each slot, checks the answer
+against the selectors of all sources it fills, and stores normal sources. A skipped slot leaves
+them empty.
+
+```json
+"slots": [
+  {
+    "id": "weather",
+    "label": "Weather",
+    "fills": [
+      { "item": "today", "source": "weather" },
+      { "item": "week", "source": "weather" }
+    ]
+  }
+]
+```
+
+- `id`: unique in the file, up to 64 characters. `label`: what the user is asked for, up to 100.
+- `fills`: at least one source. `item` is the `id` of a widget in the file, and `source` a key of
+  its manifest with an `entity` selector.
+- Such a source is empty in the file, and only one slot fills it. There can be 50 slots.
+- A slot takes as many entities as the source with the lowest limit: `max` when the selector has
+  `multiple`, otherwise one.
+- A widget that is not installed is not filled. A slot with no other widget is not asked for.
 
 **Files of version 1 are still read.** They have no mode, language or grid. Without region
 references they are Advanced, also when they are empty. A file with widgets in regions has lost

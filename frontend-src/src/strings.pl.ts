@@ -100,6 +100,13 @@ export const polish: StringsOverride = {
       "Plik pochodzi ze starszej wersji Studio, która nie zapisywała siatki dashboardu podstawowego. Użyj przycisku Importuj na liście dashboardów, aby utworzyć z niego nowy dashboard zaawansowany.",
     addressStays:
       "Widżet sam z siebie używa adresu internetowego, więc nie można go pominąć. Zaimportuj plik jeszcze raz i zostaw ten adres albo anuluj.",
+    tooManyEntities: (limit: number): string =>
+      `Plik ma więcej różnych encji niż ${limit} albo za dużo tekstu w szablonach. ` +
+      "Nikt nie sprawdzi aż tyle, więc nie można go zaimportować.",
+    entityDoesNotFit:
+      "Wybrana encja nie pasuje do wszystkiego, co jej używa. Nic nie zaimportowano. Zaimportuj plik jeszcze raz i wybierz inną.",
+    entityNotHere:
+      "Wybranej encji nie ma już w Home Assistant. Nic nie zaimportowano. Zaimportuj plik jeszcze raz.",
     choiceNotInFile: "Wybór nie pasuje do pliku. Zaimportuj go jeszcze raz.",
     tooManyAddresses: (limit: number): string =>
       `Plik ma więcej różnych adresów internetowych niż ${limit}. ` +
@@ -615,6 +622,31 @@ export const polish: StringsOverride = {
     missingFonts: {
       title: "Niezainstalowane czcionki",
       help: "Tekst w tych czcionkach jest rysowany inną czcionką, dopóki nie dodasz ich w ustawieniach.",
+    },
+    entities: {
+      heading: "Wybierz swoje encje",
+      help: "Plik ma encje osoby, która go utworzyła. Wybierz zamiast nich swoje. Puste pole zostawia encję z pliku i możesz ją zmienić później.",
+      slotsHelp:
+        "Tego dashboard potrzebuje z Twojego domu. To, co zostawisz puste, pozostanie puste i możesz to uzupełnić później.",
+      yours: "Twoja encja",
+      missing: "Tej encji nie ma w Twoim Home Assistant.",
+      exists: (name: string): string => `Też ją masz: ${name}`,
+      usedBy: (names: string): string => `Używają jej: ${names}`,
+      upTo: (count: number): string => `Najwięcej możesz wybrać: ${count}.`,
+      nothingFits:
+        "Nie masz encji, która pasuje do wszystkiego, co jej używa. Nic się tu nie zmieni.",
+      templatesTitle: "Szablony",
+      templatesHelp:
+        "Te szablony też używają encji. Jeśli wybierzesz wyżej inną, zostanie zamieniona także tutaj.",
+      inTemplate: (names: string): string => `Encje w szablonie: ${names}`,
+      unclear:
+        "Sprawdź ten szablon po imporcie. Składa nazwę encji z części albo Studio nie może go odczytać, więc ta część się nie zmieni.",
+      notInstalled: (names: string): string =>
+        "Te widżety nie są zainstalowane, więc Studio nie wie, jakich encji używają. " +
+        `Zachowają to, co jest w pliku: ${names}`,
+      next: "Dalej",
+      back: "Wstecz",
+      skip: "Pomiń",
     },
     webAddresses: {
       title: "Obrazy z internetu",

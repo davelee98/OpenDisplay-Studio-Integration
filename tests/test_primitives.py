@@ -299,6 +299,27 @@ class TestLoader:
             PrimitiveRegistry.from_directory(tmp_path)
 
     @pytest.mark.parametrize(
+        ("shape", "domains", "message"),
+        [
+            ("string", "[sensor]", "only an entity or an image"),
+            ("entity", "sensor", "must be a list"),
+            # YAML reads an unquoted `on` as true.
+            ("image", "[on]", "must be a list"),
+        ],
+    )
+    def test_rejects_domains_that_would_never_work(
+        self, tmp_path: Path, shape: str, domains: str, message: str
+    ) -> None:
+        text = self.valid() + (
+            f"  - key: thing\n    label: Thing\n    shape: {shape}\n"
+            f"    domains: {domains}\n    required: true\n    section: appearance\n"
+        )
+        self.write(tmp_path, "dot", text)
+
+        with pytest.raises(PrimitiveDefinitionError, match=message):
+            PrimitiveRegistry.from_directory(tmp_path)
+
+    @pytest.mark.parametrize(
         ("shape", "aliases", "message"),
         [
             ("enum", "{old: missing}", "must replace an old value"),

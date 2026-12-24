@@ -86,6 +86,13 @@ export const strings = {
       "The file comes from an older version of Studio, which did not save the grid of a Basic dashboard. Use Import in the list of dashboards to make a new Advanced dashboard from it.",
     addressStays:
       "A widget uses a web address by default, so the address cannot be left out. Import the file again and keep it, or cancel.",
+    tooManyEntities: (limit: number): string =>
+      `The file has more than ${limit} different entities, or too much text in its templates. ` +
+      "Nobody can check so much, so it cannot be imported.",
+    entityDoesNotFit:
+      "An entity you chose does not fit everything that uses it. Nothing was imported. Import the file again and choose another one.",
+    entityNotHere:
+      "An entity you chose is no longer in Home Assistant. Nothing was imported. Import the file again.",
     choiceNotInFile: "The choices do not match the file. Import it again.",
     tooManyAddresses: (limit: number): string =>
       `The file has more than ${limit} different web addresses. ` +
@@ -610,6 +617,31 @@ export const strings = {
     missingFonts: {
       title: "Fonts that are not installed",
       help: "Text in these fonts is drawn in another font until you add them in the settings.",
+    },
+    entities: {
+      heading: "Choose your entities",
+      help: "The file has the entities of whoever made it. Choose yours instead. A field you leave empty keeps the entity of the file, and you can change it later.",
+      slotsHelp:
+        "The dashboard needs these from your home. What you leave empty stays empty, and you can fill it later.",
+      yours: "Your entity",
+      missing: "This entity is not in your Home Assistant.",
+      exists: (name: string): string => `You have this one too: ${name}`,
+      usedBy: (names: string): string => `Used by: ${names}`,
+      upTo: (count: number): string => `You can choose up to ${count}.`,
+      nothingFits:
+        "You have no entity that fits everything that uses this. It stays as it is.",
+      templatesTitle: "Templates",
+      templatesHelp:
+        "These templates use entities too. If you choose another entity above, it is replaced here as well.",
+      inTemplate: (names: string): string => `Entities in it: ${names}`,
+      unclear:
+        "Check this one yourself after the import. It puts the name of an entity together, or Studio cannot read it, so that part is not changed.",
+      notInstalled: (names: string): string =>
+        "These widgets are not installed, so Studio cannot tell which entities they use. " +
+        `They keep what the file has: ${names}`,
+      next: "Next",
+      back: "Back",
+      skip: "Skip",
     },
     webAddresses: {
       title: "Pictures from the web",

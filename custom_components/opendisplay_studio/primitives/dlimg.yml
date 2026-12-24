@@ -10,6 +10,8 @@ fields:
   - key: url
     label: Image
     shape: image
+    # What an entity needs to have a picture (images.py).
+    domains: [camera, image]
     required: true
     maxLength: 2048
     default: /media/local/image.png

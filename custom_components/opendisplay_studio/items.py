@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from copy import deepcopy
 from dataclasses import dataclass, field
 from typing import Any, Final
@@ -45,6 +46,13 @@ class _Walk:
     used_names: set[str] = field(default_factory=set)
     count: int = 0
     has_debug_grid: bool = False
+
+
+def every_item(items: list[dict[str, Any]]) -> Iterator[dict[str, Any]]:
+    """Yield validated elements at any depth, each before what is in it."""
+    for item in items:
+        yield item
+        yield from every_item(item.get("children", []))
 
 
 def _item_state(

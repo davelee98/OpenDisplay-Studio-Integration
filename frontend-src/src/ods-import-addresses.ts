@@ -4,7 +4,7 @@ import { emit } from "./events";
 import { strings } from "./strings";
 import { baseStyles } from "./studio-styles";
 import type { WebAddress } from "./types";
-import { visibleText } from "./visible-text";
+import { visibleNames, visibleText } from "./visible-text";
 
 /**
  * The web addresses a dashboard file would load, each with a choice to leave it out, which it
@@ -123,8 +123,10 @@ export class OdsImportAddresses extends LitElement {
     const { images, widgets } = entry;
     const text = strings.importDialog.webAddresses;
     return [
-      ...(images.length > 0 ? [text.imagesLeftOut(namesOf(images))] : []),
-      ...(widgets.length > 0 ? [text.optionsLeftOut(namesOf(widgets))] : []),
+      ...(images.length > 0 ? [text.imagesLeftOut(visibleNames(images))] : []),
+      ...(widgets.length > 0
+        ? [text.optionsLeftOut(visibleNames(widgets))]
+        : []),
     ];
   }
 
@@ -169,7 +171,7 @@ export class OdsImportAddresses extends LitElement {
               `
             : nothing
         }
-        <p>${text.usedBy(namesOf([...entry.images, ...entry.widgets]))}</p>
+        <p>${text.usedBy(visibleNames([...entry.images, ...entry.widgets]))}</p>
         ${
           entry.template
             ? html`
@@ -203,9 +205,6 @@ export class OdsImportAddresses extends LitElement {
     `;
   }
 }
-
-const namesOf = (names: string[]): string =>
-  names.map((name) => visibleText(name).text).join(", ");
 
 declare global {
   interface HTMLElementTagNameMap {

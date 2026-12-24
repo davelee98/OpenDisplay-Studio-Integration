@@ -1,5 +1,13 @@
 import { MAX_WEB_ADDRESSES } from "./dashboard-file";
+import {
+  askedEntities,
+  checkedChoices,
+  withChosenEntities,
+  type MockSource,
+  type RawSlot,
+} from "./dev-entity-choices";
 import { withRegionFrames } from "./dev-layout";
+import { refusal } from "./dev-refusal";
 import {
   addressCount,
   webAddresses,
@@ -10,6 +18,7 @@ import type {
   Dashboard,
   DashboardDesign,
   DashboardImport,
+  EntityQuestions,
   ImportChoices,
   ImportPlan,
   ImportReport,
@@ -33,16 +42,18 @@ export interface MockInstallation {
   fonts: string[];
   /** What the options of an installed widget are when a file does not say it. */
   defaults: Record<string, WidgetOptions>;
+  /** What each installed widget gets its data from. */
+  sources: Record<string, MockSource[]>;
+  /** The ids of the entities. */
+  entities: string[];
 }
 
 interface FileContent {
   format?: string;
   version?: number;
   dashboard?: DashboardDesign;
+  slots?: RawSlot[];
 }
-
-const refusal = (code: string, message: string): Error =>
-  Object.assign(new Error(message), { code });
 
 /** The file of a dashboard, as the backend writes it. */
 export const exportedFile = (dashboard: Dashboard, exportedAt: string) => {
@@ -119,13 +130,28 @@ const checkedAddresses = (items: StudioItem[]): WebAddress[] => {
   return found;
 };
 
-/** The elements of a file as the backend validates them, without what is left out. */
+/** The elements of a file with what the user chose, and what there is to choose. */
 const importedItems = (
   raw: StudioItem[],
+  slots: RawSlot[],
+  choices: Partial<ImportChoices>,
+  installed: MockInstallation
+): { items: StudioItem[]; entities: EntityQuestions } => {
+  const all = withDefaults(raw, installed);
+  const entities = askedEntities(all, slots, installed);
+  const { entities: chosen = {}, slots: filled = {}, leaveOut = [] } = choices;
+  const left = itemsWithout(all, leaveOut, installed);
+  checkedChoices(entities, chosen, filled, installed.entities);
+  const items = withChosenEntities(left, slots, chosen, filled, installed);
+  return { items, entities };
+};
+
+/** Validated elements without the web addresses that are left out. */
+const itemsWithout = (
+  items: StudioItem[],
   leaveOut: string[],
   installed: MockInstallation
 ): StudioItem[] => {
-  const items = withDefaults(raw, installed);
   const found = checkedAddresses(items);
   if (leaveOut.length === 0) return items;
   if (!leaveOut.every((id) => found.some((entry) => entry.id === id))) {
@@ -163,18 +189,21 @@ const reportOn = (
 /** The design a file holds and whether it lost its grid, or the refusal of the backend. */
 const readFile = (
   raw: unknown
-): { design: DashboardDesign; gridLost: boolean } => {
+): { design: DashboardDesign; gridLost: boolean; slots: RawSlot[] } => {
   const file = raw as FileContent;
   if (file?.format !== FILE_FORMAT || !file.dashboard) {
     throw refusal("not_a_dashboard_file", "This is not a dashboard file");
   }
-  if (file.version !== 1) return { design: file.dashboard, gridLost: false };
+  if (file.version !== 1) {
+    const { dashboard, slots = [] } = file;
+    return { design: dashboard, gridLost: false, slots };
+  }
   const { name, display, items } = file.dashboard;
   const design = { name, mode: "advanced" as const, display, items };
   const gridLost = items.some(
     (item) => item.kind === "widget" && item.region !== undefined
   );
-  return { design, gridLost };
+  return { design, gridLost, slots: [] };
 };
 
 /** What the backend makes of a file for a new dashboard. */
@@ -183,11 +212,11 @@ export const readNewDashboard = (
   installed: MockInstallation,
   choices: Partial<ImportChoices> = {}
 ): DashboardImport => {
-  const { leaveOut = [] } = choices;
-  const { design, gridLost } = readFile(file);
-  const items = importedItems(
+  const { design, gridLost, slots } = readFile(file);
+  const { items, entities } = importedItems(
     structuredClone(design.items),
-    leaveOut,
+    slots,
+    choices,
     installed
   );
   for (const item of items) {
@@ -197,6 +226,7 @@ export const readNewDashboard = (
   return {
     design: { ...design, display, items },
     report: reportOn(items, gridLost, installed),
+    entities,
   };
 };
 
@@ -207,8 +237,8 @@ export const preparedImport = (
   choices: Partial<ImportChoices>,
   installed: MockInstallation
 ): ImportPlan => {
-  const { colorMap = {}, leaveOut = [] } = choices;
-  const { design, gridLost } = readFile(file);
+  const { colorMap = {} } = choices;
+  const { design, gridLost, slots } = readFile(file);
   if (gridLost) throw refusal("grid_lost", "The file does not have its grid");
   if (design.mode !== open.mode && (file as FileContent).version === 1) {
     throw refusal("mode_unknown", "The file does not say its editor");
@@ -218,10 +248,8 @@ export const preparedImport = (
   }
   const { language, layout } = design;
   const placed = withRegionFrames({ ...design, display: open.display });
-  const items = recolored(
-    importedItems(placed.items, leaveOut, installed),
-    colorMap
-  );
+  const imported = importedItems(placed.items, slots, choices, installed);
+  const items = recolored(imported.items, colorMap);
   const palette: PaletteId = open.display.palette;
   const lacking = [...textsIn(design.items, COLOR_KEYS)].filter(
     (color) =>
@@ -239,5 +267,6 @@ export const preparedImport = (
     sourcePalette: design.display.palette,
     adjusted: false,
     report: reportOn(items, false, installed),
+    entities: imported.entities,
   };
 };

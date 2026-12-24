@@ -134,6 +134,7 @@ import {
   type DistributeAxis,
   type Move,
 } from "./align-selection";
+import { hasEntityQuestions } from "./entity-questions";
 import { hasSomethingToTell } from "./import-notes";
 import * as api from "./studio-api";
 import { clamp } from "./math";
@@ -147,6 +148,7 @@ import type {
   DisplayDevice,
   HomeAssistant,
   ImportChoices,
+  EntityQuestions,
   ImportPlan,
   ImportReport,
   LayoutFrames,
@@ -238,6 +240,7 @@ interface NewImport {
   into: "new";
   file: unknown;
   report: ImportReport;
+  entities: EntityQuestions;
 }
 
 /** A dashboard file that replaces the content of the open dashboard. */
@@ -639,9 +642,12 @@ export class OdsApp extends LitElement {
     this.clearErrors();
     try {
       const file = await readDashboardFile(chosen);
-      const { design, report } = await api.readDashboardFile(this.hass, file);
-      if (hasSomethingToTell(report)) {
-        this.importing = { into: "new", file, report };
+      const { design, report, entities } = await api.readDashboardFile(
+        this.hass,
+        file
+      );
+      if (hasSomethingToTell(report) || hasEntityQuestions(entities)) {
+        this.importing = { into: "new", file, report, entities };
       } else {
         await this.createImported(this.hass, design);
       }
@@ -2037,14 +2043,16 @@ export class OdsApp extends LitElement {
     if (importing.into === "new" || !current) {
       return html`
         <ods-import-dialog
+          .hass=${this.hass}
           .report=${importing.into === "new" ? importing.report : undefined}
+          .entities=${importing.into === "new" ? importing.entities : undefined}
           .busy=${this.saving}
           @import-confirm=${this.onImportConfirm}
           @import-cancel=${this.cancelImport}
         ></ods-import-dialog>
       `;
     }
-    const { colorsToMap, adjusted, report } = importing.plan;
+    const { colorsToMap, adjusted, report, entities } = importing.plan;
     // A basic dashboard always has a grid to replace.
     const replaces = current.mode === "basic" || current.items.length > 0;
     return html`
@@ -2052,6 +2060,7 @@ export class OdsApp extends LitElement {
         .hass=${this.hass}
         .display=${current.display}
         .report=${report}
+        .entities=${entities}
         .colors=${colorsToMap}
         .adjusted=${adjusted}
         .replaces=${replaces ? current.mode : undefined}

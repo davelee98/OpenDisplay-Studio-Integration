@@ -945,7 +945,7 @@ and out of backups. Deliberately simple: export writes a file, import reads a fi
 - [x] **11.1 Dashboard file format.** One JSON object:
   `{ "format": "opendisplay-studio-dashboard", "version": 2, "exportedAt": …,
   "dashboard": { name, mode, language, display, layout, items } }`, with `layout` only for a
-  basic dashboard. Version 1 had `name`, `display` and `items` alone; it is still read, as 16.2
+  basic dashboard. A file made for others can also have `slots` (16.4). Version 1 had `name`, `display` and `items` alone; it is still read, as 16.2
   says. No store id, no `createdAt`/`updatedAt`, no
   device id (a device belongs to an installation). Item ids are kept. Written by one
   function in the backend (`dashboard_files.py`) and read by one, both tested with a stored
@@ -1441,13 +1441,27 @@ Legacy layout payloads still produce identical ODL.
     not known. Of an Inklet's text, every server it could mean is named, up to ten.
   - The backend applies the choices to the file and validates the result again. A choice that does
     not match the file imports nothing. A file with more than 100 addresses is refused.
-- [ ] **16.4 Choosing your own entities.** After importing, one dialog lists every entity, calendar
+- [x] **16.4 Choosing your own entities.** After importing, one dialog lists every entity, calendar
   and other source the dashboard uses, with a picker for your own. An entity used in several places
   is asked for once. Templates that name an entity are listed too. Skipping keeps imported ids.
   Starters (16.12) use the same pickers for named slots without ids. Each slot identifies its
   Inklets and source keys. Check each choice against all their manifest selectors, including
   type, filters and number of choices. Ask once per slot, fill all its uses and leave skipped
   slots empty. Save only normal source bindings.
+  - The entities are the second step of the import dialog, before the dashboard is made, so its
+    first picture and the undo step already have the user's entities. Missing ones come first. A
+    file without entities, slots or templates to look at has no second step.
+  - The manifest says what is an entity in an Inklet, and the definition of a primitive says it for
+    a plot and an Image. An Inklet that is not installed has no manifest and keeps its ids.
+  - In a template, an id is replaced when it is a whole quoted text or `states.domain.object`. One
+    made of parts, or a template that cannot be read, is listed to be checked by hand. No template
+    is evaluated.
+  - The backend finds what fits, offers only that and checks each choice again. A choice that does
+    not match imports nothing. A file with more than 200 entities, or with more than 512 KB of
+    templates, is refused.
+  - A version 2 file can have `slots` beside `dashboard`, as
+    [the file format](docs/studio-functionality.md#the-dashboard-file) says. No dashboard stores
+    them and no export writes them.
 - [ ] **19.10 Dashboard YAML import and export.** Offer YAML alongside JSON for the same
   versioned dashboard document. Use the same validation and import rules (16.1–16.4).
   Keep Home Assistant Store for persistence. Reject duplicate keys and unsupported types.

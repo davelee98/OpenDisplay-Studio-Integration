@@ -305,6 +305,13 @@ not known. A server can still send Studio on to another one. A photo from a medi
 comes from the Home Assistant integration behind it, which can contact its own service,
 and is not listed. A file with more than 100 different web addresses is refused.
 
+Then Studio asks for **your own entities**. It lists every entity, calendar and other
+source the file uses, each once, with the widgets, plots, images and templates that use
+it. Those you do not have come first. Pick yours from a list with only what fits, leave a
+row empty to keep what the file has, or press **Skip** to keep everything. A template
+that puts the name of an entity together from parts cannot be changed for you: Studio
+shows it, so you can check it after the import.
+
 Files from older versions still work. They do not have the grid of a Basic
 dashboard, so such a file becomes a new Advanced dashboard with every widget where
 it was.

@@ -156,13 +156,19 @@ export const readDashboardFile = (
   hass: HomeAssistant,
   file: unknown,
   choices?: ImportChoices
-): Promise<DashboardImport> =>
-  hass.callWS<DashboardImport>({
+): Promise<DashboardImport> => {
+  // A new dashboard keeps the palette of the file, so there are no colors to map.
+  const applicable = choices && {
+    leaveOut: choices.leaveOut,
+    entities: choices.entities,
+    slots: choices.slots,
+  };
+  return hass.callWS<DashboardImport>({
     type: "opendisplay_studio/read_dashboard_file",
     file,
-    // A new dashboard keeps the palette of the file, so there are no colors to map.
-    ...(choices && { choices: { leaveOut: choices.leaveOut } }),
+    ...(applicable && { choices: applicable }),
   });
+};
 
 let iconCatalog: Promise<IconCatalog> | undefined;
 

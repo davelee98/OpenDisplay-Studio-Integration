@@ -1400,17 +1400,19 @@ test.describe("the series of a history plot", () => {
       page.getByRole("button", { name: "Remove series 1" })
     ).toBeDisabled();
 
-    const entity = cards.first().getByLabel("Entity", { exact: true });
-    await entity.fill("sensor.kitchen_power");
-    await entity.press("Tab");
-    await expect(entity).toHaveValue("sensor.kitchen_power");
+    const entity = cards
+      .first()
+      .getByRole("button", { name: "Entity", exact: true });
+    await entity.click();
+    await page.getByRole("option", { name: "sensor.kitchen_power" }).click();
+    await expect(entity).toHaveText("sensor.kitchen_power");
 
     await page.getByRole("button", { name: "Add series" }).click();
     await expect(cards).toHaveCount(2);
     await page.getByRole("button", { name: "Remove series 2" }).click();
     await expect(cards).toHaveCount(1);
     await expect(
-      cards.first().getByLabel("Entity", { exact: true })
-    ).toHaveValue("sensor.kitchen_power");
+      cards.first().getByRole("button", { name: "Entity", exact: true })
+    ).toHaveText("sensor.kitchen_power");
   });
 });

@@ -17,6 +17,7 @@ from typing import Any, Final
 
 from .dashboard_files import DashboardFileError
 from .images import is_web_address
+from .items import every_item
 from .web_servers import (
     ADDRESS_IN_TEXT,
     authorities_in_text,
@@ -87,14 +88,13 @@ def address_id(address: str) -> str:
 
 def _users(items: list[dict[str, Any]]) -> Iterator[tuple[str, bool, str, str]]:
     """Yield each use of an address: whether it is a template, by what kind and name."""
-    for item in items:
+    for item in every_item(items):
         if item["kind"] == "primitive":
             for address, template in _image_sources(item):
                 yield address, template, "images", item["name"]
         elif item["kind"] == "widget":
             for address, template in _widget_sources(item):
                 yield address, template, "widgets", item["name"]
-        yield from _users(item.get("children", []))
 
 
 def _uses_by_address(

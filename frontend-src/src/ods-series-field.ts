@@ -16,9 +16,6 @@ import { strings } from "./strings";
 import { baseStyles, fieldStyles } from "./studio-styles";
 import type { HomeAssistant, PaletteId, PrimitiveField } from "./types";
 
-/** The kinds of entity a history plot can draw: those with a number as their state. */
-const NUMERIC_DOMAINS = ["sensor", "input_number", "number", "counter"];
-
 interface FormEvent {
   detail: { value: Record<string, unknown> };
 }
@@ -132,6 +129,11 @@ export class OdsSeriesField extends LitElement {
       .map((child) => fieldFormSchema(child, this.palette));
   }
 
+  /** The kinds of entity that can be drawn. */
+  private get entityDomains(): string[] | undefined {
+    return this.field.nested?.find(({ key }) => key === ENTITY_KEY)?.domains;
+  }
+
   private renderSeries(series: Series, index: number): TemplateResult {
     const label = strings.seriesField.remove(index + 1);
     return html`
@@ -141,7 +143,7 @@ export class OdsSeriesField extends LitElement {
             .hass=${this.hass}
             .value=${String(series[ENTITY_KEY] ?? "")}
             .label=${strings.seriesField.entity}
-            .includeDomains=${NUMERIC_DOMAINS}
+            .includeDomains=${this.entityDomains}
             .disabled=${this.disabled}
             @value-changed=${(event: CustomEvent<{ value: string }>) =>
               this.onEntityChange(index, event)}

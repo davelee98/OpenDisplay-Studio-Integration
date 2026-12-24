@@ -485,6 +485,8 @@ export interface PrimitiveField {
   optional?: boolean;
   /** Shown in an unset number: what it is then, such as "Auto". */
   placeholder?: string;
+  /** The kinds of entity a field is for. */
+  domains?: string[];
   /** The fields of an `object`, or of each entry of `objects`. */
   nested?: PrimitiveField[];
   axis?: "x" | "y";
@@ -580,18 +582,62 @@ export interface ImportReport {
   gridLost: boolean;
 }
 
+/** An entity of a dashboard file, which the user can replace with one of their own. */
+export interface EntityQuestion {
+  id: string;
+  /** Whether this Home Assistant has it too. */
+  exists: boolean;
+  /** The names of the elements that use it. */
+  usedBy: string[];
+  /** Which of the lists in `offers` an entity must be in; without any, every one fits. */
+  fits: number[];
+}
+
+/** Sources of widgets the maker of a file left open, which the user fills with one answer. */
+export interface SlotQuestion {
+  id: string;
+  label: string;
+  max: number;
+  usedBy: string[];
+  fits: number[];
+}
+
+/** A template of a file that names an entity. */
+export interface TemplateNote {
+  template: string;
+  usedBy: string[];
+  /** The entities that are replaced in it. */
+  entities: string[];
+  /** It makes up an entity, which the user has to look at. */
+  unclear: boolean;
+}
+
+/** What to ask about the entities of a dashboard file. */
+export interface EntityQuestions {
+  entities: EntityQuestion[];
+  slots: SlotQuestion[];
+  templates: TemplateNote[];
+  /** The entities each selector offers. */
+  offers: string[][];
+}
+
 /** What the user chose in the import dialog; the backend applies it to the file. */
 export interface ImportChoices {
   /** The color of the dashboard's palette each color of the file becomes. */
   colorMap: Record<string, string>;
   /** The ids of the web addresses the dashboard must not load. */
   leaveOut: string[];
+  /** The user's entity for each entity of the file that is replaced. */
+  entities: Record<string, string>;
+  /** The user's entities for each slot that is not skipped. */
+  slots: Record<string, string[]>;
 }
 
 /** What the backend makes of a dashboard file for a new dashboard. */
 export interface DashboardImport {
   design: DashboardDesign;
   report: ImportReport;
+  entities: EntityQuestions;
 }
 
 /** What the backend makes of a dashboard file for the dashboard that is open. */
@@ -604,6 +650,7 @@ export interface ImportPlan {
   /** Elements were made smaller or moved nearer so that they fit this display. */
   adjusted: boolean;
   report: ImportReport;
+  entities: EntityQuestions;
 }
 
 export interface ComposePreviewResponse {

@@ -3,8 +3,9 @@ import version1Basic from "../../tests/fixtures/dashboard_files/version-1-basic.
 import version1Empty from "../../tests/fixtures/dashboard_files/version-1-empty.json";
 import version2Advanced from "../../tests/fixtures/dashboard_files/version-2-advanced.json";
 import version2Basic from "../../tests/fixtures/dashboard_files/version-2-basic.json";
+import sharedEntities from "../../tests/fixtures/entity_choices.json";
 import shared from "../../tests/fixtures/web_addresses.json";
-import { MAX_WEB_ADDRESSES } from "./dashboard-file";
+import { MAX_ENTITIES, MAX_WEB_ADDRESSES } from "./dashboard-file";
 import { freshDashboard } from "./dashboards";
 import {
   exportedFile,
@@ -12,7 +13,7 @@ import {
   readNewDashboard,
 } from "./dev-dashboard-file";
 import { allItems } from "./tree";
-import type { StudioItem } from "./types";
+import type { ImportChoices, StudioItem } from "./types";
 
 /** The harness has to agree with the files the tests of the backend use. */
 
@@ -20,6 +21,8 @@ const INSTALLED = {
   widgets: ["sensor-card"],
   fonts: ["ppb.ttf"],
   defaults: {},
+  sources: {},
+  entities: [],
 };
 const NOTHING = {
   missingWidgets: [],
@@ -64,9 +67,9 @@ describe("the dashboard files of the harness", () => {
 
   it("report the widgets and fonts that are not installed", () => {
     const { report } = readNewDashboard(version2Basic, {
+      ...INSTALLED,
       widgets: [],
       fonts: [],
-      defaults: {},
     });
 
     expect(report).toEqual({
@@ -114,6 +117,7 @@ const settingsById = (items: StudioItem[]): Record<string, unknown> =>
 
 describe("the web addresses of the harness", () => {
   const installed = {
+    ...INSTALLED,
     widgets: Object.keys(shared.installed),
     fonts: [],
     defaults: shared.installed,
@@ -171,4 +175,57 @@ describe("the web addresses of the harness", () => {
       expect(codeOf(read(MAX_WEB_ADDRESSES + 1))).toBe("too_many_addresses");
     }
   );
+});
+
+/** What each element gets its data from, as the tests of the backend note it. */
+const bindingsById = (items: StudioItem[]): Record<string, unknown> =>
+  Object.fromEntries(
+    allItems(items).map((item) => {
+      if (item.kind === "widget") return [item.id, item.widget.sources];
+      if (item.kind === "container") return [item.id, null];
+      const { primitive } = item;
+      const series =
+        primitive.type === "plot"
+          ? (primitive.data as Array<{ entity: string }>)
+          : undefined;
+      const url = primitive.type === "dlimg" ? primitive.url : null;
+      return [
+        item.id,
+        item.expressions?.value ?? series?.map(({ entity }) => entity) ?? url,
+      ];
+    })
+  );
+
+describe("the entities of the harness", () => {
+  const installed = {
+    ...INSTALLED,
+    widgets: Object.keys(sharedEntities.installed),
+    sources: sharedEntities.installed,
+    entities: sharedEntities.here,
+  };
+
+  it.each(sharedEntities.cases)(
+    "$name",
+    ({ items, slots, choices, found, kept, error }) => {
+      const file = {
+        ...version2Advanced,
+        dashboard: { ...version2Advanced.dashboard, items },
+        slots,
+      };
+      const read = (chosen?: Partial<ImportChoices>) =>
+        readNewDashboard(file, installed, chosen);
+      const answer = choices as Partial<ImportChoices>;
+      if (error !== undefined) {
+        expect(codeOf(() => read(answer))).toBe(error);
+        return;
+      }
+
+      if (found) expect(read().entities).toEqual(found);
+      expect(bindingsById(read(answer).design.items)).toEqual(kept);
+    }
+  );
+
+  it("are limited as in the backend", () => {
+    expect(MAX_ENTITIES).toBe(sharedEntities.limit);
+  });
 });

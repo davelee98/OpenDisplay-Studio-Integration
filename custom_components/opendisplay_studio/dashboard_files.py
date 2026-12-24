@@ -5,12 +5,16 @@ One JSON object holds the whole design of a dashboard: its name, mode, language,
 display, elements and, for a basic one, its layout. It carries nothing of the
 installation it came from (no store id, no status, no timestamps, no device), so any
 installation can import it.
+
+A file made for others can also have `slots`, the sources its user has to fill. They
+stand beside the dashboard, because they are no part of it: no dashboard stores them and
+an export writes none.
 """
 
 from __future__ import annotations
 
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Final
 
@@ -46,10 +50,12 @@ class DashboardFileError(ValueError):
 
 @dataclass(frozen=True, slots=True)
 class DashboardFile:
-    """What was read of a file; its `design` is not validated yet."""
+    """What was read of a file, not validated yet."""
 
     version: int
     design: dict[str, Any]
+    # The sources the user has to fill, which `source_slots.py` describes and reads.
+    slots: object = field(default_factory=list)
 
 
 def portable_display(display: dict[str, Any]) -> dict[str, Any]:
@@ -109,4 +115,5 @@ def read_file(raw: object) -> DashboardFile:
         return DashboardFile(version, {**design, "mode": "advanced"})
     if "mode" not in dashboard:
         raise DashboardFileError("not_a_dashboard_file", "The file has no mode")
-    return DashboardFile(version, _design(dashboard, DESIGN_KEYS))
+    slots = raw.get("slots", [])
+    return DashboardFile(version, _design(dashboard, DESIGN_KEYS), slots)

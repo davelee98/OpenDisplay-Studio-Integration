@@ -16,6 +16,7 @@ import {
   readNewDashboard,
   type MockInstallation,
 } from "./dev-dashboard-file";
+import "./dev-entity-picker";
 import { mockLayoutFrames, withRegionFrames } from "./dev-layout";
 import { createId } from "./ids";
 import { loadPrimitiveDefinitions } from "./primitive-definitions";
@@ -249,45 +250,12 @@ interface DemoFormSchema {
   schema?: DemoFormSchema[];
 }
 
-if (!customElements.get("ha-entity-picker")) {
-  customElements.define(
-    "ha-entity-picker",
-    class DemoEntityPicker extends HTMLElement {
-      private current = "";
-      private text = "";
-      set hass(_value: unknown) {}
-      set includeDomains(_value: unknown) {}
-      set disabled(_value: unknown) {}
-      set label(value: string) {
-        this.text = value;
-        this.draw();
-      }
-      set value(value: string) {
-        this.current = value;
-        this.draw();
-      }
-      connectedCallback(): void {
-        this.draw();
-      }
-      private draw(): void {
-        if (!this.isConnected) return;
-        const input = document.createElement("input");
-        input.setAttribute("aria-label", this.text);
-        input.value = this.current;
-        input.style.cssText = "width:100%;box-sizing:border-box;height:32px";
-        input.addEventListener("change", () =>
-          this.dispatchEvent(
-            new CustomEvent("value-changed", {
-              detail: { value: input.value },
-              bubbles: true,
-              composed: true,
-            })
-          )
-        );
-        this.replaceChildren(input);
-      }
-    }
-  );
+interface DemoEntitySelector {
+  multiple?: boolean;
+  include_entities?: string[];
+  exclude_entities?: string[];
+  domain?: string | string[];
+  filter?: { domain?: string | string[] };
 }
 
 if (!customElements.get("ha-form")) {
@@ -299,7 +267,10 @@ if (!customElements.get("ha-form")) {
       private labelFor?: (entry: DemoFormSchema) => string;
       private helperFor?: (entry: DemoFormSchema) => string;
       private openSections = new Set<string>();
-      set hass(_value: unknown) {}
+      private hassValue: unknown;
+      set hass(value: unknown) {
+        this.hassValue = value;
+      }
       set computeLabel(value: ((entry: DemoFormSchema) => string) | undefined) {
         this.labelFor = value;
         this.draw();
@@ -403,6 +374,11 @@ if (!customElements.get("ha-form")) {
           label.append(textarea);
           return label;
         }
+        const picker = this.renderEntityPicker(field, selector, fieldLabel);
+        if (picker) {
+          label.append(picker);
+          return label;
+        }
         const input = document.createElement("input");
         input.style.cssText =
           "height:38px;padding:0 9px;border:1px solid #aab2b8;border-radius:8px";
@@ -443,6 +419,31 @@ if (!customElements.get("ha-form")) {
         );
         label.append(input);
         return label;
+      }
+      /** The picker for one entity; several are a text with commas here. */
+      private renderEntityPicker(
+        field: DemoFormSchema,
+        selector: Record<string, unknown>,
+        fieldLabel: string
+      ): HTMLElement | undefined {
+        const config = selector.entity as DemoEntitySelector | undefined;
+        if (!config || config.multiple) return undefined;
+        const name = field.name!;
+        const domains = config.filter?.domain ?? config.domain;
+        const picker = document.createElement("ha-entity-picker");
+        picker.addEventListener("value-changed", (event) => {
+          event.stopPropagation();
+          this.updateValue(name, (event as CustomEvent).detail.value);
+        });
+        return Object.assign(picker, {
+          hass: this.hassValue,
+          label: fieldLabel,
+          value: this.formData[name],
+          disabled: Boolean(field.disabled),
+          includeEntities: config.include_entities,
+          excludeEntities: config.exclude_entities,
+          includeDomains: domains && [domains].flat(),
+        });
       }
       private renderSelect(
         field: DemoFormSchema,
@@ -1103,6 +1104,10 @@ const mockInstallation = (): MockInstallation => ({
   defaults: Object.fromEntries(
     installedWidgets("en").map((widget) => [widget.id, optionDefaults(widget)])
   ),
+  sources: Object.fromEntries(
+    installedWidgets("en").map(({ id, sources }) => [id, sources])
+  ),
+  entities: Object.keys(hass.states ?? {}),
 });
 
 const refuse = (code: string, message: string): Promise<never> =>
@@ -1186,6 +1191,13 @@ const hass: HomeAssistant = {
         unit_of_measurement: "°C",
       },
     },
+    "sensor.kitchen_power": {
+      state: "42",
+      attributes: { friendly_name: "Kitchen power" },
+    },
+    "calendar.family": { state: "off" },
+    "camera.garden": { state: "idle" },
+    "weather.home": { state: "sunny" },
   },
   async callWS<T>(message: Record<string, unknown>): Promise<T> {
     calls.push(structuredClone(message));

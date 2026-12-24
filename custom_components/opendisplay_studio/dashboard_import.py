@@ -22,10 +22,14 @@ from custom_components.opendisplay_studio.dashboards import (
     MODES,
     validate_dashboard,
 )
+from custom_components.opendisplay_studio.entity_choices import EntityQuestions
+from custom_components.opendisplay_studio.entity_places import EntityPlaces
+from custom_components.opendisplay_studio.home_entities import HomeEntities
 from custom_components.opendisplay_studio.import_report import import_report
 from custom_components.opendisplay_studio.item_fit import fit_items
 from custom_components.opendisplay_studio.palette import PALETTE_COLORS
 from custom_components.opendisplay_studio.primitives import PrimitiveRegistry
+from custom_components.opendisplay_studio.source_slots import read_slots
 from custom_components.opendisplay_studio.validation import fail, string
 from custom_components.opendisplay_studio.web_addresses import (
     addresses_by_id,
@@ -46,6 +50,7 @@ class Installation:
     widgets: WidgetRegistry
     primitives: PrimitiveRegistry
     fonts: Collection[str]
+    entities: HomeEntities = field(default_factory=HomeEntities)
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,6 +61,10 @@ class Choices:
     color_map: dict[str, str] = field(default_factory=dict)
     # The ids of the web addresses the dashboard must not load.
     leave_out: frozenset[str] = frozenset()
+    # The entity here for each entity of the file that is replaced.
+    entities: dict[str, str] = field(default_factory=dict)
+    # The entities for each named slot of the file that is not skipped.
+    slots: dict[str, list[str]] = field(default_factory=dict)
 
 
 NO_CHOICES: Final = Choices()
@@ -111,6 +120,37 @@ def _read(raw_file: object) -> tuple[DashboardFile, bool]:
     return file, True
 
 
+def _questions(
+    file: DashboardFile, items: list[dict[str, Any]], installation: Installation
+) -> EntityQuestions:
+    """Return what to ask about the entities of a file and its validated elements."""
+    return EntityQuestions(
+        items,
+        read_slots(file.slots, items, installation.widgets),
+        EntityPlaces(installation.widgets, installation.primitives),
+        installation.entities,
+    )
+
+
+def _with_choices(
+    design: dict[str, Any],
+    questions: EntityQuestions,
+    choices: Choices,
+    installation: Installation,
+) -> dict[str, Any]:
+    """
+    Apply what the user chose to a validated design, but for the colors.
+
+    The entities were asked before anything was left out, so a choice may be about one
+    that only an Image that is gone has used.
+    """
+    design = _without_left_out(design, choices.leave_out, installation)
+    if not choices.entities and not choices.slots:
+        return design
+    items = questions.applied(design["items"], choices.entities, choices.slots)
+    return _validated({**design, "items": items}, installation)
+
+
 def _report(
     items: list[dict[str, Any]], installation: Installation, *, grid_lost: bool
 ) -> dict[str, Any]:
@@ -150,19 +190,21 @@ def prepare_new(
     """
     Check a file for a new dashboard.
 
-    Returns its design and what the user has to know first. The elements stay on the
-    display they were made for, so nothing is fitted or recolored. The widgets of a grid
-    that is lost keep the frames they were saved with.
+    Returns its design, what the user has to know first and the entities to ask for. The
+    elements stay on the display they were made for, so nothing is fitted or recolored.
+    The widgets of a grid that is lost keep the frames they were saved with.
     """
     file, grid_lost = _read(raw_file)
     design = file.design
     if grid_lost:
         design["items"] = _without_regions(design["items"])
     design = _validated(design, installation)
-    design = _without_left_out(design, choices.leave_out, installation)
+    questions = _questions(file, design["items"], installation)
+    design = _with_choices(design, questions, choices, installation)
     return {
         "design": design,
         "report": _report(design["items"], installation, grid_lost=grid_lost),
+        "entities": questions.report(),
     }
 
 
@@ -201,9 +243,9 @@ def prepare_import(
     Validate a file against the open dashboard's display and bring its colors over.
 
     Returns the `content` ready to replace that of the dashboard, the colors the palette
-    lacks that the user still has to map (those not yet in `choices`), and what the
-    user has to know first. In a basic dashboard the layout comes with the widgets, and
-    the display of the open dashboard decides their frames.
+    lacks that the user still has to map (those not yet in `choices`), what the user has
+    to know first and the entities to ask for. In a basic dashboard the layout comes
+    with the widgets, and the display of the open dashboard decides their frames.
     """
     file, grid_lost = _read(raw_file)
     design = file.design
@@ -224,7 +266,8 @@ def prepare_import(
     design = _validated(
         {**design, "name": ANY_NAME, "display": display, "items": fitted}, installation
     )
-    design = _without_left_out(design, choices.leave_out, installation)
+    questions = _questions(file, design["items"], installation)
+    design = _with_choices(design, questions, choices, installation)
     to_map = colors_to_map(used_colors(design["items"], registry, primitives), palette)
     mapping = _checked_mapping(choices.color_map, palette)
     if mapping:
@@ -236,4 +279,5 @@ def prepare_import(
         "sourcePalette": source_palette,
         "adjusted": adjusted,
         "report": _report(design["items"], installation, grid_lost=False),
+        "entities": questions.report(),
     }
