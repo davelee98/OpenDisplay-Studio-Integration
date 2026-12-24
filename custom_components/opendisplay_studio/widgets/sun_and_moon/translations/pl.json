@@ -22,11 +22,11 @@
   "runtime.always_down": "Noc polarna",
   "runtime.no_location": "Ustaw lokalizację domu",
   "runtime.new_moon": "Nów",
-  "runtime.waxing_crescent": "Przybywający sierp",
+  "runtime.waxing_crescent": "Sierp przybywający",
   "runtime.first_quarter": "Pierwsza kwadra",
-  "runtime.waxing_gibbous": "Przybywający garb",
+  "runtime.waxing_gibbous": "Przybywający garbaty",
   "runtime.full_moon": "Pełnia",
-  "runtime.waning_gibbous": "Ubywający garb",
+  "runtime.waning_gibbous": "Ubywający garbaty",
   "runtime.last_quarter": "Ostatnia kwadra",
-  "runtime.waning_crescent": "Ubywający sierp"
+  "runtime.waning_crescent": "Sierp ubywający"
 }

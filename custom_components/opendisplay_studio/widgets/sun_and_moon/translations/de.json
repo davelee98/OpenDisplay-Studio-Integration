@@ -22,11 +22,11 @@
   "runtime.always_down": "Polarnacht",
   "runtime.no_location": "Standort festlegen",
   "runtime.new_moon": "Neumond",
-  "runtime.waxing_crescent": "Zunehmende Sichel",
-  "runtime.first_quarter": "Erstes Viertel",
-  "runtime.waxing_gibbous": "Zunehmender Mond",
+  "runtime.waxing_crescent": "Zunehmender Sichelmond",
+  "runtime.first_quarter": "Zunehmender Halbmond",
+  "runtime.waxing_gibbous": "Zunehmender Dreiviertelmond",
   "runtime.full_moon": "Vollmond",
-  "runtime.waning_gibbous": "Abnehmender Mond",
-  "runtime.last_quarter": "Letztes Viertel",
-  "runtime.waning_crescent": "Abnehmende Sichel"
+  "runtime.waning_gibbous": "Abnehmender Dreiviertelmond",
+  "runtime.last_quarter": "Abnehmender Halbmond",
+  "runtime.waning_crescent": "Abnehmender Sichelmond"
 }

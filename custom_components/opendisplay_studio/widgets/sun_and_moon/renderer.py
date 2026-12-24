@@ -103,7 +103,11 @@ class Moon:
         """Return the layout of the picture and the name."""
         sky = context.data["sky"][0]
         picture = moon_picture(
-            look, sky["moon"]["angle"], self.diameter, southern=sky["southern"]
+            look,
+            sky["moon"]["angle"],
+            self.diameter,
+            southern=sky["southern"],
+            accent=context.display.accent_color,
         )
         if not self.name:
             return picture
@@ -134,13 +138,15 @@ class Table:
 
     @property
     def icon_size(self) -> int:
-        """Return the size of the icons."""
-        return round(self.size * ICON_SHARE)
+        """Return the size of the icons, 0 when no line has one."""
+        has_icon = any(line.icon for line in self.lines)
+        return round(self.size * ICON_SHARE) if has_icon else 0
 
     @property
     def icon_gap(self) -> int:
-        """Return the empty width after the icons."""
-        return round(self.size * ICON_GAP)
+        """Return the empty width between the icons and the text."""
+        has_text = any(line.value for line in self.lines)
+        return round(self.size * ICON_GAP) if self.icon_size and has_text else 0
 
     @property
     def line_height(self) -> int:
@@ -213,7 +219,7 @@ class Table:
                 look.text(line.value, w=self.value_width, align="right", **text),
             ]
         else:
-            texts = [look.text(line.value, w=room, **text)]
+            texts = [look.text(line.value, w=room, **text)] if line.value else []
         mark = (
             look.icon(line.icon, size=self.icon_size)
             if line.icon
@@ -292,35 +298,61 @@ def _first_readable[Part: (Moon, Table, Strip)](
     return largest
 
 
-def _choices(lines: tuple[Line, ...]) -> list[tuple[Line, ...]]:
-    """
-    Return the lines, and then what to show instead when there is too little room.
+def _broken(line: Line, parts: list[str]) -> tuple[Line, ...]:
+    """Return a message on several lines, with its icon at the first one."""
+    first, *others = parts
+    return replace(line, value=first), *(Line("", "", part) for part in others)
 
-    The length of the day, which is the last line, is left out. A message is one line
-    and is broken in two.
+
+def _choices(lines: tuple[Line, ...]) -> list[list[tuple[Line, ...]]]:
     """
-    if len(lines) > 1:
-        return [lines, lines[:-1]]
-    words = lines[0].value.split()
+    Return what to show, and then what to show instead when nothing of it fits.
+
+    The length of the day, which is the last line, is left out first. A message, which
+    is a line without a label, is broken into its words, and then loses its icon.
+    """
+    message = lines[0]
+    words = message.value.split()
     middle = (len(words) + 1) // 2
-    first, second = " ".join(words[:middle]), " ".join(words[middle:])
-    if not second:
-        return [lines]
-    return [lines, (replace(lines[0], value=first), Line("", "", second))]
+    halves = _broken(
+        message,
+        [part for part in (" ".join(words[:middle]), " ".join(words[middle:])) if part],
+    )
+    first = [lines, lines[:-1]] if len(lines) > 1 else [lines, halves]
+    if message.label:
+        return [first]
+    broken = [halves, _broken(message, words)]
+    bare = [
+        (replace(message, icon=""),),
+        *((replace(shown[0], icon=""), *shown[1:]) for shown in broken),
+    ]
+    return [first, broken, bare]
 
 
 def _table(lines: tuple[Line, ...], width: int, height: int) -> Table | None:
     """Return the lines with their labels if these are readable, else without them."""
 
-    def candidates() -> Iterator[Table]:
-        for shown in _choices(lines):
+    def candidates(choices: list[tuple[Line, ...]]) -> Iterator[Table]:
+        for shown in dict.fromkeys(choices):
             ceiling = fit_height(height // len(shown), height)
             for labelled in (True, False):
                 found = _largest(Table(shown, labelled), ceiling, width, height)
                 if found is not None:
                     yield found
 
-    return _first_readable(candidates())
+    for choices in _choices(lines):
+        table = _first_readable(candidates(choices))
+        if table is not None:
+            return table
+    return None
+
+
+def _message_icon(lines: tuple[Line, ...], width: int, height: int) -> Table | None:
+    """Return only the icon of a message, for a frame without room for its words."""
+    if lines[0].label:
+        return None
+    alone = Table((replace(lines[0], value=""),), labelled=False)
+    return _largest(alone, fit_height(height, height), width, height)
 
 
 def _moon(context: WidgetContext, width: int, height: int, maximum: int) -> Moon | None:
@@ -407,7 +439,7 @@ def _strip(
     unnamed = Moon(MIN_MOON) if with_moon else None
 
     def candidates() -> Iterator[Strip]:
-        for shown in _choices(lines) if len(lines) > 1 else [lines]:
+        for shown in (lines, lines[:-1]) if len(lines) > 1 else (lines,):
             tables = tuple(Table((line,), labelled=False) for line in shown)
             for moon in dict.fromkeys((named, unnamed)):
                 found = _largest(
@@ -443,6 +475,12 @@ def _both(
         # The times are more useful than the moon where there is room for one of them.
         table = _table(lines, width, height)
         moon_room = (width, height) if table is None else (0, 0)
+    if table is None and beside:
+        table = _message_icon(lines, (width - SIDE_GAP) // 2, height)
+        moon_room = (width - table.width - SIDE_GAP if table else width, height)
+    elif table is None:
+        table = _message_icon(lines, width, height // 2 - GAP)
+        moon_room = (width, height - table.height - 2 * GAP if table else height)
     maximum = max(READABLE_TEXT, table.size) if table else height
     moon = _moon(context, *moon_room, maximum)
     nodes = [] if table is None else [table.scaled(scale).node(look)]
@@ -468,7 +506,7 @@ def _content(
             return "row", strip.scaled(scale).nodes(context, look)
     if show == "both":
         return _both(context, look, lines, room, scale)
-    table = _table(lines, width, height)
+    table = _table(lines, width, height) or _message_icon(lines, width, height)
     return "row", [table.scaled(scale).node(look)] if table else []
 
 
@@ -481,7 +519,8 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
     """
     look = Look.of(context)
     box = context.box
-    padding = clamp(min(box.width, box.height) // 12, 4, 20)
+    # A narrow frame needs its width for the words.
+    padding = clamp(min(box.width // 16, box.height // 12), 4, 20)
     room = (max(1, box.width - 2 * padding), max(1, box.height - 2 * padding))
     scale = SIZE_SCALE[context.options["size"]]
     direction, nodes = _content(context, look, room, scale)

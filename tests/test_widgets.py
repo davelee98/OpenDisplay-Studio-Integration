@@ -411,6 +411,7 @@ class TestLoading:
         registry = WidgetRegistry.from_directories(BUILTIN_WIDGET_DIRECTORY, tmp_path)
 
         assert message in registry.errors[0].message
+        assert "widget.yml: homeData" in registry.errors[0].message
 
     def test_data_about_the_home_needs_a_name_of_its_own(self, tmp_path: Path) -> None:
         text = HELLO_MANIFEST.format(widget_id="reader") + (
@@ -422,7 +423,7 @@ class TestLoading:
 
         registry = WidgetRegistry.from_directories(BUILTIN_WIDGET_DIRECTORY, tmp_path)
 
-        assert "duplicate key things" in registry.errors[0].message
+        assert "homeData: duplicate key things" in registry.errors[0].message
 
 
 class TestStoredWidgets:

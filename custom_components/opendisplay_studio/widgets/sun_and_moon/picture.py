@@ -16,6 +16,8 @@ FULL_TURN: Final = 360
 STEP: Final = 6
 # One pixel of outline for every so many pixels of diameter.
 OUTLINE_SHARE: Final = 60
+# Between black and white.
+MIDDLE: Final = 0.5
 
 
 def _lit_part(angle: float, radius: int, *, southern: bool) -> list[tuple[int, int]]:
@@ -37,14 +39,30 @@ def _lit_part(angle: float, radius: int, *, southern: bool) -> list[tuple[int, i
     return [(round(radius + side * x), round(radius + y)) for x, y in corners]
 
 
+def _shades(look: Look, accent: str) -> tuple[str, str]:
+    """
+    Return the color of the shadow and of the lit part: the darker and the lighter one.
+
+    What is transparent has no color to draw with. Black or white takes its place, and
+    so it does when ink and paper are the same.
+    """
+    colors = {
+        accent if color == "accent" else color for color in (look.ink, look.paper)
+    }
+    colors.discard("transparent")
+    if len(colors) == 1:
+        only = next(iter(colors))
+        colors.add("white" if lightness(only) < MIDDLE else "black")
+    dark, light = sorted(colors or {"black", "white"}, key=lightness)
+    return dark, light
+
+
 def moon_picture(
-    look: Look, angle: float, diameter: int, *, southern: bool
+    look: Look, angle: float, diameter: int, *, southern: bool, accent: str
 ) -> dict[str, Any]:
     """Return the moon as a node of the layout: its shadow dark and the rest light."""
     radius = (diameter - 1) // 2
-    dark, light = sorted((look.ink, look.paper), key=lightness)
-    if dark == light:
-        dark, light = "black", "white"
+    dark, light = _shades(look, accent)
     disc = {"type": "circle", "position": "absolute", "x": 0, "y": 0, "radius": radius}
     lit = {
         "type": "polygon",

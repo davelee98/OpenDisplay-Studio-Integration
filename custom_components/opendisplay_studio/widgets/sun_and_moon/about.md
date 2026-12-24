@@ -1,6 +1,7 @@
 The widget calculates the times and the moon by itself, for the location and the time zone in the
-settings of Home Assistant. It needs no web service, and the location is never shown or exported.
-Without a location it asks you to set one and still shows the moon.
+settings of Home Assistant. It needs no web service. The location itself is never shown or exported,
+but whoever sees the times and the date can work out roughly where the home is. Without a location
+it asks you to set one and still shows the moon.
 
 The times are those of the day on which the picture was made. A display keeps that picture until
 its next refresh, so refresh it at least once a day, soon after midnight.

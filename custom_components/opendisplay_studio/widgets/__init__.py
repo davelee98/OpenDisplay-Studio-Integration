@@ -264,16 +264,21 @@ class WidgetRegistry:
     def _check_providers(self, package: WidgetPackage) -> None:
         """Reject a package that reads data through a provider nobody offers."""
         offered = self.providers.keys() | package.providers.keys()
+        manifest = package.manifest
         wanted = {
-            source["data"] for source in package.manifest["sources"] if "data" in source
-        } | set(package.manifest["homeData"].values())
-        missing = sorted(wanted - offered)
-        if missing:
-            message = (
-                f"{package.folder}/widget.yml: sources: "
-                f"unknown data provider {missing[0]}"
-            )
-            raise ManifestError(message, "sources")
+            "sources": {
+                source["data"] for source in manifest["sources"] if "data" in source
+            },
+            "homeData": set(manifest["homeData"].values()),
+        }
+        for field, names in wanted.items():
+            missing = sorted(names - offered)
+            if missing:
+                message = (
+                    f"{package.folder}/widget.yml: {field}: "
+                    f"unknown data provider {missing[0]}"
+                )
+                raise ManifestError(message, field)
 
     @property
     def widget_types(self) -> set[str]:

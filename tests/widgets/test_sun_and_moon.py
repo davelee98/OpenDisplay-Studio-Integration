@@ -11,6 +11,7 @@ import pytest
 
 from custom_components.opendisplay_studio import measure
 from custom_components.opendisplay_studio.odl import Box
+from custom_components.opendisplay_studio.palette import PALETTE_COLORS, lightness
 from custom_components.opendisplay_studio.sdk.typeface import render_in_font
 from custom_components.opendisplay_studio.widgets import (
     BUILTIN_WIDGET_DIRECTORY,
@@ -99,8 +100,8 @@ def test_the_times_are_beside_the_moon_with_what_they_are() -> None:
 @pytest.mark.parametrize(
     ("language", "words"),
     [
-        ("de", {"Aufgang", "Untergang", "Tageslänge", "Zunehmender Mond"}),
-        ("pl", {"Wschód", "Zachód", "Długość dnia", "Przybywający garb"}),
+        ("de", {"Aufgang", "Untergang", "Tageslänge", "Zunehmender Dreiviertelmond"}),
+        ("pl", {"Wschód", "Zachód", "Długość dnia", "Przybywający garbaty"}),
     ],
 )
 def test_the_words_are_those_of_the_language(language: str, words: set[str]) -> None:
@@ -171,6 +172,30 @@ async def test_the_shadow_is_dark_whatever_the_colors(ink: str, paper: str) -> N
     assert shares == (1, 0)
 
 
+@pytest.mark.parametrize("palette", PALETTE_COLORS)
+@pytest.mark.parametrize(
+    ("ink", "paper"),
+    [
+        ("accent", "white"),
+        ("black", "accent"),
+        ("accent", "accent"),
+        ("black", "transparent"),
+        ("white", "transparent"),
+        ("transparent", "transparent"),
+    ],
+)
+def test_a_color_that_every_palette_has_keeps_the_moon_readable(
+    ink: str, paper: str, palette: str
+) -> None:
+    state = with_options(with_moon(90), {"color": ink, "background": paper})
+    context = context_for(DEFAULT_REGISTRY, WIDGET, state, MOON_FRAME, palette)
+    elements = DEFAULT_REGISTRY.renderer(WIDGET)(context)
+
+    shadow = next(element for element in elements if element["type"] == "circle")
+    lit = next(element for element in elements if element["type"] == "polygon")
+    assert lightness(shadow["fill"]) < lightness(lit["fill"])
+
+
 def test_a_strip_has_everything_on_one_line() -> None:
     elements = [e for e in elements_of(frame=STRIP) if e["type"] == "text"]
 
@@ -214,6 +239,35 @@ def test_no_line_is_broken_and_no_text_overlaps(
             or first.bottom <= second.y
             or second.bottom <= first.y
         )
+
+
+@pytest.mark.parametrize("shown", ["both", "sun"])
+@pytest.mark.parametrize("language", ["en", "de", "pl"])
+@pytest.mark.parametrize("state", ["polar-day", "polar-night", "missing-sources"])
+def test_a_message_is_said_from_the_smallest_size_on(
+    state: str, language: str, shown: str
+) -> None:
+    key = {
+        "polar-day": "always_up",
+        "polar-night": "always_down",
+        "missing-sources": "no_location",
+    }[state]
+    message = DEFAULT_REGISTRY.strings(WIDGET, language)[key]
+    for width in range(120, 165, 4):
+        for height in range(64, 200, 8):
+            words = " ".join(texts(state, (width, height), language, show=shown))
+            assert words.startswith(message), (width, height)
+
+
+@pytest.mark.parametrize("shown", ["both", "sun"])
+@pytest.mark.parametrize("state", ["polar-day", "polar-night", "missing-sources"])
+def test_a_message_without_room_leaves_its_icon(state: str, shown: str) -> None:
+    elements = elements_of(state, (60, 40), "de", show=shown)
+
+    icons = [e["value"] for e in elements if e["type"] == "icon"]
+    assert len(icons) == 1
+    assert not [e for e in elements if e["type"] == "text"]
+    assert has_moon(elements) == (shown == "both")
 
 
 SMALL_SIDES = (1, 8, 14, 18, 24, 31, 46, 60, 90)
