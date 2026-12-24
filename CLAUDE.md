@@ -22,14 +22,16 @@ Use `studio_v2` for this work in each checkout. Check the remote and branch befo
 | Checkout | Branch tracks | Owns |
 |---|---|---|
 | Studio | `davelee98/OpenDisplay-Studio-Integration:studio_v2` | Dashboard model, editor, SDK and delivery |
-| `../odl-layout` | `OpenDisplay/odl-layout:studio_v2` | Reusable layout API, geometry and optional `odl-taffy` |
+| `../odl-layout` | `OpenDisplay/odl-layout:studio_v2` | Reusable layout API, geometry and `odl-taffy` |
 | `../odl-renderer` | `OpenDisplay/odl-renderer:studio_v2` | Font metrics, drawing and ODL primitives |
 
 Change reusable layout rules and their fixtures in `odl-layout`. Its `LAYOUT.md` defines
 the engine. Studio consumes the public Python API and keeps its own YAML validation and
 TypeScript types aligned. Verify text metrics against actual renderer output. Test the
-matching library revisions together in Studio, including legacy dashboards without the
-native wheel. Record revisions and integration results here in the Studio repository.
+matching library revisions together in Studio against the approved L0.2a pixel baseline.
+Require `odl-taffy` in Studio only after wheel coverage passes L0.2b and L6.1. Test legacy
+layouts without the wheel in standalone `odl-layout`. Record revisions and integration
+results here in the Studio repository.
 Each repository releases independently. Check installed versions and Studio's manifest
 before relying on a library change. The branch name alone does not select a dependency.
 

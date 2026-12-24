@@ -3,8 +3,10 @@
 **Scope frozen on 23 December 2026.** The [steps](#steps) define the first release.
 New requests go in the [layout backlog](LAYOUT_BACKLOG.md). Only a [roadmap](ROADMAP.md)
 step authorises implementation. Lean Taffy comes first in
-[milestone 0](ROADMAP.md#milestone-0--lean-taffy), before phase 13.
+[milestone 0](ROADMAP.md#milestone-0--lean-taffy), including R 13.1 after L0.3.
 The first dashboard and automatic refresh must work with today’s layout.
+
+See the [roadmap review status](ROADMAP.md#lean-taffy-review-status) for pending decisions.
 
 ## Release scope
 
@@ -13,7 +15,7 @@ in a row or column, align them in a Grid or pack different heights into Masonry.
 the visual controls small and round-trip the complete supported dashboard in YAML and
 JSON. Basic, existing absolute layouts and older Inklet packages keep working unchanged.
 
-The existing Media Source must keep working for legacy dashboards with or without Taffy.
+Media Source must preserve legacy dashboard output with the required Studio dependency.
 
 ## Repository ownership
 
@@ -23,7 +25,7 @@ checks and [cross-repository backlog](LAYOUT_BACKLOG.md) in Studio.
 | Repository | Responsibility |
 |---|---|
 | [Studio fork](https://github.com/davelee98/OpenDisplay-Studio-Integration/tree/studio_v2) | Dashboard schema, editor, Inklet frames, Home Assistant and end-to-end tests |
-| [odl-layout](https://github.com/OpenDisplay/odl-layout/tree/studio_v2) | Layout properties, measurement, geometry, diagnostics and optional `odl-taffy` wheels |
+| [odl-layout](https://github.com/OpenDisplay/odl-layout/tree/studio_v2) | Layout properties, measurement, geometry, diagnostics and `odl-taffy` wheels |
 | [odl-renderer](https://github.com/OpenDisplay/odl-renderer/tree/studio_v2) | Text metrics, ODL primitives and drawing |
 
 Use the [engine specification][engine] for reusable behavior. Studio validates dashboard
@@ -61,7 +63,7 @@ dashboard → validation → expressions and data → layout → absolute ODL
 The image source is Studio's existing Media Source,
 `media-source://opendisplay_studio/<dashboard-id>`. Everything runs inside the Home Assistant
 process. There is no browser, app, extra service or cloud step, and no firmware change.
-Preview, Media Source and sends share this path. Only a `box` needs Taffy. Color conversion
+Preview, Media Source and sends share this path. Only `box` uses Taffy for layout. Color conversion
 follows phase 17 when available. The editor keeps the extra undithered margin for editing.
 
 ### Resource limits
@@ -107,104 +109,136 @@ built-in, user and third-party packages. Authors use the [SDK](docs/widget-sdk.m
 devkit outside the visual editor. Dashboard YAML references an Inklet and its settings.
 It cannot define a new package.
 
-Reuse the existing frame contract. Give each Inklet its allocated box and let it adapt
-inside that box. Use declared minimum and default sizes where available. Keep warnings
-associated with the owning item. No new measurement interface is required from packages.
+Follow L3.4 in the [roadmap](ROADMAP.md#milestone-0--lean-taffy). Use the package's
+`layout.defaultSize` only for unresolved axes. In automatic layouts, `layout.minSize`
+is advisory. Warn by item name and let the Inklet adapt inside its assigned frame.
+No new package fields or measurement callbacks are required. For example, a Weather
+Inklet in a 396 px Masonry column with automatic height uses its default height of
+200 px. Changing the forecast alone leaves the frame at 396 × 200 px.
+
+When adding an Inklet to an automatic layout, save its package defaults in the dashboard
+as `widget.fallbackSize` (G21). If the package disappears, its placeholder uses those
+defaults only on unresolved axes. Without saved defaults, use 100 px per unresolved
+axis. The example keeps its 396 px column width in either case. Reinstalling the
+package restores its own sizing rules.
+
 Converting an Inklet to elements (R 8.5.4) makes a static dashboard snapshot. It leaves the
 package untouched.
 
 ## Steps
 
-Step numbers stay stable for roadmap references. Step 5 follows step 3 directly.
-Start with step 0. R 19.8 needs step 1. R 19.10 and R 19.11
-cover the file and tab portions of step 5, respectively.
+Keep step numbers stable. After the engine, integrate the dashboard compiler and Inklet
+frames so YAML Apply can show a real backend preview. Deliver files and the YAML tab
+before the new visual controls in L5. R 19.8 still depends on L1.
 
-| Step | Deliverable | Depends on | Target developer days |
-|---|---|---|---:|
-| 0 | Verify the binding, wheels and baseline | Existing Studio | 4 |
-| 1 | Reuse text measurement and basic fitting | 0 | 4 |
-| 2 | Report layout overflow by item | 0 | 3 |
-| 3 | Binding, schema, layout and Inklet frames | 0–2 | 20 |
-| 5 | Inspector subset, YAML files and editable YAML tab | 3, R 16.1–16.4 for files | 11 |
-| 6 | Regression tests, examples and documentation | 5 | 8 |
+Follow the five checkpoints in [milestone 0](ROADMAP.md#milestone-0--lean-taffy).
+The estimates cover work across all three repositories, including dashboard preservation
+and file import prerequisites.
 
-The combined planning estimate across repositories is 45–60 developer days,
-targeting 50 with contingency up to 70.
-Reassess after step 0, including the cost of the YAML tab in step 5. This assumes
-existing rendering primitives, reusable editor fields and no major renderer changes.
-It excludes upstream review delays, the separate import work in R 16.1–16.4 and later
-enhancements. Complete R 16.1–16.4 after the inspector and before R 19.10.
-Test each change as it lands. The final step covers verification across components.
+| Stage | Roadmap steps | Developer days |
+|---|---|---:|
+| 1. Foundation | L0.1–L0.3, R 13.1 | 7–12 |
+| 2. Layout engine | L1.1–L1.2, L2, L3.1–L3.3a | 21–30 |
+| 3. Compiler, YAML and portability | L3.3b, L3.4–L3.5, R 16.1–16.4, R 19.10–19.11 | 19–31 |
+| 4. Visual layout editing | L5.1–L5.2 | 7–10 |
+| 5. Release verification | L6.0–L6.2 | 6–9 |
+| **Total** | **Milestone 0** | **60–92** |
+
+Plan for **75 developer days**, with contingency up to **100 days total**.
+The range excludes upstream review delays and deferred enhancements. Follow the
+[G24 checkpoint review](ROADMAP.md#milestone-0--lean-taffy) to record actual effort,
+update the forecast and review scope if the total exceeds 100 developer days.
+Test each change as it lands.
 
 ### Step 0: agree and prepare
 
+- [ ] Set up local development and Studio-owned integration CI following L0.1–L0.3.
+      Use matching development revisions on `studio_v2` and check legacy dashboards
+      on every combined run (G25). Keep normal validation on `main`. Isolate the
+      L0.2a baseline comparison and L6 release checks from development testing.
 - [ ] Confirm maintainer acceptance of the [packaging decision](#packaging) and agree
       who publishes the wheels.
-- [ ] Load the binding in Home Assistant on amd64 and aarch64.
-- [ ] Record cold and warm results, verify supported text metrics and check the
-      [layout memory budget](#resource-limits) on available hardware.
+- [ ] Follow L0.2b to build and test prototype wheels on the L0.2 platform matrix.
+- [ ] Record cold and warm baseline results. Verify text metrics in L1 and the full
+      [layout memory budget](#resource-limits) with the completed binding and cache in L6.
 - [ ] Freeze inputs for the three [acceptance dashboards](#acceptance-dashboards).
-      Record baseline PNGs for existing layouts. Test the new automatic layouts once
-      step 3 supplies them.
+      Follow L0.2a to compare renderer 0.5.13 with candidate 0.5.19 and approve the
+      Linux and Windows baselines before integration CI. Test new layouts separately in L3.
 
 ### Step 1: text
 
-- [ ] Connect the layout library’s plain-text fitting and measurements to the existing
-      renderer fonts and SDK. Compare wrapped lines and explicit breaks against drawn
-      text. Preserve legacy pixels. R 19.8 adds the standalone Text control later.
+- [ ] Follow L1.1–L1.2 in the [roadmap](ROADMAP.md#milestone-0--lean-taffy).
+      Use the shared `odl_renderer.measure_text()` API for Studio bounds and SDK text
+      measurements. Pass the same fonts and settings used for drawing. Let `odl-layout`
+      fit and cache measurements. Preserve legacy pixels and show fit warnings by item.
+      Verify ascent, descent and first baseline offset against the renderer fixtures.
+      R 19.8 adds the standalone Text control later.
 
 ### Step 2: warnings
 
-- [ ] Report overflowing frames, known text overflow and available Inklet warnings with
-      the owning item name. Use the existing warning UI. Keep overhang visible in the
-      editor margin and crop only at the display edge. No per-container masks or new
-      renderer primitives are required. Do not claim pixel-accurate ink detection.
+- [ ] Follow [L2](ROADMAP.md#milestone-0--lean-taffy) for structured warnings and
+      delivery rules. Preserve existing Inklet filtering and legacy layout output.
+      Automatic containers keep overflowing children visible. Only the display edge
+      crops the delivered picture. Show overhang in the editor margin.
+      For example, when Calendar needs 184 px of height in a 160 px frame, report
+      24 px of vertical overflow by name. Omit unavailable measurements.
 
 ### Step 3: layout
 
+- [ ] For L3.1, use the [versioned schema resources][engine] from the selected
+      `odl-layout` wheel. Generate and commit Studio's TypeScript types and validation
+      metadata at build time. Check for stale output in CI. Studio owns the visual
+      subset and versions its dashboard format independently.
 - [ ] Integrate the [engine specification][engine] through `odl-layout`. Map opt-in
       `box` containers to Flexbox, Grid and vertical Masonry. Validate the supported
       properties in Python and TypeScript. Keep the original rules in the dashboard.
 - [ ] Resolve nested frames before drawing. Preserve template-driven geometry.
       Reject incompatible placement changes with an item and field error.
+- [ ] Resolve visibility before measuring automatic layouts (L3.3b, G18). Reflow
+      visible siblings when a child hides or returns. Keep collapsed subtrees in the
+      editor tree without canvas bounds. To reserve space, keep an explicitly sized
+      wrapper visible and hide its contents.
+- [ ] Preserve zero-area automatic placements in `itemBounds` and the tree (L3.3b, G28).
+      Skip their own drawing and canvas interaction, warn by name and allow delivery.
+      Restore normal behavior when the frame regains positive width and height.
 - [ ] Return stable ids, resolved frames in `itemBounds` and warnings through the existing
       backend path. Preserve the tree limits and hidden subtrees from R 1.5.
       Use the allocated frame for Inklets. Keep unsupported primitives in absolute mode.
-      Preserve the existing Basic grid and its rounding. Taffy must never be required
-      to render a legacy dashboard.
+      Preserve Basic grid rounding and the existing algorithms for legacy dashboards.
 
-### Step 5: Studio editor
+### Automatic primitive placement
 
-Keep Basic's region grid and Advanced's existing absolute placement. Absolute stays the
-default. Reuse the inspector, tree, undo history, selection overlays and backend preview.
-The table defines the visual subset for new Advanced containers. Track and
-area designers, drag-to-span and interactive gap resizing are outside this scope.
+Flexbox, Grid and Masonry accept these 14 direct primitive types (G29). Inklets
+and nested containers remain supported. Use the resolved frame for placement.
 
-| Control | Visual editor |
+| Primitive | Sizing and placement |
 |---|---|
-| Layout | Absolute, Row, Column, Grid or Masonry |
-| Size | Auto, pixels or percentage, with minimum and maximum sizes |
-| Spacing | Padding and row and column gaps |
-| Arrangement | Common alignment and distribution, child order and normal wrapping |
-| Grid | Equal column count and numeric row and column spans |
-| Masonry | Column count |
-| Inklet | Library selection, frame, sources and package options |
+| `text`, `multiline` | Measure with renderer metrics at the allocated width. Honor wrapping and explicit breaks. |
+| `icon`, `icon_sequence` | Use configured icon size, sequence direction and spacing. |
+| `dlimg` | Use explicit dimensions or parent allocation. Natural image sizing stays in B35. |
+| `qrcode` | Preserve a square with whole-pixel modules and the configured border. |
+| `rectangle`, `ellipse`, `progress_bar`, `plot` | Fill the allocated frame. |
+| `line` | Translate both endpoints together, preserving direction and relative offsets. |
+| `circle`, `arc` | Center in the frame and fit the diameter to its shorter side. |
+| `polygon` | Translate local points together to preserve shape. |
 
-- [ ] Keep fractional track lists, aspect ratio and precise grow and shrink values in
-      dashboard YAML. Show the resolved preview for supported file settings. When a
-      simple control cannot represent a value, identify it as custom. Preserve it on
-      unrelated edits. Require explicit replacement before discarding a custom rule.
+Keep `rectangle_pattern`, `debug_grid`, individually rotated primitives and items with
+coordinate expressions that conflict with automatic placement in absolute containers.
+Preserve their authored fields. For Studio lines, preserve diagonal endpoints when
+compiling absolute ODL. The existing library line adapter draws horizontal or vertical
+dividers. Keep that legacy behavior unchanged.
+
+### Dashboard files
+
 - [ ] Implement dashboard YAML file import and export alongside JSON (R 19.10). Reuse
       the versioned document and all import checks in R 16.1–16.4. Reject duplicate keys
       and unsupported types. Offer a new Draft or same-mode replacement. Keep Home
       Assistant Store for persistence.
 - [ ] Add the [editable YAML tab](#dashboard-yaml-and-rendered-odl) with Apply and Cancel
       (R 19.11). Share the dashboard format and backend validation with R 19.10.
-- [ ] Test that changing a gap visually preserves a custom Grid track list, templates
-      and Inklet options through undo, save, reload and export. A failed import must
-      leave the dashboard unchanged. Round-trip both modes through both file formats.
-      Compare documents and pixels, including empty Basic regions. Extend these tests
-      to saved proportions and splits when R 16.15–16.16 land.
+- [ ] A failed import leaves the dashboard unchanged. Round-trip both modes through
+      both formats. Compare documents and pixels, including empty Basic regions.
+      Extend these tests to saved proportions and splits when R 16.15–16.16 land.
 
 ### Dashboard YAML and rendered ODL
 
@@ -213,6 +247,19 @@ dashboard settings, including rules the inspector cannot represent. **ODL** keep
 existing Code view read-only and shows flat ODL with absolute coordinates. Preserve
 raw expressions and apply container offsets to coordinate expressions as in R 3.6.
 Never reconstruct the dashboard from ODL.
+
+For automatic layouts, the ODL tab captures the geometry of the current backend
+preview (G30). Studio regenerates it after each reflow. Copied ODL retains supported
+expressions, but cannot reposition siblings when visibility or content changes.
+Show this notice beside the ODL only when the dashboard uses automatic layout.
+
+> Positions reflect the current layout. Use dashboard YAML or Media Source to retain
+> automatic reflow.
+
+During Stage 3, [L3.5](ROADMAP.md#milestone-0--lean-taffy) keeps automatic geometry
+read-only in Design. Users can select items, configure Inklets and edit unrelated
+absolute items. Use YAML and Apply to change automatic layout until Stage 4 enables
+the supported visual controls through the same checks.
 
 Open YAML from the current dashboard, including unsaved Design changes. Typing changes
 only a temporary draft. If a user tries to leave with pending changes, let them apply,
@@ -229,12 +276,48 @@ discard or keep editing. Never silently discard the draft.
 
 Test both dashboard modes, incomplete YAML, correction and reapplication, Cancel,
 switching tabs with pending edits, undo and redo, and saving and reopening. Verify that
-typing alone never changes the picture and that YAML-only settings survive visual edits.
+typing alone never changes the picture. Test safe visual edits in L3.5 and repeat with
+the new layout controls in L5.
+
+### Step 5: Studio editor
+
+Keep Basic's region grid and Advanced's existing absolute placement. Absolute stays the
+default. Reuse the inspector, tree, undo history, selection overlays and backend preview.
+The table defines the visual subset for new Advanced containers. Track and
+area designers, drag-to-span and interactive gap resizing are outside this scope.
+
+Follow [L5.1 and L5.2](ROADMAP.md#milestone-0--lean-taffy) for inspector and canvas
+behavior. In automatic containers, edit child order and supported sizing rules.
+Use the backend's resolved positions for the overlay. An insertion marker previews
+the order during a drag. The backend computes the new frames on drop.
+
+| Control | Visual editor |
+|---|---|
+| Layout | Absolute, Row, Column, Grid or Masonry |
+| Size | Auto, pixels or percentage, with minimum and maximum sizes |
+| Spacing | Padding and row and column gaps |
+| Arrangement | Common alignment and distribution, child order and normal wrapping |
+| Grid | Equal column count and numeric row and column spans |
+| Masonry | Column count |
+| Inklet | Library selection, frame, sources and package options |
+
+- [ ] Keep fractional track lists, aspect ratio and precise grow and shrink values in
+      dashboard YAML. Show the resolved preview for supported file settings. When a
+      simple control cannot represent a value, identify it as custom. Preserve it on
+      unrelated edits. Require explicit replacement before discarding a custom rule.
+- [ ] Test that changing a gap visually preserves a custom Grid track list, templates
+      and Inklet options through undo, save, reload and export.
 
 ### Step 6: release
 
-- [ ] Publish examples for all three automatic layouts. Compare
-      old dashboards with and without the wheel. Require unchanged legacy pixels and
+- [ ] Each library repository builds and retains its own release artifacts (G26).
+      Test them together in Studio before publication (L6.0). After approval, each
+      owner verifies the hashes and publishes those same files without rebuilding.
+      Verify published installs before updating pins and rerunning Studio checks.
+
+- [ ] Publish the acceptance dashboards as tested YAML examples and verify the
+      documentation links across all three repositories (R 10.2 and L6.2). Compare
+      old dashboards against the approved L0.2a baseline. Require unchanged legacy pixels and
       matching preview, Media Source and send pixels for the same data, destination
       and output settings after cropping and rotation.
 
@@ -244,14 +327,18 @@ display previews (R 16.17) and color comparisons (R 17.4) leave delivery unchang
 
 ### Acceptance dashboards
 
-Use a sensor strip on a 296×128 display, an 800×480 Grid with a spanning header and a
+Use a Flexbox sensor strip on a 296×128 display, an 800×480 Grid with a spanning header and a
 1200×1600 Masonry dashboard of ready-made Inklets. Test a missing source, an overflowing
 label, resizing and YAML round trips. Freeze time and provider data for pixel comparisons.
 
 ## Design
 
-Studio evaluates supported templates, passes measured content and constraints to
-`odl-layout` and maps geometry and warnings back to dashboard item ids. The compiler
+Studio evaluates templates and resolves provider data before calling
+`odl_layout.resolve_layout(tree, width, height, measure=measure_item)`. The callback
+uses prepared data and typed sizing constraints. The engine rounds shared edges and
+returns integer rectangles relative to the request root. Studio adds the root offset
+once for drawing and selection (L3.2 and L3.3b). Keep authored coordinates relative
+to the parent. Map unplaced ids to named diagnostics without inventing frames. The compiler
 emits absolute ODL. Studio uses the public Python interface and keeps native types out
 of the dashboard and editor. Reject arithmetic in layout dimensions with a field error.
 Continue to evaluate Home Assistant templates only in supported fields.
@@ -260,15 +347,22 @@ Continue to evaluate Home Assistant templates only in supported fields.
 
 ### Packaging
 
-Confirm upstream acceptance and wheel publishing responsibility with the
-`odl-layout` maintainers. Test installation in Home Assistant on amd64 and aarch64.
-Verify that Studio starts and renders Basic and legacy dashboards when the native
-wheel is absent. A dashboard requiring `box` should report the missing dependency
-clearly and remain intact. Never approximate its layout.
+Studio will require `odl-taffy` through its Home Assistant manifest once the platform
+checks in [L0.2b and L6.1](ROADMAP.md#milestone-0--lean-taffy) pass. Verify prototype wheels
+first and published release wheels before changing the manifest. An installation failure
+can prevent Studio setup. Keep legacy layouts usable without the native module in
+standalone `odl-layout`.
+
+Use matching exact published versions of all three libraries in Studio's production
+manifest and release tests. Check loaded capabilities once at Studio setup (G27).
+Test candidate and published packages with Studio alone, with both OpenDisplay startup
+orders and after an upgrade and restart (L6.0–L6.1). Keep the compatibility record in Studio.
 
 ### Testing
 
-- **Compatibility:** byte-identical element lists and PNGs for every existing example.
+- **Compatibility:** compare legacy geometry, ODL element lists, image dimensions and
+  decoded pixels exactly against the approved platform baseline. Ignore PNG compression
+  and metadata. Review and approve intentional changes before replacing snapshots.
 - **Geometry:** run the [engine tests][engine] in `odl-layout`. In Studio, compare
   returned frames with `itemBounds`, editor overlays and absolute ODL for nested
   containers, odd widths, Grid spans and variable-height Masonry cards.
@@ -276,8 +370,10 @@ clearly and remain intact. Never approximate its layout.
   six-color palettes.
 - **Reproducibility:** freeze clock, time zone, language, data, image bytes, palette, dithering
   method and bundled fonts. Record font hashes and library versions including Pillow and
-  libraqm. Compare ODL, geometry, warnings and pixels on cold and warm repeats. Review any
-  golden changes on Linux and Windows. Keep legacy fixtures separate from opt-in examples.
+  libraqm alongside the CI environment recorded in L0.3 (G22). Keep failed image
+  comparisons with the run. Compare ODL, geometry, warnings and pixels on cold and warm
+  repeats. Review golden changes on Linux and Windows. Keep legacy fixtures separate
+  from opt-in examples.
 
 ### Performance testing
 
