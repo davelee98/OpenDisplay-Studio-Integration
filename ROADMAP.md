@@ -1240,10 +1240,10 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
     PR #58 at `2f4b657` took 479 seconds (19:18:10–19:26:09 UTC, Validate 51651432911
     and Integration 51651432903). That cut elapsed time by 39.06% against PR #44
     (786 seconds) and 38.03% against PR #37 (773 seconds).
-  - [ ] Verify a reduction of at least 39% against **both** runs after reusing parsed
-    widget states across layout warning tests. Record the final measurement on
-    [PR #58](https://github.com/davelee98/OpenDisplay-Studio-Integration/pull/58)
-    so reporting the result does not trigger another build.
+    Before merging [PR #58](https://github.com/davelee98/OpenDisplay-Studio-Integration/pull/58),
+    verify that the final run with parsed widget states reused across layout warning tests
+    cuts elapsed time by at least 39% against **both** baselines. Record the final results
+    on the pull request to avoid triggering another build.
   - Update the golden images on Linux and Windows in the same change that switches the
     checks on `studio_v2` to the development libraries. L6.1 changes only the production
     pins. Until those change, `requirements_test.txt` keeps 0.5.13, so run the golden
