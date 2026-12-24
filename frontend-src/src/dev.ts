@@ -190,6 +190,25 @@ if (!customElements.get("ha-button")) {
   customElements.define(
     "ha-button",
     class extends HTMLElement {
+      private spaceDown?: KeyboardEvent;
+
+      constructor() {
+        super();
+        // The real one has a button inside, which the browser presses with these keys.
+        this.addEventListener("keypress", (event) => {
+          if (event.key === "Enter") this.click();
+        });
+        this.addEventListener("keydown", (event) => {
+          if (event.key === " ") this.spaceDown = event;
+        });
+        this.addEventListener("keyup", (event) => {
+          if (event.key !== " ") return;
+          const pressed = this.spaceDown && !this.spaceDown.defaultPrevented;
+          this.spaceDown = undefined;
+          if (pressed) this.click();
+        });
+      }
+
       connectedCallback(): void {
         const disabled = this.hasAttribute("disabled");
         this.setAttribute("role", "button");

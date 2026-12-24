@@ -1,0 +1,240 @@
+format: opendisplay-studio-dashboard
+version: 2
+exportedAt: "2026-12-01T08:00:00+00:00"
+dashboard:
+  name: Automatic layouts
+  mode: advanced
+  language: en
+  display:
+    profileId: custom
+    width: 640
+    height: 384
+    palette: bwr
+    background: white
+    padding: 10
+    snapSize: 5
+    rotation: 0
+    mediaAsDesigned: false
+  items:
+    - id: row
+      locked: false
+      hidden: false
+      name: row
+      layoutRules:
+        display: flex
+        direction: row
+        wrap: true
+        justify: space-between
+        align: center
+        gap: 8
+        row_gap: 0
+        column_gap: 2.5
+        padding:
+          - 4
+          - 8
+        w: 50%
+        min_w: 100
+        max_w: 100%
+        h: auto
+        min_h: auto
+        max_h: 10000
+      kind: container
+      x: 10
+      y: 10
+      width: 600
+      height: 110
+      grouped: false
+      background: null
+      children:
+        - id: grows
+          locked: false
+          hidden: false
+          name: grows
+          layoutRules:
+            grow: 1
+            shrink: 0
+            align_self: end
+          kind: primitive
+          primitive:
+            type: text
+            value: grows
+            x: 0
+            y: 0
+            size: 16
+            color: black
+            anchor: null
+            max_width: null
+            truncate: false
+            font: ppb.ttf
+            align: left
+            spacing: 5
+            stroke_width: 0
+            stroke_fill: white
+            parse_colors: false
+            rotation: null
+        - id: inklet
+          locked: false
+          hidden: false
+          name: inklet
+          layoutRules:
+            w: 33.3%
+            aspect_ratio: 1.5
+          kind: widget
+          widget:
+            type: gauge
+            version: "1.0.0"
+            sources:
+              entities: []
+            options:
+              showName: true
+              showValue: true
+              showUnit: true
+              decimals: "1"
+              style: needle
+              showTicks: true
+              showLimits: true
+              min: 0
+              max: 100
+              ranges: []
+              showFrame: true
+              cornerRadius: 6
+              color: black
+              background: white
+              font: ppb.ttf
+          frame:
+            x: 1
+            y: 2
+            width: 100
+            height: 80
+          layout:
+            padding: 0
+    - id: grid
+      locked: false
+      hidden: false
+      name: grid
+      layoutRules:
+        display: grid
+        columns:
+          - 2fr
+          - 0.5fr
+        rows: 2
+        gap: 6
+        padding:
+          - 1
+          - 2
+          - 3
+          - 4
+      kind: container
+      x: 10
+      y: 130
+      width: 600
+      height: 110
+      grouped: false
+      background: null
+      children:
+        - id: wide
+          locked: false
+          hidden: false
+          name: wide
+          layoutRules:
+            span: 2
+          kind: primitive
+          primitive:
+            type: text
+            value: wide
+            x: 0
+            y: 0
+            size: 16
+            color: black
+            anchor: null
+            max_width: null
+            truncate: false
+            font: ppb.ttf
+            align: left
+            spacing: 5
+            stroke_width: 0
+            stroke_fill: white
+            parse_colors: false
+            rotation: null
+        - id: tall
+          locked: false
+          hidden: false
+          name: tall
+          layoutRules:
+            row_span: 2
+            max_h: 60
+          kind: primitive
+          primitive:
+            type: text
+            value: tall
+            x: 0
+            y: 0
+            size: 16
+            color: black
+            anchor: null
+            max_width: null
+            truncate: false
+            font: ppb.ttf
+            align: left
+            spacing: 5
+            stroke_width: 0
+            stroke_fill: white
+            parse_colors: false
+            rotation: null
+        - id: nested
+          locked: false
+          hidden: false
+          name: nested
+          layoutRules:
+            display: flex
+            direction: column
+            span: 1
+          kind: container
+          x: 10
+          y: 0
+          width: 600
+          height: 110
+          grouped: false
+          background: null
+          children: []
+    - id: masonry
+      locked: false
+      hidden: false
+      name: masonry
+      layoutRules:
+        display: masonry
+        columns: 3
+        padding: 4
+      kind: container
+      x: 10
+      y: 250
+      width: 600
+      height: 110
+      grouped: false
+      background: null
+      children:
+        - id: card
+          locked: false
+          hidden: false
+          name: card
+          layoutRules:
+            w: auto
+            h: 40
+          kind: primitive
+          primitive:
+            type: text
+            value: card
+            x: 0
+            y: 0
+            size: 16
+            color: black
+            anchor: null
+            max_width: null
+            truncate: false
+            font: ppb.ttf
+            align: left
+            spacing: 5
+            stroke_width: 0
+            stroke_fill: white
+            parse_colors: false
+            rotation: null

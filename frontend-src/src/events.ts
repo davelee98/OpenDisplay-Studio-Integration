@@ -1,5 +1,6 @@
 import type { AlignTarget } from "./align-selection";
 import type { CommandId } from "./commands";
+import type { DashboardFileFormat } from "./dashboard-file";
 import type { DashboardFormData, DashboardSource } from "./dashboards";
 import type { CellRectangle } from "./grid-layout";
 import type { ReadyMadeLayout } from "./ready-made-layouts";
@@ -77,7 +78,7 @@ export interface OdsEventMap {
   /** A section was reset: these fields go back to their defaults, in one step. */
   "primitive-fields-reset": { values: Record<string, unknown> };
   "send-to-device": undefined;
-  "dashboard-export": undefined;
+  "dashboard-export": { format: DashboardFileFormat };
   "dashboard-import": undefined;
   "import-confirm": { choices: ImportChoices };
   "import-leave-out": { ids: string[]; leaveOut: boolean };
