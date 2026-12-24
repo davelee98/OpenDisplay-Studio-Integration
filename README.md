@@ -27,7 +27,7 @@ display can fetch.
   and pick it for any text or widget, previewed in its own letters. Removing a font that
   dashboards use asks first, and nothing breaks if it is gone.
 - **Live widgets**: Sensor card, Sensor list, Status list, Sensor chart, Gauge, Thermometer,
-  Calendar, Agenda, School timetable, Waste collection, Battery and Weather read your entities, calendars and forecasts. Write
+  Calendar, Agenda, Countdown, School timetable, Waste collection, Battery and Weather read your entities, calendars and forecasts. Write
   your own widget as a small Python package (see
   [`docs/widget-sdk.md`](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/docs/widget-sdk.md)). Every widget is described, with its
   options and pictures, in [`docs/widgets`](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/docs/widgets/README.md).
@@ -256,6 +256,13 @@ The widgets that come with Studio:
       <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/status-list-1.png" alt="Status list" width="360"><br>
       <b>Status list</b><br>
       What is open, on or unlocked: doors, windows, lights and locks, one line each, or only what is active.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top" align="center">
+      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/countdown-1.png" alt="Countdown" width="360"><br>
+      <b>Countdown</b><br>
+      The days until a date, once or every year, or until the next event of a calendar, as one large number.
     </td>
   </tr>
 </table>
@@ -568,12 +575,16 @@ in a clean environment with released packages.
 
 `.github/workflows/integration.yml` tests every push and pull request of `studio_v2` with
 wheels built from the `studio_v2` branches of both libraries, instead of the released ones.
-It has three jobs:
+It has four jobs:
 
 - **Build the library wheels** looks up the three revisions once. The other jobs use them.
 - **Checks** runs `ruff`, `mypy` and all tests with the oldest Home Assistant in `hacs.json`
   and with the newest one that `pytest-homeassistant-custom-component` supports. A skipped
   test fails the run.
+- **Set up Studio without a wheel of odl-layout** starts the latest stable Home Assistant
+  with a version of the library that has no wheel for the computer, then adds the wheel.
+  Home Assistant has to keep running, the log has to give the reason, stored dashboards must
+  not change, and Studio has to work again after a restart.
 - **Compare legacy dashboards** draws the fixtures twice with the latest stable Home
   Assistant: with an approved Studio revision and the approved released libraries, then with
   this Studio and the wheels. ODL, geometry and pixels must be the same. A missing fixture
