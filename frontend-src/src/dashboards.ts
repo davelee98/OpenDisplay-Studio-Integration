@@ -8,6 +8,7 @@ import {
 import { strings } from "./strings";
 import type {
   Dashboard,
+  DashboardDesign,
   DisplayDevice,
   DisplayProfile,
   PaletteId,
@@ -241,22 +242,49 @@ export const listDashboards = <
     );
 };
 
+/** The most characters the backend takes in the name of a dashboard. */
+const MAX_NAME_LENGTH = 100;
+
+const namesInUse = (all: Dashboard[], language: string): Set<string> =>
+  new Set(all.map(({ name }) => name.toLocaleLowerCase(language)));
+
+/** The name with the suffix; a long name is shortened so that both fit, whole letters only. */
+const nameWithSuffix = (name: string, suffix: string): string => {
+  const shortened = Array.from(name)
+    .slice(0, MAX_NAME_LENGTH - suffix.length)
+    .join("");
+  return `${shortened.trimEnd()}${suffix}`;
+};
+
 /** "<name> copy", then "<name> copy 2", … until no dashboard has that name. */
 export const copyName = (
-  dashboard: Dashboard,
+  dashboard: Pick<Dashboard, "name">,
   all: Dashboard[],
   language: string
 ): string => {
-  const names = new Set(
-    all.map((candidate) => candidate.name.toLocaleLowerCase(language))
-  );
-  const base = `${dashboard.name} copy`;
-  let candidate = base;
+  const names = namesInUse(all, language);
+  let candidate = nameWithSuffix(dashboard.name, " copy");
   let suffix = 2;
   while (names.has(candidate.toLocaleLowerCase(language))) {
-    candidate = `${base} ${suffix++}`;
+    candidate = nameWithSuffix(dashboard.name, ` copy ${suffix++}`);
   }
   return candidate;
+};
+
+/** A new draft with the design of a file; it is named as a copy when its name is in use. */
+export const dashboardFromFile = (
+  design: DashboardDesign,
+  all: Dashboard[],
+  language: string
+): Dashboard => {
+  const inUse = namesInUse(all, language).has(
+    design.name.toLocaleLowerCase(language)
+  );
+  return {
+    ...freshDashboard(language),
+    ...design,
+    name: inUse ? copyName(design, all, language) : design.name,
+  };
 };
 
 /** Which display fields a form offers: the size, and the palettes to pick from. */

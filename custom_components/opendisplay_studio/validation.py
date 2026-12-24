@@ -9,6 +9,9 @@ from custom_components.opendisplay_studio.palette import SUPPORTED_COLORS
 
 MAX_TEXT_LENGTH = 4096
 MAX_EXPRESSION_LENGTH = 2048
+# Home Assistant cannot store or send JSON nested more than 254 levels deep, and one
+# such dashboard would keep all the others from being stored.
+MAX_NESTING = 200
 COLORS = SUPPORTED_COLORS | {"accent", "transparent"}
 
 
@@ -19,6 +22,22 @@ class DashboardValidationError(ValueError):
 def fail(message: str) -> NoReturn:
     """Reject the dashboard with a message naming the field."""
     raise DashboardValidationError(message)
+
+
+def check_nesting(value: object) -> None:
+    """Refuse a dashboard nested too deeply, before anything walks it recursively."""
+    level = [value]
+    for _ in range(MAX_NESTING):
+        children: list[object] = []
+        for entry in level:
+            if isinstance(entry, dict):
+                children.extend(entry.values())
+            elif isinstance(entry, list):
+                children.extend(entry)
+        if not children:
+            return
+        level = children
+    fail(f"a dashboard can be nested at most {MAX_NESTING} levels")
 
 
 def reach(extent: int) -> tuple[int, int]:

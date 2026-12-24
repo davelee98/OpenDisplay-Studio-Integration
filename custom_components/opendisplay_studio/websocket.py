@@ -13,7 +13,7 @@ from .basic_layout import LAYOUT_LIMITS
 from .compiler import DashboardCompileError
 from .const import DOMAIN, INTEGRATION_VERSION, LOGGER, RENDER_HTTP_PATH
 from .dashboard_files import DashboardFileError, export_file
-from .dashboard_import import prepare_import
+from .dashboard_import import prepare_import, read_design
 from .dashboards import DashboardStore, DashboardValidationError, validate_dashboard
 from .delivery import async_render_dashboard
 from .devices import async_send_to_device, list_display_devices
@@ -51,6 +51,8 @@ def _error(
     err: Exception,
 ) -> None:
     code = "not_found" if isinstance(err, KeyError) else "invalid_dashboard"
+    if isinstance(err, DashboardFileError):
+        code = err.code
     connection.send_error(msg["id"], code, str(err))
 
 
@@ -370,13 +372,31 @@ def websocket_prepare_import(
             _widgets(hass),
             DEFAULT_PRIMITIVES,
         )
-    except DashboardFileError as err:
-        connection.send_error(msg["id"], err.code, str(err))
-        return
-    except DashboardValidationError as err:
+    except (DashboardFileError, DashboardValidationError) as err:
         _error(connection, msg, err)
         return
     connection.send_result(msg["id"], result)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "opendisplay_studio/read_dashboard_file",
+        vol.Required("file"): object,
+    }
+)
+@websocket_api.require_admin
+def websocket_read_dashboard_file(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Return what a dashboard file holds for a new dashboard; nothing is saved."""
+    try:
+        design = read_design(msg["file"], _widgets(hass), DEFAULT_PRIMITIVES)
+    except (DashboardFileError, DashboardValidationError) as err:
+        _error(connection, msg, err)
+        return
+    connection.send_result(msg["id"], {"design": design})
 
 
 def async_register_commands(hass: HomeAssistant) -> None:
@@ -385,6 +405,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, websocket_export_dashboard)
     websocket_api.async_register_command(hass, websocket_export_broken_dashboard)
     websocket_api.async_register_command(hass, websocket_prepare_import)
+    websocket_api.async_register_command(hass, websocket_read_dashboard_file)
     websocket_api.async_register_command(hass, websocket_list_icons)
     websocket_api.async_register_command(hass, websocket_list_devices)
     websocket_api.async_register_command(hass, websocket_send_to_device)

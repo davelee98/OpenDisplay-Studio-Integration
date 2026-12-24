@@ -278,12 +278,15 @@ an automation if you prefer to drive a display yourself.
 
 ## Move a design between dashboards
 
-**Export** saves the open dashboard as a JSON file; **Import** replaces the
-elements of the open dashboard with those of such a file, keeping its name, id
-and display settings. If the file was made for a display with more colours than
-yours, the import lists the colours your palette lacks and lets you pick a
-colour of your own for each; colours both displays have are kept. An import is
-one undo step and is not saved until you save.
+**Export** saves the open dashboard as a JSON file. **Import** in the list of
+dashboards makes a new dashboard from such a file, as a draft with the name and
+display settings of the file.
+
+**Import** in an open dashboard replaces its elements with those of the file,
+keeping its name, id and display settings. If the file was made for a display
+with more colours than yours, the import lists the colours your palette lacks
+and lets you pick a colour of your own for each; colours both displays have are
+kept. This import is one undo step and is not saved until you save.
 
 ## Working with the canvas
 

@@ -162,17 +162,23 @@ The PNG cache holds up to 32 entries for up to
 300 seconds. Anyone with a valid temporary image URL can read it until expiry or eviction.
 Keep the stable Media Source identifier in automations.
 
-**Import replaces items only.** The backend checks the JSON version, adjusts geometry to the
-target's permitted ranges and offers mappings for missing palette colors. This can leave items
-off-screen. Confirmation replaces the tree in one undo step. The target keeps its identity,
-name and display. Save separately. Fonts, widget packages and HA entities must be available
-on the destination. Generated YAML cannot restore the editable design.
+**Import in the gallery makes a new Draft.** It takes the name, display settings and items of the
+file and opens the new dashboard. The display is the one the file was made for, so nothing is
+fitted or recolored, and no device is linked. A name that is in use gets "copy". A file that is
+not valid creates nothing.
+
+**Import in the editor replaces items only.** The backend checks the JSON version, adjusts
+geometry to the target's permitted ranges and offers mappings for missing palette colors. This
+can leave items off-screen. Confirmation replaces the tree in one undo step. The target keeps
+its identity, name and display. Save separately. Fonts, widget packages and HA entities must be
+available on the destination. Generated YAML cannot restore the editable design.
 
 **Basic layout portability is incomplete.** The shared header exposes file actions in both
 modes. JSON omits mode and grid layout while retaining widget region IDs. Import preparation
 checks items against the target display. Full validation later rejects absent region IDs in
-Basic and region assignments in Advanced. For a complete Basic copy within one installation,
-use Duplicate in the gallery.
+Basic and region assignments in Advanced. The gallery refuses a Basic file with widgets and
+reads one with only empty regions as an empty Advanced dashboard. For a complete Basic copy
+within one installation, use Duplicate in the gallery.
 
 See [rendering](../custom_components/opendisplay_studio/delivery.py),
 [Media Source](../custom_components/opendisplay_studio/media_source.py),

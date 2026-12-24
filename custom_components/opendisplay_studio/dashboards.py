@@ -21,6 +21,7 @@ from .primitives import DEFAULT_PRIMITIVES, PrimitiveRegistry
 from .validation import (
     DashboardValidationError,
     boolean,
+    check_nesting,
     color,
     device_id,
     integer,
@@ -49,6 +50,7 @@ def validate_dashboard(
     """Normalize one complete freeform dashboard."""
     if not isinstance(value, dict):
         raise DashboardValidationError("dashboard must be an object")
+    check_nesting(value)
     if value.get("schemaVersion") != SCHEMA_VERSION:
         raise DashboardValidationError(f"schemaVersion must be {SCHEMA_VERSION}")
     display = value.get("display")
@@ -57,7 +59,7 @@ def validate_dashboard(
     width = integer(display.get("width"), "display.width", 64, 4096)
     height = integer(display.get("height"), "display.height", 64, 4096)
     palette = display.get("palette")
-    if palette not in PALETTES:
+    if not isinstance(palette, str) or palette not in PALETTES:
         raise DashboardValidationError("display.palette is invalid")
     padding = integer(display.get("padding", 0), "display.padding", 0, 1024)
     if padding * 2 >= min(width, height):
@@ -71,11 +73,11 @@ def validate_dashboard(
     if not isinstance(language, str) or LANGUAGE_PATTERN.fullmatch(language) is None:
         raise DashboardValidationError("language is invalid")
     status = value.get("status", "draft")
-    if status not in {"draft", "ready"}:
+    if status not in ("draft", "ready"):
         raise DashboardValidationError("status must be draft or ready")
     # A dashboard stored before the modes existed is an advanced one.
     mode = value.get("mode", "advanced")
-    if mode not in MODES:
+    if not isinstance(mode, str) or mode not in MODES:
         raise DashboardValidationError("mode must be advanced or basic")
     normalized: Dashboard = {
         "schemaVersion": SCHEMA_VERSION,

@@ -12,6 +12,8 @@ from copy import deepcopy
 from datetime import UTC, datetime
 from typing import Any, Final
 
+from custom_components.opendisplay_studio.validation import check_nesting
+
 FILE_FORMAT: Final = "opendisplay-studio-dashboard"
 FILE_VERSION: Final = 1
 # What belongs to an installation, not to a design.
@@ -27,20 +29,24 @@ class DashboardFileError(ValueError):
         self.code = code
 
 
-def export_file(dashboard: dict[str, Any]) -> dict[str, Any]:
-    """Return the file for a validated dashboard."""
-    display = {
+def portable_display(display: dict[str, Any]) -> dict[str, Any]:
+    """Return the display settings without what belongs to an installation."""
+    return {
         key: value
-        for key, value in dashboard["display"].items()
+        for key, value in display.items()
         if key not in INSTALLATION_DISPLAY_KEYS
     }
+
+
+def export_file(dashboard: dict[str, Any]) -> dict[str, Any]:
+    """Return the file for a validated dashboard."""
     return {
         "format": FILE_FORMAT,
         "version": FILE_VERSION,
         "exportedAt": datetime.now(UTC).isoformat(),
         "dashboard": {
             "name": dashboard["name"],
-            "display": display,
+            "display": portable_display(dashboard["display"]),
             "items": deepcopy(dashboard["items"]),
         },
     }
@@ -66,4 +72,5 @@ def read_file(raw: object) -> dict[str, Any]:
         raise DashboardFileError("not_a_dashboard_file", "The file has no elements")
     if not isinstance(dashboard.get("display"), dict):
         raise DashboardFileError("not_a_dashboard_file", "The file has no display")
+    check_nesting(dashboard)
     return deepcopy(dashboard)
