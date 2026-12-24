@@ -435,6 +435,40 @@ npm run build
 npm run test:e2e
 ```
 
+### Working on the layout and renderer libraries
+
+To run Studio with local checkouts of
+[odl-layout](https://github.com/OpenDisplay/odl-layout) and
+[odl-renderer](https://github.com/OpenDisplay/odl-renderer) instead of their released
+versions, clone them beside this repository and run this from the repository root, with
+Python 3.14.2 or newer:
+
+```bash
+python -m scripts.dev_environment
+.venv-dev/bin/python -m pytest
+```
+
+On Windows the second command is `.venv-dev\Scripts\python -m pytest`. The script installs
+both checkouts in editable mode in `.venv-dev`, together with the rest of
+`requirements_test.txt` in the versions Home Assistant supports. It then verifies that both
+libraries are imported from the checkouts and prints the three revisions with their
+uncommitted changes. Keep that report with your test results.
+
+- **Other checkouts:** add `--odl-layout PATH` and `--odl-renderer PATH`, for example
+  `--odl-layout ../odl-layout-agent-1`. Add `--environment PATH` to keep several
+  environments.
+- **Python changes** in a checkout are used by the next run without installing again.
+- **Rust changes** need a new build. When `odl-layout` contains the native engine, install
+  Rust, and run the script again with the same options after every Rust change. To rebuild
+  only the binding, run
+  `.venv-dev/bin/python -m pip install --no-deps --editable ../odl-layout`.
+- **Before a test run,** `python -m scripts.dev_environment --check` verifies the imports
+  and prints the revisions again without installing anything. Give it the same paths.
+- **To start over,** delete `.venv-dev`.
+
+This environment is only for development. Compare rendering baselines and verify releases
+in a clean environment with released packages.
+
 See [ARCHITECTURE.md](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/ARCHITECTURE.md) for the render boundary,
 [WIDGET_CONTRACT.md](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/WIDGET_CONTRACT.md) for the widget contract and
 [ROADMAP.md](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/ROADMAP.md) for what is done and what is next.
