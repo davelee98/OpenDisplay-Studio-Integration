@@ -173,6 +173,10 @@ export const onCommand = (
     [type, how]
   );
 
+/** From now on a save cannot store the version it replaces, or can again. */
+export const loseVersions = (page: Page, lost: boolean) =>
+  page.evaluate((value) => window.__ODS_E2E__.loseVersions(value), lost);
+
 export const finishCommands = (page: Page) =>
   page.evaluate(() => window.dispatchEvent(new Event("finish-commands")));
 

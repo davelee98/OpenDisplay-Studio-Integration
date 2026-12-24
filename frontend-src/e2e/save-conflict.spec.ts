@@ -4,6 +4,7 @@ import {
   expectFocusStaysIn,
   finishCommands,
   lastCall,
+  loseVersions,
   onCommand,
   openDashboard,
   openDashboardMenu,
@@ -283,6 +284,53 @@ for (const [choice, command] of [
     await expect(saveButton(page)).toBeEnabled();
   });
 }
+
+test("an overwrite stops when the newer version cannot be kept", async ({
+  page,
+}) => {
+  await meetConflict(page);
+  await loseVersions(page, true);
+
+  await choose(page, "Overwrite");
+
+  await expect(newer(page).getByRole("alert")).toContainText(
+    "could not be kept as an earlier version, so nothing was changed"
+  );
+  expect(await storedName(page)).toBe("Theirs");
+  await choose(page, "Keep editing");
+  await expect(nameField(page)).toHaveValue("Mine");
+  await expect(saveButton(page)).toBeEnabled();
+
+  await loseVersions(page, false);
+  await save(page);
+  await choose(page, "Overwrite");
+  await expectLaterSavesWork(page);
+});
+
+test("an ordinary save goes on and says that the version before is lost", async ({
+  page,
+}) => {
+  await openKitchen(page);
+  await loseVersions(page, true);
+  await rename(page, "Mine");
+  await save(page);
+
+  const warning = page.locator("ha-alert.version-lost");
+  await expect(warning).toContainText(
+    "“Mine” is saved, but the version before could not be kept"
+  );
+  await expect(saveButton(page)).toBeDisabled();
+  expect(await storedName(page)).toBe("Mine");
+
+  // Later saves do not bring the lost version back, so only the user closes it.
+  await loseVersions(page, false);
+  await rename(page, "Later");
+  await save(page);
+  await expect(saveButton(page)).toBeDisabled();
+  await expect(warning).toBeVisible();
+  await warning.getByRole("button", { name: "Dismiss" }).click();
+  await expect(warning).toHaveCount(0);
+});
 
 test("a lost overwrite and a later save do not replace what somebody saved", async ({
   page,

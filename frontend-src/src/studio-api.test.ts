@@ -66,15 +66,24 @@ describe("studio API", () => {
 
   it("updates a dashboard by its own id", async () => {
     const dashboard = { ...dashboardWith(), id: "abc" };
-    const { hass, messages } = fakeHass({ dashboard });
-    await api.updateDashboard(hass, dashboard);
+    const saved = { dashboard, versionLost: false };
+    const { hass, messages } = fakeHass(saved);
+    expect(await api.updateDashboard(hass, dashboard)).toBe(saved);
     expect(messages).toEqual([
       {
         type: "opendisplay_studio/update_dashboard",
         dashboard_id: "abc",
         dashboard,
+        overwrite: false,
       },
     ]);
+  });
+
+  it("says when a save replaces a version of somebody else", async () => {
+    const dashboard = { ...dashboardWith(), id: "abc" };
+    const { hass, messages } = fakeHass({ dashboard, versionLost: false });
+    await api.updateDashboard(hass, dashboard, true);
+    expect(messages[0]).toMatchObject({ overwrite: true });
   });
 
   it("sends the version the dashboard was opened with", async () => {

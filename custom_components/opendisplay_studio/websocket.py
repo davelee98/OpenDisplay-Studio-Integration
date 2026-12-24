@@ -37,7 +37,7 @@ from .palette import PALETTE_COLORS
 from .primitives import DEFAULT_PRIMITIVES
 from .rendering import OdlRenderError, OdlRenderService
 from .source_slots import MAX_SLOTS
-from .versions import VersionNotFoundError, VersionsUnreadableError
+from .versions import VersionNotFoundError, VersionNotKeptError, VersionsUnreadableError
 from .web_addresses import MAX_WEB_ADDRESSES
 from .websocket_basic import async_register_basic_commands
 from .websocket_fonts import async_describe_fonts, async_register_font_commands
@@ -48,6 +48,7 @@ ERROR_CODES: Final[dict[type[Exception], str]] = {
     KeyError: "not_found",
     DashboardConflictError: "dashboard_changed",
     VersionNotFoundError: "version_not_found",
+    VersionNotKeptError: "version_not_kept",
     VersionsUnreadableError: "versions_unreadable",
 }
 # Why an earlier version of a dashboard cannot be had.
@@ -182,6 +183,8 @@ async def websocket_create_dashboard(
         vol.Required("type"): "opendisplay_studio/update_dashboard",
         vol.Required("dashboard_id"): str,
         vol.Required("dashboard"): dict,
+        # The user replaces a version of somebody else, which must not get lost.
+        vol.Optional("overwrite", default=False): bool,
     }
 )
 @websocket_api.require_admin
@@ -192,13 +195,21 @@ async def websocket_update_dashboard(
     msg: dict[str, Any],
 ) -> None:
     try:
-        dashboard = await _store(hass).async_update(
-            msg["dashboard_id"], msg["dashboard"]
+        saved = await _store(hass).async_update(
+            msg["dashboard_id"], msg["dashboard"], must_keep_version=msg["overwrite"]
         )
-    except (KeyError, DashboardConflictError, DashboardValidationError) as err:
+    except (
+        KeyError,
+        DashboardConflictError,
+        DashboardValidationError,
+        VersionNotKeptError,
+    ) as err:
         _error(connection, msg, err)
         return
-    connection.send_result(msg["id"], {"dashboard": dashboard})
+    connection.send_result(
+        msg["id"],
+        {"dashboard": saved.dashboard, "versionLost": saved.version_lost},
+    )
 
 
 @websocket_api.websocket_command(
@@ -345,7 +356,7 @@ async def websocket_restore_version(
         dashboard = await _store(hass).async_restore(
             msg["dashboard_id"], msg["version"], msg["updated_at"]
         )
-    except (*VERSION_ERRORS, DashboardConflictError) as err:
+    except (*VERSION_ERRORS, DashboardConflictError, VersionNotKeptError) as err:
         _error(connection, msg, err)
         return
     connection.send_result(msg["id"], {"dashboard": dashboard})
