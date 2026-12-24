@@ -89,6 +89,23 @@ describe("the text of a warning", () => {
     ).toBe("calendar.family: not found");
   });
 
+  it.each([
+    ["en", "sun: offline, showing data from 12 minutes ago"],
+    ["de", "sun: offline, es werden Daten von vor 12 Minuten gezeigt"],
+    ["pl", "sun: offline, pokazano dane odczytane 12 minut temu"],
+  ])("says in %s how old the data of a failed source is", (language, text) => {
+    applyLanguage(language);
+
+    expect(
+      warningText({
+        code: "source_failed",
+        source: "sun",
+        message: "offline",
+        age: 720,
+      })
+    ).toBe(text);
+  });
+
   it.each<[RenderWarning, string[]]>([
     [{ ...item, code: "elements_dropped" }, ["Weather"]],
     [{ ...item, code: "frame_empty", axis: "width" }, ["Weather", "0 px"]],
@@ -118,6 +135,7 @@ describe("the text of a warning", () => {
     ],
     [{ code: "recorder_not_running" }, []],
     [{ code: "history_empty", entities: "sensor.mode" }, ["sensor.mode"]],
+    [{ code: "history_failed", message: "locked" }, ["locked"]],
   ])("is translated for %o and keeps its values", (warning, values) => {
     const inEnglish = warningText(warning);
     expect(values.filter((value) => !inEnglish.includes(value))).toEqual([]);
@@ -139,6 +157,16 @@ describe("the key of a warning", () => {
     expect(warningKey({ ...warning, required: 120, excess: 60 })).toBe(
       warningKey(warning)
     );
+  });
+
+  it("does not depend on the age of old data, which grows with every render", () => {
+    const warning = {
+      code: "source_failed",
+      source: "sun",
+      message: "offline",
+    } as const;
+
+    expect(warningKey({ ...warning, age: 720 })).toBe(warningKey(warning));
   });
 
   it("differs by element, axis and kind", () => {

@@ -16,19 +16,26 @@ MAX_KINDS: Final = 20
 
 # The type of an error, and the file and line that raised it.
 type FailureKind = tuple[str, str, int]
+# What failed: an item of a dashboard, or a source.
+type FailureKey = tuple[str | None, ...]
 
 
-def error_text(error: BaseException) -> str:
-    """Return the type and message of an error, even of one that cannot be read."""
-    kind = type(error).__name__
+def message_of(error: BaseException) -> str:
+    """Return the message of an error, or nothing when it cannot be read."""
     try:
         message = str(error)
     # An Inklet can define an error that cannot be read, or that exits when it is.
     except BaseException:  # noqa: BLE001
         message = ""
     # Half of a surrogate pair could not be sent to the panel.
-    readable = message.encode("utf-8", "replace").decode()[:MAX_MESSAGE_LENGTH]
-    return f"{kind}: {readable}" if readable else kind
+    return message.encode("utf-8", "replace").decode()[:MAX_MESSAGE_LENGTH]
+
+
+def error_text(error: BaseException) -> str:
+    """Return the type and message of an error, even of one that cannot be read."""
+    kind = type(error).__name__
+    message = message_of(error)
+    return f"{kind}: {message}" if message else kind
 
 
 def _kind_of(error: BaseException) -> FailureKind:
@@ -41,7 +48,7 @@ def _kind_of(error: BaseException) -> FailureKind:
 
 class FailureLog:
     """
-    Log the traceback of each kind of failure of an item once.
+    Log the traceback of each kind of failure of an item or a source once.
 
     The editor draws a dashboard again after every change, and a failing Inklet would
     fill the log. A failure of the same type from the same line is only logged at the
@@ -50,7 +57,7 @@ class FailureLog:
 
     def __init__(self) -> None:
         """Start without a remembered failure."""
-        self._known: dict[tuple[str | None, str], set[FailureKind]] = {}
+        self._known: dict[FailureKey, set[FailureKind]] = {}
 
     def write(
         self,
@@ -61,22 +68,26 @@ class FailureLog:
     ) -> None:
         """Log that `item` failed with `error`; copied dashboards share item ids."""
         kind = item["widget"]["type"] if item["kind"] == "widget" else item["kind"]
+        what = (
+            f"draw {kind} (item {item['id']} of dashboard {dashboard_id or 'unsaved'})"
+        )
+        self.write_once((dashboard_id, item["id"]), what, message, error)
+
+    def write_once(
+        self, key: FailureKey, what: str, message: str, error: BaseException
+    ) -> None:
+        """Log that Studio could not do `what`, the next times only for debugging."""
         LOGGER.log(
-            logging.ERROR if self._is_new(dashboard_id, item, error) else logging.DEBUG,
-            "Could not draw %s (item %s of dashboard %s): %s",
-            kind,
-            item["id"],
-            dashboard_id or "unsaved",
+            logging.ERROR if self._is_new(key, error) else logging.DEBUG,
+            "Could not %s: %s",
+            what,
             message,
             # An error can count as false; alone it would have no traceback here.
             exc_info=(type(error), error, error.__traceback__),
         )
 
-    def _is_new(
-        self, dashboard_id: str | None, item: dict[str, Any], error: BaseException
-    ) -> bool:
+    def _is_new(self, key: FailureKey, error: BaseException) -> bool:
         """Remember a failure; return whether this is its first time."""
-        key = (dashboard_id, item["id"])
         if key not in self._known and len(self._known) >= MAX_ITEMS:
             self._known.clear()
         known = self._known.setdefault(key, set())

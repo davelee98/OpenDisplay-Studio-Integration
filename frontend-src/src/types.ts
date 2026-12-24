@@ -699,10 +699,17 @@ export type RenderWarning =
       replacement: string;
     })
   | (AboutItem & { code: "expression_failed"; field: string; message: string })
-  | { code: "source_failed"; source: string; message: string }
+  | {
+      code: "source_failed";
+      source: string;
+      message: string;
+      /** Seconds since the data that is shown was read; without it there is none. */
+      age?: number;
+    }
   | { code: "image_failed"; url: string; message: string }
   | { code: "recorder_not_running" }
-  | { code: "history_empty"; entities: string };
+  | { code: "history_empty"; entities: string }
+  | { code: "history_failed"; message: string };
 
 export interface ComposePreviewResponse {
   imageUrl: string;

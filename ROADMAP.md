@@ -1233,6 +1233,24 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
     cross-repository write access.
   - [x] Skip automatic runs for [documentation-only changes](README.md#checks-of-studio_v2).
     Keep generated widget docs under test and share one frontend install across checks.
+  - [x] Parallelize pull request checks to reduce elapsed CI time. Split Playwright across
+    four jobs and run the full suite with four workers per Home Assistant version. Keep
+    all checks and failure artifacts. Run Ruff and the TypeScript compiler once each.
+  - [x] Sample layout warnings at nine of the 16 frame sizes for each built-in state
+    in English, German and Polish. Keep the four corners, the four inner points and
+    the first intermediate width at minimum height, where Room status can lose its
+    details. Keep all 16 sizes for states with known defects and all eight explicit
+    warning cases. Draw identical inputs once and check each state's expected warnings.
+    This reduced the size and language matrix from 6,720 to 4,071 renders with the
+    same line and branch coverage in the warning tests.
+  - [x] Measure from the first workflow's creation to the last workflow's completion.
+    PR #58 at `2f4b657` took 479 seconds (19:18:10–19:26:09 UTC, Validate 51651432911
+    and Integration 51651432903). That cut elapsed time by 39.06% against PR #44
+    (786 seconds) and 38.03% against PR #37 (773 seconds).
+    Before merging [PR #58](https://github.com/davelee98/OpenDisplay-Studio-Integration/pull/58),
+    verify that the final run with parsed widget states reused across layout warning tests
+    cuts elapsed time by at least 39% against **both** baselines. Record the final results
+    on the pull request to avoid triggering another build.
   - Update the golden images on Linux and Windows in the same change that switches the
     checks on `studio_v2` to the development libraries. L6.1 changes only the production
     pins. Until those change, `requirements_test.txt` keeps 0.5.13, so run the golden
@@ -1770,21 +1788,25 @@ without a picture. A failure stays in the Inklet it happens in, and the rest is 
   whole Inklet, because a part that is silently missing on the wall can mislead. A primitive
   is left out with a warning. The placeholder says "Weather could not be drawn" in the
   language of the dashboard; the error is only in the editor and the log.
-- [ ] **13.3 A failing data source is contained.** Any exception of a provider is caught, not
+- [x] **13.3 A failing data source is contained.** Any exception of a provider is caught, not
   only the expected ones. The Inklet gets the last data that source returned for the same
   request, marked as old, and the warning says how old it is. With no earlier data it gets
   the provider's placeholder, as today. The last data is kept in memory with a size limit,
-  so it is gone after a restart. The SDK tells a renderer that its data is old, so it can
-  show that.
-- [ ] **13.4 A time limit for data.** Each source has 10 s; after that it counts as failed
+  so it is gone after a restart. It is shown for at most 24 hours, then the placeholder
+  takes its place. Only what could not be read is old: a value that Home Assistant knows now
+  is always shown as it is now. The SDK tells a renderer that its data is old, so it can show
+  that.
+- [x] **13.4 A time limit for data.** Each source has 10 s; after that it counts as failed
   (13.3). Sources are read at the same time, so one that hangs cannot hold the picture up
   for longer than that. The same limit covers the history of a plot and images.
 - [ ] **13.5 Tests.** With one good and one failing Inklet, verify that the good one
   is drawn pixel for pixel as it is alone, for `ValueError`, `IndexError` and a wrong
   return value. Test a provider that raises, one that hangs and one that works then fails.
-- [ ] **13.6 A failing picture is contained.** A picture that cannot be loaded is left out with a
-  warning, wherever it comes from. Today a web address that fails in
-  an Inklet replaces the whole Inklet (13.2).
+- [x] **13.6 A failing picture is contained.** A picture that cannot be loaded is left out with a
+  warning, wherever it comes from. Studio loads and checks every picture itself, all at the same
+  time and each for at most 10 s. A picture smaller than its frame is enlarged for `cover` and
+  `crop`, and a line break in the time format of a plot becomes a space: both stopped the whole
+  dashboard.
 - [x] **13.7 Two people, one dashboard.** Saving sends the `updatedAt` the editor opened. If the
   stored dashboard is newer, nothing is saved, and the editor offers to open the newer one, to save
   this one as a copy, or to overwrite.
@@ -1799,6 +1821,9 @@ without a picture. A failure stays in the Inklet it happens in, and the rest is 
   entity ids and addresses are left out. The report is built from a list of what is known to be
   safe (`diagnostics.py`, `dashboard_outline.py`, `safe_values.py`), so a new field stays out
   until it is added there.
+- [ ] **13.10 Old data on the display.** Studio's own Inklets show that their data is old, because
+  nobody at the display sees the warning in the editor. Decide the look first: it changes
+  pictures.
 
 **Accepted when:** no update of a package can erase a stored dashboard. With one failing
 Inklet, one failing source, one hanging source and one web picture that does not load on a

@@ -578,6 +578,16 @@ def test_a_plot_leaves_out_only_what_has_no_room() -> None:
     assert kept(7, 90) == {"debug"}
 
 
+@pytest.mark.parametrize("height", range(10, 60, 5))
+def test_a_plot_reserves_one_line_for_a_time_with_a_line_break(height: int) -> None:
+    # The labels are drawn on one line, see `async_prefetch_history`.
+    broken = element("plot", xlegend={"format": "%d\n%m"}, ylegend={})
+    one_line = element("plot", xlegend={"format": "%d %m"}, ylegend={})
+    frame = Box(60, 40, 200, height)
+
+    assert set(fitted(broken, frame)) == set(fitted(one_line, frame))
+
+
 @pytest.mark.parametrize(
     ("size", "axes"),
     [((0, 20), ["width"]), ((20, 0), ["height"]), ((0, 0), ["width", "height"])],
