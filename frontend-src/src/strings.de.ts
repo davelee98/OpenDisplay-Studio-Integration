@@ -70,6 +70,7 @@ export const german: StringsOverride = {
     importFailed: "Die Datei konnte nicht gelesen werden",
     fileTooLarge: (size: string): string =>
       `Die Datei ist zu groß. Eine Dashboard-Datei darf höchstens ${size} groß sein.`,
+    fileTooDeep: "Die Datei ist zu tief verschachtelt für ein Dashboard",
     notAJsonFile: "Die Datei ist keine JSON-Datei",
     imported: (count: number): string => `${count} Elemente importiert`,
     loading: "OpenDisplay Studio wird geladen…",

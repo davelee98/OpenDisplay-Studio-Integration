@@ -52,6 +52,39 @@ describe("readDashboardFile", () => {
     );
   });
 
+  it("refuses JSON nested so deeply that Home Assistant would disconnect", async () => {
+    const nested = (levels: number) =>
+      new Blob(["[".repeat(levels), "]".repeat(levels)]);
+
+    expect(await readDashboardFile(nested(201))).toHaveLength(1);
+    for (const levels of [202, 1_100, 500_000]) {
+      await expect(readDashboardFile(nested(levels))).rejects.toThrow(
+        "nested too deeply"
+      );
+    }
+  });
+
+  it("refuses a file that grows too large in the message for Home Assistant", async () => {
+    const numbers = new Blob([`[${"1e20,".repeat(200_000)}1]`]);
+    const letters = new Blob([`["${"é".repeat(1_800_000)}"]`]);
+    expect(numbers.size).toBeLessThan(MAX_DASHBOARD_BYTES);
+    expect(letters.size).toBeLessThan(MAX_DASHBOARD_BYTES);
+
+    await expect(readDashboardFile(numbers)).rejects.toThrow("at most 3.5 MB");
+    expect(await readDashboardFile(letters)).toHaveLength(1);
+  });
+
+  it("refuses half of a character, which Home Assistant cannot read", async () => {
+    const half = new Blob([String.raw`["\ud83d"]`]);
+    const written = new Blob([String.raw`["\\ud83d", "\ud83c\udfe0"]`]);
+
+    await expect(readDashboardFile(half)).rejects.toThrow("not a JSON file");
+    expect(await readDashboardFile(written)).toEqual([
+      String.raw`\ud83d`,
+      "🏠",
+    ]);
+  });
+
   it("refuses a file that is too large without reading it", async () => {
     const file = new Blob([new Uint8Array(MAX_DASHBOARD_BYTES + 1)]);
     file.text = () => Promise.reject(new Error("The file was read"));

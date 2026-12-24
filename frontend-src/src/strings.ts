@@ -72,6 +72,7 @@ export const strings = {
     importFailed: "Could not read the file",
     fileTooLarge: (size: string): string =>
       `The file is too large. A dashboard file can be at most ${size}.`,
+    fileTooDeep: "The file is nested too deeply to be a dashboard",
     notAJsonFile: "The file is not a JSON file",
     imported: (count: number): string => `Imported ${count} elements`,
     loading: "Loading OpenDisplay Studio…",
