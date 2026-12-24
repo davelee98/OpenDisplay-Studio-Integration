@@ -125,7 +125,7 @@ export const evenLayout = (
   regions: fillGaps({ columns, rows, gap, regions: [] }),
 });
 
-const isInside = (region: GridRegion, rectangle: CellRectangle): boolean =>
+const isInside = (region: CellRectangle, rectangle: CellRectangle): boolean =>
   region.row >= rectangle.row &&
   region.column >= rectangle.column &&
   region.row + region.rowSpan <= rectangle.row + rectangle.rowSpan &&
@@ -154,8 +154,18 @@ export const canMerge = (
   layout: GridLayout,
   rectangle: CellRectangle
 ): boolean => {
+  const grid = {
+    row: 0,
+    column: 0,
+    rowSpan: layout.rows,
+    columnSpan: layout.columns,
+  };
   const covered = regionsIn(layout, rectangle);
-  return covered.length > 1 && covered.every((r) => isInside(r, rectangle));
+  return (
+    isInside(rectangle, grid) &&
+    covered.length > 1 &&
+    covered.every((region) => isInside(region, rectangle))
+  );
 };
 
 /**

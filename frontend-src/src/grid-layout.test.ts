@@ -99,6 +99,12 @@ describe("mergeRegions", () => {
     ).toBe(true);
   });
 
+  it("refuses a rectangle that reaches beyond the grid", () => {
+    const beyond = { row: 0, column: 0, rowSpan: 2, columnSpan: 2 };
+
+    expect(canMerge(evenLayout(2, 1, 8), beyond)).toBe(false);
+  });
+
   it("does not merge a single cell with itself", () => {
     const layout = evenLayout(2, 2, 8);
 

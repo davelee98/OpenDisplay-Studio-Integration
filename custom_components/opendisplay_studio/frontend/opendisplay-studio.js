@@ -8979,8 +8979,13 @@ var Dl = {
 		regions: []
 	})
 }), Hf = (e, t) => e.row >= t.row && e.column >= t.column && e.row + e.rowSpan <= t.row + t.rowSpan && e.column + e.columnSpan <= t.column + t.columnSpan, Uf = (e, t) => e.row < t.row + t.rowSpan && e.row + e.rowSpan > t.row && e.column < t.column + t.columnSpan && e.column + e.columnSpan > t.column, Wf = (e, t) => e.regions.filter((e) => Uf(e, t)).sort(Pf), Gf = (e, t) => {
-	let n = Wf(e, t);
-	return n.length > 1 && n.every((e) => Hf(e, t));
+	let n = {
+		row: 0,
+		column: 0,
+		rowSpan: e.rows,
+		columnSpan: e.columns
+	}, r = Wf(e, t);
+	return Hf(t, n) && r.length > 1 && r.every((e) => Hf(e, t));
 }, Kf = (e, t, n) => {
 	let r = Wf(e, t), i = r.find((e) => n.has(e.id)) ?? r[0], a = e.regions.filter((e) => !r.includes(e)).concat({
 		id: i.id,
@@ -9042,7 +9047,7 @@ var Dl = {
 	return i.find((e) => e.id === n) ?? i[0];
 }, np = (e, t, n, r) => {
 	let i = Xl(t, 0, 0, e);
-	return i.region = n.id, i.frame = { ...r }, e.items.push(i), i;
+	return i.region = n.id, r && (i.frame = { ...r }), e.items.push(i), i;
 }, rp = (e, t) => t.regions.toSorted(Pf).flatMap((t) => $f(e, t.id) ?? []), ip = (e, t, n) => {
 	let r = new Set(n.regions.map((e) => e.id)), i = ep(e), a = n.regions.filter((e) => !i.has(e.id)).sort(Pf), o = rp(e, t).filter((e) => !r.has(e.region ?? "")), s = o.slice(a.length);
 	return o.slice(0, a.length).forEach((e, t) => {
@@ -10137,6 +10142,7 @@ var Am = (e) => ({
 		return t !== void 0 && Gf(e, t);
 	}
 	onCellClick(e, t) {
+		if (!this.framesMatchLayout()) return;
 		let n = If(t, e);
 		if (!this.corner) {
 			this.corner = e, n && U(this, "region-select", { regionId: n.id });
@@ -10150,6 +10156,7 @@ var Am = (e) => ({
 		Gf(t, r) && (this.stopJoining(), U(this, "regions-merge", { rectangle: r }));
 	}
 	onCellDoubleClick(e, t) {
+		if (!this.framesMatchLayout()) return;
 		let n = If(t, e);
 		n && this.isInJoinedRegion(e, t) && (this.stopJoining(), U(this, "region-split", { regionId: n.id }));
 	}
@@ -21231,11 +21238,12 @@ var iv = (e, t) => kt(e.items, t).map((e) => e.id), av = "opendisplay_studio.cli
 	addToRegion(e, t) {
 		let n = this.current, r = n?.layout, [a, o] = e.split(":"), s = this.widgets.find((e) => e.id === o);
 		if (!n || !r || a !== "widget" || !s) return;
-		let c = tp(n, r, t), l = this.layoutFrames?.regions.find((e) => e.id === c?.id);
-		if (!c || !l) {
+		let c = tp(n, r, t);
+		if (!c) {
 			this.showNotice(i.basic.noEmptyRegion);
 			return;
 		}
+		let l = this.layoutFrames?.regions.find((e) => e.id === c.id);
 		this.mutate((e) => np(e, s, c, l)), this.selectRegion(c.id), this.composePreview();
 	}
 	selectRegion(e) {

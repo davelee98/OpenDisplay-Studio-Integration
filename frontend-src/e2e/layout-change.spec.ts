@@ -330,3 +330,41 @@ test("the old regions stay until the backend has placed the new ones", async ({
   await page.evaluate(() => window.__ODS_E2E__.releaseLayoutFrames());
   await expect(outlines).toHaveCount(3);
 });
+
+test("the old cells take no clicks until the backend has placed the new ones", async ({
+  page,
+}) => {
+  await openWithWidgets(page, "");
+  await page.evaluate(() => window.__ODS_E2E__.holdLayoutFrames());
+  await layout(page, "Two columns").click();
+  await expect(layout(page, "Two columns")).toBeChecked();
+
+  await cell(page, 2, 2).click();
+  await cell(page, 2, 2).dblclick();
+  await page.evaluate(() => window.__ODS_E2E__.releaseLayoutFrames());
+  await expect(page.locator("ods-region-layer .cell")).toHaveCount(2);
+  await cell(page, 1, 1).click();
+
+  await expect(page.getByRole("status")).toContainText("Click a second cell");
+  await expect(page.locator("ods-region-layer .outline")).toHaveCount(2);
+  await expect(layout(page, "Two columns")).toBeChecked();
+});
+
+test("a widget can be added before the backend has placed the new regions", async ({
+  page,
+}) => {
+  await openWithWidgets(page, "");
+  await page.evaluate(() => window.__ODS_E2E__.holdLayoutFrames());
+  await layout(page, "Two columns").click();
+  await showStep(page, "Widgets");
+
+  await page
+    .locator("ods-library .catalog-item")
+    .filter({ hasText: "Sensor card" })
+    .click();
+  await page.evaluate(() => window.__ODS_E2E__.releaseLayoutFrames());
+
+  await expect(page.locator("ods-region-layer .slot:not(.empty)")).toHaveCount(
+    1
+  );
+});

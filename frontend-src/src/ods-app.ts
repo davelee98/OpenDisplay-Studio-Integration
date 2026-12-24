@@ -1618,11 +1618,11 @@ export class OdsApp extends LitElement {
     const definition = this.widgets.find((widget) => widget.id === type);
     if (!dashboard || !layout || kind !== "widget" || !definition) return;
     const region = regionForNewWidget(dashboard, layout, chosenRegionId);
-    const frame = this.layoutFrames?.regions.find((r) => r.id === region?.id);
-    if (!region || !frame) {
+    if (!region) {
       this.showNotice(strings.basic.noEmptyRegion);
       return;
     }
+    const frame = this.layoutFrames?.regions.find((r) => r.id === region.id);
     this.mutate((next) => placeWidget(next, definition, region, frame));
     this.selectRegion(region.id);
     void this.composePreview();

@@ -66,16 +66,19 @@ export const regionForNewWidget = (
   return free.find((region) => region.id === chosenRegionId) ?? free[0];
 };
 
-/** Puts a new widget of the given kind into a region, as the last item of the dashboard. */
+/**
+ * Puts a new widget of the given kind into a region, as the last item of the dashboard. The
+ * frame of the region can still be on its way; the backend sets the final one in any case.
+ */
 export const placeWidget = (
   dashboard: Dashboard,
   definition: WidgetDefinition,
   region: GridRegion,
-  frame: ItemFrame
+  frame?: ItemFrame
 ): WidgetItem => {
   const widget = createWidgetItem(definition, 0, 0, dashboard);
   widget.region = region.id;
-  widget.frame = { ...frame };
+  if (frame) widget.frame = { ...frame };
   dashboard.items.push(widget);
   return widget;
 };

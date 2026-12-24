@@ -282,6 +282,8 @@ export class OdsRegionLayer extends LitElement {
   }
 
   private onCellClick(cell: CellPosition, layout: GridLayout): void {
+    // The cells on the canvas are still those of the grid before.
+    if (!this.framesMatchLayout()) return;
     const region = regionAt(layout, cell);
     if (!this.corner) {
       this.corner = cell;
@@ -300,6 +302,7 @@ export class OdsRegionLayer extends LitElement {
 
   /** Double-clicking a joined region cuts it back into cells. */
   private onCellDoubleClick(cell: CellPosition, layout: GridLayout): void {
+    if (!this.framesMatchLayout()) return;
     const region = regionAt(layout, cell);
     if (region && this.isInJoinedRegion(cell, layout)) {
       this.stopJoining();
