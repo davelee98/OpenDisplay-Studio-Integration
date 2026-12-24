@@ -76,6 +76,9 @@ export const strings = {
       `The file holds too much. The dashboard in it can be at most ${size}.`,
     fileTooDeep: "The file is nested too deeply to be a dashboard",
     notAJsonFile: "The file is not a JSON file",
+    notAYamlFile: "The file is not a YAML file",
+    numberNotFinite:
+      "The file has a number that is too large or is not a number",
     fileIsBasic:
       "The file holds a Basic dashboard, and this one is Advanced. Use Import in the list of dashboards to make a new dashboard from it.",
     fileIsAdvanced:
@@ -263,9 +266,31 @@ export const strings = {
     creating: "Creating…",
   },
 
+  /** Why a YAML file cannot be read; the lines are counted from 1. */
+  yamlFile: {
+    invalid: (line: number): string =>
+      `The file is not valid YAML. Look at line ${line}.`,
+    otherVersion: "The file is not made for YAML 1.2, the version Studio reads",
+    severalDocuments:
+      "The file has more than one YAML document. Keep one dashboard in a file.",
+    tooManyValues: "The file has too many values to be a dashboard",
+    templateWithoutQuotes: (line: number): string =>
+      `Line ${line} has a template without quotes. Put text with {{ }} or {% %} in quotes.`,
+    repeatedKey: (line: number): string =>
+      `Line ${line} repeats a name that is already used in the same place`,
+    keyIsNotText: (line: number): string =>
+      `Line ${line} has a name that is not text. Put it in quotes.`,
+    tag: (line: number): string =>
+      `Line ${line} has a YAML tag (!), which a dashboard file cannot use`,
+    reference: (line: number): string =>
+      `Line ${line} has a YAML reference (*). Write out what it stands for.`,
+  },
+
   header: {
     exportDashboard: "Export",
     exportTitle: "Download this dashboard as a file",
+    exportAs: "Export as",
+    formats: { json: "JSON file", yaml: "YAML file" },
     importDashboard: "Import",
     importTitle: "Replace the elements with those of a dashboard file",
     studio: "OpenDisplay Studio",
