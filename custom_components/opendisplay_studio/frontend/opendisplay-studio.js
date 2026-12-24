@@ -21261,14 +21261,10 @@ var uv = (e, t) => kt(e.items, t).map((e) => e.id), dv = "opendisplay_studio.cli
 		let e = ++this.previewRequest, t = structuredClone(this.current);
 		try {
 			let n = await ff(this.hass, t);
-			if (e === this.previewRequest) {
-				this.preview = {
-					...n,
-					composedFrom: t
-				};
-				let e = n.warnings.map(jp);
-				this.closedWarnings = this.closedWarnings.filter((t) => e.includes(t)), this.scheduleClockRefresh();
-			}
+			e === this.previewRequest && (this.keepClosedWarnings(t.id, n.warnings), this.preview = {
+				...n,
+				composedFrom: t
+			}, this.scheduleClockRefresh());
 		} catch (e) {
 			this.error = zd(e, i.app.previewFailed);
 		}
@@ -21907,6 +21903,10 @@ var uv = (e, t) => kt(e.items, t).map((e) => e.id), dv = "opendisplay_studio.cli
 		return this.notice ? I`
       <ha-alert alert-type="success" class="notice">${this.notice}</ha-alert>
     ` : L;
+	}
+	keepClosedWarnings(e, t) {
+		let n = this.preview?.composedFrom.id === e ? t.map(jp) : [];
+		this.closedWarnings = this.closedWarnings.filter((e) => n.includes(e));
 	}
 	closeWarnings() {
 		this.closedWarnings = (this.preview?.warnings ?? []).map(jp);

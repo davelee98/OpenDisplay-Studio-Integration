@@ -160,6 +160,7 @@ import type {
   LayoutFrames,
   LayoutLimits,
   PrimitiveDefinition,
+  RenderWarning,
   StudioItem,
   WidgetLoadError,
   WidgetDefinition,
@@ -1420,11 +1421,8 @@ export class OdsApp extends LitElement {
     try {
       const result = await api.composePreview(this.hass, composedFrom);
       if (request === this.previewRequest) {
+        this.keepClosedWarnings(composedFrom.id, result.warnings);
         this.preview = { ...result, composedFrom };
-        const current = result.warnings.map(warningKey);
-        this.closedWarnings = this.closedWarnings.filter((key) =>
-          current.includes(key)
-        );
         this.scheduleClockRefresh();
       }
     } catch (error) {
@@ -2388,6 +2386,18 @@ export class OdsApp extends LitElement {
     return html`
       <ha-alert alert-type="success" class="notice">${this.notice}</ha-alert>
     `;
+  }
+
+  /** A hint stays closed while it lasts, but not in another dashboard, such as a copy. */
+  private keepClosedWarnings(
+    dashboardId: string,
+    warnings: RenderWarning[]
+  ): void {
+    const isSameDashboard = this.preview?.composedFrom.id === dashboardId;
+    const current = isSameDashboard ? warnings.map(warningKey) : [];
+    this.closedWarnings = this.closedWarnings.filter((key) =>
+      current.includes(key)
+    );
   }
 
   private closeWarnings(): void {
