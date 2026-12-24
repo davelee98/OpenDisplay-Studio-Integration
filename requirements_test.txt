@@ -1,4 +1,8 @@
 homeassistant==2026.8.2
+# Home Assistant's pytest plugin needs the habluetooth that Home Assistant ships, but pip would
+# install a newer one that breaks it. Change it together with the Home Assistant version, to the
+# one in its package_constraints.txt.
+habluetooth==6.26.5
 home-assistant-frontend==20260729.7
 mypy
 pytest
