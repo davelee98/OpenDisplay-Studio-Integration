@@ -21,12 +21,14 @@ from .dashboard_import import (
 )
 from .dashboards import (
     MODES,
+    Dashboard,
     DashboardConflictError,
     DashboardStore,
     DashboardValidationError,
+    SaveUnconfirmedError,
     validate_dashboard,
 )
-from .delivery import async_render_dashboard
+from .delivery import RenderedDashboard, async_render_dashboard
 from .devices import async_send_to_device, list_display_devices
 from .entity_choices import MAX_ENTITIES
 from .entity_places import entity_configs
@@ -36,11 +38,28 @@ from .palette import PALETTE_COLORS
 from .primitives import DEFAULT_PRIMITIVES
 from .rendering import OdlRenderError, OdlRenderService
 from .source_slots import MAX_SLOTS
+from .versions import VersionNotFoundError, VersionNotKeptError, VersionsUnreadableError
 from .web_addresses import MAX_WEB_ADDRESSES
 from .websocket_basic import async_register_basic_commands
 from .websocket_fonts import async_describe_fonts, async_register_font_commands
 from .widget_reload import async_reload_widgets
 from .widgets import WidgetRegistry
+
+ERROR_CODES: Final[dict[type[Exception], str]] = {
+    KeyError: "not_found",
+    DashboardConflictError: "dashboard_changed",
+    SaveUnconfirmedError: "save_unconfirmed",
+    VersionNotFoundError: "version_not_found",
+    VersionNotKeptError: "version_not_kept",
+    VersionsUnreadableError: "versions_unreadable",
+}
+# Why an earlier version of a dashboard cannot be had.
+VERSION_ERRORS: Final = (
+    KeyError,
+    DashboardValidationError,
+    VersionNotFoundError,
+    VersionsUnreadableError,
+)
 
 
 def _store(hass: HomeAssistant) -> DashboardStore:
@@ -102,11 +121,9 @@ def _error(
     msg: dict[str, Any],
     err: Exception,
 ) -> None:
-    code = "not_found" if isinstance(err, KeyError) else "invalid_dashboard"
+    code = ERROR_CODES.get(type(err), "invalid_dashboard")
     if isinstance(err, DashboardFileError):
         code = err.code
-    if isinstance(err, DashboardConflictError):
-        code = "dashboard_changed"
     connection.send_error(msg["id"], code, str(err))
 
 
@@ -153,7 +170,7 @@ async def websocket_create_dashboard(
 ) -> None:
     try:
         dashboard = await _store(hass).async_create(msg["dashboard"])
-    except DashboardValidationError as err:
+    except (DashboardValidationError, SaveUnconfirmedError) as err:
         _error(connection, msg, err)
         return
     connection.send_result(msg["id"], {"dashboard": dashboard})
@@ -164,6 +181,8 @@ async def websocket_create_dashboard(
         vol.Required("type"): "opendisplay_studio/update_dashboard",
         vol.Required("dashboard_id"): str,
         vol.Required("dashboard"): dict,
+        # The user replaces a version of somebody else, which must not get lost.
+        vol.Optional("overwrite", default=False): bool,
     }
 )
 @websocket_api.require_admin
@@ -174,13 +193,22 @@ async def websocket_update_dashboard(
     msg: dict[str, Any],
 ) -> None:
     try:
-        dashboard = await _store(hass).async_update(
-            msg["dashboard_id"], msg["dashboard"]
+        saved = await _store(hass).async_update(
+            msg["dashboard_id"], msg["dashboard"], must_keep_version=msg["overwrite"]
         )
-    except (KeyError, DashboardConflictError, DashboardValidationError) as err:
+    except (
+        KeyError,
+        DashboardConflictError,
+        DashboardValidationError,
+        SaveUnconfirmedError,
+        VersionNotKeptError,
+    ) as err:
         _error(connection, msg, err)
         return
-    connection.send_result(msg["id"], {"dashboard": dashboard})
+    connection.send_result(
+        msg["id"],
+        {"dashboard": saved.dashboard, "versionLost": saved.version_lost},
+    )
 
 
 @websocket_api.websocket_command(
@@ -223,10 +251,119 @@ async def websocket_delete_dashboard(
 ) -> None:
     try:
         await _store(hass).async_delete(msg["dashboard_id"])
-    except KeyError as err:
+    except (KeyError, SaveUnconfirmedError) as err:
         _error(connection, msg, err)
         return
     connection.send_result(msg["id"], {})
+
+
+async def _async_draw(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+    dashboard: Dashboard,
+    *,
+    with_margin: bool = False,
+) -> RenderedDashboard | None:
+    """Draw a valid dashboard as designed; None once the user was told why it failed."""
+    try:
+        return await async_render_dashboard(
+            hass, dashboard, for_device=False, with_margin=with_margin
+        )
+    except (DashboardCompileError, OdlRenderError) as err:
+        LOGGER.warning("Live preview render failed: %s", err)
+        connection.send_error(msg["id"], "preview_failed", str(err))
+    except Exception as err:  # noqa: BLE001
+        LOGGER.exception("Unexpected live preview failure")
+        connection.send_error(msg["id"], "preview_failed", str(err))
+    return None
+
+
+def _picture_url(hass: HomeAssistant, rendered: RenderedDashboard) -> str:
+    """Offer a picture for a short time, and return where."""
+    token = hass.data[DOMAIN].cache.put(rendered.picture.png)
+    return RENDER_HTTP_PATH.replace("{token}", token)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "opendisplay_studio/list_versions",
+        vol.Required("dashboard_id"): str,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def websocket_list_versions(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Return the earlier versions of a dashboard, newest first, without content."""
+    try:
+        versions = await _store(hass).async_versions(msg["dashboard_id"])
+    except (KeyError, VersionsUnreadableError) as err:
+        _error(connection, msg, err)
+        return
+    connection.send_result(msg["id"], {"versions": versions})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "opendisplay_studio/preview_version",
+        vol.Required("dashboard_id"): str,
+        vol.Required("version"): str,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def websocket_preview_version(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Draw an earlier version as designed, with the data of today."""
+    try:
+        dashboard = await _store(hass).async_version(
+            msg["dashboard_id"], msg["version"]
+        )
+    except VERSION_ERRORS as err:
+        _error(connection, msg, err)
+        return
+    rendered = await _async_draw(hass, connection, msg, dashboard)
+    if rendered is not None:
+        connection.send_result(msg["id"], {"imageUrl": _picture_url(hass, rendered)})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "opendisplay_studio/restore_version",
+        vol.Required("dashboard_id"): str,
+        vol.Required("version"): str,
+        # The version that the user knows as the current one, as for any other save.
+        vol.Required("updated_at"): str,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def websocket_restore_version(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Save an earlier version of a dashboard as its newest one."""
+    try:
+        dashboard = await _store(hass).async_restore(
+            msg["dashboard_id"], msg["version"], msg["updated_at"]
+        )
+    except (
+        *VERSION_ERRORS,
+        DashboardConflictError,
+        SaveUnconfirmedError,
+        VersionNotKeptError,
+    ) as err:
+        _error(connection, msg, err)
+        return
+    connection.send_result(msg["id"], {"dashboard": dashboard})
 
 
 @websocket_api.websocket_command(
@@ -245,27 +382,18 @@ async def websocket_compose_preview(
     """Compile and render the canvas, as designed, for the editor."""
     try:
         dashboard = validate_dashboard(msg["dashboard"], _widgets(hass))
-        rendered = await async_render_dashboard(
-            hass, dashboard, for_device=False, with_margin=True
-        )
     except DashboardValidationError as err:
         _error(connection, msg, err)
         return
-    except (DashboardCompileError, OdlRenderError) as err:
-        LOGGER.warning("Live preview render failed: %s", err)
-        connection.send_error(msg["id"], "preview_failed", str(err))
-        return
-    except Exception as err:  # noqa: BLE001
-        LOGGER.exception("Unexpected live preview failure")
-        connection.send_error(msg["id"], "preview_failed", str(err))
+    rendered = await _async_draw(hass, connection, msg, dashboard, with_margin=True)
+    if rendered is None:
         return
     compiled = rendered.compiled
     picture = rendered.picture
-    token = hass.data[DOMAIN].cache.put(picture.png)
     connection.send_result(
         msg["id"],
         {
-            "imageUrl": RENDER_HTTP_PATH.replace("{token}", token),
+            "imageUrl": _picture_url(hass, rendered),
             "margin": rendered.margin,
             "yaml": compiled.yaml,
             "itemBounds": compiled.item_bounds,
@@ -502,5 +630,8 @@ def async_register_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, websocket_create_dashboard)
     websocket_api.async_register_command(hass, websocket_update_dashboard)
     websocket_api.async_register_command(hass, websocket_get_dashboard)
+    websocket_api.async_register_command(hass, websocket_list_versions)
+    websocket_api.async_register_command(hass, websocket_preview_version)
+    websocket_api.async_register_command(hass, websocket_restore_version)
     websocket_api.async_register_command(hass, websocket_delete_dashboard)
     websocket_api.async_register_command(hass, websocket_compose_preview)

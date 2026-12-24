@@ -72,7 +72,11 @@ async def async_render_dashboard(
     data = hass.data[DOMAIN]
     registry = data.widgets
     compiled = await async_compile_dashboard(
-        hass, dashboard, registry, with_code=with_margin
+        hass,
+        dashboard,
+        registry,
+        with_code=with_margin,
+        run_job=data.renderer.async_run_job,
     )
     display = dashboard["display"]
     margin = preview_margin(display)

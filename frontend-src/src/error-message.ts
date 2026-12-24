@@ -1,3 +1,5 @@
+import { strings } from "./strings";
+
 const textOf = (value: unknown): string | undefined =>
   typeof value === "string" && value !== "" ? value : undefined;
 
@@ -7,6 +9,7 @@ const textOf = (value: unknown): string | undefined =>
  * backend wrote names the item and field, which is worth more than a general sentence.
  */
 export const messageFrom = (error: unknown, fallback: string): string => {
+  if (isSaveUnconfirmed(error)) return strings.app.saveUnconfirmed;
   if (error instanceof Error) return textOf(error.message) ?? fallback;
   if (typeof error === "object" && error !== null && "message" in error) {
     return textOf(error.message) ?? fallback;
@@ -21,3 +24,6 @@ export const codeFrom = (error: unknown): string | undefined => {
   }
   return undefined;
 };
+
+export const isSaveUnconfirmed = (error: unknown): boolean =>
+  codeFrom(error) === "save_unconfirmed";

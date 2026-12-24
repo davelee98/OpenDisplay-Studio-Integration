@@ -23,7 +23,6 @@ from custom_components.opendisplay_studio.dashboard_import import (
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
 from custom_components.opendisplay_studio.delivery import async_render_dashboard
 from custom_components.opendisplay_studio.fonts import BUNDLED_FONTS
-from custom_components.opendisplay_studio.items import validate_item_tree
 from custom_components.opendisplay_studio.layout_rules import LAYOUT_PROPERTIES
 from custom_components.opendisplay_studio.primitives import DEFAULT_PRIMITIVES
 from custom_components.opendisplay_studio.validation import DashboardValidationError
@@ -51,10 +50,12 @@ NOTHING_TO_REPORT = {
 
 # The files that are there as JSON and as YAML. To add a case, add both and its name.
 # `dashboard-yaml.test.ts` checks that Studio writes and reads each YAML file exactly.
-DRAWN_PAIRS = ["version-2-advanced", "version-2-basic", "version-2-texts"]
-# Nothing can draw these yet. L3.3b moves them to the list above and removes
-# `test_automatic_layouts_are_the_same_in_yaml_and_refused_alike`.
-AUTOMATIC_PAIRS = ["automatic-layouts"]
+PAIRS = [
+    "version-2-advanced",
+    "version-2-basic",
+    "version-2-texts",
+    "automatic-layouts",
+]
 LARGER_DISPLAY = {"width": 1000, "height": 800, "palette": "bwr", "padding": 20}
 
 
@@ -177,11 +178,13 @@ class TestVersion2:
             with pytest.raises(DashboardValidationError, match="layout belongs"):
                 prepare(file)
 
-    def test_automatic_containers_are_still_refused(self) -> None:
-        flex = container(layoutRules={"display": "flex"})
+    def test_an_automatic_container_is_imported_with_its_rules(self) -> None:
+        flex = container(layoutRules={"display": "flex", "gap": 4})
 
-        with pytest.raises(DashboardValidationError):
-            new(with_items("version-2-advanced", [flex]))
+        result = new(with_items("version-2-advanced", [flex]))
+
+        assert result["report"] == NOTHING_TO_REPORT
+        assert result["design"]["items"][0]["layoutRules"] == flex["layoutRules"]
 
 
 class TestYaml:
@@ -190,15 +193,15 @@ class TestYaml:
     def test_every_yaml_file_is_in_a_list(self) -> None:
         names = {path.stem for path in FILES.glob("*.yaml")}
 
-        assert names == {*DRAWN_PAIRS, *AUTOMATIC_PAIRS}
+        assert names == set(PAIRS)
 
-    @pytest.mark.parametrize("name", [*DRAWN_PAIRS, *AUTOMATIC_PAIRS])
+    @pytest.mark.parametrize("name", PAIRS)
     def test_the_document_is_the_same(self, name: str) -> None:
         # As text, because `1 == 1.0 == True` in Python.
         assert json.dumps(stored_yaml(name)) == json.dumps(stored_file(name))
 
     @pytest.mark.usefixtures("studio")
-    @pytest.mark.parametrize("name", DRAWN_PAIRS)
+    @pytest.mark.parametrize("name", PAIRS)
     async def test_a_new_dashboard_is_the_same_with_the_same_pixels(
         self, hass: HomeAssistant, name: str
     ) -> None:
@@ -212,27 +215,12 @@ class TestYaml:
         assert export_file(from_yaml)["dashboard"] == stored_file(name)["dashboard"]
         assert await pixels(hass, from_yaml) == await pixels(hass, from_json)
 
-    @pytest.mark.parametrize("name", DRAWN_PAIRS)
+    @pytest.mark.parametrize("name", PAIRS)
     def test_replacing_a_dashboard_gives_the_same(self, name: str) -> None:
         file = stored_file(name)
         mode = file["dashboard"]["mode"]
 
         assert replacing(stored_yaml(name), mode) == replacing(file, mode)
-
-    @pytest.mark.parametrize("name", AUTOMATIC_PAIRS)
-    def test_automatic_layouts_are_the_same_in_yaml_and_refused_alike(
-        self, name: str
-    ) -> None:
-        file = stored_yaml(name)
-        items = file["dashboard"]["items"]
-
-        size = (file["dashboard"]["display"][side] for side in ("width", "height"))
-        tree = validate_item_tree(items, DEFAULT_REGISTRY, DEFAULT_PRIMITIVES, *size)
-
-        assert tree == items
-        for either in (file, stored_file(name)):
-            with pytest.raises(DashboardValidationError, match="cannot be drawn yet"):
-                new(either)
 
     def test_the_automatic_layouts_have_every_layout_setting(self) -> None:
         def settings(items: list[dict[str, Any]]) -> set[str]:
