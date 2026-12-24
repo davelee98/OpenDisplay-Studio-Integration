@@ -241,7 +241,6 @@ class TestServers:
             "https://photos.example\\@evil.example/",
             "https://a.example:99999/",
             "https://a.example, b.example/",
-            "https://\u200bevil.example/",
             "https://a.example{{ x }}.example/",
             *PARSER_FAILURES,
         ],
@@ -250,6 +249,21 @@ class TestServers:
         (found,) = addresses(advanced(image(address)))
 
         assert (found["servers"], found["serverUnknown"]) == ([], True)
+
+    def test_of_an_address_that_only_some_parsers_read_is_what_this_one_reads(
+        self,
+    ) -> None:
+        # yarl refuses this since 1.24.5 and took the invisible character away before.
+        address = "https://\u200bevil.example/"
+        try:
+            servers = [URL(address).host_port_subcomponent]
+        except ValueError:
+            servers = []
+
+        (found,) = addresses(advanced(image(address)))
+
+        assert found["servers"] == servers
+        assert found["serverUnknown"] is not bool(servers)
 
     @pytest.mark.parametrize(
         ("template", "servers"),
