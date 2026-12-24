@@ -968,12 +968,31 @@ missing-sources:
 |---|---|
 | `python -m scripts.widget_devkit serve [--root <folder>] [--port 8765]` | Preview page on 127.0.0.1. Draws each size, with state, options, palette and data to change. Watches `.py`, `.yml` and `.json` files |
 | `python -m scripts.widget_devkit render --out <folder> [--root <folder>] [--widget <id>] [--option KEY=VALUE]` | Writes a PNG per state and size. `--option` can be repeated |
+| `python -m scripts.widget_devkit check [--root <folder>] [--widget <id>]` | Says what is wrong with each Inklet, see below |
 | `python -m scripts.widget_docs` | Rewrites [`widgets/README.md`](widgets/README.md), its pictures and each built-in's `preview.png` |
 
 `--root` defaults to the built-ins; use `examples/widgets` for the example package.
 
-**What the devkit does not show:** warnings, dropping of elements outside the frame, padding,
-validation of options and fonts installed by the user. The palette sets only `palette` and
+**What `check` looks for.** It loads the packages beside the built-in ones, as Studio does, and draws
+every state in each language of the package's `translations/` and in the state's own. The sizes are a
+grid of 4 × 4 from the minimum to the default size, twice the default (at most 800 × 480) and those of
+`preview.yml`. It reports:
+
+- a package that does not load, or a `states.yml` that is missing or cannot be used, for example
+  because of an option that Studio refuses;
+- an error of the renderer, with its line, and what `odl-renderer` leaves out or replaces;
+- content that needs more room than the frame has, by the same rule as the hint in the editor;
+- anything drawn more than 3 px past an edge of the frame, and elements that start outside it;
+- a label without English text (also of a category or of a choice that is no number), a key that
+  another language of the package lacks, and a runtime string that the renderer asks for and nobody
+  defined. An empty text counts as missing.
+
+Below the minimum size only errors count. The exit code is 0 without a problem, 1 with one and 2 when
+no package was found. Known defects of built-ins are listed in
+`scripts/widget_devkit/known_defects.py` and are not reported.
+
+**What the preview and the pictures do not show:** warnings, dropping of elements outside the frame,
+padding, validation of options and fonts installed by the user. The palette sets only `palette` and
 `accent_color`; the picture is not reduced to the display's colors.
 
 **Tests of built-ins.** Each state is drawn at the minimum, default and a large size (twice the
