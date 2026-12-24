@@ -120,6 +120,7 @@ class TestBuiltInCatalog:
         assert DEFAULT_REGISTRY.errors == []
         assert DEFAULT_REGISTRY.widget_types == {
             "calendar",
+            "clock",
             "sensor-card",
             "sensor-chart",
             "sensor-list",
@@ -168,6 +169,7 @@ class TestBuiltInCatalog:
             "battery",
             "countdown",
             "status-list",
+            "clock",
             "battery-overview",
         ],
     )
@@ -191,6 +193,7 @@ class TestBuiltInCatalog:
             "battery",
             "countdown",
             "status-list",
+            "clock",
             "battery-overview",
         ],
     )

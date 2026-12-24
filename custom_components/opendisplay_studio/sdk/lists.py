@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-from bisect import bisect_left
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Final
 
 from custom_components.opendisplay_studio.odl import clamp
 
-from .fitting import fit_text, size_limit, text_width
+from .fitting import fit_text, largest_size, size_limit, text_width
 from .look import Look
 
 LIST_GAP: Final = 8
@@ -71,10 +70,7 @@ def list_text_size(
 ) -> int:
     """Return the largest size at which every line `fits`, but keep it readable."""
     largest = clamp(row_height * 6 // 10, MIN_SIZE, size_limit(options, MAX_SIZE))
-    # Measuring text at every size would take long for a high list.
-    sizes = range(largest, min(largest, READABLE_SIZE), -1)
-    first_fitting = bisect_left(sizes, x=True, key=fits)
-    return largest - first_fitting
+    return largest_size(largest, fits, min(largest, READABLE_SIZE))
 
 
 def text_room(value: str, size: int) -> int:

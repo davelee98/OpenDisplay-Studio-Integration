@@ -574,8 +574,12 @@ user chose.
 | `text_width(value, size)` | Width in pixels |
 | `line_height(size)` | Height of one line |
 | `fit_text(value, width, maximum, minimum=10, *, steady_digits=False)` | Largest size that fits `width`. Returns `minimum` even when that is too wide. `steady_digits` makes the size independent of which digits are shown |
+| `fit_height(height, maximum, minimum=10)` | Largest size whose line fits `height`. Returns `minimum` even when that is too high |
+| `largest_size(maximum, fits, minimum)` | Largest size for which `fits(size)` is true, by halving the range |
+| `widest_digits(value, size)` | `value` with every digit replaced by the widest one |
 | `truncate(value, width, size)` | Cuts text with an ellipsis |
 | `size_limit(options, default)` | The option `textSize`, or `default` when it is unset |
+| `SIZE_SCALE` | The share of the automatic size for the choices `auto`, `small`, `medium` and `large` of a size option |
 
 **Dates, times and icons** ([`sdk/formatting.py`][formatting], [`sdk/locale.py`][locale],
 [`sdk/events.py`][events])
@@ -786,8 +790,8 @@ Sources: [`compiler.py`][compiler], [`preview-refresh.ts`][preview-refresh].
   result, along with the entities the templates use.
 - When one of those states changes, the panel composes the preview again after 500 ms.
 - The panel also composes every minute, but only when a **template** reads the clock. An Inklet
-  cannot ask for that. Times such as "in 2 days" or a lesson in progress stay as drawn until
-  something else causes a render.
+  cannot ask for that. Times such as "in 2 days", a lesson in progress or the clock stay as drawn
+  until something else causes a render.
 - Entities that a renderer uses by itself, for example in a `plot` or `dlimg`, are not dependencies.
 - The Media Source renders on every request, so nothing there depends on this.
 
@@ -852,7 +856,7 @@ default, at most 800 × 480):
 - in `spectra6`, checked only for size.
 
 In both, no element may start outside the frame. Every built-in needs a state `missing-sources` that
-draws text. `UPDATE_GOLDEN=1 python -m pytest tests/widgets` writes the pictures again. On `studio_v2`
+draws text; one without sources draws what it always draws. `UPDATE_GOLDEN=1 python -m pytest tests/widgets` writes the pictures again. On `studio_v2`
 run it on Linux with `.venv-dev/bin/python`, made by `python -m scripts.dev_environment`, because the
 released renderer draws old icons. Another test fails when the generated catalog page is out of date.
 
@@ -869,6 +873,7 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`battery`][w-battery] | `entities`, 1 | 200 × 100 | 24 × 24 | `entity_state` | `style`, `percentagePlacement`, `orientation`, `lowLevel` |
 | [`battery-overview`][w-battery-overview] | `entities`, 100 | 280 × 200 | 160 × 80 | `entity_state` | `sortLowest`, `maxRows`, `lowLevel`, `alertColor` |
 | [`calendar`][w-calendar] | `calendars`, 10 | 800 × 480 | 240 × 140 | `calendar:events` | `view` (`upcoming`, `agenda`, `weeks`), `monthMode`, `ignore` |
+| [`clock`][w-clock] | none | 280 × 140 | 120 × 64 | none | `format` (`both`, `time`, `date`), `showWeekday`, `size` |
 | [`countdown`][w-countdown] | `calendar`, 1 (optional) | 240 × 160 | 160 × 80 | `calendar_events` | `title`, `date`, `yearly`, `showDate`, `ignore` |
 | [`gauge`][w-gauge] | `entities`, 1 | 240 × 160 | 96 × 64 | `entity_state` | `style` (`needle`, `arc`), `min`, `max`, `ranges` |
 | [`school-timetable`][w-school] | `calendars`, 1 | 800 × 480 | 360 × 200 | `calendar_events` | `days`, `weekend`, `aliases`, `stripText`, `highlightColor` |
@@ -880,7 +885,8 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`waste-collection`][w-waste] | `bins`, 4 | 296 × 128 | 160 × 96 | `waste-collection:next` | `highlightDays`, `alertColor` |
 | [`weather`][w-weather] | `weather`, 1 | 360 × 200 | 160 × 100 | `weather_forecast` | `forecastType`, `forecastItems`, `showWind` |
 
-Each has one source, marked `required` except in Countdown, which can use a typed date instead. All are version 1.0.0 except Sensor card, which is 2.0.0.
+Each but Clock and date has one source, marked `required` except in Countdown, which can use a typed
+date instead. All are version 1.0.0 except Sensor card, which is 2.0.0.
 All have English, German and Polish translations.
 
 ### Limits and known gaps
@@ -907,7 +913,7 @@ All have English, German and Polish translations.
 - **A user package cannot split its code** into helper files.
 - **Overflow is not reported.** Only an element's starting point is checked, and `odl-layout`
   writes overflow to the log only.
-- **No clock refresh** of the preview for Inklets that show times.
+- **No clock refresh** of the preview for Inklets that show times, such as Clock and date.
 - **Options take no expressions** and have no conditions.
 - **`minSize` is a hint**: Basic regions, typed sizes and the backend ignore it.
 
@@ -925,7 +931,7 @@ Line numbers of `ROADMAP.md` are those of the working copy on 23 December 2026.
 | [`ROADMAP.md` 560][roadmap-560] | `preview.png` is a Library thumbnail | Shown only in Settings ([`ods-settings-widgets.ts` 130][settings-130]) |
 | [`ROADMAP.md` 645][roadmap-645] | `entity_state` returns `attributes` | It does not. It also returns `missing` and `available` ([`entity_state.py` 41][es-41]) |
 | [`ROADMAP.md` 652][roadmap-652] | `display_state` uses Home Assistant's translations | It uses ten words from Studio's own locale files; only `entity_status` uses Home Assistant's ([`entity_state.py` 18][es-18]) |
-| [`ROADMAP.md` 664][roadmap-664] | `from opendisplay_studio.sdk import WidgetContext, odl` | The SDK does not export `odl` ([`sdk/__init__.py` 64][sdk-64]). `format_datetime` (line 663) does not exist either |
+| [`ROADMAP.md` 664][roadmap-664] | `from opendisplay_studio.sdk import WidgetContext, odl` | The SDK does not export `odl` ([`sdk/__init__.py` 74][sdk-74]). `format_datetime` (line 663) does not exist either |
 | [`ROADMAP.md` 679][roadmap-679] | `data` always has a list per source | Only for sources with a `data` key ([`compiler.py` 128][compiler-128]) |
 | [`ROADMAP.md` 692][roadmap-692] | A renderer may return warnings | It can return only elements ([`compiler.py` 204][compiler-204]) |
 | [`ROADMAP.md` 730][roadmap-730], [comment in `ods-inspector.ts` 1120][inspector-1120] | Data sources first, `Layout` last | `Layout` comes first ([line 1122][inspector-1122]), as `CLAUDE.md` says |
@@ -1121,7 +1127,7 @@ _To be written._
 [roadmap-895]: ../ROADMAP.md#L895
 [scenario-38]: ../scripts/widget_devkit/scenario.py#L38
 [sdk]: ../custom_components/opendisplay_studio/sdk/__init__.py
-[sdk-64]: ../custom_components/opendisplay_studio/sdk/__init__.py#L64
+[sdk-74]: ../custom_components/opendisplay_studio/sdk/__init__.py#L74
 [sdk-layout]: ../custom_components/opendisplay_studio/sdk/layout.py
 [sdkdoc-60]: widget-sdk.md#L60
 [settings-130]: ../frontend-src/src/ods-settings-widgets.ts#L130
@@ -1135,6 +1141,7 @@ _To be written._
 [w-card]: ../custom_components/opendisplay_studio/widgets/sensor_card
 [w-card-yml]: ../custom_components/opendisplay_studio/widgets/sensor_card/widget.yml
 [w-chart]: ../custom_components/opendisplay_studio/widgets/sensor_chart
+[w-clock]: ../custom_components/opendisplay_studio/widgets/clock
 [w-countdown]: ../custom_components/opendisplay_studio/widgets/countdown
 [w-gauge]: ../custom_components/opendisplay_studio/widgets/gauge
 [w-list]: ../custom_components/opendisplay_studio/widgets/sensor_list

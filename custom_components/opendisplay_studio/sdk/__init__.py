@@ -18,7 +18,17 @@ from . import dial
 from .compose import compose
 from .dial import Dial, Stroke
 from .events import last_day_of, lines_of, mentions_any
-from .fitting import fit_text, line_height, size_limit, text_width, truncate
+from .fitting import (
+    SIZE_SCALE,
+    fit_height,
+    fit_text,
+    largest_size,
+    line_height,
+    size_limit,
+    text_width,
+    truncate,
+    widest_digits,
+)
 from .formatting import (
     condition_icon,
     drawable_icon,
@@ -63,6 +73,7 @@ from .readings import (
 
 __all__ = [
     "LIST_GAP",
+    "SIZE_SCALE",
     "Box",
     "Dial",
     "DisplayContext",
@@ -80,6 +91,7 @@ __all__ = [
     "dial",
     "drawable_icon",
     "entity_icon",
+    "fit_height",
     "fit_text",
     "fits_counter",
     "format_date",
@@ -91,6 +103,7 @@ __all__ = [
     "icon",
     "inset",
     "is_alert",
+    "largest_size",
     "last_day_of",
     "limit_of",
     "line",
@@ -120,4 +133,5 @@ __all__ = [
     "value_width",
     "week_start",
     "weekday_name",
+    "widest_digits",
 ]
