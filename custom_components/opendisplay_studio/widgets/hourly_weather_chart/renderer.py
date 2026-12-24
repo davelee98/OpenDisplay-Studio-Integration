@@ -14,6 +14,7 @@ from custom_components.opendisplay_studio.sdk import (
     clamp,
     compose,
     line_height,
+    show_old_data,
     text_width,
 )
 from custom_components.opendisplay_studio.widgets.hourly_weather_chart.chart import (
@@ -191,6 +192,7 @@ def _elements(
         yield from _hours(context, look, chart)
 
 
+@show_old_data
 def render(context: WidgetContext) -> list[dict[str, Any]]:
     """Draw the forecast of the next hours, or say why there is none."""
     look = Look.of(context)
