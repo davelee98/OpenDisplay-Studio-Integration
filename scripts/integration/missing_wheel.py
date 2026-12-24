@@ -1,5 +1,5 @@
 """
-Test what a user meets when `odl-layout` has no wheel for the computer.
+Test what a user meets when `odl-taffy` has no wheel for the computer.
 
 A real Home Assistant starts with a copy of Studio that needs a version of the library
 from a local package index. That index first has only the source distribution and a
@@ -53,7 +53,7 @@ START: Final = Path(__file__).with_name("home_assistant_start.py")
 SYSTEM_PATH: Final = "/usr/bin:/bin"
 RUST_PROGRAMS: Final = ("cargo", "rustc", "rustup", "rustup-init")
 # What the build backend of the library says without Rust.
-EXPLANATION: Final = "odl-layout has to be built from source here"
+EXPLANATION: Final = "odl-taffy has to be built from source here"
 # Home Assistant tries three times. Compiling, or downloading Rust, takes far longer.
 MAXIMUM_SECONDS: Final = 60
 # A start takes seconds. One that hangs has to stop long before the job does, because a
@@ -114,9 +114,11 @@ def package_index(folder: Path) -> Iterator[str]:
         server.server_close()
 
 
-def _build_new_version(python: str, checkout: Path, work: Path) -> tuple[Path, Path]:
+def _build_new_version(
+    python: str, checkout: Path, work: Path, library: str
+) -> tuple[Path, Path]:
     """Build the library under a version that nobody has published."""
-    sources = work / "sources"
+    sources = work / library / "sources"
     clone = ["git", "-c", "advice.detachedHead=false", "clone", "--quiet"]
     run([*clone, str(checkout), str(sources)], FAILURE)
     project_file = sources / "pyproject.toml"
@@ -127,17 +129,24 @@ def _build_new_version(python: str, checkout: Path, work: Path) -> tuple[Path, P
         count=1,
     )
     if not count:
-        message = f"{LIBRARY}: no version in {checkout / 'pyproject.toml'}"
+        message = f"{library}: no version in {checkout / 'pyproject.toml'}"
         raise DevEnvironmentError(message)
+    if library == LIBRARY:
+        # Exercise a real transitive install. Only layout is in the Studio manifest.
+        text, count = re.subn(
+            r'"odl-taffy==[^"]+"', f'"odl-taffy=={NEW_VERSION}"', text
+        )
+        if count != 1:
+            raise DevEnvironmentError("Expected one pinned odl-taffy dependency")
     project_file.write_text(text, encoding="utf-8")
-    out = work / "new-version"
+    out = work / library / "new-version"
     build = [python, "-I", "-m", "uv", "build", "--sdist", "--wheel"]
     run([*build, "--out-dir", str(out)], FAILURE, capture=False, cwd=sources)
-    return next(out.glob("*.tar.gz")), find_wheel(out, LIBRARY)
+    return next(out.glob("*.tar.gz")), find_wheel(out, library)
 
 
 def _fill_index(
-    python: str, index: Path, source: Path, wheel: Path, renderer: Path
+    python: str, index: Path, source: Path, wheel: Path, dependencies: tuple[Path, Path]
 ) -> None:
     """Put everything in the index that the installation needs, but not the wheel."""
     project_file = source.parents[1] / "sources/pyproject.toml"
@@ -146,7 +155,7 @@ def _fill_index(
         [
             *(python, "-I", "-m", "pip", "download", "--only-binary", ":all:"),
             *("--constraint", constraints_file(python, FAILURE)),
-            *("--dest", str(index), str(wheel), str(renderer)),
+            *("--dest", str(index), str(wheel), *map(str, dependencies)),
             # An installer gets the build system before it can see that Rust is missing.
             *project["build-system"]["requires"],
         ],
@@ -251,7 +260,7 @@ def failed_start_problems(state: dict[str, Any], installed: str | None) -> list[
             DOMAIN in text for text in state["notifications"]
         ),
         f"the failure took {seconds} seconds": seconds < MAXIMUM_SECONDS,
-        f"{LIBRARY} {state[LIBRARY]} is installed": state[LIBRARY] == installed,
+        f"odl-taffy {state['odl-taffy']} is installed": state["odl-taffy"] == installed,
     }
     return [problem for problem, passed in checks.items() if not passed]
 
@@ -264,7 +273,7 @@ def working_start_problems(state: dict[str, Any], installed: str) -> list[str]:
         f"the native engine does not load: {state['native engine']}": (
             state["native engine"] == "loaded"
         ),
-        f"{LIBRARY} {state[LIBRARY]} is installed": state[LIBRARY] == installed,
+        f"odl-taffy {state['odl-taffy']} is installed": state["odl-taffy"] == installed,
     }
     return [problem for problem, passed in checks.items() if not passed]
 
@@ -320,7 +329,7 @@ class MissingWheelTest:
         self.problems += [f"{name}: {problem}" for problem in problems]
         self.report[name] = {
             "studio": state["studio"],
-            LIBRARY: state[LIBRARY],
+            "odl-taffy": state["odl-taffy"],
             "problems": problems,
         }
 
@@ -346,13 +355,13 @@ class MissingWheelTest:
         state = self.start(name, *steps)[-1]
         self.check(name, state, working_start_problems(state, installed))
 
-    def take_all_starts(self, old_version: str) -> None:
+    def take_all_starts(self, old_version: str, old_binding: str) -> None:
         """Take a user from an older version and from none to the new one."""
         require_version(self.config, old_version)
-        self.with_wheel("1-older-version", old_version, "add-studio")
+        self.with_wheel("1-older-version", old_binding, "add-studio")
         self.use_local_index()
         require_version(self.config, NEW_VERSION)
-        self.without_wheel("2-upgrade-without-wheel", old_version)
+        self.without_wheel("2-upgrade-without-wheel", old_binding)
         self.with_wheel("3-upgrade-with-wheel", NEW_VERSION)
         _uninstall(self.python)
         (self.index / self.wheel.name).unlink()
@@ -368,10 +377,14 @@ class MissingWheelTest:
 
 
 def _uninstall(python: str) -> None:
-    run([python, "-I", "-m", "pip", "uninstall", "--yes", LIBRARY], FAILURE)
+    run(
+        [python, "-I", "-m", "pip", "uninstall", "--yes", LIBRARY, "odl-taffy"], FAILURE
+    )
 
 
-def run_test(environment: Path, work: Path, checkout: Path, wheels: Path) -> list[str]:
+def run_test(
+    environment: Path, work: Path, checkout: Path, binding: Path, wheels: Path
+) -> list[str]:
     """Take a user through all the starts and return the problems."""
     if shutil.which("cargo", path=SYSTEM_PATH):
         message = f"Rust in {SYSTEM_PATH} cannot be hidden from Home Assistant"
@@ -380,9 +393,14 @@ def run_test(environment: Path, work: Path, checkout: Path, wheels: Path) -> lis
     work = work.resolve()
     work.mkdir(parents=True)
     index = work / "index"
-    source, wheel = _build_new_version(python, check_checkout(LIBRARY, checkout), work)
+    source, wheel = _build_new_version(
+        python, check_checkout("odl-taffy", binding), work, "odl-taffy"
+    )
+    _, layout = _build_new_version(
+        python, check_checkout(LIBRARY, checkout), work, LIBRARY
+    )
     renderer = find_wheel(wheels, "odl-renderer").resolve()
-    _fill_index(python, index, source, wheel, renderer)
+    _fill_index(python, index, source, wheel, (renderer, layout))
     studio = Path("custom_components") / DOMAIN
     shutil.copytree(ROOT / studio, work / "config" / studio)
     write_configuration(work / "config")
@@ -390,7 +408,9 @@ def run_test(environment: Path, work: Path, checkout: Path, wheels: Path) -> lis
     with package_index(index) as address:
         test = MissingWheelTest(python, work, wheel, address)
         try:
-            test.take_all_starts(old_version)
+            test.take_all_starts(
+                old_version, find_wheel(wheels, "odl-taffy").name.split("-")[1]
+            )
         except DevEnvironmentError as err:
             # The logs of all starts so far are in the results.
             test.problems.append(str(err))
@@ -405,12 +425,17 @@ def main(arguments: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="integration.missing_wheel")
     parser.add_argument("environment", type=Path, help="environment to change")
     parser.add_argument("work", type=Path, help="folder that must not exist yet")
+    parser.add_argument("--odl-taffy", type=Path, required=True)
     parser.add_argument("--wheels", type=Path, required=True, help="the built wheels")
     parser.add_argument(f"--{LIBRARY}", dest="checkout", type=Path, required=True)
     parsed = parser.parse_args(arguments)
     try:
         problems = run_test(
-            parsed.environment, parsed.work, parsed.checkout, parsed.wheels
+            parsed.environment,
+            parsed.work,
+            parsed.checkout,
+            parsed.odl_taffy,
+            parsed.wheels,
         )
     except (DevEnvironmentError, OSError) as err:
         problems = [str(err)]
