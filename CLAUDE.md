@@ -36,7 +36,10 @@ before relying on a library change. The branch name alone does not select a depe
 
 ## Always
 
-- **Ask before** committing, pushing, bumping versions, tagging or releasing.
+- **Standing approval for work branches.** Commit and push authorized changes to the assigned
+  work branch without asking again. Verify the remote and destination branch before pushing.
+  Never push to `main` or force-push. Update `studio_v2` through reviewed pull requests only.
+- **Ask before** bumping versions, tagging or releasing.
 - **Easy for a beginner comes first** (V2). The Advanced editor follows the reference LVGL designer
   in `docs/design/`. Where the roadmap is silent, do the same as it does. If ODL makes that
   impossible, or it would be hard for a beginner, ask the user and record the answer under
