@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection
-from typing import Any
+from collections.abc import Collection, Mapping
+from types import MappingProxyType
+from typing import Any, Final
 
 from .flatten import Placed, background_element, shift_primitive
+from .prepared_primitives import PreparedPrimitive
 from .primitives import DEFAULT_PRIMITIVES, PrimitiveRegistry
 from .validation import single_expression_body
+
+NOTHING_ARRANGED: Final[Mapping[str, PreparedPrimitive]] = MappingProxyType({})
 
 
 def _shifted_template(template: str, offset: int) -> str:
@@ -49,17 +53,37 @@ def _primitive_element(
     return element
 
 
+def _arranged_element(
+    item: dict[str, Any], arranged: PreparedPrimitive
+) -> list[dict[str, Any]]:
+    """
+    Return the element of a primitive that an automatic container placed.
+
+    It keeps its templates, except for what its frame decided. There is no element when
+    the frame has no pixels.
+    """
+    if arranged.element is None:
+        return []
+    templates = {
+        key: template
+        for key, template in item.get("expressions", {}).items()
+        if key != "visible" and key not in arranged.frame_fields
+    }
+    return [{**arranged.element, **templates}]
+
+
 def raw_elements(
     placed_items: list[Placed],
     widget_elements: dict[str, list[dict[str, Any]]],
     exact_items: Collection[str] = (),
+    arranged: Mapping[str, PreparedPrimitive] = NOTHING_ARRANGED,
     primitives: PrimitiveRegistry = DEFAULT_PRIMITIVES,
 ) -> list[dict[str, Any]]:
     """
     Return the elements of every visible item, expressions kept as written.
 
     `exact_items` holds the ids of the texts that the renderer only draws with its
-    exact text layout.
+    exact text layout. `arranged` holds the primitives that automatic containers placed.
     """
     elements: list[dict[str, Any]] = []
     for placed in placed_items:
@@ -72,6 +96,8 @@ def raw_elements(
                 if item["background"] is not None
                 else []
             )
+        elif item["id"] in arranged:
+            drawn = _arranged_element(item, arranged[item["id"]])
         elif item["kind"] == "primitive":
             drawn = [
                 _primitive_element(placed, primitives, exact=item["id"] in exact_items)

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from io import BytesIO
 from time import monotonic
@@ -115,6 +116,21 @@ class OdlRenderService:
         self._font_dirs = font_dirs or []
         self._semaphore = asyncio.Semaphore(concurrency)
         self._ink_boxes: dict[str, InkBox | None] = {}
+
+    async def async_run_job[Result, **Arguments](
+        self,
+        job: Callable[Arguments, Result],
+        *args: Arguments.args,
+        **kwargs: Arguments.kwargs,
+    ) -> Result:
+        """
+        Run other heavy work for a picture in a thread, in one of the render places.
+
+        Do not call it from a job, and do not wait for a render inside of one.
+        """
+        async with self._semaphore:
+            result: Result = await asyncio.to_thread(job, *args, **kwargs)
+        return result
 
     async def async_render(  # noqa: PLR0913
         self,

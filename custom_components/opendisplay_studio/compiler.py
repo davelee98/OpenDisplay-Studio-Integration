@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Iterable
+from collections.abc import Callable, Coroutine, Iterable
 from dataclasses import dataclass, field
 from datetime import datetime
 from time import monotonic
@@ -11,7 +11,9 @@ from typing import TYPE_CHECKING, Any, Final
 
 import yaml  # type: ignore[import-untyped]
 from homeassistant.util import dt as dt_util
+from odl_layout import LayoutError  # type: ignore[import-untyped]
 
+from .automatic_layout import Arrangement, arrange, has_automatic_containers
 from .data_providers.resolver import HOME, DataResolver, RequestKey, provider_params
 from .element_check import checked_elements
 from .expressions import (
@@ -43,6 +45,9 @@ from .widgets.options import option_defaults
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
+
+# Runs a function with these arguments in a thread, and returns what it returns.
+type RunJob = Callable[..., Coroutine[Any, Any, Any]]
 
 RENDER_BUDGET_SECONDS: Final = 0.2
 # Marks the elements with their item while elements are added and left out.
@@ -322,15 +327,58 @@ def _code(
     dashboard: dict[str, Any],
     widget_elements: dict[str, list[dict[str, Any]]],
     primitives: dict[str, PreparedPrimitive],
+    arrangement: Arrangement,
 ) -> str:
     """Return the text of the Code view."""
     elements = raw_elements(
-        flatten_items(dashboard["items"]), widget_elements, _exact_texts(primitives)
+        flatten_items(arrangement.place(dashboard["items"])),
+        widget_elements,
+        _exact_texts(primitives),
+        arrangement.primitives,
     )
     text_of_elements: str = yaml.safe_dump(
         elements, sort_keys=False, allow_unicode=True
     )
     return text_of_elements
+
+
+async def _async_arrange(
+    items: list[dict[str, Any]], registry: WidgetRegistry, run_job: RunJob
+) -> Arrangement:
+    """Calculate the automatic layouts of a dashboard, if it has any."""
+    if not has_automatic_containers(items):
+        return Arrangement()
+    try:
+        arrangement: Arrangement = await run_job(arrange, items, registry)
+    except LayoutError as err:
+        raise DashboardCompileError(str(err)) from err
+    return arrangement
+
+
+def _place_items(
+    items: list[dict[str, Any]], arrangement: Arrangement, jobs: dict[str, _WidgetJob]
+) -> list[Placed]:
+    """Flatten the items where they are drawn, and tell the widgets about their frames."""
+    placed_items = flatten_items(arrangement.place(items))
+    for placed in placed_items:
+        if job := jobs.get(placed.item["id"]):
+            job.placed = placed
+    return placed_items
+
+
+async def _async_primitives(
+    placed_items: list[Placed], arrangement: Arrangement, display: DisplayContext
+) -> dict[str, PreparedPrimitive]:
+    """Return how each primitive is drawn, by item id."""
+    absolute = [
+        placed
+        for placed in placed_items
+        if placed.item["id"] not in arrangement.primitives
+    ]
+    prepared = await asyncio.to_thread(
+        prepare_primitives, absolute, (display.width, display.height)
+    )
+    return prepared | arrangement.primitives
 
 
 async def async_compile_dashboard(
@@ -339,12 +387,14 @@ async def async_compile_dashboard(
     registry: WidgetRegistry,
     *,
     with_code: bool = True,
+    run_job: RunJob = asyncio.to_thread,
 ) -> CompiledDashboard:
     """
     Resolve declared data once, then compile every item in z-order.
 
     Without `with_code` the text of the Code view is left out. Writing it can take a
-    quarter of the time of a picture, and only the editor shows it.
+    quarter of the time of a picture, and only the editor shows it. `run_job` runs the
+    calculation of automatic layouts, which can take as long as a picture.
     """
     started = monotonic()
     warnings: list[RenderWarning] = []
@@ -359,22 +409,21 @@ async def async_compile_dashboard(
         )
     warnings.extend(resolution.warnings)
     installed = await InstalledFonts.for_items(hass, resolution.items)
-    placed_items = with_installed_fonts(
-        flatten_items(resolution.items), installed, warnings
-    )
+    items = with_installed_fonts(resolution.items, installed, warnings)
     resolver = DataResolver(registry.providers)
     failures = ItemFailures(registry.failure_log, dashboard.get("id"), warnings)
-    jobs = _plan_widgets(placed_items, registry, resolver, installed, failures)
+    jobs = _plan_widgets(flatten_items(items), registry, resolver, installed, failures)
     await resolver.async_resolve(hass, dashboard["language"])
     warnings.extend(resolver.warnings)
     resolution.entities |= resolver.source_ids
     data_done = monotonic()
+    arrangement = await _async_arrange(items, registry, run_job)
+    warnings.extend(arrangement.warnings)
+    placed_items = _place_items(items, arrangement, jobs)
     # Only widgets lay text out by font name; most dashboards never need the folder.
     font_dirs = font_directories(hass) if jobs else ()
     display = _display_context(display_value, font_dirs)
-    primitives = await asyncio.to_thread(
-        prepare_primitives, placed_items, (display.width, display.height)
-    )
+    primitives = await _async_primitives(placed_items, arrangement, display)
     elements: list[dict[str, Any]] = []
     widget_elements: dict[str, list[dict[str, Any]]] = {}
     item_bounds: dict[str, dict[str, int]] = {}
@@ -384,7 +433,7 @@ async def async_compile_dashboard(
         try:
             bounds = _bounds(placed, primitives)
             item_bounds[item["id"]] = bounds.as_dict()
-            if placed.hidden:
+            if placed.hidden or (item["kind"] == "widget" and bounds.is_empty):
                 continue
             if item["kind"] != "widget":
                 drawn = _own_elements(placed, primitives, warnings)
@@ -416,7 +465,11 @@ async def async_compile_dashboard(
         item_bounds=item_bounds,
         warnings=warnings,
         dependencies=resolution,
-        yaml=_code(dashboard, widget_elements, primitives) if with_code else "",
+        yaml=(
+            _code(dashboard, widget_elements, primitives, arrangement)
+            if with_code
+            else ""
+        ),
         data_ms=round((data_done - started) * 1000, 2),
         compile_ms=round((compiled_done - data_done) * 1000, 2),
         history=history,

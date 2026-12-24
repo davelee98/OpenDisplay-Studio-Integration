@@ -38,7 +38,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Undo and saving | Up to 100 undo steps in memory; saving is manual | Keep |
 | Earlier versions | Undo works only until the editor is closed | Studio keeps the last few saved versions of each dashboard, and the user can go back to one (R 13.8) |
 | **Layout** | | |
-| Advanced containers | Absolute positions only; groups scale their content | Keep Absolute as the default. Offer Row, Column, Grid and Masonry with [common controls](LAYOUT.md#step-5-studio-editor). Preserve additional settings in dashboard YAML (L 3, 5) |
+| Advanced containers | Absolute positions; groups scale their content. A dashboard file can also have containers that arrange their elements in a row, column, grid or masonry. Studio draws and sends them, but has no controls for them yet | Keep Absolute as the default. Offer Row, Column, Grid and Masonry with [common controls](LAYOUT.md#step-5-studio-editor). Preserve additional settings in dashboard YAML (L 3, 5) |
 | Basic grid | Equal cells, up to 12 × 12, merged into rectangles | Start with equal cells. Drag a divider or use the keyboard to resize neighbouring regions (R 16.15). Moving to the shared layout engine remains a [separate decision](LAYOUT_BACKLOG.md#basic-regions) |
 | Splitting a Basic region | A merged region can be broken back into its original cells | Split any region into two, side by side or one above the other, keeping its Inklet (R 16.16) |
 | Basic layouts | Ten ready-made layouts to pick from when a dashboard is made and in the `Layout` tab, such as one large area on top, two columns or three rows. Only those that suit the display are offered. 2 × 2 is the default, and cells can still be joined by hand | As today |
@@ -46,7 +46,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Changing a Basic layout | Inklets are kept. Those whose region goes away move to the free regions in reading order. Studio names the ones that will not fit before it changes anything | As today |
 | Different display sizes | One dashboard fits one size | Variants by screen size and orientation (B12) |
 | Clipping | None; content can stick out of a container or Inklet | Keep overhang visible in Lean Taffy. Later add per-axis Hidden and Clip with nested and rounded clips (B10, B23, B24) |
-| Overflow warnings | A hint in the editor names an Inklet whose content does not fit or that is smaller than its minimum, with the axis and the missing pixels, in English, German and Polish. Elements placed over an edge on purpose give none | The same for automatic containers (L 3). Later add ink measurements and interactive guides (B47, B48) |
+| Overflow warnings | A hint in the editor names an Inklet whose content does not fit or that is smaller than its minimum, with the axis and the missing pixels, in English, German and Polish. The same hint names a container that arranges its elements, or a text in one, when something does not fit, and an element without any space. Elements placed over an edge on purpose give none | Later add ink measurements and interactive guides (B47, B48) |
 | **Text and style** | | |
 | Text | One font and size per element; colors can change within the text | Mixed sizes, fonts and colors on one baseline, with line height and line limits (B25) |
 | Text that fits | A Text element has a fixed size; only text inside Inklets can shrink | A Text element can shrink its text to fit a box (R 19.8) |

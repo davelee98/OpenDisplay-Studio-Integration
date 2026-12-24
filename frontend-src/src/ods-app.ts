@@ -144,6 +144,7 @@ import { matchingLayout, withFittingLayout } from "./ready-made-layouts";
 import { snapToGrid, workingArea } from "./geometry";
 import { FocusSource } from "./focus-source";
 import { History } from "./history";
+import { removeMisplacedRules } from "./misplaced-rules";
 import { strings } from "./strings";
 import { warningKey, warningText } from "./warning-text";
 import { alignInParent } from "./align";
@@ -1226,6 +1227,7 @@ export class OdsApp extends LitElement {
     const before = structuredClone(this.current);
     const next = structuredClone(this.current);
     mutator(next);
+    removeMisplacedRules(next.items);
     if (JSON.stringify(next) === JSON.stringify(before)) return;
     if (history) this.recordHistory(before);
     this.current = next;
