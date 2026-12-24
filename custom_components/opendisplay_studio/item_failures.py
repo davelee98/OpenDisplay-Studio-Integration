@@ -9,7 +9,7 @@ from .const import LOGGER
 from .render_warnings import RenderWarning, WarningCode, item_warning
 
 MAX_MESSAGE_LENGTH: Final = 300
-MAX_REMEMBERED: Final = 256
+MAX_REMEMBERED: Final = 1024
 
 
 def error_text(error: BaseException) -> str:
@@ -17,7 +17,8 @@ def error_text(error: BaseException) -> str:
     kind = type(error).__name__
     try:
         message = str(error)
-    except Exception:  # noqa: BLE001 - an Inklet can define an error that cannot be read
+    # An Inklet can define an error that cannot be read, or that exits when it is.
+    except BaseException:  # noqa: BLE001
         message = ""
     # Half of a surrogate pair could not be sent to the panel.
     readable = message.encode("utf-8", "replace").decode()[:MAX_MESSAGE_LENGTH]
@@ -26,23 +27,23 @@ def error_text(error: BaseException) -> str:
 
 class FailureLog:
     """
-    Log the traceback of a failure once.
+    Log the traceback of the first failure of each item.
 
     The editor draws a dashboard again after every change, and a failing Inklet would
-    fill the log. A repeated failure is only logged at the debug level.
+    fill the log. Later failures of the item are only logged at the debug level,
+    whatever they say, because a message can change each time.
     """
 
     def __init__(self) -> None:
-        """Start without a remembered failure."""
-        self._known: set[tuple[str, str]] = set()
+        """Start without a remembered item."""
+        self._known: set[str] = set()
 
     def write(self, item: dict[str, Any], message: str, error: BaseException) -> None:
         """Log that `item` failed with `error`."""
-        key = (item["id"], message)
-        level = logging.DEBUG if key in self._known else logging.ERROR
+        level = logging.DEBUG if item["id"] in self._known else logging.ERROR
         if len(self._known) >= MAX_REMEMBERED:
             self._known.clear()
-        self._known.add(key)
+        self._known.add(item["id"])
         kind = item["widget"]["type"] if item["kind"] == "widget" else item["kind"]
         LOGGER.log(
             level,
@@ -50,7 +51,8 @@ class FailureLog:
             kind,
             item["id"],
             message,
-            exc_info=error,
+            # An error can count as false; alone it would have no traceback here.
+            exc_info=(type(error), error, error.__traceback__),
         )
 
 

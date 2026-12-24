@@ -1,5 +1,5 @@
 """
-Check what the renderer of an Inklet returned before Studio works with it.
+Check and copy what the renderer of an Inklet returned before Studio works with it.
 
 Only what Studio itself relies on is checked. Whether an element can be drawn is up to
 the ODL renderer, see `contained_drawing.py`.
@@ -7,35 +7,92 @@ the ODL renderer, see `contained_drawing.py`.
 
 from __future__ import annotations
 
-from datetime import timedelta
-from typing import Any
+from datetime import date, datetime, timedelta
+from typing import Any, Final
 
-import yaml  # type: ignore[import-untyped]
 from homeassistant.util import dt as dt_util
 
 from .debug_grid import DEBUG_GRID, grid_elements
 from .flatten import X_KEYS, Y_KEYS
 from .history import DEFAULT_DURATION
 
+PLAIN_TYPES: Final = frozenset({str, int, float, bool, bytes, type(None)})
+# Far more than a picture needs; without limits a small value could fill the memory.
+MAX_VALUES: Final = 200_000
+MAX_DEPTH: Final = 20
+MAX_NUMBER: Final = 2**63 - 1
+
 
 class InvalidElementsError(ValueError):
     """An Inklet returned something that is not a list of ODL elements."""
 
 
-def check_elements(rendered: list[Any]) -> None:
-    """Raise `InvalidElementsError` or another error unless Studio can use the list."""
-    for position, element in enumerate(rendered, start=1):
-        if not isinstance(element, dict):
-            message = f"entry {position} is not an ODL element but {_kind(element)}"
-            raise InvalidElementsError(message)
-        if not isinstance(element.get("type"), str):
-            message = f"entry {position} has no type"
-            raise InvalidElementsError(message)
+def checked_elements(rendered: list[Any]) -> list[dict[str, Any]]:
+    """
+    Return the elements as plain data of their own, or raise an error.
+
+    Nothing an Inklet still holds can change the copy, and every value in it can be
+    written as YAML for the Code view.
+    """
+    copier = _PlainCopier()
+    elements = [
+        _checked_element(position, element, copier)
+        for position, element in enumerate(rendered, start=1)
+    ]
+    for element in elements:
         _check_positions(element)
-        for key, value in element.items():
-            _check_plain(key, element["type"], key)
-            _check_plain(value, element["type"], key)
         _check_sources(element)
+    return elements
+
+
+def _checked_element(
+    position: int, element: object, copier: _PlainCopier
+) -> dict[str, Any]:
+    if not isinstance(element, dict):
+        message = f"entry {position} is not an ODL element but {_kind(element)}"
+        raise InvalidElementsError(message)
+    element_type = element.get("type")
+    if type(element_type) is not str:
+        message = f"entry {position} has no type"
+        raise InvalidElementsError(message)
+    return {
+        copier.copy(key, element_type): copier.copy(value, f"{element_type}: {key}")
+        for key, value in element.items()
+    }
+
+
+class _PlainCopier:
+    """Copy values, up to a limit for all of them together."""
+
+    def __init__(self) -> None:
+        self._count = 0
+
+    def copy(self, value: Any, place: str, depth: int = 0) -> Any:
+        """Return `value` with nothing in it but plain values, or raise an error."""
+        self._count += 1
+        if self._count > MAX_VALUES:
+            message = f"{place} has too many values"
+            raise InvalidElementsError(message)
+        if depth > MAX_DEPTH:
+            message = f"{place} is nested too deeply"
+            raise InvalidElementsError(message)
+        kind = type(value)
+        if kind is dict:
+            return {
+                self.copy(key, place, depth + 1): self.copy(inner, place, depth + 1)
+                for key, inner in value.items()
+            }
+        if kind in (list, tuple):
+            return kind(self.copy(inner, place, depth + 1) for inner in value)
+        if kind is int and abs(value) > MAX_NUMBER:
+            message = f"{place} is too large a number"
+            raise InvalidElementsError(message)
+        if kind in (date, datetime):
+            return str(value)
+        if kind not in PLAIN_TYPES:
+            message = f"{place} has a value of the type {_kind(value)}"
+            raise InvalidElementsError(message)
+        return value
 
 
 def _kind(value: object) -> str:
@@ -58,26 +115,14 @@ def _check_positions(element: dict[str, Any]) -> None:
             raise InvalidElementsError(message)
 
 
-def _check_plain(value: object, element_type: str, key: object) -> None:
-    """Refuse values that the Code view cannot write as YAML, such as an enum."""
-    if type(value) not in yaml.SafeDumper.yaml_representers:
-        message = f"{element_type}: {key} has a value of the type {_kind(value)}"
-        raise InvalidElementsError(message)
-    if isinstance(value, dict):
-        for inner_key, inner in value.items():
-            _check_plain(inner_key, element_type, key)
-            _check_plain(inner, element_type, key)
-    elif isinstance(value, list | tuple):
-        for inner in value:
-            _check_plain(inner, element_type, key)
-
-
 def _check_sources(element: dict[str, Any]) -> None:
     """Check what Studio reads of an element before the ODL renderer sees it."""
     if element["type"] == "dlimg" and "url" not in element:
         raise InvalidElementsError("dlimg: url is missing")
     if element["type"] == "plot":
         entities = [series["entity"] for series in element["data"]]
+        if not entities:
+            raise InvalidElementsError("plot: data is empty")
         if not all(isinstance(entity, str) for entity in entities):
             raise InvalidElementsError("plot: entity must be a text")
         # The start of the history must be a date.

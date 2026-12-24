@@ -35,20 +35,18 @@ class OdlElementError(OdlRenderError):
         """Keep the position of the element, from 0, and what is wrong with it."""
         super().__init__(str(error))
         self.index = index
-        self.reason: BaseException = error.__cause__ or error
+        self.reason: BaseException = (
+            error if error.__cause__ is None else error.__cause__
+        )
 
 
-def _render_error(error: Exception, elements: list[dict[str, Any]]) -> OdlRenderError:
-    """Say which element the renderer could not draw, if it tells."""
-    if match := FAILED_ELEMENT.match(str(error)):
-        return OdlElementError(int(match[1]) - 1, error)
-    # A font outside the font folders is refused by its name alone.
-    source = getattr(error, "source", None)
-    if source is not None:
-        for index, element in enumerate(elements):
-            if element.get("font") == source:
-                return OdlElementError(index, error)
-    return OdlRenderError(str(error))
+def _holds(value: object, wanted: object) -> bool:
+    """Return whether `wanted` is somewhere in the value of an element."""
+    if isinstance(value, dict):
+        return any(_holds(inner, wanted) for inner in value.values())
+    if isinstance(value, list | tuple):
+        return any(_holds(inner, wanted) for inner in value)
+    return value == wanted
 
 
 @dataclass(frozen=True, slots=True)
@@ -140,19 +138,19 @@ class OdlRenderService:
         requested_at = monotonic()
         async with self._semaphore:
             started_at = monotonic()
+            picture = {
+                "width": width,
+                "height": height,
+                "background": background,
+                "accent_color": accent_color,
+                "session": self._session,
+                "data_provider": history,
+                "font_dirs": self._font_dirs,
+            }
             try:
-                image = await generate_image(
-                    width,
-                    height,
-                    elements,
-                    background=background,
-                    accent_color=accent_color,
-                    session=self._session,
-                    data_provider=history,
-                    font_dirs=self._font_dirs,
-                )
+                image = await generate_image(elements=elements, **picture)
             except (TypeError, ValueError, OSError) as err:
-                raise _render_error(err, elements) from err
+                raise await self._async_render_error(err, elements, **picture) from err
             rendered_at = monotonic()
             if image.size != (width, height):
                 message = (
@@ -173,6 +171,30 @@ class OdlRenderService:
                 "total": round((completed_at - requested_at) * 1000, 2),
             },
         )
+
+    async def _async_render_error(
+        self, error: Exception, elements: list[dict[str, Any]], **picture: Any
+    ) -> OdlRenderError:
+        """
+        Say which element the renderer could not draw, if it can be known.
+
+        The renderer names a refused font but not the element that uses it. Hidden
+        elements and fields that are not read can hold the same name, so each element
+        that has it is drawn alone until one fails.
+        """
+        if match := FAILED_ELEMENT.match(str(error)):
+            return OdlElementError(int(match[1]) - 1, error)
+        source = getattr(error, "source", None)
+        if source is None:
+            return OdlRenderError(str(error))
+        for index, element in enumerate(elements):
+            if not _holds(element, source):
+                continue
+            try:
+                await generate_image(elements=[element], **picture)
+            except TypeError, ValueError, OSError:
+                return OdlElementError(index, error)
+        return OdlRenderError(str(error))
 
     async def async_ink_box(
         self,

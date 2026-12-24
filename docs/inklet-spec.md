@@ -751,7 +751,7 @@ Sources: [`widgets/__init__.py`][registry], [`compiler.py`][compiler], [`resolve
 | A provider hangs | The render waits; Studio has no time limit |
 | An entity does not exist | The shared state, history and weather providers return a placeholder without a warning |
 | A renderer raises anything, `SystemExit` included | A placeholder in its frame. Warning `widget_failed` with the error |
-| A renderer returns something that is not a list or other iterable of ODL elements, or one with a position that is no number, a value that YAML cannot hold, or without what Studio reads itself, such as the `url` of a picture ([`element_check.py`][element-check]) | The same |
+| A renderer returns something that is not a list or other iterable of ODL elements, or one with a position that is no number, a value that is not plain, or without what Studio reads itself, such as the `url` of a picture ([`element_check.py`][element-check]) | The same |
 | `odl-renderer` rejects one of its elements, such as an unknown icon | The same, for the whole Inklet. The rejected elements stay visible in the Code view |
 | The data it needs cannot be asked for, because a parameter is not hashable | The same |
 | A renderer never returns | The render waits. A thread cannot be stopped |
@@ -763,8 +763,12 @@ Sources: [`widgets/__init__.py`][registry], [`compiler.py`][compiler], [`resolve
 
 **The placeholder** is a frame with "<name> could not be drawn" in the language of the dashboard, cut
 to fit ([`placeholders.py`][placeholders]). The error itself is only in the warning and the log. The
-traceback is logged once per item and error until the Inklets are reloaded, then at the debug level.
+traceback is logged once per item until the Inklets are reloaded, and at the debug level after that.
 All other items are drawn as without the failure, for the preview, the Media Source and sending.
+
+**Plain values.** Studio copies what a renderer returns, so changing it later has no effect. Allowed are
+text, numbers of up to 64 bits, `True`, `False`, `None`, bytes, lists, tuples and dictionaries. A date
+or time becomes its text. An Inklet may return 200,000 values, nested 20 deep.
 
 `odl-renderer` stops at the first element it cannot draw. Studio then replaces the Inklet of that
 element and draws again ([`contained_drawing.py`][contained-drawing]). A primitive is left out, with

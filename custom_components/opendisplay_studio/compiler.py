@@ -13,7 +13,7 @@ import yaml  # type: ignore[import-untyped]
 from homeassistant.util import dt as dt_util
 
 from .data_providers.resolver import HOME, DataResolver, RequestKey, provider_params
-from .element_check import check_elements
+from .element_check import checked_elements
 from .expressions import (
     Resolution,
     async_resolve_expressions,
@@ -263,7 +263,7 @@ async def _async_widget_elements(
             _run_widget, job, resolver, context_parts, registry
         )
     except _WidgetRunError as err:
-        error = err.__cause__ or err
+        error = err if err.__cause__ is None else err.__cause__
         report_failure(job.placed.item, error, registry.failure_log, warnings)
         return None
     warnings.extend(found)
@@ -308,14 +308,14 @@ def _render_widget(
     started = monotonic()
     rendered, overflows = render_with_overflows(job.package.renderer, context)
     slow = monotonic() - started > RENDER_BUDGET_SECONDS
-    check_elements(rendered)
+    elements = checked_elements(rendered)
     warnings: list[RenderWarning] = []
     if slow:
         budget_ms = round(RENDER_BUDGET_SECONDS * 1000)
         warnings.append(item_warning(item, WarningCode.WIDGET_SLOW, budget=budget_ms))
     minimum = job.package.manifest["layout"]["minSize"]
-    warnings.extend(fit_warnings(item, minimum, box, rendered, overflows))
-    return [element for element in rendered if inside(box, element)], warnings
+    warnings.extend(fit_warnings(item, minimum, box, elements, overflows))
+    return [element for element in elements if inside(box, element)], warnings
 
 
 def _code(

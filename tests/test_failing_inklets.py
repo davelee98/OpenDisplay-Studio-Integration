@@ -8,7 +8,9 @@ from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import AsyncMock
 
 import pytest
+import yaml  # type: ignore[import-untyped]
 from homeassistant.components.media_source import MediaSourceItem
+from homeassistant.util import dt as dt_util
 from PIL import Image, ImageChops
 
 from custom_components.opendisplay_studio import rendering
@@ -69,8 +71,39 @@ class Unreadable(Exception):
         raise ValueError("no text")
 
 
+class Leaves(Exception):
+    def __str__(self):
+        sys.exit(3)
+
+
+class Empty(Exception):
+    def __len__(self):
+        return 0
+
+
 class Kind(StrEnum):
     LINE = "line"
+
+
+def nested(depth):
+    return [nested(depth - 1)] if depth else []
+
+
+def wide(depth):
+    return [wide(depth - 1)] * 10 if depth else []
+
+
+POINTS = [[0, 0], [0, 0], [0, 0], [0, 0]]
+SHARED = [{{"type": "polygon", "points": POINTS, "fill": "black"}}]
+
+
+def move_shared(box):
+    left, right = box.x, box.x + box.width - 1
+    top, bottom = box.y, box.y + box.height - 1
+    corners = [[left, top], [right, top], [right, bottom], [left, bottom]]
+    for point, corner in zip(POINTS, corners):
+        point[:] = corner
+    return SHARED
 
 
 def draw(**fields):
@@ -160,6 +193,8 @@ class TestFailuresWhileCompiling:
             ("raise StopIteration", "StopIteration"),
             ("raise KeyboardInterrupt", "KeyboardInterrupt"),
             ("raise Unreadable", "Unreadable"),
+            ("raise Leaves", "Leaves"),
+            ("raise Empty('nothing')", "Empty: nothing"),
             ("raise ValueError('\\ud800')", "ValueError: ?"),
             ("return None", "TypeError: "),
             ("return 'text'", "entry 1 is not an ODL element but str"),
@@ -174,7 +209,15 @@ class TestFailuresWhileCompiling:
             ("return draw(type='dlimg')", "url is missing"),
             ("return draw(type='plot')", "KeyError: 'data'"),
             ("return draw(type='plot', data=[{'entity': 1}])", "must be a text"),
-            ("return draw(type='plot', data=[], duration=1e30)", "OverflowError"),
+            (
+                "return draw(type='plot', data=[{'entity': 'a.b'}], duration=1e30)",
+                "OverflowError",
+            ),
+            ("return draw(type='plot', data=[])", "data is empty"),
+            ("return draw(type='text', value={Kind.LINE})", "value has a value"),
+            ("return draw(type='text', value=10**5000)", "too large a number"),
+            ("return draw(type='text', value=nested(700))", "nested too deeply"),
+            ("return draw(type='text', value=wide(9))", "too many values"),
             ("return draw(type='debug_grid', spacing=0)", "ValueError: "),
         ],
     )
@@ -206,6 +249,35 @@ class TestFailuresWhileCompiling:
 
         assert rendered.compiled.warnings == []
         assert crop(rendered, FRAME).getcolors() == [(160 * 80, (0, 0, 0))]
+
+    async def test_two_instances_do_not_share_what_they_draw(
+        self, hass: HomeAssistant, install: Install
+    ) -> None:
+        install("shared", "return move_shared(context.box)")
+        frames = [FRAME, GOOD_FRAME]
+        items = [
+            {**inklet("shared", frame), "id": str(number)}
+            for number, frame in enumerate(frames)
+        ]
+
+        rendered = await draw(hass, dashboard(items), with_margin=True)
+        in_code = yaml.safe_load(rendered.compiled.yaml)
+        delivered = await draw(hass, dashboard(items))
+
+        for frame, element in zip(frames, in_code, strict=True):
+            assert element["points"][0] == [frame["x"], frame["y"]]
+            pixels = frame["width"] * frame["height"]
+            assert crop(delivered, frame).getcolors() == [(pixels, (0, 0, 0))]
+
+    async def test_a_date_is_drawn_as_its_text(
+        self, hass: HomeAssistant, install: Install
+    ) -> None:
+        install("bad", "return draw(type='text', value=context.now.date())")
+
+        rendered = await draw(hass, dashboard([inklet("bad", FRAME)]))
+
+        assert sent(rendered) == []
+        assert rendered.compiled.elements[0]["value"] == str(dt_util.now().date())
 
     async def test_an_option_that_is_no_parameter_for_a_provider_is_contained(
         self, hass: HomeAssistant, install: Install, monkeypatch: pytest.MonkeyPatch
@@ -244,6 +316,13 @@ REJECTED = [
     ("return draw(type='text', value='a\\nb', anchor='lt')", "ValueError: "),
     ("return draw(type='no_such_type')", "no_such_type"),
     ("return draw(type='text', value='a', font='../secret.ttf')", "secret.ttf"),
+    (
+        (
+            "return draw(type='progress_bar', x_start=30, y_start=30, x_end=90,"
+            " y_end=50, progress=5, show_percentage=True, font_name='../secret.ttf')"
+        ),
+        "secret.ttf",
+    ),
 ]
 
 
@@ -259,6 +338,31 @@ class TestElementsTheRendererRejects:
 
         assert_contained(rendered, message)
         assert "Element " not in sent(rendered)[0]["message"]
+
+    @pytest.mark.parametrize(
+        "unused",
+        [
+            "'type': 'text', 'value': 'a', 'visible': False, 'font': '../secret.ttf'",
+            "'type': 'text', 'value': '../secret.ttf', 'color': 'black'",
+            (
+                "'type': 'progress_bar', 'x_start': 230, 'y_start': 30, 'x_end': 250,"
+                " 'y_end': 50, 'progress': 5, 'font_name': '../secret.ttf'"
+            ),
+        ],
+    )
+    async def test_a_refused_font_is_blamed_on_the_inklet_that_uses_it(
+        self, hass: HomeAssistant, install: Install, unused: str
+    ) -> None:
+        install(
+            "good",
+            f"return [{{'x': 230, 'y': 30, 'size': 9, {unused}}},"
+            " rectangle(context.box, fill='black')]",
+        )
+        install("bad", REJECTED[3][0])
+        value = with_neighbour()
+        value["items"].reverse()
+
+        assert_contained(await draw(hass, value), "secret.ttf")
 
     async def test_a_picture_from_the_web_that_fails_is_contained(
         self, hass: HomeAssistant, install: Install, aioclient_mock: AiohttpClientMocker
@@ -526,6 +630,26 @@ class TestLog:
         caplog.clear()
         await draw(hass, value)
         assert "Could not draw bad" in caplog.text
+
+    async def test_a_message_that_changes_is_not_logged_again(
+        self, hass: HomeAssistant, install: Install, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        install("bad", "raise type(f'E{id(context)}', (Exception,), {})(id(context))")
+
+        for _ in range(3):
+            await draw(hass, dashboard([inklet("bad", FRAME)]))
+
+        errors = [r for r in caplog.records if r.levelno == logging.ERROR]
+        assert len(errors) == 1
+
+    async def test_an_error_that_counts_as_false_has_its_traceback(
+        self, hass: HomeAssistant, install: Install, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        install("bad", "raise Empty('nothing')")
+
+        await draw(hass, dashboard([inklet("bad", FRAME)]))
+
+        assert "renderer.py" in caplog.text
 
     def test_a_long_message_is_cut(self) -> None:
         assert len(error_text(ValueError("x" * 5000))) < 400

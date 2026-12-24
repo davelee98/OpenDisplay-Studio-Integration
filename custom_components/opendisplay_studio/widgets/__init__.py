@@ -213,7 +213,8 @@ def _load_message(error: Exception | SystemExit) -> str:
         return error_text(error)
     try:
         return str(error) or type(error).__name__
-    except Exception:  # noqa: BLE001 - a package can define an error that cannot be read
+    # A package can define an error that cannot be read, or that exits when it is.
+    except BaseException:  # noqa: BLE001
         return type(error).__name__
 
 
