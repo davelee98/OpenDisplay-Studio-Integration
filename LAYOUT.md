@@ -167,12 +167,13 @@ Test each change as it lands.
 
 ### Step 1: text
 
-- [ ] Follow L1.1–L1.2 in the [roadmap](ROADMAP.md#milestone-0--lean-taffy).
-      Use the shared `odl_renderer.measure_text()` API for Studio bounds and SDK text
-      measurements. Pass the same fonts and settings used for drawing. Let `odl-layout`
-      fit and cache measurements. Preserve legacy pixels and show fit warnings by item.
-      Verify ascent, descent and first baseline offset against the renderer fixtures.
-      R 19.8 adds the standalone Text control later.
+- [x] Follow L1.1–L1.2 in the [roadmap](ROADMAP.md#milestone-0--lean-taffy).
+      `TextFitter` in `exact_text.py` measures and fits text with the fonts and settings it
+      is drawn with. `odl-layout` fits and caches the measurements. It is used for text with
+      several lines at a top or bottom anchor, which could not be drawn before. All other
+      text keeps its legacy pixels and box. Fit warnings name the item.
+      Automatic layouts use it in L3.3b and Inklets in L3.4. R 19.8 adds the standalone
+      Text control later.
 
 ### Step 2: warnings
 

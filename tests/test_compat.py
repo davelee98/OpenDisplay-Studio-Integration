@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib
 from importlib.metadata import version
 
+import odl_layout  # type: ignore[import-untyped]
 import odl_renderer  # type: ignore[import-untyped]
 import pytest
 
@@ -38,3 +39,28 @@ def test_the_integration_does_not_import_next_to_an_old_renderer(
 
     monkeypatch.undo()
     importlib.reload(compat)
+
+
+def test_exact_text_needs_both_libraries(monkeypatch: pytest.MonkeyPatch) -> None:
+    def exact(value: str, *, exact_layout: bool = False) -> None: ...
+
+    def without(value: str) -> None: ...
+
+    monkeypatch.setattr(odl_layout, "TextMeasurer", object, raising=False)
+    monkeypatch.setattr(odl_renderer, "measure_text", exact)
+    assert compat.supports_exact_text()
+
+    monkeypatch.setattr(odl_renderer, "measure_text", without)
+    assert not compat.supports_exact_text()
+
+    monkeypatch.setattr(odl_renderer, "measure_text", exact)
+    monkeypatch.delattr(odl_layout, "TextMeasurer")
+    assert not compat.supports_exact_text()
+
+
+def test_studio_is_set_up_without_exact_text(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delattr(odl_layout, "TextMeasurer", raising=False)
+
+    importlib.reload(compat)
+
+    assert compat.renderer_problem() is None

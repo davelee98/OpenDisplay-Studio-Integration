@@ -92,6 +92,19 @@ renderer's own code paths:
   the anchor puts it: the first letter of a Pillow anchor is horizontal (left,
   middle, right), the second vertical (ascender or top, middle, baseline, bottom
   or descender). A multiline box is the union of its lines, `offset_y` apart.
+- **Text with several lines at a top or bottom anchor** (`lt`, `mt`, `rt`, `lb`, `mb` or
+  `rb`), typed or wrapped and without color markup. The renderer fails on these unless
+  the element has `exact_layout: true`, so the backend adds it (`exact_text.py`) and the
+  Code view shows it. Typed line breaks then stay when the text also wraps. The box is
+  the one the renderer places the text by: as wide as the widest line, spacing after its
+  last glyph included. The pinned `odl-renderer` 0.5.13 has no `exact_layout` yet. With it the
+  text is left out with a warning, and the rest of the picture is drawn.
+
+  The Code view shows `exact_layout` when the text has several lines at that moment. If a
+  template sets `value`, `size` or `max_width`, a text with one line now is shown without
+  it. ODL copied from there fails in the renderer once the text gets a second line. Add
+  `exact_layout: true` to such a copy, or use the anchor `lm`, `mm` or `rm`. Studio itself
+  checks the text at every render.
 - **QR code.** The renderer builds the code with `version=1` and `fit=True`, so
   the number of modules grows with the data (21 modules for a few bytes, 37 for a
   36-byte address, ...). The side in pixels is
