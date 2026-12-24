@@ -1353,8 +1353,8 @@ validation failures. Prototype wheels load on all required Linux targets.
     in all three languages, and a test checks sizes in between. A hint appears only where
     something is really cut off or overlaps, all below the default size: battery,
     calendar, sensor-card, sensor-chart, sensor-list and weather. Repairing those changes
-    their pictures, so step 9.14 does it. `KNOWN_DEFECTS` in `tests/test_render_warnings.py`
-    lists each case.
+    their pictures, so step 9.14 does it. `KNOWN_DEFECTS` in
+    `scripts/widget_devkit/known_defects.py` lists each case.
   - Needs the `odl-layout` that lists `frame_overflows`. It reports what is drawn, on both
     axes, also for a single text or icon. All fixtures of the render comparison are
     identical to `b33462d`.
@@ -2251,8 +2251,11 @@ make Inklets, and every package uses the same contract (`VISION.md`, V3). Finish
     a valid upload and check that it becomes available through the normal loader.
 - [ ] **20.2 The Studio version an Inklet needs.** `widget.yml` can name the oldest one. If Studio
   is older, the package is reported and skipped, with the version it needs.
-- [ ] **20.3 One command to check an Inklet.** `widget_devkit check` draws every state at every size
+- [x] **20.3 One command to check an Inklet.** `widget_devkit check` draws every state at every size
   and reports errors, cut-off text, drawing outside the frame and missing translations.
+  *Done.* The sizes are those of `preview.yml` and a grid from the minimum to the default size.
+  Each problem names the states, sizes and languages with it. The tests of the built-in Inklets
+  run the same check, and `scripts/widget_devkit/known_defects.py` lists what 9.14 repairs.
 - [ ] **20.4 Inklets from other integrations.** An integration can offer a folder of packages
   through Home Assistant's integration platforms. They have the same format and loader, appear in
   the library by themselves, are updated with that integration, and go away with it; their items
