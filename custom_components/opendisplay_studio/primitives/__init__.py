@@ -114,7 +114,7 @@ def _check_field(field: object, where: str, *, nested: bool = False) -> dict[str
         isinstance(field.get("options"), list) and field["options"]
     ):
         _malformed(f"{where}: {shape} needs options")
-    if shape == "enum":
+    if "aliases" in field:
         _check_aliases(field, where)
     if shape in {"object", "objects"}:
         children = field.get("nested")
@@ -126,10 +126,14 @@ def _check_field(field: object, where: str, *, nested: bool = False) -> dict[str
 
 
 def _check_aliases(field: dict[str, Any], where: str) -> None:
-    aliases = field.get("aliases", {})
+    if field["shape"] != "enum":
+        _malformed(f"{where}: only an enum may have aliases")
+    aliases = field["aliases"]
     if not isinstance(aliases, dict):
         _malformed(f"{where}: aliases must map old values to options")
     for old, option in aliases.items():
+        if not isinstance(old, str):
+            _malformed(f"{where}: alias {old!r} must be text")
         if old in field["options"] or option not in field["options"]:
             _malformed(f"{where}: alias {old!r} must replace an old value by an option")
 

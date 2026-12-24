@@ -296,17 +296,28 @@ class TestLoader:
         with pytest.raises(PrimitiveDefinitionError, match="default"):
             PrimitiveRegistry.from_directory(tmp_path)
 
-    @pytest.mark.parametrize("aliases", ["{old: missing}", "{new: new}", "[old]"])
-    def test_rejects_an_alias_that_does_not_lead_to_an_option(
-        self, tmp_path: Path, aliases: str
+    @pytest.mark.parametrize(
+        ("shape", "aliases", "message"),
+        [
+            ("enum", "{old: missing}", "must replace an old value"),
+            ("enum", "{new: new}", "must replace an old value"),
+            ("enum", "[old]", "must map old values"),
+            # YAML reads an unquoted `off` as false.
+            ("enum", "{off: new}", "alias False must be text"),
+            ("flags", "{old: new}", "only an enum"),
+        ],
+    )
+    def test_rejects_aliases_that_would_never_work(
+        self, tmp_path: Path, shape: str, aliases: str, message: str
     ) -> None:
         text = self.valid() + (
-            "  - key: style\n    label: Style\n    shape: enum\n    options: [new]\n"
-            f"    aliases: {aliases}\n    default: new\n    section: appearance\n"
+            f"  - key: style\n    label: Style\n    shape: {shape}\n"
+            f"    options: [new]\n    aliases: {aliases}\n"
+            "    default: new\n    section: appearance\n"
         )
         self.write(tmp_path, "dot", text)
 
-        with pytest.raises(PrimitiveDefinitionError, match="alias"):
+        with pytest.raises(PrimitiveDefinitionError, match=message):
             PrimitiveRegistry.from_directory(tmp_path)
 
 
