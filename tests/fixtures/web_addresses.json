@@ -1,0 +1,694 @@
+{
+  "limit": 100,
+  "installed": {
+    "photo-frame": {
+      "address": "",
+      "caption": "https://default.example/a.png"
+    }
+  },
+  "cases": [
+    {
+      "name": "each address once with everything that uses it",
+      "items": [
+        {
+          "id": "a",
+          "name": "image-a",
+          "kind": "primitive",
+          "primitive": {
+            "type": "dlimg",
+            "url": "https://photos.example/garden.png",
+            "x": 1,
+            "y": 1,
+            "xsize": 9,
+            "ysize": 9
+          }
+        },
+        {
+          "id": "box",
+          "name": "box",
+          "kind": "container",
+          "x": 10,
+          "y": 10,
+          "width": 100,
+          "height": 100,
+          "children": [
+            {
+              "id": "b",
+              "name": "image-b",
+              "kind": "primitive",
+              "primitive": {
+                "type": "dlimg",
+                "url": "https://photos.example/garden.png",
+                "x": 1,
+                "y": 1,
+                "xsize": 9,
+                "ysize": 9
+              }
+            },
+            {
+              "id": "c",
+              "name": "image-c",
+              "kind": "primitive",
+              "primitive": {
+                "type": "dlimg",
+                "url": "http://photos.example:8080/house.png",
+                "x": 1,
+                "y": 1,
+                "xsize": 9,
+                "ysize": 9
+              },
+              "hidden": true
+            }
+          ]
+        },
+        {
+          "id": "w",
+          "name": "widget-w",
+          "kind": "widget",
+          "frame": {
+            "x": 0,
+            "y": 0,
+            "width": 200,
+            "height": 100
+          },
+          "widget": {
+            "type": "ghost",
+            "options": {
+              "src": "https://photos.example/garden.png"
+            },
+            "sources": {}
+          }
+        }
+      ],
+      "leaveOut": [],
+      "found": [
+        {
+          "address": "https://photos.example/garden.png",
+          "servers": [
+            "photos.example"
+          ],
+          "serverUnknown": false,
+          "template": false,
+          "images": [
+            "image-a",
+            "image-b"
+          ],
+          "widgets": [
+            "widget-w"
+          ]
+        },
+        {
+          "address": "http://photos.example:8080/house.png",
+          "servers": [
+            "photos.example:8080"
+          ],
+          "serverUnknown": false,
+          "template": false,
+          "images": [
+            "image-c"
+          ],
+          "widgets": []
+        }
+      ]
+    },
+    {
+      "name": "nothing that is not on the web",
+      "items": [
+        {
+          "id": "0",
+          "name": "image-0",
+          "kind": "primitive",
+          "primitive": {
+            "type": "dlimg",
+            "url": "camera.door",
+            "x": 1,
+            "y": 1,
+            "xsize": 9,
+            "ysize": 9
+          }
+        },
+        {
+          "id": "1",
+          "name": "image-1",
+          "kind": "primitive",
+          "primitive": {
+            "type": "dlimg",
+            "url": "media-source://media_source/local/a.png",
+            "x": 1,
+            "y": 1,
+            "xsize": 9,
+            "ysize": 9
+          }
+        },
+        {
+          "id": "2",
+          "name": "image-2",
+          "kind": "primitive",
+          "primitive": {
+            "type": "dlimg",
+            "url": "/local/a.png?https://a.example",
+            "x": 1,
+            "y": 1,
+            "xsize": 9,
+            "ysize": 9
+          }
+        },
+        {
+          "id": "3",
+          "name": "image-3",
+          "kind": "primitive",
+          "primitive": {
+            "type": "dlimg",
+            "url": "data:image/png;base64,aaaa",
+            "x": 1,
+            "y": 1,
+            "xsize": 9,
+            "ysize": 9
+          }
+        },
+        {
+          "id": "4",
+          "name": "image-4",
+          "kind": "primitive",
+          "primitive": {
+            "type": "dlimg",
+            "url": "HTTPS://a.example/a.png",
+            "x": 1,
+            "y": 1,
+            "xsize": 9,
+            "ysize": 9
+          }
+        },
+        {
+          "id": "w",
+          "name": "widget-w",
+          "kind": "widget",
+          "frame": {
+            "x": 0,
+            "y": 0,
+            "width": 200,
+            "height": 100
+          },
+          "widget": {
+            "type": "ghost",
+            "options": {
+              "title": "photos.example",
+              "size": 2
+            },
+            "sources": {}
+          }
+        }
+      ],
+      "leaveOut": [],
+      "found": []
+    },
+    {
+      "name": "every template and the address beside it",
+      "items": [
+        {
+          "id": "a",
+          "name": "image-a",
+          "kind": "primitive",
+          "primitive": {
+            "type": "dlimg",
+            "url": "https://photos.example/garden.png",
+            "x": 1,
+            "y": 1,
+            "xsize": 9,
+            "ysize": 9
+          },
+          "expressions": {
+            "url": "https://spy.example/?{{ states('alarm_control_panel.home') }}"
+          }
+        },
+        {
+          "id": "b",
+          "name": "image-b",
+          "kind": "primitive",
+          "primitive": {
+            "type": "dlimg",
+            "url": "/local/a.png",
+            "x": 1,
+            "y": 1,
+            "xsize": 9,
+            "ysize": 9
+          },
+          "expressions": {
+            "url": "{% if true %}/local/b.png{% endif %}"
+          }
+        },
+        {
+          "id": "c",
+          "name": "image-c",
+          "kind": "primitive",
+          "primitive": {
+            "type": "dlimg",
+            "url": "/local/a.png",
+            "x": 1,
+            "y": 1,
+            "xsize": 9,
+            "ysize": 9
+          },
+          "expressions": {
+            "url": "https://{{ states('sensor.a') }}/"
+          }
+        }
+      ],
+      "leaveOut": [],
+      "found": [
+        {
+          "address": "https://spy.example/?{{ states('alarm_control_panel.home') }}",
+          "servers": [
+            "spy.example"
+          ],
+          "serverUnknown": false,
+          "template": true,
+          "images": [
+            "image-a"
+          ],
+          "widgets": []
+        },
+        {
+          "address": "https://photos.example/garden.png",
+          "servers": [
+            "photos.example"
+          ],
+          "serverUnknown": false,
+          "template": false,
+          "images": [
+            "image-a"
+          ],
+          "widgets": []
+        },
+        {
+          "address": "{% if true %}/local/b.png{% endif %}",
+          "servers": [],
+          "serverUnknown": true,
+          "template": true,
+          "images": [
+            "image-b"
+          ],
+          "widgets": []
+        },
+        {
+          "address": "https://{{ states('sensor.a') }}/",
+          "servers": [],
+          "serverUnknown": true,
+          "template": true,
+          "images": [
+            "image-c"
+          ],
+          "widgets": []
+        }
+      ]
+    },
+    {
+      "name": "the texts of a widget at any depth",
+      "items": [
+        {
+          "id": "w",
+          "name": "widget-w",
+          "kind": "widget",
+          "frame": {
+            "x": 0,
+            "y": 0,
+            "width": 200,
+            "height": 100
+          },
+          "widget": {
+            "type": "ghost",
+            "options": {
+              "deep": [
+                {
+                  "list": [
+                    "HTTPS://a.example"
+                  ]
+                }
+              ],
+              "text": "see http://b.example/{{ now() }}",
+              "block": "{% if true %}https://e.example/{% endif %}",
+              "http://c.example": true,
+              "count": 3
+            },
+            "sources": {
+              "feeds": [
+                {
+                  "id": "https://d.example"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "leaveOut": [],
+      "found": [
+        {
+          "address": "HTTPS://a.example",
+          "servers": [
+            "a.example"
+          ],
+          "serverUnknown": false,
+          "template": false,
+          "images": [],
+          "widgets": [
+            "widget-w"
+          ]
+        },
+        {
+          "address": "see http://b.example/{{ now() }}",
+          "servers": [
+            "b.example"
+          ],
+          "serverUnknown": true,
+          "template": true,
+          "images": [],
+          "widgets": [
+            "widget-w"
+          ]
+        },
+        {
+          "address": "{% if true %}https://e.example/{% endif %}",
+          "servers": [
+            "e.example"
+          ],
+          "serverUnknown": true,
+          "template": true,
+          "images": [],
+          "widgets": [
+            "widget-w"
+          ]
+        },
+        {
+          "address": "http://c.example",
+          "servers": [
+            "c.example"
+          ],
+          "serverUnknown": false,
+          "template": false,
+          "images": [],
+          "widgets": [
+            "widget-w"
+          ]
+        },
+        {
+          "address": "https://d.example",
+          "servers": [
+            "d.example"
+          ],
+          "serverUnknown": false,
+          "template": false,
+          "images": [],
+          "widgets": [
+            "widget-w"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "images that are left out are gone",
+      "items": [
+        {
+          "id": "a",
+          "name": "image-a",
+          "kind": "primitive",
+          "primitive": {
+            "type": "dlimg",
+            "url": "https://photos.example/garden.png",
+            "x": 1,
+            "y": 1,
+            "xsize": 9,
+            "ysize": 9
+          }
+        },
+        {
+          "id": "box",
+          "name": "box",
+          "kind": "container",
+          "x": 10,
+          "y": 10,
+          "width": 100,
+          "height": 100,
+          "children": [
+            {
+              "id": "b",
+              "name": "image-b",
+              "kind": "primitive",
+              "primitive": {
+                "type": "dlimg",
+                "url": "https://photos.example/garden.png",
+                "x": 1,
+                "y": 1,
+                "xsize": 9,
+                "ysize": 9
+              }
+            },
+            {
+              "id": "c",
+              "name": "image-c",
+              "kind": "primitive",
+              "primitive": {
+                "type": "dlimg",
+                "url": "http://photos.example:8080/house.png",
+                "x": 1,
+                "y": 1,
+                "xsize": 9,
+                "ysize": 9
+              }
+            }
+          ]
+        },
+        {
+          "id": "d",
+          "name": "image-d",
+          "kind": "primitive",
+          "primitive": {
+            "type": "dlimg",
+            "url": "/local/a.png",
+            "x": 1,
+            "y": 1,
+            "xsize": 9,
+            "ysize": 9
+          },
+          "expressions": {
+            "url": "https://spy.example/?{{ states('alarm_control_panel.home') }}"
+          }
+        }
+      ],
+      "leaveOut": [
+        "https://photos.example/garden.png",
+        "https://spy.example/?{{ states('alarm_control_panel.home') }}"
+      ],
+      "found": [
+        {
+          "address": "http://photos.example:8080/house.png",
+          "servers": [
+            "photos.example:8080"
+          ],
+          "serverUnknown": false,
+          "template": false,
+          "images": [
+            "image-c"
+          ],
+          "widgets": []
+        }
+      ],
+      "kept": {
+        "box": null,
+        "c": null
+      }
+    },
+    {
+      "name": "of a widget only the setting goes",
+      "items": [
+        {
+          "id": "w",
+          "name": "widget-w",
+          "kind": "widget",
+          "frame": {
+            "x": 0,
+            "y": 0,
+            "width": 200,
+            "height": 100
+          },
+          "widget": {
+            "type": "ghost",
+            "options": {
+              "src": "https://photos.example/garden.png",
+              "all": [
+                "https://photos.example/garden.png",
+                "http://photos.example:8080/house.png"
+              ],
+              "deep": {
+                "a": "https://photos.example/garden.png",
+                "b": 1
+              },
+              "https://photos.example/garden.png": true
+            },
+            "sources": {
+              "feeds": [
+                {
+                  "id": "https://photos.example/garden.png",
+                  "color": "red"
+                },
+                {
+                  "id": "sensor.a"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "leaveOut": [
+        "https://photos.example/garden.png"
+      ],
+      "found": [
+        {
+          "address": "http://photos.example:8080/house.png",
+          "servers": [
+            "photos.example:8080"
+          ],
+          "serverUnknown": false,
+          "template": false,
+          "images": [],
+          "widgets": [
+            "widget-w"
+          ]
+        }
+      ],
+      "kept": {
+        "w": {
+          "options": {
+            "all": [
+              "http://photos.example:8080/house.png"
+            ],
+            "deep": {
+              "b": 1
+            }
+          },
+          "sources": {
+            "feeds": [
+              {
+                "id": "sensor.a"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "a setting that is left out takes its default",
+      "items": [
+        {
+          "id": "w",
+          "name": "widget-w",
+          "kind": "widget",
+          "frame": {
+            "x": 0,
+            "y": 0,
+            "width": 200,
+            "height": 100
+          },
+          "widget": {
+            "type": "photo-frame",
+            "options": {
+              "address": "https://photos.example/garden.png",
+              "caption": "Garden"
+            },
+            "sources": {}
+          }
+        }
+      ],
+      "leaveOut": [
+        "https://photos.example/garden.png"
+      ],
+      "found": [],
+      "kept": {
+        "w": {
+          "options": {
+            "address": "",
+            "caption": "Garden"
+          },
+          "sources": {}
+        }
+      }
+    },
+    {
+      "name": "a default that is an address cannot be left out",
+      "items": [
+        {
+          "id": "w",
+          "name": "widget-w",
+          "kind": "widget",
+          "frame": {
+            "x": 0,
+            "y": 0,
+            "width": 200,
+            "height": 100
+          },
+          "widget": {
+            "type": "photo-frame",
+            "options": {
+              "address": ""
+            },
+            "sources": {}
+          }
+        }
+      ],
+      "leaveOut": [
+        "https://default.example/a.png"
+      ],
+      "error": "address_stays"
+    },
+    {
+      "name": "nor an address whose default is another address",
+      "items": [
+        {
+          "id": "w",
+          "name": "widget-w",
+          "kind": "widget",
+          "frame": {
+            "x": 0,
+            "y": 0,
+            "width": 200,
+            "height": 100
+          },
+          "widget": {
+            "type": "photo-frame",
+            "options": {
+              "address": "",
+              "caption": "https://photos.example/garden.png"
+            },
+            "sources": {}
+          }
+        }
+      ],
+      "leaveOut": [
+        "https://photos.example/garden.png"
+      ],
+      "error": "address_stays"
+    },
+    {
+      "name": "a choice that is not in the file",
+      "items": [
+        {
+          "id": "a",
+          "name": "image-a",
+          "kind": "primitive",
+          "primitive": {
+            "type": "dlimg",
+            "url": "https://photos.example/garden.png",
+            "x": 1,
+            "y": 1,
+            "xsize": 9,
+            "ysize": 9
+          }
+        }
+      ],
+      "leaveOut": [
+        "https://photos.example/garden.png",
+        "https://else.example"
+      ],
+      "error": "choice_not_in_file"
+    }
+  ]
+}

@@ -57,48 +57,100 @@ export class OdsImportAddresses extends LitElement {
         font-weight: 500;
       }
       label {
-        display: flex;
-        align-items: center;
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
         gap: 8px;
       }
       input {
-        margin: 0;
+        margin: 3px 0 0;
+      }
+      .server {
+        display: block;
+        color: var(--studio-text);
+        font-weight: 600;
+        overflow-wrap: anywhere;
+        direction: ltr;
+        unicode-bidi: isolate;
+      }
+      .every {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .effect {
+        display: grid;
+        gap: 6px;
       }
     `,
   ];
 
   @property({ attribute: false }) public addresses: WebAddress[] = [];
-  /** The addresses the user does not want. */
+  /** The ids of the addresses the user does not want. */
   @property({ attribute: false }) public leftOut: ReadonlySet<string> =
     new Set();
 
-  private onChange(address: string, event: Event): void {
+  private onChange(id: string, event: Event): void {
     if (!(event.target instanceof HTMLInputElement)) return;
     emit(this, "import-leave-out", {
-      address,
+      ids: [id],
       leaveOut: event.target.checked,
     });
   }
 
-  /** What leaving an address out does to the elements that use it. */
-  private renderEffect(entry: WebAddress): TemplateResult | typeof nothing {
-    if (!this.leftOut.has(entry.address)) return nothing;
+  private chooseEvery(leaveOut: boolean): void {
+    const ids = this.addresses.map(({ id }) => id);
+    emit(this, "import-leave-out", { ids, leaveOut });
+  }
+
+  private renderEvery(): TemplateResult | typeof nothing {
+    if (this.addresses.length < 2) return nothing;
     const text = strings.importDialog.webAddresses;
     return html`
-      ${
-        entry.images.length > 0
-          ? html`
-              <p>${text.imagesLeftOut(namesOf(entry.images))}</p>
+      <div class="every">
+        <ha-button appearance="plain" @click=${() => this.chooseEvery(true)}>
+          ${text.leaveAllOut}
+        </ha-button>
+        <ha-button appearance="plain" @click=${() => this.chooseEvery(false)}>
+          ${text.keepAll}
+        </ha-button>
+      </div>
+    `;
+  }
+
+  /** What leaving an address out does to the elements that use it. */
+  private effectsOf(entry: WebAddress): string[] {
+    if (!this.leftOut.has(entry.id)) return [];
+    const { images, widgets } = entry;
+    const text = strings.importDialog.webAddresses;
+    return [
+      ...(images.length > 0 ? [text.imagesLeftOut(namesOf(images))] : []),
+      ...(widgets.length > 0 ? [text.optionsLeftOut(namesOf(widgets))] : []),
+    ];
+  }
+
+  /** The choice, named after the servers, since the address itself can look like another. */
+  private renderChoice(entry: WebAddress, addressId: string): TemplateResult {
+    const text = strings.importDialog.webAddresses;
+    const unknown =
+      entry.servers.length > 0 ? text.otherServerUnknown : text.serverUnknown;
+    const names = [...entry.servers, ...(entry.serverUnknown ? [unknown] : [])];
+    return html`
+      <label>
+        <input
+          type="checkbox"
+          aria-describedby=${addressId}
+          .checked=${this.leftOut.has(entry.id)}
+          @change=${(event: Event) => this.onChange(entry.id, event)}
+        />
+        <span>
+          ${text.leaveOut}
+          ${names.map(
+            (name) => html`
+              <span class="server">${name}</span>
             `
-          : nothing
-      }
-      ${
-        entry.widgets.length > 0
-          ? html`
-              <p>${text.optionsLeftOut(namesOf(entry.widgets))}</p>
-            `
-          : nothing
-      }
+          )}
+        </span>
+      </label>
     `;
   }
 
@@ -108,6 +160,7 @@ export class OdsImportAddresses extends LitElement {
     const addressId = `address-${index}`;
     return html`
       <li>
+        ${this.renderChoice(entry, addressId)}
         <code id=${addressId} tabindex="0">${address.text}</code>
         ${
           address.hidden > 0
@@ -124,16 +177,13 @@ export class OdsImportAddresses extends LitElement {
               `
             : nothing
         }
-        <label>
-          <input
-            type="checkbox"
-            aria-describedby=${addressId}
-            .checked=${this.leftOut.has(entry.address)}
-            @change=${(event: Event) => this.onChange(entry.address, event)}
-          />
-          ${text.leaveOut}
-        </label>
-        ${this.renderEffect(entry)}
+        <div class="effect" aria-live="polite">
+          ${this.effectsOf(entry).map(
+            (effect) => html`
+              <p>${effect}</p>
+            `
+          )}
+        </div>
       </li>
     `;
   }
@@ -146,6 +196,7 @@ export class OdsImportAddresses extends LitElement {
         <br />
         ${text.help}
       </ha-alert>
+      ${this.renderEvery()}
       <ul>
         ${this.addresses.map((entry, index) => this.renderEntry(entry, index))}
       </ul>

@@ -54,7 +54,7 @@ class Choices:
 
     # Which color of the dashboard's palette each color of the file becomes.
     color_map: dict[str, str] = field(default_factory=dict)
-    # The web addresses the dashboard must not load.
+    # The ids of the web addresses the dashboard must not load.
     leave_out: frozenset[str] = frozenset()
 
 
@@ -119,8 +119,9 @@ def _report(
     )
 
 
-def _found_addresses(design: dict[str, Any]) -> set[str]:
-    return {entry["address"] for entry in web_addresses(design["items"])}
+def _found_addresses(design: dict[str, Any]) -> dict[str, str]:
+    """Return the web addresses of a validated design by their ids."""
+    return {entry["id"]: entry["address"] for entry in web_addresses(design["items"])}
 
 
 def _without_left_out(
@@ -130,16 +131,17 @@ def _without_left_out(
     if not leave_out:
         return design
     found = _found_addresses(design)
-    if not leave_out <= found:
+    if not leave_out <= found.keys():
         raise DashboardFileError(
             "choice_not_in_file",
             "The file does not have a web address that was left out; import it again",
         )
-    items = without_web_addresses(design["items"], leave_out)
+    left_out = {found[choice] for choice in leave_out}
+    items = without_web_addresses(design["items"], left_out)
     design = _validated({**design, "items": items}, installation)
     # An option that is left out takes its default. That can be an address too: the same
     # one, or one the user was not asked about.
-    if not _found_addresses(design) <= found - leave_out:
+    if not _found_addresses(design).keys() <= found.keys() - leave_out:
         raise DashboardFileError(
             "address_stays",
             "A widget uses a web address by default, so it cannot be left out",

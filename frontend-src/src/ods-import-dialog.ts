@@ -124,7 +124,7 @@ export class OdsImportDialog extends LitElement {
   /** The color of the palette chosen for each color of the file. */
   @state() private mapping: Record<string, string> = {};
 
-  /** The web addresses the user does not want. */
+  /** The ids of the web addresses the user does not want. */
   @state() private leftOut: ReadonlySet<string> = new Set();
 
   protected willUpdate(changed: Map<string, unknown>): void {
@@ -150,10 +150,12 @@ export class OdsImportDialog extends LitElement {
 
   private onLeaveOut(event: OdsEvent<"import-leave-out">): void {
     event.stopPropagation();
-    const { address, leaveOut } = event.detail;
+    const { ids, leaveOut } = event.detail;
     const leftOut = new Set(this.leftOut);
-    if (leaveOut) leftOut.add(address);
-    else leftOut.delete(address);
+    for (const id of ids) {
+      if (leaveOut) leftOut.add(id);
+      else leftOut.delete(id);
+    }
     this.leftOut = leftOut;
   }
 

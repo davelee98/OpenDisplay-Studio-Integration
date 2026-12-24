@@ -555,7 +555,13 @@ export type DashboardDesign = Pick<
 
 /** A web address a dashboard file would load. */
 export interface WebAddress {
+  /** Stands for the address, which can be very long, when it is chosen. */
+  id: string;
   address: string;
+  /** The servers it contacts, as the backend looks them up, so always in ASCII. */
+  servers: string[];
+  /** It can contact a server that is not in `servers`. */
+  serverUnknown: boolean;
   /** Home Assistant fills in values when it is loaded; the address is as it is written. */
   template: boolean;
   /** The names of the Images and of the widgets that use it. */
@@ -578,7 +584,7 @@ export interface ImportReport {
 export interface ImportChoices {
   /** The color of the dashboard's palette each color of the file becomes. */
   colorMap: Record<string, string>;
-  /** The web addresses the dashboard must not load. */
+  /** The ids of the web addresses the dashboard must not load. */
   leaveOut: string[];
 }
 

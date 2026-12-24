@@ -1100,6 +1100,9 @@ const describeFonts = (): FontInfo[] =>
 const mockInstallation = (): MockInstallation => ({
   widgets: installedWidgets("en").map(({ id }) => id),
   fonts: mockFonts.map(({ name }) => name),
+  defaults: Object.fromEntries(
+    installedWidgets("en").map((widget) => [widget.id, optionDefaults(widget)])
+  ),
 });
 
 const refuse = (code: string, message: string): Promise<never> =>

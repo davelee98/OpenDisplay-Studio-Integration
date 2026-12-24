@@ -86,6 +86,9 @@ export const german: StringsOverride = {
       "Ein Widget verwendet von sich aus eine Webadresse, daher lässt sie sich nicht weglassen. Importiere die Datei noch einmal und behalte die Adresse, oder brich ab.",
     choiceNotInFile:
       "Die Auswahl passt nicht zur Datei. Importiere sie noch einmal.",
+    tooManyAddresses: (limit: number): string =>
+      `Die Datei hat mehr als ${limit} verschiedene Webadressen. ` +
+      "So viele kann niemand prüfen, daher lässt sie sich nicht importieren.",
     imported: (count: number): string => `${count} Elemente importiert`,
     loading: "OpenDisplay Studio wird geladen…",
     loadFailed: "OpenDisplay Studio konnte nicht geladen werden",
@@ -606,13 +609,17 @@ export const german: StringsOverride = {
     },
     webAddresses: {
       title: "Bilder aus dem Internet",
-      help: "Das Dashboard kann diese Adressen jedes Mal laden, wenn es gezeichnet wird. Ihre Server sehen das und auch die Internetadresse deines Zuhauses. Lass jede Adresse weg, der du nicht vertraust. Vor dem Import wird nichts geladen.",
+      help: "Das Dashboard kann diese Adressen jedes Mal laden, wenn es gezeichnet wird. Ihre Server sehen das und auch die Internetadresse deines Zuhauses. Zu jeder steht der Server, der Studio an einen anderen weiterleiten kann. Lass jede Adresse weg, der du nicht vertraust. Vor dem Import wird nichts geladen.",
       usedBy: (names: string): string => `Verwendet von: ${names}`,
       template:
-        "Das ist eine Vorlage. Sie kann Werte aus deinem Home Assistant an diesen Server senden.",
+        "Das ist eine Vorlage. Sie kann Werte aus deinem Home Assistant an den Server senden.",
       shortened: (count: number): string =>
         `Der Text ist noch ${count} Zeichen länger.`,
-      leaveOut: "Diese Adresse weglassen",
+      leaveOut: "Weglassen:",
+      serverUnknown: "Server nicht bekannt",
+      otherServerUnknown: "Vielleicht ein weiterer Server, nicht bekannt",
+      leaveAllOut: "Alle weglassen",
+      keepAll: "Alle behalten",
       imagesLeftOut: (names: string): string =>
         `Diese Bilder fehlen dann im Dashboard: ${names}`,
       optionsLeftOut: (names: string): string =>

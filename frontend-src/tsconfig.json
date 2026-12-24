@@ -52,6 +52,7 @@
     "src/grid-layout.ts",
     "src/dev-layout.ts",
     "src/dev-dashboard-file.ts",
+    "src/dev-web-addresses.ts",
     "src/types.ts",
     "src/layout-schema.ts",
     "src/automatic-placement.ts",

@@ -11,18 +11,25 @@ Nothing is loaded or evaluated: a template is listed as it is written.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Collection, Iterator
+from hashlib import sha256
 from typing import Any, Final
 
+from .dashboard_files import DashboardFileError
 from .images import is_web_address
+from .web_servers import (
+    ADDRESS_IN_TEXT,
+    authorities_in_text,
+    has_template,
+    image_server,
+    servers_in_text,
+)
 
 IMAGE_TYPE: Final = "dlimg"
 IMAGE_FIELD: Final = "url"
-# An Inklet may do anything with the text of an option, so an address counts wherever it
-# is in the text and however it is spelled.
-ADDRESS_IN_TEXT: Final = re.compile(r"https?://", re.IGNORECASE)
-TEMPLATE_MARKS: Final = ("{{", "{%")
+# The most different addresses a file may have. Nobody can judge more of them, and every
+# one takes time to read. An Inklet's text counts once for each address in it.
+MAX_WEB_ADDRESSES: Final = 100
 
 
 class _LeftOut:
@@ -67,40 +74,66 @@ def _texts(value: object) -> Iterator[str]:
 def _widget_sources(item: dict[str, Any]) -> list[tuple[str, bool]]:
     widget = item["widget"]
     return [
-        (text, any(mark in text for mark in TEMPLATE_MARKS))
+        (text, has_template(text))
         for text in _texts([widget["options"], widget["sources"]])
         if ADDRESS_IN_TEXT.search(text)
     ]
+
+
+def address_id(address: str) -> str:
+    """Return a short name for an address, which can be very long, to choose it by."""
+    return sha256(address.encode()).hexdigest()
+
+
+def _users(items: list[dict[str, Any]]) -> Iterator[tuple[str, bool, str, str]]:
+    """Yield each use of an address: whether it is a template, by what kind and name."""
+    for item in items:
+        if item["kind"] == "primitive":
+            for address, template in _image_sources(item):
+                yield address, template, "images", item["name"]
+        elif item["kind"] == "widget":
+            for address, template in _widget_sources(item):
+                yield address, template, "widgets", item["name"]
+        yield from _users(item.get("children", []))
 
 
 def web_addresses(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """
     Return each address of validated elements once, in the order of the elements.
 
-    `images` and `widgets` name the elements that use it.
+    `images` and `widgets` name the elements that use it, `servers` whom it contacts.
+    With `serverUnknown` that can be another server as well. Too many are refused.
     """
     found: dict[str, dict[str, Any]] = {}
-
-    def note(address: str, *, template: bool, users: str, name: str) -> None:
-        entry = found.setdefault(
-            address,
-            {"address": address, "template": False, "images": [], "widgets": []},
+    count = 0
+    for address, template, users, name in _users(items):
+        if address not in found:
+            count += max(1, len(authorities_in_text(address)))
+            if count > MAX_WEB_ADDRESSES:
+                raise DashboardFileError(
+                    "too_many_addresses",
+                    f"The file has more than {MAX_WEB_ADDRESSES} web addresses",
+                )
+            found[address] = {
+                "id": address_id(address),
+                "address": address,
+                "servers": [],
+                "serverUnknown": False,
+                "template": False,
+                "images": [],
+                "widgets": [],
+            }
+        entry = found[address]
+        servers = (
+            image_server(address, template=template)
+            if users == "images"
+            else servers_in_text(address)
         )
+        entry["servers"] = list(dict.fromkeys([*entry["servers"], *servers.names]))
+        entry["serverUnknown"] = entry["serverUnknown"] or servers.unknown
         entry["template"] = entry["template"] or template
         if name not in entry[users]:
             entry[users].append(name)
-
-    def walk(level: list[dict[str, Any]]) -> None:
-        for item in level:
-            if item["kind"] == "primitive":
-                for address, template in _image_sources(item):
-                    note(address, template=template, users="images", name=item["name"])
-            elif item["kind"] == "widget":
-                for address, template in _widget_sources(item):
-                    note(address, template=template, users="widgets", name=item["name"])
-            walk(item.get("children", []))
-
-    walk(items)
     return list(found.values())
 
 

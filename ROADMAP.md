@@ -1326,6 +1326,7 @@ Legacy layout payloads still produce identical ODL.
   synchronous and bounded, with no network or Home Assistant access. Validate the
   dashboard in Python and TypeScript and return backend bounds.
   Include layout in the shared two-job limit for existing callers.
+  Test that an automatic container renders after an import left out all its Images (16.3).
   - Measure and draw direct text with `TextFitter` from `exact_text.py` (L1.2). From this
     step on, `compat.py` stops the setup when the libraries cannot measure exact text (G27).
   - Verify all 14 direct primitives in Flexbox, Grid and Masonry against renderer
@@ -1435,8 +1436,11 @@ Legacy layout payloads still produce identical ODL.
   - Addresses are kept unless the user leaves them out. Leaving one out removes the Images that
     use it. Of an Inklet only the setting goes, and it takes its default. If the default is a web
     address as well, the import is refused.
+  - Each address is shown with the server it contacts, as the parser of `aiohttp` reads it and in
+    ASCII. A server that cannot be told for certain, such as one a template fills in, is called
+    not known. Of an Inklet's text, every server it could mean is named.
   - The backend applies the choices to the file and validates the result again. A choice that does
-    not match the file imports nothing.
+    not match the file imports nothing. A file with more than 100 addresses is refused.
 - [ ] **16.4 Choosing your own entities.** After importing, one dialog lists every entity, calendar
   and other source the dashboard uses, with a picker for your own. An entity used in several places
   is asked for once. Templates that name an entity are listed too. Skipping keeps imported ids.

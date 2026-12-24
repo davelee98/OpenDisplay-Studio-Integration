@@ -1,6 +1,7 @@
+import { MAX_WEB_ADDRESSES } from "./dashboard-file";
 import { withRegionFrames } from "./dev-layout";
+import { webAddresses, withoutWebAddresses } from "./dev-web-addresses";
 import { PALETTE_COLORS, PALETTE_IDS } from "./palettes";
-import { allItems } from "./tree";
 import type {
   Dashboard,
   DashboardDesign,
@@ -11,6 +12,7 @@ import type {
   PaletteId,
   StudioItem,
   WebAddress,
+  WidgetOptions,
 } from "./types";
 
 /**
@@ -25,6 +27,8 @@ const FILE_VERSION = 2;
 export interface MockInstallation {
   widgets: string[];
   fonts: string[];
+  /** What the options of an installed widget are when a file does not say it. */
+  defaults: Record<string, WidgetOptions>;
 }
 
 interface FileContent {
@@ -84,63 +88,58 @@ const widgetTypes = (items: StudioItem[]): string[] =>
     return item.kind === "widget" ? [item.widget.type] : [];
   });
 
-const WEB_ADDRESS = /https?:\/\//;
-
-/** The addresses an element uses; of a widget only the options that are a plain text. */
-const addressesOf = (item: StudioItem): string[] => {
-  if (item.kind === "widget") {
-    return Object.values(item.widget.options).filter(
-      (value): value is string =>
-        typeof value === "string" && WEB_ADDRESS.test(value)
-    );
-  }
-  if (item.kind !== "primitive" || item.primitive.type !== "dlimg") return [];
-  const { url } = item.primitive;
-  const template = item.expressions?.url;
-  return [
-    ...(template === undefined ? [] : [template]),
-    ...(WEB_ADDRESS.test(url) ? [url] : []),
-  ];
-};
-
-const webAddresses = (items: StudioItem[]): WebAddress[] => {
-  const found = new Map<string, WebAddress>();
-  for (const item of allItems(items)) {
-    const users = item.kind === "widget" ? "widgets" : "images";
-    for (const address of addressesOf(item)) {
-      const entry = found.get(address) ?? {
-        address,
-        template: address.includes("{{"),
-        images: [],
-        widgets: [],
-      };
-      entry[users].push(item.name);
-      found.set(address, entry);
-    }
-  }
-  return [...found.values()];
-};
-
-const withoutAddresses = (
+/** The elements with the default of every option an installed widget does not have set. */
+const withDefaults = (
   items: StudioItem[],
-  leaveOut: string[]
+  installed: MockInstallation
 ): StudioItem[] =>
-  items.flatMap((item): StudioItem[] => {
+  items.map((item) => {
     if (item.kind === "container") {
-      const children = withoutAddresses(item.children, leaveOut);
-      return [{ ...item, children }];
+      return { ...item, children: withDefaults(item.children, installed) };
     }
-    if (!addressesOf(item).some((address) => leaveOut.includes(address))) {
-      return [item];
-    }
-    if (item.kind === "primitive") return [];
-    const options = Object.fromEntries(
-      Object.entries(item.widget.options).filter(
-        ([, value]) => !leaveOut.includes(String(value))
-      )
-    );
-    return [{ ...item, widget: { ...item.widget, options } }];
+    if (item.kind !== "widget") return item;
+    const { widget } = item;
+    const options = { ...installed.defaults[widget.type], ...widget.options };
+    return { ...item, widget: { ...widget, options } };
   });
+
+const checkedAddresses = (items: StudioItem[]): WebAddress[] => {
+  const found = webAddresses(items);
+  const count = found.reduce(
+    (sum, { servers }) => sum + Math.max(1, servers.length),
+    0
+  );
+  if (count > MAX_WEB_ADDRESSES) {
+    throw refusal("too_many_addresses", "The file has too many web addresses");
+  }
+  return found;
+};
+
+/** The elements of a file as the backend validates them, without what is left out. */
+const importedItems = (
+  raw: StudioItem[],
+  leaveOut: string[],
+  installed: MockInstallation
+): StudioItem[] => {
+  const items = withDefaults(raw, installed);
+  const found = checkedAddresses(items);
+  if (leaveOut.length === 0) return items;
+  if (!leaveOut.every((id) => found.some((entry) => entry.id === id))) {
+    throw refusal("choice_not_in_file", "The file does not have this address");
+  }
+  const leftOut = found.filter(({ id }) => leaveOut.includes(id));
+  const left = withDefaults(
+    withoutWebAddresses(items, new Set(leftOut.map(({ address }) => address))),
+    installed
+  );
+  const kept = found.filter(({ id }) => !leaveOut.includes(id));
+  if (
+    !webAddresses(left).every(({ id }) => kept.some((entry) => entry.id === id))
+  ) {
+    throw refusal("address_stays", "A widget uses a web address by default");
+  }
+  return left;
+};
 
 const reportOn = (
   items: StudioItem[],
@@ -182,7 +181,11 @@ export const readNewDashboard = (
 ): DashboardImport => {
   const { leaveOut = [] } = choices;
   const { design, gridLost } = readFile(file);
-  const items = withoutAddresses(structuredClone(design.items), leaveOut);
+  const items = importedItems(
+    structuredClone(design.items),
+    leaveOut,
+    installed
+  );
   for (const item of items) {
     if (gridLost && item.kind === "widget") delete item.region;
   }
@@ -211,7 +214,10 @@ export const preparedImport = (
   }
   const { language, layout } = design;
   const placed = withRegionFrames({ ...design, display: open.display });
-  const items = recolored(withoutAddresses(placed.items, leaveOut), colorMap);
+  const items = recolored(
+    importedItems(placed.items, leaveOut, installed),
+    colorMap
+  );
   const palette: PaletteId = open.display.palette;
   const lacking = [...textsIn(design.items, COLOR_KEYS)].filter(
     (color) =>

@@ -31,6 +31,7 @@ from .icons import ICON_CODEPOINTS, SORTED_ICON_NAMES
 from .palette import PALETTE_COLORS
 from .primitives import DEFAULT_PRIMITIVES
 from .rendering import OdlRenderError, OdlRenderService
+from .web_addresses import MAX_WEB_ADDRESSES
 from .websocket_basic import async_register_basic_commands
 from .websocket_fonts import async_describe_fonts, async_register_font_commands
 from .widget_reload import async_reload_widgets
@@ -56,7 +57,11 @@ def _renderer(hass: HomeAssistant) -> OdlRenderService:
 
 
 # The answer both imports can give to the report of a file.
-LEAVE_OUT_CHOICE: Final = {vol.Optional("leaveOut", default=list): [str]}
+LEAVE_OUT_CHOICE: Final = {
+    vol.Optional("leaveOut", default=list): vol.All(
+        [str], vol.Length(max=MAX_WEB_ADDRESSES)
+    )
+}
 
 
 async def _async_installation(hass: HomeAssistant) -> Installation:

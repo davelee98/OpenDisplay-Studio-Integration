@@ -20,6 +20,9 @@ export const MAX_DASHBOARD_BYTES = 3.5 * 1024 * 1024;
 /** The levels the backend takes in a dashboard, and one for the file around it. */
 const MAX_NESTING = 201;
 
+/** The most different web addresses the backend takes in a file; `web_addresses.py` has it. */
+export const MAX_WEB_ADDRESSES = 100;
+
 /** An escaped half of a character in JSON, but not a backslash the text itself has. */
 const HALF_CHARACTER = /(?<!\\)(?:\\\\)*\\ud[89a-f]/;
 
@@ -103,6 +106,8 @@ export const importFailure = (error: unknown): string => {
       return strings.app.fileLostGrid;
     case "address_stays":
       return strings.app.addressStays;
+    case "too_many_addresses":
+      return strings.app.tooManyAddresses(MAX_WEB_ADDRESSES);
     case "choice_not_in_file":
       return strings.app.choiceNotInFile;
     default:

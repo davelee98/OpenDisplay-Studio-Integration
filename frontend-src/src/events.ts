@@ -77,7 +77,7 @@ export interface OdsEventMap {
   "dashboard-export": undefined;
   "dashboard-import": undefined;
   "import-confirm": { choices: ImportChoices };
-  "import-leave-out": { address: string; leaveOut: boolean };
+  "import-leave-out": { ids: string[]; leaveOut: boolean };
   "import-cancel": undefined;
   // library
   "library-collapse": { collapsed: boolean };

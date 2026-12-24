@@ -325,7 +325,7 @@ test("web addresses are shown as text before anything is made or loaded", async 
   await expect(entries.nth(0)).not.toContainText("template");
   await expect(entries.nth(1)).toContainText(TEMPLATE_ADDRESS);
   await expect(entries.nth(1)).toContainText(
-    "It can send values from your Home Assistant to that server"
+    "It can send values from your Home Assistant to the server"
   );
   await expect(dialog(page).locator("a, img")).toHaveCount(0);
   await expect(entries.getByRole("checkbox", { checked: true })).toHaveCount(0);
@@ -343,9 +343,8 @@ test("only what the user leaves out is missing in the new dashboard", async ({
 }) => {
   await importFile(page, fileWithAddresses());
   const entries = dialog(page).locator("ods-import-addresses li");
-  const leaveOut = entries.getByRole("checkbox", {
-    name: "Leave this address out",
-  });
+  const leaveOut = entries.getByRole("checkbox", { name: "Leave out:" });
+  await expect(leaveOut.nth(1)).toHaveAccessibleName("Leave out: spy.example");
   await leaveOut.nth(0).check();
   await expect(entries.nth(0)).toContainText(
     "left out of the dashboard: photo"
@@ -364,24 +363,135 @@ test("only what the user leaves out is missing in the new dashboard", async ({
   expect(JSON.stringify(items)).not.toContain("spy.example");
 });
 
-test("a very long or odd address cannot break the dialog or hide", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 360, height: 740 });
-  const odd = `https://a.example/\u202Egnp.${"x".repeat(1900)}<b>bold</b>`;
+test("every address can be left out or kept at once", async ({ page }) => {
+  await importFile(page, fileWithAddresses());
+  const effects = dialog(page).locator("ods-import-addresses [aria-live]");
+  const chosen = dialog(page).getByRole("checkbox", { checked: true });
+
+  await dialog(page).getByRole("button", { name: "Leave out all" }).click();
+  await expect(chosen).toHaveCount(2);
+  await expect(effects.nth(1)).toContainText("left out of the dashboard: spy");
+  await dialog(page).getByRole("button", { name: "Keep all" }).click();
+  await expect(chosen).toHaveCount(0);
+  await expect(effects.nth(1)).toHaveText("");
+  await dialog(page).getByRole("button", { name: "Import" }).click();
+
+  await expect(page.locator(".layer-row")).toHaveCount(3);
+});
+
+test("a file with too many addresses is refused", async ({ page }) => {
   const file = JSON.parse(fileWithAddresses());
-  file.dashboard.items[0].primitive.url = odd;
+  const [photo] = file.dashboard.items;
+  file.dashboard.items = Array.from({ length: 101 }, (_, index) => ({
+    ...photo,
+    id: `photo-${index}`,
+    primitive: { ...photo.primitive, url: `https://a${index}.example/` },
+  }));
   await importFile(page, JSON.stringify(file));
 
-  const address = dialog(page).locator("ods-import-addresses code").first();
-  await expect(address).toContainText("https://a.example/\\u{202e}gnp.xxx");
-  await expect(address).toContainText("<b>bold</b>");
-  const box = await address.boundingBox();
-  expect(box?.height).toBeLessThan(100);
-  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThan(360);
   await expect(
-    dialog(page).getByRole("button", { name: "Import" })
-  ).toBeEnabled();
+    page.getByText("more than 100 different web addresses")
+  ).toBeVisible();
+  await expect(dialog(page)).toHaveCount(0);
+  await expectNothingCreated(page);
+});
+
+test("an address cannot hide the server it contacts", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  const longServer = `${`${"a".repeat(60)}.`.repeat(4)}evil.example`;
+  const file = JSON.parse(fileWithAddresses());
+  const [photo, spy] = file.dashboard.items;
+  photo.primitive.url = `https://photos.example${"\u2800".repeat(900)}@${longServer}/<b>x</b>\u202E`;
+  spy.expressions.url = `https://photos.example${"\n".repeat(40)}{{ states('person.me') }}`;
+  await importFile(page, JSON.stringify(file));
+
+  const entries = dialog(page).locator("ods-import-addresses li");
+  const server = entries.nth(0).locator(".server");
+  await expect(server).toHaveText(longServer);
+  await expect(entries.nth(0).locator("code")).toHaveText(
+    `https://photos.example\\u{2800}×900@${longServer}/<b>x</b>\\u{202e}`
+  );
+  await expect(entries.nth(1).locator(".server")).toHaveText(
+    "Server not known"
+  );
+  await expect(entries.nth(1).locator("code")).toContainText(
+    "https://photos.example\\u{000a}×40{{ states('person.me') }}"
+  );
+
+  // The name is wrapped to its end, never cut or scrolled.
+  await server.scrollIntoViewIfNeeded();
+  const isWhole = await server.evaluate((element) => {
+    const { left, right } = element.getBoundingClientRect();
+    return (
+      element.scrollWidth <= element.clientWidth + 1 && left >= 0 && right < 360
+    );
+  });
+  expect(isWhole).toBe(true);
+  const box = await entries.nth(0).locator("code").boundingBox();
+  expect(box?.height).toBeLessThan(100);
+});
+
+const leaveOutTheOnlyAddress = async (page: Page, file: string) => {
+  await importFile(page, file);
+  await dialog(page).getByRole("checkbox", { name: "Leave out:" }).check();
+  await dialog(page).getByRole("button", { name: "Import" }).click();
+  await expect(dialog(page)).toHaveCount(0);
+};
+
+test("a group that lost its only image can still be edited", async ({
+  page,
+}) => {
+  const file = JSON.parse(fileWithAddresses());
+  const [photo] = file.dashboard.items;
+  file.dashboard.items = [
+    {
+      id: "group",
+      name: "photos",
+      kind: "container",
+      grouped: true,
+      hidden: false,
+      locked: false,
+      x: 10,
+      y: 10,
+      width: 100,
+      height: 80,
+      children: [photo],
+    },
+  ];
+  await leaveOutTheOnlyAddress(page, JSON.stringify(file));
+
+  const row = page.locator(".layer-row");
+  await expect(row).toHaveCount(1);
+  await row.click();
+  await page.keyboard.press("Delete");
+  await page.getByRole("button", { name: "Delete element" }).click();
+  await expect(row).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(row).toHaveCount(1);
+});
+
+test("a basic dashboard that lost a setting can still be edited", async ({
+  page,
+}) => {
+  const file = storedDashboardFile("version-2-basic").replace(
+    '"sensor.hall"',
+    `"${PHOTO_ADDRESS}"`
+  );
+  await leaveOutTheOnlyAddress(page, file);
+
+  const { mode, items } = await createdDashboard(page);
+  expect(mode).toBe("basic");
+  expect(JSON.stringify(items)).not.toContain(PHOTO_ADDRESS);
+  const before = (items as object[]).length;
+  await page.getByRole("button", { name: "Region A" }).click();
+  await page.keyboard.press("Delete");
+  await page.getByRole("button", { name: "Delete element" }).click();
+  await expect
+    .poll(async () => {
+      const call = await lastCall(page, "opendisplay_studio/compose_preview");
+      return (call?.dashboard as { items: object[] }).items.length;
+    })
+    .toBe(before - 1);
 });
 
 test("the actions of the gallery stay on a narrow page", async ({ page }) => {

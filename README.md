@@ -300,6 +300,11 @@ Assistant to that server, so look at those with care. Nothing is loaded before y
 import. The code of a widget can make up an address by itself, and Studio cannot
 list that: install only widgets you trust.
 
+Every address is shown with the server it contacts, or with a note that the server is
+not known. A server can still send Studio on to another one. A photo from a media source
+comes from the Home Assistant integration behind it, which can contact its own service,
+and is not listed. A file with more than 100 different web addresses is refused.
+
 Files from older versions still work. They do not have the grid of a Basic
 dashboard, so such a file becomes a new Advanced dashboard with every widget where
 it was.

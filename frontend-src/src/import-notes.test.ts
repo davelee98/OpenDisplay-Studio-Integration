@@ -33,7 +33,15 @@ describe("importNotes", () => {
 });
 
 describe("hasSomethingToTell", () => {
-  const address = { template: false, images: ["photo"], widgets: [] };
+  const address = {
+    id: "1",
+    address: "https://a.example",
+    servers: ["a.example"],
+    serverUnknown: false,
+    template: false,
+    images: ["photo"],
+    widgets: [],
+  };
 
   it("asks about anything the report has, also only a web address", () => {
     expect(hasSomethingToTell(NOTHING)).toBe(false);
@@ -41,7 +49,7 @@ describe("hasSomethingToTell", () => {
     expect(
       hasSomethingToTell({
         ...NOTHING,
-        webAddresses: [{ ...address, address: "https://a.example" }],
+        webAddresses: [address],
       })
     ).toBe(true);
   });

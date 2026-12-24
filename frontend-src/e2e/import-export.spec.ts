@@ -370,11 +370,10 @@ test("an address left out of a file does not reach the open dashboard", async ({
   expect(JSON.stringify(await sentItems(page))).not.toContain(".example");
   expect(requests).toEqual([]);
 
-  const leaveOut = dialog(page).getByRole("checkbox", {
-    name: "Leave this address out",
-  });
-  await leaveOut.nth(0).check();
-  await leaveOut.nth(1).check();
+  await dialog(page).getByRole("button", { name: "Leave out all" }).click();
+  await expect(
+    dialog(page).getByRole("checkbox", { checked: true })
+  ).toHaveCount(2);
   await dialog(page).getByRole("button", { name: "Import" }).click();
 
   await expect(layers).toHaveCount(1);
