@@ -1,13 +1,20 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  exportAs,
+  importFile,
   libraryItem,
   openDashboard,
+  openDashboardMenu,
   openGallery,
   openKitchen,
+  showEntities,
+  skipEntities,
 } from "./helpers";
 
 /** What the backend says about a render is shown in the editor, never in the picture. */
 
+const PHONE = { width: 390, height: 812 };
+const DESKTOP = { width: 1440, height: 900 };
 const TOO_HIGH = "Kitchen: the content needs 40 px more height";
 
 const warnAboutHeight = (page: Page, excess = 40) =>
@@ -93,7 +100,7 @@ test("marks the closed panel", async ({ page }) => {
 });
 
 test("says it on a phone, which has no properties panel", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 812 });
+  await page.setViewportSize(PHONE);
   await openGallery(page);
   await warnAboutHeight(page);
   await openDashboard(page, "Kitchen display");
@@ -121,7 +128,7 @@ const moveKitchen = async (page: Page) => {
 };
 
 test("shows a hint on a phone without moving the canvas", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 812 });
+  await page.setViewportSize(PHONE);
   await openGallery(page);
   await openDashboard(page, "Kitchen display");
   const canvas = page.locator(".canvas");
@@ -137,7 +144,7 @@ test("shows a hint on a phone without moving the canvas", async ({ page }) => {
 test("lets the user close a hint on a phone until it comes back", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 390, height: 812 });
+  await page.setViewportSize(PHONE);
   await openGallery(page);
   await warnAboutHeight(page);
   await openDashboard(page, "Kitchen display");
@@ -158,30 +165,71 @@ test("lets the user close a hint on a phone until it comes back", async ({
   await expect(anyHint).toBeVisible();
 });
 
-test("shows a closed hint again in a copy of the dashboard", async ({
-  page,
-}) => {
-  const button = (name: string) =>
-    page.getByRole("button", { name, exact: true });
-  const phone = { width: 390, height: 812 };
-  const openCard = (name: string) => button(`Open dashboard ${name}`).click();
-  await openGallery(page);
-  await button("Open dashboard Kitchen display").hover();
-  await button("Dashboard actions for Kitchen display").click();
-  await page.getByRole("menuitem", { name: "Duplicate", exact: true }).click();
-  await page.setViewportSize(phone);
-  await warnAboutHeight(page);
-  await openCard("Kitchen display");
+/** Close the hint on a phone, then go back to a window that shows every button. */
+const closeHintOnPhone = async (page: Page) => {
+  await page.setViewportSize(PHONE);
   await narrowHint(page).getByRole("button", { name: "Dismiss alert" }).click();
   await expect(narrowHint(page)).toHaveCount(0);
+  await page.setViewportSize(DESKTOP);
+};
 
-  // At 390 px the way back to the dashboards lies outside the window.
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await button("Dashboards").click();
-  await openCard("Kitchen display copy");
-  await page.setViewportSize(phone);
-
+const expectHintOnPhone = async (page: Page) => {
+  await page.setViewportSize(PHONE);
   await expect(narrowHint(page)).toBeVisible();
+};
+
+test.describe("a hint closed on a phone returns", () => {
+  test("in a copy of the dashboard", async ({ page }) => {
+    const button = (name: string) =>
+      page.getByRole("button", { name, exact: true });
+    await openGallery(page);
+    const menu = await openDashboardMenu(page, "Kitchen display");
+    await menu
+      .getByRole("menuitem", { name: "Duplicate", exact: true })
+      .click();
+    await warnAboutHeight(page);
+    await button("Open dashboard Kitchen display").click();
+    await closeHintOnPhone(page);
+
+    await button("Dashboards").click();
+    await button("Open dashboard Kitchen display copy").click();
+
+    await expectHintOnPhone(page);
+  });
+
+  test("after an import into the open dashboard", async ({ page }) => {
+    await openGallery(page);
+    await warnAboutHeight(page);
+    await openDashboard(page, "Kitchen display");
+    await closeHintOnPhone(page);
+
+    const { text } = await exportAs(page, "JSON");
+    await libraryItem(page, "Circle").click();
+    await importFile(page, text);
+    await showEntities(page);
+    await skipEntities(page);
+
+    await expect(page.locator("ods-import-dialog")).toHaveCount(0);
+    await expectHintOnPhone(page);
+  });
+
+  test("in a newer version that somebody else saved", async ({ page }) => {
+    await openGallery(page);
+    await warnAboutHeight(page);
+    await openDashboard(page, "Kitchen display");
+    await closeHintOnPhone(page);
+    await page.getByLabel("Dashboard name").fill("Mine");
+    await page.getByLabel("Dashboard name").blur();
+    await page.evaluate(() =>
+      window.__ODS_E2E__.saveElsewhere("demo", { name: "Theirs" })
+    );
+    await page.keyboard.press("Control+s");
+
+    await page.getByRole("button", { name: /^Open the newer version/ }).click();
+
+    await expect(page.getByLabel("Dashboard name")).toHaveValue("Theirs");
+    await expectHintOnPhone(page);
+  });
 });
 
 test("says it in the code view too", async ({ page }) => {

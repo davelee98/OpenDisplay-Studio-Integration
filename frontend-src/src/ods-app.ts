@@ -412,6 +412,8 @@ export class OdsApp extends LitElement {
   @state() private view: EditorView = "dashboards";
   /** The hints over the canvas that the user closed, until they go away. */
   @state() private closedWarnings: string[] = [];
+  /** Until the next preview: its hints are about other items, so none of them is closed. */
+  private itemsReplaced = false;
   @state() private widgets: WidgetDefinition[] = [];
   @state() private widgetErrors: WidgetLoadError[] = [];
   @state() private notice = "";
@@ -1001,6 +1003,7 @@ export class OdsApp extends LitElement {
   private forgetReplacedItems(): void {
     this.pendingLayout = undefined;
     this.pendingDeleteIds = [];
+    this.itemsReplaced = true;
     this.clearSelection();
   }
   private openAction(dashboard: Dashboard, action: DashboardDialog): void {
@@ -2705,13 +2708,15 @@ export class OdsApp extends LitElement {
     `;
   }
 
-  /** A hint stays closed while it lasts, but not in another dashboard, such as a copy. */
+  /** A hint stays closed while it lasts, but not in another dashboard or new content. */
   private keepClosedWarnings(
     dashboardId: string,
     warnings: RenderWarning[]
   ): void {
-    const isSameDashboard = this.preview?.composedFrom.id === dashboardId;
-    const current = isSameDashboard ? warnings.map(warningKey) : [];
+    const isSameContent =
+      !this.itemsReplaced && this.preview?.composedFrom.id === dashboardId;
+    this.itemsReplaced = false;
+    const current = isSameContent ? warnings.map(warningKey) : [];
     this.closedWarnings = this.closedWarnings.filter((key) =>
       current.includes(key)
     );

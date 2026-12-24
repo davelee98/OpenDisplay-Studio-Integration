@@ -3,6 +3,7 @@ import {
   expectFocusStaysIn,
   exportAs,
   finishCommands,
+  importFile,
   lastCall,
   showEntities,
   skipEntities,
@@ -40,18 +41,6 @@ const exportFile = async (page: Page): Promise<DashboardFile> => {
   const { name, text } = await exportAs(page, "JSON");
   expect(name).toBe("kitchen-display.json");
   return JSON.parse(text);
-};
-
-const importFile = async (page: Page, content: string) => {
-  const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Import", exact: true }).click();
-  await (
-    await chooser
-  ).setFiles({
-    name: "dashboard.json",
-    mimeType: "application/json",
-    buffer: Buffer.from(content),
-  });
 };
 
 const kitchenWidget = (page: Page) =>
