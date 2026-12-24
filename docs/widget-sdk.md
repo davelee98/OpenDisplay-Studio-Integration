@@ -144,7 +144,8 @@ numeric ticks, `full_hours` for local clock marks and `hour_label` for their lab
 For weeks, months or years, give `entity_history` a `span` of `LONG_SPANS`. In `sdk.charts`,
 `span_start` tells where its axis begins and `date_marks` offers dates to write below it, from
 the closest to the widest. Write the unit of `unit` on the scale, and the one of `state_unit`
-beside the current state.
+beside the current state. `runs` is empty for an entity without statistics, and left out when
+they could not be read.
 
 ### When only a part of a source fails
 

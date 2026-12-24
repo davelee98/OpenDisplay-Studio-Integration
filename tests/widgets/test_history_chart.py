@@ -543,6 +543,58 @@ def test_an_entity_without_statistics_is_named_beside_one_with(language, words):
     assert_labels_fit(small, (200, 100))
 
 
+def three_long(*without):
+    """Draw min, °C and % over a year; those in `without` have no statistics."""
+    context = context_for(
+        DEFAULT_REGISTRY, WIDGET, STATES["year-two-scales"], (800, 400), "spectra6"
+    )
+    entities = context.data["entities"]
+    context.sources["entities"].insert(0, {"id": "input_number.time", "color": "green"})
+    entities.insert(0, {**entities[0], "name": "Time", "unit": "min"})
+    for index in without:
+        entities[index]["runs"] = []
+    return render_in_font(DEFAULT_REGISTRY.renderer(WIDGET), context)
+
+
+@pytest.mark.parametrize(
+    ("without", "colors", "units"),
+    [((0,), {"red", "blue"}, {"°C", "%"}), ((0, 1), {"blue"}, {"%"})],
+)
+def test_an_entity_without_statistics_takes_no_scale(without, colors, units):
+    drawn = three_long(*without)
+    # The legend has up to two lines.
+    chart = [e for e in drawn if max(e.get("y", 0), e.get("y_start", 0)) > 100]
+    assert {e["fill"] for e in curves(chart)} == colors
+    marks = [e["value"] for e in chart if e.get("anchor") in {"lm", "rm"}]
+    assert {text.lstrip("-0123456789.") for text in marks} == units
+    assert all("first two" not in e.get("value", "") for e in drawn)
+
+
+@pytest.mark.parametrize(
+    ("language", "word"),
+    [("en", "Unavailable"), ("de", "Nicht verfügbar"), ("pl", "Niedostępna")],
+)
+def test_a_failed_read_does_not_say_that_there_are_no_statistics(language, word):
+    context = context_for(
+        DEFAULT_REGISTRY,
+        WIDGET,
+        {**STATES["year-two-scales"], "language": language},
+        (800, 400),
+        "spectra6",
+    )
+    outdoor, humidity = context.data["entities"]
+    del outdoor["runs"]
+
+    def lines():
+        drawn = render_in_font(DEFAULT_REGISTRY.renderer(WIDGET), context)
+        return [e["value"] for e in drawn if e["type"] == "text"]
+
+    assert f"{outdoor['name']} {word}" in lines()
+    humidity["runs"] = []
+    # One could not be read, so nobody knows whether there are none.
+    assert lines() == [word]
+
+
 def test_an_unavailable_entity_keeps_its_curve():
     drawn = with_other_entity({"state": "unavailable", "available": False})
     assert any("Unavailable" in e.get("value", "") for e in drawn)

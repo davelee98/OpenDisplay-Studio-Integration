@@ -159,8 +159,7 @@ class DataResolver:
     ) -> _Reading:
         """Return `value` with a warning that says how old it is."""
         provider_name, source_id, _ = key
-        what = f"read {source_id or 'the home'} with {provider_name}"
-        error.log(self._log, ("source", provider_name, source_id), what)
+        error.log_source(self._log, provider_name, source_id)
         source = {"source": source_id or provider_name, "message": str(error)}
         age = {} if old is None else {"age": round(old.age)}
         old_since = None if old is None else dt_util.now() - timedelta(seconds=old.age)

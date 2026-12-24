@@ -210,6 +210,15 @@ def _draw(
             yield from item.strokes(points, width)
 
 
+def _reason(span: str, series: list[Series]) -> str:
+    """Return the text that says why there is no curve at all."""
+    if span == HOURS:
+        return "no_history"
+    if any(item.failed for item in series):
+        return "unavailable"
+    return "no_long_term_statistics"
+
+
 @show_old_data
 def render(context: WidgetContext) -> list[dict[str, Any]]:
     """Draw a legend and a step chart or a message when there is no history."""
@@ -231,13 +240,14 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
     series = series_of(context, look, start)
     groups: dict[str, list[float]] = {}
     for item in series:
-        if (item.runs or not item.missing) and (item.unit in groups or len(groups) < 2):
+        # Without long-term statistics there is never a curve that needs a scale.
+        has_scale = item.runs or (span == HOURS and not item.missing)
+        if has_scale and (item.unit in groups or len(groups) < 2):
             groups.setdefault(item.unit, []).extend(
                 value for run in item.runs for _, value in run
             )
     if not any(item.runs for item in series):
-        reason = "no_history" if span == HOURS else "no_long_term_statistics"
-        return compose(context, look.message(box, context.t(reason)))
+        return compose(context, look.message(box, context.t(_reason(span, series))))
     frame = compose(context, frame_node)
     inner = box.inset(clamp(min(box.width, box.height) // 18, 4, 18))
     size = clamp(min(inner.height // 12, inner.width // 24), 10, 22)

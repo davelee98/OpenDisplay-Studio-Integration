@@ -10,13 +10,16 @@ from typing import TYPE_CHECKING, Any, Final, override
 
 from homeassistant.util import dt as dt_util
 
+from custom_components.opendisplay_studio.const import DOMAIN
 from custom_components.opendisplay_studio.contained_reading import (
     ReadError,
     async_read_part,
+    read_error,
 )
 from custom_components.opendisplay_studio.history import async_fetch_records
 from custom_components.opendisplay_studio.long_term_statistics import (
     StatisticsPeriod,
+    StatisticsQuery,
     async_read_statistics,
 )
 from custom_components.opendisplay_studio.sdk.charts import (
@@ -226,21 +229,27 @@ class EntityHistoryProvider(EntityStateProvider):
             message = f"unknown span {span!r}"
             raise ValueError(message)
         now = dt_util.now()
+
+        def log_late_failure(error: BaseException) -> None:
+            log = hass.data[DOMAIN].widgets.failure_log
+            read_error(error).log_source(log, self.name, source_id)
+
+        query = StatisticsQuery(
+            frozenset({source_id}),
+            span_start(span, now),
+            LONG_SPANS[span].period,
+            frozenset({"mean", "state"}),
+        )
         found = await async_read_part(
-            lambda: async_read_statistics(
-                hass,
-                frozenset({source_id}),
-                span_start(span, now),
-                LONG_SPANS[span].period,
-                frozenset({"mean", "state"}),
-            )
+            lambda: async_read_statistics(hass, query, log_late_failure)
         )
         # The values can have another unit than the state, so both are given.
-        data = {**current, "state_unit": current["unit"], "points": [], "runs": []}
+        data = {**current, "state_unit": current["unit"], "points": []}
         if isinstance(found, ReadError):
+            # Without `runs`: an empty list says that there are no statistics.
             return IncompleteData(data, ("runs", "unit"), found)
         if source_id not in found:
-            return data
+            return {**data, "runs": []}
         statistics = found[source_id]
         return {
             **data,

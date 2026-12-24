@@ -28,6 +28,8 @@ class Series:
     color: str
     unit: str
     missing: bool
+    # Whether the history could not be read and there is no older one.
+    failed: bool
     runs: list[Run]
 
     def strokes(self, points: list[Point], width: int) -> Iterator[dict[str, Any]]:
@@ -109,7 +111,9 @@ def _runs(data: dict[str, Any], start: float, end: float, *, extend: bool) -> li
 def _reading(context: WidgetContext, data: dict[str, Any], runs: list[Run]) -> str:
     """Return what the legend says after the name."""
     is_long = context.options["span"] != HOURS
-    if not data.get("available", False) or not (runs or is_long):
+    if not data.get("available", False) or "runs" not in data:
+        return context.t("unavailable")
+    if not runs and not is_long:
         return context.t("unavailable")
     if not runs:
         return context.t("no_statistics")
@@ -148,6 +152,7 @@ def series_of(context: WidgetContext, look: Look, start: float) -> list[Series]:
                 color,
                 unit,
                 data.get("missing", False),
+                "runs" not in data,
                 runs,
             )
         )

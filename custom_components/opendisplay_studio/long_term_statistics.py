@@ -12,6 +12,7 @@ import asyncio
 from collections import OrderedDict
 from dataclasses import dataclass
 from datetime import datetime
+from functools import partial
 from math import isfinite
 from time import monotonic
 from typing import TYPE_CHECKING, Any, Final, Literal, cast
@@ -23,7 +24,7 @@ from homeassistant.util.hass_dict import HassKey
 from .const import DOMAIN
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Callable, Mapping
 
     from homeassistant.core import HomeAssistant
 
@@ -58,24 +59,61 @@ class EntityStatistics:
 type Answer = dict[str, EntityStatistics]
 
 
+type ReportFailure = Callable[[BaseException], None]
+
+
 @dataclass(frozen=True, slots=True)
-class _Request:
-    """What an answer depends on."""
+class StatisticsQuery:
+    """Which statistics to read: from the period of `start` until now."""
 
     entity_ids: frozenset[str]
     start: datetime
     period: PeriodLength
     kinds: frozenset[StatisticKind]
+
+
+@dataclass(frozen=True, slots=True)
+class _Request:
+    """What an answer depends on."""
+
+    query: StatisticsQuery
     # Home Assistant converts to the units of the states.
     state_units: frozenset[tuple[str, str | None]]
     time_zone: str
 
 
+@dataclass(slots=True)
+class _Reading:
+    """A read that runs in the recorder."""
+
+    future: asyncio.Future[Answer]
+    # Who is told about a failure, once a caller has stopped waiting for the answer.
+    report_failure: ReportFailure | None = None
+
+
 class _Answers:
-    """The latest answers, for as long as they are recent."""
+    """The reads that run now, and the latest answers for as long as they are recent."""
 
     def __init__(self) -> None:
         self._entries: OrderedDict[_Request, tuple[float, Answer]] = OrderedDict()
+        self.running: dict[_Request, _Reading] = {}
+
+    def finish(self, request: _Request, future: asyncio.Future[Answer]) -> None:
+        """Forget a read that ended, and keep its answer; again it does nothing."""
+        reading = self.running.get(request)
+        if reading is None or reading.future is not future:
+            return
+        del self.running[request]
+        if future.cancelled():
+            return
+        # Python logs an error that nobody asks for, so ask in any case.
+        if (error := future.exception()) is not None:
+            if reading.report_failure is not None:
+                reading.report_failure(error)
+            return
+        # New statistics can appear at any hour, so an entity without is asked again.
+        if len(answer := future.result()) == len(request.query.entity_ids):
+            self.keep(request, answer)
 
     def keep(self, request: _Request, answer: Answer) -> None:
         self._entries.pop(request, None)
@@ -94,57 +132,44 @@ ANSWERS: HassKey[_Answers] = HassKey(f"{DOMAIN}_long_term_statistics")
 
 
 async def async_read_statistics(
-    hass: HomeAssistant,
-    entity_ids: frozenset[str],
-    start: datetime,
-    period: PeriodLength,
-    kinds: frozenset[StatisticKind],
+    hass: HomeAssistant, query: StatisticsQuery, report_late_failure: ReportFailure
 ) -> Answer:
     """
-    Return the statistics from the period of `start` until now, by entity id.
+    Return the statistics of a query by entity id.
 
-    An entity without any is left out. Without a recorder there are none.
+    An entity without any is left out. Without a recorder there are none. A caller that
+    stops waiting does not see a failure after that; `report_late_failure` gets it.
     """
     if "recorder" not in hass.config.components:
         return {}
     # Imported here: the recorder is an optional dependency of the integration.
     from homeassistant.components.recorder import get_instance  # noqa: PLC0415
 
-    request = _Request(
-        entity_ids,
-        start,
-        period,
-        kinds,
-        frozenset(
-            (entity_id, _state_unit(hass, entity_id)) for entity_id in entity_ids
-        ),
-        hass.config.time_zone,
+    units = frozenset(
+        (entity_id, _state_unit(hass, entity_id)) for entity_id in query.entity_ids
     )
+    request = _Request(query, units, hass.config.time_zone)
     answers = hass.data.setdefault(ANSWERS, _Answers())
     if (kept := answers.read(request)) is not None:
         return kept
-    reading = asyncio.ensure_future(
-        get_instance(hass).async_add_executor_job(
-            _read, hass, entity_ids, start, period, kinds
+    # The recorder cannot stop a read and has few workers, which Home Assistant needs
+    # too. So everyone who asks for the same waits for the one read that runs, also
+    # when the render that started it gave up.
+    reading = answers.running.get(request)
+    if reading is None:
+        future = asyncio.ensure_future(
+            get_instance(hass).async_add_executor_job(_read, hass, query)
         )
-    )
-
-    def keep(finished: asyncio.Future[Answer]) -> None:
-        if finished.cancelled() or finished.exception() is not None:
-            return
-        # New statistics can appear at any hour, so an entity without is asked again.
-        if len(answer := finished.result()) == len(entity_ids):
-            answers.keep(request, answer)
-
+        reading = answers.running[request] = _Reading(future)
+        future.add_done_callback(partial(answers.finish, request))
     try:
-        await asyncio.shield(reading)
+        await asyncio.wait([reading.future])
     except asyncio.CancelledError:
-        # The recorder cannot stop a read. This one comes too late for its render, but
-        # the next render gets the answer instead of starting again.
-        reading.add_done_callback(keep)
+        reading.report_failure = report_late_failure
         raise
-    keep(reading)
-    return reading.result()
+    # The callback may come only after this.
+    answers.finish(request, reading.future)
+    return reading.future.result()
 
 
 def _state_unit(hass: HomeAssistant, entity_id: str) -> str | None:
@@ -152,13 +177,7 @@ def _state_unit(hass: HomeAssistant, entity_id: str) -> str | None:
     return None if state is None else state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
 
 
-def _read(
-    hass: HomeAssistant,
-    entity_ids: frozenset[str],
-    start: datetime,
-    period: PeriodLength,
-    kinds: frozenset[StatisticKind],
-) -> Answer:
+def _read(hass: HomeAssistant, query: StatisticsQuery) -> Answer:
     """Read and reduce the rows; blocks, so it runs in the recorder's executor."""
     from homeassistant.components.recorder.statistics import (  # noqa: PLC0415
         get_display_unit,
@@ -166,10 +185,16 @@ def _read(
         statistics_during_period,
     )
 
-    metadata = get_metadata(hass, statistic_ids=set(entity_ids))
+    metadata = get_metadata(hass, statistic_ids=set(query.entity_ids))
     # Home Assistant changes the set of kinds it is given.
     rows = statistics_during_period(
-        hass, start, None, set(entity_ids), period, None, set(kinds)
+        hass,
+        query.start,
+        None,
+        set(query.entity_ids),
+        query.period,
+        None,
+        set(query.kinds),
     )
     answer: Answer = {}
     for entity_id, entity_rows in rows.items():
@@ -181,7 +206,8 @@ def _read(
                 hass, entity_id, stored["unit_class"], stored["unit_of_measurement"]
             ),
             tuple(
-                _period(cast("Mapping[str, Any]", row), kinds) for row in entity_rows
+                _period(cast("Mapping[str, Any]", row), query.kinds)
+                for row in entity_rows
             ),
         )
     return answer

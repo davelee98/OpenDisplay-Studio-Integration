@@ -506,10 +506,12 @@ gives the local midnight at which one begins:
   Assistant cannot convert what it stored.
 - `points` is `[]`. So is `runs` without a recorder and for an entity without statistics: Home
   Assistant has them only for sensors with a state class.
-- On a read failure `runs` and `unit` can be old. Another `span` raises `ValueError`.
+- On a read failure `runs` and `unit` can be old. Without older data `runs` is left out, so an empty
+  list always means that there are no statistics. Another `span` raises `ValueError`.
 
 The statistics are kept for 5 minutes ([`long_term_statistics.py`][long-term-statistics]). Home
-Assistant adds to them once an hour and works out the periods from every hour at each read.
+Assistant adds to them once an hour and works out the periods from every hour at each read. Requests
+for the same statistics share one read, also when the one that started it has given up waiting.
 
 **`calendar_events`** ([source][calendar-events]) returns `id`, `missing`, `icon` (the entity's own,
 or `None`) and `events`. The range starts at today's midnight. With `week: current` it starts on
@@ -1013,7 +1015,8 @@ the integration's Python packages, but no running Home Assistant.
 can show a labeled example. The first preview that needs it reads the package's `states.yml`
 off the event loop. Reloading packages clears the cached states. Each candidate needs picks
 for all required sources and corresponding provider data in the same order. Studio prefers
-the most matching provider parameters, then English, then file order. The state supplies picks,
+the most matching provider parameters, then English, then file order. Among as many matches, a
+parameter that the manifest names earlier counts more. The state supplies picks,
 data and time. The dashboard supplies the language, options, palette and frame.
 
 Only the picture in the editor uses the example. Its item ID appears in `exampleItems`.

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import gc
+import logging
 from datetime import date, datetime, timedelta
 from threading import Event, current_thread, main_thread
 from typing import TYPE_CHECKING, Any
@@ -16,12 +18,15 @@ from homeassistant.components.recorder.models import (
     StatisticMeanType,
     StatisticMetaData,
 )
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.components.recorder.common import (
     async_wait_recording_done,
 )
 
 from custom_components.opendisplay_studio import long_term_statistics
+from custom_components.opendisplay_studio.compiler import async_compile_dashboard
+from custom_components.opendisplay_studio.const import DOMAIN
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
 from custom_components.opendisplay_studio.data_providers import IncompleteData
 from custom_components.opendisplay_studio.data_providers.entity_history import (
@@ -35,7 +40,7 @@ from .test_media_rotation import media_picture
 from .test_widgets import widget_item
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping
+    from collections.abc import AsyncIterator, Iterable, Mapping
 
     from freezegun.api import FrozenDateTimeFactory
     from homeassistant.components.recorder import Recorder
@@ -499,46 +504,10 @@ class TestReading:
             )
         assert isinstance(failed, IncompleteData)
         assert failed.value["state"] == "21.5"
-        assert failed.value["runs"] == []
+        # Without older data a chart must not say that there are no statistics.
+        assert "runs" not in failed.value
 
         assert await self.reads(hass) == 1
-
-    async def test_an_answer_after_the_time_limit_is_kept_for_the_next_render(
-        self,
-        recorder_mock: Recorder,
-        hass: HomeAssistant,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        del recorder_mock
-        set_state(hass)
-        hour = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
-        await import_rows(hass, {hour - HOUR: 20})
-        read = statistics.statistics_during_period
-        released = Event()
-        kept = asyncio.Event()
-        keep = long_term_statistics._Answers.keep
-
-        def keep_and_tell(*args: Any) -> None:
-            keep(*args)
-            kept.set()
-
-        monkeypatch.setattr(long_term_statistics._Answers, "keep", keep_and_tell)
-
-        def slow(*args: Any) -> Any:
-            released.wait(10)
-            return read(*args)
-
-        limit = "custom_components.opendisplay_studio.contained_reading"
-        with patch(f"{limit}.PART_TIMEOUT_SECONDS", 0.01), patch(READ, slow):
-            late = await EntityHistoryProvider().async_fetch(
-                hass, ENTITY, {"span": "4-weeks"}, "en"
-            )
-            released.set()
-            async with asyncio.timeout(10):
-                await kept.wait()
-
-        assert isinstance(late, IncompleteData)
-        assert await self.reads(hass) == 0
 
     @pytest.mark.usefixtures("warsaw")
     async def test_only_the_latest_answers_are_kept(self, hass: HomeAssistant) -> None:
@@ -558,14 +527,15 @@ class TestReading:
     ) -> None:
         set_state(hass)
         await import_rows(hass, {NOW - HOUR: 20})
-        kinds = frozenset({"min", "max"})
-
-        found = await long_term_statistics.async_read_statistics(
-            hass,
+        query = long_term_statistics.StatisticsQuery(
             frozenset({ENTITY, "sensor.other"}),
             span_start("4-weeks", NOW),
             "day",
-            kinds,
+            frozenset({"min", "max"}),
+        )
+
+        found = await long_term_statistics.async_read_statistics(
+            hass, query, pytest.fail
         )
 
         assert list(found) == [ENTITY]
@@ -573,6 +543,137 @@ class TestReading:
         assert [period.values for period in found[ENTITY].periods] == [
             {"min": 19, "max": 21}
         ]
+
+
+class HeldRead:
+    """A database that answers, or fails, only when the test tells it to."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+        self.error: Exception | None = None
+        self.released = Event()
+        self._read = statistics.statistics_during_period
+
+    def __call__(self, *args: Any) -> Any:
+        self.calls += 1
+        assert self.released.wait(10)
+        if self.error is not None:
+            raise self.error
+        return self._read(*args)
+
+
+class TestSlowRead:
+    """The recorder cannot stop a read, so renders share the one that runs."""
+
+    @pytest.fixture
+    async def held(
+        self, recorder_mock: Recorder, hass: HomeAssistant, studio: Any
+    ) -> AsyncIterator[HeldRead]:
+        del recorder_mock, studio
+        set_state(hass)
+        hour = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
+        await import_rows(hass, {hour - HOUR: 20})
+        read = HeldRead()
+        with patch(READ, read):
+            yield read
+            read.released.set()
+
+    @staticmethod
+    async def late(hass: HomeAssistant) -> None:
+        limit = "custom_components.opendisplay_studio.contained_reading"
+        with patch(f"{limit}.PART_TIMEOUT_SECONDS", 0.01):
+            result = await EntityHistoryProvider().async_fetch(
+                hass, ENTITY, {"span": "4-weeks"}, "en"
+            )
+        assert isinstance(result, IncompleteData)
+        assert str(result.error) == "no answer within 0.01 s"
+
+    @staticmethod
+    async def release(hass: HomeAssistant, held: HeldRead) -> None:
+        """Let the read end while no render waits for it."""
+        (reading,) = hass.data[long_term_statistics.ANSWERS].running.values()
+        held.released.set()
+        await asyncio.wait([reading.future])
+        # Its other callbacks may come after this one.
+        await asyncio.sleep(0)
+
+    async def test_renders_at_the_same_time_read_once(
+        self, held: HeldRead, hass: HomeAssistant
+    ) -> None:
+        renders = asyncio.gather(*(fetch(hass) for _ in range(3)))
+        await asyncio.sleep(0.05)
+        held.released.set()
+
+        assert all(result["runs"] for result in await renders)
+        assert held.calls == 1
+        assert not hass.data[long_term_statistics.ANSWERS].running
+
+    async def test_renders_after_one_that_gave_up_read_once(
+        self, held: HeldRead, hass: HomeAssistant
+    ) -> None:
+        await self.late(hass)
+        await self.late(hass)
+        third = asyncio.ensure_future(fetch(hass))
+        await asyncio.sleep(0.05)
+        held.released.set()
+
+        assert (await third)["runs"]
+        assert (await fetch(hass))["runs"]
+        assert held.calls == 1
+
+    async def test_an_answer_for_nobody_is_kept_for_the_next_render(
+        self, held: HeldRead, hass: HomeAssistant
+    ) -> None:
+        await self.late(hass)
+        await self.release(hass, held)
+
+        assert (await fetch(hass))["runs"]
+        assert held.calls == 1
+        assert not hass.data[long_term_statistics.ANSWERS].running
+
+    @pytest.mark.parametrize(
+        ("error", "entries"),
+        [(RuntimeError("locked"), 1), (HomeAssistantError("locked"), 0)],
+    )
+    async def test_failures_for_nobody_are_logged_once(
+        self,
+        held: HeldRead,
+        hass: HomeAssistant,
+        caplog: pytest.LogCaptureFixture,
+        error: Exception,
+        entries: int,
+    ) -> None:
+        """An expected error is no mistake, and only for debugging."""
+        held.error = error
+        for _ in range(3):
+            held.released.clear()
+            await self.late(hass)
+            await self.late(hass)
+            await self.release(hass, held)
+        gc.collect()
+        await asyncio.sleep(0)
+        # In time it is the same failure, so it is not written again either.
+        await draw_four_weeks(hass)
+
+        assert held.calls == 4
+        assert not hass.data[long_term_statistics.ANSWERS].running
+        errors = [entry for entry in caplog.records if entry.levelno >= logging.ERROR]
+        assert len(errors) == entries
+        assert all(ENTITY in entry.getMessage() for entry in errors)
+
+        held.error = None
+        assert (await fetch(hass))["runs"]
+
+
+async def draw_four_weeks(hass: HomeAssistant) -> None:
+    chart = widget_item(
+        "history-chart",
+        sources={"entities": [{"id": ENTITY}]},
+        options={"span": "4-weeks"},
+    )
+    registry = hass.data[DOMAIN].widgets
+    checked = validate_dashboard(dashboard([chart]), registry)
+    await async_compile_dashboard(hass, checked, registry)
 
 
 @pytest.mark.parametrize("span", LONG_SPANS)
