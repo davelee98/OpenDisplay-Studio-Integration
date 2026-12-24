@@ -1,5 +1,6 @@
 [
   "__init__.py",
+  "automatic_layout.py",
   "basic_layout.py",
   "cache.py",
   "color_mapping.py",

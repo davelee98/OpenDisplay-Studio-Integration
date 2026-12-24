@@ -1411,7 +1411,8 @@ validation failures. Prototype wheels load on all required Linux targets.
     settings survive unrelated visual edits in L5 and file round trips in 19.10.
   - *Done:* the schema in the wheel, the generated files and their check, the validation of
     rules and direct placement, and the [mapping](LAYOUT.md#layout-rules-in-the-dashboard).
-    The dashboard validator refuses automatic containers until L3.3b.
+    An outermost automatic container cannot have rules for its size. It has its `width` and
+    `height`.
     `integration.yml` runs the check and the agreement tests with the wheel of the branch, and
     fails when a test is skipped.
     *Still open:* apply the placement rules in YAML Apply (19.11) and
@@ -1473,7 +1474,7 @@ Legacy layout payloads still produce identical ODL.
     `studio_v2` for all three libraries again. At L6.0 replace
     the development binding pin and Git source with the approved release dependency.
 
-- [ ] **L3.3b Dashboard compiler.** In Studio, resolve data before calling
+- [x] **L3.3b Dashboard compiler.** In Studio, resolve data before calling
   `resolve_layout()` for Flexbox, Grid and Masonry. Keep measurement
   synchronous and bounded, with no network or Home Assistant access. Validate the
   dashboard in Python and TypeScript and return backend bounds.
@@ -1522,6 +1523,14 @@ Legacy layout payloads still produce identical ODL.
   - In all three modes, test hiding and restoring a child and a nested container,
     including expression errors. Check sibling positions, tree selection, bounds and
     matching preview and Media Source pixels at each state.
+  - *Done* in four parts: the startup check, the 14 primitives, the canvas of the editor and the
+    [compiler](LAYOUT.md#from-rules-to-frames). `tests/test_automatic_layout.py` has the checks
+    above for all three modes.
+  - **Files may have automatic layouts before L3.5** (decided 2026-12-24). They are drawn,
+    saved and sent. Moving elements in or out of such a container in the editor is only
+    partly protected until then: an element loses rules that do not apply in its new place,
+    and an automatic container cannot be made a group. Dropping an element that cannot be
+    placed there, such as a rotated text, gives an error that says what to do.
 - [ ] **L3.4 Inklet sizing (G07, option A).** For each axis in an automatic layout,
   use an explicit dashboard size first, then the parent allocation, then the Inklet's
   `layout.defaultSize` for any unresolved dimension. Apply dashboard size constraints
@@ -1548,7 +1557,7 @@ Legacy layout payloads still produce identical ODL.
     With sizing inputs and visibility unchanged, new readings or appointment counts must leave
     Inklet frames and sibling positions unchanged.
 - [ ] **L3.5 Protect automatic geometry in Design (G15, option A).** Before enabling
-  file imports and YAML editing, add one shared check for each operation, selection
+  YAML editing, add one shared check for each operation, selection
   and destination. Use it in the inspector, canvas, keyboard shortcuts, context menus,
   tree and clipboard commands. Enforce it when executing commands as well as showing them.
   - In Stage 3, show the backend preview and allow selection. Keep automatic placement,
@@ -1656,9 +1665,8 @@ Legacy layout payloads still produce identical ODL.
   - The exact copy of a broken dashboard stays JSON.
   - The fixtures are pairs, `<name>.json` and `<name>.yaml` in `tests/fixtures/dashboard_files/`.
     A new case is a new pair and its name in the list of `test_dashboard_file_versions.py`.
-  - *Still open, L3.3b:* automatic layouts are refused in both formats until they can be drawn.
-    `automatic-layouts` has every layout setting and is compared as a document only. Move it from
-    `AUTOMATIC_PAIRS` to `DRAWN_PAIRS`, which adds the import and the pixels.
+  - Automatic layouts are read, written and drawn the same in both formats (L3.3b). The pair
+    `automatic-layouts` has every layout setting.
   - *Still open, L3.4:* add a pair with `widget.fallbackSize` for an Inklet that is not installed.
     The pairs of today are the older files without it.
 - [ ] **19.11 Editable dashboard YAML tab.** After 19.10, add YAML alongside Design and
