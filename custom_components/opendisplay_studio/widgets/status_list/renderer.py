@@ -18,6 +18,7 @@ from custom_components.opendisplay_studio.sdk import (
     list_rows,
     list_text_size,
     most_important,
+    show_old_data,
     text_room,
     value_width,
 )
@@ -229,6 +230,7 @@ def _list(context: WidgetContext, look: Look, entries: list[Entry]) -> dict[str,
     return {"type": "column", **look.frame(), "children": children}
 
 
+@show_old_data
 def render(context: WidgetContext) -> list[dict[str, Any]]:
     """Draw the picked entities, or say that none is picked or none is active."""
     look = Look.of(context)
