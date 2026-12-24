@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import re
+from collections.abc import Callable
+from datetime import date
 from typing import Any, Final
 
 from custom_components.opendisplay_studio.fonts import DEFAULT_FONT, FONT_PATTERN
@@ -16,6 +19,8 @@ MAX_LIST_ITEMS: Final = 100
 RANGES_SELECTOR: Final = "opendisplay_ranges"
 FONT_SELECTOR: Final = "opendisplay_font"
 MAX_RANGES: Final = 12
+# The only spelling the date picker of Home Assistant can show.
+DATE_PATTERN: Final = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
 
 def _selector_kind(selector: dict[str, Any]) -> tuple[str, dict[str, Any]]:
@@ -96,6 +101,19 @@ def _font(value: object, name: str) -> str:
     return value
 
 
+def _date(value: object, name: str) -> str:
+    """Check a day such as 2026-12-31; an empty text is no day yet."""
+    if value == "":
+        return ""
+    if not isinstance(value, str) or DATE_PATTERN.fullmatch(value) is None:
+        fail(f"{name} must be empty or a date such as 2026-12-31")
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        fail(f"{name} is not a day of the calendar")
+    return value
+
+
 def _id_or_ids(value: object, name: str) -> str | list[str]:
     if isinstance(value, list):
         if len(value) > MAX_LIST_ITEMS:
@@ -104,6 +122,11 @@ def _id_or_ids(value: object, name: str) -> str | list[str]:
     return _text(value, name)
 
 
+# Kinds that are checked the same way whatever their selector configures.
+_WITHOUT_CONFIG: Final[dict[str, Callable[[object, str], str]]] = {
+    FONT_SELECTOR: _font,
+    "date": _date,
+}
 # Kinds whose value is checked above and kept as it is.
 _CHECKED: Final = frozenset({"boolean", "select", "opendisplay_color"})
 
@@ -123,8 +146,8 @@ def normalize_value(selector: dict[str, Any], value: object, name: str) -> Any:
         return _number(value, config, name)
     if kind == RANGES_SELECTOR:
         return _ranges(value, config, name)
-    if kind == FONT_SELECTOR:
-        return _font(value, name)
+    if kind in _WITHOUT_CONFIG:
+        return _WITHOUT_CONFIG[kind](value, name)
     if kind == "text":
         return _text(value, name, MAX_TEXT_LENGTH)
     if kind in _CHECKED:

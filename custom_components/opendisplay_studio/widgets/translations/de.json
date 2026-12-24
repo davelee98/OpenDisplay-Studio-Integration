@@ -7,6 +7,7 @@
   "options.decimals": "Nachkommastellen",
   "options.decimals.auto": "Wie gemeldet",
   "options.font": "Schriftart",
+  "options.ignore": "Termine ausblenden, die enthalten (einer pro Zeile)",
   "options.showDividers": "Trennlinien zeigen",
   "options.showFrame": "Rahmen und Hintergrund zeigen",
   "options.showIcon": "Symbol anzeigen",
