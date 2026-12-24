@@ -344,6 +344,38 @@ export const fileWithSlots = (): string => {
   return JSON.stringify(file);
 };
 
+/** The ids of the elements in the layers panel, from top to bottom. */
+export const rowIds = (page: Page) =>
+  page
+    .locator(".layer-row")
+    .evaluateAll((rows) =>
+      rows.map((row) => (row as HTMLElement).dataset.itemId)
+    );
+
+const middleOfRow = async (page: Page, selector: string) => {
+  const box = await page.locator(selector).boundingBox();
+  if (!box) throw new Error("The row is not visible");
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+};
+
+/** Takes a row of the layers panel and holds it over the root row, without letting go. */
+export const holdRowOverRoot = async (page: Page, itemId: string) => {
+  const row = await middleOfRow(page, `.layer-row[data-item-id="${itemId}"]`);
+  const root = await middleOfRow(page, ".root-row");
+  await page.mouse.move(row.x, row.y);
+  await page.mouse.down();
+  await page.mouse.move(root.x, root.y, { steps: 5 });
+  await expect(page.locator(".root-row.drop-inside")).toHaveCount(1);
+};
+
+/** Moves a little over the root row and lets go. */
+export const letGoOverRoot = async (page: Page) => {
+  const root = await middleOfRow(page, ".root-row");
+  await page.mouse.move(root.x + 3, root.y, { steps: 2 });
+  await expect(page.locator(".drop-inside, .dragging")).toHaveCount(0);
+  await page.mouse.up();
+};
+
 /** Goes to a step of the Basic editor. */
 export const showStep = (page: Page, step: "Layout" | "Widgets") =>
   page

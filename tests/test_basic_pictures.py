@@ -1,0 +1,37 @@
+"""The pictures of the Basic editor in the README can be made again."""
+
+from __future__ import annotations
+
+import base64
+import io
+from typing import TYPE_CHECKING
+
+from PIL import Image
+
+from scripts.basic_pictures import convert, widget_pictures
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+
+async def test_each_widget_is_drawn_in_the_size_of_its_region() -> None:
+    sizes = {}
+    for widget_id, url in (await widget_pictures()).items():
+        encoded = url.removeprefix("data:image/png;base64,")
+        with Image.open(io.BytesIO(base64.b64decode(encoded))) as image:
+            sizes[widget_id] = image.size
+
+    assert sizes["weather"] == sizes["calendar"]
+    assert sizes["gauge"] == sizes["thermometer"]
+    # Two columns and the gap between them.
+    assert abs(sizes["weather"][0] - (2 * sizes["gauge"][0] + 8)) <= 1
+
+
+def test_only_the_pictures_of_the_basic_editor_become_webp(tmp_path: Path) -> None:
+    for name in ("basic-grid", "gallery"):
+        Image.new("RGB", (20, 10), "white").save(tmp_path / f"{name}.png")
+
+    assert convert(tmp_path) == [tmp_path / "basic-grid.webp"]
+
+    names = sorted(path.name for path in tmp_path.iterdir())
+    assert names == ["basic-grid.webp", "gallery.png"]

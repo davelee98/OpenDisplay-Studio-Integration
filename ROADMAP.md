@@ -1904,8 +1904,15 @@ Inklets, editing tools, package support, touch and optional AI assistance.
 
 ### Phase 16 continued — Basic layout and display previews
 
-- [ ] **16.10 Moving Inklets in Basic.** An Inklet can be dragged to another region, also with the
+- [x] **16.10 Moving Inklets in Basic.** An Inklet can be dragged to another region, also with the
   keyboard. If that region is taken, the two swap. It is one undo step.
+  - On the `Widgets` tab only. The region under the pointer is marked and says whether the Inklet
+    moves there or swaps. Escape, or a drop beside the regions, changes nothing. What moves the view
+    (Space, the middle button, Ctrl) still does.
+  - The arrow keys move the selected Inklet to the neighbouring region: the one past its edge, in
+    its first row for left and right and in its first column for up and down. At the edge of the
+    display nothing happens. A key that is held moves it once.
+  - The Inklet stays selected and keeps its settings. Only its region changes.
 - [x] **16.11 Changing a layout keeps Inklets.** They move to the regions of the new layout in
   reading order. If there are too few regions, Studio names the ones that will not fit before it
   changes anything.

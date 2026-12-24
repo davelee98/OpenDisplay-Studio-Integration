@@ -68,6 +68,10 @@ In Widgets, drop a widget into an empty region or click to use the selected free
 falling back to the first free one. Edit its sources and appearance on the right. Regions
 determine position and size. There is no free placement, structure tree or arrange bar.
 
+Drag a widget to another region, or select it and press an arrow key to move it to the
+neighbouring one. If that region holds a widget, the two swap. Only the regions of the widgets
+change, and it is one undo step. Escape or a drop beside the regions changes nothing.
+
 **Changing the layout keeps the widgets.** A widget stays where its region is still there: a
 joined region keeps the first occupied one of its parts, and a split one keeps its widget in the
 first cell. Widgets whose region goes away move to the free regions in reading order, from top to
