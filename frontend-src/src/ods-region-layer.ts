@@ -1,4 +1,11 @@
-import { css, html, LitElement, nothing, type TemplateResult } from "lit";
+import {
+  css,
+  html,
+  LitElement,
+  nothing,
+  type PropertyValues,
+  type TemplateResult,
+} from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { widgetInRegion } from "./basic-ops";
@@ -182,10 +189,16 @@ export class OdsRegionLayer extends LitElement {
     window.removeEventListener("keydown", this.onKeyDown);
   }
 
-  protected willUpdate(changed: Map<string, unknown>): void {
-    if (changed.has("step")) {
+  protected willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("step") || this.gridChanged(changed.get("dashboard"))) {
       this.stopJoining();
     }
+  }
+
+  /** A first corner means a cell of the grid it was chosen in, and of no other one. */
+  private gridChanged(before: Dashboard | undefined): boolean {
+    if (!before) return false;
+    return JSON.stringify(before.layout) !== JSON.stringify(this.layout);
   }
 
   private get layout(): GridLayout | undefined {

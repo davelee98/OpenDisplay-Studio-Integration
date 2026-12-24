@@ -33,6 +33,7 @@ import type {
   StudioFormSchema,
 } from "./types";
 import "./ods-display-preview";
+import "./ods-layout-picker";
 
 type PickerChange = CustomEvent<{ value: Record<string, string> }>;
 
@@ -513,6 +514,19 @@ export class OdsNewDashboardDialog extends LitElement {
     `;
   }
 
+  /** The first layout of a basic dashboard; an advanced one has no grid. */
+  private renderLayouts(): TemplateResult | typeof nothing {
+    const { layout, display } = this.dashboard;
+    if (!layout) return nothing;
+    return html`
+      <span class="form-label">${strings.basic.stepLayout}</span>
+      <ods-layout-picker
+        .space=${display}
+        .layout=${layout}
+      ></ods-layout-picker>
+    `;
+  }
+
   /** Padding and snapping belong to the editor that places elements by hand. */
   private renderAdvanced(): TemplateResult | typeof nothing {
     if (this.dashboard.mode === "basic") return nothing;
@@ -533,7 +547,8 @@ export class OdsNewDashboardDialog extends LitElement {
           ${this.renderModes()}
           <span class="form-label">${strings.newDashboard.startFrom}</span>
           ${this.renderSources()} ${this.renderPickerAndName()}
-          ${this.renderPreview()} ${this.renderAdvanced()}
+          ${this.renderPreview()} ${this.renderLayouts()}
+          ${this.renderAdvanced()}
         </div>
         <ha-dialog-footer slot="footer">
           <ha-button

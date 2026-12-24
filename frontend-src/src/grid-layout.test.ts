@@ -9,6 +9,7 @@ import {
   regionIdAtPoint,
   regionLetter,
   regionsIn,
+  replaceLayout,
   resizeGrid,
   splitRegion,
 } from "./grid-layout";
@@ -176,6 +177,30 @@ describe("resizeGrid", () => {
     expect(
       regionsIn(layout, { row: 0, column: 0, rowSpan: 4, columnSpan: 2 })
     ).toHaveLength(8);
+  });
+});
+
+describe("replaceLayout", () => {
+  it("removes the regions of the old layout that no new one took over", () => {
+    const rows = {
+      columns: 1,
+      rows: 3,
+      regions: [0, 1, 2].map((row) => ({
+        row,
+        column: 0,
+        rowSpan: 1,
+        columnSpan: 1,
+      })),
+    };
+
+    const change = replaceLayout(evenLayout(2, 2, 8), rows, new Set());
+
+    expect(change.removedRegionIds).toEqual(["region-2", "region-4"]);
+    expect(ids(change.layout.regions)).toEqual([
+      "region-1",
+      "region-5",
+      "region-3",
+    ]);
   });
 });
 
