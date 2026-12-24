@@ -424,6 +424,9 @@ restart Home Assistant. A restart is always needed after a package changes.
 
 ## Development
 
+On `studio_v2`, replace the first line with the
+[setup for development libraries](#working-on-the-layout-and-renderer-libraries).
+
 ```bash
 python -m pip install -r requirements_test.txt
 python -m ruff check .
@@ -484,14 +487,20 @@ It has three jobs:
 - **Checks** runs `ruff`, `mypy` and all tests with the oldest Home Assistant in `hacs.json`
   and with the newest one that `pytest-homeassistant-custom-component` supports. A skipped
   test fails the run.
-- **Compare legacy dashboards** draws every fixture with the approved renderer and with the
-  wheels, using the latest stable Home Assistant. Geometry, ODL and pixels must be the same.
+- **Compare legacy dashboards** draws the fixtures twice with the latest stable Home
+  Assistant: with an approved Studio revision and the approved released libraries, then with
+  this Studio and the wheels. ODL, geometry and pixels must be the same. A missing fixture
+  fails, and a new one is listed. After a reviewed, intended change of legacy pictures,
+  update `APPROVED_STUDIO` in `scripts/render_comparison/__init__.py`, which also explains
+  how to compare locally, also two versions of the renderer.
 
 The artifacts hold the revisions, hashes, installed packages, test results and the pictures
 that differ. **Nightly integration** does the same every night. Start it by hand in the
 Actions tab to test other revisions, such as `refs/pull/5/head` for an open pull request of a
-library. GitHub offers both only once `integration-nightly.yml` is on `main`. The scripts
-behind the jobs are in `scripts/integration`.
+library. Read that pull request first: its code runs as part of `main` and can reach its
+caches. GitHub offers both only once `integration-nightly.yml` is on `main`, and scheduled
+runs in a fork only after someone enables them in the Actions tab. The scripts behind the
+jobs are in `scripts/integration`.
 
 `main` and releases use the released libraries (`validate.yml`). The golden images in
 `tests/widgets/golden` show the development renderer, so run them in the environment above.

@@ -223,7 +223,8 @@ Built-in widgets are drawn from their `states.yml` at their minimum, default and
 large size, through the real `odl-renderer`, and compared with golden images. A state
 that cannot be drawn without leaving the frame fails the test. Run
 `UPDATE_GOLDEN=1 python -m pytest tests/widgets`, look at the PNGs, and commit them
-with the widget.
+with the widget. On `studio_v2` run it on Linux with `.venv-dev/bin/python`, made by
+`python -m scripts.dev_environment`, because the released renderer draws old icons.
 
 For the documentation, add a `docs` list to `preview.yml` (title, state, size and
 options of each picture) and run `python -m scripts.widget_docs`: it writes

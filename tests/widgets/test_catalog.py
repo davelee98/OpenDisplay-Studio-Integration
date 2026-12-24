@@ -5,8 +5,9 @@ A state is one scenario: options, the picks per source, and what each pick's
 provider would resolve to. The harness draws it through the real `odl-renderer`,
 checks that nothing leaves the frame and compares the picture with a golden image.
 
-Run with `UPDATE_GOLDEN=1` to write the golden images again, then look at the
-diff of the PNG files before committing them.
+Run with `UPDATE_GOLDEN=1` to write the golden images again, on Linux and on `studio_v2`
+in the environment of `scripts.dev_environment`: the released renderer draws old icons.
+Then look at the diff of the PNG files before committing them.
 """
 
 from __future__ import annotations

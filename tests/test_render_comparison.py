@@ -222,10 +222,7 @@ def test_a_fixture_in_one_folder_only_is_reported(tmp_path: Path) -> None:
 
     assert result.only_old == ["a"]
     assert result.only_new == ["c"]
-    assert result.summary == [
-        "1 fixtures are only in the old run",
-        "1 fixtures are only in the new run",
-    ]
+    assert result.summary == ["1 fixtures are only in the old run"]
     assert not result.identical
 
 
@@ -403,9 +400,6 @@ def test_an_exact_comparison_fails_on_everything_that_may_change_a_dashboard(
         "1 other inputs differ": run(
             tmp_path / "input", fixtures, load_icons(before), machine="arm64"
         ),
-        "1 fixtures are only in the new run": run(
-            tmp_path / "more", {**fixtures, "b": fixture()}, load_icons(before)
-        ),
     }
 
     for summary, after in changed.items():
@@ -415,19 +409,33 @@ def test_an_exact_comparison_fails_on_everything_that_may_change_a_dashboard(
         assert summary in (out / "report.html").read_text(encoding="utf-8")
 
 
-def test_an_approved_change_of_a_dependency_is_allowed_and_no_other(
+def test_only_the_approved_versions_of_a_dependency_are_allowed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     fixtures = {NAME: fixture()}
     before = run(tmp_path / "old", fixtures, **{"package pillow": "12.3.0"})
-    changed = {"package pillow": "13.0.0"}
-    after = run(tmp_path / "new", fixtures, **changed)
-    other = run(tmp_path / "other", fixtures, **changed, **{"package numpy": "2.3.2"})
+    approved = run(tmp_path / "new", fixtures, **{"package pillow": "13.0.0"})
+    later = run(tmp_path / "later", fixtures, **{"package pillow": "13.1.0"})
 
-    assert compare_folders(before, after).changed_inputs == ["package pillow"]
-    monkeypatch.setattr(compare, "APPROVED_INPUTS", frozenset({"package pillow"}))
-    assert compare_folders(before, after).identical
-    assert compare_folders(before, other).changed_inputs == ["package numpy"]
+    assert compare_folders(before, approved).changed_inputs == ["package pillow"]
+    monkeypatch.setattr(
+        compare, "APPROVED_INPUTS", {"package pillow": ("12.3.0", "13.0.0")}
+    )
+    assert compare_folders(before, approved).identical
+    assert compare_folders(before, later).changed_inputs == ["package pillow"]
+
+
+def test_a_new_fixture_is_listed_and_a_missing_one_refused(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fewer = str(run(tmp_path / "old", {NAME: fixture()}))
+    more = str(run(tmp_path / "new", {NAME: fixture(), "added": fixture()}))
+    out = str(tmp_path / "report")
+
+    assert main([fewer, more, out, "--exact"]) == 0
+    assert "New fixtures: added" in capsys.readouterr().out
+    assert main([more, fewer, out, "--exact"]) == 1
+    assert "1 fixtures are only in the old run" in capsys.readouterr().out
 
 
 def test_the_command_forgets_the_pictures_of_the_report_before(tmp_path: Path) -> None:

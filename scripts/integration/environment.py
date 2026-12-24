@@ -3,7 +3,7 @@ Create a clean environment for one Home Assistant version and one pair of librar
 
 The rest comes from `requirements_test.txt`, but where Home Assistant ships a package,
 its own version replaces the one in that file. The libraries are the wheels in a folder,
-or with `--baseline` the released ones that draw the approved legacy dashboards.
+or with `--baseline` the released ones of the approved baseline.
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ from scripts.dev_environment import (
 )
 from scripts.integration.home_assistant import TEST_PLUGIN
 from scripts.integration.wheels import file_hash, find_wheel
-from scripts.render_comparison import APPROVED_RENDERER
+from scripts.render_comparison import APPROVED_LAYOUT, APPROVED_RENDERER
 
 HOME_ASSISTANT: Final = "homeassistant"
 # Comes with the test plugin otherwise. The comparison stops the clock with it.
@@ -75,11 +75,6 @@ def shared_requirements(
     return "\n".join([*added, *lines]) + "\n"
 
 
-def released_pin(requirements: str, name: str) -> str:
-    """Return the line of the test requirements that pins a library."""
-    return next(line for line in requirements.splitlines() if _name(line) == name)
-
-
 def _check_wheels(python: str, wheels: Collection[Path]) -> None:
     """Raise unless each library was installed from its wheel and not from PyPI."""
     installed = json.loads(
@@ -101,7 +96,7 @@ def create(
     if wheels is None:
         files = []
         libraries = [
-            released_pin(requirements, "odl-layout"),
+            f"odl-layout=={APPROVED_LAYOUT}",
             f"odl-renderer=={APPROVED_RENDERER}",
         ]
     else:
@@ -145,7 +140,7 @@ def main(arguments: list[str] | None = None) -> int:
     libraries.add_argument(
         "--baseline",
         action="store_true",
-        help=f"install the approved renderer {APPROVED_RENDERER} instead",
+        help="install the approved released libraries instead",
     )
     parser.add_argument(
         "--without-test-plugin",
