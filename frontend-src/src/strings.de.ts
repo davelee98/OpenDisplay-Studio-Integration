@@ -470,6 +470,12 @@ export const german: StringsOverride = {
       "Wähle einen mittleren Anker.",
     elementsDropped: (name: string): string =>
       `${name}: Teile außerhalb des Rahmens werden nicht gezeichnet`,
+    frameEmpty: {
+      width: (name: string): string =>
+        `${name}: Die Breite ist 0 px, deshalb wird nichts gezeichnet`,
+      height: (name: string): string =>
+        `${name}: Die Höhe ist 0 px, deshalb wird nichts gezeichnet`,
+    },
     widgetNotInstalled: (name: string, widget: string): string =>
       `${name}: Das Widget ${widget} ist nicht installiert`,
     widgetSlow: (name: string, budget: number): string =>

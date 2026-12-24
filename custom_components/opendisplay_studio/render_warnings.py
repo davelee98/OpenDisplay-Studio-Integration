@@ -26,6 +26,7 @@ class WarningCode(StrEnum):
     TEXT_OVERFLOW = "text_overflow"
     TEXT_ANCHOR_UNSUPPORTED = "text_anchor_unsupported"
     ELEMENTS_DROPPED = "elements_dropped"
+    FRAME_EMPTY = "frame_empty"
     WIDGET_NOT_INSTALLED = "widget_not_installed"
     WIDGET_SLOW = "widget_slow"
     FONT_NOT_INSTALLED = "font_not_installed"

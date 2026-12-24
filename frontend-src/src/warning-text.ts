@@ -33,6 +33,11 @@ export const warningText = (warning: RenderWarning): string => {
       return texts.textAnchorUnsupported(warning.itemName, warning.anchor);
     case "elements_dropped":
       return texts.elementsDropped(warning.itemName);
+    case "frame_empty":
+      return (
+        texts.frameEmpty[warning.axis]?.(warning.itemName) ??
+        unknownText(warning)
+      );
     case "widget_not_installed":
       return texts.widgetNotInstalled(warning.itemName, warning.widget);
     case "widget_slow":

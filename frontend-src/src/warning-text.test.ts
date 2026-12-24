@@ -63,6 +63,7 @@ describe("the text of a warning", () => {
     ],
     [{ code: "from_the_future" }, "Unknown hint from_the_future"],
     [{ ...item, code: "text_overflow" }, "Weather: unknown hint text_overflow"],
+    [{ ...item, code: "frame_empty" }, "Weather: unknown hint frame_empty"],
   ])("still says something about %o from another version", (warning, text) => {
     expect(warningText(warning as RenderWarning)).toBe(text);
   });
@@ -91,6 +92,8 @@ describe("the text of a warning", () => {
   it.each<[RenderWarning, string[]]>([
     [{ ...item, code: "text_anchor_unsupported", anchor: "rt" }, ["rt"]],
     [{ ...item, code: "elements_dropped" }, ["Weather"]],
+    [{ ...item, code: "frame_empty", axis: "width" }, ["Weather", "0 px"]],
+    [{ ...item, code: "frame_empty", axis: "height" }, ["Weather", "0 px"]],
     [{ ...item, code: "widget_not_installed", widget: "gone" }, ["gone"]],
     [{ ...item, code: "widget_slow", budget: 200 }, ["200 ms"]],
     [

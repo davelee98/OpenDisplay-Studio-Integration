@@ -412,6 +412,10 @@ var e = "partial-panel-resolver", t = "lovelace", n = async (n, r) => {
 		withDroppedParts: (e) => `${e}. Some parts are not drawn.`,
 		textAnchorUnsupported: (e, t) => `${e}: text with several lines is not drawn at anchor ${t} yet. Choose a middle anchor.`,
 		elementsDropped: (e) => `${e}: parts outside the frame are not drawn`,
+		frameEmpty: {
+			width: (e) => `${e}: its width is 0 px, so it is not drawn`,
+			height: (e) => `${e}: its height is 0 px, so it is not drawn`
+		},
 		widgetNotInstalled: (e, t) => `${e}: the widget ${t} is not installed`,
 		widgetSlow: (e, t) => `${e}: drawing the widget took longer than ${t} ms`,
 		fontNotInstalled: (e, t, n) => `${e}: the font ${t} is not installed, so ${n} is used`,
@@ -1125,6 +1129,10 @@ var e = "partial-panel-resolver", t = "lovelace", n = async (n, r) => {
 		withDroppedParts: (e) => `${e}. Einige Teile werden nicht gezeichnet.`,
 		textAnchorUnsupported: (e, t) => `${e}: Mehrzeiliger Text wird am Anker ${t} noch nicht gezeichnet. Wähle einen mittleren Anker.`,
 		elementsDropped: (e) => `${e}: Teile außerhalb des Rahmens werden nicht gezeichnet`,
+		frameEmpty: {
+			width: (e) => `${e}: Die Breite ist 0 px, deshalb wird nichts gezeichnet`,
+			height: (e) => `${e}: Die Höhe ist 0 px, deshalb wird nichts gezeichnet`
+		},
 		widgetNotInstalled: (e, t) => `${e}: Das Widget ${t} ist nicht installiert`,
 		widgetSlow: (e, t) => `${e}: Das Zeichnen des Widgets hat länger als ${t} ms gedauert`,
 		fontNotInstalled: (e, t, n) => `${e}: Die Schrift ${t} ist nicht installiert, daher wird ${n} verwendet`,
@@ -1850,6 +1858,10 @@ var e = "partial-panel-resolver", t = "lovelace", n = async (n, r) => {
 		withDroppedParts: (e) => `${e}. Niektóre części nie są rysowane.`,
 		textAnchorUnsupported: (e, t) => `${e}: tekst w kilku wierszach nie jest jeszcze rysowany przy kotwicy ${t}. Wybierz kotwicę środkową.`,
 		elementsDropped: (e) => `${e}: części poza ramką nie są rysowane`,
+		frameEmpty: {
+			width: (e) => `${e}: szerokość wynosi 0 px, więc nic nie jest rysowane`,
+			height: (e) => `${e}: wysokość wynosi 0 px, więc nic nie jest rysowane`
+		},
 		widgetNotInstalled: (e, t) => `${e}: widżet ${t} nie jest zainstalowany`,
 		widgetSlow: (e, t) => `${e}: rysowanie widżetu trwało dłużej niż ${t} ms`,
 		fontNotInstalled: (e, t, n) => `${e}: czcionka ${t} nie jest zainstalowana, więc użyto ${n}`,
@@ -9660,6 +9672,7 @@ var Dl = {
 		case "text_overflow": return e.partsDropped ? t.withDroppedParts($p(e)) : $p(e);
 		case "text_anchor_unsupported": return t.textAnchorUnsupported(e.itemName, e.anchor);
 		case "elements_dropped": return t.elementsDropped(e.itemName);
+		case "frame_empty": return t.frameEmpty[e.axis]?.(e.itemName) ?? Qp(e);
 		case "widget_not_installed": return t.widgetNotInstalled(e.itemName, e.widget);
 		case "widget_slow": return t.widgetSlow(e.itemName, e.budget);
 		case "font_not_installed": return t.fontNotInstalled(e.itemName, e.font, e.replacement);

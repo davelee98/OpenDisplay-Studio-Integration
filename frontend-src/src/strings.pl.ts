@@ -480,6 +480,12 @@ export const polish: StringsOverride = {
       "Wybierz kotwicę środkową.",
     elementsDropped: (name: string): string =>
       `${name}: części poza ramką nie są rysowane`,
+    frameEmpty: {
+      width: (name: string): string =>
+        `${name}: szerokość wynosi 0 px, więc nic nie jest rysowane`,
+      height: (name: string): string =>
+        `${name}: wysokość wynosi 0 px, więc nic nie jest rysowane`,
+    },
     widgetNotInstalled: (name: string, widget: string): string =>
       `${name}: widżet ${widget} nie jest zainstalowany`,
     widgetSlow: (name: string, budget: number): string =>

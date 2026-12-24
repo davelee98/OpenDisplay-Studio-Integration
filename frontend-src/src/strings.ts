@@ -482,6 +482,12 @@ export const strings = {
       "Choose a middle anchor.",
     elementsDropped: (name: string): string =>
       `${name}: parts outside the frame are not drawn`,
+    frameEmpty: {
+      width: (name: string): string =>
+        `${name}: its width is 0 px, so it is not drawn`,
+      height: (name: string): string =>
+        `${name}: its height is 0 px, so it is not drawn`,
+    },
     widgetNotInstalled: (name: string, widget: string): string =>
       `${name}: the widget ${widget} is not installed`,
     widgetSlow: (name: string, budget: number): string =>

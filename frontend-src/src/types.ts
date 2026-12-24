@@ -690,6 +690,7 @@ export type RenderWarning =
   | SizeWarning
   | (AboutItem & { code: "text_anchor_unsupported"; anchor: string })
   | (AboutItem & { code: "elements_dropped" })
+  | (AboutItem & { code: "frame_empty"; axis: LayoutAxis })
   | (AboutItem & { code: "widget_not_installed"; widget: string })
   | (AboutItem & { code: "widget_slow"; budget: number })
   | (AboutItem & {
