@@ -21,6 +21,7 @@ from .events import last_day_of, lines_of, mentions_any
 from .fitting import fit_text, line_height, size_limit, text_width, truncate
 from .formatting import (
     condition_icon,
+    drawable_icon,
     entity_icon,
     format_date,
     format_long_date,
@@ -64,6 +65,7 @@ __all__ = [
     "condition_icon",
     "day_heading",
     "dial",
+    "drawable_icon",
     "entity_icon",
     "fit_text",
     "format_date",

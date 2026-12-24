@@ -54,6 +54,5 @@
   "runtime.no_events": "Keine kommenden Termine",
   "runtime.no_events_today": "Heute keine Termine",
   "runtime.upcoming_events": "Kommende Termine",
-  "runtime.busy": "Beschäftigt",
-  "runtime.more": "+{count} weitere"
+  "runtime.busy": "Beschäftigt"
 }

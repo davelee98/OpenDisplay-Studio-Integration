@@ -55,6 +55,5 @@
   "runtime.no_events": "No upcoming events",
   "runtime.no_events_today": "No events today",
   "runtime.upcoming_events": "Upcoming events",
-  "runtime.busy": "Busy",
-  "runtime.more": "+{count} more"
+  "runtime.busy": "Busy"
 }

@@ -4,7 +4,5 @@
   "options.alertColor": "Alert color",
   "name": "Sensor list",
   "description": "The values of several entities, one line each.",
-  "sources.entities": "Entities",
-  "options.showDividers": "Show dividers",
-  "runtime.choose_entities": "Choose entities"
+  "sources.entities": "Entities"
 }

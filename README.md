@@ -26,7 +26,7 @@ display can fetch.
 - **Your own fonts.** Open Settings in the list of dashboards, drop in any `.ttf` or `.otf`
   and pick it for any text or widget, previewed in its own letters. Removing a font that
   dashboards use asks first, and nothing breaks if it is gone.
-- **Live widgets**: Sensor card, Sensor list, Sensor chart, Gauge, Thermometer,
+- **Live widgets**: Sensor card, Sensor list, Status list, Sensor chart, Gauge, Thermometer,
   Calendar, Agenda, Countdown, School timetable, Waste collection, Battery and Weather read your entities, calendars and forecasts. Write
   your own widget as a small Python package (see
   [`docs/widget-sdk.md`](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/docs/widget-sdk.md)). Every widget is described, with its
@@ -249,6 +249,13 @@ The widgets that come with Studio:
       <b>Thermometer</b><br>
       A temperature on a classic round dial with a scale, a needle and colored ranges: outdoor, a boiler, a hot water tank, a processor.
     </td>
+    <td width="50%" valign="top" align="center">
+      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/status-list-1.png" alt="Status list" width="360"><br>
+      <b>Status list</b><br>
+      What is open, on or unlocked: doors, windows, lights and locks, one line each, or only what is active.
+    </td>
+  </tr>
+  <tr>
     <td width="50%" valign="top" align="center">
       <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/countdown-1.png" alt="Countdown" width="360"><br>
       <b>Countdown</b><br>
