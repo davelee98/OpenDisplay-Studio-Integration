@@ -11,6 +11,8 @@ export type CellRectangle = Pick<
   "row" | "column" | "rowSpan" | "columnSpan"
 >;
 
+export type Direction = "left" | "right" | "up" | "down";
+
 const LETTERS = 26;
 
 /** The name a region is shown by: A, B … Z, then AA, AB …, in reading order. */
@@ -63,6 +65,25 @@ export const regionAt = (
       (own) => own.row === cell.row && own.column === cell.column
     )
   );
+
+/**
+ * The region next to another one: the one past its edge in its first row, or in its first
+ * column for up and down. Along these steps every region can be reached from every other.
+ */
+export const neighbourOf = (
+  layout: GridLayout,
+  region: CellRectangle,
+  direction: Direction
+): GridRegion | undefined => {
+  const { row, column, rowSpan, columnSpan } = region;
+  const cells: Record<Direction, CellPosition> = {
+    left: { row, column: column - 1 },
+    right: { row, column: column + columnSpan },
+    up: { row: row - 1, column },
+    down: { row: row + rowSpan, column },
+  };
+  return regionAt(layout, cells[direction]);
+};
 
 /** The rectangle of cells between two corners, whichever way they are given. */
 export const rectangleBetween = (

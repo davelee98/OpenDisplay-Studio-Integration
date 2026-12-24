@@ -94,7 +94,13 @@ import {
   freshDashboard,
   type DashboardSource,
 } from "./dashboards";
-import { chooseFile, downloadFile, isMacPlatform, isTypingTarget } from "./dom";
+import {
+  chooseFile,
+  downloadFile,
+  isInPopup,
+  isMacPlatform,
+  isTypingTarget,
+} from "./dom";
 import {
   DASHBOARD_FILE_ACCEPT,
   dashboardFile,
@@ -116,6 +122,7 @@ import {
 import {
   applyReadyMade,
   mergeRegionsIn,
+  moveWidget,
   placeWidget,
   regionForNewWidget,
   resizeGridIn,
@@ -128,8 +135,10 @@ import {
 import {
   regionAt,
   regionIdAtPoint,
+  neighbourOf,
   regionLetter,
   type CellPosition,
+  type Direction,
 } from "./grid-layout";
 import { matchingLayout, withFittingLayout } from "./ready-made-layouts";
 import { snapToGrid, workingArea } from "./geometry";
@@ -176,6 +185,7 @@ import type {
   ImportPlan,
   ImportReport,
   GridLayout,
+  ItemBounds,
   LayoutFrames,
   LayoutLimits,
   PrimitiveDefinition,
@@ -198,6 +208,7 @@ import "./ods-gallery";
 import "./ods-layout-panel";
 import "./ods-settings";
 import "./ods-header";
+import type { OdsInspector } from "./ods-inspector";
 import "./ods-inspector";
 import "./ods-library";
 import "./ods-new-dashboard-dialog";
@@ -250,9 +261,13 @@ const writeClipboard = (data: ClipboardData): void => {
 const NUDGE_BURST_MS = 300;
 const DEBUG_GRID_TYPE = "debug_grid";
 
+/** The letter a region has on the canvas. */
+const letterOfRegion = (layout: GridLayout, regionId?: string): string =>
+  regionLetter(layout.regions.findIndex(({ id }) => id === regionId));
+
 /** The move a nudge makes: `step` pixels in a direction. */
 const nudgeVector = (
-  direction: "left" | "right" | "up" | "down",
+  direction: Direction,
   step: number
 ): { dx: number; dy: number } => {
   if (direction === "left") return { dx: -step, dy: 0 };
@@ -475,8 +490,11 @@ export class OdsApp extends LitElement {
   @state() private layoutFrames?: LayoutFrames;
   @state() private basicStep: BasicStep = "layout";
   @state() private selectedRegionId = "";
+  /** Where the widget moved last went, for a screen reader. */
+  @state() private moveMessage = "";
 
   @query("ods-canvas") private canvas?: OdsCanvas;
+  @query("ods-inspector") private inspector?: OdsInspector;
 
   private previewTimer?: number;
   private stateTimer?: number;
@@ -954,8 +972,8 @@ export class OdsApp extends LitElement {
         choices
       );
       if (!isWanted()) return;
+      this.leaveCurrentItems();
       this.mutate((next) => Object.assign(next, content));
-      this.forgetReplacedItems();
       this.showNotice(strings.app.imported(content.items.length));
     } catch (error) {
       if (!isWanted()) return;
@@ -992,15 +1010,20 @@ export class OdsApp extends LitElement {
   }
   /** Puts a stored dashboard in the editor, in place of what is there. */
   private loadDashboard(dashboard: Dashboard): void {
+    this.leaveCurrentItems();
     this.current = structuredClone(dashboard);
-    this.forgetReplacedItems();
     this.basicStep = widgetsOf(dashboard).length > 0 ? "widgets" : "layout";
     this.dirty = false;
     this.clearHistory();
     void this.composePreview().then(() => this.showWholeCanvas());
   }
-  /** An open question and the selection are about the items that were there before. */
-  private forgetReplacedItems(): void {
+  /**
+   * Before other items take their place: a drag ends and puts back what it moved, and an open
+   * question and the selection go, because they are about the items that are there now.
+   */
+  private leaveCurrentItems(): void {
+    this.canvas?.cancelDrag();
+    this.inspector?.cancelDrag();
     this.pendingLayout = undefined;
     this.pendingDeleteIds = [];
     this.itemsReplaced = true;
@@ -1297,6 +1320,7 @@ export class OdsApp extends LitElement {
       canPaste: (this.clipboard?.items.length ?? 0) > 0,
       dirty: this.dirty,
       basic: this.isBasic,
+      fillingRegions: this.basicStep === "widgets",
     };
   }
 
@@ -1327,13 +1351,9 @@ export class OdsApp extends LitElement {
 
   private onKeyDown = (event: KeyboardEvent): void => {
     if (event.defaultPrevented) return;
-    if (this.menu && event.key === "Escape") {
-      event.preventDefault();
-      this.closeMenu();
-      return;
-    }
     if (
       isTypingTarget(event) ||
+      isInPopup(event) ||
       this.view === "dashboards" ||
       this.view === "settings"
     ) {
@@ -1342,6 +1362,7 @@ export class OdsApp extends LitElement {
     const command = commandForKey(event, this.commandContext());
     if (!command || (this.view === "code" && !command.anywhere)) return;
     event.preventDefault();
+    if (event.repeat && command.ignoresRepeat?.(this.commandContext())) return;
     this.runCommand(command.id);
   };
 
@@ -1377,7 +1398,8 @@ export class OdsApp extends LitElement {
       point.x,
       point.y,
       [],
-      this.enteredGroupId || undefined
+      this.enteredGroupId || undefined,
+      this.measured
     );
     this.pasteWith(
       () => ({ anchor: point }),
@@ -1421,10 +1443,14 @@ export class OdsApp extends LitElement {
     });
   }
 
+  /** What the backend measured for an item in the last render. */
+  private measured = (item: StudioItem): ItemBounds | undefined =>
+    this.preview?.itemBounds[item.id];
+
   private get arrangeOptions(): ArrangeOptions {
     return {
       target: this.alignTo,
-      measure: (item) => this.preview?.itemBounds[item.id],
+      measure: this.measured,
       movable: (item) => itemLocks(item, this.primitives).position.length === 0,
     };
   }
@@ -1457,11 +1483,15 @@ export class OdsApp extends LitElement {
 
   private nudge(
     itemIds: string[],
-    direction: "left" | "right" | "up" | "down",
+    direction: Direction,
     snapped: boolean
   ): void {
     const dashboard = this.current;
     if (!dashboard) return;
+    if (dashboard.layout) {
+      this.moveToNeighbour(itemIds[0], dashboard.layout, direction);
+      return;
+    }
     const step = snapped ? dashboard.display.snapSize : 1;
     const { dx, dy } = nudgeVector(direction, step);
     // A burst of key presses is one undo step: only its first press is recorded.
@@ -1593,6 +1623,7 @@ export class OdsApp extends LitElement {
           .entries=${menu.entries}
           .label=${menu.label}
           @menu-select=${this.onMenuSelect}
+          @menu-close=${this.closeMenu}
         ></ods-context-menu>
       </div>
     `;
@@ -1607,6 +1638,7 @@ export class OdsApp extends LitElement {
     if (!this.shortcutsOpen) return nothing;
     return html`
       <ods-shortcuts-dialog
+        .basic=${this.isBasic}
         @shortcuts-close=${() => {
           this.shortcutsOpen = false;
         }}
@@ -1679,6 +1711,7 @@ export class OdsApp extends LitElement {
   private clearSelection(): void {
     this.setSelection([]);
     this.selectedRegionId = "";
+    this.moveMessage = "";
   }
   private setSelection(ids: string[]): void {
     const same =
@@ -1803,7 +1836,8 @@ export class OdsApp extends LitElement {
       x,
       y,
       [],
-      this.enteredGroupId || undefined
+      this.enteredGroupId || undefined,
+      this.measured
     );
     this.addAt(value, x, y, target?.id);
   }
@@ -1867,6 +1901,49 @@ export class OdsApp extends LitElement {
     const widget = this.current && widgetInRegion(this.current, regionId);
     this.setSelection(widget ? [widget.id] : []);
     this.selectedRegionId = regionId;
+    this.moveMessage = "";
+  }
+
+  private onRegionMove(event: OdsEvent<"region-move">): void {
+    this.moveToRegion(event.detail.itemId, event.detail.regionId);
+  }
+
+  private moveToNeighbour(
+    itemId: string,
+    layout: GridLayout,
+    direction: Direction
+  ): void {
+    const region = layout.regions.find(
+      ({ id }) =>
+        this.current && widgetInRegion(this.current, id)?.id === itemId
+    );
+    const neighbour = region && neighbourOf(layout, region, direction);
+    if (neighbour) this.moveToRegion(itemId, neighbour.id);
+  }
+
+  /** Puts a widget into another region, where it stays selected, and says what moved. */
+  private moveToRegion(itemId: string, regionId: string): void {
+    const before = this.current;
+    if (!before?.layout) return;
+    this.mutate((next) => moveWidget(next, itemId, regionId));
+    if (this.current === before) return;
+    this.selectRegion(regionId);
+    this.moveMessage = this.describeMove(before, itemId, regionId);
+    void this.composePreview();
+  }
+
+  private describeMove(
+    before: Dashboard,
+    itemId: string,
+    regionId: string
+  ): string {
+    const widget = widgetsOf(before).find(({ id }) => id === itemId);
+    if (!before.layout || !widget) return "";
+    const to = letterOfRegion(before.layout, regionId);
+    const other = widgetInRegion(before, regionId);
+    if (!other) return strings.basic.movedTo(widget.name, to);
+    const from = letterOfRegion(before.layout, widget.region);
+    return strings.basic.swapped(widget.name, to, other.name, from);
   }
 
   private onBasicStepChange(event: OdsEvent<"basic-step-change">): void {
@@ -1959,11 +2036,7 @@ export class OdsApp extends LitElement {
   private groupSelection(itemIds: string[]): void {
     let groupId: string | undefined;
     this.mutate((next) => {
-      groupId = groupItems(
-        next,
-        itemIds,
-        (item) => this.preview?.itemBounds[item.id]
-      );
+      groupId = groupItems(next, itemIds, this.measured);
     });
     if (groupId) this.selectItem(groupId);
   }
@@ -2205,7 +2278,8 @@ export class OdsApp extends LitElement {
       x,
       y,
       [itemId],
-      this.enteredGroupId || undefined
+      this.enteredGroupId || undefined,
+      this.measured
     );
     if (target?.id === locate(dashboard.items, itemId)?.parent?.id) return;
     this.mutate(
@@ -2384,8 +2458,8 @@ export class OdsApp extends LitElement {
 
   /** Names a widget with its region, which has the same letter on the canvas. */
   private nameWithRegion(widget: WidgetItem, layout: GridLayout): string {
-    const index = layout.regions.findIndex(({ id }) => id === widget.region);
-    return `${widget.name} (${strings.basic.region(regionLetter(index))})`;
+    const letter = letterOfRegion(layout, widget.region);
+    return `${widget.name} (${strings.basic.region(letter)})`;
   }
 
   /** Asks before a change of the layout takes widgets away. */
@@ -2569,6 +2643,7 @@ export class OdsApp extends LitElement {
         .layoutFrames=${this.layoutFrames}
         .basicStep=${this.basicStep}
         .selectedRegionId=${this.selectedRegionId}
+        .moveMessage=${this.moveMessage}
         @viewport-change=${this.onViewportChange}
         @items-transform=${this.onItemsTransform}
         @item-transform-end=${this.onItemTransformEnd}
@@ -2577,6 +2652,7 @@ export class OdsApp extends LitElement {
         @snap-toggle=${this.toggleSnap}
         @align-target-change=${this.onAlignTargetChange}
         @region-select=${this.onRegionSelect}
+        @region-move=${this.onRegionMove}
         @regions-merge=${this.onRegionsMerge}
         @region-split=${this.onRegionSplit}
       ></ods-canvas>

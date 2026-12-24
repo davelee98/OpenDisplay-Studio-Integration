@@ -21,6 +21,7 @@ def _forecast_item(raw: dict[str, Any]) -> dict[str, Any]:
         "temperature": raw.get("temperature"),
         "templow": raw.get("templow"),
         "precipitation": raw.get("precipitation"),
+        "precipitation_probability": raw.get("precipitation_probability"),
     }
 
 
@@ -74,6 +75,7 @@ class WeatherForecastProvider(DataProvider):
             "wind_speed": attributes.get("wind_speed"),
             "temperature_unit": str(attributes.get("temperature_unit", "°C")),
             "wind_speed_unit": str(attributes.get("wind_speed_unit", "")),
+            "precipitation_unit": str(attributes.get("precipitation_unit", "")),
             "forecast": await _forecast(hass, source_id, params),
         }
 
@@ -90,5 +92,6 @@ class WeatherForecastProvider(DataProvider):
             "wind_speed": None,
             "temperature_unit": "°C",
             "wind_speed_unit": "",
+            "precipitation_unit": "",
             "forecast": [],
         }

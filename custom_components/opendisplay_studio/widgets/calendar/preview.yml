@@ -26,3 +26,8 @@ docs:
   - {title: "A smaller text size fits more of the agenda", state: agenda, size: half horizontal, palette: spectra6, options: {textSize: 11}}
   - {title: "Weeks in Carlito, the look of Calibri", state: weeks, size: full, palette: spectra6, options: {font: Carlito-Regular.ttf}}
   - {title: "Upcoming events in IBM Plex Mono", state: upcoming, size: half horizontal, palette: spectra6, options: {font: IBMPlexMono-Medium.ttf, textSize: 12}}
+  - {title: "One week by the hour: overlapping events side by side, all-day events on top", state: week, size: full, palette: spectra6}
+  - {title: "One day by the hour, with a line at the time of the last refresh", state: day, size: full, palette: spectra6}
+  - {title: "One day by the hour in a narrow frame", state: day, size: half vertical}
+  - {title: "One week from 08:00 to 18:00, with arrows to what lies before and after", state: week-outside, size: full}
+  - {title: "One week with more events that fill whole days than there is room for", state: week-all-day, size: half horizontal}

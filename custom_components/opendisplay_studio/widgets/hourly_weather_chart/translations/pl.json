@@ -1,0 +1,13 @@
+{
+  "name": "Wykres pogody godzinowej",
+  "description": "Temperatura w najbliższych godzinach jako krzywa, a pod nią opady jako słupki.",
+  "options.rain": "Opady",
+  "options.rain.auto": "Automatycznie",
+  "options.rain.amount": "Ilość",
+  "options.rain.chance": "Prawdopodobieństwo",
+  "options.rain.none": "Nie pokazuj",
+  "options.accentColor": "Kolor opadów",
+  "runtime.stays_dry": "Bez opadów",
+  "runtime.no_rain_data": "Brak danych o opadach",
+  "runtime.no_hourly_forecast": "Brak prognozy godzinowej"
+}

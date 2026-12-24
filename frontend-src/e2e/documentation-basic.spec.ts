@@ -8,6 +8,7 @@ import { libraryItem, openGallery } from "./helpers";
  * panel as it is. It writes into `docs/images` and only runs when asked:
  * `CAPTURE_DOCS=1 WIDGET_PICTURES=<file> npx playwright test e2e/documentation-basic.spec.ts`
  * where the file holds the widgets as the real renderer draws them (widget id → data URL).
+ * `scripts/basic_pictures.py` writes that file and turns the pictures into WebP.
  */
 test.skip(!process.env.CAPTURE_DOCS, "writes the pictures of the README");
 
@@ -59,6 +60,18 @@ const putWidgetInRegion = async (
 ) => {
   await page.locator("ods-region-layer .slot").nth(region).click();
   await libraryItem(page, widget).click();
+};
+
+/** Drags the widget of a region over another one, without letting go of it. */
+const holdWidgetOver = async (page: Page, from: number, to: number) => {
+  const slots = page.locator("ods-region-layer .slot");
+  const start = await slots.nth(from).boundingBox();
+  const end = await slots.nth(to).boundingBox();
+  if (!start || !end) throw new Error("The regions are not visible");
+  await page.mouse.move(start.x + 200, start.y + 80);
+  await page.mouse.down();
+  await page.mouse.move(end.x + 90, end.y - 10, { steps: 6 });
+  await page.mouse.move(end.x + 90, end.y + 10);
 };
 
 interface SampleDashboard {
@@ -184,7 +197,10 @@ test("the basic editor, step by step", async ({ page }) => {
   await dialog
     .getByRole("textbox", { name: "Dashboard name" })
     .fill("Living room");
+  // High enough for the whole dialog with its buttons.
+  await page.setViewportSize({ width: 1440, height: 1100 });
   await picture(page, "basic-new-dashboard", dialog);
+  await page.setViewportSize({ width: 1440, height: 900 });
   await dialog.getByRole("button", { name: "Create dashboard" }).click();
   await page.locator("ods-region-layer").waitFor();
 
@@ -213,6 +229,10 @@ test("the basic editor, step by step", async ({ page }) => {
   await putWidgetInRegion(page, 3, "Gauge");
   await page.locator("ods-region-layer .slot").nth(0).click();
   await picture(page, "basic-widgets");
+  await holdWidgetOver(page, 0, 1);
+  await picture(page, "basic-move");
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
   // A click beside the regions lets go of the selection: what is left is the picture itself.
   await page.locator(".canvas-stage").click({ position: { x: 20, y: 20 } });
   await page.mouse.move(5, 5);

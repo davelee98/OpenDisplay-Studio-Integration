@@ -1,0 +1,20 @@
+# Sizes and palette the preview tool draws every state at.
+palette: bw
+sizes:
+  - {name: full, width: 800, height: 480}
+  - {name: quadrant, width: 400, height: 240}
+  - {name: default, width: 400, height: 200}
+  - {name: strip, width: 800, height: 120}
+  - {name: small, width: 296, height: 128}
+  - {name: minimum, width: 200, height: 100}
+docs:
+  - {title: "In the colors of a Spectra 6 display", state: rain-in-the-afternoon, size: quadrant, palette: spectra6, options: {accentColor: blue}}
+  - {title: "In black and white", state: rain-in-the-afternoon, size: default}
+  - {title: "The chance of rain", state: chance-of-rain, size: default, palette: bwr}
+  - {title: "White on black, with hours that the forecast leaves out", state: frost-with-gaps, size: default, options: {color: white, background: black}}
+  - {title: "Two days without frame and background", state: inches-and-fahrenheit, size: quadrant, palette: spectra6, options: {hours: 48, showFrame: false, accentColor: blue}}
+  - {title: "A dry day, forecast for every third hour", state: every-three-hours, size: small}
+  - {title: "A few hours without rain data", state: few-hours, size: small}
+  - {title: "The temperature only", state: rain-in-the-afternoon, size: small, options: {rain: none}}
+  - {title: "In the smallest size", state: rain-in-the-afternoon, size: minimum}
+  - {title: "Nothing chosen yet", state: missing-sources, size: small}

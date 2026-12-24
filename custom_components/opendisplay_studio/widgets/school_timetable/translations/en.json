@@ -15,7 +15,6 @@
   "options.weekend": "On a weekend show",
   "options.weekend.current": "The current week",
   "options.weekend.next": "The next week",
-  "runtime.choose_calendar": "Choose a calendar",
   "runtime.lesson": "Lesson",
   "runtime.no_lessons": "No lessons this week",
   "runtime.skipped": "Skipped entries: {count}",

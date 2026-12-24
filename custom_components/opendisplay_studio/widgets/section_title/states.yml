@@ -1,0 +1,59 @@
+# Simulated states of this widget. The preview tool and the tests draw each one.
+
+with-icon:
+  name: A title with an icon and a line
+  language: en
+  now: "2026-09-30T08:30:00+02:00"
+  options: {text: Living room, icon: "mdi:sofa"}
+  sources: {}
+  data: {}
+
+without-line:
+  name: Only the text, in the middle
+  language: pl
+  now: "2026-09-30T08:30:00+02:00"
+  options: {text: Święta w górach, align: center, showLine: false}
+  sources: {}
+  data: {}
+
+right:
+  name: At the right side, in a frame
+  language: en
+  now: "2026-09-30T08:30:00+02:00"
+  options: {text: Energy, icon: "mdi:flash", align: right, showFrame: true}
+  sources: {}
+  data: {}
+
+long-title:
+  name: A title that is too long for most frames
+  language: de
+  now: "2026-09-30T08:30:00+02:00"
+  options: {text: Geschwindigkeitsbegrenzungen und Müllabfuhrtermine der Straße, icon: "mdi:trash-can"}
+  sources: {}
+  data: {}
+
+# Nothing in a title has a meaning of its own: it is drawn as it was typed.
+special-characters:
+  name: Characters that mean something elsewhere
+  language: en
+  now: "2026-09-30T08:30:00+02:00"
+  options: {text: "[red]50 %[/red] {{ x }} & <b>"}
+  sources: {}
+  data: {}
+
+no-text-german:
+  name: No text yet, in German
+  language: de
+  now: "2026-09-30T08:30:00+02:00"
+  options: {}
+  sources: {}
+  data: {}
+
+# This widget has nothing to pick. A new one has no text yet and shows a word in its place.
+missing-sources:
+  name: A new one, without a text
+  language: en
+  now: "2026-09-30T08:30:00+02:00"
+  options: {}
+  sources: {}
+  data: {}

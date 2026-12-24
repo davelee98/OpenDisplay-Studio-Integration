@@ -90,12 +90,19 @@ describe("the text of a warning", () => {
   });
 
   it.each<[RenderWarning, string[]]>([
-    [{ ...item, code: "text_anchor_unsupported", anchor: "rt" }, ["rt"]],
     [{ ...item, code: "elements_dropped" }, ["Weather"]],
     [{ ...item, code: "frame_empty", axis: "width" }, ["Weather", "0 px"]],
     [{ ...item, code: "frame_empty", axis: "height" }, ["Weather", "0 px"]],
     [{ ...item, code: "widget_not_installed", widget: "gone" }, ["gone"]],
     [{ ...item, code: "widget_slow", budget: 200 }, ["200 ms"]],
+    [
+      { ...item, code: "widget_failed", message: "IndexError: list" },
+      ["Weather", "IndexError: list"],
+    ],
+    [
+      { ...item, code: "element_failed", message: "ValueError: icon" },
+      ["Weather", "ValueError: icon"],
+    ],
     [
       {
         ...item,

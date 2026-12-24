@@ -126,6 +126,7 @@ def _id_or_ids(value: object, name: str) -> str | list[str]:
 _WITHOUT_CONFIG: Final[dict[str, Callable[[object, str], str]]] = {
     FONT_SELECTOR: _font,
     "date": _date,
+    "icon": _text,
 }
 # Kinds whose value is checked above and kept as it is.
 _CHECKED: Final = frozenset({"boolean", "select", "opendisplay_color"})

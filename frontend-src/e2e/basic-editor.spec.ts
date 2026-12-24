@@ -79,6 +79,18 @@ test("two clicks join the cells between them into one region, and a double click
   await expect(page.locator("ods-region-layer .outline")).toHaveCount(4);
 });
 
+test("after the first cell of a region the hint asks for the second", async ({
+  page,
+}) => {
+  await createBasicDashboard(page, "Basic board");
+
+  await cell(page, 1, 1).click();
+
+  await expect(page.getByRole("status")).toHaveText(
+    "Click a second cell to finish the region."
+  );
+});
+
 test("a joined region cannot be cut by another one", async ({ page }) => {
   await createBasicDashboard(page, "Basic board");
   await setNumber(page, "Columns", "3");

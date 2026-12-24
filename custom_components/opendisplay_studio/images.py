@@ -105,7 +105,8 @@ async def async_load_images(
         if isinstance(source, ImageSourceError):
             continue
         if element.get("resize_method") in FILLING_METHODS:
-            loaded.append(await _async_decode(hass, partial(_filling, element, source)))
+            fill = partial(_filling_if_possible, element, source)
+            loaded.append(await _async_decode(hass, fill))
         else:
             loaded.append({**element, "url": source.for_renderer})
     return loaded
@@ -211,6 +212,19 @@ def _checked_size(content: bytes) -> tuple[int, int]:
     except (OSError, SyntaxError, ValueError) as err:
         raise ImageSourceError(NOT_A_PICTURE) from err
     return size
+
+
+def _filling_if_possible(element: dict[str, Any], source: _Source) -> dict[str, Any]:
+    """
+    Return the element with a picture that fills its frame, if one can be made.
+
+    An Inklet can ask for an endless size or turn. The renderer refuses such an element,
+    and only there is it known which item has to be left out.
+    """
+    try:
+        return _filling(element, source)
+    except Exception:  # noqa: BLE001 - the renderer reports what is wrong
+        return {**element, "url": source.for_renderer}
 
 
 def _filling(element: dict[str, Any], source: _Source) -> dict[str, Any]:

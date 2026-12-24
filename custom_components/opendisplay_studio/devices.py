@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
 OPENDISPLAY_DOMAIN: Final = "opendisplay"
+QUARTER_TURNS: Final = (90, 270)
 
 
 def _palette(color_scheme: Any) -> str:
@@ -25,6 +26,19 @@ def known_palette(color_scheme: Any) -> str | None:
     return PALETTE_BY_COLOR_SCHEME.get(str(getattr(color_scheme, "name", None)))
 
 
+def _size(display: Any) -> tuple[int, int]:
+    """
+    Return the width and height of the picture that fills the display.
+
+    The OpenDisplay library turns every upload by the rotation in the display's own
+    configuration, and shrinks a picture that does not fit after that.
+    """
+    width, height = int(display.pixel_width), int(display.pixel_height)
+    if getattr(display, "rotation_enum", None) in QUARTER_TURNS:
+        return height, width
+    return width, height
+
+
 def display_device(entry: Any, registry: dr.DeviceRegistry) -> dict[str, Any] | None:
     """Describe the display of a loaded entry, or return `None` if it is not loaded."""
     runtime = getattr(entry, "runtime_data", None)
@@ -33,14 +47,15 @@ def display_device(entry: Any, registry: dr.DeviceRegistry) -> dict[str, Any] | 
     display = runtime.device_config.displays[0]
     devices = dr.async_entries_for_config_entry(registry, entry.entry_id)
     device = devices[0] if devices else None
+    width, height = _size(display)
     palette = _palette(display.color_scheme_enum)
     return {
         "id": device.id if device else entry.entry_id,
         "name": (device and (device.name_by_user or device.name)) or entry.title,
         "manufacturer": device.manufacturer if device else None,
         "model": device.model if device else None,
-        "width": int(display.pixel_width),
-        "height": int(display.pixel_height),
+        "width": width,
+        "height": height,
         "palette": palette,
         "colors": list(PALETTE_COLORS[palette]),
     }
@@ -65,7 +80,7 @@ async def async_send_to_device(hass: HomeAssistant, device_id: str, png: bytes) 
 
     The service reads its image through the Media Source, so the picture is kept
     in the render cache and named by a `sent-<token>` identifier. It is already
-    turned for the display, so the service does not rotate it again.
+    turned as the dashboard says, so the service adds only the display's own rotation.
     """
     token = hass.data[DOMAIN].cache.put(png)
     await hass.services.async_call(

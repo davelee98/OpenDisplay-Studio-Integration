@@ -3,6 +3,7 @@ import {
   boxBetween,
   marqueeSelection,
   moveSelection,
+  placedBox,
   snapTargetsFor,
   moveTargets,
   resizeWithSnapping,
@@ -14,9 +15,10 @@ import {
   dashboardWith,
   rectangleItem,
   textItem,
+  widgetItem,
 } from "./test-support";
-import { locate } from "./tree";
-import type { StudioItem } from "./types";
+import { locate, withOffsets } from "./tree";
+import type { ItemBounds, StudioItem } from "./types";
 
 const nothingMeasured = () => undefined;
 
@@ -191,6 +193,128 @@ describe("marqueeSelection", () => {
 
     expect(ids).toEqual(["one", "two"]);
     expect(locate(grouped.items, "one")?.parent?.id).toBe("group");
+  });
+});
+
+/** What the backend placed: the frames of the items, by id. */
+const framesOf =
+  (frames: Record<string, ItemBounds>) =>
+  (item: StudioItem): ItemBounds | undefined =>
+    frames[item.id];
+
+const row = (children: StudioItem[], hidden = false) =>
+  containerItem("row", children, {
+    x: 100,
+    y: 50,
+    hidden,
+    layoutRules: { display: "flex" },
+  });
+
+const frame: ItemBounds = { x: 130, y: 60, width: 40, height: 30 };
+
+/** Where the overlay draws an item, and nothing where it draws none. */
+const boxOf = (
+  items: StudioItem[],
+  id: string,
+  frames: Record<string, ItemBounds>
+): ItemBounds | undefined => {
+  const placed = withOffsets(items).find((entry) => entry.item.id === id);
+  if (!placed) throw new Error(`No item ${id}`);
+  return placedBox(placed, framesOf(frames));
+};
+
+describe("placedBox", () => {
+  it.each([
+    ["a primitive", rectangleItem("inside")],
+    ["a text", textItem("inside")],
+    ["an Inklet", widgetItem("inside")],
+    ["a container", containerItem("inside")],
+    ["an automatic container", { ...row([]), id: "inside" }],
+  ])("is the backend's frame for %s in an automatic container", (_, item) => {
+    expect(boxOf([row([item])], "inside", { inside: frame })).toEqual(frame);
+  });
+
+  it("is the backend's frame at any depth below an automatic container", () => {
+    const items = [row([containerItem("wrapper", [rectangleItem("deep")])])];
+
+    expect(boxOf(items, "deep", { deep: frame })).toEqual(frame);
+  });
+
+  it("is nothing while the backend has no frame for an arranged item", () => {
+    expect(boxOf([row([rectangleItem("inside")])], "inside", {})).toBe(
+      undefined
+    );
+  });
+
+  it("is nothing as soon as an arranged item or a container above it is hidden", () => {
+    const hidden = { ...rectangleItem("inside"), hidden: true };
+    const frames = { inside: frame };
+
+    expect(boxOf([row([hidden])], "inside", frames)).toBe(undefined);
+    expect(
+      boxOf([row([rectangleItem("inside")], true)], "inside", frames)
+    ).toBe(undefined);
+  });
+
+  it("follows the fields of the outermost automatic container", () => {
+    expect(boxOf([row([])], "row", { row: frame })).toEqual({
+      x: 100,
+      y: 50,
+      width: 200,
+      height: 120,
+    });
+  });
+
+  it("keeps the box of a hidden item in an absolute container", () => {
+    const hidden = { ...rectangleItem("inside"), hidden: true };
+    const items = [containerItem("box", [hidden], { x: 100, y: 50 })];
+
+    expect(boxOf(items, "inside", {})).toEqual({
+      x: 120,
+      y: 80,
+      width: 100,
+      height: 50,
+    });
+  });
+});
+
+describe("selecting in an automatic container", () => {
+  const children = [rectangleItem("a"), rectangleItem("b"), textItem("gone")];
+  const dashboard = dashboardWith([row(children)]);
+  const frames = {
+    a: { x: 0, y: 0, width: 50, height: 20 },
+    b: { x: 300, y: 200, width: 0, height: 20 },
+  };
+  const everywhere = { x: -10, y: -10, width: 500, height: 400 };
+
+  it("touches the frames of the backend, not the stored places", () => {
+    const touched = (marquee: ItemBounds) =>
+      marqueeSelection(dashboard, marquee, "row", framesOf(frames));
+
+    expect(touched({ x: 0, y: 0, width: 10, height: 10 })).toEqual(["a"]);
+    expect(touched({ x: 120, y: 80, width: 60, height: 40 })).toEqual([]);
+  });
+
+  it("does not touch what has no size or no frame", () => {
+    expect(
+      marqueeSelection(dashboard, everywhere, "row", framesOf(frames))
+    ).toEqual(["a"]);
+  });
+
+  it("touches an item again once it has a size", () => {
+    const grown = { ...frames, b: { ...frames.b, width: 1 } };
+
+    expect(
+      marqueeSelection(dashboard, everywhere, "row", framesOf(grown))
+    ).toEqual(["a", "b"]);
+  });
+
+  it("draws the box of a selection around what is placed", () => {
+    const boxAround = (ids: string[]) =>
+      selectionBox(dashboard, ids, framesOf(frames));
+
+    expect(boxAround(["a", "gone"])).toEqual(frames.a);
+    expect(boxAround(["gone"])).toBeUndefined();
   });
 });
 
