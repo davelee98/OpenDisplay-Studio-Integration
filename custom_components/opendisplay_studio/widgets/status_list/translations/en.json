@@ -1,0 +1,16 @@
+{
+  "name": "Status list",
+  "description": "What is open, on or unlocked: doors, windows, lights and locks, one line each.",
+  "sources.entities": "Entities",
+  "sources.entities.activeIcon": "Icon when active",
+  "sources.entities.inactiveIcon": "Icon when not active",
+  "options.onlyActive": "Show only what is active",
+  "options.emptyText": "Text when nothing is active",
+  "options.activeColor": "Color when active",
+  "options.columns": "Columns",
+  "options.columns.auto": "Automatic",
+  "options.columns.1": "1",
+  "options.columns.2": "2",
+  "options.columns.3": "3",
+  "runtime.nothing_active": "All clear"
+}

@@ -1,0 +1,16 @@
+{
+  "name": "Statusliste",
+  "description": "Was offen, an oder entriegelt ist: Türen, Fenster, Lichter und Schlösser, eine Zeile pro Entität.",
+  "sources.entities": "Entitäten",
+  "sources.entities.activeIcon": "Symbol, wenn aktiv",
+  "sources.entities.inactiveIcon": "Symbol, wenn nicht aktiv",
+  "options.onlyActive": "Nur Aktives zeigen",
+  "options.emptyText": "Text, wenn nichts aktiv ist",
+  "options.activeColor": "Farbe, wenn aktiv",
+  "options.columns": "Spalten",
+  "options.columns.auto": "Automatisch",
+  "options.columns.1": "1",
+  "options.columns.2": "2",
+  "options.columns.3": "3",
+  "runtime.nothing_active": "Alles in Ordnung"
+}

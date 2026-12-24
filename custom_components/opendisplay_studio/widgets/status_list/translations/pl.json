@@ -1,0 +1,16 @@
+{
+  "name": "Lista stanów",
+  "description": "Co jest otwarte, włączone lub odblokowane: drzwi, okna, światła i zamki, po jednym wierszu.",
+  "sources.entities": "Encje",
+  "sources.entities.activeIcon": "Ikona, gdy aktywne",
+  "sources.entities.inactiveIcon": "Ikona, gdy nieaktywne",
+  "options.onlyActive": "Pokaż tylko aktywne",
+  "options.emptyText": "Tekst, gdy nic nie jest aktywne",
+  "options.activeColor": "Kolor, gdy aktywne",
+  "options.columns": "Kolumny",
+  "options.columns.auto": "Automatycznie",
+  "options.columns.1": "1",
+  "options.columns.2": "2",
+  "options.columns.3": "3",
+  "runtime.nothing_active": "Wszystko w porządku"
+}
