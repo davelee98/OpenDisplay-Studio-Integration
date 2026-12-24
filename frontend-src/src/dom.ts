@@ -21,6 +21,8 @@ const PRESSED_WITH_SPACE = [
   "[role='button']",
   "[role='checkbox']",
   "[role='menuitem']",
+  "[role='menuitemcheckbox']",
+  "[role='menuitemradio']",
   "[role='option']",
   "[role='radio']",
   "[role='switch']",
@@ -29,19 +31,15 @@ const PRESSED_WITH_SPACE = [
 
 /**
  * True when Space belongs to the control that has the focus: a field, or a button that was
- * reached with the keyboard. A button in `clicked` was pressed with the pointer, or had the
- * focus when something else was; there Space belongs to the page.
+ * reached with the keyboard. After a click on a button, Space belongs to the page.
  */
-export const usesSpace = (
-  event: Event,
-  clicked: readonly EventTarget[]
-): boolean => {
+export const usesSpace = (event: Event, focusFromPointer: boolean): boolean => {
   if (event.defaultPrevented || isTypingTarget(event)) return true;
   const [target] = event.composedPath();
   return (
     target instanceof HTMLElement &&
     target.matches(PRESSED_WITH_SPACE) &&
-    !clicked.includes(target)
+    !focusFromPointer
   );
 };
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta
 
+from custom_components.opendisplay_studio.icons import ICON_NAMES, icon_name
 from custom_components.opendisplay_studio.odl import WidgetContext
 
 from .locale import long_date, weekday_name
@@ -95,6 +96,13 @@ def format_relative_day(day: date, today: date, context: WidgetContext) -> str:
 def condition_icon(condition: str) -> str:
     """Return the icon for a Home Assistant weather condition."""
     return _CONDITION_ICONS.get(condition, "weather-cloudy")
+
+
+def drawable_icon(name: str | None, fallback: str) -> str:
+    """Return an icon someone typed, or `fallback` when no icon has that name."""
+    if name and icon_name(name) in ICON_NAMES:
+        return name
+    return fallback
 
 
 def entity_icon(entity_id: str, device_class: str | None = None) -> str:

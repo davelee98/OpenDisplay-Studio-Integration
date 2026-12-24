@@ -235,6 +235,46 @@ test.describe("in the Layout tab", () => {
     await expect(page.locator("ods-library")).toHaveCount(1);
   });
 
+  test("Space picks a clicked layout again when the arrow keys return to it", async ({
+    page,
+  }) => {
+    await openBasicDashboard(page);
+    const clicked = layout(panel(page), "Three rows");
+    await clicked.click();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Space");
+    await expect(clicked).not.toBeChecked();
+
+    await page.keyboard.press("ArrowLeft");
+    await expect(clicked).toBeFocused();
+    await page.keyboard.press("Space");
+
+    await expect(clicked).toBeChecked();
+  });
+
+  test("Space and drag moves the view after a trip to the code view", async ({
+    page,
+  }) => {
+    await openBasicDashboard(page);
+    await page.getByRole("button", { name: "Code", exact: true }).click();
+    await page.getByRole("button", { name: "Design", exact: true }).click();
+    const viewport = page.locator(".canvas-viewport");
+    const before = await viewport.getAttribute("style");
+    const stage = await page.locator(".canvas-stage").boundingBox();
+    if (!stage) throw new Error("The stage is not visible");
+    const x = stage.x + stage.width / 2;
+    const y = stage.y + stage.height / 2;
+
+    await page.keyboard.down("Space");
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 50, y + 30, { steps: 5 });
+    await page.mouse.up();
+    await page.keyboard.up("Space");
+
+    expect(await viewport.getAttribute("style")).not.toBe(before);
+  });
+
   test("arrow keys with Alt, Ctrl or Meta are not for the list", async ({
     page,
   }) => {
