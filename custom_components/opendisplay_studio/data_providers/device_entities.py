@@ -69,11 +69,12 @@ class DeviceEntitiesProvider(DataProvider):
             "area": "",
             "model": "",
             "entities": [],
+            "entity_ids": [],
         }
 
     @override
     def entities_read(self, source_id: str, value: Any) -> set[str]:
-        return {item["id"] for item in value["entities"]}
+        return set(value["entity_ids"])
 
     @override
     async def async_fetch(
@@ -87,12 +88,12 @@ class DeviceEntitiesProvider(DataProvider):
         entries = er.async_entries_for_device(er.async_get(hass), source_id)
         status = EntityStatusProvider()
         entities = []
+        entity_ids = []
         error: Exception | None = None
         for entry in sorted(entries, key=lambda entity: entity.entity_id):
             if entry.hidden_by or entry.entity_category == EntityCategory.CONFIG:
                 continue
-            state = hass.states.get(entry.entity_id)
-            if state is None or state.domain in {
+            if entry.entity_id.partition(".")[0] in {
                 "button",
                 "event",
                 "text",
@@ -103,6 +104,12 @@ class DeviceEntitiesProvider(DataProvider):
                 "select",
                 "update",
             }:
+                continue
+            # The first state after startup or an integration reload must refresh
+            # the preview, even when there was nothing to draw this time.
+            entity_ids.append(entry.entity_id)
+            state = hass.states.get(entry.entity_id)
+            if state is None:
                 continue
             reading = await status.async_fetch(hass, entry.entity_id, params, language)
             if isinstance(reading, IncompleteData):
@@ -139,4 +146,5 @@ class DeviceEntitiesProvider(DataProvider):
                 }
             )
         device["entities"] = entities
+        device["entity_ids"] = entity_ids
         return IncompleteData(device, None, error) if error else device

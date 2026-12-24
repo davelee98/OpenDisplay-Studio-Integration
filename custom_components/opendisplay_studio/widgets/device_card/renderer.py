@@ -84,6 +84,8 @@ def _rows(
     columns = 2 if box.width >= 2 * MIN_WIDTH and box.width > WIDE * box.height else 1
     width = box.width // columns
     capacity = max(2, height // clamp(box.width // 9, 22, 38)) * columns
+    if context.options["maxRows"] is not None:
+        capacity = min(capacity, int(context.options["maxRows"]))
     shown = _readings(entities[:capacity], context.options["decimals"], look.ink)
     rows = -(-len(shown) // columns)
     icon = context.options["showIcon"] and box.height >= 100
@@ -113,8 +115,6 @@ def _card(context: WidgetContext, look: Look, device: Entity) -> dict[str, Any]:
     box = context.box
     title = options["title"] or device["name"] or device["model"]
     entities = choose(device["entities"])
-    if options["maxRows"] is not None:
-        entities = entities[: int(options["maxRows"])]
     message = ""
     if not entities:
         message = context.t("nothing")

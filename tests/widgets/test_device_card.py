@@ -134,3 +134,18 @@ def test_two_columns_and_names() -> None:
 
 def test_show_fewer_rows_with_a_number_from_yaml() -> None:
     assert "48 %" not in captions(card(maxRows=1.0))
+
+
+def test_row_limit_keeps_the_name_of_an_unavailable_reading() -> None:
+    scenario = load_states(BUILTIN_WIDGET_DIRECTORY / "device_card")["climate-sensor"]
+    scenario["data"]["device"][0]["entities"][0].update(
+        state="unavailable", display_state="Unavailable", available=False
+    )
+    scenario["options"]["maxRows"] = 1
+    context = context_for(DEFAULT_REGISTRY, "device-card", scenario, (240, 160), "bw")
+    assert captions(DEFAULT_REGISTRY.renderer("device-card")(context)) == [
+        "Meter",
+        "Hall",
+        "Temperature",
+        "Unavailable",
+    ]

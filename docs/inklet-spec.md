@@ -458,7 +458,9 @@ cover has the icon `help-circle-outline` too. Nothing is old then, because an ol
 to another state.
 
 **`device_entities`** ([source][device-entities]) returns `id`, `missing`, `name`, `model`, `area`
-and `entities`. Missing devices have empty strings for the three labels and an empty list.
+and the lists `entity_ids` and `entities`. Missing devices have empty labels and lists.
+The preview watches all `entity_ids`, including those awaiting a first state after a reload.
+Only entries with a current state appear in `entities`.
 The list contains visible, enabled states and readings in entity id order. Configuration
 entities are excluded. Each entry adds `domain`, `category`, `short_name` and `kind_name` to
 `entity_status`. For a main entity with no name of its own, `kind_name` gives Home Assistant's
@@ -916,7 +918,8 @@ Sources: [`compiler.py`][compiler], [`preview-refresh.ts`][preview-refresh].
 
 - The preview adds the set from `DataProvider.entities_read(source_id, value)` for each pick
   to `dependencies.entities`, along with the entities the templates use. The default is
-  `{source_id}`. For a device the provider returns the ids of its entities.
+  `{source_id}`. For a device the provider returns the ids of its entities. A hook that
+  raises or returns anything other than a set of strings falls back to the default.
 - When one of those states changes, the panel composes the preview again after 500 ms.
 - The panel also composes every minute, but only when a **template** reads the clock. An Inklet
   cannot ask for that. Times such as "in 2 days", a lesson in progress or the clock stay as drawn

@@ -180,3 +180,31 @@ async def test_unavailable_sensor_keeps_its_kind(
     item = widget_item("device-card", sources={"device": [{"id": device.id}]})
     compiled = await compile_widget(hass, item)
     assert {"Temperature", "Unavailable", "On"} <= set(texts(compiled))
+
+
+async def test_preview_watches_registered_entities_during_reload(
+    hass: HomeAssistant, device: dr.DeviceEntry
+) -> None:
+    registry = er.async_get(hass)
+    switch = registry.async_get_or_create("switch", "hue", "main", device_id=device.id)
+    for index, fields in enumerate(
+        [
+            {"disabled_by": er.RegistryEntryDisabler.USER},
+            {"hidden_by": er.RegistryEntryHider.USER},
+            {"entity_category": EntityCategory.CONFIG},
+        ]
+    ):
+        registry.async_get_or_create(
+            "switch", "hue", str(index), device_id=device.id, **fields
+        )
+    registry.async_get_or_create("button", "hue", "reset", device_id=device.id)
+    item = widget_item("device-card", sources={"device": [{"id": device.id}]})
+
+    for state in (None, "on", None, "off"):
+        if state is None:
+            hass.states.async_remove(switch.entity_id)
+        else:
+            hass.states.async_set(switch.entity_id, state)
+        compiled = await compile_widget(hass, item)
+        assert compiled.dependencies.entities == {switch.entity_id}
+        assert (state.title() if state else "Nothing to show") in texts(compiled)
