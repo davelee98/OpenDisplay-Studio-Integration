@@ -109,6 +109,8 @@ export class OdsPopover extends LitElement {
   private readonly onKey = (event: KeyboardEvent): void => {
     if (event.key === "Escape") {
       event.stopPropagation();
+      // A dialog around the control would close as well.
+      event.preventDefault();
       this.close();
     }
   };

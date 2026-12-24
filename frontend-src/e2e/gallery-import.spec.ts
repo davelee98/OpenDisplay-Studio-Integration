@@ -1,5 +1,11 @@
 import { expect, test, type FileChooser, type Page } from "@playwright/test";
-import { lastCall, storedDashboardFile, withoutRandomUuid } from "./helpers";
+import {
+  finishCommands,
+  lastCall,
+  onCommand,
+  storedDashboardFile,
+  withoutRandomUuid,
+} from "./helpers";
 
 /** Importing a dashboard file in the gallery, which makes a new dashboard from it. */
 
@@ -58,28 +64,7 @@ const choose = (chooser: FileChooser, content: string) =>
 const importFile = async (page: Page, content: string) =>
   choose(await openChooser(page), content);
 
-/** Stands between the panel and the backend for the command that makes a dashboard. */
-const onCreate = (page: Page, how: "refuse" | "wait") =>
-  page.evaluate((behaviour) => {
-    const panel = document.querySelector("ods-app") as HTMLElement & {
-      hass: { callWS: (message: { type: string }) => Promise<unknown> };
-    };
-    const { hass } = panel;
-    const answer = async (message: { type: string }): Promise<unknown> => {
-      if (message.type !== "opendisplay_studio/create_dashboard") {
-        return hass.callWS(message);
-      }
-      if (behaviour === "refuse") throw { message: "dashboard limit reached" };
-      await new Promise((resolve) =>
-        window.addEventListener("finish-create", resolve, { once: true })
-      );
-      return hass.callWS(message);
-    };
-    panel.hass = { ...hass, callWS: answer };
-  }, how);
-
-const finishCreate = (page: Page) =>
-  page.evaluate(() => window.dispatchEvent(new Event("finish-create")));
+const CREATE = "opendisplay_studio/create_dashboard";
 
 const duplicateOffice = async (page: Page) => {
   await page
@@ -168,7 +153,7 @@ test("cancelling the file chooser changes nothing", async ({ page }) => {
 test("a failed save adds nothing, and the import can be tried again", async ({
   page,
 }) => {
-  await onCreate(page, "refuse");
+  await onCommand(page, CREATE, "refuse");
   await importFile(page, JSON.stringify(FILE));
   await expect(page.getByText("dashboard limit reached")).toBeVisible();
   await expectNothingCreated(page);
@@ -197,12 +182,12 @@ test("cancelling the file chooser leaves another save alone", async ({
   page,
 }) => {
   const chooser = await openChooser(page);
-  await onCreate(page, "wait");
+  await onCommand(page, CREATE, "wait");
   await duplicateOffice(page);
 
   await chooser.element().dispatchEvent("cancel");
   await duplicateOffice(page);
-  await finishCreate(page);
+  await finishCommands(page);
 
   await expect(page.getByText("4 dashboards", { exact: true })).toBeVisible();
   expect(await storedNames(page)).toHaveLength(4);
@@ -315,7 +300,7 @@ test("widgets and fonts that are not installed are listed before the import", as
   await expect(dialog(page)).toHaveCount(0);
   await expectNothingCreated(page);
 
-  await onCreate(page, "refuse");
+  await onCommand(page, CREATE, "refuse");
   await importFile(page, file);
   await dialog(page).getByRole("button", { name: "Import" }).click();
   await expect(page.getByText("dashboard limit reached")).toBeVisible();

@@ -38,6 +38,7 @@ describe("importFailure", () => {
 
     expect(failure("file_is_basic")).toBe(app.fileIsBasic);
     expect(failure("file_is_advanced")).toBe(app.fileIsAdvanced);
+    expect(failure("mode_unknown")).toBe(app.fileHasNoMode);
     expect(failure("grid_lost")).toBe(app.fileLostGrid);
     expect(failure("invalid_dashboard")).toBe("from the backend");
     expect(importFailure({})).toBe(app.importFailed);

@@ -1,10 +1,10 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
-import { customElement, property, query, state } from "lit/decorators.js";
+import { customElement, property, state } from "lit/decorators.js";
 import { suggestedMapping, type ColorToMap } from "./dashboard-file";
-import { focusedElement } from "./dom";
 import { emit, type OdsEvent } from "./events";
 import { importNotes, type ImportNote } from "./import-notes";
 import { sourceColorHex } from "./palettes";
+import { ModalDialog, modalStyles } from "./modal-dialog";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles } from "./studio-styles";
 import type {
@@ -28,19 +28,10 @@ export class OdsImportDialog extends LitElement {
   static styles = [
     baseStyles,
     chromeStyles,
+    modalStyles,
     css`
       :host {
         display: contents;
-      }
-      .scrim {
-        position: fixed;
-        inset: 0;
-        z-index: 1000;
-        display: grid;
-        place-items: center;
-        padding: 20px;
-        background: rgba(8, 15, 24, 0.62);
-        backdrop-filter: blur(3px);
       }
       .dialog {
         width: min(480px, 100%);
@@ -131,24 +122,6 @@ export class OdsImportDialog extends LitElement {
   /** The color of the palette chosen for each color of the file. */
   @state() private mapping: Record<string, string> = {};
 
-  @query(".dialog") private dialog!: HTMLElement;
-  /** What had the focus before the dialog, which gets it back. */
-  private focusedBefore?: HTMLElement;
-
-  public connectedCallback(): void {
-    super.connectedCallback();
-    this.focusedBefore = focusedElement();
-  }
-
-  public disconnectedCallback(): void {
-    super.disconnectedCallback();
-    this.focusedBefore?.focus();
-  }
-
-  protected firstUpdated(): void {
-    this.dialog.focus();
-  }
-
   protected willUpdate(changed: Map<string, unknown>): void {
     if (changed.has("colors")) this.mapping = suggestedMapping(this.colors);
   }
@@ -157,16 +130,14 @@ export class OdsImportDialog extends LitElement {
     return this.display?.palette;
   }
 
+  protected readonly modal = new ModalDialog(this, () => this.cancel());
+
   private cancel(): void {
     emit(this, "import-cancel");
   }
 
   private confirm(): void {
     emit(this, "import-confirm", { colorMap: this.mapping });
-  }
-
-  private onScrimClick(event: Event): void {
-    if (event.target === event.currentTarget) this.cancel();
   }
 
   private onTargetChange(event: OdsEvent<"primitive-field-change">): void {
@@ -267,14 +238,8 @@ export class OdsImportDialog extends LitElement {
 
   protected render(): TemplateResult {
     return html`
-      <div class="scrim" role="presentation" @click=${this.onScrimClick}>
-        <section
-          class="dialog"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="import-title"
-          tabindex="-1"
-        >
+      <dialog class="scrim" tabindex="-1" aria-labelledby="import-title">
+        <section class="dialog">
           <header>
             <div>
               <span class="eyebrow">${strings.importDialog.eyebrow}</span>
@@ -305,7 +270,7 @@ export class OdsImportDialog extends LitElement {
             </ha-button>
           </footer>
         </section>
-      </div>
+      </dialog>
     `;
   }
 }

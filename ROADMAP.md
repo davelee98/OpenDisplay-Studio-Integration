@@ -967,7 +967,8 @@ and out of backups. Deliberately simple: export writes a file, import reads a fi
     and the widgets of the file together, and its own display decides their frames.
   - A file replaces only a dashboard of the same mode (16.2). Any other is refused with a
     message that points to `Import` in the list of dashboards.
-  - The dialog lists what is missing here: widgets and fonts (16.2). The import in the list of
+  - The dialog lists what is missing here: widgets and fonts (16.2). It does not list a font
+    that an expression chooses, and of a user's widget it knows only the option named `font`. The import in the list of
     dashboards (16.1) shows the same dialog, but only when there is something to tell.
   - **Color mapping.** When the file uses colors the dashboard's palette does not have, the
     dialog warns ("The file was made for another set of colors") and lists one row for each

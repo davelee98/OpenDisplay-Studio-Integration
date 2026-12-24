@@ -37,8 +37,8 @@ if TYPE_CHECKING:
     type Call = Callable[..., Coroutine[Any, Any, dict[str, Any]]]
 
 
-# Widgets take their colors from options and sources, which are checked by themselves.
 EMPTY = {"mode": "advanced", "display": {}, "items": []}
+# Widgets take their colors from options and sources, which are checked by themselves.
 ODD_COLOR = [
     widget_item("sensor-card", options={"color": []}),
     widget_item(

@@ -3,6 +3,7 @@ import { customElement } from "lit/decorators.js";
 import { COMMANDS, commandView, type CommandGroup } from "./commands";
 import { isMacPlatform } from "./dom";
 import { emit } from "./events";
+import { ModalDialog, modalStyles } from "./modal-dialog";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles } from "./studio-styles";
 
@@ -20,18 +21,10 @@ export class OdsShortcutsDialog extends LitElement {
   static styles = [
     baseStyles,
     chromeStyles,
+    modalStyles,
     css`
       :host {
         display: contents;
-      }
-      .scrim {
-        position: fixed;
-        inset: 0;
-        z-index: 1000;
-        display: grid;
-        place-items: center;
-        padding: 20px;
-        background: rgba(8, 15, 24, 0.62);
       }
       .dialog {
         width: min(520px, 100%);
@@ -76,12 +69,10 @@ export class OdsShortcutsDialog extends LitElement {
     `,
   ];
 
+  protected readonly modal = new ModalDialog(this, () => this.close());
+
   private close(): void {
     emit(this, "shortcuts-close");
-  }
-
-  private onScrimClick(event: Event): void {
-    if (event.target === event.currentTarget) this.close();
   }
 
   private renderGroup(group: CommandGroup): TemplateResult {
@@ -115,13 +106,8 @@ export class OdsShortcutsDialog extends LitElement {
 
   protected render(): TemplateResult {
     return html`
-      <div class="scrim" role="presentation" @click=${this.onScrimClick}>
-        <div
-          class="dialog"
-          role="dialog"
-          aria-modal="true"
-          aria-label=${strings.shortcuts.title}
-        >
+      <dialog class="scrim" tabindex="-1" aria-label=${strings.shortcuts.title}>
+        <div class="dialog">
           <header>
             <div>
               <span class="eyebrow">${strings.shortcuts.eyebrow}</span>
@@ -137,7 +123,7 @@ export class OdsShortcutsDialog extends LitElement {
           </header>
           ${GROUP_ORDER.map((group) => this.renderGroup(group))}
         </div>
-      </div>
+      </dialog>
     `;
   }
 }

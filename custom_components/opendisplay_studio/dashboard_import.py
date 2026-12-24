@@ -14,6 +14,7 @@ from custom_components.opendisplay_studio.color_mapping import (
 )
 from custom_components.opendisplay_studio.const import SCHEMA_VERSION
 from custom_components.opendisplay_studio.dashboard_files import (
+    DashboardFile,
     DashboardFileError,
     read_file,
 )
@@ -82,15 +83,15 @@ def _without_regions(items: list[Any]) -> list[dict[str, Any]]:
     return freed
 
 
-def _read_design(raw_file: object) -> tuple[dict[str, Any], bool]:
-    """Return the design of a file, and whether it lost the grid its widgets were in."""
+def _read(raw_file: object) -> tuple[DashboardFile, bool]:
+    """Return what a file holds, and whether it lost the grid its widgets were in."""
     file = read_file(raw_file)
     design = file.design
     if design["mode"] != "advanced" or not _has_region(design["items"]):
-        return design, False
+        return file, False
     if file.version > 1:
         fail("region belongs to a basic dashboard")
-    return design, True
+    return file, True
 
 
 def _report(
@@ -109,7 +110,8 @@ def prepare_new(raw_file: object, installation: Installation) -> dict[str, Any]:
     display they were made for, so nothing is fitted or recolored. The widgets of a grid
     that is lost keep the frames they were saved with.
     """
-    design, grid_lost = _read_design(raw_file)
+    file, grid_lost = _read(raw_file)
+    design = file.design
     if grid_lost:
         design["items"] = _without_regions(design["items"])
     design = _validated(design, installation)
@@ -128,10 +130,16 @@ def _checked_mapping(mapping: dict[str, str], palette: str) -> dict[str, str]:
     return mapping
 
 
-def _check_mode(file_mode: object, open_mode: str) -> None:
+def _check_mode(file: DashboardFile, open_mode: str) -> None:
     """Refuse a file made in the other editor; there is no way from one to the other."""
+    file_mode = file.design["mode"]
     if file_mode == open_mode or file_mode not in tuple(MODES):
         return  # validation refuses a mode that does not exist
+    if file.version == 1:
+        raise DashboardFileError(
+            "mode_unknown",
+            "The file is from an older version and does not say which editor it is for",
+        )
     message = f"The file is a {file_mode} dashboard, and the open one is {open_mode}"
     code = f"file_is_{file_mode}"
     raise DashboardFileError(code, message)
@@ -152,14 +160,15 @@ def prepare_import(
     user has to know first. In a basic dashboard the layout comes with the widgets, and
     the display of the open dashboard decides their frames.
     """
-    design, grid_lost = _read_design(raw_file)
+    file, grid_lost = _read(raw_file)
+    design = file.design
     if grid_lost:
         raise DashboardFileError(
             "grid_lost",
             "The file does not have the grid its widgets were in; import it in the "
             "list of dashboards",
         )
-    _check_mode(design["mode"], mode)
+    _check_mode(file, mode)
     registry, primitives = installation.widgets, installation.primitives
     source_palette = design["display"].get("palette")
     palette = display["palette"]

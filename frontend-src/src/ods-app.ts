@@ -464,7 +464,7 @@ export class OdsApp extends LitElement {
       this.layoutLimits = data.layoutLimits;
       this.current = undefined;
       this.preview = undefined;
-      this.view = "dashboards";
+      this.show("dashboards");
       this.clearHistory();
       this.newDashboard = freshDashboard(hass.language);
     } catch (error) {
@@ -532,7 +532,7 @@ export class OdsApp extends LitElement {
       this.clearSelection();
       this.dirty = false;
       this.newDashboardOpen = false;
-      this.view = "design";
+      this.show("design");
       this.basicStep = "layout";
       this.clearHistory();
       await this.composePreview();
@@ -697,7 +697,8 @@ export class OdsApp extends LitElement {
   }
 
   private isBeingEdited(dashboardId: string): boolean {
-    return this.view !== "dashboards" && this.current?.id === dashboardId;
+    const inEditor = this.view === "design" || this.view === "code";
+    return inEditor && this.current?.id === dashboardId;
   }
 
   private cancelImport(): void {
@@ -721,6 +722,9 @@ export class OdsApp extends LitElement {
   ): Promise<void> {
     const { hass, current } = this;
     if (!hass || !current) return;
+    // It may be cancelled, confirmed twice or left while the backend answers.
+    const isWanted = (): boolean =>
+      this.importing === importing && this.isBeingEdited(current.id);
     try {
       const { content } = await api.prepareImport(
         hass,
@@ -728,13 +732,12 @@ export class OdsApp extends LitElement {
         current,
         colorMap
       );
-      // It was cancelled, or confirmed twice.
-      if (this.importing !== importing) return;
+      if (!isWanted()) return;
       this.mutate((next) => Object.assign(next, content));
       this.clearSelection();
       this.showNotice(strings.app.imported(content.items.length));
     } catch (error) {
-      if (this.importing !== importing) return;
+      if (!isWanted()) return;
       this.error = importFailure(error);
     }
     this.importing = undefined;
@@ -755,20 +758,18 @@ export class OdsApp extends LitElement {
   }
   private openDashboard(dashboard: Dashboard): void {
     if (this.current?.id === dashboard.id) {
-      this.view = "design";
+      this.show("design");
       if (!this.preview) void this.composePreview();
       return;
     }
     if (this.dirty && !window.confirm(strings.app.discardChanges)) return;
     this.current = structuredClone(dashboard);
     this.clearSelection();
-    // A file waiting to replace the content was meant for the dashboard before this one.
-    this.importing = undefined;
     this.selectedRegionId = "";
     this.basicStep = widgetsOf(dashboard).length > 0 ? "widgets" : "layout";
     this.dirty = false;
     this.clearHistory();
-    this.view = "design";
+    this.show("design");
     void this.composePreview().then(() => this.showWholeCanvas());
   }
   private openAction(dashboard: Dashboard, action: DashboardDialog): void {
@@ -1036,17 +1037,9 @@ export class OdsApp extends LitElement {
 
   private onKeyDown = (event: KeyboardEvent): void => {
     if (event.defaultPrevented) return;
-    if (this.importing) {
-      if (event.key === "Escape") this.cancelImport();
-      return;
-    }
     if (this.menu && event.key === "Escape") {
       event.preventDefault();
       this.closeMenu();
-      return;
-    }
-    if (this.shortcutsOpen && event.key === "Escape") {
-      this.shortcutsOpen = false;
       return;
     }
     if (
@@ -1381,7 +1374,7 @@ export class OdsApp extends LitElement {
     }
   }
   private setEditorView(view: "design" | "code"): void {
-    this.view = view;
+    this.show(view);
     if (view === "code" && !this.preview) void this.composePreview();
   }
   private selectItem(itemId: string): void {
@@ -1739,13 +1732,19 @@ export class OdsApp extends LitElement {
     this.renameRequestId = "";
   }
 
+  /** Shows a view. An import that waits for an answer was meant for the one before it. */
+  private show(view: EditorView): void {
+    this.importing = undefined;
+    this.view = view;
+  }
+
   private showGallery(): void {
     this.galleryFailure = undefined;
-    this.view = "dashboards";
+    this.show("dashboards");
   }
 
   private openSettings(): void {
-    this.view = "settings";
+    this.show("settings");
   }
 
   private onNameChange(event: OdsEvent<"dashboard-name-change">): void {

@@ -1,5 +1,10 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { lastCall, openDashboard, openGallery } from "./helpers";
+import {
+  expectFocusStaysIn,
+  lastCall,
+  openDashboard,
+  openGallery,
+} from "./helpers";
 
 /**
  * Context menus, the clipboard, ordering, nudging and the shortcuts, all driven from the
@@ -439,6 +444,7 @@ test.describe("keyboard shortcuts", () => {
     await expect(dialog).toContainText("Make group");
     await expect(dialog).toContainText("Ctrl+Shift+G");
     await expect(dialog).toContainText("Nudge left");
+    await expectFocusStaysIn(page, "ods-shortcuts-dialog");
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
 

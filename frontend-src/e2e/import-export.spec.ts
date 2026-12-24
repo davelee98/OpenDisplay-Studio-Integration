@@ -1,7 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  expectFocusStaysIn,
+  finishCommands,
   lastCall,
   libraryItem,
+  onCommand,
+  openDashboard,
   openKitchen,
   storedDashboardFile,
   withoutRandomUuid,
@@ -48,6 +52,9 @@ const importFile = async (page: Page, content: string) => {
     buffer: Buffer.from(content),
   });
 };
+
+const kitchenWidget = (page: Page) =>
+  page.locator('.selection[data-item-id="temperature"]');
 
 const dialog = (page: Page) => page.locator("ods-import-dialog");
 
@@ -132,6 +139,14 @@ test("colors the dashboard's palette lacks are mapped, and the rest are kept", a
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toHaveAttribute("data-source-color", "green");
 
+  // A picker in the dialog can be used, and Escape closes it and not the dialog.
+  await rows.first().getByRole("button").first().click();
+  const picker = dialog(page).locator("ods-popover");
+  await expect(picker.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(picker).toHaveCount(0);
+  await expect(rows).toHaveCount(1);
+
   await dialog(page).getByRole("button", { name: "Import" }).click();
   await expect(dialog(page)).toHaveCount(0);
 
@@ -200,6 +215,12 @@ test("a basic file replaces the grid with its widgets in one undo step", async (
   await expect
     .poll(sentDashboard)
     .toMatchObject({ language: "pl", layout: { columns: 3 } });
+
+  await page.getByRole("button", { name: "Redo" }).click();
+  await expect(page.locator("ods-region-layer .slot")).toHaveCount(2);
+  await expect
+    .poll(sentDashboard)
+    .toMatchObject({ language: "de", layout: { columns: 1 } });
 });
 
 test("a file of the other editor is refused in both directions", async ({
@@ -226,12 +247,13 @@ test("a file of the other editor is refused in both directions", async ({
 test("while the dialog is open, keys do not reach the dashboard behind it", async ({
   page,
 }) => {
+  await kitchenWidget(page).click();
   await importFile(page, storedDashboardFile("version-1-advanced"));
   await expect(dialog(page).getByRole("dialog")).toBeFocused();
   const before = await page.locator(".layer-row").count();
 
-  await page.keyboard.press("Control+a");
   await page.keyboard.press("Delete");
+  await expect(page.locator("ods-confirm-dialog")).toHaveCount(0);
   await expect(page.locator(".layer-row")).toHaveCount(before);
   await expect(dialog(page)).toHaveCount(1);
 
@@ -242,3 +264,56 @@ test("while the dialog is open, keys do not reach the dashboard behind it", asyn
   ).toBeFocused();
   await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
 });
+
+/** Presses a button behind the dialog, as code could; a user cannot reach it. */
+const pressBehind = (page: Page, name: string) =>
+  page
+    .getByRole("button", { name, exact: true, includeHidden: true })
+    .evaluate((button: HTMLButtonElement) => button.click());
+
+test("Tab stays in the import dialog", async ({ page }) => {
+  await importFile(page, storedDashboardFile("version-1-advanced"));
+  await expect(dialog(page)).toHaveCount(1);
+
+  await expectFocusStaysIn(page, "ods-import-dialog");
+});
+
+test("leaving the view drops an import that waits for an answer", async ({
+  page,
+}) => {
+  await importFile(page, storedDashboardFile("version-1-advanced"));
+  await expect(dialog(page)).toHaveCount(1);
+  await pressBehind(page, "Dashboards");
+  await expect(dialog(page)).toHaveCount(0);
+
+  await openDashboard(page, "Kitchen display");
+  await expect(dialog(page)).toHaveCount(0);
+  await kitchenWidget(page).click();
+  await page.keyboard.press("Delete");
+  await expect(page.locator("ods-confirm-dialog")).toHaveCount(1);
+});
+
+for (const leave of ["cancelling", "leaving the view"]) {
+  test(`${leave} while the file is applied changes nothing`, async ({
+    page,
+  }) => {
+    const layers = page.locator(".layer-row");
+    const before = await layers.count();
+    await importFile(page, storedDashboardFile("version-1-advanced"));
+    await expect(dialog(page)).toHaveCount(1);
+    await onCommand(page, "opendisplay_studio/prepare_import", "wait");
+    await dialog(page).getByRole("button", { name: "Import" }).click();
+
+    if (leave === "cancelling") {
+      await dialog(page).getByRole("button", { name: "Cancel" }).click();
+    } else {
+      await pressBehind(page, "Dashboards");
+    }
+    await finishCommands(page);
+    await expect(dialog(page)).toHaveCount(0);
+
+    if (leave !== "cancelling") await openDashboard(page, "Kitchen display");
+    await expect(layers).toHaveCount(before);
+    await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+  });
+}

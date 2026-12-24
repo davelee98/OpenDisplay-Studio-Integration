@@ -88,3 +88,51 @@ export const storedDashboardFile = (name: string): string =>
     ),
     "utf-8"
   );
+
+/** Stands between the panel and the backend for one command, which fails or has to wait. */
+export const onCommand = (page: Page, type: string, how: "refuse" | "wait") =>
+  page.evaluate(
+    ([command, behaviour]) => {
+      const panel = document.querySelector("ods-app") as HTMLElement & {
+        hass: { callWS: (message: { type: string }) => Promise<unknown> };
+      };
+      const { hass } = panel;
+      const answer = async (message: { type: string }): Promise<unknown> => {
+        if (message.type !== command) return hass.callWS(message);
+        if (behaviour === "refuse") {
+          throw { message: "dashboard limit reached" };
+        }
+        await new Promise((resolve) =>
+          window.addEventListener("finish-commands", resolve, { once: true })
+        );
+        return hass.callWS(message);
+      };
+      panel.hass = { ...hass, callWS: answer };
+    },
+    [type, how]
+  );
+
+export const finishCommands = (page: Page) =>
+  page.evaluate(() => window.dispatchEvent(new Event("finish-commands")));
+
+/** Whether the focus is on an element of the page that is not in the dialog. */
+const focusIsBehind = (page: Page, dialogTag: string) =>
+  page.evaluate((tag) => {
+    const path: string[] = [];
+    let focused = document.activeElement;
+    while (focused) {
+      path.push(focused.localName);
+      focused = focused.shadowRoot?.activeElement ?? null;
+    }
+    // The body has the focus while the browser's own controls have it.
+    return path[0] !== "body" && !path.includes(tag);
+  }, dialogTag);
+
+/** Tab and Shift+Tab go round in a dialog and never reach the page behind it. */
+export const expectFocusStaysIn = async (page: Page, dialogTag: string) => {
+  const keys = ["Tab", "Shift+Tab"].flatMap((key) => Array(12).fill(key));
+  for (const key of keys) {
+    await page.keyboard.press(key);
+    expect(await focusIsBehind(page, dialogTag)).toBe(false);
+  }
+};

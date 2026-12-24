@@ -138,6 +138,9 @@ export const preparedImport = (
 ): ImportPlan => {
   const { design, gridLost } = readFile(file);
   if (gridLost) throw refusal("grid_lost", "The file does not have its grid");
+  if (design.mode !== open.mode && (file as FileContent).version === 1) {
+    throw refusal("mode_unknown", "The file does not say its editor");
+  }
   if (design.mode !== open.mode) {
     throw refusal(`file_is_${design.mode}`, "The file is for the other editor");
   }

@@ -287,8 +287,8 @@ class TestReplacing:
         [
             ("version-2-basic", "advanced", "file_is_basic"),
             ("version-2-advanced", "basic", "file_is_advanced"),
-            ("version-1-advanced", "basic", "file_is_advanced"),
-            ("version-1-empty", "basic", "file_is_advanced"),
+            ("version-1-advanced", "basic", "mode_unknown"),
+            ("version-1-empty", "basic", "mode_unknown"),
             ("version-1-basic", "basic", "grid_lost"),
             ("version-1-basic", "advanced", "grid_lost"),
         ],

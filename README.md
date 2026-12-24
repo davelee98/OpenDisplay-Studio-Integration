@@ -280,10 +280,11 @@ an automation if you prefer to drive a display yourself.
 
 **Export** saves the open dashboard as a JSON file. **Import** in the list of
 dashboards makes a new dashboard from such a file, as a draft with the name,
-display settings and, for a Basic dashboard, the grid of the file.
+language, display settings and, for a Basic dashboard, the grid of the file.
 
 **Import** in an open dashboard replaces its elements with those of the file,
-keeping its name, status and display settings. A Basic dashboard takes only a
+keeping its name, status and display settings. The language comes from the file
+too, if it has one. A Basic dashboard takes only a
 Basic file, and its grid is replaced too; an Advanced one takes only an Advanced
 file. If the file was made for a display with more colours than yours, the import
 lists the colours your palette lacks and lets you pick a colour of your own for

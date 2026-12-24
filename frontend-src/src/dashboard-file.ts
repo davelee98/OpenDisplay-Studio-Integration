@@ -97,6 +97,8 @@ export const importFailure = (error: unknown): string => {
       return strings.app.fileIsBasic;
     case "file_is_advanced":
       return strings.app.fileIsAdvanced;
+    case "mode_unknown":
+      return strings.app.fileHasNoMode;
     case "grid_lost":
       return strings.app.fileLostGrid;
     default:

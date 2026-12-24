@@ -72,5 +72,6 @@ describe("the dashboard files of the harness", () => {
     expect(into("advanced")(version2Basic)).toBe("file_is_basic");
     expect(into("basic")(version2Advanced)).toBe("file_is_advanced");
     expect(into("advanced")(version1Basic)).toBe("grid_lost");
+    expect(into("basic")(version1Empty)).toBe("mode_unknown");
   });
 });
