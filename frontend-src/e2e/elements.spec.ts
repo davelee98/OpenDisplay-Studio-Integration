@@ -570,6 +570,24 @@ test.describe("ods-canvas", () => {
     expect(await snap.getAttribute("aria-pressed")).toBe(pressed);
   });
 
+  test("Space and drag moves the view after a trip to the code view", async ({
+    page,
+  }) => {
+    await openKitchen(page);
+    await page.getByRole("button", { name: "Code", exact: true }).click();
+    await page.getByRole("button", { name: "Design", exact: true }).click();
+    const viewport = page.locator(".canvas-viewport");
+    const transformBefore = await viewport.getAttribute("style");
+
+    await page.keyboard.down("Space");
+    await dragBy(page, kitchenWidget(page), 50, 30);
+    await page.keyboard.up("Space");
+
+    expect(await viewport.getAttribute("style")).not.toBe(transformBefore);
+    await kitchenWidget(page).click();
+    await expect(xField(page)).toHaveValue("40");
+  });
+
   test("Space presses a button that was reached with the keyboard", async ({
     page,
   }) => {

@@ -124,6 +124,7 @@ import {
 import { regionAt, regionIdAtPoint } from "./grid-layout";
 import { matchingLayout, withFittingLayout } from "./ready-made-layouts";
 import { snapToGrid, workingArea } from "./geometry";
+import { FocusSource } from "./focus-source";
 import { History } from "./history";
 import { strings } from "./strings";
 import { alignInParent } from "./align";
@@ -397,6 +398,7 @@ export class OdsApp extends LitElement {
   @state() private snapEnabled = true;
   @state() private alignTo: AlignTarget = "selection";
   @state() private viewport: Viewport = DEFAULT_VIEWPORT;
+  private readonly focusSource = new FocusSource(this);
   @state() private newDashboardOpen = false;
   @state() private newDashboard = freshDashboard("en");
   /** The layout of the new dashboard, kept while the user looks at the advanced editor. */
@@ -2223,6 +2225,7 @@ export class OdsApp extends LitElement {
         .canUndo=${this.undoCount > 0}
         .canRedo=${this.redoCount > 0}
         .viewport=${this.viewport}
+        .focusSource=${this.focusSource}
         .layoutFrames=${this.layoutFrames}
         .basicStep=${this.basicStep}
         .selectedRegionId=${this.selectedRegionId}
