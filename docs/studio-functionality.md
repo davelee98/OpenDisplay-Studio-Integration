@@ -30,7 +30,9 @@ A physical display is optional for design and Media Source use.
   Older documents without a mode open in Advanced.
 - Start from a loaded OpenDisplay device, a predefined profile or custom dimensions. Device
   discovery takes the first display of each loaded OpenDisplay entry. It supplies size and
-  palette and associates a device ID for sending. Check the orientation in the display preview.
+  palette and associates a device ID for sending. A display configured at 90° or 270° is listed
+  with its width and height swapped, because OpenDisplay turns every picture for it. Check the
+  orientation in the display preview.
 - Display settings include background, padding, rotation, snap size and Media Source orientation.
   The eight palette choices span monochrome, red and/or yellow, Spectra 6, seven colors and
   4- or 16-level grayscale. Profiles can restrict the choices.
@@ -121,8 +123,9 @@ include frame visibility, corner radius, foreground, background and font.
 | Widget | Input and result |
 |---|---|
 | Agenda | Merge calendars into upcoming events with optional grouping, time and location |
-| Calendar | Show calendar events by day, as an agenda or in a week grid |
+| Calendar | Show calendar events by day, as an agenda, by the hour or in a week grid |
 | Clock and date | Show the time of the last refresh, the date or both, in the dashboard's language |
+| Room status | Show whether a room or person is free or busy, until when, and what is next, from one calendar |
 | Countdown | Count the days until a date or the next event of a calendar |
 | School timetable | Arrange one calendar by weekday and lesson slot, highlighting active lessons |
 | Waste collection | Highlight upcoming collections from up to four calendars |

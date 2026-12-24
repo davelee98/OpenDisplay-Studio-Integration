@@ -599,8 +599,8 @@ finished ODL.
 | `line(start, end, *, color="black", width=1)` | A `line` between two `(x, y)` points |
 | `progress_bar(box, *, progress, fill="black", background="white", outline="black")` | A bar filled from the left; `progress` is limited to 0 to 100 |
 
-**Measuring text** ([`sdk/fitting.py`][fitting]). All use the renderer's own fonts, in the font the
-user chose.
+**Measuring text** ([`sdk/fitting.py`][fitting], [`sdk/wrapping.py`][wrapping]). All use the
+renderer's own fonts, in the font the user chose.
 
 | Export | What it does |
 |---|---|
@@ -612,6 +612,9 @@ user chose.
 | `largest_size(maximum, fits, minimum)` | Largest size for which `fits(size)` is true, by halving the range |
 | `widest_digits(value, size)` | `value` with every digit replaced by the widest one |
 | `truncate(value, width, size)` | Cuts text with an ellipsis |
+| `one_line(text, width, size)` | The text on one line, cut with three dots when it is too wide |
+| `wrap(text, width, size)` | A list of lines broken at words. A word wider than a line is cut |
+| `clip(text, width, size, max_lines)` | The same with at most `max_lines` lines; the last one then ends in three dots |
 | `size_limit(options, default)` | The option `textSize`, or `default` when it is unset |
 | `SIZE_SCALE` | The share of the automatic size for the choices `auto`, `small`, `medium` and `large` of a size option |
 
@@ -936,12 +939,13 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`agenda`][w-agenda] | `calendars`, 10 | 360 × 240 | 180 × 90 | `calendar_events` | `maxEvents`, `days`, `groupByDay`, `emptyText` |
 | [`battery`][w-battery] | `entities`, 1 | 200 × 100 | 24 × 24 | `entity_state` | `style`, `percentagePlacement`, `orientation`, `lowLevel` |
 | [`battery-overview`][w-battery-overview] | `entities`, 100 | 280 × 200 | 160 × 80 | `entity_state` | `sortLowest`, `maxRows`, `lowLevel`, `alertColor` |
-| [`calendar`][w-calendar] | `calendars`, 10 | 800 × 480 | 240 × 140 | `calendar:events` | `view` (`upcoming`, `agenda`, `weeks`), `monthMode`, `ignore` |
+| [`calendar`][w-calendar] | `calendars`, 10 | 800 × 480 | 240 × 140 | `calendar:events` | `view` (`upcoming`, `agenda`, `day`, `week`, `weeks`), `firstHour`, `lastHour`, `monthMode`, `ignore` |
 | [`clock`][w-clock] | none | 280 × 140 | 120 × 64 | none | `format` (`both`, `time`, `date`), `showWeekday`, `size` |
 | [`countdown`][w-countdown] | `calendar`, 1 (optional) | 240 × 160 | 160 × 80 | `calendar_events` | `title`, `date`, `yearly`, `showDate`, `ignore` |
 | [`gauge`][w-gauge] | `entities`, 1 | 240 × 160 | 96 × 64 | `entity_state` | `style` (`needle`, `arc`), `min`, `max`, `ranges` |
 | [`hero-weather`][w-hero] | `weather`, 1 | 320 × 200 | 160 × 80 | `weather_forecast` | `decimals`, `accentColor` |
 | [`hourly-weather-chart`][w-hourly] | `weather`, 1 | 400 × 200 | 200 × 100 | `weather_forecast` | `hours`, `rain`, `use24h`, `accentColor` |
+| [`room-status`][w-room] | `calendar`, 1 | 240 × 160 | 160 × 80 | `calendar_events` | `title`, `showTitles`, `busyColor`, `ignore` |
 | [`school-timetable`][w-school] | `calendars`, 1 | 800 × 480 | 360 × 200 | `calendar_events` | `days`, `weekend`, `aliases`, `stripText`, `highlightColor` |
 | [`sensor-card`][w-card] | `entities`, 1 | 280 × 160 | 120 × 80 | `entity_state` | `valueSize`, `align`, `alertBelow`, `alertAbove` |
 | [`sensor-chart`][w-chart] | `entities`, 1 | 385 × 225 | 200 × 120 | `entity_history` | `hours`, `smoothing`, `placement`, `showMinMax` |
@@ -1213,6 +1217,7 @@ _To be written._
 [w-hero]: ../custom_components/opendisplay_studio/widgets/hero_weather
 [w-hourly]: ../custom_components/opendisplay_studio/widgets/hourly_weather_chart
 [w-list]: ../custom_components/opendisplay_studio/widgets/sensor_list
+[w-room]: ../custom_components/opendisplay_studio/widgets/room_status
 [w-school]: ../custom_components/opendisplay_studio/widgets/school_timetable
 [w-status]: ../custom_components/opendisplay_studio/widgets/status_list
 [w-sun]: ../custom_components/opendisplay_studio/widgets/sun_and_moon
@@ -1224,3 +1229,4 @@ _To be written._
 [weather-states]: ../custom_components/opendisplay_studio/widgets/weather/states.yml
 [websocket]: ../custom_components/opendisplay_studio/websocket.py
 [widget-fields]: ../frontend-src/src/widget-fields.ts
+[wrapping]: ../custom_components/opendisplay_studio/sdk/wrapping.py

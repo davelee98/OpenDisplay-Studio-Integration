@@ -28,12 +28,13 @@ a display with red and yellow you can have yellow on red. A few widgets also hav
 | <a href="#agenda"><img src="images/agenda-1.png" width="150" alt="Agenda"></a> | [**Agenda**](#agenda) | Upcoming events from one or more calendars on one list. |
 | <a href="#battery"><img src="images/battery-1.png" width="150" alt="Battery"></a> | [**Battery**](#battery) | The charge of a battery as a battery that fills up, with its percentage. |
 | <a href="#battery-overview"><img src="images/battery-overview-1.png" width="150" alt="Battery overview"></a> | [**Battery overview**](#battery-overview) | All your batteries in one list, the ones to charge or replace first. |
-| <a href="#calendar"><img src="images/calendar-1.png" width="150" alt="Calendar"></a> | [**Calendar**](#calendar) | Events of one or more calendars as upcoming days, an agenda or a grid of weeks. |
+| <a href="#calendar"><img src="images/calendar-1.png" width="150" alt="Calendar"></a> | [**Calendar**](#calendar) | Events of one or more calendars as upcoming days, an agenda, by the hour or in weeks. |
 | <a href="#clock-and-date"><img src="images/clock-1.png" width="150" alt="Clock and date"></a> | [**Clock and date**](#clock-and-date) | The time and date when the display was last refreshed. |
 | <a href="#countdown"><img src="images/countdown-1.png" width="150" alt="Countdown"></a> | [**Countdown**](#countdown) | Days until a date, or until the next event of a calendar. The number is the one of the last refresh of the display. |
 | <a href="#gauge"><img src="images/gauge-1.png" width="150" alt="Gauge"></a> | [**Gauge**](#gauge) | The value of a sensor on a half dial, with a marker or a filled arc. |
 | <a href="#hero-weather"><img src="images/hero-weather-1.png" width="150" alt="Hero weather"></a> | [**Hero weather**](#hero-weather) | The temperature of a weather entity as one large number, with the condition and today's lowest and highest. |
 | <a href="#hourly-weather-chart"><img src="images/hourly-weather-chart-1.png" width="150" alt="Hourly weather chart"></a> | [**Hourly weather chart**](#hourly-weather-chart) | The temperature of the next hours as a curve, with the rain as bars below it. |
+| <a href="#room-status"><img src="images/room-status-1.png" width="150" alt="Room status"></a> | [**Room status**](#room-status) | Whether a room or a person is free or busy, until when, and what is next, from a calendar. It is the status of the last refresh of the display. |
 | <a href="#school-timetable"><img src="images/school-timetable-1.png" width="150" alt="School timetable"></a> | [**School timetable**](#school-timetable) | A school week of one calendar as a table of days and lesson slots. |
 | <a href="#sensor-card"><img src="images/sensor-card-1.png" width="150" alt="Sensor card"></a> | [**Sensor card**](#sensor-card) | The value of one entity as a tile that follows the shape of its frame. |
 | <a href="#sensor-chart"><img src="images/sensor-chart-1.png" width="150" alt="Sensor chart"></a> | [**Sensor chart**](#sensor-chart) | The value of one entity with its history as a line chart. |
@@ -252,7 +253,7 @@ pixels has room for the most urgent battery only, and not for the line that coun
 
 ## Calendar
 
-*Events of one or more calendars as upcoming days, an agenda or a grid of weeks.*
+*Events of one or more calendars as upcoming days, an agenda, by the hour or in weeks.*
 
 | Default size | Smallest | Id |
 |---|---|---|
@@ -260,7 +261,7 @@ pixels has room for the most urgent battery only, and not for the line that coun
 
 <p align="center"><img src="images/calendar-1.png" alt="Upcoming events in the colors of a Spectra 6 display" width="380"><br><sub>Upcoming events in the colors of a Spectra 6 display</sub></p>
 
-One widget with three views of the same calendars, chosen with **View**. Pick one or
+One widget with five views of the same calendars, chosen with **View**. Pick one or
 more calendars; give each a label, a color and an icon of its own. Events of several
 calendars are merged, identical ones are shown once, and the color of the calendar
 marks its events.
@@ -272,14 +273,25 @@ marks its events.
   as `+N more`.
 * **Agenda** gives every day with events a bar and every event a line: when it starts,
   its title and description, when it ends. It shows as many days as the frame holds.
+* **One day by the hour** and **One week by the hour** draw events as blocks at their time,
+  between the first and the last hour you set. The week starts on the *First day of the week*,
+  and *Shade weekends* applies to it too. Events at the same time stand side by side; when there
+  are too many, the last block counts them. A block has the title, then the time, the label (with
+  several calendars), the place and the description, as far as there is room. All-day events and
+  events of 24 hours or more are bars on top, and an event over midnight is on both days. What
+  lies before or after your hours is named above or below them beside a small arrow, and an arrow
+  in a block says that the event goes on there. If the last hour is not after the first one, the
+  view ends at midnight. The optional line for the current time stands at the last refresh of the
+  display and does not move until the next one. In a frame too small for the hours you see the
+  agenda of the same days.
 * **Weeks** is a grid of up to six weeks, starting from this week or from the first of
   the month, on the weekday you choose. All-day and multi-day events are bars over
   their days (across rows too), events of a day are listed in its cell, weekends are
   dotted and today is marked. Week numbers and the month can be added.
 
 Events that have ended are hidden in the two lists (turn that off with *Hide events
-that have ended*), and events can be left out by a word they contain or by their exact
-name. An event without a title is shown as "Busy".
+that have ended*) and stay in the other views. Events can be left out by a word they
+contain or by their exact name. An event without a title is shown as "Busy".
 
 Home Assistant gives a calendar no guests and no color per event, so there is no filter
 for declined invitations, and the color is that of the calendar.
@@ -296,7 +308,7 @@ for declined invitations, and the color is that of the calendar.
 
 | Option | Key | Values | Default |
 |---|---|---|---|
-| View | `view` | one of `upcoming`, `agenda`, `weeks` | `upcoming` |
+| View | `view` | one of `upcoming`, `agenda`, `day`, `week`, `weeks` | `upcoming` |
 
 **Content**
 
@@ -324,6 +336,14 @@ for declined invitations, and the color is that of the calendar.
 | Vertical alignment (upcoming) | `alignment` | one of `top`, `center`, `bottom` | `top` |
 | Larger text | `zoom` | on / off | off |
 | Text size | `textSize` | number 10 to 128 | automatic |
+
+**One day or week by the hour**
+
+| Option | Key | Values | Default |
+|---|---|---|---|
+| First hour | `firstHour` | number 0 to 23 | `7` |
+| Last hour | `lastHour` | number 1 to 24 | `21` |
+| Line at the time of the last refresh | `showNow` | on / off | off |
 
 **Weeks**
 
@@ -355,6 +375,9 @@ for declined invitations, and the color is that of the calendar.
 <tr><td align="center" valign="top"><img src="images/calendar-14.png" alt="White on black" width="380"><br><sub>White on black</sub></td><td align="center" valign="top"><img src="images/calendar-15.png" alt="Nothing planned" width="296"><br><sub>Nothing planned</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/calendar-16.png" alt="Upcoming events in Inter" width="380"><br><sub>Upcoming events in Inter</sub></td><td align="center" valign="top"><img src="images/calendar-17.png" alt="A smaller text size fits more of the agenda" width="380"><br><sub>A smaller text size fits more of the agenda</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/calendar-18.png" alt="Weeks in Carlito, the look of Calibri" width="380"><br><sub>Weeks in Carlito, the look of Calibri</sub></td><td align="center" valign="top"><img src="images/calendar-19.png" alt="Upcoming events in IBM Plex Mono" width="380"><br><sub>Upcoming events in IBM Plex Mono</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/calendar-20.png" alt="One week by the hour: overlapping events side by side, all-day events on top" width="380"><br><sub>One week by the hour: overlapping events side by side, all-day events on top</sub></td><td align="center" valign="top"><img src="images/calendar-21.png" alt="One day by the hour, with a line at the time of the last refresh" width="380"><br><sub>One day by the hour, with a line at the time of the last refresh</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/calendar-22.png" alt="One day by the hour in a narrow frame" width="380"><br><sub>One day by the hour in a narrow frame</sub></td><td align="center" valign="top"><img src="images/calendar-23.png" alt="One week from 08:00 to 18:00, with arrows to what lies before and after" width="380"><br><sub>One week from 08:00 to 18:00, with arrows to what lies before and after</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/calendar-24.png" alt="One week with more events that fill whole days than there is room for" width="380"><br><sub>One week with more events that fill whole days than there is room for</sub></td></tr>
 </table>
 
 ---
@@ -667,6 +690,75 @@ or there twice, as on a clock.
 <tr><td align="center" valign="top"><img src="images/hourly-weather-chart-6.png" alt="A dry day, forecast for every third hour" width="296"><br><sub>A dry day, forecast for every third hour</sub></td><td align="center" valign="top"><img src="images/hourly-weather-chart-7.png" alt="A few hours without rain data" width="296"><br><sub>A few hours without rain data</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/hourly-weather-chart-8.png" alt="The temperature only" width="296"><br><sub>The temperature only</sub></td><td align="center" valign="top"><img src="images/hourly-weather-chart-9.png" alt="In the smallest size" width="200"><br><sub>In the smallest size</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/hourly-weather-chart-10.png" alt="Nothing chosen yet" width="296"><br><sub>Nothing chosen yet</sub></td></tr>
+</table>
+
+---
+
+## Room status
+
+*Whether a room or a person is free or busy, until when, and what is next, from a calendar. It is the status of the last refresh of the display.*
+
+| Default size | Smallest | Id |
+|---|---|---|
+| 240 × 160 px | 160 × 80 px | `room-status` |
+
+<p align="center"><img src="images/room-status-1.png" alt="A busy room on a Spectra 6 display" width="380"><br><sub>A busy room on a Spectra 6 display</sub></p>
+
+A sign for the door of a meeting room or a home office. "Busy" is filled and "Free" is only an
+outline, so you can tell them apart from afar, also on a black and white display. Below it, or
+beside it in a wide frame, stand until when that is so and when the next event is.
+
+**The titles of events are hidden**, because everybody who passes by can read the display. Turn on
+**Show titles of events** to show the title of the current and of the next event. The place and the
+description of an event are never shown.
+
+Every event in the calendar means busy, and so does an event of the whole day, as in the state of
+the calendar in Home Assistant. Events that overlap or follow each other without a gap count as one
+busy time. **Hide events containing** leaves out events by their title or description, such as
+birthdays. The widget looks at today and the 13 days after it. "Nothing planned" means that there
+is no event in this time. When a busy time lasts longer, nothing is said about what is next.
+
+When Home Assistant cannot read the calendar, the widget says so and never "Free".
+
+A display shows what was true at its last refresh. The time after "until" tells how long that
+holds, unless somebody changes the calendar in the meantime. Refresh the display often during the
+day, so that it changes soon after an event begins or ends.
+
+A small frame leaves out the title of the current event first, then the next event, then the name
+of the room or person. A time is never cut off.
+
+### Sources
+
+| Source | What to pick | Per pick |
+|---|---|---|
+| Calendar | one calendar entity | — |
+
+### Options
+
+**Content**
+
+| Option | Key | Values | Default |
+|---|---|---|---|
+| Name of the room or person | `title` | text | empty |
+| Show titles of events | `showTitles` | on / off | off |
+| 24 h clock | `use24h` | on / off | on |
+| Color when busy | `busyColor` | color | `accent` |
+
+**Events of the calendar**
+
+| Option | Key | Values | Default |
+|---|---|---|---|
+| Hide events containing (one per line) | `ignore` | text | empty |
+
+### Examples
+
+<table>
+<tr><td align="center" valign="top"><img src="images/room-status-2.png" alt="Busy in black and white" width="380"><br><sub>Busy in black and white</sub></td><td align="center" valign="top"><img src="images/room-status-3.png" alt="Free until the next event" width="380"><br><sub>Free until the next event</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/room-status-4.png" alt="With the name of the room and the titles of events" width="380"><br><sub>With the name of the room and the titles of events</sub></td><td align="center" valign="top"><img src="images/room-status-5.png" alt="The door of a home office, in German" width="380"><br><sub>The door of a home office, in German</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/room-status-6.png" alt="An event of the whole day, in Polish" width="380"><br><sub>An event of the whole day, in Polish</sub></td><td align="center" valign="top"><img src="images/room-status-7.png" alt="A wide frame has the status on the left" width="380"><br><sub>A wide frame has the status on the left</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/room-status-8.png" alt="A small display" width="296"><br><sub>A small display</sub></td><td align="center" valign="top"><img src="images/room-status-9.png" alt="A tall frame with a 12 h clock" width="160"><br><sub>A tall frame with a 12 h clock</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/room-status-10.png" alt="White on black, in Barlow Condensed" width="296"><br><sub>White on black, in Barlow Condensed</sub></td><td align="center" valign="top"><img src="images/room-status-11.png" alt="Nothing planned" width="296"><br><sub>Nothing planned</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/room-status-12.png" alt="The calendar cannot be read" width="296"><br><sub>The calendar cannot be read</sub></td><td align="center" valign="top"><img src="images/room-status-13.png" alt="No calendar picked yet" width="296"><br><sub>No calendar picked yet</sub></td></tr>
 </table>
 
 ---

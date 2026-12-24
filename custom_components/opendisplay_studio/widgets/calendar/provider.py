@@ -30,17 +30,25 @@ def fetch_range(params: dict[str, Any], now: datetime) -> tuple[datetime, int]:
     """
     Return where the range starts and how many days it has.
 
-    A list starts today and looks `lookahead` days ahead. The weeks view starts on
+    A list starts today and looks `lookahead` days ahead. The day view asks for today
+    and the week view for the week of today. The weeks view starts on
     the first day of the week of today (rolling) or of the first of the month, and
     always asks for six weeks, so a grid can use as many rows as fit.
     """
     zone = dt_util.get_default_time_zone()
     today = now.date()
-    if params.get("view") != "weeks":
+    view = params.get("view")
+    first_day = str(params.get("firstDay", "monday"))
+    if view == "day":
+        return datetime.combine(today, time.min, tzinfo=zone), 1
+    if view == "week":
+        first = week_floor(today, first_day)
+        return datetime.combine(first, time.min, tzinfo=zone), WEEK_LENGTH
+    if view != "weeks":
         days = int(params.get("lookahead", DEFAULT_LOOKAHEAD))
         return datetime.combine(today, time.min, tzinfo=zone), days
     anchor = today if params.get("monthMode") == "rolling" else today.replace(day=1)
-    first = week_floor(anchor, str(params.get("firstDay", "monday")))
+    first = week_floor(anchor, first_day)
     return datetime.combine(first, time.min, tzinfo=zone), MAX_WEEKS * WEEK_LENGTH
 
 

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add Room status, a sign for the door of a meeting room or a home office: free or busy, until
+  when, and what is next, from a calendar. The titles of events are hidden unless you turn them on.
+- Add two views to the Calendar: one day and one week by the hour. Events are blocks at their
+  time, side by side when they overlap, with all-day events on top. You set the first and last
+  hour, and events outside them are named above or below.
 - Add Sun and moon: sunrise, sunset, day length and the phase of the moon, calculated for the
   location in Home Assistant without a web service.
 - Add the Countdown: the days until a date, which can repeat every year, or until the next
@@ -21,6 +26,9 @@
 - Keep keyboard shortcuts away from the dashboard while a picker of the properties, the list
   of export formats or a context menu is open. Delete, the arrow keys or Ctrl+D no longer
   change the selected element behind it. The arrow keys now walk through a context menu.
+- Fix dashboards arriving as a narrow strip on a display that is configured with a rotation of
+  90 or 270 degrees. A new dashboard for such a display now has the right size. One you already
+  have keeps its size: make a new one for the display.
 
 ## 0.3.0
 

@@ -76,8 +76,8 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | **Inklets** | | |
 | Sensors | Sensor card, list, status list, chart, gauge, thermometer, battery and battery overview | Add history chart for up to four entities, device card and table (R 9.10–9.11, 9.13) |
 | Calendar and tasks | Agenda, calendar, school timetable and waste collection | Add to-do; show "+N more" in Agenda as Calendar already does (R 9.8, 9.13) |
-| Day and week against the hours | Calendar shows days as lists of events only | A view in the Calendar Inklet for one day or a week, with events as blocks at their time, overlapping ones side by side and all-day events on top. The user sets the first and last hour. A line for the current time is optional and off by default (R 18.5) |
-| Room or person status | Only Agenda and Calendar, which show the titles of events | An Inklet that shows free or busy, until when, and what is next, from a calendar. Titles are hidden by default. Also for a home office door (R 18.4) |
+| Day and week against the hours | Two views of Calendar show one day or a week, with events as blocks at their time, overlapping ones side by side and all-day events on top. The user sets the first and last hour, and what lies outside them is named or counted. A line for the time of the last refresh is off by default | Keep |
+| Room or person status | Free or busy, until when, and what is next, from a calendar. Titles are hidden by default. Also for a home office door | Keep |
 | Weather | One Inklet with current conditions and a forecast, and a large one with the temperature, the condition and today's lowest and highest | Place conditions and forecast separately ([reusable parts](LAYOUT_BACKLOG.md#make-inklets-work-together)) |
 | Hourly weather chart | The temperature of the next 6 to 48 hours as a curve, with the amount or the chance of rain as bars below it | Keep |
 | Energy overview | Single values only | Solar, grid, battery and home, now and today (R 18.9) |

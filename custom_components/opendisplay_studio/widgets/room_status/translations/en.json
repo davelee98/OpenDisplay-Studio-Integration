@@ -1,0 +1,19 @@
+{
+  "name": "Room status",
+  "description": "Whether a room or a person is free or busy, until when, and what is next, from a calendar. It is the status of the last refresh of the display.",
+  "sources.calendar": "Calendar",
+  "options.title": "Name of the room or person",
+  "options.showTitles": "Show titles of events",
+  "options.busyColor": "Color when busy",
+  "sections.calendar": "Events of the calendar",
+  "runtime.free": "Free",
+  "runtime.busy": "Busy",
+  "runtime.until": "until {when}",
+  "runtime.until_tomorrow": "until tomorrow {time}",
+  "runtime.until_midnight": "until midnight",
+  "runtime.next": "Next: {when}",
+  "runtime.tomorrow": "tomorrow",
+  "runtime.all_day": "{day}, all day",
+  "runtime.nothing_planned": "Nothing planned",
+  "runtime.nothing_after": "Nothing after that"
+}
