@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { lastCall, openDashboard } from "./helpers";
+import { lastCall, openDashboard, openDashboardMenu } from "./helpers";
 
 const openGallery = async (page: Page) => {
   await page.clock.setFixedTime(new Date("2026-09-28T12:00:00Z"));
@@ -22,24 +22,6 @@ const dashboardCard = (page: Page, name: string) =>
   page
     .getByRole("button", { name: `Open dashboard ${name}`, exact: true })
     .locator("xpath=..");
-
-const openDashboardMenu = async (page: Page, name: string) => {
-  await page
-    .getByRole("button", { name: `Open dashboard ${name}`, exact: true })
-    .hover();
-  const trigger = page.getByRole("button", {
-    name: `Dashboard actions for ${name}`,
-    exact: true,
-  });
-  await expect(trigger).toHaveCSS("opacity", "1");
-  await trigger.click();
-  const menu = page.getByRole("menu", {
-    name: `Actions for ${name}`,
-    exact: true,
-  });
-  await expect(menu).toBeVisible();
-  return menu;
-};
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {

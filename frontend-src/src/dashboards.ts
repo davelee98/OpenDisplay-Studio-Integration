@@ -245,7 +245,9 @@ export const listDashboards = <
 /** The most characters the backend takes in the name of a dashboard. */
 const MAX_NAME_LENGTH = 100;
 
-const namesInUse = (all: Dashboard[], language: string): Set<string> =>
+type Named = Pick<Dashboard, "name">;
+
+const namesInUse = (all: Named[], language: string): Set<string> =>
   new Set(all.map(({ name }) => name.toLocaleLowerCase(language)));
 
 /** The name with the suffix; a long name is shortened so that both fit, whole letters only. */
@@ -258,8 +260,8 @@ const nameWithSuffix = (name: string, suffix: string): string => {
 
 /** "<name> copy", then "<name> copy 2", … until no dashboard has that name. */
 export const copyName = (
-  dashboard: Pick<Dashboard, "name">,
-  all: Dashboard[],
+  dashboard: Named,
+  all: Named[],
   language: string
 ): string => {
   const names = namesInUse(all, language);
@@ -271,21 +273,36 @@ export const copyName = (
   return candidate;
 };
 
+/** The name of the dashboard, or that of a copy when it is in use. */
+export const freeName = (
+  dashboard: Named,
+  all: Named[],
+  language: string
+): string =>
+  namesInUse(all, language).has(dashboard.name.toLocaleLowerCase(language))
+    ? copyName(dashboard, all, language)
+    : dashboard.name;
+
+/** A new draft with everything that is in the dashboard, not stored yet. */
+export const draftCopy = (dashboard: Dashboard, name: string): Dashboard => ({
+  ...structuredClone(dashboard),
+  id: "",
+  name,
+  status: "draft",
+  createdAt: "",
+  updatedAt: "",
+});
+
 /** A new draft with the design of a file; it is named as a copy when its name is in use. */
 export const dashboardFromFile = (
   design: DashboardDesign,
   all: Dashboard[],
   language: string
-): Dashboard => {
-  const inUse = namesInUse(all, language).has(
-    design.name.toLocaleLowerCase(language)
-  );
-  return {
-    ...freshDashboard(language),
-    ...design,
-    name: inUse ? copyName(design, all, language) : design.name,
-  };
-};
+): Dashboard => ({
+  ...freshDashboard(language),
+  ...design,
+  name: freeName(design, all, language),
+});
 
 /** Which display fields a form offers: the size, and the palettes to pick from. */
 export interface DisplayFields {
@@ -470,13 +487,29 @@ const ACCENTS: Partial<Record<PaletteId, string>> = {
 export const dashboardAccent = (palette: PaletteId): string =>
   ACCENTS[palette] ?? "#202124";
 
-/** Medium-style date of the last update, or an empty string when the stored value is not a date. */
-export const dashboardDate = (
+const formatUpdate = (
   dashboard: Pick<Dashboard, "updatedAt">,
-  language: string
+  language: string,
+  style: Intl.DateTimeFormatOptions
 ): string => {
   const date = new Date(dashboard.updatedAt);
   return Number.isNaN(date.getTime())
     ? ""
-    : new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(date);
+    : new Intl.DateTimeFormat(language, style).format(date);
 };
+
+/** Medium-style date of the last update, or an empty string when the stored value is not a date. */
+export const dashboardDate = (
+  dashboard: Pick<Dashboard, "updatedAt">,
+  language: string
+): string => formatUpdate(dashboard, language, { dateStyle: "medium" });
+
+/** The date and the time of the last update, or an empty string. */
+export const dashboardTime = (
+  dashboard: Pick<Dashboard, "updatedAt">,
+  language: string
+): string =>
+  formatUpdate(dashboard, language, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });

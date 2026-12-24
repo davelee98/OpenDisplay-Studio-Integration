@@ -718,7 +718,7 @@ overrides pause without ending it. The [SVG limits](FEATURES.md#svg-limits) appl
 | Photo frame | R17.11 | Other | Studio selects a photo and reports its next change. |
 | Headings and time | R9.5, 9.6 | Shared | Fit headings and localised render times. |
 | Countdown | R18.10 | Other | Inklet calculates days until the selected event. |
-| Sun and moon | R18.11 | Other | Compute sun and moon data locally. |
+| Sun and moon | R18.11 | Other | Done: its provider computes sun and moon data locally. |
 | Status strip | R18.3 | Shared | Fit available display readings and omit missing ones. |
 | Fitting the frame | L1, 2 | Shared | Preserve the main reading before fitting whole rows. |
 | Text size | L1, 2 | Shared | Scale content without changing zoom or rule thickness. |

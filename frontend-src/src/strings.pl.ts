@@ -120,6 +120,10 @@ export const polish: StringsOverride = {
     saveFailed: "Nie udało się zapisać dashboardu",
     dashboardChanged:
       "Ten dashboard został zmieniony lub usunięty w innym miejscu. Odśwież stronę, aby zobaczyć aktualny stan.",
+    newerLoaded:
+      "Ten dashboard zapisano w międzyczasie w innym miejscu, więc Twojej zmiany nie zapisano. Widzisz teraz najnowszą wersję. Sprawdź ją i wprowadź zmianę jeszcze raz.",
+    newerIsBroken:
+      "Ten dashboard zapisano w międzyczasie w innym miejscu, więc Twojej zmiany nie zapisano. Najnowszej wersji nie można tu otworzyć. Wybierz ją, aby zobaczyć, co możesz zrobić.",
     deleteFailed: "Nie udało się usunąć dashboardu",
     renameFailed: "Nie udało się zmienić nazwy dashboardu",
     duplicateFailed: "Nie udało się zduplikować dashboardu",
@@ -134,6 +138,31 @@ export const polish: StringsOverride = {
     deleteElementBody:
       "Element zostanie usunięty z dashboardu. Możesz go przywrócić przyciskiem Cofnij.",
     deleteElement: "Usuń element",
+  },
+
+  conflict: {
+    eyebrow: "Nie zapisano",
+    newerTitle: "Istnieje nowsza wersja",
+    newerBody: (time: string): string =>
+      `Ten dashboard zapisano w innym miejscu po tym, jak go otwarto${time && ` (${time})`}. ` +
+      "Co zrobić z Twoimi zmianami?",
+    brokenBody: (time: string, reason: string): string =>
+      `Ten dashboard zapisano w innym miejscu po tym, jak go otwarto${time && ` (${time})`}. ` +
+      `Nowszej wersji nie można tu otworzyć: ${reason}`,
+    deletedTitle: "Ten dashboard został usunięty",
+    deletedBody:
+      "Usunięto go w innym miejscu po tym, jak go otwarto. Twoja wersja jest teraz tylko w tym oknie.",
+    open: "Otwórz nowszą wersję",
+    openHelp: "Twoje niezapisane zmiany zostaną utracone.",
+    copy: "Zapisz moją wersję jako kopię",
+    copyHelp: "Obie wersje zostaną zachowane. Dalej pracujesz w kopii.",
+    copyDeletedHelp: "Z Twojej wersji powstanie nowy dashboard.",
+    overwrite: "Zastąp nowszą wersję",
+    overwriteHelp: "To, co zapisano w innym miejscu, zostanie utracone.",
+    keepEditing: "Edytuj dalej",
+    changedAgain:
+      "Dashboard znów zapisano w innym miejscu, więc niczego nie zastąpiono.",
+    savedAsCopy: (name: string): string => `Zapisano jako „${name}”`,
   },
 
   gallery: {
@@ -757,8 +786,6 @@ export const polish: StringsOverride = {
     layoutTitle: "Układ",
     layoutHeading: "Regiony",
     readyMadeHeading: "Gotowe układy",
-    readyMadeRemoves:
-      "Z widżetów w jednej części wyświetlacza nowy region zachowuje pierwszy. Pozostałe zostaną usunięte, nawet jeśli inny region jest pusty. Cofnij je przywróci.",
     readyMade: {
       "one-region": "Jeden region",
       "two-columns": "Dwie kolumny",
@@ -771,6 +798,13 @@ export const polish: StringsOverride = {
       "large-left": "Duży po lewej",
       "large-right": "Duży po prawej",
     },
+    leftOutTitle: (count: number): string =>
+      `${count} ${plural(count, "widżet się nie mieści", "widżety się nie mieszczą", "widżetów się nie mieści")}`,
+    leftOutBody: (count: number): string =>
+      count === 1
+        ? "Nowy układ ma za mało regionów. Ten widżet zostanie usunięty. Możesz go przywrócić poleceniem Cofnij."
+        : "Nowy układ ma za mało regionów. Te widżety zostaną usunięte. Możesz je przywrócić poleceniem Cofnij.",
+    changeLayout: "Zmień układ",
     gridHeading: "Siatka",
     columns: "Kolumny",
     rows: "Wiersze",

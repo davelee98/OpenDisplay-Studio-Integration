@@ -105,6 +105,10 @@ export const german: StringsOverride = {
     saveFailed: "Das Dashboard konnte nicht gespeichert werden",
     dashboardChanged:
       "Dieses Dashboard wurde an anderer Stelle geändert oder gelöscht. Lade die Seite neu, um den aktuellen Stand zu sehen.",
+    newerLoaded:
+      "Dieses Dashboard wurde inzwischen an anderer Stelle gespeichert, daher wurde deine Änderung nicht gespeichert. Du siehst jetzt die neueste Version. Prüfe sie und mache deine Änderung noch einmal.",
+    newerIsBroken:
+      "Dieses Dashboard wurde inzwischen an anderer Stelle gespeichert, daher wurde deine Änderung nicht gespeichert. Die neueste Version lässt sich hier nicht öffnen. Wähle sie aus, um zu sehen, was du tun kannst.",
     deleteFailed: "Das Dashboard konnte nicht gelöscht werden",
     renameFailed: "Das Dashboard konnte nicht umbenannt werden",
     duplicateFailed: "Das Dashboard konnte nicht dupliziert werden",
@@ -120,6 +124,34 @@ export const german: StringsOverride = {
     deleteElementBody:
       "Das Element wird aus dem Dashboard entfernt. Mit Rückgängig kannst du es wiederherstellen.",
     deleteElement: "Element löschen",
+  },
+
+  conflict: {
+    eyebrow: "Nicht gespeichert",
+    newerTitle: "Es gibt eine neuere Version",
+    newerBody: (time: string): string =>
+      `Dieses Dashboard wurde an anderer Stelle gespeichert, ` +
+      `nachdem du es geöffnet hast${time && ` (${time})`}. ` +
+      "Was soll mit deinen Änderungen geschehen?",
+    brokenBody: (time: string, reason: string): string =>
+      `Dieses Dashboard wurde an anderer Stelle gespeichert, ` +
+      `nachdem du es geöffnet hast${time && ` (${time})`}. ` +
+      `Die neuere Version lässt sich hier nicht öffnen: ${reason}`,
+    deletedTitle: "Dieses Dashboard wurde gelöscht",
+    deletedBody:
+      "Es wurde an anderer Stelle gelöscht, nachdem du es geöffnet hast. Deine Version gibt es nur noch in diesem Fenster.",
+    open: "Neuere Version öffnen",
+    openHelp: "Deine ungespeicherten Änderungen hier gehen verloren.",
+    copy: "Meine Version als Kopie speichern",
+    copyHelp:
+      "Beide Versionen bleiben erhalten. Du machst in der Kopie weiter.",
+    copyDeletedHelp: "Deine Version wird zu einem neuen Dashboard.",
+    overwrite: "Neuere Version überschreiben",
+    overwriteHelp: "Was an anderer Stelle gespeichert wurde, geht verloren.",
+    keepEditing: "Weiter bearbeiten",
+    changedAgain:
+      "Das Dashboard wurde noch einmal an anderer Stelle gespeichert, daher wurde nichts überschrieben.",
+    savedAsCopy: (name: string): string => `Als „${name}“ gespeichert`,
   },
 
   gallery: {
@@ -748,8 +780,6 @@ export const german: StringsOverride = {
     layoutTitle: "Layout",
     layoutHeading: "Bereiche",
     readyMadeHeading: "Fertige Layouts",
-    readyMadeRemoves:
-      "Von den Widgets in einem Teil des Displays behält ein neuer Bereich das erste. Die anderen werden entfernt, auch wenn ein anderer Bereich leer ist. Rückgängig holt sie zurück.",
     readyMade: {
       "one-region": "Ein Bereich",
       "two-columns": "Zwei Spalten",
@@ -762,6 +792,13 @@ export const german: StringsOverride = {
       "large-left": "Groß links",
       "large-right": "Groß rechts",
     },
+    leftOutTitle: (count: number): string =>
+      count === 1 ? "Ein Widget passt nicht" : `${count} Widgets passen nicht`,
+    leftOutBody: (count: number): string =>
+      count === 1
+        ? "Das neue Layout hat zu wenige Bereiche. Dieses Widget wird entfernt. Mit „Rückgängig“ kannst du es wiederherstellen."
+        : "Das neue Layout hat zu wenige Bereiche. Diese Widgets werden entfernt. Mit „Rückgängig“ kannst du sie wiederherstellen.",
+    changeLayout: "Layout ändern",
     gridHeading: "Raster",
     columns: "Spalten",
     rows: "Zeilen",

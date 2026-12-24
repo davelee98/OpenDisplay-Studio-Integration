@@ -39,6 +39,13 @@ A physical display is optional for design and Media Source use.
 - Save persists the current document in HA Store under `opendisplay_studio.dashboards`.
   Edits and the Draft/Ready toggle affect the working copy until saved. Undo and redo use
   in-memory snapshots with up to 100 undo steps.
+- A save names the version it was made from with its `updatedAt`, which changes on every save. If
+  the stored dashboard has another one, or the save names none, nothing is saved and the backend
+  answers `dashboard_changed`. The editor then asks: open the newer version, save this one as a
+  copy (a Draft), or overwrite the version it showed. A deleted dashboard can only be saved as a
+  copy, and a newer version that is broken cannot be opened. Escape keeps the unsaved changes.
+  Renaming and Display Settings in the gallery show the newer version and ask for the change
+  again.
 
 See [HACS requirements](../hacs.json),
 [manifest](../custom_components/opendisplay_studio/manifest.json),
@@ -59,11 +66,12 @@ In Widgets, drop a widget into an empty region or click to use the selected free
 falling back to the first free one. Edit its sources and appearance on the right. Regions
 determine position and size. There is no free placement, structure tree or arrange bar.
 
-**Changing the grid can remove widgets.** Merging retains the first occupied region in reading
-order. Splitting preserves its widget in the first cell. Shrinking the grid removes every
-region that no longer fits, including any widget inside it. A ready-made layout keeps each
-widget in the part of the display it was in. If several share a new region, the first occupied
-one in reading order stays. Undo restores the prior layout.
+**Changing the layout keeps the widgets.** A widget stays where its region is still there: a
+joined region keeps the first occupied one of its parts, and a split one keeps its widget in the
+first cell. Widgets whose region goes away move to the free regions in reading order, from top to
+bottom and left to right. A ready-made layout has only new regions, so every widget is placed in
+that order. If there are too few regions, a dialog names the widgets that would be removed before
+anything changes. The change is one undo step.
 
 See [region operations](../frontend-src/src/grid-layout.ts),
 [ready-made layouts](../frontend-src/src/ready-made-layouts.ts),
@@ -110,15 +118,18 @@ include frame visibility, corner radius, foreground, background and font.
 |---|---|
 | Agenda | Merge calendars into upcoming events with optional grouping, time and location |
 | Calendar | Show calendar events by day, as an agenda or in a week grid |
+| Clock and date | Show the time of the last refresh, the date or both, in the dashboard's language |
 | Countdown | Count the days until a date or the next event of a calendar |
 | School timetable | Arrange one calendar by weekday and lesson slot, highlighting active lessons |
 | Waste collection | Highlight upcoming collections from up to four calendars |
 | Weather | Show current conditions and a daily or hourly forecast |
+| Sun and moon | Show sunrise, sunset, day length and the phase of the moon for the home |
 | Sensor card | Fit one entity reading to a tile |
 | Sensor list | Show several entity readings in rows |
 | Status list | Show doors, lights, locks and similar entities with their state in words, or only the active ones |
 | Sensor chart | Combine one reading and its historical line chart |
 | Battery | Show a charge percentage and filled battery symbol |
+| Battery overview | List many batteries with a bar and percentage, the lowest first, with a warning for low ones |
 | Gauge | Place a value on a half dial with a marker or arc |
 | Thermometer | Place a temperature needle on a round dial |
 

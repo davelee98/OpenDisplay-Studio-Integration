@@ -1004,6 +1004,8 @@ const itemBounds = (dashboard: Dashboard): Record<string, Box> => {
 let dashboards = (
   promo?.dashboards ?? [demoDashboard, hallwayDashboard, officeDashboard]
 ).map((dashboard) => structuredClone(dashboard));
+let layoutFramesReady = Promise.resolve();
+let releaseLayoutFrames = (): void => {};
 const calls: Array<Record<string, unknown>> = [];
 
 /** What the backend finds wrong with dashboards an e2e test broke, by dashboard id. */
@@ -1014,6 +1016,26 @@ const notFound = () => ({ code: "not_found", message: "'demo'" });
 
 const removeStored = (dashboardId: string): void => {
   dashboards = dashboards.filter(({ id }) => id !== dashboardId);
+};
+
+const storedDashboard = (dashboardId: string): Dashboard => {
+  const stored = dashboards.find(({ id }) => id === dashboardId);
+  if (!stored) throw notFound();
+  return stored;
+};
+
+/** A valid edit replaces what is stored, broken or not, and is always a later version. */
+const storeUpdate = (stored: Dashboard, content: Dashboard): Dashboard => {
+  const later = new Date(Date.parse(stored.updatedAt) + 1);
+  const saved: Dashboard = {
+    ...content,
+    id: stored.id,
+    createdAt: stored.createdAt,
+    updatedAt: later.toISOString().replace("Z", "+00:00"),
+  };
+  dashboards = dashboards.map((item) => (item.id === saved.id ? saved : item));
+  dashboardErrors.delete(saved.id);
+  return saved;
 };
 
 /** The dashboards as the backend sorts them out: those that can be used, and the others. */
@@ -1288,6 +1310,7 @@ const hass: HomeAssistant = {
       } as T;
     }
     if (message.type === "opendisplay_studio/layout_frames") {
+      await layoutFramesReady;
       const { width, height, padding, layout } = message as unknown as {
         width: number;
         height: number;
@@ -1401,11 +1424,19 @@ const hass: HomeAssistant = {
       return { dashboard } as T;
     }
     if (message.type === "opendisplay_studio/update_dashboard") {
+      const stored = storedDashboard(String(message.dashboard_id));
       const dashboard = structuredClone(message.dashboard as Dashboard);
-      dashboards = dashboards.map((item) =>
-        item.id === dashboard.id ? dashboard : item
+      if (dashboard.updatedAt !== stored.updatedAt) {
+        return refuse("dashboard_changed", "the dashboard was saved since");
+      }
+      return { dashboard: storeUpdate(stored, dashboard) } as T;
+    }
+    if (message.type === "opendisplay_studio/get_dashboard") {
+      const dashboard = storedDashboard(String(message.dashboard_id));
+      const brokenDashboard = mockLibrary().brokenDashboards.find(
+        ({ id }) => id === dashboard.id
       );
-      return { dashboard } as T;
+      return (brokenDashboard ? { brokenDashboard } : { dashboard }) as T;
     }
     if (message.type === "opendisplay_studio/delete_dashboard") {
       if (!dashboards.some(({ id }) => id === message.dashboard_id)) {
@@ -1445,8 +1476,13 @@ declare global {
       uninstallPackage: (name: MockPackage) => void;
       /** From the next reload on, a dashboard fails validation; no error repairs it. */
       breakDashboard: (dashboardId: string, error?: string) => void;
+      /** Lets the next answers about the frames of a layout wait until they are released. */
+      holdLayoutFrames: () => void;
+      releaseLayoutFrames: () => void;
       /** Deletes a dashboard behind the panel's back, as another window does. */
       deleteElsewhere: (dashboardId: string) => void;
+      /** Saves a dashboard with some changes behind the panel's back. */
+      saveElsewhere: (dashboardId: string, changes: Partial<Dashboard>) => void;
       hassRevision: () => number;
     };
   }
@@ -1465,7 +1501,17 @@ window.__ODS_E2E__ = {
     if (error === undefined) dashboardErrors.delete(dashboardId);
     else dashboardErrors.set(dashboardId, error);
   },
+  holdLayoutFrames: () => {
+    layoutFramesReady = new Promise((resolve) => {
+      releaseLayoutFrames = resolve;
+    });
+  },
+  releaseLayoutFrames: () => releaseLayoutFrames(),
   deleteElsewhere: removeStored,
+  saveElsewhere: (dashboardId, changes) => {
+    const stored = storedDashboard(dashboardId);
+    storeUpdate(stored, { ...stored, ...changes });
+  },
   setState: (entityId, state) => {
     hass.states = { ...hass.states, [entityId]: { state } };
     assignFreshHass();

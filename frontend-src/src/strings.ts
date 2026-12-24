@@ -106,6 +106,10 @@ export const strings = {
     saveFailed: "Could not save the dashboard",
     dashboardChanged:
       "This dashboard was changed or deleted somewhere else. Reload the page to see how it is now.",
+    newerLoaded:
+      "This dashboard was saved somewhere else in the meantime, so your change was not saved. You see the newest version now. Check it and make your change again.",
+    newerIsBroken:
+      "This dashboard was saved somewhere else in the meantime, so your change was not saved. The newest version cannot be opened here. Select it to see what you can do.",
     deleteFailed: "Could not delete the dashboard",
     renameFailed: "Could not rename the dashboard",
     duplicateFailed: "Could not duplicate the dashboard",
@@ -123,6 +127,31 @@ export const strings = {
     deleteElementBody:
       "This removes the element from the dashboard. You can restore it with Undo.",
     deleteElement: "Delete element",
+  },
+
+  conflict: {
+    eyebrow: "Not saved",
+    newerTitle: "There is a newer version",
+    newerBody: (time: string): string =>
+      `This dashboard was saved somewhere else after you opened it${time && ` (${time})`}. ` +
+      "What do you want to do with your changes?",
+    brokenBody: (time: string, reason: string): string =>
+      `This dashboard was saved somewhere else after you opened it${time && ` (${time})`}. ` +
+      `The newer version cannot be opened here: ${reason}`,
+    deletedTitle: "This dashboard was deleted",
+    deletedBody:
+      "It was deleted somewhere else after you opened it. Your version is only in this window now.",
+    open: "Open the newer version",
+    openHelp: "Your unsaved changes here are lost.",
+    copy: "Save mine as a copy",
+    copyHelp: "Both versions are kept. You go on in the copy.",
+    copyDeletedHelp: "Your version becomes a new dashboard.",
+    overwrite: "Overwrite the newer version",
+    overwriteHelp: "What was saved somewhere else is lost.",
+    keepEditing: "Keep editing",
+    changedAgain:
+      "The dashboard was saved somewhere else once more, so nothing was overwritten.",
+    savedAsCopy: (name: string): string => `Saved as “${name}”`,
   },
 
   gallery: {
@@ -751,8 +780,6 @@ export const strings = {
     layoutTitle: "Layout",
     layoutHeading: "Regions",
     readyMadeHeading: "Ready-made layouts",
-    readyMadeRemoves:
-      "Of the widgets in one part of the display, a new region keeps the first. The others are removed, even if another region is empty. Undo brings them back.",
     readyMade: {
       "one-region": "One region",
       "two-columns": "Two columns",
@@ -765,6 +792,13 @@ export const strings = {
       "large-left": "Large on the left",
       "large-right": "Large on the right",
     },
+    leftOutTitle: (count: number): string =>
+      count === 1 ? "One widget does not fit" : `${count} widgets do not fit`,
+    leftOutBody: (count: number): string =>
+      count === 1
+        ? "The new layout has too few regions. This widget will be removed. You can restore it with Undo."
+        : "The new layout has too few regions. These widgets will be removed. You can restore them with Undo.",
+    changeLayout: "Change layout",
     gridHeading: "Grid",
     columns: "Columns",
     rows: "Rows",

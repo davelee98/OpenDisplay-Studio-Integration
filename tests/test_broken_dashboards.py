@@ -32,8 +32,6 @@ if TYPE_CHECKING:
 
     from homeassistant.core import HomeAssistant
 
-    from custom_components.opendisplay_studio import OpenDisplayStudioData
-
     type Call = Callable[..., Coroutine[Any, Any, dict[str, Any]]]
 
 GREETING_OPTION = """
@@ -70,18 +68,6 @@ def nested(levels: int) -> dict[str, Any]:
 
 def hello_dashboard(dashboard_id: str = "hall") -> dict[str, Any]:
     return stored(dashboard_id, [widget_item("hello", options={"greeting": "Welcome"})])
-
-
-@pytest.fixture
-def storage(
-    hass: HomeAssistant,
-    hass_storage: dict[str, Any],
-    studio: OpenDisplayStudioData,
-    tmp_path: Path,
-) -> dict[str, Any]:
-    """The storage of Home Assistant, and an empty folder for widget packages."""
-    hass.config.config_dir = str(tmp_path)
-    return hass_storage
 
 
 def store_records(storage: dict[str, Any], *records: Any) -> None:
