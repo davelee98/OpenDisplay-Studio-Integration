@@ -194,7 +194,8 @@ empty:
 
 `data` is what each source's data provider would return, so no Home Assistant is
 needed. Add a state called `missing-sources` as well: the widget must draw a readable
-message when nothing is picked. The sizes to draw are listed in `preview.yml`
+message when nothing is picked. A widget without sources has that state too and draws
+what it always draws, as **Clock and date** does. The sizes to draw are listed in `preview.yml`
 (by default the TRMNL-like full, half and quadrant sizes of an 800×480 display):
 
 ```yaml

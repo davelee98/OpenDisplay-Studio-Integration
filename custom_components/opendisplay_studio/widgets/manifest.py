@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import Any, Final
 
 import voluptuous as vol
+
+from custom_components.opendisplay_studio.safe_values import UNKNOWN
 
 WIDGET_API: Final = 1
 WIDGET_ID_PATTERN: Final = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -18,6 +20,11 @@ OPTION_REFERENCE_PREFIX: Final = "@options."
 
 class ManifestError(ValueError):
     """A `widget.yml` does not follow the widget API."""
+
+    def __init__(self, message: str, field: str | None = None) -> None:
+        """Say what is wrong; `field` is the key, without anything the author chose."""
+        super().__init__(message)
+        self.field = field
 
 
 def _selector(value: object) -> dict[str, Any]:
@@ -122,7 +129,26 @@ MANIFEST_SCHEMA: Final = vol.Schema(
 )
 
 
+def _schema_keys(schema: object) -> Iterator[str]:
+    """Yield every key that the schema of a manifest names, at any depth."""
+    if isinstance(schema, vol.Schema):
+        yield from _schema_keys(schema.schema)
+    elif isinstance(schema, dict):
+        for key, value in schema.items():
+            name = key.schema if isinstance(key, vol.Marker) else key
+            if isinstance(name, str):
+                yield name
+            yield from _schema_keys(value)
+    elif isinstance(schema, list):
+        for entry in schema:
+            yield from _schema_keys(entry)
+
+
+MANIFEST_KEYS: Final = frozenset(_schema_keys(MANIFEST_SCHEMA))
+
+
 def _path(error: vol.Invalid) -> str:
+    """Return where an error is, for the person who wrote the manifest."""
     parts: list[str] = []
     for step in error.path:
         if isinstance(step, int):
@@ -130,6 +156,27 @@ def _path(error: vol.Invalid) -> str:
         else:
             parts.append(str(step))
     return ".".join(parts)
+
+
+def _safe_path(error: vol.Invalid, raw: Any) -> str | None:
+    """
+    Return where an error is, without the keys that the author chose.
+
+    YAML also has keys that are no text, such as a number, which only the manifest
+    tells apart from a position in a list.
+    """
+    path = ""
+    value = raw
+    for step in error.path:
+        key = step.schema if isinstance(step, vol.Marker) else step
+        if isinstance(value, list) and isinstance(key, int):
+            path += f"[{key}]"
+            value = value[key]
+        else:
+            known = isinstance(key, str) and key in MANIFEST_KEYS
+            path += f".{key if known else UNKNOWN}"
+            value = value.get(key) if isinstance(value, dict) else None
+    return path.removeprefix(".") or None
 
 
 def parse_manifest(raw: object, folder: str) -> dict[str, Any]:
@@ -142,7 +189,7 @@ def parse_manifest(raw: object, folder: str) -> dict[str, Any]:
     except vol.MultipleInvalid as err:
         first = err.errors[0]
         message = f"{folder}/widget.yml: {_path(first) or 'manifest'}: {first.msg}"
-        raise ManifestError(message) from err
+        raise ManifestError(message, _safe_path(first, raw)) from err
     _check_references(manifest, folder)
     return manifest
 
@@ -160,7 +207,7 @@ def _check_references(manifest: dict[str, Any], folder: str) -> None:
         duplicated = {key for key in keys if keys.count(key) > 1}
         if duplicated:
             message = f"{folder}/widget.yml: {label}: duplicate key {min(duplicated)}"
-            raise ManifestError(message)
+            raise ManifestError(message, label)
     for provider, params in manifest["data"].items():
         for name, value in params.items():
             if not isinstance(value, str) or not value.startswith(
@@ -172,4 +219,4 @@ def _check_references(manifest: dict[str, Any], folder: str) -> None:
                     f"{folder}/widget.yml: data.{provider}.{name}: "
                     f"unknown option {value}"
                 )
-                raise ManifestError(message)
+                raise ManifestError(message, "data")

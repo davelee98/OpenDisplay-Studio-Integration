@@ -1,0 +1,19 @@
+{
+  "name": "Countdown",
+  "description": "Tage bis zu einem Datum oder bis zum nächsten Termin eines Kalenders. Die Zahl ist die der letzten Aktualisierung des Displays.",
+  "sources.calendar": "Kalender (statt eines Datums)",
+  "options.date": "Datum",
+  "options.yearly": "Jedes Jahr wiederholen",
+  "options.title": "Titel",
+  "options.showDate": "Datum anzeigen",
+  "sections.calendar": "Termine des Kalenders",
+  "runtime.today": "Heute",
+  "runtime.tomorrow": "Morgen",
+  "runtime.yesterday": "Gestern",
+  "runtime.in_days": "in {count} Tagen",
+  "runtime.days_ago": "vor {count} Tagen",
+  "runtime.choose_target": "Datum oder Kalender wählen",
+  "runtime.invalid_date": "Datum neu wählen",
+  "runtime.no_events": "Nichts geplant",
+  "runtime.calendar_missing": "Kalender nicht verfügbar"
+}

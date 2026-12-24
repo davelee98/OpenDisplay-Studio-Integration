@@ -6,18 +6,19 @@ from typing import Any, Final
 
 from custom_components.opendisplay_studio.odl import Box
 from custom_components.opendisplay_studio.sdk import (
+    SIZE_SCALE,
     Look,
     Reading,
     WidgetContext,
     clamp,
     compose,
+    fit_height,
     fit_text,
     line_height,
     readings_of,
     text_width,
 )
 
-VALUE_SCALE: Final = {"auto": 1.0, "small": 0.55, "medium": 0.8, "large": 1.0}
 SQUARE, WIDE, TALL = "square", "wide", "tall"
 WIDE_RATIO: Final = 1.5
 TALL_RATIO: Final = 0.7
@@ -52,20 +53,13 @@ def _alignment(options: dict[str, Any]) -> str:
     return "center" if chosen == "auto" else chosen
 
 
-def _tallest_size(ceiling: int, height: int) -> int:
-    """Return the largest size up to `ceiling` whose line fits `height`."""
-    while ceiling > MIN_TEXT and line_height(ceiling) > height:
-        ceiling -= 1
-    return ceiling
-
-
 def _value_size(options: dict[str, Any], value: str, width: int, height: int) -> int:
     """Return the size of the value: as large as the width and height allow."""
-    ceiling = round(clamp(height, 12, 96) * VALUE_SCALE[options["valueSize"]])
+    ceiling = round(clamp(height, 12, 96) * SIZE_SCALE[options["valueSize"]])
     return fit_text(
         value,
         width,
-        max(MIN_TEXT, _tallest_size(ceiling, height)),
+        max(MIN_TEXT, fit_height(height, ceiling)),
         MIN_TEXT,
         steady_digits=True,
     )

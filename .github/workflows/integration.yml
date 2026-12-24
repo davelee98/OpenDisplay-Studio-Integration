@@ -32,6 +32,7 @@ jobs:
     timeout-minutes: 20
     outputs:
       studio: ${{ steps.studio.outputs.commit }}
+      odl-layout: ${{ steps.odl-layout.outputs.commit }}
       tested: ${{ steps.home-assistant.outputs.tested }}
       latest: ${{ steps.home-assistant.outputs.latest }}
     steps:
@@ -40,6 +41,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/checkout@v7
+        id: odl-layout
         with:
           repository: OpenDisplay/odl-layout
           ref: studio_v2
@@ -54,6 +56,10 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install the Rust version of odl-layout
+        # It is in rust-toolchain.toml. Later calls of Rust no longer install it.
+        working-directory: build/libraries/odl-layout
+        run: rustup toolchain install --no-self-update
       - name: Build
         env:
           # The commit of a pull request run is a merge that GitHub made for it.
@@ -140,6 +146,56 @@ jobs:
           path: |
             build/results
             build/pytest/**/golden-*.png
+          retention-days: 30
+
+  missing-wheel:
+    name: Set up Studio without a wheel of odl-layout
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.build.outputs.studio }}
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: OpenDisplay/odl-layout
+          ref: ${{ needs.build.outputs.odl-layout }}
+          path: build/libraries/odl-layout
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: wheels
+          path: build/wheels
+      - name: Install the Rust version of odl-layout
+        # Only for building a test version. Home Assistant does not see it.
+        working-directory: build/libraries/odl-layout
+        run: rustup toolchain install --no-self-update
+      - name: Install Home Assistant
+        env:
+          HOME_ASSISTANT: ${{ needs.build.outputs.latest }}
+        run: >-
+          python -m scripts.integration.environment build/environment
+          --home-assistant "$HOME_ASSISTANT" --without-test-plugin --wheels build/wheels
+      - name: Start Home Assistant without the wheel and with it
+        run: >-
+          python -m scripts.integration.missing_wheel
+          build/environment build/missing-wheel
+          --odl-layout build/libraries/odl-layout --wheels build/wheels
+      - name: Record the environment
+        if: ${{ !cancelled() }}
+        run: >-
+          python -m scripts.integration.record build/missing-wheel/results
+          --environment build/environment
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: missing-wheel
+          path: build/missing-wheel/results
           retention-days: 30
 
   legacy-dashboards:

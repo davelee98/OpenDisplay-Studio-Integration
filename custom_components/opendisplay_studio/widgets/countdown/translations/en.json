@@ -1,0 +1,19 @@
+{
+  "name": "Countdown",
+  "description": "Days until a date, or until the next event of a calendar. The number is the one of the last refresh of the display.",
+  "sources.calendar": "Calendar (instead of a date)",
+  "options.date": "Date",
+  "options.yearly": "Repeats every year",
+  "options.title": "Title",
+  "options.showDate": "Show the date",
+  "sections.calendar": "Events of the calendar",
+  "runtime.today": "Today",
+  "runtime.tomorrow": "Tomorrow",
+  "runtime.yesterday": "Yesterday",
+  "runtime.in_days": "in {count} days",
+  "runtime.days_ago": "{count} days ago",
+  "runtime.choose_target": "Choose a date or calendar",
+  "runtime.invalid_date": "Choose the date again",
+  "runtime.no_events": "Nothing planned",
+  "runtime.calendar_missing": "Calendar not available"
+}

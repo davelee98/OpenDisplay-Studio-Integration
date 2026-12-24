@@ -11,6 +11,9 @@ from custom_components.opendisplay_studio.sdk import (
     Look,
     WidgetContext,
     format_time,
+    last_day_of,
+    lines_of,
+    mentions_any,
 )
 
 WEEKDAYS: Final = (
@@ -49,9 +52,7 @@ class Event:
     @property
     def last_day(self) -> date:
         """Return the last day covered; an end at midnight belongs to the day before."""
-        if self.end <= self.start:
-            return self.first_day
-        return (self.end - timedelta(microseconds=1)).date()
+        return last_day_of(self.start, self.end)
 
     @property
     def spans_days(self) -> bool:
@@ -80,13 +81,8 @@ def time_range(context: WidgetContext, event: Event) -> str:
     return f"{clock(context, event.start)} - {clock(context, event.end)}"
 
 
-def _lines(text: str) -> list[str]:
-    return [line.strip() for line in text.splitlines() if line.strip()]
-
-
 def _ignored(event: Event, phrases: list[str], exact: list[str]) -> bool:
-    haystack = f"{event.title}\n{event.description}".lower()
-    if any(phrase.lower() in haystack for phrase in phrases):
+    if mentions_any(event.title, event.description, phrases):
         return True
     return any(
         text.strip().lower() == phrase.lower()
@@ -124,8 +120,8 @@ def _is_over(event: Event, context: WidgetContext, *, hide_started: bool) -> boo
 def collect(context: WidgetContext, look: Look, *, hide_past: bool) -> list[Event]:
     """Merge the picked calendars: filtered, without twins, in the order they happen."""
     options = context.options
-    phrases = _lines(options["ignore"])
-    exact = _lines(options["ignoreExact"])
+    phrases = lines_of(options["ignore"])
+    exact = lines_of(options["ignoreExact"])
     found: dict[tuple[Any, ...], Event] = {}
     busy = context.t("busy")
     for pick, data in zip(

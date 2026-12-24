@@ -120,6 +120,7 @@ class TestBuiltInCatalog:
         assert DEFAULT_REGISTRY.errors == []
         assert DEFAULT_REGISTRY.widget_types == {
             "calendar",
+            "clock",
             "sensor-card",
             "sensor-chart",
             "sensor-list",
@@ -130,6 +131,7 @@ class TestBuiltInCatalog:
             "battery",
             "gauge",
             "thermometer",
+            "countdown",
             "status-list",
             "sun-and-moon",
         }
@@ -165,8 +167,10 @@ class TestBuiltInCatalog:
             "school-timetable",
             "waste-collection",
             "battery",
+            "countdown",
             "status-list",
             "sun-and-moon",
+            "clock",
         ],
     )
     def test_every_language_translates_everything_english_does(
@@ -187,8 +191,10 @@ class TestBuiltInCatalog:
             "school-timetable",
             "waste-collection",
             "battery",
+            "countdown",
             "status-list",
             "sun-and-moon",
+            "clock",
         ],
     )
     def test_every_label_the_panel_shows_is_translated(self, widget_id: str) -> None:
@@ -456,6 +462,35 @@ class TestStoredWidgets:
     ) -> None:
         with pytest.raises(DashboardValidationError, match=message):
             self.validated(widget_item("agenda", options=options))
+
+    @pytest.mark.parametrize("day", ["", "2026-12-24", "2028-02-29", "0001-01-01"])
+    def test_a_date_option_takes_a_day_or_nothing(self, day: str) -> None:
+        widget = self.validated(widget_item("countdown", options={"date": day}))
+
+        assert widget["options"]["date"] == day
+
+    @pytest.mark.parametrize(
+        "day",
+        [
+            ["2026-12-24"],
+            None,
+            20261224,
+            "24.12.2026",
+            "20261224",
+            "2026-W52-4",
+            "2026-02-30",
+            "0000-01-01",
+            "2026-12-24 ",
+            "2026-12-24\n",
+            "2026-12-24T10:00",
+            "\uff12\uff10\uff12\uff16-12-24",
+        ],
+    )
+    def test_a_date_option_the_date_picker_cannot_show_is_rejected(
+        self, day: object
+    ) -> None:
+        with pytest.raises(DashboardValidationError, match=r"widget\.options\.date"):
+            self.validated(widget_item("countdown", options={"date": day}))
 
     def test_a_select_option_only_takes_its_choices(self) -> None:
         with pytest.raises(DashboardValidationError, match="forecastType"):

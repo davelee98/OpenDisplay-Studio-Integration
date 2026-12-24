@@ -41,9 +41,9 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Advanced containers | Absolute positions only; groups scale their content | Keep Absolute as the default. Offer Row, Column, Grid and Masonry with [common controls](LAYOUT.md#step-5-studio-editor). Preserve additional settings in dashboard YAML (L 3, 5) |
 | Basic grid | Equal cells, up to 12 × 12, merged into rectangles | Start with equal cells. Drag a divider or use the keyboard to resize neighbouring regions (R 16.15). Moving to the shared layout engine remains a [separate decision](LAYOUT_BACKLOG.md#basic-regions) |
 | Splitting a Basic region | A merged region can be broken back into its original cells | Split any region into two, side by side or one above the other, keeping its Inklet (R 16.16) |
-| Basic layouts | Every dashboard starts at 2 × 2; the user joins cells | Ready-made layouts to pick from, such as one large area on top, two columns or three rows (R 16.9) |
+| Basic layouts | Ten ready-made layouts to pick from when a dashboard is made and in the `Layout` tab, such as one large area on top, two columns or three rows. Only those that suit the display are offered. 2 × 2 is the default, and cells can still be joined by hand | As today |
 | Moving Inklets in Basic | Not possible | Drag an Inklet to another region; if that region is taken, the two swap (R 16.10) |
-| Changing a Basic layout | Inklets in removed regions are taken away | Inklets are kept. Studio says first which ones will not fit (R 16.11) |
+| Changing a Basic layout | Inklets in removed regions are taken away. The `Layout` tab says so next to the ready-made layouts, and undo brings them back | Inklets are kept. Studio says first which ones will not fit (R 16.11) |
 | Different display sizes | One dashboard fits one size | Variants by screen size and orientation (B12) |
 | Clipping | None; content can stick out of a container or Inklet | Keep overhang visible in Lean Taffy. Later add per-axis Hidden and Clip with nested and rounded clips (B10, B23, B24) |
 | Overflow warnings | Only when an element's anchor point is outside its Inklet | Name the overflowing item (L 2). Later add ink measurements and interactive guides (B47, B48) |
@@ -82,8 +82,8 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Hourly weather chart | An hourly forecast as text and icons, without rain | A temperature curve with rain (R 18.6) |
 | Energy overview | Single values only | Solar, grid, battery and home, now and today (R 18.9) |
 | Photo frame | An Image element shows one fixed picture | A picture from a media folder, changed daily or at another interval (R 17.11) |
-| Headings and time | Built by hand from primitives | Section title, and clock and date (R 9.5, 9.6) |
-| Countdown | Only with a template | Days until a date the user enters, or until the next event of a calendar (R 18.10) |
+| Headings and time | Clock and date, with the time of the last refresh. Headings are built by hand from primitives | Section title (R 9.5) |
+| Countdown | Days until a date the user enters, which can repeat every year, or until the next event of a calendar | Keep |
 | Sun and moon | Sunrise, sunset, day length and moon phase, calculated for the location of Home Assistant without a web service | Keep |
 | Status strip | Only by picking each sensor by hand | An Inklet with the time of the last update and the battery and signal of the dashboard's own display, without any setup (R 18.3) |
 | Fitting the frame | Each Inklet decides for itself | Main value first, then whole rows; never a cut-off number ([content that fits](LAYOUT_BACKLOG.md#make-inklets-work-together)) |
@@ -104,7 +104,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | An Inklet fails while drawing | The whole dashboard fails | Only that Inklet shows a placeholder, with a warning (R 13.2) |
 | A data source fails | Common errors give a warning and a placeholder; other errors stop the render | Any error gives a warning and the last good data, marked as old (R 13.3) |
 | A data source hangs | The render waits; there is no time limit of our own | A time limit per source, then the same fallback (R 13.4) |
-| Reporting a problem | Only Home Assistant's log | A report to download through Home Assistant's own diagnostics, without private data (R 13.9) |
+| Reporting a problem | A report to download through Home Assistant's own diagnostics, with versions, Inklets, displays and the structure of the dashboards, without private data | Keep |
 | A picture fails to load | A web address that fails stops the whole dashboard. Other pictures are left out with a warning | Only that picture is left out, with a warning, wherever it comes from (R 13.6) |
 | **Rendering** | | |
 | Preview | Drawn by the backend, with the same pixels the display is sent | Keep |

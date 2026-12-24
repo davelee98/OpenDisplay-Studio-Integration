@@ -1,0 +1,14 @@
+{
+  "name": "Zegar i data",
+  "description": "Godzina i data ostatniego odświeżenia wyświetlacza.",
+  "sections.refresh": "Stan z ostatniego odświeżenia, nie na żywo",
+  "options.format": "Pokaż",
+  "options.format.both": "Godzina i data",
+  "options.format.time": "Godzina",
+  "options.format.date": "Data",
+  "options.showWeekday": "Pokaż dzień tygodnia",
+  "options.size": "Rozmiar",
+  "options.size.auto": "Automatyczny",
+  "options.size.small": "Mały",
+  "options.size.medium": "Średni"
+}
