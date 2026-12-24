@@ -345,9 +345,9 @@ def _plots() -> list[dict[str, Any]]:
         "y_end": 420,
         "rotation": 15,
         "data": [{"entity": "sensor.humidity"}],
-        # Studio offers `solid`, but the renderer calls it `lines` and draws no grid for
-        # `solid`. The missing grid is a bug of Studio, not the intended picture.
-        "yaxis": {"grid_style": "solid"},
+        # Both draw a solid grid: `lines` is what Studio offers and stores, and `solid`
+        # is what older dashboards hold. Studio reads it as `lines`.
+        "yaxis": {"grid_style": "lines"},
         "xaxis": {"grid_style": "solid"},
     }
     return _items("plot", full, left_open, turned)

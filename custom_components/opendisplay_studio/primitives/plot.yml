@@ -201,7 +201,9 @@ fields:
       - key: grid_style
         label: "Grid style"
         shape: enum
-        options: [dotted, dashed, solid]
+        options: [dotted, dashed, lines]
+        optionLabels: {dotted: Dotted, dashed: Dashed, lines: Solid}
+        aliases: {solid: lines}
         default: dotted
     section: appearance
   - key: xlegend
@@ -284,7 +286,9 @@ fields:
       - key: grid_style
         label: "Grid style"
         shape: enum
-        options: [dotted, dashed, solid]
+        options: [dotted, dashed, lines]
+        optionLabels: {dotted: Dotted, dashed: Dashed, lines: Solid}
+        aliases: {solid: lines}
         default: dotted
     section: appearance
   - key: rotation
