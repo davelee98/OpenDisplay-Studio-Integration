@@ -12,6 +12,7 @@ from custom_components.opendisplay_studio.const import DOMAIN
 from custom_components.opendisplay_studio.dashboards import (
     DashboardConflictError,
     DashboardStore,
+    SavedDashboard,
 )
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
 
@@ -94,7 +95,10 @@ async def test_only_one_of_two_saves_at_the_same_moment_wins(
         return_exceptions=True,
     )
 
-    assert [type(result) for result in results] == [dict, DashboardConflictError]
+    assert [type(result) for result in results] == [
+        SavedDashboard,
+        DashboardConflictError,
+    ]
     saved = dashboards.get("kitchen")
     assert saved is not None
     assert saved["name"] == "First"

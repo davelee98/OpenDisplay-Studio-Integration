@@ -52,6 +52,10 @@ export class OdsBrokenDialog extends LitElement {
     emit(this, "broken-dashboard-export", { dashboard: this.dashboard });
   }
 
+  private showVersions(): void {
+    emit(this, "broken-dashboard-versions", { dashboard: this.dashboard });
+  }
+
   private requestDelete(): void {
     emit(this, "broken-dashboard-delete", { dashboard: this.dashboard });
   }
@@ -80,6 +84,17 @@ export class OdsBrokenDialog extends LitElement {
             <code class="reason">${this.dashboard.error}</code>
           </p>
           <p>${text.recover}</p>
+          <p>
+            ${text.versions}
+            <ha-button
+              appearance="plain"
+              size="small"
+              .disabled=${this.saving}
+              @click=${this.showVersions}
+            >
+              ${strings.gallery.menu.versions}
+            </ha-button>
+          </p>
           <p>${text.copy}</p>
         </div>
         <ha-dialog-footer slot="footer">

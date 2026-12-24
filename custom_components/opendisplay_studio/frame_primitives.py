@@ -31,7 +31,9 @@ from .fonts import DEFAULT_FONT
 from .measure import primitive_box
 from .odl import Box, one_line_time_format
 from .prepared_primitives import PreparedPrimitive
-from .render_warnings import WarningCode, item_warning
+from .render_warnings import RenderWarning, WarningCode, item_warning
+
+TEXT_TYPES: Final = frozenset({"text", "multiline"})
 
 # What the renderer uses when a rectangle has `corners` but no `radius`.
 _DEFAULT_CORNER_RADIUS: Final = 10
@@ -63,7 +65,7 @@ def measure_primitive(
     A size that is already known is returned as it is. `drawn` then still says how much
     room the element needs, so that a frame that is too small is reported.
     """
-    if element["type"] in _TEXT_TYPES:
+    if element["type"] in TEXT_TYPES:
         return texts.measure(element, constraints)
     width: float
     height: float
@@ -98,14 +100,33 @@ def fit_primitive(
     drawn, with a warning for each. An element that hangs out of its frame has no
     warning here: the engine reports that, from the size that was measured.
     """
-    empty_axes = [axis for axis in ("width", "height") if getattr(frame, axis) <= 0]
-    if empty_axes:
-        warnings = [
-            item_warning(item, WarningCode.FRAME_EMPTY, axis=axis)
-            for axis in empty_axes
-        ]
-        return PreparedPrimitive(None, frame, warnings)
-    return PreparedPrimitive(_FITS[element["type"]](element, frame, texts), frame, [])
+    if frame.is_empty:
+        return PreparedPrimitive(None, frame, empty_frame_warnings(item, frame))
+    fitted = _FITS[element["type"]](element, frame, texts)
+    changed = {key for key, value in element.items() if fitted.get(key) != value}
+    frame_fields = _FRAME_FIELDS.get(element["type"], frozenset()) | changed
+    return PreparedPrimitive(fitted, frame, [], frame_fields)
+
+
+def empty_frame_warnings(item: dict[str, Any], frame: Box) -> list[RenderWarning]:
+    """Return a warning for each side of its frame that leaves an item no pixels."""
+    return [
+        item_warning(item, WarningCode.FRAME_EMPTY, axis=axis)
+        for axis, length in (("width", frame.width), ("height", frame.height))
+        if length <= 0
+    ]
+
+
+def fit_outline(look: dict[str, Any], frame: Box) -> dict[str, Any]:
+    """
+    Return the look of a rectangle that the renderer can draw in `frame`.
+
+    It draws an outline outside of a rectangle that is too small for it. Such an outline
+    covers everything, so the whole frame gets its color.
+    """
+    if 2 * look.get("width", 1) < min(frame.width, frame.height):
+        return look
+    return {**look, "fill": look.get("outline", "black"), "width": 0}
 
 
 def _start(
@@ -266,18 +287,13 @@ def _fit_rectangle(element: _Element, frame: Box, texts: TextMeasurer) -> _Eleme
     """
     Fill the frame with a rectangle that the renderer can draw in that size.
 
-    It fails on single round corners that do not fit on a side, and draws an outline
-    outside of a rectangle that is too small for it.
+    It fails on single round corners that do not fit on a side.
     """
     filled = _fill(element, frame, texts)
-    shorter_side = min(frame.width, frame.height)
     if "corners" in element:
         radius = element.get("radius", _DEFAULT_CORNER_RADIUS)
         filled["radius"] = min(radius, _largest_radius(element["corners"], frame))
-    if 2 * element.get("width", 1) >= shorter_side:
-        # The outline covers everything.
-        filled |= {"fill": element.get("outline", "black"), "width": 0}
-    return filled
+    return fit_outline(filled, frame)
 
 
 def _largest_radius(corners: str, frame: Box) -> float:
@@ -404,12 +420,19 @@ def _axis_size(axis: dict[str, Any] | None) -> int:
     return max(axis["width"], axis["tick_length"]) if axis else 0
 
 
-_TEXT_TYPES: Final = frozenset({"text", "multiline"})
+# What the frame decides besides the position, so a template for it has no effect.
+_FRAME_FIELDS: Final[dict[str, frozenset[str]]] = {
+    **dict.fromkeys(TEXT_TYPES, frozenset({"anchor", "max_width"})),
+    **dict.fromkeys(("icon", "icon_sequence"), frozenset({"anchor"})),
+    **dict.fromkeys(("circle", "arc"), frozenset({"radius"})),
+    "dlimg": frozenset({"xsize", "ysize"}),
+    "plot": frozenset({"xlegend", "ylegend", "xaxis", "yaxis", "debug"}),
+}
 _TYPES_OF_FIXED_SIZE: Final = frozenset(
     {"icon", "icon_sequence", "qrcode", "line", "polygon"}
 )
 _FITS: Final[dict[str, Callable[[_Element, Box, TextMeasurer], _Element]]] = {
-    **dict.fromkeys(_TEXT_TYPES, _fit_text),
+    **dict.fromkeys(TEXT_TYPES, _fit_text),
     **dict.fromkeys(_TYPES_OF_FIXED_SIZE, _fit_fixed),
     "circle": _fit_round,
     "arc": _fit_round,
