@@ -1,0 +1,9 @@
+{
+  "name": "Abschnittstitel",
+  "description": "Eine Überschrift für einen Teil eines Dashboards, auf Wunsch mit Symbol und Linie.",
+  "categories.General": "Allgemein",
+  "options.text": "Text",
+  "options.icon": "Symbol",
+  "options.showLine": "Linie anzeigen",
+  "runtime.title": "Titel"
+}

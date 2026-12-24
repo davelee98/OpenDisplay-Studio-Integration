@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from enum import Enum
 from types import SimpleNamespace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
+import pytest
 from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -28,6 +29,7 @@ def add_device(
     title: str,
     display: tuple[int, int, ColorScheme] | None,
     custom_name: str | None = None,
+    **configuration: Any,
 ) -> None:
     """Set up an entry for a device; without a `display` it is not loaded."""
     entry = MockConfigEntry(domain="opendisplay", title=title, unique_id=title)
@@ -35,7 +37,10 @@ def add_device(
     if display is not None:
         width, height, scheme = display
         panel = SimpleNamespace(
-            pixel_width=width, pixel_height=height, color_scheme_enum=scheme
+            pixel_width=width,
+            pixel_height=height,
+            color_scheme_enum=scheme,
+            **configuration,
         )
         entry.runtime_data = SimpleNamespace(
             device_config=SimpleNamespace(displays=[panel])
@@ -64,6 +69,29 @@ async def test_every_loaded_device_is_listed_with_its_size_and_colors(
     assert device["palette"] == "bwr"
     assert device["colors"] == ["black", "white", "red"]
     assert device["model"] == '7.5" BWR'
+
+
+@pytest.mark.parametrize(
+    ("configuration", "size"),
+    [
+        ({"rotation_enum": 0}, (800, 480)),
+        ({"rotation_enum": 90}, (480, 800)),
+        ({"rotation_enum": 180}, (800, 480)),
+        ({"rotation_enum": 270}, (480, 800)),
+        # What a library without this field, or with a value it does not know, gives.
+        ({}, (800, 480)),
+        ({"rotation_enum": None}, (800, 480)),
+        ({"rotation_enum": 45}, (800, 480)),
+    ],
+)
+async def test_a_device_has_the_size_of_its_configured_rotation(
+    hass: HomeAssistant, configuration: dict[str, Any], size: tuple[int, int]
+) -> None:
+    add_device(hass, "Hall", (800, 480, ColorScheme.BWR), **configuration)
+
+    [device] = list_display_devices(hass)
+
+    assert (device["width"], device["height"]) == size
 
 
 async def test_the_name_the_user_gave_the_device_wins(hass: HomeAssistant) -> None:

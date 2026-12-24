@@ -1,0 +1,9 @@
+{
+  "name": "Section title",
+  "description": "A heading for a part of a dashboard, with an icon and a line if you like.",
+  "categories.General": "General",
+  "options.text": "Text",
+  "options.icon": "Icon",
+  "options.showLine": "Show line",
+  "runtime.title": "Title"
+}

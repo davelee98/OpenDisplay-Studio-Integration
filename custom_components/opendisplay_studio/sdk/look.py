@@ -16,6 +16,8 @@ ACCENT: Final = "accent"
 BLACK: Final = "black"
 WHITE: Final = "white"
 DEFAULT_RADIUS: Final = 6
+# How a row places its content for the choices of an alignment option.
+ALIGN_JUSTIFY: Final = {"left": "start", "center": "center", "right": "end"}
 
 
 @dataclass(frozen=True, slots=True)

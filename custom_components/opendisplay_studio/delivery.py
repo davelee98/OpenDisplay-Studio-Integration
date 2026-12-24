@@ -60,6 +60,7 @@ async def async_render_dashboard(
     from the Media Source or sent to a device, is turned by the dashboard's rotation
     so it has the display's own width and height. With `with_margin` the picture also
     shows a margin around the display, where elements that hang out of it are drawn.
+    Only the editor asks for that, so only then the text of the Code view is written.
 
     Either way the dashboard is drawn once, on the picture with its margin, and the
     margin is cut off afterwards when it is not wanted. The renderer draws an element
@@ -69,7 +70,9 @@ async def async_render_dashboard(
     """
     started = monotonic()
     data = hass.data[DOMAIN]
-    compiled = await async_compile_dashboard(hass, dashboard, data.widgets)
+    compiled = await async_compile_dashboard(
+        hass, dashboard, data.widgets, with_code=with_margin
+    )
     display = dashboard["display"]
     margin = preview_margin(display)
     explicit = expand_debug_grids(
