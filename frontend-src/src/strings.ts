@@ -111,6 +111,8 @@ export const strings = {
     loading: "Loading OpenDisplay Studio…",
     loadFailed: "Could not load OpenDisplay Studio",
     createFailed: "Could not create the dashboard",
+    sentWithPrompts: (names: string) =>
+      `Sent. The display asks for sources for: ${names}`,
     sentToDevice: "Sent to the device",
     sendFailed: "Could not send the dashboard to the device",
     saveUnconfirmed:
@@ -436,6 +438,9 @@ export const strings = {
     selectionHint:
       "Move, hide, lock or delete them together. Group them to keep them as one.",
     boundingBox: "Bounding box",
+    exampleData: "Example data",
+    exampleHint:
+      "Example data. Choose your own sources. Until then, the display shows a message.",
     dataSources: "Data sources",
     widgetMissing: (type: string): string =>
       `The widget ${type} is not installed. ` +

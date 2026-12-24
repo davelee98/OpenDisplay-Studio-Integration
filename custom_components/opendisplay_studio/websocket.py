@@ -271,12 +271,16 @@ async def _async_draw(
     msg: dict[str, Any],
     dashboard: Dashboard,
     *,
-    with_margin: bool = False,
+    editor: bool = False,
 ) -> RenderedDashboard | None:
     """Draw a valid dashboard as designed; None once the user was told why it failed."""
     try:
         return await async_render_dashboard(
-            hass, dashboard, for_device=False, with_margin=with_margin
+            hass,
+            dashboard,
+            for_device=False,
+            with_margin=editor,
+            examples=editor,
         )
     except (DashboardCompileError, OdlRenderError) as err:
         LOGGER.warning("Live preview render failed: %s", err)
@@ -393,7 +397,7 @@ async def websocket_compose_preview(
     except DashboardValidationError as err:
         _error(connection, msg, err)
         return
-    rendered = await _async_draw(hass, connection, msg, dashboard, with_margin=True)
+    rendered = await _async_draw(hass, connection, msg, dashboard, editor=True)
     if rendered is None:
         return
     compiled = rendered.compiled
@@ -405,6 +409,7 @@ async def websocket_compose_preview(
             "margin": rendered.margin,
             "yaml": compiled.yaml,
             "itemBounds": compiled.item_bounds,
+            "exampleItems": list(compiled.example_messages),
             "itemPivots": rendered.item_pivots,
             "warnings": [warning.as_dict() for warning in compiled.warnings],
             "dependencies": {
@@ -459,7 +464,9 @@ async def websocket_send_to_device(
         LOGGER.warning("Could not send the dashboard to the device: %s", err)
         connection.send_error(msg["id"], "send_failed", str(err))
         return
-    connection.send_result(msg["id"], {})
+    connection.send_result(
+        msg["id"], {"sourcePrompts": list(rendered.compiled.source_prompts.values())}
+    )
 
 
 @websocket_api.websocket_command(

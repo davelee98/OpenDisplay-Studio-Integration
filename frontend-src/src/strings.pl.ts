@@ -124,6 +124,8 @@ export const polish: StringsOverride = {
     loading: "Ładowanie OpenDisplay Studio…",
     loadFailed: "Nie udało się załadować OpenDisplay Studio",
     createFailed: "Nie udało się utworzyć dashboardu",
+    sentWithPrompts: (names: string) =>
+      `Wysłano. Wyświetlacz prosi o źródła dla: ${names}`,
     sentToDevice: "Wysłano na urządzenie",
     sendFailed: "Nie udało się wysłać dashboardu na urządzenie",
     saveUnconfirmed:
@@ -437,6 +439,9 @@ export const polish: StringsOverride = {
       "Element jest ukryty lub nie ma ramki, więc nie można go przesunąć ani zmienić jego rozmiaru na obszarze roboczym.",
     layout: "Układ",
     widgetSettings: "Ustawienia widżetu",
+    exampleData: "Dane przykładowe",
+    exampleHint:
+      "Dane przykładowe. Wybierz własne źródła. Do tego czasu wyświetlacz pokazuje komunikat.",
     dataSources: "Źródła danych",
     widgetMissing: (type: string): string =>
       `Widżet ${type} nie jest zainstalowany. ` +

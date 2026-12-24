@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import pytest
 
+from custom_components.opendisplay_studio.compiler import async_compile_dashboard
+from custom_components.opendisplay_studio.dashboards import validate_dashboard
 from custom_components.opendisplay_studio.data_providers.resolver import HOME
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
 from scripts.widget_devkit.scenario import with_datetimes
 from tests.test_items import dashboard
 from tests.test_output_matches_preview import same_picture
 from tests.test_reliability import preview, saved_picture, sent_picture
-from tests.test_widgets import widget_item
+from tests.test_widgets import texts, widget_item
 
 from .test_catalog import STATES, sizes
 
@@ -70,3 +72,18 @@ async def test_all_outputs_use_the_dashboard_clock(
     del value["timeFormat"]
     legacy, _ = await preview(hass, call, value)
     assert same_picture(legacy, pictures["24" if widget == "weather" else "12"])
+
+
+@pytest.mark.parametrize(("clock", "shown"), [("12", "4:00 PM"), ("24", "16:00")])
+async def test_editor_examples_use_the_dashboard_clock(hass, clock, shown):
+    item = widget_item(
+        "agenda",
+        options={"use24h": clock == "12"},
+        frame={"x": 0, "y": 0, "width": 500, "height": 300},
+    )
+    value = validate_dashboard(
+        {**dashboard([item]), "timeFormat": clock}, DEFAULT_REGISTRY
+    )
+    editor = await async_compile_dashboard(hass, value, DEFAULT_REGISTRY, examples=True)
+    assert shown in texts(editor)
+    assert shown not in editor.yaml

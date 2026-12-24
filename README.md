@@ -15,9 +15,10 @@ display can fetch.
 
 ## What you get
 
-- **A real WYSIWYG editor.** The picture on the canvas is rendered by the same
-  engine that produces the final image, so what you see is what the display
-  shows: same fonts, same palette, same pixels.
+- **Live preview.** The canvas and the display share the same renderer. Before you
+  choose a source, a widget can show **Example data** in the editor. The display
+  and Media Source show a prompt to choose a source until you pick one. After
+  sending, Studio names the widgets that still need a source.
 - **Every OpenDisplay drawing type**: text, multiline text, lines, rectangles,
   patterns, polygons, circles, ellipses, arcs, icons, icon rows, images, QR
   codes, progress bars, history plots and a debug grid.

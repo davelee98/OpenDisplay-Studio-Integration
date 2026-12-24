@@ -72,7 +72,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Data for Inklets | Entity state, entity history, devices and their entities, calendars, to-do lists and weather | Keep |
 | Attributes | Sensor Inklets show only the main value of an entity | They can also show an attribute, such as the target temperature of a thermostat (R 18.2) |
 | Long-term charts | Recorded history only, which Home Assistant deletes after 10 days by default | Also Home Assistant's long-term statistics (R 18.7) |
-| Example data | An Inklet without an entity shows a message | The editor shows example data, clearly marked. The display never gets example data (R 16.6) |
+| Example data | Both editors label examples until a source is chosen. The display shows a prompt. After sending, Studio names the Inklets that need sources | Keep |
 | **Inklets** | | |
 | Sensors | Sensor card, list, status list, chart, gauge, thermometer, battery, battery overview, device card and a history chart for up to four entities with two scales | Add table (R 9.13) |
 | Calendar and tasks | Agenda, calendar, to-do list, school timetable and waste collection | Show "+N more" in Agenda as Calendar and To-do list already do (R 9.13) |
@@ -108,7 +108,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Reporting a problem | A report to download through Home Assistant's own diagnostics, with versions, Inklets, displays and the structure of the dashboards, without private data | Keep |
 | A picture fails to load | Only that picture is left out, with a warning, wherever it comes from. Each has 10 s to load | Keep |
 | **Rendering** | | |
-| Preview | Drawn by the backend, with the same pixels the display is sent | Keep |
+| Preview | Drawn by the backend, with the same pixels the display is sent except for labeled example data | Keep |
 | Photos in the preview | Shown in full color, so they can look very different on the display | The editor shows the picture as it is sent, already dithered. A switch shows it without that, for comparison ([color spec](docs/color-spec.md), R 17.4) |
 | Low contrast | No warning when colors are hard to tell apart | Warn when text or icons are hard to distinguish from their background in the colors of the display being previewed (R 17.12) |
 | Display calibration | No built-in calibration pictures | Preview and send test pictures for colors, shades, text, alignment and the visible edges of a display (R 17.13) |

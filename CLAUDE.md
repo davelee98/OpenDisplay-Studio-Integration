@@ -76,8 +76,10 @@ dashboard ─▶ validate ─▶ expressions ─▶ widget data ─▶ absolute 
 
 - **The backend PNG is the truth.** The browser never draws ODL. It draws only the overlay
   (selection, handles, guides), from the `itemBounds` the backend returns.
-- **Preview and Media Source share one code path** and give the same pixels at every rotation. The
-  editor's picture has a margin to show what hangs out; it is cut off for a display.
+- **Preview and Media Source share one code path** and give the same pixels at every rotation
+  except for clearly marked example data (16.6). Only the editor preview may substitute examples
+  for source prompts. The editor's picture has a margin to show what hangs out. It is cut off
+  for a display.
 - **Rendering is bounded** by the semaphore in `rendering.py`. Never add a second render path,
   process or browser.
 - **Dashboards and their earlier versions are the only stored state** (HA `Store`). Later also the

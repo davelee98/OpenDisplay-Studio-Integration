@@ -194,7 +194,7 @@ class TestSending:
         self, hass: HomeAssistant
     ) -> None:
         use_services(hass)
-        token = hass.data[DOMAIN].cache.put(b"png-bytes")
+        token = hass.data[DOMAIN].cache.put(b"png-bytes", sent=True)
         source = OpenDisplayStudioMediaSource(hass)
 
         media = await source.async_resolve_media(

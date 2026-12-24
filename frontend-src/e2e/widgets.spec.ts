@@ -4,6 +4,8 @@ import {
   lastCall,
   libraryItem,
   openKitchen,
+  onCommand,
+  openDashboard,
   withoutRandomUuid,
 } from "./helpers";
 
@@ -298,4 +300,52 @@ test("a section title takes a text and an icon, and gives the icon up again", as
     text: "Living room",
     icon: "",
   });
+});
+
+test("example data is marked until a calendar is chosen", async ({ page }) => {
+  await addAgenda(page);
+  const badge = page.locator("ods-canvas ods-example-badge");
+  await expect(badge).toHaveText("Example data");
+  await expect(page.locator("ods-inspector")).toContainText("Example data");
+  await page.getByLabel("Calendars", { exact: true }).fill("calendar.ola");
+  await expect(badge).toHaveCount(0);
+  await page.getByRole("button", { name: /^Undo/ }).click();
+  await expect(badge).toBeVisible();
+});
+
+test("sending immediately names widgets that still need sources", async ({
+  page,
+}) => {
+  await addAgenda(page);
+  await page.getByRole("button", { name: "Send to device" }).click();
+  await expect(
+    page.getByText("Sent. The display asks for sources for: agenda_1")
+  ).toBeVisible();
+});
+
+test("a failed preview after deletion keeps the previous picture labeled", async ({
+  page,
+}) => {
+  await addAgenda(page);
+  const label = page.locator("ods-canvas ods-example-badge");
+  await expect(label).toBeVisible();
+  await onCommand(page, "opendisplay_studio/compose_preview", "refuse");
+  await page.keyboard.press("Delete");
+  await page.getByRole("button", { name: "Delete element" }).click();
+  await expect(page.getByRole("treeitem", { name: "agenda_1" })).toHaveCount(0);
+  await expect(page.getByText("dashboard limit reached")).toBeVisible();
+  await expect(label).toBeVisible();
+});
+
+test("a delayed preview of another dashboard cannot show the last example", async ({
+  page,
+}) => {
+  await addAgenda(page);
+  const label = page.locator("ods-canvas ods-example-badge");
+  await expect(label).toBeVisible();
+  await savedWidgets(page);
+  await page.getByRole("button", { name: "Dashboards", exact: true }).click();
+  await onCommand(page, "opendisplay_studio/compose_preview", "wait");
+  await openDashboard(page, "Hallway overview");
+  await expect(page.locator("ods-canvas img")).toHaveCount(0);
 });

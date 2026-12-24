@@ -1,7 +1,10 @@
 import { PALETTE_COLORS } from "./display-profiles";
 import { strings } from "./strings";
+import { withOffsets } from "./tree";
 import type {
   Dashboard,
+  WidgetItem,
+  StudioItem,
   PaletteId,
   WidgetOptionSection,
   PrimitiveField,
@@ -223,3 +226,17 @@ export const visibleOptions = (
     }))
     .filter((section) => section.fields.length);
 };
+
+/** The device receives the source prompt even if the editor has an example. */
+export const widgetsAwaitingSources = (
+  items: StudioItem[],
+  definitions: WidgetDefinition[]
+): WidgetItem[] =>
+  withOffsets(items).flatMap(({ item, concealed }) => {
+    if (concealed || item.kind !== "widget") return [];
+    const definition = definitions.find(({ id }) => id === item.widget.type);
+    if (!definition?.sources.some((source) => source.required)) return [];
+    return Object.values(item.widget.sources).some((picks) => picks.length)
+      ? []
+      : [item];
+  });

@@ -1911,9 +1911,11 @@ writing anything (`VISION.md`, V2).
   21,5 in German and Polish. New dashboards use the Home Assistant profile clock. Older
   dashboards keep their individual switches until someone chooses a time format in Dashboard
   settings. The dashboard choice hides the switches and leaves the stored options intact.
-- [ ] **16.6 Example data.** An Inklet without a source shows example data in the editor, clearly
+- [x] **16.6 Example data.** An Inklet without a source shows example data in the editor, clearly
   marked. It comes from its `states.yml`. A display and the Media Source never get example data, but
-  the message as today.
+  the message as today. The editors overlay an Example data label. Sending needs no extra
+  confirmation and names Inklets that still need sources. Example names and events prefer
+  English. The dashboard language controls the Inklet's own words, dates and numbers.
 - [ ] **16.7 Changing the display.** The display of a dashboard can be chosen or changed at any
   time. Colors that the new one lacks go through the color step of the import. In a Basic dashboard
   the regions adapt. In an Advanced one, elements keep their place and Studio names those outside.
