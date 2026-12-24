@@ -6,7 +6,14 @@ from typing import Any, Final
 
 from .odl import Box
 from .sdk.layout import grid
-from .validation import LayoutDoesNotFitError, fail, integer, string
+from .validation import (
+    DashboardValidationError,
+    LayoutDoesNotFitError,
+    box,
+    fail,
+    integer,
+    string,
+)
 
 MIN_LINES: Final = 1
 MAX_LINES: Final = 12
@@ -104,31 +111,6 @@ def validate_layout(value: object) -> Layout:
     return {"columns": columns, "rows": rows, "gap": gap, "regions": regions}
 
 
-def check_fit(layout: Layout, display: dict[str, int]) -> None:
-    """
-    Refuse a layout with more lines and gaps than the display has pixels.
-
-    Otherwise its regions would reach over the edge, some so far that the dashboard
-    could not be loaded again. Every line needs one pixel at least.
-    """
-    area = working_area(display["width"], display["height"], display["padding"])
-    gap = layout["gap"]
-    for lines, available, side in (
-        ("columns", area.width, "width"),
-        ("rows", area.height, "height"),
-    ):
-        count = layout[lines]
-        needed = count + gap * (count - 1)
-        if needed > available:
-            message = (
-                f"layout does not fit the display: {count} {lines} with a gap of {gap} "
-                f"need a {side} of at least {needed} px, but {available} px are left "
-                f"inside the padding of a display of {display[side]} px; use fewer "
-                f"{lines}, a smaller gap or a smaller padding"
-            )
-            raise LayoutDoesNotFitError(message)
-
-
 def _frames(layout: Layout, display: dict[str, int]) -> dict[str, dict[str, int]]:
     """Return the frame of each region by its id."""
     columns = layout["columns"]
@@ -142,21 +124,41 @@ def _frames(layout: Layout, display: dict[str, int]) -> dict[str, dict[str, int]
 
 def in_regions(items: object, layout: Layout, display: dict[str, int]) -> object:
     """
-    Return the items of a client that are not checked yet, in the frames of the layout.
+    Return items that are not checked yet, in the frames that the layout gives them.
 
-    The frames a client sends can still be those of a bigger display.
+    The frames a client sends can still be those of a bigger display. A frame that the
+    layout gives has to be one that any widget may have, or the dashboard could be
+    stored but not loaded again.
     """
     if not isinstance(items, list):
         return items
     frames = _frames(layout, display)
-    return [
-        {**item, "frame": frames[item["region"]]}
-        if isinstance(item, dict)
-        and isinstance(item.get("region"), str)
-        and item["region"] in frames
-        else item
-        for item in items
-    ]
+    placed: list[object] = []
+    for item in items:
+        region_id = item.get("region") if isinstance(item, dict) else None
+        if not isinstance(region_id, str) or region_id not in frames:
+            placed.append(item)
+            continue
+        frame = frames[region_id]
+        _check_frame(frame, layout, display)
+        placed.append({**item, "frame": frame})
+    return placed
+
+
+def _check_frame(
+    frame: dict[str, int], layout: Layout, display: dict[str, int]
+) -> None:
+    """Refuse a layout that puts a widget where none may lie."""
+    try:
+        box(frame, display["width"], display["height"])
+    except DashboardValidationError as err:
+        message = (
+            f"layout does not fit the display ({err}): {layout['columns']} columns and "
+            f"{layout['rows']} rows with a gap of {layout['gap']} px and a padding of "
+            f"{display['padding']} px on {display['width']} x {display['height']} px; "
+            "use fewer columns or rows, a smaller gap or a smaller padding"
+        )
+        raise LayoutDoesNotFitError(message) from err
 
 
 def apply_layout(

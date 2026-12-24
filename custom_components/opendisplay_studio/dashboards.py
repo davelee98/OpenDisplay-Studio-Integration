@@ -13,7 +13,7 @@ from uuid import uuid4
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 
-from .basic_layout import apply_layout, check_fit, in_regions, validate_layout
+from .basic_layout import apply_layout, in_regions, validate_layout
 from .const import LOGGER, SCHEMA_VERSION, STORAGE_KEY, STORAGE_VERSION
 from .items import validate_items
 from .palette import PALETTE_COLORS
@@ -76,15 +76,8 @@ def validate_dashboard(
     value: object,
     registry: WidgetRegistry,
     primitives: PrimitiveRegistry = DEFAULT_PRIMITIVES,
-    *,
-    stored: bool = False,
 ) -> Dashboard:
-    """
-    Normalize one complete freeform dashboard.
-
-    With `stored`, the layout of a basic one may reach over the edge of the display: it
-    was stored before that was refused.
-    """
+    """Normalize one complete freeform dashboard."""
     if not isinstance(value, dict):
         raise DashboardValidationError("dashboard must be an object")
     check_nesting(value)
@@ -106,10 +99,9 @@ def validate_dashboard(
         display.get("mediaAsDesigned", False), "display.mediaAsDesigned"
     )
     raw_items = value.get("items", [])
-    if value.get("mode") == "basic" and not stored:
+    if value.get("mode") == "basic":
         size = {"width": width, "height": height, "padding": padding}
         layout = validate_layout(value.get("layout"))
-        check_fit(layout, size)
         raw_items = in_regions(raw_items, layout, size)
     items = validate_items(raw_items, registry, primitives, width, height)
     language = value.get("language", "en")
@@ -198,7 +190,7 @@ class _Record:
         """
         self.dashboard = None
         try:
-            dashboard = validate_dashboard(self.stored, registry, stored=True)
+            dashboard = validate_dashboard(self.stored, registry)
         except DashboardValidationError as err:
             self.error = str(err)
         except (AttributeError, KeyError, TypeError, ValueError) as err:

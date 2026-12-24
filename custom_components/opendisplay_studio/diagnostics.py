@@ -279,7 +279,7 @@ def _broken_reason(record: object, registry: WidgetRegistry) -> Outline | str:
     The reason that the store keeps is a message with the names of items and values.
     """
     try:
-        validate_dashboard(record, registry, stored=True)
+        validate_dashboard(record, registry)
     except Exception as err:  # noqa: BLE001 - whatever is wrong with it is the answer
         return describe_error(err, known_fields=PRIMITIVE_FIELDS).as_dict()
     return "its id is missing or belongs to another dashboard"

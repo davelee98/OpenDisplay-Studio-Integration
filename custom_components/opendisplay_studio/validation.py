@@ -25,7 +25,7 @@ class DashboardValidationError(ValueError):
 
 
 class LayoutDoesNotFitError(DashboardValidationError):
-    """The grid of a basic dashboard needs more room than the display has."""
+    """The grid of a basic dashboard puts a widget too far outside the display."""
 
     code = "layout_does_not_fit"
 
@@ -85,6 +85,18 @@ def integer(value: object, name: str, minimum: int, maximum: int) -> int:
     if not minimum <= value <= maximum:
         fail(f"{name} must be between {minimum} and {maximum}")
     return value
+
+
+def box(value: object, width: int, height: int) -> dict[str, int]:
+    """Return the frame of a widget when it may lie there on a display of this size."""
+    if not isinstance(value, dict):
+        fail("widget frame must be an object")
+    return {
+        "x": integer(value.get("x"), "frame.x", *reach(width)),
+        "y": integer(value.get("y"), "frame.y", *reach(height)),
+        "width": integer(value.get("width"), "frame.width", 1, size_limit(width)),
+        "height": integer(value.get("height"), "frame.height", 1, size_limit(height)),
+    }
 
 
 def decimal(value: object, name: str, minimum: int, maximum: int) -> float:

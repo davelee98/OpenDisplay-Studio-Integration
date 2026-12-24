@@ -12,6 +12,7 @@ from .primitives import PrimitiveRegistry
 from .validation import (
     DashboardValidationError,
     boolean,
+    box,
     color,
     expression,
     fail,
@@ -126,17 +127,6 @@ def _with_expressions(item: dict[str, Any], expressions: dict[str, str]) -> None
         item["expressions"] = expressions
 
 
-def _validate_frame(value: object, width: int, height: int) -> dict[str, int]:
-    if not isinstance(value, dict):
-        fail("widget frame must be an object")
-    return {
-        "x": integer(value.get("x"), "frame.x", *reach(width)),
-        "y": integer(value.get("y"), "frame.y", *reach(height)),
-        "width": integer(value.get("width"), "frame.width", 1, size_limit(width)),
-        "height": integer(value.get("height"), "frame.height", 1, size_limit(height)),
-    }
-
-
 def _widget_body(widget: dict[str, Any], walk: _Walk) -> dict[str, Any]:
     """Validate a widget's sources and options; keep those of an uninstalled widget."""
     widget_type = string(widget.get("type"), "widget.type", 64)
@@ -181,7 +171,7 @@ def _validate_widget(
         **state,
         "kind": "widget",
         "widget": body,
-        "frame": _validate_frame(value.get("frame"), walk.width, walk.height),
+        "frame": box(value.get("frame"), walk.width, walk.height),
         "layout": {
             "padding": integer(layout.get("padding", 0), "layout.padding", 0, 128)
         },

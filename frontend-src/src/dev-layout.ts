@@ -32,20 +32,6 @@ const splitLine = (
   return spans;
 };
 
-/** Whether every column and row has a pixel besides the gaps; the backend refuses others. */
-export const layoutFits = (
-  dashboard: Pick<Dashboard, "layout" | "display">
-): boolean => {
-  const { layout, display } = dashboard;
-  if (!layout) return true;
-  const { width, height, padding } = display;
-  const needed = (count: number): number => count + layout.gap * (count - 1);
-  return (
-    needed(layout.columns) <= width - 2 * padding &&
-    needed(layout.rows) <= height - 2 * padding
-  );
-};
-
 export const mockLayoutFrames = (
   dashboard: Pick<Dashboard, "layout" | "display">
 ): LayoutFrames => {
@@ -80,6 +66,25 @@ export const mockLayoutFrames = (
     };
   });
   return { cells, regions };
+};
+
+/** Whether every widget starts at most one display length behind the display, as in the backend. */
+export const layoutFits = (
+  dashboard: Pick<Dashboard, "layout" | "display" | "items">
+): boolean => {
+  const { width, height } = dashboard.display;
+  const used = new Set(
+    dashboard.items.map((item) => ("region" in item ? item.region : undefined))
+  );
+  return mockLayoutFrames(dashboard)
+    .regions.filter(({ id }) => used.has(id))
+    .every(
+      (frame) =>
+        frame.x <= 2 * width &&
+        frame.y <= 2 * height &&
+        frame.width <= 2 * width &&
+        frame.height <= 2 * height
+    );
 };
 
 /** The dashboard with every widget in the frame of its region, as the backend does. */

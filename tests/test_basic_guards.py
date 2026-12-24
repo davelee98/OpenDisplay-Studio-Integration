@@ -8,17 +8,24 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
-from custom_components.opendisplay_studio.basic_layout import DEFAULT_GAP, MAX_GAP
+from custom_components.opendisplay_studio.basic_layout import (
+    DEFAULT_GAP,
+    MAX_GAP,
+    grid_cells,
+    region_frame,
+    working_area,
+)
 from custom_components.opendisplay_studio.const import STORAGE_KEY, STORAGE_VERSION
 from custom_components.opendisplay_studio.dashboards import (
     DashboardStore,
     DashboardValidationError,
-    validate_dashboard,
 )
+from custom_components.opendisplay_studio.items import validate_items
+from custom_components.opendisplay_studio.primitives import DEFAULT_PRIMITIVES
 from custom_components.opendisplay_studio.validation import LayoutDoesNotFitError
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
 
-from .test_basic_layout import basic, in_region, region, two_by_two, validated
+from .test_basic_layout import basic, in_region, region, validated
 from .test_items import dashboard
 
 if TYPE_CHECKING:
@@ -82,28 +89,35 @@ def load(
     return start
 
 
-@pytest.mark.parametrize("line", ["columns", "rows"])
-@pytest.mark.parametrize("padding", [0, 40])
-def test_a_layout_needs_a_pixel_for_each_line_besides_the_gaps(
-    line: str, padding: int
-) -> None:
-    layout = cells(12, 1, 10) if line == "columns" else cells(1, 12, 10)
-    side = "width" if line == "columns" else "height"
-    needed = 12 + 11 * 10 + 2 * padding
-    value = on_display(basic([], layout), width=800, height=800, padding=padding)
+def test_a_widget_may_reach_over_the_edge_as_far_as_any_other() -> None:
+    """The last of the 12 columns starts at 11 + 11 gaps, and may start at 2 widths."""
+    value = on_display(basic([in_region("r0-11")], cells(12, 1, 35)), height=200)
 
-    fitting = on_display(value, **{side: needed})
-    assert validated(fitting)["layout"] == layout
-    with pytest.raises(LayoutDoesNotFitError, match=f"{line}.*gap.*padding"):
-        validated(on_display(value, **{side: needed - 1}))
+    assert validated(on_display(value, width=198))["items"][0]["frame"]["x"] == 396
+    with pytest.raises(LayoutDoesNotFitError, match=r"fewer columns.*gap.*padding"):
+        validated(on_display(value, width=197))
 
 
-def test_empty_regions_count_too() -> None:
+def test_only_regions_with_a_widget_count() -> None:
     value = too_big()
-    value["items"] = []
 
-    with pytest.raises(LayoutDoesNotFitError):
-        validated(value)
+    assert validated({**value, "items": []})["layout"] == value["layout"]
+    assert validated({**value, "items": [in_region("r0-2")]})
+
+
+def test_a_layout_that_uses_some_of_the_padding_is_accepted() -> None:
+    regions = [region(f"part-{row}", row, 0, 4) for row in (0, 4, 8)]
+    layout = {"columns": 1, "rows": 12, "gap": 8, "regions": regions}
+    items = [in_region(entry["id"]) for entry in regions]
+    value = on_display(basic(items, layout), width=250, height=122, padding=12)
+
+    frames = [item["frame"] for item in validated(value)["items"]]
+
+    assert [(frame["y"], frame["height"]) for frame in frames] == [
+        (12, 28),
+        (48, 28),
+        (84, 28),
+    ]
 
 
 @pytest.mark.parametrize("rotation", [0, 90, 180, 270])
@@ -111,7 +125,10 @@ def test_the_rotation_does_not_matter_because_the_canvas_is_turned_already(
     rotation: int,
 ) -> None:
     wide = on_display(
-        basic([], cells(12, 1, 20)), width=400, height=64, rotation=rotation
+        basic([in_region("r0-11")], cells(12, 1, 20)),
+        width=400,
+        height=64,
+        rotation=rotation,
     )
 
     assert validated(wide)["display"]["rotation"] == rotation
@@ -142,30 +159,56 @@ def random_layout(rng: random.Random) -> dict[str, Any]:
     return {"columns": columns, "rows": rows, "gap": gap, "regions": regions}
 
 
-def test_whatever_is_accepted_fills_its_display_and_is_valid_after_a_reload() -> None:
+def placed(value: dict[str, Any]) -> dict[str, Any]:
+    """The record that a version without this check would store."""
+    layout, display = value["layout"], value["display"]
+    area = working_area(display["width"], display["height"], display["padding"])
+    grid = grid_cells(area, layout["columns"], layout["rows"], layout["gap"])
+    frames = {
+        entry["id"]: region_frame(grid, layout["columns"], entry)
+        for entry in layout["regions"]
+    }
+    items = [{**item, "frame": frames[item["region"]]} for item in value["items"]]
+    return {**value, "items": items}
+
+
+def can_be_loaded(record: dict[str, Any]) -> bool:
+    """Whether the frames as they are stored are valid for widgets of any dashboard."""
+    display = record["display"]
+    size = display["width"], display["height"]
+    try:
+        validate_items(record["items"], DEFAULT_REGISTRY, DEFAULT_PRIMITIVES, *size)
+    except DashboardValidationError:
+        return False
+    return True
+
+
+def test_a_layout_is_accepted_if_and_only_if_it_can_be_loaded_again() -> None:
     rng = random.Random(16)  # noqa: S311
     accepted = refused = 0
-    for _ in range(600):
+    for _ in range(1000):
         layout = random_layout(rng)
-        width, height = rng.randint(64, 900), rng.randint(64, 900)
+        width, height = rng.randint(64, 500), rng.randint(64, 500)
         padding = rng.randint(0, (min(width, height) - 1) // 2)
-        items = [in_region(entry["id"]) for entry in layout["regions"]]
+        items = [
+            in_region(entry["id"]) for entry in layout["regions"] if rng.random() < 0.7
+        ]
         value = on_display(
             basic(items, layout), width=width, height=height, padding=padding
         )
-        try:
+        record = placed(value)
+        if can_be_loaded(record):
+            accepted += 1
             result = validated(value)
-        except LayoutDoesNotFitError:
+            assert result["items"] == validated(record)["items"]
+            assert [item["frame"] for item in result["items"]] == [
+                item["frame"] for item in record["items"]
+            ]
+            assert validated(result) == result
+        else:
             refused += 1
-            continue
-        accepted += 1
-        assert validate_dashboard(result, DEFAULT_REGISTRY, stored=True) == result
-        assert validated(result) == result
-        frames = [item["frame"] for item in result["items"]]
-        assert min(frame["x"] for frame in frames) == padding
-        assert min(frame["y"] for frame in frames) == padding
-        assert max(f["x"] + f["width"] for f in frames) == width - padding
-        assert max(f["y"] + f["height"] for f in frames) == height - padding
+            with pytest.raises(LayoutDoesNotFitError):
+                validated(value)
     assert accepted > 100
     assert refused > 100
 
@@ -192,18 +235,18 @@ async def test_a_new_dashboard_that_does_not_fit_is_not_stored(
 @pytest.mark.parametrize(
     "change",
     [
-        lambda value: {**value, "layout": two_by_two(gap=64)},
-        lambda value: on_display(value, padding=30),
-        lambda value: on_display(value, width=64, height=800),
+        lambda value: {**value, "layout": cells(12, 1, 36)},
+        lambda value: on_display(value, padding=10),
+        lambda value: on_display(value, width=197, height=800),
     ],
     ids=["gap", "padding", "size"],
 )
 async def test_a_change_that_no_longer_fits_keeps_the_stored_dashboard(
     call: Any, studio: OpenDisplayStudioData, change: Any
 ) -> None:
-    value = on_display(basic([in_region("a")]), width=65, height=65)
-    # The two columns and the gap need every pixel.
-    value["layout"]["gap"] = 63
+    # The widget starts at pixel 396, the last one allowed.
+    layout = cells(12, 1, 35)
+    value = on_display(basic([in_region("r0-11")], layout), width=198, height=198)
     created = (await call("create_dashboard", dashboard=value))["result"]["dashboard"]
 
     response = await call(
@@ -273,9 +316,8 @@ async def test_a_stored_one_that_does_not_fit_is_kept_as_broken(
 
 
 async def test_a_stored_one_that_reaches_over_the_edge_goes_on_working(
-    load: Load,
+    load: Load, call: Any
 ) -> None:
-    """Its frames are in the range, so it could be used until now."""
     frame = {"x": 231, "y": 0, "width": 1, "height": 200}
     value = basic([in_region("r0-11", frame=frame)], cells(12, 1, 20))
     record = stored_as(on_display(value, width=200, height=200))
@@ -285,6 +327,24 @@ async def test_a_stored_one_that_reaches_over_the_edge_goes_on_working(
     stored = dashboards.get("old")
     assert stored is not None
     assert stored["items"][0]["frame"] == frame
+    renamed = {**stored, "name": "Other"}
+    responses = [
+        await call("compose_preview", dashboard=stored),
+        await call("export_dashboard", dashboard=stored),
+        await call("read_dashboard_file", file=as_file(stored)),
+        await call(
+            "prepare_import",
+            file=as_file(stored),
+            mode="basic",
+            display=stored["display"],
+        ),
+        await call("create_dashboard", dashboard=stored),
+        await call("update_dashboard", dashboard_id="old", dashboard=renamed),
+    ]
+    assert [response.get("error") for response in responses] == [None] * 6
+    # It is not refused for its layout, but because no device is chosen.
+    sent = await call("send_to_device", dashboard=stored)
+    assert sent["error"]["code"] == "no_device"
 
 
 ADVANCED = dashboard([])
