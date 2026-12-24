@@ -1,7 +1,6 @@
 {
   "name": "Słońce i Księżyc",
   "description": "Wschód i zachód słońca, długość dnia i faza Księżyca dla twojego domu.",
-  "categories.Weather": "Pogoda",
   "sections.refresh": "Pokazuje dzień ostatniego odświeżenia",
   "options.show": "Pokaż",
   "options.show.both": "Słońce i Księżyc",

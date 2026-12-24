@@ -136,6 +136,7 @@ include frame visibility, corner radius, foreground, background and font.
 | School timetable | Arrange one calendar by weekday and lesson slot, highlighting active lessons |
 | Waste collection | Highlight upcoming collections from up to four calendars |
 | Weather | Show current conditions and a daily or hourly forecast |
+| Hero weather | Show the temperature as one large number, with the condition and today's lowest and highest |
 | Sun and moon | Show sunrise, sunset, day length and the phase of the moon for the home |
 | Sensor card | Fit one entity reading to a tile |
 | Sensor list | Show several entity readings in rows |

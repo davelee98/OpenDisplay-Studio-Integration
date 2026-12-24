@@ -13,8 +13,8 @@ from custom_components.opendisplay_studio.sdk import (
     compose,
     condition_icon,
     fit_text,
+    format_temperature,
     format_time,
-    format_value,
     inset,
     rows,
     text_width,
@@ -26,12 +26,6 @@ MIN_TEXT: Final = 10
 COLUMN_WIDTH: Final = 56
 ROW_HEIGHT: Final = 26
 SECTION_GAP: Final = 8
-
-
-def _degrees(value: object, unit: str, decimals: str) -> str:
-    if not isinstance(value, int | float):
-        return "—"
-    return f"{format_value(str(value), '', decimals)}{unit or '°'}"
 
 
 def _condition_label(context: WidgetContext, condition: str) -> str:
@@ -63,9 +57,9 @@ def _label(context: WidgetContext, item: dict[str, Any]) -> str:
 
 
 def _temperatures(item: dict[str, Any], decimals: str) -> str:
-    high = _degrees(item["temperature"], "°", decimals)
+    high = format_temperature(item["temperature"], "°", decimals)
     if isinstance(item["templow"], int | float):
-        return f"{high}/{_degrees(item['templow'], '°', decimals)}"
+        return f"{high}/{format_temperature(item['templow'], '°', decimals)}"
     return high
 
 
@@ -75,7 +69,7 @@ def _details(context: WidgetContext, data: dict[str, Any]) -> list[str]:
     if options["showHumidity"] and data["humidity"] is not None:
         details.append(context.t("humidity", value=round(data["humidity"])))
     if options["showFeelsLike"] and data["apparent_temperature"] is not None:
-        feels = _degrees(
+        feels = format_temperature(
             data["apparent_temperature"],
             data["temperature_unit"],
             context.options["decimals"],
@@ -100,7 +94,7 @@ def _current(
     parts = rows(area, [3, 1, *[1] * len(details)], gap=2)
     head, condition_row, *detail_rows = parts
     icon_size = clamp(min(head.height, head.width // 3), 20, 96)
-    temperature = _degrees(
+    temperature = format_temperature(
         data["temperature"], data["temperature_unit"], context.options["decimals"]
     )
     temperature_size = fit_text(
