@@ -987,9 +987,13 @@ the integration's Python packages, but no running Home Assistant.
 | `options` | Yes, may be `{}` | Overrides of the defaults. Only `check` validates them |
 | `sources` | Yes, may be `{}` | Picks by source key |
 | `data` | Yes, may be `{}` | What the provider would return for each pick, in the same order |
+| `old_data` | No | Reading times by source key |
 
-At any depth, text under the keys `now`, `start`, `end` and `datetime` becomes a `datetime`. From
-[Weather][weather-states]:
+For each source in `old_data`, list one entry per pick in order. Use the ISO 8601 time
+of the last reading for old data and `null` for a fresh reading.
+
+At any depth, text under the keys `now`, `start`, `end`, `due` and `datetime` becomes a
+`datetime`. From [Weather][weather-states]:
 
 ```yaml
 missing-sources:

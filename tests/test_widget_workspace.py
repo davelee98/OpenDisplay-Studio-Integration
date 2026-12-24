@@ -9,6 +9,7 @@ import pytest
 import voluptuous as vol
 import yaml
 
+from custom_components.opendisplay_studio.widgets import BUILTIN_WIDGET_DIRECTORY
 from custom_components.opendisplay_studio.widgets.manifest import SIZE_SCHEMA
 from scripts.widget_devkit.debug import debug
 from scripts.widget_devkit.scenario import context_for, load_registry, load_states
@@ -83,7 +84,7 @@ def test_state_schema_requires_the_inputs_the_devkit_reads(states_schema):
     state_schema = states_schema["additionalProperties"]
     registry = load_registry(EXAMPLE.parent)
     state = load_states(EXAMPLE)["default"]
-    assert set(state_schema["properties"]) == state.keys()
+    assert state.keys() <= state_schema["properties"].keys()
     for field in state:
         remaining = state.copy()
         del remaining[field]
@@ -92,3 +93,14 @@ def test_state_schema_requires_the_inputs_the_devkit_reads(states_schema):
                 context_for(registry, "hello-world", remaining, (240, 100))
         else:
             context_for(registry, "hello-world", remaining, (240, 100))
+
+
+def test_preview_schema_accepts_the_history_chart_old_data_state(states_schema):
+    state = load_states(BUILTIN_WIDGET_DIRECTORY / "history_chart")["old-data"]
+    scenario = states_schema["additionalProperties"]
+    assert state.keys() <= scenario["properties"].keys()
+    assert "old_data" not in scenario["required"]
+    readings = scenario["properties"]["old_data"]["additionalProperties"]
+    assert readings["type"] == "array"
+    assert set(readings["items"]["type"]) == {"string", "null"}
+    assert readings["items"]["format"] == "date-time"
