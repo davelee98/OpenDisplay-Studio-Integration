@@ -622,6 +622,56 @@ class TestFiles:
         if not prune_fails:
             assert len(read(file)["data"]["versions"]) == len(expected)
 
+    @pytest.mark.parametrize("cleanup", ["works", "write fails", "read fails"])
+    async def test_unchanged_save_after_interrupted_restore_keeps_full_history(
+        self,
+        hass: HomeAssistant,
+        call: Call,
+        full_history: tuple[dict[str, Any], Path, int],
+        monkeypatch: pytest.MonkeyPatch,
+        cleanup: str,
+    ) -> None:
+        latest, _, _ = full_history
+        dashboard_id = latest["id"]
+        before = await listed(call, dashboard_id)
+        oldest = before[-1]["updatedAt"]
+        with monkeypatch.context() as patched:
+            fail_for_store(
+                patched, "_async_write_data", WriteError("full"), prefix=STORAGE_KEY
+            )
+            failed = await go_back(call, latest, oldest)
+            assert failed["error"]["code"] == "save_unconfirmed"
+
+        await restart(hass)
+        with monkeypatch.context() as patched:
+            if cleanup == "write fails":
+                fail_for_store(patched, "_async_write_data", WriteError("full"))
+            if cleanup == "read fails":
+                fail_for_store(patched, "async_load", OSError("unavailable"))
+            same = await save(call, latest)
+        if cleanup == "works":
+            assert same["updatedAt"] > latest["updatedAt"]
+        else:
+            assert same == latest
+        await restart(hass)
+        assert await listed(call, dashboard_id) == before
+        restored = await go_back(call, same, oldest)
+        assert restored["result"]["dashboard"]["name"] == "Tree"
+        assert (await listed(call, dashboard_id))[0]["updatedAt"] == same["updatedAt"]
+
+    async def test_unchanged_save_keeps_a_real_version_with_identical_content(
+        self, call: Call, opened: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        changed = await save(call, opened, name="Second")
+        with monkeypatch.context() as patched:
+            fail_for_store(patched, "_async_write_data", WriteError("full"))
+            back = await save(call, changed, name=opened["name"])
+        same = await save(call, back)
+        assert same["updatedAt"] > back["updatedAt"]
+        assert [entry["updatedAt"] for entry in await listed(call, opened["id"])] == [
+            opened["updatedAt"]
+        ]
+
     async def test_a_failed_readback_does_not_publish_the_edit(
         self, call: Call, opened: dict[str, Any], monkeypatch: pytest.MonkeyPatch
     ) -> None:

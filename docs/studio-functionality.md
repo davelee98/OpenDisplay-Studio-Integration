@@ -44,8 +44,10 @@ A physical display is optional for design and Media Source use.
   their edits still open. A dashboard deletion must be confirmed before its history is removed.
   Edits and the Draft/Ready toggle affect the working copy until saved. Undo and redo use
   in-memory snapshots with up to 100 undo steps.
-- A save names the version it was made from with its `updatedAt`, which changes on every save. If
-  the stored dashboard has another one, or the save names none, nothing is saved and the backend
+- A save names the version it was made from with its `updatedAt`. This advances on save unless
+  nothing changed and Studio cannot rule out a pending copy in history after an interrupted
+  save. Keeping the timestamp then prevents that copy from displacing an earlier version.
+  If the dashboard has another timestamp or the save names none, nothing is saved and the backend
   answers `dashboard_changed`. The editor then asks: open the newer version, save this one as a
   copy (a Draft), or overwrite the version it showed. A deleted dashboard can only be saved as a
   copy, and a newer version that is broken cannot be opened. Escape keeps the unsaved changes.

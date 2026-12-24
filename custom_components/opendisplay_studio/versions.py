@@ -103,6 +103,26 @@ class VersionStore:
         """Apply both limits even if a previous save stopped before pruning."""
         return await self._hass.async_add_executor_job(_that_fit, versions)
 
+    async def _async_write_verified(
+        self, dashboard_id: str, versions: StoredVersions
+    ) -> bool:
+        # Store logs failed writes. At shutdown it returns the pending data.
+        await self._store(dashboard_id).async_save({"versions": versions})
+        return await self.async_load(dashboard_id) == versions
+
+    async def async_clear_staged(self, dashboard_id: str, updated_at: str) -> bool:
+        """Remove only an interrupted save's copy before its timestamp changes."""
+        try:
+            versions = await self.async_load(dashboard_id)
+            if not versions or versions[0].get("updatedAt", "") != updated_at:
+                return True
+            return await self._async_write_verified(dashboard_id, versions[1:])
+        except Exception:  # noqa: BLE001
+            LOGGER.exception(
+                "Could not clear a staged version of dashboard %s", dashboard_id
+            )
+            return False
+
     async def async_keep(self, dashboard_id: str, version: object) -> StoredVersions:
         """Stage one replacement with the history, or return [] on failure."""
         if not isinstance(version, dict):
@@ -115,9 +135,7 @@ class VersionStore:
             # The oldest entry may itself be the target of a restore. Keep it until
             # the dashboard write is confirmed, even when the new entry is oversized.
             staged = [version, *await self.async_limit(versions)]
-            await self._store(dashboard_id).async_save({"versions": staged})
-            # Store logs failed writes. At shutdown it returns the pending data.
-            if await self.async_load(dashboard_id) == staged:
+            if await self._async_write_verified(dashboard_id, staged):
                 return staged
             LOGGER.error(NOT_KEPT, dashboard_id)
         except Exception:  # noqa: BLE001

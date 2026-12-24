@@ -370,6 +370,9 @@ class DashboardStore:
                     raise VersionNotKeptError(
                         "the version that would be replaced cannot be stored"
                     )
+            elif not await self._versions.async_clear_staged(dashboard_id, version):
+                # Preserve the timestamp that keeps a possible staged copy hidden.
+                dashboard["updatedAt"] = version
             saved = await self._async_put(dashboard)
             if staged:
                 await self._versions.async_prune(dashboard_id, staged)
