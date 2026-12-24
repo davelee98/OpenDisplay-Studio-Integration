@@ -1,0 +1,11 @@
+{
+  "name": "Gerätekarte",
+  "description": "Zustand und Messwerte eines Geräts, automatisch ausgewählt.",
+  "sources.device": "Gerät",
+  "options.title": "Titel",
+  "options.showArea": "Bereich anzeigen",
+  "options.maxRows": "Maximale Anzahl der Werte",
+  "runtime.choose_device": "Gerät wählen",
+  "runtime.not_found": "Gerät nicht gefunden",
+  "runtime.nothing": "Keine Daten"
+}

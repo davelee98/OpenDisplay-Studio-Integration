@@ -6,7 +6,11 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Final
 
-from custom_components.opendisplay_studio.sdk import lines_of, mentions_any
+from custom_components.opendisplay_studio.sdk import (
+    lines_of,
+    mentions_any,
+    without_line_breaks,
+)
 
 if TYPE_CHECKING:
     from custom_components.opendisplay_studio.sdk import WidgetContext
@@ -82,7 +86,7 @@ def _events_ahead(context: WidgetContext) -> list[Event]:
             end=event["end"],
             all_day=event["all_day"],
             # Whoever hides the titles must not find one in the picture or in a log.
-            title=" ".join(event["summary"].split()) if with_titles else "",
+            title=without_line_breaks(event["summary"]) if with_titles else "",
         )
         for event in context.data["calendar"][0]["events"]
         if not mentions_any(event["summary"], event["description"], ignored)

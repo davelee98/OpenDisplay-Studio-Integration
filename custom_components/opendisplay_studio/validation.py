@@ -18,8 +18,22 @@ COLORS = SUPPORTED_COLORS | {"accent", "transparent"}
 class DashboardValidationError(ValueError):
     """A dashboard submitted by the frontend is invalid."""
 
+    # What the panel knows this failure by. It is stable, unlike the message.
+    code: str = "invalid_dashboard"
     # The field of Studio's own definitions that is wrong, when it is known.
     field: str | None = None
+
+
+class LayoutDoesNotFitError(DashboardValidationError):
+    """The grid of a basic dashboard puts a widget too far outside the display."""
+
+    code = "layout_does_not_fit"
+
+
+class ModeIsFixedError(DashboardValidationError):
+    """A basic dashboard cannot become an advanced one, and the other way round."""
+
+    code = "mode_is_fixed"
 
 
 def fail(message: str) -> NoReturn:
@@ -71,6 +85,18 @@ def integer(value: object, name: str, minimum: int, maximum: int) -> int:
     if not minimum <= value <= maximum:
         fail(f"{name} must be between {minimum} and {maximum}")
     return value
+
+
+def box(value: object, width: int, height: int) -> dict[str, int]:
+    """Return the frame of a widget when it may lie there on a display of this size."""
+    if not isinstance(value, dict):
+        fail("widget frame must be an object")
+    return {
+        "x": integer(value.get("x"), "frame.x", *reach(width)),
+        "y": integer(value.get("y"), "frame.y", *reach(height)),
+        "width": integer(value.get("width"), "frame.width", 1, size_limit(width)),
+        "height": integer(value.get("height"), "frame.height", 1, size_limit(height)),
+    }
 
 
 def decimal(value: object, name: str, minimum: int, maximum: int) -> float:

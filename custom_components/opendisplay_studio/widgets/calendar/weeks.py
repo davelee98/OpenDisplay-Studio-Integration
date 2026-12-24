@@ -9,12 +9,15 @@ from typing import Any, Final
 from custom_components.opendisplay_studio.flatten import translate_elements
 from custom_components.opendisplay_studio.odl import Box
 from custom_components.opendisplay_studio.sdk import (
+    REACH,
     Look,
     WidgetContext,
     clamp,
+    clip,
     compose,
     line_height,
     month_year,
+    one_line,
     short_date,
     size_limit,
     text_width,
@@ -40,13 +43,13 @@ from custom_components.opendisplay_studio.widgets.calendar.lanes import (
     Segment,
     segments_of,
 )
-from custom_components.opendisplay_studio.widgets.calendar.text import clip, one_line
 
 MIN_ROW_HEIGHT: Final = 100
 MAX_ROWS: Final = 6
 MARK_WIDTH: Final = 3
 LANE_SHARE: Final = 0.45
 CELL_PADDING: Final = 3
+PILL_PADDING: Final = 4
 THURSDAY: Final = 3
 
 
@@ -65,6 +68,13 @@ class Grid:
     def row_count(self) -> int:
         """Return how many weeks the grid has."""
         return len(self.rows) - 1
+
+    @property
+    def is_low(self) -> bool:
+        """Return whether a day has room for one line only: its number and a count."""
+        bar = line_height(self.small) + 4
+        height = (self.rows[-1] - self.rows[0]) // self.row_count
+        return self.number_height + bar > height + REACH
 
     def cell(self, row: int, column: int) -> Box:
         """Return the box of one day."""
@@ -157,45 +167,6 @@ def _headers(context: WidgetContext, look: Look, grid: Grid, top: int) -> list[E
     return elements
 
 
-def _numbers(context: WidgetContext, look: Look, grid: Grid) -> list[Element]:
-    """Write the day numbers in the corners of the cells; a pill marks today."""
-    elements: list[Element] = []
-    today = context.now.date()
-    for row in range(grid.row_count):
-        for column in range(WEEK_LENGTH):
-            day = grid.day(row, column)
-            cell = grid.cell(row, column)
-            label = short_date(day, context.language) if day.day == 1 else str(day.day)
-            width = text_width(label, grid.small)
-            right = cell.x + cell.width - CELL_PADDING - 2
-            marked = day == today and context.options["highlightToday"]
-            if marked:
-                elements.append(
-                    {
-                        "type": "rectangle",
-                        "x_start": right - width - 4,
-                        "y_start": cell.y + 2,
-                        "x_end": right + 3,
-                        "y_end": cell.y + grid.number_height - 2,
-                        "fill": look.ink,
-                        "outline": look.ink,
-                        "width": 0,
-                        "radius": 4,
-                    }
-                )
-            elements.append(
-                text_at(
-                    look,
-                    label,
-                    (right, cell.y + 3),
-                    grid.small,
-                    color=look.paper if marked else look.ink,
-                    anchor="ra",
-                )
-            )
-    return elements
-
-
 def _week_numbers(context: WidgetContext, look: Look, grid: Grid) -> list[Element]:
     if not context.options["weekNumbers"]:
         return []
@@ -267,6 +238,60 @@ class Day:
     events: list[Event]
     top: int
     hidden: int
+    with_time: bool
+
+
+def _number(
+    context: WidgetContext, look: Look, grid: Grid, day: Day, count: str
+) -> list[Element]:
+    """Write the date and any count beside it, keeping space for today's pill."""
+    elements: list[Element] = []
+    date_of_day = grid.day(day.row, day.column)
+    cell = grid.cell(day.row, day.column)
+    marked = date_of_day == context.now.date() and context.options["highlightToday"]
+    count_width = text_width(count, grid.small) if count else 0
+    padding = PILL_PADDING if marked else 0
+    right = cell.right - CELL_PADDING - 2
+    label = str(date_of_day.day)
+    if date_of_day.day == 1:
+        first = short_date(date_of_day, context.language)
+        room = right - cell.x - CELL_PADDING - padding - count_width
+        if not count or text_width(first, grid.small) < room:
+            label = first
+    width = text_width(label, grid.small)
+    if count:
+        # Leave a pixel at each edge and one between the count and the date.
+        spare = max(0, cell.width - width - count_width - 3)
+        padding = min(padding, spare // 2)
+        right = max(right, cell.right - 1 - (spare - padding))
+        left = max(cell.x + 1, right - width - padding - count_width - 1)
+        point = (min(cell.x + CELL_PADDING, left), cell.y + 3)
+        elements.append(text_at(look, count, point, grid.small))
+    if marked:
+        elements.append(
+            {
+                "type": "rectangle",
+                "x_start": right - width - padding,
+                "y_start": cell.y + 2,
+                "x_end": right + max(0, padding - 1),
+                "y_end": cell.y + grid.number_height - 2,
+                "fill": look.ink,
+                "outline": look.ink,
+                "width": 0,
+                "radius": 4,
+            }
+        )
+    elements.append(
+        text_at(
+            look,
+            label,
+            (right, cell.y + 3),
+            grid.small,
+            color=look.paper if marked else look.ink,
+            anchor="ra",
+        )
+    )
+    return elements
 
 
 def _fitting_lines(
@@ -285,14 +310,14 @@ def _items(context: WidgetContext, look: Look, grid: Grid, day: Day) -> list[Ele
     cell = grid.cell(day.row, day.column)
     bottom = cell.y + cell.height - CELL_PADDING
     room = cell.width - 2 * CELL_PADDING - MARK_WIDTH - 3
-    with_time = context.options["includeTime"]
+    with_time = day.with_time
     elements: list[Element] = []
     y = day.top
     left_out = day.hidden
     counter = line_height(grid.small)
     for index, event in enumerate(day.events):
         remaining = len(day.events) - index - 1
-        space = bottom - y - (counter if remaining else 0)
+        space = bottom - y - (counter if remaining or day.hidden else 0)
         lines = _fitting_lines(event, grid, room, space, with_time=with_time)
         if lines is None:
             left_out += len(day.events) - index
@@ -320,13 +345,29 @@ def _items(context: WidgetContext, look: Look, grid: Grid, day: Day) -> list[Ele
             clock_text = clock(context, event.start)
             elements.append(text_at(look, clock_text, point, grid.small - 1))
         y += height
-    if left_out:
+    beside = ""
+    if left_out and (grid.is_low or bottom - counter < day.top - REACH):
+        beside = f"+{left_out}"
+    elif left_out:
         label = context.t("more", count=left_out)
         if text_width(label, grid.small) > cell.width - 2 * CELL_PADDING:
             label = f"+{left_out}"
         point = (cell.x + cell.width - CELL_PADDING - 1, bottom - counter)
         elements.append(text_at(look, label, point, grid.small, anchor="ra"))
-    return elements
+    return _number(context, look, grid, day, beside) + elements
+
+
+def _shows_times(context: WidgetContext, grid: Grid, events: list[Event]) -> bool:
+    """Return whether the times are shown: all of them, or none if one is too wide."""
+    if not context.options["includeTime"]:
+        return False
+    cell = grid.cell(0, 0)
+    room = cell.width - CELL_PADDING - MARK_WIDTH - 3 + REACH
+    return all(
+        text_width(clock(context, event.start), grid.small - 1) <= room
+        for event in events
+        if not event.is_bar
+    )
 
 
 def _cells(
@@ -334,6 +375,7 @@ def _cells(
 ) -> list[Element]:
     """Draw the bars of every row and the events inside every day."""
     elements: list[Element] = []
+    with_time = _shows_times(context, grid, events)
     bars = [event for event in events if event.is_bar]
     for row in range(grid.row_count):
         segments = segments_of(bars, grid.day(row, 0), WEEK_LENGTH)
@@ -341,6 +383,8 @@ def _cells(
         cell_height = grid.rows[row + 1] - grid.rows[row]
         capacity = max(1, int(cell_height * LANE_SHARE) // lane_height)
         lanes = min(capacity, max((s.lane + 1 for s in segments), default=0))
+        if grid.is_low:
+            lanes = 0
         elements += _bars(look, grid, row, segments, lanes)
         top = grid.rows[row] + grid.number_height + lanes * lane_height + 1
         for column in range(WEEK_LENGTH):
@@ -351,7 +395,7 @@ def _cells(
             items = [
                 event for event in events if not event.is_bar and event.first_day == day
             ]
-            day_cell = Day(row, column, items, top, hidden)
+            day_cell = Day(row, column, items, top, hidden, with_time)
             elements += _items(context, look, grid, day_cell)
     return elements
 
@@ -372,7 +416,6 @@ def render(
     drawn += _shading(look, grid, context)
     drawn += grid_lines(look, grid.columns, grid.rows)
     drawn += _headers(context, look, grid, top)
-    drawn += _numbers(context, look, grid)
     drawn += _week_numbers(context, look, grid)
     drawn += _cells(context, look, grid, events)
     if context.options["monthHeader"]:

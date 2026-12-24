@@ -42,7 +42,7 @@ from custom_components.opendisplay_studio.widgets.options import option_defaults
 
 STATES_FILE = "states.yml"
 PREVIEW_FILE = "preview.yml"
-DATETIME_KEYS = {"now", "start", "end", "datetime"}
+DATETIME_KEYS = {"now", "start", "end", "datetime", "due"}
 DEFAULT_PALETTE = "bw"
 CATALOG_LIMIT = (800, 480)
 DEFAULT_SIZES = (
@@ -184,6 +184,10 @@ def context_for(
         sources=resolved["sources"],
         data=resolved["data"],
         now=resolved["now"],
+        old_data={
+            key: [datetime.fromisoformat(value) if value else None for value in times]
+            for key, times in resolved.get("old_data", {}).items()
+        },
         strings=registry.strings(widget_id, language),
     )
 

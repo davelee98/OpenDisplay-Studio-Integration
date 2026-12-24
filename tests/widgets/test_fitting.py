@@ -4,7 +4,13 @@ from __future__ import annotations
 
 import pytest
 
-from custom_components.opendisplay_studio.sdk import fit_text, text_width, truncate
+from custom_components.opendisplay_studio.sdk import (
+    fit_text,
+    format_temperature,
+    text_width,
+    truncate,
+    without_line_breaks,
+)
 from custom_components.opendisplay_studio.sdk.fitting import widest_digits
 
 VALUES = ("24.1", "25.4", "23.8", "11.1", "88.8", "10.0", "19.9")
@@ -42,3 +48,25 @@ def test_without_the_option_the_size_follows_the_digits() -> None:
     sizes = {fit_text(value, 100, 96, 10) for value in VALUES}
 
     assert len(sizes) > 1
+
+
+def test_a_text_is_put_on_one_line() -> None:
+    assert (
+        without_line_breaks(" Swimming\r\n  second\tline\n") == "Swimming second line"
+    )
+
+
+@pytest.mark.parametrize(
+    ("value", "decimals", "expected"),
+    [
+        (-0.4, "0", "0°C"),
+        (-0.04, "1", "0.0°C"),
+        (-0.4, "1", "-0.4°C"),
+        (-10, "0", "-10°C"),
+        (None, "0", "—"),
+    ],
+)
+def test_a_temperature_that_rounds_to_zero_has_no_minus(
+    value: float | None, decimals: str, expected: str
+) -> None:
+    assert format_temperature(value, "°C", decimals) == expected

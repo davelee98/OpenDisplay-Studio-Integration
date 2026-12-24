@@ -124,6 +124,7 @@ class TestBuiltInCatalog:
             "clock",
             "sensor-card",
             "sensor-chart",
+            "history-chart",
             "sensor-list",
             "agenda",
             "weather",
@@ -140,6 +141,8 @@ class TestBuiltInCatalog:
             "hero-weather",
             "hourly-weather-chart",
             "room-status",
+            "device-card",
+            "todo-list",
         }
 
     def test_labels_come_in_the_dashboard_language(self) -> None:
@@ -178,6 +181,17 @@ class TestManifest:
         assert manifest["category"] == "General"
         assert manifest["sources"] == []
         assert manifest["renderer"] == "renderer.py"
+
+    @pytest.mark.parametrize("size", ["defaultSize", "minSize"])
+    @pytest.mark.parametrize("axis", ["width", "height"])
+    def test_an_inklet_size_cannot_be_a_boolean(self, size: str, axis: str) -> None:
+        manifest = yaml.safe_load(HELLO_MANIFEST.format(widget_id="hello"))
+        manifest["layout"][size][axis] = True
+
+        with pytest.raises(ManifestError) as caught:
+            parse_manifest(manifest, "hello")
+
+        assert caught.value.field == f"layout.{size}.{axis}"
 
     def test_an_unknown_api_major_is_rejected_with_the_file_and_field(self) -> None:
         text = HELLO_MANIFEST.format(widget_id="hello").replace("api: 1", "api: 2")
@@ -1142,3 +1156,27 @@ async def test_a_package_can_ship_its_own_provider(
 
     assert registry.errors == []
     assert texts(compiled) == ["DUNE, EMMA"]
+
+
+@pytest.mark.parametrize(
+    "hook", ['return {None, "sensor.temp"}', 'return "sensor.temp"', "raise ValueError"]
+)
+async def test_invalid_dependencies_do_not_spoil_other_providers(
+    hass: HomeAssistant, tmp_path: Path, hook: str
+) -> None:
+    directory = package(tmp_path, "shelf", PROVIDER_MANIFEST, PROVIDER_RENDERER)
+    code = PROVIDER_CODE.replace(
+        "    async def async_fetch",
+        "    def entities_read(self, source_id, value):\n"
+        f"        {hook}\n\n    async def async_fetch",
+    )
+    (directory / "provider.py").write_text(code, encoding="utf-8")
+    registry = WidgetRegistry.from_directories(BUILTIN_WIDGET_DIRECTORY, tmp_path)
+    shelf = widget_item("shelf", sources={"books": [{"id": "dune"}]})
+    sensor = widget_item(
+        "sensor-card", sources={"entities": [{"id": "sensor.hall"}]}, item_id="hall"
+    )
+    validated = validate_dashboard(dashboard([shelf, sensor]), registry)
+    compiled = await async_compile_dashboard(hass, validated, registry)
+    assert "DUNE" in texts(compiled)
+    assert compiled.dependencies.entities == {"dune", "sensor.hall"}

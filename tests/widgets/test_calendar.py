@@ -9,7 +9,12 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from homeassistant.util import dt as dt_util
 
-from custom_components.opendisplay_studio.sdk import text_width
+from custom_components.opendisplay_studio.sdk import (
+    clip,
+    one_line,
+    text_width,
+    wrap,
+)
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
 from custom_components.opendisplay_studio.widgets.calendar.events import (
     Event,
@@ -19,14 +24,10 @@ from custom_components.opendisplay_studio.widgets.calendar.events import (
 from custom_components.opendisplay_studio.widgets.calendar.provider import (
     fetch_range,
 )
-from custom_components.opendisplay_studio.widgets.calendar.text import (
-    clip,
-    one_line,
-    wrap,
-)
 from scripts.widget_devkit.scenario import context_for, load_states, with_options
 from tests.test_widgets import compile_widget, serve_calendars, widget_item
 from tests.widgets.test_catalog import widget_folder
+from tests.widgets.text_boxes import outside, overlapping, text_box
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -939,3 +940,88 @@ def test_a_text_size_the_user_chose_is_the_size_of_the_text_in_every_view(
 @pytest.mark.parametrize("state_id", ["upcoming", "agenda", "weeks"])
 def test_the_text_size_left_automatic_changes_nothing(state_id: str) -> None:
     assert _elements(state_id, textSize=None) == _elements(state_id)
+
+
+@pytest.mark.parametrize(
+    ("state_id", "size"),
+    [("long-titles", (800, 310)), ("polish", (560, 470)), ("upcoming", (589, 457))],
+)
+def test_no_line_of_an_event_lies_over_the_next(
+    state_id: str, size: tuple[int, int]
+) -> None:
+    elements = _elements(state_id, size)
+
+    assert not any("\n" in e["value"] for e in elements if e["type"] == "text")
+    assert overlapping(elements) == []
+
+
+@pytest.mark.parametrize("width", [426, 800])
+def test_a_low_week_counts_its_events_beside_the_day(width: int) -> None:
+    elements = _elements("weeks", (width, 140))
+
+    assert not [e for e in _rectangles(elements) if e.get("radius") == 3]
+    assert "+8" in _texts(elements)
+    assert overlapping(elements) == []
+    assert outside(elements, (width, 140)) == []
+
+
+def test_times_wider_than_a_day_are_left_out_of_the_cells() -> None:
+    assert not any(":" in text for text in _texts(_elements("weeks", (240, 480))))
+    assert any(":" in text for text in _texts(_elements("weeks", (426, 480))))
+
+
+def test_a_count_clears_the_bar_when_only_the_bar_fits_below_the_day() -> None:
+    elements = _elements("weeks", (350, 174))
+
+    assert any(value.startswith("Sec") for value in _texts(elements))
+    assert any(value.startswith("+7") for value in _texts(elements))
+    assert overlapping(elements) == []
+
+
+def test_a_count_beside_the_first_of_the_month_leaves_room_for_the_day() -> None:
+    state = _state("weeks")
+    state["data"]["calendars"][0]["events"].append(
+        _raw_event("Meeting", _day(1, "09:00"), _day(1, "10:00"))
+    )
+    size = (240, 140)
+    elements = _draw(state, size)
+
+    assert overlapping(elements) == []
+    assert "1" in _texts(elements)
+    assert _texts(elements).count("+1") > _texts(_elements("weeks", size)).count("+1")
+    assert outside(elements, size) == []
+
+
+def test_an_item_leaves_space_for_the_count_of_hidden_bars() -> None:
+    state = _with_events(
+        [
+            _raw_event("Trip", _day(12), _day(14), all_day=True),
+            _raw_event("Leave", _day(12), _day(14), all_day=True),
+            _raw_event("Call", _day(12, "09:00"), _day(12, "10:00")),
+        ],
+        "weeks",
+    )
+    elements = _draw(state, (600, 260), includeTime=False)
+
+    assert overlapping(elements) == []
+    assert any(value.startswith("+2") for value in _texts(elements))
+
+
+@pytest.mark.parametrize("week_numbers", [False, True])
+@pytest.mark.parametrize("extra", [0, 2])
+def test_the_event_count_clears_todays_highlight(
+    extra: int, *, week_numbers: bool
+) -> None:
+    state = _state("weeks")
+    events = state["data"]["calendars"][0]["events"]
+    for index in range(extra):
+        events.append(_raw_event(f"Call {index}", _day(12, "11:00"), _day(12, "11:30")))
+
+    elements = _draw(state, (240, 140), weekNumbers=week_numbers)
+    count = text_box(_text(elements, f"+{8 + extra}"))
+    highlight = next(e for e in _rectangles(elements) if e.get("radius") == 4)
+    today = text_box(_text(elements, "12"))
+
+    assert count.right < highlight["x_start"]
+    assert highlight["x_start"] <= today.x < today.right <= highlight["x_end"]
+    assert overlapping(elements) == []

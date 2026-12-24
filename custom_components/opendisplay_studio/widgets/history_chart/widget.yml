@@ -1,0 +1,82 @@
+api: 1
+id: history-chart
+name: History chart
+version: 1.0.0
+description: Compare the recorded values of up to four entities.
+icon: mdi:chart-timeline-variant
+category: Sensors
+author: OpenDisplay Studio
+
+layout:
+  defaultSize: { width: 400, height: 200 }
+  minSize: { width: 200, height: 100 }
+
+sources:
+  - key: entities
+    label: Entities
+    selector:
+      entity:
+        filter:
+          domain: [sensor, input_number, number, counter]
+        multiple: true
+    required: true
+    max: 4
+    data: entity_history
+    perSource:
+      - key: label
+        label: Label
+        selector: { text: {} }
+      - key: color
+        label: Line color
+        selector: { opendisplay_color: {} }
+
+options:
+  - section: chart
+    fields:
+      - key: hours
+        label: Hours to show
+        default: 24
+        selector: { number: { min: 1, max: 168, mode: box } }
+      - key: low
+        label: Extend scale down to
+        optional: true
+        selector: { number: { mode: box, step: any } }
+      - key: high
+        label: Extend scale up to
+        optional: true
+        selector: { number: { mode: box, step: any } }
+      - key: showLegend
+        label: Show legend
+        default: true
+        selector: { boolean: {} }
+      - key: use24h
+        label: 24 h clock
+        default: true
+        selector: { boolean: {} }
+  - section: appearance
+    fields:
+      - key: showFrame
+        label: Show frame
+        default: true
+        selector: { boolean: {} }
+      - key: cornerRadius
+        label: Corner radius
+        default: 6
+        selector: { number: { min: 0, max: 24, mode: box } }
+      - key: color
+        label: Color
+        default: black
+        selector: { opendisplay_color: {} }
+      - key: background
+        label: Background
+        default: white
+        selector: { opendisplay_color: {} }
+      - key: font
+        label: Font
+        default: ppb.ttf
+        selector: { opendisplay_font: {} }
+
+data:
+  entity_history:
+    hours: "@options.hours"
+    runs: true

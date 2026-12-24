@@ -20,6 +20,7 @@ from custom_components.opendisplay_studio.sdk import (
     size_limit,
     text_width,
     weekday_name,
+    without_line_breaks,
 )
 from custom_components.opendisplay_studio.widgets.calendar.blocks import (
     HOURS_PER_DAY,
@@ -396,7 +397,7 @@ def _counted(context: WidgetContext, count: int, room: int, size: int) -> str:
 def _name_outside(context: WidgetContext, piece: Piece) -> str:
     """Return the title with the start, or with the end if it started a day before."""
     event = piece.event
-    title = " ".join(event.title.split())
+    title = without_line_breaks(event.title)
     if not context.options["includeTime"]:
         return title
     if piece.starts_here:

@@ -75,6 +75,11 @@ class DataProvider(ABC):
     ) -> Any:
         """Return the normalized data of one source, or `IncompleteData`."""
 
+    def entities_read(self, source_id: str, value: Any) -> set[str]:
+        """Return the states whose changes should refresh this preview."""
+        del value
+        return {source_id}
+
     def placeholder(self, source_id: str) -> Any:
         """Return what a widget sees for a source that could not be read."""
         return {"id": source_id, "missing": True}
@@ -83,16 +88,20 @@ class DataProvider(ABC):
 def built_in_providers() -> dict[str, DataProvider]:
     """Return the shared providers by name."""
     from .calendar_events import CalendarEventsProvider  # noqa: PLC0415
+    from .device_entities import DeviceEntitiesProvider  # noqa: PLC0415
     from .entity_history import EntityHistoryProvider  # noqa: PLC0415
     from .entity_state import EntityStateProvider  # noqa: PLC0415
     from .entity_status import EntityStatusProvider  # noqa: PLC0415
+    from .todo_items import TodoItemsProvider  # noqa: PLC0415
     from .weather_forecast import WeatherForecastProvider  # noqa: PLC0415
 
     providers: list[DataProvider] = [
+        DeviceEntitiesProvider(),
         EntityStateProvider(),
         EntityStatusProvider(),
         EntityHistoryProvider(),
         CalendarEventsProvider(),
+        TodoItemsProvider(),
         WeatherForecastProvider(),
     ]
     return {provider.name: provider for provider in providers}

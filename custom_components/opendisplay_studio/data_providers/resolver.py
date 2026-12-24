@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
@@ -181,4 +182,15 @@ class DataResolver:
     @property
     def source_ids(self) -> set[str]:
         """Return every source read, so the preview can refresh when one changes."""
-        return {source_id for _, source_id, _ in self._keys if source_id != HOME}
+        entities: set[str] = set()
+        for (provider, source_id, _), reading in self._readings.items():
+            if source_id == HOME:
+                continue
+            # A package with a broken hook still refreshes on its own source.
+            with suppress(BaseException):
+                ids = self._providers[provider].entities_read(source_id, reading.value)
+                if isinstance(ids, set) and all(isinstance(item, str) for item in ids):
+                    entities.update(ids)
+                    continue
+            entities.add(source_id)
+        return entities

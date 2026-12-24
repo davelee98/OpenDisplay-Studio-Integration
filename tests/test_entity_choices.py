@@ -780,3 +780,10 @@ class TestImport:
 def file_display(file: dict[str, Any]) -> dict[str, Any]:
     display: dict[str, Any] = file["dashboard"]["display"]
     return display
+
+
+async def test_import_asks_to_check_the_device(hass: HomeAssistant) -> None:
+    item = widget_item("device-card", sources={"device": [{"id": "old"}]})
+    file = with_items("version-2-advanced", [item])
+    result = prepare_new(file, here(hass, DEFAULT_REGISTRY))
+    assert result["entities"]["unclearWidgets"] == ["device-card_1"]
