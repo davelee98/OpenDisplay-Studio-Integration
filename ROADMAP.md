@@ -1625,9 +1625,11 @@ without a picture. A failure stays in the Inklet it happens in, and the rest is 
   store of their own, which is read only when someone asks for it. The list of dashboards shows them
   with their time and picture. Going back makes a new version, so nothing is lost by it. Deleting a
   dashboard deletes its versions.
-- [ ] **13.9 Problem report.** Home Assistant's diagnostics for Studio: versions, installed Inklets
+- [x] **13.9 Problem report.** Home Assistant's diagnostics for Studio: versions, installed Inklets
   with their load errors, displays, and the structure of the dashboards. Names, texts, templates,
-  entity ids and addresses are left out.
+  entity ids and addresses are left out. The report is built from a list of what is known to be
+  safe (`diagnostics.py`, `dashboard_outline.py`, `safe_values.py`), so a new field stays out
+  until it is added there.
 
 **Accepted when:** no update of a package can erase a stored dashboard. With one failing
 Inklet, one failing source, one hanging source and one web picture that does not load on a
@@ -2025,7 +2027,10 @@ acceptance of phase 9.
   day.
 - [ ] **18.9 Energy overview.** Solar, grid, battery and home, now and today. It starts with the
   sources of Home Assistant's energy dashboard.
-- [ ] **18.10 Countdown.** Days until a date, or until the next event of a calendar.
+- [x] **18.10 Countdown.** Days until a date, or until the next event of a calendar.
+  *Done as `countdown`.* The date is entered with Home Assistant's date picker and can repeat
+  every year. A picked calendar goes before the date. Days are calendar days, so the number
+  changes only at midnight. An event that is over makes room for another one of today.
 - [ ] **18.11 Sun and moon.** Sunrise, sunset, day length and moon phase, calculated without a web
   service.
 

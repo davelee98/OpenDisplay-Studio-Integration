@@ -1,0 +1,19 @@
+{
+  "name": "Odliczanie",
+  "description": "Dni do daty lub do następnego wydarzenia z kalendarza. Liczba pochodzi z ostatniego odświeżenia wyświetlacza.",
+  "sources.calendar": "Kalendarz (zamiast daty)",
+  "options.date": "Data",
+  "options.yearly": "Powtarza się co roku",
+  "options.title": "Tytuł",
+  "options.showDate": "Pokaż datę",
+  "sections.calendar": "Wydarzenia z kalendarza",
+  "runtime.today": "Dziś",
+  "runtime.tomorrow": "Jutro",
+  "runtime.yesterday": "Wczoraj",
+  "runtime.in_days": "za {count} dni",
+  "runtime.days_ago": "{count} dni temu",
+  "runtime.choose_target": "Wybierz datę lub kalendarz",
+  "runtime.invalid_date": "Wybierz datę ponownie",
+  "runtime.no_events": "Nic nie zaplanowano",
+  "runtime.calendar_missing": "Kalendarz niedostępny"
+}

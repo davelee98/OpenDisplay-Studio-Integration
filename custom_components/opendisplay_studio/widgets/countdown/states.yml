@@ -1,0 +1,107 @@
+# Simulated states of this widget. The preview tool and the tests draw each one.
+
+date:
+  name: Days until a date
+  language: en
+  now: "2026-12-02T08:30:00+01:00"
+  options:
+    title: Winter holidays
+    date: "2026-12-24"
+  sources:
+    calendar: []
+  data:
+    calendar: []
+
+birthday:
+  name: A birthday that comes back every year, in Polish
+  language: pl
+  now: "2026-12-02T08:30:00+01:00"
+  options:
+    title: Urodziny Oli
+    date: "2018-04-14"
+    yearly: true
+  sources:
+    calendar: []
+  data:
+    calendar: []
+
+calendar:
+  name: The next event of a calendar, in German
+  language: de
+  now: "2026-12-02T08:30:00+01:00"
+  options: {}
+  sources:
+    calendar:
+      - {id: calendar.family}
+  data:
+    calendar:
+      - id: calendar.family
+        missing: false
+        icon: null
+        events:
+          - {summary: Elternabend, start: "2026-12-07T19:00:00+01:00", end: "2026-12-07T20:30:00+01:00", all_day: false, location: "", description: "", source: calendar.family}
+          - {summary: Weihnachtsmarkt, start: "2026-12-12T00:00:00+01:00", end: "2026-12-13T00:00:00+01:00", all_day: true, location: "", description: "", source: calendar.family}
+
+tomorrow:
+  name: An event tomorrow with a long title
+  language: en
+  now: "2026-12-02T08:30:00+01:00"
+  options: {}
+  sources:
+    calendar:
+      - {id: calendar.family}
+  data:
+    calendar:
+      - id: calendar.family
+        missing: false
+        icon: null
+        events:
+          - {summary: Trip to the science museum with the whole class, start: "2026-12-03T09:00:00+01:00", end: "2026-12-03T15:00:00+01:00", all_day: false, location: "", description: "", source: calendar.family}
+
+today:
+  name: The day itself, without a title
+  language: en
+  now: "2026-12-02T08:30:00+01:00"
+  options:
+    date: "2026-12-02"
+  sources:
+    calendar: []
+  data:
+    calendar: []
+
+passed:
+  name: A date that has passed
+  language: en
+  now: "2026-12-02T08:30:00+01:00"
+  options:
+    title: Moved in
+    date: "2024-11-05"
+  sources:
+    calendar: []
+  data:
+    calendar: []
+
+nothing-planned:
+  name: A calendar without events
+  language: en
+  now: "2026-12-02T08:30:00+01:00"
+  options: {}
+  sources:
+    calendar:
+      - {id: calendar.family}
+  data:
+    calendar:
+      - id: calendar.family
+        missing: false
+        icon: null
+        events: []
+
+missing-sources:
+  name: No date and no calendar yet
+  language: en
+  now: "2026-12-02T08:30:00+01:00"
+  options: {}
+  sources:
+    calendar: []
+  data:
+    calendar: []

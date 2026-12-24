@@ -214,6 +214,7 @@ starts with its declared default, or else the neutral one below.
 | `number` | A number, not a boolean, within `min` and `max` where given. `step` is not checked | `min`, or `0` |
 | `select` | One of `options`, each compared as text | The first choice, or `""` |
 | `text` | Text of at most 4096 characters | `""` |
+| `date` | A day written as `2026-12-31`, or `""` for none | `""` |
 | `opendisplay_color` | A color of any palette, `accent` or `transparent` | `black` |
 | `opendisplay_font` | A file name matching `^[A-Za-z0-9][A-Za-z0-9 _.\-]{0,127}$`. It need not be installed | `ppb.ttf` |
 | `opendisplay_ranges` | A list of colored ranges, at most `max` (12 if not given) | `[]` |
@@ -579,7 +580,8 @@ user chose.
 | `size_limit(options, default)` | The option `textSize`, or `default` when it is unset |
 | `SIZE_SCALE` | The share of the automatic size for the choices `auto`, `small`, `medium` and `large` of a size option |
 
-**Dates, times and icons** ([`sdk/formatting.py`][formatting], [`sdk/locale.py`][locale])
+**Dates, times and icons** ([`sdk/formatting.py`][formatting], [`sdk/locale.py`][locale],
+[`sdk/events.py`][events])
 
 | Export | Example or meaning |
 |---|---|
@@ -595,6 +597,9 @@ user chose.
 | `long_date(day, language)` | `28 September` |
 | `day_heading(day, language, style)` | `numeric`: `12.08`. `full`: `Wednesday, 12 August`. Anything else: `Wed, Aug 12` |
 | `state_word(raw_state, language)` | The word for a state such as `on` or `not_home`, or `None` |
+| `last_day_of(start, end)` | Last day an event covers. An end at midnight belongs to the day before |
+| `lines_of(text)` | The entries of a text option with one per line |
+| `mentions_any(title, description, phrases)` | Whether an event contains one of the phrases, in any case |
 | `drawable_icon(name, fallback)` | An icon someone typed, or `fallback` when no icon has that name |
 | `condition_icon(condition)` | Icon for a weather condition, `weather-cloudy` when unknown |
 | `entity_icon(entity_id, device_class=None)` | Icon from the device class or domain, `help-circle-outline` when unknown |
@@ -853,6 +858,7 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`battery`][w-battery] | `entities`, 1 | 200 × 100 | 24 × 24 | `entity_state` | `style`, `percentagePlacement`, `orientation`, `lowLevel` |
 | [`calendar`][w-calendar] | `calendars`, 10 | 800 × 480 | 240 × 140 | `calendar:events` | `view` (`upcoming`, `agenda`, `weeks`), `monthMode`, `ignore` |
 | [`clock`][w-clock] | none | 280 × 140 | 120 × 64 | none | `format` (`both`, `time`, `date`), `showWeekday`, `size` |
+| [`countdown`][w-countdown] | `calendar`, 1 (optional) | 240 × 160 | 160 × 80 | `calendar_events` | `title`, `date`, `yearly`, `showDate`, `ignore` |
 | [`gauge`][w-gauge] | `entities`, 1 | 240 × 160 | 96 × 64 | `entity_state` | `style` (`needle`, `arc`), `min`, `max`, `ranges` |
 | [`school-timetable`][w-school] | `calendars`, 1 | 800 × 480 | 360 × 200 | `calendar_events` | `days`, `weekend`, `aliases`, `stripText`, `highlightColor` |
 | [`sensor-card`][w-card] | `entities`, 1 | 280 × 160 | 120 × 80 | `entity_state` | `valueSize`, `align`, `alertBelow`, `alertAbove` |
@@ -863,7 +869,8 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`waste-collection`][w-waste] | `bins`, 4 | 296 × 128 | 160 × 96 | `waste-collection:next` | `highlightDays`, `alertColor` |
 | [`weather`][w-weather] | `weather`, 1 | 360 × 200 | 160 × 100 | `weather_forecast` | `forecastType`, `forecastItems`, `showWind` |
 
-Each but Clock and date has one source, marked `required`. All are version 1.0.0 except Sensor card, which is 2.0.0.
+Each but Clock and date has one source, marked `required` except in Countdown, which can use a typed
+date instead. All are version 1.0.0 except Sensor card, which is 2.0.0.
 All have English, German and Polish translations.
 
 ### Limits and known gaps
@@ -1056,6 +1063,7 @@ _To be written._
 [es-18]: ../custom_components/opendisplay_studio/data_providers/entity_state.py#L18
 [es-41]: ../custom_components/opendisplay_studio/data_providers/entity_state.py#L41
 [example-test]: ../tests/test_example_widget.py
+[events]: ../custom_components/opendisplay_studio/sdk/events.py
 [fitting]: ../custom_components/opendisplay_studio/sdk/fitting.py
 [font-usage]: ../custom_components/opendisplay_studio/font_usage.py
 [formatting]: ../custom_components/opendisplay_studio/sdk/formatting.py
@@ -1116,6 +1124,7 @@ _To be written._
 [w-card-yml]: ../custom_components/opendisplay_studio/widgets/sensor_card/widget.yml
 [w-chart]: ../custom_components/opendisplay_studio/widgets/sensor_chart
 [w-clock]: ../custom_components/opendisplay_studio/widgets/clock
+[w-countdown]: ../custom_components/opendisplay_studio/widgets/countdown
 [w-gauge]: ../custom_components/opendisplay_studio/widgets/gauge
 [w-list]: ../custom_components/opendisplay_studio/widgets/sensor_list
 [w-school]: ../custom_components/opendisplay_studio/widgets/school_timetable
