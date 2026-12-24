@@ -190,13 +190,24 @@ describe("copyName", () => {
 });
 
 describe("dashboardFromFile", () => {
-  const { display, items } = dashboardWith();
-  const design = { name: "Kitchen", display, items };
+  const { mode, display, items } = dashboardWith();
+  const design = { name: "Kitchen", mode, display, items };
 
   it("is a new draft with the name, display and elements of the file", () => {
     expect(dashboardFromFile(design, [], "pl")).toEqual({
       ...freshDashboard("pl"),
       ...design,
+    });
+  });
+
+  it("takes the language and the grid of the file, if it has them", () => {
+    const layout = { columns: 1, rows: 1, gap: 0, regions: [] };
+    const basic = { ...design, mode: "basic" as const, language: "de", layout };
+
+    expect(dashboardFromFile(basic, [], "pl")).toMatchObject({
+      mode: "basic",
+      language: "de",
+      layout,
     });
   });
 

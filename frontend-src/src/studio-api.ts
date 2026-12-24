@@ -2,7 +2,7 @@ import type {
   BootstrapResponse,
   ComposePreviewResponse,
   Dashboard,
-  DashboardDesign,
+  DashboardImport,
   DisplayDevice,
   FontInfo,
   HomeAssistant,
@@ -133,34 +133,33 @@ export const exportBrokenDashboard = async (
 };
 
 /**
- * Checks a dashboard file against the display of the open dashboard and returns the
- * elements to import. `colorMap` says which color of the dashboard's palette each color
+ * Checks a dashboard file against the open dashboard and returns the content that replaces
+ * its own. `colorMap` says which color of the dashboard's palette each color
  * of the file becomes.
  */
 export const prepareImport = (
   hass: HomeAssistant,
   file: unknown,
-  display: Dashboard["display"],
+  open: Pick<Dashboard, "mode" | "display">,
   colorMap: Record<string, string> = {}
 ): Promise<ImportPlan> =>
   hass.callWS<ImportPlan>({
     type: "opendisplay_studio/prepare_import",
     file,
-    display,
+    mode: open.mode,
+    display: open.display,
     colorMap,
   });
 
-/** Checks a dashboard file and returns the design a new dashboard is made from. */
-export const readDashboardFile = async (
+/** Checks a dashboard file for a new dashboard and says what the user has to know first. */
+export const readDashboardFile = (
   hass: HomeAssistant,
   file: unknown
-): Promise<DashboardDesign> => {
-  const result = await hass.callWS<{ design: DashboardDesign }>({
+): Promise<DashboardImport> =>
+  hass.callWS<DashboardImport>({
     type: "opendisplay_studio/read_dashboard_file",
     file,
   });
-  return result.design;
-};
 
 let iconCatalog: Promise<IconCatalog> | undefined;
 

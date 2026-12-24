@@ -74,6 +74,14 @@ export const german: StringsOverride = {
       `Die Datei enthält zu viel. Das Dashboard darin darf höchstens ${size} groß sein.`,
     fileTooDeep: "Die Datei ist zu tief verschachtelt für ein Dashboard",
     notAJsonFile: "Die Datei ist keine JSON-Datei",
+    fileIsBasic:
+      "Die Datei enthält ein einfaches Dashboard, dieses ist ein erweitertes. Erstelle daraus ein neues Dashboard mit „Importieren“ in der Liste der Dashboards.",
+    fileIsAdvanced:
+      "Die Datei enthält ein erweitertes Dashboard, dieses ist ein einfaches. Erstelle daraus ein neues Dashboard mit „Importieren“ in der Liste der Dashboards.",
+    fileHasNoMode:
+      "Die Datei stammt aus einer älteren Version von Studio und sagt nicht, für welchen Editor sie ist. Sie kann daher kein einfaches Dashboard ersetzen. Erstelle daraus ein neues erweitertes Dashboard mit „Importieren“ in der Liste der Dashboards.",
+    fileLostGrid:
+      "Die Datei stammt aus einer älteren Version von Studio, die das Raster eines einfachen Dashboards nicht gespeichert hat. Erstelle daraus ein neues erweitertes Dashboard mit „Importieren“ in der Liste der Dashboards.",
     imported: (count: number): string => `${count} Elemente importiert`,
     loading: "OpenDisplay Studio wird geladen…",
     loadFailed: "OpenDisplay Studio konnte nicht geladen werden",
@@ -577,7 +585,21 @@ export const german: StringsOverride = {
     eyebrow: "Import",
     heading: "Dashboard importieren",
     replaces:
-      "Der Import ersetzt die Elemente dieses Dashboards. Name, ID und Anzeigeeinstellungen bleiben.",
+      "Der Import ersetzt die Elemente dieses Dashboards. Er übernimmt auch die Sprache, wenn die Datei eine hat. Name, Status und Anzeigeeinstellungen bleiben.",
+    replacesBasic:
+      "Der Import ersetzt das Raster und alle Widgets dieses Dashboards. Er übernimmt auch die Sprache, wenn die Datei eine hat. Name, Status und Anzeigeeinstellungen bleiben.",
+    gridLost: {
+      title: "Das Raster lässt sich nicht wiederherstellen",
+      help: "Die Datei stammt aus einer älteren Version von Studio, die das Raster eines einfachen Dashboards nicht gespeichert hat. Der Import erstellt ein erweitertes Dashboard, in dem jedes Widget an seinem Platz ist.",
+    },
+    missingWidgets: {
+      title: "Nicht installierte Widgets",
+      help: "Sie bleiben im Dashboard und zeigen einen Platzhalter, bis du sie installierst.",
+    },
+    missingFonts: {
+      title: "Nicht installierte Schriften",
+      help: "Text in diesen Schriften wird in einer anderen Schrift gezeichnet, bis du sie in den Einstellungen hinzufügst.",
+    },
     adjusted:
       "Die Datei wurde für eine größere Anzeige erstellt, daher wurden einige Elemente verkleinert oder näher gerückt. Verschiebe sie nach dem Import, wohin du möchtest.",
     colorsTitle: "Die Datei wurde für andere Farben erstellt",

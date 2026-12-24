@@ -1,6 +1,7 @@
 import { css, html, LitElement, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { emit } from "./events";
+import { ModalDialog, modalStyles } from "./modal-dialog";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles } from "./studio-styles";
 
@@ -10,19 +11,10 @@ export class OdsConfirmDialog extends LitElement {
   static styles = [
     baseStyles,
     chromeStyles,
+    modalStyles,
     css`
       :host {
         display: contents;
-      }
-      .scrim {
-        position: fixed;
-        inset: 0;
-        z-index: 1000;
-        display: grid;
-        place-items: center;
-        padding: 20px;
-        background: rgba(8, 15, 24, 0.62);
-        backdrop-filter: blur(3px);
       }
       .dialog {
         width: min(430px, 100%);
@@ -64,6 +56,8 @@ export class OdsConfirmDialog extends LitElement {
   @property() public body = "";
   @property() public confirmLabel = "";
 
+  protected readonly modal = new ModalDialog(this, () => this.cancel());
+
   private cancel(): void {
     emit(this, "confirm-cancel");
   }
@@ -72,22 +66,10 @@ export class OdsConfirmDialog extends LitElement {
     emit(this, "confirm-accept");
   }
 
-  /** Only a click on the backdrop itself cancels, not one that bubbles up from the dialog. */
-  private onScrimClick(event: Event): void {
-    if (event.target === event.currentTarget) {
-      this.cancel();
-    }
-  }
-
   protected render(): TemplateResult {
     return html`
-      <div class="scrim" role="presentation" @click=${this.onScrimClick}>
-        <section
-          class="dialog"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="confirm-title"
-        >
+      <dialog class="scrim" tabindex="-1" aria-labelledby="confirm-title">
+        <section class="dialog">
           <header>
             <div>
               <span class="eyebrow">${this.eyebrow}</span>
@@ -115,7 +97,7 @@ export class OdsConfirmDialog extends LitElement {
             </ha-button>
           </footer>
         </section>
-      </div>
+      </dialog>
     `;
   }
 }

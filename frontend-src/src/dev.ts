@@ -10,9 +10,14 @@ import robotoThin from "@fontsource/roboto/files/roboto-latin-100-normal.woff2?u
 import robotoBlack from "@fontsource/roboto/files/roboto-latin-900-normal.woff2?url";
 import robotoMonoBold from "@fontsource/roboto-mono/files/roboto-mono-latin-700-normal.woff2?url";
 import robotoMono from "@fontsource/roboto-mono/files/roboto-mono-latin-400-normal.woff2?url";
+import {
+  exportedFile,
+  preparedImport,
+  readNewDashboard,
+  type MockInstallation,
+} from "./dev-dashboard-file";
 import { mockLayoutFrames, withRegionFrames } from "./dev-layout";
 import { createId } from "./ids";
-import { PALETTE_COLORS, PALETTE_IDS } from "./palettes";
 import { loadPrimitiveDefinitions } from "./primitive-definitions";
 import { primitiveBounds } from "./primitive-shape";
 import { createPrimitive } from "./primitives";
@@ -27,7 +32,6 @@ import type {
   Dashboard,
   DisplayDevice,
   FontInfo,
-  PaletteId,
   LeafItem,
   Primitive,
   PrimitiveItem,
@@ -929,89 +933,6 @@ const collectBounds = (
   }
 };
 
-/** The file of a dashboard, as the backend writes it. */
-const exportedFile = (dashboard: Dashboard): unknown => {
-  // The device belongs to an installation; JSON leaves an undefined value out.
-  const display = { ...dashboard.display, deviceId: undefined };
-  return {
-    format: "opendisplay-studio-dashboard",
-    version: 1,
-    exportedAt: now,
-    dashboard: { name: dashboard.name, display, items: dashboard.items },
-  };
-};
-
-const COLOR_KEYS = ["fill", "outline", "color"];
-const EVERY_COLOR = new Set(
-  PALETTE_IDS.flatMap((palette) => PALETTE_COLORS[palette])
-);
-
-/** Every color a file's elements use, in order of first use. */
-const colorsUsed = (value: unknown, found = new Set<string>()): Set<string> => {
-  if (Array.isArray(value)) {
-    value.forEach((entry) => colorsUsed(entry, found));
-  } else if (typeof value === "object" && value !== null) {
-    for (const [key, entry] of Object.entries(value)) {
-      if (COLOR_KEYS.includes(key) && typeof entry === "string") {
-        if (EVERY_COLOR.has(entry)) found.add(entry);
-      } else {
-        colorsUsed(entry, found);
-      }
-    }
-  }
-  return found;
-};
-
-const recoloured = (value: unknown, map: Record<string, string>): unknown => {
-  if (Array.isArray(value)) return value.map((entry) => recoloured(entry, map));
-  if (typeof value !== "object" || value === null) return value;
-  return Object.fromEntries(
-    Object.entries(value).map(([key, entry]) => [
-      key,
-      COLOR_KEYS.includes(key) && typeof entry === "string"
-        ? (map[entry] ?? entry)
-        : recoloured(entry, map),
-    ])
-  );
-};
-
-/** The dashboard a file holds, or the refusal of the backend. */
-const fileDashboard = (
-  message: Record<string, unknown>
-): { name: string; items: unknown[]; display: { palette: string } } => {
-  const file = message.file as {
-    format?: string;
-    dashboard?: ReturnType<typeof fileDashboard>;
-  };
-  if (file?.format !== "opendisplay-studio-dashboard" || !file.dashboard) {
-    throw Object.assign(new Error("This is not a dashboard file"), {
-      code: "not_a_dashboard_file",
-    });
-  }
-  return file.dashboard;
-};
-
-/** What the backend makes of a file: its elements, and the colors still to be mapped. */
-const preparedImport = (message: Record<string, unknown>): unknown => {
-  const dashboard = fileDashboard(message);
-  const { palette } = message.display as { palette: PaletteId };
-  const map = (message.colorMap ?? {}) as Record<string, string>;
-  const lacking = [...colorsUsed(dashboard.items)].filter(
-    (color) => !PALETTE_COLORS[palette].includes(color)
-  );
-  return {
-    items: recoloured(dashboard.items, map),
-    colorsToMap: lacking
-      .filter((color) => !(color in map))
-      .map((color) => ({
-        source: color,
-        suggestion: PALETTE_COLORS[palette][0],
-      })),
-    sourcePalette: dashboard.display.palette,
-    adjusted: false,
-  };
-};
-
 const itemBounds = (dashboard: Dashboard): Record<string, Box> => {
   const result: Record<string, Box> = {};
   collectBounds(withRegionFrames(dashboard).items, { x: 0, y: 0 }, result);
@@ -1175,6 +1096,11 @@ const describeFonts = (): FontInfo[] =>
     usedBy: dashboardsUsing(font.name),
   }));
 
+const mockInstallation = (): MockInstallation => ({
+  widgets: installedWidgets("en").map(({ id }) => id),
+  fonts: mockFonts.map(({ name }) => name),
+});
+
 const refuse = (code: string, message: string): Promise<never> =>
   Promise.reject({ code, message });
 
@@ -1302,15 +1228,22 @@ const hass: HomeAssistant = {
       return {} as T;
     }
     if (message.type === "opendisplay_studio/export_dashboard") {
-      return { file: exportedFile(message.dashboard as Dashboard) } as T;
+      const file = exportedFile(message.dashboard as Dashboard, now);
+      return { file } as T;
     }
     if (message.type === "opendisplay_studio/prepare_import") {
-      return preparedImport(message) as T;
+      return preparedImport(
+        message.file,
+        {
+          mode: message.mode as Dashboard["mode"],
+          display: message.display as Dashboard["display"],
+        },
+        (message.colorMap ?? {}) as Record<string, string>,
+        mockInstallation()
+      ) as T;
     }
     if (message.type === "opendisplay_studio/read_dashboard_file") {
-      const { name, display, items } = fileDashboard(message);
-      const design = { name, display: { ...display, deviceId: null }, items };
-      return { design } as T;
+      return readNewDashboard(message.file, mockInstallation()) as T;
     }
     if (message.type === "opendisplay_studio/list_devices") {
       return { devices: DISPLAY_DEVICES } as T;

@@ -341,7 +341,8 @@ region's rectangle on every validation. An advanced dashboard with a `region` is
 **Import.** [`item_fit.py`][item-fit] first moves and shrinks frames into the allowed range.
 [`color_mapping.py`][color-mapping] then replaces colors the palette lacks, in
 `opendisplay_color` and `opendisplay_ranges` options and in `opendisplay_color` fields of picks.
-Inklets that are not installed are skipped in this step. See
+Inklets that are not installed are skipped in this step, and
+[`import_report.py`][import-report] names them to the user before the import. See
 [`dashboard_import.py`][dashboard-import].
 
 ### Data providers
@@ -1017,6 +1018,7 @@ _To be written._
 [contract-58]: ../WIDGET_CONTRACT.md#L58
 [contract-96]: ../WIDGET_CONTRACT.md#L96
 [dashboard-import]: ../custom_components/opendisplay_studio/dashboard_import.py
+[import-report]: ../custom_components/opendisplay_studio/import_report.py
 [dashboards]: ../custom_components/opendisplay_studio/dashboards.py
 [dashboards-record]: ../custom_components/opendisplay_studio/dashboards.py
 [devkit]: ../scripts/widget_devkit

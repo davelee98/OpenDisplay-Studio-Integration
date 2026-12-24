@@ -32,7 +32,9 @@ const splitLine = (
   return spans;
 };
 
-export const mockLayoutFrames = (dashboard: Dashboard): LayoutFrames => {
+export const mockLayoutFrames = (
+  dashboard: Pick<Dashboard, "layout" | "display">
+): LayoutFrames => {
   const layout = dashboard.layout;
   if (!layout) return { cells: [], regions: [] };
   const { width, height, padding } = dashboard.display;
@@ -67,7 +69,11 @@ export const mockLayoutFrames = (dashboard: Dashboard): LayoutFrames => {
 };
 
 /** The dashboard with every widget in the frame of its region, as the backend does. */
-export const withRegionFrames = (dashboard: Dashboard): Dashboard => {
+export const withRegionFrames = <
+  T extends Pick<Dashboard, "mode" | "layout" | "display" | "items">,
+>(
+  dashboard: T
+): T => {
   if (dashboard.mode !== "basic") return dashboard;
   const { regions } = mockLayoutFrames(dashboard);
   const placed = structuredClone(dashboard);

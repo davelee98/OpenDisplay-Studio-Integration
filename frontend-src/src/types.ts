@@ -543,17 +543,42 @@ export interface PreviewState extends ComposePreviewResponse {
   composedFrom: Dashboard;
 }
 
-/** What a dashboard file holds, checked by the backend; a new dashboard is made from it. */
-export type DashboardDesign = Pick<Dashboard, "name" | "display" | "items">;
+/**
+ * What a dashboard file holds, checked by the backend; a new dashboard is made from it. Files
+ * of version 1 have no language, and only a basic dashboard has a layout.
+ */
+export type DashboardDesign = Pick<
+  Dashboard,
+  "name" | "mode" | "display" | "items"
+> &
+  Partial<Pick<Dashboard, "language" | "layout">>;
+
+/** What the user has to know before a dashboard file is imported. */
+export interface ImportReport {
+  /** The types of the widgets that are not installed; they are drawn as placeholders. */
+  missingWidgets: string[];
+  /** The fonts that are not installed; text is drawn with another one. */
+  missingFonts: string[];
+  /** The file has the widgets of a grid but not the grid itself. */
+  gridLost: boolean;
+}
+
+/** What the backend makes of a dashboard file for a new dashboard. */
+export interface DashboardImport {
+  design: DashboardDesign;
+  report: ImportReport;
+}
 
 /** What the backend makes of a dashboard file for the dashboard that is open. */
 export interface ImportPlan {
-  items: StudioItem[];
+  /** What replaces the same parts of the open dashboard, all at once. */
+  content: Pick<DashboardDesign, "language" | "layout" | "items">;
   /** The colors the file uses that the palette lacks, each with the nearest color. */
   colorsToMap: Array<{ source: string; suggestion: string }>;
   sourcePalette: string | null;
   /** Elements were made smaller or moved nearer so that they fit this display. */
   adjusted: boolean;
+  report: ImportReport;
 }
 
 export interface ComposePreviewResponse {

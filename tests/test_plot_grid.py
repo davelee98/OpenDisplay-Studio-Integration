@@ -11,11 +11,15 @@ from odl_renderer import generate_image  # type: ignore[import-untyped]
 from custom_components.opendisplay_studio.compiler import async_compile_dashboard
 from custom_components.opendisplay_studio.const import STORAGE_KEY, STORAGE_VERSION
 from custom_components.opendisplay_studio.dashboard_files import FILE_FORMAT
-from custom_components.opendisplay_studio.dashboard_import import prepare_import
+from custom_components.opendisplay_studio.dashboard_import import (
+    Installation,
+    prepare_import,
+)
 from custom_components.opendisplay_studio.dashboards import (
     DashboardStore,
     validate_dashboard,
 )
+from custom_components.opendisplay_studio.fonts import BUNDLED_FONTS
 from custom_components.opendisplay_studio.primitives import DEFAULT_PRIMITIVES
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
 from tests.test_history import FETCH, record
@@ -152,10 +156,11 @@ async def test_a_stored_solid_grid_is_kept_and_drawn(
 async def test_an_imported_solid_grid_is_drawn(hass: HomeAssistant, axis: str) -> None:
     old = plot_dashboard(axis, grid_style="solid")
     file = {"format": FILE_FORMAT, "version": 1, "dashboard": old}
-    plan = prepare_import(
-        file, old["display"], {}, DEFAULT_REGISTRY, DEFAULT_PRIMITIVES
+    installation = Installation(DEFAULT_REGISTRY, DEFAULT_PRIMITIVES, BUNDLED_FONTS)
+    plan = prepare_import(file, "advanced", old["display"], {}, installation)
+    dashboard = validate_dashboard(
+        {**old, "items": plan["content"]["items"]}, DEFAULT_REGISTRY
     )
-    dashboard = validate_dashboard({**old, "items": plan["items"]}, DEFAULT_REGISTRY)
 
     image, _ = await draw(hass, dashboard)
 

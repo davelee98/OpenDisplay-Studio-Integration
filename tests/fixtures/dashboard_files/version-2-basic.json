@@ -1,0 +1,144 @@
+{
+  "format": "opendisplay-studio-dashboard",
+  "version": 2,
+  "exportedAt": "2026-12-01T08:00:00+00:00",
+  "dashboard": {
+    "name": "Hall",
+    "mode": "basic",
+    "language": "pl",
+    "display": {
+      "profileId": "custom",
+      "width": 640,
+      "height": 384,
+      "palette": "bwr",
+      "background": "white",
+      "padding": 10,
+      "snapSize": 5,
+      "rotation": 0,
+      "mediaAsDesigned": false
+    },
+    "layout": {
+      "columns": 3,
+      "rows": 2,
+      "gap": 6,
+      "regions": [
+        {
+          "id": "wide",
+          "row": 0,
+          "column": 0,
+          "rowSpan": 1,
+          "columnSpan": 2
+        },
+        {
+          "id": "tall",
+          "row": 0,
+          "column": 2,
+          "rowSpan": 2,
+          "columnSpan": 1
+        },
+        {
+          "id": "empty",
+          "row": 1,
+          "column": 0,
+          "rowSpan": 1,
+          "columnSpan": 1
+        },
+        {
+          "id": "small",
+          "row": 1,
+          "column": 1,
+          "rowSpan": 1,
+          "columnSpan": 1
+        }
+      ]
+    },
+    "items": [
+      {
+        "id": "a",
+        "locked": false,
+        "hidden": false,
+        "kind": "widget",
+        "widget": {
+          "type": "sensor-card",
+          "version": "1.0.0",
+          "sources": {
+            "entities": [
+              {
+                "id": "sensor.hall"
+              }
+            ]
+          },
+          "options": {
+            "showIcon": true,
+            "showName": true,
+            "showUnit": true,
+            "decimals": "auto",
+            "showSeparator": true,
+            "align": "auto",
+            "valueSize": "auto",
+            "alertBelow": "",
+            "alertAbove": "",
+            "alertColor": "accent",
+            "showFrame": true,
+            "cornerRadius": 6,
+            "color": "black",
+            "background": "white",
+            "font": "ppb.ttf"
+          }
+        },
+        "frame": {
+          "x": 10,
+          "y": 10,
+          "width": 411,
+          "height": 179
+        },
+        "layout": {
+          "padding": 0
+        },
+        "region": "wide",
+        "name": "sensor-card_1"
+      },
+      {
+        "id": "b",
+        "locked": false,
+        "hidden": false,
+        "kind": "widget",
+        "widget": {
+          "type": "sensor-card",
+          "version": "1.0.0",
+          "sources": {
+            "entities": []
+          },
+          "options": {
+            "showIcon": true,
+            "showName": true,
+            "showUnit": true,
+            "decimals": "auto",
+            "showSeparator": true,
+            "align": "auto",
+            "valueSize": "auto",
+            "alertBelow": "",
+            "alertAbove": "",
+            "alertColor": "accent",
+            "showFrame": true,
+            "cornerRadius": 6,
+            "color": "black",
+            "background": "white",
+            "font": "ppb.ttf"
+          }
+        },
+        "frame": {
+          "x": 427,
+          "y": 10,
+          "width": 203,
+          "height": 364
+        },
+        "layout": {
+          "padding": 0
+        },
+        "region": "tall",
+        "name": "sensor-card_2"
+      }
+    ]
+  }
+}

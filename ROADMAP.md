@@ -943,8 +943,10 @@ Moves the design of a dashboard from one dashboard or installation to another, a
 and out of backups. Deliberately simple: export writes a file, import reads a file.
 
 - [x] **11.1 Dashboard file format.** One JSON object:
-  `{ "format": "opendisplay-studio-dashboard", "version": 1, "exportedAt": …,
-  "dashboard": { name, display, items } }`. No store id, no `createdAt`/`updatedAt`, no
+  `{ "format": "opendisplay-studio-dashboard", "version": 2, "exportedAt": …,
+  "dashboard": { name, mode, language, display, layout, items } }`, with `layout` only for a
+  basic dashboard. Version 1 had `name`, `display` and `items` alone; it is still read, as 16.2
+  says. No store id, no `createdAt`/`updatedAt`, no
   device id (a device belongs to an installation). Item ids are kept. Written by one
   function in the backend (`dashboard_files.py`) and read by one, both tested with a stored
   fixture per `version`; a file with a newer `version` is refused with a message that says
@@ -957,11 +959,18 @@ and out of backups. Deliberately simple: export writes a file, import reads a fi
   file; there is no paste area. The file is validated by the backend
   (`opendisplay_studio/prepare_import`, which runs the same `validate_dashboard` as
   saving); an invalid file shows the error that names the item and field, and nothing
-  changes. A valid file opens a confirmation dialog (`ha-dialog`):
+  changes. A valid file opens a confirmation dialog:
   - A notice: "Importing replaces the elements of this dashboard." The dashboard keeps its
-    **name, id and display settings** (size, palette, background, padding, snap, rotation,
-    device); only the items come from the file. With an empty dashboard the notice is left
-    out.
+    **name, id, status and display settings** (size, palette, background, padding, snap,
+    rotation, device); the items come from the file, and the language when the file has one.
+    With an empty advanced dashboard the notice is left out. A basic dashboard gets the grid
+    and the widgets of the file together, and its own display decides their frames.
+  - A file replaces only a dashboard of the same mode (16.2). Any other is refused with a
+    message that points to `Import` in the list of dashboards.
+  - The dialog lists what is missing here: widgets and fonts (16.2). It does not list a font
+    that an expression chooses, and of a user's widget it knows only the option named `font`.
+    The import in the list of dashboards (16.1) shows the same dialog, but only when there is
+    something to tell.
   - **Color mapping.** When the file uses colors the dashboard's palette does not have, the
     dialog warns ("The file was made for another set of colors") and lists one row for each
     such color the file really uses, from its items, containers and widgets: the **source
@@ -972,7 +981,7 @@ and out of backups. Deliberately simple: export writes a file, import reads a fi
     A file made for a palette with more colors than the dashboard (six colors into three) is
     the common case, but the reverse needs no other rule. Mapping applies to every color
     field, nested ones (plot series, axes) and widget options included.
-  - `Import` applies the mapping and replaces the items in **one undo step**; it does not
+  - `Import` applies the mapping and replaces the content in **one undo step**; it does not
     save by itself. `Cancel` and `Esc` leave everything as it was.
 - [x] **11.4 Tests.** Backend: a round trip (export → import) renders the same PNG; every
   version fixture imports; an invalid or too new file is refused with a stable error code.
@@ -1399,7 +1408,7 @@ Legacy layout payloads still produce identical ODL.
   from the file, as a Draft, and opens it. It takes the name, display settings and items of the
   file, without a device. A name that is in use gets "copy", as Duplicate does. Replacing content
   (11.3) stays a second choice in the editor.
-- [ ] **16.2 A file is complete and checked.** File version 2 adds mode, language, time format
+- [x] **16.2 A file is complete and checked.** File version 2 adds mode, language, time format
   (when set in 16.5) and the entire Basic layout, including empty regions. Keep `schemaVersion`
   at 1. Name missing Inklets and fonts before import.
   - Version 1 omitted mode and layout. Read files without region references as Advanced, including

@@ -76,6 +76,14 @@ export const strings = {
       `The file holds too much. The dashboard in it can be at most ${size}.`,
     fileTooDeep: "The file is nested too deeply to be a dashboard",
     notAJsonFile: "The file is not a JSON file",
+    fileIsBasic:
+      "The file holds a Basic dashboard, and this one is Advanced. Use Import in the list of dashboards to make a new dashboard from it.",
+    fileIsAdvanced:
+      "The file holds an Advanced dashboard, and this one is Basic. Use Import in the list of dashboards to make a new dashboard from it.",
+    fileHasNoMode:
+      "The file comes from an older version of Studio and does not say which editor it is for, so it cannot replace a Basic dashboard. Use Import in the list of dashboards to make a new Advanced dashboard from it.",
+    fileLostGrid:
+      "The file comes from an older version of Studio, which did not save the grid of a Basic dashboard. Use Import in the list of dashboards to make a new Advanced dashboard from it.",
     imported: (count: number): string => `Imported ${count} elements`,
     loading: "Loading OpenDisplay Studio…",
     loadFailed: "Could not load OpenDisplay Studio",
@@ -582,7 +590,21 @@ export const strings = {
     eyebrow: "Import",
     heading: "Import a dashboard",
     replaces:
-      "Importing replaces the elements of this dashboard. Its name, id and display settings stay.",
+      "Importing replaces the elements of this dashboard. It takes over the language too, if the file has one. The name, status and display settings stay.",
+    replacesBasic:
+      "Importing replaces the grid and all widgets of this dashboard. It takes over the language too, if the file has one. The name, status and display settings stay.",
+    gridLost: {
+      title: "The grid cannot be restored",
+      help: "The file comes from an older version of Studio, which did not save the grid of a Basic dashboard. The import makes an Advanced dashboard with every widget where it was.",
+    },
+    missingWidgets: {
+      title: "Widgets that are not installed",
+      help: "They stay in the dashboard and show a placeholder until you install them.",
+    },
+    missingFonts: {
+      title: "Fonts that are not installed",
+      help: "Text in these fonts is drawn in another font until you add them in the settings.",
+    },
     adjusted:
       "The file was made for a larger display, so some elements were made smaller or moved nearer. Move them where you want after the import.",
     colorsTitle: "The file was made for another set of colors",
