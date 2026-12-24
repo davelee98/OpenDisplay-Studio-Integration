@@ -43,8 +43,11 @@ CHUNK_BYTES: Final = 64 * 1024
 
 WEB_PREFIXES: Final = ("http://", "https://")
 DATA_PREFIX: Final = "data:"
-# The user and password in a web address.
-CREDENTIALS: Final = re.compile(r"^(https?://)[^/?#]*@")
+# A web address whose parts are certain: the scheme, a user and password, and the rest.
+READABLE_ADDRESS: Final = re.compile(
+    r"(https?://)(?:[^/?#]*@)?((?:[\w.-]+|\[[^]/?#@]+\])(?::\d+)?(?:[/?#].*)?)",
+    re.DOTALL,
+)
 BASE64_MARK: Final = ";base64,"
 # A picture inside its address can be megabytes of text. A warning shows its type only.
 MAX_DATA_TYPE_LENGTH: Final = 40
@@ -122,7 +125,13 @@ def _shown_address(url: str) -> str:
     """Return the address for a warning: short, and without a password."""
     if url.startswith(DATA_PREFIX):
         return url.partition(",")[0].partition(";")[0][:MAX_DATA_TYPE_LENGTH]
-    return CREDENTIALS.sub(r"\1", url)
+    if url.startswith((LOCAL_PREFIX, MEDIA_PREFIX, MEDIA_SOURCE_PREFIX)):
+        return url
+    if readable := READABLE_ADDRESS.fullmatch(url):
+        return "".join(readable.groups())
+    # Wrongly written, so a password can be anywhere before the last `@`.
+    _, mark, rest = url.rpartition("@")
+    return f"…@{rest}" if mark else url
 
 
 async def _async_source(hass: HomeAssistant, url: str) -> _Source | ImageSourceError:
@@ -215,7 +224,8 @@ def _filling(element: dict[str, Any], source: _Source) -> dict[str, Any]:
     width, height, turn = (element.get(key, 0) for key in ("xsize", "ysize", "rotate"))
     if not all(isinstance(value, (int, float)) for value in (width, height, turn)):
         return unchanged  # Only an Inklet can have such values.
-    if source.size[0] >= width or source.size[1] >= height:
+    # No turn makes a side shorter than the shorter one, so this needs no decoding.
+    if min(source.size) >= min(width, height):
         return unchanged
     picture = Image.open(BytesIO(source.content))
     turned = picture.rotate(-turn, expand=True) if turn else picture

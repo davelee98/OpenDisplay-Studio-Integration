@@ -394,6 +394,43 @@ async def test_a_warning_does_not_show_the_password_of_an_address(
     assert warnings[0].details["url"] == "https://example.org/a@b.png?c=d@e"
 
 
+@pytest.mark.parametrize(
+    ("address", "shown"),
+    [
+        ("rtsp://user:secret@camera/live", "…@camera/live"),
+        ("HTTP://user:secret@camera/a.png", "…@camera/a.png"),
+        (" http://user:secret@camera/a.png", "…@camera/a.png"),
+        ("http://user:sec/ret@camera/a.png", "…@camera/a.png"),
+        ("http://user:/secret@camera/a.png", "…@camera/a.png"),
+        ("http://user:sec?ret@camera/a.png", "…@camera/a.png"),
+        ("http://user:sec#ret@camera/a.png", "…@camera/a.png"),
+        ("http://user:sec ret@camera/a.png", "http://camera/a.png"),
+        ("http://user:sec/r@t@camera/a.png", "…@camera/a.png"),
+        ("user:secret@camera/a.png", "…@camera/a.png"),
+        (
+            "http://user:secret@[fe80::1]:8080/a@2x.png",
+            "http://[fe80::1]:8080/a@2x.png",
+        ),
+        ("http://homeassistant.local:8123/a@2x.png",) * 2,
+        ("/local/logo@2x.png",) * 2,
+        ("/media/local/logo@2x.png",) * 2,
+        ("media-source://image_upload/a@b",) * 2,
+        ("logo.png",) * 2,
+    ],
+)
+async def test_an_address_that_cannot_be_read_does_not_show_its_password(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    address: str,
+    shown: str,
+) -> None:
+    aioclient_mock.get(re.compile("."), exc=InvalidURL(WEB))
+
+    _, warnings = await load(hass, address)
+
+    assert warnings[0].details["url"] == shown
+
+
 @pytest.mark.parametrize("url", ["/local/a\0b.png", "/media/local/a\0b.png"])
 async def test_a_null_byte_in_a_path_leaves_only_its_picture_out(
     hass: HomeAssistant, tmp_path: Path, url: str
@@ -526,6 +563,40 @@ async def test_a_picture_smaller_than_its_frame_is_enlarged_to_fill_it(
         assert ink_box(drawn) is not None
     else:
         assert ink_box(drawn) == (0, 0, *size)
+
+
+@pytest.mark.parametrize(
+    "size", [(20, 10), (130, 70), (70, 130), (30, 250), (150, 250)]
+)
+@pytest.mark.parametrize("frame", [(100, 200), (200, 100), (100, 100)])
+@pytest.mark.parametrize("method", ["stretch", "cover", "contain", "crop"])
+async def test_a_turned_picture_of_any_size_is_drawn(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    size: tuple[int, int],
+    frame: tuple[int, int],
+    method: str,
+) -> None:
+    content = png(size=size)
+    aioclient_mock.get(WEB, content=content)
+    for turn in (0, 1, 30, 45, 90, 135, 180, 270, 359, -90):
+        element = {
+            **image_element(WEB),
+            "xsize": frame[0],
+            "ysize": frame[1],
+            "resize_method": method,
+            "rotate": turn,
+        }
+
+        drawn = await render(await async_load_images(hass, [element], []))
+
+        assert ink_box(drawn) is not None
+        try:
+            expected = await render([{**element, "url": content}])
+        except ValueError:
+            assert method in {"cover", "crop"}
+            continue
+        assert drawn.tobytes() == expected.tobytes()
 
 
 async def test_an_enlarged_picture_keeps_its_proportions_and_its_middle(
