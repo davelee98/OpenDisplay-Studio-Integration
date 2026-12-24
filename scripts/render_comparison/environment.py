@@ -16,6 +16,7 @@ from custom_components.opendisplay_studio.fonts import (
 
 # Libraries inside Pillow that shape and draw text.
 TEXT_LIBRARIES = ("freetype2", "raqm", "fribidi", "harfbuzz")
+FONT_FOLDERS = {"odl-renderer": RENDERER_FOLDER, "studio": STUDIO_FOLDER}
 
 
 def _package_versions() -> dict[str, str]:
@@ -34,8 +35,8 @@ def _text_library_versions() -> dict[str, str]:
 
 def _font_hashes() -> dict[str, str]:
     return {
-        f"font {path.name}": sha256(path.read_bytes()).hexdigest()
-        for folder in (RENDERER_FOLDER, STUDIO_FOLDER)
+        f"{owner} font {path.name}": sha256(path.read_bytes()).hexdigest()
+        for owner, folder in FONT_FOLDERS.items()
         for path in folder.iterdir()
         if path.suffix in FONT_EXTENSIONS
     }

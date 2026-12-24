@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import asyncio
 import logging
-import shutil
 from collections.abc import AsyncIterator, Iterable
 from datetime import UTC
 from io import BytesIO
@@ -20,23 +19,28 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 from PIL import Image
 
+from custom_components.opendisplay_studio.compiler import CompiledDashboard
 from custom_components.opendisplay_studio.const import DOMAIN
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
 from custom_components.opendisplay_studio.delivery import async_render_dashboard
 from custom_components.opendisplay_studio.fonts import FONT_FOLDER, FontLibrary
-from custom_components.opendisplay_studio.icons import ICON_CODEPOINTS
+from custom_components.opendisplay_studio.icons import ICON_CODEPOINTS, ICON_FONT_FILE
 from custom_components.opendisplay_studio.measure import use_font_directories
 from custom_components.opendisplay_studio.odl import WidgetContext
-from custom_components.opendisplay_studio.rendering import OdlRenderService
+from custom_components.opendisplay_studio.rendering import (
+    OdlRenderResult,
+    OdlRenderService,
+)
 from custom_components.opendisplay_studio.widgets import (
     BUILTIN_WIDGET_DIRECTORY,
     WidgetRegistry,
 )
 from scripts.render_comparison.areas import element_areas
 from scripts.render_comparison.environment import describe_environment
+from scripts.render_comparison.icon_set import draw_icon_set
 from scripts.render_comparison.result import (
-    FIXTURES,
     RenderedFixture,
+    clear_run,
     save_fixture,
     save_run,
 )
@@ -54,6 +58,7 @@ from tests.test_v2_pipeline import kitchen_temperature
 
 EXAMPLE_WIDGET_DIRECTORY = Path("examples/widgets")
 CATALOG_PALETTES = ("bw", "spectra6")
+ICON_TYPES = frozenset({"icon", "icon_sequence"})
 READ_HISTORY = "custom_components.opendisplay_studio.history.async_fetch_records"
 
 type NamedFixture = tuple[str, RenderedFixture]
@@ -74,32 +79,69 @@ def _widget_contexts(
         yield f"documentation-{number}", context
 
 
-async def _draw_widgets(root: Path) -> AsyncIterator[NamedFixture]:
+def _has_icons(elements: list[dict[str, Any]]) -> bool:
+    return any(element["type"] in ICON_TYPES for element in elements)
+
+
+def _without_icons(elements: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [element for element in elements if element["type"] not in ICON_TYPES]
+
+
+class RendererWithoutIcons(OdlRenderService):
+    """The renderer of the dashboards, which leaves the icons out."""
+
+    async def async_render(self, **arguments: Any) -> OdlRenderResult:
+        """Render everything but the icons."""
+        arguments["elements"] = _without_icons(arguments["elements"])
+        return await super().async_render(**arguments)
+
+
+async def _draw_widget(context: WidgetContext, renderer: Any) -> RenderedFixture:
+    picture, elements = await draw(context, renderer)
+    without_icons = None
+    if _has_icons(elements):
+        without_icons, _ = await draw(
+            context, lambda same_context: _without_icons(renderer(same_context))
+        )
+    return RenderedFixture(
+        picture=picture,
+        elements=elements,
+        item_bounds={},
+        warnings=[],
+        areas=element_areas(elements, (context.box.width, context.box.height)),
+        without_icons=without_icons,
+    )
+
+
+async def draw_widgets(
+    root: Path, widget_ids: Iterable[str] | None = None
+) -> AsyncIterator[NamedFixture]:
+    """Draw the widgets under `root`, all of them unless some are named."""
     registry = load_registry(root)
-    for widget_id in sorted(registry.widget_types):
+    for widget_id in sorted(widget_ids or registry.widget_types):
+        renderer = registry.renderer(widget_id)
         for name, context in _widget_contexts(registry, root, widget_id):
-            picture, elements = await draw(context, registry.renderer(widget_id))
-            size = (context.box.width, context.box.height)
-            yield (
-                f"widgets/{widget_id}/{name}",
-                RenderedFixture(
-                    picture=picture,
-                    elements=elements,
-                    item_bounds={},
-                    warnings=[],
-                    areas=element_areas(elements, size),
-                ),
-            )
+            yield f"widgets/{widget_id}/{name}", await _draw_widget(context, renderer)
+
+
+async def _dashboard_picture(
+    hass: HomeAssistant, dashboard: dict[str, Any]
+) -> tuple[Image.Image, CompiledDashboard]:
+    rendered = await async_render_dashboard(hass, dashboard, for_device=True)
+    with Image.open(BytesIO(rendered.picture.png)) as image:
+        return image.convert("RGB"), rendered.compiled
 
 
 async def _draw_dashboard(
     hass: HomeAssistant, dashboard: dict[str, Any]
 ) -> RenderedFixture:
-    rendered = await async_render_dashboard(hass, dashboard, for_device=True)
-    compiled = rendered.compiled
+    picture, compiled = await _dashboard_picture(hass, dashboard)
+    without_icons = None
+    if _has_icons(compiled.elements):
+        services = hass.data[DOMAIN]
+        with patch.object(services, "renderer", services.renderer_without_icons):
+            without_icons, _ = await _dashboard_picture(hass, dashboard)
     display = dashboard["display"]
-    with Image.open(BytesIO(rendered.picture.png)) as image:
-        picture = image.convert("RGB")
     return RenderedFixture(
         picture=picture,
         elements=compiled.elements,
@@ -110,6 +152,7 @@ async def _draw_dashboard(
             (display["width"], display["height"]),
             display["rotation"],
         ),
+        without_icons=without_icons,
     )
 
 
@@ -122,6 +165,10 @@ def _home_assistant(config_folder: str, registry: WidgetRegistry) -> HomeAssista
         widgets=registry,
         # No fixture has a web address, so the renderer needs no session.
         renderer=OdlRenderService(None, font_dirs=fonts),  # type: ignore[arg-type]
+        renderer_without_icons=RendererWithoutIcons(
+            None,  # type: ignore[arg-type]
+            font_dirs=fonts,
+        ),
     )
     kitchen_temperature(hass)
     return hass
@@ -145,14 +192,14 @@ async def draw_dashboards(
 
 async def render_fixtures(out: Path) -> int:
     """Draw every fixture into `out` at a fixed time and return how many there are."""
-    shutil.rmtree(out / FIXTURES, ignore_errors=True)
+    clear_run(out)
     dt_util.set_default_time_zone(UTC)
     count = 0
     with freeze_time(CLOCK, real_asyncio=True):
         for fixtures in (
             draw_dashboards(legacy_dashboards()),
-            _draw_widgets(BUILTIN_WIDGET_DIRECTORY),
-            _draw_widgets(EXAMPLE_WIDGET_DIRECTORY),
+            draw_widgets(BUILTIN_WIDGET_DIRECTORY),
+            draw_widgets(EXAMPLE_WIDGET_DIRECTORY),
         ):
             async for name, fixture in fixtures:
                 save_fixture(out, name, fixture)
@@ -160,7 +207,10 @@ async def render_fixtures(out: Path) -> int:
     save_run(
         out,
         describe_environment({"clock": CLOCK.isoformat(), "time zone": "UTC"}),
-        {name: f"{code:X}" for name, code in ICON_CODEPOINTS.items()},
+        draw_icon_set(
+            {name: f"{code:X}" for name, code in ICON_CODEPOINTS.items()},
+            ICON_FONT_FILE,
+        ),
     )
     return count
 

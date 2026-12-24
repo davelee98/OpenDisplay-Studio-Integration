@@ -3,11 +3,26 @@ name: Render comparison
 # Draws every fixture with two versions of the renderer, each in its own clean
 # environment, and reports what changed on Linux and on Windows.
 on:
+  workflow_dispatch:
   pull_request:
     paths:
       - ".github/workflows/render-comparison.yml"
+      - "requirements_test.txt"
       - "scripts/render_comparison/**"
+      - "scripts/widget_devkit/**"
+      # Everything that turns a dashboard into ODL, but not the panel.
+      - "custom_components/opendisplay_studio/**"
+      - "!custom_components/opendisplay_studio/frontend/**"
+      - "examples/widgets/**"
+      # The dashboards, and the tests they are taken from.
+      - "tests/field_dashboards.py"
       - "tests/legacy_dashboards.py"
+      - "tests/test_basic_layout.py"
+      - "tests/test_items.py"
+      - "tests/test_output_matches_preview.py"
+      - "tests/test_primitive_types.py"
+      - "tests/test_v2_pipeline.py"
+      - "tests/test_widgets.py"
 
 permissions:
   contents: read

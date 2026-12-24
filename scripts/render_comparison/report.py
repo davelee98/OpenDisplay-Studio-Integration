@@ -9,10 +9,20 @@ from typing import TYPE_CHECKING, Any
 from PIL import Image
 
 if TYPE_CHECKING:
-    from scripts.render_comparison.compare import Comparison, Difference, IconChanges
+    from scripts.render_comparison.compare import Comparison, Difference
+    from scripts.render_comparison.icon_set import IconChanges
 
 REPORT_FILE = "report.html"
 PICTURES = "pictures"
+REMOVED_ICONS = "icon-names-removed.png"
+OTHER_ICONS = "icon-names-with-another-icon.png"
+NEW_DRAWINGS = "icon-names-with-a-new-drawing.png"
+AREAS_OVERLAP = (
+    "The area of an element is the box around it, and boxes overlap: the frame of a "
+    "widget covers everything in it, so one pixel may count for several types. "
+    "Whether a change is only in the icons shows in the column without icons, for "
+    "which both versions drew the fixture again with its icons left out."
+)
 GAP = 12
 GAP_COLOR = (160, 160, 160)
 
@@ -57,26 +67,37 @@ def _environment_table(old: dict[str, Any], new: dict[str, Any]) -> list[str]:
     return ["<table>", header, *rows, "</table>"]
 
 
+def _contact_sheet(title: str, file_name: str, names: list[str]) -> list[str]:
+    heading = f"<h3>{title}: {len(names)}</h3>"
+    if not names:
+        return [heading]
+    return [
+        heading,
+        f"<p>{escape(', '.join(names))}</p>",
+        f'<img loading="lazy" src="{PICTURES}/{file_name}" alt="{title}">',
+    ]
+
+
 def _icon_section(icons: IconChanges) -> list[str]:
-    removed = escape(", ".join(icons.removed)) or "none"
-    redrawn = escape(", ".join(icons.redrawn)) or "none"
-    summary = f"{len(icons.redrawn)} names now draw another character"
+    explanation = "In each pair the old icon is on the left, the new one on the right."
     return [
         "<h2>Icon names</h2>",
-        f"<p>{icons.added} names were added.</p>",
-        f"<p>{len(icons.removed)} names no longer exist: {removed}.</p>",
-        f"<details><summary>{summary}</summary><p>{redrawn}</p></details>",
+        f"<p>{icons.added} names were added. {explanation}</p>",
+        *_contact_sheet("Names that no longer exist", REMOVED_ICONS, icons.removed),
+        *_contact_sheet(
+            "Names that now draw another icon", OTHER_ICONS, icons.other_character
+        ),
+        *_contact_sheet(
+            "Same icon, new drawing in the font", NEW_DRAWINGS, icons.other_drawing
+        ),
     ]
 
 
 def _elements_of(difference: Difference) -> str:
-    counts = [
+    return ", ".join(
         f"{element_type} {pixels}"
         for element_type, pixels in difference.pixels_by_type.items()
-    ]
-    if difference.unexplained_pixels:
-        counts.append(f"outside every element {difference.unexplained_pixels}")
-    return ", ".join(counts)
+    )
 
 
 def _difference_row(difference: Difference) -> str:
@@ -86,6 +107,7 @@ def _difference_row(difference: Difference) -> str:
             difference.changed_pixels,
             f"{difference.share:.2%}",
             difference.largest_change,
+            difference.changed_without_icons,
             _elements_of(difference),
             "{} → {}".format(*difference.grey_pixels),
             ", ".join(difference.changed_output) or "none",
@@ -104,12 +126,25 @@ def _figure(difference: Difference) -> str:
     )
 
 
-def _missing_section(comparison: Comparison) -> list[str]:
-    lines = []
-    for run, names in (("old", comparison.only_old), ("new", comparison.only_new)):
-        if names:
-            lines.append(f"<p>Only in the {run} run: {escape(', '.join(names))}.</p>")
-    return lines
+def _summary_section(comparison: Comparison) -> list[str]:
+    """Return what keeps the runs from being the same, and the names behind it."""
+    if not comparison.summary:
+        return ["<p>The two runs are the same.</p>"]
+    details = (
+        ("Fixtures only in the old run", comparison.only_old),
+        ("Fixtures only in the new run", comparison.only_new),
+        ("Other inputs that differ", comparison.changed_inputs),
+    )
+    return [
+        "<ul>",
+        *(f"<li>{escape(line)}</li>" for line in comparison.summary),
+        "</ul>",
+        *(
+            f"<p>{title}: {escape(', '.join(names))}.</p>"
+            for title, names in details
+            if names
+        ),
+    ]
 
 
 def build_report(
@@ -123,7 +158,8 @@ def build_report(
             "Changed pixels",
             "Of the picture",
             "Largest change",
-            "Changed pixels by element",
+            "Changed when drawn without icons",
+            "Changed pixels in the area of each type",
             "Grey or blended pixels",
             "Other changed output",
         ),
@@ -135,9 +171,9 @@ def build_report(
         '<html lang="en"><head><meta charset="utf-8">',
         f"<title>Render comparison</title><style>{STYLE}</style></head><body>",
         "<h1>Render comparison</h1>",
-        f"<p>{len(differences)} of {comparison.fixtures} fixtures differ.</p>",
-        *_missing_section(comparison),
+        *_summary_section(comparison),
         "<h2>Differences</h2>",
+        f"<p>{AREAS_OVERLAP}</p>",
         "<table>",
         header,
         *(_difference_row(difference) for difference in differences),

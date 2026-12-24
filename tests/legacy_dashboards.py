@@ -15,6 +15,7 @@ from typing import Any, Final
 
 from PIL import Image
 
+from .field_dashboards import field_dashboards, item, on_display
 from .test_basic_layout import basic, in_region
 from .test_items import container, dashboard, text
 from .test_output_matches_preview import CASES
@@ -24,7 +25,10 @@ from .test_v2_pipeline import dashboard as kitchen_dashboard
 
 CLOCK: Final = datetime(2026, 8, 12, 8, 15, tzinfo=UTC)
 PLOTTED: Final = "sensor.temperature"
-PLOTTED_STATES: Final = ("18", "23", "19", "unavailable", "20.5", "25", "21")
+PLOTTED_STATES: Final = {
+    PLOTTED: ("18", "23", "19", "unavailable", "20.5", "25", "21"),
+    "sensor.humidity": ("50", "64", "unknown", "41", "47", "72", "66"),
+}
 
 ICON_SIZES: Final = (8, 12, 16, 24, 32, 48, 64, 96, 128)
 # Names of common icons that renderers before 0.5.17 drew as another icon.
@@ -41,29 +45,18 @@ MISNAMED_ICONS: Final = (
 
 
 def history() -> dict[str, list[dict[str, str]]]:
-    """Return the recorded states of the plotted sensor, one every four hours."""
+    """Return the recorded states of the plotted sensors, one every four hours."""
     first = CLOCK - timedelta(hours=26)
     return {
-        PLOTTED: [
+        entity: [
             {
                 "state": state,
                 "last_changed": (first + timedelta(hours=4 * index)).isoformat(),
             }
-            for index, state in enumerate(PLOTTED_STATES)
+            for index, state in enumerate(states)
         ]
+        for entity, states in PLOTTED_STATES.items()
     }
-
-
-def _item(item_id: str, primitive_type: str, **fields: Any) -> dict[str, Any]:
-    return {
-        "id": item_id,
-        "kind": "primitive",
-        "primitive": {"type": primitive_type, **fields},
-    }
-
-
-def _in_color(value: dict[str, Any]) -> dict[str, Any]:
-    return {**value, "display": {**value["display"], "palette": "spectra6"}}
 
 
 def _icons_by_size() -> list[dict[str, Any]]:
@@ -72,14 +65,14 @@ def _icons_by_size() -> list[dict[str, Any]]:
     for size in ICON_SIZES:
         for row, name in enumerate(("home", "thermometer", "weather-partly-cloudy")):
             fields = {"value": name, "x": x, "y": 10 + row * 150, "size": size}
-            items.append(_item(f"{name}-{size}", "icon", **fields))
+            items.append(item(f"{name}-{size}", "icon", **fields))
         x += size + 10
     return items
 
 
 def _icons_by_anchor() -> list[dict[str, Any]]:
     return [
-        _item(
+        item(
             anchor,
             "icon",
             value="account",
@@ -93,12 +86,12 @@ def _icons_by_anchor() -> list[dict[str, Any]]:
 
 
 def _icons_in_color() -> list[dict[str, Any]]:
-    band = _item(
+    band = item(
         "band", "rectangle", x_start=0, y_start=0, x_end=799, y_end=149, fill="black"
     )
     colors = ("white", "red", "yellow", "blue", "green")
     icons = [
-        _item(
+        item(
             f"{color}-{stroke}",
             "icon",
             value="heart",
@@ -117,7 +110,7 @@ def _icons_in_color() -> list[dict[str, Any]]:
 
 def _turned_icons() -> list[dict[str, Any]]:
     return [
-        _item(
+        item(
             f"turned-{rotation}",
             "icon",
             value="arrow-up",
@@ -133,14 +126,14 @@ def _turned_icons() -> list[dict[str, Any]]:
 def _icon_sequences() -> list[dict[str, Any]]:
     shared = {"icons": ["home", "thermometer", "star"], "size": 40}
     return [
-        _item("right", "icon_sequence", x=20, y=20, **shared),
-        _item("left", "icon_sequence", x=700, y=20, direction="left", **shared),
-        _item("down", "icon_sequence", x=20, y=100, direction="down", **shared),
-        _item("up", "icon_sequence", x=700, y=400, direction="up", **shared),
-        _item("close", "icon_sequence", x=250, y=100, spacing=0, **shared),
-        _item("apart", "icon_sequence", x=250, y=180, spacing=40, **shared),
-        _item("middle", "icon_sequence", x=300, y=300, anchor="mm", **shared),
-        _item(
+        item("right", "icon_sequence", x=20, y=20, **shared),
+        item("left", "icon_sequence", x=700, y=20, direction="left", **shared),
+        item("down", "icon_sequence", x=20, y=100, direction="down", **shared),
+        item("up", "icon_sequence", x=700, y=400, direction="up", **shared),
+        item("close", "icon_sequence", x=250, y=100, spacing=0, **shared),
+        item("apart", "icon_sequence", x=250, y=180, spacing=40, **shared),
+        item("middle", "icon_sequence", x=300, y=300, anchor="mm", **shared),
+        item(
             "stroke",
             "icon_sequence",
             x=250,
@@ -150,17 +143,17 @@ def _icon_sequences() -> list[dict[str, Any]]:
             stroke_fill="black",
             **shared,
         ),
-        _item("turned", "icon_sequence", x=450, y=280, rotation=30, **shared),
+        item("turned", "icon_sequence", x=450, y=280, rotation=30, **shared),
     ]
 
 
 def _misnamed_icons() -> list[dict[str, Any]]:
     icons = [
-        _item(name, "icon", value=name, x=20 + 95 * index, y=20, size=80)
+        item(name, "icon", value=name, x=20 + 95 * index, y=20, size=80)
         for index, name in enumerate(MISNAMED_ICONS)
     ]
     names = list(MISNAMED_ICONS)
-    return [*icons, _item("all", "icon_sequence", icons=names, x=20, y=140, size=48)]
+    return [*icons, item("all", "icon_sequence", icons=names, x=20, y=140, size=48)]
 
 
 def _photo() -> str:
@@ -186,7 +179,7 @@ def _images() -> list[dict[str, Any]]:
     }
     photo = _photo()
     images = [
-        _item(
+        item(
             method,
             "dlimg",
             url=photo,
@@ -200,8 +193,8 @@ def _images() -> list[dict[str, Any]]:
     ]
     large = {"url": photo, "y": 250, "xsize": 150, "ysize": 200}
     turned = [
-        _item("rotate", "dlimg", x=20, rotate=90, **large),
-        _item("rotation", "dlimg", x=250, rotation=30, **large),
+        item("rotate", "dlimg", x=20, rotate=90, **large),
+        item("rotation", "dlimg", x=250, rotation=30, **large),
     ]
     return [*images, *turned]
 
@@ -210,7 +203,7 @@ def _plot() -> list[dict[str, Any]]:
     corners = {"x_start": 20, "y_start": 20, "x_end": 780, "y_end": 460}
     series = {"entity": PLOTTED, "color": "red", "show_points": True}
     return [
-        _item(
+        item(
             "plot",
             "plot",
             **corners,
@@ -241,18 +234,18 @@ def _dashboards_of_the_tests() -> dict[str, dict[str, Any]]:
     found = {
         "dashboards/kitchen": kitchen_dashboard(),
         "dashboards/basic": basic([in_region("a"), in_region("d")]),
-        "primitives/debug_grid": dashboard([_item("grid", "debug_grid")]),
+        "primitives/debug_grid": dashboard([item("grid", "debug_grid")]),
     }
     for title, items in CASES.items():
         for rotation in (0, 90, 180, 270):
             name = f"dashboards/{_file_name(title)}-{rotation}"
             found[name] = small_dashboard(items, rotation)
     for primitive_type, fields in DRAWN_TYPES.items():
-        item = _item("drawn", primitive_type, **fields)
-        found[f"primitives/{primitive_type}"] = dashboard([item])
+        drawn = item("drawn", primitive_type, **fields)
+        found[f"primitives/{primitive_type}"] = dashboard([drawn])
     for primitive_type, fields in OUTSIDE_THE_DISPLAY.items():
-        item = _item("outside", primitive_type, **fields)
-        found[f"primitives/{primitive_type}-outside"] = dashboard([item])
+        outside = item("outside", primitive_type, **fields)
+        found[f"primitives/{primitive_type}-outside"] = dashboard([outside])
     return found
 
 
@@ -260,12 +253,13 @@ def legacy_dashboards() -> dict[str, dict[str, Any]]:
     """Return every dashboard to draw by name; none of them is validated yet."""
     return {
         **_dashboards_of_the_tests(),
-        "dashboards/containers": _in_color(dashboard(_containers())),
-        "primitives/dlimg": _in_color(dashboard(_images())),
-        "primitives/plot": _in_color(dashboard(_plot())),
+        **field_dashboards(),
+        "dashboards/containers": on_display(_containers(), palette="spectra6"),
+        "primitives/dlimg": on_display(_images(), palette="spectra6"),
+        "primitives/plot": on_display(_plot(), palette="spectra6"),
         "icons/sizes": dashboard(_icons_by_size()),
         "icons/anchors": dashboard(_icons_by_anchor()),
-        "icons/colors-and-strokes": _in_color(dashboard(_icons_in_color())),
+        "icons/colors-and-strokes": on_display(_icons_in_color(), palette="spectra6"),
         "icons/turned": dashboard(_turned_icons()),
         "icons/sequences": dashboard(_icon_sequences()),
         "icons/names-drawn-as-another-icon": dashboard(_misnamed_icons()),

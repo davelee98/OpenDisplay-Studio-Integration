@@ -9,21 +9,29 @@ import pytest
 from PIL import Image, ImageDraw
 
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
+from custom_components.opendisplay_studio.icons import ICON_FONT_FILE
+from custom_components.opendisplay_studio.palette import PALETTE_COLORS
 from custom_components.opendisplay_studio.primitives import DEFAULT_PRIMITIVES
-from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
+from custom_components.opendisplay_studio.widgets import (
+    BUILTIN_WIDGET_DIRECTORY,
+    DEFAULT_REGISTRY,
+)
 from scripts.render_comparison.areas import turned_area
 from scripts.render_comparison.compare import (
     compare_folders,
-    compare_icons,
     main,
     marked_picture,
 )
-from scripts.render_comparison.render import draw_dashboards
+from scripts.render_comparison.icon_set import IconSet, compare_icons, draw_icon_set
+from scripts.render_comparison.render import draw_dashboards, draw_widgets
 from scripts.render_comparison.result import (
+    ENVIRONMENT_FILE,
     FIXTURES,
     Area,
     RenderedFixture,
+    clear_run,
     load_fixture,
+    load_icons,
     save_fixture,
     save_run,
 )
@@ -58,10 +66,20 @@ def fixture(image: Image.Image | None = None, **fields: Any) -> RenderedFixture:
     return RenderedFixture(picture=image or picture(), **values)
 
 
-def run(folder: Path, fixtures: dict[str, RenderedFixture], **icons: str) -> Path:
+def icon_set(**characters: str) -> IconSet:
+    return draw_icon_set(characters or {"home": "F02DC"}, ICON_FONT_FILE)
+
+
+def run(
+    folder: Path,
+    fixtures: dict[str, RenderedFixture],
+    icons: IconSet | None = None,
+    **inputs: str,
+) -> Path:
     for name, rendered in fixtures.items():
         save_fixture(folder, name, rendered)
-    save_run(folder, {"odl-renderer": folder.name}, icons)
+    environment = {"package odl-renderer": folder.name, "machine": "x86_64", **inputs}
+    save_run(folder, environment, icons or icon_set())
     return folder
 
 
@@ -148,14 +166,23 @@ def test_changed_pixels_are_counted_per_element_type(compared: Any) -> None:
     result = compared(fixture(), fixture(picture((11, 12), (15, 18), (40, 15))))
 
     assert result.differences[0].pixels_by_type == {"icon": 2, "text": 1}
-    assert result.differences[0].unexplained_pixels == 0
 
 
-def test_a_pixel_away_from_every_element_is_unexplained(compared: Any) -> None:
-    result = compared(fixture(), fixture(picture((11, 12), (70, 30))))
+def test_a_change_in_the_icons_only_is_told_from_any_other(compared: Any) -> None:
+    before = fixture(without_icons=picture())
+    icons_changed = fixture(picture((11, 12)), without_icons=picture())
+    all_changed = fixture(picture((11, 12), (15, 18)), without_icons=picture((15, 18)))
 
-    assert result.differences[0].pixels_by_type == {"icon": 1}
-    assert result.differences[0].unexplained_pixels == 1
+    assert compared(before, icons_changed).differences[0].changed_without_icons == 0
+    assert compared(before, all_changed).differences[0].changed_without_icons == 1
+
+
+def test_every_change_of_a_fixture_without_icons_is_outside_icons(
+    compared: Any,
+) -> None:
+    result = compared(fixture(), fixture(picture((40, 15))))
+
+    assert result.differences[0].changed_without_icons == 1
 
 
 def test_pictures_of_another_size_are_a_difference(compared: Any) -> None:
@@ -192,7 +219,48 @@ def test_a_fixture_in_one_folder_only_is_reported(tmp_path: Path) -> None:
 
     assert result.only_old == ["a"]
     assert result.only_new == ["c"]
+    assert result.summary == [
+        "1 fixtures are only in the old run",
+        "1 fixtures are only in the new run",
+    ]
     assert not result.identical
+
+
+def test_another_library_or_input_keeps_two_runs_from_being_the_same(
+    tmp_path: Path,
+) -> None:
+    before = run(tmp_path / "old", {NAME: fixture()}, **{"package pillow": "1"})
+    after = run(tmp_path / "new", {NAME: fixture()}, **{"package pillow": "2"})
+
+    result = compare_folders(before, after)
+
+    # The name of the folder is the version of the renderer, which may differ.
+    assert result.changed_inputs == ["package pillow"]
+    assert not result.identical
+
+
+def test_a_run_that_did_not_finish_is_refused(tmp_path: Path) -> None:
+    before = run(tmp_path / "old", {NAME: fixture()})
+    after = run(tmp_path / "new", {NAME: fixture()})
+    (after / ENVIRONMENT_FILE).unlink()
+
+    with pytest.raises(ValueError, match="no finished run"):
+        compare_folders(before, after)
+
+
+def test_nothing_of_an_earlier_run_is_left(tmp_path: Path) -> None:
+    folder = run(tmp_path / "old", {NAME: fixture()})
+
+    clear_run(folder)
+
+    assert [path for path in folder.rglob("*") if path.is_file()] == []
+
+
+def test_an_earlier_run_that_cannot_be_deleted_is_an_error(tmp_path: Path) -> None:
+    (tmp_path / FIXTURES).write_text("a file where a folder is expected")
+
+    with pytest.raises(OSError, match=FIXTURES):
+        clear_run(tmp_path)
 
 
 def test_an_empty_folder_is_refused(tmp_path: Path) -> None:
@@ -203,15 +271,28 @@ def test_an_empty_folder_is_refused(tmp_path: Path) -> None:
         compare_folders(before, after)
 
 
-def test_icon_names_that_go_or_get_another_character_are_listed() -> None:
-    old = {"home": "F02DC", "water": "F0F2E", "gone": "F0001"}
-    new = {"home": "F02DC", "water": "F058C", "fresh": "F0002"}
+def test_icon_names_that_go_or_stand_for_another_icon_are_listed() -> None:
+    old = icon_set(home="F02DC", water="F0F2E", gone="F0001")
+    new = icon_set(home="F02DC", water="F058C", fresh="F0002")
 
     changes = compare_icons(old, new)
 
     assert changes.removed == ["gone"]
-    assert changes.redrawn == ["water"]
+    assert changes.other_character == ["water"]
+    assert changes.other_drawing == []
     assert changes.added == 1
+
+
+def test_an_icon_the_font_draws_in_another_way_is_listed() -> None:
+    old = icon_set(home="F02DC", water="F058C")
+    new = icon_set(home="F02DC", water="F058C")
+    # The character of water comes last, so its drawing is the second on the sheet.
+    new.sheet.putpixel((120, 40), 128)
+
+    changes = compare_icons(old, new)
+
+    assert changes.other_character == []
+    assert changes.other_drawing == ["water"]
 
 
 def test_the_marked_picture_is_red_where_the_pictures_differ() -> None:
@@ -236,11 +317,15 @@ def test_an_area_turns_with_the_picture(rotation: int) -> None:
 def test_the_command_writes_a_report_with_a_picture_of_each_difference(
     tmp_path: Path,
 ) -> None:
-    before = run(tmp_path / "old", {NAME: fixture(), "same": fixture()}, water="F0F2E")
+    before = run(
+        tmp_path / "old",
+        {NAME: fixture(), "same": fixture()},
+        icon_set(water="F0F2E", gone="F0001"),
+    )
     after = run(
         tmp_path / "new",
         {NAME: fixture(picture((11, 12))), "same": fixture()},
-        water="F058C",
+        icon_set(water="F058C"),
     )
     out = tmp_path / "report"
 
@@ -249,6 +334,9 @@ def test_the_command_writes_a_report_with_a_picture_of_each_difference(
     page = (out / "report.html").read_text(encoding="utf-8")
     assert f'src="pictures/{NAME}.png"' in page
     assert "water" in page
+    for sheet in ("icon-names-removed.png", "icon-names-with-another-icon.png"):
+        assert (out / "pictures" / sheet).is_file()
+        assert f'src="pictures/{sheet}"' in page
     assert "same" not in {path.stem for path in out.rglob("*.png")}
     summary = json.loads((out / "comparison.json").read_text(encoding="utf-8"))
     assert summary["differences"][0]["name"] == NAME
@@ -264,6 +352,33 @@ def test_the_command_can_fail_on_a_difference(tmp_path: Path) -> None:
     assert main([str(before), str(before), out, "--exact"]) == 0
 
 
+def test_an_exact_comparison_fails_on_everything_that_may_change_a_dashboard(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fixtures = {NAME: fixture()}
+    before = run(tmp_path / "old", fixtures, icon_set(home="F02DC", water="F0F2E"))
+    changed = {
+        "1 icon names were removed": run(
+            tmp_path / "removed", fixtures, icon_set(home="F02DC")
+        ),
+        "1 icon names look different": run(
+            tmp_path / "redrawn", fixtures, icon_set(home="F02DC", water="F058C")
+        ),
+        "1 other inputs differ": run(
+            tmp_path / "input", fixtures, load_icons(before), machine="arm64"
+        ),
+        "1 fixtures are only in the new run": run(
+            tmp_path / "more", {**fixtures, "b": fixture()}, load_icons(before)
+        ),
+    }
+
+    for summary, after in changed.items():
+        out = tmp_path / "report"
+        assert main([str(before), str(after), str(out), "--exact"]) == 1
+        assert summary in capsys.readouterr().out
+        assert summary in (out / "report.html").read_text(encoding="utf-8")
+
+
 def test_the_command_forgets_the_pictures_of_the_report_before(tmp_path: Path) -> None:
     before = run(tmp_path / "old", {NAME: fixture()})
     after = run(tmp_path / "new", {NAME: fixture(picture((11, 12)))})
@@ -275,33 +390,102 @@ def test_the_command_forgets_the_pictures_of_the_report_before(tmp_path: Path) -
     assert list(out.rglob("*.png")) == []
 
 
-def test_every_type_of_element_is_on_a_valid_dashboard_to_compare() -> None:
+@pytest.fixture(scope="module")
+def primitives() -> list[dict[str, Any]]:
+    """Every primitive of the dashboards to compare, as the renderer gets it."""
     dashboards = [
         validate_dashboard(value, DEFAULT_REGISTRY)
         for value in legacy_dashboards().values()
     ]
-
-    drawn = {
-        item["primitive"]["type"]
+    return [
+        item["primitive"]
         for dashboard in dashboards
         for item in dashboard["items"]
         if item["kind"] == "primitive"
-    }
-    assert drawn == {
-        definition["type"] for definition in DEFAULT_PRIMITIVES.definitions
-    }
+    ]
 
 
-async def test_dashboards_are_drawn_the_same_every_time(freezer: Any) -> None:
+def missing_values(
+    fields: list[dict[str, Any]], owners: list[dict[str, Any]], where: str
+) -> list[str]:
+    """Name every field that has only its default, and every choice never made."""
+    missing = []
+    for field in fields:
+        name = f"{where}.{field['key']}"
+        values = [
+            owner[field["key"]]
+            for owner in owners
+            if owner[field["key"]] not in (None, field.get("default"))
+        ]
+        if not values:
+            missing.append(name)
+        if field["shape"] == "enum":
+            unused = set(field["options"]) - set(values) - {field.get("default")}
+            missing += [f"{name}={choice}" for choice in sorted(unused)]
+        if field["shape"] == "object":
+            missing += missing_values(field["nested"], values, name)
+        if field["shape"] == "objects":
+            series = [entry for value in values for entry in value]
+            missing += missing_values(field["nested"], series, name)
+    return missing
+
+
+@pytest.mark.parametrize(
+    "definition",
+    DEFAULT_PRIMITIVES.definitions,
+    ids=lambda definition: definition["type"],
+)
+def test_every_field_has_another_value_than_its_default_somewhere(
+    definition: dict[str, Any], primitives: list[dict[str, Any]]
+) -> None:
+    owners = [each for each in primitives if each["type"] == definition["type"]]
+
+    assert missing_values(definition["fields"], owners, definition["type"]) == []
+
+
+def test_the_dashboards_use_every_palette_rotation_and_a_colored_background() -> None:
+    displays = [value["display"] for value in legacy_dashboards().values()]
+
+    assert {display["palette"] for display in displays} == set(PALETTE_COLORS)
+    assert {display.get("rotation", 0) for display in displays} == {0, 90, 180, 270}
+    assert {display["background"] for display in displays} > {"white", "black"}
+
+
+async def test_every_picture_shows_something(freezer: Any) -> None:
     freezer.move_to(CLOCK)
-    names = ("dashboards/kitchen", "primitives/plot", "icons/sequences")
+
+    async for name, drawn in draw_dashboards(legacy_dashboards()):
+        darkest, lightest = drawn.picture.convert("L").getextrema()
+        assert darkest < lightest, f"{name} is one plain color"
+        assert not any("History plot" in warning for warning in drawn.warnings), name
+
+
+async def test_fixtures_are_drawn_the_same_every_time(freezer: Any) -> None:
+    freezer.move_to(CLOCK)
+    names = ("dashboards/kitchen", "fields/plots", "fields/text", "icons/sequences")
     dashboards = {name: legacy_dashboards()[name] for name in names}
 
-    first = [drawn async for drawn in draw_dashboards(dashboards)]
-    second = [drawn async for drawn in draw_dashboards(dashboards)]
+    async def drawn() -> dict[str, RenderedFixture]:
+        found = {name: result async for name, result in draw_dashboards(dashboards)}
+        widgets = draw_widgets(BUILTIN_WIDGET_DIRECTORY, ["agenda", "sensor-card"])
+        return found | {name: result async for name, result in widgets}
 
-    assert [name for name, _ in first] == list(names)
-    for (_, before), (_, after) in zip(first, second, strict=True):
-        assert before == after
-        assert before.warnings == []
-        assert before.picture.convert("L").getextrema()[0] < 128
+    first = await drawn()
+    second = await drawn()
+
+    assert set(names) < set(first)
+    assert "widgets/sensor-card/missing-sources-min-bw" in first
+    assert first == second
+
+
+async def test_a_fixture_with_icons_is_drawn_without_them_as_well() -> None:
+    dashboards = {
+        name: legacy_dashboards()[name] for name in ("primitives/icon", "fields/text")
+    }
+
+    drawn = {name: result async for name, result in draw_dashboards(dashboards)}
+
+    without_icons = drawn["primitives/icon"].without_icons
+    assert without_icons is not None
+    assert without_icons.convert("L").getextrema() == (255, 255)
+    assert drawn["fields/text"].without_icons is None

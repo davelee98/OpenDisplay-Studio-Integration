@@ -10,8 +10,16 @@ from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw
 
+from scripts.render_comparison.icon_set import (
+    IconChanges,
+    compare_icons,
+    contact_sheet,
+)
 from scripts.render_comparison.report import (
+    NEW_DRAWINGS,
+    OTHER_ICONS,
     PICTURES,
+    REMOVED_ICONS,
     REPORT_FILE,
     build_report,
     side_by_side,
@@ -30,6 +38,8 @@ SUMMARY_FILE = "comparison.json"
 MARK = (255, 0, 0)
 # How far the unchanged part of a marked picture is faded towards white.
 FADE = 0.75
+# What belongs to the libraries under test; anything else must be the same in both runs.
+UNDER_TEST = ("package odl-renderer", "package odl-layout", "odl-renderer font ")
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,19 +60,10 @@ class Difference:
     grey_pixels: tuple[int, int]
     # Changed pixels in the areas of each type; areas that overlap both count a pixel.
     pixels_by_type: dict[str, int]
-    # Changed pixels outside the area of every element.
-    unexplained_pixels: int
+    # Changed pixels when both versions draw the fixture without its icons.
+    changed_without_icons: int
     # What differs besides the picture.
     changed_output: list[str]
-
-
-@dataclass(frozen=True, slots=True)
-class IconChanges:
-    """How the icon names of two runs differ."""
-
-    removed: list[str]
-    redrawn: list[str]
-    added: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,11 +75,30 @@ class Comparison:
     only_old: list[str]
     only_new: list[str]
     icons: IconChanges
+    # Versions, fonts and fixed inputs that differ, besides the libraries under test.
+    changed_inputs: list[str]
+
+    @property
+    def summary(self) -> list[str]:
+        """Everything that keeps the two runs from being the same, in short."""
+        counts = {
+            f"of {self.fixtures} fixtures differ": self.differences,
+            "fixtures are only in the old run": self.only_old,
+            "fixtures are only in the new run": self.only_new,
+            "icon names were removed": self.icons.removed,
+            "icon names look different": self.icons.redrawn,
+            "other inputs differ": self.changed_inputs,
+        }
+        return [f"{len(found)} {what}" for what, found in counts.items() if found]
 
     @property
     def identical(self) -> bool:
-        """Whether every fixture is in both runs and gives the same output."""
-        return not (self.differences or self.only_old or self.only_new)
+        """
+        Whether the new run may stand in for the old one.
+
+        New icon names are allowed: they change no dashboard that exists.
+        """
+        return not self.summary
 
 
 def _count(mask: Image.Image) -> int:
@@ -162,7 +182,6 @@ def compare_fixture(
         inside = ImageChops.multiply(changed, _mask_of(own_areas, change.size))
         if pixels := _count(inside):
             pixels_by_type[element_type] = pixels
-    explained = ImageChops.multiply(changed, _mask_of(areas, change.size))
     changed_pixels = _count(changed)
     return Difference(
         name=name,
@@ -174,19 +193,10 @@ def compare_fixture(
         bounds=bounds,
         grey_pixels=(_grey_pixels(old.picture), _grey_pixels(new.picture)),
         pixels_by_type=pixels_by_type,
-        unexplained_pixels=changed_pixels - _count(explained),
-        changed_output=changed_output,
-    )
-
-
-def compare_icons(old: dict[str, str], new: dict[str, str]) -> IconChanges:
-    """Return the icon names that went, and those that now draw another character."""
-    return IconChanges(
-        removed=sorted(old.keys() - new.keys()),
-        redrawn=sorted(
-            name for name in old.keys() & new.keys() if old[name] != new[name]
+        changed_without_icons=_count(
+            _change(old.without_icons or old.picture, new.without_icons or new.picture)
         ),
-        added=len(new.keys() - old.keys()),
+        changed_output=changed_output,
     )
 
 
@@ -196,6 +206,15 @@ def _names(folder: Path) -> set[str]:
         message = f"{folder} holds no rendered fixtures"
         raise ValueError(message)
     return names
+
+
+def changed_inputs(old: dict[str, str], new: dict[str, str]) -> list[str]:
+    """Return what differs between two runs besides the libraries under test."""
+    return sorted(
+        name
+        for name in old.keys() | new.keys()
+        if old.get(name) != new.get(name) and not name.startswith(UNDER_TEST)
+    )
 
 
 def compare_folders(old: Path, new: Path) -> Comparison:
@@ -213,12 +232,37 @@ def compare_folders(old: Path, new: Path) -> Comparison:
         only_old=sorted(old_names - new_names),
         only_new=sorted(new_names - old_names),
         icons=compare_icons(load_icons(old), load_icons(new)),
+        changed_inputs=changed_inputs(load_environment(old), load_environment(new)),
     )
+
+
+def _clear_report(out: Path) -> None:
+    """Delete an earlier report; a file that cannot be deleted is an error."""
+    for name in (REPORT_FILE, SUMMARY_FILE):
+        (out / name).unlink(missing_ok=True)
+    if (out / PICTURES).exists():
+        shutil.rmtree(out / PICTURES)
+
+
+def write_contact_sheets(changes: IconChanges, old: Path, new: Path, out: Path) -> None:
+    """Draw the icons that went, and those that look different before and after."""
+    before = load_icons(old)
+    after = load_icons(new)
+    for file_name, names, other in (
+        (REMOVED_ICONS, changes.removed, None),
+        (OTHER_ICONS, changes.other_character, after),
+        (NEW_DRAWINGS, changes.other_drawing, after),
+    ):
+        if names:
+            target = out / PICTURES / file_name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            contact_sheet(names, before, other).save(target)
 
 
 def write_report(comparison: Comparison, old: Path, new: Path, out: Path) -> None:
     """Write the page, a picture per changed fixture and the numbers as JSON."""
-    shutil.rmtree(out / PICTURES, ignore_errors=True)
+    _clear_report(out)
+    write_contact_sheets(comparison.icons, old, new, out)
     for difference in comparison.differences:
         if not difference.changed_pixels:
             continue
@@ -239,14 +283,16 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("new", type=Path, help="folder of the run to check")
     parser.add_argument("out", type=Path, help="folder to write the report to")
     parser.add_argument(
-        "--exact", action="store_true", help="fail when any fixture differs"
+        "--exact",
+        action="store_true",
+        help="fail when a fixture, an existing icon or another input differs",
     )
     parsed = parser.parse_args(arguments)
     comparison = compare_folders(parsed.old, parsed.new)
     write_report(comparison, parsed.old, parsed.new, parsed.out)
     print(  # noqa: T201 - a command line tool
-        f"{len(comparison.differences)} of {comparison.fixtures} fixtures differ, "
-        f"see {parsed.out / REPORT_FILE}"
+        f"{', '.join(comparison.summary) or 'The runs are the same'}. "
+        f"See {parsed.out / REPORT_FILE}"
     )
     return 1 if parsed.exact and not comparison.identical else 0
 
