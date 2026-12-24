@@ -171,3 +171,101 @@ export const watchRequests = (page: Page): string[] => {
   });
   return requests;
 };
+
+/** Goes from what a file needs to its entities. */
+export const showEntities = (page: Page) =>
+  page
+    .locator("ods-import-dialog")
+    .getByRole("button", { name: "Next", exact: true })
+    .click();
+
+/** Imports with the entities of the file. */
+export const skipEntities = (page: Page) =>
+  page
+    .locator("ods-import-dialog")
+    .getByRole("button", { name: "Skip", exact: true })
+    .click();
+
+const HALL_TEMPLATE = "{{ states('sensor.hall') }}";
+
+/** An advanced dashboard file whose widget, plot and template use the same entity. */
+export const fileWithEntities = (): string => {
+  const file = JSON.parse(storedDashboardFile("version-2-advanced"));
+  const state = { hidden: false, locked: false };
+  file.dashboard.items = [
+    {
+      ...state,
+      id: "card",
+      name: "Hall card",
+      kind: "widget",
+      widget: {
+        type: "sensor-card",
+        version: "1.0.0",
+        sources: { entities: [{ id: "sensor.hall" }] },
+        options: {},
+      },
+      frame: { x: 10, y: 10, width: 200, height: 100 },
+    },
+    {
+      ...state,
+      id: "history",
+      name: "History",
+      kind: "primitive",
+      primitive: {
+        type: "plot",
+        x_start: 10,
+        y_start: 120,
+        x_end: 200,
+        y_end: 200,
+        data: [
+          { entity: "sensor.hall", color: "black", width: 2 },
+          { entity: "sensor.kitchen_power", color: "black", width: 2 },
+        ],
+      },
+    },
+    {
+      ...state,
+      id: "label",
+      name: "Label",
+      kind: "primitive",
+      primitive: { type: "text", value: "-", x: 10, y: 210 },
+      expressions: { value: HALL_TEMPLATE },
+    },
+  ];
+  return JSON.stringify(file);
+};
+
+/** An advanced dashboard file with a slot for two widgets and one for a calendar. */
+export const fileWithSlots = (): string => {
+  const file = JSON.parse(storedDashboardFile("version-2-advanced"));
+  const widget = (id: string, type: string) => ({
+    id,
+    name: id,
+    hidden: false,
+    locked: false,
+    kind: "widget",
+    widget: { type, version: "1.0.0", sources: {}, options: {} },
+    frame: { x: 10, y: 10, width: 200, height: 100 },
+  });
+  file.dashboard.items = [
+    widget("today", "weather"),
+    widget("week", "weather"),
+    widget("dates", "agenda"),
+  ];
+  file.slots = [
+    {
+      id: "weather",
+      label: "Weather at home",
+      fills: [
+        { item: "today", source: "weather" },
+        { item: "week", source: "weather" },
+      ],
+    },
+    {
+      id: "calendar",
+      label: "Your calendar",
+      fills: [{ item: "dates", source: "calendars" }],
+    },
+  ];
+  return JSON.stringify(file);
+};

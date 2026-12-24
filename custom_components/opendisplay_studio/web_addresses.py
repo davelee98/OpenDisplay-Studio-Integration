@@ -17,6 +17,7 @@ from typing import Any, Final
 
 from .dashboard_files import DashboardFileError
 from .images import is_web_address
+from .items import every_item
 from .web_servers import (
     ADDRESS_IN_TEXT,
     authorities_in_text,
@@ -85,16 +86,22 @@ def address_id(address: str) -> str:
     return sha256(address.encode()).hexdigest()
 
 
+def leaving_out(item: dict[str, Any]) -> tuple[str, ...]:
+    """Return the ids of the addresses an element is not imported without."""
+    if item["kind"] != "primitive":
+        return ()
+    return tuple(address_id(address) for address, _ in _image_sources(item))
+
+
 def _users(items: list[dict[str, Any]]) -> Iterator[tuple[str, bool, str, str]]:
     """Yield each use of an address: whether it is a template, by what kind and name."""
-    for item in items:
+    for item in every_item(items):
         if item["kind"] == "primitive":
             for address, template in _image_sources(item):
                 yield address, template, "images", item["name"]
         elif item["kind"] == "widget":
             for address, template in _widget_sources(item):
                 yield address, template, "widgets", item["name"]
-        yield from _users(item.get("children", []))
 
 
 def _uses_by_address(

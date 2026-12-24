@@ -78,6 +78,10 @@ export interface OdsEventMap {
   "dashboard-import": undefined;
   "import-confirm": { choices: ImportChoices };
   "import-leave-out": { ids: string[]; leaveOut: boolean };
+  /** The user's entity for one of the file; `undefined` keeps that of the file. */
+  "import-entity-choose": { id: string; chosen: string | undefined };
+  /** The user's entities for a slot of the file; none leaves it empty. */
+  "import-slot-choose": { id: string; chosen: string[] };
   "import-cancel": undefined;
   // library
   "library-collapse": { collapsed: boolean };

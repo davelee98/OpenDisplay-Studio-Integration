@@ -108,6 +108,11 @@ export const importFailure = (error: unknown): string => {
       return strings.app.addressStays;
     case "too_many_addresses":
       return strings.app.tooManyAddresses(MAX_WEB_ADDRESSES);
+    case "entity_does_not_fit":
+    case "too_many_choices":
+      return strings.app.entityDoesNotFit;
+    case "entity_not_here":
+      return strings.app.entityNotHere;
     case "choice_not_in_file":
       return strings.app.choiceNotInFile;
     default:

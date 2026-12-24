@@ -27,10 +27,14 @@ from .dashboards import (
 )
 from .delivery import async_render_dashboard
 from .devices import async_send_to_device, list_display_devices
+from .entity_choices import MAX_ENTITIES
+from .entity_places import entity_configs
+from .home_entities import HomeEntities, checked_config
 from .icons import ICON_CODEPOINTS, SORTED_ICON_NAMES
 from .palette import PALETTE_COLORS
 from .primitives import DEFAULT_PRIMITIVES
 from .rendering import OdlRenderError, OdlRenderService
+from .source_slots import MAX_SLOTS
 from .web_addresses import MAX_WEB_ADDRESSES
 from .websocket_basic import async_register_basic_commands
 from .websocket_fonts import async_describe_fonts, async_register_font_commands
@@ -56,17 +60,40 @@ def _renderer(hass: HomeAssistant) -> OdlRenderService:
     return cast("OdlRenderService", hass.data[DOMAIN].renderer)
 
 
-# The answer both imports can give to the report of a file.
-LEAVE_OUT_CHOICE: Final = {
+# The answers both imports can give to the report of a file.
+FILE_CHOICES: Final = {
     vol.Optional("leaveOut", default=list): vol.All(
         [str], vol.Length(max=MAX_WEB_ADDRESSES)
-    )
+    ),
+    vol.Optional("entities", default=dict): vol.All(
+        {str: str}, vol.Length(max=MAX_ENTITIES)
+    ),
+    vol.Optional("slots", default=dict): vol.All(
+        {str: vol.All([str], vol.Length(max=MAX_ENTITIES))}, vol.Length(max=MAX_SLOTS)
+    ),
 }
 
 
+def _choices(raw: dict[str, Any]) -> Choices:
+    return Choices(
+        color_map=raw.get("colorMap", {}),
+        leave_out=frozenset(raw["leaveOut"]),
+        entities=raw["entities"],
+        slots=raw["slots"],
+    )
+
+
 async def _async_installation(hass: HomeAssistant) -> Installation:
-    fonts = await hass.async_add_executor_job(hass.data[DOMAIN].fonts.names)
-    return Installation(_widgets(hass), DEFAULT_PRIMITIVES, fonts)
+    widgets = _widgets(hass)
+
+    def read_files() -> set[str]:
+        for config in entity_configs(widgets):
+            checked_config(config)
+        names: set[str] = hass.data[DOMAIN].fonts.names()
+        return names
+
+    fonts = await hass.async_add_executor_job(read_files)
+    return Installation(widgets, DEFAULT_PRIMITIVES, fonts, HomeEntities(hass))
 
 
 def _error(
@@ -381,7 +408,7 @@ def websocket_export_broken_dashboard(
         ),
         vol.Optional("choices", default=dict): {
             vol.Optional("colorMap", default=dict): {str: str},
-            **LEAVE_OUT_CHOICE,
+            **FILE_CHOICES,
         },
     }
 )
@@ -399,10 +426,7 @@ async def websocket_prepare_import(
             msg["file"],
             msg["mode"],
             msg["display"],
-            Choices(
-                color_map=msg["choices"]["colorMap"],
-                leave_out=frozenset(msg["choices"]["leaveOut"]),
-            ),
+            _choices(msg["choices"]),
             installation,
         )
     except (DashboardFileError, DashboardValidationError) as err:
@@ -415,7 +439,7 @@ async def websocket_prepare_import(
     {
         vol.Required("type"): "opendisplay_studio/read_dashboard_file",
         vol.Required("file"): object,
-        vol.Optional("choices", default=dict): LEAVE_OUT_CHOICE,
+        vol.Optional("choices", default=dict): FILE_CHOICES,
     }
 )
 @websocket_api.require_admin
@@ -427,9 +451,8 @@ async def websocket_read_dashboard_file(
 ) -> None:
     """Return what a dashboard file holds for a new dashboard; nothing is saved."""
     installation = await _async_installation(hass)
-    choices = Choices(leave_out=frozenset(msg["choices"]["leaveOut"]))
     try:
-        result = prepare_new(msg["file"], installation, choices)
+        result = prepare_new(msg["file"], installation, _choices(msg["choices"]))
     except (DashboardFileError, DashboardValidationError) as err:
         _error(connection, msg, err)
         return

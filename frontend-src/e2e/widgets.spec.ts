@@ -136,7 +136,7 @@ test("the kitchen sensor card shows the entity it was given", async ({
 }) => {
   await page.locator(".layer-row").filter({ hasText: "Kitchen" }).click();
 
-  await expect(page.getByLabel("Entity", { exact: true })).toHaveValue(
+  await expect(page.getByLabel("Entity", { exact: true })).toHaveText(
     "sensor.kitchen_temperature"
   );
 });

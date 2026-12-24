@@ -45,6 +45,8 @@ fields:
       - key: entity
         label: Entity
         shape: entity
+        # Those with a number as their state; only such a history can be drawn.
+        domains: [sensor, input_number, number, counter]
         required: true
       - key: color
         label: Color

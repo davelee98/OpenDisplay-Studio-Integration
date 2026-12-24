@@ -3,6 +3,8 @@ import {
   expectFocusStaysIn,
   finishCommands,
   lastCall,
+  showEntities,
+  skipEntities,
   libraryItem,
   onCommand,
   openDashboard,
@@ -94,7 +96,8 @@ test("importing a file asks first, then replaces the elements in one undo step",
 
   await expect(dialog(page)).toContainText("replaces the elements");
   await expect(dialog(page).locator("[data-source-color]")).toHaveCount(0);
-  await dialog(page).getByRole("button", { name: "Import" }).click();
+  await showEntities(page);
+  await skipEntities(page);
   await expect(dialog(page)).toHaveCount(0);
   await expect(layers).toHaveCount(before + 1);
 
@@ -150,7 +153,8 @@ test("colors the dashboard's palette lacks are mapped, and the rest are kept", a
   await expect(picker).toHaveCount(0);
   await expect(rows).toHaveCount(1);
 
-  await dialog(page).getByRole("button", { name: "Import" }).click();
+  await showEntities(page);
+  await skipEntities(page);
   await expect(dialog(page)).toHaveCount(0);
 
   // The preview is composed again a moment after the change.
@@ -201,6 +205,7 @@ test("after a color is chosen, keys still do not reach the dashboard", async ({
 const openHall = async (page: Page) => {
   await page.getByRole("button", { name: "Dashboards", exact: true }).click();
   await importFile(page, storedDashboardFile("version-2-basic"));
+  await skipEntities(page);
   await expect(page.locator("ods-region-layer .slot")).toHaveCount(4);
 };
 
@@ -233,7 +238,8 @@ test("a basic file replaces the grid with its widgets in one undo step", async (
 
   await importFile(page, JSON.stringify(file));
   await expect(dialog(page)).toContainText("replaces the grid and all widgets");
-  await dialog(page).getByRole("button", { name: "Import" }).click();
+  await showEntities(page);
+  await skipEntities(page);
 
   await expect(page.locator("ods-region-layer .slot")).toHaveCount(2);
   await expect(
@@ -343,7 +349,8 @@ for (const leave of ["cancelling", "leaving the view"]) {
     await importFile(page, storedDashboardFile("version-1-advanced"));
     await expect(dialog(page)).toHaveCount(1);
     await onCommand(page, "opendisplay_studio/prepare_import", "wait");
-    await dialog(page).getByRole("button", { name: "Import" }).click();
+    await showEntities(page);
+    await skipEntities(page);
 
     if (leave === "cancelling") {
       await dialog(page).getByRole("button", { name: "Cancel" }).click();

@@ -2,6 +2,8 @@ import { expect, test, type FileChooser, type Page } from "@playwright/test";
 import {
   finishCommands,
   lastCall,
+  showEntities,
+  skipEntities,
   onCommand,
   storedDashboardFile,
   withoutRandomUuid,
@@ -254,6 +256,7 @@ test("a basic file becomes a basic dashboard with its grid and language", async 
 }) => {
   const file = storedDashboardFile("version-2-basic");
   await importFile(page, file);
+  await skipEntities(page);
 
   await expect(page.locator("ods-region-layer .slot")).toHaveCount(4);
   await expect(dialog(page)).toHaveCount(0);
@@ -277,7 +280,8 @@ test("a file that lost its grid becomes an advanced dashboard after asking", asy
   await expectNothingCreated(page);
 
   await importFile(page, file);
-  await dialog(page).getByRole("button", { name: "Import" }).click();
+  await showEntities(page);
+  await skipEntities(page);
 
   await expect(editorName(page)).toHaveValue("Hall");
   await expect(page.locator(".layer-row")).toHaveCount(2);
@@ -374,7 +378,8 @@ test("every address can be left out or kept at once", async ({ page }) => {
   await dialog(page).getByRole("button", { name: "Keep all" }).click();
   await expect(chosen).toHaveCount(0);
   await expect(effects.nth(1)).toHaveText("");
-  await dialog(page).getByRole("button", { name: "Import" }).click();
+  await showEntities(page);
+  await skipEntities(page);
 
   await expect(page.locator(".layer-row")).toHaveCount(3);
 });
@@ -431,10 +436,14 @@ test("an address cannot hide the server it contacts", async ({ page }) => {
   expect(box?.height).toBeLessThan(100);
 });
 
-const leaveOutTheOnlyAddress = async (page: Page, file: string) => {
+const leaveOutTheOnlyAddress = async (
+  page: Page,
+  file: string,
+  confirm: () => Promise<void>
+) => {
   await importFile(page, file);
   await dialog(page).getByRole("checkbox", { name: "Leave out:" }).check();
-  await dialog(page).getByRole("button", { name: "Import" }).click();
+  await confirm();
   await expect(dialog(page)).toHaveCount(0);
 };
 
@@ -458,7 +467,9 @@ test("a group that lost its only image can still be edited", async ({
       children: [photo],
     },
   ];
-  await leaveOutTheOnlyAddress(page, JSON.stringify(file));
+  await leaveOutTheOnlyAddress(page, JSON.stringify(file), () =>
+    dialog(page).getByRole("button", { name: "Import" }).click()
+  );
 
   const row = page.locator(".layer-row");
   await expect(row).toHaveCount(1);
@@ -477,7 +488,10 @@ test("a basic dashboard that lost a setting can still be edited", async ({
     '"sensor.hall"',
     `"${PHOTO_ADDRESS}"`
   );
-  await leaveOutTheOnlyAddress(page, file);
+  await leaveOutTheOnlyAddress(page, file, async () => {
+    await showEntities(page);
+    await skipEntities(page);
+  });
 
   const { mode, items } = await createdDashboard(page);
   expect(mode).toBe("basic");

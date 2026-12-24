@@ -86,6 +86,15 @@ const usesOf = (item: StudioItem): Use[] => {
   ];
 };
 
+/** The harness's id of an address; that of the backend is shorter. */
+export const addressId = (address: string): string => `address:${address}`;
+
+/** The ids of the addresses an element is not imported without. */
+export const leavingOut = (item: StudioItem): string[] =>
+  item.kind === "primitive"
+    ? usesOf(item).map(({ address }) => addressId(address))
+    : [];
+
 export const webAddresses = (items: StudioItem[]): WebAddress[] => {
   const found = new Map<string, WebAddress>();
   for (const item of allItems(items)) {
@@ -93,7 +102,7 @@ export const webAddresses = (items: StudioItem[]): WebAddress[] => {
       const { address } = use;
       const entry = found.get(address) ?? {
         ...use,
-        id: `address:${address}`,
+        id: addressId(address),
         images: [],
         widgets: [],
       };

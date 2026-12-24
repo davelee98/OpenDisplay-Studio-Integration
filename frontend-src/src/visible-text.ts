@@ -35,3 +35,7 @@ export const visibleText = (text: string): VisibleText => {
     hidden: Math.max(0, characters.length - MAX_SHOWN),
   };
 };
+
+/** Several names from someone else's file, one after the other. */
+export const visibleNames = (names: string[]): string =>
+  names.map((name) => visibleText(name).text).join(", ");

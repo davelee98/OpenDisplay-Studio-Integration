@@ -56,6 +56,8 @@ SHAPES: Final = frozenset(
         "objects",
     }
 )
+# A field of these shapes can hold the id of an entity.
+ENTITY_SHAPES: Final = frozenset({"entity", "image"})
 SECTIONS: Final = frozenset({"layout", "appearance"})
 GEOMETRIES: Final = frozenset(
     {"point", "box", "line", "radial", "points", "pattern", "image", "canvas"}
@@ -116,6 +118,8 @@ def _check_field(field: object, where: str, *, nested: bool = False) -> dict[str
         _malformed(f"{where}: {shape} needs options")
     if "aliases" in field:
         _check_aliases(field, where)
+    if "domains" in field:
+        _check_domains(field, where)
     if shape in {"object", "objects"}:
         children = field.get("nested")
         if not isinstance(children, list) or not children:
@@ -123,6 +127,15 @@ def _check_field(field: object, where: str, *, nested: bool = False) -> dict[str
         for child in children:
             _check_field(child, where, nested=True)
     return field
+
+
+def _check_domains(field: dict[str, Any], where: str) -> None:
+    """Check which entities a field is for, where it may or must name one."""
+    if field["shape"] not in ENTITY_SHAPES:
+        _malformed(f"{where}: only an entity or an image may have domains")
+    domains = field["domains"]
+    if not isinstance(domains, list) or not all(isinstance(d, str) for d in domains):
+        _malformed(f"{where}: domains must be a list of text")
 
 
 def _check_aliases(field: dict[str, Any], where: str) -> None:

@@ -485,6 +485,8 @@ export interface PrimitiveField {
   optional?: boolean;
   /** Shown in an unset number: what it is then, such as "Auto". */
   placeholder?: string;
+  /** The kinds of entity a field is for. */
+  domains?: string[];
   /** The fields of an `object`, or of each entry of `objects`. */
   nested?: PrimitiveField[];
   axis?: "x" | "y";
@@ -580,18 +582,76 @@ export interface ImportReport {
   gridLost: boolean;
 }
 
+/** An element that uses an entity or a template. Names need not be unique. */
+export interface ElementUse {
+  name: string;
+  /** The ids of the web addresses the element is not imported without. */
+  leftOutWith: string[];
+}
+
+/** An entity of a dashboard file, which the user can replace with one of their own. */
+export interface EntityQuestion {
+  id: string;
+  /** Whether this Home Assistant has it too. */
+  exists: boolean;
+  usedBy: ElementUse[];
+  /** Which of the lists in `offers` an entity must be in; without any, every one fits. */
+  fits: number[];
+  /** Nobody can tell what fits, because a filter of a widget is not known here. */
+  unknownFilter: boolean;
+}
+
+/** Sources of widgets the maker of a file left open, which the user fills with one answer. */
+export interface SlotQuestion {
+  id: string;
+  label: string;
+  max: number;
+  /** The names of the widgets. */
+  usedBy: string[];
+  fits: number[];
+  unknownFilter: boolean;
+}
+
+/** A template of a file that names an entity, or may do so. */
+export interface TemplateNote {
+  template: string;
+  usedBy: ElementUse[];
+  /** The entities that are replaced in it. */
+  entities: string[];
+  /** It may use something of a home that Studio does not see; the user has to look at it. */
+  unclear: boolean;
+}
+
+/** What to ask about the entities of a dashboard file. */
+export interface EntityQuestions {
+  entities: EntityQuestion[];
+  slots: SlotQuestion[];
+  templates: TemplateNote[];
+  /** The entities each selector offers. */
+  offers: string[][];
+  /** The names of the widgets with a device, an area or the like of the maker's home. */
+  unclearWidgets: string[];
+  /** There are more than anyone can be asked for, so nothing is asked. */
+  tooMany: boolean;
+}
+
 /** What the user chose in the import dialog; the backend applies it to the file. */
 export interface ImportChoices {
   /** The color of the dashboard's palette each color of the file becomes. */
   colorMap: Record<string, string>;
   /** The ids of the web addresses the dashboard must not load. */
   leaveOut: string[];
+  /** The user's entity for each entity of the file that is replaced. */
+  entities: Record<string, string>;
+  /** The user's entities for each slot that is not skipped. */
+  slots: Record<string, string[]>;
 }
 
 /** What the backend makes of a dashboard file for a new dashboard. */
 export interface DashboardImport {
   design: DashboardDesign;
   report: ImportReport;
+  entities: EntityQuestions;
 }
 
 /** What the backend makes of a dashboard file for the dashboard that is open. */
@@ -604,6 +664,7 @@ export interface ImportPlan {
   /** Elements were made smaller or moved nearer so that they fit this display. */
   adjusted: boolean;
   report: ImportReport;
+  entities: EntityQuestions;
 }
 
 export interface ComposePreviewResponse {
