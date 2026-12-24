@@ -1,0 +1,95 @@
+name: Render comparison
+
+# Draws every fixture with two versions of the renderer, each in its own clean
+# environment, and reports what changed on Linux and on Windows.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/render-comparison.yml"
+      - "requirements_test.txt"
+      - "scripts/render_comparison/**"
+      - "scripts/widget_devkit/**"
+      # Everything that turns a dashboard into ODL, but not the panel.
+      - "custom_components/opendisplay_studio/**"
+      - "!custom_components/opendisplay_studio/frontend/**"
+      - "examples/widgets/**"
+      # The dashboards, and the tests they are taken from.
+      - "tests/field_dashboards.py"
+      - "tests/legacy_dashboards.py"
+      - "tests/test_basic_layout.py"
+      - "tests/test_items.py"
+      - "tests/test_output_matches_preview.py"
+      - "tests/test_primitive_types.py"
+      - "tests/test_v2_pipeline.py"
+      - "tests/test_widgets.py"
+
+permissions:
+  contents: read
+
+env:
+  OLD_RENDERER: "0.5.13"
+  NEW_RENDERER: "0.5.19"
+
+jobs:
+  render:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        run: [old, new]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      # The bundled files are UTF-8, which is not the default on Windows.
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: requirements_test.txt
+      - name: Install the test requirements with the renderer to draw with
+        env:
+          RENDERER: ${{ matrix.run == 'old' && env.OLD_RENDERER || env.NEW_RENDERER }}
+        run: |
+          grep -v '^odl-renderer==' requirements_test.txt > "$RUNNER_TEMP/requirements.txt"
+          python -m pip install -r "$RUNNER_TEMP/requirements.txt" "odl-renderer==$RENDERER"
+      - run: python -m scripts.render_comparison.render "build/${{ matrix.run }}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rendered-${{ matrix.os }}-${{ matrix.run }}
+          path: build/${{ matrix.run }}
+          retention-days: 90
+
+  compare:
+    needs: render
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    # Comparing decoded pixels gives the same result on every platform.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - run: python -m pip install Pillow
+      - uses: actions/download-artifact@v8
+        with:
+          name: rendered-${{ matrix.os }}-old
+          path: build/old
+      - uses: actions/download-artifact@v8
+        with:
+          name: rendered-${{ matrix.os }}-new
+          path: build/new
+      - run: python -m scripts.render_comparison.compare build/old build/new build/report
+      - uses: actions/upload-artifact@v7
+        with:
+          name: render-comparison-${{ matrix.os }}
+          path: build/report
+          retention-days: 90

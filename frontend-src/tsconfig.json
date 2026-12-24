@@ -30,6 +30,8 @@
     "src/ods-confirm-dialog.ts",
     "src/ods-context-menu.ts",
     "src/ods-dashboard-card.ts",
+    "src/ods-broken-card.ts",
+    "src/ods-broken-dialog.ts",
     "src/ods-shortcuts-dialog.ts",
     "src/ods-expression-field.ts",
     "src/ods-gallery.ts",

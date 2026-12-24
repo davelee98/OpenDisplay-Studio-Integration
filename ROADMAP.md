@@ -1075,7 +1075,7 @@ checkboxes below. Two questions remain open.
 
 ### Stage 1 — Foundation
 
-- [ ] **L0.1 Local development (G01, option A).** Studio owns the setup script and
+- [x] **L0.1 Local development (G01, option A).** Studio owns the setup script and
   instructions. In an isolated development environment, install the sibling `odl-layout`
   and `odl-renderer` checkouts in editable mode. Use the remaining Studio test requirements
   without reinstalling the two released pins over the local libraries. Keep the production
@@ -1085,6 +1085,10 @@ checkboxes below. Two questions remain open.
     when Rust changes. Record the three tested revisions and any uncommitted changes.
   - Use matching development revisions for routine Studio tests. Keep the one-time
     L0.2a comparison and L6 release verification in clean, isolated environments.
+  - Built as `python -m scripts.dev_environment`, described in the README. First tested
+    with this step's changes on top of Studio `8123df1`, and with clean `odl-layout`
+    `5780405` and `odl-renderer` `c420672` (0.5.19). Only golden images of widgets
+    differ, all caused by the renderer. L0.2a reviews them.
 - [ ] **L0.2 Mandatory Studio dependency (G02 and G13, option C).** Ship the native
   engine inside `odl-layout`. Prove wheel availability before raising Studio's pin.
   - **Home Assistant versions (G33).** Test the oldest version in `hacs.json` (2026.7.0
@@ -1094,14 +1098,30 @@ checkboxes below. Two questions remain open.
     development. Use the stable ABI where supported.
   - Keep the production manifest unchanged until L6.1. Capture legacy fixtures and
     baseline measurements before introducing the prototype.
-- [ ] **L0.2a Review the legacy rendering baseline (G16, option A).** Before L0.3,
+- [x] **L0.2a Review the legacy rendering baseline (G16, option A).** Before L0.3,
   render the existing dashboard and Inklet fixtures with `odl-renderer` 0.5.13 and
   candidate 0.5.19 on Linux and Windows. Hold the layout version, fonts, data, clock
   and other inputs fixed per platform. Record versions and publish comparison images
   and pixel differences for review, including icons and icon sequences.
   - Investigate every difference. Obtain explicit approval for intentional renderer
-    changes before updating snapshots on both platforms. Resolve unexpected changes
-    before freezing the approved 0.5.19 baseline. Keep production pins unchanged.
+    changes and resolve unexpected ones. Keep production pins unchanged.
+  - **Approved on 2026-12-23** by the maintainer. Between 0.5.13 and 0.5.19, 178 of 665
+    fixtures differ, the same ones on Linux and Windows, and all only in their icons.
+    Approved changes:
+    - Icon names that stood for another icon now draw their own.
+    - Some icons have a new drawing, and some that were blank now show.
+    - Icons have no grey edges, and may shift by up to 1 px. Icons with a stroke keep
+      grey edges.
+    - Six icon names are gone: `invoice-add`, `invoice-receive`, `invoice-receive-outline`,
+      `invoice-schedule`, `invoice-schedule-outline` and `receipt-text-pending`.
+  - **The approved baseline is what the released 0.5.19 draws**, not a stored set of
+    pictures. A check draws it again beside the candidate, on the same platform, with
+    `scripts/render_comparison` and `--exact`. The golden images in `tests/widgets/`
+    still show 0.5.13. They are updated in L0.3, not here.
+  - The `solid` grid of a history plot was missing in both versions, because Studio
+    passed on a name the renderer does not know. This is fixed: Studio now passes on
+    `lines`, so the fixture `fields/plots` changed on purpose. The approved baseline is
+    still what the released 0.5.19 draws.
   - Thereafter require exact legacy geometry, ODL element lists, image dimensions and
     decoded pixels per platform. Ignore PNG compression and metadata. Require review
     and approval for later intentional changes. Keep new Taffy fixtures separate.
@@ -1135,6 +1155,10 @@ checkboxes below. Two questions remain open.
     pins unchanged until L6.1.
     Verify the nightly trigger from the default branch targets `studio_v2` in all
     three repositories. Library pushes require no cross-repository write access.
+  - Update the golden images on Linux and Windows in the same change that switches the
+    checks on `studio_v2` to the development libraries. L6.1 changes only the production
+    pins. Until those change, `requirements_test.txt` keeps 0.5.13, so run the golden
+    tests locally in the environment of `scripts.dev_environment` (L0.1).
   - Resolve each revision once per run. On Linux amd64, build wheels
     from the selected revisions and install them into a clean environment. Compare
     legacy dashboards against the approved L0.2a baseline on every combined run.
@@ -1156,7 +1180,7 @@ checkboxes below. Two questions remain open.
     Test with an incompatible module already loaded even when installed versions match.
     Stop Studio setup with an error naming the package, missing capability and recovery
     steps. Leave OpenDisplay and stored dashboards untouched.
-- [ ] **13.1 Preserve stored dashboards (G03, option A).** Before L1, protect stored
+- [x] **13.1 Preserve stored dashboards (G03, option A).** Before L1, protect stored
   records across restarts, package reloads and saves of other dashboards. Keep the
   original record intact until a user explicitly deletes it or saves a valid edit.
   - Keep dashboard validation separate from dependency installation. A failed Studio
@@ -1167,7 +1191,7 @@ checkboxes below. Two questions remain open.
   - Test a removed Inklet option through restart and a save of another dashboard.
     Verify unchanged storage and export, then restore the option and check recovery.
     Repeat the L0.2b dependency failure and recovery test with a real `box`
-    dashboard in L3.
+    dashboard in L3. *(Still open; it belongs to L3.)*
 
 **Checkpoint 1** — All three repositories work together in CI. Stored dashboards survive
 validation failures. Prototype wheels load on all required Linux targets.

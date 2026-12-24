@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import re
-from collections.abc import Iterable
 from copy import deepcopy
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 from uuid import uuid4
@@ -14,7 +14,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 
 from .basic_layout import apply_layout, validate_layout
-from .const import SCHEMA_VERSION, STORAGE_KEY, STORAGE_VERSION
+from .const import LOGGER, SCHEMA_VERSION, STORAGE_KEY, STORAGE_VERSION
 from .items import validate_items
 from .palette import PALETTE_COLORS
 from .primitives import DEFAULT_PRIMITIVES, PrimitiveRegistry
@@ -30,6 +30,8 @@ from .validation import (
 from .widgets import WidgetRegistry
 
 type Dashboard = dict[str, Any]
+# What the gallery shows of a dashboard that cannot be used: id, name, date and error.
+type BrokenDashboard = dict[str, str]
 
 MAX_DASHBOARDS = 100
 MAX_NAME_LENGTH = 100
@@ -118,79 +120,174 @@ def _apply_mode(normalized: Dashboard, value: dict[str, Any]) -> None:
     apply_layout(normalized["items"], normalized["layout"], normalized["display"])
 
 
+@dataclass(slots=True)
+class _Record:
+    """
+    One dashboard as the storage holds it, and what came of checking it.
+
+    `stored` is written back exactly as it was read. Only saving the dashboard itself
+    replaces it, so neither an update nor saving another dashboard can change it.
+    """
+
+    stored: Any
+    dashboard: Dashboard | None = None
+    error: str = ""
+
+    def text(self, key: str) -> str:
+        """Return a text of the stored record, or "" when it has none under `key`."""
+        value = self.stored.get(key) if isinstance(self.stored, dict) else None
+        return value if isinstance(value, str) else ""
+
+    def check(self, record_id: str, registry: WidgetRegistry) -> None:
+        """
+        Validate the stored record; one that fails is broken until it passes again.
+
+        A missing dependency (`ImportError`) is a failure of Studio and not of the
+        dashboard, so it is raised instead of recorded.
+        """
+        self.dashboard = None
+        try:
+            dashboard = validate_dashboard(self.stored, registry)
+        except DashboardValidationError as err:
+            self.error = str(err)
+        except (AttributeError, KeyError, TypeError, ValueError) as err:
+            self.error = f"the stored dashboard is damaged ({err})"
+        else:
+            if dashboard.get("id") != record_id:
+                self.error = "id is missing or belongs to another dashboard"
+                return
+            self.dashboard = dashboard
+            self.error = ""
+
+
 class DashboardStore:
     """Serialize dashboard mutations and persist them through HA Store."""
 
     def __init__(self, hass: HomeAssistant, registry: WidgetRegistry) -> None:
         self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, STORAGE_KEY)
-        self.registry = registry
-        self._dashboards: dict[str, Dashboard] = {}
+        self._registry = registry
+        # What the storage holds; whatever is there besides the dashboards is kept.
+        self._data: dict[str, Any] = {}
+        self._records: dict[str, _Record] = {}
         self._lock = asyncio.Lock()
 
     async def async_load(self) -> None:
-        """Load stored dashboards; records that fail validation are skipped."""
-        data = await self._store.async_load() or {"dashboards": []}
-        dashboards = data.get("dashboards", [])
-        if not isinstance(dashboards, list):
-            return
-        for value in dashboards:
-            try:
-                dashboard = validate_dashboard(value, self.registry)
-            except DashboardValidationError:
-                continue
-            dashboard_id = dashboard.get("id")
-            if isinstance(dashboard_id, str):
-                self._dashboards[dashboard_id] = dashboard
+        """Load every stored dashboard; one that fails validation is kept as broken."""
+        self._data = await self._store.async_load() or {}
+        stored = self._data.get("dashboards", [])
+        for value in stored if isinstance(stored, list) else [stored]:
+            record = _Record(value)
+            record_id = record.text("id")
+            if not record_id or record_id in self._records:
+                # Nothing else can name this record. A new id at each start keeps a
+                # panel left open from naming another record by accident.
+                record_id = str(uuid4())
+            self._records[record_id] = record
+        self.revalidate(self._registry)
+
+    def _reclaim_ids(self) -> None:
+        """Name a record by its stored id again once no other record has that id."""
+        taken = set(self._records)
+        records: dict[str, _Record] = {}
+        for record_id, record in self._records.items():
+            stored_id = record.text("id")
+            if stored_id and stored_id not in taken:
+                taken.add(stored_id)
+                records[stored_id] = record
+            else:
+                records[record_id] = record
+        self._records = records
+
+    def revalidate(self, registry: WidgetRegistry) -> None:
+        """Check every stored record against `registry`, which is used from now on."""
+        self._registry = registry
+        self._reclaim_ids()
+        for record_id, record in self._records.items():
+            record.check(record_id, registry)
+            if record.dashboard is None:
+                LOGGER.warning(
+                    "Dashboard %s cannot be used and is kept unchanged: %s",
+                    record_id,
+                    record.error,
+                )
+
+    def broken(self) -> list[BrokenDashboard]:
+        """Return what identifies each dashboard that cannot be used, and why."""
+        return [
+            {
+                "id": record_id,
+                "name": record.text("name").strip(),
+                "updatedAt": record.text("updatedAt"),
+                "error": record.error,
+            }
+            for record_id, record in self._records.items()
+            if record.dashboard is None
+        ]
+
+    def broken_record(self, dashboard_id: str) -> Any:
+        """Return the original record of a broken dashboard, or raise `KeyError`."""
+        record = self._records[dashboard_id]
+        if record.dashboard is not None:
+            raise KeyError(dashboard_id)
+        return deepcopy(record.stored)
+
+    def is_broken(self, dashboard_id: str) -> bool:
+        """Return whether a dashboard is stored but cannot be used."""
+        record = self._records.get(dashboard_id)
+        return record is not None and record.dashboard is None
 
     def list(self, *, ready_only: bool = False) -> list[Dashboard]:
-        values: Iterable[Dashboard] = self._dashboards.values()
-        if ready_only:
-            values = (
-                dashboard for dashboard in values if dashboard["status"] == "ready"
-            )
+        """Return the dashboards that can be used, by name."""
+        dashboards = [
+            record.dashboard
+            for record in self._records.values()
+            if record.dashboard is not None
+            and (not ready_only or record.dashboard["status"] == "ready")
+        ]
         return deepcopy(
-            sorted(values, key=lambda dashboard: dashboard["name"].casefold())
+            sorted(dashboards, key=lambda dashboard: dashboard["name"].casefold())
         )
 
     def get(self, dashboard_id: str) -> Dashboard | None:
-        dashboard = self._dashboards.get(dashboard_id)
-        return deepcopy(dashboard) if dashboard is not None else None
+        """Return a dashboard that can be used; None for a broken or unknown one."""
+        record = self._records.get(dashboard_id)
+        return deepcopy(record.dashboard) if record is not None else None
 
     async def async_create(self, value: object) -> Dashboard:
         async with self._lock:
-            if len(self._dashboards) >= MAX_DASHBOARDS:
+            if len(self._records) >= MAX_DASHBOARDS:
                 raise DashboardValidationError("dashboard limit reached")
-            dashboard = validate_dashboard(value, self.registry)
-            dashboard_id = str(uuid4())
+            dashboard = validate_dashboard(value, self._registry)
             now = datetime.now(UTC).isoformat()
-            dashboard.update({"id": dashboard_id, "createdAt": now, "updatedAt": now})
-            self._dashboards[dashboard_id] = dashboard
-            await self._async_save()
-            return deepcopy(dashboard)
+            dashboard.update({"id": str(uuid4()), "createdAt": now, "updatedAt": now})
+            return await self._async_put(dashboard)
 
     async def async_update(self, dashboard_id: str, value: object) -> Dashboard:
+        """Replace a dashboard, a broken one too, once the new content is valid."""
         async with self._lock:
-            current = self._dashboards.get(dashboard_id)
-            if current is None:
-                raise KeyError(dashboard_id)
-            dashboard = validate_dashboard(value, self.registry)
+            current = self._records[dashboard_id]
+            dashboard = validate_dashboard(value, self._registry)
+            now = datetime.now(UTC).isoformat()
             dashboard.update(
                 {
                     "id": dashboard_id,
-                    "createdAt": current["createdAt"],
-                    "updatedAt": datetime.now(UTC).isoformat(),
+                    "createdAt": current.text("createdAt") or now,
+                    "updatedAt": now,
                 }
             )
-            self._dashboards[dashboard_id] = dashboard
-            await self._async_save()
-            return deepcopy(dashboard)
+            return await self._async_put(dashboard)
 
     async def async_delete(self, dashboard_id: str) -> None:
         async with self._lock:
-            if dashboard_id not in self._dashboards:
-                raise KeyError(dashboard_id)
-            del self._dashboards[dashboard_id]
+            del self._records[dashboard_id]
             await self._async_save()
 
+    async def _async_put(self, dashboard: Dashboard) -> Dashboard:
+        """Store what the user saved, which becomes the record that is kept."""
+        self._records[dashboard["id"]] = _Record(dashboard, dashboard)
+        await self._async_save()
+        return deepcopy(dashboard)
+
     async def _async_save(self) -> None:
-        await self._store.async_save({"dashboards": list(self._dashboards.values())})
+        records = [record.stored for record in self._records.values()]
+        await self._store.async_save({**self._data, "dashboards": records})
