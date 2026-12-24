@@ -51,7 +51,6 @@
   "options.weekNumbers": "Pokaż numery tygodni",
   "options.monthHeader": "Pokaż miesiąc",
   "options.shadeWeekends": "Zacieniuj weekendy",
-  "options.ignore": "Ukryj wydarzenia zawierające (po jednym w linii)",
   "options.ignoreExact": "Ukryj wydarzenia o dokładnej nazwie (po jednym w linii)",
   "runtime.no_events": "Brak nadchodzących wydarzeń",
   "runtime.no_events_today": "Brak wydarzeń na dziś",

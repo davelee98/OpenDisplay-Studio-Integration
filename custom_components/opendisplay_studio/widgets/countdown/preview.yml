@@ -1,0 +1,20 @@
+# Sizes and palette the preview tool draws every state at.
+palette: bw
+sizes:
+  - {name: full, width: 800, height: 480}
+  - {name: half horizontal, width: 800, height: 240}
+  - {name: half vertical, width: 400, height: 480}
+  - {name: quadrant, width: 400, height: 240}
+  - {name: small, width: 296, height: 128}
+  - {name: tall, width: 160, height: 400}
+docs:
+  - {title: "Days until a date on a Spectra 6 display", state: date, size: quadrant, palette: spectra6, options: {color: blue}}
+  - {title: "Days until a date", state: date, size: quadrant}
+  - {title: "The next event of a calendar, in German", state: calendar, size: quadrant, palette: spectra6, options: {color: white, background: green}}
+  - {title: "A birthday that comes back every year, in Polish", state: birthday, size: small}
+  - {title: "Tomorrow", state: tomorrow, size: small}
+  - {title: "A tall frame puts the words above and below the number", state: date, size: tall}
+  - {title: "A date that has passed", state: passed, size: quadrant}
+  - {title: "Without frame and date", state: date, size: small, options: {showFrame: false, showDate: false}}
+  - {title: "In Barlow Condensed", state: date, size: half horizontal, palette: spectra6, options: {font: BarlowCondensed-Bold.ttf, color: red}}
+  - {title: "Nothing chosen yet", state: missing-sources, size: small}

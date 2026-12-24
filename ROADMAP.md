@@ -2018,7 +2018,10 @@ acceptance of phase 9.
   day.
 - [ ] **18.9 Energy overview.** Solar, grid, battery and home, now and today. It starts with the
   sources of Home Assistant's energy dashboard.
-- [ ] **18.10 Countdown.** Days until a date, or until the next event of a calendar.
+- [x] **18.10 Countdown.** Days until a date, or until the next event of a calendar.
+  *Done as `countdown`.* The date is entered with Home Assistant's date picker and can repeat
+  every year. A picked calendar goes before the date. Days are calendar days, so the picture
+  changes only at midnight.
 - [ ] **18.11 Sun and moon.** Sunrise, sunset, day length and moon phase, calculated without a web
   service.
 

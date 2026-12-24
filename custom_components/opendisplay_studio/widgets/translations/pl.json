@@ -7,6 +7,7 @@
   "options.decimals": "Miejsca po przecinku",
   "options.decimals.auto": "Jak zgłasza encja",
   "options.font": "Czcionka",
+  "options.ignore": "Ukryj wydarzenia zawierające (po jednym w linii)",
   "options.showFrame": "Pokaż ramkę i tło",
   "options.showIcon": "Pokaż ikonę",
   "options.showName": "Pokaż nazwę",

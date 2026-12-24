@@ -17,6 +17,7 @@ from custom_components.opendisplay_studio.odl import (
 from . import dial
 from .compose import compose
 from .dial import Dial, Stroke
+from .events import last_day_of, lines_of, mentions_any
 from .fitting import fit_text, line_height, size_limit, text_width, truncate
 from .formatting import (
     condition_icon,
@@ -74,10 +75,13 @@ __all__ = [
     "icon",
     "inset",
     "is_alert",
+    "last_day_of",
     "limit_of",
     "line",
     "line_height",
+    "lines_of",
     "long_date",
+    "mentions_any",
     "month_name",
     "month_year",
     "number_of",

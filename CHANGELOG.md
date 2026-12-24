@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add the Countdown: the days until a date, which can repeat every year, or until the next
+  event of a calendar, as one large number.
+
 ## 0.3.0
 
 - Add the Basic editor. When you create a dashboard you choose the editor: Advanced is the
