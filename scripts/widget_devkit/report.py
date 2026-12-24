@@ -8,18 +8,22 @@ from scripts.widget_devkit.check import Finding, Place, Report, Size
 
 
 def lines_of(report: Report) -> list[str]:
-    """Return a line for each problem and, below it, its places."""
+    """
+    Return a line for each problem and, below it, its places.
+
+    An error that differs only in its numbers is one problem.
+    """
     if not report.problems:
         except_known = ", except known defects" if report.findings else ""
         return [f"  No problems{except_known}."]
-    by_text: defaultdict[str, list[Finding]] = defaultdict(list)
+    alike: defaultdict[str, list[Finding]] = defaultdict(list)
     for finding in report.problems:
-        by_text[finding.text].append(finding)
+        alike[finding.error or finding.text].append(finding)
     lines = []
-    for text, findings in by_text.items():
+    for findings in alike.values():
         most = max(finding.missing for finding in findings)
         amount = f" (up to {most} px)" if most else ""
-        lines.append(f"  {text}{amount}.")
+        lines.append(f"  {findings[0].text}{amount}.")
         places = [finding.place for finding in findings if finding.place]
         lines += [f"    {line}" for line in _places(places, report.sizes)]
     return lines

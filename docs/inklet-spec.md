@@ -915,13 +915,15 @@ every state in each language of the package's `translations/` and in the state's
 grid of 4 × 4 from the minimum to the default size, twice the default (at most 800 × 480) and those of
 `preview.yml`. It reports:
 
-- a package that does not load, or a `states.yml` that is missing or cannot be used;
+- a package that does not load, or a `states.yml` that is missing or cannot be used, for example
+  because of an option that Studio refuses;
 - an error of the renderer, with its line, and what `odl-renderer` leaves out or replaces;
 - content that needs more room than the frame has, by the same rule as the hint in the editor. This
   needs an `odl-layout` with the overflow report; without one the command says so;
 - anything drawn more than 3 px past an edge of the frame, and elements that start outside it;
-- a label without English text, a key that another language of the package lacks, and a runtime string
-  that the renderer asks for and nobody defined.
+- a label without English text (also of a category or of a choice that is no number), a key that
+  another language of the package lacks, and a runtime string that the renderer asks for and nobody
+  defined. An empty text counts as missing.
 
 Below the minimum size only errors count. The exit code is 0 without a problem, 1 with one and 2 when
 no package was found. Known defects of built-ins are listed in

@@ -85,6 +85,8 @@ def check(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> Check:
         for language, words in files.get("words", {"en": LABELS}).items():
             path = folder / "translations" / f"{language}.json"
             path.write_text(json.dumps(words), "utf-8")
+        for name, content in files.get("replaced", {}).items():
+            (folder / name).write_text(content, "utf-8")
         return checked(tmp_path, capsys)
 
     return run
@@ -269,6 +271,190 @@ def test_nothing_to_check_is_not_a_success(
 
     assert code == 2
     assert "unknown" in output
+    assert "hello-world" in output
+
+
+@pytest.mark.parametrize("place", ["renderer.py", "render"])
+def test_an_inklet_that_exits_is_a_problem_and_the_next_is_checked(
+    check: Check, tmp_path: Path, capsys: pytest.CaptureFixture[str], place: str
+) -> None:
+    check("return [1 // 0]")
+    renderer = RENDERER.format(body="raise SystemExit")
+    if place == "renderer.py":
+        renderer = "import sys\nsys.exit()"
+    package(tmp_path, "exits", HELLO_MANIFEST.format(widget_id="exits"), renderer)
+    (tmp_path / "exits" / "states.yml").write_text(STATES, "utf-8")
+
+    code, output = checked(tmp_path, capsys)
+
+    assert code == 1
+    assert "sys.exit()" in output
+    assert "(renderer.py, line " in output
+    assert "ZeroDivisionError" in output
+
+
+def test_ctrl_c_still_ends_the_command(check: Check) -> None:
+    with pytest.raises(KeyboardInterrupt):
+        check("raise KeyboardInterrupt")
+
+
+RECTANGLE = """{
+    'type': 'rectangle', 'fill': 'rde',
+    'x_start': box.x, 'y_start': box.y, 'x_end': box.x + 20, 'y_end': box.y + 20,
+}"""
+
+
+@pytest.mark.parametrize(
+    "element", ["text('Hi', x=box.x, y=box.y, color='rde')", RECTANGLE]
+)
+def test_a_wrong_color_is_found_in_every_size_and_inklet(
+    check: Check, tmp_path: Path, capsys: pytest.CaptureFixture[str], element: str
+) -> None:
+    check(f"return [{element}]")
+    shutil.copytree(tmp_path / "hello", tmp_path / "again")
+    manifest = HELLO_MANIFEST.format(widget_id="again")
+    (tmp_path / "again" / "widget.yml").write_text(manifest, "utf-8")
+
+    _, output = checked(tmp_path, capsys)
+
+    assert output.count("'rde'") == 2
+    assert output.count("default: every size in en") == 2
+
+
+@pytest.mark.parametrize("empty", ["", " ", None])
+def test_an_empty_text_is_a_missing_translation(
+    check: Check, empty: str | None
+) -> None:
+    german = {**LABELS, "description": empty}
+    code, output = check(words={"en": {**LABELS, "name": empty}, "de": german})
+
+    assert code == 1
+    assert "translations/en.json has no text for name" in output
+    assert "translations/de.json has no text for description" in output
+
+
+def test_a_text_that_is_empty_on_purpose_in_every_language_passes(check: Check) -> None:
+    words = {**LABELS, "runtime.unit": ""}
+
+    assert check(words={"en": words, "de": words})[0] == 0
+
+
+OPTIONS = """
+category: Pictures
+options:
+  - section: looks
+    fields:
+      - key: style
+        label: Style
+        default: big_one
+        selector: { select: { options: [big_one, small, "2", "1.5"] } }
+"""
+
+
+def test_choices_and_the_category_need_a_label(check: Check) -> None:
+    manifest = HELLO_MANIFEST.format(widget_id="hello") + OPTIONS
+
+    code, output = check(replaced={"widget.yml": manifest})
+
+    assert code == 1
+    missing = {
+        line.split("for ")[1] for line in output.splitlines() if "has no text" in line
+    }
+    assert missing == {
+        "categories.Pictures.",
+        "options.style.",
+        "options.style.big_one.",
+        "options.style.small.",
+        "sections.looks.",
+    }
+
+
+@pytest.mark.parametrize(
+    ("position", "edge"),
+    [
+        ("x=context.display.width // 2, y=box.y + 9", "right"),
+        ("x=box.x + 20, y=context.display.height // 2", "bottom"),
+    ],
+)
+def test_centring_on_the_display_is_found(
+    check: Check, position: str, edge: str
+) -> None:
+    code, output = check(f"return [text('H', {position}, size=12, anchor='mm')]")
+
+    assert code == 1
+    assert "starts outside the frame" in output or f"past the {edge} edge" in output
+
+
+def test_the_name_is_shown_before_the_inklet_is_drawn(
+    check: Check, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(KeyboardInterrupt):
+        check("raise KeyboardInterrupt")
+
+    assert capsys.readouterr().out == "hello\n"
+
+
+@pytest.mark.parametrize(
+    ("body", "returned"),
+    [("box.width", "nothing"), ("return {'type': 'text'}", "a dict")],
+)
+def test_a_renderer_that_returns_no_list_is_told_so(
+    check: Check, body: str, returned: str
+) -> None:
+    code, output = check(body)
+
+    assert code == 1
+    assert f"render() returned {returned}; it must return a list of elements" in output
+
+
+@pytest.mark.parametrize(
+    ("file", "content", "said"),
+    [
+        ("renderer.py", "\nRENDERER = rendr", "NameError: name 'rendr' is not"),
+        ("renderer.py", "\nRENDERER = rendr", "(renderer.py, line 2)"),
+        ("renderer.py", "\nRENDERER = {}['a']", "KeyError: 'a' (renderer.py, line 2)"),
+        ("renderer.py", "\nRENDERER = (", "(renderer.py, line 2)"),
+        ("translations/de.json", "{", "translations/de.json"),
+        ("widget.yml", "api: [", "widget.yml"),
+    ],
+)
+def test_a_package_that_does_not_load_says_where(
+    check: Check, file: str, content: str, said: str
+) -> None:
+    code, output = check(replaced={file: content})
+
+    assert code == 1
+    assert said in output
+
+
+def test_a_wrong_palette_is_named(check: Check) -> None:
+    code, output = check(preview="palette: bvw")
+
+    assert code == 1
+    assert "preview.yml names the palette bvw, which does not exist" in output
+    assert "states.yml" not in output
+
+
+def test_the_folder_name_is_accepted_too(capsys: pytest.CaptureFixture[str]) -> None:
+    code, output = checked(EXAMPLES, capsys, "--widget", "hello_world")
+
+    assert code == 0
+    assert "hello-world" in output
+
+
+def test_an_error_with_the_size_in_it_is_one_line(check: Check) -> None:
+    code, output = check("raise ValueError(f'{box.width} is too narrow')")
+
+    assert code == 1
+    assert output.count("is too narrow") == 1
+    assert "default: every size in en" in output
+
+
+def test_an_option_that_does_not_exist_is_a_problem(check: Check) -> None:
+    code, output = check(states=STATES.replace("options: {}", "options: {whoo: 1}"))
+
+    assert code == 1
+    assert "states.yml, default: options.whoo is not an option of hello" in output
 
 
 def test_an_id_that_a_built_in_inklet_has_is_a_problem(

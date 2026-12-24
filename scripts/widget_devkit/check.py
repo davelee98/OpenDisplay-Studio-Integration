@@ -10,17 +10,21 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import traceback
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from enum import Enum, auto
 from pathlib import Path
 from typing import Any
 
+from odl_renderer import colors  # type: ignore[import-untyped]
+from odl_renderer.elements import patterns  # type: ignore[import-untyped]
 from PIL import Image, ImageChops
 
 from custom_components.opendisplay_studio.odl import Box, WidgetContext
+from custom_components.opendisplay_studio.palette import PALETTE_COLORS
 from custom_components.opendisplay_studio.render_warnings import (
     TOLERANCE,
     RenderWarning,
@@ -29,14 +33,22 @@ from custom_components.opendisplay_studio.render_warnings import (
 from custom_components.opendisplay_studio.sdk.layout_overflow import (
     render_with_overflows,
 )
+from custom_components.opendisplay_studio.validation import DashboardValidationError
 from custom_components.opendisplay_studio.widget_fit import fit_warnings, inside
 from custom_components.opendisplay_studio.widgets import (
     BUILTIN_WIDGET_DIRECTORY,
     COMMON_TRANSLATIONS,
     DEFAULT_LANGUAGE,
+    LoadError,
     WidgetPackage,
+    WidgetPackageError,
     WidgetRegistry,
 )
+from custom_components.opendisplay_studio.widgets.manifest import (
+    DEFAULT_CATEGORY,
+    ManifestError,
+)
+from custom_components.opendisplay_studio.widgets.options import normalize_options
 from scripts.widget_devkit.known_defects import is_known
 from scripts.widget_devkit.scenario import (
     DEFAULT_PALETTE,
@@ -52,8 +64,11 @@ type Size = tuple[int, int]
 
 # How many sizes there are between the minimum and the default, on each axis.
 STEPS = 3
-# Room around the frame, to see what is drawn past its edges.
+# Room around the frame, to see what is drawn past its edges. There is more of it on the
+# right and below, so that the middle of the display is not the middle of the frame.
 MARGIN = 40
+FAR_MARGIN = 240
+NUMBER = re.compile(r"[+-]?\d+(\.\d+)?")
 AXIS_OF_EDGE = {"left": "width", "right": "width", "top": "height", "bottom": "height"}
 
 
@@ -89,6 +104,8 @@ class Finding:
     place: Place | None = None
     known: bool = False
     """Whether it is a known defect of a built-in, which is no problem here."""
+    error: str = ""
+    """An error without its numbers, which often differ with the size."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -124,10 +141,33 @@ class Packages:
         return widget_folder(self.root, widget_id)
 
 
+class _Registry(WidgetRegistry):
+    """The registry of Studio, which also tells an author where a package fails."""
+
+    def _add(self, directory: Path, *, builtin: bool) -> None:
+        try:
+            super()._add(directory, builtin=builtin)
+        except SystemExit as error:
+            text = _words(error, directory)
+            self.errors.append(LoadError(directory.name, text, builtin))
+
+    def _report(
+        self, folder: str, error: Any, files: dict[Path, str], *, builtin: bool
+    ) -> None:
+        super()._report(folder, error, files, builtin=builtin)
+        if isinstance(error, ManifestError | WidgetPackageError):
+            return
+        # The files are only known once the manifest is.
+        text = f"widget.yml: {error}"
+        if files:
+            text = _words(error, next(iter(files)).parent)
+        self.errors[-1] = replace(self.errors[-1], message=text)
+
+
 def load_packages(root: Path) -> Packages:
     """Load the Inklets of `root`: the built-in ones, or somebody's own."""
     builtin = root.resolve() == BUILTIN_WIDGET_DIRECTORY.resolve()
-    registry = WidgetRegistry.from_directories(
+    registry = _Registry.from_directories(
         BUILTIN_WIDGET_DIRECTORY, None if builtin else root
     )
     return Packages(root, registry, builtin)
@@ -155,6 +195,12 @@ async def check_widget(packages: Packages, widget_id: str) -> Report:
     try:
         states = load_states(folder)
         palette = load_preview(folder).palette
+        if palette not in PALETTE_COLORS:
+            problem = (
+                f"preview.yml names the palette {palette}, which does not exist. "
+                f"Choose one of {', '.join(PALETTE_COLORS)}"
+            )
+            return Report([*findings, Finding(Trouble.PACKAGE, problem)])
         sizes = sizes_to_check(packages, widget_id)
         places = _places(states, sizes, languages)
     except Exception as error:  # noqa: BLE001 - whatever it is, the author reads it
@@ -163,6 +209,8 @@ async def check_widget(packages: Packages, widget_id: str) -> Report:
     if not states:
         problem = "states.yml has no state, so nothing can be drawn"
         return Report([*findings, Finding(Trouble.PACKAGE, problem)])
+    definition = packages.registry.definition(widget_id)
+    findings += _wrong_options(definition, states)
     for place in places:
         scenario = {**states[place.state], "language": place.language}
         findings += [
@@ -176,6 +224,21 @@ async def check_widget(packages: Packages, widget_id: str) -> Report:
             )
         ]
     return Report(findings, sizes)
+
+
+def _wrong_options(
+    definition: dict[str, Any], states: dict[str, dict[str, Any]]
+) -> list[Finding]:
+    """Return the options of the states that Studio refuses in a dashboard."""
+    findings = []
+    for state_id, state in states.items():
+        try:
+            normalize_options(definition, state.get("options", {}))
+        except DashboardValidationError as error:
+            problem = str(error).removeprefix("widget.")
+            text = f"states.yml, {state_id}: {problem}"
+            findings.append(Finding(Trouble.PACKAGE, text))
+    return findings
 
 
 def own_languages(folder: Path) -> list[str]:
@@ -222,7 +285,7 @@ def missing_translations(
     package: WidgetPackage, languages: Iterable[str]
 ) -> list[Finding]:
     """Return the labels without English text, and what each language lacks of it."""
-    english = package.translations[DEFAULT_LANGUAGE].keys()
+    english = _filled(package.translations[DEFAULT_LANGUAGE])
     missing = {DEFAULT_LANGUAGE: _labels(package.manifest) - english}
     for language in languages:
         if language != DEFAULT_LANGUAGE:
@@ -234,6 +297,13 @@ def missing_translations(
     ]
 
 
+def _filled(words: dict[str, Any]) -> set[str]:
+    """Return the keys that have a text. An empty label is as bad as none."""
+    return {
+        key for key, word in words.items() if isinstance(word, str) and word.strip()
+    }
+
+
 def _translated(package: WidgetPackage, language: str) -> set[str]:
     """
     Return the keys that need no text in the package's file of `language`.
@@ -242,11 +312,8 @@ def _translated(package: WidgetPackage, language: str) -> set[str]:
     are not the author's to translate, in a language that Studio has none for.
     """
     base = language.split("-", maxsplit=1)[0]
-    keys = {
-        key
-        for spoken in (language, base)
-        for key in package.translations.get(spoken, {})
-    }
+    words = {**package.translations.get(base, {}), **package.translations[language]}
+    keys = _filled(words)
     if not (COMMON_TRANSLATIONS / f"{base}.json").is_file():
         shared = (COMMON_TRANSLATIONS / f"{DEFAULT_LANGUAGE}.json").read_text("utf-8")
         keys.update(json.loads(shared))
@@ -261,13 +328,28 @@ def _untranslated(language: str, key: str) -> Finding:
 def _labels(manifest: dict[str, Any]) -> set[str]:
     """Return the key of every label that the panel shows for an Inklet."""
     keys = {"name", "description"}
+    # The default is not a word of the author's.
+    if manifest["category"] != DEFAULT_CATEGORY:
+        keys.add(f"categories.{manifest['category']}")
     for source in manifest["sources"]:
         prefix = f"sources.{source['key']}"
         keys |= {prefix, *(f"{prefix}.{extra['key']}" for extra in source["perSource"])}
     for section in manifest["options"]:
         keys.add(f"sections.{section['section']}")
-        keys |= {f"options.{option['key']}" for option in section["fields"]}
+        for option in section["fields"]:
+            keys |= {f"options.{option['key']}", *_choice_labels(option)}
     return keys
+
+
+def _choice_labels(option: dict[str, Any]) -> set[str]:
+    """Return the keys of the choices of a select. A number is its own label."""
+    config = option["selector"].get("select")
+    choices = config.get("options", []) if isinstance(config, dict) else []
+    return {
+        f"options.{option['key']}.{choice}"
+        for choice in choices
+        if not NUMBER.fullmatch(str(choice))
+    }
 
 
 class _Strings(dict[str, str]):
@@ -311,6 +393,32 @@ def _messages_of(library: str) -> Iterator[_Messages]:
         logger.propagate = propagate
 
 
+def _forget_warned_names() -> None:
+    """Let `odl-renderer` warn again: it does so once for each wrong name."""
+    colors._warned_color_tokens.clear()  # noqa: SLF001 - there is no public way
+    patterns._warned_types.clear()  # noqa: SLF001
+
+
+class _NoListError(Exception):
+    """A renderer did not return a list; the message says so in plain words."""
+
+
+def _returning_a_list(
+    renderer: Callable[[WidgetContext], Any],
+) -> Callable[[WidgetContext], Any]:
+    """Return `renderer`, with an error for the usual slips in what it returns."""
+
+    def render(context: WidgetContext) -> Any:
+        elements = renderer(context)
+        if elements is None or isinstance(elements, dict | str):
+            what = "nothing" if elements is None else f"a {type(elements).__name__}"
+            message = f"render() returned {what}; it must return a list of elements"
+            raise _NoListError(message)
+        return elements
+
+    return render
+
+
 async def findings_of_drawing(
     packages: Packages,
     widget_id: str,
@@ -339,15 +447,17 @@ async def findings_of_drawing(
         # The log of the layout library says less than the overflows do.
         with _messages_of("odl_layout"):
             elements, overflows = render_with_overflows(
-                packages.registry.renderer(widget_id), replace(context, strings=strings)
+                _returning_a_list(packages.registry.renderer(widget_id)),
+                replace(context, strings=strings),
             )
         warnings = fit_warnings(item, minimum, context.box, elements, overflows)
         drawn = [element for element in elements if inside(context.box, element)]
+        _forget_warned_names()
         with _messages_of("odl_renderer") as messages:
             picture = await picture_of(context, drawn)
-    except Exception as error:  # noqa: BLE001 - whatever it is, the author reads it
+    except (Exception, SystemExit) as error:  # noqa: BLE001 - see above
         problem = f"It cannot be drawn: {_words(error, folder)}"
-        return [Finding(Trouble.ERROR, problem)]
+        return [_error(problem, folder, error)]
     findings = [
         *(
             _untranslated(DEFAULT_LANGUAGE, f"runtime.{key}")
@@ -363,24 +473,49 @@ async def findings_of_drawing(
     return [*findings, *_lost(warnings, _edges_crossed(picture))]
 
 
-def _words(error: Exception, folder: Path) -> str:
+def _error(problem: str, folder: Path, error: BaseException) -> Finding:
+    """Return an error that counts as the same one if only its numbers differ."""
+    alike = re.sub(r"\d+", "#", problem) + _line_of(error, folder)
+    return Finding(Trouble.ERROR, problem, error=alike)
+
+
+def _words(error: BaseException, folder: Path) -> str:
     """Say what the error is and where in the files of the package it happened."""
-    lines = [
-        f"{Path(frame.filename).name}, line {frame.lineno}"
-        for frame in traceback.extract_tb(error.__traceback__)
-        if Path(frame.filename).resolve().is_relative_to(folder.resolve())
-    ]
-    place = f" ({lines[-1]})" if lines else ""
+    if isinstance(error, _NoListError):
+        return str(error)
+    if isinstance(error, json.JSONDecodeError) and (name := _json_file(error, folder)):
+        return f"{name} is no valid JSON: {error}"
+    place = _line_of(error, folder)
+    if isinstance(error, SystemExit):
+        return f"it calls sys.exit(), which would stop Home Assistant{place}"
     return f"{type(error).__name__}: {error}{place}"
 
 
+def _line_of(error: BaseException, folder: Path) -> str:
+    """Return the last line of the package that the error came through."""
+    lines = [
+        f" ({Path(frame.filename).name}, line {frame.lineno})"
+        for frame in traceback.extract_tb(error.__traceback__)
+        if Path(frame.filename).resolve().is_relative_to(folder.resolve())
+    ]
+    return lines[-1] if lines else ""
+
+
+def _json_file(error: json.JSONDecodeError, folder: Path) -> str | None:
+    """Return the translation that the error is about."""
+    for path in (folder / "translations").glob("*.json"):
+        if path.read_text("utf-8") == error.doc:
+            return f"translations/{path.name}"
+    return None
+
+
 def _with_margin(context: WidgetContext) -> WidgetContext:
-    """Put the frame on a display that is larger, with the margin on each side."""
+    """Put the frame on a display that is larger, with room on each side."""
     box = Box(MARGIN, MARGIN, context.box.width, context.box.height)
     display = replace(
         context.display,
-        width=box.width + 2 * MARGIN,
-        height=box.height + 2 * MARGIN,
+        width=box.right + FAR_MARGIN,
+        height=box.bottom + FAR_MARGIN,
     )
     return replace(context, box=box, display=display)
 
@@ -394,8 +529,8 @@ def _edges_crossed(picture: Image.Image) -> list[str]:
     past = {
         "left": MARGIN - left,
         "top": MARGIN - top,
-        "right": right - (picture.width - MARGIN),
-        "bottom": bottom - (picture.height - MARGIN),
+        "right": right - (picture.width - FAR_MARGIN),
+        "bottom": bottom - (picture.height - FAR_MARGIN),
     }
     return [edge for edge, pixels in past.items() if pixels > TOLERANCE]
 

@@ -114,14 +114,18 @@ async def _check(arguments: argparse.Namespace) -> int:
     packages = load_packages(arguments.root)
     ids, broken = packages.ids, packages.broken
     if arguments.widget:
-        folder = packages.folder(arguments.widget).name
-        ids = [widget_id for widget_id in ids if widget_id == arguments.widget]
-        broken = {name: finding for name, finding in broken.items() if name == folder}
+        # The folder of an Inklet is called like it, with underscores: both are fine.
+        folder = packages.folder(arguments.widget)
+        ids = [each for each in ids if packages.folder(each) == folder]
+        broken = {
+            name: finding for name, finding in broken.items() if name == folder.name
+        }
     if not ids and not broken:
         wanted = f"the Inklet {arguments.widget}" if arguments.widget else "an Inklet"
+        found = f"It has {', '.join(packages.ids)}. " if packages.ids else ""
         _say(
             f"There is no folder of {wanted} in {arguments.root}. "
-            "--root takes the folder that holds the folders of the Inklets."
+            f"{found}--root takes the folder that holds the folders of the Inklets."
         )
         return NOTHING_CHECKED
     if not compat.supports_overflow_report():
@@ -130,8 +134,10 @@ async def _check(arguments: argparse.Namespace) -> int:
         _say(name, f"  {finding.text}.")
     has_problems = bool(broken)
     for widget_id in ids:
+        # First the name, to see which Inklet never ends.
+        _say(widget_id)
         report = await check_widget(packages, widget_id)
-        _say(widget_id, *lines_of(report))
+        _say(*lines_of(report))
         has_problems = has_problems or bool(report.problems)
     _say("There are problems." if has_problems else "No problems found.")
     return int(has_problems)
