@@ -42,11 +42,23 @@ def _font_hashes() -> dict[str, str]:
     }
 
 
+def _system() -> dict[str, str]:
+    """
+    Return the system without its kernel.
+
+    The kernel draws nothing, and two machines of one CI run may have another one.
+    """
+    return {
+        "system": platform.system(),
+        "machine": platform.machine(),
+        "C library": " ".join(platform.libc_ver()).strip() or "not known",
+    }
+
+
 def describe_environment(fixed_inputs: dict[str, str]) -> dict[str, str]:
     """Return everything that may change a picture, beside the inputs of the run."""
     return {
-        "platform": platform.platform(),
-        "machine": platform.machine(),
+        **_system(),
         "python": platform.python_version(),
         **_text_library_versions(),
         **_font_hashes(),

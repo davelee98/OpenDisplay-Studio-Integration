@@ -171,6 +171,7 @@ def build_report(
         '<html lang="en"><head><meta charset="utf-8">',
         f"<title>Render comparison</title><style>{STYLE}</style></head><body>",
         "<h1>Render comparison</h1>",
+        f"<p>Compared: {escape(', '.join(comparison.versions))}.</p>",
         *_summary_section(comparison),
         "<h2>Differences</h2>",
         f"<p>{AREAS_OVERLAP}</p>",

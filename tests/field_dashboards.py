@@ -99,18 +99,27 @@ def _multilines() -> list[dict[str, Any]]:
             "size": 18,
             "offset_y": 24,
             "anchor": anchor,
-            "align": ALIGNMENTS[index % 3],
         }
         for index, anchor in enumerate(NINE_ANCHORS)
     ]
+    # The renderer aligns only lines with color markup.
+    aligned: list[Fields] = [
+        {
+            "value": f"{MARKUP}|{MARKUP}",
+            "x": x,
+            "y": y,
+            "parse_colors": True,
+            "align": align,
+        }
+        for align, x, y in (("left", 450, 40), ("center", 700, 40), ("right", 780, 150))
+    ]
     outline: Fields = {"stroke_width": 3, "stroke_fill": "yellow", "font": "rbm.ttf"}
     styled: list[Fields] = [
-        {"value": f"{MARKUP}|{MARKUP}", "x": 450, "y": 40, "parse_colors": True},
         {"value": "First;Second", "delimiter": ";", "x": 450, "y": 150, **outline},
         {"value": "Up|Down", "x": 600, "y": 330, "rotation": 60, "color": "red"},
         {"value": "Wide|Lines", "x": 20, "y": 330, "offset_y": 80, "spacing": 30},
     ]
-    return _items("multiline", *anchored, *styled)
+    return _items("multiline", *anchored, *aligned, *styled)
 
 
 def _rectangles() -> list[dict[str, Any]]:
@@ -283,7 +292,6 @@ def _plots() -> list[dict[str, Any]]:
         "duration": 20 * 60 * 60,
         "low": -10,
         "high": 40,
-        "round_values": True,
         "font": "rbm.ttf",
         "data": [
             {
@@ -304,7 +312,7 @@ def _plots() -> list[dict[str, Any]]:
             },
         ],
         "ylegend": {"position": "right", "size": 16, "width": 50, "color": "red"},
-        "yaxis": {**axis, "tick_every": 5, "grid_style": "solid"},
+        "yaxis": {**axis, "tick_every": 5, "grid_style": "dashed"},
         "xlegend": {
             "position": "top",
             "format": "%d %H",
@@ -322,7 +330,9 @@ def _plots() -> list[dict[str, Any]]:
         "x_end": 790,
         "y_end": 230,
         "debug": True,
-        "data": [{"entity": "sensor.temperature"}],
+        # Shows only without `low` and `high`, and with values that have a fraction.
+        "round_values": True,
+        "data": [{"entity": "sensor.temperature", "value_scale": 0.3}],
         "ylegend": {"position": "left"},
         "yaxis": {"grid": False},
         "xlegend": {"position": "bottom"},
@@ -335,6 +345,9 @@ def _plots() -> list[dict[str, Any]]:
         "y_end": 420,
         "rotation": 15,
         "data": [{"entity": "sensor.humidity"}],
+        # Studio offers `solid`, but the renderer calls it `lines` and draws no grid for
+        # `solid`. The missing grid is a bug of Studio, not the intended picture.
+        "yaxis": {"grid_style": "solid"},
         "xaxis": {"grid_style": "solid"},
     }
     return _items("plot", full, left_open, turned)
@@ -358,7 +371,8 @@ def _icon_sequences() -> list[dict[str, Any]]:
 
 def _debug_grid() -> list[dict[str, Any]]:
     dashes = {"dash_length": 6, "space_length": 10}
-    labels = {"label_step": 160, "label_color": "blue", "label_font_size": 20}
+    # Twice the spacing is what the renderer uses without a step.
+    labels = {"label_step": 240, "label_color": "blue", "label_font_size": 20}
     grid: Fields = {"spacing": 80, "line_color": "red", "font": "rbm.ttf"}
     return _items("debug_grid", {**dashes, **labels, **grid})
 

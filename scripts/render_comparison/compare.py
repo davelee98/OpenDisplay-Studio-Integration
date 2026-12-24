@@ -39,7 +39,8 @@ MARK = (255, 0, 0)
 # How far the unchanged part of a marked picture is faded towards white.
 FADE = 0.75
 # What belongs to the libraries under test; anything else must be the same in both runs.
-UNDER_TEST = ("package odl-renderer", "package odl-layout", "odl-renderer font ")
+LIBRARIES = ("odl-renderer", "odl-layout")
+UNDER_TEST = (*(f"package {name}" for name in LIBRARIES), "odl-renderer font ")
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,6 +78,9 @@ class Comparison:
     icons: IconChanges
     # Versions, fonts and fixed inputs that differ, besides the libraries under test.
     changed_inputs: list[str]
+    # The version of each library under test, also when it is the same: that may mean
+    # that the version to check was never installed.
+    versions: list[str]
 
     @property
     def summary(self) -> list[str]:
@@ -217,10 +221,26 @@ def changed_inputs(old: dict[str, str], new: dict[str, str]) -> list[str]:
     )
 
 
+def library_versions(old: dict[str, str], new: dict[str, str]) -> list[str]:
+    """Return the version of each library under test in both runs."""
+    versions = []
+    for name in LIBRARIES:
+        before = old.get(f"package {name}", "not installed")
+        after = new.get(f"package {name}", "not installed")
+        versions.append(
+            f"{name} {before} in both runs"
+            if before == after
+            else f"{name} {before} (old) and {after} (new)"
+        )
+    return versions
+
+
 def compare_folders(old: Path, new: Path) -> Comparison:
     """Compare every fixture of two runs."""
     old_names = _names(old)
     new_names = _names(new)
+    old_inputs = load_environment(old)
+    new_inputs = load_environment(new)
     shared = sorted(old_names & new_names)
     found = [
         compare_fixture(name, load_fixture(old, name), load_fixture(new, name))
@@ -232,7 +252,8 @@ def compare_folders(old: Path, new: Path) -> Comparison:
         only_old=sorted(old_names - new_names),
         only_new=sorted(new_names - old_names),
         icons=compare_icons(load_icons(old), load_icons(new)),
-        changed_inputs=changed_inputs(load_environment(old), load_environment(new)),
+        changed_inputs=changed_inputs(old_inputs, new_inputs),
+        versions=library_versions(old_inputs, new_inputs),
     )
 
 
@@ -291,7 +312,8 @@ def main(arguments: list[str] | None = None) -> int:
     comparison = compare_folders(parsed.old, parsed.new)
     write_report(comparison, parsed.old, parsed.new, parsed.out)
     print(  # noqa: T201 - a command line tool
-        f"{', '.join(comparison.summary) or 'The runs are the same'}. "
+        f"{', '.join(comparison.versions)}: "
+        f"{', '.join(comparison.summary) or 'the runs are the same'}. "
         f"See {parsed.out / REPORT_FILE}"
     )
     return 1 if parsed.exact and not comparison.identical else 0

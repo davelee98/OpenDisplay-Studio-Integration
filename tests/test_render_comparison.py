@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import platform
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -22,6 +23,7 @@ from scripts.render_comparison.compare import (
     main,
     marked_picture,
 )
+from scripts.render_comparison.environment import describe_environment
 from scripts.render_comparison.icon_set import IconSet, compare_icons, draw_icon_set
 from scripts.render_comparison.render import draw_dashboards, draw_widgets
 from scripts.render_comparison.result import (
@@ -237,6 +239,39 @@ def test_another_library_or_input_keeps_two_runs_from_being_the_same(
     # The name of the folder is the version of the renderer, which may differ.
     assert result.changed_inputs == ["package pillow"]
     assert not result.identical
+
+
+@pytest.mark.parametrize(
+    ("new_version", "expected"),
+    [
+        ("0.6.0", "odl-renderer 0.5.19 (old) and 0.6.0 (new)"),
+        ("0.5.19", "odl-renderer 0.5.19 in both runs"),
+    ],
+)
+def test_the_versions_under_test_are_shown_even_when_nothing_differs(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], new_version: str, expected: str
+) -> None:
+    folders = [
+        run(tmp_path / name, {NAME: fixture()}, **{"package odl-renderer": version})
+        for name, version in (("old", "0.5.19"), ("new", new_version))
+    ]
+    out = tmp_path / "report"
+
+    assert main([*map(str, folders), str(out), "--exact"]) == 0
+
+    page = (out / "report.html").read_text(encoding="utf-8")
+    for text in (capsys.readouterr().out, page):
+        assert expected in text
+        assert "odl-layout not installed in both runs" in text
+
+
+def test_the_kernel_is_not_an_input(monkeypatch: pytest.MonkeyPatch) -> None:
+    before = describe_environment({})
+    release = "0.0.0-another-kernel"
+    monkeypatch.setattr(platform, "release", lambda: release)
+    monkeypatch.setattr(platform, "platform", lambda: f"Linux-{release}")
+
+    assert describe_environment({}) == before
 
 
 def test_a_run_that_did_not_finish_is_refused(tmp_path: Path) -> None:
