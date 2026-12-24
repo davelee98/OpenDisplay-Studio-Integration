@@ -362,7 +362,9 @@ it was.
 ## Commands
 
 Every action is one command, and the toolbar buttons, the keyboard, the two context menus
-and the shortcut list (<kbd>?</kbd>) all use the same ones.
+and the shortcut list (<kbd>?</kbd>) all use the same ones. Shortcuts wait while you type in
+a field and while a menu, a dialog, a picker or the list of export formats is open;
+<kbd>Esc</kbd> closes it.
 
 | Command | Shortcut | What it does |
 |---|---|---|
@@ -389,6 +391,7 @@ and the shortcut list (<kbd>?</kbd>) all use the same ones.
 Right-click an element on the canvas or a layer in the tree. The two menus offer what
 suits where you are: the canvas menu has Duplicate and the drawing order, the tree menu
 has Move up and down, Hide, Lock and Rename. Commands that cannot run now are dimmed.
+In an open menu the arrow keys go from entry to entry and <kbd>Enter</kbd> chooses one.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/context-menu-canvas.webp" alt="The context menu of an element on the canvas" width="260">

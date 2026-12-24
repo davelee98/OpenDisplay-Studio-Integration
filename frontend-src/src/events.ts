@@ -161,6 +161,7 @@ export interface OdsEventMap {
   // small controls
   "field-change": { key: string; value: string };
   "menu-select": { id: string };
+  "menu-close": undefined;
 }
 
 export type OdsEvent<K extends keyof OdsEventMap> = CustomEvent<OdsEventMap[K]>;

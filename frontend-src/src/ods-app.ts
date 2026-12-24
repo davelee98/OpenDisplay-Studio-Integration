@@ -92,7 +92,13 @@ import {
   freshDashboard,
   type DashboardSource,
 } from "./dashboards";
-import { chooseFile, downloadFile, isMacPlatform, isTypingTarget } from "./dom";
+import {
+  chooseFile,
+  downloadFile,
+  isInPopup,
+  isMacPlatform,
+  isTypingTarget,
+} from "./dom";
 import {
   DASHBOARD_FILE_ACCEPT,
   dashboardFile,
@@ -1080,13 +1086,9 @@ export class OdsApp extends LitElement {
 
   private onKeyDown = (event: KeyboardEvent): void => {
     if (event.defaultPrevented) return;
-    if (this.menu && event.key === "Escape") {
-      event.preventDefault();
-      this.closeMenu();
-      return;
-    }
     if (
       isTypingTarget(event) ||
+      isInPopup(event) ||
       this.view === "dashboards" ||
       this.view === "settings"
     ) {
@@ -1346,6 +1348,7 @@ export class OdsApp extends LitElement {
           .entries=${menu.entries}
           .label=${menu.label}
           @menu-select=${this.onMenuSelect}
+          @menu-close=${this.closeMenu}
         ></ods-context-menu>
       </div>
     `;

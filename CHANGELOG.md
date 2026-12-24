@@ -6,6 +6,9 @@
   event of a calendar, as one large number.
 - Add the Status list: doors, windows, lights, locks and more, one line each with an icon that
   follows the state, the name and the state in words. It can show only what is active.
+- Keep keyboard shortcuts away from the dashboard while a picker of the properties, the list
+  of export formats or a context menu is open. Delete, the arrow keys or Ctrl+D no longer
+  change the selected element behind it. The arrow keys now walk through a context menu.
 
 ## 0.3.0
 
