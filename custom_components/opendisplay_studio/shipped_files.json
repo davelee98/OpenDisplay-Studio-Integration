@@ -97,6 +97,8 @@
   "widgets/countdown/target.py",
   "widgets/gauge/__init__.py",
   "widgets/gauge/renderer.py",
+  "widgets/hero_weather/__init__.py",
+  "widgets/hero_weather/renderer.py",
   "widgets/manifest.py",
   "widgets/options.py",
   "widgets/preview.py",

@@ -32,6 +32,7 @@ a display with red and yellow you can have yellow on red. A few widgets also hav
 | <a href="#clock-and-date"><img src="images/clock-1.png" width="150" alt="Clock and date"></a> | [**Clock and date**](#clock-and-date) | The time and date when the display was last refreshed. |
 | <a href="#countdown"><img src="images/countdown-1.png" width="150" alt="Countdown"></a> | [**Countdown**](#countdown) | Days until a date, or until the next event of a calendar. The number is the one of the last refresh of the display. |
 | <a href="#gauge"><img src="images/gauge-1.png" width="150" alt="Gauge"></a> | [**Gauge**](#gauge) | The value of a sensor on a half dial, with a marker or a filled arc. |
+| <a href="#hero-weather"><img src="images/hero-weather-1.png" width="150" alt="Hero weather"></a> | [**Hero weather**](#hero-weather) | The temperature of a weather entity as one large number, with the condition and today's lowest and highest. |
 | <a href="#school-timetable"><img src="images/school-timetable-1.png" width="150" alt="School timetable"></a> | [**School timetable**](#school-timetable) | A school week of one calendar as a table of days and lesson slots. |
 | <a href="#sensor-card"><img src="images/sensor-card-1.png" width="150" alt="Sensor card"></a> | [**Sensor card**](#sensor-card) | The value of one entity as a tile that follows the shape of its frame. |
 | <a href="#sensor-chart"><img src="images/sensor-chart-1.png" width="150" alt="Sensor chart"></a> | [**Sensor chart**](#sensor-chart) | The value of one entity with its history as a line chart. |
@@ -541,6 +542,64 @@ are left out, so the dial itself is as big as it can be.
 <tr><td align="center" valign="top"><img src="images/gauge-12.png" alt="White on black" width="240"><br><sub>White on black</sub></td><td align="center" valign="top"><img src="images/gauge-13.png" alt="Nothing chosen yet" width="240"><br><sub>Nothing chosen yet</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/gauge-14.png" alt="In IBM Plex Mono" width="240"><br><sub>In IBM Plex Mono</sub></td><td align="center" valign="top"><img src="images/gauge-15.png" alt="The filled arc in Barlow Condensed" width="240"><br><sub>The filled arc in Barlow Condensed</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/gauge-16.png" alt="In Inter on a tall frame" width="160"><br><sub>In Inter on a tall frame</sub></td><td align="center" valign="top"><img src="images/gauge-17.png" alt="In Atkinson Hyperlegible on a tag" width="296"><br><sub>In Atkinson Hyperlegible on a tag</sub></td></tr>
+</table>
+
+---
+
+## Hero weather
+
+*The temperature of a weather entity as one large number, with the condition and today's lowest and highest.*
+
+| Default size | Smallest | Id |
+|---|---|---|
+| 320 × 200 px | 160 × 80 px | `hero-weather` |
+
+<p align="center"><img src="images/hero-weather-1.png" alt="In the colors of a Spectra 6 display" width="380"><br><sub>In the colors of a Spectra 6 display</sub></p>
+
+Shows the weather large enough to read from across the room: the temperature, the icon of the
+condition, its name, and the lowest and highest temperature of today. Everything is as it was when
+the display was last refreshed. For a forecast of several days or hours use **Weather**.
+
+A small frame leaves out the name of the condition first, then the lowest and highest, then the
+icon. The temperature is never cut off, because it could be read as another one. A frame far below
+the smallest size stays empty.
+
+The lowest and highest come from the daily forecast of the weather entity. They are left out when
+it has none, or none for today: some services start with tomorrow in the evening. An icon and a
+name are drawn only for the conditions that Home Assistant knows. **Icon color** is for the weather
+icon alone. If it is the same as the background, the icon has the color of the text.
+
+A temperature is written as the entity reports it. On a small frame set **Decimals** to 0, which
+makes the number larger.
+
+### Sources
+
+| Source | What to pick | Per pick |
+|---|---|---|
+| Weather entity | one weather entity | — |
+
+### Options
+
+**Details**
+
+| Option | Key | Values | Default |
+|---|---|---|---|
+| Decimals | `decimals` | one of `auto`, `0`, `1`, `2`, `3` | `auto` |
+
+**Appearance**
+
+| Option | Key | Values | Default |
+|---|---|---|---|
+| Icon color | `accentColor` | color | `accent` |
+
+### Examples
+
+<table>
+<tr><td align="center" valign="top"><img src="images/hero-weather-2.png" alt="In black and white" width="320"><br><sub>In black and white</sub></td><td align="center" valign="top"><img src="images/hero-weather-3.png" alt="White on black" width="320"><br><sub>White on black</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/hero-weather-4.png" alt="Without decimals, without frame and background" width="380"><br><sub>Without decimals, without frame and background</sub></td><td align="center" valign="top"><img src="images/hero-weather-5.png" alt="Polish, in Barlow Condensed" width="296"><br><sub>Polish, in Barlow Condensed</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/hero-weather-6.png" alt="On a strip everything is in one row" width="380"><br><sub>On a strip everything is in one row</sub></td><td align="center" valign="top"><img src="images/hero-weather-7.png" alt="In a tall frame the icon is above the temperature" width="160"><br><sub>In a tall frame the icon is above the temperature</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/hero-weather-8.png" alt="Without a forecast for today" width="320"><br><sub>Without a forecast for today</sub></td><td align="center" valign="top"><img src="images/hero-weather-9.png" alt="In the smallest size" width="160"><br><sub>In the smallest size</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/hero-weather-10.png" alt="Nothing chosen yet" width="296"><br><sub>Nothing chosen yet</sub></td></tr>
 </table>
 
 ---
