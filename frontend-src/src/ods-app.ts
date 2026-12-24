@@ -112,6 +112,7 @@ import {
   type OdsEvent,
 } from "./events";
 import {
+  applyReadyMade,
   mergeRegionsIn,
   placeWidget,
   regionForNewWidget,
@@ -123,7 +124,9 @@ import {
   withMode,
 } from "./basic-ops";
 import { regionAt, regionIdAtPoint } from "./grid-layout";
+import { matchingLayout, withFittingLayout } from "./ready-made-layouts";
 import { snapToGrid, workingArea } from "./geometry";
+import { FocusSource } from "./focus-source";
 import { History } from "./history";
 import { strings } from "./strings";
 import { alignInParent } from "./align";
@@ -164,6 +167,7 @@ import type {
   EntityQuestions,
   ImportPlan,
   ImportReport,
+  GridLayout,
   LayoutFrames,
   LayoutLimits,
   PrimitiveDefinition,
@@ -352,6 +356,13 @@ export class OdsApp extends LitElement {
         .layout {
           grid-template-columns: minmax(0, 1fr) !important;
         }
+        /* The tools scroll by themselves and leave room for the canvas below them. */
+        .layout.basic {
+          grid-template-rows: auto minmax(0, 1fr);
+        }
+        .basic-left {
+          max-height: 50vh;
+        }
       }
     `,
   ];
@@ -405,8 +416,11 @@ export class OdsApp extends LitElement {
   @state() private snapEnabled = true;
   @state() private alignTo: AlignTarget = "selection";
   @state() private viewport: Viewport = DEFAULT_VIEWPORT;
+  private readonly focusSource = new FocusSource(this);
   @state() private newDashboardOpen = false;
   @state() private newDashboard = freshDashboard("en");
+  /** The layout of the new dashboard, kept while the user looks at the advanced editor. */
+  private newDashboardLayout?: GridLayout;
   @state() private newDashboardSource: DashboardSource = "custom";
   @state() private newDashboardDeviceId = "";
   @state() private displayDevices: DisplayDevice[] = [];
@@ -506,6 +520,7 @@ export class OdsApp extends LitElement {
   private async openNewDashboard(): Promise<void> {
     this.displayDevices = await this.loadDisplayDevices();
     this.newDashboard = freshDashboard(this.language);
+    this.newDashboardLayout = undefined;
     this.newDashboardDeviceId = "";
     this.newDashboardOpen = true;
     this.chooseNewDashboardSource(
@@ -552,7 +567,10 @@ export class OdsApp extends LitElement {
     this.saving = true;
     this.error = "";
     try {
-      const created = await api.createDashboard(this.hass, this.newDashboard);
+      const created = await api.createDashboard(
+        this.hass,
+        withFittingLayout(this.newDashboard)
+      );
       this.dashboards = [...this.dashboards, created];
       this.current = structuredClone(created);
       this.clearSelection();
@@ -1832,6 +1850,15 @@ export class OdsApp extends LitElement {
     void this.composePreview();
   }
 
+  private onReadyMadePick(event: OdsEvent<"ready-made-pick">): void {
+    const { layout } = event.detail;
+    const current = this.current?.layout;
+    if (!current || matchingLayout(current) === layout) return;
+    this.mutate((next) => applyReadyMade(next, layout));
+    if (this.current) this.keepExistingSelection(this.current);
+    void this.composePreview();
+  }
+
   // --- groups ----------------------------------------------------------------
 
   private groupSelection(itemIds: string[]): void {
@@ -1927,7 +1954,20 @@ export class OdsApp extends LitElement {
 
   private onNewDashboardMode(event: OdsEvent<"new-dashboard-mode">): void {
     const gap = this.layoutLimits?.defaultGap ?? 8;
-    this.newDashboard = withMode(this.newDashboard, event.detail.mode, gap);
+    this.newDashboardLayout =
+      this.newDashboard.layout ?? this.newDashboardLayout;
+    this.newDashboard = withMode(
+      this.newDashboard,
+      event.detail.mode,
+      gap,
+      this.newDashboardLayout
+    );
+  }
+
+  private onNewDashboardLayout(event: OdsEvent<"ready-made-pick">): void {
+    const next = structuredClone(this.newDashboard);
+    applyReadyMade(next, event.detail.layout);
+    this.newDashboard = next;
   }
 
   private onNewDashboardSource(event: OdsEvent<"new-dashboard-source">): void {
@@ -2301,7 +2341,7 @@ export class OdsApp extends LitElement {
     return html`
       <ods-new-dashboard-dialog
         .hass=${this.hass}
-        .dashboard=${this.newDashboard}
+        .dashboard=${withFittingLayout(this.newDashboard)}
         .devices=${this.displayDevices}
         .source=${this.newDashboardSource}
         .deviceId=${this.newDashboardDeviceId}
@@ -2309,6 +2349,7 @@ export class OdsApp extends LitElement {
         @new-dashboard-change=${this.onNewDashboardChange}
         @new-dashboard-source=${this.onNewDashboardSource}
         @new-dashboard-mode=${this.onNewDashboardMode}
+        @ready-made-pick=${this.onNewDashboardLayout}
         @new-dashboard-device=${this.onNewDashboardDevice}
         @new-dashboard-profile=${this.onNewDashboardProfile}
         @new-dashboard-close=${this.closeNewDashboard}
@@ -2404,6 +2445,7 @@ export class OdsApp extends LitElement {
         .canUndo=${this.undoCount > 0}
         .canRedo=${this.redoCount > 0}
         .viewport=${this.viewport}
+        .focusSource=${this.focusSource}
         .layoutFrames=${this.layoutFrames}
         .basicStep=${this.basicStep}
         .selectedRegionId=${this.selectedRegionId}
@@ -2495,7 +2537,9 @@ export class OdsApp extends LitElement {
                 <ods-layout-panel
                   .layout=${dashboard.layout}
                   .limits=${this.layoutLimits}
-                  .padding=${dashboard.display.padding}
+                  .display=${dashboard.display}
+                  .hasWidgets=${dashboard.items.length > 0}
+                  @ready-made-pick=${this.onReadyMadePick}
                   @grid-change=${this.onGridChange}
                   @display-number-change=${this.onDisplayNumberChange}
                 ></ods-layout-panel>
@@ -2513,7 +2557,7 @@ export class OdsApp extends LitElement {
   private renderBasicDesign(dashboard: Dashboard): TemplateResult {
     return html`
       <div
-        class="layout"
+        class="layout basic"
         style=${this.layoutStyle()}
         @item-select=${this.onItemSelect}
         @selection-change=${this.onSelectionChange}

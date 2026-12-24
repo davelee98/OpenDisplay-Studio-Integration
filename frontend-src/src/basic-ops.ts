@@ -2,9 +2,11 @@ import { createWidgetItem } from "./dashboard-ops";
 import {
   evenLayout,
   mergeRegions,
+  replaceLayout,
   resizeGrid,
   splitRegion,
   type CellRectangle,
+  type GridCut,
   type LayoutChange,
 } from "./grid-layout";
 import type {
@@ -21,16 +23,20 @@ import type {
 export const STARTING_COLUMNS = 2;
 export const STARTING_ROWS = 2;
 
-/** A dashboard of the basic editor, started with its grid, or an advanced one without. */
+/**
+ * A dashboard of the basic editor, with the layout picked before or else the grid it starts
+ * with, or an advanced one without.
+ */
 export const withMode = (
   dashboard: Dashboard,
   mode: Dashboard["mode"],
-  gap: number
+  gap: number,
+  picked?: GridLayout
 ): Dashboard => {
   const next = structuredClone(dashboard);
   next.mode = mode;
   if (mode === "basic") {
-    next.layout = evenLayout(STARTING_COLUMNS, STARTING_ROWS, gap);
+    next.layout ??= picked ?? evenLayout(STARTING_COLUMNS, STARTING_ROWS, gap);
   } else {
     delete next.layout;
   }
@@ -109,6 +115,16 @@ export const resizeGridIn = (
 ): void => {
   if (!dashboard.layout) return;
   applyChange(dashboard, resizeGrid(dashboard.layout, size.columns, size.rows));
+};
+
+/** Cuts the grid as a ready-made layout does; the gap stays as the user set it. */
+export const applyReadyMade = (
+  dashboard: Dashboard,
+  readyMade: GridCut
+): void => {
+  if (!dashboard.layout) return;
+  const occupied = occupiedRegionIds(dashboard);
+  applyChange(dashboard, replaceLayout(dashboard.layout, readyMade, occupied));
 };
 
 export const setGapIn = (dashboard: Dashboard, gap: number): void => {
