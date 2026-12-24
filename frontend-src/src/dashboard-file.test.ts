@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   exportFileName,
   MAX_DASHBOARD_BYTES,
+  MAX_FILE_BYTES,
   parseJson,
   readDashboardFile,
   suggestedMapping,
@@ -52,6 +53,18 @@ describe("readDashboardFile", () => {
     );
   });
 
+  it("accepts the indented file of a large dashboard, as Export writes it", async () => {
+    const polygon = Array.from({ length: 256 }, (_, index) => [index, index]);
+    const items = Array.from({ length: 256 }, () => ({
+      primitive: { points: polygon },
+    }));
+    const content = { dashboard: { items } };
+    const file = new Blob([JSON.stringify(content, null, 2)]);
+    expect(file.size).toBeGreaterThan(MAX_DASHBOARD_BYTES);
+
+    expect(await readDashboardFile(file)).toEqual(content);
+  });
+
   it("refuses JSON nested so deeply that Home Assistant would disconnect", async () => {
     const nested = (levels: number) =>
       new Blob(["[".repeat(levels), "]".repeat(levels)]);
@@ -86,9 +99,9 @@ describe("readDashboardFile", () => {
   });
 
   it("refuses a file that is too large without reading it", async () => {
-    const file = new Blob([new Uint8Array(MAX_DASHBOARD_BYTES + 1)]);
+    const file = new Blob([new Uint8Array(MAX_FILE_BYTES + 1)]);
     file.text = () => Promise.reject(new Error("The file was read"));
 
-    await expect(readDashboardFile(file)).rejects.toThrow("at most 3.5 MB");
+    await expect(readDashboardFile(file)).rejects.toThrow("at most 16.0 MB");
   });
 });

@@ -62,6 +62,7 @@ var e = (e, t) => `${e} × ${t}`, t = {
 		exportFailed: "Could not export the dashboard",
 		importFailed: "Could not read the file",
 		fileTooLarge: (e) => `The file is too large. A dashboard file can be at most ${e}.`,
+		contentTooLarge: (e) => `The file holds too much. The dashboard in it can be at most ${e}.`,
 		fileTooDeep: "The file is nested too deeply to be a dashboard",
 		notAJsonFile: "The file is not a JSON file",
 		imported: (e) => `Imported ${e} elements`,
@@ -652,6 +653,7 @@ var e = (e, t) => `${e} × ${t}`, t = {
 		exportFailed: "Das Dashboard konnte nicht exportiert werden",
 		importFailed: "Die Datei konnte nicht gelesen werden",
 		fileTooLarge: (e) => `Die Datei ist zu groß. Eine Dashboard-Datei darf höchstens ${e} groß sein.`,
+		contentTooLarge: (e) => `Die Datei enthält zu viel. Das Dashboard darin darf höchstens ${e} groß sein.`,
 		fileTooDeep: "Die Datei ist zu tief verschachtelt für ein Dashboard",
 		notAJsonFile: "Die Datei ist keine JSON-Datei",
 		imported: (e) => `${e} Elemente importiert`,
@@ -1237,6 +1239,7 @@ var e = (e, t) => `${e} × ${t}`, t = {
 		exportFailed: "Nie udało się wyeksportować dashboardu",
 		importFailed: "Nie udało się odczytać pliku",
 		fileTooLarge: (e) => `Plik jest za duży. Plik dashboardu może mieć najwyżej ${e}.`,
+		contentTooLarge: (e) => `Plik zawiera za dużo danych. Dashboard w pliku może mieć najwyżej ${e}.`,
 		fileTooDeep: "Plik jest zbyt głęboko zagnieżdżony, aby był dashboardem",
 		notAJsonFile: "To nie jest plik JSON",
 		imported: (e) => `Zaimportowano elementy: ${e}`,
@@ -8541,25 +8544,24 @@ var Cl = {
 	let t = new Uint8Array(await e.arrayBuffer()), n = 32768, r = "";
 	for (let e = 0; e < t.length; e += n) r += String.fromCharCode(...t.subarray(e, e + n));
 	return btoa(r);
-}, Fd = (e) => e < 1048576 ? `${Math.max(1, Math.round(e / 1024))} KB` : `${(e / 1048576).toFixed(1)} MB`, Id = "dashboard", Ld = ".json,application/json", Rd = 3670016, zd = 201, Bd = /(?<!\\)(?:\\\\)*\\ud[89a-f]/, Vd = (e) => `${e.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/ł/g, "l").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || Id}.json`, Hd = (e) => Object.fromEntries(e.map((e) => [e.source, e.suggestion])), Ud = (e) => {
+}, Fd = (e) => e < 1048576 ? `${Math.max(1, Math.round(e / 1024))} KB` : `${(e / 1048576).toFixed(1)} MB`, Id = "dashboard", Ld = ".json,application/json", Rd = 16777216, zd = 3670016, Bd = 201, Vd = /(?<!\\)(?:\\\\)*\\ud[89a-f]/, Hd = (e) => `${e.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/ł/g, "l").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || Id}.json`, Ud = (e) => Object.fromEntries(e.map((e) => [e.source, e.suggestion])), Wd = (e) => {
 	try {
 		return JSON.parse(e);
 	} catch {
 		return;
 	}
-}, Wd = (e) => {
-	let t = [e];
-	for (let e = 0; e < zd; e += 1) if (t = t.flatMap((e) => typeof e == "object" && e ? Object.values(e) : []), t.length === 0) return !1;
-	return !0;
 }, Gd = (e) => {
-	if (!(e <= 3670016)) throw Error(t.app.fileTooLarge(Fd(Rd)));
+	let t = [e];
+	for (let e = 0; e < Bd; e += 1) if (t = t.flatMap((e) => typeof e == "object" && e ? Object.values(e) : []), t.length === 0) return !1;
+	return !0;
 }, Kd = async (e) => {
-	Gd(e.size);
-	let n = Ud(await e.text());
+	if (e.size > 16777216) throw Error(t.app.fileTooLarge(Fd(Rd)));
+	let n = Wd(await e.text());
 	if (n === void 0) throw Error(t.app.notAJsonFile);
-	if (Wd(n)) throw Error(t.app.fileTooDeep);
+	if (Gd(n)) throw Error(t.app.fileTooDeep);
 	let r = JSON.stringify(n);
-	if (Gd(new TextEncoder().encode(r).length), Bd.test(r)) throw Error(t.app.notAJsonFile);
+	if (new TextEncoder().encode(r).length > 3670016) throw Error(t.app.contentTooLarge(Fd(zd)));
+	if (Vd.test(r)) throw Error(t.app.notAJsonFile);
 	return n;
 }, qd = (e) => typeof e == "string" && e !== "" ? e : void 0, U = (e, t) => e instanceof Error || typeof e == "object" && e && "message" in e ? qd(e.message) ?? t : qd(e) ?? t, Jd = (e) => {
 	if (typeof e == "object" && e && "code" in e) return qd(e.code);
@@ -13680,7 +13682,7 @@ var Oh = class extends L {
 		];
 	}
 	willUpdate(e) {
-		e.has("colors") && (this.mapping = Hd(this.colors));
+		e.has("colors") && (this.mapping = Ud(this.colors));
 	}
 	get palette() {
 		return this.display.palette;
@@ -19319,7 +19321,7 @@ var $g = (e, t) => Ot(e.items, t).map((e) => e.id), e_ = "opendisplay_studio.cli
 		}
 	}
 	downloadJson(e, t) {
-		Od(Vd(e), JSON.stringify(t, null, 2));
+		Od(Hd(e), JSON.stringify(t, null, 2));
 	}
 	failInGallery(e, n, r) {
 		let i = Jd(n) === "not_found" ? t.app.dashboardChanged : U(n, r);

@@ -7,9 +7,12 @@ const FALLBACK_FILE_NAME = "dashboard";
 
 export const DASHBOARD_FILE_ACCEPT = ".json,application/json";
 
+/** The largest file that is read; Export indents it, so it is far larger than what is sent. */
+export const MAX_FILE_BYTES = 16 * 1024 * 1024;
+
 /**
- * The most a dashboard file may hold. Home Assistant closes the connection on a message over
- * 4 MiB, and the message for a file holds more than the file itself.
+ * The most a file may hold as it is sent. Home Assistant closes the connection on a message
+ * over 4 MiB, and the message holds more than the content of the file.
  */
 export const MAX_DASHBOARD_BYTES = 3.5 * 1024 * 1024;
 
@@ -64,23 +67,24 @@ const isNestedTooDeeply = (content: unknown): boolean => {
   return true;
 };
 
-const refuseLargerThanLimit = (bytes: number): void => {
-  if (bytes <= MAX_DASHBOARD_BYTES) return;
-  throw new Error(strings.app.fileTooLarge(fileSizeLabel(MAX_DASHBOARD_BYTES)));
-};
-
 /**
  * The content of a dashboard file the user chose; a file that is no use raises a message.
  * Home Assistant closes the connection on a message it cannot read, so what would make one is
- * refused here: the content as it is sent, which can be larger than the file.
+ * refused here. The content is measured as it is sent, not as the file spells it.
  */
 export const readDashboardFile = async (file: Blob): Promise<unknown> => {
-  refuseLargerThanLimit(file.size);
+  if (file.size > MAX_FILE_BYTES) {
+    throw new Error(strings.app.fileTooLarge(fileSizeLabel(MAX_FILE_BYTES)));
+  }
   const content = parseJson(await file.text());
   if (content === undefined) throw new Error(strings.app.notAJsonFile);
   if (isNestedTooDeeply(content)) throw new Error(strings.app.fileTooDeep);
   const sent = JSON.stringify(content);
-  refuseLargerThanLimit(new TextEncoder().encode(sent).length);
+  if (new TextEncoder().encode(sent).length > MAX_DASHBOARD_BYTES) {
+    throw new Error(
+      strings.app.contentTooLarge(fileSizeLabel(MAX_DASHBOARD_BYTES))
+    );
+  }
   if (HALF_CHARACTER.test(sent)) throw new Error(strings.app.notAJsonFile);
   return content;
 };
