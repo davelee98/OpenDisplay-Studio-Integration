@@ -35,13 +35,7 @@
           "padding": [
             4,
             8
-          ],
-          "w": "50%",
-          "min_w": 100,
-          "max_w": "100%",
-          "h": "auto",
-          "min_h": "auto",
-          "max_h": 10000
+          ]
         },
         "kind": "container",
         "x": 10,
@@ -220,7 +214,13 @@
             "layoutRules": {
               "display": "flex",
               "direction": "column",
-              "span": 1
+              "span": 1,
+              "w": "50%",
+              "min_w": 100,
+              "max_w": "100%",
+              "h": "auto",
+              "min_h": "auto",
+              "max_h": 10000
             },
             "kind": "container",
             "x": 10,

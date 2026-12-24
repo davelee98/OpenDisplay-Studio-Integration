@@ -37,6 +37,11 @@ class Box:
         """Return the exclusive bottom edge."""
         return self.y + self.height
 
+    @property
+    def is_empty(self) -> bool:
+        """Return whether the rectangle has no pixels."""
+        return self.width <= 0 or self.height <= 0
+
     def inset(self, amount: int) -> Box:
         """Return a clamped inset box."""
         amount = max(0, min(amount, (min(self.width, self.height) - 1) // 2))

@@ -92,11 +92,14 @@ import {
   dashboardFromProfile,
   dashboardIsValid,
   freshDashboard,
+  hasSameContent,
   type DashboardSource,
+  versionTime,
 } from "./dashboards";
 import {
   chooseFile,
   downloadFile,
+  focusOnce,
   isInPopup,
   isMacPlatform,
   isTypingTarget,
@@ -109,7 +112,7 @@ import {
   readDashboardFile,
   type DashboardFileFormat,
 } from "./dashboard-file";
-import { codeFrom, messageFrom } from "./error-message";
+import { codeFrom, isSaveUnconfirmed, messageFrom } from "./error-message";
 import { rememberFonts } from "./font-catalog";
 import {
   type BasicStep,
@@ -144,6 +147,7 @@ import { matchingLayout, withFittingLayout } from "./ready-made-layouts";
 import { snapToGrid, workingArea } from "./geometry";
 import { FocusSource } from "./focus-source";
 import { History } from "./history";
+import { removeMisplacedRules } from "./misplaced-rules";
 import { strings } from "./strings";
 import { warningKey, warningText } from "./warning-text";
 import { alignInParent } from "./align";
@@ -164,6 +168,7 @@ import {
   asVersion,
   conflictFrom,
   renewedDraft,
+  saveFailure,
   withSettingsSaved,
   withStored,
   type DashboardLists,
@@ -176,6 +181,7 @@ import { DEFAULT_VIEWPORT, type Viewport } from "./viewport";
 import type {
   PreviewState,
   BrokenDashboard,
+  DashboardVersion,
   Dashboard,
   DashboardDesign,
   DisplayDevice,
@@ -196,10 +202,12 @@ import type {
   WidgetItem,
 } from "./types";
 import type { OdsCanvas } from "./ods-canvas";
+import type { OdsGallery } from "./ods-gallery";
 import "./ods-canvas";
 import "./ods-code-view";
 import "./ods-confirm-dialog";
 import "./ods-conflict-dialog";
+import "./ods-versions-dialog";
 import "./ods-import-dialog";
 import "./ods-context-menu";
 import "./ods-shortcuts-dialog";
@@ -359,6 +367,7 @@ export class OdsApp extends LitElement {
         flex-direction: column;
         overflow: hidden;
         overflow-anchor: none;
+        outline-offset: -2px;
       }
       .layout {
         flex: 1;
@@ -485,6 +494,12 @@ export class OdsApp extends LitElement {
   @state() private dashboardDialog?: DashboardDialog;
   @state() private dashboardDraft?: Dashboard;
   @state() private deleting?: DashboardReference;
+  /** The dashboard whose earlier versions are shown, and how the last choice went. */
+  @state() private versionsOf = "";
+  @state() private versionsNotice = "";
+  /** The names, by id, of the dashboards that lost a version, until the user closes the hint. */
+  @state() private versionsLostOf: ReadonlyMap<string, string> = new Map();
+  @state() private versionsError = "";
   @state() private layoutLimits?: LayoutLimits;
   /** Where the cells and regions of the open basic dashboard are on its display. */
   @state() private layoutFrames?: LayoutFrames;
@@ -494,6 +509,8 @@ export class OdsApp extends LitElement {
   @state() private moveMessage = "";
 
   @query("ods-canvas") private canvas?: OdsCanvas;
+  @query("ods-gallery") private gallery?: OdsGallery;
+  @query(".shell") private editor?: HTMLElement;
   @query("ods-inspector") private inspector?: OdsInspector;
 
   private previewTimer?: number;
@@ -583,6 +600,7 @@ export class OdsApp extends LitElement {
     this.newDashboard = freshDashboard(this.language);
     this.newDashboardLayout = undefined;
     this.newDashboardDeviceId = "";
+    this.clearErrors();
     this.newDashboardOpen = true;
     this.chooseNewDashboardSource(
       this.displayDevices.length ? "device" : "preset"
@@ -667,15 +685,20 @@ export class OdsApp extends LitElement {
   }
 
   /** Saves the open dashboard in place of the stored version the user knows about. */
-  private async storeChanges(version: string): Promise<void> {
+  private async storeChanges(
+    version: string,
+    overwrite = false
+  ): Promise<void> {
     const { hass, current: sent } = this;
     if (!hass || !sent) return;
     this.saving = true;
     try {
-      const saved = await api.updateDashboard(hass, {
-        ...sent,
-        updatedAt: version,
-      });
+      const { dashboard: saved, versionLost } = await api.updateDashboard(
+        hass,
+        { ...sent, updatedAt: version },
+        overwrite
+      );
+      if (versionLost) this.noteLostVersion(saved);
       this.renewOpenDraft(saved);
       this.showLists(withStored(this.lists, saved));
       this.takeSaved(sent, saved);
@@ -725,7 +748,7 @@ export class OdsApp extends LitElement {
     } catch (reason) {
       failure = reason;
     }
-    const message = messageFrom(failure, strings.app.saveFailed);
+    const message = saveFailure(failure, strings.app.saveFailed);
     if (overwriting) {
       this.conflictError = message;
     } else {
@@ -759,7 +782,7 @@ export class OdsApp extends LitElement {
     }
     if (conflict.kind === "deleted") return;
     if (choice === "overwrite") {
-      void this.storeChanges(conflict.dashboard.updatedAt);
+      void this.storeChanges(conflict.dashboard.updatedAt, true);
     } else if (conflict.kind === "newer") {
       this.openNewer(conflict.dashboard);
     }
@@ -902,15 +925,20 @@ export class OdsApp extends LitElement {
   ): Promise<void> {
     if (!this.hass || this.saving) return;
     this.saving = true;
+    this.clearErrors();
     try {
       const { design } = await api.readDashboardFile(this.hass, file, choices);
       await this.createImported(this.hass, design);
     } catch (error) {
+      if (isSaveUnconfirmed(error)) {
+        this.error = strings.app.saveUnconfirmed;
+        return;
+      }
       this.galleryFailure = { message: importFailure(error) };
     } finally {
-      this.importing = undefined;
       this.saving = false;
     }
+    this.importing = undefined;
   }
 
   /** Reads a dashboard file and, if the backend accepts it, asks the user to confirm. */
@@ -939,7 +967,10 @@ export class OdsApp extends LitElement {
 
   private cancelImport(): void {
     // The new dashboard is already being made.
-    if (this.importing?.into === "new" && this.saving) return;
+    if (this.importing?.into === "new") {
+      if (this.saving) return;
+      this.error = "";
+    }
     this.importing = undefined;
   }
 
@@ -1039,7 +1070,91 @@ export class OdsApp extends LitElement {
     this.deleting = { id, name };
     this.dashboardDialog = "delete";
   }
+  private openVersions({ id }: DashboardReference): void {
+    this.clearErrors();
+    this.versionsNotice = "";
+    this.versionsError = "";
+    this.versionsOf = id;
+  }
+  private closeVersions(): void {
+    const dashboardId = this.versionsOf;
+    this.versionsOf = "";
+    void this.returnToCard(dashboardId);
+  }
+  /** After a dialog, because the menu or the dialog it was opened from is gone by then. */
+  private async returnToCard(dashboardId: string): Promise<void> {
+    await this.updateComplete;
+    await this.gallery?.focusCard(dashboardId);
+  }
+  /** What is known about the dashboard whose versions are shown, broken or not. */
+  private get versionsDashboard(): Dashboard | BrokenDashboard | undefined {
+    return [...this.dashboards, ...this.brokenDashboards].find(
+      ({ id }) => id === this.versionsOf
+    );
+  }
+  /** Going back is a save like any other, so it meets the saves of other people too. */
+  private async restoreVersion(version: DashboardVersion): Promise<void> {
+    const { hass, versionsDashboard: dashboard } = this;
+    if (!hass || !dashboard || this.saving) return;
+    const isOpen = this.current?.id === dashboard.id;
+    const losesChanges = isOpen && this.dirty;
+    if (losesChanges && !window.confirm(strings.versions.discardChanges)) {
+      return;
+    }
+    this.saving = true;
+    this.versionsNotice = "";
+    this.versionsError = "";
+    try {
+      const saved = await api.restoreVersion(
+        hass,
+        dashboard,
+        version.updatedAt
+      );
+      this.showLists(withStored(this.lists, saved));
+      if (isOpen) this.loadDashboard(saved);
+      const time = versionTime(version, this.language);
+      this.versionsNotice = hasSameContent(dashboard, saved)
+        ? strings.versions.sameAlready(time)
+        : strings.versions.restored(time);
+    } catch (error) {
+      await this.failToRestore(hass, dashboard.id, error);
+    } finally {
+      this.saving = false;
+    }
+  }
+  private async failToRestore(
+    hass: HomeAssistant,
+    dashboardId: string,
+    error: unknown
+  ): Promise<void> {
+    let failure = error;
+    try {
+      const conflict = await conflictFrom(hass, dashboardId, error);
+      if (conflict?.kind === "deleted") {
+        this.closeVersions();
+        this.failInGallery(
+          dashboardId,
+          undefined,
+          strings.app.dashboardChanged
+        );
+        return;
+      }
+      if (conflict) {
+        this.showLists(afterConflict(this.lists, dashboardId, conflict));
+        this.versionsError = strings.versions.changedMeanwhile;
+        return;
+      }
+    } catch (reason) {
+      failure = reason;
+    }
+    this.versionsError = saveFailure(failure, strings.versions.restoreFailed);
+  }
   private closeAction(): void {
+    const subject = this.deleting ?? this.dashboardDraft;
+    // The name is edited in the card itself, and a click elsewhere ends that too.
+    if (subject && this.dashboardDialog !== "rename") {
+      void this.returnToCard(subject.id);
+    }
     this.dashboardDialog = undefined;
     this.dashboardDraft = undefined;
     this.deleting = undefined;
@@ -1054,7 +1169,11 @@ export class OdsApp extends LitElement {
     this.saving = true;
     this.clearErrors();
     try {
-      const saved = await api.updateDashboard(hass, dashboard);
+      const { dashboard: saved, versionLost } = await api.updateDashboard(
+        hass,
+        dashboard
+      );
+      if (versionLost) this.noteLostVersion(saved);
       this.showLists(withStored(this.lists, saved));
       this.takeSettings(before ?? saved, saved);
       return saved;
@@ -1226,6 +1345,7 @@ export class OdsApp extends LitElement {
     const before = structuredClone(this.current);
     const next = structuredClone(this.current);
     mutator(next);
+    removeMisplacedRules(next.items);
     if (JSON.stringify(next) === JSON.stringify(before)) return;
     if (history) this.recordHistory(before);
     this.current = next;
@@ -2087,11 +2207,23 @@ export class OdsApp extends LitElement {
       void this.duplicateDashboard(dashboard);
       return;
     }
+    if (action === "versions") {
+      this.openVersions(dashboard);
+      return;
+    }
     if (action === "delete") {
       this.askDelete(dashboard);
       return;
     }
     this.openAction(dashboard, action);
+  }
+
+  private onBrokenVersions(event: OdsEvent<"broken-dashboard-versions">): void {
+    this.openVersions(event.detail.dashboard);
+  }
+
+  private onVersionRestore(event: OdsEvent<"version-restore">): void {
+    void this.restoreVersion(event.detail.version);
   }
 
   private onBrokenDelete(event: OdsEvent<"broken-dashboard-delete">): void {
@@ -2154,6 +2286,7 @@ export class OdsApp extends LitElement {
 
   private closeNewDashboard(): void {
     this.newDashboardOpen = false;
+    this.error = "";
   }
 
   private onRenameHandled(): void {
@@ -2493,7 +2626,9 @@ export class OdsApp extends LitElement {
           .busy=${this.saving}
           @import-confirm=${this.onImportConfirm}
           @import-cancel=${this.cancelImport}
-        ></ods-import-dialog>
+        >
+          ${this.renderError()}
+        </ods-import-dialog>
       `;
     }
     const { colorsToMap, adjusted, report, entities } = importing.plan;
@@ -2528,6 +2663,23 @@ export class OdsApp extends LitElement {
     `;
   }
 
+  private renderVersionsDialog(): TemplateResult | typeof nothing {
+    const dashboard = this.versionsDashboard;
+    if (!dashboard) return nothing;
+    return html`
+      <ods-versions-dialog
+        .hass=${this.hass}
+        .dashboard=${dashboard}
+        .language=${this.language}
+        .notice=${this.versionsNotice}
+        .error=${this.versionsError}
+        .busy=${this.saving}
+        @version-restore=${this.onVersionRestore}
+        @versions-close=${this.closeVersions}
+      ></ods-versions-dialog>
+    `;
+  }
+
   private renderNewDashboardDialog(): TemplateResult | typeof nothing {
     if (!this.newDashboardOpen) {
       return nothing;
@@ -2548,17 +2700,20 @@ export class OdsApp extends LitElement {
         @new-dashboard-profile=${this.onNewDashboardProfile}
         @new-dashboard-close=${this.closeNewDashboard}
         @dashboard-create=${this.createDashboard}
-      ></ods-new-dashboard-dialog>
+      >
+        ${this.renderError()}
+      </ods-new-dashboard-dialog>
     `;
   }
 
   private renderGallery(): TemplateResult {
     return html`
+      ${this.renderVersionLost()}
       <ods-gallery
         .dashboards=${this.dashboards}
         .brokenDashboards=${this.brokenDashboards}
         .hass=${this.hass}
-        .error=${this.error}
+        .error=${this.newDashboardOpen || this.importing ? "" : this.error}
         .failure=${this.galleryFailure}
         .saving=${this.saving}
         .dialog=${this.dashboardDialog}
@@ -2578,9 +2733,11 @@ export class OdsApp extends LitElement {
         @dashboard-dialog-close=${this.closeAction}
         @broken-dashboard-open=${this.clearErrors}
         @broken-dashboard-export=${this.exportBroken}
+        @broken-dashboard-versions=${this.onBrokenVersions}
         @broken-dashboard-delete=${this.onBrokenDelete}
       ></ods-gallery>
       ${this.renderNewDashboardDialog()} ${this.renderImportDialog()}
+      ${this.renderVersionsDialog()}
     `;
   }
 
@@ -2784,6 +2941,38 @@ export class OdsApp extends LitElement {
     `;
   }
 
+  private noteLostVersion({ id, name }: DashboardReference): void {
+    this.versionsLostOf = new Map(this.versionsLostOf).set(id, name);
+  }
+
+  private closeVersionLost(): void {
+    this.versionsLostOf = new Map();
+    void this.focusPage();
+  }
+
+  /** After a hint is closed, because the button that closed it is gone by then. */
+  private async focusPage(): Promise<void> {
+    await this.updateComplete;
+    this.gallery?.focus();
+    if (this.editor) focusOnce(this.editor);
+  }
+
+  private renderVersionLost(): TemplateResult | typeof nothing {
+    if (this.versionsLostOf.size === 0) {
+      return nothing;
+    }
+    return html`
+      <ha-alert
+        class="version-lost"
+        alert-type="warning"
+        dismissable
+        @alert-dismissed-clicked=${this.closeVersionLost}
+      >
+        ${strings.versions.lost([...this.versionsLostOf.values()])}
+      </ha-alert>
+    `;
+  }
+
   /** A hint stays closed while it lasts, but not in another dashboard or new content. */
   private keepClosedWarnings(
     dashboardId: string,
@@ -2800,6 +2989,7 @@ export class OdsApp extends LitElement {
 
   private closeWarnings(): void {
     this.closedWarnings = (this.preview?.warnings ?? []).map(warningKey);
+    void this.focusPage();
   }
 
   /** On a narrow screen there is no properties panel to show the warnings. */
@@ -2855,7 +3045,7 @@ export class OdsApp extends LitElement {
             this.shortcutsOpen = true;
           }}
         ></ods-header>
-        ${this.renderError()} ${this.renderNotice()}
+        ${this.renderError()} ${this.renderVersionLost()} ${this.renderNotice()}
         ${
           this.view === "code"
             ? html`
