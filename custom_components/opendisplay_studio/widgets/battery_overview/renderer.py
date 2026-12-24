@@ -66,14 +66,13 @@ def _level(state: str) -> int | None:
     """
     Return the charge in percent, or None when the state is not one.
 
-    Some devices report -1 or 255 when they do not know their charge. Such a battery
-    must not look empty or full.
+    More than 100 counts as full. Some devices report -1 when they do not know their
+    charge, and such a battery must not look empty.
     """
     number = number_of(state)
-    if number is None or not math.isfinite(number):
+    if number is None or not math.isfinite(number) or number < 0:
         return None
-    level = round(number)
-    return level if 0 <= level <= FULL else None
+    return min(round(number), FULL)
 
 
 def _name(pick: dict[str, Any], data: dict[str, Any]) -> str:

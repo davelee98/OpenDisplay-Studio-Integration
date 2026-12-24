@@ -42,7 +42,7 @@ unreadable:
       - {id: sensor.garage, missing: false, name: Garage, state: "unavailable", display_state: "unavailable", unit: "%", icon: battery, device_class: battery, available: false, last_changed: ""}
       - {id: sensor.garden, missing: false, name: Garden sensor, state: "unknown", display_state: "unknown", unit: "%", icon: battery, device_class: battery, available: false, last_changed: ""}
       - {id: sensor.cellar, missing: true, name: sensor.cellar, state: "unavailable", display_state: "—", unit: "", icon: battery, device_class: null, available: false, last_changed: ""}
-      - {id: sensor.valve, missing: false, name: Water valve, state: "255", display_state: "255", unit: "%", icon: battery, device_class: battery, available: true, last_changed: ""}
+      - {id: sensor.valve, missing: false, name: Water valve, state: "-1", display_state: "-1", unit: "%", icon: battery, device_class: battery, available: true, last_changed: ""}
       - {id: binary_sensor.smoke, missing: false, name: Smoke detector, state: "on", display_state: "on", unit: "", icon: battery, device_class: battery, available: true, last_changed: ""}
 
 many-german:

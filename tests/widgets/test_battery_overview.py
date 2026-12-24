@@ -169,8 +169,16 @@ def test_a_yes_no_sensor_says_low_or_ok_and_has_no_bar(
     assert warnings(elements) == 1
 
 
+@pytest.mark.parametrize("state", ["100.4", "101", "255", "1e300"])
+def test_more_than_a_hundred_percent_is_shown_as_full(state: str) -> None:
+    elements = drawn(batteries(state))
+
+    assert captions(elements) == ["A", "100%"]
+    assert [bar["progress"] for bar in bars(elements)] == [100]
+
+
 @pytest.mark.parametrize(
-    "state", ["unknown", "", "medium", "nan", "inf", "-1", "101", "255", "1e999"]
+    "state", ["unknown", "", "medium", "nan", "inf", "-inf", "-1", "-0.4", "1e999"]
 )
 @pytest.mark.parametrize(
     ("language", "word"),

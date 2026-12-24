@@ -11,8 +11,8 @@ color**. A warning sign beside the bar says the same on a display without colors
 that says "low" always gets the warning, whatever the percentage is.
 
 A battery that cannot be read never looks empty or full: it has no bar and says "Unavailable" or
-"Unknown". That also goes for a value that is not a percentage from 0 to 100, because some devices
-report -1 or 255 when they do not know their charge.
+"Unknown". That also goes for a value that is not a number or is below 0, because some devices report
+-1 when they do not know their charge. A value above 100 is shown as 100%.
 
 With **Lowest first** the low batteries are at the top, then those that cannot be read, then the
 rest. Turn it off to keep the order in which you picked them.
