@@ -233,6 +233,15 @@ def test_a_fixture_in_one_folder_only_is_reported(tmp_path: Path) -> None:
     assert not result.identical
 
 
+def test_split_engine_can_be_compared_with_the_combined_baseline(
+    tmp_path: Path,
+) -> None:
+    before = run(tmp_path / "old", {NAME: fixture()})
+    after = run(tmp_path / "new", {NAME: fixture()}, **{"package odl-taffy": "1"})
+
+    assert compare_folders(before, after).identical
+
+
 def test_another_library_or_input_keeps_two_runs_from_being_the_same(
     tmp_path: Path,
 ) -> None:

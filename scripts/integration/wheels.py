@@ -1,7 +1,7 @@
 """
 Build a wheel of each library and record what the run is made of.
 
-`build.json` beside the wheels holds the three revisions, the Rust version and the hash
+`build.json` beside the wheels holds the four revisions, the Rust version and the hash
 of every wheel. It is first written before the build, so a failed build has it too.
 """
 
@@ -83,7 +83,7 @@ def build_wheels(checkouts: Mapping[str, Path], out: Path) -> Build:
     }
     if head := os.environ.get("PULL_REQUEST_HEAD"):
         revisions["studio pull request"] = head
-    build = Build(revisions, _rust_version(checkouts["odl-layout"]))
+    build = Build(revisions, _rust_version(checkouts["odl-taffy"]))
     build.save(out)
     for name, checkout in checkouts.items():
         pip_wheel = (sys.executable, "-I", "-m", "pip", "wheel", "--no-deps")
