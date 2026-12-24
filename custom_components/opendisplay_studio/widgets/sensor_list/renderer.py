@@ -13,6 +13,7 @@ from custom_components.opendisplay_studio.sdk import (
     clamp,
     compose,
     largest_size,
+    line_height,
     readings_of,
     size_limit,
     text_width,
@@ -39,34 +40,10 @@ def _needed_width(
     return sum(widths) + ROW_GAP * (len(widths) + 1)
 
 
-def _row_size(options: dict[str, Any], reading: Reading, width: int, usual: int) -> int:
-    """
-    Return the text size of a row, smaller than `usual` where its value is too long.
-
-    Only a row without room for even the dots of a cut name gets smaller, and only that
-    row, so one unavailable sensor does not make the whole list small.
-    """
-    if _needed_width(options, reading, CUT_MARK, usual) <= width + SPARE:
-        return usual
-    name = reading.name
-    if len(name) > READABLE_LETTERS:
-        name = name[:READABLE_LETTERS] + CUT_MARK
-    # The layout counts a little more width than the letters have.
-    room = width - REACH
-    return largest_size(
-        usual,
-        lambda size: _needed_width(options, reading, name, size) <= room,
-        MIN_TEXT,
-    )
-
-
 def _row(
-    context: WidgetContext, look: Look, reading: Reading, height: int
+    look: Look, options: dict[str, Any], reading: Reading, size: int
 ) -> dict[str, Any]:
     """One reading as a line: icon, name, and the value at the right."""
-    options = context.options
-    usual = clamp(height * 6 // 10, MIN_TEXT, size_limit(options, 28))
-    size = _row_size(options, reading, context.box.width, usual)
     children: list[dict[str, Any]] = []
     if options["showIcon"]:
         children.append(look.icon(reading.icon, size=size, color=reading.color))
@@ -84,6 +61,61 @@ def _row(
     }
 
 
+def _loses_something(
+    context: WidgetContext, look: Look, row: dict[str, Any], height: int
+) -> bool:
+    """
+    Tell whether a row has no letter of its name left, or a value too high for the row.
+
+    The row is laid out alone, because only the layout knows where it cuts a name and
+    where it breaks a value into lines.
+    """
+    alone = compose(context, {"type": "column", **look.frame(), "children": [row]})
+    name, value = [element for element in alone if element["type"] == "text"]
+    lines = value["value"].count("\n") + 1
+    too_high = lines > 1 and lines * line_height(value["size"]) > height + REACH
+    return bool(too_high or name["value"] == CUT_MARK)
+
+
+def _smaller_size(
+    options: dict[str, Any], reading: Reading, width: int, usual: int
+) -> int:
+    """Return the largest text size that leaves room for the start of the name."""
+    name = reading.name
+    if len(name) > READABLE_LETTERS:
+        name = name[:READABLE_LETTERS] + CUT_MARK
+    # The layout counts a little more width than the letters have.
+    room = width - REACH
+    return largest_size(
+        usual,
+        lambda size: _needed_width(options, reading, name, size) <= room,
+        MIN_TEXT,
+    )
+
+
+def _fitting_row(
+    context: WidgetContext, look: Look, reading: Reading, height: int
+) -> dict[str, Any]:
+    """
+    Return the line of a reading, with smaller text where its value is too long.
+
+    Only that row gets smaller, so one unavailable sensor does not make the whole list
+    small. A cut name that still shows a letter is no reason.
+    """
+    options = context.options
+    width = context.box.width
+    usual = clamp(height * 6 // 10, MIN_TEXT, size_limit(options, 28))
+    row = _row(look, options, reading, usual)
+    if options["showName"]:
+        too_long = _loses_something(context, look, row, height)
+    else:
+        too_long = _needed_width(options, reading, "", usual) > width + SPARE
+    if not too_long:
+        return row
+    size = _smaller_size(options, reading, width, usual)
+    return _row(look, options, reading, size)
+
+
 def _list(context: WidgetContext, look: Look, found: list[Reading]) -> dict[str, Any]:
     """Lay out the first readings that fit the frame, one line each."""
     box = context.box
@@ -93,7 +125,7 @@ def _list(context: WidgetContext, look: Look, found: list[Reading]) -> dict[str,
     for index, reading in enumerate(shown):
         if index and context.options["showDividers"]:
             children.append(look.divider())
-        children.append(_row(context, look, reading, row_height))
+        children.append(_fitting_row(context, look, reading, row_height))
     return {"type": "column", **look.frame(), "children": children}
 
 

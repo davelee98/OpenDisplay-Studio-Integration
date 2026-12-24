@@ -899,7 +899,8 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
     A state such as `inf` shows "--", as every state that is not a number.
   - Sensor card lies down when its lines are too high for the frame. Sensor chart leaves out
     the entity id when only the time of the update fits. Sensor list writes a row smaller,
-    and only that row, when its value leaves no room for the name.
+    and only that row, when no letter of the name would show or the value is higher than
+    the row.
   - Calendar, view `weeks`: a week too low for bars counts all its events beside the day,
     and times wider than a day are left out.
   - The message of an Inklet without a source is written smaller before it is cut.
