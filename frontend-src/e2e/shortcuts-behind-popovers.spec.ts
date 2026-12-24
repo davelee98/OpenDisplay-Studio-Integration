@@ -1,6 +1,13 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { COMMANDS, type Shortcut } from "../src/commands";
-import { callCount, libraryItem, openDashboard, openGallery } from "./helpers";
+import {
+  callCount,
+  libraryItem,
+  openDashboard,
+  openDashboardMenu,
+  openGallery,
+  openWithWidgets,
+} from "./helpers";
 
 /**
  * While something floats over the editor, the keyboard belongs to it: no shortcut changes the
@@ -50,7 +57,7 @@ const editorState = async (page: Page) => ({
     .isEnabled(),
   zoom: await page.locator(".zoom-readout").allTextContents(),
   dialogs: await page
-    .locator("ods-confirm-dialog, ods-shortcuts-dialog")
+    .locator("ods-confirm-dialog, ods-conflict-dialog, ods-shortcuts-dialog")
     .count(),
   renaming: await page.getByRole("textbox", { name: "Element name" }).count(),
   clipboard: await page.evaluate(() => JSON.stringify({ ...localStorage })),
@@ -336,4 +343,60 @@ test("keys in a list that Home Assistant opens outside of Studio do not reach th
     "data-keys",
     /Delete.*ArrowDown/
   );
+});
+
+test.describe("a question that a save or a change asks", () => {
+  /** The focus starts on the dialog, and leaves it when its element goes away. */
+  const expectDialogKeepsShortcuts = async (page: Page, question: Locator) => {
+    await expect(question).toBeFocused();
+    await expectNoShortcutActs(page, question);
+    await blur(page);
+    await expectNoShortcutActs(page, question);
+  };
+
+  test("about a newer version keeps shortcuts from the dashboard", async ({
+    page,
+  }) => {
+    await prepare(page, "cluster");
+    await page.evaluate(() =>
+      window.__ODS_E2E__.saveElsewhere("hallway", { name: "Theirs" })
+    );
+    await page.keyboard.press("Control+s");
+
+    await expectDialogKeepsShortcuts(
+      page,
+      page.getByRole("dialog", { name: "There is a newer version" })
+    );
+  });
+
+  test("about widgets that do not fit keeps shortcuts from the dashboard", async ({
+    page,
+  }) => {
+    await openWithWidgets(page, "ABCD");
+    await page.keyboard.press("Control+z");
+    await page.getByRole("radio", { name: "Two columns", exact: true }).click();
+
+    await expectDialogKeepsShortcuts(
+      page,
+      page.locator("ods-confirm-dialog").getByRole("dialog")
+    );
+  });
+});
+
+test("the menu of a dashboard in the list takes the focus and gives it back", async ({
+  page,
+}) => {
+  await openGallery(page);
+  await openDashboardMenu(page, "Hallway overview");
+  await openDashboardMenu(page, "Kitchen display");
+  await expect(menu(page)).toBeFocused();
+
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitem").first()).toBeFocused();
+  await page.keyboard.press("Escape");
+
+  await expect(menu(page)).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Dashboard actions for Kitchen display" })
+  ).toBeFocused();
 });
