@@ -727,7 +727,7 @@ export const strings = {
     layoutHeading: "Regions",
     readyMadeHeading: "Ready-made layouts",
     readyMadeRemoves:
-      "A widget that has no region in the new layout is removed. Undo brings it back.",
+      "Of the widgets in one part of the display, a new region keeps the first. The others are removed, even if another region is empty. Undo brings them back.",
     readyMade: {
       "one-region": "One region",
       "two-columns": "Two columns",

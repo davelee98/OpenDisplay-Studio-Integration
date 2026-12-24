@@ -296,7 +296,9 @@ export const replaceLayout = (
       gap: layout.gap,
       regions: inCreationOrder(regions),
     },
-    removedRegionIds: [...used].filter((id) => !keptIds.has(id)),
+    removedRegionIds: layout.regions
+      .map((region) => region.id)
+      .filter((id) => !keptIds.has(id)),
   };
 };
 

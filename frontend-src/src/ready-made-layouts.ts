@@ -45,7 +45,10 @@ const cutKey = (regions: CellRectangle[]): string =>
     .sort()
     .join(";");
 
-/** The ready-made layout the grid is cut like, whatever its gap. */
+/**
+ * The ready-made layout the grid is cut like, whatever its gap. The number of cells is part
+ * of a layout: a finer grid that only looks the same is one of the user's own.
+ */
 export const matchingLayout = (
   layout: GridLayout
 ): ReadyMadeLayout | undefined =>

@@ -1,6 +1,13 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { lastCall, openGallery } from "./helpers";
 
+declare global {
+  interface Window {
+    /** Whether the page had already taken the last key that was pressed. */
+    __arrowTaken?: boolean;
+  }
+}
+
 /** The ready-made layouts of the basic editor, in the new-dashboard dialog and the Layout tab. */
 
 const openBasicDialog = async (page: Page): Promise<Locator> => {
@@ -98,6 +105,41 @@ test.describe("in the new-dashboard dialog", () => {
     await expect(layout(dialog, "Three columns")).toBeChecked();
   });
 
+  test("a click on the marked layout keeps it when the display is turned back", async ({
+    page,
+  }) => {
+    const dialog = await openBasicDialog(page);
+    await layout(dialog, "Three columns").click();
+    await dialog.getByRole("button", { name: "Turn 90° to the right" }).click();
+    await expect(layout(dialog, "Two by two")).toBeChecked();
+
+    await layout(dialog, "Two by two").click();
+    await dialog.getByRole("button", { name: "Turn 90° to the left" }).click();
+
+    await expect(layout(dialog, "Two by two")).toBeChecked();
+  });
+
+  test("a look at the advanced editor does not forget the picked layout", async ({
+    page,
+  }) => {
+    const dialog = await openBasicDialog(page);
+    await layout(dialog, "Three rows").click();
+
+    await dialog.getByRole("radio", { name: /Advanced/ }).click();
+    await dialog.getByRole("radio", { name: /Basic/ }).click();
+
+    await expect(layout(dialog, "Three rows")).toBeChecked();
+    await dialog.getByRole("radio", { name: /Advanced/ }).click();
+    await dialog.getByRole("button", { name: "Create dashboard" }).click();
+    await expect(page.locator("ods-structure")).toHaveCount(1);
+    const created = await lastCall(page, "opendisplay_studio/create_dashboard");
+    expect(created?.dashboard).not.toHaveProperty("layout");
+
+    await page.getByRole("button", { name: "Dashboards", exact: true }).click();
+    const next = await openBasicDialog(page);
+    await expect(layout(next, "Two by two")).toBeChecked();
+  });
+
   test("a small display is made with the layout that is marked", async ({
     page,
   }) => {
@@ -158,7 +200,7 @@ test.describe("in the Layout tab", () => {
     page,
   }) => {
     await openBasicDashboard(page);
-    const warning = panel(page).getByText("Undo brings it back");
+    const warning = panel(page).getByText("even if another region is empty");
     await expect(warning).toHaveCount(0);
     await addWidgets(page, 4);
     await showLayoutTab(page);
@@ -208,6 +250,81 @@ test.describe("in the Layout tab", () => {
     ).toBeFocused();
     await page.keyboard.press("Shift+Tab");
     await expect(layout(panel(page), "Two columns")).toBeFocused();
+  });
+
+  test("Space picks the focused layout, as it presses any control", async ({
+    page,
+  }) => {
+    await openBasicDashboard(page);
+    await layout(panel(page), "Two by two").focus();
+    await page.keyboard.press("ArrowRight");
+
+    await page.keyboard.press("Space");
+
+    await expect(layout(panel(page), "Large on top")).toBeChecked();
+    await page.keyboard.press("Shift+Tab");
+    await expect(
+      page.getByRole("button", { name: "Widgets", exact: true })
+    ).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(page.locator("ods-library")).toHaveCount(1);
+  });
+
+  test("arrow keys with Alt, Ctrl or Meta are not for the list", async ({
+    page,
+  }) => {
+    await openBasicDashboard(page);
+    const current = layout(panel(page), "Two by two");
+    await current.focus();
+    // Chromium would go back in the history on Alt and an arrow key.
+    await page.evaluate(() =>
+      window.addEventListener("keydown", (event) => {
+        window.__arrowTaken = event.defaultPrevented;
+        event.preventDefault();
+      })
+    );
+
+    for (const key of ["Alt+ArrowLeft", "Control+ArrowRight", "Meta+Home"]) {
+      await page.keyboard.press(key);
+      await expect(current).toBeFocused();
+      expect(await page.evaluate(() => window.__arrowTaken)).toBe(false);
+    }
+  });
+
+  const joinIsActive = (page: Page) =>
+    page.locator("ods-region-layer .cell.corner");
+
+  const cell = (page: Page, row: number, column: number) =>
+    page.getByRole("button", {
+      name: `Cell in row ${row} and column ${column}`,
+    });
+
+  test("a region that was begun is dropped when the grid changes", async ({
+    page,
+  }) => {
+    await openBasicDashboard(page);
+    await cell(page, 2, 2).click();
+    await expect(joinIsActive(page)).toHaveCount(1);
+
+    await layout(panel(page), "Two columns").click();
+
+    await expect(joinIsActive(page)).toHaveCount(0);
+    await cell(page, 1, 1).click();
+    await expect(outlines(page)).toHaveCount(2);
+    await expect(layout(panel(page), "Two columns")).toBeChecked();
+
+    // The corner of the click above is dropped by an undo, a redo and a number too.
+    await expect(joinIsActive(page)).toHaveCount(1);
+    await page.getByRole("button", { name: /^Undo/ }).click();
+    await expect(joinIsActive(page)).toHaveCount(0);
+    await cell(page, 2, 1).click();
+    await page.getByRole("button", { name: /^Redo/ }).click();
+    await expect(joinIsActive(page)).toHaveCount(0);
+    await cell(page, 1, 1).click();
+    const rows = panel(page).getByRole("spinbutton", { name: "Rows" });
+    await rows.fill("2");
+    await rows.press("Enter");
+    await expect(joinIsActive(page)).toHaveCount(0);
   });
 
   test("a phone shows the layouts and the canvas without scrolling sideways", async ({

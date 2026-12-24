@@ -71,9 +71,10 @@ converted from one to the other.
 
 **1. Pick a layout.** Choose a ready-made one, such as two columns, three rows or one large
 region on top, when you create the dashboard or later on the *Layout* tab. Studio offers the
-ones that suit the size of the display. If a widget has no region in the new layout it is
-removed; undo brings it back. To cut the screen your own way, set the number of columns and
-rows and the gap between the cells.
+ones that suit the size of the display. Of the widgets in one part of the display, a new region
+keeps the first; the others are removed, even if another region is empty, and undo brings them
+back. To cut the screen your own way, set the number of columns and rows and the gap between the
+cells.
 
 <p align="center">
   <img src="docs/images/basic-grid.webp" alt="A grid of three columns and two rows" width="900">

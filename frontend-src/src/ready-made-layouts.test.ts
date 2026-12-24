@@ -116,6 +116,17 @@ describe("matchingLayout", () => {
     expect(matchingLayout(evenLayout(4, 2, 8))).toBeUndefined();
   });
 
+  it("does not take a finer grid that looks the same for it", () => {
+    let layout = evenLayout(4, 2, 8);
+    for (const column of [0, 2]) {
+      const half = { row: 0, column, rowSpan: 2, columnSpan: 2 };
+      layout = mergeRegions(layout, half, new Set()).layout;
+    }
+
+    expect(layout.regions).toHaveLength(2);
+    expect(matchingLayout(layout)).toBeUndefined();
+  });
+
   it("knows the grid a new dashboard starts with", () => {
     expect(matchingLayout(layoutOf(basicDashboard()))?.id).toBe("two-by-two");
   });

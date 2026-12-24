@@ -723,7 +723,7 @@ export const german: StringsOverride = {
     layoutHeading: "Bereiche",
     readyMadeHeading: "Fertige Layouts",
     readyMadeRemoves:
-      "Ein Widget, für das es im neuen Layout keinen Bereich gibt, wird entfernt. Rückgängig holt es zurück.",
+      "Von den Widgets in einem Teil des Displays behält ein neuer Bereich das erste. Die anderen werden entfernt, auch wenn ein anderer Bereich leer ist. Rückgängig holt sie zurück.",
     readyMade: {
       "one-region": "Ein Bereich",
       "two-columns": "Zwei Spalten",

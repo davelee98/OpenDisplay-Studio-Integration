@@ -733,7 +733,7 @@ export const polish: StringsOverride = {
     layoutHeading: "Regiony",
     readyMadeHeading: "Gotowe układy",
     readyMadeRemoves:
-      "Widżet, dla którego nie ma regionu w nowym układzie, zostanie usunięty. Cofnij go przywróci.",
+      "Z widżetów w jednej części wyświetlacza nowy region zachowuje pierwszy. Pozostałe zostaną usunięte, nawet jeśli inny region jest pusty. Cofnij je przywróci.",
     readyMade: {
       "one-region": "Jeden region",
       "two-columns": "Dwie kolumny",
