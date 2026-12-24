@@ -94,7 +94,7 @@ def test_studio_requirements_lose_exactly_the_two_released_pins() -> None:
     released = (ROOT / "requirements_test.txt").read_text(encoding="utf-8")
     remaining = remaining_requirements(released, LIBRARIES)
     left_out = set(released.splitlines()) - set(remaining.splitlines())
-    assert {line.split("==")[0] for line in left_out} == set(LIBRARIES)
+    assert {line.split("==")[0] for line in left_out} == {"odl-layout", "odl-renderer"}
 
 
 def test_checkout_of_the_expected_library_is_accepted(tmp_path) -> None:
@@ -190,7 +190,7 @@ def test_invalid_project_file_is_reported(tmp_path, capsys) -> None:
 
 @pytest.fixture
 def workspace(tmp_path, monkeypatch) -> Path:
-    """Two library checkouts, and a clean place for an environment."""
+    """Three library checkouts, and a clean place for an environment."""
     monkeypatch.delenv("PYTHONPATH", raising=False)
     for name in LIBRARIES:
         _repository(tmp_path / name, name)
@@ -239,7 +239,8 @@ def test_check_reports_checkouts_and_sees_edits(workspace, capsys) -> None:
     layout = workspace / "odl-layout"
     revision = _git(layout, "rev-parse", "HEAD")
     output = capsys.readouterr().out
-    assert "Both libraries are imported from their checkouts.\n" in output
+    assert "All three libraries are imported from their checkouts.\n" in output
+    assert "odl-taffy " in output
     assert f"odl-layout {revision} (studio_v2): " in output
 
     source = layout / "src" / "odl_layout" / "__init__.py"
