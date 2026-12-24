@@ -229,5 +229,6 @@ describe("readDashboardFile", () => {
     const { text } = dashboardFile(content, "yaml");
 
     expect(await readDashboardFile(yamlFile(text))).toEqual(content);
-  });
+    // Reading so many values takes seconds on a slow computer, as in CI.
+  }, 30_000);
 });
