@@ -70,6 +70,7 @@ from .readings import (
     number_of,
     readings_of,
 )
+from .wrapping import clip, one_line, wrap
 
 __all__ = [
     "LIST_GAP",
@@ -84,6 +85,7 @@ __all__ = [
     "Stroke",
     "WidgetContext",
     "clamp",
+    "clip",
     "columns",
     "compose",
     "condition_icon",
@@ -118,6 +120,7 @@ __all__ = [
     "month_year",
     "most_important",
     "number_of",
+    "one_line",
     "progress_bar",
     "readings_of",
     "rectangle",
@@ -134,4 +137,5 @@ __all__ = [
     "week_start",
     "weekday_name",
     "widest_digits",
+    "wrap",
 ]

@@ -209,7 +209,7 @@ The widgets that come with Studio:
     <td width="50%" valign="top" align="center">
       <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/calendar-1.png" alt="Calendar" width="360"><br>
       <b>Calendar</b><br>
-      Events of one or more calendars as upcoming days, an agenda or a grid of weeks.
+      Events of one or more calendars as upcoming days, an agenda, one day or week by the hour, or a grid of weeks.
     </td>
   </tr>
   <tr>

@@ -2096,9 +2096,13 @@ acceptance of phase 9.
   dashboard's own display, without any setup. Values the display does not report are left out.
 - [ ] **18.4 Room or person status.** Free or busy, until when, and what is next, from a calendar.
   Titles are hidden by default.
-- [ ] **18.5 Day and week against the hours.** A view of the Calendar Inklet for one day or a week:
+- [x] **18.5 Day and week against the hours.** A view of the Calendar Inklet for one day or a week:
   events as blocks at their time, overlapping ones side by side, all-day events on top. The user
   sets the first and last hour. A line for the current time is off by default.
+  *Done as the views `day` and `week` of `calendar`.* What lies before or after the hours is named
+  or counted above and below them. Events of 24 hours or more are bars like all-day events. The
+  color of a calendar is a stripe and never the ground of a text, so blocks can be read on a black
+  and white display. A frame too small for the hours shows the agenda of the same days.
 - [ ] **18.6 Hourly weather chart.** A temperature curve with rain, from the hourly forecast.
 - [ ] **18.7 Long-term statistics.** The history provider also reads Home Assistant's long-term
   statistics, for charts over weeks, months and years.
