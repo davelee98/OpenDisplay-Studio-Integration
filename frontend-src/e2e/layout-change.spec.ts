@@ -1,0 +1,262 @@
+import { expect, test, type Page } from "@playwright/test";
+import { expectFocusStaysIn, openGallery } from "./helpers";
+
+/** What happens to the widgets of a basic dashboard when its layout changes. */
+
+const showStep = (page: Page, step: "Layout" | "Widgets") =>
+  page
+    .locator("ods-basic-steps")
+    .getByRole("button", { name: step, exact: true })
+    .click();
+
+const slots = (page: Page) => page.locator("ods-region-layer .slot");
+
+/** A basic dashboard of two by two regions with a widget in the ones given by their letter. */
+const openWithWidgets = async (page: Page, letters: string) => {
+  await openGallery(page);
+  await page
+    .getByRole("button", { name: "New dashboard", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "New dashboard" });
+  await dialog.getByRole("radio", { name: /Basic/ }).click();
+  await dialog.getByRole("radio", { name: /Custom size/ }).click();
+  await dialog.getByRole("textbox", { name: "Dashboard name" }).fill("Hall");
+  await dialog.getByRole("button", { name: "Create dashboard" }).click();
+  await showStep(page, "Widgets");
+  for (const letter of letters) {
+    await page
+      .getByRole("button", { name: `Region ${letter}`, exact: true })
+      .click();
+    await page
+      .locator("ods-library .catalog-item")
+      .filter({ hasText: "Sensor card" })
+      .click();
+  }
+  await expect(page.locator("ods-region-layer .slot:not(.empty)")).toHaveCount(
+    letters.length
+  );
+  await showStep(page, "Layout");
+};
+
+const dialog = (page: Page) => page.locator("ods-confirm-dialog");
+
+const field = (page: Page, name: string) =>
+  page.locator("ods-layout-panel").getByRole("spinbutton", { name });
+
+const layout = (page: Page, name: string) =>
+  page.locator("ods-layout-panel").getByRole("radio", { name, exact: true });
+
+const cell = (page: Page, row: number, column: number) =>
+  page.getByRole("button", {
+    name: `Cell in row ${row} and column ${column}`,
+  });
+
+const undo = (page: Page) => page.getByRole("button", { name: /^Undo/ });
+
+/** The name of the widget in each region, in the order of the letters; "" for an empty one. */
+const widgetsInRegions = async (page: Page): Promise<string[]> => {
+  await showStep(page, "Widgets");
+  const names: string[] = [];
+  for (const slot of await slots(page).all()) {
+    await slot.click();
+    const label = slot.locator(".slot-label");
+    names.push((await label.count()) > 0 ? await label.innerText() : "");
+  }
+  await showStep(page, "Layout");
+  return names;
+};
+
+test("widgets that fit move in reading order without a question", async ({
+  page,
+}) => {
+  // The first widget is put into the last region.
+  await openWithWidgets(page, "DB");
+
+  await layout(page, "Three rows").click();
+
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(layout(page, "Three rows")).toBeChecked();
+  expect(await widgetsInRegions(page)).toEqual([
+    "sensor-card_2",
+    "sensor-card_1",
+    "",
+  ]);
+  await undo(page).click();
+  expect(await widgetsInRegions(page)).toEqual([
+    "",
+    "sensor-card_2",
+    "",
+    "sensor-card_1",
+  ]);
+});
+
+test("the widgets that do not fit are named first, and cancel changes nothing", async ({
+  page,
+}) => {
+  await openWithWidgets(page, "ABCD");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await layout(page, "Two columns").focus();
+
+  await page.keyboard.press("Enter");
+
+  await expect(dialog(page)).toContainText("2 widgets do not fit");
+  await expect(dialog(page).getByRole("listitem")).toHaveText([
+    "sensor-card_3 (Region C)",
+    "sensor-card_4 (Region D)",
+  ]);
+  await expectFocusStaysIn(page, "ods-confirm-dialog");
+  await page.keyboard.press("Escape");
+
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(layout(page, "Two columns")).toBeFocused();
+  await expect(layout(page, "Two by two")).toBeChecked();
+  await expect(
+    page.getByRole("button", { name: "Save", exact: true })
+  ).toBeDisabled();
+  // The last undo step is still the one that added the fourth widget.
+  await undo(page).click();
+  expect(await widgetsInRegions(page)).toEqual([
+    "sensor-card_1",
+    "sensor-card_2",
+    "sensor-card_3",
+    "",
+  ]);
+});
+
+test("after confirming, one undo step brings every widget back", async ({
+  page,
+}) => {
+  await openWithWidgets(page, "ABCD");
+
+  await layout(page, "One region").click();
+  await expect(dialog(page).getByRole("listitem")).toHaveCount(3);
+  await dialog(page).getByRole("button", { name: "Change layout" }).click();
+
+  await expect(layout(page, "One region")).toBeChecked();
+  expect(await widgetsInRegions(page)).toEqual(["sensor-card_1"]);
+  await undo(page).click();
+  await expect(layout(page, "Two by two")).toBeChecked();
+  expect(await widgetsInRegions(page)).toEqual([
+    "sensor-card_1",
+    "sensor-card_2",
+    "sensor-card_3",
+    "sensor-card_4",
+  ]);
+});
+
+test("a number asks once it is entered, and cancel shows the old one", async ({
+  page,
+}) => {
+  await openWithWidgets(page, "ABCD");
+  const columns = field(page, "Columns");
+
+  await columns.fill("1");
+  await expect(dialog(page)).toHaveCount(0);
+  await columns.press("Enter");
+  await expect(dialog(page).getByRole("listitem")).toHaveText([
+    "sensor-card_2 (Region B)",
+    "sensor-card_4 (Region D)",
+  ]);
+  await dialog(page).getByRole("button", { name: "Cancel" }).click();
+
+  await expect(columns).toHaveValue("2");
+  await expect(columns).toBeFocused();
+  await expect(page.locator("ods-region-layer .cell")).toHaveCount(4);
+  // Leaving the field asks nothing again.
+  await field(page, "Rows").focus();
+  await expect(dialog(page)).toHaveCount(0);
+
+  await columns.fill("1");
+  await columns.press("Enter");
+  await dialog(page).getByRole("button", { name: "Change layout" }).click();
+  await expect(columns).toHaveValue("1");
+  await expect(page.locator("ods-region-layer .cell")).toHaveCount(2);
+});
+
+test("an empty or impossible number does not take widgets away", async ({
+  page,
+}) => {
+  await openWithWidgets(page, "A");
+  const columns = field(page, "Columns");
+
+  await columns.fill("");
+  await columns.press("Enter");
+  await expect(columns).toHaveValue("2");
+
+  await columns.fill("99");
+  await columns.press("Enter");
+  await expect(columns).toHaveValue("12");
+});
+
+test("a smaller grid leaves widgets alone whose region is still there", async ({
+  page,
+}) => {
+  await openWithWidgets(page, "BC");
+
+  await field(page, "Columns").fill("1");
+  await field(page, "Columns").press("Enter");
+
+  await expect(dialog(page)).toHaveCount(0);
+  expect(await widgetsInRegions(page)).toEqual([
+    "sensor-card_1",
+    "sensor-card_2",
+  ]);
+});
+
+test("joining regions moves a widget to a free one, and asks when there is none", async ({
+  page,
+}) => {
+  await openWithWidgets(page, "ABC");
+
+  await cell(page, 1, 1).click();
+  await cell(page, 1, 2).click();
+  await expect(dialog(page)).toHaveCount(0);
+  expect(await widgetsInRegions(page)).toEqual([
+    "sensor-card_1",
+    "sensor-card_3",
+    "sensor-card_2",
+  ]);
+
+  await cell(page, 2, 1).click();
+  await cell(page, 2, 2).click();
+  await expect(dialog(page)).toContainText("One widget does not fit");
+  await expect(dialog(page).getByRole("listitem")).toHaveText([
+    "sensor-card_2 (Region C)",
+  ]);
+  await dialog(page).getByRole("button", { name: "Cancel" }).click();
+  await expect(page.locator("ods-region-layer .outline")).toHaveCount(3);
+});
+
+test("the selected region follows its widget, also after an undo", async ({
+  page,
+}) => {
+  await openWithWidgets(page, "D");
+  const inspector = page.locator("ods-inspector");
+  const selected = page.locator("ods-region-layer .outline.selected");
+  await expect(selected).toContainText("D");
+
+  await layout(page, "Two rows").click();
+  await expect(inspector).toContainText("sensor-card_1");
+  await expect(selected).toContainText("A");
+
+  await undo(page).click();
+  await expect(inspector).toContainText("sensor-card_1");
+  await expect(selected).toContainText("D");
+});
+
+test("a phone shows the whole question", async ({ page }) => {
+  await openWithWidgets(page, "ABCD");
+  await page.setViewportSize({ width: 360, height: 640 });
+
+  await layout(page, "One region").click();
+
+  await expect(dialog(page).getByRole("listitem").last()).toBeInViewport();
+  await expect(
+    dialog(page).getByRole("button", { name: "Change layout" })
+  ).toBeInViewport({ ratio: 1 });
+  expect(
+    await dialog(page)
+      .locator(".dialog")
+      .evaluate((element) => element.scrollWidth <= element.clientWidth)
+  ).toBe(true);
+});

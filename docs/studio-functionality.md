@@ -59,11 +59,12 @@ In Widgets, drop a widget into an empty region or click to use the selected free
 falling back to the first free one. Edit its sources and appearance on the right. Regions
 determine position and size. There is no free placement, structure tree or arrange bar.
 
-**Changing the grid can remove widgets.** Merging retains the first occupied region in reading
-order. Splitting preserves its widget in the first cell. Shrinking the grid removes every
-region that no longer fits, including any widget inside it. A ready-made layout keeps each
-widget in the part of the display it was in. If several share a new region, the first occupied
-one in reading order stays. Undo restores the prior layout.
+**Changing the layout keeps the widgets.** A widget stays where its region is still there: a
+joined region keeps the first occupied one of its parts, and a split one keeps its widget in the
+first cell. Widgets whose region goes away move to the free regions in reading order, from top to
+bottom and left to right. A ready-made layout has only new regions, so every widget is placed in
+that order. If there are too few regions, a dialog names the widgets that would be removed before
+anything changes. The change is one undo step.
 
 See [region operations](../frontend-src/src/grid-layout.ts),
 [ready-made layouts](../frontend-src/src/ready-made-layouts.ts),

@@ -1,20 +1,19 @@
 import { createWidgetItem } from "./dashboard-ops";
 import {
+  cutGrid,
   evenLayout,
   mergeRegions,
-  replaceLayout,
+  readingOrder,
   resizeGrid,
   splitRegion,
   type CellRectangle,
   type GridCut,
-  type LayoutChange,
 } from "./grid-layout";
 import type {
   Dashboard,
   GridLayout,
   GridRegion,
   ItemFrame,
-  StudioItem,
   WidgetDefinition,
   WidgetItem,
 } from "./types";
@@ -78,50 +77,86 @@ export const placeWidget = (
   return widget;
 };
 
-const withoutWidgetsIn = (
-  items: StudioItem[],
-  regionIds: string[]
-): StudioItem[] =>
-  items.filter(
-    (item) => item.kind !== "widget" || !regionIds.includes(item.region ?? "")
-  );
+/** The widgets of a basic dashboard by where their regions are, not by their order. */
+const widgetsInReadingOrder = (
+  dashboard: Dashboard,
+  layout: GridLayout
+): WidgetItem[] =>
+  layout.regions
+    .toSorted(readingOrder)
+    .flatMap((region) => widgetInRegion(dashboard, region.id) ?? []);
 
-/** Replaces the layout and takes away the widgets of the regions the change removed. */
-const applyChange = (dashboard: Dashboard, change: LayoutChange): void => {
-  dashboard.layout = change.layout;
-  dashboard.items = withoutWidgetsIn(dashboard.items, change.removedRegionIds);
+/**
+ * The one rule for what happens to the widgets when the layout changes. A widget stays where
+ * its region is still there. The others move to the free regions, both in reading order, so
+ * they all do when the grid is cut anew. The widgets no region is left for are taken away and
+ * returned, so that the user can be asked before the change is made.
+ */
+const changeLayout = (
+  dashboard: Dashboard,
+  layout: GridLayout,
+  next: GridLayout
+): WidgetItem[] => {
+  const remaining = new Set(next.regions.map((region) => region.id));
+  const occupied = occupiedRegionIds(dashboard);
+  const free = next.regions
+    .filter((region) => !occupied.has(region.id))
+    .sort(readingOrder);
+  const moving = widgetsInReadingOrder(dashboard, layout).filter(
+    (widget) => !remaining.has(widget.region ?? "")
+  );
+  const leftOut = moving.slice(free.length);
+  moving.slice(0, free.length).forEach((widget, index) => {
+    widget.region = free[index].id;
+  });
+  dashboard.items = dashboard.items.filter(
+    (item) => item.kind !== "widget" || !leftOut.includes(item)
+  );
+  dashboard.layout = next;
+  return leftOut;
 };
 
+/** Joins the regions of a rectangle; returns the widgets that no region is left for. */
 export const mergeRegionsIn = (
   dashboard: Dashboard,
   rectangle: CellRectangle
-): void => {
-  if (!dashboard.layout) return;
+): WidgetItem[] => {
+  const { layout } = dashboard;
+  if (!layout) return [];
   const occupied = occupiedRegionIds(dashboard);
-  applyChange(dashboard, mergeRegions(dashboard.layout, rectangle, occupied));
+  const next = mergeRegions(layout, rectangle, occupied);
+  return changeLayout(dashboard, layout, next);
 };
 
+/** Cuts a region back into cells, which leaves a region for every widget. */
 export const splitRegionIn = (dashboard: Dashboard, regionId: string): void => {
-  if (!dashboard.layout) return;
-  dashboard.layout = splitRegion(dashboard.layout, regionId);
+  const { layout } = dashboard;
+  if (!layout) return;
+  changeLayout(dashboard, layout, splitRegion(layout, regionId));
 };
 
+/** Gives the grid another size; returns the widgets that no region is left for. */
 export const resizeGridIn = (
   dashboard: Dashboard,
   size: { columns: number; rows: number }
-): void => {
-  if (!dashboard.layout) return;
-  applyChange(dashboard, resizeGrid(dashboard.layout, size.columns, size.rows));
+): WidgetItem[] => {
+  const { layout } = dashboard;
+  if (!layout) return [];
+  const next = resizeGrid(layout, size.columns, size.rows);
+  return changeLayout(dashboard, layout, next);
 };
 
-/** Cuts the grid as a ready-made layout does; the gap stays as the user set it. */
+/**
+ * Cuts the grid as a ready-made layout does; the gap stays as the user set it. Returns the
+ * widgets that no region is left for.
+ */
 export const applyReadyMade = (
   dashboard: Dashboard,
   readyMade: GridCut
-): void => {
-  if (!dashboard.layout) return;
-  const occupied = occupiedRegionIds(dashboard);
-  applyChange(dashboard, replaceLayout(dashboard.layout, readyMade, occupied));
+): WidgetItem[] => {
+  const { layout } = dashboard;
+  if (!layout) return [];
+  return changeLayout(dashboard, layout, cutGrid(layout, readyMade));
 };
 
 export const setGapIn = (dashboard: Dashboard, gap: number): void => {

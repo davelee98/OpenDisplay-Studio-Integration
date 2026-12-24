@@ -32,22 +32,6 @@ const panel = (page: Page) => page.locator("ods-layout-panel");
 
 const outlines = (page: Page) => page.locator("ods-region-layer .outline");
 
-const addWidgets = async (page: Page, count: number) => {
-  await page.getByRole("button", { name: "Widgets", exact: true }).click();
-  const card = page
-    .locator("ods-library .catalog-item")
-    .filter({ hasText: "Sensor card" });
-  for (let added = 0; added < count; added += 1) {
-    await card.click();
-  }
-  await expect(page.locator("ods-region-layer .slot:not(.empty)")).toHaveCount(
-    count
-  );
-};
-
-const showLayoutTab = (page: Page) =>
-  page.getByRole("button", { name: "Layout", exact: true }).click();
-
 const canvasBox = (page: Page) =>
   page.locator("ods-region-layer").boundingBox();
 
@@ -152,25 +136,6 @@ test.describe("in the Layout tab", () => {
     await expect(
       layouts(panel(page)).getByRole("radio", { checked: true })
     ).toHaveCount(0);
-  });
-
-  test("says that widgets can be removed, and undo brings them back", async ({
-    page,
-  }) => {
-    await openBasicDashboard(page);
-    const warning = panel(page).getByText("Undo brings it back");
-    await expect(warning).toHaveCount(0);
-    await addWidgets(page, 4);
-    await showLayoutTab(page);
-    await expect(warning).toBeVisible();
-
-    await layout(panel(page), "Two columns").click();
-    await page.getByRole("button", { name: "Widgets", exact: true }).click();
-
-    const filled = page.locator("ods-region-layer .slot:not(.empty)");
-    await expect(filled).toHaveCount(2);
-    await page.getByRole("button", { name: /^Undo/ }).click();
-    await expect(filled).toHaveCount(4);
   });
 
   test("the keyboard has one tab stop, and arrows move without changing anything", async ({

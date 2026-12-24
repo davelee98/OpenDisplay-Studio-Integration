@@ -11,12 +11,6 @@ export type CellRectangle = Pick<
   "row" | "column" | "rowSpan" | "columnSpan"
 >;
 
-/** A layout after an edit, with the regions the edit took away. */
-export interface LayoutChange {
-  layout: GridLayout;
-  removedRegionIds: string[];
-}
-
 const LETTERS = 26;
 
 /** The name a region is shown by: A, B … Z, then AA, AB …, in reading order. */
@@ -42,7 +36,8 @@ const unusedRegionId = (used: Set<string>): string => {
 const isJoined = (region: GridRegion): boolean =>
   region.rowSpan > 1 || region.columnSpan > 1;
 
-const readingOrder = (first: GridRegion, second: GridRegion): number =>
+/** From top to bottom, and from left to right. */
+export const readingOrder = (first: GridRegion, second: GridRegion): number =>
   first.row - second.row || first.column - second.column;
 
 export const cellsOf = (region: CellRectangle): CellPosition[] => {
@@ -80,10 +75,18 @@ export const rectangleBetween = (
   columnSpan: Math.abs(from.column - to.column) + 1,
 });
 
-/** The regions of the layout, and a one-cell region in each cell none of them covers. */
-const fillGaps = (layout: GridLayout): GridRegion[] => {
+const regionIds = (regions: GridRegion[]): Set<string> =>
+  new Set(regions.map((region) => region.id));
+
+/**
+ * The regions of the layout, and a one-cell region in each cell none of them covers. A new
+ * one gets none of the `used` ids: the id tells whether a region is still the same.
+ */
+const fillGaps = (
+  layout: GridLayout,
+  used = regionIds(layout.regions)
+): GridRegion[] => {
   const regions = [...layout.regions];
-  const used = new Set(regions.map((region) => region.id));
   for (let row = 0; row < layout.rows; row += 1) {
     for (let column = 0; column < layout.columns; column += 1) {
       if (!regionAt({ ...layout, regions }, { row, column })) {
@@ -157,23 +160,19 @@ export const canMerge = (
 
 /**
  * Joins the regions inside a rectangle. The new region keeps the id of the first of them
- * that holds a widget, or else of the first one; the widgets of the others are released.
+ * that holds a widget, or else of the first one.
  */
 export const mergeRegions = (
   layout: GridLayout,
   rectangle: CellRectangle,
   occupied: ReadonlySet<string>
-): LayoutChange => {
+): GridLayout => {
   const covered = regionsIn(layout, rectangle);
   const kept = covered.find((region) => occupied.has(region.id)) ?? covered[0];
-  const removed = covered.filter((region) => region.id !== kept.id);
   const regions = layout.regions
     .filter((region) => !covered.includes(region))
     .concat({ id: kept.id, ...rectangle });
-  return {
-    layout: { ...layout, regions: inCreationOrder(regions) },
-    removedRegionIds: removed.map((region) => region.id),
-  };
+  return { ...layout, regions: inCreationOrder(regions) };
 };
 
 /** Cuts a region back into cells; the first cell keeps the id and so the widget. */
@@ -205,15 +204,11 @@ export const resizeGrid = (
   layout: GridLayout,
   columns: number,
   rows: number
-): LayoutChange => {
+): GridLayout => {
   const whole = { row: 0, column: 0, rowSpan: rows, columnSpan: columns };
   const kept = layout.regions.filter((region) => isInside(region, whole));
-  const removed = layout.regions.filter((region) => !kept.includes(region));
   const resized = { ...layout, columns, rows, regions: kept };
-  return {
-    layout: { ...resized, regions: fillGaps(resized) },
-    removedRegionIds: removed.map((region) => region.id),
-  };
+  return { ...resized, regions: fillGaps(resized, regionIds(layout.regions)) };
 };
 
 /** How a grid is cut, without the gap and the names of the regions. */
@@ -223,81 +218,17 @@ export interface GridCut {
   regions: CellRectangle[];
 }
 
-/** How much of two grids' lines, cut in different numbers, lies over each other. */
-const sharedLength = (
-  first: { start: number; span: number; lines: number },
-  second: { start: number; span: number; lines: number }
-): number => {
-  const start = Math.max(
-    first.start * second.lines,
-    second.start * first.lines
-  );
-  const end = Math.min(
-    (first.start + first.span) * second.lines,
-    (second.start + second.span) * first.lines
-  );
-  return Math.max(0, end - start);
-};
-
-const sharedArea = (
-  layout: GridCut,
-  region: CellRectangle,
-  next: GridCut,
-  target: CellRectangle
-): number =>
-  sharedLength(
-    { start: region.column, span: region.columnSpan, lines: layout.columns },
-    { start: target.column, span: target.columnSpan, lines: next.columns }
-  ) *
-  sharedLength(
-    { start: region.row, span: region.rowSpan, lines: layout.rows },
-    { start: target.row, span: target.rowSpan, lines: next.rows }
-  );
-
-/** The new region that takes up most of the place a region had, the first of equals. */
-const successorOf = (
-  layout: GridCut,
-  region: CellRectangle,
-  next: GridCut
-): CellRectangle => {
-  const share = (target: CellRectangle): number =>
-    sharedArea(layout, region, next, target);
-  return next.regions.reduce((best, target) =>
-    share(target) > share(best) ? target : best
-  );
-};
-
-/**
- * Cuts the grid in another way, which decides what happens to the widgets. As when regions
- * are joined by hand, a new region keeps the id of the first region with a widget that lay
- * there, or else of the first one; the widgets of the others are released.
- */
-export const replaceLayout = (
+/** Cuts the grid anew. Every region is a new one, also where one of the same size was. */
+export const cutGrid = (
   layout: GridLayout,
-  next: GridCut,
-  occupied: ReadonlySet<string>
-): LayoutChange => {
-  const used = new Set(layout.regions.map((region) => region.id));
-  const earlier = layout.regions.toSorted(readingOrder);
-  const keptIds = new Set<string>();
-  const regions = next.regions.map((target) => {
-    const covered = earlier.filter(
-      (region) => successorOf(layout, region, next) === target
-    );
-    const kept =
-      covered.find((region) => occupied.has(region.id)) ?? covered[0];
-    if (kept) keptIds.add(kept.id);
-    return { id: kept?.id ?? unusedRegionId(used), ...target };
-  });
-  return {
-    layout: {
-      columns: next.columns,
-      rows: next.rows,
-      gap: layout.gap,
-      regions: inCreationOrder(regions),
-    },
-    removedRegionIds: [...used].filter((id) => !keptIds.has(id)),
-  };
+  { columns, rows, regions }: GridCut
+): GridLayout => {
+  const used = regionIds(layout.regions);
+  const cut = regions.map((region) => ({
+    id: unusedRegionId(used),
+    ...region,
+  }));
+  return { columns, rows, gap: layout.gap, regions: inCreationOrder(cut) };
 };
 
 /** The id of the region whose frame contains a point of the display, if there is one. */
