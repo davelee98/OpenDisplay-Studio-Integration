@@ -26,8 +26,11 @@ display can fetch.
 - **Your own fonts.** Open Settings in the list of dashboards, drop in any `.ttf` or `.otf`
   and pick it for any text or widget, previewed in its own letters. Removing a font that
   dashboards use asks first, and nothing breaks if it is gone.
-- **Live widgets**: Sensor card, Sensor list, Status list, Sensor chart, Gauge, Thermometer,
-  Calendar, Agenda, Room status, Countdown, School timetable, Waste collection, Battery, Battery overview, Weather, Hero weather and Hourly weather chart read your entities, calendars and forecasts.
+- **Live widgets** include Sensor card, Sensor list, Status list, Sensor chart, History chart,
+  Gauge, Thermometer, Calendar, Agenda, Room status, Countdown, To-do list, School timetable,
+  Waste collection, Battery, Battery overview, Weather, Hero weather and Hourly weather chart.
+  They read your entities, recorded history, calendars, tasks and forecasts.
+  Device card automatically picks the main state and readings of a device you choose.
   Clock and date shows when the display was last refreshed, and Sun and moon shows sunrise, sunset, day
   length and the moon without a web service. Section title is a heading for a part of a dashboard. Write
   your own widget as a small Python package (see
@@ -190,8 +193,8 @@ and a **reset** link puts it back in one step; rarely needed fields wait under
 
 ## Widgets
 
-Widgets decide *how* to lay out your data; you decide *what* to show. Pick the
-entities, calendars or weather source, choose the options, and resize the frame.
+Pick a device, entities, calendars, to-do lists or a weather source. Choose the options
+and resize the frame. For Device card, use the device picker to select one device.
 The layout adapts to the size you give it. Every widget can be drawn without its
 frame and background, or in white on black. [The widgets page](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/docs/widgets/README.md)
 lists each widget with its sources, options and pictures.
@@ -218,9 +221,9 @@ The widgets that come with Studio:
       The value of one entity with its history as a line chart.
     </td>
     <td width="50%" valign="top" align="center">
-      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/calendar-1.png" alt="Calendar" width="360"><br>
-      <b>Calendar</b><br>
-      Events of one or more calendars as upcoming days, an agenda, one day or week by the hour, or a grid of weeks.
+      <img src="docs/widgets/images/history-chart-1.png" alt="History chart" width="360"><br>
+      <b>History chart</b><br>
+      Compare up to four entities over time, with a separate scale for a second unit.
     </td>
   </tr>
   <tr>
@@ -321,9 +324,22 @@ The widgets that come with Studio:
   </tr>
   <tr>
     <td width="50%" valign="top" align="center">
+      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/calendar-1.png" alt="Calendar" width="360"><br>
+      <b>Calendar</b><br>
+      Events of one or more calendars as upcoming days, an agenda, one day or week by the hour, or a grid of weeks.
+    </td>
+    <td width="50%" valign="top" align="center">
       <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/todo-list-1.png" alt="To-do list" width="360"><br>
       <b>To-do list</b><br>
       What is left to do on one or more to-do lists, the first due on top, with a warning for what is overdue.
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" valign="top" align="center">
+      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/device-card-1.png" alt="Device card" width="360"><br>
+      <b>Device card</b><br>
+      See the device name and area. The card automatically selects readings such as
+      temperature, humidity, power and battery level when available.
     </td>
   </tr>
 </table>
