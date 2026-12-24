@@ -17,6 +17,7 @@ from custom_components.opendisplay_studio.sdk import (
     line_height,
     text_width,
     truncate,
+    without_line_breaks,
 )
 from custom_components.opendisplay_studio.widgets.room_status.schedule import (
     Schedule,
@@ -99,7 +100,7 @@ def _lines(context: WidgetContext, schedule: Schedule) -> list[Line]:
     """Return what there is to say besides the status, from top to bottom."""
     current, following = schedule.current, schedule.following
     lines = []
-    name = " ".join(context.options["title"].split())
+    name = without_line_breaks(context.options["title"])
     if name:
         lines.append(Line(rank=NAME, title=name))
     if current and (title := current.title_at(context.now)):

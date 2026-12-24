@@ -7,8 +7,12 @@ from typing import Any
 import pytest
 from PIL import Image
 
-from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
-from scripts.widget_devkit.scenario import context_for, draw
+from custom_components.opendisplay_studio.widgets import (
+    BUILTIN_WIDGET_DIRECTORY,
+    DEFAULT_REGISTRY,
+)
+from scripts.widget_devkit.scenario import context_for, draw, load_states
+from tests.widgets.text_boxes import outside, overlapping, text_boxes
 
 # The frame of the cards of the "Sensory" dashboard, in the palette it uses.
 FRAME = (200, 300)
@@ -209,3 +213,15 @@ async def test_a_card_without_the_separator_has_no_line_and_keeps_its_rows() -> 
     assert all(not lines_of(elements) for _, elements in drawn)
     layouts = [skeleton(elements) for _, elements in drawn]
     assert layouts[0] == layouts[1] == layouts[2]
+
+
+@pytest.mark.parametrize("size", [(120, 90), (121, 81), (127, 87), (134, 90)])
+def test_a_small_card_shows_everything_inside_its_frame(size: tuple[int, int]) -> None:
+    state = load_states(BUILTIN_WIDGET_DIRECTORY / "sensor_card")["single"]
+    context = context_for(DEFAULT_REGISTRY, "sensor-card", state, size)
+
+    elements = DEFAULT_REGISTRY.renderer("sensor-card")(context)
+
+    assert {"21.4", "°C"} <= text_boxes(elements).keys()
+    assert outside(elements, size) == []
+    assert overlapping(elements) == []

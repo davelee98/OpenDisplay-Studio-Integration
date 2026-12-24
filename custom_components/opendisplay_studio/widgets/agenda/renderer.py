@@ -16,6 +16,7 @@ from custom_components.opendisplay_studio.sdk import (
     line_height,
     size_limit,
     text_width,
+    without_line_breaks,
 )
 
 MAX_SIZE: Final = 22
@@ -61,7 +62,7 @@ def _entries(context: WidgetContext, look: Look) -> list[Entry]:
         entries.extend(
             Entry(
                 event,
-                pick.get("label", ""),
+                without_line_breaks(pick.get("label", "")),
                 look.visible(pick.get("color")),
                 pick.get("icon") or data.get("icon") or DEFAULT_ICON,
             )
@@ -88,8 +89,9 @@ def _rows(context: WidgetContext, entries: list[Entry]) -> list[Row]:
             rows.append(Row("header", format_relative_day(entry.day, today, context)))
         previous_day = entry.day
         rows.append(Row("event", entry=entry))
-        if options["showLocation"] and entry.event["location"]:
-            rows.append(Row("location", entry.event["location"], entry))
+        location = without_line_breaks(entry.event["location"] or "")
+        if options["showLocation"] and location:
+            rows.append(Row("location", location, entry))
     return rows
 
 
@@ -167,7 +169,8 @@ def _event_row(
     children: list[dict[str, Any]] = [_lead(context, look, entry, size)]
     if time_width:
         children.append(look.text(_time_text(context, entry), size=size, w=time_width))
-    children.append(look.text(entry.event["summary"], size=size, truncate=True, grow=1))
+    title = without_line_breaks(entry.event["summary"])
+    children.append(look.text(title, size=size, truncate=True, grow=1))
     if context.options["showCalendarLabel"] and entry.label:
         children.append(
             look.text(entry.label, size=small, color=entry.color, truncate=True)

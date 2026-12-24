@@ -294,10 +294,8 @@ def _extremes_of_today(
 
 
 def _degrees(context: WidgetContext, value: object) -> str:
-    """Return a temperature with a degree sign, and never as "-0°"."""
-    shown = format_temperature(value, "°", context.options["decimals"])
-    is_zero = not any(character in "123456789" for character in shown)
-    return shown.removeprefix("-") if is_zero else shown
+    """Return a temperature with a degree sign."""
+    return format_temperature(value, "°", context.options["decimals"])
 
 
 def _content(context: WidgetContext, data: dict[str, Any]) -> Content | None:

@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
+from custom_components.opendisplay_studio.sdk import without_line_breaks
+
 
 @dataclass(frozen=True, slots=True)
 class Task:
@@ -18,11 +20,6 @@ class Task:
     has_time: bool
     completed: bool
     late: bool
-
-
-def on_one_line(text: str) -> str:
-    """Return a text without line breaks and extra spaces."""
-    return " ".join(text.split())
 
 
 def _is_late(item: dict[str, Any], now: datetime) -> bool:
@@ -55,8 +52,8 @@ def tasks_of(
     """Merge the lists into one, in the order in which the tasks are shown."""
     tasks = [
         Task(
-            title=on_one_line(item["summary"]),
-            label=on_one_line(pick.get("label") or ""),
+            title=without_line_breaks(item["summary"]),
+            label=without_line_breaks(pick.get("label") or ""),
             color=pick.get("color"),
             due=item["due"],
             has_time=item["due_has_time"],

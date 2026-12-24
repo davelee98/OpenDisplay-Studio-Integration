@@ -19,10 +19,10 @@ from custom_components.opendisplay_studio.sdk import (
     list_rows,
     list_text_size,
     most_important,
+    without_line_breaks,
 )
 from custom_components.opendisplay_studio.widgets.todo_list.tasks import (
     Task,
-    on_one_line,
     tasks_of,
 )
 
@@ -232,7 +232,9 @@ def _message(context: WidgetContext, unreadable: int) -> str:
         return context.t("choose_lists")
     if unreadable:
         return context.t("not_available")
-    return on_one_line(context.options["emptyText"]) or context.t("nothing_to_do")
+    return without_line_breaks(context.options["emptyText"]) or context.t(
+        "nothing_to_do"
+    )
 
 
 def render(context: WidgetContext) -> list[dict[str, Any]]:

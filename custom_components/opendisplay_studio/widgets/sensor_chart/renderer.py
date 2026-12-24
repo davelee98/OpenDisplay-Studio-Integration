@@ -10,6 +10,8 @@ from typing import Any, Final
 from custom_components.opendisplay_studio.flatten import translate_elements
 from custom_components.opendisplay_studio.odl import Box
 from custom_components.opendisplay_studio.sdk import (
+    CUT_MARK,
+    REACH,
     Look,
     WidgetContext,
     clamp,
@@ -191,26 +193,34 @@ def _extremes(
 
 
 def _footer(
-    context: WidgetContext, look: Look, sensor: Sensor, size: int
+    context: WidgetContext, look: Look, sensor: Sensor, size: int, width: int
 ) -> dict[str, Any] | None:
+    """Return the entity id and the time of the update, or the time if only it fits."""
     options = context.options
+    updated = ""
+    if options["showUpdated"] and sensor.last_changed is not None:
+        updated = _updated_text(context, sensor.last_changed)
+    shows_id = options["showEntityId"]
+    if shows_id and updated:
+        needed = text_width(CUT_MARK, size) + text_width(updated, size)
+        shows_id = needed <= width - 2 * size - 3 * GAP + REACH
     children: list[dict[str, Any]] = []
-    if options["showEntityId"]:
+    if shows_id:
         children.append(look.icon(sensor.icon, size=size))
         children.append(look.text(sensor.entity_id, size=size, truncate=True, grow=1))
-    else:
-        children.append({"type": "spacer"})
-    if options["showUpdated"] and sensor.last_changed is not None:
+    elif updated:
+        # The layout needs a little more width than the text, or it breaks the line.
+        size = fit_text(updated, width - size - GAP - REACH, size, MIN_TEXT)
+    if updated:
         children.append(look.icon("clock-outline", size=size))
-        children.append(
-            look.text(_updated_text(context, sensor.last_changed), size=size)
-        )
-    if len(children) == 1:
+        children.append(look.text(updated, size=size))
+    if not children:
         return None
     return {
         "type": "row",
         "gap": GAP,
         "align": "center",
+        "justify": "end",
         "h": line_height(size) + 2,
         "children": children,
     }
@@ -229,7 +239,7 @@ def _plan_below(
     extremes = None
     if context.options["showMinMax"] and sensor.points:
         extremes = _extremes(context, look, sensor, small, inner.width)
-    footer = _footer(context, look, sensor, small)
+    footer = _footer(context, look, sensor, small, inner.width)
     optional = [item for item in (extremes, footer) if item is not None]
     fixed = header["h"] + value_area.height + GAP * 2
     while optional and _chart_room(inner.height, fixed, optional) < _wanted(inner):
@@ -267,7 +277,7 @@ def _plan_beside(
     name_size = clamp(inner.height // 8, 11, 24)
     small = clamp(inner.height // 14, MIN_TEXT, 16)
     header = _header(context, look, sensor, name_size)
-    footer = _footer(context, look, sensor, small)
+    footer = _footer(context, look, sensor, small, inner.width)
     middle = inner.height - header["h"] - GAP
     if footer is not None:
         middle -= footer["h"] + GAP
