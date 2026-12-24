@@ -15,6 +15,23 @@ export const isTypingTarget = (event: Event): boolean =>
         (target.matches("input, textarea, select") || target.isContentEditable)
     );
 
+const POPUPS = [
+  "dialog",
+  "[role='dialog']",
+  "[role='alertdialog']",
+  "[role='listbox']",
+  "[role='menu']",
+].join();
+
+/**
+ * True for a key that is pressed in a list, menu or dialog that floats over the page. Home
+ * Assistant's own fields open such parts, some of them outside of Studio.
+ */
+export const isInPopup = (event: Event): boolean =>
+  event
+    .composedPath()
+    .some((target) => target instanceof HTMLElement && target.matches(POPUPS));
+
 const PRESSED_WITH_SPACE = [
   "button",
   "summary",
@@ -34,7 +51,9 @@ const PRESSED_WITH_SPACE = [
  * reached with the keyboard. After a click on a button, Space belongs to the page.
  */
 export const usesSpace = (event: Event, focusFromPointer: boolean): boolean => {
-  if (event.defaultPrevented || isTypingTarget(event)) return true;
+  if (event.defaultPrevented || isTypingTarget(event) || isInPopup(event)) {
+    return true;
+  }
   const [target] = event.composedPath();
   return (
     target instanceof HTMLElement &&
@@ -79,6 +98,29 @@ export const chooseFile = (accept: string): Promise<File | undefined> =>
     input.addEventListener("cancel", () => resolve(undefined));
     input.click();
   });
+
+/**
+ * Puts the focus on a part of the page that does not take it by itself, for when the control
+ * that had it is gone. Tab goes on from there, and a later click does not focus it.
+ */
+export const focusOnce = (element: HTMLElement): void => {
+  element.tabIndex = -1;
+  element.addEventListener("blur", () => element.removeAttribute("tabindex"), {
+    once: true,
+  });
+  element.focus({ preventScroll: true });
+};
+
+/** The topmost element at a point of the window, also inside of web components. */
+export const elementAt = (x: number, y: number): Element | undefined => {
+  let element = document.elementFromPoint(x, y);
+  let inner = element?.shadowRoot?.elementFromPoint(x, y);
+  while (inner && inner !== element) {
+    element = inner;
+    inner = element.shadowRoot?.elementFromPoint(x, y);
+  }
+  return element ?? undefined;
+};
 
 /** The element that has the focus, also inside of web components. */
 export const focusedElement = (): HTMLElement | undefined => {

@@ -19,6 +19,10 @@ from custom_components.opendisplay_studio.data_providers import (
     DataProvider,
     built_in_providers,
 )
+from custom_components.opendisplay_studio.item_failures import (
+    FailureLog,
+    error_text,
+)
 from custom_components.opendisplay_studio.odl import WidgetContext
 from custom_components.opendisplay_studio.safe_values import (
     SafeError,
@@ -106,7 +110,7 @@ def _load_module(directory: Path, file_name: str, *, builtin: bool) -> Any:
     try:
         code = compile(path.read_text(encoding="utf-8"), str(path), "exec")
         exec(code, module.__dict__)  # noqa: S102 - packages are code an administrator installed
-    except Exception:
+    except Exception, SystemExit:
         sys.modules.pop(name, None)
         raise
     return module
@@ -203,12 +207,24 @@ def _label_choices(option: dict[str, Any], label: Callable[[str, str], str]) -> 
     ]
 
 
+def _load_message(error: Exception | SystemExit) -> str:
+    """Say why a package did not load; an exit code alone is no reason."""
+    if isinstance(error, SystemExit):
+        return error_text(error)
+    try:
+        return str(error) or type(error).__name__
+    # A package can define an error that cannot be read, or that exits when it is.
+    except BaseException:  # noqa: BLE001
+        return type(error).__name__
+
+
 class WidgetRegistry:
     """All installed widgets, loaded independently so one bad package harms no other."""
 
     def __init__(self) -> None:
         self._packages: dict[str, WidgetPackage] = {}
         self.errors: list[LoadError] = []
+        self.failure_log = FailureLog()
         self.providers: dict[str, DataProvider] = built_in_providers()
 
     @classmethod
@@ -240,7 +256,8 @@ class WidgetRegistry:
             }
             package = _load_package(directory, manifest, builtin=builtin)
             self._check_providers(package)
-        except Exception as err:  # noqa: BLE001 - one broken package must not stop the rest
+        # `sys.exit()` in a package would end the setup of Studio.
+        except (Exception, SystemExit) as err:  # noqa: BLE001 - one broken package must not stop the rest
             self._report(directory.name, err, files, builtin=builtin)
             return
         widget_id = package.manifest["id"]
@@ -255,9 +272,14 @@ class WidgetRegistry:
         self.providers.update(package.providers)
 
     def _report(
-        self, folder: str, error: Exception, files: dict[Path, str], *, builtin: bool
+        self,
+        folder: str,
+        error: Exception | SystemExit,
+        files: dict[Path, str],
+        *,
+        builtin: bool,
     ) -> None:
-        message = str(error) or type(error).__name__
+        message = _load_message(error)
         reason = describe_error(error, files, MANIFEST_KEYS)
         self.errors.append(LoadError(folder, message, builtin, reason))
 

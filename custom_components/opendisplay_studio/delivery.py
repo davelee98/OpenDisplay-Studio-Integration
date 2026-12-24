@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from functools import partial
 from time import monotonic
 from typing import TYPE_CHECKING, Any, Final
 
 from .compiler import CompiledDashboard, async_compile_dashboard
 from .const import DOMAIN, LOGGER
-from .debug_grid import expand_debug_grids
-from .flatten import translate_elements
+from .contained_drawing import ContainedDrawing
 from .palette import accent_color_for_palette
 from .pivots import async_find_pivots
 from .rendering import OdlRenderResult
@@ -60,6 +60,7 @@ async def async_render_dashboard(
     from the Media Source or sent to a device, is turned by the dashboard's rotation
     so it has the display's own width and height. With `with_margin` the picture also
     shows a margin around the display, where elements that hang out of it are drawn.
+    Only the editor asks for that, so only then the text of the Code view is written.
 
     Either way the dashboard is drawn once, on the picture with its margin, and the
     margin is cut off afterwards when it is not wanted. The renderer draws an element
@@ -69,13 +70,13 @@ async def async_render_dashboard(
     """
     started = monotonic()
     data = hass.data[DOMAIN]
-    compiled = await async_compile_dashboard(hass, dashboard, data.widgets)
+    registry = data.widgets
+    compiled = await async_compile_dashboard(
+        hass, dashboard, registry, with_code=with_margin
+    )
     display = dashboard["display"]
     margin = preview_margin(display)
-    explicit = expand_debug_grids(
-        compiled.elements, display["width"], display["height"]
-    )
-    elements = translate_elements(explicit, margin, margin)
+    drawing = ContainedDrawing(dashboard, compiled, registry, margin)
     accent_color = accent_color_for_palette(display["palette"])
     pivots = (
         await async_find_pivots(
@@ -89,17 +90,20 @@ async def async_render_dashboard(
         if with_margin
         else {}
     )
-    picture = await data.renderer.async_render(
-        width=display["width"] + 2 * margin,
-        height=display["height"] + 2 * margin,
-        elements=elements,
-        history=compiled.history,
-        background=display["background"],
-        accent_color=accent_color,
-        rotation=display["rotation"] if for_device else 0,
-        margin=margin,
-        show_margin=with_margin,
+    picture = await drawing.async_draw(
+        partial(
+            data.renderer.async_render,
+            width=display["width"] + 2 * margin,
+            height=display["height"] + 2 * margin,
+            history=compiled.history,
+            background=display["background"],
+            accent_color=accent_color,
+            rotation=display["rotation"] if for_device else 0,
+            margin=margin,
+            show_margin=with_margin,
+        )
     )
+    compiled = replace(compiled, warnings=drawing.warnings)
     pipeline_ms = round((monotonic() - started) * 1000, 2)
     LOGGER.info(
         "Rendered dashboard=%s canvas=%dx%d rotation=%d queue=%.2f ms data=%.2f ms "

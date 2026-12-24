@@ -36,6 +36,12 @@ export const german: StringsOverride = {
       up: "Nach oben schieben",
       down: "Nach unten schieben",
     },
+    moveToRegion: {
+      left: "In den Bereich links verschieben",
+      right: "In den Bereich rechts verschieben",
+      up: "In den Bereich darüber verschieben",
+      down: "In den Bereich darunter verschieben",
+    },
     undo: "Rückgängig",
     redo: "Wiederholen",
     delete: "Löschen",
@@ -102,6 +108,8 @@ export const german: StringsOverride = {
     createFailed: "Das Dashboard konnte nicht erstellt werden",
     sentToDevice: "An das Gerät gesendet",
     sendFailed: "Das Dashboard konnte nicht an das Gerät gesendet werden",
+    saveUnconfirmed:
+      "Speichern konnte nicht bestätigt werden. Deine Änderungen sind noch da. Versuche es erneut.",
     saveFailed: "Das Dashboard konnte nicht gespeichert werden",
     dashboardChanged:
       "Dieses Dashboard wurde an anderer Stelle geändert oder gelöscht. Lade die Seite neu, um den aktuellen Stand zu sehen.",
@@ -185,9 +193,10 @@ export const german: StringsOverride = {
     restoreFailed: "Die Rückkehr zu dieser Version ist fehlgeschlagen",
     notKept:
       "Die Version, die ersetzt würde, konnte nicht als frühere Version aufbewahrt werden. Es wurde deshalb nichts geändert. Vielleicht ist der Speicher von Home Assistant voll. Mehr steht im Protokoll.",
-    lost: (name: string): string =>
-      `„${name}“ ist gespeichert, aber die Version davor ging verloren. ` +
-      "Sie konnte nicht aufbewahrt werden. Vielleicht ist der Speicher von Home Assistant voll. Mehr steht im Protokoll.",
+    lost: (names: string[]): string =>
+      "Gespeichert, aber die Version davor konnte nicht aufbewahrt werden: " +
+      `${names.map((name) => `„${name}“`).join(", ")}. ` +
+      "Es gibt keinen Weg zurück zum vorherigen Stand. Vielleicht ist der Speicher von Home Assistant voll. Mehr steht im Protokoll.",
     changedMeanwhile:
       "Das Dashboard wurde inzwischen an anderer Stelle gespeichert, daher wurde nichts geändert. Du siehst jetzt die neueste Liste. Bitte wähle noch einmal.",
     discardChanges:
@@ -511,9 +520,6 @@ export const german: StringsOverride = {
     },
     withDroppedParts: (text: string): string =>
       `${text}. Einige Teile werden nicht gezeichnet.`,
-    textAnchorUnsupported: (name: string, anchor: string): string =>
-      `${name}: Mehrzeiliger Text wird am Anker ${anchor} noch nicht gezeichnet. ` +
-      "Wähle einen mittleren Anker.",
     elementsDropped: (name: string): string =>
       `${name}: Teile außerhalb des Rahmens werden nicht gezeichnet`,
     frameEmpty: {
@@ -526,6 +532,10 @@ export const german: StringsOverride = {
       `${name}: Das Widget ${widget} ist nicht installiert`,
     widgetSlow: (name: string, budget: number): string =>
       `${name}: Das Zeichnen des Widgets hat länger als ${budget} ms gedauert`,
+    widgetFailed: (name: string, message: string): string =>
+      `${name}: Das Widget konnte nicht gezeichnet werden. ${message}`,
+    elementFailed: (name: string, message: string): string =>
+      `${name}: weggelassen, weil es nicht gezeichnet werden kann. ${message}`,
     fontNotInstalled: (
       name: string,
       font: string,
@@ -921,6 +931,17 @@ export const german: StringsOverride = {
     region: (name: string): string => `Bereich ${name}`,
     emptyRegion: "Leerer Bereich",
     emptyRegionHint: "Wähle ein Widget aus der Liste.",
+    moveHere: "Hierher verschieben",
+    swapWith: (name: string): string => `Mit ${name} tauschen`,
+    movedTo: (name: string, region: string): string =>
+      `${name} ist jetzt in Bereich ${region}`,
+    swapped: (
+      name: string,
+      region: string,
+      other: string,
+      otherRegion: string
+    ): string =>
+      `${name} ist jetzt in Bereich ${region}, ${other} in Bereich ${otherRegion}`,
     noEmptyRegion: "Jeder Bereich enthält schon ein Widget.",
     layoutStepHint:
       "Zeichne zuerst die Bereiche und fülle sie dann im Tab Widgets.",

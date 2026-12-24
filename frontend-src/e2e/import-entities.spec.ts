@@ -3,6 +3,7 @@ import {
   fileWithAddresses,
   fileWithEntities,
   fileWithSlots,
+  importFile,
   lastCall,
   openDashboard,
   PHOTO_ADDRESS,
@@ -19,17 +20,6 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText("3 dashboards", { exact: true })).toBeVisible();
 });
-
-const importFile = async (page: Page, content: string) => {
-  const waiting = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Import", exact: true }).click();
-  const chooser = await waiting;
-  await chooser.setFiles({
-    name: "dashboard.json",
-    mimeType: "application/json",
-    buffer: Buffer.from(content),
-  });
-};
 
 const dialog = (page: Page) => page.locator("ods-import-dialog");
 

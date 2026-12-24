@@ -52,6 +52,12 @@ export const polish: StringsOverride = {
       up: "Przesuń w górę",
       down: "Przesuń w dół",
     },
+    moveToRegion: {
+      left: "Przenieś do regionu po lewej",
+      right: "Przenieś do regionu po prawej",
+      up: "Przenieś do regionu powyżej",
+      down: "Przenieś do regionu poniżej",
+    },
     undo: "Cofnij",
     redo: "Ponów",
     delete: "Usuń",
@@ -117,6 +123,8 @@ export const polish: StringsOverride = {
     createFailed: "Nie udało się utworzyć dashboardu",
     sentToDevice: "Wysłano na urządzenie",
     sendFailed: "Nie udało się wysłać dashboardu na urządzenie",
+    saveUnconfirmed:
+      "Nie udało się potwierdzić zapisu. Twoje zmiany nadal są tutaj. Spróbuj ponownie.",
     saveFailed: "Nie udało się zapisać dashboardu",
     dashboardChanged:
       "Ten dashboard został zmieniony lub usunięty w innym miejscu. Odśwież stronę, aby zobaczyć aktualny stan.",
@@ -194,9 +202,10 @@ export const polish: StringsOverride = {
     restoreFailed: "Nie udało się wrócić do tej wersji",
     notKept:
       "Nie udało się zachować wersji, która miała zostać zastąpiona, więc nic nie zmieniono. Być może w Home Assistant brakuje miejsca. Więcej informacji jest w dzienniku.",
-    lost: (name: string): string =>
-      `Zapisano „${name}”, ale nie udało się zachować poprzedniej wersji. ` +
-      "Nie można do niej wrócić. Być może w Home Assistant brakuje miejsca. Więcej informacji jest w dzienniku.",
+    lost: (names: string[]): string =>
+      "Zapisano, ale nie udało się zachować poprzedniej wersji: " +
+      `${names.map((name) => `„${name}”`).join(", ")}. ` +
+      "Nie można wrócić do poprzedniego stanu. Być może w Home Assistant brakuje miejsca. Więcej informacji jest w dzienniku.",
     changedMeanwhile:
       "Dashboard zapisano w międzyczasie w innym miejscu, więc nic nie zmieniono. Widzisz teraz najnowszą listę. Wybierz jeszcze raz.",
     discardChanges:
@@ -519,9 +528,6 @@ export const polish: StringsOverride = {
     },
     withDroppedParts: (text: string): string =>
       `${text}. Niektóre części nie są rysowane.`,
-    textAnchorUnsupported: (name: string, anchor: string): string =>
-      `${name}: tekst w kilku wierszach nie jest jeszcze rysowany przy kotwicy ${anchor}. ` +
-      "Wybierz kotwicę środkową.",
     elementsDropped: (name: string): string =>
       `${name}: części poza ramką nie są rysowane`,
     frameEmpty: {
@@ -534,6 +540,10 @@ export const polish: StringsOverride = {
       `${name}: widżet ${widget} nie jest zainstalowany`,
     widgetSlow: (name: string, budget: number): string =>
       `${name}: rysowanie widżetu trwało dłużej niż ${budget} ms`,
+    widgetFailed: (name: string, message: string): string =>
+      `${name}: nie udało się narysować widżetu. ${message}`,
+    elementFailed: (name: string, message: string): string =>
+      `${name}: pominięto, bo nie można tego narysować. ${message}`,
     fontNotInstalled: (
       name: string,
       font: string,
@@ -924,6 +934,17 @@ export const polish: StringsOverride = {
     region: (name: string): string => `Region ${name}`,
     emptyRegion: "Pusty region",
     emptyRegionHint: "Wybierz widżet z listy.",
+    moveHere: "Przenieś tutaj",
+    swapWith: (name: string): string => `Zamień z: ${name}`,
+    movedTo: (name: string, region: string): string =>
+      `${name} jest teraz w regionie ${region}`,
+    swapped: (
+      name: string,
+      region: string,
+      other: string,
+      otherRegion: string
+    ): string =>
+      `${name} jest teraz w regionie ${region}, ${other} w regionie ${otherRegion}`,
     noEmptyRegion: "Każdy region ma już widżet.",
     layoutStepHint:
       "Najpierw narysuj regiony, potem wypełnij je na karcie Widżety.",

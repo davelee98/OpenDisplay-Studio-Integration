@@ -99,32 +99,59 @@ class VersionStore:
             return []
         return [version for version in versions if isinstance(version, dict)]
 
-    async def async_keep(self, dashboard_id: str, version: object) -> bool:
-        """
-        Add the version that a save is about to replace, and return whether it is kept.
+    async def async_limit(self, versions: StoredVersions) -> StoredVersions:
+        """Apply both limits even if a previous save stopped before pruning."""
+        return await self._hass.async_add_executor_job(_that_fit, versions)
 
-        A failure is logged and never raised. Versions that cannot be read are left
-        alone instead of being replaced.
-        """
-        if not isinstance(version, dict):
+    async def _async_write_verified(
+        self, dashboard_id: str, versions: StoredVersions
+    ) -> bool:
+        # Store logs failed writes. At shutdown it returns the pending data.
+        await self._store(dashboard_id).async_save({"versions": versions})
+        return await self.async_load(dashboard_id) == versions
+
+    async def async_clear_staged(self, dashboard_id: str, updated_at: str) -> bool:
+        """Remove only an interrupted save's copy before its timestamp changes."""
+        try:
+            versions = await self.async_load(dashboard_id)
+            if not versions or versions[0].get("updatedAt", "") != updated_at:
+                return True
+            return await self._async_write_verified(dashboard_id, versions[1:])
+        except Exception:  # noqa: BLE001
+            LOGGER.exception(
+                "Could not clear a staged version of dashboard %s", dashboard_id
+            )
             return False
+
+    async def async_keep(self, dashboard_id: str, version: object) -> StoredVersions:
+        """Stage one replacement with the history, or return [] on failure."""
+        if not isinstance(version, dict):
+            return []
         try:
             versions = await self.async_load(dashboard_id)
             if versions and versions[0] == version:
-                # Home Assistant stopped before it stored the save that replaced it.
-                return True
-            kept = await self._hass.async_add_executor_job(
-                _that_fit, [version, *versions]
-            )
-            await self._store(dashboard_id).async_save({"versions": kept})
-            # The store does not raise when it cannot write, so the file is read again.
-            # At shutdown this is what the store is still going to write.
-            if (await self.async_load(dashboard_id))[:1] == [version]:
-                return True
+                # The dashboard write failed or was interrupted. Reuse its staged copy.
+                return versions
+            # The oldest entry may itself be the target of a restore. Keep it until
+            # the dashboard write is confirmed, even when the new entry is oversized.
+            staged = [version, *await self.async_limit(versions)]
+            if await self._async_write_verified(dashboard_id, staged):
+                return staged
             LOGGER.error(NOT_KEPT, dashboard_id)
         except Exception:  # noqa: BLE001
             LOGGER.exception(NOT_KEPT, dashboard_id)
-        return False
+        return []
+
+    async def async_prune(self, dashboard_id: str, staged: StoredVersions) -> None:
+        """Trim only after confirmation. Cleanup cannot undo a successful save."""
+        try:
+            kept = await self.async_limit(staged)
+            if len(kept) < len(staged):
+                await self._store(dashboard_id).async_save({"versions": kept})
+        except Exception:  # noqa: BLE001
+            LOGGER.exception(
+                "Could not trim earlier versions of dashboard %s", dashboard_id
+            )
 
     async def async_remove(self, dashboard_id: str) -> None:
         """Delete all versions of a dashboard; a failure is logged and never raised."""

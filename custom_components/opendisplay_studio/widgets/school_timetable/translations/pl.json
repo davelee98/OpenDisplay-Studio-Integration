@@ -15,7 +15,6 @@
   "options.weekend": "W weekend pokaż",
   "options.weekend.current": "Bieżący tydzień",
   "options.weekend.next": "Następny tydzień",
-  "runtime.choose_calendar": "Wybierz kalendarz",
   "runtime.lesson": "Lekcja",
   "runtime.no_lessons": "Brak lekcji w tym tygodniu",
   "runtime.skipped": "Pominięte wpisy: {count}",

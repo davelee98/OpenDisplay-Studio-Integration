@@ -83,6 +83,23 @@ export const placeWidget = (
   return widget;
 };
 
+/**
+ * Moves a widget to another region; the widget that is there takes its place. The backend
+ * works out the frames from the regions.
+ */
+export const moveWidget = (
+  dashboard: Dashboard,
+  itemId: string,
+  regionId: string
+): void => {
+  const widget = widgetsOf(dashboard).find((item) => item.id === itemId);
+  const exists = dashboard.layout?.regions.some(({ id }) => id === regionId);
+  if (!widget || !exists) return;
+  const other = widgetInRegion(dashboard, regionId);
+  if (other) other.region = widget.region;
+  widget.region = regionId;
+};
+
 /** The widgets of a basic dashboard by where their regions are, not by their order. */
 const widgetsInReadingOrder = (
   dashboard: Dashboard,

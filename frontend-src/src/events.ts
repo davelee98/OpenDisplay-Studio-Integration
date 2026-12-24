@@ -147,6 +147,8 @@ export interface OdsEventMap {
   // basic editor
   "basic-step-change": { step: BasicStep };
   "region-select": { regionId: string };
+  /** A widget was dropped on another region; a widget that is there takes its place. */
+  "region-move": { itemId: string; regionId: string };
   /** Two cells were chosen; the regions between them are to become one. */
   "regions-merge": { rectangle: CellRectangle };
   "region-split": { regionId: string };
@@ -180,6 +182,7 @@ export interface OdsEventMap {
   // small controls
   "field-change": { key: string; value: string };
   "menu-select": { id: string };
+  "menu-close": undefined;
 }
 
 export type OdsEvent<K extends keyof OdsEventMap> = CustomEvent<OdsEventMap[K]>;

@@ -34,17 +34,24 @@ A physical display is optional for design and Media Source use.
   `create_dashboard`; the backend sets the frames from the regions, then drops the grid.
 - Start from a loaded OpenDisplay device, a predefined profile or custom dimensions. Device
   discovery takes the first display of each loaded OpenDisplay entry. It supplies size and
-  palette and associates a device ID for sending. Check the orientation in the display preview.
+  palette and associates a device ID for sending. A display configured at 90° or 270° is listed
+  with its width and height swapped, because OpenDisplay turns every picture for it. Check the
+  orientation in the display preview.
 - Display settings include background, padding, rotation, snap size and Media Source orientation.
   The eight palette choices span monochrome, red and/or yellow, Spectra 6, seven colors and
   4- or 16-level grayscale. Profiles can restrict the choices.
 - The panel follows HA's language with English fallback and German and Polish translations.
   The dashboard stores its own language for widget content.
 - Save persists the current document in HA Store under `opendisplay_studio.dashboards`.
+  Studio writes the file atomically and reads it back before confirming any change. If the
+  file cannot be verified, the backend answers `save_unconfirmed` and the user can retry with
+  their edits still open. A dashboard deletion must be confirmed before its history is removed.
   Edits and the Draft/Ready toggle affect the working copy until saved. Undo and redo use
   in-memory snapshots with up to 100 undo steps.
-- A save names the version it was made from with its `updatedAt`, which changes on every save. If
-  the stored dashboard has another one, or the save names none, nothing is saved and the backend
+- A save names the version it was made from with its `updatedAt`. This advances on save unless
+  nothing changed and Studio cannot rule out a pending copy in history after an interrupted
+  save. Keeping the timestamp then prevents that copy from displacing an earlier version.
+  If the dashboard has another timestamp or the save names none, nothing is saved and the backend
   answers `dashboard_changed`. The editor then asks: open the newer version, save this one as a
   copy (a Draft), or overwrite the version it showed. A deleted dashboard can only be saved as a
   copy, and a newer version that is broken cannot be opened. Escape keeps the unsaved changes.
@@ -57,9 +64,11 @@ A physical display is optional for design and Media Source use.
 - The versions of a dashboard are in a store of their own, `opendisplay_studio.versions.<id>`: the
   last 10, exactly as they were stored, or fewer when they are over 5 MB together. It is read only
   for a save of this dashboard and for Earlier versions in the gallery. A replaced version is stored
-  before the save, and Studio reads the file again to see whether it was. If not, a save goes on,
-  the answer has `versionLost`, and the user is told. An overwrite (`overwrite` in
-  `update_dashboard`) and going back change nothing then and answer `version_not_kept`.
+  before the save. Studio reads the file back and keeps the previous history alongside that one
+  extra record until the dashboard save is confirmed. If a save stops in between, the current
+  dashboard still has all its earlier versions, including the one chosen for a restore. If only
+  the history write fails, a confirmed save has `versionLost` and the user is told. An overwrite
+  (`overwrite` in `update_dashboard`) and going back then stop with `version_not_kept`.
 - Earlier versions shows the time, name, status and picture of each. The pictures are drawn one
   after another with the data of now. A version that no longer validates says why and cannot be
   chosen. Going back restores everything, also the name and the Draft or Ready status. It names the
@@ -84,6 +93,10 @@ cells. The backend computes pixel frames for the preview and saved dashboard.
 In Widgets, drop a widget into an empty region or click to use the selected free region,
 falling back to the first free one. Edit its sources and appearance on the right. Regions
 determine position and size. There is no free placement, structure tree or arrange bar.
+
+Drag a widget to another region, or select it and press an arrow key to move it to the
+neighbouring one. If that region holds a widget, the two swap. Only the regions of the widgets
+change, and it is one undo step. Escape or a drop beside the regions changes nothing.
 
 **Changing the layout keeps the widgets.** A widget stays where its region is still there: a
 joined region keeps the first occupied one of its parts, and a split one keeps its widget in the
@@ -136,13 +149,16 @@ include frame visibility, corner radius, foreground, background and font.
 | Widget | Input and result |
 |---|---|
 | Agenda | Merge calendars into upcoming events with optional grouping, time and location |
-| Calendar | Show calendar events by day, as an agenda or in a week grid |
+| Calendar | Show calendar events by day, as an agenda, by the hour or in a week grid |
 | Clock and date | Show the time of the last refresh, the date or both, in the dashboard's language |
+| Room status | Show whether a room or person is free or busy, until when, and what is next, from one calendar |
+| Section title | Show a heading on one line, with an optional icon and line |
 | Countdown | Count the days until a date or the next event of a calendar |
 | School timetable | Arrange one calendar by weekday and lesson slot, highlighting active lessons |
 | Waste collection | Highlight upcoming collections from up to four calendars |
 | Weather | Show current conditions and a daily or hourly forecast |
 | Hero weather | Show the temperature as one large number, with the condition and today's lowest and highest |
+| Hourly weather chart | Show the temperature of the next hours as a curve, with the amount or the chance of rain as bars |
 | Sun and moon | Show sunrise, sunset, day length and the phase of the moon for the home |
 | Sensor card | Fit one entity reading to a tile |
 | Sensor list | Show several entity readings in rows |

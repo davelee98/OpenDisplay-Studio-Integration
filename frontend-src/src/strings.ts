@@ -65,6 +65,12 @@ export const strings = {
       up: "Nudge up",
       down: "Nudge down",
     },
+    moveToRegion: {
+      left: "Move to the region on the left",
+      right: "Move to the region on the right",
+      up: "Move to the region above",
+      down: "Move to the region below",
+    },
   },
 
   app: {
@@ -103,6 +109,8 @@ export const strings = {
     createFailed: "Could not create the dashboard",
     sentToDevice: "Sent to the device",
     sendFailed: "Could not send the dashboard to the device",
+    saveUnconfirmed:
+      "Couldn’t confirm the save. Your edits are still here. Try again.",
     saveFailed: "Could not save the dashboard",
     dashboardChanged:
       "This dashboard was changed or deleted somewhere else. Reload the page to see how it is now.",
@@ -182,9 +190,10 @@ export const strings = {
     restoreFailed: "Could not go back to this version",
     notKept:
       "The version that would be replaced could not be kept as an earlier version, so nothing was changed. The storage of Home Assistant may be full. Its log says more.",
-    lost: (name: string): string =>
-      `“${name}” is saved, but the version before could not be kept. ` +
-      "You cannot go back to it. The storage of Home Assistant may be full. Its log says more.",
+    lost: (names: string[]): string =>
+      "Saved, but the version before could not be kept: " +
+      `${names.map((name) => `“${name}”`).join(", ")}. ` +
+      "There is no way back to what was saved before. The storage of Home Assistant may be full. Its log says more.",
     changedMeanwhile:
       "The dashboard was saved somewhere else in the meantime, so nothing was changed. You see the newest list now. Please choose again.",
     discardChanges:
@@ -519,9 +528,6 @@ export const strings = {
     },
     withDroppedParts: (text: string): string =>
       `${text}. Some parts are not drawn.`,
-    textAnchorUnsupported: (name: string, anchor: string): string =>
-      `${name}: text with several lines is not drawn at anchor ${anchor} yet. ` +
-      "Choose a middle anchor.",
     elementsDropped: (name: string): string =>
       `${name}: parts outside the frame are not drawn`,
     frameEmpty: {
@@ -534,6 +540,10 @@ export const strings = {
       `${name}: the widget ${widget} is not installed`,
     widgetSlow: (name: string, budget: number): string =>
       `${name}: drawing the widget took longer than ${budget} ms`,
+    widgetFailed: (name: string, message: string): string =>
+      `${name}: the widget could not be drawn. ${message}`,
+    elementFailed: (name: string, message: string): string =>
+      `${name}: left out, because it cannot be drawn. ${message}`,
     fontNotInstalled: (
       name: string,
       font: string,
@@ -915,6 +925,17 @@ export const strings = {
     region: (name: string): string => `Region ${name}`,
     emptyRegion: "Empty region",
     emptyRegionHint: "Pick a widget from the list.",
+    moveHere: "Move here",
+    swapWith: (name: string): string => `Swap with ${name}`,
+    movedTo: (name: string, region: string): string =>
+      `${name} moved to region ${region}`,
+    swapped: (
+      name: string,
+      region: string,
+      other: string,
+      otherRegion: string
+    ): string =>
+      `${name} moved to region ${region}, ${other} to region ${otherRegion}`,
     noEmptyRegion: "Every region already holds a widget.",
     layoutStepHint:
       "Draw the regions first, then fill them on the Widgets tab.",

@@ -19,6 +19,7 @@ from typing import Any
 import pytest
 from PIL import Image
 
+from custom_components.opendisplay_studio.element_check import checked_elements
 from custom_components.opendisplay_studio.widgets import (
     BUILTIN_WIDGET_DIRECTORY,
     DEFAULT_REGISTRY,
@@ -87,6 +88,8 @@ async def test_widget_matches_its_golden_image(
     image, elements = await draw_state(widget_id, state_id, size, "bw")
 
     assert anchors_inside(elements, size) == []
+    # A dashboard draws a checked copy, which must not differ from what is drawn here.
+    assert checked_elements(elements) == elements
     golden = GOLDEN / widget_id / f"{state_id}-{size_name}.png"
     if os.environ.get("UPDATE_GOLDEN"):
         golden.parent.mkdir(parents=True, exist_ok=True)

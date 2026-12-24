@@ -71,6 +71,14 @@ def week_floor(day: date, first_day: str) -> date:
     return day - timedelta(days=offset)
 
 
+def first_fetched_day(context: WidgetContext) -> date | None:
+    """Return the first day the calendars were asked for, or None if none answered."""
+    for data in context.data["calendars"]:
+        if data.get("range_start"):
+            return date.fromisoformat(data["range_start"])
+    return None
+
+
 def clock(context: WidgetContext, moment: datetime) -> str:
     """Return a time of day the way the options ask for."""
     return format_time(moment, use_24h=context.options["use24h"])

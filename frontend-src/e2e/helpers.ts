@@ -140,7 +140,7 @@ export const storedDashboardFile = (
 export const onCommand = (
   page: Page,
   type: string,
-  how: "refuse" | "wait" | "drop" | "lose"
+  how: "unconfirmed" | "refuse" | "wait" | "drop" | "lose"
 ) =>
   page.evaluate(
     ([command, behaviour]) => {
@@ -151,6 +151,11 @@ export const onCommand = (
       let lost = false;
       const answer = async (message: { type: string }): Promise<unknown> => {
         if (message.type !== command) return hass.callWS(message);
+        if (behaviour === "unconfirmed") {
+          if (lost) return hass.callWS(message);
+          lost = true;
+          throw { code: "save_unconfirmed", message: "save unconfirmed" };
+        }
         if (behaviour === "refuse") {
           throw {
             code: "invalid_dashboard",
@@ -346,4 +351,70 @@ export const fileWithSlots = (): string => {
     },
   ];
   return JSON.stringify(file);
+};
+
+/** The ids of the elements in the layers panel, from top to bottom. */
+export const rowIds = (page: Page) =>
+  page
+    .locator(".layer-row")
+    .evaluateAll((rows) =>
+      rows.map((row) => (row as HTMLElement).dataset.itemId)
+    );
+
+const middleOfRow = async (page: Page, selector: string) => {
+  const box = await page.locator(selector).boundingBox();
+  if (!box) throw new Error("The row is not visible");
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+};
+
+/** Takes a row of the layers panel and holds it over the root row, without letting go. */
+export const holdRowOverRoot = async (page: Page, itemId: string) => {
+  const row = await middleOfRow(page, `.layer-row[data-item-id="${itemId}"]`);
+  const root = await middleOfRow(page, ".root-row");
+  await page.mouse.move(row.x, row.y);
+  await page.mouse.down();
+  await page.mouse.move(root.x, root.y, { steps: 5 });
+  await expect(page.locator(".root-row.drop-inside")).toHaveCount(1);
+};
+
+/** Moves a little over the root row and lets go. */
+export const letGoOverRoot = async (page: Page) => {
+  const root = await middleOfRow(page, ".root-row");
+  await page.mouse.move(root.x + 3, root.y, { steps: 2 });
+  await expect(page.locator(".drop-inside, .dragging")).toHaveCount(0);
+  await page.mouse.up();
+};
+
+/** Goes to a step of the Basic editor. */
+export const showStep = (page: Page, step: "Layout" | "Widgets") =>
+  page
+    .locator("ods-basic-steps")
+    .getByRole("button", { name: step, exact: true })
+    .click();
+
+/** A basic dashboard of two by two regions with a widget in the ones given by their letter. */
+export const openWithWidgets = async (page: Page, letters: string) => {
+  await openGallery(page);
+  await page
+    .getByRole("button", { name: "New dashboard", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "New dashboard" });
+  await dialog.getByRole("radio", { name: /Basic/ }).click();
+  await dialog.getByRole("radio", { name: /Custom size/ }).click();
+  await dialog.getByRole("textbox", { name: "Dashboard name" }).fill("Hall");
+  await dialog.getByRole("button", { name: "Create dashboard" }).click();
+  await showStep(page, "Widgets");
+  for (const letter of letters) {
+    await page
+      .getByRole("button", { name: `Region ${letter}`, exact: true })
+      .click();
+    await page
+      .locator("ods-library .catalog-item")
+      .filter({ hasText: "Sensor card" })
+      .click();
+  }
+  await expect(page.locator("ods-region-layer .slot:not(.empty)")).toHaveCount(
+    letters.length
+  );
+  await showStep(page, "Layout");
 };

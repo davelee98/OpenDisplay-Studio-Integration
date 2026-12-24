@@ -3,13 +3,16 @@ import {
   callCount,
   expectFocusStaysIn,
   finishCommands,
+  holdRowOverRoot,
   lastCall,
   loseVersions,
+  letGoOverRoot,
   onCommand,
   openDashboard,
   openDashboardMenu,
   openGallery,
   openKitchen,
+  rowIds,
 } from "./helpers";
 
 /** Two people save one dashboard: nothing is lost without a question. */
@@ -285,6 +288,52 @@ for (const [choice, command] of [
   });
 }
 
+test("an unconfirmed save leaves the edit open for a retry", async ({
+  page,
+}) => {
+  await openKitchen(page);
+  await rename(page, "Mine");
+  await onCommand(page, UPDATE, "unconfirmed");
+  await save(page);
+  await expect(
+    page.getByText(
+      "Couldn’t confirm the save. Your edits are still here. Try again."
+    )
+  ).toBeVisible();
+  await expect(page.locator("ha-alert.version-lost")).toHaveCount(0);
+  await expect(nameField(page)).toHaveValue("Mine");
+  await expect(saveButton(page)).toBeEnabled();
+  await save(page);
+  await expect(saveButton(page)).toBeDisabled();
+  expect(await storedName(page)).toBe("Mine");
+});
+
+test("an unconfirmed creation keeps the name in the dialog", async ({
+  page,
+}) => {
+  await openGallery(page);
+  await page
+    .getByRole("button", { name: "New dashboard", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "New dashboard" });
+  await dialog
+    .getByRole("combobox", { name: "Device" })
+    .selectOption("kitchen");
+  const name = dialog.getByRole("textbox", { name: "Dashboard name" });
+  await name.fill("Mine");
+  const create = dialog.getByRole("button", { name: "Create dashboard" });
+  await onCommand(page, CREATE, "unconfirmed");
+  await create.click();
+  await expect(
+    page
+      .locator("ods-new-dashboard-dialog")
+      .getByText("Couldn’t confirm the save.")
+  ).toBeVisible();
+  await expect(name).toHaveValue("Mine");
+  await create.click();
+  await expect(dialog).toHaveCount(0);
+});
+
 test("an overwrite stops when the newer version cannot be kept", async ({
   page,
 }) => {
@@ -317,7 +366,7 @@ test("an ordinary save goes on and says that the version before is lost", async 
 
   const warning = page.locator("ha-alert.version-lost");
   await expect(warning).toContainText(
-    "“Mine” is saved, but the version before could not be kept"
+    "Saved, but the version before could not be kept: “Mine”."
   );
   await expect(saveButton(page)).toBeDisabled();
   expect(await storedName(page)).toBe("Mine");
@@ -328,8 +377,10 @@ test("an ordinary save goes on and says that the version before is lost", async 
   await save(page);
   await expect(saveButton(page)).toBeDisabled();
   await expect(warning).toBeVisible();
-  await warning.getByRole("button", { name: "Dismiss" }).click();
+  await warning.getByRole("button", { name: "Dismiss" }).focus();
+  await page.keyboard.press("Enter");
   await expect(warning).toHaveCount(0);
+  await expect(page.locator("ods-app .shell")).toBeFocused();
 });
 
 test("a lost overwrite and a later save do not replace what somebody saved", async ({
@@ -487,6 +538,61 @@ test.describe("the user's own saves", () => {
     await expect(saveButton(page)).toBeDisabled();
     await expect(page.locator("ods-conflict-dialog")).toHaveCount(0);
     expect(await storedName(page)).toBe("Two");
+  });
+
+  test("a drag ends when the newer version is opened", async ({ page }) => {
+    await openKitchen(page);
+    await rename(page, "Mine");
+    await saveElsewhere(page, { name: "Theirs" });
+    const widget = page.locator('.selection[data-item-id="temperature"]');
+    const box = await widget.boundingBox();
+    if (!box) throw new Error("The widget is not on the canvas");
+    await page.mouse.move(box.x + 40, box.y + 40);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 90, box.y + 70, { steps: 4 });
+    await save(page);
+    await newer(page)
+      .getByRole("button", { name: /^Open the newer version/ })
+      .press("Enter");
+    await expect(nameField(page)).toHaveValue("Theirs");
+
+    await page.mouse.move(box.x + 120, box.y + 90, { steps: 3 });
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+
+    await expect(nameField(page)).toHaveValue("Theirs");
+    await expect(saveButton(page)).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+    expect(await widget.boundingBox()).toEqual(box);
+  });
+
+  test("a drag in the layers ends when the newer version is opened", async ({
+    page,
+  }) => {
+    await openKitchen(page);
+    await rename(page, "Mine");
+    await page.evaluate(() => {
+      const { dashboards, saveElsewhere: saveChanges } = window.__ODS_E2E__;
+      const kitchen = dashboards().find(({ id }) => id === "demo");
+      if (!kitchen) throw new Error("The dashboard is not stored");
+      const [first] = kitchen.items;
+      const added = ["n1", "n2"].map((id) => ({ ...first, id, name: id }));
+      saveChanges("demo", { items: [...kitchen.items, ...added] });
+    });
+    await holdRowOverRoot(page, "temperature");
+    await save(page);
+    await newer(page)
+      .getByRole("button", { name: /^Open the newer version/ })
+      .press("Enter");
+    const rows = page.locator(".layer-row");
+    await expect(rows).toHaveCount(3);
+    const before = await rowIds(page);
+
+    await letGoOverRoot(page);
+
+    expect(await rowIds(page)).toEqual(before);
+    await expect(saveButton(page)).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
   });
 
   test("go on after undo and redo", async ({ page }) => {

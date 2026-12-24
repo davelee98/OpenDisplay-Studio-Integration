@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, NamedTuple
 from uuid import uuid4
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers.storage import Store
 
 from .basic_layout import apply_layout, as_advanced, validate_layout
@@ -50,6 +50,10 @@ LANGUAGE_PATTERN = re.compile(r"^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")
 PALETTES = frozenset(PALETTE_COLORS)
 # Advanced: a free canvas. Basic: a grid of regions with a widget in each.
 MODES = frozenset({"advanced", "basic"})
+
+
+class SaveUnconfirmedError(Exception):
+    """The dashboards file could not be verified after saving."""
 
 
 class DashboardConflictError(Exception):
@@ -218,7 +222,10 @@ class DashboardStore:
     """Serialize dashboard mutations and persist them through HA Store."""
 
     def __init__(self, hass: HomeAssistant, registry: WidgetRegistry) -> None:
-        self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, STORAGE_KEY)
+        self._hass = hass
+        self._store: Store[dict[str, Any]] = Store(
+            hass, STORAGE_VERSION, STORAGE_KEY, atomic_writes=True
+        )
         self._registry = registry
         self._versions = VersionStore(hass)
         # What the storage holds; whatever is there besides the dashboards is kept.
@@ -364,33 +371,39 @@ class DashboardStore:
             )
             replaced = current.dashboard
             has_changed = replaced is None or _content(replaced) != _content(dashboard)
-            version_lost = has_changed and not await self._versions.async_keep(
-                dashboard_id, current.stored
-            )
-            if version_lost and must_keep_version:
-                raise VersionNotKeptError(
-                    "the version that would be replaced cannot be stored"
-                )
-            return SavedDashboard(await self._async_put(dashboard), version_lost)
+            staged: StoredVersions = []
+            if has_changed:
+                staged = await self._versions.async_keep(dashboard_id, current.stored)
+                if not staged and must_keep_version:
+                    raise VersionNotKeptError(
+                        "the version that would be replaced cannot be stored"
+                    )
+            elif not await self._versions.async_clear_staged(dashboard_id, version):
+                # Preserve the timestamp that keeps a possible staged copy hidden.
+                dashboard["updatedAt"] = version
+            saved = await self._async_put(dashboard)
+            if staged:
+                await self._versions.async_prune(dashboard_id, staged)
+            return SavedDashboard(saved, version_lost=has_changed and not staged)
 
     async def async_delete(self, dashboard_id: str) -> None:
-        """Delete a dashboard and its earlier versions, which go first."""
+        """Remove earlier versions only after the dashboard is gone."""
         async with self._lock:
-            if dashboard_id not in self._records:
-                raise KeyError(dashboard_id)
+            records = self._records.copy()
+            del records[dashboard_id]
+            await self._async_save(records)
             await self._versions.async_remove(dashboard_id)
-            del self._records[dashboard_id]
-            await self._async_save()
 
     async def _async_earlier(self, dashboard_id: str) -> StoredVersions:
         """Return the stored earlier versions of a dashboard, newest first."""
         current = self._records[dashboard_id].text("updatedAt")
-        return [
+        # A staged copy of the current dashboard must not displace an earlier one.
+        earlier = [
             version
             for version in await self._versions.async_load(dashboard_id)
-            # Left by a save that Home Assistant did not finish.
             if _text(version, "updatedAt") != current
         ]
+        return await self._versions.async_limit(earlier)
 
     def _checked(self, dashboard_id: str, version: StoredVersion) -> _Record:
         record = _Record({**version, "id": dashboard_id})
@@ -445,10 +458,25 @@ class DashboardStore:
 
     async def _async_put(self, dashboard: Dashboard) -> Dashboard:
         """Store what the user saved, which becomes the record that is kept."""
-        self._records[dashboard["id"]] = _Record(dashboard, dashboard)
-        await self._async_save()
+        records = {**self._records, dashboard["id"]: _Record(dashboard, dashboard)}
+        await self._async_save(records)
         return deepcopy(dashboard)
 
-    async def _async_save(self) -> None:
-        records = [record.stored for record in self._records.values()]
-        await self._store.async_save({**self._data, "dashboards": records})
+    async def _async_save(self, records: dict[str, _Record]) -> None:
+        """Publish changes only after reading them back under the same write lock."""
+        # At shutdown Store would return a queued write without touching the disk.
+        if self._hass.state is CoreState.stopping:
+            raise SaveUnconfirmedError("Home Assistant is stopping")
+        data = {
+            **self._data,
+            "dashboards": [record.stored for record in records.values()],
+        }
+        try:
+            # Store logs some write failures without raising them.
+            await self._store.async_save(data)
+            stored = await self._store.async_load()
+        except Exception as err:
+            raise SaveUnconfirmedError("could not verify the dashboards file") from err
+        if stored != data:
+            raise SaveUnconfirmedError("the dashboards file differs from the save")
+        self._records = records

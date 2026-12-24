@@ -549,6 +549,7 @@ export class OdsNewDashboardDialog extends LitElement {
           ${this.renderSources()} ${this.renderPickerAndName()}
           ${this.renderPreview()} ${this.renderLayouts()}
           ${this.renderAdvanced()}
+          <slot></slot>
         </div>
         <ha-dialog-footer slot="footer">
           <ha-button

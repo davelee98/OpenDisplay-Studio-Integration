@@ -1,5 +1,5 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { customElement, property, query, state } from "lit/decorators.js";
 import {
   dashboardFormData,
   dashboardFormLabel,
@@ -11,7 +11,7 @@ import {
   type DashboardFormData,
   type DashboardSort,
 } from "./dashboards";
-import { inputValue } from "./dom";
+import { focusOnce, inputValue } from "./dom";
 import {
   emit,
   type DashboardDialog,
@@ -44,6 +44,7 @@ export class OdsGallery extends LitElement {
         overflow: auto;
         padding: clamp(22px, 4vw, 48px);
         background: var(--primary-background-color, #f5f7f8);
+        outline-offset: -2px;
       }
       .dashboard-library-header,
       .dashboard-library-tools,
@@ -236,6 +237,8 @@ export class OdsGallery extends LitElement {
   /** The broken dashboard whose explanation is open. */
   @state() private brokenDashboardId = "";
 
+  @query(".dashboard-library") private page?: HTMLElement;
+
   private get language(): string {
     return this.hass?.language || "en";
   }
@@ -265,10 +268,7 @@ export class OdsGallery extends LitElement {
   };
   private onKeyDown = (event: KeyboardEvent): void => {
     if (event.key !== "Escape") return;
-    if (this.menuDashboardId) {
-      this.menuDashboardId = "";
-      event.stopPropagation();
-    } else if (this.brokenDashboardId) {
+    if (this.brokenDashboardId) {
       this.closeBroken();
       event.stopPropagation();
     } else if (this.dialog) {
@@ -276,6 +276,11 @@ export class OdsGallery extends LitElement {
       event.stopPropagation();
     }
   };
+
+  /** Puts the focus at the start of the page. */
+  public focus(): void {
+    if (this.page) focusOnce(this.page);
+  }
 
   /** Puts the focus on the card of a dashboard, if there still is one. */
   public async focusCard(dashboardId: string): Promise<void> {

@@ -10,12 +10,15 @@ import { remeasured } from "./primitive-shape";
 import type { ResizeHandle } from "./resize";
 import {
   absoluteBox,
-  containerBox,
+  arrangedBox,
   intersects,
   isContainer,
   locate,
   withOffsets,
+  type MeasuredBounds,
+  type MeasuredBox,
   type Offset,
+  type Placed,
 } from "./tree";
 import {
   alignmentGuides,
@@ -30,20 +33,8 @@ import {
 } from "./snapping";
 import type { Dashboard, ItemBounds, StudioItem } from "./types";
 
-/**
- * What the backend measured for an item. `absolute` marks a box whose place, not only
- * whose size, is the backend's: an element positioned by an expression is where the
- * expression put it, which the panel cannot work out from the stored literal.
- */
-export interface MeasuredBox extends ItemBounds {
-  absolute?: boolean;
-}
-
-/** What the backend measured for an item, if it has rendered it. */
-export type MeasuredBounds = (item: StudioItem) => MeasuredBox | undefined;
-
 /** The box of an item on the display, from its fields or, where it is driven, the backend's. */
-export const displayBoxOf = (
+const displayBoxOf = (
   item: StudioItem,
   offset: Offset,
   measured?: MeasuredBox
@@ -58,6 +49,22 @@ export const displayBoxOf = (
   }
   return absoluteBox(itemBounds(item, measured), offset);
 };
+
+/**
+ * Where an item is on the canvas. An item in an automatic container is where the backend
+ * put it, and nowhere without a frame.
+ */
+export const placedBox = (
+  placed: Placed,
+  measure: MeasuredBounds
+): ItemBounds | undefined =>
+  placed.arranged
+    ? arrangedBox(placed, measure)
+    : displayBoxOf(placed.item, placed.offset, measure(placed.item));
+
+/** Whether the backend left an item no room: it draws nothing and cannot be pointed at. */
+export const isZeroSized = (placed: Placed, box: ItemBounds): boolean =>
+  placed.arranged && (box.width <= 0 || box.height <= 0);
 
 /** One item taking part in a drag, as it was when the drag began. */
 export interface MoveTarget {
@@ -173,15 +180,9 @@ export const snapTargetsFor = (
     .filter((placed) => placed.parent?.id === parentId)
     .filter((placed) => !placed.item.hidden)
     .filter((placed) => !movingIds.includes(placed.item.id))
-    .flatMap((placed) => {
-      const box = isContainer(placed.item)
-        ? containerBox(placed)
-        : absoluteBox(
-            itemBounds(placed.item, measure(placed.item)),
-            placed.offset
-          );
-      return box ? [box] : [];
-    });
+    .map((placed) =>
+      absoluteBox(itemBounds(placed.item, measure(placed.item)), placed.offset)
+    );
   const parent = primary.parent
     ? parentBox(dashboard, primary.parent.id)
     : workingArea(dashboard);
@@ -290,9 +291,10 @@ export const displayBox = (
   id: string,
   measure: MeasuredBounds
 ): ItemBounds | undefined => {
-  const found = locate(dashboard.items, id);
-  if (!found) return undefined;
-  return displayBoxOf(found.item, found.offset, measure(found.item));
+  const placed = withOffsets(dashboard.items).find(
+    (entry) => entry.item.id === id
+  );
+  return placed && placedBox(placed, measure);
 };
 
 /** One box around all the items, on the display. */
@@ -323,10 +325,9 @@ export const marqueeSelection = (
     .filter((placed) => (placed.parent?.id ?? undefined) === level)
     .filter((placed) => !placed.item.hidden)
     .filter((placed) => {
-      const box = isContainer(placed.item)
-        ? containerBox(placed)
-        : displayBoxOf(placed.item, placed.offset, measure(placed.item));
-      return box !== undefined && intersects(box, marquee);
+      const box = placedBox(placed, measure);
+      if (!box || isZeroSized(placed, box)) return false;
+      return intersects(box, marquee);
     })
     .map((placed) => placed.item.id);
 };

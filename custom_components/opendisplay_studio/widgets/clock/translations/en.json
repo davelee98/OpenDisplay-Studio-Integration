@@ -6,9 +6,5 @@
   "options.format.both": "Time and date",
   "options.format.time": "Time",
   "options.format.date": "Date",
-  "options.showWeekday": "Show weekday",
-  "options.size": "Size",
-  "options.size.auto": "Automatic",
-  "options.size.small": "Small",
-  "options.size.medium": "Medium"
+  "options.showWeekday": "Show weekday"
 }
