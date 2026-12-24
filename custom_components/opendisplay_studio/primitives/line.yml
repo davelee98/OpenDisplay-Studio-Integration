@@ -5,6 +5,7 @@ description: Solid or dashed line between two points
 icon: mdi:vector-line
 category: shapes
 geometry: line
+automaticPlacement: true
 extent:
   x: 160
   y: 90

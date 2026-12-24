@@ -5,6 +5,7 @@ description: A chart of the history of one or more entities
 icon: mdi:chart-line
 category: data
 geometry: box
+automaticPlacement: true
 extent:
   x: 320
   y: 160

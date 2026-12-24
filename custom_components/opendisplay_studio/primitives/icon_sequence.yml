@@ -5,6 +5,7 @@ description: A row or column of icons
 icon: mdi:dots-horizontal-circle-outline
 category: media
 geometry: point
+automaticPlacement: true
 fields:
   - key: icons
     label: Icons

@@ -5,6 +5,7 @@ description: Text split into lines at a delimiter
 icon: mdi:format-line-spacing
 category: text
 geometry: point
+automaticPlacement: true
 fields:
   - key: value
     label: Text

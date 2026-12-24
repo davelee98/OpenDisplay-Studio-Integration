@@ -5,6 +5,7 @@ description: Filled or outlined rectangle
 icon: mdi:rectangle-outline
 category: shapes
 geometry: box
+automaticPlacement: true
 extent:
   x: 160
   y: 90

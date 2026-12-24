@@ -5,6 +5,7 @@ description: An image from a URL, a media file or a camera or image entity
 icon: mdi:image-outline
 category: media
 geometry: image
+automaticPlacement: true
 fields:
   - key: url
     label: Image
