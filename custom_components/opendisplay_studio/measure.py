@@ -23,12 +23,19 @@ from custom_components.opendisplay_studio.odl import Box
 # The fonts are looked up in the same folders the renderer searches, so a text is
 # measured with the font it is drawn with.
 _FONTS: Final[dict[str, FontManager]] = {"manager": FontManager()}
+_FONT_DIRECTORIES: Final[list[str]] = []
 
 
 def use_font_directories(directories: list[str]) -> None:
     """Search `directories` for fonts by name; forget sizes measured without them."""
     _FONTS["manager"] = FontManager(directories)
+    _FONT_DIRECTORIES[:] = directories
     text_size.cache_clear()
+
+
+def font_directories_in_use() -> list[str]:
+    """Return the folders that are searched for fonts by name."""
+    return list(_FONT_DIRECTORIES)
 
 
 def _font(name: str, size: int) -> ImageFont.FreeTypeFont:
@@ -100,6 +107,22 @@ def text_size(  # noqa: PLR0913
     )
     width = max(_ink_right(line, font, metrics.height) for line in metrics.lines)
     return max(1, width + stroke_width), max(1, metrics.height)
+
+
+def text_lines(primitive: dict[str, Any]) -> tuple[str, ...]:
+    """Return the lines of a `text` element, broken as the renderer does by default."""
+    value = primitive["value"]
+    max_width = primitive.get("max_width")
+    if max_width is None:
+        return tuple(value.split("\n"))
+    metrics = measure_text(
+        value,
+        _font(primitive.get("font", DEFAULT_FONT), primitive["size"]),
+        max_width,
+        truncate=bool(primitive.get("truncate")),
+        parse_colors=bool(primitive.get("parse_colors")),
+    )
+    return tuple(metrics.lines)
 
 
 _HORIZONTAL_ANCHOR: Final = {"l": 0.0, "m": 0.5, "r": 1.0}
