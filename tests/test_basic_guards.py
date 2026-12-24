@@ -257,6 +257,30 @@ async def test_a_change_that_no_longer_fits_keeps_the_stored_dashboard(
     assert studio.dashboards.get(created["id"]) == created
 
 
+async def test_spaces_around_the_id_of_a_region_do_not_hide_a_layout_that_does_not_fit(
+    call: Any, studio: OpenDisplayStudioData
+) -> None:
+    value = {**too_big(), "items": [in_region(" r0-11 ")]}
+
+    responses = [
+        await call("create_dashboard", dashboard=value),
+        await call("read_dashboard_file", file=as_file(value)),
+        await call(
+            "prepare_import",
+            file=as_file(value),
+            mode="basic",
+            display=value["display"],
+        ),
+    ]
+
+    assert [response.get("error", {}).get("code") for response in responses] == [
+        DOES_NOT_FIT
+    ] * 3
+    assert studio.dashboards.list() == []
+    fitting = {**value, "layout": cells(12, 1, 4)}
+    assert validated(fitting)["items"][0]["region"] == "r0-11"
+
+
 @pytest.mark.parametrize("command", ["compose_preview", "export_dashboard"])
 async def test_the_editor_is_told_before_it_saves(call: Any, command: str) -> None:
     response = await call(command, dashboard=too_big())

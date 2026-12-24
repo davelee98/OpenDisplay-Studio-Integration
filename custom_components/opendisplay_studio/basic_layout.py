@@ -181,4 +181,6 @@ def apply_layout(
         if region_id in taken:
             fail("a region holds one widget")
         taken.add(region_id)
+        # `in_regions` misses an id that only the validation of the items cleaned up.
+        _check_frame(frames[region_id], layout, display)
         item["frame"] = frames[region_id]
