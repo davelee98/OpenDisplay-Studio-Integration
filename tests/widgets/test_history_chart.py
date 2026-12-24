@@ -355,3 +355,19 @@ def test_tiny_frames_omit_empty_messages_that_cannot_fit(state, frame):
     assert_inside(drawn, frame)
     assert [element["type"] for element in drawn] == ["rectangle"]
     assert elements(state, frame, showFrame=False) == []
+
+
+@pytest.mark.parametrize("frame", [(200, 100), (400, 200), (800, 400)])
+def test_cached_curve_and_labels_fit_above_the_warning(frame):
+    drawn = elements("old-data", frame)
+    [clock] = [e for e in drawn if e.get("value") == "clock-alert-outline"]
+    top = drawn[drawn.index(clock) - 1]["y_start"]
+    labels = [
+        primitive_box(e, frame) for e in drawn if e["type"] == "text" and e["y"] < top
+    ]
+    assert len(labels) >= 4
+    assert all(label.bottom <= top for label in labels)
+    assert not any(overlap(*pair) for pair in combinations(labels, 2))
+    assert "clock-alert-outline" not in [
+        e.get("value") for e in elements("one-temperature", frame)
+    ]

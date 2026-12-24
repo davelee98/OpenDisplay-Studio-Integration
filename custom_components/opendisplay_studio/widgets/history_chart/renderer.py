@@ -14,6 +14,7 @@ from custom_components.opendisplay_studio.sdk import (
     limit_of,
     line,
     line_height,
+    show_old_data,
     text_width,
     truncate,
 )
@@ -182,6 +183,7 @@ def _draw(
             yield from item.strokes(points, width)
 
 
+@show_old_data
 def render(context: WidgetContext) -> list[dict[str, Any]]:
     """Draw a legend and a step chart or a message when there is no history."""
     look = Look.of(context)
@@ -230,8 +232,13 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
             )
             frame.extend([*legend, message])
         return frame
-    height = inner.bottom - top - 2 * line_height(size)
-    steps = clamp((height - 1) // (line_height(size) + 3), 2, 6)
+    label_height = line_height(size)
+    height = inner.bottom - top - 2 * label_height
+    if height <= label_height:
+        # With a warning strip, use the spare space below the time labels
+        # to keep the highest and lowest value labels apart.
+        height += label_height // 3
+    steps = clamp((height - 1) // (label_height + 3), 2, 6)
     scales = {
         unit: _ticks(values, context.options, steps) if values else []
         for unit, values in groups.items()
@@ -249,7 +256,7 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
         for unit, ticks in scales.items()
     ]
     area = Box(inner.x + margins[0], top, inner.width - sum(margins), height)
-    if min(area.width, area.height) < 12:
+    if area.width < 12 or area.height <= label_height:
         return frame
     chart = Chart(area, start, end, size, label_width)
     return [
