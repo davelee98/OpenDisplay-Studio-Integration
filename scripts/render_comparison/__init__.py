@@ -14,8 +14,14 @@ report is `report.html`. For two versions of the renderer, in an environment wit
 **The approved baseline** is what the Studio revision and the released libraries below
 draw. With `--exact` the comparison fails unless the new run draws every fixture of the
 old one with the same ODL, geometry and pixels, and has the same icons and other inputs.
-New fixtures and icon names are only listed. What may differ is Studio itself, the two
-libraries, and what `APPROVED_INPUTS` in `compare.py` lists.
+New fixtures are only listed, and new icon names and fonts are allowed. What may differ
+is the code of Studio, the two libraries, and what `APPROVED_INPUTS` in `compare.py` lists.
+
+**To approve an intended change,** commit it in a pull request. The comparison fails and
+shows the pictures. After their review, set `APPROVED_STUDIO` to that commit in a second
+commit of the same pull request, so that it passes before it is merged. A squash merge
+leaves the commit out of the branch, but GitHub keeps it as part of the pull request
+(`refs/pull/NUMBER/head`), where the workflow can still check it out by its SHA.
 
 The baseline is not a stored folder, because pictures depend on the platform and on
 libraries such as Pillow. The job `legacy-dashboards` of `integration.yml` draws it in
@@ -27,7 +33,7 @@ at `build/approved` and follow the steps of the job.
 from typing import Final
 
 # The Studio commit whose code and fixtures draw the baseline. It changes only together
-# with a reviewed, intended change of legacy pictures.
+# with a reviewed, intended change of legacy pictures, as described above.
 APPROVED_STUDIO: Final = "856776eb600f3ce4f0429cf6a34941023a8671f2"
 APPROVED_RENDERER: Final = "0.5.19"
 APPROVED_LAYOUT: Final = "0.1.1"

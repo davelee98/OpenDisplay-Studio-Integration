@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import shutil
 from collections.abc import Iterable, Sized
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw
@@ -38,14 +38,14 @@ SUMMARY_FILE = "comparison.json"
 MARK = (255, 0, 0)
 # How far the unchanged part of a marked picture is faded towards white.
 FADE = 0.75
-# What belongs to Studio and the libraries under test. Anything else must be the same in
-# both runs, and what a font of theirs changes shows in the pictures.
+# What belongs to the libraries under test. Anything else must be the same in both runs.
 LIBRARIES = ("odl-renderer", "odl-layout")
 UNDER_TEST = (
     *(f"package {name}" for name in LIBRARIES),
     "odl-renderer font ",
-    "studio font ",
 )
+# No fixture uses every font of Studio, so only a font that comes new is allowed.
+STUDIO_FONT = "studio font "
 # Approved changes of the renderer's own dependencies, by their name in the report, such
 # as "package pillow", with the old and the new version, or None where it is missing.
 # The pictures still have to be the same. Each new version needs a review.
@@ -87,7 +87,7 @@ class Comparison:
     icons: IconChanges
     # Versions, fonts and fixed inputs that differ, besides what is under test.
     changed_inputs: list[str]
-    # The version of each library under test, also when it is the same: that may mean
+    # The commits of Studio, and the version of each library under test, also when it is the same: that may mean
     # that the version to check was never installed.
     versions: list[str]
 
@@ -228,6 +228,7 @@ def changed_inputs(old: dict[str, str], new: dict[str, str]) -> list[str]:
         if old.get(name) != new.get(name)
         and APPROVED_INPUTS.get(name) != (old.get(name), new.get(name))
         and not name.startswith(UNDER_TEST)
+        and not (name.startswith(STUDIO_FONT) and name not in old)
     )
 
 
@@ -318,8 +319,13 @@ def main(arguments: list[str] | None = None) -> int:
         action="store_true",
         help="fail when a fixture, an existing icon or another input differs",
     )
+    parser.add_argument("--old-studio", metavar="COMMIT", help="named in the report")
+    parser.add_argument("--new-studio", metavar="COMMIT", help="named in the report")
     parsed = parser.parse_args(arguments)
     comparison = compare_folders(parsed.old, parsed.new)
+    if parsed.old_studio and parsed.new_studio:
+        studio = f"Studio {parsed.old_studio} (old) and {parsed.new_studio} (new)"
+        comparison = replace(comparison, versions=[studio, *comparison.versions])
     write_report(comparison, parsed.old, parsed.new, parsed.out)
     print(  # noqa: T201 - a command line tool
         f"{', '.join(comparison.versions)}: "

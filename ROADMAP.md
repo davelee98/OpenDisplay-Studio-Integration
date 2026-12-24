@@ -1179,8 +1179,9 @@ checkboxes below. Two questions remain open.
     it. The first run on GitHub (51491546318) passed with this step on Studio `856776e`,
     `odl-layout` `551dc81` and `odl-renderer` `c5f1d86`: 2762 tests on each of Home
     Assistant 2026.7.0 and 2026.10.4, none skipped, and 665 legacy fixtures the same on
-    2026.12.3. That run drew both sides with the same Studio. Since then the approved
-    Studio revision draws the expected side.
+    2026.12.3. That run drew both sides with the same Studio. The second run (51494811189)
+    passed with Studio `1e558be`, and with the approved Studio `856776e` on the expected
+    side: 2996 tests on each version, none skipped, and 665 legacy fixtures the same.
     - **Not tested on the latest Home Assistant.** `pytest-homeassistant-custom-component`
       stops at 2026.10.4, so on 2026.12.3 only the legacy comparison runs: validation,
       compiling and drawing. Setup, the config flow, WebSocket commands, storage and the

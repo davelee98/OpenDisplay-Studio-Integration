@@ -490,8 +490,9 @@ It has three jobs:
 - **Compare legacy dashboards** draws the fixtures twice with the latest stable Home
   Assistant: with an approved Studio revision and the approved released libraries, then with
   this Studio and the wheels. ODL, geometry and pixels must be the same. A missing fixture
-  fails, and a new one is listed. After a reviewed, intended change of legacy pictures,
-  update `APPROVED_STUDIO` in `scripts/render_comparison/__init__.py`, which also explains
+  fails, and a new one is listed. To approve an intended change of legacy pictures, commit
+  it, have the pictures reviewed, then set `APPROVED_STUDIO` to that commit in a second
+  commit of the same pull request. `scripts/render_comparison/__init__.py` explains this and
   how to compare locally, also two versions of the renderer.
 
 The artifacts hold the revisions, hashes, installed packages, test results and the pictures

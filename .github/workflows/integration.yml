@@ -203,9 +203,13 @@ jobs:
             --home-assistant "$HOME_ASSISTANT" --without-test-plugin --wheels build/wheels
           build/candidate/bin/python -m scripts.render_comparison.render build/actual
       - name: Compare
+        env:
+          APPROVED_STUDIO: ${{ steps.approved.outputs.studio }}
+          THIS_STUDIO: ${{ needs.build.outputs.studio }}
         run: >-
           build/candidate/bin/python -m scripts.render_comparison.compare
           build/expected build/actual build/results --exact
+          --old-studio "$APPROVED_STUDIO" --new-studio "$THIS_STUDIO"
       - name: Record the environments
         if: ${{ !cancelled() }}
         run: >-

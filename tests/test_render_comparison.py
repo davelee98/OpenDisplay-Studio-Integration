@@ -438,6 +438,39 @@ def test_a_new_fixture_is_listed_and_a_missing_one_refused(
     assert "1 fixtures are only in the old run" in capsys.readouterr().out
 
 
+def test_a_studio_font_may_be_added_but_not_changed_or_removed(tmp_path: Path) -> None:
+    fixtures = {NAME: fixture()}
+    font = "studio font Carlito-Bold.ttf"
+    without = run(tmp_path / "without", fixtures)
+    before = run(tmp_path / "old", fixtures, **{font: "a"})
+    changed = run(tmp_path / "changed", fixtures, **{font: "b"})
+
+    assert compare_folders(without, before).identical
+    assert compare_folders(before, changed).changed_inputs == [font]
+    assert compare_folders(before, without).changed_inputs == [font]
+
+
+def test_the_report_names_the_studio_commits(tmp_path: Path) -> None:
+    before = run(tmp_path / "old", {NAME: fixture()})
+    out = tmp_path / "report"
+    commits = ["--old-studio", "approved", "--new-studio", "candidate"]
+
+    main([str(before), str(before), str(out), *commits])
+
+    expected = "Studio approved (old) and candidate (new)"
+    assert expected in (out / "report.html").read_text(encoding="utf-8")
+    assert expected in (out / "comparison.json").read_text(encoding="utf-8")
+
+
+async def test_a_widget_that_cannot_be_loaded_stops_the_drawing(tmp_path: Path) -> None:
+    broken = tmp_path / "broken"
+    broken.mkdir()
+    (broken / "widget.yml").write_text("id: broken\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="cannot be loaded"):
+        _ = [name async for name, _ in draw_widgets(tmp_path)]
+
+
 def test_the_command_forgets_the_pictures_of_the_report_before(tmp_path: Path) -> None:
     before = run(tmp_path / "old", {NAME: fixture()})
     after = run(tmp_path / "new", {NAME: fixture(picture((11, 12)))})
