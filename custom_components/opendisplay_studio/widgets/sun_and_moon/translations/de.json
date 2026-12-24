@@ -1,7 +1,6 @@
 {
   "name": "Sonne und Mond",
   "description": "Sonnenaufgang, Sonnenuntergang, Tageslänge und Mondphase für dein Zuhause.",
-  "categories.Weather": "Wetter",
   "sections.refresh": "Zeigt den Tag der letzten Aktualisierung",
   "options.show": "Anzeigen",
   "options.show.both": "Sonne und Mond",

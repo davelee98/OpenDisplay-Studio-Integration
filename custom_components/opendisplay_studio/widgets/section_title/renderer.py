@@ -15,7 +15,7 @@ from custom_components.opendisplay_studio.sdk import (
     drawable_icon,
     largest_size,
     line_height,
-    spare_width,
+    line_width,
     text_width,
     truncate,
 )
@@ -48,11 +48,11 @@ class Heading:
 
     def width(self, size: int) -> int:
         """Return the width that the icon and the whole title need."""
-        return self.icon_room(size) + _text_room(self.title, size)
+        return self.icon_room(size) + line_width(self.title, size)
 
     def smallest_width(self) -> int:
         """Return the width below which nothing of the title is left."""
-        return self.icon_room(MIN_TEXT) + _text_room(ELLIPSIS, MIN_TEXT)
+        return self.icon_room(MIN_TEXT) + line_width(ELLIPSIS, MIN_TEXT)
 
     def height(self, size: int) -> int:
         """Return the height that the text and the line under it need."""
@@ -60,11 +60,6 @@ class Heading:
             return line_height(size)
         line = _share(size, LINE_GAP_SHARE) + _share(size, LINE_WIDTH_SHARE)
         return line_height(size) + line
-
-
-def _text_room(value: str, size: int) -> int:
-    """Return the width of a box in which `value` stays on one line."""
-    return text_width(value, size) + spare_width(size)
 
 
 def _share(size: int, share: float) -> int:
@@ -124,13 +119,15 @@ def _nodes(
         return []
     options = context.options
     size = _text_size(heading, width, height, SIZE_SCALE[options["size"]])
-    room = width - heading.icon_room(size) - spare_width(size)
+    # What the layout needs beside the text to keep it on one line.
+    spare = line_width(heading.title, size) - text_width(heading.title, size)
+    room = width - heading.icon_room(size) - spare
     title = truncate(heading.title, room, size)
     text = look.text(
         title,
         size=size,
         align=options["align"],
-        w=_text_room(title, size),
+        w=line_width(title, size),
         h=line_height(size),
     )
     children = [text]

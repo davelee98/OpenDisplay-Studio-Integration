@@ -136,6 +136,7 @@ class TestBuiltInCatalog:
             "battery-overview",
             "section-title",
             "sun-and-moon",
+            "hero-weather",
         }
 
     def test_labels_come_in_the_dashboard_language(self) -> None:
@@ -172,6 +173,7 @@ class TestBuiltInCatalog:
             "countdown",
             "status-list",
             "sun-and-moon",
+            "hero-weather",
             "clock",
             "battery-overview",
             "section-title",
@@ -198,6 +200,7 @@ class TestBuiltInCatalog:
             "countdown",
             "status-list",
             "sun-and-moon",
+            "hero-weather",
             "clock",
             "battery-overview",
             "section-title",

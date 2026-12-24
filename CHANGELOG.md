@@ -12,6 +12,8 @@
   refreshed, written the way of your language and as large as the frame allows.
 - Add the Battery overview: all your batteries in one list with a small bar and the percentage,
   the lowest first, and a warning for those that are low.
+- Add Hero weather: the temperature as one large number with the icon and name of the condition,
+  and today's lowest and highest, to read from across the room.
 - Add the Section title: a heading for a part of a dashboard, with an icon and a line if you
   like. A long title gets smaller before it is cut.
 - Fit text that contains square brackets, such as `[red]`, in every widget. It could be wider

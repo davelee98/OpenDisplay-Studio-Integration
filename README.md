@@ -27,7 +27,7 @@ display can fetch.
   and pick it for any text or widget, previewed in its own letters. Removing a font that
   dashboards use asks first, and nothing breaks if it is gone.
 - **Live widgets**: Sensor card, Sensor list, Status list, Sensor chart, Gauge, Thermometer,
-  Calendar, Agenda, Countdown, School timetable, Waste collection, Battery, Battery overview and Weather read your entities, calendars and forecasts.
+  Calendar, Agenda, Countdown, School timetable, Waste collection, Battery, Battery overview, Weather and Hero weather read your entities, calendars and forecasts.
   Clock and date shows when the display was last refreshed, and Sun and moon shows sunrise, sunset, day
   length and the moon without a web service. Section title is a heading for a part of a dashboard. Write
   your own widget as a small Python package (see
@@ -285,6 +285,11 @@ The widgets that come with Studio:
     </td>
   </tr>
   <tr>
+    <td width="50%" valign="top" align="center">
+      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/hero-weather-1.png" alt="Hero weather" width="360"><br>
+      <b>Hero weather</b><br>
+      The temperature as one large number, with the condition and today's lowest and highest.
+    </td>
     <td width="50%" valign="top" align="center">
       <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/section-title-1.png" alt="Section title" width="280"><br>
       <b>Section title</b><br>

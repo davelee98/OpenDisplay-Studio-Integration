@@ -50,8 +50,8 @@ test.describe("the library", () => {
     await expect(categories).toHaveText([
       "Calendar",
       "Sensors",
-      "General",
       "Weather",
+      "General",
     ]);
     await expect(page.locator(".user-badge")).toHaveCount(0);
   });

@@ -16,10 +16,9 @@ from custom_components.opendisplay_studio.sdk import (
     format_time,
     largest_size,
     line_height,
+    line_width,
     long_date,
     short_date,
-    spare_width,
-    text_width,
     weekday_name,
     widest_digits,
 )
@@ -58,8 +57,7 @@ class Block:
     @property
     def width(self) -> int:
         """Return the width that the widest line needs."""
-        widest = max(text_width(line, self.size) for line in self.measured)
-        return widest + spare_width(self.size)
+        return max(line_width(line, self.size) for line in self.measured)
 
     @property
     def height(self) -> int:

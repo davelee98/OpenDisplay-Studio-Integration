@@ -137,13 +137,14 @@ calendar's label and colour. Use the SDK instead of measuring by hand:
 | `fit_text(value, width, maximum)` | Largest font size at which `value` fits, measured with the renderer's own fonts. |
 | `fit_height(height, maximum)` | Largest font size whose line of text fits `height`. |
 | `largest_size(maximum, fits, minimum)` | Largest size for which your own test `fits(size)` is true, found with few tries. |
+| `line_width(value, size)` | Width to give a line of text (`w`), so that the layout never breaks it. |
 | `truncate(value, width, size)` | Cut with an ellipsis. |
 | `size_limit(context.options, default)` | The largest text size the user allows (the `textSize` option, empty means automatic), else `default`. |
 | `SIZE_SCALE[choice]` | How much of the automatic size the choices `auto`, `small`, `medium` and `large` of a size option use. |
-| `spare_width(size)` | The width a box needs beside a text of `size` to keep it on one line. |
 | `ALIGN_JUSTIFY[choice]` | The `justify` of a row for the choices `left`, `center` and `right` of an alignment option. |
 | `rows`, `columns`, `grid`, `inset` | Split the box into numbers, to size things before they are laid out. |
 | `format_time`, `format_relative_day`, `weekday_name` | Localized times and days. |
+| `format_temperature(value, unit, decimals)` | A temperature with its unit, or `—` when there is none. |
 | `condition_icon`, `entity_icon` | Icons for weather conditions and entity kinds. |
 
 The user may pick a font for a widget (the `font` option in the appearance section, a file
