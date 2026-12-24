@@ -2,9 +2,20 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any
+from typing import Any, Final
+
+# The line breaks of a time format. `%%` comes first, because `%%n` is a plain "%n".
+LINE_BREAKS: Final = re.compile(r"%%|%n|\r?\n")
+
+
+def one_line_time_format(time_format: str) -> str:
+    """Return the format of a plot's time labels with a space for each line break."""
+    return LINE_BREAKS.sub(
+        lambda found: found[0] if found[0] == "%%" else " ", time_format
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,7 +76,9 @@ class WidgetContext:
 
     `sources` holds what the user picked for each source key, in pick order, with
     its per-source fields; `data` holds what the provider resolved for the same
-    picks, so `data[key][i]` belongs to `sources[key][i]`.
+    picks, so `data[key][i]` belongs to `sources[key][i]`. When a source could not be
+    read, `data[key][i]` can be its last data, and `old_data[key][i]` is when that was
+    read. It is None for data of this render.
     """
 
     instance_id: str
@@ -77,6 +90,11 @@ class WidgetContext:
     data: dict[str, list[Any]]
     now: datetime
     strings: dict[str, str] = field(default_factory=dict)
+    old_data: dict[str, list[datetime | None]] = field(default_factory=dict)
+
+    def old_data_from(self, key: str) -> datetime | None:
+        """Return when the oldest data of `key` was read, or None when all is new."""
+        return min((read for read in self.old_data.get(key, []) if read), default=None)
 
     def t(self, key: str, **values: object) -> str:
         """Return the package's runtime string for the dashboard language."""

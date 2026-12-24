@@ -13,6 +13,7 @@ from custom_components.opendisplay_studio import OpenDisplayStudioData
 from custom_components.opendisplay_studio.cache import RenderCache
 from custom_components.opendisplay_studio.const import DOMAIN
 from custom_components.opendisplay_studio.dashboards import DashboardStore
+from custom_components.opendisplay_studio.data_providers.last_data import LastData
 from custom_components.opendisplay_studio.fonts import (
     BUNDLED_FONTS,
     FONT_FOLDER,
@@ -38,6 +39,18 @@ def remove_installed_fonts(library: FontLibrary) -> None:
     for name in library.names():
         if name not in BUNDLED_FONTS:
             library.remove(name)
+
+
+@pytest.fixture(autouse=True)
+def without_last_data(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep the data that sources returned out of the next test."""
+    monkeypatch.setattr(DEFAULT_REGISTRY, "last_data", LastData())
+
+
+@pytest.fixture
+def hass_config_dir(hass_tmp_config_dir: str) -> str:
+    """Keep font installs and removals out of other workers' configurations."""
+    return hass_tmp_config_dir
 
 
 @pytest.fixture
@@ -99,3 +112,12 @@ def storage(
     """The storage of Home Assistant, and an empty folder for widget packages."""
     hass.config.config_dir = str(tmp_path)
     return hass_storage
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_runtest_logreport(report: pytest.TestReport) -> None:
+    """Escape lone surrogates in captured logs before xdist sends them as UTF-8."""
+    report.sections = [
+        (title, text.encode("utf-8", "backslashreplace").decode("utf-8"))
+        for title, text in report.sections
+    ]

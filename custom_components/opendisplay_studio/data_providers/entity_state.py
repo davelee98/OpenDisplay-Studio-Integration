@@ -14,6 +14,8 @@ from . import DataProvider
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
+    from . import IncompleteData
+
 
 def display_state(raw_state: str, language: str) -> str:
     """Return a state in the dashboard's language, or unchanged when unknown."""
@@ -32,8 +34,14 @@ class EntityStateProvider(DataProvider):
         source_id: str,
         params: dict[str, Any],
         language: str,
-    ) -> dict[str, Any]:
+    ) -> dict[str, Any] | IncompleteData:
         del params
+        return self.current(hass, source_id, language)
+
+    def current(
+        self, hass: HomeAssistant, source_id: str, language: str
+    ) -> dict[str, Any]:
+        """Return what Home Assistant knows now, without waiting for anything."""
         state = hass.states.get(source_id)
         if state is None:
             return self.placeholder(source_id)

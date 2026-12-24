@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from PIL import Image
 
 from custom_components.opendisplay_studio.widgets import (
@@ -19,15 +20,18 @@ from scripts.widget_docs import README, build_markdown
 ROOT = Path(__file__).parent.parent
 
 
-def test_the_widgets_page_is_up_to_date() -> None:
+@pytest.fixture(scope="module")
+def page() -> str:
+    return build_markdown()
+
+
+def test_the_widgets_page_is_up_to_date(page: str) -> None:
     committed = (ROOT / README).read_text(encoding="utf-8")
 
-    assert committed == build_markdown(), "run: python -m scripts.widget_docs"
+    assert committed == page, "run: python -m scripts.widget_docs"
 
 
-def test_the_widgets_page_lists_every_option_of_the_agenda() -> None:
-    page = build_markdown()
-
+def test_the_widgets_page_lists_every_option_of_the_agenda(page: str) -> None:
     for key in ("maxEvents", "groupByDay", "showFrame", "background"):
         assert f"`{key}`" in page
 
@@ -66,11 +70,9 @@ def test_every_built_in_preview_fits_the_area_a_preview_is_shown_in() -> None:
     assert too_large == []
 
 
-def test_every_picture_has_its_title_under_it_and_none_stands_beside_its_caption() -> (
-    None
-):
-    page = build_markdown()
-
+def test_every_picture_has_its_title_under_it_and_none_stands_beside_its_caption(
+    page: str,
+) -> None:
     # A markdown image followed by an italic line puts the caption beside the picture.
     assert "![" not in page
     assert page.count("<br><sub>") == len(
@@ -78,17 +80,13 @@ def test_every_picture_has_its_title_under_it_and_none_stands_beside_its_caption
     )
 
 
-def test_the_page_lists_every_widget_with_a_link_to_its_section() -> None:
-    page = build_markdown()
-
+def test_the_page_lists_every_widget_with_a_link_to_its_section(page: str) -> None:
     for definition in DEFAULT_REGISTRY.definitions("en"):
         anchor = definition["name"].lower().replace(" ", "-")
         assert f"(#{anchor})" in page
         assert f"## {definition['name']}" in page
 
 
-def test_the_options_every_widget_has_are_described_once_at_the_top() -> None:
-    page = build_markdown()
-
+def test_the_options_every_widget_has_are_described_once_at_the_top(page: str) -> None:
     assert page.count("| Show frame |") == 1
     assert page.count("| `showFrame` |") == 1
