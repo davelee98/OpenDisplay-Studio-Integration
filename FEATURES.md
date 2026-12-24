@@ -105,7 +105,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | A data source fails | Common errors give a warning and a placeholder; other errors stop the render | Any error gives a warning and the last good data, marked as old (R 13.3) |
 | A data source hangs | The render waits; there is no time limit of our own | A time limit per source, then the same fallback (R 13.4) |
 | Reporting a problem | A report to download through Home Assistant's own diagnostics, with versions, Inklets, displays and the structure of the dashboards, without private data | Keep |
-| A picture fails to load | The picture is left out with a warning. When a web address in an Inklet fails, a placeholder replaces the whole Inklet | Only that picture is left out, with a warning, wherever it comes from (R 13.6) |
+| A picture fails to load | Only that picture is left out, with a warning, wherever it comes from. Each has 10 s to load | Keep |
 | **Rendering** | | |
 | Preview | Drawn by the backend, with the same pixels the display is sent | Keep |
 | Photos in the preview | Shown in full color, so they can look very different on the display | The editor shows the picture as it is sent, already dithered. A switch shows it without that, for comparison ([color spec](docs/color-spec.md), R 17.4) |

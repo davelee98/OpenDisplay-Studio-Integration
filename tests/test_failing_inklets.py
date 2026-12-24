@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from base64 import b64encode
 from io import BytesIO
 from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import AsyncMock
@@ -41,6 +42,7 @@ from custom_components.opendisplay_studio.widgets import (
     WidgetRegistry,
 )
 
+from .test_images import WEB, png
 from .test_items import container, dashboard, text
 from .test_widgets import HELLO_MANIFEST, package, widget_item
 
@@ -160,6 +162,17 @@ async def draw(
 def picture(png: bytes) -> Image.Image:
     with Image.open(BytesIO(png)) as image:
         return image.convert("RGB")
+
+
+def picture_address(mode: str, size: tuple[int, int]) -> str:
+    """Return a picture inside its address."""
+    output = BytesIO()
+    Image.new(mode, size).save(output, format="PNG")
+    return f"data:image/png;base64,{b64encode(output.getvalue()).decode()}"
+
+
+# The renderer cannot fit a picture with 16 bits per pixel into a narrow frame.
+DEEP_PICTURE = picture_address("I;16", (120, 90))
 
 
 def crop(rendered: RenderedDashboard, frame: dict[str, int]) -> Image.Image:
@@ -376,15 +389,59 @@ class TestElementsTheRendererRejects:
 
         assert_contained(await draw(hass, value), "secret.ttf")
 
-    async def test_a_picture_from_the_web_that_fails_is_contained(
-        self, hass: HomeAssistant, install: Install, aioclient_mock: AiohttpClientMocker
+    @pytest.mark.parametrize(
+        "fields",
+        [
+            "url=DEEP, resize_method='contain', ysize=30",
+            "url=SMALL, resize_method='cover', xsize=float('inf')",
+            "url=SMALL, resize_method='crop', ysize=float('nan')",
+            "url=SMALL, resize_method='cover', rotate=float('inf')",
+            "url=SMALL, resize_method='cover', xsize=1e30, ysize=1e30",
+            "url=SMALL, xsize='wide'",
+        ],
+    )
+    async def test_a_picture_the_renderer_cannot_draw_costs_only_its_inklet(
+        self, hass: HomeAssistant, install: Install, fields: str
     ) -> None:
-        aioclient_mock.get("https://photos.example/a.png", status=404)
-        url = "https://photos.example/a.png"
-        install("bad", f"return draw(type='dlimg', url='{url}', xsize=9, ysize=9)")
+        small = picture_address("RGB", (5, 5))
+        pictures = f"DEEP, SMALL = {DEEP_PICTURE!r}, {small!r}"
+        element = f"{{'type': 'dlimg', 'xsize': 9, 'ysize': 9, **dict({fields})}}"
+        install("bad", f"{pictures}; return draw(**{element})")
         install("good", GOOD)
 
         assert_contained(await draw(hass, with_neighbour()), "")
+
+    async def test_a_picture_that_cannot_be_loaded_leaves_the_rest_of_its_inklet(
+        self, hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, install: Install
+    ) -> None:
+        aioclient_mock.get(WEB, status=404)
+        image = f"draw(type='dlimg', url='{WEB}', xsize=9, ysize=9)"
+        install("bad", f"{GOOD} + {image}")
+        install("good", GOOD)
+
+        rendered = await draw(hass, with_neighbour())
+
+        assert [warning["code"] for warning in sent(rendered)] == ["image_failed"]
+        assert crop(rendered, FRAME).getcolors() == [(160 * 80, (0, 0, 0))]
+        assert crop(rendered, GOOD_FRAME).getcolors() == [(6000, (0, 0, 0))]
+
+    async def test_a_web_picture_is_loaded_once_when_the_drawing_is_repeated(
+        self, hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, install: Install
+    ) -> None:
+        aioclient_mock.get(WEB, content=png())
+        for widget_id in ("one", "two"):
+            install(widget_id, REJECTED[0][0])
+        image = f"x=220, y=20, url='{WEB}', xsize=100, ysize=60"
+        install("good", f"return draw(type='dlimg', {image})")
+        frames = {"one": FRAME, "two": {**FRAME, "y": 120}, "good": GOOD_FRAME}
+
+        items = [inklet(key, frame) for key, frame in frames.items()]
+
+        rendered = await draw(hass, dashboard(items))
+
+        assert {warning["itemId"] for warning in sent(rendered)} == {"one", "two"}
+        assert crop(rendered, GOOD_FRAME).getcolors() == [(6000, (0, 0, 0))]
+        assert aioclient_mock.call_count == 1
 
     async def test_the_code_view_keeps_the_rejected_element(
         self, hass: HomeAssistant, install: Install
@@ -449,11 +506,12 @@ class TestElementsTheRendererRejects:
             "kind": "primitive",
             "primitive": {
                 "type": "dlimg",
-                "url": "data:image/png;base64,AAAA",
+                "url": DEEP_PICTURE,
+                "resize_method": "contain",
                 "x": 20,
                 "y": 20,
-                "xsize": 50,
-                "ysize": 50,
+                "xsize": 9,
+                "ysize": 30,
             },
         }
 

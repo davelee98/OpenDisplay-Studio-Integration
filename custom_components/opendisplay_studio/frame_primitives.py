@@ -29,7 +29,7 @@ from PIL import Image, ImageDraw
 from .flatten import translate_elements
 from .fonts import DEFAULT_FONT
 from .measure import primitive_box
-from .odl import Box
+from .odl import Box, one_line_time_format
 from .prepared_primitives import PreparedPrimitive
 from .render_warnings import WarningCode, item_warning
 
@@ -374,7 +374,8 @@ def _time_label(element: _Element, texts: TextMeasurer) -> MeasuredSize:
     legend = element.get("xlegend")
     if not legend or legend["height"] == 0:
         return _NO_LABEL
-    label = _label_size(_SAMPLE_TIME.strftime(legend["format"]), element, legend, texts)
+    sample = _SAMPLE_TIME.strftime(one_line_time_format(legend["format"]))
+    label = _label_size(sample, element, legend, texts)
     if legend["height"] > 0:
         return MeasuredSize(label.width, legend["height"])
     tick_width = (element.get("xaxis") or {}).get("tick_width", 0)
