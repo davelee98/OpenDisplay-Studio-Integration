@@ -57,7 +57,7 @@ async def _draw(hass: HomeAssistant, dashboard: dict[str, Any]) -> dict[str, flo
         "encode": timings["encode"],
     }
     total = rendered.pipeline_ms
-    # Studio times nothing else. Most of it is writing the YAML of the Code view.
+    # Studio times nothing else.
     return {**parts, "other": round(total - sum(parts.values()), 2), "total": total}
 
 
