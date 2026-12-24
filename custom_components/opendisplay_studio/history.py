@@ -13,6 +13,9 @@ from typing import TYPE_CHECKING, Any, Final
 
 from homeassistant.util import dt as dt_util
 
+from .contained_reading import ReadError, async_read
+from .item_failures import FailureLog
+from .odl import one_line_time_format
 from .render_warnings import RenderWarning, WarningCode
 
 if TYPE_CHECKING:
@@ -69,23 +72,50 @@ def _has_numbers(records: list[dict[str, str]]) -> bool:
     return False
 
 
+def _with_one_line_labels(plot: dict[str, Any]) -> dict[str, Any]:
+    """
+    Return the plot with a space for each line break in the format of its times.
+
+    The renderer cannot draw a time label with several lines and would fail the whole
+    picture.
+    """
+    legend = plot.get("xlegend")
+    if not isinstance(legend, dict) or not isinstance(legend.get("format"), str):
+        return plot
+    return {
+        **plot,
+        "xlegend": {**legend, "format": one_line_time_format(legend["format"])},
+    }
+
+
 def _series_entities(plot: dict[str, Any]) -> list[str]:
     return [series["entity"] for series in plot["data"]]
 
 
 async def async_prefetch_history(
-    hass: HomeAssistant, elements: list[dict[str, Any]], warnings: list[RenderWarning]
+    hass: HomeAssistant,
+    elements: list[dict[str, Any]],
+    warnings: list[RenderWarning],
+    log: FailureLog | None = None,
 ) -> tuple[list[dict[str, Any]], RecordedHistory | None]:
     """
     Return `elements` without the plots that have nothing to draw, and the history.
 
     A plot is dropped, and reported, when the recorder is not running or holds no
-    numeric state for any of its entities in the plot's time span.
+    numeric state for any of its entities in the plot's time span. When the recorder
+    fails or hangs, all plots are dropped with one warning.
     """
     plots = [element for element in elements if element.get("type") == "plot"]
     if not plots:
         return elements, None
-    records = await _async_fetch(hass, plots)
+    try:
+        records = await async_read(lambda: _async_fetch(hass, plots))
+    except ReadError as err:
+        err.log(log or FailureLog(), ("history",), "read the history of a plot")
+        warnings.append(
+            RenderWarning(WarningCode.HISTORY_FAILED, details={"message": str(err)})
+        )
+        return [element for element in elements if element.get("type") != "plot"], None
     kept: list[dict[str, Any]] = []
     for element in elements:
         if element.get("type") != "plot":
@@ -93,7 +123,7 @@ async def async_prefetch_history(
         elif records is None:
             warnings.append(RenderWarning(WarningCode.RECORDER_NOT_RUNNING))
         elif any(_has_numbers(records.get(e, [])) for e in _series_entities(element)):
-            kept.append(element)
+            kept.append(_with_one_line_labels(element))
         else:
             entities = ", ".join(_series_entities(element))
             warnings.append(

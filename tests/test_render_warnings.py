@@ -11,7 +11,6 @@ import pytest
 
 from custom_components.opendisplay_studio.compiler import (
     CompiledDashboard,
-    DashboardCompileError,
     async_compile_dashboard,
 )
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
@@ -422,17 +421,16 @@ def test_layout_nodes_can_belong_to_different_items() -> None:
     }
 
 
-async def test_an_invalid_layout_blocks_its_own_dashboard_only(
-    hass: HomeAssistant, compiled_widget: Any
+async def test_an_invalid_layout_replaces_its_own_inklet_only(
+    compiled_widget: Any,
 ) -> None:
-    with pytest.raises(DashboardCompileError, match="Item w"):
-        await compiled_widget(
-            "return compose(context, {'type': 'column', 'w': 'wide', 'gap': 'x'})"
-        )
+    compiled = await compiled_widget(
+        "return compose(context, {'type': 'column', 'w': 'wide', 'gap': 'x'})"
+    )
 
-    value = validate_dashboard(dashboard([text()]), DEFAULT_REGISTRY)
-    other = await async_compile_dashboard(hass, value, DEFAULT_REGISTRY)
-    assert len(other.elements) == 1
+    (warning,) = sent(compiled)
+    assert warning["code"] == "widget_failed"
+    assert warning["message"].startswith("LayoutError: ")
 
 
 @pytest.fixture

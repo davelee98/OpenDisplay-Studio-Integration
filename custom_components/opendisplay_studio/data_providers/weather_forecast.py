@@ -2,15 +2,27 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, override
+from typing import TYPE_CHECKING, Any, Final, override
 
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.components.weather.const import WeatherEntityFeature
+from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.util import dt as dt_util
 
-from . import DataProvider, response_items
+from custom_components.opendisplay_studio.contained_reading import (
+    ReadError,
+    async_read_part,
+)
+
+from . import DataProvider, IncompleteData, response_items
 
 if TYPE_CHECKING:
-    from homeassistant.core import HomeAssistant
+    from homeassistant.core import HomeAssistant, State
+
+FORECAST_FEATURES: Final = {
+    "daily": WeatherEntityFeature.FORECAST_DAILY,
+    "hourly": WeatherEntityFeature.FORECAST_HOURLY,
+    "twice_daily": WeatherEntityFeature.FORECAST_TWICE_DAILY,
+}
 
 
 def _forecast_item(raw: dict[str, Any]) -> dict[str, Any]:
@@ -28,22 +40,24 @@ def _forecast_item(raw: dict[str, Any]) -> dict[str, Any]:
 async def _forecast(
     hass: HomeAssistant, source_id: str, params: dict[str, Any]
 ) -> list[dict[str, Any]]:
-    """Return the forecast; an `optional` one that cannot be read is empty."""
-    try:
-        response = await hass.services.async_call(
-            "weather",
-            "get_forecasts",
-            {"entity_id": source_id, "type": params.get("type", "daily")},
-            blocking=True,
-            return_response=True,
-        )
-    except HomeAssistantError:
-        if params.get("optional", False):
-            return []
-        raise
+    """Return the forecast of the type that `params` ask for."""
+    response = await hass.services.async_call(
+        "weather",
+        "get_forecasts",
+        {"entity_id": source_id, "type": params.get("type", "daily")},
+        blocking=True,
+        return_response=True,
+    )
     return [
         _forecast_item(item) for item in response_items(response, source_id, "forecast")
     ]
+
+
+def _offers_forecast(state: State, params: dict[str, Any]) -> bool:
+    """Return whether the entity says that it has the forecast `params` ask for."""
+    features = state.attributes.get("supported_features")
+    wanted = FORECAST_FEATURES.get(params.get("type", "daily"))
+    return isinstance(features, int) and wanted is not None and bool(features & wanted)
 
 
 class WeatherForecastProvider(DataProvider):
@@ -58,12 +72,29 @@ class WeatherForecastProvider(DataProvider):
         source_id: str,
         params: dict[str, Any],
         language: str,
-    ) -> dict[str, Any]:
+    ) -> dict[str, Any] | IncompleteData:
         del language
         state = hass.states.get(source_id)
         if state is None:
             return self.placeholder(source_id)
-        attributes = state.attributes
+        forecast = await async_read_part(lambda: _forecast(hass, source_id, params))
+        is_offered = _offers_forecast(state, params)
+        if is_offered and forecast == []:
+            # Integrations answer like this after a failed update.
+            forecast = ReadError("the forecast is empty")
+        if not isinstance(forecast, ReadError):
+            return {**self._conditions(state), "forecast": forecast}
+        without = {**self._conditions(state), "forecast": []}
+        if not is_offered and params.get("optional", False):
+            return without
+        if state.state == STATE_UNAVAILABLE:
+            raise forecast
+        return IncompleteData(without, "forecast", forecast, is_required=not is_offered)
+
+    @staticmethod
+    def _conditions(state: State) -> dict[str, Any]:
+        """Return the current conditions, which a state always has."""
+        source_id, attributes = state.entity_id, state.attributes
         return {
             "id": source_id,
             "missing": False,
@@ -76,7 +107,6 @@ class WeatherForecastProvider(DataProvider):
             "temperature_unit": str(attributes.get("temperature_unit", "°C")),
             "wind_speed_unit": str(attributes.get("wind_speed_unit", "")),
             "precipitation_unit": str(attributes.get("precipitation_unit", "")),
-            "forecast": await _forecast(hass, source_id, params),
         }
 
     @override

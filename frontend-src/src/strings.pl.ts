@@ -1,4 +1,5 @@
 import type { StringsOverride } from "./i18n";
+import { timeAgo } from "./time-ago";
 
 /** Polish plural: 1 dashboard, 2–4 dashboardy, 5+ dashboardów. */
 const plural = (
@@ -493,17 +494,29 @@ export const polish: StringsOverride = {
       `${name}: widżet ${widget} nie jest zainstalowany`,
     widgetSlow: (name: string, budget: number): string =>
       `${name}: rysowanie widżetu trwało dłużej niż ${budget} ms`,
+    widgetFailed: (name: string, message: string): string =>
+      `${name}: nie udało się narysować widżetu. ${message}`,
+    elementFailed: (name: string, message: string): string =>
+      `${name}: pominięto, bo nie można tego narysować. ${message}`,
     fontNotInstalled: (
       name: string,
       font: string,
       replacement: string
     ): string =>
       `${name}: czcionka ${font} nie jest zainstalowana, więc użyto ${replacement}`,
+    sourceFailedWithOldData: (
+      source: string,
+      message: string,
+      age: number
+    ): string =>
+      `${source}: ${message}, pokazano dane odczytane ${timeAgo(age, "pl")}`,
     imageFailed: (url: string, message: string): string =>
       `Obraz ${url}: ${message}`,
     recorderNotRunning: "Wykres historii: rejestrator nie działa",
     historyEmpty: (entities: string): string =>
       `Wykres historii: brak historii liczbowej dla ${entities}`,
+    historyFailed: (message: string): string =>
+      `Pominięto wykresy historii: ${message}`,
     unknown: (name: string | undefined, code: string): string =>
       name
         ? `${name}: nieznana wskazówka ${code}`

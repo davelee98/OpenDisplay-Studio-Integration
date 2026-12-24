@@ -20,8 +20,6 @@ from inspect import signature
 from types import ModuleType
 from typing import Any, Final
 
-import odl_renderer  # type: ignore[import-untyped]
-
 from .layout_rules import LAYOUT_MODES, LAYOUT_SCHEMA_VERSION
 
 # What Studio uses of odl-layout, beside what the functions below look at.
@@ -39,30 +37,31 @@ _TEXT_MEASURES: Final = frozenset({"ascent", "descent", "baseline"})
 
 
 def library_problem() -> str | None:
-    """Return which loaded library does not fit and what to do, or None if both fit."""
-    if missing := _missing_in(_renderer_gaps):
-        return _message("odl-renderer", odl_renderer, missing)
-    # The layout library uses the renderer, so an old one can stop its import.
-    try:
-        layout = import_module("odl_layout")
-    except Exception as err:  # noqa: BLE001 - an unknown library can fail in any way
-        return _message("odl-layout", None, f"to load it ({err})")
-    if missing := _missing_in(lambda: _layout_gaps(layout)):
-        return _message("odl-layout", layout, missing)
-    return None
+    """Return which library does not load or fit and what to do, or None if both do."""
+    # In this order, because an old renderer can stop the import of the layout library.
+    return _problem_of("odl-renderer", _renderer_gaps) or _problem_of(
+        "odl-layout", _layout_gaps
+    )
 
 
-def _missing_in(find_gaps: Callable[[], list[str]]) -> str:
-    try:
-        return ", ".join(find_gaps())
-    except Exception as err:  # noqa: BLE001 - see `library_problem`
-        return f"one that works ({err!r})"
-
-
-def _message(package: str, module: ModuleType | None, missing: str) -> str:
+def _problem_of(
+    package: str, find_gaps: Callable[[ModuleType], list[str]]
+) -> str | None:
+    module, failure = _attempt(lambda: import_module(package.replace("-", "_")))
+    if module is None:
+        return (
+            f"OpenDisplay Studio could not load {package} ({failure}). The package may "
+            "be missing, damaged or not made for this computer. Update OpenDisplay "
+            "Studio and Home Assistant, then restart Home Assistant. If that does not "
+            "help, report a problem with this message. Your dashboards stay as they "
+            "are."
+        )
+    gaps, failure = _attempt(lambda: find_gaps(module))
+    missing = f"one that works ({failure})" if gaps is None else ", ".join(gaps)
+    if not missing:
+        return None
     # Not from the metadata: that is of the copy on the disk, which may be another one.
-    version = getattr(module, "__version__", "")
-    loaded = f"{package} {version}".strip()
+    loaded = f"{package} {getattr(module, '__version__', '')}".strip()
     return (
         f"OpenDisplay Studio does not work with the {loaded} that is loaded. "
         f"It needs {missing}. Home Assistant shares {package} between all "
@@ -71,12 +70,23 @@ def _message(package: str, module: ModuleType | None, missing: str) -> str:
     )
 
 
-def _renderer_gaps() -> list[str]:
+def _attempt[Result](action: Callable[[], Result]) -> tuple[Result | None, str]:
+    """Return the result of `action`, or None and why there is none."""
+    try:
+        return action(), ""
+    except KeyboardInterrupt, SystemExit:
+        raise
+    # An unknown library can fail in any way. A Rust panic is not even an `Exception`.
+    except BaseException as err:  # noqa: BLE001
+        return None, f"{type(err).__name__}: {err}".removesuffix(": ")
+
+
+def _renderer_gaps(renderer: ModuleType) -> list[str]:
     missing = []
-    metrics = getattr(odl_renderer, "TextMetrics", None)
+    metrics = getattr(renderer, "TextMetrics", None)
     if metrics is None or not _has_fields(metrics, _TEXT_MEASURES):
         missing.append("`TextMetrics` with the baseline of a text")
-    measure_text = getattr(odl_renderer, "measure_text", None)
+    measure_text = getattr(renderer, "measure_text", None)
     if measure_text is None or "exact_layout" not in signature(measure_text).parameters:
         missing.append("`measure_text` with `exact_layout`")
     return missing
@@ -119,10 +129,11 @@ def _mode_gap(layout: ModuleType, mode: str) -> str | None:
     if mode != "flex":
         tree["columns"] = 1
     size = layout.MeasuredSize(10, 10, drawn=(10, 10))
-    try:
-        result = layout.resolve_layout(tree, 100, 100, measure=lambda *_: size)
-    except Exception as err:  # noqa: BLE001 - see `library_problem`
-        return f"`resolve_layout` for {mode} ({err})"
+    result, failure = _attempt(
+        lambda: layout.resolve_layout(tree, 100, 100, measure=lambda *_: size)
+    )
+    if result is None:
+        return f"`resolve_layout` for {mode} ({failure})"
     return None if "item" in result.boxes else f"`resolve_layout` for {mode}"
 
 

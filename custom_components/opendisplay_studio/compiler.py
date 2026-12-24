@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime
 from time import monotonic
@@ -12,6 +13,7 @@ import yaml  # type: ignore[import-untyped]
 from homeassistant.util import dt as dt_util
 
 from .data_providers.resolver import HOME, DataResolver, RequestKey, provider_params
+from .element_check import checked_elements
 from .expressions import (
     Resolution,
     async_resolve_expressions,
@@ -27,8 +29,10 @@ from .font_fallback import InstalledFonts, with_installed_fonts
 from .fonts import font_directories
 from .history import RecordedHistory, async_prefetch_history
 from .images import async_load_images
-from .odl import Box, DisplayContext, WidgetContext, rectangle, text
+from .item_failures import ItemFailures
+from .odl import Box, DisplayContext, WidgetContext
 from .palette import accent_color_for_palette
+from .placeholders import failed_widget_elements, missing_widget_elements
 from .prepared_primitives import PreparedPrimitive, prepare_primitives
 from .raw_yaml import raw_elements
 from .render_warnings import RenderWarning, WarningCode, item_warning
@@ -41,11 +45,16 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
 RENDER_BUDGET_SECONDS: Final = 0.2
-PLACEHOLDER_SIZE: Final = 14
+# Marks the elements with their item while elements are added and left out.
+ITEM_MARK: Final = "_studio_item"
 
 
 class DashboardCompileError(RuntimeError):
     """A semantic item could not be compiled into ODL."""
+
+
+class _WidgetRunError(Exception):
+    """Carry whatever a widget raised, even a `SystemExit`, out of its thread."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,6 +62,8 @@ class CompiledDashboard:
     """Renderer-ready ODL plus editor metadata."""
 
     elements: list[dict[str, Any]]
+    # The id of the item that each of `elements` belongs to.
+    element_items: list[str]
     item_bounds: dict[str, dict[str, int]]
     warnings: list[RenderWarning]
     dependencies: Resolution
@@ -76,8 +87,43 @@ class _WidgetJob:
     requests: dict[str, list[RequestKey]] = field(default_factory=dict)
 
 
-def _frame_box(frame: dict[str, int]) -> Box:
-    return Box(frame["x"], frame["y"], frame["width"], frame["height"])
+def _bounds(placed: Placed, primitives: dict[str, PreparedPrimitive]) -> Box:
+    """Return where an item is on the display."""
+    item = placed.item
+    if item["kind"] == "primitive":
+        return primitives[item["id"]].box
+    frame = item if item["kind"] == "container" else item["frame"]
+    box = Box(frame["x"], frame["y"], frame["width"], frame["height"])
+    return box.moved(placed.x, placed.y)
+
+
+def _own_elements(
+    placed: Placed,
+    primitives: dict[str, PreparedPrimitive],
+    warnings: list[RenderWarning],
+) -> list[dict[str, Any]]:
+    """Return what a container or a primitive draws itself, if anything."""
+    item = placed.item
+    if item["kind"] == "container":
+        if item["background"] is None:
+            return []
+        return [background_element(item, placed.x, placed.y)]
+    primitive = primitives[item["id"]]
+    warnings.extend(primitive.warnings)
+    return [] if primitive.element is None else [primitive.element]
+
+
+def _display_context(
+    display: dict[str, Any], font_dirs: Iterable[str]
+) -> DisplayContext:
+    return DisplayContext(
+        width=display["width"],
+        height=display["height"],
+        palette=display["palette"],
+        background=display["background"],
+        accent_color=accent_color_for_palette(display["palette"]),
+        font_dirs=tuple(font_dirs),
+    )
 
 
 def _turned_primitives(
@@ -94,15 +140,22 @@ def _turned_primitives(
     }
 
 
-def _draw_primitive(
-    primitive: PreparedPrimitive,
+def _marked(
+    item: dict[str, Any], elements: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    return [{**element, ITEM_MARK: item["id"]} for element in elements]
+
+
+def _without_marks(
     elements: list[dict[str, Any]],
-    warnings: list[RenderWarning],
-) -> None:
-    """Add the element of a shown primitive, unless it cannot be drawn, and its warnings."""
-    warnings.extend(primitive.warnings)
-    if primitive.element is not None:
-        elements.append(primitive.element)
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """Return the elements as the renderer gets them, and the item id of each."""
+    items = [element[ITEM_MARK] for element in elements]
+    plain = [
+        {key: value for key, value in element.items() if key != ITEM_MARK}
+        for element in elements
+    ]
+    return plain, items
 
 
 def _exact_texts(primitives: dict[str, PreparedPrimitive]) -> set[str]:
@@ -114,14 +167,44 @@ def _exact_texts(primitives: dict[str, PreparedPrimitive]) -> set[str]:
     }
 
 
+def _plan_widget(
+    placed: Placed,
+    package: WidgetPackage,
+    resolver: DataResolver,
+    installed: InstalledFonts,
+    warnings: list[RenderWarning],
+) -> _WidgetJob:
+    """Register the data one widget needs."""
+    item = placed.item
+    widget = item["widget"]
+    manifest = package.manifest
+    options = {**option_defaults(manifest), **widget.get("options", {})}
+    if "font" in options:
+        options["font"] = installed.resolve(options["font"], item, warnings)
+    job = _WidgetJob(placed, package, options, widget.get("sources", {}))
+    for source in manifest["sources"]:
+        provider_name = source.get("data")
+        if provider_name is None:
+            continue
+        params = provider_params(manifest, provider_name, options)
+        job.requests[source["key"]] = [
+            resolver.request(provider_name, pick["id"], params)
+            for pick in job.picks.get(source["key"], [])
+        ]
+    for key, provider_name in manifest["homeData"].items():
+        params = provider_params(manifest, provider_name, options)
+        job.requests[key] = [resolver.request(provider_name, HOME, params)]
+    return job
+
+
 def _plan_widgets(
     placed_items: list[Placed],
     registry: WidgetRegistry,
     resolver: DataResolver,
     installed: InstalledFonts,
-    warnings: list[RenderWarning],
+    failures: ItemFailures,
 ) -> dict[str, _WidgetJob]:
-    """Register the data every visible, installed widget needs."""
+    """Return a job for every visible, installed widget whose needs can be registered."""
     jobs: dict[str, _WidgetJob] = {}
     for placed in placed_items:
         item = placed.item
@@ -131,61 +214,71 @@ def _plan_widgets(
         try:
             package = registry.package(widget["type"])
         except WidgetPackageError:
-            warnings.append(
+            failures.warnings.append(
                 item_warning(
                     item, WarningCode.WIDGET_NOT_INSTALLED, widget=widget["type"]
                 )
             )
             continue
-        manifest = package.manifest
-        options = {**option_defaults(manifest), **widget.get("options", {})}
-        if "font" in options:
-            options["font"] = installed.resolve(options["font"], item, warnings)
-        job = _WidgetJob(placed, package, options, widget.get("sources", {}))
-        for source in manifest["sources"]:
-            provider_name = source.get("data")
-            if provider_name is None:
-                continue
-            params = provider_params(manifest, provider_name, options)
-            job.requests[source["key"]] = [
-                resolver.request(provider_name, pick["id"], params)
-                for pick in job.picks.get(source["key"], [])
-            ]
-        for key, provider_name in manifest["homeData"].items():
-            params = provider_params(manifest, provider_name, options)
-            job.requests[key] = [resolver.request(provider_name, HOME, params)]
+        try:
+            job = _plan_widget(placed, package, resolver, installed, failures.warnings)
+        except Exception as err:  # noqa: BLE001 - its manifest and options can be anything
+            failures.report(item, err)
+            continue
         jobs[item["id"]] = job
     return jobs
 
 
-def _missing_widget_elements(box: Box, widget_type: str) -> list[dict[str, Any]]:
-    """Draw a hatched frame naming a widget that is not installed."""
-    elements = [rectangle(box, fill="white", outline="black", width=1)]
-    step = 12
-    for offset in range(step, box.width + box.height, step):
-        start = (box.x + min(offset, box.width - 1), box.y + max(0, offset - box.width))
-        end = (box.x + max(0, offset - box.height), box.y + min(offset, box.height - 1))
-        elements.append(
-            {
-                "type": "line",
-                "x_start": start[0],
-                "y_start": start[1],
-                "x_end": end[0],
-                "y_end": end[1],
-                "fill": "black",
-                "width": 1,
-            }
+def _run_widget(
+    job: _WidgetJob,
+    resolver: DataResolver,
+    context_parts: tuple[Box, DisplayContext, str, datetime],
+    registry: WidgetRegistry,
+) -> tuple[list[dict[str, Any]], list[RenderWarning]]:
+    """
+    Render a widget in this thread; anything it raises becomes a `_WidgetRunError`.
+
+    It has to be caught here: a `SystemExit` that leaves the thread ends the event loop,
+    and with it Home Assistant, and a `StopIteration` never reaches it.
+    """
+    try:
+        return _render_widget(job, resolver, context_parts, registry)
+    except BaseException as err:
+        raise _WidgetRunError from err
+
+
+async def _async_widget_elements(
+    job: _WidgetJob | None,
+    resolver: DataResolver,
+    context_parts: tuple[Box, DisplayContext, str, datetime],
+    registry: WidgetRegistry,
+    failures: ItemFailures,
+) -> list[dict[str, Any]] | None:
+    """Return what a widget draws, or None when it has no job or fails with a warning."""
+    if job is None:
+        return None
+    try:
+        # Laying a widget out reads font files, so it runs off the event loop.
+        rendered, found = await asyncio.to_thread(
+            _run_widget, job, resolver, context_parts, registry
         )
-    elements.append(
-        text(
-            widget_type,
-            x=box.x + box.width // 2,
-            y=box.y + box.height // 2,
-            size=PLACEHOLDER_SIZE,
-            anchor="mm",
-        )
-    )
-    return elements
+    except _WidgetRunError as err:
+        error = err if err.__cause__ is None else err.__cause__
+        failures.report(job.placed.item, error)
+        return None
+    failures.warnings.extend(found)
+    return rendered
+
+
+def _placeholder_elements(
+    item: dict[str, Any], frame: Box, registry: WidgetRegistry, language: str
+) -> list[dict[str, Any]]:
+    """Draw the frame of a widget that is not installed or that failed."""
+    widget_type = item["widget"]["type"]
+    if widget_type not in registry.widget_types:
+        return missing_widget_elements(frame, widget_type)
+    strings = registry.strings(widget_type, language)
+    return failed_widget_elements(frame, item["name"], strings)
 
 
 def _render_widget(
@@ -193,10 +286,11 @@ def _render_widget(
     resolver: DataResolver,
     context_parts: tuple[Box, DisplayContext, str, datetime],
     registry: WidgetRegistry,
-    warnings: list[RenderWarning],
-) -> list[dict[str, Any]]:
-    box, display, language, now = context_parts
+) -> tuple[list[dict[str, Any]], list[RenderWarning]]:
+    """Return what a widget draws inside its frame, and the warnings about it."""
+    frame, display, language, now = context_parts
     item = job.placed.item
+    box = frame.inset(item.get("layout", {}).get("padding", 0))
     context = WidgetContext(
         instance_id=item["id"],
         box=box,
@@ -210,15 +304,22 @@ def _render_widget(
         },
         now=now,
         strings=registry.strings(item["widget"]["type"], language),
+        old_data={
+            key: [resolver.old_since(request) for request in requests]
+            for key, requests in job.requests.items()
+        },
     )
     started = monotonic()
     rendered, overflows = render_with_overflows(job.package.renderer, context)
-    if monotonic() - started > RENDER_BUDGET_SECONDS:
+    slow = monotonic() - started > RENDER_BUDGET_SECONDS
+    elements = checked_elements(rendered)
+    warnings: list[RenderWarning] = []
+    if slow:
         budget_ms = round(RENDER_BUDGET_SECONDS * 1000)
         warnings.append(item_warning(item, WarningCode.WIDGET_SLOW, budget=budget_ms))
     minimum = job.package.manifest["layout"]["minSize"]
-    warnings.extend(fit_warnings(item, minimum, box, rendered, overflows))
-    return [element for element in rendered if inside(box, element)]
+    warnings.extend(fit_warnings(item, minimum, box, elements, overflows))
+    return [element for element in elements if inside(box, element)], warnings
 
 
 def _code(
@@ -265,21 +366,18 @@ async def async_compile_dashboard(
     placed_items = with_installed_fonts(
         flatten_items(resolution.items), installed, warnings
     )
-    resolver = DataResolver(registry.providers)
-    jobs = _plan_widgets(placed_items, registry, resolver, installed, warnings)
+    resolver = DataResolver(
+        registry.providers, registry.last_data, registry.failure_log
+    )
+    failures = ItemFailures(registry.failure_log, dashboard.get("id"), warnings)
+    jobs = _plan_widgets(placed_items, registry, resolver, installed, failures)
     await resolver.async_resolve(hass, dashboard["language"])
     warnings.extend(resolver.warnings)
     resolution.entities |= resolver.source_ids
     data_done = monotonic()
-    display = DisplayContext(
-        width=display_value["width"],
-        height=display_value["height"],
-        palette=display_value["palette"],
-        background=display_value["background"],
-        accent_color=accent_color_for_palette(display_value["palette"]),
-        # Only widgets lay text out by font name; most dashboards never need the folder.
-        font_dirs=tuple(font_directories(hass)) if jobs else (),
-    )
+    # Only widgets lay text out by font name; most dashboards never need the folder.
+    font_dirs = font_directories(hass) if jobs else ()
+    display = _display_context(display_value, font_dirs)
     primitives = await asyncio.to_thread(
         prepare_primitives, placed_items, (display.width, display.height)
     )
@@ -290,47 +388,39 @@ async def async_compile_dashboard(
     for placed in placed_items:
         item = placed.item
         try:
-            if item["kind"] == "container":
-                item_bounds[item["id"]] = Box(
-                    placed.x + item["x"],
-                    placed.y + item["y"],
-                    item["width"],
-                    item["height"],
-                ).as_dict()
-                if item["background"] is not None and not placed.hidden:
-                    elements.append(background_element(item, placed.x, placed.y))
-                continue
-            if item["kind"] == "primitive":
-                item_bounds[item["id"]] = primitives[item["id"]].box.as_dict()
-                if not placed.hidden:
-                    _draw_primitive(primitives[item["id"]], elements, warnings)
-                continue
-            frame = _frame_box(item["frame"]).moved(placed.x, placed.y)
-            item_bounds[item["id"]] = frame.as_dict()
+            bounds = _bounds(placed, primitives)
+            item_bounds[item["id"]] = bounds.as_dict()
             if placed.hidden:
                 continue
-            if item["id"] not in jobs:
-                elements.extend(_missing_widget_elements(frame, item["widget"]["type"]))
+            if item["kind"] != "widget":
+                drawn = _own_elements(placed, primitives, warnings)
+                elements.extend(_marked(item, drawn))
                 continue
-            content_box = frame.inset(item.get("layout", {}).get("padding", 0))
-            # Laying a widget out reads font files, so it runs off the event loop.
-            rendered = await asyncio.to_thread(
-                _render_widget,
-                jobs[item["id"]],
+            rendered = await _async_widget_elements(
+                jobs.get(item["id"]),
                 resolver,
-                (content_box, display, dashboard["language"], now),
+                (bounds, display, dashboard["language"], now),
                 registry,
-                warnings,
+                failures,
             )
-            widget_elements[item["id"]] = rendered
-            elements.extend(rendered)
+            if rendered is None:
+                rendered = await asyncio.to_thread(
+                    _placeholder_elements, item, bounds, registry, dashboard["language"]
+                )
+            else:
+                widget_elements[item["id"]] = rendered
+            elements.extend(_marked(item, rendered))
         except (KeyError, TypeError, ValueError) as err:
             raise DashboardCompileError(f"Item {item['id']}: {err}") from err
     elements = await async_load_images(hass, elements, warnings)
-    elements, history = await async_prefetch_history(hass, elements, warnings)
+    elements, history = await async_prefetch_history(
+        hass, elements, warnings, registry.failure_log
+    )
+    elements, element_items = _without_marks(elements)
     compiled_done = monotonic()
     return CompiledDashboard(
         elements=elements,
+        element_items=element_items,
         item_bounds=item_bounds,
         warnings=warnings,
         dependencies=resolution,
