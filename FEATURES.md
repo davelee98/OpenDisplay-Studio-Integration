@@ -103,7 +103,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | **Reliability** | | |
 | A saved dashboard no longer passes validation | Kept unchanged, shown as broken with the reason, and never overwritten. It can be exported or deleted, and comes back by itself once it validates again | Keep |
 | An Inklet fails while drawing | Only that Inklet shows a placeholder with its name. The editor and the log say why | Keep |
-| A data source fails | A warning and the last data of the source, at most 24 hours old. Without that, a placeholder. What Home Assistant knows now, such as the value of a sensor, is never old. An Inklet can tell that its data is old | Studio's own Inklets show it on the display (R 13.10) |
+| A data source fails | A warning and the last data of the source, at most 24 hours old. Without that, a placeholder. What Home Assistant knows now, such as the value of a sensor, is never old. Built-in Inklets mark reused data with a clock and, where space permits, “Some data is old” in the dashboard language | Keep |
 | A data source hangs | It counts as failed after 10 s. Sources are read at the same time | Keep |
 | Reporting a problem | A report to download through Home Assistant's own diagnostics, with versions, Inklets, displays and the structure of the dashboards, without private data | Keep |
 | A picture fails to load | Only that picture is left out, with a warning, wherever it comes from. Each has 10 s to load | Keep |

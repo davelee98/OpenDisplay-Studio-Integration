@@ -31,6 +31,7 @@ from custom_components.opendisplay_studio.widgets import (
     WidgetRegistry,
 )
 
+from .test_failing_inklets import crop, picture
 from .test_history import FETCH, plot_element, record
 from .test_items import dashboard, text
 from .test_widgets import package, texts, widget_item
@@ -835,8 +836,58 @@ class TestAForecast:
             lines, (warning,) = await drawn(hass, item)
 
         assert "19°" in lines[0]
+        assert lines.count("Some data is old") == 1
         assert any("23°" in line for line in lines)
         assert warning["age"] == 0
+
+    async def test_the_display_marks_only_the_old_forecast_until_it_recovers(
+        self,
+        hass: HomeAssistant,
+        studio: OpenDisplayStudioData,
+        clock: FrozenDateTimeFactory,
+    ) -> None:
+        frame = {"x": 410, "y": 20, "width": 240, "height": 160}
+        neighbor = widget_item("clock", frame=frame, item_id="clock")
+        value = dashboard([{**HERO, "layout": {"padding": 6}}, neighbor])
+        checked = validate_dashboard(value, studio.widgets)
+        missing = await async_render_dashboard(hass, checked, for_device=True)
+        assert "Some data is old" not in texts(missing.compiled)
+        self.weather(hass, 18)
+        self.forecasts(hass, HomeAssistantError("offline"))
+        first = await async_render_dashboard(hass, checked, for_device=True)
+        assert "Some data is old" not in texts(first.compiled)
+        self.forecasts(hass, [self.today()])
+        fresh = await async_render_dashboard(hass, checked, for_device=True)
+        self.forecasts(hass, HomeAssistantError("offline"))
+
+        old = await async_render_dashboard(hass, checked, for_device=True)
+        preview = await async_render_dashboard(
+            hass, checked, for_device=False, with_margin=True
+        )
+
+        assert old.compiled.item_bounds == fresh.compiled.item_bounds
+        assert crop(old, frame) == crop(fresh, frame)
+        assert {"18°", "23°", "Some data is old"} <= set(texts(old.compiled))
+        margin = preview.margin
+        display = picture(old.picture.png)
+        assert display == picture(preview.picture.png).crop(
+            (margin, margin, margin + display.width, margin + display.height)
+        )
+        weather = crop(old, HERO["frame"])
+        strip = weather.crop(
+            (6, weather.height - 30, weather.width - 6, weather.height - 6)
+        )
+        assert weather.getpixel((6, weather.height - 6)) == (255, 255, 255)
+        assert len(strip.getcolors()) == 2
+        assert strip.getpixel((0, 0)) == (0, 0, 0)
+
+        self.forecasts(hass, [self.today()])
+        recovered = await async_render_dashboard(hass, checked, for_device=True)
+        assert recovered.picture.png == fresh.picture.png
+        self.forecasts(hass, HomeAssistantError("offline"))
+        clock.tick(timedelta(hours=25))
+        expired = await async_render_dashboard(hass, checked, for_device=True)
+        assert crop(expired, HERO["frame"]) == crop(first, HERO["frame"])
 
     async def test_of_an_unavailable_entity_is_old_as_a_whole(
         self, hass: HomeAssistant, books: Books
@@ -850,7 +901,7 @@ class TestAForecast:
 
         lines, (warning,) = await drawn(hass, HERO)
 
-        assert lines == fresh
+        assert lines == [*fresh, "Some data is old"]
         assert warning["age"] == 0
 
     async def test_that_the_entity_never_had_leaves_weather_unavailable(
@@ -864,6 +915,28 @@ class TestAForecast:
 
         assert lines == ["Weather unavailable"]
         assert len(warnings) == 1
+
+
+async def test_fresh_battery_keeps_the_gap_inside_a_padded_frame(
+    hass: HomeAssistant, studio: OpenDisplayStudioData
+) -> None:
+    hass.states.async_set("sensor.battery", "87")
+    frame = {"x": 20, "y": 20, "width": 24, "height": 24}
+    battery = widget_item(
+        "battery",
+        frame=frame,
+        sources={"entities": [{"id": "sensor.battery"}]},
+        options={"showName": False, "showPercentage": False},
+    )
+    battery["layout"] = {"padding": 6}
+    checked = validate_dashboard(dashboard([battery]), studio.widgets)
+
+    fresh = await async_render_dashboard(hass, checked, for_device=True)
+
+    image = crop(fresh, frame)
+    # Six pixels of item padding, then the usual three-pixel gap within the frame.
+    assert image.getpixel((9, 8)) == (255, 255, 255)
+    assert image.getpixel((9, 9)) == (0, 0, 0)
 
 
 class TestAnEntity:

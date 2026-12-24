@@ -51,6 +51,7 @@
   "runtime.more": "+{count} więcej",
   "runtime.more_unavailable": "niedostępne: {count}",
   "runtime.ok": "OK",
+  "runtime.old_data": "Część danych jest nieaktualna",
   "runtime.weather_unavailable": "Pogoda niedostępna",
   "runtime.widget_failed": "Nie udało się narysować: {name}",
   "sections.appearance": "Wygląd",

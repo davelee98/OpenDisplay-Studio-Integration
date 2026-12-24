@@ -18,6 +18,7 @@ from custom_components.opendisplay_studio.sdk import (
     fit_text,
     format_value,
     line_height,
+    show_old_data,
     text_width,
 )
 
@@ -380,6 +381,7 @@ def _chart_elements(
     ]
 
 
+@show_old_data
 def render(context: WidgetContext) -> list[dict[str, Any]]:
     """Draw the entity with its history, or say that none is picked."""
     look = Look.of(context)
