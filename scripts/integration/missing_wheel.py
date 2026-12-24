@@ -17,14 +17,16 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
+import signal
 import socket
 import subprocess
 import sys
 import threading
 import tomllib
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from functools import partial
 from hashlib import sha256
@@ -54,6 +56,9 @@ RUST_PROGRAMS: Final = ("cargo", "rustc", "rustup", "rustup-init")
 EXPLANATION: Final = "odl-layout has to be built from source here"
 # Home Assistant tries three times. Compiling, or downloading Rust, takes far longer.
 MAXIMUM_SECONDS: Final = 60
+# A start takes seconds. One that hangs has to stop long before the job does, because a
+# job that runs out of time uploads no logs.
+START_LIMIT_SECONDS: Final = 300
 FAILURE: Final = "The test cannot be prepared, see above"
 
 
@@ -154,10 +159,8 @@ def _fill_index(
     shutil.copy(wheel, index / f"{wheel.stem.rpartition('-')[0]}-{platform}.whl")
 
 
-def _write_configuration(config: Path) -> None:
-    """Write a Home Assistant configuration with nothing but Studio."""
-    studio = Path("custom_components") / DOMAIN
-    shutil.copytree(ROOT / studio, config / studio)
+def write_configuration(config: Path) -> None:
+    """Write the configuration of a Home Assistant that nobody else can reach."""
     with socket.socket() as unused:
         unused.bind(("127.0.0.1", 0))
         port = unused.getsockname()[1]
@@ -204,6 +207,37 @@ def installation_seconds(messages: Sequence[dict[str, Any]]) -> tuple[int, float
     return len(attempts), round(texts[-1]["seconds"] - attempts[0]["seconds"], 2)
 
 
+def run_with_limit(
+    command: Sequence[str],
+    variables: Mapping[str, str],
+    log: Path,
+    seconds: float,
+) -> None:
+    """Run a command with its output in `log`; stop it when it takes too long."""
+    with log.open("wb") as output:
+        process = subprocess.Popen(  # noqa: S603 - our own script
+            command,
+            env=variables,
+            cwd=ROOT,
+            stdout=output,
+            stderr=subprocess.STDOUT,
+            # A group of its own, so that an installer it started stops with it.
+            start_new_session=True,
+        )
+        try:
+            code = process.wait(timeout=seconds)
+        except subprocess.TimeoutExpired as err:
+            message = f"stopped after {seconds} seconds, see {log}"
+            raise DevEnvironmentError(message) from err
+        finally:
+            if process.poll() is None:
+                os.killpg(process.pid, signal.SIGKILL)
+                process.wait()
+    if code:
+        message = f"ended with code {code}, see {log}"
+        raise DevEnvironmentError(message)
+
+
 def failed_start_problems(state: dict[str, Any], installed: str | None) -> list[str]:
     """Return what is wrong with a start that lacks the wheel."""
     texts = "\n".join(message["text"] for message in state["messages"])
@@ -227,6 +261,9 @@ def working_start_problems(state: dict[str, Any], installed: str) -> list[str]:
     checks = {
         f"Studio is {state['studio']}": state["studio"] == ["loaded"],
         "the stored dashboard is not drawn": state["picture size"] > 0,
+        f"the native engine does not load: {state['native engine']}": (
+            state["native engine"] == "loaded"
+        ),
         f"{LIBRARY} {state[LIBRARY]} is installed": state[LIBRARY] == installed,
     }
     return [problem for problem, passed in checks.items() if not passed]
@@ -264,17 +301,13 @@ class MissingWheelTest:
         """Start Home Assistant and return the state of Studio after each step."""
         result = self.results / f"{name}.json"
         paths = (START, self.config, result, self.wheel, self.index)
-        with (self.results / f"{name}.log").open("wb") as log:
-            done = subprocess.run(  # noqa: S603 - our own script
-                [self.python, "-I", *map(str, paths), *steps],
-                env=self.variables,
-                stdout=log,
-                stderr=subprocess.STDOUT,
-                check=False,
-            )
-        if done.returncode:
-            message = f"{name}: Home Assistant stopped, see {log.name}"
-            raise DevEnvironmentError(message)
+        command = [self.python, "-I", *map(str, paths), *steps]
+        log = self.results / f"{name}.log"
+        try:
+            run_with_limit(command, self.variables, log, START_LIMIT_SECONDS)
+        except DevEnvironmentError as err:
+            message = f"{name}: Home Assistant {err}"
+            raise DevEnvironmentError(message) from err
         states: list[dict[str, Any]] = json.loads(result.read_text(encoding="utf-8"))
         return states
 
@@ -313,6 +346,26 @@ class MissingWheelTest:
         state = self.start(name, *steps)[-1]
         self.check(name, state, working_start_problems(state, installed))
 
+    def take_all_starts(self, old_version: str) -> None:
+        """Take a user from an older version and from none to the new one."""
+        require_version(self.config, old_version)
+        self.with_wheel("1-older-version", old_version, "add-studio")
+        self.use_local_index()
+        require_version(self.config, NEW_VERSION)
+        self.without_wheel("2-upgrade-without-wheel", old_version)
+        self.with_wheel("3-upgrade-with-wheel", NEW_VERSION)
+        _uninstall(self.python)
+        (self.index / self.wheel.name).unlink()
+        self.without_wheel("4-installation-without-wheel", None)
+        self.with_wheel("5-installation-with-wheel", NEW_VERSION)
+
+    def save_report(self) -> None:
+        """Write and print what was found, also after a start that did not finish."""
+        report = {"starts": self.report, "problems": self.problems}
+        text = json.dumps(report, indent=1) + "\n"
+        (self.results / "missing-wheel.json").write_text(text, encoding="utf-8")
+        sys.stdout.write(text)
+
 
 def _uninstall(python: str) -> None:
     run([python, "-I", "-m", "pip", "uninstall", "--yes", LIBRARY], FAILURE)
@@ -330,25 +383,20 @@ def run_test(environment: Path, work: Path, checkout: Path, wheels: Path) -> lis
     source, wheel = _build_new_version(python, check_checkout(LIBRARY, checkout), work)
     renderer = find_wheel(wheels, "odl-renderer").resolve()
     _fill_index(python, index, source, wheel, renderer)
-    _write_configuration(work / "config")
+    studio = Path("custom_components") / DOMAIN
+    shutil.copytree(ROOT / studio, work / "config" / studio)
+    write_configuration(work / "config")
     old_version = find_wheel(wheels, LIBRARY).name.split("-")[1]
     with package_index(index) as address:
         test = MissingWheelTest(python, work, wheel, address)
-        require_version(test.config, old_version)
-        test.with_wheel("1-older-version", old_version, "add-studio")
-        test.use_local_index()
-        require_version(test.config, NEW_VERSION)
-        test.without_wheel("2-upgrade-without-wheel", old_version)
-        test.with_wheel("3-upgrade-with-wheel", NEW_VERSION)
-        _uninstall(python)
-        (index / wheel.name).unlink()
-        test.without_wheel("4-installation-without-wheel", None)
-        test.with_wheel("5-installation-with-wheel", NEW_VERSION)
+        try:
+            test.take_all_starts(old_version)
+        except DevEnvironmentError as err:
+            # The logs of all starts so far are in the results.
+            test.problems.append(str(err))
     if programs := rust_programs(test.home):
         test.problems.append(f"Rust was downloaded: {', '.join(programs)}")
-    report = json.dumps(test.report, indent=1) + "\n"
-    (test.results / "missing-wheel.json").write_text(report, encoding="utf-8")
-    sys.stdout.write(report)
+    test.save_report()
     return test.problems
 
 

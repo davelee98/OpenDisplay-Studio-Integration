@@ -96,6 +96,7 @@ def test_the_tests_use_the_newest_version_the_plugin_supports_and_say_so(
     output = capsys.readouterr()
     assert output.out == 'tested=["2026.7.0", "2026.10.4"]\nlatest=2026.12.3\n'
     assert output.err.startswith("::warning::The latest stable Home Assistant is")
+    assert "comparison of legacy dashboards and the setup of Studio" in output.err
 
 
 def test_there_is_no_warning_when_the_plugin_supports_the_latest_version(

@@ -16,7 +16,7 @@ import logging
 import shutil
 import sys
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any, Final
@@ -93,6 +93,16 @@ def _installed(package: str) -> str | None:
         return None
 
 
+def _native_engine() -> str:
+    """Load the compiled part of the layout library and return how that went."""
+    # Nothing else may load it yet, so a wheel with a broken one would go unnoticed.
+    try:
+        importlib.import_module("odl_layout._native")
+    except ImportError as err:
+        return f"{type(err).__name__}: {err}"
+    return "loaded"
+
+
 async def _picture_size(hass: HomeAssistant) -> int:
     """Draw the first dashboard and return the size of its PNG, or 0 without one."""
     studio = hass.data.get(DOMAIN)
@@ -113,6 +123,9 @@ def _notifications(hass: HomeAssistant) -> list[str]:
 async def _state(hass: HomeAssistant, step: str, messages: Messages) -> dict[str, Any]:
     """Return what a user would find after a step."""
     entries = hass.config_entries.async_entries(DOMAIN)
+    # Loading the library before Studio does would change what a reload finds.
+    works = DOMAIN in hass.data
+    native = await hass.async_add_executor_job(_native_engine) if works else None
     return {
         "step": step,
         "home assistant": hass.state.value,
@@ -120,18 +133,24 @@ async def _state(hass: HomeAssistant, step: str, messages: Messages) -> dict[str
         "studio": [entry.state.value for entry in entries],
         "reason": [entry.reason for entry in entries],
         "picture size": await _picture_size(hass),
+        "native engine": native,
         "odl-layout": await hass.async_add_executor_job(_installed, "odl-layout"),
         "notifications": _notifications(hass),
         "messages": messages.take(),
     }
 
 
-async def _add_studio(hass: HomeAssistant) -> None:
-    """Add Studio as a user does, and store a dashboard."""
+async def add_entry(hass: HomeAssistant) -> None:
+    """Add Studio as a user does."""
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_USER}
     )
     await hass.config_entries.flow.async_configure(result["flow_id"], {})
+
+
+async def _add_studio(hass: HomeAssistant) -> None:
+    """Add Studio and store a dashboard."""
+    await add_entry(hass)
     await hass.data[DOMAIN].dashboards.async_create(DASHBOARD)
 
 
@@ -158,14 +177,23 @@ def _steps(wheel: Path, index: Path) -> dict[str, Step]:
     }
 
 
-async def start(config: Path, steps: list[tuple[str, Step]]) -> list[dict[str, Any]]:
-    """Start Home Assistant, take the steps and return the state after each."""
+async def start(
+    config: Path, steps: list[tuple[str, Step]], skip_packages: Sequence[str] = ()
+) -> list[dict[str, Any]]:
+    """
+    Start Home Assistant, take the steps and return the state after each.
+
+    Home Assistant does not install or change the packages in `skip_packages`.
+    """
     messages = Messages()
     for name in LOGGERS:
         logger = logging.getLogger(name)
         logger.setLevel(logging.INFO)
         logger.addHandler(messages)
-    hass = await bootstrap.async_setup_hass(RuntimeConfig(config_dir=str(config)))
+    settings = RuntimeConfig(
+        config_dir=str(config), skip_pip_packages=list(skip_packages)
+    )
+    hass = await bootstrap.async_setup_hass(settings)
     if hass is None:
         raise RuntimeError("Home Assistant does not start")
     try:
