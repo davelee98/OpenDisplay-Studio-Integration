@@ -564,8 +564,10 @@ user chose.
 | `text_width(value, size)` | Width in pixels |
 | `line_height(size)` | Height of one line |
 | `fit_text(value, width, maximum, minimum=10, *, steady_digits=False)` | Largest size that fits `width`. Returns `minimum` even when that is too wide. `steady_digits` makes the size independent of which digits are shown |
+| `fit_height(height, maximum, minimum=10)` | Largest size whose line fits `height`. Returns `minimum` even when that is too high |
 | `truncate(value, width, size)` | Cuts text with an ellipsis |
 | `size_limit(options, default)` | The option `textSize`, or `default` when it is unset |
+| `SIZE_SCALE` | The share of the automatic size for the choices `auto`, `small`, `medium` and `large` of a size option |
 
 **Dates, times and icons** ([`sdk/formatting.py`][formatting], [`sdk/locale.py`][locale])
 
@@ -757,8 +759,8 @@ Sources: [`compiler.py`][compiler], [`preview-refresh.ts`][preview-refresh].
   result, along with the entities the templates use.
 - When one of those states changes, the panel composes the preview again after 500 ms.
 - The panel also composes every minute, but only when a **template** reads the clock. An Inklet
-  cannot ask for that. Times such as "in 2 days" or a lesson in progress stay as drawn until
-  something else causes a render.
+  cannot ask for that. Times such as "in 2 days", a lesson in progress or the clock stay as drawn
+  until something else causes a render.
 - Entities that a renderer uses by itself, for example in a `plot` or `dlimg`, are not dependencies.
 - The Media Source renders on every request, so nothing there depends on this.
 
@@ -823,7 +825,7 @@ default, at most 800 × 480):
 - in `spectra6`, checked only for size.
 
 In both, no element may start outside the frame. Every built-in needs a state `missing-sources` that
-draws text. `UPDATE_GOLDEN=1 python -m pytest tests/widgets` writes the pictures again. On `studio_v2`
+draws text; one without sources draws what it always draws. `UPDATE_GOLDEN=1 python -m pytest tests/widgets` writes the pictures again. On `studio_v2`
 run it on Linux with `.venv-dev/bin/python`, made by `python -m scripts.dev_environment`, because the
 released renderer draws old icons. Another test fails when the generated catalog page is out of date.
 
@@ -839,6 +841,7 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`agenda`][w-agenda] | `calendars`, 10 | 360 × 240 | 180 × 90 | `calendar_events` | `maxEvents`, `days`, `groupByDay`, `emptyText` |
 | [`battery`][w-battery] | `entities`, 1 | 200 × 100 | 24 × 24 | `entity_state` | `style`, `percentagePlacement`, `orientation`, `lowLevel` |
 | [`calendar`][w-calendar] | `calendars`, 10 | 800 × 480 | 240 × 140 | `calendar:events` | `view` (`upcoming`, `agenda`, `weeks`), `monthMode`, `ignore` |
+| [`clock`][w-clock] | none | 280 × 140 | 120 × 64 | none | `format` (`both`, `time`, `date`), `showWeekday`, `size` |
 | [`gauge`][w-gauge] | `entities`, 1 | 240 × 160 | 96 × 64 | `entity_state` | `style` (`needle`, `arc`), `min`, `max`, `ranges` |
 | [`school-timetable`][w-school] | `calendars`, 1 | 800 × 480 | 360 × 200 | `calendar_events` | `days`, `weekend`, `aliases`, `stripText`, `highlightColor` |
 | [`sensor-card`][w-card] | `entities`, 1 | 280 × 160 | 120 × 80 | `entity_state` | `valueSize`, `align`, `alertBelow`, `alertAbove` |
@@ -848,7 +851,7 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`waste-collection`][w-waste] | `bins`, 4 | 296 × 128 | 160 × 96 | `waste-collection:next` | `highlightDays`, `alertColor` |
 | [`weather`][w-weather] | `weather`, 1 | 360 × 200 | 160 × 100 | `weather_forecast` | `forecastType`, `forecastItems`, `showWind` |
 
-Each has one source, marked `required`. All are version 1.0.0 except Sensor card, which is 2.0.0.
+Each but Clock and date has one source, marked `required`. All are version 1.0.0 except Sensor card, which is 2.0.0.
 All have English, German and Polish translations.
 
 ### Limits and known gaps
@@ -875,7 +878,7 @@ All have English, German and Polish translations.
 - **A user package cannot split its code** into helper files.
 - **Overflow is not reported.** Only an element's starting point is checked, and `odl-layout`
   writes overflow to the log only.
-- **No clock refresh** of the preview for Inklets that show times.
+- **No clock refresh** of the preview for Inklets that show times, such as Clock and date.
 - **Options take no expressions** and have no conditions.
 - **`minSize` is a hint**: Basic regions, typed sizes and the backend ignore it.
 
@@ -1099,6 +1102,7 @@ _To be written._
 [w-card]: ../custom_components/opendisplay_studio/widgets/sensor_card
 [w-card-yml]: ../custom_components/opendisplay_studio/widgets/sensor_card/widget.yml
 [w-chart]: ../custom_components/opendisplay_studio/widgets/sensor_chart
+[w-clock]: ../custom_components/opendisplay_studio/widgets/clock
 [w-gauge]: ../custom_components/opendisplay_studio/widgets/gauge
 [w-list]: ../custom_components/opendisplay_studio/widgets/sensor_list
 [w-school]: ../custom_components/opendisplay_studio/widgets/school_timetable

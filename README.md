@@ -27,7 +27,8 @@ display can fetch.
   and pick it for any text or widget, previewed in its own letters. Removing a font that
   dashboards use asks first, and nothing breaks if it is gone.
 - **Live widgets**: Sensor card, Sensor list, Sensor chart, Gauge, Thermometer,
-  Calendar, Agenda, School timetable, Waste collection, Battery and Weather read your entities, calendars and forecasts. Write
+  Calendar, Agenda, School timetable, Waste collection, Battery and Weather read your entities, calendars and forecasts, and
+  Clock and date shows when the display was last refreshed. Write
   your own widget as a small Python package (see
   [`docs/widget-sdk.md`](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/docs/widget-sdk.md)). Every widget is described, with its
   options and pictures, in [`docs/widgets`](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/docs/widgets/README.md).
@@ -248,6 +249,11 @@ The widgets that come with Studio:
       <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/thermometer-3.png" alt="Thermometer" width="360"><br>
       <b>Thermometer</b><br>
       A temperature on a classic round dial with a scale, a needle and colored ranges: outdoor, a boiler, a hot water tank, a processor.
+    </td>
+    <td width="50%" valign="top" align="center">
+      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/clock-1.png" alt="Clock and date" width="360"><br>
+      <b>Clock and date</b><br>
+      The time and date when the display was last refreshed, in the way of your language.
     </td>
   </tr>
 </table>

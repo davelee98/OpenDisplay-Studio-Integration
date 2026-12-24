@@ -99,13 +99,14 @@ and [field coverage](odl-coverage.md).
 ## Widgets and live data
 
 The [widget catalog](widgets/README.md) gives sizes, options and pictured examples for the
-11 built-ins. Widgets combine source selections with presentation options. Shared controls
+12 built-ins. Widgets combine source selections with presentation options. Shared controls
 include frame visibility, corner radius, foreground, background and font.
 
 | Widget | Input and result |
 |---|---|
 | Agenda | Merge calendars into upcoming events with optional grouping, time and location |
 | Calendar | Show calendar events by day, as an agenda or in a week grid |
+| Clock and date | Show the time of the last refresh, the date or both, in the dashboard's language |
 | School timetable | Arrange one calendar by weekday and lesson slot, highlighting active lessons |
 | Waste collection | Highlight upcoming collections from up to four calendars |
 | Weather | Show current conditions and a daily or hourly forecast |

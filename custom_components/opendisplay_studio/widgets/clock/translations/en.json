@@ -1,0 +1,14 @@
+{
+  "name": "Clock and date",
+  "description": "The time and date when the display was last refreshed.",
+  "sections.refresh": "Time of the last refresh",
+  "options.format": "Show",
+  "options.format.both": "Time and date",
+  "options.format.time": "Time",
+  "options.format.date": "Date",
+  "options.showWeekday": "Show weekday",
+  "options.size": "Size",
+  "options.size.auto": "Automatic",
+  "options.size.small": "Small",
+  "options.size.medium": "Medium"
+}

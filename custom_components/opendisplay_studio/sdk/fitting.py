@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Final
 
 from custom_components.opendisplay_studio.measure import text_size
 
@@ -10,6 +10,9 @@ from .typeface import current_font
 
 ELLIPSIS = "…"
 DIGITS = "0123456789"
+MIN_TEXT: Final = 10
+# How large a widget draws what it is about, for the choices of its size option.
+SIZE_SCALE: Final = {"auto": 1.0, "small": 0.55, "medium": 0.8, "large": 1.0}
 
 
 def text_width(value: str, size: int) -> int:
@@ -38,7 +41,7 @@ def fit_text(
     value: str,
     width: int,
     maximum: int,
-    minimum: int = 10,
+    minimum: int = MIN_TEXT,
     *,
     steady_digits: bool = False,
 ) -> int:
@@ -77,3 +80,11 @@ def truncate(value: str, width: int, size: int) -> str:
 def line_height(size: int) -> int:
     """Return the height in pixels of one line of text at `size`."""
     return text_size("Ag", size, current_font())[1]
+
+
+def fit_height(height: int, maximum: int, minimum: int = MIN_TEXT) -> int:
+    """Return the largest size between the limits whose line of text fits `height`."""
+    size = maximum
+    while size > minimum and line_height(size) > height:
+        size -= 1
+    return size

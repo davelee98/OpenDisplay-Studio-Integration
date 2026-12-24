@@ -123,8 +123,10 @@ calendar's label and colour. Use the SDK instead of measuring by hand:
 | `Look.of(context)` | The ink and paper colors, the frame and its corner radius, from the appearance options. |
 | `text`, `icon`, `rectangle`, `line`, `progress_bar` | Build single ODL elements. |
 | `fit_text(value, width, maximum)` | Largest font size at which `value` fits, measured with the renderer's own fonts. |
+| `fit_height(height, maximum)` | Largest font size whose line of text fits `height`. |
 | `truncate(value, width, size)` | Cut with an ellipsis. |
 | `size_limit(context.options, default)` | The largest text size the user allows (the `textSize` option, empty means automatic), else `default`. |
+| `SIZE_SCALE[choice]` | How much of the automatic size the choices `auto`, `small`, `medium` and `large` of a size option use. |
 | `rows`, `columns`, `grid`, `inset` | Split the box into numbers, to size things before they are laid out. |
 | `format_time`, `format_relative_day`, `weekday_name` | Localized times and days. |
 | `condition_icon`, `entity_icon` | Icons for weather conditions and entity kinds. |
@@ -179,7 +181,8 @@ empty:
 
 `data` is what each source's data provider would return, so no Home Assistant is
 needed. Add a state called `missing-sources` as well: the widget must draw a readable
-message when nothing is picked. The sizes to draw are listed in `preview.yml`
+message when nothing is picked. A widget without sources has that state too and draws
+what it always draws, as **Clock and date** does. The sizes to draw are listed in `preview.yml`
 (by default the TRMNL-like full, half and quadrant sizes of an 800×480 display):
 
 ```yaml

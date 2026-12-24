@@ -792,9 +792,13 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
   colors.
 - [ ] **9.5 Section title.** No sources. Options: text (expressions allowed),
   icon, alignment, divider line, size. For headings on dashboards.
-- [ ] **9.6 Clock & date.** No sources. Options: format (time, date, both),
+- [x] **9.6 Clock & date.** No sources. Options: format (time, date, both),
   24 h, show weekday, size. Shows the render time — the device shows what was
   true at its last refresh; the Properties panel says so.
+  *(Done as `clock`. The heading of its options is "Time of the last refresh". A
+  small frame uses short names of days and months, and one that is smaller still
+  shows only the time. With nothing to pick, its `missing-sources` state draws the
+  time and date like any other.)*
 - [ ] **9.7 Status list.** Sources: multiple entities (doors, windows, lights,
   locks …) with per-source label. Options: show only "active" states, columns,
   icon on/off per state. Each row: state-aware icon, name, localized state.

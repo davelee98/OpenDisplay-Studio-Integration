@@ -120,6 +120,7 @@ class TestBuiltInCatalog:
         assert DEFAULT_REGISTRY.errors == []
         assert DEFAULT_REGISTRY.widget_types == {
             "calendar",
+            "clock",
             "sensor-card",
             "sensor-chart",
             "sensor-list",
@@ -163,6 +164,7 @@ class TestBuiltInCatalog:
             "school-timetable",
             "waste-collection",
             "battery",
+            "clock",
         ],
     )
     def test_every_language_translates_everything_english_does(
@@ -183,6 +185,7 @@ class TestBuiltInCatalog:
             "school-timetable",
             "waste-collection",
             "battery",
+            "clock",
         ],
     )
     def test_every_label_the_panel_shows_is_translated(self, widget_id: str) -> None:
