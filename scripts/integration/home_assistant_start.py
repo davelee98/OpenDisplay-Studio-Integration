@@ -97,7 +97,7 @@ def _native_engine() -> str:
     """Load the compiled part of the layout library and return how that went."""
     # Nothing else may load it yet, so a wheel with a broken one would go unnoticed.
     try:
-        importlib.import_module("odl_layout._native")
+        importlib.import_module("odl_taffy._native")
     except ImportError as err:
         return f"{type(err).__name__}: {err}"
     return "loaded"
@@ -134,7 +134,7 @@ async def _state(hass: HomeAssistant, step: str, messages: Messages) -> dict[str
         "reason": [entry.reason for entry in entries],
         "picture size": await _picture_size(hass),
         "native engine": native,
-        "odl-layout": await hass.async_add_executor_job(_installed, "odl-layout"),
+        "odl-taffy": await hass.async_add_executor_job(_installed, "odl-taffy"),
         "notifications": _notifications(hass),
         "messages": messages.take(),
     }

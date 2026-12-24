@@ -34,6 +34,7 @@ from custom_components.opendisplay_studio.widgets.manifest import (
     ManifestError,
     parse_manifest,
 )
+from scripts.widget_devkit.check import missing_translations
 
 from .test_items import dashboard
 
@@ -161,72 +162,11 @@ class TestBuiltInCatalog:
 
         assert names["sensor-card"] == "Sensor card"
 
-    @pytest.mark.parametrize("language", ["pl", "de"])
-    @pytest.mark.parametrize(
-        "widget_id",
-        [
-            "sensor-card",
-            "sensor-chart",
-            "sensor-list",
-            "agenda",
-            "weather",
-            "school-timetable",
-            "waste-collection",
-            "battery",
-            "countdown",
-            "status-list",
-            "sun-and-moon",
-            "hero-weather",
-            "hourly-weather-chart",
-            "clock",
-            "battery-overview",
-            "room-status",
-            "device-card",
-            "section-title",
-        ],
-    )
-    def test_every_language_translates_everything_english_does(
-        self, widget_id: str, language: str
-    ) -> None:
-        translations = DEFAULT_REGISTRY.package(widget_id).translations
+    @pytest.mark.parametrize("widget_id", sorted(DEFAULT_REGISTRY.widget_types))
+    def test_every_label_and_text_is_translated(self, widget_id: str) -> None:
+        package = DEFAULT_REGISTRY.package(widget_id)
 
-        assert set(translations["en"]) <= set(translations[language])
-
-    @pytest.mark.parametrize(
-        "widget_id",
-        [
-            "sensor-card",
-            "sensor-chart",
-            "sensor-list",
-            "agenda",
-            "weather",
-            "school-timetable",
-            "waste-collection",
-            "battery",
-            "countdown",
-            "status-list",
-            "sun-and-moon",
-            "hero-weather",
-            "hourly-weather-chart",
-            "clock",
-            "battery-overview",
-            "room-status",
-            "device-card",
-            "section-title",
-        ],
-    )
-    def test_every_label_the_panel_shows_is_translated(self, widget_id: str) -> None:
-        manifest = DEFAULT_REGISTRY.definition(widget_id)
-        translations = DEFAULT_REGISTRY.package(widget_id).translations["en"]
-        keys = {"name", "description"}
-        for source in manifest["sources"]:
-            keys.add(f"sources.{source['key']}")
-            keys |= {f"sources.{source['key']}.{x['key']}" for x in source["perSource"]}
-        for section in manifest["options"]:
-            keys.add(f"sections.{section['section']}")
-            keys |= {f"options.{option['key']}" for option in section["fields"]}
-
-        assert keys <= set(translations)
+        assert missing_translations(package, ["de", "en", "pl"]) == []
 
 
 class TestManifest:
