@@ -13,6 +13,7 @@ Then look at the diff of the PNG files before committing them.
 from __future__ import annotations
 
 import os
+from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
@@ -46,15 +47,18 @@ def widget_folder(widget_id: str) -> Path:
     return scenario.widget_folder(BUILTIN_WIDGET_DIRECTORY, widget_id)
 
 
-def cases() -> list[Any]:
-    return [
-        pytest.param(
-            widget_id, state_id, size_name, id=f"{widget_id}-{state_id}-{size_name}"
-        )
-        for widget_id in sorted(DEFAULT_REGISTRY.widget_types)
-        for state_id in load_states(widget_folder(widget_id))
-        for size_name in ("min", "default", "large")
-    ]
+STATES = {
+    widget_id: load_states(widget_folder(widget_id))
+    for widget_id in sorted(DEFAULT_REGISTRY.widget_types)
+}
+CASES = [
+    pytest.param(
+        widget_id, state_id, size_name, id=f"{widget_id}-{state_id}-{size_name}"
+    )
+    for widget_id, states in STATES.items()
+    for state_id in states
+    for size_name in ("min", "default", "large")
+]
 
 
 def anchors_inside(elements: list[dict[str, Any]], size: tuple[int, int]) -> list[str]:
@@ -74,12 +78,12 @@ def anchors_inside(elements: list[dict[str, Any]], size: tuple[int, int]) -> lis
 async def draw_state(
     widget_id: str, state_id: str, size: tuple[int, int], palette: str
 ) -> tuple[Image.Image, list[dict[str, Any]]]:
-    state = load_states(widget_folder(widget_id))[state_id]
+    state = deepcopy(STATES[widget_id][state_id])
     context = context_for(DEFAULT_REGISTRY, widget_id, state, size, palette)
     return await draw(context, DEFAULT_REGISTRY.renderer(widget_id))
 
 
-@pytest.mark.parametrize(("widget_id", "state_id", "size_name"), cases())
+@pytest.mark.parametrize(("widget_id", "state_id", "size_name"), CASES)
 async def test_widget_matches_its_golden_image(
     widget_id: str, state_id: str, size_name: str, tmp_path: Path
 ) -> None:
@@ -91,13 +95,21 @@ async def test_widget_matches_its_golden_image(
     # A dashboard draws a checked copy, which must not differ from what is drawn here.
     assert checked_elements(elements) == elements
     golden = GOLDEN / widget_id / f"{state_id}-{size_name}.png"
+    missing_text = (
+        state_id == "missing-sources"
+        and size_name == "default"
+        and not any(element["type"] == "text" for element in elements)
+    )
     if os.environ.get("UPDATE_GOLDEN"):
+        assert not missing_text
         golden.parent.mkdir(parents=True, exist_ok=True)
         image.save(golden)
     assert golden.is_file(), f"no golden image {golden.name}; run with UPDATE_GOLDEN=1"
     with Image.open(golden) as file:
         expected = file.convert("RGB")
     if image.size == expected.size and image.tobytes() == expected.tobytes():
+        # Let pixel mismatches reach the comparison below even when text is missing.
+        assert not missing_text
         return
     # Expected, drawn and marked: the workflow keeps this picture of a failed run.
     comparison = tmp_path / f"golden-{widget_id}-{golden.name}"
@@ -106,7 +118,7 @@ async def test_widget_matches_its_golden_image(
     pytest.fail(f"{golden.name} differs from what is drawn, see {comparison}")
 
 
-@pytest.mark.parametrize(("widget_id", "state_id", "size_name"), cases())
+@pytest.mark.parametrize(("widget_id", "state_id", "size_name"), CASES)
 async def test_widget_renders_in_a_six_colour_palette(
     widget_id: str, state_id: str, size_name: str
 ) -> None:
@@ -118,17 +130,6 @@ async def test_widget_renders_in_a_six_colour_palette(
     assert anchors_inside(elements, size) == []
 
 
-@pytest.mark.parametrize("widget_id", sorted(DEFAULT_REGISTRY.widget_types))
+@pytest.mark.parametrize("widget_id", list(STATES))
 def test_every_widget_has_a_state_without_sources(widget_id: str) -> None:
-    assert "missing-sources" in load_states(widget_folder(widget_id))
-
-
-@pytest.mark.parametrize("widget_id", sorted(DEFAULT_REGISTRY.widget_types))
-async def test_a_widget_without_sources_draws_something_readable(
-    widget_id: str,
-) -> None:
-    size = sizes(widget_id)["default"]
-
-    _, elements = await draw_state(widget_id, "missing-sources", size, "bw")
-
-    assert any(element["type"] == "text" for element in elements)
+    assert "missing-sources" in STATES[widget_id]
