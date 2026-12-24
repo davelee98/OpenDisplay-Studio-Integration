@@ -72,11 +72,6 @@ export class OdsExportButton extends LitElement {
     emit(this, "dashboard-export", { format });
   }
 
-  /** While the list is open, keys such as Space and Delete are not for the dashboard. */
-  private keepKey(event: KeyboardEvent): void {
-    event.stopPropagation();
-  }
-
   private renderFormats(): TemplateResult | typeof nothing {
     if (!this.anchor) return nothing;
     return html`
@@ -85,7 +80,6 @@ export class OdsExportButton extends LitElement {
         .anchor=${this.anchor}
         .width=${POPOVER_WIDTH}
         @popover-close=${this.close}
-        @keydown=${this.keepKey}
       >
         ${FORMATS.map(
           ({ format, icon }) => html`
