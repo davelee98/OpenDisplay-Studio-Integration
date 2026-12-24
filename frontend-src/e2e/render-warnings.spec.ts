@@ -161,21 +161,25 @@ test("lets the user close a hint on a phone until it comes back", async ({
 test("shows a closed hint again in a copy of the dashboard", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 390, height: 812 });
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
+  const phone = { width: 390, height: 812 };
   const openCard = (name: string) => button(`Open dashboard ${name}`).click();
   await openGallery(page);
   await button("Open dashboard Kitchen display").hover();
   await button("Dashboard actions for Kitchen display").click();
   await page.getByRole("menuitem", { name: "Duplicate", exact: true }).click();
+  await page.setViewportSize(phone);
   await warnAboutHeight(page);
   await openCard("Kitchen display");
   await narrowHint(page).getByRole("button", { name: "Dismiss alert" }).click();
   await expect(narrowHint(page)).toHaveCount(0);
 
+  // At 390 px the way back to the dashboards lies outside the window.
+  await page.setViewportSize({ width: 1440, height: 900 });
   await button("Dashboards").click();
   await openCard("Kitchen display copy");
+  await page.setViewportSize(phone);
 
   await expect(narrowHint(page)).toBeVisible();
 });
