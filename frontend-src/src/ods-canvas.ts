@@ -17,13 +17,13 @@ import {
   boxBetween,
   marqueeSelection,
   moveSelection,
-  displayBoxOf,
   movedGuides,
   movedSpacing,
+  isZeroSized,
   moveTargets,
+  placedBox,
   resizeWithSnapping,
   snapTargetsFor,
-  type MeasuredBox,
   selectionBox,
 } from "./selection-gesture";
 import {
@@ -34,6 +34,7 @@ import {
   locate,
   selectionTarget,
   withOffsets,
+  type MeasuredBox,
   type Placed,
 } from "./tree";
 import { trackPointerGesture } from "./pointer-gesture";
@@ -450,6 +451,9 @@ export class OdsCanvas extends LitElement {
         --border: var(--line);
         border: var(--border) dashed rgba(3, 169, 244, 0.75);
       }
+      .selection.zero-sized {
+        pointer-events: none;
+      }
       .hidden-label {
         position: absolute;
         left: calc(3px - var(--border));
@@ -855,7 +859,11 @@ export class OdsCanvas extends LitElement {
   private resizing?: { original: StudioItem; measured?: ItemBounds };
 
   /** What the backend measured for the item, brought up to date for edits it has not rendered. */
-  private measure = (item: StudioItem): MeasuredBox | undefined => {
+  private measure = (
+    item: StudioItem,
+    arranged = false
+  ): MeasuredBox | undefined => {
+    if (arranged) return this.preview?.itemBounds[item.id];
     const measured = this.measureSize(item);
     if (measured && this.isPlacedByExpression(item)) {
       return { ...measured, absolute: true };
@@ -1205,7 +1213,8 @@ export class OdsCanvas extends LitElement {
       point.x,
       point.y,
       moving,
-      this.enteredGroupId || undefined
+      this.enteredGroupId || undefined,
+      this.measure
     );
     const parent = locate(this.dashboard.items, moving[0] ?? "")?.parent;
     this.dropContainerId =
@@ -1474,10 +1483,12 @@ export class OdsCanvas extends LitElement {
    * edge of a polygon adds a point there.
    */
   private renderPointHandles(
-    item: StudioItem,
-    offset: { x: number; y: number },
+    placed: Placed,
     box: ItemBounds
   ): TemplateResult[] {
+    const { item, offset } = placed;
+    // The stored points do not say where the backend drew them.
+    if (placed.arranged) return [];
     if (item.kind !== "primitive" || rotationOf(item) !== 0) return [];
     const points = editablePoints(item.primitive);
     if (!points || itemLocks(item, this.primitives).position.length > 0) {
@@ -1678,10 +1689,14 @@ export class OdsCanvas extends LitElement {
     };
   }
 
-  private renderPlaced(placed: Placed): TemplateResult {
+  private renderPlaced(placed: Placed): TemplateResult | typeof nothing {
     const { item } = placed;
-    const box = displayBoxOf(item, placed.offset, this.measure(item));
+    const box = placedBox(placed, this.measure);
+    if (!box) return nothing;
     const selected = this.selectedItemIds.includes(item.id);
+    if (isZeroSized(placed, box)) {
+      return selected ? this.renderZeroSized(item, box) : nothing;
+    }
     const single = this.selectedItemIds.length === 1;
     return html`
       <div
@@ -1704,9 +1719,23 @@ export class OdsCanvas extends LitElement {
         ${this.showsHandles(item, selected) ? this.renderRotateHandle(item) : nothing}
         ${
           this.showsHandles(item, selected)
-            ? this.renderPointHandles(item, placed.offset, box)
+            ? this.renderPointHandles(placed, box)
             : nothing
         }
+      </div>
+    `;
+  }
+
+  /** Shows where a selected item without a size is; there is nothing to point at. */
+  private renderZeroSized(item: StudioItem, box: ItemBounds): TemplateResult {
+    const single = this.selectedItemIds.length === 1;
+    return html`
+      <div
+        data-item-id=${item.id}
+        class="selection selected zero-sized"
+        style=${styleMap(percentBox(box, this.dashboard.display))}
+      >
+        ${single ? this.renderSelectionSize(box) : nothing}
       </div>
     `;
   }

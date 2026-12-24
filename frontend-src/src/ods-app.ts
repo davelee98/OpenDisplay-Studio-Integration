@@ -176,6 +176,7 @@ import type {
   ImportPlan,
   ImportReport,
   GridLayout,
+  ItemBounds,
   LayoutFrames,
   LayoutLimits,
   PrimitiveDefinition,
@@ -1377,7 +1378,8 @@ export class OdsApp extends LitElement {
       point.x,
       point.y,
       [],
-      this.enteredGroupId || undefined
+      this.enteredGroupId || undefined,
+      this.measured
     );
     this.pasteWith(
       () => ({ anchor: point }),
@@ -1421,10 +1423,14 @@ export class OdsApp extends LitElement {
     });
   }
 
+  /** What the backend measured for an item in the last render. */
+  private measured = (item: StudioItem): ItemBounds | undefined =>
+    this.preview?.itemBounds[item.id];
+
   private get arrangeOptions(): ArrangeOptions {
     return {
       target: this.alignTo,
-      measure: (item) => this.preview?.itemBounds[item.id],
+      measure: this.measured,
       movable: (item) => itemLocks(item, this.primitives).position.length === 0,
     };
   }
@@ -1803,7 +1809,8 @@ export class OdsApp extends LitElement {
       x,
       y,
       [],
-      this.enteredGroupId || undefined
+      this.enteredGroupId || undefined,
+      this.measured
     );
     this.addAt(value, x, y, target?.id);
   }
@@ -1959,11 +1966,7 @@ export class OdsApp extends LitElement {
   private groupSelection(itemIds: string[]): void {
     let groupId: string | undefined;
     this.mutate((next) => {
-      groupId = groupItems(
-        next,
-        itemIds,
-        (item) => this.preview?.itemBounds[item.id]
-      );
+      groupId = groupItems(next, itemIds, this.measured);
     });
     if (groupId) this.selectItem(groupId);
   }
@@ -2205,7 +2208,8 @@ export class OdsApp extends LitElement {
       x,
       y,
       [itemId],
-      this.enteredGroupId || undefined
+      this.enteredGroupId || undefined,
+      this.measured
     );
     if (target?.id === locate(dashboard.items, itemId)?.parent?.id) return;
     this.mutate(
