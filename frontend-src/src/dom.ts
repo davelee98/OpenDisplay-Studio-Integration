@@ -44,6 +44,7 @@ const PRESSED_WITH_SPACE = [
   "[role='radio']",
   "[role='switch']",
   "[role='tab']",
+  "[role='treeitem']",
 ].join();
 
 /**

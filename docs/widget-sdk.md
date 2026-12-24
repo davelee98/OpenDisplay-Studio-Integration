@@ -134,6 +134,13 @@ placeholder of the provider, with `missing` set. For a weather entity, a history
 provider of a package, only a part of a pick may be old while the rest is new. The mark is
 for the whole pick, so do not write the time next to a current value.
 
+To preview cached data, add `old_data` to a state in `states.yml`. Each source key holds
+one ISO timestamp or `null` per pick, in source order. See the History chart’s `old-data`
+state. It asks `entity_history` for `runs: true` so it can leave gaps between runs and
+stop a cached curve at the last successful read. The [provider contract](inklet-spec.md)
+describes the point format. The shared `sdk.charts` module supplies `decimal_scale` for round
+numeric ticks, `full_hours` for local clock marks and `hour_label` for their labels.
+
 ### When only a part of a source fails
 
 If you write a provider and it can read some of a source without waiting, such as a state,
@@ -202,6 +209,7 @@ calendar's label and colour. Use the SDK instead of measuring by hand:
 | `line_width(value, size)` | Width to give a line of text (`w`), so that the layout never breaks it. |
 | `truncate(value, width, size)` | Cut with an ellipsis. |
 | `size_limit(context.options, default)` | The largest text size the user allows (the `textSize` option, empty means automatic), else `default`. |
+| `without_line_breaks(value)` | A text without its line breaks, such as the title of an event. |
 | `SIZE_SCALE[choice]` | How much of the automatic size the choices `auto`, `small`, `medium` and `large` of a size option use. |
 | `ALIGN_JUSTIFY[choice]` | The `justify` of a row for the choices `left`, `center` and `right` of an alignment option. |
 | `rows`, `columns`, `grid`, `inset` | Split the box into numbers, to size things before they are laid out. |
@@ -213,6 +221,25 @@ The user may pick a font for a widget (the `font` option in the appearance secti
 name). You do not pass it on: every `fit_text`, `text_width` and `line_height` call measures
 with it while your renderer runs, and `compose` puts it on the text it lays out. A font
 that is no longer installed is replaced by the default one before your renderer is called.
+
+To place text yourself, give `sdk.fit_exact_text` an element from `sdk.text`. With no
+limits it measures the original. With `width` it can wrap, and with `min_size` it can
+shrink to fit the available width and height. Return the measured element so the renderer
+uses the same layout.
+
+```python
+from opendisplay_studio import sdk
+
+
+def render(context):
+    box = context.box
+    label = sdk.text("Living room", x=box.x, y=box.y, size=28)
+    fitted = sdk.fit_exact_text(label, width=box.width, height=box.height, min_size=10)
+    return [fitted.element]
+```
+
+`fitted.box` includes the font's ascent and descent. `fitted.shortages` reports any
+space still missing at the chosen size. A font on the element overrides the Inklet font.
 
 You do not have to report content that does not fit. `compose` finds it, and the editor
 shows a hint such as "Weather: the content needs 40 px more height". This also happens when

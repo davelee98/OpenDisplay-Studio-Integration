@@ -95,6 +95,8 @@ export const polish: StringsOverride = {
       `Plik jest za duży. Plik dashboardu może mieć najwyżej ${size}.`,
     contentTooLarge: (size: string): string =>
       `Plik zawiera za dużo danych. Dashboard w pliku może mieć najwyżej ${size}.`,
+    invalidFallbackSize: (name: string) =>
+      `${name}.widget.fallbackSize: szerokość i wysokość to liczby całkowite od 1 do 4096`,
     fileTooDeep: "Plik jest zbyt głęboko zagnieżdżony, aby był dashboardem",
     notAJsonFile: "To nie jest plik JSON",
     notAYamlFile: "To nie jest plik YAML",
@@ -127,6 +129,10 @@ export const polish: StringsOverride = {
     saveUnconfirmed:
       "Nie udało się potwierdzić zapisu. Twoje zmiany nadal są tutaj. Spróbuj ponownie.",
     saveFailed: "Nie udało się zapisać dashboardu",
+    layoutDoesNotFit:
+      "Układ nie mieści się na wyświetlaczu. Przy tych odstępach i marginesie regiony z widżetami leżałyby zbyt daleko poza nim. Użyj mniejszej liczby kolumn lub wierszy albo zmniejsz „Odstęp” lub „Margines zewnętrzny”.",
+    modeIsFixed:
+      "Dashboard na zawsze pozostaje podstawowy lub zaawansowany. Utwórz nowy dashboard dla drugiego edytora.",
     dashboardChanged:
       "Ten dashboard został zmieniony lub usunięty w innym miejscu. Odśwież stronę, aby zobaczyć aktualny stan.",
     newerLoaded:
@@ -136,6 +142,8 @@ export const polish: StringsOverride = {
     deleteFailed: "Nie udało się usunąć dashboardu",
     renameFailed: "Nie udało się zmienić nazwy dashboardu",
     duplicateFailed: "Nie udało się zduplikować dashboardu",
+    copyAsAdvancedFailed:
+      "Nie udało się skopiować dashboardu jako zaawansowanego",
     settingsFailed: "Nie udało się zaktualizować ustawień dashboardu",
     previewFailed: "Nie udało się wyrenderować podglądu",
     renameEmpty: "Nazwa dashboardu nie może być pusta",
@@ -239,6 +247,7 @@ export const polish: StringsOverride = {
     menu: {
       rename: "Zmień nazwę",
       duplicate: "Duplikuj",
+      copyAsAdvanced: "Kopiuj jako zaawansowany",
       settings: "Ustawienia wyświetlacza",
       versions: "Wcześniejsze wersje",
       delete: "Usuń",

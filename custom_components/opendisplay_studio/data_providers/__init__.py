@@ -92,6 +92,7 @@ def built_in_providers() -> dict[str, DataProvider]:
     from .entity_history import EntityHistoryProvider  # noqa: PLC0415
     from .entity_state import EntityStateProvider  # noqa: PLC0415
     from .entity_status import EntityStatusProvider  # noqa: PLC0415
+    from .todo_items import TodoItemsProvider  # noqa: PLC0415
     from .weather_forecast import WeatherForecastProvider  # noqa: PLC0415
 
     providers: list[DataProvider] = [
@@ -100,6 +101,7 @@ def built_in_providers() -> dict[str, DataProvider]:
         EntityStatusProvider(),
         EntityHistoryProvider(),
         CalendarEventsProvider(),
+        TodoItemsProvider(),
         WeatherForecastProvider(),
     ]
     return {provider.name: provider for provider in providers}

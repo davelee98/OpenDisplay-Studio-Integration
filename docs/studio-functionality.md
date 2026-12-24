@@ -26,8 +26,12 @@ A physical display is optional for design and Media Source use.
   startup and after each reload of the widgets, so the dashboard returns by itself with its
   Draft or Ready status. Saving a valid edit from an editor that was already open also repairs
   it.
-- Choose Advanced (default) or Basic on creation. The editor offers no mode conversion.
+- Choose Advanced (default) or Basic on creation. A dashboard keeps its mode.
   Older documents without a mode open in Advanced.
+- Copy as Advanced, in the menu of a Basic dashboard, makes a new Advanced Draft with the same
+  picture. As with Duplicate, it copies the saved dashboard, also its display settings and linked
+  device, and leaves out unsaved changes and earlier versions. The panel sends `as_advanced` with
+  `create_dashboard`; the backend sets the frames from the regions, then drops the grid.
 - Start from a loaded OpenDisplay device, a predefined profile or custom dimensions. Device
   discovery takes the first display of each loaded OpenDisplay entry. It supplies size and
   palette and associates a device ID for sending. A display configured at 90° or 270° is listed
@@ -82,7 +86,9 @@ See [HACS requirements](../hacs.json),
 
 Pick a ready-made layout when you create the dashboard or later in Layout; 2 × 2 is the default,
 and only layouts that suit the display are offered. In Layout, you can also set columns and rows
-independently from 1 to 12, gap from 0 to 64 px and outer padding. Choose opposite corners to merge whole regions into a rectangle.
+independently from 1 to 12, gap from 0 to 64 px and outer padding. A layout
+that puts a widget too far outside the display is refused with a message, and the open dashboard
+keeps your changes. Choose opposite corners to merge whole regions into a rectangle.
 Every cell belongs to exactly one region. Double-clicking a merged region splits it back into
 cells. The backend computes pixel frames for the preview and saved dashboard.
 
@@ -146,6 +152,7 @@ include frame visibility, corner radius, foreground, background and font.
 |---|---|
 | Agenda | Merge calendars into upcoming events with optional grouping, time and location |
 | Calendar | Show calendar events by day, as an agenda, by the hour or in a week grid |
+| To-do list | Merge to-do lists into one, the first due on top, with a warning for what is overdue |
 | Clock and date | Show the time of the last refresh, the date or both, in the dashboard's language |
 | Room status | Show whether a room or person is free or busy, until when, and what is next, from one calendar |
 | Section title | Show a heading on one line, with an optional icon and line |
@@ -167,8 +174,8 @@ include frame visibility, corner radius, foreground, background and font.
 | Thermometer | Place a temperature needle on a round dial |
 
 The compiler resolves HA Jinja expressions, flattens the tree and requests data for visible
-widgets. Shared providers cover entity state and history, device readings, calendar events and weather
-forecasts. Equivalent requests are shared within a render. Python widget renderers receive
+widgets. Shared providers cover entity state and history, device readings, calendar events, to-do items and
+weather forecasts. Equivalent requests are shared within a render. Python widget renderers receive
 data, time, language, display and frame information and return ODL. The compiler warns when
 the content of a widget does not fit or the widget is below its minimum size. It drops
 elements whose integer anchor lies outside the widget frame. It does not check the entire

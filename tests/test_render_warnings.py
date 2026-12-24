@@ -89,7 +89,10 @@ def compiled_widget(
         registry = WidgetRegistry.from_directories(BUILTIN_WIDGET_DIRECTORY, tmp_path)
         assert registry.errors == []
         placed = {**widget_item("hello", frame=frame or ROOMY), "name": "Weather"}
-        value = validate_dashboard(dashboard([{**placed, **item}]), registry)
+        placed.update(item)
+        if "layoutRules" in placed:
+            placed = container("row", [placed], layoutRules={"display": "flex"})
+        value = validate_dashboard(dashboard([placed]), registry)
         return await async_compile_dashboard(hass, value, registry)
 
     return compile_body
@@ -120,6 +123,15 @@ class TestContentThatDoesNotFit:
         compiled = await compiled_widget("return compose(context, column(90, 50))")
 
         assert sent(compiled) == [hint("content_overflow", "height", 100, 140)]
+
+    async def test_content_is_checked_inside_an_automatic_container(
+        self, compiled_widget: Any
+    ) -> None:
+        compiled = await compiled_widget(
+            "return compose(context, column(90, 50))", layoutRules={"h": 90}
+        )
+
+        assert sent(compiled) == [hint("content_overflow", "height", 90, 140)]
 
     async def test_content_that_fits_gives_no_hint(self, compiled_widget: Any) -> None:
         compiled = await compiled_widget("return compose(context, column(50, 50))")

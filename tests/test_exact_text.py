@@ -14,6 +14,7 @@ from odl_renderer import generate_image  # type: ignore[import-untyped]
 from custom_components.opendisplay_studio import (
     exact_text,
     measure,
+    sdk,
 )
 from custom_components.opendisplay_studio.compiler import (
     CompiledDashboard,
@@ -26,6 +27,7 @@ from custom_components.opendisplay_studio.delivery import (
 )
 from custom_components.opendisplay_studio.exact_text import TextFitter
 from custom_components.opendisplay_studio.flatten import shift_primitive
+from custom_components.opendisplay_studio.sdk.typeface import measuring_with
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
 
 from .test_items import container
@@ -398,3 +400,30 @@ def test_fitting_reports_the_axes_that_are_too_small(
         ("height", 8, fails.box.height),
     ]
     assert fails.shortages[0].excess == fails.box.width - 30
+
+
+@pytest.mark.parametrize("font", ["ppb.ttf", "rbm.ttf"])
+@pytest.mark.parametrize("value", ["Hello", "Hello\nHello"])
+async def test_the_sdk_measures_what_it_draws(font: str, value: str) -> None:
+    element = sdk.text(value, x=10, y=20, size=30)
+    with measuring_with(font):
+        natural = sdk.fit_exact_text(element)
+        fitted = sdk.fit_exact_text(element, width=60, height=48, min_size=8)
+
+    assert fitted.box.width <= 60
+    assert fitted.box.height <= 48
+    assert fitted.box.width < natural.box.width
+    for result in (natural, fitted):
+        assert result.element["font"] == font
+        # Line boxes include the font's ascent and descent. Switching anchors by
+        # exactly their measured size must put every glyph on the same pixels.
+        opposite = {
+            **result.element,
+            "anchor": "rb",
+            "x": result.box.right,
+            "y": result.box.bottom,
+        }
+        image = await generate_image(240, 180, [result.element])
+        shifted = await generate_image(240, 180, [opposite])
+        ink_box(image.convert("RGB"))
+        assert same_picture(image, shifted)

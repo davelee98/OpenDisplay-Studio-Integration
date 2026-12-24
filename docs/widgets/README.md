@@ -34,6 +34,7 @@ a display with red and yellow you can have yellow on red. A few widgets also hav
 | <a href="#device-card"><img src="images/device-card-1.png" width="150" alt="Device card"></a> | [**Device card**](#device-card) | The state and readings of one device, chosen automatically. |
 | <a href="#gauge"><img src="images/gauge-1.png" width="150" alt="Gauge"></a> | [**Gauge**](#gauge) | The value of a sensor on a half dial, with a marker or a filled arc. |
 | <a href="#hero-weather"><img src="images/hero-weather-1.png" width="150" alt="Hero weather"></a> | [**Hero weather**](#hero-weather) | The temperature of a weather entity as one large number, with the condition and today's lowest and highest. |
+| <a href="#history-chart"><img src="images/history-chart-1.png" width="150" alt="History chart"></a> | [**History chart**](#history-chart) | Compare the recorded values of up to four entities. |
 | <a href="#hourly-weather-chart"><img src="images/hourly-weather-chart-1.png" width="150" alt="Hourly weather chart"></a> | [**Hourly weather chart**](#hourly-weather-chart) | The temperature of the next hours as a curve, with the rain as bars below it. |
 | <a href="#room-status"><img src="images/room-status-1.png" width="150" alt="Room status"></a> | [**Room status**](#room-status) | Whether a room or a person is free or busy, until when, and what is next, from a calendar. It is the status of the last refresh of the display. |
 | <a href="#school-timetable"><img src="images/school-timetable-1.png" width="150" alt="School timetable"></a> | [**School timetable**](#school-timetable) | A school week of one calendar as a table of days and lesson slots. |
@@ -44,6 +45,7 @@ a display with red and yellow you can have yellow on red. A few widgets also hav
 | <a href="#status-list"><img src="images/status-list-1.png" width="150" alt="Status list"></a> | [**Status list**](#status-list) | What is open, on or unlocked: doors, windows, lights and locks, one line each. |
 | <a href="#sun-and-moon"><img src="images/sun-and-moon-1.png" width="150" alt="Sun and moon"></a> | [**Sun and moon**](#sun-and-moon) | Sunrise, sunset, day length and the phase of the moon for your home. |
 | <a href="#thermometer"><img src="images/thermometer-1.png" width="150" alt="Thermometer"></a> | [**Thermometer**](#thermometer) | A temperature on a classic round dial with a needle. |
+| <a href="#to-do-list"><img src="images/todo-list-1.png" width="150" alt="To-do list"></a> | [**To-do list**](#to-do-list) | What is left to do on one or more to-do lists, the first due on top. |
 | <a href="#waste-collection"><img src="images/waste-collection-1.png" width="150" alt="Waste collection"></a> | [**Waste collection**](#waste-collection) | When each bin is collected, from up to four calendars, with the nearest dates highlighted. |
 | <a href="#weather"><img src="images/weather-1.png" width="150" alt="Weather"></a> | [**Weather**](#weather) | Current conditions and a daily or hourly forecast of a weather entity. |
 
@@ -688,6 +690,61 @@ makes the number larger.
 
 ---
 
+## History chart
+
+*Compare the recorded values of up to four entities.*
+
+| Default size | Smallest | Id |
+|---|---|---|
+| 400 × 200 px | 200 × 100 px | `history-chart` |
+
+<p align="center"><img src="images/history-chart-1.png" alt="Temperature and humidity" width="380"><br><sub>Temperature and humidity</sub></p>
+
+Use **History chart** to compare up to four entities. For a single reading in large type
+with a small chart beside it, choose **Sensor chart**.
+
+Choose the first two units in the order you want to read them. The first goes on the left
+and the second on the right. A third unit appears only in the legend. The lines are solid,
+dashed, dotted and dash-dot in the order you pick the entities, even on a black and white
+display. You can set a name and a color for each one.
+
+The chart shows the last 1 to 168 hours in Home Assistant’s time zone. Each value stays
+level until the next recorded change. A gap means the value was unavailable. If there is
+no history yet, check that Home Assistant’s recorder includes the entities you chose.
+If the recorder stops answering, a clock warns you when the chart uses earlier data.
+Each affected line stops at the last successful read or an earlier outage.
+
+Both scales adjust to the data. Set either limit to extend them, for example down to zero.
+Values beyond the limits remain visible.
+
+### Sources
+
+| Source | What to pick | Per pick |
+|---|---|---|
+| Entities | one or more sensor or input_number or number or counter entity | Label, Line color |
+
+### Options
+
+**Chart**
+
+| Option | Key | Values | Default |
+|---|---|---|---|
+| Hours to show | `hours` | number 1 to 168 | `24` |
+| Extend scale down to | `low` | number | automatic |
+| Extend scale up to | `high` | number | automatic |
+| Show legend | `showLegend` | on / off | on |
+| 24 h clock | `use24h` | on / off | on |
+
+### Examples
+
+<table>
+<tr><td align="center" valign="top"><img src="images/history-chart-2.png" alt="Four rooms in black and white" width="380"><br><sub>Four rooms in black and white</sub></td><td align="center" valign="top"><img src="images/history-chart-3.png" alt="A gap during an outage" width="380"><br><sub>A gap during an outage</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/history-chart-4.png" alt="Power peaks" width="200"><br><sub>Power peaks</sub></td><td align="center" valign="top"><img src="images/history-chart-5.png" alt="A week in Polish" width="380"><br><sub>A week in Polish</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/history-chart-6.png" alt="Without a legend" width="380"><br><sub>Without a legend</sub></td></tr>
+</table>
+
+---
+
 ## Hourly weather chart
 
 *The temperature of the next hours as a curve, with the rain as bars below it.*
@@ -1308,6 +1365,82 @@ the dial stays as big as it can be.
 <tr><td align="center" valign="top"><img src="images/thermometer-10.png" alt="White on black, without the frame" width="200"><br><sub>White on black, without the frame</sub></td><td align="center" valign="top"><img src="images/thermometer-11.png" alt="Nothing chosen yet" width="200"><br><sub>Nothing chosen yet</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/thermometer-12.png" alt="In Barlow Condensed" width="200"><br><sub>In Barlow Condensed</sub></td><td align="center" valign="top"><img src="images/thermometer-13.png" alt="In IBM Plex Mono" width="200"><br><sub>In IBM Plex Mono</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/thermometer-14.png" alt="In Inter on a wide frame" width="296"><br><sub>In Inter on a wide frame</sub></td><td align="center" valign="top"><img src="images/thermometer-15.png" alt="In Atkinson Hyperlegible, the processor" width="160"><br><sub>In Atkinson Hyperlegible, the processor</sub></td></tr>
+</table>
+
+---
+
+## To-do list
+
+*What is left to do on one or more to-do lists, the first due on top.*
+
+| Default size | Smallest | Id |
+|---|---|---|
+| 280 × 200 px | 160 × 80 px | `todo-list` |
+
+<p align="center"><img src="images/todo-list-1.png" alt="Two lists on a Spectra 6 display" width="380"><br><sub>Two lists on a Spectra 6 display</sub></p>
+
+Shows what is left to do on up to ten of your to-do lists as one list. It only reads them: nothing
+on a list is ever changed.
+
+What is due first is on top. Within a day, items without a time come before those with one. Then
+come the items without a due date, in the order of your lists and of each list. With **Show
+completed items** the completed ones are at the end, with a marked box.
+
+At the right is the day an item is due, or the time when that is today. An item is overdue once its
+time has passed, or when its day is over if it has no time. An overdue item has a warning sign, and
+its day is drawn in **Overdue color**. The sign says the same on a display without colors, and it
+stays when you turn off **Show due date**.
+
+Each list can have a label and a color. The color is used for the boxes and the label of the list.
+
+**Maximum number of items** limits how many are shown; empty means as many as fit. When not all are
+shown, the overdue ones get a place first. The last line counts the others, such as
+"+4 more, 2 overdue". A narrow widget leaves out the labels first and then the due days, so that
+enough of each text can be read. The warning sign stays.
+
+If a list does not answer, a clock marks the last data read, kept for up to 24 hours. Overdue
+items still reflect the current time. If the list has no saved data, the last line says
+"1 list unavailable", or the whole widget says "List not available" when there is nothing else
+to show. The unavailable count stays visible even when the last line is short.
+
+A display gets the lists as they are when it is refreshed. The preview in the editor refreshes by
+itself when the number of open items changes, but not when only a text or a due date does, because
+Home Assistant does not report that.
+
+### Sources
+
+| Source | What to pick | Per pick |
+|---|---|---|
+| To-do lists | one or more todo entity | Label, Color |
+
+### Options
+
+**Content**
+
+| Option | Key | Values | Default |
+|---|---|---|---|
+| Maximum number of items | `maxItems` | number 1 to 50 | automatic |
+| Show completed items | `showCompleted` | on / off | off |
+| Show due date | `showDue` | on / off | on |
+| 24 h clock | `use24h` | on / off | on |
+| Text when nothing is left to do | `emptyText` | text | empty |
+| Overdue color | `overdueColor` | color | `accent` |
+| Show dividers | `showDividers` | on / off | on |
+
+**Appearance**
+
+| Option | Key | Values | Default |
+|---|---|---|---|
+| Text size | `textSize` | number 10 to 128 | automatic |
+
+### Examples
+
+<table>
+<tr><td align="center" valign="top"><img src="images/todo-list-2.png" alt="One list with a label, in Polish and black and white" width="380"><br><sub>One list with a label, in Polish and black and white</sub></td><td align="center" valign="top"><img src="images/todo-list-3.png" alt="More items than fit, in German" width="380"><br><sub>More items than fit, in German</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/todo-list-4.png" alt="Long texts on a small display" width="296"><br><sub>Long texts on a small display</sub></td><td align="center" valign="top"><img src="images/todo-list-5.png" alt="With completed items" width="380"><br><sub>With completed items</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/todo-list-6.png" alt="Without due dates" width="380"><br><sub>Without due dates</sub></td><td align="center" valign="top"><img src="images/todo-list-7.png" alt="One list cannot be read" width="296"><br><sub>One list cannot be read</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/todo-list-8.png" alt="White on black without dividers" width="296"><br><sub>White on black without dividers</sub></td><td align="center" valign="top"><img src="images/todo-list-9.png" alt="Nothing left to do" width="296"><br><sub>Nothing left to do</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/todo-list-10.png" alt="Nothing chosen yet" width="296"><br><sub>Nothing chosen yet</sub></td></tr>
 </table>
 
 ---

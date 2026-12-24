@@ -205,7 +205,7 @@ class _Arranger:
         size = item if item["kind"] == "container" else self._default_size(item)
         width, height = size["width"], size["height"]
         if item["kind"] == "widget":
-            # Until L3.4 an Inklet can shrink to any size.
+            # Inklets adapt to their frame. A package minimum only triggers a warning.
             if constraints.available_width is ContentSize.MIN_CONTENT:
                 width = 0
             if constraints.available_height is ContentSize.MIN_CONTENT:
@@ -218,11 +218,13 @@ class _Arranger:
         )
 
     def _default_size(self, item: _Item) -> dict[str, int]:
+        widget = item["widget"]
         try:
-            package = self._registry.package(item["widget"]["type"])
+            definition = self._registry.definition(widget["type"])
         except WidgetPackageError:
-            return _UNKNOWN_SIZE
-        size: dict[str, int] = package.manifest["layout"]["defaultSize"]
+            size: dict[str, int] = widget.get("fallbackSize", _UNKNOWN_SIZE)
+        else:
+            size = definition["layout"]["defaultSize"]
         return size
 
     def _settle(

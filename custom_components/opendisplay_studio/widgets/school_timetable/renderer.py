@@ -22,6 +22,7 @@ from custom_components.opendisplay_studio.sdk import (
     text_width,
     week_start,
     weekday_name,
+    without_line_breaks,
 )
 
 MIN_TEXT: Final = 10
@@ -79,7 +80,7 @@ def _title(summary: str, markers: list[str], aliases: dict[str, str]) -> str:
     """Return a lesson's title without the markers, under its short name if any."""
     for marker in markers:
         summary = summary.replace(marker, "")
-    cleaned = " ".join(summary.split())
+    cleaned = without_line_breaks(summary)
     return aliases.get(cleaned, cleaned)
 
 

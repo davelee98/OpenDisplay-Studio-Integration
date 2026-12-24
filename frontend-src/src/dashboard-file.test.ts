@@ -229,5 +229,35 @@ describe("readDashboardFile", () => {
     const { text } = dashboardFile(content, "yaml");
 
     expect(await readDashboardFile(yamlFile(text))).toEqual(content);
+    // Reading so many values takes seconds on a slow computer, as in CI.
+  }, 30_000);
+});
+
+describe("an Inklet's saved fallback size", () => {
+  const file = (fallbackSize: unknown) => {
+    const widget = { type: "gone", fallbackSize };
+    const children = [{ kind: "widget", name: "Meter", widget }];
+    const dashboard = { items: [{ kind: "container", children }] };
+    return new File([JSON.stringify({ dashboard })], "test.json");
+  };
+
+  it.each([
+    null,
+    { width: 0, height: 1 },
+    { width: 1, height: 4097 },
+    { width: 1.5, height: 1 },
+    { width: "1", height: 1 },
+    { width: 1 },
+    { width: 1, height: 1, extra: 1 },
+  ])("refuses %j", async (size) => {
+    await expect(readDashboardFile(file(size))).rejects.toThrow(
+      /Meter.*widget\.fallbackSize/
+    );
+  });
+
+  it("accepts both limits", async () => {
+    await expect(
+      readDashboardFile(file({ width: 1, height: 4096 }))
+    ).resolves.toBeDefined();
   });
 });

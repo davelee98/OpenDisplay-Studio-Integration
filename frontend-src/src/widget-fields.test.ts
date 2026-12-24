@@ -35,6 +35,7 @@ describe("the built-in widget definitions", () => {
       "Device card",
       "Gauge",
       "Hero weather",
+      "History chart",
       "Hourly weather chart",
       "Room status",
       "School timetable",
@@ -45,6 +46,7 @@ describe("the built-in widget definitions", () => {
       "Status list",
       "Sun and moon",
       "Thermometer",
+      "To-do list",
       "Waste collection",
       "Weather",
     ]);
@@ -58,6 +60,7 @@ describe("the built-in widget definitions", () => {
       "Karta urządzenia",
       "Wskaźnik",
       "Pogoda w skrócie",
+      "Wykres historii",
       "Wykres pogody godzinowej",
       "Status pokoju",
       "Plan lekcji",
@@ -68,6 +71,7 @@ describe("the built-in widget definitions", () => {
       "Lista stanów",
       "Słońce i Księżyc",
       "Termometr",
+      "Lista zadań",
       "Wywóz śmieci",
       "Pogoda",
     ]);

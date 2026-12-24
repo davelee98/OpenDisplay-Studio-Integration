@@ -1,0 +1,19 @@
+# Sizes and palette the preview tool draws every state at.
+palette: bw
+sizes:
+  - {name: full, width: 800, height: 480}
+  - {name: half horizontal, width: 800, height: 240}
+  - {name: half vertical, width: 400, height: 480}
+  - {name: quadrant, width: 400, height: 240}
+  - {name: small, width: 296, height: 128}
+docs:
+  - {title: "Two lists on a Spectra 6 display", state: two-lists, size: quadrant, palette: spectra6}
+  - {title: "One list with a label, in Polish and black and white", state: polish, size: quadrant}
+  - {title: "More items than fit, in German", state: long-german, size: quadrant, palette: spectra6}
+  - {title: "Long texts on a small display", state: long-german, size: small}
+  - {title: "With completed items", state: with-completed, size: quadrant, palette: spectra6}
+  - {title: "Without due dates", state: two-lists, size: quadrant, palette: spectra6, options: {showDue: false}}
+  - {title: "One list cannot be read", state: one-unavailable, size: small, palette: spectra6}
+  - {title: "White on black without dividers", state: polish, size: small, options: {color: white, background: black, showDividers: false}}
+  - {title: "Nothing left to do", state: nothing-to-do, size: small}
+  - {title: "Nothing chosen yet", state: missing-sources, size: small}

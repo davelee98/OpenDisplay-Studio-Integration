@@ -1,0 +1,21 @@
+{
+  "name": "To-do-Liste",
+  "description": "Was auf einer oder mehreren To-do-Listen noch zu tun ist, das zuerst Fällige oben.",
+  "sources.lists": "To-do-Listen",
+  "sources.lists.label": "Bezeichnung",
+  "sources.lists.color": "Farbe",
+  "options.maxItems": "Höchstzahl der Einträge",
+  "options.showCompleted": "Erledigte Einträge anzeigen",
+  "options.showDue": "Fälligkeit anzeigen",
+  "options.emptyText": "Text, wenn nichts mehr zu tun ist",
+  "options.overdueColor": "Farbe für Überfälliges",
+  "runtime.today": "Heute",
+  "runtime.tomorrow": "Morgen",
+  "runtime.no_title": "Ohne Titel",
+  "runtime.nothing_to_do": "Nichts zu tun",
+  "runtime.choose_lists": "To-do-Liste wählen",
+  "runtime.not_available": "Liste nicht verfügbar",
+  "runtime.more_overdue": "{count} überfällig",
+  "runtime.list_unavailable": "{count} Liste nicht verfügbar",
+  "runtime.lists_unavailable": "{count} Listen nicht verfügbar"
+}
