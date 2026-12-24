@@ -1035,9 +1035,9 @@ Line numbers of `ROADMAP.md` are those of the working copy on 23 December 2026.
 
 | Doc | Says | Code |
 |---|---|---|
-| [`WIDGET_CONTRACT.md` 55][contract-55], [`ROADMAP.md` 639][roadmap-639] | Three shared providers | Five: `entity_history` is missing from the lists ([`__init__.py` 63][dp-63]). The roadmap still plans it as `history` |
+| [`WIDGET_CONTRACT.md` 55][contract-55], [`ROADMAP.md` 639][roadmap-639] | Three shared providers | Five: `entity_history` is missing from the lists ([`__init__.py` 79][dp-79]). The roadmap still plans it as `history` |
 | [`WIDGET_CONTRACT.md` 12][contract-12], [58][contract-58] | A package may ship `provider.py` exporting `PROVIDER` | It is ignored unless the manifest has `provider: provider.py` ([line 131][loader-131]). The keys `provider`, `renderer`, `author` are not described there |
-| [`WIDGET_CONTRACT.md` 96][contract-96], [`ROADMAP.md` 712][roadmap-712] | Reload loads changed code without a restart | True for user packages. Built-in Python modules stay cached ([line 91][loader-91]) |
+| [`WIDGET_CONTRACT.md` 98][contract-98], [`ROADMAP.md` 712][roadmap-712] | Reload loads changed code without a restart | True for user packages. Built-in Python modules stay cached ([line 91][loader-91]) |
 | [`ROADMAP.md` 560][roadmap-560] | `preview.png` is a Library thumbnail | Shown only in Settings ([`ods-settings-widgets.ts` 130][settings-130]) |
 | [`ROADMAP.md` 645][roadmap-645] | `entity_state` returns `attributes` | It does not. It also returns `missing` and `available` ([`entity_state.py` 41][es-41]) |
 | [`ROADMAP.md` 652][roadmap-652] | `display_state` uses Home Assistant's translations | It uses ten words from Studio's own locale files; only `entity_status` uses Home Assistant's ([`entity_state.py` 18][es-18]) |
@@ -1178,7 +1178,7 @@ _To be written._
 [contract-12]: ../WIDGET_CONTRACT.md#L12
 [contract-55]: ../WIDGET_CONTRACT.md#L55
 [contract-58]: ../WIDGET_CONTRACT.md#L58
-[contract-96]: ../WIDGET_CONTRACT.md#L96
+[contract-98]: ../WIDGET_CONTRACT.md#L98
 [dashboard-import]: ../custom_components/opendisplay_studio/dashboard_import.py
 [import-report]: ../custom_components/opendisplay_studio/import_report.py
 [dashboards]: ../custom_components/opendisplay_studio/dashboards.py
@@ -1186,7 +1186,7 @@ _To be written._
 [devkit]: ../scripts/widget_devkit
 [dial]: ../custom_components/opendisplay_studio/sdk/dial.py
 [docs-generator]: ../scripts/widget_docs.py
-[dp-63]: ../custom_components/opendisplay_studio/data_providers/__init__.py#L63
+[dp-79]: ../custom_components/opendisplay_studio/data_providers/__init__.py#L79
 [entity-history]: ../custom_components/opendisplay_studio/data_providers/entity_history.py
 [entity-state]: ../custom_components/opendisplay_studio/data_providers/entity_state.py
 [entity-status]: ../custom_components/opendisplay_studio/data_providers/entity_status.py
