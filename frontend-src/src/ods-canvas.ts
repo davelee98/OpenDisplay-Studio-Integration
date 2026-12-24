@@ -9,7 +9,12 @@ import {
   type CommandContext,
   type CommandId,
 } from "./commands";
-import { isAdditiveClick, isMacPlatform, isTypingTarget } from "./dom";
+import {
+  focusedElement,
+  isAdditiveClick,
+  isMacPlatform,
+  usesSpace,
+} from "./dom";
 import { emit, type BasicStep, type OdsEvent } from "./events";
 import { snapToGrid, workingArea } from "./geometry";
 import {
@@ -684,10 +689,13 @@ export class OdsCanvas extends LitElement {
   @state() private gridVisible = true;
   /** While Space is held a drag moves the view, whatever is under the pointer. */
   @state() private spaceHeld = false;
+  /** What the pointer pressed last on the panel, and what had the focus then. */
+  private clicked: readonly EventTarget[] = [];
   private stopGesture?: () => void;
 
   connectedCallback(): void {
     super.connectedCallback();
+    window.addEventListener("pointerdown", this.rememberClick, true);
     window.addEventListener("keydown", this.onSpaceDown);
     window.addEventListener("keyup", this.onSpaceUp);
     window.addEventListener("blur", this.releaseSpace);
@@ -695,6 +703,7 @@ export class OdsCanvas extends LitElement {
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
+    window.removeEventListener("pointerdown", this.rememberClick, true);
     window.removeEventListener("keydown", this.onSpaceDown);
     window.removeEventListener("keyup", this.onSpaceUp);
     window.removeEventListener("blur", this.releaseSpace);
@@ -776,9 +785,17 @@ export class OdsCanvas extends LitElement {
     this.setViewport(wheelViewport(this.viewport, event, point, this.panMode));
   }
 
+  private rememberClick = (event: PointerEvent): void => {
+    const focused = focusedElement();
+    // A press on an element of the canvas leaves the focus on the button it was on.
+    this.clicked = [...event.composedPath(), ...(focused ? [focused] : [])];
+  };
+
   private onSpaceDown = (event: KeyboardEvent): void => {
-    if (event.key !== " " || isTypingTarget(event)) return;
-    // Space would otherwise scroll the page or press the focused button.
+    // From here on the focus is moved with the keyboard.
+    if (event.key === "Tab") this.clicked = [];
+    if (event.key !== " " || usesSpace(event, this.clicked)) return;
+    // Space would otherwise scroll the page or press the button that was clicked last.
     event.preventDefault();
     this.spaceHeld = true;
   };
