@@ -48,6 +48,12 @@ def without_last_data(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture
+def hass_config_dir(hass_tmp_config_dir: str) -> str:
+    """Keep font installs and removals out of other workers' configurations."""
+    return hass_tmp_config_dir
+
+
+@pytest.fixture
 async def studio(hass: HomeAssistant) -> OpenDisplayStudioData:
     """The integration's data with no installed fonts and no dashboards."""
     library = FontLibrary(Path(hass.config.path(*FONT_FOLDER)))
@@ -106,3 +112,12 @@ def storage(
     """The storage of Home Assistant, and an empty folder for widget packages."""
     hass.config.config_dir = str(tmp_path)
     return hass_storage
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_runtest_logreport(report: pytest.TestReport) -> None:
+    """Escape lone surrogates in captured logs before xdist sends them as UTF-8."""
+    report.sections = [
+        (title, text.encode("utf-8", "backslashreplace").decode("utf-8"))
+        for title, text in report.sections
+    ]
