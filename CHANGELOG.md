@@ -29,6 +29,10 @@
 - Fix dashboards arriving as a narrow strip on a display that is configured with a rotation of
   90 or 270 degrees. A new dashboard for such a display now has the right size. One you already
   have keeps its size: make a new one for the display.
+- Add the Section title: a heading for a part of a dashboard, with an icon and a line if you
+  like. A long title gets smaller before it is cut.
+- Fit text that contains square brackets, such as `[red]`, in every widget. It could be wider
+  than its room.
 
 ## 0.3.0
 

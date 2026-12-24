@@ -220,6 +220,7 @@ starts with its declared default, or else the neutral one below.
 | `opendisplay_color` | A color of any palette, `accent` or `transparent` | `black` |
 | `opendisplay_font` | A file name matching `^[A-Za-z0-9][A-Za-z0-9 _.\-]{0,127}$`. It need not be installed | `ppb.ttf` |
 | `opendisplay_ranges` | A list of colored ranges, at most `max` (12 if not given) | `[]` |
+| `icon` | Text of at most 256 characters. No icon needs to have that name, see `drawable_icon` | `""` |
 | Any other, such as `entity` | Text of at most 256 characters, or a list of at most 100 such texts | `""` |
 
 Values are checked, never converted. `"5"` is not a number. A `select` always works with text, so a
@@ -257,7 +258,7 @@ or add them, so each manifest declares them.
 
 | Key | Selector | Default | Read by |
 |---|---|---|---|
-| `showFrame` | `boolean` | `true` | `Look` |
+| `showFrame` | `boolean` | `true`, but `false` for Section title | `Look` |
 | `cornerRadius` | `number`, 0 to 24 | `6` | `Look` |
 | `color` | `opendisplay_color` | `black` | `Look`, as the ink |
 | `background` | `opendisplay_color` | `white` | `Look`, as the paper |
@@ -604,7 +605,7 @@ renderer's own fonts, in the font the user chose.
 
 | Export | What it does |
 |---|---|
-| `text_width(value, size)` | Width in pixels |
+| `text_width(value, size)` | Width in pixels. Color markup such as `[red]` counts as text |
 | `line_height(size)` | Height of one line |
 | `line_width(value, size)` | `text_width` with the spare room that keeps the layout from breaking the line |
 | `fit_text(value, width, maximum, minimum=10, *, steady_digits=False)` | Largest size that fits `width`. Returns `minimum` even when that is too wide. `steady_digits` makes the size independent of which digits are shown |
@@ -947,6 +948,7 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`hourly-weather-chart`][w-hourly] | `weather`, 1 | 400 × 200 | 200 × 100 | `weather_forecast` | `hours`, `rain`, `use24h`, `accentColor` |
 | [`room-status`][w-room] | `calendar`, 1 | 240 × 160 | 160 × 80 | `calendar_events` | `title`, `showTitles`, `busyColor`, `ignore` |
 | [`school-timetable`][w-school] | `calendars`, 1 | 800 × 480 | 360 × 200 | `calendar_events` | `days`, `weekend`, `aliases`, `stripText`, `highlightColor` |
+| [`section-title`][w-section] | none | 280 × 48 | 80 × 24 | none | `text`, `icon`, `align`, `showLine`, `size` |
 | [`sensor-card`][w-card] | `entities`, 1 | 280 × 160 | 120 × 80 | `entity_state` | `valueSize`, `align`, `alertBelow`, `alertAbove` |
 | [`sensor-chart`][w-chart] | `entities`, 1 | 385 × 225 | 200 × 120 | `entity_history` | `hours`, `smoothing`, `placement`, `showMinMax` |
 | [`sensor-list`][w-list] | `entities`, 12 | 280 × 200 | 160 × 80 | `entity_state` | `showDividers`, `alertBelow`, `alertAbove` |
@@ -956,7 +958,7 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`waste-collection`][w-waste] | `bins`, 4 | 296 × 128 | 160 × 96 | `waste-collection:next` | `highlightDays`, `alertColor` |
 | [`weather`][w-weather] | `weather`, 1 | 360 × 200 | 160 × 100 | `weather_forecast` | `forecastType`, `forecastItems`, `showWind` |
 
-Clock and date and Sun and moon have no source. Each other one has one, marked `required` except in
+Clock and date, Section title and Sun and moon have no source. Each other one has one, marked `required` except in
 Countdown, which can use a typed date instead. All are version 1.0.0 except Sensor card, which is 2.0.0.
 All have English, German and Polish translations.
 
@@ -1046,7 +1048,7 @@ Related: R 8.2.1, R 9.8, R 9.11
 
 _To be written._
 
-Related: R 8.3.4, R 9.5, B11, B32, L 5
+Related: R 8.3.4, B11, B32, L 5
 
 ### Translations
 
@@ -1108,7 +1110,7 @@ Related: R 10.3, R 13.5, L 0
 
 _To be written._
 
-Related: R 9.4, R 9.5, R 9.6, R 9.7, R 9.8, R 9.9, R 9.10, R 9.11, R 9.13
+Related: R 9.4, R 9.6, R 9.7, R 9.8, R 9.9, R 9.10, R 9.11, R 9.13
 
 ### Limits and known gaps
 
@@ -1219,6 +1221,7 @@ _To be written._
 [w-list]: ../custom_components/opendisplay_studio/widgets/sensor_list
 [w-room]: ../custom_components/opendisplay_studio/widgets/room_status
 [w-school]: ../custom_components/opendisplay_studio/widgets/school_timetable
+[w-section]: ../custom_components/opendisplay_studio/widgets/section_title
 [w-status]: ../custom_components/opendisplay_studio/widgets/status_list
 [w-sun]: ../custom_components/opendisplay_studio/widgets/sun_and_moon
 [w-thermometer]: ../custom_components/opendisplay_studio/widgets/thermometer

@@ -29,7 +29,7 @@ display can fetch.
 - **Live widgets**: Sensor card, Sensor list, Status list, Sensor chart, Gauge, Thermometer,
   Calendar, Agenda, Room status, Countdown, School timetable, Waste collection, Battery, Battery overview, Weather, Hero weather and Hourly weather chart read your entities, calendars and forecasts.
   Clock and date shows when the display was last refreshed, and Sun and moon shows sunrise, sunset, day
-  length and the moon without a web service. Write
+  length and the moon without a web service. Section title is a heading for a part of a dashboard. Write
   your own widget as a small Python package (see
   [`docs/widget-sdk.md`](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/docs/widget-sdk.md)). Every widget is described, with its
   options and pictures, in [`docs/widgets`](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/docs/widgets/README.md).
@@ -308,6 +308,11 @@ The widgets that come with Studio:
       <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/room-status-1.png" alt="Room status" width="360"><br>
       <b>Room status</b><br>
       Whether a room or a person is free or busy, until when, and what is next, from a calendar whose titles stay hidden.
+    </td>
+    <td width="50%" valign="top" align="center">
+      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/section-title-1.png" alt="Section title" width="280"><br>
+      <b>Section title</b><br>
+      A heading for a part of a dashboard, with an icon and a line if you like.
     </td>
   </tr>
 </table>

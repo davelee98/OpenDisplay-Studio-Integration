@@ -134,6 +134,7 @@ class TestBuiltInCatalog:
             "countdown",
             "status-list",
             "battery-overview",
+            "section-title",
             "sun-and-moon",
             "hero-weather",
             "hourly-weather-chart",
@@ -179,6 +180,7 @@ class TestBuiltInCatalog:
             "clock",
             "battery-overview",
             "room-status",
+            "section-title",
         ],
     )
     def test_every_language_translates_everything_english_does(
@@ -207,6 +209,7 @@ class TestBuiltInCatalog:
             "clock",
             "battery-overview",
             "room-status",
+            "section-title",
         ],
     )
     def test_every_label_the_panel_shows_is_translated(self, widget_id: str) -> None:

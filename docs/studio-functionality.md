@@ -126,6 +126,7 @@ include frame visibility, corner radius, foreground, background and font.
 | Calendar | Show calendar events by day, as an agenda, by the hour or in a week grid |
 | Clock and date | Show the time of the last refresh, the date or both, in the dashboard's language |
 | Room status | Show whether a room or person is free or busy, until when, and what is next, from one calendar |
+| Section title | Show a heading on one line, with an optional icon and line |
 | Countdown | Count the days until a date or the next event of a calendar |
 | School timetable | Arrange one calendar by weekday and lesson slot, highlighting active lessons |
 | Waste collection | Highlight upcoming collections from up to four calendars |

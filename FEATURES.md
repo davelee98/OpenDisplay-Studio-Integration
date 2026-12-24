@@ -65,7 +65,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Uploading a photo | The photo must already be in Home Assistant, or have a web address | Upload it from Studio. It is saved in Home Assistant's media folder (R 17.6) |
 | SVG drawings | Not possible | Paste an SVG drawing as an element, drawn in the backend without a browser, within the [SVG limits](#svg-limits) (R 17.10) |
 | Bar charts | Charts draw lines only | Bars too, such as rain or energy per day (R 18.8) |
-| Expressions | HA templates in primitive fields and in the visibility of any item; not in Inklet options | Also in the text of the Section title Inklet (R 9.5) |
+| Expressions | HA templates in primitive fields and in the visibility of any item; not in Inklet options | Keep. Templates in Inklet options, first of all in the text of Section title, may become a step of their own |
 | Writing a template | A plain text box | Entities are suggested while typing (R 19.4) |
 | Result of a template | Only the drawn picture, or a warning | The result is shown next to the field while editing (R 19.5) |
 | Rules instead of templates | Only alert colors in some Inklets; anything else needs a template | Simple rules, such as "red above 25" or "show only when the door is open" (R 19.6) |
@@ -82,7 +82,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Hourly weather chart | The temperature of the next 6 to 48 hours as a curve, with the amount or the chance of rain as bars below it | Keep |
 | Energy overview | Single values only | Solar, grid, battery and home, now and today (R 18.9) |
 | Photo frame | An Image element shows one fixed picture | A picture from a media folder, changed daily or at another interval (R 17.11) |
-| Headings and time | Clock and date, with the time of the last refresh. Headings are built by hand from primitives | Section title (R 9.5) |
+| Headings and time | Section title, with plain text. Clock and date, with the time of the last refresh | Keep |
 | Countdown | Days until a date the user enters, which can repeat every year, or until the next event of a calendar | Keep |
 | Sun and moon | Sunrise, sunset, day length and moon phase, calculated for the location of Home Assistant without a web service | Keep |
 | Status strip | Only by picking each sensor by hand | An Inklet with the time of the last update and the battery and signal of the dashboard's own display, without any setup (R 18.3) |
@@ -223,5 +223,4 @@ A pasted SVG drawing comes from outside, so these limits always apply:
 
 ## To decide
 
-1. Which Inklets come first? Recommended: section title, to-do and status list, because none of
-   them needs the new layout engine.
+1. Which Inklets come first? Recommended: to-do, because it does not need the new layout engine.

@@ -61,7 +61,7 @@ from .locale import (
     short_date,
     state_word,
 )
-from .look import Look
+from .look import ALIGN_JUSTIFY, Look
 from .ranges import Span, spans_of
 from .readings import (
     Reading,
@@ -75,6 +75,7 @@ from .readings import (
 from .wrapping import clip, one_line, wrap
 
 __all__ = [
+    "ALIGN_JUSTIFY",
     "LIST_GAP",
     "SIZE_SCALE",
     "Box",

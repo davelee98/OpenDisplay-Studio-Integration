@@ -794,8 +794,14 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
   for the weather icon. It tries four arrangements and takes the one with the largest temperature.
   A frame without room leaves out the words, then the min/max, then the icon. An entity without a
   daily forecast shows everything but the min/max.
-- [ ] **9.5 Section title.** No sources. Options: text (expressions allowed),
-  icon, alignment, divider line, size. For headings on dashboards.
+- [x] **9.5 Section title.** No sources. Options: text (plain text), icon, alignment,
+  divider line, size. For headings on dashboards. Templates in Inklet options may become a
+  step of their own.
+  *Done as `section-title`.* Without a text it shows the word "Title" in the dashboard's language.
+  Unlike other Inklets it has no frame by default, because a heading belongs to what is under it.
+  A long title gets smaller, down to 12 px, and is then cut. An icon that cannot be drawn is left
+  out. The words for alignment and size are now shared by all Inklets. Text with square brackets is
+  measured as it is drawn, in every Inklet.
 - [x] **9.6 Clock & date.** No sources. Options: format (time, date, both),
   24 h, show weekday, size. Shows the render time — the device shows what was
   true at its last refresh; the Properties panel says so.

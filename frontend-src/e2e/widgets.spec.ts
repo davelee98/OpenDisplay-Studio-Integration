@@ -47,7 +47,12 @@ test.describe("the library", () => {
   test("groups the widgets by category", async ({ page }) => {
     const categories = page.locator(".catalog-category");
 
-    await expect(categories).toHaveText(["Calendar", "Sensors", "Weather"]);
+    await expect(categories).toHaveText([
+      "Calendar",
+      "Sensors",
+      "Weather",
+      "General",
+    ]);
     await expect(page.locator(".user-badge")).toHaveCount(0);
   });
 
@@ -266,4 +271,31 @@ test("the clock says in its properties that it does not show live time", async (
       .locator("ods-inspector summary")
       .filter({ hasText: "Shows the last refresh, not live time" })
   ).toBeVisible();
+});
+
+test("a section title takes a text and an icon, and gives the icon up again", async ({
+  page,
+}) => {
+  await libraryItem(page, "Section title").click();
+  await expect(
+    page.getByRole("heading", { name: "section-title_1", exact: true })
+  ).toBeVisible();
+  const inspector = page.locator("ods-inspector");
+  const icon = inspector.getByLabel("Icon", { exact: true });
+
+  await inspector.getByLabel("Text", { exact: true }).fill("Living room");
+  await inspector.getByLabel("Text", { exact: true }).press("Enter");
+  await icon.fill("mdi:sofa");
+  const withIcon = await savedWidgets(page);
+  await icon.fill("");
+  const withoutIcon = await savedWidgets(page);
+
+  expect(withIcon.at(-1)?.options).toMatchObject({
+    text: "Living room",
+    icon: "mdi:sofa",
+  });
+  expect(withoutIcon.at(-1)?.options).toMatchObject({
+    text: "Living room",
+    icon: "",
+  });
 });
