@@ -58,10 +58,12 @@ def built_in_providers() -> dict[str, DataProvider]:
     from .calendar_events import CalendarEventsProvider  # noqa: PLC0415
     from .entity_history import EntityHistoryProvider  # noqa: PLC0415
     from .entity_state import EntityStateProvider  # noqa: PLC0415
+    from .entity_status import EntityStatusProvider  # noqa: PLC0415
     from .weather_forecast import WeatherForecastProvider  # noqa: PLC0415
 
     providers: list[DataProvider] = [
         EntityStateProvider(),
+        EntityStatusProvider(),
         EntityHistoryProvider(),
         CalendarEventsProvider(),
         WeatherForecastProvider(),

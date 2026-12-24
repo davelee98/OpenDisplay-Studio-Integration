@@ -638,7 +638,7 @@ data:                               # provider parameters, may reference options
 
 ### 8.2 Data providers
 
-- [ ] **8.2.1 Shared built-in providers** *(3 of 6: `entity_state`, `calendar_events`, `weather_forecast`; `todo_items`, `history`, `device_entities` arrive with 9.7–9.11)* in
+- [ ] **8.2.1 Shared built-in providers** *(3 of 6: `entity_state`, `calendar_events`, `weather_forecast`; `entity_status` adds Home Assistant's words and icons to the first; `todo_items`, `history`, `device_entities` arrive with 9.7–9.11)* in
   `custom_components/opendisplay_studio/data_providers/`, one per data kind,
   deduplicated across **all** widget instances of a render:
 
@@ -795,9 +795,12 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
 - [ ] **9.6 Clock & date.** No sources. Options: format (time, date, both),
   24 h, show weekday, size. Shows the render time — the device shows what was
   true at its last refresh; the Properties panel says so.
-- [ ] **9.7 Status list.** Sources: multiple entities (doors, windows, lights,
+- [x] **9.7 Status list.** Sources: multiple entities (doors, windows, lights,
   locks …) with per-source label. Options: show only "active" states, columns,
   icon on/off per state. Each row: state-aware icon, name, localized state.
+  *Done as `status-list`.* A new shared provider, `entity_status`, gives the words and icons
+  of Home Assistant for a state. What counts as active is one table in `activity.py`, explained
+  on the widgets page. An entity that cannot be read is never hidden and never looks closed.
 - [ ] **9.8 To-do.** Sources: one or more todo lists (per-source label).
   Options: number of items, hide completed, show due date. Merged list like
   Agenda, sorted by due date then list order.
@@ -1487,11 +1490,13 @@ Legacy layout payloads still produce identical ODL.
     YAML 1.1 would take for something else. Text of several lines, such as a template, is
     written as a block when every reader gives it back exactly, and otherwise with escapes.
   - Refused, with the line where it can be named: a repeated key, a key that is not text, a tag
-    (also `!!str`), a reference (`*name`), YAML 1.1 and several documents. The
-    limits on size and depth are those of JSON. A file with more than two million parts (names,
-    values, signs, line ends) is refused before it is parsed, so it cannot freeze the page; the
-    most points a dashboard can have take less than half of that. A number that is not finite is refused in both.
-    A repeated key in a JSON file is not noticed: the last one counts, as before.
+    (also `!!str`), a reference (`*name`), YAML 1.1 and several documents. A template without
+    quotes gets a message of its own.
+  - The limits on size and depth are those of JSON. A file with more than two million parts
+    (names, values, signs, line ends) is refused before it is parsed, because the page stands
+    still while it is. The most points a dashboard can have take less than half of that.
+  - A number that is not finite is refused in both formats. A repeated key in a JSON file is
+    not noticed: the last one counts, as before.
   - **References are refused altogether**, not only those that expand without limit. No export has
     one, and a limit on what they expand to would be a rule that JSON does not have.
   - The exact copy of a broken dashboard stays JSON.
