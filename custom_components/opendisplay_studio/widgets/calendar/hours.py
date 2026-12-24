@@ -219,7 +219,9 @@ def _plan(context: WidgetContext, content: Content, size: int) -> Plan | None:
         grid_bottom=box.height - padding - (strip if has_later else 1),
         hours=content.hours,
     )
-    if plan.hour_height * HOURS_FOR_A_LINE < plan.block_height:
+    # A single hour also has to be as high as a block, or a block would leave the grid.
+    line_room = plan.hour_height * min(HOURS_FOR_A_LINE, len(plan.hours))
+    if line_room < plan.block_height:
         return None
     return plan
 

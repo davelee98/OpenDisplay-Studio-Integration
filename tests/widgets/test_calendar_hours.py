@@ -681,3 +681,21 @@ def test_any_hours_and_text_size_keep_the_blocks_apart(
 
     assert _hour_lines(elements)
     _assert_nothing_is_cut_or_covered(elements, FULL)
+
+
+@pytest.mark.parametrize(
+    ("text_size", "height"), [(24, 140), (40, 160), (60, 240), (60, 404)]
+)
+def test_a_block_in_a_single_hour_leaves_the_line_above_it_readable(
+    text_size: int, height: int
+) -> None:
+    events = [
+        _raw("Breakfast", "12 07:00", "12 08:00"),
+        _raw("Lunch", "12 12:00", "12 13:00"),
+    ]
+    size = (800, height)
+
+    elements = _draw(_with(events), size, firstHour=12, lastHour=13, textSize=text_size)
+
+    assert _hour_lines(elements)
+    _assert_nothing_is_cut_or_covered(elements, size)
