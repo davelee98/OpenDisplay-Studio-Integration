@@ -140,8 +140,9 @@ calendar's label and colour. Use the SDK instead of measuring by hand:
 | `line_width(value, size)` | Width to give a line of text (`w`), so that the layout never breaks it. |
 | `truncate(value, width, size)` | Cut with an ellipsis. |
 | `size_limit(context.options, default)` | The largest text size the user allows (the `textSize` option, empty means automatic), else `default`. |
-| `on_one_line(value)` | A text without its line breaks, such as the title of an event. |
+| `without_line_breaks(value)` | A text without its line breaks, such as the title of an event. |
 | `SIZE_SCALE[choice]` | How much of the automatic size the choices `auto`, `small`, `medium` and `large` of a size option use. |
+| `ALIGN_JUSTIFY[choice]` | The `justify` of a row for the choices `left`, `center` and `right` of an alignment option. |
 | `rows`, `columns`, `grid`, `inset` | Split the box into numbers, to size things before they are laid out. |
 | `format_time`, `format_relative_day`, `weekday_name` | Localized times and days. |
 | `format_temperature(value, unit, decimals)` | A temperature with its unit, or `—` when there is none. |
@@ -252,10 +253,36 @@ or `widget_devkit render` draws.
 
 ## 6. Test it
 
+One command looks for everything that is easy to miss in the preview:
+
+```bash
+python -m scripts.widget_devkit check --root examples/widgets
+```
+
+It draws every state in every language you translated, at the sizes of `preview.yml` and at
+sizes from the minimum to the default, and says in plain words what is wrong: errors, text
+that is cut off, drawing outside the frame and missing translations. For example:
+
+```text
+hello-world
+  translations/pl.json has no text for options.who.
+  The content needs more height than the frame has, so a part is cut off or covered (up to 45 px).
+    long-name: 120 x 50, 120 x 66, 160 x 50 in de, en, pl
+There are problems.
+```
+
+Fix a text that is cut off with a smaller size (`fit_text`), `truncate`, or a larger `minSize`
+in `widget.yml`. `--widget <id>` checks one widget. The exit code is 0 when all is well and 1
+when there is a problem, so a script can use it. Leave out `--root` to check the built-in
+widgets. On `studio_v2` the command needs the development libraries, see the
+[README](../README.md).
+
+### Golden images
+
 Built-in widgets are drawn from their `states.yml` at their minimum, default and a
 large size, through the real `odl-renderer`, and compared with golden images. A state
-that cannot be drawn without leaving the frame fails the test. So does a state whose content
-does not fit at the minimum or default size, in any of the three languages. Run
+that cannot be drawn without leaving the frame fails the test. Another test runs the check above
+on every built-in widget and expects no problem. Run
 `UPDATE_GOLDEN=1 python -m pytest tests/widgets`, look at the PNGs, and commit them
 with the widget. On `studio_v2` run it on Linux with `.venv-dev/bin/python`, made by
 `python -m scripts.dev_environment`, because the released renderer draws old icons.

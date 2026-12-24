@@ -7,8 +7,9 @@ import pytest
 from custom_components.opendisplay_studio.sdk import (
     fit_text,
     format_temperature,
-    on_one_line,
     text_width,
+    truncate,
+    without_line_breaks,
 )
 from custom_components.opendisplay_studio.sdk.fitting import widest_digits
 
@@ -21,6 +22,11 @@ def test_the_widest_digit_stands_for_every_digit() -> None:
     digits = {character for character in steady if character.isdigit()}
     assert len(digits) == 1
     assert steady.replace(next(iter(digits)), "0") == "00.0 °C"
+
+
+def test_square_brackets_count_as_letters_because_widgets_draw_them() -> None:
+    assert text_width("[red]Hot[/red]", 20) > 2 * text_width("Hot", 20)
+    assert truncate("[red]Hot[/red]", text_width("Hot", 20), 20) != "[red]Hot[/red]"
 
 
 @pytest.mark.parametrize("width", [60, 100, 160, 240])
@@ -45,7 +51,9 @@ def test_without_the_option_the_size_follows_the_digits() -> None:
 
 
 def test_a_text_is_put_on_one_line() -> None:
-    assert on_one_line(" Swimming\r\n  second\tline\n") == "Swimming second line"
+    assert (
+        without_line_breaks(" Swimming\r\n  second\tline\n") == "Swimming second line"
+    )
 
 
 @pytest.mark.parametrize(

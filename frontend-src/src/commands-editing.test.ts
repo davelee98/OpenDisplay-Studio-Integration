@@ -150,6 +150,25 @@ describe("keys shared by several commands", () => {
     );
   });
 
+  it("move the widget of a basic dashboard with the arrow keys, on the Widgets tab", () => {
+    const basic: CommandContext = {
+      ...idle,
+      basic: true,
+      targets: [circleItem()],
+    };
+    const onWidgets: CommandContext = { ...basic, fillingRegions: true };
+    const commandId = (context: CommandContext, shiftKey = false) =>
+      commandForKey(key("ArrowLeft", { shiftKey }), context)?.id;
+
+    expect(commandId(onWidgets)).toBe("nudge-left");
+    expect(commandById("nudge-left").label(onWidgets)).toBe(
+      "Move to the region on the left"
+    );
+    expect(commandId(basic)).toBeUndefined();
+    expect(commandId({ ...onWidgets, targets: [] })).toBeUndefined();
+    expect(commandId(onWidgets, true)).toBeUndefined();
+  });
+
   it("include the zoom, file and view keys", () => {
     expect(commandForKey(key("=", { ctrlKey: true }))?.id).toBe("zoom-in");
     expect(commandForKey(key("-", { ctrlKey: true }))?.id).toBe("zoom-out");

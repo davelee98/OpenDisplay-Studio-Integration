@@ -12,13 +12,16 @@ from custom_components.opendisplay_studio.odl import (
     clamp,
 )
 
-from .fitting import fit_text, text_width
+from .fitting import REACH, fit_text, text_width
+from .wrapping import one_line
 
 ACCENT: Final = "accent"
 BLACK: Final = "black"
 WHITE: Final = "white"
 DEFAULT_RADIUS: Final = 6
 MESSAGE_PADDING: Final = 4
+# How a row places its content for the choices of an alignment option.
+ALIGN_JUSTIFY: Final = {"left": "start", "center": "center", "right": "end"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,13 +81,14 @@ class Look:
         size = clamp(min(box.height // 5, box.width // 14), 10, 22)
         room = box.width - 2 * MESSAGE_PADDING + 2
         size = fit_text(message, room, size)
-        # The layout needs a little more width than the text, or it cuts the end.
-        fits = text_width(message, size) <= room
+        if text_width(message, size) > room:
+            message = one_line(message, room - REACH, size)  # clear of the outline
         text = self.text(message, size=size, align="center", truncate=True)
         return {
             "type": "column",
             "justify": "center",
-            "padding": [MESSAGE_PADDING, 1 if fits else MESSAGE_PADDING],
+            # The layout needs a little more width than the text, or it cuts the end.
+            "padding": [MESSAGE_PADDING, 1],
             **self.frame(),
             "children": [text],
         }

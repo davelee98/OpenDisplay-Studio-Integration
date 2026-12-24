@@ -11,16 +11,17 @@ from custom_components.opendisplay_studio.sdk import (
     Look,
     WidgetContext,
     clamp,
+    clip,
     compose,
     fit_text,
     format_date,
     format_long_date,
     format_time,
     line_height,
-    on_one_line,
     text_width,
     week_start,
     weekday_name,
+    without_line_breaks,
 )
 
 MIN_TEXT: Final = 10
@@ -28,7 +29,6 @@ MAX_TEXT: Final = 18
 CELL_PADDING: Final = 2
 ALIAS_SEPARATOR: Final = "="
 TITLE_SEPARATOR: Final = " / "
-ELLIPSIS: Final = "..."
 NEWLINE: Final = chr(10)
 CELL_MARGIN: Final = 2
 RANGE_DASH: Final = chr(0x2013)  # an en dash, between two dates
@@ -79,7 +79,7 @@ def _title(summary: str, markers: list[str], aliases: dict[str, str]) -> str:
     """Return a lesson's title without the markers, under its short name if any."""
     for marker in markers:
         summary = summary.replace(marker, "")
-    cleaned = on_one_line(summary)
+    cleaned = without_line_breaks(summary)
     return aliases.get(cleaned, cleaned)
 
 
@@ -197,40 +197,6 @@ def _header_cell(
     return cell
 
 
-def _shorten(word: str, width: int, size: int) -> str:
-    """Cut `word` so that it fits `width` with the ellipsis after it."""
-    while word and text_width(word + ELLIPSIS, size) > width:
-        word = word[:-1]
-    return word + ELLIPSIS
-
-
-def _wrap(title: str, width: int, size: int) -> list[str]:
-    """Break a title into lines no wider than `width`; a longer word is cut short."""
-    lines: list[str] = []
-    line = ""
-    for word in title.split():
-        if text_width(word, size) > width:
-            word = _shorten(word, width, size)  # noqa: PLW2901 - the cut word replaces it
-        candidate = f"{line} {word}".strip()
-        if text_width(candidate, size) <= width:
-            line = candidate
-            continue
-        lines.append(line)
-        line = word
-    if line:
-        lines.append(line)
-    return lines
-
-
-def _clip(title: str, width: int, size: int, max_lines: int) -> str:
-    """Return the title as lines that fit a cell; the last line ends in an ellipsis."""
-    lines = _wrap(title, width, size)
-    if len(lines) > max_lines:
-        last = lines[max_lines - 1].removesuffix(ELLIPSIS)
-        lines = [*lines[: max_lines - 1], _shorten(last, width, size)]
-    return NEWLINE.join(lines)
-
-
 def _lesson_cell(
     context: WidgetContext,
     look: Look,
@@ -256,7 +222,7 @@ def _lesson_cell(
         cell["background"] = highlight
         ink = look.paper if highlight == look.ink else look.ink
     room = width - 2 * CELL_PADDING - CELL_MARGIN
-    title = _clip(_cell_title(found), room, text_size, lines)
+    title = NEWLINE.join(clip(_cell_title(found), room, text_size, lines))
     cell["children"] = [
         look.text(title, size=text_size, color=ink, align="center", w=room)
     ]

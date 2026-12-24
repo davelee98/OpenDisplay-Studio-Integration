@@ -339,7 +339,7 @@ following backend geometry alongside the picture, keyed by stable id and render 
 The SDK must propagate reports from `compose` and retain the owning Inklet's id. For
 Inklets emitting raw ODL, check the renderer's pre-clip ink against the same frame even
 without layout nodes. Test a polygon and rotated text with anchors inside and ink outside.
-Use the same warnings in preview and `widget_devkit check` (R 20.3). Keep pixel masks
+`widget_devkit check` (R 20.3) already uses the warnings of the preview; keep them the same. Keep pixel masks
 inside the worker and send only the geometry the caller needs.
 
 An empty intersection has no display hit. Test candidates front to back in local coordinates
@@ -695,7 +695,7 @@ overrides pause without ending it. The [SVG limits](FEATURES.md#svg-limits) appl
 | Uploading a photo | R17.6 | Other | HA stores uploads and Studio references the result. |
 | SVG drawings | R17.10 | Open | Prove bounded offline SVG drawing. |
 | Bar charts | R18.8 | Shared | Fit ODL bars to time buckets and measured axes. |
-| Expressions | R9.5 | Shared | Resolve headings before measuring. Keep templates. |
+| Expressions | None yet | Shared | Resolve templates in Inklet options before measuring. Keep templates. |
 | Writing a template | R19.4 | Other | The editor suggests entity names and IDs. |
 | Result of a template | R19.5 | Other | The backend reports field values and errors. |
 | Rules instead of templates | R19.6 | Shared | Resolve visibility and colour before layout. |
@@ -711,9 +711,9 @@ overrides pause without ending it. The [SVG limits](FEATURES.md#svg-limits) appl
 | Sensors | R9.7, 9.9–9.11, 9.13 | Shared | Fit rows, tables and charts. |
 | Calendar and tasks | R9.8, 9.13 | Shared | Merge sources and reserve room for omitted counts. |
 | Day and week against the hours | R18.5 | Shared | Place overlapping events side by side. |
-| Room or person status | R18.4 | Other | Use calendar availability. Hide titles by default. |
+| Room or person status | R18.4 | Other | Done: free or busy from the events of a calendar. Titles are hidden by default. |
 | Weather | R9.4 / L2 | Shared | Fit separate views using shared forecast data. |
-| Hourly weather chart | R18.6 | Shared | Align rain bars and temperature by forecast time. |
+| Hourly weather chart | R18.6 | Shared | Done: rain bars and temperature share one axis of absolute time. |
 | Energy overview | R18.9 | Other | Inklet combines HA energy sources and totals. |
 | Photo frame | R17.11 | Other | Studio selects a photo and reports its next change. |
 | Headings and time | R9.5, 9.6 | Shared | Fit headings and localised render times. |

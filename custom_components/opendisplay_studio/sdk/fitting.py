@@ -26,8 +26,12 @@ SIZE_SCALE: Final = {"auto": 1.0, "small": 0.55, "medium": 0.8, "large": 1.0}
 
 
 def text_width(value: str, size: int) -> int:
-    """Return how many pixels wide `value` is when drawn at `size`."""
-    return text_size(value, size, current_font())[0]
+    """
+    Return how many pixels wide `value` is when drawn at `size`.
+
+    Color markup such as `[red]` counts as text, because a widget draws it like that.
+    """
+    return text_size(value, size, current_font(), parse_colors=False)[0]
 
 
 def size_limit(options: dict[str, Any], default: int) -> int:
@@ -101,7 +105,7 @@ def truncate(value: str, width: int, size: int) -> str:
     return value[:low].rstrip() + ELLIPSIS if low else ELLIPSIS
 
 
-def on_one_line(value: str) -> str:
+def without_line_breaks(value: str) -> str:
     """Return `value` without its line breaks, for a text that has room for one line."""
     return " ".join(value.split())
 

@@ -1,5 +1,5 @@
 import { css, html, LitElement, type TemplateResult } from "lit";
-import { customElement } from "lit/decorators.js";
+import { customElement, property } from "lit/decorators.js";
 import { COMMANDS, commandView, type CommandGroup } from "./commands";
 import { isMacPlatform } from "./dom";
 import { emit } from "./events";
@@ -69,6 +69,9 @@ export class OdsShortcutsDialog extends LitElement {
     `,
   ];
 
+  /** Whether a basic dashboard is open, where some keys do something else. */
+  @property({ type: Boolean }) public basic = false;
+
   protected readonly modal = new ModalDialog(this, () => this.close());
 
   private close(): void {
@@ -77,18 +80,16 @@ export class OdsShortcutsDialog extends LitElement {
 
   private renderGroup(group: CommandGroup): TemplateResult {
     const mac = isMacPlatform();
+    const context = { canUndo: true, canRedo: true, basic: this.basic };
     const rows = COMMANDS.filter(
       (command) => command.group === group && command.shortcuts.length > 0
     ).map((command) => {
-      const view = commandView(command, { canUndo: true, canRedo: true }, mac);
+      const view = commandView(command, context, mac);
       const keys = command.shortcuts
         .map(
           (shortcut) =>
-            commandView(
-              { ...command, shortcuts: [shortcut] },
-              { canUndo: true, canRedo: true },
-              mac
-            ).shortcut
+            commandView({ ...command, shortcuts: [shortcut] }, context, mac)
+              .shortcut
         )
         .join(" · ");
       return html`

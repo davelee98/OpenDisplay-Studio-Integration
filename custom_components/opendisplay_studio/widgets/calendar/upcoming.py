@@ -12,9 +12,11 @@ from custom_components.opendisplay_studio.sdk import (
     Look,
     WidgetContext,
     clamp,
+    clip,
     compose,
     day_heading,
     line_height,
+    one_line,
 )
 from custom_components.opendisplay_studio.widgets.calendar.events import (
     Event,
@@ -26,7 +28,6 @@ from custom_components.opendisplay_studio.widgets.calendar.style import (
     Sizes,
     sizes_for,
 )
-from custom_components.opendisplay_studio.widgets.calendar.text import clip, one_line
 
 GAP: Final = 6
 ITEM_GAP: Final = 6

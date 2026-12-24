@@ -6,6 +6,7 @@ from typing import Any, Final
 
 from custom_components.opendisplay_studio.odl import Box
 from custom_components.opendisplay_studio.sdk import (
+    ALIGN_JUSTIFY,
     REACH,
     SIZE_SCALE,
     Look,
@@ -35,7 +36,6 @@ UNIT_GAP: Final = 10
 STRIP_SEPARATOR_SHARE: Final = 0.6
 STRIP_VALUE_SHARE: Final = 0.42
 STRIP_GAP: Final = 10
-ALIGN_JUSTIFY: Final = {"left": "start", "center": "center", "right": "end"}
 
 
 def _shape(width: int, height: int) -> str:

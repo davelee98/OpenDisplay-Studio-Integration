@@ -220,6 +220,7 @@ starts with its declared default, or else the neutral one below.
 | `opendisplay_color` | A color of any palette, `accent` or `transparent` | `black` |
 | `opendisplay_font` | A file name matching `^[A-Za-z0-9][A-Za-z0-9 _.\-]{0,127}$`. It need not be installed | `ppb.ttf` |
 | `opendisplay_ranges` | A list of colored ranges, at most `max` (12 if not given) | `[]` |
+| `icon` | Text of at most 256 characters. No icon needs to have that name, see `drawable_icon` | `""` |
 | Any other, such as `entity` | Text of at most 256 characters, or a list of at most 100 such texts | `""` |
 
 Values are checked, never converted. `"5"` is not a number. A `select` always works with text, so a
@@ -257,7 +258,7 @@ or add them, so each manifest declares them.
 
 | Key | Selector | Default | Read by |
 |---|---|---|---|
-| `showFrame` | `boolean` | `true` | `Look` |
+| `showFrame` | `boolean` | `true`, but `false` for Section title | `Look` |
 | `cornerRadius` | `number`, 0 to 24 | `6` | `Look` |
 | `color` | `opendisplay_color` | `black` | `Look`, as the ink |
 | `background` | `opendisplay_color` | `white` | `Look`, as the paper |
@@ -452,8 +453,8 @@ placeholder has `icon: None` and `events: []`. Each event:
 | `condition` | The state, such as `partlycloudy` | `"unknown"` |
 | `temperature`, `apparent_temperature`, `humidity`, `wind_speed` | The attribute, or `None` | `None` |
 | `temperature_unit` | The attribute, or `"°C"` | `"°C"` |
-| `wind_speed_unit` | The attribute, or `""` | `""` |
-| `forecast` | List of `{datetime, condition, temperature, templow, precipitation}`. `datetime` is local or `None`; the others may be `None` | `[]` |
+| `wind_speed_unit`, `precipitation_unit` | The attribute, or `""` | `""` |
+| `forecast` | List of `{datetime, condition, temperature, templow, precipitation, precipitation_probability}`. `datetime` is local or `None`; the others may be `None`. The amount is in `precipitation_unit`, the probability in percent | `[]` |
 
 The forecast is passed on as returned, past entries included. When it cannot be read, for example
 because the entity offers no daily one, the pick gets the placeholder and a warning. With
@@ -599,12 +600,12 @@ finished ODL.
 | `line(start, end, *, color="black", width=1)` | A `line` between two `(x, y)` points |
 | `progress_bar(box, *, progress, fill="black", background="white", outline="black")` | A bar filled from the left; `progress` is limited to 0 to 100 |
 
-**Measuring text** ([`sdk/fitting.py`][fitting]). All use the renderer's own fonts, in the font the
-user chose.
+**Measuring text** ([`sdk/fitting.py`][fitting], [`sdk/wrapping.py`][wrapping]). All use the
+renderer's own fonts, in the font the user chose.
 
 | Export | What it does |
 |---|---|
-| `text_width(value, size)` | Width in pixels |
+| `text_width(value, size)` | Width in pixels. Color markup such as `[red]` counts as text |
 | `line_height(size)` | Height of one line |
 | `line_width(value, size)` | `text_width` with the spare room that keeps the layout from breaking the line |
 | `fit_text(value, width, maximum, minimum=10, *, steady_digits=False)` | Largest size that fits `width`. Returns `minimum` even when that is too wide. `steady_digits` makes the size independent of which digits are shown |
@@ -612,9 +613,12 @@ user chose.
 | `largest_size(maximum, fits, minimum)` | Largest size for which `fits(size)` is true, by halving the range |
 | `widest_digits(value, size)` | `value` with every digit replaced by the widest one |
 | `truncate(value, width, size)` | Cuts text with an ellipsis |
-| `on_one_line(value)` | `value` without its line breaks |
+| `without_line_breaks(value)` | `value` without its line breaks |
 | `CUT_MARK` | The dots that a text with `truncate` ends with when the layout cuts it |
 | `REACH` | How many pixels too much still look right and give no hint |
+| `one_line(text, width, size)` | The text on one line, cut with three dots when it is too wide |
+| `wrap(text, width, size)` | A list of lines broken at words. A word wider than a line is cut |
+| `clip(text, width, size, max_lines)` | The same with at most `max_lines` lines; the last one then ends in three dots |
 | `size_limit(options, default)` | The option `textSize`, or `default` when it is unset |
 | `SIZE_SCALE` | The share of the automatic size for the choices `auto`, `small`, `medium` and `large` of a size option |
 
@@ -908,12 +912,31 @@ missing-sources:
 |---|---|
 | `python -m scripts.widget_devkit serve [--root <folder>] [--port 8765]` | Preview page on 127.0.0.1. Draws each size, with state, options, palette and data to change. Watches `.py`, `.yml` and `.json` files |
 | `python -m scripts.widget_devkit render --out <folder> [--root <folder>] [--widget <id>] [--option KEY=VALUE]` | Writes a PNG per state and size. `--option` can be repeated |
+| `python -m scripts.widget_devkit check [--root <folder>] [--widget <id>]` | Says what is wrong with each Inklet, see below |
 | `python -m scripts.widget_docs` | Rewrites [`widgets/README.md`](widgets/README.md), its pictures and each built-in's `preview.png` |
 
 `--root` defaults to the built-ins; use `examples/widgets` for the example package.
 
-**What the devkit does not show:** warnings, dropping of elements outside the frame, padding,
-validation of options and fonts installed by the user. The palette sets only `palette` and
+**What `check` looks for.** It loads the packages beside the built-in ones, as Studio does, and draws
+every state in each language of the package's `translations/` and in the state's own. The sizes are a
+grid of 4 × 4 from the minimum to the default size, twice the default (at most 800 × 480) and those of
+`preview.yml`. It reports:
+
+- a package that does not load, or a `states.yml` that is missing or cannot be used, for example
+  because of an option that Studio refuses;
+- an error of the renderer, with its line, and what `odl-renderer` leaves out or replaces;
+- content that needs more room than the frame has, by the same rule as the hint in the editor;
+- anything drawn more than 3 px past an edge of the frame, and elements that start outside it;
+- a label without English text (also of a category or of a choice that is no number), a key that
+  another language of the package lacks, and a runtime string that the renderer asks for and nobody
+  defined. An empty text counts as missing.
+
+Below the minimum size only errors count. The exit code is 0 without a problem, 1 with one and 2 when
+no package was found. Known defects of built-ins are listed in
+`scripts/widget_devkit/known_defects.py` and are not reported.
+
+**What the preview and the pictures do not show:** warnings, dropping of elements outside the frame,
+padding, validation of options and fonts installed by the user. The palette sets only `palette` and
 `accent_color`; the picture is not reduced to the display's colors.
 
 **Tests of built-ins.** Each state is drawn at the minimum, default and a large size (twice the
@@ -939,12 +962,15 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`agenda`][w-agenda] | `calendars`, 10 | 360 × 240 | 180 × 90 | `calendar_events` | `maxEvents`, `days`, `groupByDay`, `emptyText` |
 | [`battery`][w-battery] | `entities`, 1 | 200 × 100 | 24 × 24 | `entity_state` | `style`, `percentagePlacement`, `orientation`, `lowLevel` |
 | [`battery-overview`][w-battery-overview] | `entities`, 100 | 280 × 200 | 160 × 80 | `entity_state` | `sortLowest`, `maxRows`, `lowLevel`, `alertColor` |
-| [`calendar`][w-calendar] | `calendars`, 10 | 800 × 480 | 240 × 140 | `calendar:events` | `view` (`upcoming`, `agenda`, `weeks`), `monthMode`, `ignore` |
+| [`calendar`][w-calendar] | `calendars`, 10 | 800 × 480 | 240 × 140 | `calendar:events` | `view` (`upcoming`, `agenda`, `day`, `week`, `weeks`), `firstHour`, `lastHour`, `monthMode`, `ignore` |
 | [`clock`][w-clock] | none | 280 × 140 | 120 × 64 | none | `format` (`both`, `time`, `date`), `showWeekday`, `size` |
 | [`countdown`][w-countdown] | `calendar`, 1 (optional) | 240 × 160 | 160 × 80 | `calendar_events` | `title`, `date`, `yearly`, `showDate`, `ignore` |
 | [`gauge`][w-gauge] | `entities`, 1 | 240 × 160 | 96 × 64 | `entity_state` | `style` (`needle`, `arc`), `min`, `max`, `ranges` |
 | [`hero-weather`][w-hero] | `weather`, 1 | 320 × 200 | 160 × 80 | `weather_forecast` | `decimals`, `accentColor` |
+| [`hourly-weather-chart`][w-hourly] | `weather`, 1 | 400 × 200 | 200 × 100 | `weather_forecast` | `hours`, `rain`, `use24h`, `accentColor` |
+| [`room-status`][w-room] | `calendar`, 1 | 240 × 160 | 160 × 80 | `calendar_events` | `title`, `showTitles`, `busyColor`, `ignore` |
 | [`school-timetable`][w-school] | `calendars`, 1 | 800 × 480 | 360 × 200 | `calendar_events` | `days`, `weekend`, `aliases`, `stripText`, `highlightColor` |
+| [`section-title`][w-section] | none | 280 × 48 | 80 × 24 | none | `text`, `icon`, `align`, `showLine`, `size` |
 | [`sensor-card`][w-card] | `entities`, 1 | 280 × 160 | 120 × 80 | `entity_state` | `valueSize`, `align`, `alertBelow`, `alertAbove` |
 | [`sensor-chart`][w-chart] | `entities`, 1 | 385 × 225 | 200 × 120 | `entity_history` | `hours`, `smoothing`, `placement`, `showMinMax` |
 | [`sensor-list`][w-list] | `entities`, 12 | 280 × 200 | 160 × 80 | `entity_state` | `showDividers`, `alertBelow`, `alertAbove` |
@@ -954,7 +980,7 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`waste-collection`][w-waste] | `bins`, 4 | 296 × 128 | 160 × 96 | `waste-collection:next` | `highlightDays`, `alertColor` |
 | [`weather`][w-weather] | `weather`, 1 | 360 × 200 | 160 × 100 | `weather_forecast` | `forecastType`, `forecastItems`, `showWind` |
 
-Clock and date and Sun and moon have no source. Each other one has one, marked `required` except in
+Clock and date, Section title and Sun and moon have no source. Each other one has one, marked `required` except in
 Countdown, which can use a typed date instead. All are version 1.0.0 except Sensor card, which is 2.0.0.
 All have English, German and Polish translations.
 
@@ -999,7 +1025,7 @@ Line numbers of `ROADMAP.md` are those of the working copy on 23 December 2026.
 | [`ROADMAP.md` 560][roadmap-560] | `preview.png` is a Library thumbnail | Shown only in Settings ([`ods-settings-widgets.ts` 130][settings-130]) |
 | [`ROADMAP.md` 645][roadmap-645] | `entity_state` returns `attributes` | It does not. It also returns `missing` and `available` ([`entity_state.py` 41][es-41]) |
 | [`ROADMAP.md` 652][roadmap-652] | `display_state` uses Home Assistant's translations | It uses ten words from Studio's own locale files; only `entity_status` uses Home Assistant's ([`entity_state.py` 18][es-18]) |
-| [`ROADMAP.md` 664][roadmap-664] | `from opendisplay_studio.sdk import WidgetContext, odl` | The SDK does not export `odl` ([`sdk/__init__.py` 79][sdk-79]). `format_datetime` (line 663) does not exist either |
+| [`ROADMAP.md` 664][roadmap-664] | `from opendisplay_studio.sdk import WidgetContext, odl` | The SDK does not export `odl` ([`sdk/__init__.py` 80][sdk-80]). `format_datetime` (line 663) does not exist either |
 | [`ROADMAP.md` 679][roadmap-679] | `data` always has a list per source | Only for sources with a `data` key (`_plan_widgets` in [`compiler.py`][compiler]) |
 | [`ROADMAP.md` 692][roadmap-692] | A renderer may return warnings | It can return only elements (`_render_widget` in [`compiler.py`][compiler]) |
 | [`ROADMAP.md` 730][roadmap-730], comment above the sections of an item in [`ods-inspector.ts`][inspector] | Data sources first, `Layout` last | `Layout` comes first in the code below it, as `CLAUDE.md` says |
@@ -1044,7 +1070,7 @@ Related: R 8.2.1, R 9.8, R 9.11
 
 _To be written._
 
-Related: R 8.3.4, R 9.5, B11, B32, L 5
+Related: R 8.3.4, B11, B32, L 5
 
 ### Translations
 
@@ -1106,7 +1132,7 @@ Related: R 10.3, R 13.5, L 0
 
 _To be written._
 
-Related: R 9.4, R 9.5, R 9.6, R 9.7, R 9.8, R 9.9, R 9.10, R 9.11, R 9.13
+Related: R 9.4, R 9.6, R 9.7, R 9.8, R 9.9, R 9.10, R 9.11, R 9.13
 
 ### Limits and known gaps
 
@@ -1193,7 +1219,7 @@ _To be written._
 [roadmap-895]: ../ROADMAP.md#L895
 [scenario-38]: ../scripts/widget_devkit/scenario.py#L38
 [sdk]: ../custom_components/opendisplay_studio/sdk/__init__.py
-[sdk-79]: ../custom_components/opendisplay_studio/sdk/__init__.py#L79
+[sdk-80]: ../custom_components/opendisplay_studio/sdk/__init__.py#L80
 [sdk-layout]: ../custom_components/opendisplay_studio/sdk/layout.py
 [sdkdoc-60]: widget-sdk.md#L60
 [settings-130]: ../frontend-src/src/ods-settings-widgets.ts#L130
@@ -1213,8 +1239,11 @@ _To be written._
 [w-countdown]: ../custom_components/opendisplay_studio/widgets/countdown
 [w-gauge]: ../custom_components/opendisplay_studio/widgets/gauge
 [w-hero]: ../custom_components/opendisplay_studio/widgets/hero_weather
+[w-hourly]: ../custom_components/opendisplay_studio/widgets/hourly_weather_chart
 [w-list]: ../custom_components/opendisplay_studio/widgets/sensor_list
+[w-room]: ../custom_components/opendisplay_studio/widgets/room_status
 [w-school]: ../custom_components/opendisplay_studio/widgets/school_timetable
+[w-section]: ../custom_components/opendisplay_studio/widgets/section_title
 [w-status]: ../custom_components/opendisplay_studio/widgets/status_list
 [w-sun]: ../custom_components/opendisplay_studio/widgets/sun_and_moon
 [w-thermometer]: ../custom_components/opendisplay_studio/widgets/thermometer
@@ -1225,3 +1254,4 @@ _To be written._
 [weather-states]: ../custom_components/opendisplay_studio/widgets/weather/states.yml
 [websocket]: ../custom_components/opendisplay_studio/websocket.py
 [widget-fields]: ../frontend-src/src/widget-fields.ts
+[wrapping]: ../custom_components/opendisplay_studio/sdk/wrapping.py

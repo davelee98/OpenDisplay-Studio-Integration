@@ -1,4 +1,4 @@
-"""The calendar widget: events, the range it asks for and what its three views draw."""
+"""The calendar widget: its events, the range it asks for and what its views draw."""
 
 from __future__ import annotations
 
@@ -9,7 +9,12 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from homeassistant.util import dt as dt_util
 
-from custom_components.opendisplay_studio.sdk import text_width
+from custom_components.opendisplay_studio.sdk import (
+    clip,
+    one_line,
+    text_width,
+    wrap,
+)
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
 from custom_components.opendisplay_studio.widgets.calendar.events import (
     Event,
@@ -18,11 +23,6 @@ from custom_components.opendisplay_studio.widgets.calendar.events import (
 )
 from custom_components.opendisplay_studio.widgets.calendar.provider import (
     fetch_range,
-)
-from custom_components.opendisplay_studio.widgets.calendar.text import (
-    clip,
-    one_line,
-    wrap,
 )
 from scripts.widget_devkit.scenario import context_for, load_states, with_options
 from tests.test_widgets import compile_widget, serve_calendars, widget_item

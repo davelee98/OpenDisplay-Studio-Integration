@@ -27,11 +27,11 @@ from .fitting import (
     largest_size,
     line_height,
     line_width,
-    on_one_line,
     size_limit,
     text_width,
     truncate,
     widest_digits,
+    without_line_breaks,
 )
 from .formatting import (
     condition_icon,
@@ -64,7 +64,7 @@ from .locale import (
     short_date,
     state_word,
 )
-from .look import Look
+from .look import ALIGN_JUSTIFY, Look
 from .ranges import Span, spans_of
 from .readings import (
     Reading,
@@ -75,8 +75,10 @@ from .readings import (
     number_of,
     readings_of,
 )
+from .wrapping import clip, one_line, wrap
 
 __all__ = [
+    "ALIGN_JUSTIFY",
     "CUT_MARK",
     "LIST_GAP",
     "REACH",
@@ -91,6 +93,7 @@ __all__ = [
     "Stroke",
     "WidgetContext",
     "clamp",
+    "clip",
     "columns",
     "compose",
     "condition_icon",
@@ -127,7 +130,7 @@ __all__ = [
     "month_year",
     "most_important",
     "number_of",
-    "on_one_line",
+    "one_line",
     "progress_bar",
     "readings_of",
     "rectangle",
@@ -144,4 +147,6 @@ __all__ = [
     "week_start",
     "weekday_name",
     "widest_digits",
+    "without_line_breaks",
+    "wrap",
 ]

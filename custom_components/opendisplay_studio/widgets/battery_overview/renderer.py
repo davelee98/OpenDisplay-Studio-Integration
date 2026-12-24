@@ -19,10 +19,10 @@ from custom_components.opendisplay_studio.sdk import (
     list_text_size,
     most_important,
     number_of,
-    on_one_line,
     state_word,
     text_room,
     value_width,
+    without_line_breaks,
 )
 
 BATTERY_CLASS: Final = "battery"
@@ -78,7 +78,9 @@ def _level(state: str) -> int | None:
 
 def _name(pick: dict[str, Any], data: dict[str, Any]) -> str:
     """Return the label or else the name of the entity, on a single line."""
-    return on_one_line(pick.get("label", "")) or on_one_line(data["name"])
+    return without_line_breaks(pick.get("label", "")) or without_line_breaks(
+        data["name"]
+    )
 
 
 def _battery(

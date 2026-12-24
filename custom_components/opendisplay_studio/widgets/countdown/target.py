@@ -11,7 +11,7 @@ from custom_components.opendisplay_studio.sdk import (
     last_day_of,
     lines_of,
     mentions_any,
-    on_one_line,
+    without_line_breaks,
 )
 
 FEBRUARY: Final = 2
@@ -58,7 +58,7 @@ def _entered(context: WidgetContext) -> Target | NoTarget:
         return NoTarget("invalid_date")
     if options["yearly"]:
         day = next_anniversary(day, context.now.date())
-    return Target(day, on_one_line(options["title"]))
+    return Target(day, without_line_breaks(options["title"]))
 
 
 def _next_event(context: WidgetContext) -> Target | NoTarget:
@@ -93,8 +93,8 @@ def _next_event(context: WidgetContext) -> Target | NoTarget:
         )
 
     event = min(ahead, key=order)
-    own_title = on_one_line(context.options["title"])
-    title = own_title or on_one_line(event["summary"])
+    own_title = without_line_breaks(context.options["title"])
+    title = own_title or without_line_breaks(event["summary"])
     return Target(max(event["start"].date(), today), title)
 
 

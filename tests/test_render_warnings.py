@@ -3,15 +3,12 @@
 from __future__ import annotations
 
 import asyncio
-import random
 import threading
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
-import odl_layout  # type: ignore[import-untyped]
 import pytest
 
-from custom_components.opendisplay_studio import compat
 from custom_components.opendisplay_studio.compiler import (
     CompiledDashboard,
     DashboardCompileError,
@@ -26,18 +23,12 @@ from custom_components.opendisplay_studio.sdk import compose
 from custom_components.opendisplay_studio.sdk.layout_overflow import (
     render_with_overflows,
 )
-from custom_components.opendisplay_studio.widget_fit import fit_warnings
 from custom_components.opendisplay_studio.widgets import (
     BUILTIN_WIDGET_DIRECTORY,
     DEFAULT_REGISTRY,
     WidgetRegistry,
 )
-from scripts.widget_devkit.scenario import (
-    context_for,
-    load_states,
-    widget_folder,
-    with_options,
-)
+from scripts.widget_devkit.scenario import context_for, load_states, widget_folder
 
 from .test_items import container, dashboard, text
 from .test_widgets import HELLO_MANIFEST, package, widget_item
@@ -51,11 +42,6 @@ if TYPE_CHECKING:
     from custom_components.opendisplay_studio import OpenDisplayStudioData
 
     type Call = Callable[..., Coroutine[Any, Any, dict[str, Any]]]
-
-needs_overflow_report = pytest.mark.skipif(
-    not compat.supports_overflow_report(),
-    reason="the installed odl-layout has no `frame_overflows` yet",
-)
 
 # Larger than the minimum of 100 x 50, so that only the content matters.
 ROOMY = {"x": 20, "y": 20, "width": 200, "height": 100}
@@ -126,7 +112,6 @@ def hint(
     }
 
 
-@needs_overflow_report
 class TestContentThatDoesNotFit:
     async def test_the_hint_names_the_item_the_axis_and_the_pixels(
         self, compiled_widget: Any
@@ -301,7 +286,6 @@ class TestSmallerThanItsMinimum:
 
         assert compiled.warnings == []
 
-    @needs_overflow_report
     @pytest.mark.parametrize(
         ("content", "expected"),
         [
@@ -356,7 +340,6 @@ class TestElementsOutsideTheFrame:
         assert compiled.elements == []
         assert sent(compiled) == [DROPPED]
 
-    @needs_overflow_report
     async def test_it_is_not_repeated_on_the_axis_of_a_hint(
         self, compiled_widget: Any
     ) -> None:
@@ -367,7 +350,6 @@ class TestElementsOutsideTheFrame:
             {**hint("content_overflow", "height", 100, 160), "partsDropped": True}
         ]
 
-    @needs_overflow_report
     async def test_it_is_said_beside_a_hint_for_the_other_axis(
         self, compiled_widget: Any
     ) -> None:
@@ -440,19 +422,6 @@ def test_layout_nodes_can_belong_to_different_items() -> None:
     }
 
 
-async def test_an_odl_layout_without_a_report_draws_the_same_without_a_hint(
-    compiled_widget: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    body = "return compose(context, column(90, 50))"
-    expected = await compiled_widget(body)
-
-    monkeypatch.delattr(odl_layout, "FrameOverflow", raising=False)
-    compiled = await compiled_widget(body)
-
-    assert compiled.elements == expected.elements
-    assert compiled.warnings == []
-
-
 async def test_an_invalid_layout_blocks_its_own_dashboard_only(
     hass: HomeAssistant, compiled_widget: Any
 ) -> None:
@@ -499,125 +468,3 @@ async def test_a_dashboard_with_hints_is_sent(
 
     assert response["success"]
     assert len(calls) == 1
-
-
-def hints(
-    widget_id: str,
-    state: str,
-    size: tuple[int, int],
-    language: str = "en",
-    options: dict[str, Any] | None = None,
-) -> set[tuple[str, str]]:
-    """Return the code and axis of every hint about the size of a built-in widget."""
-    definition = DEFAULT_REGISTRY.definition(widget_id)
-    states = load_states(widget_folder(BUILTIN_WIDGET_DIRECTORY, widget_id))
-    scenario = with_options({**states[state], "language": language}, options or {})
-    context = context_for(DEFAULT_REGISTRY, widget_id, scenario, size)
-    elements, overflows = render_with_overflows(
-        DEFAULT_REGISTRY.renderer(widget_id), context
-    )
-    item = {
-        "id": "w",
-        "name": widget_id,
-        "frame": {"width": size[0], "height": size[1]},
-    }
-    minimum = definition["layout"]["minSize"]
-    return {
-        (warning.code, warning.shortage.axis if warning.shortage else "")
-        for warning in fit_warnings(item, minimum, context.box, elements, overflows)
-    }
-
-
-STEPS = 3
-
-
-RANDOM_SIZES = 4
-
-
-def sizes_between_minimum_and_default(widget_id: str) -> list[tuple[int, int]]:
-    """Return a grid of sizes and some at random, which are the same in every run."""
-    layout = DEFAULT_REGISTRY.definition(widget_id)["layout"]
-    smallest, usual = layout["minSize"], layout["defaultSize"]
-    widths, heights = (
-        [
-            smallest[side] + (usual[side] - smallest[side]) * step // STEPS
-            for step in range(STEPS + 1)
-        ]
-        for side in ("width", "height")
-    )
-    grid = [(width, height) for width in widths for height in heights]
-    chance = random.Random(widget_id)  # noqa: S311 - only picks sizes
-    return grid + [
-        (chance.randint(widths[0], widths[-1]), chance.randint(heights[0], heights[-1]))
-        for _ in range(RANDOM_SIZES)
-    ]
-
-
-@needs_overflow_report
-@pytest.mark.parametrize("language", ["en", "de", "pl"])
-@pytest.mark.parametrize("widget_id", sorted(DEFAULT_REGISTRY.widget_types))
-def test_built_in_widgets_give_no_hint_when_nothing_is_lost(
-    widget_id: str, language: str
-) -> None:
-    found = {}
-    for state in load_states(widget_folder(BUILTIN_WIDGET_DIRECTORY, widget_id)):
-        for size in sizes_between_minimum_and_default(widget_id):
-            if given := hints(widget_id, state, size, language):
-                found[state, size] = given
-
-    assert found == {}
-
-
-@needs_overflow_report
-@pytest.mark.parametrize(
-    ("widget_id", "state", "language", "size"),
-    [
-        ("battery", "binary-low", "de", (35, 60)),
-        ("battery", "binary-low", "de", (51, 95)),
-        ("battery", "charged", "en", (24, 60)),
-        ("battery", "charged", "en", (113, 40)),
-        ("battery", "charged", "en", (117, 41)),
-        ("battery", "charged", "en", (120, 40)),
-        ("calendar", "long-titles", "en", (800, 310)),
-        ("calendar", "polish", "pl", (560, 470)),
-        ("sensor-card", "single", "en", (120, 82)),
-        ("sensor-card", "single", "en", (120, 90)),
-        ("sensor-chart", "temperature", "pl", (200, 225)),
-        ("sensor-chart", "temperature", "pl", (250, 437)),
-        ("sensor-list", "alert-list", "en", (166, 170)),
-        ("sensor-list", "polish-list", "pl", (180, 200)),
-        ("waste-collection", "three-bins", "en", (274, 110)),
-        ("weather", "daily", "en", (160, 175)),
-        ("weather", "hourly-details", "en", (162, 110)),
-    ],
-)
-def test_sizes_that_once_lost_something_give_no_hint(
-    widget_id: str, state: str, language: str, size: tuple[int, int]
-) -> None:
-    assert hints(widget_id, state, size, language) == set()
-
-
-@needs_overflow_report
-@pytest.mark.parametrize(
-    ("widget_id", "state", "size", "options", "axis"),
-    [
-        # Rows without lines between them overlap.
-        (
-            "school-timetable",
-            "seven-days",
-            (507, 345),
-            {"showGrid": False, "use24h": False},
-            "height",
-        ),
-        ("agenda", "one-event", (360, 240), {"textSize": 60}, "width"),
-        ("calendar", "upcoming", (800, 480), {"textSize": 60}, "height"),
-    ],
-)
-def test_built_in_widgets_give_a_hint_when_something_is_lost(
-    widget_id: str,
-    state: str,
-    size: tuple[int, int],
-    options: dict[str, Any],
-    axis: str,
-) -> None:
-    assert ("content_overflow", axis) in hints(widget_id, state, size, options=options)

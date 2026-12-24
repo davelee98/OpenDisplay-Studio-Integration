@@ -25,6 +25,9 @@ YELLOW = (255, 255, 0)
 SIZE = (400, 240)
 CORNER = 4
 STATE = "missing-sources"
+# A heading belongs to what is under it. A frame would make it a card of its own, so its
+# frame is off until the user turns it on. Every other widget starts with a frame.
+WITHOUT_FRAME_BY_DEFAULT = {"section-title"}
 
 
 async def _picture(widget_id: str, **options: Any) -> Image.Image:
@@ -55,7 +58,8 @@ async def test_a_widget_is_black_on_white_inside_a_frame_by_default(
 ) -> None:
     image = await _picture(widget_id)
 
-    assert _edge_colors(image) == {BLACK}
+    framed = widget_id not in WITHOUT_FRAME_BY_DEFAULT
+    assert _edge_colors(image) == ({BLACK} if framed else {WHITE})
     assert image.getpixel((SIZE[0] // 2, 4)) == WHITE
 
 
@@ -71,7 +75,7 @@ async def test_a_widget_without_a_frame_draws_nothing_at_its_edge(
 
 @pytest.mark.parametrize("widget_id", sorted(DEFAULT_REGISTRY.widget_types))
 async def test_color_and_background_are_the_ones_picked(widget_id: str) -> None:
-    image = await _picture(widget_id, color="yellow", background="red")
+    image = await _picture(widget_id, showFrame=True, color="yellow", background="red")
 
     assert image.getpixel((SIZE[0] // 2, 4)) == RED
     assert _edge_colors(image) == {YELLOW}
@@ -79,7 +83,7 @@ async def test_color_and_background_are_the_ones_picked(widget_id: str) -> None:
 
 @pytest.mark.parametrize("widget_id", sorted(DEFAULT_REGISTRY.widget_types))
 async def test_white_on_black_is_just_a_pair_of_colors(widget_id: str) -> None:
-    image = await _picture(widget_id, color="white", background="black")
+    image = await _picture(widget_id, showFrame=True, color="white", background="black")
 
     assert image.getpixel((SIZE[0] // 2, 4)) == BLACK
     assert WHITE in _colors(image)
@@ -87,8 +91,8 @@ async def test_white_on_black_is_just_a_pair_of_colors(widget_id: str) -> None:
 
 @pytest.mark.parametrize("widget_id", sorted(DEFAULT_REGISTRY.widget_types))
 async def test_the_corner_radius_rounds_the_frame(widget_id: str) -> None:
-    square = await _picture(widget_id, cornerRadius=0)
-    round_ = await _picture(widget_id, cornerRadius=16)
+    square = await _picture(widget_id, showFrame=True, cornerRadius=0)
+    round_ = await _picture(widget_id, showFrame=True, cornerRadius=16)
 
     assert square.getpixel((0, 0)) == BLACK
     assert round_.getpixel((0, 0)) == WHITE
