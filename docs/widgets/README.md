@@ -36,6 +36,7 @@ a display with red and yellow you can have yellow on red. A few widgets also hav
 | <a href="#sensor-chart"><img src="images/sensor-chart-1.png" width="150" alt="Sensor chart"></a> | [**Sensor chart**](#sensor-chart) | The value of one entity with its history as a line chart. |
 | <a href="#sensor-list"><img src="images/sensor-list-1.png" width="150" alt="Sensor list"></a> | [**Sensor list**](#sensor-list) | The values of several entities, one line each. |
 | <a href="#status-list"><img src="images/status-list-1.png" width="150" alt="Status list"></a> | [**Status list**](#status-list) | What is open, on or unlocked: doors, windows, lights and locks, one line each. |
+| <a href="#sun-and-moon"><img src="images/sun-and-moon-1.png" width="150" alt="Sun and moon"></a> | [**Sun and moon**](#sun-and-moon) | Sunrise, sunset, day length and the phase of the moon for your home. |
 | <a href="#thermometer"><img src="images/thermometer-1.png" width="150" alt="Thermometer"></a> | [**Thermometer**](#thermometer) | A temperature on a classic round dial with a needle. |
 | <a href="#waste-collection"><img src="images/waste-collection-1.png" width="150" alt="Waste collection"></a> | [**Waste collection**](#waste-collection) | When each bin is collected, from up to four calendars, with the nearest dates highlighted. |
 | <a href="#weather"><img src="images/weather-1.png" width="150" alt="Weather"></a> | [**Weather**](#weather) | Current conditions and a daily or hourly forecast of a weather entity. |
@@ -767,6 +768,61 @@ unavailable, such as "+5 more, 2 active". An open door is never left out for a c
 <tr><td align="center" valign="top"><img src="images/status-list-4.png" alt="Nothing is active" width="296"><br><sub>Nothing is active</sub></td><td align="center" valign="top"><img src="images/status-list-5.png" alt="Two columns in Polish" width="380"><br><sub>Two columns in Polish</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/status-list-6.png" alt="More entities than fit, in German" width="296"><br><sub>More entities than fit, in German</sub></td><td align="center" valign="top"><img src="images/status-list-7.png" alt="White on black without icons" width="380"><br><sub>White on black without icons</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/status-list-8.png" alt="Without frame and dividers" width="380"><br><sub>Without frame and dividers</sub></td><td align="center" valign="top"><img src="images/status-list-9.png" alt="Nothing chosen yet" width="296"><br><sub>Nothing chosen yet</sub></td></tr>
+</table>
+
+---
+
+## Sun and moon
+
+*Sunrise, sunset, day length and the phase of the moon for your home.*
+
+| Default size | Smallest | Id |
+|---|---|---|
+| 360 × 160 px | 120 × 64 px | `sun-and-moon` |
+
+<p align="center"><img src="images/sun-and-moon-1.png" alt="Sun and moon in the colors of a Spectra 6 display" width="360"><br><sub>Sun and moon in the colors of a Spectra 6 display</sub></p>
+
+The widget calculates the times and the moon by itself, for the location and the time zone in the
+settings of Home Assistant. It needs no web service. The location itself is never shown or exported,
+but whoever sees the times and the date can work out roughly where the home is. Without a location
+it asks you to set one and still shows the moon.
+
+The times are those of the day on which the picture was made. A display keeps that picture until
+its next refresh, so refresh it at least once a day, soon after midnight.
+
+Where the sun does not rise or set on a day, the widget says so: "Midnight sun", "Polar night", or
+"none" on a day with only a sunrise or only a sunset. The day length is the time between the two.
+A height above sea level in the settings makes the day a little longer, as in Home Assistant.
+
+The picture of the moon is as you see it in the sky: the lit side is on the right while the moon
+grows, and on the left in the southern half of the earth. New moon, full moon and the quarters are
+named on the day on which they fall.
+
+### Sources
+
+None. There is nothing to pick for this widget.
+
+### Options
+
+**Shows the day of the last refresh**
+
+| Option | Key | Values | Default |
+|---|---|---|---|
+| Show | `show` | one of `both`, `sun`, `moon` | `both` |
+| Show day length | `showDayLength` | on / off | on |
+| 24 h clock | `use24h` | on / off | on |
+| Size | `size` | one of `auto`, `small`, `medium` | `auto` |
+
+### Examples
+
+<table>
+<tr><td align="center" valign="top"><img src="images/sun-and-moon-2.png" alt="Sun and moon" width="360"><br><sub>Sun and moon</sub></td><td align="center" valign="top"><img src="images/sun-and-moon-3.png" alt="12 hours" width="380"><br><sub>12 hours</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/sun-and-moon-4.png" alt="German" width="380"><br><sub>German</sub></td><td align="center" valign="top"><img src="images/sun-and-moon-5.png" alt="Polish, on the southern half of the earth" width="380"><br><sub>Polish, on the southern half of the earth</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/sun-and-moon-6.png" alt="A small frame uses icons instead of words" width="296"><br><sub>A small frame uses icons instead of words</sub></td><td align="center" valign="top"><img src="images/sun-and-moon-7.png" alt="On a strip everything is on one line" width="380"><br><sub>On a strip everything is on one line</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/sun-and-moon-8.png" alt="A tall frame, without frame and background" width="160"><br><sub>A tall frame, without frame and background</sub></td><td align="center" valign="top"><img src="images/sun-and-moon-9.png" alt="Only the moon, white on black" width="200"><br><sub>Only the moon, white on black</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/sun-and-moon-10.png" alt="Only the sun, without the day length" width="296"><br><sub>Only the sun, without the day length</sub></td><td align="center" valign="top"><img src="images/sun-and-moon-11.png" alt="The sun does not set" width="360"><br><sub>The sun does not set</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/sun-and-moon-12.png" alt="The sun does not rise" width="360"><br><sub>The sun does not rise</sub></td><td align="center" valign="top"><img src="images/sun-and-moon-13.png" alt="The first day without a sunset" width="360"><br><sub>The first day without a sunset</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/sun-and-moon-14.png" alt="Home Assistant does not know where the home is" width="360"><br><sub>Home Assistant does not know where the home is</sub></td></tr>
 </table>
 
 ---
