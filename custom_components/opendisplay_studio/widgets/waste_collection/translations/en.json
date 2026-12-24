@@ -7,7 +7,6 @@
   "options.highlightDays": "Highlight this many days before",
   "options.alertColor": "Highlight color",
   "options.showIcon": "Show the bin in the middle",
-  "options.showDividers": "Show dividers",
   "runtime.today": "Today",
   "runtime.tomorrow": "Tomorrow",
   "runtime.in_days": "in {count} days"
