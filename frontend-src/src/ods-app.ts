@@ -1428,20 +1428,34 @@ export class OdsApp extends LitElement {
   };
 
   private policyCache?: {
-    items: StudioItem[];
-    bounds?: Record<string, ItemBounds>;
+    dashboard: Dashboard;
+    preview?: PreviewState;
     policy: DesignPolicy;
   };
 
   /** Share one tree walk between the canvas, properties and command handlers. */
   private get policy(): DesignPolicy {
-    const items = this.current?.items ?? [];
-    const bounds = this.preview?.itemBounds;
+    const { current, preview } = this;
+    if (!current) return designPolicy([]);
     if (
-      items !== this.policyCache?.items ||
-      bounds !== this.policyCache.bounds
+      current !== this.policyCache?.dashboard ||
+      preview !== this.policyCache.preview
     ) {
-      this.policyCache = { items, bounds, policy: designPolicy(items, bounds) };
+      // Renaming and changing Draft/Ready do not request a new preview.
+      const matchesPreview = (): boolean => {
+        if (!preview) return false;
+        const { name, status } = current;
+        return hasSameContent(
+          { ...preview.composedFrom, name, status },
+          current
+        );
+      };
+      const policy = designPolicy(
+        current.items,
+        preview?.itemBounds,
+        matchesPreview
+      );
+      this.policyCache = { dashboard: current, preview, policy };
     }
     return this.policyCache.policy;
   }

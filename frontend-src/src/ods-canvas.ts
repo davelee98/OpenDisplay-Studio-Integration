@@ -1037,12 +1037,7 @@ export class OdsCanvas extends LitElement {
             : undefined;
         emit(this, "item-transform-end", { before, drop });
       },
-      onCancel: () => {
-        stopWatching();
-        this.dropContainerId = "";
-        this.guides = [];
-        this.spacing = [];
-      },
+      onCancel: this.cancelChange,
     });
     this.stopGesture = () => {
       stopTracking();
@@ -1051,7 +1046,7 @@ export class OdsCanvas extends LitElement {
   }
 
   /**
-   * Escape cancels the drag or resize in progress: the pointer listeners go, the dashboard
+   * Escape and pointer cancellation end the same gesture. The pointer listeners go, the dashboard
    * is put back as it was before the gesture, and no history step is made. It listens
    * in the capture phase so the shell does not also treat the key as "deselect".
    */
@@ -1131,11 +1126,7 @@ export class OdsCanvas extends LitElement {
         this.guides = [];
         if (activated) emit(this, "item-transform-end", { before });
       },
-      onCancel: () => {
-        stopWatching();
-        this.resizing = undefined;
-        this.guides = [];
-      },
+      onCancel: this.cancelChange,
     });
     this.stopGesture = () => {
       stopTracking();
@@ -1201,7 +1192,7 @@ export class OdsCanvas extends LitElement {
         stopWatching();
         if (activated) emit(this, "item-transform-end", { before });
       },
-      onCancel: stopWatching,
+      onCancel: this.cancelChange,
     });
     this.stopGesture = () => {
       stopTracking();
@@ -1665,7 +1656,7 @@ export class OdsCanvas extends LitElement {
         stopWatching();
         if (activated) emit(this, "item-transform-end", { before });
       },
-      onCancel: stopWatching,
+      onCancel: this.cancelChange,
     });
     this.stopGesture = () => {
       stopTracking();

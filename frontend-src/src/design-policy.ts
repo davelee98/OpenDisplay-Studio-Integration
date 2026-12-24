@@ -31,19 +31,25 @@ const independentOfGeometry = new Set<Operation>([
  * the same absolute wrapper is still editable, and new siblings can be added. */
 export const designPolicy = (
   items: StudioItem[],
-  bounds?: Record<string, ItemBounds>
+  bounds?: Record<string, ItemBounds>,
+  matchesPreview: () => boolean = () => true
 ): DesignPolicy => {
   const protectedIds = new Set<string>();
   const protectedParents = new Set<string>();
   const missing = new Set<string>();
+  let current: boolean | undefined;
   const placed = withOffsets(items);
   for (const { item, parent, arranged, concealed } of placed.reverse()) {
     const automatic = isAutomatic(item);
     if (arranged || automatic) {
       protectedParents.add(item.id);
       protectedIds.add(item.id);
-      if (concealed || (arranged && bounds && !bounds[item.id])) {
+      if (concealed) {
         missing.add(item.id);
+      } else if (arranged && bounds && !bounds[item.id]) {
+        // Only compare documents when missing bounds could grant permission to delete.
+        current ??= matchesPreview();
+        if (current) missing.add(item.id);
       }
     }
     if (protectedIds.has(item.id) && parent) protectedIds.add(parent.id);

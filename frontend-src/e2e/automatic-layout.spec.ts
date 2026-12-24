@@ -174,6 +174,11 @@ test("hiding an element removes its outline before the new picture is there", as
 
   await page.getByRole("button", { name: "Show Wide" }).click();
   await expect(outline(page, "wide")).toHaveCount(0);
+  await page.keyboard.press("Delete");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Delete Wide" })).toHaveCount(
+    0
+  );
   await expect(async () => {
     await finishCommands(page);
     await expect(outline(page, "wide")).toBeVisible({ timeout: 100 });
@@ -334,4 +339,50 @@ test("a mixed selection cannot move or duplicate its absolute member", async ({
   });
   await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
   expect(await frameOf(page, "free")).toEqual([0, 0, 30, 30]);
+});
+
+test("delete confirmation checks placement again while a fresh preview is pending", async ({
+  page,
+}) => {
+  await row(page, "wide").click();
+  await page.getByRole("button", { name: "Hide Wide" }).click();
+  await expect(outline(page, "rest")).toBeVisible();
+  await onCommand(page, PREVIEW, "wait");
+  await page.getByRole("button", { name: "Delete Wide" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  // A command already in flight shows the item while confirmation is open.
+  await page.getByRole("button", { name: "Show Wide" }).dispatchEvent("click");
+  await page.getByRole("button", { name: "Delete element" }).click();
+  await expect(row(page, "wide")).toHaveCount(1);
+});
+
+test("a cancelled pointer cannot discard the next unsaved edit on a rejected drop", async ({
+  page,
+}) => {
+  const free = outline(page, "free");
+  const before = await frameOf(page, "free");
+  const start = await pagePoint(page, 15, 15);
+  const end = await pagePoint(page, 65, 55);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(end.x, end.y, { steps: 4 });
+  expect(await frameOf(page, "free")).not.toEqual(before);
+  await page.evaluate(() =>
+    window.dispatchEvent(new PointerEvent("pointercancel"))
+  );
+  await page.mouse.up();
+  expect(await frameOf(page, "free")).toEqual(before);
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  const undo = page.getByRole("button", { name: "Undo" });
+  await expect(save).toBeDisabled();
+  await expect(undo).toBeDisabled();
+  const name = page.getByRole("textbox", { name: "Dashboard name" });
+  await name.fill("New name");
+  await name.press("Enter");
+  await free.dragTo(outline(page, "wide"));
+  await expect(name).toHaveValue("New name");
+  await expect(save).toBeEnabled();
+  await undo.click();
+  await expect(name).toHaveValue(dashboard.name);
+  await expect(undo).toBeDisabled();
 });
