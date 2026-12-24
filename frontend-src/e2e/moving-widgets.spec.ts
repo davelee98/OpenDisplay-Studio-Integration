@@ -1,9 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   conflictDialog,
-  openWithWidgets,
   saveElsewhere,
-  showStep,
   slots,
   undo,
   widgetsInRegions,
@@ -12,6 +10,8 @@ import {
   finishCommands,
   importFile,
   onCommand,
+  openWithWidgets,
+  showStep,
   storedDashboardFile,
 } from "./helpers";
 
@@ -306,6 +306,57 @@ test("arrow keys move nothing while typing or on the Layout tab", async ({
 
   expect(await widgetsInRegions(page)).toEqual(["sensor-card_1", "", "", ""]);
 });
+
+/** What can float over the Basic editor, which has no context menu, and how it is opened. */
+const FLOATING = [
+  {
+    name: "the Export list",
+    part: "ods-popover",
+    open: (page: Page) =>
+      page.getByRole("button", { name: "Export", exact: true }).click(),
+  },
+  {
+    name: "a picker of the inspector",
+    part: "ods-popover",
+    open: async (page: Page) => {
+      const inspector = page.locator("ods-inspector");
+      await inspector.getByText("Appearance", { exact: true }).click();
+      await inspector.getByRole("button", { name: /color/i }).first().click();
+    },
+  },
+  {
+    name: "the question about deleting",
+    part: "ods-confirm-dialog",
+    open: (page: Page) => page.keyboard.press("Delete"),
+  },
+  {
+    name: "the keyboard help",
+    part: "ods-shortcuts-dialog",
+    open: (page: Page) => page.keyboard.press("?"),
+  },
+];
+
+for (const { name, part, open } of FLOATING) {
+  test(`arrow keys move no widget behind ${name}, and do again once it is closed`, async ({
+    page,
+  }) => {
+    await openToMove(page, "A");
+    await slots(page).nth(A).click();
+    await open(page);
+    await expect(page.locator(part)).toHaveCount(1);
+
+    for (const key of ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowRight"]) {
+      await page.keyboard.press(key);
+      await expect(selected(page)).toHaveAttribute("aria-label", "Region A");
+    }
+    await expect(status(page)).toHaveText("");
+    await page.keyboard.press("Escape");
+    await expect(page.locator(part)).toHaveCount(0);
+
+    await page.keyboard.press("ArrowRight");
+    await expect(status(page)).toHaveText("sensor-card_1 moved to region B");
+  });
+}
 
 test("a moved widget keeps its new place when the layout changes", async ({
   page,

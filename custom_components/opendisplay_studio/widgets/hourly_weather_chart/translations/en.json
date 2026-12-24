@@ -1,0 +1,13 @@
+{
+  "name": "Hourly weather chart",
+  "description": "The temperature of the next hours as a curve, with the rain as bars below it.",
+  "options.rain": "Rain",
+  "options.rain.auto": "Automatic",
+  "options.rain.amount": "Amount",
+  "options.rain.chance": "Chance",
+  "options.rain.none": "Do not show",
+  "options.accentColor": "Rain color",
+  "runtime.stays_dry": "Stays dry",
+  "runtime.no_rain_data": "No rain data",
+  "runtime.no_hourly_forecast": "No hourly forecast"
+}

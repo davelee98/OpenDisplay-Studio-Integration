@@ -128,6 +128,7 @@ include frame visibility, corner radius, foreground, background and font.
 | Waste collection | Highlight upcoming collections from up to four calendars |
 | Weather | Show current conditions and a daily or hourly forecast |
 | Hero weather | Show the temperature as one large number, with the condition and today's lowest and highest |
+| Hourly weather chart | Show the temperature of the next hours as a curve, with the amount or the chance of rain as bars |
 | Sun and moon | Show sunrise, sunset, day length and the phase of the moon for the home |
 | Sensor card | Fit one entity reading to a tile |
 | Sensor list | Show several entity readings in rows |

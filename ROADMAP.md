@@ -483,7 +483,7 @@ menu on an element first selects it.
 - [x] **6.6 Order.** Bring to Front / Send to Back move to the last / first
   position among siblings; Move Up / Down swap with the next / previous sibling.
 - [x] **6.7 Keyboard shortcuts** *(zoom toward the cursor and panning with Ctrl/Space belong to the canvas work of phase 2.8–2.10 and are not done yet)* (Ctrl = ⌘ on macOS; ignored while typing in a
-  field, except Escape):
+  field and while a popover, menu or dialog is open, except Escape):
 
   | Action | Keys |
   |---|---|
@@ -2143,7 +2143,12 @@ acceptance of phase 9.
 - [ ] **18.5 Day and week against the hours.** A view of the Calendar Inklet for one day or a week:
   events as blocks at their time, overlapping ones side by side, all-day events on top. The user
   sets the first and last hour. A line for the current time is off by default.
-- [ ] **18.6 Hourly weather chart.** A temperature curve with rain, from the hourly forecast.
+- [x] **18.6 Hourly weather chart.** A temperature curve with rain, from the hourly forecast.
+  *Done as the Inklet `hourly-weather-chart`.* It is an Inklet of its own because a beginner sees its
+  picture in the library, while a view of Weather would hide it behind an option. The rain is below
+  the curve and not behind it, so both are told apart in black and white. The bars show the amount,
+  or the chance of rain when the forecast has no amount, or only 0 although it may rain. An hour
+  without data never looks dry.
 - [ ] **18.7 Long-term statistics.** The history provider also reads Home Assistant's long-term
   statistics, for charts over weeks, months and years.
 - [ ] **18.8 Bar charts.** The History chart Inklet (9.10) can draw bars, such as rain or energy per

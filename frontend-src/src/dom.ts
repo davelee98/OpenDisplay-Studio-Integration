@@ -15,6 +15,23 @@ export const isTypingTarget = (event: Event): boolean =>
         (target.matches("input, textarea, select") || target.isContentEditable)
     );
 
+const POPUPS = [
+  "dialog",
+  "[role='dialog']",
+  "[role='alertdialog']",
+  "[role='listbox']",
+  "[role='menu']",
+].join();
+
+/**
+ * True for a key that is pressed in a list, menu or dialog that floats over the page. Home
+ * Assistant's own fields open such parts, some of them outside of Studio.
+ */
+export const isInPopup = (event: Event): boolean =>
+  event
+    .composedPath()
+    .some((target) => target instanceof HTMLElement && target.matches(POPUPS));
+
 const PRESSED_WITH_SPACE = [
   "button",
   "summary",
@@ -34,7 +51,9 @@ const PRESSED_WITH_SPACE = [
  * reached with the keyboard. After a click on a button, Space belongs to the page.
  */
 export const usesSpace = (event: Event, focusFromPointer: boolean): boolean => {
-  if (event.defaultPrevented || isTypingTarget(event)) return true;
+  if (event.defaultPrevented || isTypingTarget(event) || isInPopup(event)) {
+    return true;
+  }
   const [target] = event.composedPath();
   return (
     target instanceof HTMLElement &&

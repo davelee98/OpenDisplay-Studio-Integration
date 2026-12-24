@@ -375,3 +375,37 @@ export const letGoOverRoot = async (page: Page) => {
   await expect(page.locator(".drop-inside, .dragging")).toHaveCount(0);
   await page.mouse.up();
 };
+
+/** Goes to a step of the Basic editor. */
+export const showStep = (page: Page, step: "Layout" | "Widgets") =>
+  page
+    .locator("ods-basic-steps")
+    .getByRole("button", { name: step, exact: true })
+    .click();
+
+/** A basic dashboard of two by two regions with a widget in the ones given by their letter. */
+export const openWithWidgets = async (page: Page, letters: string) => {
+  await openGallery(page);
+  await page
+    .getByRole("button", { name: "New dashboard", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "New dashboard" });
+  await dialog.getByRole("radio", { name: /Basic/ }).click();
+  await dialog.getByRole("radio", { name: /Custom size/ }).click();
+  await dialog.getByRole("textbox", { name: "Dashboard name" }).fill("Hall");
+  await dialog.getByRole("button", { name: "Create dashboard" }).click();
+  await showStep(page, "Widgets");
+  for (const letter of letters) {
+    await page
+      .getByRole("button", { name: `Region ${letter}`, exact: true })
+      .click();
+    await page
+      .locator("ods-library .catalog-item")
+      .filter({ hasText: "Sensor card" })
+      .click();
+  }
+  await expect(page.locator("ods-region-layer .slot:not(.empty)")).toHaveCount(
+    letters.length
+  );
+  await showStep(page, "Layout");
+};

@@ -1,9 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   conflictDialog,
-  openWithWidgets,
   saveElsewhere,
-  showStep,
   slots,
   undo,
   widgetsInRegions,
@@ -13,7 +11,9 @@ import {
   finishCommands,
   importFile,
   onCommand,
+  openWithWidgets,
   showEntities,
+  showStep,
   skipEntities,
   storedDashboardFile,
 } from "./helpers";
