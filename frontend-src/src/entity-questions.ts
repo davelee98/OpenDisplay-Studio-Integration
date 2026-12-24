@@ -1,12 +1,17 @@
 /** What an import asks about the entities of a dashboard file. */
 
-import type { EntityQuestions, ImportReport } from "./types";
+import type { ElementUse, EntityQuestions } from "./types";
+
+/** Whether there is an entity to choose. */
+export const hasEntityChoices = (questions: EntityQuestions): boolean =>
+  questions.entities.length > 0 || questions.slots.length > 0;
 
 /** Whether there is anything to choose or to look at; without it the import just goes on. */
 export const hasEntityQuestions = (questions: EntityQuestions): boolean =>
-  questions.entities.length > 0 ||
-  questions.slots.length > 0 ||
-  questions.templates.length > 0;
+  hasEntityChoices(questions) ||
+  questions.templates.length > 0 ||
+  questions.unclearWidgets.length > 0 ||
+  questions.tooMany;
 
 /** The entities that fit every use of a question; `undefined` when all of them do. */
 export const offeredEntities = (
@@ -18,28 +23,24 @@ export const offeredEntities = (
   return [...first].filter((id) => others.every((other) => other.has(id)));
 };
 
-/** The names of the images that are gone when some web addresses are left out. */
-export const imagesLeftOut = (
-  { webAddresses }: ImportReport,
-  leftOut: ReadonlySet<string>
-): ReadonlySet<string> =>
-  new Set(
-    webAddresses
-      .filter(({ id }) => leftOut.has(id))
-      .flatMap(({ images }) => images)
-  );
+/** The names of the elements that use something, each once. */
+export const userNames = (usedBy: ElementUse[]): string[] => [
+  ...new Set(usedBy.map(({ name }) => name)),
+];
 
-/** The questions without those that only elements ask that are not imported. */
+/** The questions without those that only elements ask that are left out with an address. */
 export const questionsWithout = (
   questions: EntityQuestions,
-  names: ReadonlySet<string>
+  leftOut: ReadonlySet<string>
 ): EntityQuestions => {
-  if (names.size === 0) return questions;
-  const remaining = <T extends { usedBy: string[] }>(asked: T[]): T[] =>
+  if (leftOut.size === 0) return questions;
+  const remaining = <T extends { usedBy: ElementUse[] }>(asked: T[]): T[] =>
     asked
       .map((question) => ({
         ...question,
-        usedBy: question.usedBy.filter((name) => !names.has(name)),
+        usedBy: question.usedBy.filter(
+          ({ leftOutWith }) => !leftOutWith.some((id) => leftOut.has(id))
+        ),
       }))
       .filter(({ usedBy }) => usedBy.length > 0);
   return {

@@ -84,10 +84,6 @@ export const german: StringsOverride = {
       "Die Datei stammt aus einer älteren Version von Studio, die das Raster eines einfachen Dashboards nicht gespeichert hat. Erstelle daraus ein neues erweitertes Dashboard mit „Importieren“ in der Liste der Dashboards.",
     addressStays:
       "Ein Widget verwendet von sich aus eine Webadresse, daher lässt sie sich nicht weglassen. Importiere die Datei noch einmal und behalte die Adresse, oder brich ab.",
-    tooManyEntities: (limit: number): string =>
-      `Die Datei hat mehr als ${limit} verschiedene Entitäten ` +
-      "oder zu viel Text in ihren Vorlagen. " +
-      "So viel kann niemand prüfen, daher lässt sie sich nicht importieren.",
     entityDoesNotFit:
       "Eine gewählte Entität passt nicht zu allem, was sie verwendet. Es wurde nichts importiert. Importiere die Datei noch einmal und wähle eine andere.",
     entityNotHere:
@@ -617,6 +613,7 @@ export const german: StringsOverride = {
     },
     entities: {
       heading: "Wähle deine Entitäten",
+      nothingToChoose: "Prüfe die Entitäten",
       help: "Die Datei enthält die Entitäten der Person, die sie erstellt hat. Wähle stattdessen deine. Ein leeres Feld behält die Entität der Datei, und du kannst sie später ändern.",
       slotsHelp:
         "Das braucht das Dashboard aus deinem Zuhause. Was du leer lässt, bleibt leer, und du kannst es später ausfüllen.",
@@ -632,7 +629,14 @@ export const german: StringsOverride = {
         "Auch diese Vorlagen verwenden Entitäten. Wählst du oben eine andere, wird sie auch hier ersetzt.",
       inTemplate: (names: string): string => `Entitäten darin: ${names}`,
       unclear:
-        "Prüfe diese Vorlage nach dem Import selbst. Sie setzt den Namen einer Entität zusammen, oder Studio kann sie nicht lesen. Dieser Teil bleibt unverändert.",
+        "Prüfe diese Vorlage nach dem Import selbst. Sie verwendet vielleicht Entitäten, Geräte oder Bereiche so, dass Studio sie nicht ändern kann. Dieser Teil bleibt unverändert.",
+      unknownFilter:
+        "Studio kennt einen der Filter nicht, die sagen, was hier passt, und kann dir daher nichts anbieten. Es bleibt, wie es ist. Prüfe es nach dem Import selbst.",
+      unclearWidgets: (names: string): string =>
+        "Prüfe diese Widgets nach dem Import selbst. Sie verwenden etwas anderes aus einem Zuhause, " +
+        `etwa ein Gerät oder einen Bereich, und behalten, was in der Datei steht: ${names}`,
+      tooMany:
+        "Es sind zu viele Entitäten oder Vorlagen, um dich nach jeder zu fragen. Das Dashboard wird mit den Entitäten der Datei importiert. Prüfe es nach dem Import selbst.",
       notInstalled: (names: string): string =>
         "Diese Widgets sind nicht installiert, daher weiß Studio nicht, welche Entitäten sie verwenden. " +
         `Sie behalten, was in der Datei steht: ${names}`,

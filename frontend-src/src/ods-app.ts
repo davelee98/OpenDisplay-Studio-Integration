@@ -1,3 +1,4 @@
+import { loadHomeAssistantElements } from "./home-assistant-elements";
 import { applyLanguage } from "./i18n";
 import { backgroundFromForm } from "./container-fields";
 import {
@@ -425,6 +426,9 @@ export class OdsApp extends LitElement {
   }
   protected firstUpdated(): void {
     this.ensureBootstrap();
+    void loadHomeAssistantElements(customElements, (name) =>
+      document.createElement(name)
+    );
   }
   protected willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("hass") && this.hass) applyLanguage(this.hass.language);

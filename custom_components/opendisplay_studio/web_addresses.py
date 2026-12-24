@@ -86,6 +86,13 @@ def address_id(address: str) -> str:
     return sha256(address.encode()).hexdigest()
 
 
+def leaving_out(item: dict[str, Any]) -> tuple[str, ...]:
+    """Return the ids of the addresses an element is not imported without."""
+    if item["kind"] != "primitive":
+        return ()
+    return tuple(address_id(address) for address, _ in _image_sources(item))
+
+
 def _users(items: list[dict[str, Any]]) -> Iterator[tuple[str, bool, str, str]]:
     """Yield each use of an address: whether it is a template, by what kind and name."""
     for item in every_item(items):

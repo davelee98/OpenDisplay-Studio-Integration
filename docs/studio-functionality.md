@@ -206,18 +206,33 @@ exists here, the missing ones first. Entities are found in the sources, options 
 fields of a widget that have an `entity` selector, in the series of a plot, in an Image with a
 camera or image entity, and in templates. The picker offers only what fits every use. An empty row
 keeps the entity of the file, and `Skip` keeps all of them. Two entities can become the same one,
-or change places. A widget that is not installed has no manifest, so it keeps its entities.
+or change places.
+
+**What Studio cannot change is named, so the user can check it.** A widget that is not installed has
+no manifest, so it keeps its entities. A widget with a source or option that names something else of
+a home (a selector such as `device`, `area`, `floor`, `label`, `statistic` or `target`) keeps that,
+and there is no picker for it.
 
 **The backend decides what fits.** It applies the filters of the selectors: domain, device class,
-integration, supported features, unit, device, and included or excluded entities. A filter this
-version of Home Assistant does not know offers nothing. The backend checks each choice again,
+integration, supported features, capabilities, unit, device, and included or excluded entities. With
+a filter Studio or this version of Home Assistant does not know, nobody can tell what fits: the
+dialog says so, offers nothing and keeps the entity. The backend checks each choice again,
 applies all of them to the file at once and validates the result. A choice that does not match
 the file or a selector imports nothing.
 
 **Templates are read, not run.** An entity in a template is a quoted text that is an id as a whole,
-or `states.domain.object`. Only these are replaced. A template that puts an id together from parts,
-or that is not valid, is listed so the user can check it, and that part stays. A file with more
-than 200 different entities, or with more than 512 KB of templates, is refused.
+or `states.domain.object`. Only these are replaced. In doubt, a template is listed so the user can
+check it, and that part stays, even when another part is replaced. That is so for:
+
+- any other use of `states`, such as `states.sensor`, `states[...]` with a part of an id, or `states`
+  under another name
+- a function, filter or test for entities that gets anything but whole quoted ids, such as a variable
+- any function, filter or test for areas, devices, floors, labels or integrations
+- an id put together from parts, a template from another file, and one that is not valid
+
+**A file with too many is imported as it is.** With more than 200 different entities, or more than
+512 KB of templates, nothing is asked. The dialog says so, the entities of the file stay, and its
+slots stay empty.
 
 ### The dashboard file
 

@@ -5,13 +5,15 @@ import version2Advanced from "../../tests/fixtures/dashboard_files/version-2-adv
 import version2Basic from "../../tests/fixtures/dashboard_files/version-2-basic.json";
 import sharedEntities from "../../tests/fixtures/entity_choices.json";
 import shared from "../../tests/fixtures/web_addresses.json";
-import { MAX_ENTITIES, MAX_WEB_ADDRESSES } from "./dashboard-file";
+import { MAX_WEB_ADDRESSES } from "./dashboard-file";
 import { freshDashboard } from "./dashboards";
 import {
   exportedFile,
   preparedImport,
   readNewDashboard,
 } from "./dev-dashboard-file";
+import { MAX_ENTITIES } from "./dev-entity-choices";
+import { addressId } from "./dev-web-addresses";
 import { allItems } from "./tree";
 import type { ImportChoices, StudioItem } from "./types";
 
@@ -196,20 +198,36 @@ const bindingsById = (items: StudioItem[]): Record<string, unknown> =>
     })
   );
 
+interface SharedUses {
+  usedBy: Array<{ name: string; leftOutWith: string[] }>;
+}
+
+/** The uses a case expects; it has addresses where the harness has ids. */
+const withAddressIds = <T extends SharedUses>(asked: T[]): T[] =>
+  asked.map((question) => ({
+    ...question,
+    usedBy: question.usedBy.map(({ name, leftOutWith }) => ({
+      name,
+      leftOutWith: leftOutWith.map(addressId),
+    })),
+  }));
+
 describe("the entities of the harness", () => {
+  const sources = { ...sharedEntities.installed, ...sharedEntities.packages };
   const installed = {
     ...INSTALLED,
-    widgets: Object.keys(sharedEntities.installed),
-    sources: sharedEntities.installed,
+    widgets: Object.keys(sources),
+    sources,
     entities: sharedEntities.here,
   };
+  const { dashboard } = version2Advanced;
 
   it.each(sharedEntities.cases)(
     "$name",
     ({ items, slots, choices, found, kept, error }) => {
       const file = {
         ...version2Advanced,
-        dashboard: { ...version2Advanced.dashboard, items },
+        dashboard: { ...dashboard, items },
         slots,
       };
       const read = (chosen?: Partial<ImportChoices>) =>
@@ -220,12 +238,32 @@ describe("the entities of the harness", () => {
         return;
       }
 
-      if (found) expect(read().entities).toEqual(found);
+      if (found) {
+        expect(read().entities).toEqual({
+          ...found,
+          entities: withAddressIds<SharedUses>(found.entities),
+          templates: withAddressIds<SharedUses>(found.templates),
+        });
+      }
       expect(bindingsById(read(answer).design.items)).toEqual(kept);
     }
   );
 
-  it("are limited as in the backend", () => {
+  it("are not asked for when there are more than the limit", () => {
     expect(MAX_ENTITIES).toBe(sharedEntities.limit);
+    const read = (count: number) => {
+      const data = Array.from({ length: count }, (_, index) => ({
+        entity: `sensor.n${index}`,
+      }));
+      const primitive = { type: "plot", data };
+      const items = [{ id: "a", name: "a", kind: "primitive", primitive }];
+      const file = { ...version2Advanced, dashboard: { ...dashboard, items } };
+      return readNewDashboard(file, installed);
+    };
+
+    expect(read(MAX_ENTITIES).entities.entities).toHaveLength(MAX_ENTITIES);
+    const { design, entities } = read(MAX_ENTITIES + 1);
+    expect(entities).toMatchObject({ entities: [], tooMany: true });
+    expect(JSON.stringify(design.items)).toContain(`sensor.n${MAX_ENTITIES}`);
   });
 });

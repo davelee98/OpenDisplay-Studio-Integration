@@ -3,6 +3,7 @@ import "@fontsource/roboto/400.css";
 import "@fontsource/roboto/500.css";
 import "@fontsource/roboto/700.css";
 import "./ods-app";
+import sharedEntities from "../../tests/fixtures/entity_choices.json";
 import robotoRegular from "@fontsource/roboto/files/roboto-latin-400-normal.woff2?url";
 import robotoBold from "@fontsource/roboto/files/roboto-latin-700-normal.woff2?url";
 import robotoItalic from "@fontsource/roboto/files/roboto-latin-400-italic.woff2?url";
@@ -258,7 +259,18 @@ interface DemoEntitySelector {
   filter?: { domain?: string | string[] };
 }
 
-if (!customElements.get("ha-form")) {
+/** Properties an element can have before Home Assistant's code makes it a form. */
+const FORM_PROPERTIES = [
+  "hass",
+  "computeLabel",
+  "computeHelper",
+  "data",
+  "schema",
+];
+
+/** Like Home Assistant, the harness has no form until a page that needs one is loaded. */
+const defineForm = (): void => {
+  if (customElements.get("ha-form")) return;
   customElements.define(
     "ha-form",
     class DemoForm extends HTMLElement {
@@ -268,6 +280,16 @@ if (!customElements.get("ha-form")) {
       private helperFor?: (entry: DemoFormSchema) => string;
       private openSections = new Set<string>();
       private hassValue: unknown;
+      constructor() {
+        super();
+        // As Lit does: what was set before goes through the setters now.
+        for (const name of FORM_PROPERTIES) {
+          if (!Object.hasOwn(this, name)) continue;
+          const value: unknown = Reflect.get(this, name);
+          Reflect.deleteProperty(this, name);
+          Reflect.set(this, name, value);
+        }
+      }
       set hass(value: unknown) {
         this.hassValue = value;
       }
@@ -530,6 +552,25 @@ if (!customElements.get("ha-form")) {
             detail: { value: this.formData },
           })
         );
+      }
+    }
+  );
+};
+
+if (!customElements.get("partial-panel-resolver")) {
+  customElements.define(
+    "partial-panel-resolver",
+    class extends HTMLElement {
+      _getRoutes(panels: Record<string, { component_name: string }>) {
+        const load = async (): Promise<void> => defineForm();
+        return {
+          routes: Object.fromEntries(
+            Object.entries(panels).map(([path, panel]) => [
+              path,
+              panel.component_name === "lovelace" ? { load } : {},
+            ])
+          ),
+        };
       }
     }
   );
@@ -968,8 +1009,9 @@ const mockLibrary = () => ({
 });
 
 /** Packages an e2e test "installs" in the user folder; a reload picks them up. */
-const installedPackages = new Set<"hello" | "broken">();
-let loadedPackages = new Set<"hello" | "broken">();
+type MockPackage = "hello" | "broken" | "rooms";
+const installedPackages = new Set<MockPackage>();
+let loadedPackages = new Set<MockPackage>();
 
 const helloWidget = (): WidgetDefinition => ({
   ...sensorCardDefinition,
@@ -984,9 +1026,22 @@ const helloWidget = (): WidgetDefinition => ({
   options: [],
 });
 
+/** An Inklet with a source that is no entity and one with a filter nobody knows. */
+const roomsWidget = (): WidgetDefinition => ({
+  ...helloWidget(),
+  id: "rooms",
+  name: "Rooms",
+  sources: sharedEntities.packages.panel.map((source) => ({
+    ...source,
+    required: false,
+    perSource: [],
+  })),
+});
+
 const installedWidgets = (language: string): WidgetDefinition[] => [
   ...loadWidgetDefinitions(language),
   ...(loadedPackages.has("hello") ? [helloWidget()] : []),
+  ...(loadedPackages.has("rooms") ? [roomsWidget()] : []),
 ];
 
 const widgetErrors = (): WidgetLoadError[] =>
@@ -1367,8 +1422,8 @@ declare global {
       dashboards: () => Dashboard[];
       replaceHass: () => void;
       setState: (entityId: string, state: string) => void;
-      installPackage: (name: "hello" | "broken") => void;
-      uninstallPackage: (name: "hello" | "broken") => void;
+      installPackage: (name: MockPackage) => void;
+      uninstallPackage: (name: MockPackage) => void;
       /** From the next reload on, a dashboard fails validation; no error repairs it. */
       breakDashboard: (dashboardId: string, error?: string) => void;
       /** Deletes a dashboard behind the panel's back, as another window does. */

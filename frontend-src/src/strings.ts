@@ -86,9 +86,6 @@ export const strings = {
       "The file comes from an older version of Studio, which did not save the grid of a Basic dashboard. Use Import in the list of dashboards to make a new Advanced dashboard from it.",
     addressStays:
       "A widget uses a web address by default, so the address cannot be left out. Import the file again and keep it, or cancel.",
-    tooManyEntities: (limit: number): string =>
-      `The file has more than ${limit} different entities, or too much text in its templates. ` +
-      "Nobody can check so much, so it cannot be imported.",
     entityDoesNotFit:
       "An entity you chose does not fit everything that uses it. Nothing was imported. Import the file again and choose another one.",
     entityNotHere:
@@ -620,6 +617,7 @@ export const strings = {
     },
     entities: {
       heading: "Choose your entities",
+      nothingToChoose: "Check the entities",
       help: "The file has the entities of whoever made it. Choose yours instead. A field you leave empty keeps the entity of the file, and you can change it later.",
       slotsHelp:
         "The dashboard needs these from your home. What you leave empty stays empty, and you can fill it later.",
@@ -635,7 +633,14 @@ export const strings = {
         "These templates use entities too. If you choose another entity above, it is replaced here as well.",
       inTemplate: (names: string): string => `Entities in it: ${names}`,
       unclear:
-        "Check this one yourself after the import. It puts the name of an entity together, or Studio cannot read it, so that part is not changed.",
+        "Check this one yourself after the import. It may use entities, devices or areas in a way Studio cannot change, so that part stays as it is.",
+      unknownFilter:
+        "Studio does not know one of the filters for what fits here, so it cannot offer you anything. It stays as it is. Check it yourself after the import.",
+      unclearWidgets: (names: string): string =>
+        "Check these widgets yourself after the import. They use something else of a home, " +
+        `such as a device or an area, and keep what the file has: ${names}`,
+      tooMany:
+        "There are too many entities or templates to ask you about each. The dashboard is imported with the entities of the file. Check it yourself after the import.",
       notInstalled: (names: string): string =>
         "These widgets are not installed, so Studio cannot tell which entities they use. " +
         `They keep what the file has: ${names}`,

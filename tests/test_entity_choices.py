@@ -34,6 +34,7 @@ from custom_components.opendisplay_studio.fonts import BUNDLED_FONTS
 from custom_components.opendisplay_studio.home_entities import HomeEntities
 from custom_components.opendisplay_studio.primitives import DEFAULT_PRIMITIVES
 from custom_components.opendisplay_studio.source_slots import MAX_SLOTS
+from custom_components.opendisplay_studio.template_entities import TemplateReader
 from custom_components.opendisplay_studio.validation import DashboardValidationError
 from custom_components.opendisplay_studio.web_addresses import address_id
 from custom_components.opendisplay_studio.widgets import (
@@ -52,7 +53,7 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
     type Call = Callable[..., Coroutine[Any, Any, dict[str, Any]]]
-    type Import = Callable[[object, HomeAssistant, Choices], dict[str, Any]]
+    type Import = Callable[..., dict[str, Any]]
 
 SHARED = json.loads(
     (Path(__file__).parent / "fixtures" / "entity_choices.json").read_text("utf-8")
@@ -123,6 +124,22 @@ def with_slots(items: list[dict[str, Any]], *slots: dict[str, Any]) -> dict[str,
     return {**with_items("version-2-advanced", deepcopy(items)), "slots": list(slots)}
 
 
+def asked(item: dict[str, Any], *addresses: str) -> dict[str, Any]:
+    """Return how a question names an element that uses an entity."""
+    return {"name": item["name"], "leftOutWith": [address_id(one) for one in addresses]}
+
+
+def image(item_id: str, template: str, name: str) -> dict[str, Any]:
+    primitive = {"type": "dlimg", "url": "/local/a.png", "x": 1, "y": 1}
+    return {
+        "id": item_id,
+        "name": name,
+        "kind": "primitive",
+        "primitive": {**primitive, "xsize": 9, "ysize": 9},
+        "expressions": {"url": template},
+    }
+
+
 def here(hass: HomeAssistant, registry: WidgetRegistry | None = None) -> Installation:
     return Installation(
         registry or DEFAULT_REGISTRY,
@@ -132,15 +149,23 @@ def here(hass: HomeAssistant, registry: WidgetRegistry | None = None) -> Install
     )
 
 
-def as_new(file: object, hass: HomeAssistant, choices: Choices) -> dict[str, Any]:
-    result = prepare_new(file, here(hass), choices)
+def as_new(
+    file: object,
+    hass: HomeAssistant,
+    choices: Choices,
+    registry: WidgetRegistry | None = None,
+) -> dict[str, Any]:
+    result = prepare_new(file, here(hass, registry), choices)
     return {"items": result["design"]["items"], "entities": result["entities"]}
 
 
 def as_replacement(
-    file: object, hass: HomeAssistant, choices: Choices
+    file: object,
+    hass: HomeAssistant,
+    choices: Choices,
+    registry: WidgetRegistry | None = None,
 ) -> dict[str, Any]:
-    result = prepare_import(file, "advanced", DISPLAY, choices, here(hass))
+    result = prepare_import(file, "advanced", DISPLAY, choices, here(hass, registry))
     return {"items": result["content"]["items"], "entities": result["entities"]}
 
 
@@ -177,23 +202,54 @@ def panel_here(tmp_path: Path) -> WidgetRegistry:
     return registry
 
 
+@pytest.fixture
+def shared_registry(tmp_path: Path) -> WidgetRegistry:
+    """Return the built-in Inklets and those only the cases have."""
+    head = PANEL_MANIFEST.partition("sources:")[0]
+    for name, sources in SHARED["packages"].items():
+        manifest = head.replace("id: panel", f"id: {name}")
+        package(
+            tmp_path,
+            name,
+            f"{manifest}sources: {json.dumps(sources)}\n",
+            PANEL_RENDERER,
+        )
+    registry = WidgetRegistry.from_directories(BUILTIN_WIDGET_DIRECTORY, tmp_path)
+    assert not registry.errors
+    return registry
+
+
+def with_address_ids(found: dict[str, Any]) -> dict[str, Any]:
+    """Return what a case expects; it has addresses where the backend has ids."""
+    found = deepcopy(found)
+    for question in [*found["entities"], *found["templates"]]:
+        for user in question["usedBy"]:
+            user["leftOutWith"] = [address_id(one) for one in user["leftOutWith"]]
+    return found
+
+
 @pytest.mark.parametrize("read", [as_new, as_replacement])
 @pytest.mark.parametrize("case", SHARED["cases"], ids=lambda case: case["name"])
 @pytest.mark.usefixtures("states")
 async def test_the_cases_the_harness_shares(
-    hass: HomeAssistant, case: dict[str, Any], read: Import
+    hass: HomeAssistant,
+    case: dict[str, Any],
+    read: Import,
+    shared_registry: WidgetRegistry,
 ) -> None:
     file = with_slots(case["items"], *case.get("slots", []))
     choices = Choices(**case["choices"])
     if "error" in case:
         with pytest.raises(DashboardFileError) as raised:
-            read(file, hass, choices)
+            read(file, hass, choices, shared_registry)
         assert raised.value.code == case["error"]
         return
 
     if "found" in case:
-        assert read(file, hass, Choices())["entities"] == case["found"]
-    assert bindings(read(file, hass, choices)["items"]) == case["kept"]
+        found = read(file, hass, Choices(), shared_registry)["entities"]
+        assert found == with_address_ids(case["found"])
+    items = read(file, hass, choices, shared_registry)["items"]
+    assert bindings(items) == case["kept"]
 
 
 def test_the_harness_knows_the_sources_of_the_built_in_widgets() -> None:
@@ -256,9 +312,47 @@ class TestSelectors:
         assert self.offered(result, "todo.shopping") == {"todo.mine"}
         assert self.offered(result, "person.a") == {"person.ola"}
         # Nobody can tell what fits a filter this version does not know.
-        assert self.offered(result, "sensor.old_future") == set()
+        unknown = {
+            entry["id"]: entry["fits"]
+            for entry in result["entities"]["entities"]
+            if entry["unknownFilter"]
+        }
+        assert unknown == {"sensor.old_future": []}
         ids = {entry["id"] for entry in result["entities"]["entities"]}
         assert "sensor.not_an_entity" not in ids
+        # The room is one of the home the file was made in.
+        assert result["entities"]["unclearWidgets"] == ["panel_1"]
+
+    @pytest.mark.parametrize("sources", [{}, {"rooms": []}])
+    async def test_a_widget_without_a_room_is_clear(
+        self, hass: HomeAssistant, panel_here: WidgetRegistry, sources: dict[str, Any]
+    ) -> None:
+        item = widget_item("panel", sources=sources, item_id="p")
+        file = with_items("version-2-advanced", [item])
+
+        result = prepare_new(file, here(hass, panel_here))
+
+        assert result["entities"]["unclearWidgets"] == []
+
+    async def test_a_slot_with_a_filter_nobody_knows_is_not_filled(
+        self, hass: HomeAssistant, shared_registry: WidgetRegistry
+    ) -> None:
+        fills = [{"item": "p", "source": "future"}]
+        slot = {"id": "later", "label": "Later", "fills": fills}
+        file = with_slots([widget_item("panel", item_id="p")], slot)
+        installation = here(hass, shared_registry)
+
+        [asked_slot] = prepare_new(file, installation)["entities"]["slots"]
+
+        assert asked_slot["unknownFilter"]
+        hass.states.async_set("sensor.a", "1")
+        with pytest.raises(DashboardFileError) as raised:
+            prepare_new(
+                file,
+                here(hass, shared_registry),
+                Choices(slots={"later": ["sensor.a"]}),
+            )
+        assert raised.value.code == "entity_does_not_fit"
 
     @pytest.mark.usefixtures("home")
     async def test_options_and_fields_of_a_source_are_replaced(
@@ -331,6 +425,45 @@ class TestSelectors:
             registered.entity_id
         }
         assert offered(model="Lamp") == set()
+
+    @pytest.mark.parametrize(
+        ("capabilities", "fits"),
+        [
+            ({"hvac_modes": ["heat"]}, True),
+            ({"hvac_modes": ["dry", "heat"]}, True),
+            ({"hvac_modes": ["dry"]}, False),
+            # A list within the list asks for all of it.
+            ({"hvac_modes": [["heat", "cool"]]}, True),
+            ({"hvac_modes": [["heat", "dry"]]}, False),
+            ({"hvac_modes": [["heat", "dry"], "cool"]}, True),
+            ({"hvac_modes": ["heat"], "mode": ["eco"]}, True),
+            ({"hvac_modes": ["heat"], "mode": ["away"]}, False),
+            ({"swing_modes": ["on"]}, False),
+        ],
+    )
+    async def test_a_filter_on_what_an_entity_can_do(
+        self, hass: HomeAssistant, capabilities: dict[str, Any], *, fits: bool
+    ) -> None:
+        attributes = {"hvac_modes": ["heat", "cool"], "mode": "eco"}
+        hass.states.async_set("climate.hall", "heat", attributes)
+        state = hass.states.get("climate.hall")
+        assert state
+
+        home = HomeEntities(hass)
+
+        assert home.matches(state, {"capabilities": capabilities}) is fits
+
+    async def test_a_filter_only_home_assistant_knows(
+        self, hass: HomeAssistant
+    ) -> None:
+        hass.states.async_set("sensor.a", "1")
+        home = HomeEntities(hass)
+        for config in ({"filter": [{"later": "x"}]}, {"later": "x"}):
+            with patch(
+                "custom_components.opendisplay_studio.home_entities.checked_config",
+                return_value=config,
+            ):
+                assert home.offered(config) is None
 
     async def test_included_and_excluded_entities(self, hass: HomeAssistant) -> None:
         for name in ("a", "b", "c"):
@@ -426,26 +559,15 @@ class TestSlots:
 
 
 class TestLimits:
-    """Nobody can judge a file with too many entities, and reading it takes time."""
+    """Nobody can judge a file with too many entities, so it is imported as it is."""
 
-    def series(self, count: int) -> dict[str, Any]:
-        items = [
+    def many_entities(self, count: int) -> list[dict[str, Any]]:
+        return [
             templated(f"{{{{ states('sensor.n{index}') }}}}", f"t{index}")
             for index in range(count)
         ]
-        return with_items("version-2-advanced", items)
 
-    async def test_too_many_entities_are_refused(self, hass: HomeAssistant) -> None:
-        found = prepare_new(self.series(MAX_ENTITIES), here(hass))["entities"]
-        assert len(found["entities"]) == MAX_ENTITIES
-
-        with pytest.raises(DashboardFileError) as raised:
-            prepare_new(self.series(MAX_ENTITIES + 1), here(hass))
-        assert raised.value.code == "too_many_entities"
-
-    async def test_too_much_text_in_templates_is_refused(
-        self, hass: HomeAssistant
-    ) -> None:
+    def much_text(self) -> list[dict[str, Any]]:
         keys = ("value", "x", "y", "size", "visible")
         length = 2000
         items = []
@@ -455,10 +577,77 @@ class TestLimits:
                 key: f"{{{{ {index} }}}}{key}".ljust(length, "x") for key in keys
             }
             items.append(item)
+        return items
 
-        with pytest.raises(DashboardFileError) as raised:
-            prepare_new(with_items("version-2-advanced", items), here(hass))
-        assert raised.value.code == "too_many_entities"
+    async def test_as_many_as_the_limit_are_asked(self, hass: HomeAssistant) -> None:
+        file = with_items("version-2-advanced", self.many_entities(MAX_ENTITIES))
+
+        found = prepare_new(file, here(hass))["entities"]
+
+        assert len(found["entities"]) == MAX_ENTITIES
+        assert not found["tooMany"]
+
+    @pytest.mark.parametrize("read", [as_new, as_replacement])
+    @pytest.mark.parametrize("too_much", ["entities", "text", "fields"])
+    async def test_an_export_above_a_limit_is_imported_with_its_ids(
+        self, hass: HomeAssistant, read: Import, too_much: str
+    ) -> None:
+        cards = [
+            widget_item("sensor-card", item_id=f"c{index}", sources=source)
+            for index in range(MAX_ENTITIES + 1)
+            for source in [{"entities": [{"id": f"sensor.n{index}"}]}]
+        ]
+        items = {
+            "entities": self.many_entities(MAX_ENTITIES + 1),
+            "text": self.much_text(),
+            "fields": cards,
+        }[too_much]
+        design = stored_file("version-2-advanced")["dashboard"]
+        dashboard = validate_dashboard(
+            {"schemaVersion": 1, "language": "en", **design, "items": items},
+            DEFAULT_REGISTRY,
+        )
+
+        result = read(export_file(dashboard), hass, Choices())
+
+        assert bindings(result["items"]) == bindings(dashboard["items"])
+        assert result["entities"] == {
+            "entities": [],
+            "slots": [],
+            "templates": [],
+            "offers": [],
+            "unclearWidgets": [],
+            "tooMany": True,
+        }
+
+    async def test_no_more_is_read_than_the_limits(self, hass: HomeAssistant) -> None:
+        entities = with_items("version-2-advanced", self.many_entities(250))
+        texts = with_items("version-2-advanced", self.much_text())
+        read = TemplateReader.read
+        with patch.object(TemplateReader, "read", autospec=True, side_effect=read) as r:
+            prepare_new(entities, here(hass))
+            assert r.call_count == MAX_ENTITIES + 1
+            r.reset_mock()
+            prepare_new(texts, here(hass))
+            length = sum(len(call.args[1]) for call in r.call_args_list)
+            assert length <= MAX_TEMPLATE_TEXT
+
+    async def test_slots_of_such_a_file_stay_empty(self, hass: HomeAssistant) -> None:
+        hass.states.async_set("weather.home", "sunny")
+        items = [*self.many_entities(MAX_ENTITIES + 1), widget_item("weather")]
+        file = with_slots(items, WEATHER_SLOT)
+
+        result = prepare_new(file, here(hass))
+
+        assert result["entities"]["slots"] == []
+        assert bindings(result["design"]["items"])["w"] == {"weather": []}
+        for choices in (
+            Choices(slots={"weather": ["weather.home"]}),
+            Choices(entities={"sensor.n1": "weather.home"}),
+        ):
+            with pytest.raises(DashboardFileError) as raised:
+                prepare_new(file, here(hass), choices)
+            assert raised.value.code == "choice_not_in_file"
 
 
 @pytest.mark.usefixtures("states")
@@ -477,13 +666,7 @@ class TestImport:
         self, hass: HomeAssistant
     ) -> None:
         address = "https://spy.example/?{{ states('sensor.hall') }}"
-        image = {"type": "dlimg", "url": "/local/a.png", "x": 1, "y": 1}
-        item = {
-            "id": "i",
-            "kind": "primitive",
-            "primitive": {**image, "xsize": 9, "ysize": 9},
-            "expressions": {"url": address},
-        }
+        item = image("i", address, "i")
         file = with_items("version-2-advanced", [item])
         choices = Choices(
             leave_out=frozenset({address_id(address)}),
@@ -491,6 +674,32 @@ class TestImport:
         )
 
         assert prepare_new(file, here(hass), choices)["design"]["items"] == []
+
+    async def test_equal_names_are_told_apart_by_what_leaves_them_out(
+        self, hass: HomeAssistant
+    ) -> None:
+        address = "https://spy.example/?{{ states('sensor.hall') }}"
+        photo, label = (
+            image("i", address, "Label"),
+            {**templated(HALL), "name": "Label"},
+        )
+        file = with_items("version-2-advanced", [photo, label])
+
+        def read(choices: Choices) -> dict[str, Any]:
+            return prepare_new(file, here(hass), choices)
+
+        [question] = read(Choices())["entities"]["entities"]
+        assert question["usedBy"] == [asked(photo, address), asked(label)]
+
+        result = read(
+            Choices(
+                leave_out=frozenset({address_id(address)}),
+                entities={"sensor.hall": "sensor.kitchen_power"},
+            )
+        )
+        assert bindings(result["design"]["items"]) == {
+            "t": "{{ states('sensor.kitchen_power') }}"
+        }
 
     async def test_a_template_that_gets_too_long_imports_nothing(
         self, hass: HomeAssistant

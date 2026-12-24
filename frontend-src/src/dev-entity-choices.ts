@@ -1,9 +1,12 @@
 import { refusal } from "./dev-refusal";
 import { allItems } from "./tree";
+import { leavingOut } from "./dev-web-addresses";
 import type {
+  ElementUse,
   EntityQuestion,
   EntityQuestions,
   ImportChoices,
+  SlotQuestion,
   StudioItem,
   WidgetPick,
 } from "./types";
@@ -13,6 +16,9 @@ import type {
  * `tests/fixtures/entity_choices.json`. How a template is read is much simpler here, and of
  * a selector only the domain counts: the tests of the backend cover the rest.
  */
+
+/** The most different entities the backend asks for; `entity_choices.py` has it. */
+export const MAX_ENTITIES = 200;
 
 export interface MockSource {
   key: string;
@@ -52,6 +58,38 @@ const domainOf = (entityId: string): string => entityId.split(".")[0];
 const entitySelector = (source: MockSource): EntitySelector | undefined =>
   source.selector.entity as EntitySelector | undefined;
 
+/** Selectors of the built-in widgets that choose nothing of a home. */
+const SAME_IN_EVERY_HOME = ["boolean", "number", "select", "text"];
+
+/** What the harness knows of a selector for entities; the backend knows more. */
+const hasUnknownFilter = (source: MockSource): boolean =>
+  Object.keys(entitySelector(source)?.filter ?? {}).some(
+    (key) => key !== "domain"
+  );
+
+/** Whether a widget has a device, an area or the like in a source. */
+const usesOtherThings = (item: StudioItem, home: MockHome): boolean =>
+  item.kind === "widget" &&
+  (home.sources[item.widget.type] ?? []).some(
+    ({ key, selector }) =>
+      (item.widget.sources[key]?.length ?? 0) > 0 &&
+      !("entity" in selector) &&
+      !SAME_IN_EVERY_HOME.some((kind) => kind in selector)
+  );
+
+const useBy = (item: StudioItem): ElementUse => ({
+  name: item.name,
+  leftOutWith: leavingOut(item),
+});
+
+/** The uses with one more, unless it says the same as another. */
+const withUse = (uses: ElementUse[], use: ElementUse): ElementUse[] => {
+  const same = JSON.stringify(use);
+  return uses.some((other) => JSON.stringify(other) === same)
+    ? uses
+    : [...uses, use];
+};
+
 /** The domains a selector is for; none when it takes any entity. */
 const domainsOf = (source: MockSource): string[] =>
   [entitySelector(source)?.filter?.domain ?? []].flat();
@@ -72,7 +110,11 @@ const templateWith = (template: string, chosen: Chosen): string =>
       (_found: string, id: string) => `states.${chosen[id] ?? id}`
     );
 
-type Visit = (entityId: string, domains: string[]) => string;
+type Visit = (
+  entityId: string,
+  domains: string[],
+  unknownFilter?: boolean
+) => string;
 
 const picksWith = (
   picks: WidgetPick[],
@@ -80,7 +122,10 @@ const picksWith = (
   visit: Visit
 ): WidgetPick[] =>
   source && entitySelector(source)
-    ? picks.map((pick) => ({ ...pick, id: visit(pick.id, domainsOf(source)) }))
+    ? picks.map((pick) => ({
+        ...pick,
+        id: visit(pick.id, domainsOf(source), hasUnknownFilter(source)),
+      }))
     : picks;
 
 /** An element with what `visit` makes of each entity in its fields. */
@@ -141,28 +186,39 @@ export const askedEntities = (
       .sort();
     return [withPlaceIn(offers, offered)];
   };
-  const note = (id: string, name: string, places: number[]): void => {
-    const exists = home.entities.includes(id);
-    const entry = found.get(id) ?? { id, exists, usedBy: [], fits: [] };
-    entry.usedBy = [...new Set([...entry.usedBy, name])];
+  const note = (
+    id: string,
+    item: StudioItem,
+    places: number[],
+    unknownFilter = false
+  ): void => {
+    const entry = found.get(id) ?? {
+      id,
+      exists: home.entities.includes(id),
+      usedBy: [],
+      fits: [],
+      unknownFilter: false,
+    };
+    entry.usedBy = withUse(entry.usedBy, useBy(item));
     entry.fits = [...new Set([...entry.fits, ...places])].sort();
+    entry.unknownFilter ||= unknownFilter;
     found.set(id, entry);
   };
   for (const item of allItems(items)) {
     for (const template of Object.values(item.expressions ?? {})) {
       const entities = entitiesIn(template);
-      entities.forEach((id) => note(id, item.name, []));
+      entities.forEach((id) => note(id, item, []));
       const unclear = MADE_UP.test(template);
       const known = templates.find((entry) => entry.template === template);
-      if (known) known.usedBy.push(item.name);
+      if (known) known.usedBy = withUse(known.usedBy, useBy(item));
       else if (unclear || entities.length > 0) {
-        templates.push({ template, usedBy: [item.name], entities, unclear });
+        templates.push({ template, usedBy: [useBy(item)], entities, unclear });
       }
     }
     visited(
       item,
-      (id, domains) => {
-        note(id, item.name, placesFor(domains));
+      (id, domains, unknownFilter) => {
+        note(id, item, placesFor(domains), unknownFilter);
         return id;
       },
       home
@@ -192,9 +248,28 @@ export const askedEntities = (
       fits: [
         ...new Set(uses.flatMap(({ source }) => placesFor(domainsOf(source)))),
       ],
+      unknownFilter: uses.some(({ source }) => hasUnknownFilter(source)),
     };
   });
-  return { entities, slots: askedSlots, templates, offers };
+  const unclearWidgets = [
+    ...new Set(
+      allItems(items)
+        .filter((item) => usesOtherThings(item, home))
+        .map(({ name }) => name)
+    ),
+  ];
+  const nothing = { entities: [], slots: [], templates: [], offers: [] };
+  if (found.size > MAX_ENTITIES) {
+    return { ...nothing, unclearWidgets, tooMany: true };
+  }
+  return {
+    entities,
+    slots: askedSlots,
+    templates,
+    offers,
+    unclearWidgets,
+    tooMany: false,
+  };
 };
 
 /** Refuses the choices the backend refuses. */
@@ -204,11 +279,17 @@ export const checkedChoices = (
   filled: Filled,
   here: string[]
 ): void => {
-  const check = (fits: number[], id: string): void => {
+  const check = (
+    { fits, unknownFilter }: EntityQuestion | SlotQuestion,
+    id: string
+  ): void => {
     if (!here.includes(id)) {
       throw refusal("entity_not_here", "Home Assistant has no such entity");
     }
-    if (!fits.every((place) => asked.offers[place].includes(id))) {
+    if (
+      unknownFilter ||
+      !fits.every((place) => asked.offers[place].includes(id))
+    ) {
       throw refusal("entity_does_not_fit", "The entity does not fit");
     }
   };
@@ -218,14 +299,14 @@ export const checkedChoices = (
     throw refusal("choice_not_in_file", "The file does not have this");
   };
   for (const [id, own] of Object.entries(chosen)) {
-    check(questionFor(asked.entities, id).fits, own);
+    check(questionFor(asked.entities, id), own);
   }
   for (const [id, own] of Object.entries(filled)) {
     const slot = questionFor(asked.slots, id);
     if (own.length > slot.max) {
       throw refusal("too_many_choices", "The slot takes fewer entities");
     }
-    own.forEach((entity) => check(slot.fits, entity));
+    own.forEach((entity) => check(slot, entity));
   }
 };
 

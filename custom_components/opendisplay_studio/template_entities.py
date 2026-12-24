@@ -9,6 +9,7 @@ template puts together from parts is reported, so the user can look at it.
 from __future__ import annotations
 
 import re
+from bisect import bisect_left
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from typing import Final
@@ -25,39 +26,63 @@ _OTHER_DOMAINS: Final = (
     "timer zone"
 )
 ENTITY_DOMAINS: Final = frozenset(Platform) | frozenset(_OTHER_DOMAINS.split())
-# What takes an entity id, as a function, a filter or a test. A text one of them gets is
-# one, whatever its domain is.
+# What a function, filter or test about a home takes instead of a name of that home.
+_ONE_ID: Final = "one id"  # and more after it, such as a state
+_ONLY_IDS: Final = "only ids"
+_NO_ID: Final = "no id"  # an area, a device, a floor, a label or an integration
+# Every one that Home Assistant has. A test compares them with the installed version.
+HOME_FUNCTIONS: Final[dict[str, str]] = {
+    "states": _ONE_ID,
+    "is_state": _ONE_ID,
+    "state_attr": _ONE_ID,
+    "is_state_attr": _ONE_ID,
+    "has_value": _ONE_ID,
+    "state_translated": _ONE_ID,
+    "state_attr_translated": _ONE_ID,
+    "entity_name": _ONE_ID,
+    "is_hidden_entity": _ONE_ID,
+    "device_id": _ONE_ID,
+    "device_name": _ONE_ID,
+    "device_attr": _ONE_ID,
+    "is_device_attr": _ONE_ID,
+    "area_id": _ONE_ID,
+    "area_name": _ONE_ID,
+    "floor_id": _ONE_ID,
+    "floor_name": _ONE_ID,
+    "labels": _ONE_ID,
+    "config_entry_id": _ONE_ID,
+    "expand": _ONLY_IDS,
+    "closest": _ONLY_IDS,
+    "distance": _ONLY_IDS,
+    "areas": _NO_ID,
+    "area_entities": _NO_ID,
+    "area_devices": _NO_ID,
+    "device_entities": _NO_ID,
+    "floors": _NO_ID,
+    "floor_areas": _NO_ID,
+    "floor_entities": _NO_ID,
+    "label_id": _NO_ID,
+    "label_name": _NO_ID,
+    "label_description": _NO_ID,
+    "label_areas": _NO_ID,
+    "label_devices": _NO_ID,
+    "label_entities": _NO_ID,
+    "integration_entities": _NO_ID,
+    "config_entry_attr": _NO_ID,
+    "issue": _NO_ID,
+    "issues": _NO_ID,
+}
+# A text one of them gets is an entity id, whatever its domain is.
 ENTITY_FUNCTIONS: Final = frozenset(
-    [
-        "states",
-        "is_state",
-        "state_attr",
-        "is_state_attr",
-        "has_value",
-        "state_translated",
-        "state_attr_translated",
-        "expand",
-        "closest",
-        "distance",
-        "device_id",
-        "device_name",
-        "device_attr",
-        "is_device_attr",
-        "area_id",
-        "area_name",
-        "floor_id",
-        "floor_name",
-        "labels",
-        "config_entry_id",
-        "entity_name",
-        "is_hidden_entity",
-    ]
+    name for name, takes in HOME_FUNCTIONS.items() if takes != _NO_ID
 )
+# Filters that take the name of another filter or test, and at which place.
+_BY_NAME: Final = {"map": 0, "select": 0, "reject": 0, "selectattr": 1, "rejectattr": 1}
+# Tags that bring in another file of the home, which can name entities too.
+_OTHER_FILES: Final = frozenset({"extends", "from", "import", "include"})
 _STATES: Final = "states"
 _LINE_END: Final = re.compile(r"\r\n|\r")
 _JOINING: Final = frozenset({"~", "+", "%"})
-# What makes one text of several.
-_COMBINING: Final = frozenset({"format", "join", "regex_replace", "replace"})
 _OPENING: Final = frozenset("([{")
 _CLOSING: Final = frozenset(")]}")
 # Names that are no value, so a bracket after one groups and does not call.
@@ -132,10 +157,10 @@ class _Place:
 class TemplateEntities:
     """What a template says about entities."""
 
-    # The template as Jinja reads it, with one kind of line end.
     template: str
     places: list[_Place] = field(default_factory=list)
-    # The template puts an id together, or cannot be read.
+    # The template may use something of a home that is not in `places`, or it cannot be
+    # read. In doubt this is true, so that the user looks at it.
     unclear: bool = False
 
     @property
@@ -168,18 +193,21 @@ class TemplateReader:
 
     def read(self, template: str) -> TemplateEntities:
         """Find the entities of a template, which is not run."""
-        source = _LINE_END.sub("\n", template)
-        result = TemplateEntities(source)
+        result = TemplateEntities(template)
         try:
-            code = _code(source)
+            code = _code(template)
         except TemplateSyntaxError:
             result.unclear = True
             return result
         for index, piece in enumerate(code):
             if piece.kind == "string":
                 self._read_text(code, index, result)
-            elif piece.kind == "name" and piece.text in ENTITY_FUNCTIONS:
-                _read_function(code, index, result)
+            elif piece.text == _STATES and _is_function(code, index):
+                _read_path(code, index + 1, result)
+        found = frozenset(place.start for place in result.places)
+        result.unclear = result.unclear or any(
+            _is_doubtful(code, index, found) for index in range(len(code))
+        )
         return result
 
     def _read_text(
@@ -204,19 +232,27 @@ class TemplateReader:
             result.unclear = True
 
 
-def _code(source: str) -> list[_Piece]:
+def _code(template: str) -> list[_Piece]:
     """
     Cut a template into parts and return those that are code.
 
     Jinja leaves out blanks beside a tag with a minus sign, so each part is looked up.
+    It also reads every line end as one character. The places of the parts are those in
+    the template as it is.
     """
+    source = _LINE_END.sub("\n", template)
+    # Where the text has one character less from then on.
+    shorter = [
+        match.start() - count
+        for count, match in enumerate(re.finditer("\r\n", template))
+    ]
     code = []
     end = 0
     for _, kind, text in _JINJA.lex(source):
         start = source.index(text, end)
         end = start + len(text)
         if kind not in _NOT_CODE:
-            code.append(_Piece(kind, text, start))
+            code.append(_Piece(kind, text, start + bisect_left(shorter, start)))
     return code
 
 
@@ -274,40 +310,113 @@ def _is_function(code: list[_Piece], index: int) -> bool:
     )
 
 
-def _read_function(code: list[_Piece], index: int, result: TemplateEntities) -> None:
-    if not _is_function(code, index):
-        return
-    following = _at(code, index + 1).text
-    if following in {"(", "["}:
-        result.unclear = result.unclear or _is_combined(code, index + 2)
-    elif following == "." and code[index].text == _STATES:
-        _read_path(code, index + 1, result)
-
-
-def _is_combined(code: list[_Piece], start: int) -> bool:
-    """Return whether the argument that starts here is put together from parts."""
-    depth = 0
-    for piece in code[start:]:
-        if depth == 0 and piece.text in {*_CLOSING, ","}:
-            return False
-        if piece.text in _JOINING or piece.text in _COMBINING:
-            return True
-        depth += (piece.text in _OPENING) - (piece.text in _CLOSING)
-    return False
-
-
 def _read_path(code: list[_Piece], index: int, result: TemplateEntities) -> None:
-    """Read the `.domain.object` after `states`."""
-    domain, dot, name = (_at(code, index + step) for step in (1, 2, 3))
-    if domain.kind != "name":
-        return
-    if dot.text == "[":
-        result.unclear = True  # states.sensor[name]
-    # What is called is a method, not an entity.
-    if dot.text == "." and name.kind == "name" and _at(code, index + 4).text != "(":
+    """Read the `.domain.object` after `states`; what is called is a method instead."""
+    first, domain, dot, name = (_at(code, index + step) for step in range(4))
+    if (
+        (first.text, dot.text) == (".", ".")
+        and (domain.kind, name.kind) == ("name", "name")
+        and _at(code, index + 4).text != "("
+    ):
         entity_id = f"{domain.text}.{name.text}"
-        start = code[index].start
-        result.places.append(_Place(entity_id, start, name.end, is_path=True))
+        result.places.append(_Place(entity_id, first.start, name.end, is_path=True))
+
+
+def _is_doubtful(code: list[_Piece], index: int, found: Collection[int]) -> bool:
+    """
+    Return whether a name in the code may stand for something of a home.
+
+    It does not when all it gets is an entity whose place was found.
+    """
+    piece, before = code[index], _at(code, index - 1)
+    if piece.kind != "name" or before.text == ".":
+        return False
+    if before.kind == "block_begin":
+        return piece.text in _OTHER_FILES
+    if before.text == "|" and piece.text in _BY_NAME:
+        return _applies_function(code, index + 1, _BY_NAME[piece.text])
+    if piece.text not in HOME_FUNCTIONS:
+        return False
+    if piece.text == _STATES and _at(code, index + 1).start in found:
+        return False
+    takes = HOME_FUNCTIONS[piece.text]
+    return takes == _NO_ID or not _gets_ids(code, index, takes, found)
+
+
+def _gets_ids(
+    code: list[_Piece], index: int, takes: str, found: Collection[int]
+) -> bool:
+    """Return whether a function, filter or test gets nothing but whole ids."""
+    before = index - 1
+    if _at(code, before).text == "not" and _at(code, before - 1).text == "is":
+        before -= 1
+    if _at(code, before).text in {"|", "is"}:
+        return _is_whole(_value_before(code, before), found)
+    if _at(code, index + 1).text not in {"(", "["}:
+        return False
+    arguments = _arguments(code, index + 1)
+    if takes == _ONE_ID:
+        arguments = arguments[:1]
+    return bool(arguments) and all(_is_whole(one, found) for one in arguments)
+
+
+def _applies_function(code: list[_Piece], opening: int, place: int) -> bool:
+    """Return whether a filter such as `map` may apply a function about a home."""
+    if _at(code, opening).text != "(":
+        return False
+    argument = next(iter(_arguments(code, opening)[place:]), [])
+    if not argument or _at(argument, 1).text == "=":
+        return False  # map(attribute="name")
+    name = argument[0]
+    is_plain = len(argument) == 1 and name.kind == "string" and "\\" not in name.text
+    return not is_plain or name.text[1:-1] in HOME_FUNCTIONS
+
+
+def _arguments(code: list[_Piece], opening: int) -> list[list[_Piece]]:
+    """Return the code of each value in the brackets that open here."""
+    arguments: list[list[_Piece]] = [[]]
+    depth = 0
+    for index in range(opening + 1, len(code)):
+        piece = code[index]
+        depth += (piece.text in _OPENING) - (piece.text in _CLOSING)
+        if depth < 0:
+            break
+        if depth == 0 and piece.text == ",":
+            arguments.append([])
+        else:
+            arguments[-1].append(piece)
+    return [argument for argument in arguments if argument]
+
+
+def _value_before(code: list[_Piece], end: int) -> list[_Piece]:
+    """Return a text or what is in brackets before a place; nothing for all else."""
+    start = end - 1
+    depth = 0
+    while start >= 0:
+        piece = code[start]
+        depth += (piece.text in _CLOSING) - (piece.text in _OPENING)
+        if depth <= 0:
+            break
+        start -= 1
+    is_looked_up = code[start].text in _OPENING and _ends_value(_at(code, start - 1))
+    return [] if start < 0 or is_looked_up else code[start:end]
+
+
+def _is_whole(value: list[_Piece], found: Collection[int]) -> bool:
+    """Return whether a value is a text that is an entity, or a list of only those."""
+    if len(value) == 1:
+        return value[0].kind == "string" and value[0].start + 1 in found
+    if not value or value[0].text not in {"(", "["}:
+        return False
+    entries = _arguments(value, 0)
+    # The brackets go around everything only when nothing comes after them.
+    commas = len(value) - 2 - sum(len(entry) for entry in entries)
+    return (
+        value[-1].text in _CLOSING
+        and commas in {len(entries) - 1, len(entries)}
+        and all(_is_whole(entry, found) for entry in entries)
+        and bool(entries)
+    )
 
 
 def _unescaped(text: str) -> str:

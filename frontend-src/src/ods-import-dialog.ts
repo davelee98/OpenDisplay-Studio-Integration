@@ -2,8 +2,8 @@ import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { suggestedMapping, type ColorToMap } from "./dashboard-file";
 import {
+  hasEntityChoices,
   hasEntityQuestions,
-  imagesLeftOut,
   questionsWithout,
 } from "./entity-questions";
 import { emit, type OdsEvent } from "./events";
@@ -185,13 +185,16 @@ export class OdsImportDialog extends LitElement {
   }
 
   private remainingQuestions(): EntityQuestions | undefined {
-    const { entities, report, leftOut } = this;
-    if (!entities || !report) return entities;
-    return questionsWithout(entities, imagesLeftOut(report, leftOut));
+    return this.entities && questionsWithout(this.entities, this.leftOut);
   }
 
   private get asksForEntities(): boolean {
     return this.questions !== undefined && hasEntityQuestions(this.questions);
+  }
+
+  /** Whether the second step has something to choose; it can also only tell something. */
+  private get offersEntities(): boolean {
+    return this.questions !== undefined && hasEntityChoices(this.questions);
   }
 
   private get palette(): PaletteId | undefined {
@@ -426,24 +429,29 @@ export class OdsImportDialog extends LitElement {
             )
           : nothing
       }
-      ${this.renderButton(text.entities.skip, "plain", () => this.skip())}
+      ${
+        this.offersEntities
+          ? this.renderButton(text.entities.skip, "plain", () => this.skip())
+          : nothing
+      }
       ${confirm}
     `;
   }
 
+  private get heading(): string {
+    const { heading, entities } = strings.importDialog;
+    if (this.step === "report") return heading;
+    return this.offersEntities ? entities.heading : entities.nothingToChoose;
+  }
+
   protected render(): TemplateResult {
-    const { importDialog } = strings;
-    const isReport = this.step === "report";
-    const heading = isReport
-      ? importDialog.heading
-      : importDialog.entities.heading;
     return html`
       <dialog class="scrim" tabindex="-1" aria-labelledby="import-title">
         <section class="dialog">
           <header>
             <div>
               <span class="eyebrow">${strings.importDialog.eyebrow}</span>
-              <h2 id="import-title" tabindex="-1">${heading}</h2>
+              <h2 id="import-title" tabindex="-1">${this.heading}</h2>
             </div>
             <button
               class="icon-button"
@@ -454,7 +462,7 @@ export class OdsImportDialog extends LitElement {
             </button>
           </header>
           <div class="body">
-            ${isReport ? this.renderReport() : this.renderEntities()}
+            ${this.step === "report" ? this.renderReport() : this.renderEntities()}
           </div>
           <footer>
             <ha-button appearance="plain" @click=${this.cancel}>

@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  hasEntityChoices,
   hasEntityQuestions,
-  imagesLeftOut,
   offeredEntities,
   questionsWithout,
+  userNames,
 } from "./entity-questions";
 import type { EntityQuestions } from "./types";
 
@@ -12,16 +13,34 @@ const NONE: EntityQuestions = {
   slots: [],
   templates: [],
   offers: [],
+  unclearWidgets: [],
+  tooMany: false,
 };
 
+const PHOTO = { name: "Label", leftOutWith: ["1", "2"] };
+const OTHER_PHOTO = { name: "Label", leftOutWith: ["3"] };
+const TEXT = { name: "Label", leftOutWith: [] };
+
 const QUESTIONS: EntityQuestions = {
+  ...NONE,
   entities: [
-    { id: "sensor.a", exists: false, usedBy: ["photo", "text"], fits: [0, 1] },
-    { id: "sensor.b", exists: false, usedBy: ["photo"], fits: [] },
+    {
+      id: "sensor.a",
+      exists: false,
+      usedBy: [PHOTO, OTHER_PHOTO, TEXT],
+      fits: [0, 1],
+      unknownFilter: false,
+    },
+    {
+      id: "sensor.b",
+      exists: false,
+      usedBy: [PHOTO],
+      fits: [],
+      unknownFilter: false,
+    },
   ],
-  slots: [],
   templates: [
-    { template: "{{ a }}", usedBy: ["photo"], entities: [], unclear: true },
+    { template: "{{ a }}", usedBy: [PHOTO], entities: [], unclear: true },
   ],
   offers: [
     ["sensor.x", "sensor.y"],
@@ -36,6 +55,18 @@ describe("the questions about the entities of a file", () => {
     expect(
       hasEntityQuestions({ ...NONE, templates: QUESTIONS.templates })
     ).toBe(true);
+    expect(hasEntityQuestions({ ...NONE, unclearWidgets: ["a"] })).toBe(true);
+    expect(hasEntityQuestions({ ...NONE, tooMany: true })).toBe(true);
+  });
+
+  it("are not all choices", () => {
+    expect(hasEntityChoices(QUESTIONS)).toBe(true);
+    expect(hasEntityChoices({ ...QUESTIONS, entities: [] })).toBe(false);
+  });
+
+  it("name each element once", () => {
+    const names = [PHOTO, TEXT, { ...TEXT, name: "Hall" }];
+    expect(userNames(names)).toEqual(["Label", "Hall"]);
   });
 
   it("offer what fits every use, or everything", () => {
@@ -45,29 +76,13 @@ describe("the questions about the entities of a file", () => {
   });
 
   it("leave out what only an image that is not imported uses", () => {
-    const address = {
-      id: "1",
-      address: "https://photos.example/a.png",
-      servers: [],
-      serverUnknown: false,
-      template: false,
-      images: ["photo"],
-      widgets: ["card"],
-    };
-    const report = {
-      missingWidgets: [],
-      missingFonts: [],
-      webAddresses: [address, { ...address, id: "2", images: ["other"] }],
-      gridLost: false,
-    };
-    const gone = imagesLeftOut(report, new Set(["1"]));
+    // The other elements have the same name, but not the same address.
+    const { entities, templates } = questionsWithout(QUESTIONS, new Set(["2"]));
 
-    expect([...gone]).toEqual(["photo"]);
-    const left = questionsWithout(QUESTIONS, gone);
-    expect(left.entities).toEqual([
-      { id: "sensor.a", exists: false, usedBy: ["text"], fits: [0, 1] },
+    expect(entities).toEqual([
+      { ...QUESTIONS.entities[0], usedBy: [OTHER_PHOTO, TEXT] },
     ]);
-    expect(left.templates).toEqual([]);
+    expect(templates).toEqual([]);
     expect(questionsWithout(QUESTIONS, new Set())).toEqual(QUESTIONS);
   });
 });

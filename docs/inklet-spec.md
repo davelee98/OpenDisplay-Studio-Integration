@@ -181,8 +181,11 @@ The code accepts any selector, but the four shared providers read entities, and 
 `entity`. A `device` or `area` source needs a provider of its own.
 
 An import asks for the user's own entities in every source, option and `perSource` field with an
-`entity` selector, and offers only what its filters allow. It cannot find an entity in a field with
-another selector, such as `text`.
+`entity` selector, and offers only what its filters allow. A filter it does not
+know, from a later version of Home Assistant, offers nothing, and the entity stays. An Inklet with a
+value in a field whose selector names something else of a home (`device`, `area`, `floor`, `label`,
+`statistic`, `target`, …) is named, so the user can check it; there is no picker for these fields.
+An import does not notice an entity in a field with a selector for a plain value, such as `text`.
 
 ### Options
 

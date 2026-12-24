@@ -1,6 +1,6 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { offeredEntities } from "./entity-questions";
+import { offeredEntities, userNames } from "./entity-questions";
 import { emit } from "./events";
 import { strings } from "./strings";
 import { baseStyles } from "./studio-styles";
@@ -149,15 +149,21 @@ export class OdsImportEntities extends LitElement {
 
   /** The picker, or why there is none. */
   private renderChoice(
-    fits: number[],
+    { fits, unknownFilter }: EntityQuestion | SlotQuestion,
     render: (questions: EntityQuestions) => TemplateResult | TemplateResult[]
   ): TemplateResult | TemplateResult[] {
     const { questions } = this;
-    if (questions && offeredEntities(questions, fits)?.length !== 0) {
+    const text = strings.importDialog.entities;
+    if (!questions || unknownFilter) {
+      return html`
+        <p class="important">${text.unknownFilter}</p>
+      `;
+    }
+    if (offeredEntities(questions, fits)?.length !== 0) {
       return render(questions);
     }
     return html`
-      <p class="important">${strings.importDialog.entities.nothingFits}</p>
+      <p class="important">${text.nothingFits}</p>
     `;
   }
 
@@ -178,8 +184,8 @@ export class OdsImportEntities extends LitElement {
           <p class=${entry.exists ? "" : "important"}>
             ${entry.exists ? text.exists(visibleText(name).text) : text.missing}
           </p>
-          ${this.renderUsers(entry.usedBy)}
-          ${this.renderChoice(entry.fits, (questions) =>
+          ${this.renderUsers(userNames(entry.usedBy))}
+          ${this.renderChoice(entry, (questions) =>
             this.renderPicker(
               this.schemaFor(questions, entry.fits),
               this.entities[entry.id],
@@ -242,7 +248,7 @@ export class OdsImportEntities extends LitElement {
                 `
               : nothing
           }
-          ${this.renderChoice(slot.fits, (questions) =>
+          ${this.renderChoice(slot, (questions) =>
             this.renderSlotPickers(slot, questions)
           )}
         </div>
@@ -270,7 +276,7 @@ export class OdsImportEntities extends LitElement {
                 `
               : nothing
           }
-          ${this.renderUsers(note.usedBy)}
+          ${this.renderUsers(userNames(note.usedBy))}
         </div>
       </li>
     `;
@@ -290,22 +296,30 @@ export class OdsImportEntities extends LitElement {
     `;
   }
 
-  private renderMissingWidgets(): TemplateResult | typeof nothing {
-    if (this.missingWidgets.length === 0) return nothing;
+  /** Widgets the user has to look at, and why. */
+  private renderWidgets(
+    names: string[],
+    explain: (names: string) => string
+  ): TemplateResult | typeof nothing {
+    if (names.length === 0) return nothing;
     return html`
-      <ha-alert alert-type="info">
-        ${strings.importDialog.entities.notInstalled(
-          visibleNames(this.missingWidgets)
-        )}
-      </ha-alert>
+      <ha-alert alert-type="info">${explain(visibleNames(names))}</ha-alert>
     `;
   }
 
   protected render(): TemplateResult | typeof nothing {
     if (!this.questions) return nothing;
-    const { entities, slots, templates } = this.questions;
+    const { entities, slots, templates, unclearWidgets, tooMany } =
+      this.questions;
     const text = strings.importDialog.entities;
     return html`
+      ${
+        tooMany
+          ? html`
+              <ha-alert alert-type="warning">${text.tooMany}</ha-alert>
+            `
+          : nothing
+      }
       ${
         entities.length > 0
           ? html`
@@ -326,7 +340,9 @@ export class OdsImportEntities extends LitElement {
       <ul>
         ${entities.map((entry, index) => this.renderEntity(entry, index))}
       </ul>
-      ${this.renderTemplates(templates)} ${this.renderMissingWidgets()}
+      ${this.renderTemplates(templates)}
+      ${this.renderWidgets(unclearWidgets, text.unclearWidgets)}
+      ${this.renderWidgets(this.missingWidgets, text.notInstalled)}
     `;
   }
 }

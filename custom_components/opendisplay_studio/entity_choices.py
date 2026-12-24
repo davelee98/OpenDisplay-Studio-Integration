@@ -18,32 +18,52 @@ from .home_entities import HomeEntities
 from .items import every_item
 from .source_slots import SourceSlot
 from .template_entities import TemplateEntities, TemplateReader
+from .web_addresses import leaving_out
 
-# The most different entities a file may have, and the characters of all its templates.
-# Nobody can judge more of them, and every one takes time to read.
+# The most different entities the user is asked for, and the characters of all templates
+# that are read to find them. Nobody can judge more of them, and every one takes time to
+# read. A larger file is imported with the entities it has.
 MAX_ENTITIES: Final = 200
 MAX_TEMPLATE_TEXT: Final = 512 * 1024
 
 
+class _TooMany(Exception):  # noqa: N818  # not an error: it ends the walk
+    """The file has more than the user can be asked for."""
+
+
+class _Users:
+    """
+    The elements that use something.
+
+    Names need not be unique, so each comes with the ids of the web addresses that
+    leave the element out. Those that differ in neither are listed once.
+    """
+
+    def __init__(self) -> None:
+        self._found: dict[tuple[str, tuple[str, ...]], None] = {}
+
+    def add(self, item: dict[str, Any]) -> None:
+        self._found[item["name"], leaving_out(item)] = None
+
+    def report(self) -> list[dict[str, Any]]:
+        return [
+            {"name": name, "leftOutWith": list(addresses)}
+            for name, addresses in self._found
+        ]
+
+
 @dataclass(slots=True)
 class _Uses:
-    """The names of the elements with an entity, and the selectors it has to fit."""
+    """The elements with an entity, and the selectors it has to fit."""
 
-    names: dict[str, None] = field(default_factory=dict)
+    users: _Users = field(default_factory=_Users)
     configs: list[dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass(slots=True)
 class _Template:
     entities: TemplateEntities
-    names: dict[str, None] = field(default_factory=dict)
-
-
-def _too_many() -> DashboardFileError:
-    return DashboardFileError(
-        "too_many_entities",
-        f"The file has more than {MAX_ENTITIES} entities or too many templates",
-    )
+    users: _Users = field(default_factory=_Users)
 
 
 class EntityQuestions:
@@ -64,31 +84,42 @@ class EntityQuestions:
         self._templates: dict[str, _Template] = {}
         self._reader = TemplateReader(home.domains)
         self._template_text = 0
-        places.visit(items, self._note_entity, self._note_template)
+        self._too_many = False
+        # The names of the Inklets with a device, an area or the like.
+        self._unclear_widgets = dict.fromkeys(
+            item["name"] for item in every_item(items) if places.uses_other_things(item)
+        )
+        try:
+            places.visit(items, self._note_entity, self._note_template)
+        except _TooMany:
+            self._too_many = True
+            self._uses, self._templates, self._slots = {}, {}, {}
 
-    def _use(self, entity_id: str, name: str) -> _Uses:
+    def _use(self, entity_id: str, item: dict[str, Any]) -> _Uses:
         if entity_id not in self._uses and len(self._uses) == MAX_ENTITIES:
-            raise _too_many()
+            raise _TooMany
         uses = self._uses.setdefault(entity_id, _Uses())
-        uses.names[name] = None
+        uses.users.add(item)
         return uses
 
-    def _note_entity(self, entity_id: str, config: dict[str, Any], name: str) -> str:
-        uses = self._use(entity_id, name)
+    def _note_entity(
+        self, entity_id: str, config: dict[str, Any], item: dict[str, Any]
+    ) -> str:
+        uses = self._use(entity_id, item)
         if config and config not in uses.configs:
             uses.configs.append(config)
         return entity_id
 
-    def _note_template(self, template: str, name: str) -> str:
+    def _note_template(self, template: str, item: dict[str, Any]) -> str:
         if template not in self._templates:
             self._template_text += len(template)
             if self._template_text > MAX_TEMPLATE_TEXT:
-                raise _too_many()
+                raise _TooMany
             self._templates[template] = _Template(self._reader.read(template))
         noted = self._templates[template]
-        noted.names[name] = None
+        noted.users.add(item)
         for entity_id in noted.entities.found:
-            self._use(entity_id, name)
+            self._use(entity_id, item)
         return template
 
     def report(self) -> dict[str, Any]:
@@ -97,15 +128,17 @@ class EntityQuestions:
 
         `offers` lists the entities each selector offers. The `fits` of a question are
         places in that list, and a choice has to be in all of them. Without one, every
-        entity fits.
+        entity fits, but for an `unknownFilter`: then nobody can tell what does.
+
+        With `tooMany` nothing is asked, and the file keeps its entities.
         """
         offers = _Offers(self._home)
         entities = [
             {
                 "id": entity_id,
                 "exists": self._home.exists(entity_id),
-                "usedBy": list(uses.names),
-                "fits": offers.places(uses.configs),
+                "usedBy": uses.users.report(),
+                **offers.fitting(uses.configs),
             }
             for entity_id, uses in self._uses.items()
         ]
@@ -115,14 +148,14 @@ class EntityQuestions:
                 "label": slot.label,
                 "max": slot.limit,
                 "usedBy": list(dict.fromkeys(use.item_name for use in slot.uses)),
-                "fits": offers.places([use.config for use in slot.uses]),
+                **offers.fitting([use.config for use in slot.uses]),
             }
             for slot in self._slots.values()
         ]
         templates = [
             {
                 "template": template,
-                "usedBy": list(noted.names),
+                "usedBy": noted.users.report(),
                 "entities": noted.entities.found,
                 "unclear": noted.entities.unclear,
             }
@@ -134,6 +167,8 @@ class EntityQuestions:
             "slots": slots,
             "templates": templates,
             "offers": offers.lists,
+            "unclearWidgets": list(self._unclear_widgets),
+            "tooMany": self._too_many,
         }
 
     def applied(
@@ -150,7 +185,7 @@ class EntityQuestions:
         self._check(entities, slots)
         result = deepcopy(items)
 
-        def replace_in_template(template: str, _name: str) -> str:
+        def replace_in_template(template: str, _item: dict[str, Any]) -> str:
             read = self._templates[template].entities
             if not entities.keys() & set(read.found):
                 return template
@@ -158,7 +193,7 @@ class EntityQuestions:
 
         self._places.visit(
             result,
-            lambda entity_id, _config, _name: entities.get(entity_id, entity_id),
+            lambda entity_id, _config, _item: entities.get(entity_id, entity_id),
             replace_in_template,
         )
         for slot_id, chosen in slots.items():
@@ -190,7 +225,7 @@ class EntityQuestions:
             raise DashboardFileError(
                 "entity_not_here", f"Home Assistant has no entity {chosen}"
             )
-        if any(chosen not in self._home.offered(config) for config in configs):
+        if any(chosen not in (self._home.offered(one) or ()) for one in configs):
             raise DashboardFileError(
                 "entity_does_not_fit", f"{chosen} does not fit everything that uses it"
             )
@@ -203,13 +238,18 @@ class _Offers:
         self._home = home
         self._places: dict[frozenset[str], int] = {}
 
-    def places(self, configs: list[dict[str, Any]]) -> list[int]:
-        """Return the places of the lists for some selectors, each once."""
-        offered = {self._home.offered(config) for config in configs}
-        return sorted(
+    def fitting(self, configs: list[dict[str, Any]]) -> dict[str, Any]:
+        """Return the places of the lists for some selectors, or that one is unknown."""
+        offered = [self._home.offered(config) for config in configs]
+        known = [one for one in offered if one is not None]
+        if len(known) < len(offered):
+            return {"fits": [], "unknownFilter": True}
+        places = {
             self._places.setdefault(one, len(self._places))
-            for one in offered - {self._home.entity_ids}
-        )
+            for one in known
+            if one != self._home.entity_ids
+        }
+        return {"fits": sorted(places), "unknownFilter": False}
 
     @property
     def lists(self) -> list[list[str]]:

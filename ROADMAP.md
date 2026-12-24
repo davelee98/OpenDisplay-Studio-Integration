@@ -1453,12 +1453,23 @@ Legacy layout payloads still produce identical ODL.
     file without entities, slots or templates to look at has no second step.
   - The manifest says what is an entity in an Inklet, and the definition of a primitive says it for
     a plot and an Image. An Inklet that is not installed has no manifest and keeps its ids.
-  - In a template, an id is replaced when it is a whole quoted text or `states.domain.object`. One
-    made of parts, or a template that cannot be read, is listed to be checked by hand. No template
-    is evaluated.
+  - In a template, an id is replaced when it is a whole quoted text or `states.domain.object`. In
+    doubt the template is listed to be checked by hand, also when an id in it is replaced: any other
+    use of `states`, a function, filter or test for entities that gets anything but whole quoted
+    ids, any for areas, devices, floors, labels or integrations, a template from another file, and a
+    template that cannot be read. A test compares the names of the functions with those of the
+    installed Home Assistant. No template is evaluated.
+  - An Inklet with a source or option whose selector names something else of a home, such as
+    `device`, `area`, `floor`, `label`, `statistic` or `target`, is named to be checked by hand, like
+    one that is not installed. There is no picker for these.
   - The backend finds what fits, offers only that and checks each choice again. A choice that does
-    not match imports nothing. A file with more than 200 entities, or with more than 512 KB of
-    templates, is refused.
+    not match imports nothing. When a selector has a filter Studio or Home Assistant does not
+    know, the dialog says so, offers nothing and keeps the id.
+  - A file with more than 200 entities, or with more than 512 KB of templates, is imported with its
+    ids. The dialog says that there are too many to ask for, and its slots stay empty. A dashboard's
+    own export is never refused for its entities.
+  - Home Assistant loads `ha-form` only with a page that needs it, so a panel opened first has none.
+    Studio loads the code of a dashboard page when it opens, for this dialog and all others.
   - A version 2 file can have `slots` beside `dashboard`, as
     [the file format](docs/studio-functionality.md#the-dashboard-file) says. No dashboard stores
     them and no export writes them.

@@ -8,20 +8,53 @@ installed has no manifest, so nobody knows which of its texts are entities.
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from typing import Any
+from collections.abc import Callable, Iterator
+from typing import Any, Final
 
-from .home_entities import entity_config
+from .home_entities import ENTITY_SELECTOR, entity_config
 from .items import every_item
 from .primitives import ENTITY_ID_PATTERN, ENTITY_SHAPES, PrimitiveRegistry
 from .widgets import WidgetRegistry
-from .widgets.options import option_fields
+from .widgets.options import FONT_SELECTOR, RANGES_SELECTOR, option_fields
 
-# Gets the entity of a field, the settings of the selector for it and the name of the
-# element, and returns the entity the field has from now on.
-type VisitEntity = Callable[[str, dict[str, Any], str], str]
-# Gets a template and the name of the element, and returns the template it has then.
-type VisitTemplate = Callable[[str, str], str]
+type Element = dict[str, Any]
+# Gets the entity of a field, the settings of the selector for it and the element, and
+# returns the entity the field has from now on.
+type VisitEntity = Callable[[str, dict[str, Any], Element], str]
+# Gets a template and its element, and returns the template the element has then.
+type VisitTemplate = Callable[[str, Element], str]
+
+# Selectors for a value that is the same in every home. What any other one chooses, such
+# as a device or an area, may be something only the home of the maker has. An option of
+# the kind `text` can hold anything; it is taken for a text to show.
+_SAME_IN_EVERY_HOME: Final = frozenset(
+    [
+        "attribute",
+        "automation_behavior",
+        "boolean",
+        "color_rgb",
+        "color_temp",
+        "constant",
+        "country",
+        "date",
+        "datetime",
+        "device_class",
+        "duration",
+        "icon",
+        "language",
+        "number",
+        "opendisplay_color",
+        FONT_SELECTOR,
+        RANGES_SELECTOR,
+        "qr_code",
+        "select",
+        "state",
+        "state_class",
+        "text",
+        "time",
+        "unit_of_measurement",
+    ]
+)
 
 
 def entity_configs(registry: WidgetRegistry) -> list[dict[str, Any]]:
@@ -52,48 +85,57 @@ class EntityPlaces:
     ) -> None:
         """Visit validated elements at any depth, in their order."""
         for item in every_item(items):
-            name = item["name"]
             for key, template in item.get("expressions", {}).items():
-                item["expressions"][key] = visit_template(template, name)
+                item["expressions"][key] = visit_template(template, item)
             if item["kind"] == "primitive":
                 primitive = item["primitive"]
                 fields = self._primitives.definition(primitive["type"])["fields"]
-                _visit_fields(fields, primitive, name, visit_entity)
+                _visit_fields(fields, primitive, item, visit_entity)
             elif item["kind"] == "widget":
-                self._visit_widget(item["widget"], name, visit_entity)
+                for fields, values in self._settings(item["widget"]):
+                    _visit_selectors(fields, values, item, visit_entity)
 
-    def _visit_widget(
-        self, widget: dict[str, Any], name: str, visit_entity: VisitEntity
-    ) -> None:
+    def uses_other_things(self, item: Element) -> bool:
+        """Return whether an Inklet may use a device, an area or the like of a home."""
+        return item["kind"] == "widget" and any(
+            values.get(field["key"])
+            and not field["selector"].keys() <= {ENTITY_SELECTOR, *_SAME_IN_EVERY_HOME}
+            for fields, values in self._settings(item["widget"])
+            for field in fields
+        )
+
+    def _settings(
+        self, widget: dict[str, Any]
+    ) -> Iterator[tuple[list[dict[str, Any]], dict[str, Any]]]:
+        """Yield the options and each pick of an Inklet, with the fields they have."""
         if widget["type"] not in self._registry.widget_types:
             return
         definition = self._registry.definition(widget["type"])
-        options = list(option_fields(definition).values())
-        _visit_selectors(options, widget["options"], name, visit_entity)
+        yield list(option_fields(definition).values()), widget["options"]
         for source in definition["sources"]:
+            fields = [{"key": "id", "selector": source["selector"]}]
+            fields += source["perSource"]
             for pick in widget["sources"][source["key"]]:
-                fields = [{"key": "id", "selector": source["selector"]}]
-                fields += source["perSource"]
-                _visit_selectors(fields, pick, name, visit_entity)
+                yield fields, pick
 
 
 def _visit_fields(
     fields: list[dict[str, Any]],
     values: dict[str, Any],
-    name: str,
+    item: Element,
     visit_entity: VisitEntity,
 ) -> None:
     """Visit the fields of a primitive or of an object nested in one."""
     for field in fields:
         value = values.get(field["key"])
         if field["shape"] == "object" and isinstance(value, dict):
-            _visit_fields(field["nested"], value, name, visit_entity)
+            _visit_fields(field["nested"], value, item, visit_entity)
         elif field["shape"] == "objects" and isinstance(value, list):
             for entry in value:
-                _visit_fields(field["nested"], entry, name, visit_entity)
+                _visit_fields(field["nested"], entry, item, visit_entity)
         elif isinstance(value, str) and _names_entity(field, value):
             config = {"domain": field["domains"]} if "domains" in field else {}
-            values[field["key"]] = visit_entity(value, config, name)
+            values[field["key"]] = visit_entity(value, config, item)
 
 
 def _names_entity(field: dict[str, Any], value: str) -> bool:
@@ -106,7 +148,7 @@ def _names_entity(field: dict[str, Any], value: str) -> bool:
 def _visit_selectors(
     fields: list[dict[str, Any]],
     values: dict[str, Any],
-    name: str,
+    item: Element,
     visit_entity: VisitEntity,
 ) -> None:
     """Visit the fields of an Inklet that are edited with a selector for entities."""
@@ -117,7 +159,7 @@ def _visit_selectors(
             continue
         if isinstance(value, list):
             values[field["key"]] = [
-                visit_entity(entity_id, config, name) for entity_id in value
+                visit_entity(entity_id, config, item) for entity_id in value
             ]
         else:
-            values[field["key"]] = visit_entity(value, config, name)
+            values[field["key"]] = visit_entity(value, config, item)

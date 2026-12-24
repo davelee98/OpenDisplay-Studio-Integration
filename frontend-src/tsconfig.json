@@ -69,6 +69,8 @@
     "src/ods-import-addresses.ts",
     "src/ods-import-entities.ts",
     "src/entity-questions.ts",
+    "src/home-assistant-elements.ts",
+    "src/home-assistant-elements.test.ts",
     "src/entity-questions.test.ts",
     "src/dev-entity-choices.ts",
     "src/dev-refusal.ts",

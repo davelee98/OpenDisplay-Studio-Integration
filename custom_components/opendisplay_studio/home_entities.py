@@ -30,8 +30,20 @@ _FILTER_KEYS: Final = (
     "device_class",
     "integration",
     "supported_features",
+    "capabilities",
     "unit_of_measurement",
     "device",
+)
+# Everything else a selector for entities can have.
+_OTHER_KEYS: Final = frozenset(
+    [
+        "exclude_entities",
+        "filter",
+        "include_entities",
+        "multiple",
+        "read_only",
+        "reorder",
+    ]
 )
 
 
@@ -63,7 +75,7 @@ class HomeEntities:
         self._hass = hass
         states = hass.states.async_all() if hass else []
         self._states = {state.entity_id: state for state in states}
-        self._offered: dict[str, frozenset[str]] = {}
+        self._offered: dict[str, frozenset[str] | None] = {}
 
     def exists(self, entity_id: str) -> bool:
         """Return whether an entity has a state here."""
@@ -79,27 +91,29 @@ class HomeEntities:
         """The domains of all entities, those of custom integrations included."""
         return {state.domain for state in self._states.values()}
 
-    def offered(self, config: dict[str, Any]) -> frozenset[str]:
+    def offered(self, config: dict[str, Any]) -> frozenset[str] | None:
         """
         Return the entities a selector with these settings offers.
 
-        Settings this version of Home Assistant does not know offer nothing, because
-        nobody could tell whether an entity fits.
+        None when Studio or this version of Home Assistant does not know one of the
+        filters, because then nobody can tell whether an entity fits.
         """
         key = json.dumps(config, sort_keys=True, default=str)
         if key not in self._offered:
             self._offered[key] = self._find_offered(config)
         return self._offered[key]
 
-    def _find_offered(self, config: dict[str, Any]) -> frozenset[str]:
+    def _find_offered(self, config: dict[str, Any]) -> frozenset[str] | None:
         checked = checked_config(config)
-        if checked is None:
-            return frozenset()
+        if checked is None or not checked.keys() <= {*_FILTER_KEYS, *_OTHER_KEYS}:
+            return None
         included = checked.get("include_entities")
         excluded = checked.get("exclude_entities", [])
         filters = checked.get("filter") or [
             {key: checked[key] for key in _FILTER_KEYS if key in checked}
         ]
+        if any(not one.keys() <= set(_FILTER_KEYS) for one in filters):
+            return None
         return frozenset(
             entity_id
             for entity_id, state in self._states.items()
@@ -110,8 +124,6 @@ class HomeEntities:
 
     def matches(self, state: State, wanted: dict[str, Any]) -> bool:
         """Return whether an entity has everything one filter asks for."""
-        if not wanted.keys() <= set(_FILTER_KEYS):
-            return False
         attributes = state.attributes
         if "domain" in wanted and state.domain not in wanted["domain"]:
             return False
@@ -120,6 +132,11 @@ class HomeEntities:
                 return False
         if "supported_features" in wanted and not _has_features(
             attributes.get("supported_features"), wanted["supported_features"]
+        ):
+            return False
+        if "capabilities" in wanted and not all(
+            _has_capability(attributes.get(name), alternatives)
+            for name, alternatives in wanted["capabilities"].items()
         ):
             return False
         if "integration" in wanted and (
@@ -164,4 +181,19 @@ def _has_features(supported: object, wanted: list[int]) -> bool:
     """Return whether an entity can do one of the wanted combinations."""
     return isinstance(supported, int) and any(
         supported & features == features for features in wanted
+    )
+
+
+def _has_capability(value: object, alternatives: list[str | list[str]]) -> bool:
+    """
+    Return whether an attribute has one of the alternatives.
+
+    One that is a list asks for everything in it.
+    """
+    if value is None:
+        return False
+    values = value if isinstance(value, list | tuple | set | frozenset) else [value]
+    return any(
+        all(wanted in values for wanted in (one if isinstance(one, list) else [one]))
+        for one in alternatives
     )

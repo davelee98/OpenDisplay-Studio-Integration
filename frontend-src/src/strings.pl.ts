@@ -100,9 +100,6 @@ export const polish: StringsOverride = {
       "Plik pochodzi ze starszej wersji Studio, która nie zapisywała siatki dashboardu podstawowego. Użyj przycisku Importuj na liście dashboardów, aby utworzyć z niego nowy dashboard zaawansowany.",
     addressStays:
       "Widżet sam z siebie używa adresu internetowego, więc nie można go pominąć. Zaimportuj plik jeszcze raz i zostaw ten adres albo anuluj.",
-    tooManyEntities: (limit: number): string =>
-      `Plik ma więcej różnych encji niż ${limit} albo za dużo tekstu w szablonach. ` +
-      "Nikt nie sprawdzi aż tyle, więc nie można go zaimportować.",
     entityDoesNotFit:
       "Wybrana encja nie pasuje do wszystkiego, co jej używa. Nic nie zaimportowano. Zaimportuj plik jeszcze raz i wybierz inną.",
     entityNotHere:
@@ -625,6 +622,7 @@ export const polish: StringsOverride = {
     },
     entities: {
       heading: "Wybierz swoje encje",
+      nothingToChoose: "Sprawdź encje",
       help: "Plik ma encje osoby, która go utworzyła. Wybierz zamiast nich swoje. Puste pole zostawia encję z pliku i możesz ją zmienić później.",
       slotsHelp:
         "Tego dashboard potrzebuje z Twojego domu. To, co zostawisz puste, pozostanie puste i możesz to uzupełnić później.",
@@ -640,7 +638,14 @@ export const polish: StringsOverride = {
         "Te szablony też używają encji. Jeśli wybierzesz wyżej inną, zostanie zamieniona także tutaj.",
       inTemplate: (names: string): string => `Encje w szablonie: ${names}`,
       unclear:
-        "Sprawdź ten szablon po imporcie. Składa nazwę encji z części albo Studio nie może go odczytać, więc ta część się nie zmieni.",
+        "Sprawdź ten szablon po imporcie. Może używać encji, urządzeń lub obszarów w sposób, którego Studio nie umie zmienić, więc ta część się nie zmieni.",
+      unknownFilter:
+        "Studio nie zna jednego z filtrów, które mówią, co tu pasuje, więc nie może nic zaproponować. Nic się tu nie zmieni. Sprawdź to po imporcie.",
+      unclearWidgets: (names: string): string =>
+        "Sprawdź te widżety po imporcie. Używają czegoś innego z domu, " +
+        `na przykład urządzenia lub obszaru, i zachowają to, co jest w pliku: ${names}`,
+      tooMany:
+        "Encji lub szablonów jest za dużo, żeby pytać o każdy z nich. Dashboard zostanie zaimportowany z encjami z pliku. Sprawdź go po imporcie.",
       notInstalled: (names: string): string =>
         "Te widżety nie są zainstalowane, więc Studio nie wie, jakich encji używają. " +
         `Zachowają to, co jest w pliku: ${names}`,

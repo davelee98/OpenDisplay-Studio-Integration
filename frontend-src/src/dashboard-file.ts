@@ -23,9 +23,6 @@ const MAX_NESTING = 201;
 /** The most different web addresses the backend takes in a file; `web_addresses.py` has it. */
 export const MAX_WEB_ADDRESSES = 100;
 
-/** The most different entities the backend takes in a file; `entity_choices.py` has it. */
-export const MAX_ENTITIES = 200;
-
 /** An escaped half of a character in JSON, but not a backslash the text itself has. */
 const HALF_CHARACTER = /(?<!\\)(?:\\\\)*\\ud[89a-f]/;
 
@@ -111,8 +108,6 @@ export const importFailure = (error: unknown): string => {
       return strings.app.addressStays;
     case "too_many_addresses":
       return strings.app.tooManyAddresses(MAX_WEB_ADDRESSES);
-    case "too_many_entities":
-      return strings.app.tooManyEntities(MAX_ENTITIES);
     case "entity_does_not_fit":
     case "too_many_choices":
       return strings.app.entityDoesNotFit;
