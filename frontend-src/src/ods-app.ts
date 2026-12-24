@@ -1268,19 +1268,21 @@ export class OdsApp extends LitElement {
       this.closeAction();
     }
   }
-  private async duplicateDashboard(dashboard: Dashboard): Promise<void> {
+  /** Copies the saved dashboard; unsaved changes of an open one stay where they are. */
+  private async copyDashboard(
+    dashboard: Dashboard,
+    create: typeof api.createDashboard,
+    fallback: string
+  ): Promise<void> {
     if (!this.hass || this.saving) return;
     this.saving = true;
     this.clearErrors();
     const name = copyName(dashboard, this.dashboards, this.language);
     try {
-      const created = await api.createDashboard(
-        this.hass,
-        draftCopy(dashboard, name)
-      );
+      const created = await create(this.hass, draftCopy(dashboard, name));
       this.dashboards = [...this.dashboards, created];
     } catch (error) {
-      this.failInGallery(dashboard.id, error, strings.app.duplicateFailed);
+      this.failInGallery(dashboard.id, error, fallback);
     } finally {
       this.saving = false;
     }
@@ -2204,7 +2206,19 @@ export class OdsApp extends LitElement {
   ): void {
     const { dashboard, action } = event.detail;
     if (action === "duplicate") {
-      void this.duplicateDashboard(dashboard);
+      void this.copyDashboard(
+        dashboard,
+        api.createDashboard,
+        strings.app.duplicateFailed
+      );
+      return;
+    }
+    if (action === "copy-as-advanced") {
+      void this.copyDashboard(
+        dashboard,
+        api.createAsAdvanced,
+        strings.app.copyAsAdvancedFailed
+      );
       return;
     }
     if (action === "versions") {
@@ -2827,6 +2841,7 @@ export class OdsApp extends LitElement {
         .selectedItemId=${this.selectedItemId}
         .selectedItemIds=${this.selection}
         .enteredGroupId=${this.enteredGroupId}
+        .focusSource=${this.focusSource}
         .renameRequestId=${this.renameRequestId}
         .collapsed=${this.rightCollapsed}
         .width=${this.inspectorWidth}

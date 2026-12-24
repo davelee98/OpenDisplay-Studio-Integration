@@ -68,6 +68,38 @@ export const mockLayoutFrames = (
   return { cells, regions };
 };
 
+/** Whether every widget starts at most one display length behind the display, as in the backend. */
+export const layoutFits = (
+  dashboard: Pick<Dashboard, "layout" | "display" | "items">
+): boolean => {
+  const { width, height } = dashboard.display;
+  const used = new Set(
+    dashboard.items.map((item) => ("region" in item ? item.region : undefined))
+  );
+  return mockLayoutFrames(dashboard)
+    .regions.filter(({ id }) => used.has(id))
+    .every(
+      (frame) =>
+        frame.x <= 2 * width &&
+        frame.y <= 2 * height &&
+        frame.width <= 2 * width &&
+        frame.height <= 2 * height
+    );
+};
+
+/** The advanced dashboard that looks like a basic one, as the backend makes it. */
+export const asAdvanced = (basic: Dashboard): Dashboard => {
+  const advanced: Dashboard = {
+    ...structuredClone(withRegionFrames(basic)),
+    mode: "advanced",
+  };
+  delete advanced.layout;
+  for (const item of advanced.items) {
+    if (item.kind === "widget") delete item.region;
+  }
+  return advanced;
+};
+
 /** The dashboard with every widget in the frame of its region, as the backend does. */
 export const withRegionFrames = <
   T extends Pick<Dashboard, "mode" | "layout" | "display" | "items">,
