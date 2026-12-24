@@ -27,7 +27,10 @@ def _due(value: str) -> tuple[datetime | None, bool]:
 
 
 def _due_time(value: str) -> tuple[datetime | None, bool]:
-    moment = dt_util.parse_datetime(value)
+    try:
+        moment = dt_util.parse_datetime(value)
+    except ValueError:
+        return None, False
     if moment is None:
         return None, False
     try:

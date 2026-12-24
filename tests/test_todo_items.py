@@ -130,7 +130,10 @@ async def test_a_time_is_in_the_time_zone_of_home_assistant(
     assert has_time
 
 
-@pytest.mark.parametrize("due", ["soon", "", "2026-02-30", "0001-01-01T00:00:00+14:00"])
+@pytest.mark.parametrize(
+    "due",
+    ["soon", "", "2026-02-30", "2026-02-30T12:00:00", "0001-01-01T00:00:00+14:00"],
+)
 async def test_an_unreadable_due_date_is_none(hass: HomeAssistant, due: str) -> None:
     assert await due_of(hass, due) == (None, False)
 
