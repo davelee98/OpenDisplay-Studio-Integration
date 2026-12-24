@@ -6,8 +6,13 @@ from datetime import datetime
 from math import ceil
 from typing import TYPE_CHECKING, Any, Final, override
 
+from custom_components.opendisplay_studio.contained_reading import (
+    ReadError,
+    async_read_part,
+)
 from custom_components.opendisplay_studio.history import async_fetch_records
 
+from . import IncompleteData
 from .entity_state import EntityStateProvider
 
 if TYPE_CHECKING:
@@ -45,6 +50,13 @@ def normalize_points(
     return points
 
 
+async def _points(
+    hass: HomeAssistant, entity_id: str, hours: int
+) -> list[dict[str, Any]]:
+    records = await async_fetch_records(hass, [entity_id], hours * SECONDS_PER_HOUR)
+    return normalize_points(records.get(entity_id, []) if records else [])
+
+
 class EntityHistoryProvider(EntityStateProvider):
     """The state of an entity, plus its numeric history over `hours` hours."""
 
@@ -57,12 +69,13 @@ class EntityHistoryProvider(EntityStateProvider):
         source_id: str,
         params: dict[str, Any],
         language: str,
-    ) -> dict[str, Any]:
-        current = await super().async_fetch(hass, source_id, params, language)
+    ) -> dict[str, Any] | IncompleteData:
+        current = self.current(hass, source_id, language)
         hours = int(params.get("hours", DEFAULT_HOURS))
-        records = await async_fetch_records(hass, [source_id], hours * SECONDS_PER_HOUR)
-        recorded = records.get(source_id, []) if records else []
-        return {**current, "points": normalize_points(recorded)}
+        points = await async_read_part(lambda: _points(hass, source_id, hours))
+        if isinstance(points, ReadError):
+            return IncompleteData({**current, "points": []}, "points", points)
+        return {**current, "points": points}
 
     @override
     def placeholder(self, source_id: str) -> dict[str, Any]:

@@ -1,3 +1,5 @@
+import { timeAgo } from "./time-ago";
+
 /**
  * Every piece of text the panel shows, in English. Elements and helpers import from here;
  * nothing else writes user-facing text. Strings with a value are functions.
@@ -495,17 +497,29 @@ export const strings = {
       `${name}: the widget ${widget} is not installed`,
     widgetSlow: (name: string, budget: number): string =>
       `${name}: drawing the widget took longer than ${budget} ms`,
+    widgetFailed: (name: string, message: string): string =>
+      `${name}: the widget could not be drawn. ${message}`,
+    elementFailed: (name: string, message: string): string =>
+      `${name}: left out, because it cannot be drawn. ${message}`,
     fontNotInstalled: (
       name: string,
       font: string,
       replacement: string
     ): string =>
       `${name}: the font ${font} is not installed, so ${replacement} is used`,
+    sourceFailedWithOldData: (
+      source: string,
+      message: string,
+      age: number
+    ): string =>
+      `${source}: ${message}, showing data from ${timeAgo(age, "en")}`,
     imageFailed: (url: string, message: string): string =>
       `Image ${url}: ${message}`,
     recorderNotRunning: "History plot: the recorder is not running",
     historyEmpty: (entities: string): string =>
       `History plot: no numeric history for ${entities}`,
+    historyFailed: (message: string): string =>
+      `History plots are left out: ${message}`,
     unknown: (name: string | undefined, code: string): string =>
       name ? `${name}: unknown hint ${code}` : `Unknown hint ${code}`,
     several: (count: number): string =>
