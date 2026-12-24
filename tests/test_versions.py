@@ -7,12 +7,15 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from homeassistant.const import EVENT_HOMEASSISTANT_FINAL_WRITE
+from homeassistant.core import CoreState
 from homeassistant.helpers.storage import Store
+from homeassistant.util.file import WriteError
 
 from custom_components.opendisplay_studio import versions
 from custom_components.opendisplay_studio.const import DOMAIN
 from custom_components.opendisplay_studio.dashboard_files import export_file
-from custom_components.opendisplay_studio.versions import storage_key
+from custom_components.opendisplay_studio.versions import VersionStore, storage_key
 
 from .test_broken_dashboards import (
     REMOVED_OPTION,
@@ -352,29 +355,42 @@ async def test_nothing_is_read_before_somebody_asks(
     assert storage_key("hall") not in read
 
 
-@pytest.mark.parametrize("method", ["async_load", "async_save"])
-@pytest.mark.usefixtures("kitchen")
-async def test_a_save_works_while_the_versions_cannot_be_stored(
-    call: Call,
-    storage: dict[str, Any],
-    monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
-    method: str,
+def fail_for_versions(
+    monkeypatch: pytest.MonkeyPatch, method: str, error: Exception
 ) -> None:
+    """Let one step of the store fail, but only for files with versions."""
     working = getattr(Store, method)
 
-    async def full(store: Store[Any], *arguments: Any) -> Any:
-        if store.key == KEY:
-            message = "No space left on device"
-            raise OSError(message)
+    async def failing(store: Store[Any], *arguments: Any) -> Any:
+        if store.key.startswith(f"{DOMAIN}.versions."):
+            raise error
         return await working(store, *arguments)
 
-    monkeypatch.setattr(Store, method, full)
+    monkeypatch.setattr(Store, method, failing)
 
-    await save(call, stored_records(storage)[0], name="Second")
 
-    assert [record["name"] for record in stored_records(storage)] == ["Second"]
+@pytest.mark.parametrize(
+    "failure",
+    [
+        ("async_load", OSError("No space left on device")),
+        # The store only logs this one, so nothing is raised for Studio.
+        ("_async_write_data", WriteError("No space left on device")),
+    ],
+)
+async def test_a_save_works_while_the_versions_cannot_be_stored(
+    call: Call,
+    kitchen: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    failure: tuple[str, Exception],
+) -> None:
+    with monkeypatch.context() as patched:
+        fail_for_versions(patched, *failure)
+        await save(call, kitchen, name="Second")
+
+    assert (await library(call))[0] == ["Second"]
     assert "No space left on device" in caplog.text
+    assert "The replaced version of dashboard kitchen is not kept" in caplog.text
 
 
 async def test_the_problem_report_does_not_know_the_versions(
@@ -465,6 +481,41 @@ class TestFiles:
         assert read(file) == later
         response = await call("list_versions", dashboard_id=opened["id"])
         assert response["error"]["code"] == "versions_unreadable"
+
+    async def test_keeping_says_whether_the_version_is_on_the_disk(
+        self,
+        hass: HomeAssistant,
+        opened: dict[str, Any],
+        file: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        store = VersionStore(hass)
+        second = {**opened, "name": "Second"}
+        assert await store.async_keep(opened["id"], opened)
+        # Kept before, by a save that was interrupted.
+        assert await store.async_keep(opened["id"], opened)
+
+        with monkeypatch.context() as patched:
+            fail_for_versions(patched, "_async_write_data", WriteError("full"))
+            assert not await store.async_keep(opened["id"], second)
+        assert read(file)["data"]["versions"] == [opened]
+
+        assert await store.async_keep(opened["id"], second)
+        assert read(file)["data"]["versions"] == [second, opened]
+        write(file, {**read(file), "version": 2})
+        assert not await store.async_keep(opened["id"], {**opened, "name": "Third"})
+
+    async def test_a_version_that_is_written_at_shutdown_counts_as_kept(
+        self, hass: HomeAssistant, opened: dict[str, Any], file: Path
+    ) -> None:
+        hass.set_state(CoreState.stopping)
+
+        assert await VersionStore(hass).async_keep(opened["id"], opened)
+
+        assert read(file) is None
+        hass.bus.async_fire_internal(EVENT_HOMEASSISTANT_FINAL_WRITE)
+        await hass.async_block_till_done()
+        assert read(file)["data"]["versions"] == [opened]
 
     @pytest.mark.parametrize("data", [[], {}, {"versions": 5}, {"versions": [1, None]}])
     async def test_data_of_another_shape_holds_no_versions(

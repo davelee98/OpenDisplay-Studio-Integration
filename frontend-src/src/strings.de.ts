@@ -178,6 +178,8 @@ export const german: StringsOverride = {
     restored: (time: string): string =>
       `Das Dashboard ist jetzt wieder so, wie es am ${time} gespeichert wurde. ` +
       "Die Version davor steht oben in der Liste.",
+    sameAlready: (time: string): string =>
+      `Das Dashboard war schon so, wie es am ${time} gespeichert wurde. Es wurde nichts geändert.`,
     restoreFailed: "Die Rückkehr zu dieser Version ist fehlgeschlagen",
     changedMeanwhile:
       "Das Dashboard wurde inzwischen an anderer Stelle gespeichert, daher wurde nichts geändert. Du siehst jetzt die neueste Liste. Bitte wähle noch einmal.",

@@ -92,6 +92,7 @@ import {
   dashboardFromProfile,
   dashboardIsValid,
   freshDashboard,
+  hasSameContent,
   type DashboardSource,
   versionTime,
 } from "./dashboards";
@@ -186,6 +187,7 @@ import type {
   WidgetItem,
 } from "./types";
 import type { OdsCanvas } from "./ods-canvas";
+import type { OdsGallery } from "./ods-gallery";
 import "./ods-canvas";
 import "./ods-code-view";
 import "./ods-confirm-dialog";
@@ -463,6 +465,7 @@ export class OdsApp extends LitElement {
   @state() private selectedRegionId = "";
 
   @query("ods-canvas") private canvas?: OdsCanvas;
+  @query("ods-gallery") private gallery?: OdsGallery;
 
   private previewTimer?: number;
   private stateTimer?: number;
@@ -1008,7 +1011,14 @@ export class OdsApp extends LitElement {
     this.versionsOf = id;
   }
   private closeVersions(): void {
+    const dashboardId = this.versionsOf;
     this.versionsOf = "";
+    void this.returnToCard(dashboardId);
+  }
+  /** After a dialog, because the menu or the dialog it was opened from is gone by then. */
+  private async returnToCard(dashboardId: string): Promise<void> {
+    await this.updateComplete;
+    await this.gallery?.focusCard(dashboardId);
   }
   /** What is known about the dashboard whose versions are shown, broken or not. */
   private get versionsDashboard(): Dashboard | BrokenDashboard | undefined {
@@ -1036,9 +1046,10 @@ export class OdsApp extends LitElement {
       );
       this.showLists(withStored(this.lists, saved));
       if (isOpen) this.loadDashboard(saved);
-      this.versionsNotice = strings.versions.restored(
-        versionTime(version, this.language)
-      );
+      const time = versionTime(version, this.language);
+      this.versionsNotice = hasSameContent(dashboard, saved)
+        ? strings.versions.sameAlready(time)
+        : strings.versions.restored(time);
     } catch (error) {
       await this.failToRestore(hass, dashboard.id, error);
     } finally {
@@ -1073,6 +1084,11 @@ export class OdsApp extends LitElement {
     this.versionsError = messageFrom(failure, strings.versions.restoreFailed);
   }
   private closeAction(): void {
+    const subject = this.deleting ?? this.dashboardDraft;
+    // The name is edited in the card itself, and a click elsewhere ends that too.
+    if (subject && this.dashboardDialog !== "rename") {
+      void this.returnToCard(subject.id);
+    }
     this.dashboardDialog = undefined;
     this.dashboardDraft = undefined;
     this.deleting = undefined;

@@ -19,6 +19,7 @@ import {
 } from "./dev-dashboard-file";
 import "./dev-entity-picker";
 import { mockLayoutFrames, withRegionFrames } from "./dev-layout";
+import { hasSameContent } from "./dashboards";
 import { createId } from "./ids";
 import { loadPrimitiveDefinitions } from "./primitive-definitions";
 import { primitiveBounds } from "./primitive-shape";
@@ -1053,9 +1054,7 @@ const usableVersion = (dashboardId: string, updatedAt: string): Dashboard => {
 };
 
 const hasChanged = (stored: Dashboard, saved: Dashboard): boolean =>
-  dashboardErrors.has(stored.id) ||
-  JSON.stringify({ ...stored, updatedAt: "" }) !==
-    JSON.stringify({ ...saved, updatedAt: "" });
+  dashboardErrors.has(stored.id) || !hasSameContent(stored, saved);
 
 /** A valid edit replaces what is stored, broken or not, and is always a later version. */
 const storeUpdate = (stored: Dashboard, content: Dashboard): Dashboard => {

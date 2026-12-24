@@ -176,6 +176,8 @@ export const strings = {
       `Go back to this version, saved ${time}`,
     restored: (time: string): string =>
       `The dashboard is now as it was saved ${time}. The version before is at the top of the list.`,
+    sameAlready: (time: string): string =>
+      `The dashboard already was as it was saved ${time}, so nothing was changed.`,
     restoreFailed: "Could not go back to this version",
     changedMeanwhile:
       "The dashboard was saved somewhere else in the meantime, so nothing was changed. You see the newest list now. Please choose again.",

@@ -7,6 +7,7 @@ import {
 } from "./display-profiles";
 import { strings } from "./strings";
 import type {
+  BrokenDashboard,
   Dashboard,
   DashboardDesign,
   DisplayDevice,
@@ -292,6 +293,17 @@ export const draftCopy = (dashboard: Dashboard, name: string): Dashboard => ({
   createdAt: "",
   updatedAt: "",
 });
+
+/**
+ * Whether a save changed nothing that the user made, so that no earlier version was kept.
+ * A broken dashboard is known only by its name, so it always differs from a saved one.
+ */
+export const hasSameContent = (
+  before: Dashboard | BrokenDashboard,
+  after: Dashboard
+): boolean =>
+  JSON.stringify({ ...before, updatedAt: "" }) ===
+  JSON.stringify({ ...after, updatedAt: "" });
 
 /** A new draft with the design of a file; it is named as a copy when its name is in use. */
 export const dashboardFromFile = (

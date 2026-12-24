@@ -187,6 +187,8 @@ export const polish: StringsOverride = {
       `Wróć do tej wersji, zapisanej ${time}`,
     restored: (time: string): string =>
       `Dashboard jest znów taki, jak zapisano go ${time}. Poprzednia wersja jest na górze listy.`,
+    sameAlready: (time: string): string =>
+      `Dashboard był już taki, jak zapisano go ${time}. Nic nie zmieniono.`,
     restoreFailed: "Nie udało się wrócić do tej wersji",
     changedMeanwhile:
       "Dashboard zapisano w międzyczasie w innym miejscu, więc nic nie zmieniono. Widzisz teraz najnowszą listę. Wybierz jeszcze raz.",

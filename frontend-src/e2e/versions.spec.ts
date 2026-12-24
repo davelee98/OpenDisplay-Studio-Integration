@@ -41,6 +41,9 @@ const goBack = (page: Page, index: number) =>
     .nth(index)
     .getByRole("button", { name: /^Go back to this version/ });
 
+const actionsOf = (page: Page, name: string) =>
+  page.getByRole("button", { name: `Dashboard actions for ${name}` });
+
 const stored = (page: Page, id = "demo") =>
   page.evaluate(
     (dashboardId) =>
@@ -376,4 +379,87 @@ test("deleting says that the versions go too", async ({ page }) => {
   await expect(
     page.getByText("Its earlier versions are deleted")
   ).toBeVisible();
+});
+
+test("the focus returns to the card the dialog was opened from", async ({
+  page,
+}) => {
+  await openThree(page);
+  await goBack(page, 2).click();
+  await expect(dialog(page).getByRole("status")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await expect(actionsOf(page, "Kitchen display")).toBeFocused();
+});
+
+for (const entry of ["Delete", "Display settings"]) {
+  test(`the focus returns to the card after ${entry} is cancelled`, async ({
+    page,
+  }) => {
+    await openGallery(page);
+    const menu = await openDashboardMenu(page, "Kitchen display");
+    await menu.getByRole("menuitem", { name: entry }).click();
+    await page.getByRole("button", { name: "Cancel" }).click();
+
+    await expect(actionsOf(page, "Kitchen display")).toBeFocused();
+  });
+}
+
+test("the focus returns to a broken dashboard, and to it once it is repaired", async ({
+  page,
+}) => {
+  await openGallery(page);
+  await saveAs(page, "Second");
+  await page.evaluate(
+    (error) => window.__ODS_E2E__.breakDashboard("demo", error),
+    REASON
+  );
+  await reloadList(page);
+  const broken = page.getByRole("button", {
+    name: "What is wrong with Second",
+  });
+  await broken.click();
+  await page.getByRole("button", { name: "Earlier versions" }).click();
+  await expect(dialog(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(broken).toBeFocused();
+
+  await broken.click();
+  await page.getByRole("button", { name: "Earlier versions" }).click();
+  await goBack(page, 0).click();
+  await expect(dialog(page).getByRole("status")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(actionsOf(page, "Kitchen display")).toBeFocused();
+});
+
+test("a long name without spaces wraps", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await openGallery(page);
+  const name = "W".repeat(100);
+  await saveAs(page, name);
+  await reloadList(page);
+  await openVersions(page, name);
+
+  const cutOff = await dialog(page)
+    .locator("section")
+    .evaluate((element) => element.scrollWidth - element.clientWidth);
+  expect(cutOff).toBe(0);
+});
+
+test("going back to what is there already says that nothing changed", async ({
+  page,
+}) => {
+  await openThree(page);
+  await goBack(page, 2).click();
+  await expectNames(page, ["Third", "Second", "First", "Kitchen display"]);
+
+  await goBack(page, 3).click();
+
+  await expect(dialog(page).getByRole("status")).toContainText(
+    "nothing was changed"
+  );
+  await expect(dialog(page).getByRole("status")).not.toContainText(
+    "at the top of the list"
+  );
+  await expect(entries(page)).toHaveCount(4);
 });
