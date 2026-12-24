@@ -42,8 +42,11 @@ export class OdsVersionsDialog extends LitElement {
         width: min(620px, 100%);
         overflow: hidden;
       }
-      .dialog h2 {
+      .dialog > header {
         overflow-wrap: anywhere;
+      }
+      .dialog > header > div {
+        min-width: 0;
       }
       .introduction {
         display: grid;

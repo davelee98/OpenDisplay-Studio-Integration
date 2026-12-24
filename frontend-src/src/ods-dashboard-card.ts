@@ -194,6 +194,12 @@ export class OdsDashboardCard extends LitElement {
   @property() public draftName = "";
 
   @query(".dashboard-rename-input") private renameInput?: HTMLInputElement;
+  @query(".dashboard-menu-trigger") private menuTrigger?: HTMLButtonElement;
+
+  /** Puts the focus on the button that opens the menu. */
+  public focus(options?: FocusOptions): void {
+    this.menuTrigger?.focus(options);
+  }
 
   protected updated(changed: PropertyValues<this>): void {
     if (changed.has("renaming") && this.renaming) {

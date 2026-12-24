@@ -151,6 +151,20 @@ name). You do not pass it on: every `fit_text`, `text_width` and `line_height` c
 with it while your renderer runs, and `compose` puts it on the text it lays out. A font
 that is no longer installed is replaced by the default one before your renderer is called.
 
+You do not have to report content that does not fit. `compose` finds it, and the editor
+shows a hint such as "Weather: the content needs 40 px more height". This also happens when
+a user makes the widget smaller than its `minSize`.
+
+- Only layouts whose elements you return count, so you may try several and keep the one that
+  fits. Return the elements of `compose` as they are. Copies count too, also with other
+  colors, but a copy that you change in another way gives no hint.
+- Call `compose` in every render. Elements that you keep from an earlier render, or compose
+  in a thread of your own, give no hint.
+- Rows that a `list` leaves out and text shortened with `clamp` or `truncate` give no hint.
+  Limit the lines of a text with `clamp`: `max_lines` limits nothing here, all lines are drawn.
+- Up to 3 px too little gives no hint.
+- What you place yourself, without `compose`, is not measured.
+
 Draw a readable message when a required source is missing (`context.t("choose_calendars")`)
 and design for the smallest and a large frame, not only the default.
 
@@ -239,7 +253,8 @@ or `widget_devkit render` draws.
 
 Built-in widgets are drawn from their `states.yml` at their minimum, default and a
 large size, through the real `odl-renderer`, and compared with golden images. A state
-that cannot be drawn without leaving the frame fails the test. Run
+that cannot be drawn without leaving the frame fails the test. So does a state whose content
+does not fit at the minimum or default size, in any of the three languages. Run
 `UPDATE_GOLDEN=1 python -m pytest tests/widgets`, look at the PNGs, and commit them
 with the widget. On `studio_v2` run it on Linux with `.venv-dev/bin/python`, made by
 `python -m scripts.dev_environment`, because the released renderer draws old icons.

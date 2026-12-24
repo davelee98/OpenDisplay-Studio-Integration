@@ -22,6 +22,8 @@ import {
 import { strings } from "./strings";
 import { baseStyles, chromeStyles, tileStyles } from "./studio-styles";
 import type { BrokenDashboard, Dashboard, HomeAssistant } from "./types";
+import type { OdsBrokenCard } from "./ods-broken-card";
+import type { OdsDashboardCard } from "./ods-dashboard-card";
 import "./ods-broken-card";
 import "./ods-broken-dialog";
 import "./ods-dashboard-card";
@@ -274,6 +276,19 @@ export class OdsGallery extends LitElement {
       event.stopPropagation();
     }
   };
+
+  /** Puts the focus on the card of a dashboard, if there still is one. */
+  public async focusCard(dashboardId: string): Promise<void> {
+    await this.updateComplete;
+    const cards = this.renderRoot.querySelectorAll<
+      OdsDashboardCard | OdsBrokenCard
+    >("ods-dashboard-card, ods-broken-card");
+    const card = [...cards].find(
+      ({ dashboard }) => dashboard.id === dashboardId
+    );
+    await card?.updateComplete;
+    card?.focus({ preventScroll: true });
+  }
 
   private openSettings(): void {
     emit(this, "settings-open");

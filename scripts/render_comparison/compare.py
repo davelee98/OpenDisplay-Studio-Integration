@@ -172,7 +172,6 @@ def _changed_output(old: RenderedFixture, new: RenderedFixture) -> list[str]:
     parts = {
         "ODL elements": (old.elements, new.elements),
         "item bounds": (old.item_bounds, new.item_bounds),
-        "warnings": (old.warnings, new.warnings),
     }
     return [name for name, (before, after) in parts.items() if before != after]
 

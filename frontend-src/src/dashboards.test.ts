@@ -6,6 +6,7 @@ import {
   dashboardTime,
   draftCopy,
   freeName,
+  hasSameContent,
   dashboardFormData,
   dashboardFormHelper,
   dashboardFormLabel,
@@ -20,7 +21,7 @@ import {
   freshDashboard,
   listDashboards,
 } from "./dashboards";
-import { dashboardWith } from "./test-support";
+import { dashboardWith, textItem } from "./test-support";
 import type { Dashboard, DisplayDevice } from "./types";
 
 describe("freshDashboard", () => {
@@ -199,6 +200,21 @@ describe("draftCopy", () => {
       createdAt: "",
       updatedAt: "",
     });
+  });
+});
+
+describe("hasSameContent", () => {
+  it("looks at everything but the time of the save", () => {
+    const before = { ...freshDashboard("en"), id: "hall", updatedAt: "monday" };
+    const after = { ...before, updatedAt: "tuesday" };
+    const broken = { id: "hall", name: before.name, updatedAt: "", error: "x" };
+
+    expect(hasSameContent(before, after)).toBe(true);
+    expect(hasSameContent(before, { ...after, status: "ready" })).toBe(false);
+    expect(hasSameContent(before, { ...after, items: [textItem()] })).toBe(
+      false
+    );
+    expect(hasSameContent(broken, after)).toBe(false);
   });
 });
 

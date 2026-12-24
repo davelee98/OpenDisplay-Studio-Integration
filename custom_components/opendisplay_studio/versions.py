@@ -23,6 +23,7 @@ STORAGE_VERSION: Final = 1
 MAX_VERSIONS: Final = 10
 # Fewer versions of a very large dashboard are kept, but always the last one.
 MAX_BYTES: Final = 5_000_000
+NOT_KEPT: Final = "The replaced version of dashboard %s is not kept"
 # What may stand in the name of a file. The ids that Studio makes always do.
 SAFE_ID: Final = re.compile(r"[A-Za-z0-9_-]{1,64}")
 
@@ -94,28 +95,32 @@ class VersionStore:
             return []
         return [version for version in versions if isinstance(version, dict)]
 
-    async def async_keep(self, dashboard_id: str, version: object) -> None:
+    async def async_keep(self, dashboard_id: str, version: object) -> bool:
         """
-        Add the version that a save is about to replace.
+        Add the version that a save is about to replace, and return whether it is kept.
 
-        A failure is logged and never raised, because the save matters more. Versions
-        that cannot be read are left alone instead of being replaced.
+        A failure is logged and never raised. Versions that cannot be read are left
+        alone instead of being replaced.
         """
         if not isinstance(version, dict):
-            return
+            return False
         try:
             versions = await self.async_load(dashboard_id)
             if versions and versions[0] == version:
                 # Home Assistant stopped before it stored the save that replaced it.
-                return
+                return True
             kept = await self._hass.async_add_executor_job(
                 _that_fit, [version, *versions]
             )
             await self._store(dashboard_id).async_save({"versions": kept})
+            # The store does not raise when it cannot write, so the file is read again.
+            # At shutdown this is what the store is still going to write.
+            if (await self.async_load(dashboard_id))[:1] == [version]:
+                return True
+            LOGGER.error(NOT_KEPT, dashboard_id)
         except Exception:  # noqa: BLE001
-            LOGGER.exception(
-                "The replaced version of dashboard %s is not kept", dashboard_id
-            )
+            LOGGER.exception(NOT_KEPT, dashboard_id)
+        return False
 
     async def async_remove(self, dashboard_id: str) -> None:
         """Delete all versions of a dashboard; a failure is logged and never raised."""
