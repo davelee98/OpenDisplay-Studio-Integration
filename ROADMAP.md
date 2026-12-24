@@ -1075,7 +1075,7 @@ checkboxes below. Two questions remain open.
 
 ### Stage 1 — Foundation
 
-- [ ] **L0.1 Local development (G01, option A).** Studio owns the setup script and
+- [x] **L0.1 Local development (G01, option A).** Studio owns the setup script and
   instructions. In an isolated development environment, install the sibling `odl-layout`
   and `odl-renderer` checkouts in editable mode. Use the remaining Studio test requirements
   without reinstalling the two released pins over the local libraries. Keep the production
@@ -1085,6 +1085,10 @@ checkboxes below. Two questions remain open.
     when Rust changes. Record the three tested revisions and any uncommitted changes.
   - Use matching development revisions for routine Studio tests. Keep the one-time
     L0.2a comparison and L6 release verification in clean, isolated environments.
+  - Built as `python -m scripts.dev_environment`, described in the README. First tested
+    with this step's changes on top of Studio `8123df1`, and with clean `odl-layout`
+    `5780405` and `odl-renderer` `c420672` (0.5.19). Only golden images of widgets
+    differ, all caused by the renderer. L0.2a reviews them.
 - [ ] **L0.2 Mandatory Studio dependency (G02 and G13, option C).** Ship the native
   engine inside `odl-layout`. Prove wheel availability before raising Studio's pin.
   - **Home Assistant versions (G33).** Test the oldest version in `hacs.json` (2026.7.0
