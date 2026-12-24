@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+import re
+import weakref
 from base64 import b64encode
 from contextlib import nullcontext
 from http import HTTPStatus
 from io import BytesIO
-from time import monotonic
+from time import monotonic, sleep
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 from unittest.mock import AsyncMock, patch
@@ -314,6 +316,96 @@ async def test_a_web_picture_has_the_pixels_the_renderer_draws_from_its_bytes(
 
     drawn = await render(loaded)
     assert drawn.tobytes() == (await render([{**element, "url": content}])).tobytes()
+
+
+class OpenedPictures:
+    """Watch every picture that Pillow opens, in Studio and in the renderer."""
+
+    def __init__(self) -> None:
+        self._opened: list[weakref.ref[Image.Image]] = []
+        self.most_alive = 0
+        self.active = 0
+        self.most_active = 0
+        self.seconds = 0.0
+        self._open = Image.open
+
+    def alive(self) -> int:
+        return sum(picture() is not None for picture in self._opened)
+
+    def open(self, *arguments: Any, **options: Any) -> Image.Image:
+        self.active += 1
+        self.most_active = max(self.most_active, self.active)
+        sleep(self.seconds)
+        opened = self._open(*arguments, **options)
+        self._opened.append(weakref.ref(opened))
+        self.most_alive = max(self.most_alive, self.alive())
+        self.active -= 1
+        return opened
+
+
+async def test_only_one_picture_at_a_time_is_decoded_until_all_are_drawn(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    addresses = [f"https://example.org/{number}.jpg" for number in range(6)]
+    for address in addresses:
+        aioclient_mock.get(address, content=photo("JPEG"))
+    methods = ["stretch", "cover", "crop", "contain", "stretch", "cover"]
+    elements = [
+        {**image_element(address), "resize_method": method, "rotate": 30}
+        for address, method in zip(addresses, methods, strict=True)
+    ]
+    pictures = OpenedPictures()
+
+    with patch.object(Image, "open", pictures.open):
+        loaded = await async_load_images(hass, elements, [])
+        assert pictures.alive() == 0
+        await render(loaded)
+
+    assert len(loaded) == len(elements)
+    assert pictures.most_alive == 1
+
+
+async def test_cancelled_loads_do_not_decode_at_the_same_time(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    aioclient_mock.get(WEB, content=png())
+    pictures = OpenedPictures()
+    pictures.seconds = 0.05
+
+    with patch.object(Image, "open", pictures.open):
+        for _ in range(4):
+            task = hass.async_create_task(load(hass, WEB))
+            await asyncio.sleep(0.02)
+            task.cancel()
+        loaded, _ = await load(hass, WEB)
+
+    assert len(loaded) == 1
+    assert pictures.most_active == 1
+
+
+@pytest.mark.parametrize("credentials", ["user:secret@", "secret@", "user:s@cret@"])
+async def test_a_warning_does_not_show_the_password_of_an_address(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, credentials: str
+) -> None:
+    aioclient_mock.get(re.compile("example.org"), status=404)
+
+    _, warnings = await load(hass, f"https://{credentials}example.org/a@b.png?c=d@e")
+
+    assert warnings[0].details["url"] == "https://example.org/a@b.png?c=d@e"
+
+
+@pytest.mark.parametrize("url", ["/local/a\0b.png", "/media/local/a\0b.png"])
+async def test_a_null_byte_in_a_path_leaves_only_its_picture_out(
+    hass: HomeAssistant, tmp_path: Path, url: str
+) -> None:
+    hass.config.media_dirs = {"local": str(tmp_path)}
+
+    loaded, warnings = await load(hass, url)
+
+    assert loaded == []
+    assert [warning.as_dict() for warning in warnings] == [
+        {"code": "image_failed", "url": url, "message": "this cannot be a file name"}
+    ]
 
 
 async def test_a_picture_inside_its_address_is_drawn(hass: HomeAssistant) -> None:

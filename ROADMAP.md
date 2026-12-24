@@ -1721,7 +1721,7 @@ without a picture. A failure stays in the Inklet it happens in, and the rest is 
   is drawn pixel for pixel as it is alone, for `ValueError`, `IndexError` and a wrong
   return value. Test a provider that raises, one that hangs and one that works then fails.
 - [x] **13.6 A failing picture is contained.** A picture that cannot be loaded is left out with a
-  warning, wherever it comes from. Studio loads and decodes every picture itself, all at the same
+  warning, wherever it comes from. Studio loads and checks every picture itself, all at the same
   time and each for at most 10 s. A picture smaller than its frame is enlarged for `cover` and
   `crop`, and a line break in the time format of a plot becomes a space: both stopped the whole
   dashboard.

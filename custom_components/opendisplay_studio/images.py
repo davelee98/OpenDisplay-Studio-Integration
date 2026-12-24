@@ -1,11 +1,11 @@
 """
-Turn the image sources of `dlimg` elements into pictures the renderer can draw.
+Turn the image sources of `dlimg` elements into image data the renderer can draw.
 
 The renderer loads absolute file paths and web addresses itself. Neither suits Home
 Assistant: any file could be read, a failure stops the whole dashboard, and a slow
 server keeps one of the few places for rendering busy. The renderer also knows nothing
 about camera entities or Home Assistant's `/local` and `/media` paths. So every source
-is loaded and decoded here, before the render, where one that fails can be left out.
+is loaded and checked here, before the render, where one that fails can be left out.
 """
 
 from __future__ import annotations
@@ -13,6 +13,8 @@ from __future__ import annotations
 import asyncio
 import re
 from base64 import b64decode
+from dataclasses import dataclass
+from functools import partial
 from io import BytesIO
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
@@ -27,6 +29,8 @@ from .const import DATA_TIMEOUT_SECONDS, DOMAIN, LOGGER
 from .render_warnings import RenderWarning, WarningCode
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from homeassistant.core import HomeAssistant
 
 ENTITY_PATTERN: Final = re.compile(r"^(camera|image)\.[a-z0-9_]+$")
@@ -39,6 +43,8 @@ CHUNK_BYTES: Final = 64 * 1024
 
 WEB_PREFIXES: Final = ("http://", "https://")
 DATA_PREFIX: Final = "data:"
+# The user and password in a web address.
+CREDENTIALS: Final = re.compile(r"^(https?://)[^/?#]*@")
 BASE64_MARK: Final = ";base64,"
 # A picture inside its address can be megabytes of text. A warning shows its type only.
 MAX_DATA_TYPE_LENGTH: Final = 40
@@ -60,11 +66,20 @@ class ImageSourceError(Exception):
     """An image source could not be turned into image data."""
 
 
+@dataclass(frozen=True, slots=True)
+class _Source:
+    """A picture that can be decoded, without its pixels."""
+
+    content: bytes
+    size: tuple[int, int]
+    for_renderer: str | bytes
+
+
 async def async_load_images(
     hass: HomeAssistant, elements: list[dict[str, Any]], warnings: list[RenderWarning]
 ) -> list[dict[str, Any]]:
     """
-    Return `elements` with every `dlimg` source replaced by the decoded picture.
+    Return `elements` with a source for every `dlimg` that the renderer can draw.
 
     All pictures are loaded at the same time, each address once. One that cannot be
     loaded is left out and reported, so it never stops the whole dashboard.
@@ -72,9 +87,9 @@ async def async_load_images(
     addresses = list(
         dict.fromkeys(_address(element) for element in elements if _is_image(element))
     )
-    results = await asyncio.gather(*(_async_picture(hass, url) for url in addresses))
-    pictures = dict(zip(addresses, results, strict=True))
-    for url, result in pictures.items():
+    results = await asyncio.gather(*(_async_source(hass, url) for url in addresses))
+    sources = dict(zip(addresses, results, strict=True))
+    for url, result in sources.items():
         if isinstance(result, ImageSourceError):
             details = {"url": _shown_address(url), "message": str(result)}
             warnings.append(RenderWarning(WarningCode.IMAGE_FAILED, details=details))
@@ -83,9 +98,13 @@ async def async_load_images(
         if not _is_image(element):
             loaded.append(element)
             continue
-        picture = pictures[_address(element)]
-        if isinstance(picture, Image.Image):
-            loaded.append(await _async_with_picture(hass, element, picture))
+        source = sources[_address(element)]
+        if isinstance(source, ImageSourceError):
+            continue
+        if element.get("resize_method") in FILLING_METHODS:
+            loaded.append(await _async_decode(hass, partial(_filling, element, source)))
+        else:
+            loaded.append({**element, "url": source.for_renderer})
     return loaded
 
 
@@ -100,21 +119,19 @@ def _address(element: dict[str, Any]) -> str:
 
 
 def _shown_address(url: str) -> str:
-    if not url.startswith(DATA_PREFIX):
-        return url
-    return url.partition(",")[0].partition(";")[0][:MAX_DATA_TYPE_LENGTH]
+    """Return the address for a warning: short, and without a password."""
+    if url.startswith(DATA_PREFIX):
+        return url.partition(",")[0].partition(";")[0][:MAX_DATA_TYPE_LENGTH]
+    return CREDENTIALS.sub(r"\1", url)
 
 
-async def _async_picture(
-    hass: HomeAssistant, url: str
-) -> Image.Image | ImageSourceError:
+async def _async_source(hass: HomeAssistant, url: str) -> _Source | ImageSourceError:
     """Return the picture at an address, or why there is none."""
     try:
         async with asyncio.timeout(DATA_TIMEOUT_SECONDS):
             content = await _async_load(hass, url)
         # Waiting for the decoding of other pictures does not count as a slow source.
-        async with hass.data.setdefault(DECODING, asyncio.Semaphore(1)):
-            return await hass.async_add_executor_job(_decode, content)
+        size = await _async_decode(hass, partial(_checked_size, content))
     except ImageSourceError as err:
         return err
     except TimeoutError:
@@ -123,6 +140,31 @@ async def _async_picture(
         # Without the address, which can hold a password.
         LOGGER.exception("A picture of a dashboard could not be loaded")
         return ImageSourceError("the picture cannot be loaded; the log says why")
+    # The renderer reads a picture inside its address in the same way as Studio does.
+    return _Source(content, size, url if url.startswith(DATA_PREFIX) else content)
+
+
+async def _async_decode[Result](
+    hass: HomeAssistant, decode: Callable[[], Result]
+) -> Result:
+    """
+    Run something that decodes a picture, one at a time.
+
+    A thread cannot be cancelled. So the next one waits for its end, also when nobody
+    waits for its result any more.
+    """
+    turn = hass.data.setdefault(DECODING, asyncio.Semaphore(1))
+    await turn.acquire()
+
+    def ended(future: asyncio.Future[Result]) -> None:
+        turn.release()
+        if not future.cancelled():
+            future.exception()  # Otherwise an error that nobody waits for is logged.
+
+    future = hass.async_add_executor_job(decode)
+    future.add_done_callback(ended)
+    await asyncio.wait([future])
+    return future.result()
 
 
 async def _async_load(hass: HomeAssistant, url: str) -> bytes:
@@ -142,40 +184,43 @@ async def _async_load(hass: HomeAssistant, url: str) -> bytes:
     return await hass.async_add_executor_job(_read, path)
 
 
-def _decode(content: bytes) -> Image.Image:
-    """Decode the whole picture now, so that a broken one shows here and not later."""
+def _checked_size(content: bytes) -> tuple[int, int]:
+    """
+    Decode the whole picture, so that a broken one shows here, and return its size.
+
+    The pixels are dropped again: those of a few photos together would fill the memory
+    of a small computer. The renderer decodes one picture after another.
+    """
     try:
         picture = Image.open(BytesIO(content))
+        size = picture.size
+        # A JPEG is still read to its end, but only every eighth pixel is worked out.
+        picture.draft(picture.mode, (1, 1))
         picture.load()
     except Image.DecompressionBombError as err:
         raise ImageSourceError("the picture has too many pixels") from err
     except (OSError, SyntaxError, ValueError) as err:
         raise ImageSourceError(NOT_A_PICTURE) from err
-    return picture
+    return size
 
 
-async def _async_with_picture(
-    hass: HomeAssistant, element: dict[str, Any], picture: Image.Image
-) -> dict[str, Any]:
-    """Return the element with its picture, which other elements may share."""
-    if element.get("resize_method") in FILLING_METHODS:
-        return await hass.async_add_executor_job(_filling, element, picture)
-    return {**element, "url": picture}
-
-
-def _filling(element: dict[str, Any], picture: Image.Image) -> dict[str, Any]:
+def _filling(element: dict[str, Any], source: _Source) -> dict[str, Any]:
     """
     Return the element with a picture that is large enough to fill its frame.
 
     One that is smaller on both axes is turned as the element says, and its middle is
     enlarged to the frame. The renderer draws any other one itself.
     """
+    unchanged = {**element, "url": source.for_renderer}
     width, height, turn = (element.get(key, 0) for key in ("xsize", "ysize", "rotate"))
     if not all(isinstance(value, (int, float)) for value in (width, height, turn)):
-        return {**element, "url": picture}  # Only an Inklet can have such values.
+        return unchanged  # Only an Inklet can have such values.
+    if source.size[0] >= width or source.size[1] >= height:
+        return unchanged
+    picture = Image.open(BytesIO(source.content))
     turned = picture.rotate(-turn, expand=True) if turn else picture
     if turned.width >= width or turned.height >= height:
-        return {**element, "url": picture}
+        return unchanged
     scale = max(width / turned.width, height / turned.height)
     left = (turned.width - width / scale) / 2
     top = (turned.height - height / scale) / 2
@@ -276,7 +321,10 @@ def _local_path(hass: HomeAssistant, url: str) -> Path:
             "use a web address, a camera or image entity, a media source, "
             "/local/… or /media/…"
         )
-    path = (root / relative).resolve()
+    try:
+        path = (root / relative).resolve()
+    except ValueError as err:  # A null byte.
+        raise ImageSourceError("this cannot be a file name") from err
     if not path.is_relative_to(root.resolve()) or not hass.config.is_allowed_path(
         str(path)
     ):

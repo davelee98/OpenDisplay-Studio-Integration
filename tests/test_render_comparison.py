@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import json
 import platform
-from base64 import b64encode
-from io import BytesIO
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -121,23 +119,6 @@ def test_image_data_is_written_as_its_hash(tmp_path: Path) -> None:
     url = load_fixture(tmp_path, NAME).elements[0]["url"]
 
     assert url.startswith("sha256:ba7816bf")
-
-
-def test_a_decoded_image_equals_the_data_address_an_older_studio_wrote(
-    compared: Any,
-) -> None:
-    def image_element(source: Any) -> RenderedFixture:
-        return fixture(elements=[{"type": "dlimg", "url": source}])
-
-    output = BytesIO()
-    picture((1, 2)).save(output, format="BMP")
-    address = f"data:image/bmp;base64,{b64encode(output.getvalue()).decode()}"
-
-    same = compared(image_element(address), image_element(picture((1, 2))))
-    other = compared(image_element(address), image_element(picture((2, 2))))
-
-    assert same.differences == []
-    assert list(other.differences[0].changed_output) == ["ODL elements"]
 
 
 def test_equal_pictures_have_no_difference(compared: Any) -> None:
