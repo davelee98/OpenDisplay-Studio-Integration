@@ -638,7 +638,9 @@ data:                               # provider parameters, may reference options
 
 ### 8.2 Data providers
 
-- [ ] **8.2.1 Shared built-in providers** *(4 of 6: `entity_state`, `calendar_events`, `weather_forecast`, `todo_items`; `entity_status` adds Home Assistant's words and icons to the first; `history` and `device_entities` arrive with 9.10 and 9.11)* in
+- [ ] **8.2.1 Shared built-in providers** *(5 of 6: `entity_state`, `entity_history`,
+  `calendar_events`, `weather_forecast`, `todo_items`. `entity_status` adds Home Assistant's
+  words and icons to the first. `device_entities` arrives with 9.11.)* in
   `custom_components/opendisplay_studio/data_providers/`, one per data kind,
   deduplicated across **all** widget instances of a render:
 
@@ -648,7 +650,7 @@ data:                               # provider parameters, may reference options
   | `calendar_events` | calendar ids, `days` | events `summary, start, end, all_day, location, description, source` |
   | `weather_forecast` | weather ids, `type` (daily/hourly) | current conditions + forecast list |
   | `todo_items` | todo ids, `completed` | items `summary, completed, due, due_has_time, source` |
-  | `history` | entity ids, `hours` | series for charts (recorder) |
+  | `entity_history` | entity ids, `hours`, optional `runs` | current state, averaged points and optional runs separated by gaps |
   | `device_entities` | device ids | device `name, model, area` + its entities grouped by domain/device_class, with states |
 
   Values are already localized (`display_state` uses HA translations for the
@@ -831,9 +833,19 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
   or reports a negative number or text, never looks empty or full. More than 100 % is shown as
   100 %. The counter says when some of what has no place is low or unavailable.
   *Deviation:* it warns at or below X %, like `battery`, so both say the same about one battery.
-- [ ] **9.10 History chart.** Sources: 1–4 numeric entities (per-source color).
-  Options: hours, min/max or auto, legend. Wraps the ODL `plot` primitive with
-  sensible axes and legend for the frame size.
+- [x] **9.10 History chart.** Sources: 1–4 numeric entities (per-source color).
+  Options: hours, min/max or auto, legend. *Done as `history-chart`.* The Inklet draws
+  steps, scales and a legend with ODL lines and text so the labels fit the available room.
+  The first unit goes on the left and the second on the right. Further units appear only in
+  the legend. A missing value leaves a gap. Limits extend both scales without hiding data.
+  Tested with layout `3f29cf8` and renderer `b045241`. The catalog checks passed for all three
+  charts, with 33 new History chart images and unchanged Sensor chart and Hourly weather chart
+  images. Four simulated sources with 60,000 records each took 91 ms to reduce off the event
+  loop on the development machine, excluding database reads.
+  With layout `15a6d46`, Taffy `c99ac12` and renderer `b045241`, the three chart catalogs
+  still passed and `widget_devkit check --widget history-chart` found no problems.
+  With 13.10 the History chart shows the shared warning below cached curves. The three
+  cached-history images include the warning. Fresh chart images are unchanged.
 - [ ] **9.11 Device card.** Source: one device. Shows the device name and its
   most useful entities (battery, temperature, humidity, power, state) chosen by
   device class, via `device_entities`.

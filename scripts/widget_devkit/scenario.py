@@ -179,6 +179,10 @@ def context_for(
         sources=resolved["sources"],
         data=resolved["data"],
         now=resolved["now"],
+        old_data={
+            key: [datetime.fromisoformat(value) if value else None for value in times]
+            for key, times in resolved.get("old_data", {}).items()
+        },
         strings=registry.strings(widget_id, language),
     )
 

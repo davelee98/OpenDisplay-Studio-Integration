@@ -74,7 +74,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Long-term charts | Recorded history only, which Home Assistant deletes after 10 days by default | Also Home Assistant's long-term statistics (R 18.7) |
 | Example data | An Inklet without an entity shows a message | The editor shows example data, clearly marked. The display never gets example data (R 16.6) |
 | **Inklets** | | |
-| Sensors | Sensor card, list, status list, chart, gauge, thermometer, battery and battery overview | Add history chart for up to four entities, device card and table (R 9.10–9.11, 9.13) |
+| Sensors | Sensor card, list, status list, chart, gauge, thermometer, battery, battery overview and a history chart for up to four entities with two scales | Add device card and table (R 9.11, 9.13) |
 | Calendar and tasks | Agenda, calendar, to-do list, school timetable and waste collection | Show "+N more" in Agenda as Calendar and To-do list already do (R 9.13) |
 | Day and week against the hours | Two views of Calendar show one day or a week, with events as blocks at their time, overlapping ones side by side and all-day events on top. The user sets the first and last hour, and what lies outside them is named or counted. A line for the time of the last refresh is off by default | Keep |
 | Room or person status | Free or busy, until when, and what is next, from a calendar. Titles are hidden by default. Also for a home office door | Keep |
@@ -156,7 +156,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Code view | Read-only ODL YAML with absolute coordinates | Keep read-only. Clipping needs a decision on nested output (B10, B24) |
 | Dashboard YAML | Dashboard files can be exported and imported as YAML (R 19.10). No editable dashboard YAML in the panel | Edit the complete dashboard in the YAML tab. Apply validates and updates Design in one undo step. Cancel discards the draft (R 19.11). |
 | Languages | Panel in English, German and Polish. The language of a dashboard is set when it is created and cannot be changed | Panel: keep. The language of a dashboard can be changed at any time (R 16.5) |
-| Time format | Three Inklets have their own 24-hour switch; Weather always uses 24 hours | 12 or 24 hours is chosen once per dashboard, for all Inklets (R 16.5) |
+| Time format | Several Inklets have their own 24-hour switch; Weather always uses 24 hours | 12 or 24 hours is chosen once per dashboard, for all Inklets (R 16.5) |
 | Languages of Inklets | English, German and Polish | More languages (R 20.5) |
 
 ## Studio refresh and pause
@@ -224,5 +224,4 @@ A pasted SVG drawing comes from outside, so these limits always apply:
 
 ## To decide
 
-1. Which Inklets come next? Recommended: the history chart and the device card (R 9.10, 9.11),
-   because they do not need the new layout engine.
+1. Which Inklet comes next? The device card (R 9.11) can proceed without the new layout engine.

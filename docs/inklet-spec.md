@@ -434,7 +434,7 @@ provider. The panel shows nothing for `homeData`.
 |---|---|---|
 | `entity_state` | none | The state object |
 | `entity_status` | none | The state object, and Home Assistant's translations and icons |
-| `entity_history` | `hours`, default 24 | The state object and the recorder |
+| `entity_history` | `hours`, default 24, `runs`, default false | The state object and the recorder |
 | `calendar_events` | `days`, default 14; `week`: empty, `current` or `next` | The action `calendar.get_events` |
 | `todo_items` | `completed`, default `false` | The state object and the action `todo.get_items` |
 | `weather_forecast` | `type`, default `daily`; `optional`, default `false` | The state object and the action `weather.get_forecasts` |
@@ -468,6 +468,13 @@ to another state.
 More than 240 values are averaged in equal groups down to at most 240. `points` is `[]` without a
 recorder and in the placeholder. When the recorder fails or takes longer than 8 s, only `points` is
 old, or `[]`; the state is the current one.
+
+With `runs: true` there is also a list of runs, each a list of points in time order.
+A nonnumeric or nonfinite state ends a run with the last known value at that time. An
+empty final run marks an outage that has not ended. For more than 480 points, each of
+120 equal time intervals keeps its first, lowest, highest and last sample in time order.
+The recorder job does this reduction before returning. Without a recorder, `runs` is
+empty. On a read failure only `runs` can be old in this mode, and `points` is empty.
 
 **`calendar_events`** ([source][calendar-events]) returns `id`, `missing`, `icon` (the entity's own,
 or `None`) and `events`. The range starts at today's midnight. With `week: current` it starts on
@@ -1053,6 +1060,7 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`countdown`][w-countdown] | `calendar`, 1 (optional) | 240 × 160 | 160 × 80 | `calendar_events` | `title`, `date`, `yearly`, `showDate`, `ignore` |
 | [`gauge`][w-gauge] | `entities`, 1 | 240 × 160 | 96 × 64 | `entity_state` | `style` (`needle`, `arc`), `min`, `max`, `ranges` |
 | [`hero-weather`][w-hero] | `weather`, 1 | 320 × 200 | 160 × 80 | `weather_forecast` | `decimals`, `accentColor` |
+| [`history-chart`][w-history] | `entities`, 1–4 | 400 × 200 | 200 × 100 | `entity_history` | `hours`, `low`, `high`, `showLegend`, `use24h` |
 | [`hourly-weather-chart`][w-hourly] | `weather`, 1 | 400 × 200 | 200 × 100 | `weather_forecast` | `hours`, `rain`, `use24h`, `accentColor` |
 | [`room-status`][w-room] | `calendar`, 1 | 240 × 160 | 160 × 80 | `calendar_events` | `title`, `showTitles`, `busyColor`, `ignore` |
 | [`school-timetable`][w-school] | `calendars`, 1 | 800 × 480 | 360 × 200 | `calendar_events` | `days`, `weekend`, `aliases`, `stripText`, `highlightColor` |
@@ -1081,7 +1089,7 @@ All have English, German and Polish translations.
 | Text option | 4096 characters |
 | Entries of a list option | 100, or 12 ranges by default |
 | Renderer time before a warning | 200 ms |
-| Points of history | 240 |
+| Points of history | 240 averaged, optionally 480 in runs |
 | Time for one source | 10 s |
 | Last data | 256 requests, shown for at most 24 hours |
 
@@ -1110,7 +1118,6 @@ Line numbers of `ROADMAP.md` are those of the working copy on 23 December 2026.
 
 | Doc | Says | Code |
 |---|---|---|
-| [`WIDGET_CONTRACT.md` 55][contract-55], [`ROADMAP.md` 639][roadmap-639] | Five shared providers | Six: `entity_history` is missing from the lists ([`__init__.py` 83][dp-83]). The roadmap still plans it as `history` |
 | [`WIDGET_CONTRACT.md` 12][contract-12], [58][contract-58] | A package may ship `provider.py` exporting `PROVIDER` | It is ignored unless the manifest has `provider: provider.py` ([line 131][loader-131]). The keys `provider`, `renderer`, `author` are not described there |
 | [`WIDGET_CONTRACT.md` 98][contract-98], [`ROADMAP.md` 712][roadmap-712] | Reload loads changed code without a restart | True for user packages. Built-in Python modules stay cached ([line 91][loader-91]) |
 | [`ROADMAP.md` 560][roadmap-560] | `preview.png` is a Library thumbnail | Shown only in Settings ([`ods-settings-widgets.ts` 130][settings-130]) |
@@ -1251,7 +1258,6 @@ _To be written._
 [render-warnings]: ../custom_components/opendisplay_studio/render_warnings.py
 [compose]: ../custom_components/opendisplay_studio/sdk/compose.py
 [contract-12]: ../WIDGET_CONTRACT.md#L12
-[contract-55]: ../WIDGET_CONTRACT.md#L55
 [contract-58]: ../WIDGET_CONTRACT.md#L58
 [contract-98]: ../WIDGET_CONTRACT.md#L98
 [dashboard-import]: ../custom_components/opendisplay_studio/dashboard_import.py
@@ -1261,7 +1267,6 @@ _To be written._
 [devkit]: ../scripts/widget_devkit
 [dial]: ../custom_components/opendisplay_studio/sdk/dial.py
 [docs-generator]: ../scripts/widget_docs.py
-[dp-83]: ../custom_components/opendisplay_studio/data_providers/__init__.py#L83
 [entity-history]: ../custom_components/opendisplay_studio/data_providers/entity_history.py
 [entity-state]: ../custom_components/opendisplay_studio/data_providers/entity_state.py
 [entity-status]: ../custom_components/opendisplay_studio/data_providers/entity_status.py
@@ -1302,7 +1307,6 @@ _To be written._
 [last-data]: ../custom_components/opendisplay_studio/data_providers/last_data.py
 [resolver]: ../custom_components/opendisplay_studio/data_providers/resolver.py
 [roadmap-560]: ../ROADMAP.md#L560
-[roadmap-639]: ../ROADMAP.md#L639
 [roadmap-645]: ../ROADMAP.md#L645
 [roadmap-652]: ../ROADMAP.md#L652
 [roadmap-664]: ../ROADMAP.md#L664
@@ -1331,6 +1335,7 @@ _To be written._
 [w-calendar]: ../custom_components/opendisplay_studio/widgets/calendar
 [w-card]: ../custom_components/opendisplay_studio/widgets/sensor_card
 [w-card-yml]: ../custom_components/opendisplay_studio/widgets/sensor_card/widget.yml
+[w-history]: ../custom_components/opendisplay_studio/widgets/history_chart
 [w-chart]: ../custom_components/opendisplay_studio/widgets/sensor_chart
 [w-clock]: ../custom_components/opendisplay_studio/widgets/clock
 [w-countdown]: ../custom_components/opendisplay_studio/widgets/countdown

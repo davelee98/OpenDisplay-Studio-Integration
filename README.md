@@ -26,8 +26,10 @@ display can fetch.
 - **Your own fonts.** Open Settings in the list of dashboards, drop in any `.ttf` or `.otf`
   and pick it for any text or widget, previewed in its own letters. Removing a font that
   dashboards use asks first, and nothing breaks if it is gone.
-- **Live widgets**: Sensor card, Sensor list, Status list, Sensor chart, Gauge, Thermometer,
-  Calendar, Agenda, Room status, Countdown, School timetable, Waste collection, Battery, Battery overview, Weather, Hero weather and Hourly weather chart read your entities, calendars and forecasts.
+- **Live widgets** include Sensor card, Sensor list, Status list, Sensor chart, History chart,
+  Gauge, Thermometer, Calendar, Agenda, Room status, Countdown, To-do list, School timetable,
+  Waste collection, Battery, Battery overview, Weather, Hero weather and Hourly weather chart.
+  They read your entities, recorded history, calendars, tasks and forecasts.
   Clock and date shows when the display was last refreshed, and Sun and moon shows sunrise, sunset, day
   length and the moon without a web service. Section title is a heading for a part of a dashboard. Write
   your own widget as a small Python package (see
@@ -218,9 +220,9 @@ The widgets that come with Studio:
       The value of one entity with its history as a line chart.
     </td>
     <td width="50%" valign="top" align="center">
-      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/calendar-1.png" alt="Calendar" width="360"><br>
-      <b>Calendar</b><br>
-      Events of one or more calendars as upcoming days, an agenda, one day or week by the hour, or a grid of weeks.
+      <img src="docs/widgets/images/history-chart-1.png" alt="History chart" width="360"><br>
+      <b>History chart</b><br>
+      Compare up to four entities over time, with a separate scale for a second unit.
     </td>
   </tr>
   <tr>
@@ -320,6 +322,11 @@ The widgets that come with Studio:
     </td>
   </tr>
   <tr>
+    <td width="50%" valign="top" align="center">
+      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/calendar-1.png" alt="Calendar" width="360"><br>
+      <b>Calendar</b><br>
+      Events of one or more calendars as upcoming days, an agenda, one day or week by the hour, or a grid of weeks.
+    </td>
     <td width="50%" valign="top" align="center">
       <img src="docs/widgets/images/todo-list-1.png" alt="To-do list" width="360"><br>
       <b>To-do list</b><br>

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Compare up to four entities in History chart. Temperature and humidity can share the same
+  hours with a scale on each side. Different line styles work on black and white displays.
 - Draw containers that arrange their elements themselves, in a row, a column, a grid or a
   masonry. For now they come from a dashboard file that you import; there are no controls for
   them in the editor yet. A hidden element makes room for the others, and a hint names what
