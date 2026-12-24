@@ -522,7 +522,6 @@ export class OdsGallery extends LitElement {
               class="dashboard-import-button"
               appearance="plain"
               title=${strings.gallery.importTitle}
-              .disabled=${this.saving}
               @click=${this.importFile}
             >
               <span class="dashboard-new-button-label">

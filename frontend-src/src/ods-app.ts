@@ -92,7 +92,11 @@ import {
   type DashboardSource,
 } from "./dashboards";
 import { chooseFile, downloadFile, isMacPlatform, isTypingTarget } from "./dom";
-import { exportFileName, parseJson } from "./dashboard-file";
+import {
+  DASHBOARD_FILE_ACCEPT,
+  exportFileName,
+  readDashboardFile,
+} from "./dashboard-file";
 import { codeFrom, messageFrom } from "./error-message";
 import { rememberFonts } from "./font-catalog";
 import {
@@ -326,6 +330,8 @@ export class OdsApp extends LitElement {
   @state() private sending = false;
   /** A dashboard file waiting for the user to confirm its import. */
   @state() private importing?: { file: unknown; plan: ImportPlan };
+  /** Counts the files imported in the gallery; a file chooser opened before is void. */
+  private importRound = 0;
   private noticeTimer?: number;
   @state() private primitives: PrimitiveDefinition[] = [];
   @state() private current?: Dashboard;
@@ -597,23 +603,20 @@ export class OdsApp extends LitElement {
     }
   }
 
-  /** The content of the JSON file the user chooses; `undefined` when none is chosen. */
-  private async chooseDashboardFile(): Promise<unknown> {
-    const chosen = await chooseFile(".json,application/json");
-    if (!chosen) return undefined;
-    const content = parseJson(await chosen.text());
-    if (content === undefined) throw new Error(strings.app.notAJsonFile);
-    return content;
-  }
-
-  /** Makes a new draft from a dashboard file and opens it; any failure makes nothing. */
+  /**
+   * Makes a new draft from a dashboard file and opens it; any failure makes nothing. More
+   * than one file chooser can be open, and one may never answer: the first file chosen counts.
+   */
   private async importNewDashboard(): Promise<void> {
     if (!this.hass || this.saving) return;
+    const round = this.importRound;
+    const chosen = await chooseFile(DASHBOARD_FILE_ACCEPT);
+    if (!chosen || this.saving || round !== this.importRound) return;
+    this.importRound += 1;
+    this.saving = true;
+    this.clearErrors();
     try {
-      const file = await this.chooseDashboardFile();
-      if (file === undefined) return;
-      this.saving = true;
-      this.clearErrors();
+      const file = await readDashboardFile(chosen);
       const design = await api.readDashboardFile(this.hass, file);
       const created = await api.createDashboard(
         this.hass,
@@ -633,10 +636,11 @@ export class OdsApp extends LitElement {
   /** Reads a dashboard file and, if the backend accepts it, asks the user to confirm. */
   private async chooseImport(): Promise<void> {
     if (!this.hass || !this.current) return;
+    const chosen = await chooseFile(DASHBOARD_FILE_ACCEPT);
+    if (!chosen) return;
+    this.clearErrors();
     try {
-      const file = await this.chooseDashboardFile();
-      if (file === undefined) return;
-      this.error = "";
+      const file = await readDashboardFile(chosen);
       const plan = await api.prepareImport(
         this.hass,
         file,

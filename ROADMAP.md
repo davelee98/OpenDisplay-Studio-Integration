@@ -955,7 +955,7 @@ and out of backups. Deliberately simple: export writes a file, import reads a fi
   change the dashboard. It is a command in the registry like every other action.
 - [x] **11.3 Import.** An `Import` button in the header opens a file chooser for a `.json`
   file; there is no paste area. The file is validated by the backend
-  (`opendisplay_studio/validate_import`, which runs the same `validate_dashboard` as
+  (`opendisplay_studio/prepare_import`, which runs the same `validate_dashboard` as
   saving); an invalid file shows the error that names the item and field, and nothing
   changes. A valid file opens a confirmation dialog (`ha-dialog`):
   - A notice: "Importing replaces the elements of this dashboard." The dashboard keeps its

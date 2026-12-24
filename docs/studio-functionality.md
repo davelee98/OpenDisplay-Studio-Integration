@@ -168,10 +168,10 @@ fitted or recolored, and no device is linked. A name that is in use gets "copy".
 not valid creates nothing.
 
 **Import in the editor replaces items only.** The backend checks the JSON version, adjusts
-geometry to the target's permitted ranges and offers mappings for missing palette colors. This can leave items
-off-screen. Confirmation replaces the tree in one undo step. The target keeps its identity,
-name and display. Save separately. Fonts, widget packages and HA entities must be available
-on the destination. Generated YAML cannot restore the editable design.
+geometry to the target's permitted ranges and offers mappings for missing palette colors. This
+can leave items off-screen. Confirmation replaces the tree in one undo step. The target keeps
+its identity, name and display. Save separately. Fonts, widget packages and HA entities must be
+available on the destination. Generated YAML cannot restore the editable design.
 
 **Basic layout portability is incomplete.** The shared header exposes file actions in both
 modes. JSON omits mode and grid layout while retaining widget region IDs. Import preparation

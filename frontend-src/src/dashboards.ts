@@ -242,8 +242,19 @@ export const listDashboards = <
     );
 };
 
+/** The most characters the backend takes in the name of a dashboard. */
+const MAX_NAME_LENGTH = 100;
+
 const namesInUse = (all: Dashboard[], language: string): Set<string> =>
   new Set(all.map(({ name }) => name.toLocaleLowerCase(language)));
+
+/** The name with the suffix; a long name is shortened so that both fit, whole letters only. */
+const nameWithSuffix = (name: string, suffix: string): string => {
+  const shortened = Array.from(name)
+    .slice(0, MAX_NAME_LENGTH - suffix.length)
+    .join("");
+  return `${shortened.trimEnd()}${suffix}`;
+};
 
 /** "<name> copy", then "<name> copy 2", … until no dashboard has that name. */
 export const copyName = (
@@ -252,11 +263,10 @@ export const copyName = (
   language: string
 ): string => {
   const names = namesInUse(all, language);
-  const base = `${dashboard.name} copy`;
-  let candidate = base;
+  let candidate = nameWithSuffix(dashboard.name, " copy");
   let suffix = 2;
   while (names.has(candidate.toLocaleLowerCase(language))) {
-    candidate = `${base} ${suffix++}`;
+    candidate = nameWithSuffix(dashboard.name, ` copy ${suffix++}`);
   }
   return candidate;
 };

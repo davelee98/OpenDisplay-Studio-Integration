@@ -176,6 +176,17 @@ describe("copyName", () => {
       )
     ).toBe("Kitchen copy 2");
   });
+
+  it("shortens a long name, and the copies still differ", () => {
+    const named = (name: string) => ({ ...dashboardWith(), name });
+    const original = named(`${"é".repeat(94)}🏠🏠🏠🏠🏠🏠`);
+    const first = copyName(original, [original], "en");
+    const second = copyName(original, [original, named(first)], "en");
+
+    expect(first).toBe(`${"é".repeat(94)}🏠 copy`);
+    expect(second).toBe(`${"é".repeat(93)} copy 2`);
+    expect(Array.from(first)).toHaveLength(100);
+  });
 });
 
 describe("dashboardFromFile", () => {

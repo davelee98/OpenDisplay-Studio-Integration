@@ -12,7 +12,7 @@ from custom_components.opendisplay_studio.color_mapping import (
 )
 from custom_components.opendisplay_studio.const import SCHEMA_VERSION
 from custom_components.opendisplay_studio.dashboard_files import (
-    INSTALLATION_DISPLAY_KEYS,
+    portable_display,
     read_file,
 )
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
@@ -34,16 +34,11 @@ def read_design(
     recolored, and whatever else the file holds is left out.
     """
     imported = read_file(raw_file)
-    display = {
-        key: value
-        for key, value in imported["display"].items()
-        if key not in INSTALLATION_DISPLAY_KEYS
-    }
     dashboard = validate_dashboard(
         {
             "schemaVersion": SCHEMA_VERSION,
             "name": imported.get("name"),
-            "display": display,
+            "display": portable_display(imported["display"]),
             "items": imported["items"],
         },
         registry,

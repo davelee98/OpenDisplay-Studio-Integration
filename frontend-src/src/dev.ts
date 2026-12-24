@@ -193,6 +193,8 @@ if (!customElements.get("ha-button")) {
         this.style.opacity = disabled ? ".5" : "1";
       }
       set disabled(value: boolean) {
+        // The button inside the real one loses the focus when it is disabled.
+        if (value && this.matches(":focus")) this.blur();
         this.toggleAttribute("disabled", value);
         this.setAttribute("aria-disabled", String(value));
         this.setAttribute("tabindex", value ? "-1" : "0");

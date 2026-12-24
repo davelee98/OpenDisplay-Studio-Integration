@@ -84,7 +84,7 @@ def _ranges(value: object, config: dict[str, Any], name: str) -> list[dict[str, 
         if start is not None:
             start = _number(start, {}, f"{where}.from")
         color = entry.get("color")
-        if color not in COLORS:
+        if not isinstance(color, str) or color not in COLORS:
             fail(f"{where}.color is not a supported palette color")
         ranges.append({"from": start, "color": color})
     return ranges
@@ -115,7 +115,9 @@ def normalize_value(selector: dict[str, Any], value: object, name: str) -> Any:
         fail(f"{name} must be true or false")
     if kind == "select" and value not in _select_values(config):
         fail(f"{name} is not one of the allowed values")
-    if kind == "opendisplay_color" and value not in COLORS:
+    if kind == "opendisplay_color" and (
+        not isinstance(value, str) or value not in COLORS
+    ):
         fail(f"{name} is not a supported palette color")
     if kind == "number":
         return _number(value, config, name)

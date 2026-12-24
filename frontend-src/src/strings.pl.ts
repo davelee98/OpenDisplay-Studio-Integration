@@ -84,6 +84,8 @@ export const polish: StringsOverride = {
       "To usuwa kontener i wszystko, co w nim jest. Możesz to cofnąć przyciskiem Cofnij.",
     exportFailed: "Nie udało się wyeksportować dashboardu",
     importFailed: "Nie udało się odczytać pliku",
+    fileTooLarge: (size: string): string =>
+      `Plik jest za duży. Plik dashboardu może mieć najwyżej ${size}.`,
     notAJsonFile: "To nie jest plik JSON",
     imported: (count: number): string => `Zaimportowano elementy: ${count}`,
     loading: "Ładowanie OpenDisplay Studio…",

@@ -24,11 +24,26 @@ from custom_components.opendisplay_studio.validation import DashboardValidationE
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
 
 from .test_basic_layout import basic, in_region
+from .test_broken_dashboards import nested
+from .test_widgets import widget_item
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine
 
+    from homeassistant.core import HomeAssistant
+
+    type Client = Any
     type Call = Callable[..., Coroutine[Any, Any, dict[str, Any]]]
+
+
+# Widgets take their colors from options and sources, which are checked by themselves.
+ODD_COLOR = [
+    widget_item("sensor-card", options={"color": []}),
+    widget_item(
+        "gauge",
+        options={"ranges": [{"from": None, "color": {}}]},
+    ),
+]
 
 
 def display(palette: str) -> dict[str, Any]:
@@ -330,6 +345,23 @@ class TestNewDashboard:
             ({"name": " "}, "name must contain"),
             ({"display": {"width": 1}}, r"display\.width"),
             ({"items": [rectangle("r", type="nonsense")]}, "nonsense"),
+            *(
+                ({"items": [item]}, "not a supported palette color")
+                for item in ODD_COLOR
+            ),
+            *(
+                ({"display": {**display("bw"), key: value}}, message)
+                for value in ([], {}, [1])
+                for key, message in (
+                    ("width", "display.width"),
+                    ("palette", "display.palette"),
+                    ("background", "display.background"),
+                    ("padding", "display.padding"),
+                    ("snapSize", "display.snapSize"),
+                    ("rotation", "display.rotation"),
+                    ("mediaAsDesigned", "display.mediaAsDesigned"),
+                )
+            ),
         ],
     )
     def test_a_design_that_is_not_valid_is_refused(
@@ -370,6 +402,10 @@ class TestReadFileCommand:
             ({"format": "other"}, "not_a_dashboard_file"),
             ({"version": 99}, "file_too_new"),
             ({"dashboard": {"display": {}, "items": []}}, "invalid_dashboard"),
+            (
+                {"dashboard": {"display": {}, "items": [nested(600)]}},
+                "invalid_dashboard",
+            ),
         ],
     )
     async def test_a_refused_file_gives_a_code(
@@ -381,6 +417,74 @@ class TestReadFileCommand:
 
         assert response["error"]["code"] == code
         assert (await call("bootstrap"))["result"]["dashboards"] == []
+
+    async def test_only_an_administrator_may_read_a_file(
+        self,
+        hass_ws_client: Callable[..., Coroutine[Any, Any, Client]],
+        hass: HomeAssistant,
+        hass_read_only_access_token: str,
+    ) -> None:
+        client = await hass_ws_client(hass, hass_read_only_access_token)
+
+        await client.send_json_auto_id(
+            {
+                "type": "opendisplay_studio/read_dashboard_file",
+                "file": export_file(SIX_COLORS),
+            }
+        )
+
+        assert (await client.receive_json())["error"]["code"] == "unauthorized"
+
+
+@pytest.mark.usefixtures("studio")
+@pytest.mark.parametrize("command", ["create_dashboard", "prepare_import"])
+@pytest.mark.parametrize(
+    "items",
+    [
+        ["text"],
+        [{}],
+        [{"kind": "primitive"}],
+        [{"kind": "widget"}],
+        [{"kind": "widget", "frame": []}],
+        [{"kind": "container", "children": {}}],
+        [{"kind": []}],
+        [rectangle("r", type=[])],
+        [rectangle("r", type="polygon", points=[1, [2], [3, 4, 5]])],
+        [widget_item("not-installed", options=nested(300))],
+        [widget_item("not-installed", options=nested(600))],
+        *([item] for item in ODD_COLOR),
+    ],
+)
+async def test_elements_of_any_shape_are_refused_with_a_stable_code(
+    call: Call, command: str, items: list[Any]
+) -> None:
+    raw = {**SIX_COLORS, "items": items}
+    fields = (
+        {"dashboard": raw}
+        if command == "create_dashboard"
+        else {
+            "file": {"format": FILE_FORMAT, "version": 1, "dashboard": raw},
+            "display": display("bw"),
+        }
+    )
+
+    response = await call(command, **fields)
+
+    assert response["error"]["code"] == "invalid_dashboard"
+
+
+@pytest.mark.parametrize("key", ["mode", "status", "language"])
+def test_a_setting_of_the_wrong_type_is_refused(key: str) -> None:
+    with pytest.raises(DashboardValidationError, match=key):
+        validate_dashboard({**SIX_COLORS, key: []}, DEFAULT_REGISTRY)
+
+
+def test_a_widget_that_is_not_installed_may_keep_nested_options() -> None:
+    options = nested(150)
+
+    kept = dashboard("bw", [widget_item("not-installed", options=options)])
+
+    assert kept["items"][0]["widget"]["options"] == options
 
 
 @pytest.mark.parametrize(

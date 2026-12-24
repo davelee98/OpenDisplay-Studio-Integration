@@ -48,13 +48,47 @@ const openChooser = async (page: Page): Promise<FileChooser> => {
   return chooser;
 };
 
-const importFile = async (page: Page, content: string) => {
-  const chooser = await openChooser(page);
-  await chooser.setFiles({
+const choose = (chooser: FileChooser, content: string) =>
+  chooser.setFiles({
     name: "dashboard.json",
     mimeType: "application/json",
     buffer: Buffer.from(content),
   });
+
+const importFile = async (page: Page, content: string) =>
+  choose(await openChooser(page), content);
+
+/** Stands between the panel and the backend for the command that makes a dashboard. */
+const onCreate = (page: Page, how: "refuse" | "wait") =>
+  page.evaluate((behaviour) => {
+    const panel = document.querySelector("ods-app") as HTMLElement & {
+      hass: { callWS: (message: { type: string }) => Promise<unknown> };
+    };
+    const { hass } = panel;
+    const answer = async (message: { type: string }): Promise<unknown> => {
+      if (message.type !== "opendisplay_studio/create_dashboard") {
+        return hass.callWS(message);
+      }
+      if (behaviour === "refuse") throw { message: "dashboard limit reached" };
+      await new Promise((resolve) =>
+        window.addEventListener("finish-create", resolve, { once: true })
+      );
+      return hass.callWS(message);
+    };
+    panel.hass = { ...hass, callWS: answer };
+  }, how);
+
+const finishCreate = (page: Page) =>
+  page.evaluate(() => window.dispatchEvent(new Event("finish-create")));
+
+const duplicateOffice = async (page: Page) => {
+  await page
+    .getByRole("button", { name: "Open dashboard Office status", exact: true })
+    .hover();
+  await page
+    .getByRole("button", { name: "Dashboard actions for Office status" })
+    .click();
+  await page.getByRole("menuitem", { name: "Duplicate" }).click();
 };
 
 const editorName = (page: Page) =>
@@ -134,19 +168,7 @@ test("cancelling the file chooser changes nothing", async ({ page }) => {
 test("a failed save adds nothing, and the import can be tried again", async ({
   page,
 }) => {
-  await page.evaluate(() => {
-    const panel = document.querySelector("ods-app") as HTMLElement & {
-      hass: { callWS: (message: { type: string }) => Promise<unknown> };
-    };
-    const { hass } = panel;
-    panel.hass = {
-      ...hass,
-      callWS: (message) =>
-        message.type === "opendisplay_studio/create_dashboard"
-          ? Promise.reject({ message: "dashboard limit reached" })
-          : hass.callWS(message),
-    };
-  });
+  await onCreate(page, "refuse");
   await importFile(page, JSON.stringify(FILE));
   await expect(page.getByText("dashboard limit reached")).toBeVisible();
   await expectNothingCreated(page);
@@ -154,6 +176,62 @@ test("a failed save adds nothing, and the import can be tried again", async ({
   await page.evaluate(() => window.__ODS_E2E__.replaceHass());
   await importFile(page, JSON.stringify(FILE));
   await expect(editorName(page)).toHaveValue("Garden");
+});
+
+test("only one of two open file choosers makes a dashboard", async ({
+  page,
+}) => {
+  const first = await openChooser(page);
+  const second = await openChooser(page);
+  await choose(second, JSON.stringify(FILE));
+  await expect(editorName(page)).toHaveValue("Garden");
+
+  await choose(first, JSON.stringify(FILE));
+  await showGallery(page);
+
+  await expect(page.getByText("4 dashboards", { exact: true })).toBeVisible();
+  expect(await storedNames(page)).toHaveLength(4);
+});
+
+test("cancelling the file chooser leaves another save alone", async ({
+  page,
+}) => {
+  const chooser = await openChooser(page);
+  await onCreate(page, "wait");
+  await duplicateOffice(page);
+
+  await chooser.element().dispatchEvent("cancel");
+  await duplicateOffice(page);
+  await finishCreate(page);
+
+  await expect(page.getByText("4 dashboards", { exact: true })).toBeVisible();
+  expect(await storedNames(page)).toHaveLength(4);
+});
+
+test("a failed import shows only its own message and keeps the focus", async ({
+  page,
+}) => {
+  await page.evaluate(() =>
+    window.__ODS_E2E__.breakDashboard("demo", "an earlier failure")
+  );
+  await page
+    .getByRole("button", { name: "Open dashboard Kitchen display" })
+    .click();
+  await expect(page.getByText("an earlier failure")).toBeVisible();
+  await showGallery(page);
+  await expect(page.locator("ha-alert")).toHaveCount(1);
+
+  const button = page.getByRole("button", { name: "Import", exact: true });
+  await button.focus();
+  const chooser = page.waitForEvent("filechooser");
+  await button.click();
+  await choose(await chooser, "this is not json");
+
+  await expect(page.locator("ha-alert")).toHaveCount(1);
+  await expect(page.locator("ha-alert")).toHaveText(
+    "The file is not a JSON file"
+  );
+  await expect(button).toBeFocused();
 });
 
 test("unsaved changes of the open dashboard are kept unless the user discards them", async ({

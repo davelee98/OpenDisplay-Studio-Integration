@@ -70,6 +70,8 @@ export const strings = {
   app: {
     exportFailed: "Could not export the dashboard",
     importFailed: "Could not read the file",
+    fileTooLarge: (size: string): string =>
+      `The file is too large. A dashboard file can be at most ${size}.`,
     notAJsonFile: "The file is not a JSON file",
     imported: (count: number): string => `Imported ${count} elements`,
     loading: "Loading OpenDisplay Studio…",

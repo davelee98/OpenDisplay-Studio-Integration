@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { exportFileName, parseJson, suggestedMapping } from "./dashboard-file";
+import {
+  exportFileName,
+  MAX_DASHBOARD_BYTES,
+  parseJson,
+  readDashboardFile,
+  suggestedMapping,
+} from "./dashboard-file";
 
 describe("exportFileName", () => {
   it("turns the name of a dashboard into a safe file name", () => {
@@ -35,5 +41,21 @@ describe("parseJson", () => {
   it("reads JSON and gives nothing for anything else", () => {
     expect(parseJson('{"a": 1}')).toEqual({ a: 1 });
     expect(parseJson("not json")).toBeUndefined();
+  });
+});
+
+describe("readDashboardFile", () => {
+  it("gives the content of a JSON file and refuses any other", async () => {
+    expect(await readDashboardFile(new Blob(['{"a": 1}']))).toEqual({ a: 1 });
+    await expect(readDashboardFile(new Blob(["text"]))).rejects.toThrow(
+      "The file is not a JSON file"
+    );
+  });
+
+  it("refuses a file that is too large without reading it", async () => {
+    const file = new Blob([new Uint8Array(MAX_DASHBOARD_BYTES + 1)]);
+    file.text = () => Promise.reject(new Error("The file was read"));
+
+    await expect(readDashboardFile(file)).rejects.toThrow("at most 3.5 MB");
   });
 });

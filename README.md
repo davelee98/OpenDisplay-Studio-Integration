@@ -284,9 +284,9 @@ display settings of the file.
 
 **Import** in an open dashboard replaces its elements with those of the file,
 keeping its name, id and display settings. If the file was made for a display
-with more colours than yours, the import lists the colours your palette lacks and lets you pick a
-colour of your own for each; colours both displays have are kept. This import is
-one undo step and is not saved until you save.
+with more colours than yours, the import lists the colours your palette lacks
+and lets you pick a colour of your own for each; colours both displays have are
+kept. This import is one undo step and is not saved until you save.
 
 ## Working with the canvas
 

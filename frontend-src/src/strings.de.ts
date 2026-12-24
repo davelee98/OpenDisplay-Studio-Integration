@@ -68,6 +68,8 @@ export const german: StringsOverride = {
       "Das entfernt den Container und alles darin. Mit „Rückgängig“ lässt es sich wiederherstellen.",
     exportFailed: "Das Dashboard konnte nicht exportiert werden",
     importFailed: "Die Datei konnte nicht gelesen werden",
+    fileTooLarge: (size: string): string =>
+      `Die Datei ist zu groß. Eine Dashboard-Datei darf höchstens ${size} groß sein.`,
     notAJsonFile: "Die Datei ist keine JSON-Datei",
     imported: (count: number): string => `${count} Elemente importiert`,
     loading: "OpenDisplay Studio wird geladen…",

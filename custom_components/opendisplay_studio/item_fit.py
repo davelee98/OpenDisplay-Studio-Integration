@@ -90,7 +90,14 @@ def fit_items(
     height: int,
     primitives: PrimitiveRegistry,
 ) -> list[dict[str, Any]]:
-    """Return the elements with each position and size within what the display takes."""
+    """
+    Return the elements with each position and size within what the display takes.
+
+    Malformed elements are returned as they are; the validator names what is wrong.
+    """
     fitted = deepcopy(items)
-    _fit(fitted, width, height, primitives)
+    try:
+        _fit(fitted, width, height, primitives)
+    except AttributeError, KeyError, TypeError, ValueError:
+        return items
     return fitted
