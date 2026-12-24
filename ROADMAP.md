@@ -1744,7 +1744,8 @@ without a picture. A failure stays in the Inklet it happens in, and the rest is 
   store of their own, which is read only when someone asks for it. The list of dashboards shows them
   with their time and picture. Going back makes a new version, so nothing is lost by it. When the
   version before cannot be stored, a save goes on and says so, but overwriting and going back stop.
-  Deleting a dashboard deletes its versions.
+  Studio reads each dashboard save back before reporting success. If it cannot confirm the save,
+  the edits stay open for another try. Deleting a dashboard deletes its versions.
 - [x] **13.9 Problem report.** Home Assistant's diagnostics for Studio: versions, installed Inklets
   with their load errors, displays, and the structure of the dashboards. Names, texts, templates,
   entity ids and addresses are left out. The report is built from a list of what is known to be

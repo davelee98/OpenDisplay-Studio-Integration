@@ -355,14 +355,18 @@ async def test_nothing_is_read_before_somebody_asks(
     assert storage_key("hall") not in read
 
 
-def fail_for_versions(
-    monkeypatch: pytest.MonkeyPatch, method: str, error: Exception
+def fail_for_store(
+    monkeypatch: pytest.MonkeyPatch,
+    method: str,
+    error: Exception,
+    *,
+    prefix: str = f"{DOMAIN}.versions.",
 ) -> None:
-    """Let one step of the store fail, but only for files with versions."""
+    """Let one step of the store fail, for the selected files."""
     working = getattr(Store, method)
 
     async def failing(store: Store[Any], *arguments: Any) -> Any:
-        if store.key.startswith(f"{DOMAIN}.versions."):
+        if store.key.startswith(prefix):
             raise error
         return await working(store, *arguments)
 
@@ -385,7 +389,7 @@ async def test_a_save_works_while_the_versions_cannot_be_stored(
     failure: tuple[str, Exception],
 ) -> None:
     with monkeypatch.context() as patched:
-        fail_for_versions(patched, *failure)
+        fail_for_store(patched, *failure)
         await save(call, kitchen, name="Second")
 
     assert (await library(call))[0] == ["Second"]
@@ -508,7 +512,7 @@ class TestFiles:
         assert await store.async_keep(opened["id"], opened)
 
         with monkeypatch.context() as patched:
-            fail_for_versions(patched, "_async_write_data", WriteError("full"))
+            fail_for_store(patched, "_async_write_data", WriteError("full"))
             assert not await store.async_keep(opened["id"], second)
         assert read(file)["data"]["versions"] == [opened]
 
@@ -516,6 +520,57 @@ class TestFiles:
         assert read(file)["data"]["versions"] == [second, opened]
         write(file, {**read(file), "version": 2})
         assert not await store.async_keep(opened["id"], {**opened, "name": "Third"})
+
+    @pytest.mark.parametrize(
+        "way", ["save", "both full", "overwrite", "restore", "create", "delete"]
+    )
+    async def test_an_unwritten_dashboard_is_not_reported_as_saved(
+        self,
+        call: Call,
+        opened: dict[str, Any],
+        file: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        way: str,
+    ) -> None:
+        current = await save(call, opened, name="Second")
+        before = read(file.with_name(STORAGE_KEY))
+
+        async def change() -> dict[str, Any]:
+            if way == "restore":
+                return await go_back(call, current, opened["updatedAt"])
+            if way == "create":
+                return await call("create_dashboard", dashboard=opened)
+            if way == "delete":
+                return await call("delete_dashboard", dashboard_id=current["id"])
+            return await update(
+                call, current, overwrite=way == "overwrite", name="Third"
+            )
+
+        with monkeypatch.context() as patched:
+            prefix = DOMAIN if way == "both full" else STORAGE_KEY
+            fail_for_store(
+                patched, "_async_write_data", WriteError("full"), prefix=prefix
+            )
+            response = await change()
+
+        assert response["error"]["code"] == "save_unconfirmed"
+        assert read(file.with_name(STORAGE_KEY)) == before
+        assert (await library(call))[0] == ["Second"]
+        assert await listed_names(call, current["id"]) == ["Tree"]
+        assert (await change())["success"]
+
+    async def test_a_failed_readback_does_not_publish_the_edit(
+        self, call: Call, opened: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        with monkeypatch.context() as patched:
+            fail_for_store(
+                patched, "async_load", OSError("unreadable"), prefix=STORAGE_KEY
+            )
+            response = await update(call, opened, name="Second")
+
+        assert response["error"]["code"] == "save_unconfirmed"
+        assert (await library(call))[0] == ["Tree"]
+        assert (await update(call, opened, name="Second"))["success"]
 
     async def test_an_ordinary_save_says_that_it_lost_the_version(
         self,
@@ -525,7 +580,7 @@ class TestFiles:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         with monkeypatch.context() as patched:
-            fail_for_versions(patched, "_async_write_data", WriteError("full"))
+            fail_for_store(patched, "_async_write_data", WriteError("full"))
             lost = await update(call, opened, name="Second")
             same = await update(call, lost["result"]["dashboard"])
 
@@ -559,7 +614,7 @@ class TestFiles:
         before = (read(dashboards), read(file))
 
         with monkeypatch.context() as patched:
-            fail_for_versions(patched, "_async_write_data", WriteError("full"))
+            fail_for_store(patched, "_async_write_data", WriteError("full"))
             refused = await replace()
 
         assert refused["error"]["code"] == "version_not_kept"
@@ -574,8 +629,19 @@ class TestFiles:
         self, call: Call, opened: dict[str, Any], monkeypatch: pytest.MonkeyPatch
     ) -> None:
         with monkeypatch.context() as patched:
-            fail_for_versions(patched, "_async_write_data", WriteError("full"))
+            fail_for_store(patched, "_async_write_data", WriteError("full"))
             assert (await update(call, opened, overwrite=True))["success"]
+
+    async def test_a_save_at_shutdown_is_not_confirmed_from_pending_data(
+        self, hass: HomeAssistant, call: Call, opened: dict[str, Any], file: Path
+    ) -> None:
+        hass.set_state(CoreState.stopping)
+        response = await update(call, opened, name="Second")
+        hass.bus.async_fire_internal(EVENT_HOMEASSISTANT_FINAL_WRITE)
+        await hass.async_block_till_done()
+
+        assert response["error"]["code"] == "save_unconfirmed"
+        assert read(file.with_name(STORAGE_KEY))["data"]["dashboards"] == [opened]
 
     async def test_a_version_that_is_written_at_shutdown_counts_as_kept(
         self, hass: HomeAssistant, opened: dict[str, Any], file: Path

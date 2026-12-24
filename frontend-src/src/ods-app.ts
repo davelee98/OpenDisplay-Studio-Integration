@@ -112,7 +112,7 @@ import {
   readDashboardFile,
   type DashboardFileFormat,
 } from "./dashboard-file";
-import { codeFrom, messageFrom } from "./error-message";
+import { codeFrom, isSaveUnconfirmed, messageFrom } from "./error-message";
 import { rememberFonts } from "./font-catalog";
 import {
   type BasicStep,
@@ -599,6 +599,7 @@ export class OdsApp extends LitElement {
     this.newDashboard = freshDashboard(this.language);
     this.newDashboardLayout = undefined;
     this.newDashboardDeviceId = "";
+    this.clearErrors();
     this.newDashboardOpen = true;
     this.chooseNewDashboardSource(
       this.displayDevices.length ? "device" : "preset"
@@ -923,15 +924,20 @@ export class OdsApp extends LitElement {
   ): Promise<void> {
     if (!this.hass || this.saving) return;
     this.saving = true;
+    this.clearErrors();
     try {
       const { design } = await api.readDashboardFile(this.hass, file, choices);
       await this.createImported(this.hass, design);
     } catch (error) {
+      if (isSaveUnconfirmed(error)) {
+        this.error = strings.app.saveUnconfirmed;
+        return;
+      }
       this.galleryFailure = { message: importFailure(error) };
     } finally {
-      this.importing = undefined;
       this.saving = false;
     }
+    this.importing = undefined;
   }
 
   /** Reads a dashboard file and, if the backend accepts it, asks the user to confirm. */
@@ -960,7 +966,10 @@ export class OdsApp extends LitElement {
 
   private cancelImport(): void {
     // The new dashboard is already being made.
-    if (this.importing?.into === "new" && this.saving) return;
+    if (this.importing?.into === "new") {
+      if (this.saving) return;
+      this.error = "";
+    }
     this.importing = undefined;
   }
 
@@ -2275,6 +2284,7 @@ export class OdsApp extends LitElement {
 
   private closeNewDashboard(): void {
     this.newDashboardOpen = false;
+    this.error = "";
   }
 
   private onRenameHandled(): void {
@@ -2614,7 +2624,9 @@ export class OdsApp extends LitElement {
           .busy=${this.saving}
           @import-confirm=${this.onImportConfirm}
           @import-cancel=${this.cancelImport}
-        ></ods-import-dialog>
+        >
+          ${this.renderError()}
+        </ods-import-dialog>
       `;
     }
     const { colorsToMap, adjusted, report, entities } = importing.plan;
@@ -2686,7 +2698,9 @@ export class OdsApp extends LitElement {
         @new-dashboard-profile=${this.onNewDashboardProfile}
         @new-dashboard-close=${this.closeNewDashboard}
         @dashboard-create=${this.createDashboard}
-      ></ods-new-dashboard-dialog>
+      >
+        ${this.renderError()}
+      </ods-new-dashboard-dialog>
     `;
   }
 
@@ -2697,7 +2711,7 @@ export class OdsApp extends LitElement {
         .dashboards=${this.dashboards}
         .brokenDashboards=${this.brokenDashboards}
         .hass=${this.hass}
-        .error=${this.error}
+        .error=${this.newDashboardOpen || this.importing ? "" : this.error}
         .failure=${this.galleryFailure}
         .saving=${this.saving}
         .dialog=${this.dashboardDialog}

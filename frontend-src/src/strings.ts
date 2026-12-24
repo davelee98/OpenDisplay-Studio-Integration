@@ -109,6 +109,8 @@ export const strings = {
     createFailed: "Could not create the dashboard",
     sentToDevice: "Sent to the device",
     sendFailed: "Could not send the dashboard to the device",
+    saveUnconfirmed:
+      "Couldn’t confirm the save. Your edits are still here. Try again.",
     saveFailed: "Could not save the dashboard",
     dashboardChanged:
       "This dashboard was changed or deleted somewhere else. Reload the page to see how it is now.",

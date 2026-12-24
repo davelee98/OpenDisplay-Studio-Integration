@@ -201,6 +201,12 @@ describe("withSettingsSaved", () => {
 });
 
 describe("saveFailure", () => {
+  it("keeps an unconfirmed dashboard save distinct from lost history", () => {
+    expect(saveFailure({ code: "save_unconfirmed" }, "Failed")).toBe(
+      "Couldn’t confirm the save. Your edits are still here. Try again."
+    );
+  });
+
   it("explains in the panel's language that a version cannot be kept", () => {
     const lost = { code: "version_not_kept", message: "cannot be stored" };
 

@@ -123,6 +123,8 @@ export const polish: StringsOverride = {
     createFailed: "Nie udało się utworzyć dashboardu",
     sentToDevice: "Wysłano na urządzenie",
     sendFailed: "Nie udało się wysłać dashboardu na urządzenie",
+    saveUnconfirmed:
+      "Nie udało się potwierdzić zapisu. Twoje zmiany nadal są tutaj. Spróbuj ponownie.",
     saveFailed: "Nie udało się zapisać dashboardu",
     dashboardChanged:
       "Ten dashboard został zmieniony lub usunięty w innym miejscu. Odśwież stronę, aby zobaczyć aktualny stan.",

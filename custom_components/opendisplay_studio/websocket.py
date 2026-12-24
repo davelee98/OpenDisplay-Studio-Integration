@@ -25,6 +25,7 @@ from .dashboards import (
     DashboardConflictError,
     DashboardStore,
     DashboardValidationError,
+    SaveUnconfirmedError,
     validate_dashboard,
 )
 from .delivery import RenderedDashboard, async_render_dashboard
@@ -47,6 +48,7 @@ from .widgets import WidgetRegistry
 ERROR_CODES: Final[dict[type[Exception], str]] = {
     KeyError: "not_found",
     DashboardConflictError: "dashboard_changed",
+    SaveUnconfirmedError: "save_unconfirmed",
     VersionNotFoundError: "version_not_found",
     VersionNotKeptError: "version_not_kept",
     VersionsUnreadableError: "versions_unreadable",
@@ -168,7 +170,7 @@ async def websocket_create_dashboard(
 ) -> None:
     try:
         dashboard = await _store(hass).async_create(msg["dashboard"])
-    except DashboardValidationError as err:
+    except (DashboardValidationError, SaveUnconfirmedError) as err:
         _error(connection, msg, err)
         return
     connection.send_result(msg["id"], {"dashboard": dashboard})
@@ -198,6 +200,7 @@ async def websocket_update_dashboard(
         KeyError,
         DashboardConflictError,
         DashboardValidationError,
+        SaveUnconfirmedError,
         VersionNotKeptError,
     ) as err:
         _error(connection, msg, err)
@@ -248,7 +251,7 @@ async def websocket_delete_dashboard(
 ) -> None:
     try:
         await _store(hass).async_delete(msg["dashboard_id"])
-    except KeyError as err:
+    except (KeyError, SaveUnconfirmedError) as err:
         _error(connection, msg, err)
         return
     connection.send_result(msg["id"], {})
@@ -352,7 +355,12 @@ async def websocket_restore_version(
         dashboard = await _store(hass).async_restore(
             msg["dashboard_id"], msg["version"], msg["updated_at"]
         )
-    except (*VERSION_ERRORS, DashboardConflictError, VersionNotKeptError) as err:
+    except (
+        *VERSION_ERRORS,
+        DashboardConflictError,
+        SaveUnconfirmedError,
+        VersionNotKeptError,
+    ) as err:
         _error(connection, msg, err)
         return
     connection.send_result(msg["id"], {"dashboard": dashboard})

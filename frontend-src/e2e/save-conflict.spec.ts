@@ -288,6 +288,52 @@ for (const [choice, command] of [
   });
 }
 
+test("an unconfirmed save leaves the edit open for a retry", async ({
+  page,
+}) => {
+  await openKitchen(page);
+  await rename(page, "Mine");
+  await onCommand(page, UPDATE, "unconfirmed");
+  await save(page);
+  await expect(
+    page.getByText(
+      "Couldn’t confirm the save. Your edits are still here. Try again."
+    )
+  ).toBeVisible();
+  await expect(page.locator("ha-alert.version-lost")).toHaveCount(0);
+  await expect(nameField(page)).toHaveValue("Mine");
+  await expect(saveButton(page)).toBeEnabled();
+  await save(page);
+  await expect(saveButton(page)).toBeDisabled();
+  expect(await storedName(page)).toBe("Mine");
+});
+
+test("an unconfirmed creation keeps the name in the dialog", async ({
+  page,
+}) => {
+  await openGallery(page);
+  await page
+    .getByRole("button", { name: "New dashboard", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "New dashboard" });
+  await dialog
+    .getByRole("combobox", { name: "Device" })
+    .selectOption("kitchen");
+  const name = dialog.getByRole("textbox", { name: "Dashboard name" });
+  await name.fill("Mine");
+  const create = dialog.getByRole("button", { name: "Create dashboard" });
+  await onCommand(page, CREATE, "unconfirmed");
+  await create.click();
+  await expect(
+    page
+      .locator("ods-new-dashboard-dialog")
+      .getByText("Couldn’t confirm the save.")
+  ).toBeVisible();
+  await expect(name).toHaveValue("Mine");
+  await create.click();
+  await expect(dialog).toHaveCount(0);
+});
+
 test("an overwrite stops when the newer version cannot be kept", async ({
   page,
 }) => {

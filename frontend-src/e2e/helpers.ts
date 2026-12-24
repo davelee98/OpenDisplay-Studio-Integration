@@ -140,7 +140,7 @@ export const storedDashboardFile = (
 export const onCommand = (
   page: Page,
   type: string,
-  how: "refuse" | "wait" | "drop" | "lose"
+  how: "unconfirmed" | "refuse" | "wait" | "drop" | "lose"
 ) =>
   page.evaluate(
     ([command, behaviour]) => {
@@ -151,6 +151,11 @@ export const onCommand = (
       let lost = false;
       const answer = async (message: { type: string }): Promise<unknown> => {
         if (message.type !== command) return hass.callWS(message);
+        if (behaviour === "unconfirmed") {
+          if (lost) return hass.callWS(message);
+          lost = true;
+          throw { code: "save_unconfirmed", message: "save unconfirmed" };
+        }
         if (behaviour === "refuse") {
           throw {
             code: "invalid_dashboard",

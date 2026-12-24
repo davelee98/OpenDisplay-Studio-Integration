@@ -39,6 +39,9 @@ A physical display is optional for design and Media Source use.
 - The panel follows HA's language with English fallback and German and Polish translations.
   The dashboard stores its own language for widget content.
 - Save persists the current document in HA Store under `opendisplay_studio.dashboards`.
+  Studio writes the file atomically and reads it back before confirming any change. If the
+  file cannot be verified, the backend answers `save_unconfirmed` and the user can retry with
+  their edits still open. A dashboard deletion must be confirmed before its history is removed.
   Edits and the Draft/Ready toggle affect the working copy until saved. Undo and redo use
   in-memory snapshots with up to 100 undo steps.
 - A save names the version it was made from with its `updatedAt`, which changes on every save. If
@@ -55,8 +58,8 @@ A physical display is optional for design and Media Source use.
 - The versions of a dashboard are in a store of their own, `opendisplay_studio.versions.<id>`: the
   last 10, exactly as they were stored, or fewer when they are over 5 MB together. It is read only
   for a save of this dashboard and for Earlier versions in the gallery. A replaced version is stored
-  before the save, and Studio reads the file again to see whether it was. If not, a save goes on,
-  the answer has `versionLost`, and the user is told. An overwrite (`overwrite` in
+  before the save, and Studio reads the file again to see whether it was. If only that write fails,
+  a confirmed save has `versionLost` and the user is told. An overwrite (`overwrite` in
   `update_dashboard`) and going back change nothing then and answer `version_not_kept`.
 - Earlier versions shows the time, name, status and picture of each. The pictures are drawn one
   after another with the data of now. A version that no longer validates says why and cannot be
