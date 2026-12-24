@@ -46,8 +46,8 @@ options:
         selector: { boolean: {} }
   - section: thresholds
     fields:
-      - key: warnBelow
-        label: Warn below (%)
+      - key: lowLevel
+        label: Low battery at or below
         default: 20
         selector: { number: { min: 0, max: 100, mode: slider } }
       - key: alertColor

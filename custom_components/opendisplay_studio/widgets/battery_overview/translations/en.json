@@ -4,7 +4,6 @@
   "sources.entities": "Batteries",
   "options.sortLowest": "Lowest first",
   "options.maxRows": "Maximum rows",
-  "options.warnBelow": "Warn below (%)",
   "options.alertColor": "Low battery color",
   "runtime.choose_batteries": "Choose batteries",
   "runtime.more_low": "{count} low",

@@ -862,7 +862,7 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 |---|---|---|---|---|---|
 | [`agenda`][w-agenda] | `calendars`, 10 | 360 × 240 | 180 × 90 | `calendar_events` | `maxEvents`, `days`, `groupByDay`, `emptyText` |
 | [`battery`][w-battery] | `entities`, 1 | 200 × 100 | 24 × 24 | `entity_state` | `style`, `percentagePlacement`, `orientation`, `lowLevel` |
-| [`battery-overview`][w-battery-overview] | `entities`, 100 | 280 × 200 | 160 × 80 | `entity_state` | `sortLowest`, `maxRows`, `warnBelow`, `alertColor` |
+| [`battery-overview`][w-battery-overview] | `entities`, 100 | 280 × 200 | 160 × 80 | `entity_state` | `sortLowest`, `maxRows`, `lowLevel`, `alertColor` |
 | [`calendar`][w-calendar] | `calendars`, 10 | 800 × 480 | 240 × 140 | `calendar:events` | `view` (`upcoming`, `agenda`, `weeks`), `monthMode`, `ignore` |
 | [`gauge`][w-gauge] | `entities`, 1 | 240 × 160 | 96 × 64 | `entity_state` | `style` (`needle`, `arc`), `min`, `max`, `ranges` |
 | [`school-timetable`][w-school] | `calendars`, 1 | 800 × 480 | 360 × 200 | `calendar_events` | `days`, `weekend`, `aliases`, `stripText`, `highlightColor` |

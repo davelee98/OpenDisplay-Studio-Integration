@@ -6,8 +6,8 @@ includes yes/no sensors (`binary_sensor`), which only say whether a battery is l
 no bar, and say "Low" or "OK" instead of a percentage. Type a label where the name of
 an entity is too long.
 
-A battery **below** the percentage of **Warn below** is drawn in **Low battery color**. A warning
-sign beside the bar says the same on a display without colors. A yes/no sensor that says "low"
+At or below **Low battery at or below** a battery is drawn in **Low battery color**. A warning sign
+beside the bar says the same on a display without colors. A yes/no sensor that says "low"
 always gets the warning, whatever the percentage is.
 
 A battery that cannot be read never looks empty or full: it has no bar and says "Unavailable" or

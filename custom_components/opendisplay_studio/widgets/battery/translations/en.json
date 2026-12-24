@@ -6,7 +6,6 @@
   "options.orientation.auto": "Follow the frame",
   "options.orientation.horizontal": "Horizontal",
   "options.orientation.vertical": "Vertical",
-  "options.lowLevel": "Low battery at or below",
   "options.alertColor": "Low battery color",
   "options.percentagePlacement": "Percentage",
   "options.percentagePlacement.beside": "Beside the battery",

@@ -115,21 +115,21 @@ def test_the_label_replaces_the_name_and_stays_on_one_line() -> None:
     assert captions(elements)[::2] == ["Door battery", "Hall sensor", "C"]
 
 
-def test_a_battery_below_the_limit_is_drawn_as_low() -> None:
-    elements = drawn(batteries("19", "20"), warnBelow=20)
+def test_a_battery_at_or_below_the_limit_is_drawn_as_low() -> None:
+    elements = drawn(batteries("20", "21"), lowLevel=20)
 
     low, enough = bars(elements)
     assert (low["fill"], enough["fill"]) == ("red", "black")
-    assert one(elements, "19%")["color"] == "red"
-    assert one(elements, "20%")["color"] == "black"
+    assert one(elements, "20%")["color"] == "red"
+    assert one(elements, "21%")["color"] == "black"
     assert warnings(elements) == 1
 
 
 def test_the_limit_is_compared_with_the_percentage_that_is_shown() -> None:
-    elements = drawn(batteries("19.6", "19.4"), warnBelow=20)
+    elements = drawn(batteries("20.6", "20.4"), lowLevel=20)
 
-    assert one(elements, "20%")["color"] == "black"
-    assert one(elements, "19%")["color"] == "red"
+    assert one(elements, "21%")["color"] == "black"
+    assert one(elements, "20%")["color"] == "red"
 
 
 def test_a_warning_can_be_seen_without_color() -> None:
@@ -139,8 +139,8 @@ def test_a_warning_can_be_seen_without_color() -> None:
     assert warnings(elements) == 1
 
 
-def test_no_percentage_is_low_below_zero() -> None:
-    assert warnings(drawn(batteries("0"), warnBelow=0)) == 0
+def test_with_a_limit_of_zero_only_an_empty_battery_is_low() -> None:
+    assert warnings(drawn(batteries("0", "1"), lowLevel=0)) == 1
 
 
 def test_the_lowest_comes_first_and_unreadable_ones_before_the_good_ones() -> None:
@@ -161,7 +161,7 @@ def test_the_lowest_comes_first_and_unreadable_ones_before_the_good_ones() -> No
 def test_a_yes_no_sensor_says_low_or_ok_and_has_no_bar(
     language: str, low: str, good: str
 ) -> None:
-    elements = drawn(batteries("on", "off"), language=language, warnBelow=0)
+    elements = drawn(batteries("on", "off"), language=language, lowLevel=0)
 
     assert captions(elements) == ["A", low, "B", good]
     assert bars(elements) == []

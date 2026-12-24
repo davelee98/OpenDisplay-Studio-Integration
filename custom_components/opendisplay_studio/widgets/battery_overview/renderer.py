@@ -90,7 +90,7 @@ def _battery(
     if level is not None:
         # Compared as drawn, so that no battery is "20%" once with a warning and once
         # without.
-        low = level < context.options["warnBelow"]
+        low = level <= context.options["lowLevel"]
         return Battery(name, f"{level}%", level, low=low, readable=True)
     if data["device_class"] == BATTERY_CLASS and state in {"on", "off"}:
         low = state == "on"

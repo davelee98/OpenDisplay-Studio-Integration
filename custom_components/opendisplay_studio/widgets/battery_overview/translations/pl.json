@@ -4,7 +4,6 @@
   "sources.entities": "Baterie",
   "options.sortLowest": "Najniższe najpierw",
   "options.maxRows": "Maksymalna liczba wierszy",
-  "options.warnBelow": "Ostrzegaj poniżej (%)",
   "options.alertColor": "Kolor słabej baterii",
   "runtime.choose_batteries": "Wybierz baterie",
   "runtime.more_low": "słabe: {count}",

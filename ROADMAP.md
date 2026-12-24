@@ -811,6 +811,7 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
   shows each with its device, so a device needs no source of its own. A battery that cannot be read,
   or reports something other than 0 to 100 %, never looks empty or full. The counter says when some
   of what has no place is low or unavailable.
+  *Deviation:* it warns at or below X %, like `battery`, so both say the same about one battery.
 - [ ] **9.10 History chart.** Sources: 1–4 numeric entities (per-source color).
   Options: hours, min/max or auto, legend. Wraps the ODL `plot` primitive with
   sensible axes and legend for the frame size.
