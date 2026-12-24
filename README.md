@@ -329,14 +329,14 @@ The widgets that come with Studio:
       Events of one or more calendars as upcoming days, an agenda, one day or week by the hour, or a grid of weeks.
     </td>
     <td width="50%" valign="top" align="center">
-      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/todo-list-1.png" alt="To-do list" width="360"><br>
+      <img src="docs/widgets/images/todo-list-1.png" alt="To-do list" width="360"><br>
       <b>To-do list</b><br>
       What is left to do on one or more to-do lists, the first due on top, with a warning for what is overdue.
     </td>
   </tr>
   <tr>
     <td colspan="2" valign="top" align="center">
-      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/device-card-1.png" alt="Device card" width="360"><br>
+      <img src="docs/widgets/images/device-card-1.png" alt="Device card" width="360"><br>
       <b>Device card</b><br>
       See the device name and area. The card automatically selects readings such as
       temperature, humidity, power and battery level when available.
