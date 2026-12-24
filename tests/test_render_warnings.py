@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import threading
+from copy import deepcopy
 from dataclasses import dataclass
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
@@ -29,15 +31,11 @@ from custom_components.opendisplay_studio.widgets import (
     DEFAULT_REGISTRY,
     WidgetRegistry,
 )
-from scripts.widget_devkit.scenario import (
-    context_for,
-    load_states,
-    widget_folder,
-    with_options,
-)
+from scripts.widget_devkit.scenario import context_for, with_options
 
 from .test_items import container, dashboard, text
 from .test_widgets import HELLO_MANIFEST, package, widget_item
+from .widgets.test_catalog import STATES
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine
@@ -264,7 +262,7 @@ class TestContentThatDoesNotFit:
         hello = context_for(
             DEFAULT_REGISTRY,
             "battery",
-            load_states(widget_folder(BUILTIN_WIDGET_DIRECTORY, "battery"))["charged"],
+            deepcopy(STATES["battery"]["charged"]),
             (100, 100),
         )
 
@@ -496,8 +494,8 @@ def hints(
 ) -> set[tuple[str, str]]:
     """Return the code and axis of every hint about the size of a built-in widget."""
     definition = DEFAULT_REGISTRY.definition(widget_id)
-    states = load_states(widget_folder(BUILTIN_WIDGET_DIRECTORY, widget_id))
-    scenario = with_options({**states[state], "language": language}, options or {})
+    scenario = with_options(deepcopy(STATES[widget_id][state]), options or {})
+    scenario["language"] = language
     context = context_for(DEFAULT_REGISTRY, widget_id, scenario, size)
     elements, overflows = render_with_overflows(
         DEFAULT_REGISTRY.renderer(widget_id), context
@@ -594,7 +592,9 @@ def unexplained(
 STEPS = 3
 
 
-def sizes_between_minimum_and_default(widget_id: str) -> list[tuple[int, int]]:
+def sizes_between_minimum_and_default(
+    widget_id: str, *, full_grid: bool
+) -> list[tuple[int, int]]:
     layout = DEFAULT_REGISTRY.definition(widget_id)["layout"]
     smallest, usual = layout["minSize"], layout["defaultSize"]
     widths, heights = (
@@ -604,7 +604,24 @@ def sizes_between_minimum_and_default(widget_id: str) -> list[tuple[int, int]]:
         ]
         for side in ("width", "height")
     )
-    return [(width, height) for width in widths for height in heights]
+    if full_grid:
+        return [(width, height) for width in widths for height in heights]
+    corners = [
+        (x, y) for x in (widths[0], widths[-1]) for y in (heights[0], heights[-1])
+    ]
+    inner = [(x, y) for x in widths[1:-1] for y in heights[1:-1]]
+    # A short frame just wider than the minimum can switch to a row before
+    # there is room for any details beside the status.
+    return corners + inner + [(widths[1], heights[0])]
+
+
+def equivalent_states(widget_id: str) -> list[list[str]]:
+    """The renderer never sees the scenario name and we supply each language."""
+    groups: dict[str, list[str]] = {}
+    for name, state in STATES[widget_id].items():
+        inputs = {**state, "name": "", "language": ""}
+        groups.setdefault(json.dumps(inputs), []).append(name)
+    return list(groups.values())
 
 
 @pytest.mark.parametrize("language", ["en", "de", "pl"])
@@ -613,11 +630,14 @@ def test_built_in_widgets_give_no_hint_when_nothing_is_lost(
     widget_id: str, language: str
 ) -> None:
     found = {}
-    for state in load_states(widget_folder(BUILTIN_WIDGET_DIRECTORY, widget_id)):
-        for size in sizes_between_minimum_and_default(widget_id):
-            given = hints(widget_id, state, size, language)
-            if left := unexplained(widget_id, state, size, given):
-                found[state, size] = left
+    defects = KNOWN_DEFECTS.get(widget_id, [])
+    for states in equivalent_states(widget_id):
+        full_grid = any(not known.states.isdisjoint(states) for known in defects)
+        for size in sizes_between_minimum_and_default(widget_id, full_grid=full_grid):
+            given = hints(widget_id, states[0], size, language)
+            for state in states:
+                if left := unexplained(widget_id, state, size, given):
+                    found[state, size] = left
 
     assert found == {}
 

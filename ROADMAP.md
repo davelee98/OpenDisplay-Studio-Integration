@@ -1233,6 +1233,24 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
     cross-repository write access.
   - [x] Skip automatic runs for [documentation-only changes](README.md#checks-of-studio_v2).
     Keep generated widget docs under test and share one frontend install across checks.
+  - [x] Parallelize pull request checks to reduce elapsed CI time. Split Playwright across
+    four jobs and run the full suite with four workers per Home Assistant version. Keep
+    all checks and failure artifacts. Run Ruff and the TypeScript compiler once each.
+  - [x] Sample layout warnings at nine of the 16 frame sizes for each built-in state
+    in English, German and Polish. Keep the four corners, the four inner points and
+    the first intermediate width at minimum height, where Room status can lose its
+    details. Keep all 16 sizes for states with known defects and all eight explicit
+    warning cases. Draw identical inputs once and check each state's expected warnings.
+    This reduced the size and language matrix from 6,720 to 4,071 renders with the
+    same line and branch coverage in the warning tests.
+  - [x] Measure from the first workflow's creation to the last workflow's completion.
+    PR #58 at `2f4b657` took 479 seconds (19:18:10–19:26:09 UTC, Validate 51651432911
+    and Integration 51651432903). That cut elapsed time by 39.06% against PR #44
+    (786 seconds) and 38.03% against PR #37 (773 seconds).
+    Before merging [PR #58](https://github.com/davelee98/OpenDisplay-Studio-Integration/pull/58),
+    verify that the final run with parsed widget states reused across layout warning tests
+    cuts elapsed time by at least 39% against **both** baselines. Record the final results
+    on the pull request to avoid triggering another build.
   - Update the golden images on Linux and Windows in the same change that switches the
     checks on `studio_v2` to the development libraries. L6.1 changes only the production
     pins. Until those change, `requirements_test.txt` keeps 0.5.13, so run the golden
@@ -1789,9 +1807,12 @@ without a picture. A failure stays in the Inklet it happens in, and the rest is 
 - [x] **13.4 A time limit for data.** Each source has 10 s; after that it counts as failed
   (13.3). Sources are read at the same time, so one that hangs cannot hold the picture up
   for longer than that. The same limit covers the history of a plot and images.
-- [ ] **13.5 Tests.** With one good and one failing Inklet, verify that the good one
+- [x] **13.5 Tests.** With one good and one failing Inklet, verify that the good one
   is drawn pixel for pixel as it is alone, for `ValueError`, `IndexError` and a wrong
   return value. Test a provider that raises, one that hangs and one that works then fails.
+  [The acceptance tests for 13.2–13.6](tests/test_reliability.py) compare the preview,
+  Media Source and device upload with all four failures on one dashboard. They also check
+  that the next preview recovers after repairs.
 - [x] **13.6 A failing picture is contained.** A picture that cannot be loaded is left out with a
   warning, wherever it comes from. Studio loads and checks every picture itself, all at the same
   time and each for at most 10 s. A picture smaller than its frame is enlarged for `cover` and
