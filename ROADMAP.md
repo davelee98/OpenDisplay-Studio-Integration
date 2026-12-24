@@ -892,6 +892,22 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
   - *Acceptance:* the main dashboard of mockup 02 is rebuilt at 800 × 480 from
     catalog widgets, groups and one background, with no widget created just for it.
 
+- [x] **9.14 Small sizes.** Battery, Calendar, Sensor card, Sensor chart, Sensor list,
+  Waste collection and Weather lose nothing between their minimum and default size. Only
+  pictures that lost something change. Agenda draws a title with line breaks on one line.
+  - Battery leaves out a percentage or word that is wider than the frame and keeps the name.
+    Infinite levels show "Unknown" in the dashboard language. Other invalid states show "--".
+  - Sensor card lies down when its lines are too high for the frame. Sensor chart leaves out
+    the entity id when only the time of the update fits. Sensor list writes a row smaller,
+    and only that row, when no letter of the name would show or the value is higher than
+    the row.
+  - Calendar, view `weeks`: when there is no room below the bars, the count of hidden
+    events goes beside the day number. In a week too low for bars the count includes all
+    events. The month name is left out if the count needs its space. Times wider than a
+    day are left out.
+  - The message of an Inklet without a source is written smaller before it is cut.
+  - Weather writes nothing for a condition without words, and no temperature is "-0°".
+
 **Accepted when:** every catalog widget renders correctly at its minimum,
 default, and a large size with fixture data, in `bw` and `spectra6` palettes,
 and the Temperature → Sensor card migration is covered by a stored-dashboard
@@ -1161,6 +1177,14 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
     passed on a name the renderer does not know. This is fixed: Studio now passes on
     `lines`, so the fixture `fields/plots` changed on purpose. The approved Studio
     revision has this fix.
+  - **Step 9.14 (PR #47).** The maintainer approved changes to 12 of 665 legacy fixtures.
+    Calendar `weeks-min` and Sensor list `polish-list-default` changed pixels in both
+    `bw` and `spectra6`. Eight Calendar fixtures changed only the order of ODL elements
+    (documentation 8, 9, 10 and 18, and default and large weeks in both palettes).
+    Studio now requires a newer layout API, so `936fa59` ports just the reviewed drawing
+    changes to `856776e`. It keeps all fixtures and the released libraries. On Linux with
+    Home Assistant 2026.10.4, all 665 matched Studio `a290b2c` exactly with layout
+    `15a6d46`, Taffy `c99ac12` and renderer `b045241`.
   - Thereafter require exact legacy geometry, ODL element lists, image dimensions and
     decoded pixels per platform. Ignore PNG compression and metadata. Require review
     and approval for later intentional changes. Keep new Taffy fixtures separate.
@@ -1376,9 +1400,8 @@ validation failures. Prototype wheels load on all required Linux targets.
   - All built-in Inklets were drawn at their minimum and default size, in every state and
     in all three languages, and a test checks sizes in between. A hint appears only where
     something is really cut off or overlaps, all below the default size: battery,
-    calendar, sensor-card, sensor-chart, sensor-list and weather. Repairing those changes
-    their pictures, so step 9.14 does it. `KNOWN_DEFECTS` in
-    `scripts/widget_devkit/known_defects.py` lists each case.
+    calendar, sensor-card, sensor-chart, sensor-list and weather. Repairing those changed
+    their pictures, so step 9.14 did it.
   - Needs the `odl-layout` that lists `frame_overflows`. It reports what is drawn, on both
     axes, also for a single text or icon. All fixtures of the render comparison are
     identical to `b33462d`.
@@ -2341,7 +2364,7 @@ make Inklets, and every package uses the same contract (`VISION.md`, V3). Finish
   size in `preview.yml`. Each problem names the affected states, sizes and languages.
   The built-in tests sample nine grid sizes as in milestone 0 and keep all extra sizes.
   They check the full grid for states in `scripts/widget_devkit/known_defects.py` and states
-  with identical inputs. Step 9.14 repairs those defects.
+  with identical inputs. Step 9.14 cleared the list of defects.
 - [ ] **20.4 Inklets from other integrations.** An integration can offer a folder of packages
   through Home Assistant's integration platforms. They have the same format and loader, appear in
   the library by themselves, are updated with that integration, and go away with it; their items

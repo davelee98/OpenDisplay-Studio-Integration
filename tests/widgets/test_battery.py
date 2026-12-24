@@ -13,6 +13,7 @@ from custom_components.opendisplay_studio.widgets import (
     DEFAULT_REGISTRY,
 )
 from scripts.widget_devkit.scenario import context_for, draw, load_states, with_options
+from tests.widgets.text_boxes import outside
 
 WIDGET = "battery"
 STATES = load_states(BUILTIN_WIDGET_DIRECTORY / "battery")
@@ -295,3 +296,62 @@ async def test_a_roomy_frame_still_shows_the_name_and_the_percentage() -> None:
     _, elements = await drawn("charged", (296, 128))
 
     assert len(captions(elements)) == 2
+
+
+@pytest.mark.parametrize(
+    ("state_id", "language", "size"),
+    [
+        ("binary-low", "de", (35, 60)),
+        ("binary-low", "de", (51, 95)),
+        ("charged", "en", (24, 60)),
+    ],
+)
+async def test_a_caption_too_wide_for_the_frame_is_left_out(
+    state_id: str, language: str, size: tuple[int, int]
+) -> None:
+    state = {**STATES[state_id], "language": language}
+
+    _, elements = await drawn_state(state, size)
+
+    assert not {"Schwach", "87%"} & set(captions(elements))
+    assert outside(elements, size) == []
+    assert body_of(elements)[1] > 10
+
+
+async def test_without_the_caption_the_name_still_shows() -> None:
+    state = {**STATES["binary-low"], "language": "de"}
+
+    _, elements = await drawn_state(state, (51, 95))
+
+    assert len(captions(elements)) == 1
+
+
+@pytest.mark.parametrize("size", [(113, 40), (117, 41)])
+async def test_a_low_frame_keeps_the_name_and_the_whole_battery(
+    size: tuple[int, int],
+) -> None:
+    _, elements = await drawn("charged", size)
+
+    battery_bottom = max(e["y_end"] for e in elements[1:] if e["type"] == "rectangle")
+    assert len(captions(elements)) == 2
+    assert battery_bottom < size[1] - 3
+
+
+@pytest.mark.parametrize(
+    ("language", "word"), [("en", "Unknown"), ("de", "Unbekannt"), ("pl", "Nieznany")]
+)
+@pytest.mark.parametrize("level", ["inf", "-inf"])
+async def test_an_infinite_level_shows_unknown(
+    level: str, language: str, word: str
+) -> None:
+    _, elements = await drawn_state({**with_level(level), "language": language})
+
+    assert captions(elements) == ["Front door", word]
+    assert outside(elements, WIDE) == []
+
+
+@pytest.mark.parametrize("level", ["nan", "unknown"])
+async def test_a_level_that_is_no_number_shows_dashes(level: str) -> None:
+    _, elements = await drawn_state(with_level(level))
+
+    assert "--" in captions(elements)

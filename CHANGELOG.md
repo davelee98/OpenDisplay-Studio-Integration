@@ -54,6 +54,12 @@
   like. A long title gets smaller before it is cut.
 - Fit text that contains square brackets, such as `[red]`, in every widget. It could be wider
   than its room.
+- Show everything in small frames: Battery, Calendar, Sensor card, Sensor chart, Sensor list,
+  Waste collection and Weather no longer cut off or cover a text below their usual size.
+- Write a message such as "Choose a weather entity" smaller before cutting it off.
+- Draw an event of the Agenda on one line when its title or location has line breaks.
+- Show "Unknown" for a Battery whose sensor reports an infinite level.
+- Leave out the words of an unknown weather condition, and write 0° instead of -0°.
 - Refuse a Basic layout that does not fit its display, and say what to change. Before, a grid with
   large gaps on a small display could be saved but not opened again. A Basic dashboard can now
   also be given a much smaller display.

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import random
 import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -528,23 +529,83 @@ def test_a_known_defect_covers_its_state_axis_and_sizes_only(
 
 
 async def built_in_findings(
-    widget_id: str, state: str, size: tuple[int, int], options: dict[str, Any]
+    widget_id: str,
+    state: str,
+    size: tuple[int, int],
+    options: dict[str, Any],
+    language: str = "en",
 ) -> list[Finding]:
     folder = widget_folder(BUILTIN_WIDGET_DIRECTORY, widget_id)
     scenario = with_options(load_states(folder)[state], options)
     return await findings_of_drawing(
-        BUILT_IN, widget_id, {**scenario, "language": "en"}, size
+        BUILT_IN, widget_id, {**scenario, "language": language}, size
     )
+
+
+@pytest.mark.parametrize(
+    ("widget_id", "state", "language", "size"),
+    [
+        ("agenda", "empty", "de", (300, 240)),
+        ("battery", "binary-low", "de", (35, 60)),
+        ("battery", "binary-low", "de", (51, 95)),
+        ("battery", "charged", "en", (24, 60)),
+        ("battery", "charged", "en", (113, 40)),
+        ("battery", "charged", "en", (117, 41)),
+        ("battery", "charged", "en", (120, 40)),
+        ("calendar", "long-titles", "en", (800, 310)),
+        ("calendar", "polish", "pl", (560, 470)),
+        ("calendar", "weeks", "en", (240, 480)),
+        ("calendar", "weeks", "en", (800, 140)),
+        ("hourly-weather-chart", "no-hourly-forecast", "pl", (217, 128)),
+        ("sensor-card", "single", "en", (120, 82)),
+        ("sensor-card", "single", "en", (120, 90)),
+        ("sensor-chart", "temperature", "pl", (200, 225)),
+        ("sensor-chart", "temperature", "pl", (250, 437)),
+        ("sensor-list", "alert-list", "en", (166, 170)),
+        ("sensor-list", "polish-list", "pl", (180, 200)),
+        ("waste-collection", "three-bins", "en", (274, 110)),
+        ("weather", "daily", "en", (160, 175)),
+        ("weather", "hourly-details", "en", (162, 110)),
+    ],
+)
+async def test_sizes_that_once_lost_something_lose_nothing(
+    widget_id: str, state: str, language: str, size: tuple[int, int]
+) -> None:
+    assert await built_in_findings(widget_id, state, size, {}, language) == []
+
+
+SIZES_AT_RANDOM = 4
+
+
+@pytest.mark.parametrize("widget_id", BUILT_IN.ids)
+async def test_sizes_between_the_checked_ones_lose_nothing(widget_id: str) -> None:
+    """The sizes are picked at random and are the same in every run."""
+    layout = BUILT_IN.registry.definition(widget_id)["layout"]
+    smallest, usual = layout["minSize"], layout["defaultSize"]
+    chance = random.Random(widget_id)  # noqa: S311 - only picks sizes
+    sizes = [
+        tuple(chance.randint(smallest[side], usual[side]) for side in smallest)
+        for _ in range(SIZES_AT_RANDOM)
+    ]
+    found = {
+        (state, size, language): findings
+        for state in load_states(widget_folder(BUILTIN_WIDGET_DIRECTORY, widget_id))
+        for size in sizes
+        for language in ("en", "de", "pl")
+        if (findings := await built_in_findings(widget_id, state, size, {}, language))
+    }
+
+    assert found == {}
 
 
 @pytest.mark.parametrize(
     ("widget_id", "state", "size", "options", "axis"),
     [
-        ("battery", "charged", (24, 60), {}, "width"),
-        ("battery", "charged", (120, 40), {}, "height"),
-        ("sensor-card", "single", (120, 82), {}, "height"),
-        ("sensor-list", "polish-list", (160, 200), {}, "width"),
-        ("weather", "daily", (160, 175), {}, "width"),
+        ("battery", "charged", (24, 60), {"percentagePlacement": "inside"}, "width"),
+        ("agenda", "one-event", (180, 90), {"font": "IBMPlexMono-Medium.ttf"}, "width"),
+        ("calendar", "upcoming", (240, 140), {"textSize": 100}, "width"),
+        ("calendar", "upcoming", (240, 140), {"textSize": 100}, "height"),
+        ("calendar", "long-titles", (240, 140), {"textSize": 100}, "height"),
         # Rows without lines between them overlap.
         (
             "school-timetable",

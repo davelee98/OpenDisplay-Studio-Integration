@@ -195,6 +195,7 @@ calendar's label and colour. Use the SDK instead of measuring by hand:
 | `line_width(value, size)` | Width to give a line of text (`w`), so that the layout never breaks it. |
 | `truncate(value, width, size)` | Cut with an ellipsis. |
 | `size_limit(context.options, default)` | The largest text size the user allows (the `textSize` option, empty means automatic), else `default`. |
+| `without_line_breaks(value)` | A text without its line breaks, such as the title of an event. |
 | `SIZE_SCALE[choice]` | How much of the automatic size the choices `auto`, `small`, `medium` and `large` of a size option use. |
 | `ALIGN_JUSTIFY[choice]` | The `justify` of a row for the choices `left`, `center` and `right` of an alignment option. |
 | `rows`, `columns`, `grid`, `inset` | Split the box into numbers, to size things before they are laid out. |

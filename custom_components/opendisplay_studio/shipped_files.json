@@ -104,7 +104,6 @@
   "widgets/calendar/provider.py",
   "widgets/calendar/renderer.py",
   "widgets/calendar/style.py",
-  "widgets/calendar/text.py",
   "widgets/calendar/upcoming.py",
   "widgets/calendar/weeks.py",
   "widgets/calendar/wording.py",

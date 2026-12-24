@@ -12,6 +12,7 @@ from custom_components.opendisplay_studio.widgets import (
     DEFAULT_REGISTRY,
 )
 from scripts.widget_devkit.scenario import context_for, draw, load_states, with_options
+from tests.widgets.text_boxes import outside, overlapping
 
 WIDGET = "weather"
 STATES = load_states(BUILTIN_WIDGET_DIRECTORY / WIDGET)
@@ -63,3 +64,59 @@ async def test_temperatures_are_written_as_reported_by_default() -> None:
     words = await words_of(with_options(deepcopy(STATES["daily"]), {}))
 
     assert "18.4°C" in words
+
+
+async def test_no_temperature_is_minus_zero() -> None:
+    state = with_temperatures(decimals="0")
+    data = state["data"]["weather"][0]
+    data["temperature"] = -0.4
+    data["forecast"][0] |= {"temperature": -0.2, "templow": -3.6}
+
+    words = await words_of(state)
+
+    assert "0°C" in words
+    assert "0°/-4°" in words
+
+
+@pytest.mark.parametrize("condition", ["unknown", "exceptional-frogs"])
+async def test_a_condition_without_words_shows_none(condition: str) -> None:
+    state = deepcopy(STATES["daily"])
+    state["data"]["weather"][0]["condition"] = condition
+
+    words = await words_of(state)
+
+    assert not any("condition" in word for word in words)
+    assert "18.4°C" in words
+
+
+@pytest.mark.parametrize("state_id", ["daily", "hourly-details"])
+@pytest.mark.parametrize("size", [(160, 175), (160, 200), (160, 100), (162, 110)])
+async def test_the_temperatures_of_a_small_frame_can_be_read(
+    state_id: str, size: tuple[int, int]
+) -> None:
+    context = context_for(DEFAULT_REGISTRY, WIDGET, STATES[state_id], size, "bwr")
+
+    elements = DEFAULT_REGISTRY.renderer(WIDGET)(context)
+
+    assert outside(elements, size) == []
+    assert overlapping(elements) == []
+
+
+async def test_the_rows_of_the_forecast_have_one_text_size() -> None:
+    context = context_for(DEFAULT_REGISTRY, WIDGET, STATES["daily"], (160, 200), "bwr")
+
+    elements = DEFAULT_REGISTRY.renderer(WIDGET)(context)
+
+    rows = [e for e in elements if e["type"] == "text" and "/" in e["value"]]
+    assert len(rows) > 1
+    assert len({row["size"] for row in rows}) == 1
+
+
+@pytest.mark.parametrize("state_id", ["daily", "hourly-details"])
+@pytest.mark.parametrize("size", [(1, 1), (24, 24), (60, 100), (100, 24), (24, 400)])
+async def test_a_tiny_frame_can_be_drawn(state_id: str, size: tuple[int, int]) -> None:
+    context = context_for(DEFAULT_REGISTRY, WIDGET, STATES[state_id], size, "bwr")
+
+    image, _ = await draw(context, DEFAULT_REGISTRY.renderer(WIDGET))
+
+    assert image.size == size
