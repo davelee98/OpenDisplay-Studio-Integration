@@ -102,6 +102,46 @@ test("the format is chosen with the keyboard, and Escape goes back", async ({
   await expect(button).toBeFocused();
 });
 
+for (const key of ["Space", "Enter"]) {
+  test(`${key} opens the list of formats and chooses one`, async ({ page }) => {
+    const button = page.getByRole("button", { name: "Export", exact: true });
+    await page.getByRole("button", { name: "Code", exact: true }).focus();
+    await page.keyboard.press("Tab");
+    await expect(button).toBeFocused();
+
+    await page.keyboard.press(key);
+    await expect(page.getByRole("button", { name: "JSON file" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    const download = page.waitForEvent("download");
+    await page.keyboard.press(key);
+
+    expect((await download).suggestedFilename()).toBe("kitchen-display.yaml");
+    await expect(button).toBeFocused();
+  });
+
+  test(`${key} chooses a format after a click on Export`, async ({ page }) => {
+    await page.getByRole("button", { name: "Export", exact: true }).click();
+    await expect(page.getByRole("button", { name: "JSON file" })).toBeFocused();
+    const download = page.waitForEvent("download");
+    await page.keyboard.press(key);
+
+    expect((await download).suggestedFilename()).toBe("kitchen-display.json");
+  });
+}
+
+test("keys in the list of formats do not reach the dashboard", async ({
+  page,
+}) => {
+  await page.locator('.selection[data-item-id="temperature"]').click();
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  await expect(page.getByRole("button", { name: "JSON file" })).toBeFocused();
+
+  await page.keyboard.press("Delete");
+
+  await expect(page.locator("ods-confirm-dialog")).toHaveCount(0);
+  await expect(formats(page)).toBeVisible();
+});
+
 for (const name of ["version-2-basic", "version-2-texts"]) {
   test(`the gallery makes the same dashboard of ${name} in YAML`, async ({
     page,

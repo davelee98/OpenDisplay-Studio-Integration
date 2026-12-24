@@ -1101,7 +1101,7 @@ checkboxes below. Two questions remain open.
     with this step's changes on top of Studio `8123df1`, and with clean `odl-layout`
     `5780405` and `odl-renderer` `c420672` (0.5.19). Only golden images of widgets
     differ, all caused by the renderer. L0.2a reviews them.
-- [ ] **L0.2 Mandatory Studio dependency (G02 and G13, option C).** Ship the native
+- [x] **L0.2 Mandatory Studio dependency (G02 and G13, option C).** Ship the native
   engine inside `odl-layout`. Prove wheel availability before raising Studio's pin.
   - **Home Assistant versions (G33).** Test the oldest version in `hacs.json` (2026.7.0
     today) and the latest stable release here, in L0.3 and in L6.1.
@@ -1110,6 +1110,10 @@ checkboxes below. Two questions remain open.
     development. Use the stable ABI where supported.
   - Keep the production manifest unchanged until L6.1. Capture legacy fixtures and
     baseline measurements before introducing the prototype.
+  - **Done on `studio_v2`.** L0.2b has the results for every platform and what is left
+    before `main` and a release. `LAYOUT.md` has the
+    [baseline measurements](LAYOUT.md#baseline-before-the-native-engine), taken before
+    Studio used the native engine.
 - [x] **L0.2a Review the legacy rendering baseline (G16, option A).** Before L0.3,
   render the existing dashboard and Inklet fixtures with `odl-renderer` 0.5.13 and
   candidate 0.5.19 on Linux and Windows. Hold the layout version, fonts, data, clock
@@ -1139,7 +1143,7 @@ checkboxes below. Two questions remain open.
   - Thereafter require exact legacy geometry, ODL element lists, image dimensions and
     decoded pixels per platform. Ignore PNG compression and metadata. Require review
     and approval for later intentional changes. Keep new Taffy fixtures separate.
-- [ ] **L0.2b One package (G17, revised).** Build the Taffy binding into `odl-layout` as a
+- [x] **L0.2b One package (G17, revised).** Build the Taffy binding into `odl-layout` as a
   private extension module. Replace Hatchling with Maturin and PyO3 and add the Cargo
   manifest, lockfile and Rust sources. Keep one version, one changelog and the public
   Python API. Start with a minimal binding. Agree the change with the package's
@@ -1158,6 +1162,39 @@ checkboxes below. Two questions remain open.
     missing coverage before proceeding. Prototype success proves feasibility only.
   - Test standard HA installation with a missing required wheel and again after
     restoring it. Verify setup recovers and stored dashboards remain untouched.
+  - **Built and tested in `odl-layout`** (pull requests 5 and 8, merged as `3aaf089` and
+    `c0967d2`, runs 51536838610 and 51542977083). There is one `cp311-abi3` wheel for each
+    of six platforms. Each was installed without Rust and passed the library's tests on
+    Python 3.11 and 3.14:
+
+    | Platform | Wheel | Tested in |
+    |---|---|---|
+    | Linux glibc, x86_64 and aarch64 | `manylinux` | clean Debian containers |
+    | Linux musl, x86_64 and aarch64 | `musllinux_1_2` | clean Alpine containers |
+    | Windows x64 | `win_amd64` | GitHub's runner |
+    | macOS Apple Silicon | `macosx_arm64` | GitHub's runner |
+
+    The source distribution was built and tested too, and the sources on Python 3.11–3.14.
+  - **Missing wheel, tested with the real Home Assistant** 2026.7.0 and 2026.12.3 on Linux
+    x86_64. `integration.yml` repeats it with the latest one
+    (`scripts/integration/missing_wheel.py`).
+    - Home Assistant tries three times and gives up after 1 to 3 seconds with a local
+      package index. No Rust is downloaded and nothing is compiled. An installer does
+      download the build tool Maturin first, so a slow connection takes longer.
+    - The log says that there is no prebuilt wheel and that a build needs Rust. The
+      notification of Home Assistant only names Studio and links to the log.
+    - Home Assistant keeps running, and the stored dashboards stay the same byte for byte.
+      After a failed upgrade the older library stays installed, but Studio does not start.
+    - Once the wheel is there, **Home Assistant has to be restarted**. A reload does
+      nothing, also after "Check configuration". Only someone who adds Studio for the first
+      time can choose "Check configuration" and add it again (tested once by hand).
+  - **Left for later.** The candidate and publishing workflows of `odl-renderer` (its pull
+    request 62) and `odl-layout` have never run, because GitHub starts them only from
+    `main`. In each of the two repositories a maintainer first has to create the protected
+    environment `pypi` and name it in PyPI's trusted publisher. The other maintainers of
+    `odl-layout` also have to agree to the compiled package before `main`. L6.0 tests the
+    workflows and publishes `odl-renderer` first. The missing wheel was not tested in Home
+    Assistant's own Alpine container, on musl or on aarch64; L6.1 does that.
 - [ ] **L0.3 Studio-owned integration CI (G09, option A).** Keep each repository's
   pull request checks and run its own tests on pushes to `studio_v2`. Include Python
   3.14 in the layout library tests. Studio owns the combined GitHub Actions workflow.
@@ -1195,18 +1232,18 @@ checkboxes below. Two questions remain open.
     passed with Studio `1e558be`, and with the approved Studio `856776e` on the expected
     side: 2996 tests on each version, none skipped, and 665 legacy fixtures the same.
     - **Not tested on the latest Home Assistant.** `pytest-homeassistant-custom-component`
-      stops at 2026.10.4, so on 2026.12.3 only the legacy comparison runs: validation,
-      compiling and drawing. Setup, the config flow, WebSocket commands, storage and the
-      Media Source are untested there. The workflow warns about the gap and closes it by
-      itself once a newer plugin is out.
+      stops at 2026.10.4. On 2026.12.3 the legacy comparison runs, and the test of L0.2b
+      sets Studio up, stores a dashboard and draws it. WebSocket commands and the Media
+      Source are untested there. The workflow warns about the gap and closes it by itself
+      once a newer plugin is out.
     - The 50 golden images that changed are the ones L0.2a lists, all only in icons. There
       is one set of golden images, drawn on Linux. It never matched the text Windows draws,
       so there is no Windows set to update. L0.2a compared Windows.
     - **No nightly run.** The maintainer decided on 2026-12-23 not to add it. Pushes and
       pull requests of `studio_v2` start the checks. GitHub offers a run on request only once
       `integration.yml` is on `main`.
-    - Still open: Python 3.14 in the layout library's tests (its pull request 5), which comes
-      with L0.2b, and the startup checks below for what L3 needs.
+    - The layout library's tests include Python 3.14 since its pull request 5.
+    - Still open: the startup checks below for what L3 needs.
   - **Startup compatibility (G27, option A).** Extend Studio's `compat.py` as each
     dependency becomes necessary. Once per setup, before reading dashboards, check
     the loaded renderer's measurement API and extended metrics (L1), the compatible
@@ -1570,7 +1607,8 @@ Verify backend previews, selection bounds and undo without requiring hand-writte
   development and exact commit revisions for branch CI. For production, select exact
   published versions of `odl-renderer` and `odl-layout`.
   Verify published artifacts against the approved hashes before updating pins.
-  - Repeat the L0.2b installation checks with published wheels. Require a compatible wheel from the
+  - Repeat the L0.2b installation checks with published wheels, also in Home Assistant's own
+    Alpine container on amd64 and aarch64. Require a compatible wheel from the
     intended package source for every supported production target before raising
     the `odl-layout` pin in Studio's manifest. Missing coverage blocks the dependency change
     and release.
@@ -1681,8 +1719,18 @@ writing anything (`VISION.md`, V2).
   the regions adapt. In an Advanced one, elements keep their place and Studio names those outside.
 - [ ] **16.8 Which way up.** Studio sends a card with a number in each corner to the display, asks
   which one is at the top left, and sets the rotation.
-- [ ] **16.9 Ready-made Basic layouts.** When a Basic dashboard is made, and later in the `Layout`
+- [x] **16.9 Ready-made Basic layouts.** When a Basic dashboard is made, and later in the `Layout`
   tab, layouts to pick from: one large area on top, two columns, three rows and others.
+  - Ten layouts, listed once in `ready-made-layouts.json`, as the grid and regions the user could
+    make by hand. 2 × 2 stays the default. Only those that suit the display are offered: every
+    region has room for a readable Inklet and is not a narrow column. A display too small for
+    2 × 2 starts with one region.
+  - The number of cells is part of a layout. A finer grid that only looks like a ready-made one,
+    such as 4 × 2 joined into two halves, is the user's own and is not marked.
+  - Picking one in the `Layout` tab is one undo step. As when regions are joined by hand, an Inklet
+    stays in the part of the display it was in, and if two end up in one region the first stays.
+    The tab says so before, and undo brings the others back. 16.11 replaces this rule
+    (`replaceLayout` in `grid-layout.ts`).
 
 Finish **10.1** (gallery thumbnails) before the starter dashboards.
 

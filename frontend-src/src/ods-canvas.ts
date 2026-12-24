@@ -9,8 +9,9 @@ import {
   type CommandContext,
   type CommandId,
 } from "./commands";
-import { isAdditiveClick, isMacPlatform, isTypingTarget } from "./dom";
+import { isAdditiveClick, isMacPlatform, usesSpace } from "./dom";
 import { emit, type BasicStep, type OdsEvent } from "./events";
+import type { FocusSource } from "./focus-source";
 import { snapToGrid, workingArea } from "./geometry";
 import {
   boxBetween,
@@ -666,6 +667,7 @@ export class OdsCanvas extends LitElement {
   @property() public basicStep: BasicStep = "layout";
   @property() public selectedRegionId = "";
 
+  @property({ attribute: false }) public focusSource!: FocusSource;
   /** Pan and zoom live in the shell so they survive a trip to the code view. */
   @property({ attribute: false }) public viewport: Viewport = DEFAULT_VIEWPORT;
   @query(".canvas") private canvas?: HTMLElement;
@@ -777,8 +779,10 @@ export class OdsCanvas extends LitElement {
   }
 
   private onSpaceDown = (event: KeyboardEvent): void => {
-    if (event.key !== " " || isTypingTarget(event)) return;
-    // Space would otherwise scroll the page or press the focused button.
+    if (event.key !== " " || usesSpace(event, this.focusSource.isPointer)) {
+      return;
+    }
+    // Space would otherwise scroll the page or press the button that was clicked last.
     event.preventDefault();
     this.spaceHeld = true;
   };
