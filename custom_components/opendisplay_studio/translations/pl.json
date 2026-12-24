@@ -40,10 +40,16 @@
       "message": "Wyświetlacz „{display}” wymaga obrazu {display_size} pikseli, a dashboard „{dashboard}” daje obraz {picture_size}."
     },
     "upload_failed": {
-      "message": "Nie udało się wysłać obrazu: {error}"
+      "message": "Nie udało się wysłać obrazu. Przyczynę podaje dziennik Home Assistant."
     },
     "displays_failed": {
       "message": "Nie udało się wysłać dashboardu do tych wyświetlaczy:\n{reasons}"
+    },
+    "picture_not_read": {
+      "message": "OpenDisplay nie mógł pobrać obrazu z Home Assistant. Przyczynę podaje dziennik Home Assistant."
+    },
+    "upload_stopped": {
+      "message": "Integracja OpenDisplay została wyłączona lub przeładowana podczas wysyłania obrazu. Wyślij dashboard ponownie."
     }
   },
   "services": {

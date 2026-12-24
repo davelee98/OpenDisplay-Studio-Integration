@@ -3,16 +3,23 @@
 from __future__ import annotations
 
 import asyncio
+import re
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Final
 
+from homeassistant.exceptions import HomeAssistantError
+
+from .const import DOMAIN, LOGGER
 from .delivery import RenderedDashboard, async_render_dashboard
-from .devices import async_send_to_device
+from .devices import OPENDISPLAY_DOMAIN, async_send_to_device, loaded_display
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
     from homeassistant.core import Context, HomeAssistant
+
+# A web address, or the signed path of a picture without its server.
+ADDRESS: Final = re.compile(rf"\S*(?:://|/api/{DOMAIN}/|authSig=)\S*")
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,11 +71,68 @@ async def _async_upload(
     automation, and the next displays would still get the picture.
     """
     task = hass.async_create_task(
-        async_send_to_device(hass, device_id, png, context=context),
+        _async_upload_unless_stopped(hass, device_id, png, context),
         f"Send an OpenDisplay Studio dashboard to {device_id}",
     )
     await asyncio.wait([task])
     if task.cancelled():
         # A newer picture for the same display took over. That is no failure.
         return None
-    return task.exception()
+    error = task.exception()
+    return None if error is None else _without_address(error, device_id)
+
+
+async def _async_upload_unless_stopped(
+    hass: HomeAssistant, device_id: str, png: bytes, context: Context | None
+) -> None:
+    """
+    Upload the picture, and raise an error if an unload of the display stopped it.
+
+    OpenDisplay cancels an upload for a newer one, but also when its entry is unloaded
+    or loaded again, and answers both alike. This looks before the task ends, because
+    the unload waits for that: afterwards the entry may be loaded again already. An
+    upload that nobody cancelled has done its work, whatever happens to the entry.
+    """
+    task = asyncio.current_task()
+    before = loaded_display(hass, device_id)
+    try:
+        await async_send_to_device(hass, device_id, png, context=context)
+    except asyncio.CancelledError:
+        if loaded_display(hass, device_id) is before:
+            raise
+    if (
+        task is not None
+        and task.cancelling()
+        and loaded_display(hass, device_id) is not before
+    ):
+        raise HomeAssistantError(
+            translation_domain=DOMAIN, translation_key="upload_stopped"
+        )
+
+
+def _without_address(error: BaseException, device_id: str) -> BaseException:
+    """
+    Return the error, or one of Studio's own if it repeats the picture's address.
+
+    OpenDisplay adds the text of a failed download, which can hold the signed address
+    of the picture. Whoever has it can read the picture until it expires.
+    """
+    if not (
+        isinstance(error, HomeAssistantError)
+        and error.translation_domain == OPENDISPLAY_DOMAIN
+        and error.translation_key == "media_download_error"
+    ):
+        return error
+    LOGGER.error(
+        "OpenDisplay could not read the picture for %s: %s",
+        device_id,
+        hide_addresses(str(error)),
+    )
+    return HomeAssistantError(
+        translation_domain=DOMAIN, translation_key="picture_not_read"
+    )
+
+
+def hide_addresses(text: str) -> str:
+    """Return a text for the log without the addresses in it."""
+    return ADDRESS.sub("<address>", text)

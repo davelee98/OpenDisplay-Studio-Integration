@@ -231,11 +231,14 @@ call it.
   refused and nothing is sent.
 - Other displays need the size of the turned picture. The linked display is exempt. Colors may
   differ.
-- Every display is tried. If one is unknown, unavailable, of another size or fails, the action
-  ends with an error that names each such display and why. The others still get the picture.
+- Every display is tried. If one is unknown, unavailable or of another size, or its upload reports
+  a failure, the action ends with an error that names each such display and why. An upload that
+  stops because OpenDisplay is unloaded or reloaded counts as failed.
 - The optional response has a `status` for each device ID under `results`. `unconfirmed` means
-  that OpenDisplay accepted the picture; whether it arrived is not known. New statuses can come,
-  so do not treat an unknown one as a failure.
+  that OpenDisplay took the picture without confirming that the display shows it. A newer picture
+  may have replaced it. New statuses can come, so do not treat an unknown one as a failure.
+- Errors that OpenDisplay translates are passed on. The details of others are only in the HA log,
+  without the address of the picture.
 
 While an automation is open, its form shows raw data for up to five seconds after a change to the
 list of Ready dashboards, until HA has fetched the new list.

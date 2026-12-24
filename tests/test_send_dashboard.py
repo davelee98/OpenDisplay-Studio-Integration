@@ -3,14 +3,18 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 from copy import deepcopy
 from io import BytesIO
+from traceback import format_exception
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
 import pytest
 import voluptuous as vol
 from homeassistant.components.media_source import MediaSourceItem
+from homeassistant.config_entries import ConfigFlow
 from homeassistant.core import Context
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
@@ -18,7 +22,13 @@ from homeassistant.helpers.service import async_get_all_descriptions
 from homeassistant.helpers.translation import async_load_integrations
 from homeassistant.util.yaml import load_yaml_dict
 from PIL import Image
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    MockModule,
+    mock_config_flow,
+    mock_integration,
+    mock_platform,
+)
 
 from custom_components.opendisplay_studio import dashboards, sending
 from custom_components.opendisplay_studio.const import DOMAIN
@@ -38,7 +48,7 @@ from .test_items import text
 from .test_rotation import SQUARE
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Coroutine
+    from collections.abc import Callable, Coroutine, Iterator
 
     from homeassistant.core import HomeAssistant, ServiceCall
 
@@ -82,8 +92,9 @@ async def action(
 ) -> None:
     """The action, registered as at the start of Home Assistant."""
     # The messages of errors come from the translations of the loaded integrations.
-    hass.config.components.add(DOMAIN)
-    await async_load_integrations(hass, {DOMAIN})
+    for domain in (DOMAIN, "opendisplay"):
+        hass.config.components.add(domain)
+    await async_load_integrations(hass, {DOMAIN, "opendisplay"})
     await async_register_send_action(hass)
 
 
@@ -441,13 +452,15 @@ class TestADisplayWithAProblem:
         hall, bad, kitchen = (
             add_display(hass, name) for name in ("Hall", "Bad", "Kitchen")
         )
-        error = HomeAssistantError("Out of reach")
+        error = upload_error()
         uploads.errors[bad] = error
         dashboard = await save(studio)
 
         with pytest.raises(HomeAssistantError) as alone:
             await send(hass, dashboard["id"], bad)
-        with pytest.raises(HomeAssistantError, match="Bad: Out of reach") as several:
+        with pytest.raises(
+            HomeAssistantError, match="Bad: Failed to upload image"
+        ) as several:
             await send(hass, dashboard["id"], hall, bad, kitchen)
 
         # Home Assistant shows the original error in the language of the user.
@@ -466,20 +479,78 @@ class TestADisplayWithAProblem:
         uploads.errors[bad] = ValueError("odd")
         dashboard = await save(studio)
 
-        with pytest.raises(HomeAssistantError, match="could not be sent: odd"):
+        with pytest.raises(HomeAssistantError, match="could not be sent") as alone:
             await send(hass, dashboard["id"], bad)
-        with pytest.raises(HomeAssistantError, match=r"Bad: .*odd"):
+        with pytest.raises(HomeAssistantError, match="Bad: The picture") as several:
             await send(hass, dashboard["id"], bad, kitchen)
 
+        assert "odd" not in everything_said(alone.value, several.value)
         assert set(uploads.pictures) == {kitchen}
         assert "ValueError: odd" in caplog.text
         assert "Traceback" in caplog.text
+
+    @pytest.mark.parametrize("translated", [True, False])
+    async def test_the_address_of_the_picture_stays_secret(
+        self,
+        hass: HomeAssistant,
+        studio: OpenDisplayStudioData,
+        uploads: Uploads,
+        caplog: pytest.LogCaptureFixture,
+        *,
+        translated: bool,
+    ) -> None:
+        bad, kitchen = add_display(hass, "Bad"), add_display(hass, "Kitchen")
+        uploads.errors[bad] = download_error() if translated else OSError(DOWNLOAD)
+        dashboard = await save(studio)
+
+        with pytest.raises(HomeAssistantError, match="could not") as alone:
+            await send(hass, dashboard["id"], bad)
+        with pytest.raises(HomeAssistantError, match="Bad: ") as several:
+            await send(hass, dashboard["id"], bad, kitchen)
+
+        assert "t0ken" not in everything_said(alone.value, several.value)
+        assert "t0ken" not in caplog.text
+        # What helps to find the cause is in the log.
+        assert "401, message='Unauthorized'" in caplog.text
+
+    async def test_the_editor_does_not_tell_the_address_either(
+        self,
+        hass: HomeAssistant,
+        uploads: Uploads,
+        call: Call,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        bad = add_display(hass, "Bad")
+        uploads.errors[bad] = download_error()
+
+        response = await call("send_to_device", dashboard=design(deviceId=bad))
+
+        assert response["error"]["code"] == "send_failed"
+        assert "could not read the picture" in response["error"]["message"]
+        assert "t0ken" not in str(response)
+        assert "t0ken" not in caplog.text
+
+    async def test_a_display_is_named_even_if_its_name_is_in_the_error(
+        self, hass: HomeAssistant, studio: OpenDisplayStudioData, uploads: Uploads
+    ) -> None:
+        # "Failed" and "display" are words of the error itself.
+        failed, display = add_display(hass, "Failed"), add_display(hass, "display")
+        uploads.errors = {failed: upload_error(), display: upload_error()}
+        dashboard = await save(studio)
+
+        with pytest.raises(HomeAssistantError) as caught:
+            await send(hass, dashboard["id"], failed, display)
+
+        assert str(caught.value).splitlines()[1:] == [
+            "Failed: Failed to upload image to the display",
+            "display: Failed to upload image to the display",
+        ]
 
     async def test_every_failed_display_is_named_in_the_order_of_the_call(
         self, hass: HomeAssistant, studio: OpenDisplayStudioData, uploads: Uploads
     ) -> None:
         bad, small = add_display(hass, "Bad"), add_display(hass, "Small", SMALL)
-        uploads.errors[bad] = HomeAssistantError("Out of reach")
+        uploads.errors[bad] = upload_error()
         dashboard = await save(studio)
 
         with pytest.raises(HomeAssistantError) as caught:
@@ -487,7 +558,7 @@ class TestADisplayWithAProblem:
 
         reasons = str(caught.value).splitlines()[1:]
         assert reasons == [
-            "Bad: Out of reach",
+            "Bad: Failed to upload image to the display",
             (
                 'The display "Small" needs a picture of 296 x 128 pixels, but the '
                 'dashboard "Hall view" gives one of 800 x 480'
@@ -512,6 +583,38 @@ class TestADisplayWithAProblem:
             await send(hass, dashboard["id"])
 
         assert not uploads.calls
+
+
+DOWNLOAD = (
+    "401, message='Unauthorized', url='http://homeassistant.local:8123"
+    "/api/opendisplay_studio/render/t0ken.png?authSig=t0ken'"
+)
+
+
+def upload_error() -> HomeAssistantError:
+    """Return an error that OpenDisplay translates itself."""
+    return HomeAssistantError(
+        translation_domain="opendisplay", translation_key="upload_error"
+    )
+
+
+def download_error() -> HomeAssistantError:
+    """Return the error of OpenDisplay that repeats the signed address."""
+    error = HomeAssistantError(
+        translation_domain="opendisplay",
+        translation_key="media_download_error",
+        translation_placeholders={"error": DOWNLOAD},
+    )
+    error.__cause__ = OSError(DOWNLOAD)
+    return error
+
+
+def everything_said(*errors: HomeAssistantError) -> str:
+    """Return all that Home Assistant can show or log of these errors."""
+    return "".join(
+        f"{error} {error.translation_placeholders} {''.join(format_exception(error))}"
+        for error in errors
+    )
 
 
 def device_of_another_integration(hass: HomeAssistant) -> str:
@@ -545,14 +648,36 @@ async def test_the_action_sends_what_is_saved_and_the_editor_its_working_copy(
     assert hass_storage == before
 
 
+def entry_of(hass: HomeAssistant, device_id: str) -> Any:
+    device = dr.async_get(hass).async_get(device_id)
+    assert device is not None
+    [entry_id] = device.config_entries
+    return hass.config_entries.async_get_entry(entry_id)
+
+
+class NoFlow(ConfigFlow):
+    """Home Assistant loads an entry only if its integration has a flow."""
+
+
+@pytest.fixture
+def loadable(action: None) -> Iterator[None]:
+    """Let tests load and unload the entries of displays with a stand-in."""
+    with mock_config_flow("opendisplay", NoFlow):
+        yield
+
+
 class LatestWins:
     """
     Cancels the task of an older upload and waits for it, as OpenDisplay does.
 
-    An upload lasts until `finish` lets it end.
+    An upload lasts until `finish` lets it end. `swallows` tells whether it returns when
+    it is cancelled, as OpenDisplay does, or ends as cancelled.
     """
 
-    def __init__(self, hass: HomeAssistant) -> None:
+    def __init__(self, hass: HomeAssistant, *, swallows: bool = True) -> None:
+        self._swallows = swallows
+        # Lets an upload end by itself while its entry is unloaded.
+        self.unload_waits = False
         self.started: list[str] = []
         self._starts: asyncio.Queue[str] = asyncio.Queue()
         self.arrived: list[str] = []
@@ -568,6 +693,39 @@ class LatestWins:
         async with asyncio.timeout(3):
             return await self._starts.get()
 
+    async def load(self, hass: HomeAssistant, *device_ids: str) -> None:
+        """Load the entries of displays; unloading one cancels its upload."""
+
+        async def set_up(_hass: HomeAssistant, entry: Any) -> bool:
+            entry.runtime_data = SimpleNamespace(device_config=configurations[entry])
+            return True
+
+        async def unload(hass: HomeAssistant, entry: Any) -> bool:
+            [device] = dr.async_entries_for_config_entry(
+                dr.async_get(hass), entry.entry_id
+            )
+            task = self._tasks.get(device.id)
+            if task is not None and not task.done():
+                if self.unload_waits:
+                    self.finish(device.id)
+                else:
+                    task.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await task
+            return True
+
+        mock_integration(
+            hass,
+            MockModule(
+                "opendisplay", async_setup_entry=set_up, async_unload_entry=unload
+            ),
+        )
+        mock_platform(hass, "opendisplay.config_flow", None)
+        entries = [entry_of(hass, device_id) for device_id in device_ids]
+        configurations = {entry: entry.runtime_data.device_config for entry in entries}
+        for entry in entries:
+            assert await hass.config_entries.async_setup(entry.entry_id)
+
     async def _upload(self, call: ServiceCall) -> None:
         device_id = call.data["device_id"]
         task = asyncio.current_task()
@@ -582,17 +740,21 @@ class LatestWins:
         try:
             await self._ends.setdefault(device_id, asyncio.Event()).wait()
         except asyncio.CancelledError:
-            return
+            if self._swallows:
+                return
+            raise
         self.arrived.append(device_id)
 
 
-@pytest.mark.usefixtures("action")
+@pytest.mark.parametrize("swallows", [True, False])
+@pytest.mark.usefixtures("loadable")
 async def test_a_newer_upload_does_not_wait_for_the_other_displays(
-    hass: HomeAssistant, studio: OpenDisplayStudioData
+    hass: HomeAssistant, studio: OpenDisplayStudioData, *, swallows: bool
 ) -> None:
     hall, kitchen = add_display(hass, "Hall"), add_display(hass, "Kitchen")
     dashboard = await save(studio)
-    displays = LatestWins(hass)
+    displays = LatestWins(hass, swallows=swallows)
+    await displays.load(hass, hall, kitchen)
     first = hass.async_create_task(send(hass, dashboard["id"], hall, kitchen))
     assert await displays.next_start() == hall
 
@@ -614,6 +776,65 @@ async def test_a_newer_upload_does_not_wait_for_the_other_displays(
     response = await first
     assert displays.arrived == [hall, kitchen]
     assert response == {"results": {hall: UNCONFIRMED, kitchen: UNCONFIRMED}}
+
+
+@pytest.mark.parametrize("swallows", [True, False])
+@pytest.mark.parametrize("change", ["async_unload", "async_reload"])
+@pytest.mark.usefixtures("loadable")
+async def test_an_upload_that_an_unload_stops_has_failed(
+    hass: HomeAssistant, studio: OpenDisplayStudioData, change: str, *, swallows: bool
+) -> None:
+    hall, kitchen = add_display(hass, "Hall"), add_display(hass, "Kitchen")
+    dashboard = await save(studio)
+    displays = LatestWins(hass, swallows=swallows)
+    await displays.load(hass, hall, kitchen)
+    displays.finish(kitchen)
+    sender = hass.async_create_task(send(hass, dashboard["id"], hall, kitchen))
+    assert await displays.next_start() == hall
+
+    await getattr(hass.config_entries, change)(entry_of(hass, hall).entry_id)
+
+    with pytest.raises(HomeAssistantError, match=r"Hall: .*reloaded") as caught:
+        await sender
+    assert "Kitchen" not in str(caught.value)
+    assert displays.arrived == [kitchen]
+
+
+@pytest.mark.usefixtures("loadable")
+async def test_the_editor_hears_of_a_stopped_upload_too(
+    hass: HomeAssistant, call: Call
+) -> None:
+    hall = add_display(hass, "Hall")
+    displays = LatestWins(hass)
+    await displays.load(hass, hall)
+    sender = hass.async_create_task(
+        call("send_to_device", dashboard=design(deviceId=hall))
+    )
+    assert await displays.next_start() == hall
+
+    await hass.config_entries.async_reload(entry_of(hass, hall).entry_id)
+
+    response = await sender
+    assert response["error"]["code"] == "send_failed"
+    assert "reloaded" in response["error"]["message"]
+
+
+@pytest.mark.usefixtures("loadable")
+async def test_an_upload_that_ends_by_itself_during_an_unload_has_not_failed(
+    hass: HomeAssistant, studio: OpenDisplayStudioData
+) -> None:
+    hall = add_display(hass, "Hall")
+    dashboard = await save(studio)
+    displays = LatestWins(hass)
+    displays.unload_waits = True
+    await displays.load(hass, hall)
+    sender = hass.async_create_task(send(hass, dashboard["id"], hall))
+    assert await displays.next_start() == hall
+
+    await hass.config_entries.async_reload(entry_of(hass, hall).entry_id)
+
+    assert await sender == {"results": {hall: UNCONFIRMED}}
+    assert displays.arrived == [hall]
 
 
 @pytest.mark.usefixtures("action")

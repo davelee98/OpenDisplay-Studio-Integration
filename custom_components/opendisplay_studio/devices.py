@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, Final, cast
 
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import device_registry as dr
 
 from .const import DOMAIN, SENT_PREFIX
@@ -96,6 +97,24 @@ def display_name(hass: HomeAssistant, device_id: str) -> str | None:
     if not any(entry and entry.domain == OPENDISPLAY_DOMAIN for entry in entries):
         return None
     return device.name_by_user or device.name or device_id
+
+
+def loaded_display(hass: HomeAssistant, device_id: str) -> object | None:
+    """
+    Return what OpenDisplay keeps for a display while its entry is loaded, else None.
+
+    It is another object after the entry was loaded again.
+    """
+    device = dr.async_get(hass).async_get(device_id)
+    for entry_id in device.config_entries if device else ():
+        entry = hass.config_entries.async_get_entry(entry_id)
+        if (
+            entry is not None
+            and entry.domain == OPENDISPLAY_DOMAIN
+            and entry.state is ConfigEntryState.LOADED
+        ):
+            return cast("object", getattr(entry, "runtime_data", None))
+    return None
 
 
 async def async_send_to_device(

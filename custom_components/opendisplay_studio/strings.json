@@ -40,10 +40,16 @@
       "message": "The display \"{display}\" needs a picture of {display_size} pixels, but the dashboard \"{dashboard}\" gives one of {picture_size}."
     },
     "upload_failed": {
-      "message": "The picture could not be sent: {error}"
+      "message": "The picture could not be sent. The log of Home Assistant says why."
     },
     "displays_failed": {
       "message": "The dashboard could not be sent to these displays:\n{reasons}"
+    },
+    "picture_not_read": {
+      "message": "OpenDisplay could not read the picture from Home Assistant. The log of Home Assistant says why."
+    },
+    "upload_stopped": {
+      "message": "OpenDisplay was unloaded or reloaded while it was sending the picture. Send the dashboard again."
     }
   },
   "services": {
