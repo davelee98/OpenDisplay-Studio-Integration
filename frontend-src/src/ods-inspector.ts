@@ -16,6 +16,7 @@ import {
   type LayoutField,
 } from "./item-fields";
 import { VISIBLE_KEY } from "./expressions";
+import type { FocusSource } from "./focus-source";
 import { itemIcon } from "./item-labels";
 import { changedFields, defaultValues } from "./section-defaults";
 import { itemLocks } from "./locks";
@@ -375,6 +376,7 @@ export class OdsInspector extends LitElement {
   @property() public selectedItemId = "";
   @property({ attribute: false }) public selectedItemIds: string[] = [];
   @property() public enteredGroupId = "";
+  @property({ attribute: false }) public focusSource!: FocusSource;
   @property() public renameRequestId = "";
   @property({ type: Boolean }) public collapsed = false;
   @property({ type: Number }) public width = 350;
@@ -1297,6 +1299,7 @@ export class OdsInspector extends LitElement {
         .selectedItemId=${this.selectedItemId}
         .selectedItemIds=${this.selectedItemIds}
         .enteredGroupId=${this.enteredGroupId}
+        .focusSource=${this.focusSource}
         .renameRequestId=${this.renameRequestId}
       ></ods-structure>
     `;
