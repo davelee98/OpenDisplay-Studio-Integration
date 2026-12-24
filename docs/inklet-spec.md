@@ -329,15 +329,20 @@ dashboard stored them. They are not checked yet: a key can be missing, or hold a
 copies, so a migration may edit them.
 
 **What it returns.** `config` with exactly these two keys, holding plain values: text, numbers,
-`True`, `False`, `None`, lists and dictionaries with text as keys. Studio then checks both against
-the manifest, and fills missing options with their defaults.
+`True`, `False`, `None`, lists and dictionaries with text as keys. A value that Home Assistant
+cannot store and send, such as a set or a whole number over 64 bits, makes the migration fail.
+Studio then checks both against the manifest, and fills missing options with their defaults.
 
 **Rules**
 
 - It is a pure function like a renderer: no Home Assistant, files, network or clock.
-- It is fast. It runs in the event loop, each time an item in the old form is checked.
-- It copes with options that already have the new form, as in the example. Before migrations
-  existed, Studio kept the `version` of an item when its options were saved again.
+- It is fast and always returns. It runs in the event loop without a time limit, each time an item
+  in the old form is checked. See [Limits and known gaps](#limits-and-known-gaps).
+- It copes with options that already have the new form, as in the example. Two things store an old
+  `version` beside new options: Studio kept the `version` when options were saved again before
+  migrations existed, and a save with an older package writes the older version.
+- A value that changes its meaning gets a new key. Never reuse an old key for another meaning, not
+  even for another unit. `options["size"] *= 2` would double a value that is already new.
 - It sees one item, not the dashboard. Only `options` and `sources` can change.
 
 **When the result is stored.** Loading, reloading and drawing convert a copy in memory. The stored
@@ -1201,6 +1206,9 @@ All have English, German and Polish translations.
 - **An older package cannot read newer options.** There is no migration back.
 - **A package update can meet an open editor.** A dashboard changed there after the reload still has
   old options with the old version, so a migration can overwrite the change (ROADMAP 8.3.4).
+- **A migration that never returns stops Home Assistant.** It runs in the event loop without a time
+  limit, when Studio starts and at each reload. After a restart it stops it again, until the folder
+  of the package is removed. A slow one delays everything else in Home Assistant.
 - **A renderer that never returns holds the whole dashboard up**, and so does a provider that blocks
   the event loop. Pictures, sources and history are read one after the other, each kind for at most
   10 s, so a render can wait 30 s. See [Failure behaviour](#failure-behaviour).

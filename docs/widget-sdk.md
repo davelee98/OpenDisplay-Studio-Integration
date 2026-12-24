@@ -301,7 +301,8 @@ you can rename a source the same way. Edit it and return it.
 - **Never use an old key for another meaning.** Studio could not tell the old value from a new one.
 - **Check whether a key is there**, as in the example. An option can be missing, or already have its
   new name.
-- **Only calculate.** Do not read Home Assistant, files, the network or the clock.
+- **Only calculate, and quickly.** Do not read Home Assistant, files, the network or the clock. All
+  of Home Assistant waits while a migration runs.
 - **A new option needs no migration.** It takes its default.
 
 Studio converts a copy. The stored dashboard changes when the user saves it, and Studio then keeps

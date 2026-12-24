@@ -140,6 +140,16 @@ def registry_with(
     return WidgetRegistry.from_directories(BUILTIN_WIDGET_DIRECTORY, root)
 
 
+def use_selector(directory: Path, selector: str) -> None:
+    """Give the option of the installed widget another selector and no default."""
+    path = directory / "widget.yml"
+    manifest = path.read_text("utf-8").replace(
+        "{ text: {} }", f"{{ {selector}: {{}} }}"
+    )
+    manifest = manifest.replace("default: Nothing new", "optional: true")
+    path.write_text(manifest, "utf-8")
+
+
 async def install(
     hass: HomeAssistant, version: str, migrations: str | None = None
 ) -> None:
@@ -352,6 +362,23 @@ FAILURES = {
         "the migration to 2.0.0 failed: KeyError: 'size'",
     ),
     "exits": ("raise SystemExit(3)", "the migration to 2.0.0 failed: SystemExit: 3"),
+    # The next three are no `Exception`. A library written in Rust panics with one.
+    "interrupts": (
+        "raise KeyboardInterrupt",
+        "the migration to 2.0.0 failed: KeyboardInterrupt",
+    ),
+    "cancels": (
+        'raise __import__("asyncio").CancelledError',
+        "the migration to 2.0.0 failed: CancelledError",
+    ),
+    "panics": (
+        'raise type("Panic", (BaseException,), {})("rust")',
+        "the migration to 2.0.0 failed: Panic: rust",
+    ),
+    "raises an error without a truth value": (
+        'raise type("Odd", (Exception,), {"__bool__": lambda self: 1 / 0})("odd")',
+        "the migration to 2.0.0 failed: Odd: odd",
+    ),
     "late import": (
         "import not_installed_here",
         (
@@ -375,7 +402,7 @@ FAILURES = {
         'return {"options": {"headline": object()}, "sources": {}}',
         (
             "the migration to 2.0.0 failed: TypeError: "
-            "Object of type object is not JSON serializable"
+            "Type is not JSON serializable: object"
         ),
     ),
     "an unknown option": (
@@ -386,6 +413,41 @@ FAILURES = {
 
 
 class TestFailing:
+    @pytest.mark.parametrize(
+        ("value", "selector"),
+        [
+            (r'"\ud83d"', "text"),
+            ("2**70", "number"),
+            ('float("nan")', "number"),
+        ],
+        ids=["half a surrogate pair", "more than 64 bits", "not a number"],
+    )
+    async def test_what_home_assistant_cannot_send_breaks_only_its_dashboard(
+        self,
+        hass: HomeAssistant,
+        call: Call,
+        storage: dict[str, Any],
+        value: str,
+        selector: str,
+    ) -> None:
+        original = hall()
+        before = json.dumps(original)
+        store_records(storage, original, stored("kitchen", [text()]))
+        body = f'return {{"options": {{"headline": {value}}}, "sources": {{}}}}'
+        await install(hass, "2.0.0", failing(body))
+        directory = Path(hass.config.path(DOMAIN, "widgets", "notice"))
+        await hass.async_add_executor_job(use_selector, directory, selector)
+        await restart(hass)
+
+        for command in ("bootstrap", "reload_widgets"):
+            response = await call(command)
+            assert response["success"], response
+            result = response["result"]
+            assert [entry["name"] for entry in result["dashboards"]] == ["Kitchen"]
+            [broken] = result["brokenDashboards"]
+            assert "the migration to 2.0.0 failed" in broken["error"]
+        assert bytes_of(storage) == before
+
     @pytest.mark.parametrize(
         ("body", "reason"), FAILURES.values(), ids=list(FAILURES.keys())
     )

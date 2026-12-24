@@ -7,11 +7,13 @@ the function that brings `options` and `sources` into the form of that version.
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any, Final
+
+from homeassistant.helpers.json import json_bytes
+from homeassistant.util.json import json_loads
 
 from custom_components.opendisplay_studio.item_failures import error_text
 
@@ -114,8 +116,9 @@ def migrated(migrations: tuple[Migration, ...], config: WidgetConfig) -> WidgetC
     for migration in migrations:
         try:
             result = _plain_config(migration.convert(result))
-        # A package can raise anything, and `sys.exit()` would stop Studio.
-        except (Exception, SystemExit) as err:
+        # A migration can raise anything, also the panic of a library written in Rust.
+        # It is not awaited, so no cancellation of Home Assistant can arrive here.
+        except BaseException as err:
             message = f"the migration to {migration.version} failed: {error_text(err)}"
             raise MigrationFailedError(message) from err
     return result
@@ -123,9 +126,10 @@ def migrated(migrations: tuple[Migration, ...], config: WidgetConfig) -> WidgetC
 
 def _plain_config(value: object) -> WidgetConfig:
     """
-    Return a copy of what a migration returned, if a dashboard can store it.
+    Return a copy of what a migration returned, if Home Assistant can store and send it.
 
-    The copy shares nothing with the package, which could change its own objects later.
+    One value that it cannot send would keep the panel from getting any dashboard. The
+    copy shares nothing with the package, which could change its own objects later.
     """
     if (
         not isinstance(value, dict)
@@ -134,5 +138,9 @@ def _plain_config(value: object) -> WidgetConfig:
     ):
         message = "it must return config, with options and sources"
         raise ValueError(message)
-    plain: WidgetConfig = json.loads(json.dumps(value, allow_nan=False))
+    plain = json_loads(json_bytes(value))
+    # Some values are written as another one, such as a number that is none as null.
+    if not isinstance(plain, dict) or plain != value:
+        message = "it returned a value that a dashboard cannot store"
+        raise ValueError(message)
     return plain

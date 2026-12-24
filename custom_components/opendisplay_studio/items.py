@@ -167,7 +167,8 @@ def _installed_body(
             ("migration", widget_type),
             f"convert {widget_type} from {stored} to {installed}",
             str(err),
-            err.__cause__ or err,
+            # An error can count as false.
+            err if err.__cause__ is None else err.__cause__,
         )
         message = f"{not_converted}: {err}"
         raise DashboardValidationError(message) from err
