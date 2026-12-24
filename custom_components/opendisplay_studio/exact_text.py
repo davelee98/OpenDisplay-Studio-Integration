@@ -48,8 +48,9 @@ class TextFitter:
     """
     Fits `text` elements into the room they have, for one render of a dashboard.
 
-    For code that places text and must know its size: the anchors that need it now,
-    then automatic layouts (ROADMAP L3.3b) and text that shrinks to its box (19.8).
+    For code that places text and must know its size: the anchors that need it now, then
+    text that shrinks to its box (19.8). Text in an automatic container is measured the
+    same way, but gets its place from `frame_primitives.py`.
     A text that Studio already draws without it keeps its own pixels and is measured by
     `measure.py`.
 
