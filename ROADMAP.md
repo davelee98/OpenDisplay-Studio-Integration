@@ -1108,7 +1108,9 @@ checkboxes below. Two questions remain open.
   - Keep the production manifest unchanged until L6.1. Capture legacy fixtures and
     baseline measurements before introducing the prototype.
   - **Done on `studio_v2`.** L0.2b has the results for every platform and what is left
-    before `main` and a release.
+    before `main` and a release. `LAYOUT.md` has the
+    [baseline measurements](LAYOUT.md#baseline-before-the-native-engine), taken before
+    Studio used the native engine.
 - [x] **L0.2a Review the legacy rendering baseline (G16, option A).** Before L0.3,
   render the existing dashboard and Inklet fixtures with `odl-renderer` 0.5.13 and
   candidate 0.5.19 on Linux and Windows. Hold the layout version, fonts, data, clock
@@ -1183,11 +1185,13 @@ checkboxes below. Two questions remain open.
     - Once the wheel is there, **Home Assistant has to be restarted**. A reload does
       nothing, also after "Check configuration". Only someone who adds Studio for the first
       time can choose "Check configuration" and add it again (tested once by hand).
-  - **Left for later.** The candidate and publishing workflows of `odl-layout` have never
-    run, because GitHub starts them only from `main`. Before that, its other maintainers
-    have to agree, and one of them has to create the protected environment `pypi` and name
-    it in PyPI's trusted publisher. L6.0 tests both workflows. The missing wheel was not
-    tested in Home Assistant's own Alpine container, on musl or on aarch64; L6.1 does that.
+  - **Left for later.** The candidate and publishing workflows of `odl-renderer` (its pull
+    request 62) and `odl-layout` have never run, because GitHub starts them only from
+    `main`. In each of the two repositories a maintainer first has to create the protected
+    environment `pypi` and name it in PyPI's trusted publisher. The other maintainers of
+    `odl-layout` also have to agree to the compiled package before `main`. L6.0 tests the
+    workflows and publishes `odl-renderer` first. The missing wheel was not tested in Home
+    Assistant's own Alpine container, on musl or on aarch64; L6.1 does that.
 - [ ] **L0.3 Studio-owned integration CI (G09, option A).** Keep each repository's
   pull request checks and run its own tests on pushes to `studio_v2`. Include Python
   3.14 in the layout library tests. Studio owns the combined GitHub Actions workflow.
