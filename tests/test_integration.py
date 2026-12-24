@@ -323,6 +323,14 @@ def test_only_documentation_skips_checks(workflow: str, event: str) -> None:
         )
 
 
+@pytest.mark.parametrize("name", ["integration", "validate"])
+def test_only_a_new_push_to_a_pull_request_cancels_a_run(name: str) -> None:
+    assert _workflow(f"{name}.yml")["concurrency"] == {
+        "group": f"{name}-${{{{ github.event.pull_request.number || github.run_id }}}}",
+        "cancel-in-progress": True,
+    }
+
+
 def test_the_checks_select_all_libraries_and_only_read() -> None:
     workflow = _workflow("integration.yml")
 
