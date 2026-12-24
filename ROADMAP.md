@@ -1231,6 +1231,8 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
     pins unchanged until L6.1.
     Use `studio_v2` of all four repositories after L0.2c. Library pushes require no
     cross-repository write access.
+  - [x] Skip automatic runs for [documentation-only changes](README.md#checks-of-studio_v2).
+    Keep generated widget docs under test and share one frontend install across checks.
   - Update the golden images on Linux and Windows in the same change that switches the
     checks on `studio_v2` to the development libraries. L6.1 changes only the production
     pins. Until those change, `requirements_test.txt` keeps 0.5.13, so run the golden

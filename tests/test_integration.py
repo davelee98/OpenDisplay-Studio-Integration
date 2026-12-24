@@ -304,6 +304,24 @@ def _workflow(name: str) -> dict[Any, Any]:
     return {**content, "on": content[True]}
 
 
+@pytest.mark.parametrize("workflow", ["validate.yml", "integration.yml"])
+@pytest.mark.parametrize("event", ["push", "pull_request"])
+def test_only_documentation_skips_checks(workflow: str, event: str) -> None:
+    trigger = _workflow(workflow)["on"][event] or {}
+    ignored = trigger.get("paths-ignore", [])
+    docs = ["README.md", "docs/inklet-spec.md", "docs/design/a.png", "docs/a.sha256"]
+    checked = [
+        "docs/widgets/README.md",
+        "custom_components/opendisplay_studio/widgets/clock/about.md",
+        ".github/workflows/validate.yml",
+        "scripts/dev_environment.py",
+    ]
+    for name in docs + checked:
+        assert any(Path(name).full_match(pattern) for pattern in ignored) == (
+            name in docs
+        )
+
+
 def test_the_checks_select_all_libraries_and_only_read() -> None:
     workflow = _workflow("integration.yml")
 

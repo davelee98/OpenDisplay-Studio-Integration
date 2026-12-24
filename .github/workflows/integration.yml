@@ -4,11 +4,16 @@ name: Integration
 # replaces the check against the released libraries in validate.yml.
 on:
   push:
-    branches:
-      - studio_v2
+    branches: [studio_v2]
+    paths-ignore: &docs
+      - "*.md"
+      - "docs/*.md"
+      - "docs/*.sha256"
+      - "docs/design/**"
+      - "docs/ha-frontend/**"
   pull_request:
-    branches:
-      - studio_v2
+    branches: [studio_v2]
+    paths-ignore: *docs
   # GitHub offers this only once the file is on the default branch. Then a run can be
   # started for any branch that has this file.
   workflow_dispatch:

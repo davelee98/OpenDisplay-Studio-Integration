@@ -678,8 +678,13 @@ for the exact builds and outstanding release checks.
 
 ### Checks of `studio_v2`
 
-`.github/workflows/integration.yml` tests every push and pull request of `studio_v2` with
-wheels built from the three library revisions selected in the workflow, instead of the released ones.
+Pushes and pull requests skip automatic checks when they change only top-level Markdown,
+Markdown or checksums directly under `docs/`, or files in `docs/design/` and `docs/ha-frontend/`.
+Generated widget docs and changes that also touch code still run the checks. Manual runs
+and release validation always run.
+
+`.github/workflows/integration.yml` tests `studio_v2` with wheels built from the three
+library revisions selected in the workflow.
 It has four jobs:
 
 - **Build the library wheels** looks up the four revisions once. The other jobs use them.
