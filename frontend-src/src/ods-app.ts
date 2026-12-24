@@ -934,7 +934,7 @@ export class OdsApp extends LitElement {
       );
       if (!isWanted()) return;
       this.mutate((next) => Object.assign(next, content));
-      this.clearSelection();
+      this.forgetReplacedItems();
       this.showNotice(strings.app.imported(content.items.length));
     } catch (error) {
       if (!isWanted()) return;
@@ -972,14 +972,17 @@ export class OdsApp extends LitElement {
   /** Puts a stored dashboard in the editor, in place of what is there. */
   private loadDashboard(dashboard: Dashboard): void {
     this.current = structuredClone(dashboard);
-    // It was about the widgets of the version that was open before.
-    this.pendingLayout = undefined;
-    this.clearSelection();
-    this.selectedRegionId = "";
+    this.forgetReplacedItems();
     this.basicStep = widgetsOf(dashboard).length > 0 ? "widgets" : "layout";
     this.dirty = false;
     this.clearHistory();
     void this.composePreview().then(() => this.showWholeCanvas());
+  }
+  /** An open question and the selection are about the items that were there before. */
+  private forgetReplacedItems(): void {
+    this.pendingLayout = undefined;
+    this.pendingDeleteIds = [];
+    this.clearSelection();
   }
   private openAction(dashboard: Dashboard, action: DashboardDialog): void {
     this.clearErrors();

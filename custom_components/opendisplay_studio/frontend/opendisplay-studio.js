@@ -21381,7 +21381,7 @@ var Uv = (e, t) => kt(e.items, t).map((e) => e.id), Wv = "opendisplay_studio.cli
 		try {
 			let { content: o } = await Uf(n, e.file, r, t);
 			if (!a()) return;
-			this.mutate((e) => Object.assign(e, o)), this.clearSelection(), this.showNotice(i.app.imported(o.items.length));
+			this.mutate((e) => Object.assign(e, o)), this.forgetReplacedItems(), this.showNotice(i.app.imported(o.items.length));
 		} catch (e) {
 			if (!a()) return;
 			this.error = Af(e);
@@ -21409,7 +21409,10 @@ var Uv = (e, t) => kt(e.items, t).map((e) => e.id), Wv = "opendisplay_studio.cli
 		this.dirty && !window.confirm(i.app.discardChanges) || (this.show("design"), this.loadDashboard(e));
 	}
 	loadDashboard(e) {
-		this.current = structuredClone(e), this.pendingLayout = void 0, this.clearSelection(), this.selectedRegionId = "", this.basicStep = wp(e).length > 0 ? "widgets" : "layout", this.dirty = !1, this.clearHistory(), this.composePreview().then(() => this.showWholeCanvas());
+		this.current = structuredClone(e), this.forgetReplacedItems(), this.basicStep = wp(e).length > 0 ? "widgets" : "layout", this.dirty = !1, this.clearHistory(), this.composePreview().then(() => this.showWholeCanvas());
+	}
+	forgetReplacedItems() {
+		this.pendingLayout = void 0, this.pendingDeleteIds = [], this.clearSelection();
 	}
 	openAction(e, t) {
 		this.clearErrors(), this.dashboardDraft = structuredClone(e), this.dashboardDialog = t;

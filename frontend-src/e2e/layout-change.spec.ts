@@ -4,6 +4,9 @@ import {
   finishCommands,
   onCommand,
   openGallery,
+  showEntities,
+  skipEntities,
+  storedDashboardFile,
 } from "./helpers";
 
 /** What happens to the widgets of a basic dashboard when its layout changes. */
@@ -433,4 +436,37 @@ test("the question goes away with the version of the dashboard it was about", as
   await expect(conflictDialog(page)).toHaveCount(0);
   await expect(dialog(page)).toHaveCount(0);
   await expect(layout(page, "Two by two")).toBeChecked();
+});
+
+test("the question goes away when a file replaces the widgets it was about", async ({
+  page,
+}) => {
+  await openWithWidgets(page, "ABC");
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+  await onCommand(page, "opendisplay_studio/prepare_import", "wait");
+  await (
+    await chooser
+  ).setFiles({
+    name: "dashboard.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(storedDashboardFile("version-2-basic")),
+  });
+  await layout(page, "One region").click();
+  await expect(dialog(page)).toHaveCount(1);
+
+  await finishCommands(page);
+  await showEntities(page);
+  await skipEntities(page);
+  // Putting the content in uses the same command as reading the file.
+  await finishCommands(page);
+
+  await expect(page.locator("ods-import-dialog")).toHaveCount(0);
+  await expect(dialog(page)).toHaveCount(0);
+  expect(await widgetsInRegions(page)).toEqual([
+    "sensor-card_1",
+    "sensor-card_2",
+    "",
+    "",
+  ]);
 });
