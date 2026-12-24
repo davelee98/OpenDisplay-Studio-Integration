@@ -1077,6 +1077,7 @@ in Studio before marking their integration steps complete.
 Keep Absolute as the default. Basic and legacy dashboards keep their existing algorithms.
 
 [engine]: https://github.com/OpenDisplay/odl-layout/blob/studio_v2/LAYOUT.md
+[split-run]: https://github.com/davelee98/OpenDisplay-Studio-Integration/actions/runs/51633216371
 
 Follow YAML-first delivery (G11, option B). No separate public release is required.
 
@@ -1417,7 +1418,7 @@ Legacy layout payloads still produce identical ODL.
 
 ### Stage 3 — Dashboard compiler, YAML and portability
 
-- [ ] **L0.2c Separate the Taffy distribution.** Before integrating automatic layouts
+- [x] **L0.2c Separate the Taffy distribution.** Before integrating automatic layouts
   in Studio, move the native binding to `OpenDisplay/odl-taffy` and publish it as the
   separate `odl-taffy` project when release approval is given. Keep `odl-layout`'s
   public API and behavior and make it depend on the compatible binding. Define and test
@@ -1435,7 +1436,6 @@ Legacy layout payloads still produce identical ODL.
   - Update the package documentation, notices and release candidate verification.
     Test and publish candidates in dependency order under L6.0; a missing compatible
     `odl-taffy` wheel blocks the Studio dependency update.
-
   - Tested together on Studio branch `codex/separate-odl-taffy` with
     [odl-taffy 21e46cb](https://github.com/OpenDisplay/odl-taffy/pull/1),
     [odl-layout 058b317](https://github.com/OpenDisplay/odl-layout/pull/15)
@@ -1444,6 +1444,13 @@ Legacy layout payloads still produce identical ODL.
     Layout passed 1,572 tests with the matching renderer. The compiler still calls
     `resolve_layout()`. Existing worktrees can keep their combined package until
     switching to the split branches and rebuilding the development environment.
+  - [Studio integration run 51633216371][split-run] tested the merge of `750eb9d`
+    as `1f882e4` with those library revisions. On Home Assistant 2026.12.3 all 665
+    approved fixtures matched exactly. All five starts passed, including a missing
+    transitive binding wheel and recovery after a restart for upgrades and new installs.
+    Review the binding first, then layout. Switch the two temporary CI revisions back
+    to `studio_v2` after the library merges and before merging Studio. At L6.0 replace
+    the development binding pin and Git source with the approved release dependency.
 
 - [ ] **L3.3b Dashboard compiler.** In Studio, resolve data before calling
   `resolve_layout()` for Flexbox, Grid and Masonry. Keep measurement
