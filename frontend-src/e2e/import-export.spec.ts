@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   expectFocusStaysIn,
+  exportAs,
   finishCommands,
   lastCall,
   showEntities,
@@ -36,14 +37,9 @@ test.beforeEach(async ({ page }) => {
 });
 
 const exportFile = async (page: Page): Promise<DashboardFile> => {
-  const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Export", exact: true }).click();
-  const saved = await download;
-  expect(saved.suggestedFilename()).toBe("kitchen-display.json");
-  const stream = await saved.createReadStream();
-  const chunks: Buffer[] = [];
-  for await (const chunk of stream) chunks.push(Buffer.from(chunk));
-  return JSON.parse(Buffer.concat(chunks).toString("utf-8"));
+  const { name, text } = await exportAs(page, "JSON");
+  expect(name).toBe("kitchen-display.json");
+  return JSON.parse(text);
 };
 
 const importFile = async (page: Page, content: string) => {

@@ -308,9 +308,12 @@ an automation if you prefer to drive a display yourself.
 
 ## Move a design between dashboards
 
-**Export** saves the open dashboard as a JSON file. **Import** in the list of
-dashboards makes a new dashboard from such a file, as a draft with the name,
-language, display settings and, for a Basic dashboard, the grid of the file.
+**Export** saves the open dashboard as a JSON or a YAML file. Both hold the same
+and you can import both; YAML is easier to read and to change by hand.
+
+**Import** in the list of dashboards makes a new dashboard from such a file, as a
+draft with the name, language, display settings and, for a Basic dashboard, the
+grid of the file.
 
 **Import** in an open dashboard replaces its elements with those of the file,
 keeping its name, status and display settings. The language comes from the file

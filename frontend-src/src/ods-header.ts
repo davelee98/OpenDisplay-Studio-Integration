@@ -5,6 +5,7 @@ import { emit } from "./events";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles } from "./studio-styles";
 import type { Dashboard } from "./types";
+import "./ods-export-button";
 
 /** The editor's top bar: breadcrumb, Design/Code switch, status and save. */
 @customElement("ods-header")
@@ -150,7 +151,7 @@ export class OdsHeader extends LitElement {
         .breadcrumb-divider:first-of-type {
           display: none;
         }
-        .editor-actions ha-button:first-of-type {
+        ods-export-button {
           display: none;
         }
       }
@@ -179,14 +180,7 @@ export class OdsHeader extends LitElement {
 
   private renderFileButtons(): TemplateResult {
     return html`
-      <ha-button
-        appearance="plain"
-        title=${strings.header.exportTitle}
-        @click=${() => emit(this, "dashboard-export")}
-      >
-        <ha-icon slot="start" icon="mdi:download"></ha-icon>
-        ${strings.header.exportDashboard}
-      </ha-button>
+      <ods-export-button></ods-export-button>
       <ha-button
         appearance="plain"
         title=${strings.header.importTitle}

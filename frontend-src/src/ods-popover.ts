@@ -5,6 +5,12 @@ import { emit } from "./events";
 import { strings } from "./strings";
 import { baseStyles } from "./studio-styles";
 
+/**
+ * A click on the control while the popover is open is a click outside it, which closes it.
+ * For this long after that, the control does not open it again.
+ */
+export const REOPEN_GUARD_MS = 250;
+
 const GAP = 6;
 const MARGIN = 8;
 
