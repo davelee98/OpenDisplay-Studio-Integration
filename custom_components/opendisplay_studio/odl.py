@@ -2,9 +2,20 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any
+from typing import Any, Final
+
+# The line breaks of a time format. `%%` comes first, because `%%n` is a plain "%n".
+LINE_BREAKS: Final = re.compile(r"%%|%n|\r?\n")
+
+
+def one_line_time_format(time_format: str) -> str:
+    """Return the format of a plot's time labels with a space for each line break."""
+    return LINE_BREAKS.sub(
+        lambda found: found[0] if found[0] == "%%" else " ", time_format
+    )
 
 
 @dataclass(frozen=True, slots=True)

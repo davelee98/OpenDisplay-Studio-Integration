@@ -791,6 +791,7 @@ Sources: [`widgets/__init__.py`][registry], [`compiler.py`][compiler], [`resolve
 | A renderer raises anything, `SystemExit` included | A placeholder in its frame. Warning `widget_failed` with the error |
 | A renderer returns something that is not a list or other iterable of ODL elements, or one with a position that is no number, a value that is not plain, or without what Studio reads itself, such as the `url` of a picture ([`element_check.py`][element-check]) | The same |
 | `odl-renderer` rejects one of its elements, such as an unknown icon | The same, for the whole Inklet. The rejected elements stay visible in the Code view |
+| A picture of a `dlimg` element cannot be loaded or decoded | Only that picture is left out. Warning `image_failed` with the address and the reason |
 | The data it needs cannot be asked for, because a parameter is not hashable | The same |
 | A renderer never returns | The render waits. A thread cannot be stopped |
 | Rendering takes longer than 200 ms | Warning `widget_slow`. The result is used |

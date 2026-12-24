@@ -40,6 +40,11 @@
   like. A long title gets smaller before it is cut.
 - Fit text that contains square brackets, such as `[red]`, in every widget. It could be wider
   than its room.
+- Leave out only the picture that cannot be loaded, with a warning, and draw the rest. A web
+  address that failed, or a file that was no picture, stopped the whole dashboard. All pictures
+  now load at the same time, each for at most 10 seconds.
+- Enlarge a picture that is smaller than its frame when it is set to cover or crop, and draw a
+  line break in the times of a history plot as a space. Both stopped the whole dashboard.
 
 ## 0.3.0
 

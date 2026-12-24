@@ -6,6 +6,8 @@ from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
 
+import pytest
+from freezegun import freeze_time
 from homeassistant.util import dt as dt_util
 from odl_renderer import generate_image  # type: ignore[import-untyped]
 from pytest_homeassistant_custom_component.components.recorder.common import (
@@ -69,6 +71,30 @@ async def test_a_plot_is_drawn_from_the_history_it_was_given(
     left, top, right, bottom = ink_box(image.convert("RGB"))
     assert 20 <= left <= right <= 301
     assert 20 <= top <= bottom <= 201
+
+
+@pytest.mark.parametrize("position", ["bottom", "top"])
+@pytest.mark.parametrize("line_break", ["\n", "\r\n", "%n"])
+async def test_a_time_label_with_a_line_break_is_drawn_on_one_line(
+    hass: HomeAssistant, line_break: str, position: str
+) -> None:
+    history = {"sensor.temperature": [record(50, "18"), record(5, "25")]}
+
+    async def draw(time_format: str) -> bytes:
+        legend = {"format": time_format, "interval": 1200, "position": position}
+        plot = {**plot_element(), "xlegend": legend}
+        with patch(FETCH, return_value=history):
+            elements, provider = await async_prefetch_history(hass, [plot], [])
+        assert plot["xlegend"] == legend
+        image = await generate_image(
+            WIDTH, HEIGHT, elements, background="white", data_provider=provider
+        )
+        return image.tobytes()
+
+    with freeze_time(dt_util.utcnow()):
+        broken = await draw(f"%d{line_break}%m %%n")
+        assert broken == await draw("%d %m %%n")
+        assert broken != await draw("%d %m")
 
 
 async def test_a_plot_without_a_recorder_is_left_out_with_a_warning(
