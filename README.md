@@ -434,6 +434,9 @@ restart Home Assistant. A restart is always needed after a package changes.
 
 ## Development
 
+On `studio_v2`, replace the first line with the
+[setup for development libraries](#working-on-the-layout-and-renderer-libraries).
+
 ```bash
 python -m pip install -r requirements_test.txt
 python -m ruff check .
@@ -483,6 +486,36 @@ branches and uncommitted changes. Keep that report with your test results.
 
 This environment is only for development. Compare rendering baselines and verify releases
 in a clean environment with released packages.
+
+### Checks of `studio_v2`
+
+`.github/workflows/integration.yml` tests every push and pull request of `studio_v2` with
+wheels built from the `studio_v2` branches of both libraries, instead of the released ones.
+It has three jobs:
+
+- **Build the library wheels** looks up the three revisions once. The other jobs use them.
+- **Checks** runs `ruff`, `mypy` and all tests with the oldest Home Assistant in `hacs.json`
+  and with the newest one that `pytest-homeassistant-custom-component` supports. A skipped
+  test fails the run.
+- **Compare legacy dashboards** draws the fixtures twice with the latest stable Home
+  Assistant: with an approved Studio revision and the approved released libraries, then with
+  this Studio and the wheels. ODL, geometry and pixels must be the same. A missing fixture
+  fails, and a new one is listed. To approve an intended change of legacy pictures, commit
+  it, have the pictures reviewed, then set `APPROVED_STUDIO` to that commit in a second
+  commit of the same pull request. `scripts/render_comparison/__init__.py` explains this and
+  how to compare locally, also two versions of the renderer.
+
+The artifacts hold the revisions, hashes, installed packages, test results and the pictures
+that differ. **Nightly integration** does the same every night. Start it by hand in the
+Actions tab to test other revisions, such as `refs/pull/5/head` for an open pull request of a
+library. Read that pull request first: its code runs as part of `main` and can reach its
+caches. GitHub offers both only once `integration-nightly.yml` is on `main`, and scheduled
+runs in a fork only after someone enables them in the Actions tab. The scripts behind the
+jobs are in `scripts/integration`.
+
+`main` and releases use the released libraries (`validate.yml`). The golden images in
+`tests/widgets/golden` show the development renderer, so run them in the environment above.
+They are drawn on Linux, and text looks different on Windows.
 
 See [ARCHITECTURE.md](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/ARCHITECTURE.md) for the render boundary,
 [WIDGET_CONTRACT.md](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/WIDGET_CONTRACT.md) for the widget contract and

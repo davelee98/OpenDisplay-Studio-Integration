@@ -1,0 +1,327 @@
+"""The combined workflow tests what it says: these versions, wheels and results."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+from scripts import dev_environment
+from scripts.dev_environment import LIBRARIES, REQUIREMENTS, DevEnvironmentError
+from scripts.integration import environment, home_assistant, record, wheels
+from scripts.integration.environment import shared_requirements
+from scripts.integration.skipped_tests import main as refuse_skipped_tests
+
+WORKFLOWS = Path(__file__).parents[1] / ".github/workflows"
+CONSTRAINTS = """\
+# Packages that Home Assistant ships
+habluetooth==7.2.1
+home-assistant-frontend==20261125.7
+PyTurboJPEG==1.8.3
+"""
+
+
+def release(*, yanked: bool = False) -> list[dict[str, Any]]:
+    return [{"yanked": yanked}]
+
+
+def requirement_lines(text: str) -> list[str]:
+    return [line for line in text.splitlines() if not line.startswith("#")]
+
+
+def test_the_oldest_version_is_the_one_in_hacs_json() -> None:
+    metadata = json.loads((WORKFLOWS.parents[1] / "hacs.json").read_text("utf-8"))
+
+    assert home_assistant.oldest_version() == metadata["homeassistant"]
+
+
+def test_only_usable_stable_releases_count_and_the_newest_comes_first() -> None:
+    project = {
+        "releases": {
+            "2026.9.4": release(),
+            "2026.10.0": release(),
+            "2026.11.0b2": release(),
+            "2026.12.0": release(yanked=True),
+            "2026.12.1": [],
+        }
+    }
+
+    assert home_assistant.stable_versions(project) == ["2026.10.0", "2026.9.4"]
+
+
+@pytest.mark.parametrize(
+    ("requirement", "version"),
+    [
+        ("homeassistant==2026.10.4", "2026.10.4"),
+        ("homeassistant (==2026.7.0)", "2026.7.0"),
+        ("homeassistant==2026.11.0b2", None),
+        ("aiohasupervisor==0.6.0", None),
+    ],
+)
+def test_a_plugin_release_is_made_for_one_stable_version(
+    requirement: str, version: str | None
+) -> None:
+    assert home_assistant.supported_version(["pytest==9.0.3", requirement]) == version
+
+
+@pytest.fixture
+def published(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    """Stand in for PyPI: the plugin came out for a beta after 2026.10.4."""
+    plugin = home_assistant.TEST_PLUGIN
+    pages = {
+        "homeassistant": {"releases": {"2026.10.4": release(), "2026.12.3": release()}},
+        plugin: {"releases": {"0.13.9": release(), "0.13.10": release()}},
+        f"{plugin}/0.13.9": {"info": {"requires_dist": ["homeassistant==2026.10.4"]}},
+        f"{plugin}/0.13.10": {
+            "info": {"requires_dist": ["homeassistant==2026.11.0b1"]}
+        },
+    }
+    monkeypatch.setattr(home_assistant, "_pypi", pages.__getitem__)
+    monkeypatch.setattr(home_assistant, "oldest_version", lambda: "2026.7.0")
+    return pages
+
+
+def test_the_tests_use_the_newest_version_the_plugin_supports_and_say_so(
+    published: dict[str, Any], capsys: pytest.CaptureFixture[str]
+) -> None:
+    home_assistant.main()
+
+    output = capsys.readouterr()
+    assert output.out == 'tested=["2026.7.0", "2026.10.4"]\nlatest=2026.12.3\n'
+    assert output.err.startswith("::warning::The latest stable Home Assistant is")
+
+
+def test_there_is_no_warning_when_the_plugin_supports_the_latest_version(
+    published: dict[str, Any], capsys: pytest.CaptureFixture[str]
+) -> None:
+    del published["homeassistant"]["releases"]["2026.12.3"]
+
+    home_assistant.main()
+
+    assert capsys.readouterr().err == ""
+
+
+def test_one_version_is_tested_once() -> None:
+    outputs = home_assistant.job_outputs("2026.7.0", "2026.7.0", "2026.7.0")
+
+    assert outputs == 'tested=["2026.7.0"]\nlatest=2026.7.0\n'
+
+
+def test_home_assistant_decides_the_versions_of_what_it_ships() -> None:
+    lines = requirement_lines(
+        shared_requirements(
+            REQUIREMENTS.read_text(encoding="utf-8"),
+            "2026.12.3",
+            CONSTRAINTS,
+            test_plugin=True,
+        )
+    )
+
+    assert "homeassistant==2026.12.3" in lines
+    assert {"habluetooth", "home-assistant-frontend", "pyturbojpeg"} < set(lines)
+    assert home_assistant.TEST_PLUGIN in lines
+    assert not [
+        line for line in lines if line.startswith(("odl-", "homeassistant==2026.8"))
+    ]
+
+
+def test_without_the_test_plugin_its_clock_library_stays() -> None:
+    lines = requirement_lines(
+        shared_requirements(
+            "pytest\npytest-homeassistant-custom-component\nruff==0.17.8\n",
+            "2026.12.3",
+            CONSTRAINTS,
+            test_plugin=False,
+        )
+    )
+
+    assert lines == [
+        "homeassistant==2026.12.3",
+        "freezegun",
+        "pytest",
+        "ruff==0.17.8",
+    ]
+
+
+def test_an_environment_that_exists_is_not_clean(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    arguments = [str(tmp_path), "--home-assistant", "2026.7.0", "--baseline"]
+
+    assert environment.main(arguments) == 1
+    assert "may not be clean" in capsys.readouterr().err
+
+
+def test_a_library_that_did_not_come_from_its_wheel_is_refused(tmp_path: Path) -> None:
+    # The tests run with released libraries or checkouts, never with these files.
+    files = [tmp_path / f"{module}-1-py3-none-any.whl" for module in LIBRARIES.values()]
+    for file in files:
+        file.write_text(file.name, encoding="utf-8")
+
+    with pytest.raises(DevEnvironmentError, match="not installed from the wheels"):
+        environment._check_wheels(sys.executable, files)
+
+
+def _checkout(folder: Path, name: str) -> Path:
+    """Write a library whose build system needs no download."""
+    folder.mkdir()
+    (folder / "pyproject.toml").write_text(
+        f'[project]\nname = "{name}"\nversion = "1"\n', encoding="utf-8"
+    )
+    return folder
+
+
+@pytest.fixture
+def checkouts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]:
+    monkeypatch.setattr(wheels, "git", lambda name, *_: f"commit of {name}\n")
+    monkeypatch.setattr(wheels, "_rust_version", lambda: "rustc 1.100.1")
+    return {name: _checkout(tmp_path / name, name) for name in LIBRARIES}
+
+
+def test_a_build_records_its_revisions_and_the_hash_of_each_wheel(
+    checkouts: dict[str, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def build(command: list[str], *_: str, **__: bool) -> str:
+        name = Path(command[-1]).name
+        (tmp_path / "out" / f"{LIBRARIES[name]}-1-py3-none-any.whl").write_bytes(b"abc")
+        return ""
+
+    monkeypatch.setattr(wheels, "run", build)
+    monkeypatch.setenv("PULL_REQUEST_HEAD", "head")
+
+    wheels.build_wheels(checkouts, tmp_path / "out")
+
+    build_file = wheels.load_build(tmp_path / "out")
+    assert build_file.revisions == {
+        "studio": "commit of studio",
+        "odl-layout": "commit of odl-layout",
+        "odl-renderer": "commit of odl-renderer",
+        "studio pull request": "head",
+    }
+    assert set(build_file.wheels) == set(LIBRARIES)
+    assert build_file.wheels["odl-layout"].startswith("ba7816bf")
+
+
+def test_a_failed_build_keeps_its_revisions(
+    checkouts: dict[str, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail(*_: Any, **__: Any) -> str:
+        raise DevEnvironmentError("the wheel cannot be built")
+
+    monkeypatch.setattr(wheels, "run", fail)
+    monkeypatch.delenv("PULL_REQUEST_HEAD", raising=False)
+
+    with pytest.raises(DevEnvironmentError):
+        wheels.build_wheels(checkouts, tmp_path / "out")
+
+    build = wheels.load_build(tmp_path / "out")
+    assert set(build.revisions) == {"studio", *LIBRARIES}
+    assert build.rust == "rustc 1.100.1"
+    assert build.wheels == {}
+
+
+def test_two_wheels_of_one_library_are_refused(tmp_path: Path) -> None:
+    for version in ("1", "2"):
+        (tmp_path / f"odl_layout-{version}-py3-none-any.whl").touch()
+
+    with pytest.raises(DevEnvironmentError, match="expected one wheel"):
+        wheels.find_wheel(tmp_path, "odl-layout")
+
+
+def test_the_machine_is_recorded_also_when_nothing_was_installed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ImageOS", "ubuntu24")
+    out = tmp_path / "results"
+
+    record.main([str(out), "--environment", str(tmp_path / "absent")])
+
+    machine = json.loads((out / record.MACHINE_FILE).read_text("utf-8"))
+    assert machine["runner image"] == "ubuntu24"
+    assert [path.name for path in out.iterdir()] == [record.MACHINE_FILE]
+
+
+def test_the_packages_of_each_environment_are_recorded(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(record, "environment_python", lambda _: sys.executable)
+    monkeypatch.setattr(record, "run", lambda *_: "pytest==9.0.3\n")
+    folder = tmp_path / "candidate"
+    folder.mkdir()
+
+    record.main([str(tmp_path / "results"), "--environment", str(folder)])
+
+    packages = tmp_path / "results/pip-freeze-candidate.txt"
+    assert packages.read_text("utf-8") == "pytest==9.0.3\n"
+
+
+@pytest.mark.parametrize(
+    ("result", "code"),
+    [("", 0), ('<skipped message="odl-layout has no schema"/>', 1)],
+)
+def test_a_skipped_test_fails_the_run(
+    result: str, code: int, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    results = tmp_path / "pytest.xml"
+    results.write_text(
+        "<testsuites><testsuite>"
+        f'<testcase classname="tests.test_schema" name="test_a">{result}</testcase>'
+        "</testsuite></testsuites>",
+        encoding="utf-8",
+    )
+
+    assert refuse_skipped_tests([str(results)]) == code
+    assert ("test_a: odl-layout has no schema" in capsys.readouterr().err) == bool(code)
+
+
+def _workflow(name: str) -> dict[Any, Any]:
+    content: dict[Any, Any] = yaml.safe_load(
+        (WORKFLOWS / name).read_text(encoding="utf-8")
+    )
+    # YAML reads the key `on` as true.
+    return {**content, "on": content[True]}
+
+
+def test_the_nightly_run_uses_studio_v2_of_all_three_repositories() -> None:
+    nightly = _workflow("integration-nightly.yml")
+    inputs = _workflow("integration.yml")["on"]["workflow_call"]["inputs"]
+
+    assert nightly["on"]["workflow_dispatch"]["inputs"] == inputs
+    assert set(inputs) == {"studio", *LIBRARIES}
+    assert {entry["default"] for entry in inputs.values()} == {"studio_v2"}
+    job = nightly["jobs"]["integration"]
+    assert job["uses"].endswith("/integration.yml@studio_v2")
+    # A scheduled run has no inputs, so every one needs a value of its own.
+    assert job["with"] == {
+        name: f"${{{{ inputs.{name} || 'studio_v2' }}}}" for name in inputs
+    }
+
+
+@pytest.mark.parametrize("name", ["integration.yml", "integration-nightly.yml"])
+def test_the_workflows_only_read(name: str) -> None:
+    workflow = _workflow(name)
+
+    assert workflow["permissions"] == {"contents": "read"}
+    assert not [job for job in workflow["jobs"].values() if "permissions" in job]
+    assert "secrets." not in (WORKFLOWS / name).read_text(encoding="utf-8")
+
+
+def test_the_constraints_are_found_without_importing_home_assistant(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Home Assistant imports packages that are not installed yet at that point.
+    package = tmp_path / "homeassistant"
+    package.mkdir()
+    (package / "__init__.py").write_text("import not_installed\n", encoding="utf-8")
+    code = f"import sys; sys.path.insert(0, {str(tmp_path)!r})\n"
+    monkeypatch.setattr(
+        dev_environment, "PRINT_CONSTRAINTS", code + dev_environment.PRINT_CONSTRAINTS
+    )
+
+    found = dev_environment.constraints_file(sys.executable, "not found")
+
+    assert found == str(package / "package_constraints.txt")

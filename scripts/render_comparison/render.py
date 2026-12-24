@@ -118,6 +118,10 @@ async def draw_widgets(
 ) -> AsyncIterator[NamedFixture]:
     """Draw the widgets under `root`, all of them unless some are named."""
     registry = load_registry(root)
+    if registry.errors:
+        # The registry leaves these out, and nobody would miss their fixtures.
+        message = f"Widgets cannot be loaded: {registry.errors}"
+        raise ValueError(message)
     for widget_id in sorted(widget_ids or registry.widget_types):
         renderer = registry.renderer(widget_id)
         for name, context in _widget_contexts(registry, root, widget_id):

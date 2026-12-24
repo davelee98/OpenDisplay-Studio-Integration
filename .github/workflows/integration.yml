@@ -1,0 +1,232 @@
+name: Integration
+
+# Tests Studio with development wheels of odl-layout and odl-renderer. On studio_v2 it
+# replaces the check against the released libraries in validate.yml.
+on:
+  push:
+    branches:
+      - studio_v2
+  pull_request:
+    branches:
+      - studio_v2
+  # Called by integration-nightly.yml, every night and for runs with other revisions.
+  workflow_call:
+    inputs:
+      studio:
+        description: Studio branch, tag or full commit SHA
+        type: string
+        default: studio_v2
+      odl-layout:
+        description: >-
+          odl-layout branch, tag, full commit SHA or refs/pull/NUMBER/head. Read a pull
+          request before you name it, because its code runs here.
+        type: string
+        default: studio_v2
+      odl-renderer:
+        description: >-
+          odl-renderer branch, tag, full commit SHA or refs/pull/NUMBER/head. Read a pull
+          request before you name it, because its code runs here.
+        type: string
+        default: studio_v2
+
+permissions:
+  contents: read
+
+concurrency:
+  # A new push to a pull request replaces its older run. Every other run finishes.
+  group: integration-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.14"
+
+jobs:
+  # The only job that looks up revisions and versions. The others use its results.
+  build:
+    name: Build the library wheels
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      studio: ${{ steps.studio.outputs.commit }}
+      tested: ${{ steps.home-assistant.outputs.tested }}
+      latest: ${{ steps.home-assistant.outputs.latest }}
+    steps:
+      - uses: actions/checkout@v7
+        id: studio
+        with:
+          # A push or a pull request tests its own commit.
+          ref: ${{ inputs.studio || github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: OpenDisplay/odl-layout
+          ref: ${{ inputs.odl-layout || 'studio_v2' }}
+          path: build/libraries/odl-layout
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: OpenDisplay/odl-renderer
+          ref: ${{ inputs.odl-renderer || 'studio_v2' }}
+          path: build/libraries/odl-renderer
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Build
+        env:
+          # The commit of a pull request run is a merge that GitHub made for it.
+          PULL_REQUEST_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: >-
+          python -m scripts.integration.wheels build/wheels
+          --odl-layout build/libraries/odl-layout
+          --odl-renderer build/libraries/odl-renderer
+      - name: Choose the Home Assistant versions
+        id: home-assistant
+        run: python -m scripts.integration.home_assistant >> "$GITHUB_OUTPUT"
+      - name: Record the machine
+        if: ${{ !cancelled() }}
+        run: python -m scripts.integration.record build/wheels
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: wheels
+          path: build/wheels
+          retention-days: 30
+
+  checks:
+    name: Checks (Home Assistant ${{ matrix.home-assistant }})
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        home-assistant: ${{ fromJSON(needs.build.outputs.tested) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.build.outputs.studio }}
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: wheels
+          path: build/wheels
+      - name: Install the wheels in a clean environment
+        id: install
+        env:
+          HOME_ASSISTANT: ${{ matrix.home-assistant }}
+        run: |
+          python -m scripts.integration.environment build/environment \
+            --home-assistant "$HOME_ASSISTANT" --wheels build/wheels
+          echo "$PWD/build/environment/bin" >> "$GITHUB_PATH"
+      # Every check runs, also after another one failed.
+      - run: ruff check .
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+      - run: ruff format --check .
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+      - name: Check types
+        # Home Assistant now has its own version of voluptuous, whose types do not match
+        # those of the voluptuous that Studio uses. The first job, for the oldest Home
+        # Assistant, checks the types of the schemas too.
+        run: >-
+          mypy ${{ strategy.job-index > 0 && '--disable-error-code=dict-item' || '' }}
+          custom_components/opendisplay_studio scripts
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+      - name: Check the layout schema
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: python -m scripts.layout_schema --check
+      - name: Test
+        id: test
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: python -m pytest --basetemp=build/pytest --junitxml=build/results/pytest.xml
+      - name: Refuse skipped tests
+        if: ${{ !cancelled() && steps.test.outcome == 'success' }}
+        run: python -m scripts.integration.skipped_tests build/results/pytest.xml
+      - name: Record the environment
+        if: ${{ !cancelled() }}
+        run: >-
+          python -m scripts.integration.record build/results
+          --environment build/environment
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: checks-home-assistant-${{ matrix.home-assistant }}
+          # The pictures show golden images that failed: expected, drawn and marked.
+          path: |
+            build/results
+            build/pytest/**/golden-*.png
+          retention-days: 30
+
+  legacy-dashboards:
+    name: Compare legacy dashboards with the approved Studio and renderer
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HOME_ASSISTANT: ${{ needs.build.outputs.latest }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.build.outputs.studio }}
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: wheels
+          path: build/wheels
+      - name: Look up the approved Studio revision
+        id: approved
+        run: >-
+          python -c "import scripts.render_comparison as approved;
+          print(f'studio={approved.APPROVED_STUDIO}')" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.approved.outputs.studio }}
+          path: build/approved
+          persist-credentials: false
+      - name: Install the approved libraries
+        run: >-
+          python -m scripts.integration.environment build/baseline
+          --home-assistant "$HOME_ASSISTANT" --without-test-plugin --baseline
+      - name: Draw with the approved Studio and libraries
+        # Python takes the code and the fixtures from the folder it starts in.
+        working-directory: build/approved
+        run: ../baseline/bin/python -m scripts.render_comparison.render ../expected
+      - name: Draw with this Studio and the wheels
+        run: |
+          python -m scripts.integration.environment build/candidate \
+            --home-assistant "$HOME_ASSISTANT" --without-test-plugin --wheels build/wheels
+          build/candidate/bin/python -m scripts.render_comparison.render build/actual
+      - name: Compare
+        env:
+          APPROVED_STUDIO: ${{ steps.approved.outputs.studio }}
+          THIS_STUDIO: ${{ needs.build.outputs.studio }}
+        run: >-
+          build/candidate/bin/python -m scripts.render_comparison.compare
+          build/expected build/actual build/results --exact
+          --old-studio "$APPROVED_STUDIO" --new-studio "$THIS_STUDIO"
+      - name: Record the environments
+        if: ${{ !cancelled() }}
+        run: >-
+          python -m scripts.integration.record build/results
+          --environment build/baseline --environment build/candidate
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: legacy-dashboards
+          path: build/results
+          retention-days: 30
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: legacy-dashboards-pictures
+          path: |
+            build/expected
+            build/actual
+          if-no-files-found: ignore
+          retention-days: 30

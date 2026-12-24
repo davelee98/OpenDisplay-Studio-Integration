@@ -813,8 +813,9 @@ default, at most 800 × 480):
 - in `spectra6`, checked only for size.
 
 In both, no element may start outside the frame. Every built-in needs a state `missing-sources` that
-draws text. `UPDATE_GOLDEN=1 python -m pytest tests/widgets` writes the pictures again. Another test
-fails when the generated catalog page is out of date.
+draws text. `UPDATE_GOLDEN=1 python -m pytest tests/widgets` writes the pictures again. On `studio_v2`
+run it on Linux with `.venv-dev/bin/python`, made by `python -m scripts.dev_environment`, because the
+released renderer draws old icons. Another test fails when the generated catalog page is out of date.
 
 **Example.** [`examples/widgets/hello_world/`][hello] is a complete user package.
 [`tests/test_example_widget.py`][example-test] installs and renders it.
