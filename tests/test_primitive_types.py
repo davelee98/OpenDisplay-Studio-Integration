@@ -21,7 +21,7 @@ from tests.test_measure import HEIGHT, WIDTH, ink_box, render
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
-DRAWN_TYPES = {
+DRAWN_TYPES: dict[str, dict[str, Any]] = {
     "text": {"value": "Kitchen", "x": 60, "y": 40, "size": 32},
     "multiline": {"value": "One|Two|Three", "x": 60, "y": 60, "size": 24},
     "rectangle": {"x_start": 50, "y_start": 40, "x_end": 200, "y_end": 120},

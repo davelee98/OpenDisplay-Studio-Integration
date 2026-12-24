@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pytest
-import yaml
+import yaml  # type: ignore[import-untyped]
 from homeassistant.core import ServiceCall, SupportsResponse
 from homeassistant.util import dt as dt_util
 from PIL import Image
