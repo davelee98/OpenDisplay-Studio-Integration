@@ -41,6 +41,8 @@ interface WidgetDrag {
   /** How far it was moved, in display pixels. */
   dx: number;
   dy: number;
+  /** Where the pointer was last. */
+  pointer: PointerEvent;
   /** The region it would be dropped on. */
   targetId?: string;
 }
@@ -272,11 +274,13 @@ export class OdsRegionLayer extends LitElement {
     if (changed.has("step") || this.gridChanged(changed.get("dashboard"))) {
       this.stopJoining();
     }
+    if (changed.has("step")) this.cancelDrag();
     if (this.framesMatchLayout()) this.placed = this.dashboard;
   }
 
   /** The focus goes with the widget that was moved, so the next key moves it on. */
   protected updated(changed: PropertyValues<this>): void {
+    this.refreshTarget();
     if (!changed.has("selectedRegionId")) return;
     const focused = this.shadowRoot?.activeElement;
     const selected =
@@ -411,12 +415,12 @@ export class OdsRegionLayer extends LitElement {
     this.stopGesture = trackPointerGesture({
       origin: event,
       threshold: DRAG_THRESHOLD,
-      onActivate: () => {
-        this.drag = { itemId, dx: 0, dy: 0 };
+      onActivate: (pointer) => {
+        this.drag = { itemId, dx: 0, dy: 0, pointer };
       },
       onMove: (move) => this.moveDrag(event, move),
-      onEnd: (_end, activated) => {
-        if (activated) this.endDrag();
+      onEnd: (end, activated) => {
+        if (activated) this.endDrag(end);
       },
       onCancel: () => {
         this.drag = undefined;
@@ -432,12 +436,25 @@ export class OdsRegionLayer extends LitElement {
       itemId: this.drag.itemId,
       dx: (move.clientX - start.clientX) / zoom,
       dy: (move.clientY - start.clientY) / zoom,
+      pointer: move,
       targetId: this.targetAt(move, this.drag.itemId),
     };
   }
 
-  /** The other region under the pointer; one that is hidden by a panel does not count. */
+  /** The regions under a pointer that rests can change too, for example when frames arrive. */
+  private refreshTarget(): void {
+    const { drag } = this;
+    if (!drag) return;
+    const targetId = this.targetAt(drag.pointer, drag.itemId);
+    if (targetId !== drag.targetId) this.drag = { ...drag, targetId };
+  }
+
+  /**
+   * The other region under the pointer. One that is hidden by a panel or a question does not
+   * count, and none does while the regions on the canvas are not yet those of the layout.
+   */
   private targetAt(pointer: PointerEvent, itemId: string): string | undefined {
+    if (!this.framesMatchLayout()) return undefined;
     const element = elementAt(pointer.clientX, pointer.clientY);
     if (element?.getRootNode() !== this.renderRoot) return undefined;
     const slot = element.closest<HTMLElement>(".slot");
@@ -448,15 +465,16 @@ export class OdsRegionLayer extends LitElement {
     return regionId;
   }
 
-  private endDrag(): void {
+  private endDrag(end: PointerEvent): void {
     const { drag } = this;
     this.drag = undefined;
     this.suppressClick = true;
     window.setTimeout(() => {
       this.suppressClick = false;
     }, 0);
-    if (!drag?.targetId) return;
-    emit(this, "region-move", { itemId: drag.itemId, regionId: drag.targetId });
+    // A question may have opened over the regions since the last move.
+    const regionId = drag && this.targetAt(end, drag.itemId);
+    if (regionId) emit(this, "region-move", { itemId: drag.itemId, regionId });
   }
 
   /** In the capture phase, so that the shell does not take the key as "deselect". */

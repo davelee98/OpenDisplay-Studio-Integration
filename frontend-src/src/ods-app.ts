@@ -201,6 +201,7 @@ import "./ods-gallery";
 import "./ods-layout-panel";
 import "./ods-settings";
 import "./ods-header";
+import type { OdsInspector } from "./ods-inspector";
 import "./ods-inspector";
 import "./ods-library";
 import "./ods-new-dashboard-dialog";
@@ -486,6 +487,7 @@ export class OdsApp extends LitElement {
   @state() private moveMessage = "";
 
   @query("ods-canvas") private canvas?: OdsCanvas;
+  @query("ods-inspector") private inspector?: OdsInspector;
 
   private previewTimer?: number;
   private stateTimer?: number;
@@ -1014,6 +1016,7 @@ export class OdsApp extends LitElement {
    */
   private leaveCurrentItems(): void {
     this.canvas?.cancelDrag();
+    this.inspector?.cancelDrag();
     this.pendingLayout = undefined;
     this.pendingDeleteIds = [];
     this.itemsReplaced = true;

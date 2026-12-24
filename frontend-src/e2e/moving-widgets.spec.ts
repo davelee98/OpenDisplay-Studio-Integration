@@ -427,3 +427,66 @@ for (const moved of [true, false]) {
     expect(await widgetsInRegions(page)).toEqual(["sensor-card_1", "", "", ""]);
   });
 }
+
+test("a widget let go behind an open question stays where it is", async ({
+  page,
+}) => {
+  await openToMove(page, "A");
+  await slots(page).nth(A).click();
+  await holdOver(page, A, await middleOf(page, D));
+  await expect(target(page)).toHaveCount(1);
+  await page.keyboard.press("Delete");
+  const question = page.locator("ods-confirm-dialog");
+  await expect(question).toHaveCount(1);
+
+  await page.mouse.up();
+  await page.keyboard.press("Escape");
+
+  await expect(question).toHaveCount(0);
+  expect(await widgetsInRegions(page)).toEqual(["sensor-card_1", "", "", ""]);
+});
+
+test("a drag ends when the Layout tab is opened", async ({ page }) => {
+  await openToMove(page, "A");
+  await holdOver(page, A, await middleOf(page, D));
+  await expect(ghost(page)).toHaveCount(1);
+  const tab = (name: string) =>
+    page.locator("ods-basic-steps").getByRole("button", { name, exact: true });
+
+  await tab("Layout").press("Enter");
+  await expect(slots(page)).toHaveCount(0);
+  await tab("Widgets").press("Enter");
+
+  await expect(slots(page)).toHaveCount(4);
+  await expect(ghost(page)).toHaveCount(0);
+  await page.mouse.up();
+  expect(await widgetsInRegions(page)).toEqual(["sensor-card_1", "", "", ""]);
+});
+
+test("nothing is offered or moved until the regions are those of the layout", async ({
+  page,
+}) => {
+  await openWithWidgets(page, "ABC");
+  await page.evaluate(() => window.__ODS_E2E__.holdLayoutFrames());
+  for (const column of [1, 2]) {
+    await page
+      .getByRole("button", { name: `Cell in row 1 and column ${column}` })
+      .click();
+  }
+  await showStep(page, "Widgets");
+  const C = 2;
+  const free = await middleOf(page, D);
+
+  await holdOver(page, C, free);
+  await expect(ghost(page)).toHaveCount(1);
+  await expect(target(page)).toHaveCount(0);
+  await page.mouse.up();
+  await expect(status(page)).toHaveText("");
+
+  await holdOver(page, C, free);
+  await page.evaluate(() => window.__ODS_E2E__.releaseLayoutFrames());
+  // The second widget went there when its region was joined with the first one.
+  await expect(target(page)).toContainText("Swap with sensor-card_2");
+  await page.mouse.up();
+  await expect(status(page)).toContainText("sensor-card_2 to region");
+});

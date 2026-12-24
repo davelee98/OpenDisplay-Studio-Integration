@@ -10580,10 +10580,10 @@ var vh = 4, yh = (e) => ({
 		super.disconnectedCallback(), window.removeEventListener("keydown", this.onKeyDown), window.removeEventListener("keydown", this.cancelDragOnEscape, !0), this.stopGesture?.(), this.drag = void 0;
 	}
 	willUpdate(e) {
-		(e.has("step") || this.gridChanged(e.get("dashboard"))) && this.stopJoining(), this.framesMatchLayout() && (this.placed = this.dashboard);
+		(e.has("step") || this.gridChanged(e.get("dashboard"))) && this.stopJoining(), e.has("step") && this.cancelDrag(), this.framesMatchLayout() && (this.placed = this.dashboard);
 	}
 	updated(e) {
-		if (!e.has("selectedRegionId")) return;
+		if (this.refreshTarget(), !e.has("selectedRegionId")) return;
 		let t = this.shadowRoot?.activeElement, n = this.renderRoot.querySelector(".slot.selected");
 		t?.matches(".slot") && n && t !== n && this.focusSource.moveTo(n);
 	}
@@ -10655,16 +10655,17 @@ var vh = 4, yh = (e) => ({
 		e.button !== 0 || this.movesView(e) || (this.stopGesture?.(), this.stopGesture = ah({
 			origin: e,
 			threshold: vh,
-			onActivate: () => {
+			onActivate: (e) => {
 				this.drag = {
 					itemId: t,
 					dx: 0,
-					dy: 0
+					dy: 0,
+					pointer: e
 				};
 			},
 			onMove: (t) => this.moveDrag(e, t),
 			onEnd: (e, t) => {
-				t && this.endDrag();
+				t && this.endDrag(e);
 			},
 			onCancel: () => {
 				this.drag = void 0;
@@ -10678,22 +10679,35 @@ var vh = 4, yh = (e) => ({
 			itemId: this.drag.itemId,
 			dx: (t.clientX - e.clientX) / n,
 			dy: (t.clientY - e.clientY) / n,
+			pointer: t,
 			targetId: this.targetAt(t, this.drag.itemId)
 		};
 	}
+	refreshTarget() {
+		let { drag: e } = this;
+		if (!e) return;
+		let t = this.targetAt(e.pointer, e.itemId);
+		t !== e.targetId && (this.drag = {
+			...e,
+			targetId: t
+		});
+	}
 	targetAt(e, t) {
+		if (!this.framesMatchLayout()) return;
 		let n = Vd(e.clientX, e.clientY);
 		if (n?.getRootNode() !== this.renderRoot) return;
 		let r = n.closest(".slot")?.dataset.regionId;
 		if (!(!r || this.placedWidget(r)?.id === t)) return r;
 	}
-	endDrag() {
-		let { drag: e } = this;
+	endDrag(e) {
+		let { drag: t } = this;
 		this.drag = void 0, this.suppressClick = !0, window.setTimeout(() => {
 			this.suppressClick = !1;
-		}, 0), e?.targetId && U(this, "region-move", {
-			itemId: e.itemId,
-			regionId: e.targetId
+		}, 0);
+		let n = t && this.targetAt(e, t.itemId);
+		n && U(this, "region-move", {
+			itemId: t.itemId,
+			regionId: n
 		});
 	}
 	onSlotClick(e) {
@@ -19160,6 +19174,9 @@ var Dv = (e, t) => `${e.name} ${g(e)}`.toLocaleLowerCase().includes(t), Ov = (e,
 		let n = e.composedPath()[0];
 		e.button !== 0 || !(n instanceof HTMLElement) || n.closest("button, input") || this.startDrag(e, t.id);
 	}
+	cancelDrag() {
+		this.draggingId || this.stopGesture?.(), this.clearDrag();
+	}
 	startDrag(e, t) {
 		this.stopGesture = ah({
 			origin: e,
@@ -19168,7 +19185,7 @@ var Dv = (e, t) => `${e.name} ${g(e)}`.toLocaleLowerCase().includes(t), Ov = (e,
 				this.draggingId = t, this.suppressClick = !0;
 			},
 			onMove: (e) => {
-				e.preventDefault(), this.dropTarget = this.dropTargetAt(e, t);
+				e.preventDefault(), this.draggingId && (this.dropTarget = this.dropTargetAt(e, t));
 			},
 			onEnd: (e, n) => {
 				let r = this.dropTarget;
@@ -19750,6 +19767,9 @@ var Iv = 340, Lv = 560, Rv = () => ({
       }
     `
 		];
+	}
+	cancelDrag() {
+		this.structure?.cancelDrag();
 	}
 	willUpdate(e) {
 		e.has("selectedItemId") && (this.showCorners = !1);
@@ -20359,7 +20379,7 @@ var Iv = 340, Lv = 560, Rv = () => ({
     `;
 	}
 };
-q([B({ attribute: !1 })], Q.prototype, "hass", void 0), q([B({ attribute: !1 })], Q.prototype, "dashboard", void 0), q([B({ attribute: !1 })], Q.prototype, "widgets", void 0), q([B({ attribute: !1 })], Q.prototype, "primitives", void 0), q([B({ attribute: !1 })], Q.prototype, "preview", void 0), q([B()], Q.prototype, "selectedItemId", void 0), q([B({ attribute: !1 })], Q.prototype, "selectedItemIds", void 0), q([B()], Q.prototype, "enteredGroupId", void 0), q([B()], Q.prototype, "renameRequestId", void 0), q([B({ type: Boolean })], Q.prototype, "collapsed", void 0), q([B({ type: Number })], Q.prototype, "width", void 0), q([V()], Q.prototype, "showCorners", void 0), q([El(".properties")], Q.prototype, "propertiesPanel", void 0), Q = q([z("ods-inspector")], Q);
+q([B({ attribute: !1 })], Q.prototype, "hass", void 0), q([B({ attribute: !1 })], Q.prototype, "dashboard", void 0), q([B({ attribute: !1 })], Q.prototype, "widgets", void 0), q([B({ attribute: !1 })], Q.prototype, "primitives", void 0), q([B({ attribute: !1 })], Q.prototype, "preview", void 0), q([B()], Q.prototype, "selectedItemId", void 0), q([B({ attribute: !1 })], Q.prototype, "selectedItemIds", void 0), q([B()], Q.prototype, "enteredGroupId", void 0), q([B()], Q.prototype, "renameRequestId", void 0), q([B({ type: Boolean })], Q.prototype, "collapsed", void 0), q([B({ type: Number })], Q.prototype, "width", void 0), q([V()], Q.prototype, "showCorners", void 0), q([El(".properties")], Q.prototype, "propertiesPanel", void 0), q([El("ods-structure")], Q.prototype, "structure", void 0), Q = q([z("ods-inspector")], Q);
 //#endregion
 //#region src/catalog.ts
 var Hv = (e, t) => {
@@ -21783,7 +21803,7 @@ var Zv = (e, t) => kt(e.items, t).map((e) => e.id), Qv = "opendisplay_studio.cli
 		this.leaveCurrentItems(), this.current = structuredClone(e), this.basicStep = Ep(e).length > 0 ? "widgets" : "layout", this.dirty = !1, this.clearHistory(), this.composePreview().then(() => this.showWholeCanvas());
 	}
 	leaveCurrentItems() {
-		this.canvas?.cancelDrag(), this.pendingLayout = void 0, this.pendingDeleteIds = [], this.itemsReplaced = !0, this.clearSelection();
+		this.canvas?.cancelDrag(), this.inspector?.cancelDrag(), this.pendingLayout = void 0, this.pendingDeleteIds = [], this.itemsReplaced = !0, this.clearSelection();
 	}
 	openAction(e, t) {
 		this.clearErrors(), this.dashboardDraft = structuredClone(e), this.dashboardDialog = t;
@@ -22910,6 +22930,6 @@ var Zv = (e, t) => kt(e.items, t).map((e) => e.id), Qv = "opendisplay_studio.cli
 		return this.view === "dashboards" || !e ? this.renderGallery() : this.renderEditor(e);
 	}
 };
-q([B({ attribute: !1 })], $.prototype, "hass", void 0), q([V()], $.prototype, "dashboards", void 0), q([V()], $.prototype, "brokenDashboards", void 0), q([V()], $.prototype, "view", void 0), q([V()], $.prototype, "closedWarnings", void 0), q([V()], $.prototype, "widgets", void 0), q([V()], $.prototype, "widgetErrors", void 0), q([V()], $.prototype, "notice", void 0), q([V()], $.prototype, "sending", void 0), q([V()], $.prototype, "importing", void 0), q([V()], $.prototype, "primitives", void 0), q([V()], $.prototype, "current", void 0), q([V()], $.prototype, "selection", void 0), q([V()], $.prototype, "enteredGroupId", void 0), q([V()], $.prototype, "menu", void 0), q([V()], $.prototype, "shortcutsOpen", void 0), q([V()], $.prototype, "renameRequestId", void 0), q([V()], $.prototype, "preview", void 0), q([V()], $.prototype, "loading", void 0), q([V()], $.prototype, "saving", void 0), q([V()], $.prototype, "dirty", void 0), q([V()], $.prototype, "conflict", void 0), q([V()], $.prototype, "conflictError", void 0), q([V()], $.prototype, "error", void 0), q([V()], $.prototype, "galleryFailure", void 0), q([V()], $.prototype, "draggingCatalog", void 0), q([V()], $.prototype, "undoCount", void 0), q([V()], $.prototype, "redoCount", void 0), q([V()], $.prototype, "pendingDeleteIds", void 0), q([V()], $.prototype, "pendingLayout", void 0), q([V()], $.prototype, "leftCollapsed", void 0), q([V()], $.prototype, "rightCollapsed", void 0), q([V()], $.prototype, "inspectorWidth", void 0), q([V()], $.prototype, "snapEnabled", void 0), q([V()], $.prototype, "alignTo", void 0), q([V()], $.prototype, "viewport", void 0), q([V()], $.prototype, "newDashboardOpen", void 0), q([V()], $.prototype, "newDashboard", void 0), q([V()], $.prototype, "newDashboardSource", void 0), q([V()], $.prototype, "newDashboardDeviceId", void 0), q([V()], $.prototype, "displayDevices", void 0), q([V()], $.prototype, "dashboardDialog", void 0), q([V()], $.prototype, "dashboardDraft", void 0), q([V()], $.prototype, "deleting", void 0), q([V()], $.prototype, "layoutLimits", void 0), q([V()], $.prototype, "layoutFrames", void 0), q([V()], $.prototype, "basicStep", void 0), q([V()], $.prototype, "selectedRegionId", void 0), q([V()], $.prototype, "moveMessage", void 0), q([El("ods-canvas")], $.prototype, "canvas", void 0), $ = q([z("ods-app")], $);
+q([B({ attribute: !1 })], $.prototype, "hass", void 0), q([V()], $.prototype, "dashboards", void 0), q([V()], $.prototype, "brokenDashboards", void 0), q([V()], $.prototype, "view", void 0), q([V()], $.prototype, "closedWarnings", void 0), q([V()], $.prototype, "widgets", void 0), q([V()], $.prototype, "widgetErrors", void 0), q([V()], $.prototype, "notice", void 0), q([V()], $.prototype, "sending", void 0), q([V()], $.prototype, "importing", void 0), q([V()], $.prototype, "primitives", void 0), q([V()], $.prototype, "current", void 0), q([V()], $.prototype, "selection", void 0), q([V()], $.prototype, "enteredGroupId", void 0), q([V()], $.prototype, "menu", void 0), q([V()], $.prototype, "shortcutsOpen", void 0), q([V()], $.prototype, "renameRequestId", void 0), q([V()], $.prototype, "preview", void 0), q([V()], $.prototype, "loading", void 0), q([V()], $.prototype, "saving", void 0), q([V()], $.prototype, "dirty", void 0), q([V()], $.prototype, "conflict", void 0), q([V()], $.prototype, "conflictError", void 0), q([V()], $.prototype, "error", void 0), q([V()], $.prototype, "galleryFailure", void 0), q([V()], $.prototype, "draggingCatalog", void 0), q([V()], $.prototype, "undoCount", void 0), q([V()], $.prototype, "redoCount", void 0), q([V()], $.prototype, "pendingDeleteIds", void 0), q([V()], $.prototype, "pendingLayout", void 0), q([V()], $.prototype, "leftCollapsed", void 0), q([V()], $.prototype, "rightCollapsed", void 0), q([V()], $.prototype, "inspectorWidth", void 0), q([V()], $.prototype, "snapEnabled", void 0), q([V()], $.prototype, "alignTo", void 0), q([V()], $.prototype, "viewport", void 0), q([V()], $.prototype, "newDashboardOpen", void 0), q([V()], $.prototype, "newDashboard", void 0), q([V()], $.prototype, "newDashboardSource", void 0), q([V()], $.prototype, "newDashboardDeviceId", void 0), q([V()], $.prototype, "displayDevices", void 0), q([V()], $.prototype, "dashboardDialog", void 0), q([V()], $.prototype, "dashboardDraft", void 0), q([V()], $.prototype, "deleting", void 0), q([V()], $.prototype, "layoutLimits", void 0), q([V()], $.prototype, "layoutFrames", void 0), q([V()], $.prototype, "basicStep", void 0), q([V()], $.prototype, "selectedRegionId", void 0), q([V()], $.prototype, "moveMessage", void 0), q([El("ods-canvas")], $.prototype, "canvas", void 0), q([El("ods-inspector")], $.prototype, "inspector", void 0), $ = q([z("ods-app")], $);
 //#endregion
 export { $ as OdsApp };

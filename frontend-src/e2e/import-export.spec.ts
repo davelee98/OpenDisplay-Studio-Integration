@@ -3,8 +3,11 @@ import {
   expectFocusStaysIn,
   exportAs,
   finishCommands,
+  holdRowOverRoot,
   importFile,
   lastCall,
+  letGoOverRoot,
+  rowIds,
   showEntities,
   skipEntities,
   libraryItem,
@@ -385,6 +388,37 @@ test("a drag ends when a file replaces the elements, and undo puts them back", a
   await page.keyboard.press("Control+z");
   await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
   await expect(kitchenWidget(page)).toHaveAttribute("style", place);
+});
+
+test("a drag in the layers ends when a file replaces the elements", async ({
+  page,
+}) => {
+  const file = JSON.parse(storedDashboardFile("version-1-advanced"));
+  const [first] = file.dashboard.items;
+  file.dashboard.items = ["temperature", "n1", "n2"].map((id) => ({
+    ...first,
+    id,
+    name: id,
+  }));
+  await onCommand(page, "opendisplay_studio/prepare_import", "wait");
+  await importFile(page, JSON.stringify(file));
+  await holdRowOverRoot(page, "temperature");
+
+  await finishCommands(page);
+  for (const name of ["Next", "Skip"]) {
+    await dialog(page)
+      .getByRole("button", { name, exact: true })
+      .press("Enter");
+  }
+  await finishCommands(page);
+  await expect(page.locator(".layer-row")).toHaveCount(3);
+  const before = await rowIds(page);
+  await letGoOverRoot(page);
+
+  expect(await rowIds(page)).toEqual(before);
+  // The import is the only step to undo.
+  await page.keyboard.press("Control+z");
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
 });
 
 for (const leave of ["cancelling", "leaving the view"]) {
