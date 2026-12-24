@@ -405,6 +405,8 @@ export const german: StringsOverride = {
       height: (name: string, excess: number): string =>
         `${name}: Der Text braucht ${excess} px mehr Höhe`,
     },
+    withDroppedParts: (text: string): string =>
+      `${text}. Einige Teile werden nicht gezeichnet.`,
     textAnchorUnsupported: (name: string, anchor: string): string =>
       `${name}: Mehrzeiliger Text wird am Anker ${anchor} noch nicht gezeichnet. ` +
       "Wähle einen mittleren Anker.",
@@ -425,6 +427,14 @@ export const german: StringsOverride = {
     recorderNotRunning: "Verlaufsdiagramm: Der Recorder läuft nicht",
     historyEmpty: (entities: string): string =>
       `Verlaufsdiagramm: Kein Verlauf mit Zahlen für ${entities}`,
+    unknown: (name: string | undefined, code: string): string =>
+      name
+        ? `${name}: Unbekannter Hinweis ${code}`
+        : `Unbekannter Hinweis ${code}`,
+    several: (count: number): string =>
+      `${count} Hinweise zu diesem Dashboard. Die Code-Ansicht listet sie auf.`,
+    count: (count: number): string =>
+      count === 1 ? "1 Hinweis" : `${count} Hinweise`,
   },
 
   code: {

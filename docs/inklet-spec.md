@@ -636,8 +636,8 @@ and `ticks` return lists; `pointer`, `needle` and `hub` return one element.
   type inside a container raises `LayoutError`.
 - **Sizes** are pixels, a percentage, or `xs`, `sm`, `md`, `lg`, `xl`, `xxl`. The names scale with
   the shorter side of the Inklet's own box, not of the display.
-- **Lines of a text** are limited with `clamp`. `max_lines` is passed on, but the layout still keeps
-  room for all lines.
+- **Lines of a text** are limited with `clamp`. `max_lines` limits nothing here: the layout keeps
+  room for all lines and the renderer draws them, except with `exact_layout`.
 - **Content that does not fit** is still returned, and the editor shows a warning. See
   [Content that does not fit](#content-that-does-not-fit).
 
@@ -654,15 +654,20 @@ Sources: [`sdk/layout_overflow.py`][layout-overflow], [`widget_fit.py`][widget-f
 The editor shows a hint automatically. A renderer does nothing for it and stays a pure function.
 
 - `compose` notes what `odl-layout` reports for the render that is running. Its result is the same.
-  This needs an `odl-layout` with `layout_report()`; the pinned 0.1.1 has none, so there is no hint.
-- Only layouts whose elements the renderer returns count. If it returns copies of all of them, the
-  last layout counts.
-- A row lacks width; a column or a grid lacks height. More than 1 px has to be missing.
+  This needs an `odl-layout` whose report lists `frame_overflows`; the pinned 0.1.1 has none, so
+  there is no hint about the content.
+- What counts is what is drawn, not the frames: blank space below the letters is no overflow. The
+  report names the axis, for a row, column, grid or stack and for a single text or icon.
+- Only layouts whose elements the renderer returns count, as they are or as copies. Copies may have
+  other colors. For copies that are changed in another way, or that two layouts could explain, there
+  is no hint.
+- More than 3 px has to be missing. Up to that, only the edge of a letter touches what is next to it.
 - An Inklet smaller than `minSize` gives a hint too. Each axis has at most one: the one with the
-  larger shortage.
+  larger shortage. If elements were dropped as well, the hint says that parts are not drawn.
 - Rows that a `list` leaves out and text shortened by `clamp` or `truncate` give no hint.
-- Not reported: a single text wider than its box, content too large across a row, column or stack,
-  and anything placed without `compose`.
+- Not reported: anything placed without `compose`, a layout made in an earlier render and kept by the
+  renderer, and one made in a thread that the renderer starts itself. The report also stays silent
+  where the library cannot know what is drawn, such as text with `parse_colors`.
 
 ### Failure behaviour
 
@@ -677,7 +682,7 @@ Sources: [`widgets/__init__.py`][registry], [`compiler.py`][compiler], [`resolve
 | A provider raises anything else | The whole render stops with that exception |
 | A provider hangs | The render waits; Studio has no time limit |
 | An entity does not exist | The shared state, history and weather providers return a placeholder without a warning |
-| A renderer raises `KeyError`, `TypeError`, `ValueError`, or a subclass such as `LayoutError` | `DashboardCompileError: Item <id>: <error>`. The whole dashboard stops ([line 305][compiler-305]) |
+| A renderer raises `KeyError`, `TypeError`, `ValueError`, or a subclass such as `LayoutError` | `DashboardCompileError: Item <id>: <error>`. The whole dashboard stops (`async_compile_dashboard` in [`compiler.py`][compiler]) |
 | A renderer raises anything else, such as `IndexError`, `ZeroDivisionError` or `AttributeError` | Not caught by the compiler. The whole dashboard stops with that exception |
 | A renderer returns `None` or something without a length | `TypeError`, handled as above |
 | A renderer returns an element `odl-renderer` rejects | `OdlRenderError` for `TypeError`, `ValueError` and `OSError`. The whole dashboard stops |
@@ -917,9 +922,9 @@ Line numbers of `ROADMAP.md` are those of the working copy on 23 December 2026.
 | [`ROADMAP.md` 645][roadmap-645] | `entity_state` returns `attributes` | It does not. It also returns `missing` and `available` ([`entity_state.py` 41][es-41]) |
 | [`ROADMAP.md` 652][roadmap-652] | `display_state` uses Home Assistant's translations | It uses ten words from Studio's own locale files ([`entity_state.py` 18][es-18]) |
 | [`ROADMAP.md` 664][roadmap-664] | `from opendisplay_studio.sdk import WidgetContext, odl` | The SDK does not export `odl` ([`sdk/__init__.py` 51][sdk-51]). `format_datetime` (line 663) does not exist either |
-| [`ROADMAP.md` 679][roadmap-679] | `data` always has a list per source | Only for sources with a `data` key ([`compiler.py` 128][compiler-128]) |
-| [`ROADMAP.md` 692][roadmap-692] | A renderer may return warnings | It can return only elements ([`compiler.py` 204][compiler-204]) |
-| [`ROADMAP.md` 730][roadmap-730], [comment in `ods-inspector.ts` 1120][inspector-1120] | Data sources first, `Layout` last | `Layout` comes first ([line 1122][inspector-1122]), as `CLAUDE.md` says |
+| [`ROADMAP.md` 679][roadmap-679] | `data` always has a list per source | Only for sources with a `data` key (`_plan_widgets` in [`compiler.py`][compiler]) |
+| [`ROADMAP.md` 692][roadmap-692] | A renderer may return warnings | It can return only elements (`_render_widget` in [`compiler.py`][compiler]) |
+| [`ROADMAP.md` 730][roadmap-730], comment above the sections of an item in [`ods-inspector.ts`][inspector] | Data sources first, `Layout` last | `Layout` comes first in the code below it, as `CLAUDE.md` says |
 | [`ROADMAP.md` 767][roadmap-767] | Sensor card takes several entities and has list and grid layouts | One entity, no such option ([`widget.yml`][w-card-yml]). Sensor list is a package of its own |
 | [`ROADMAP.md` 889][roadmap-889] | Every devkit request sees the current code | Not for helper modules of a built-in, such as `calendar/events.py`, which Python caches ([import][calendar-import]) |
 | [`ROADMAP.md` 895][roadmap-895] | Default sizes include a small one | There are four, without a small one ([`scenario.py` 38][scenario-38]) |
@@ -1042,9 +1047,6 @@ _To be written._
 [calendar-provider]: ../custom_components/opendisplay_studio/widgets/calendar/provider.py
 [color-mapping]: ../custom_components/opendisplay_studio/color_mapping.py
 [compiler]: ../custom_components/opendisplay_studio/compiler.py
-[compiler-128]: ../custom_components/opendisplay_studio/compiler.py#L128
-[compiler-204]: ../custom_components/opendisplay_studio/compiler.py#L204
-[compiler-305]: ../custom_components/opendisplay_studio/compiler.py#L305
 [layout-overflow]: ../custom_components/opendisplay_studio/sdk/layout_overflow.py
 [widget-fit]: ../custom_components/opendisplay_studio/widget_fit.py
 [render-warnings]: ../custom_components/opendisplay_studio/render_warnings.py
@@ -1075,8 +1077,6 @@ _To be written._
 [hello]: ../examples/widgets/hello_world
 [hello-renderer]: ../examples/widgets/hello_world/renderer.py
 [inspector]: ../frontend-src/src/ods-inspector.ts
-[inspector-1120]: ../frontend-src/src/ods-inspector.ts#L1120
-[inspector-1122]: ../frontend-src/src/ods-inspector.ts#L1122
 [item-fit]: ../custom_components/opendisplay_studio/item_fit.py
 [items]: ../custom_components/opendisplay_studio/items.py
 [library]: ../frontend-src/src/ods-library.ts

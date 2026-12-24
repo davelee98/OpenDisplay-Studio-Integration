@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from dataclasses import replace
 from typing import Any
 
 from .odl import Box
@@ -62,15 +63,20 @@ def fit_warnings(
     """
     Return the warnings about the size of a widget and what it draws.
 
-    Elements outside the frame are not drawn. That is said only when no warning about
-    the content already explains it.
+    Elements outside the frame are not drawn. A warning about the content on their axis
+    says so too; otherwise they get a warning of their own.
     """
     warnings = _size_warnings(item, minimum, overflows)
-    explained = {
-        warning.shortage.axis
-        for warning in warnings
+    outside = [axes for element in elements if (axes := _axes_outside(box, element))]
+    if not outside:
+        return warnings
+    content_axes = {
+        warning.shortage.axis: position
+        for position, warning in enumerate(warnings)
         if warning.code is WarningCode.CONTENT_OVERFLOW and warning.shortage
     }
-    if any(_axes_outside(box, element) - explained for element in elements):
-        warnings.append(item_warning(item, WarningCode.ELEMENTS_DROPPED))
+    if any(axes - content_axes.keys() for axes in outside):
+        return [*warnings, item_warning(item, WarningCode.ELEMENTS_DROPPED)]
+    position = min(content_axes[axis] for axes in outside for axis in axes)
+    warnings[position] = replace(warnings[position], details={"partsDropped": True})
     return warnings

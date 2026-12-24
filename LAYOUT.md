@@ -90,10 +90,10 @@ sizes things to their content, and only Inklet code reaches it, through `sdk.com
 The existing implementation has the following limitations. Some need later work.
 
 1. `sdk/typeface.py` sets the Inklet's font on `children` but skips the `items` of a `list`.
-2. Studio pins `odl-layout` 0.1.1, so it has no `layout_report`, row spans or readable-text
+2. Studio pins `odl-layout` 0.1.1, so it has no overflow report, row spans or readable-text
    floor.
-3. Studio reports overflow only where `odl-layout` does: along a row or column and in a
-   grid. For a single element, `widget_fit.py` checks only the anchor point.
+3. Studio reports overflow only for what `sdk.compose` places. For other elements,
+   `widget_fit.py` checks only the anchor point.
 4. `sdk/layout.py` and `odl-layout` compute the same grid with different rounding.
 5. Text is measured in three places. In a test render, three lines at 20 px drew 7 px higher
    with `parse_colors` than without.

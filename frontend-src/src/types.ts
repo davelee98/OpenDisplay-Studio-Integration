@@ -681,6 +681,8 @@ export interface SizeWarning extends AboutItem {
   available: number;
   required: number;
   excess: number;
+  /** Elements are missing in the picture because of it. */
+  partsDropped?: boolean;
 }
 
 /** What the backend tells about a render; `render_warnings.py` lists the same codes. */

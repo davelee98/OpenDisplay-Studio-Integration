@@ -45,6 +45,28 @@ describe("the text of a warning", () => {
     );
   });
 
+  it("says that parts are missing when a size warning explains it", () => {
+    const warning: RenderWarning = {
+      ...shortage("content_overflow", "height"),
+      partsDropped: true,
+    } as RenderWarning;
+
+    expect(warningText(warning)).toBe(
+      "Weather: the content needs 40 px more height. Some parts are not drawn."
+    );
+  });
+
+  it.each([
+    [
+      { ...item, code: "from_the_future" },
+      "Weather: unknown hint from_the_future",
+    ],
+    [{ code: "from_the_future" }, "Unknown hint from_the_future"],
+    [{ ...item, code: "text_overflow" }, "Weather: unknown hint text_overflow"],
+  ])("still says something about %o from another version", (warning, text) => {
+    expect(warningText(warning as RenderWarning)).toBe(text);
+  });
+
   it("names the item and the field of a failed expression", () => {
     expect(
       warningText({

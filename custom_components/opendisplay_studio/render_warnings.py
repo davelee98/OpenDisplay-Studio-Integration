@@ -2,7 +2,7 @@
 What the editor is told about a render: a code and its values, never a sentence.
 
 The panel turns a warning into text in the language of the user (`warningText` in
-`render-warnings.ts`). Warnings never reach the picture and never stop a delivery.
+`warning-text.ts`). Warnings never reach the picture and never stop a delivery.
 """
 
 from __future__ import annotations
@@ -13,8 +13,9 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any, Final
 
-# Layouts share pixels in whole numbers, so content can miss its room by one.
-ROUNDING: Final = 1
+# Up to this many pixels, content only takes a part of the gap or padding beside it.
+# Rounding to whole pixels alone can cost one of them.
+TOLERANCE: Final = 3
 
 
 class WarningCode(StrEnum):
@@ -91,21 +92,19 @@ def shortages_by_item(
     """
     Return the largest shortage on each axis for every item, the width first.
 
-    `overflows` come from `odl_layout.layout_report()`. `item_of` gives the item that a
-    layout node belongs to from the node's `id`, or None for a node of no item. All
-    nodes inside a widget belong to that widget.
+    `overflows` are the `frame_overflows` of `odl_layout.layout_report()`. `item_of`
+    gives the item that a layout node belongs to from the node's `id`, or None for a
+    node of no item. All nodes inside a widget belong to that widget.
     """
     largest: defaultdict[str, dict[str, Shortage]] = defaultdict(dict)
     for overflow in overflows:
-        # A row places its children along its width, the others along their height.
-        axis = "width" if overflow.container == "row" else "height"
-        shortage = Shortage(axis, overflow.available, overflow.needed)
+        shortage = Shortage(overflow.axis, overflow.available, overflow.required)
         item_id = item_of(overflow.node_id)
-        if item_id is None or shortage.excess <= ROUNDING:
+        if item_id is None or shortage.excess <= TOLERANCE:
             continue
-        known = largest[item_id].get(axis)
+        known = largest[item_id].get(shortage.axis)
         if known is None or shortage.excess > known.excess:
-            largest[item_id][axis] = shortage
+            largest[item_id][shortage.axis] = shortage
     return {
         item_id: [axes[axis] for axis in ("width", "height") if axis in axes]
         for item_id, axes in largest.items()

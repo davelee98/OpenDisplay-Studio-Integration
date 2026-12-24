@@ -421,6 +421,8 @@ export const strings = {
       height: (name: string, excess: number): string =>
         `${name}: the text needs ${excess} px more height`,
     },
+    withDroppedParts: (text: string): string =>
+      `${text}. Some parts are not drawn.`,
     textAnchorUnsupported: (name: string, anchor: string): string =>
       `${name}: text with several lines is not drawn at anchor ${anchor} yet. ` +
       "Choose a middle anchor.",
@@ -441,6 +443,12 @@ export const strings = {
     recorderNotRunning: "History plot: the recorder is not running",
     historyEmpty: (entities: string): string =>
       `History plot: no numeric history for ${entities}`,
+    unknown: (name: string | undefined, code: string): string =>
+      name ? `${name}: unknown hint ${code}` : `Unknown hint ${code}`,
+    several: (count: number): string =>
+      `${count} hints about this dashboard. The Code view lists them.`,
+    count: (count: number): string =>
+      count === 1 ? "1 hint" : `${count} hints`,
   },
 
   code: {

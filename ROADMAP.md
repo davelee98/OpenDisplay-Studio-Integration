@@ -1278,22 +1278,25 @@ validation failures. Prototype wheels load on all required Linux targets.
   - Test the warning mapping in L2. In L3, verify overflow on both axes across Flexbox,
     Grid and Masonry, including an item crossing the display edge. Compare the cropped
     preview with Media Source output and check that warnings do not block sends.
-  - **Built (G32).** `sdk.compose()` notes the overflow of `odl_layout.layout_report()`
+  - **Built (G32).** `sdk.compose()` notes the `frame_overflows` of `odl_layout.layout_report()`
     for the render that is running, with the same signature, result and pixels. Only
     layouts that the renderer returns count, so an Inklet may try several. All warnings
     are a code with values (`render_warnings.py`); the panel writes the text in English,
     German and Polish. Each axis of an Inklet has at most one size warning, the one with
-    the larger shortage. More than 1 px has to be missing.
+    the larger shortage. More than 3 px has to be missing. The hint of a selected element
+    is at the top of the properties panel. The closed panel shows a mark, and a phone,
+    which has no such panel, shows the hint above the canvas. If parts are not drawn, the
+    hint says so.
   - All built-in Inklets were drawn at their minimum and default size, in every state and
-    in all three languages. None gives a warning, and a test keeps it that way.
-  - Tested with `odl-layout` `e524095` and `odl-renderer` `b045241`. All 665 fixtures of
-    the render comparison are identical to `b33462d`. That comparison no longer compares
-    warnings, which are not part of what a display shows. With the pinned `odl-layout`,
-    which has no report, only the warnings about content are missing.
-  - `odl-layout` does not report everything yet: a single text wider than its box and
-    content too large across a row, column or stack give no warning. In an Inklet, a text
-    limited with `max_lines` instead of `clamp` is measured with all its lines, so it can
-    give a warning although it is shortened on purpose. Both need a change there.
+    in all three languages, and a test checks sizes in between. A hint appears only where
+    something is really cut off or overlaps, all below the default size: battery,
+    calendar, sensor-card, sensor-chart, sensor-list and weather. Repairing those changes
+    their pictures, so it is a step of its own.
+  - Needs the `odl-layout` that lists `frame_overflows`. It reports what is drawn, on both
+    axes, also for a single text or icon. With the pinned 0.1.1, only the warnings about
+    content are missing. All fixtures of the render comparison are identical to `b33462d`.
+    That comparison no longer compares warnings, which are not part of what a display
+    shows.
 - [ ] **L3.1 Shared layout schema (G04, option A).** Define reusable properties once in
   YAML in `odl-layout`. Generate JSON Schema for external tools. Derive Studio's Python
   validation and TypeScript types from the same definitions.

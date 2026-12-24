@@ -139,10 +139,13 @@ shows a hint such as "Weather: the content needs 40 px more height". This also h
 a user makes the widget smaller than its `minSize`.
 
 - Only layouts whose elements you return count, so you may try several and keep the one that
-  fits. Return the elements of `compose` themselves, not copies of them.
+  fits. Return the elements of `compose` as they are. Copies count too, also with other
+  colors, but a copy that you change in another way gives no hint.
+- Call `compose` in every render. Elements that you keep from an earlier render, or compose
+  in a thread of your own, give no hint.
 - Rows that a `list` leaves out and text shortened with `clamp` or `truncate` give no hint.
-  Limit the lines of a text with `clamp`: with `max_lines` the layout still keeps room for all
-  of them.
+  Limit the lines of a text with `clamp`: `max_lines` limits nothing here, all lines are drawn.
+- Up to 3 px too little gives no hint.
 - What you place yourself, without `compose`, is not measured.
 
 Draw a readable message when a required source is missing (`context.t("choose_calendars")`)

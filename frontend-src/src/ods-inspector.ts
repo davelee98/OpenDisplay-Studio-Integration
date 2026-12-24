@@ -33,6 +33,7 @@ import type {
   ContainerItem,
   PrimitiveDefinition,
   PrimitiveField,
+  RenderWarning,
   PrimitiveItem,
   StudioItem,
   WidgetDefinition,
@@ -116,6 +117,9 @@ export class OdsInspector extends LitElement {
         font-weight: 700;
         letter-spacing: 0.12em;
         text-transform: uppercase;
+      }
+      .rail-warning {
+        color: var(--warning-color, #ffa600);
       }
       .panel-resizer {
         position: absolute;
@@ -481,6 +485,26 @@ export class OdsInspector extends LitElement {
     `;
   }
 
+  /** Whether a warning is about a selected item; those are shown above its settings. */
+  private isSelected(warning: RenderWarning): boolean {
+    return "itemId" in warning && this.selectedItemIds.includes(warning.itemId);
+  }
+
+  private renderWarnings(warnings: RenderWarning[]): TemplateResult[] {
+    return warnings.map(
+      (warning) => html`
+        <ha-alert class="warning" alert-type="warning">
+          ${warningText(warning)}
+        </ha-alert>
+      `
+    );
+  }
+
+  private renderSelectionWarnings(): TemplateResult[] {
+    const warnings = this.preview?.warnings ?? [];
+    return this.renderWarnings(warnings.filter((w) => this.isSelected(w)));
+  }
+
   private renderMetrics(): TemplateResult | typeof nothing {
     const preview = this.preview;
     if (!preview) {
@@ -497,13 +521,7 @@ export class OdsInspector extends LitElement {
       [labels.total, timings.pipeline],
     ];
     return html`
-      ${preview.warnings.map(
-        (warning) => html`
-          <ha-alert class="warning" alert-type="warning">
-            ${warningText(warning)}
-          </ha-alert>
-        `
-      )}
+      ${this.renderWarnings(preview.warnings.filter((w) => !this.isSelected(w)))}
       <details class="inspector-section telemetry">
         <summary>${strings.inspector.diagnostics}</summary>
         <div class="section-body metrics">
@@ -1168,8 +1186,9 @@ export class OdsInspector extends LitElement {
         strings.inspector.subtitle(this.kindOf(item), item.locked),
         itemIcon(item, this.widgets, this.primitives)
       )}
-      ${this.renderGroupedChip(item)} ${this.renderLockedNotice(item)}
-      ${this.renderItemSections(item)} ${this.renderMetrics()}
+      ${this.renderSelectionWarnings()} ${this.renderGroupedChip(item)}
+      ${this.renderLockedNotice(item)} ${this.renderItemSections(item)}
+      ${this.renderMetrics()}
     `;
   }
 
@@ -1187,6 +1206,7 @@ export class OdsInspector extends LitElement {
         strings.inspector.selectionHint,
         "mdi:select-multiple"
       )}
+      ${this.renderSelectionWarnings()}
       ${
         box
           ? html`
@@ -1220,6 +1240,18 @@ export class OdsInspector extends LitElement {
 
   // --- the panel -------------------------------------------------------------
 
+  /** Says on the closed panel that there is something to read in it. */
+  private renderRailWarning(): TemplateResult | typeof nothing {
+    const count = this.preview?.warnings.length ?? 0;
+    if (count === 0) return nothing;
+    const label = strings.warnings.count(count);
+    return html`
+      <span class="rail-warning" role="img" title=${label} aria-label=${label}>
+        <ha-icon icon="mdi:alert-outline"></ha-icon>
+      </span>
+    `;
+  }
+
   private renderRail(): TemplateResult {
     return html`
       <aside class="panel panel-rail right-rail">
@@ -1231,6 +1263,7 @@ export class OdsInspector extends LitElement {
         >
           <ha-icon icon="mdi:chevron-left"></ha-icon>
         </button>
+        ${this.renderRailWarning()}
         <span class="rail-label">${strings.inspector.rail}</span>
       </aside>
     `;

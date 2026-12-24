@@ -419,6 +419,8 @@ export const polish: StringsOverride = {
       height: (name: string, excess: number): string =>
         `${name}: tekst potrzebuje o ${excess} px więcej wysokości`,
     },
+    withDroppedParts: (text: string): string =>
+      `${text}. Niektóre części nie są rysowane.`,
     textAnchorUnsupported: (name: string, anchor: string): string =>
       `${name}: tekst w kilku wierszach nie jest jeszcze rysowany przy kotwicy ${anchor}. ` +
       "Wybierz kotwicę środkową.",
@@ -439,6 +441,13 @@ export const polish: StringsOverride = {
     recorderNotRunning: "Wykres historii: rejestrator nie działa",
     historyEmpty: (entities: string): string =>
       `Wykres historii: brak historii liczbowej dla ${entities}`,
+    unknown: (name: string | undefined, code: string): string =>
+      name
+        ? `${name}: nieznana wskazówka ${code}`
+        : `Nieznana wskazówka ${code}`,
+    several: (count: number): string =>
+      `Wskazówki dotyczące tego dashboardu: ${count}. Lista jest w widoku kodu.`,
+    count: (count: number): string => `Wskazówki: ${count}`,
   },
 
   code: {

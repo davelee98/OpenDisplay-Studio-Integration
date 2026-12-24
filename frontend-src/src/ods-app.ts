@@ -124,6 +124,7 @@ import { regionAt, regionIdAtPoint } from "./grid-layout";
 import { snapToGrid, workingArea } from "./geometry";
 import { History } from "./history";
 import { strings } from "./strings";
+import { warningText } from "./warning-text";
 import { alignInParent } from "./align";
 import {
   applyMoves,
@@ -335,9 +336,15 @@ export class OdsApp extends LitElement {
           ),
           var(--primary-background-color, #f5f7f8);
       }
+      .narrow-warning {
+        display: none;
+      }
       @media (max-width: 900px) {
         .layout {
           grid-template-columns: minmax(0, 1fr) !important;
+        }
+        .narrow-warning {
+          display: block;
         }
       }
     `,
@@ -2324,6 +2331,26 @@ export class OdsApp extends LitElement {
     `;
   }
 
+  /** On a narrow screen there is no properties panel to show the warnings. */
+  private renderNarrowWarning(): TemplateResult | typeof nothing {
+    const warnings = this.preview?.warnings ?? [];
+    const [first] = warnings;
+    if (!first) {
+      return nothing;
+    }
+    return html`
+      <div class="narrow-warning">
+        <ha-alert alert-type="warning">
+          ${
+            warnings.length === 1
+              ? warningText(first)
+              : strings.warnings.several(warnings.length)
+          }
+        </ha-alert>
+      </div>
+    `;
+  }
+
   private renderEditorBody(dashboard: Dashboard): TemplateResult {
     return dashboard.mode === "basic"
       ? this.renderBasicDesign(dashboard)
@@ -2357,7 +2384,10 @@ export class OdsApp extends LitElement {
             ? html`
                 <ods-code-view .preview=${this.preview}></ods-code-view>
               `
-            : this.renderEditorBody(dashboard)
+            : html`
+                ${this.renderNarrowWarning()}
+                ${this.renderEditorBody(dashboard)}
+              `
         }
       </div>
     `;
