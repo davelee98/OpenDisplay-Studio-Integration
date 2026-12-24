@@ -112,6 +112,7 @@ include frame visibility, corner radius, foreground, background and font.
 | Weather | Show current conditions and a daily or hourly forecast |
 | Sensor card | Fit one entity reading to a tile |
 | Sensor list | Show several entity readings in rows |
+| Status list | Show doors, lights, locks and similar entities with their state in words, or only the active ones |
 | Sensor chart | Combine one reading and its historical line chart |
 | Battery | Show a charge percentage and filled battery symbol |
 | Gauge | Place a value on a half dial with a marker or arc |

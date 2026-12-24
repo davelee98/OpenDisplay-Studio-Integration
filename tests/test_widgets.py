@@ -131,6 +131,7 @@ class TestBuiltInCatalog:
             "battery",
             "gauge",
             "thermometer",
+            "status-list",
         }
 
     def test_labels_come_in_the_dashboard_language(self) -> None:
@@ -164,6 +165,7 @@ class TestBuiltInCatalog:
             "school-timetable",
             "waste-collection",
             "battery",
+            "status-list",
             "clock",
         ],
     )
@@ -185,6 +187,7 @@ class TestBuiltInCatalog:
             "school-timetable",
             "waste-collection",
             "battery",
+            "status-list",
             "clock",
         ],
     )

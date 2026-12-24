@@ -177,7 +177,7 @@ sources:
         selector: { opendisplay_color: {} }
 ```
 
-The code accepts any selector, but the four shared providers read entities, and all built-ins use
+The code accepts any selector, but the five shared providers read entities, and all built-ins use
 `entity`. A `device` or `area` source needs a provider of its own.
 
 An import asks for the user's own entities in every source, option and `perSource` field with an
@@ -259,7 +259,7 @@ or add them, so each manifest declares them.
 | `color` | `opendisplay_color` | `black` | `Look`, as the ink |
 | `background` | `opendisplay_color` | `white` | `Look`, as the paper |
 | `font` | `opendisplay_font` | `ppb.ttf` | The compiler and `compose` |
-| `textSize` | `number`, 10 to 128, `optional` | none | `size_limit`. Only Agenda, Calendar and Sensor list have it |
+| `textSize` | `number`, 10 to 128, `optional` | none | `size_limit`. Only Agenda, Calendar, Sensor list and Status list have it |
 
 All built-ins have the first five. The key `font` has special meaning in the backend: the compiler,
 [`font_usage.py`][font-usage] and `compose` look for exactly that key.
@@ -383,6 +383,7 @@ be hashable: a parameter that refers to an `opendisplay_ranges` option raises an
 | Provider | Parameters | Reads |
 |---|---|---|
 | `entity_state` | none | The state object |
+| `entity_status` | none | The state object, and Home Assistant's translations and icons |
 | `entity_history` | `hours`, default 24 | The state object and the recorder |
 | `calendar_events` | `days`, default 14; `week`: empty, `current` or `next` | The action `calendar.get_events` |
 | `weather_forecast` | `type`, default `daily` | The state object and the action `weather.get_forecasts` |
@@ -402,7 +403,13 @@ be hashable: a parameter that refers to an `opendisplay_ranges` option raises an
 | `available` | `False` for `unavailable` and `unknown` | `False` |
 | `last_changed` | ISO 8601 text | `""` |
 
-**`entity_history`** ([source][entity-history]) returns the same, plus `points`: a list of
+**`entity_status`** ([source][entity-status]) returns the same keys, worded for the kind of entity.
+`display_state` is Home Assistant's own word in the dashboard's language, such as `Open` for a door
+that is `on`, and `icon` follows the state. A state it has no word for stays as it is. An entity
+that is missing, `unavailable`, `unknown` or empty is not `available`, has the word for that and the
+icon `help-circle-outline`, so it does not look closed or locked.
+
+**`entity_history`** ([source][entity-history]) returns the same as `entity_state`, plus `points`: a list of
 `{"datetime": datetime, "value": float}`, oldest first. States that are not numbers are left out.
 More than 240 values are averaged in equal groups down to at most 240. `points` is `[]` without a
 recorder and in the placeholder.
@@ -540,7 +547,8 @@ Coordinates and sizes are integers in pixels.
 | `compose(context, root)` | Lays out a container, or a list of them, inside `context.box` and returns ODL |
 | `Look.of(context)` | Reads the shared appearance options into `ink`, `paper`, `framed` and `radius` |
 
-Methods of `Look`: `frame()` returns the container fields for the frame and background, or `{}` when
+Methods of `Look`: `visible(color)` returns a picked color, or the ink when none is picked or it equals
+the background. `frame()` returns the container fields for the frame and background, or `{}` when
 it is off. `text(value, **fields)`, `icon(name, **fields)`, `divider(**fields)` and
 `vertical_divider(height, **fields)` return nodes in the ink color. `message(box, message)` returns
 a framed column with one centered line, for a missing source. These return nodes for `compose`, not
@@ -587,6 +595,7 @@ user chose.
 | `long_date(day, language)` | `28 September` |
 | `day_heading(day, language, style)` | `numeric`: `12.08`. `full`: `Wednesday, 12 August`. Anything else: `Wed, Aug 12` |
 | `state_word(raw_state, language)` | The word for a state such as `on` or `not_home`, or `None` |
+| `drawable_icon(name, fallback)` | An icon someone typed, or `fallback` when no icon has that name |
 | `condition_icon(condition)` | Icon for a weather condition, `weather-cloudy` when unknown |
 | `entity_icon(entity_id, device_class=None)` | Icon from the device class or domain, `help-circle-outline` when unknown |
 
@@ -849,6 +858,7 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`sensor-card`][w-card] | `entities`, 1 | 280 × 160 | 120 × 80 | `entity_state` | `valueSize`, `align`, `alertBelow`, `alertAbove` |
 | [`sensor-chart`][w-chart] | `entities`, 1 | 385 × 225 | 200 × 120 | `entity_history` | `hours`, `smoothing`, `placement`, `showMinMax` |
 | [`sensor-list`][w-list] | `entities`, 12 | 280 × 200 | 160 × 80 | `entity_state` | `showDividers`, `alertBelow`, `alertAbove` |
+| [`status-list`][w-status] | `entities`, 24 | 280 × 200 | 160 × 80 | `entity_status` | `onlyActive`, `emptyText`, `columns`, `activeColor` |
 | [`thermometer`][w-thermometer] | `entities`, 1 | 200 × 200 | 96 × 96 | `entity_state` | `min`, `max`, `majorStep`, `ranges`, `needleColor` |
 | [`waste-collection`][w-waste] | `bins`, 4 | 296 × 128 | 160 × 96 | `waste-collection:next` | `highlightDays`, `alertColor` |
 | [`weather`][w-weather] | `weather`, 1 | 360 × 200 | 160 × 100 | `weather_forecast` | `forecastType`, `forecastItems`, `showWind` |
@@ -892,12 +902,12 @@ Line numbers of `ROADMAP.md` are those of the working copy on 23 December 2026.
 
 | Doc | Says | Code |
 |---|---|---|
-| [`WIDGET_CONTRACT.md` 55][contract-55], [`ROADMAP.md` 639][roadmap-639] | Three shared providers | Four: `entity_history` is missing from the lists ([`__init__.py` 63][dp-63]). The roadmap still plans it as `history` |
+| [`WIDGET_CONTRACT.md` 55][contract-55], [`ROADMAP.md` 639][roadmap-639] | Three shared providers | Five: `entity_history` is missing from the lists ([`__init__.py` 63][dp-63]). The roadmap still plans it as `history` |
 | [`WIDGET_CONTRACT.md` 12][contract-12], [58][contract-58] | A package may ship `provider.py` exporting `PROVIDER` | It is ignored unless the manifest has `provider: provider.py` ([line 131][loader-131]). The keys `provider`, `renderer`, `author` are not described there |
 | [`WIDGET_CONTRACT.md` 96][contract-96], [`ROADMAP.md` 712][roadmap-712] | Reload loads changed code without a restart | True for user packages. Built-in Python modules stay cached ([line 91][loader-91]) |
 | [`ROADMAP.md` 560][roadmap-560] | `preview.png` is a Library thumbnail | Shown only in Settings ([`ods-settings-widgets.ts` 130][settings-130]) |
 | [`ROADMAP.md` 645][roadmap-645] | `entity_state` returns `attributes` | It does not. It also returns `missing` and `available` ([`entity_state.py` 41][es-41]) |
-| [`ROADMAP.md` 652][roadmap-652] | `display_state` uses Home Assistant's translations | It uses ten words from Studio's own locale files ([`entity_state.py` 18][es-18]) |
+| [`ROADMAP.md` 652][roadmap-652] | `display_state` uses Home Assistant's translations | It uses ten words from Studio's own locale files; only `entity_status` uses Home Assistant's ([`entity_state.py` 18][es-18]) |
 | [`ROADMAP.md` 664][roadmap-664] | `from opendisplay_studio.sdk import WidgetContext, odl` | The SDK does not export `odl` ([`sdk/__init__.py` 51][sdk-51]). `format_datetime` (line 663) does not exist either |
 | [`ROADMAP.md` 679][roadmap-679] | `data` always has a list per source | Only for sources with a `data` key ([`compiler.py` 128][compiler-128]) |
 | [`ROADMAP.md` 692][roadmap-692] | A renderer may return warnings | It can return only elements ([`compiler.py` 204][compiler-204]) |
@@ -1042,6 +1052,7 @@ _To be written._
 [dp-63]: ../custom_components/opendisplay_studio/data_providers/__init__.py#L63
 [entity-history]: ../custom_components/opendisplay_studio/data_providers/entity_history.py
 [entity-state]: ../custom_components/opendisplay_studio/data_providers/entity_state.py
+[entity-status]: ../custom_components/opendisplay_studio/data_providers/entity_status.py
 [es-18]: ../custom_components/opendisplay_studio/data_providers/entity_state.py#L18
 [es-41]: ../custom_components/opendisplay_studio/data_providers/entity_state.py#L41
 [example-test]: ../tests/test_example_widget.py
@@ -1108,6 +1119,7 @@ _To be written._
 [w-gauge]: ../custom_components/opendisplay_studio/widgets/gauge
 [w-list]: ../custom_components/opendisplay_studio/widgets/sensor_list
 [w-school]: ../custom_components/opendisplay_studio/widgets/school_timetable
+[w-status]: ../custom_components/opendisplay_studio/widgets/status_list
 [w-thermometer]: ../custom_components/opendisplay_studio/widgets/thermometer
 [w-waste]: ../custom_components/opendisplay_studio/widgets/waste_collection
 [w-weather]: ../custom_components/opendisplay_studio/widgets/weather

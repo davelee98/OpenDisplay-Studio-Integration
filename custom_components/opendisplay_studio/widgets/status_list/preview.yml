@@ -1,0 +1,18 @@
+# Sizes and palette the preview tool draws every state at.
+palette: bw
+sizes:
+  - {name: full, width: 800, height: 480}
+  - {name: half horizontal, width: 800, height: 240}
+  - {name: half vertical, width: 400, height: 480}
+  - {name: quadrant, width: 400, height: 240}
+  - {name: small, width: 296, height: 128}
+docs:
+  - {title: "Doors, windows, lights and locks on a Spectra 6 display", state: mixed, size: quadrant, palette: spectra6}
+  - {title: "The same in black and white", state: mixed, size: quadrant}
+  - {title: "Only what is active, and what cannot be read", state: only-active, size: quadrant, palette: spectra6}
+  - {title: "Nothing is active", state: nothing-active, size: small}
+  - {title: "Two columns in Polish", state: polish, size: half horizontal, palette: spectra6, options: {activeColor: blue}}
+  - {title: "More entities than fit, in German", state: many-german, size: small}
+  - {title: "White on black without icons", state: mixed, size: quadrant, options: {color: white, background: black, activeColor: white, showIcon: false}}
+  - {title: "Without frame and dividers", state: mixed, size: quadrant, options: {showFrame: false, showDividers: false}}
+  - {title: "Nothing chosen yet", state: missing-sources, size: small}

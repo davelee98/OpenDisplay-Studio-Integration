@@ -30,6 +30,7 @@ from .fitting import (
 )
 from .formatting import (
     condition_icon,
+    drawable_icon,
     entity_icon,
     format_date,
     format_long_date,
@@ -74,6 +75,7 @@ __all__ = [
     "condition_icon",
     "day_heading",
     "dial",
+    "drawable_icon",
     "entity_icon",
     "fit_height",
     "fit_text",
