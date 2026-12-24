@@ -1182,6 +1182,14 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
     passed on a name the renderer does not know. This is fixed: Studio now passes on
     `lines`, so the fixture `fields/plots` changed on purpose. The approved Studio
     revision has this fix.
+  - **Step 9.14 (PR #47).** The maintainer approved changes to 12 of 665 legacy fixtures.
+    Calendar `weeks-min` and Sensor list `polish-list-default` changed pixels in both
+    `bw` and `spectra6`. Eight Calendar fixtures changed only the order of ODL elements
+    (documentation 8, 9, 10 and 18, and default and large weeks in both palettes).
+    Studio now requires a newer layout API, so `936fa59` ports just the reviewed drawing
+    changes to `856776e`. It keeps all fixtures and the released libraries. On Linux with
+    Home Assistant 2026.10.4, all 665 matched Studio `a290b2c` exactly with layout
+    `15a6d46`, Taffy `c99ac12` and renderer `b045241`.
   - Thereafter require exact legacy geometry, ODL element lists, image dimensions and
     decoded pixels per platform. Ignore PNG compression and metadata. Require review
     and approval for later intentional changes. Keep new Taffy fixtures separate.

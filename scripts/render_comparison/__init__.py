@@ -24,6 +24,12 @@ commit of the same pull request, so that it passes before it is merged. A squash
 leaves the commit out of the branch, but GitHub keeps it as part of the pull request
 (`refs/pull/NUMBER/head`), where the workflow can still check it out by its SHA.
 
+If the current Studio needs a newer layout API, port only the approved drawing
+changes to the previous baseline and keep that commit as a parent of the pull
+request. For step 9.14, the maintainer reviewed four pixel changes and eight
+ODL-only changes. Revision 936fa59 keeps the 665 fixtures from 856776e and
+draws those Calendar and Sensor list changes with the released libraries.
+
 The baseline is not a stored folder, because pictures depend on the platform and on
 libraries such as Pillow. The job `legacy-dashboards` of `integration.yml` draws it in
 every run, beside this Studio with the development libraries. To repeat that with the
@@ -35,6 +41,6 @@ from typing import Final
 
 # The Studio commit whose code and fixtures draw the baseline. It changes only together
 # with a reviewed, intended change of legacy pictures, as described above.
-APPROVED_STUDIO: Final = "856776eb600f3ce4f0429cf6a34941023a8671f2"
+APPROVED_STUDIO: Final = "936fa593b2730e2a20d6d860578465587b78dd1f"
 APPROVED_RENDERER: Final = "0.5.19"
 APPROVED_LAYOUT: Final = "0.1.1"
