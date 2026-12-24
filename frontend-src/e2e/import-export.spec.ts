@@ -3,8 +3,11 @@ import {
   expectFocusStaysIn,
   exportAs,
   finishCommands,
+  holdRowOverRoot,
   importFile,
   lastCall,
+  letGoOverRoot,
+  rowIds,
   showEntities,
   skipEntities,
   libraryItem,
@@ -355,6 +358,67 @@ test("leaving the view drops an import that waits for an answer", async ({
   await kitchenWidget(page).click();
   await page.keyboard.press("Delete");
   await expect(page.locator("ods-confirm-dialog")).toHaveCount(1);
+});
+
+test("a drag ends when a file replaces the elements, and undo puts them back", async ({
+  page,
+}) => {
+  const before = await kitchenWidget(page).boundingBox();
+  if (!before) throw new Error("The widget is not on the canvas");
+  const place = (await kitchenWidget(page).getAttribute("style")) ?? "";
+  await onCommand(page, "opendisplay_studio/prepare_import", "wait");
+  await importFile(page, storedDashboardFile("version-1-advanced"));
+  await page.mouse.move(before.x + 40, before.y + 40);
+  await page.mouse.down();
+  await page.mouse.move(before.x + 90, before.y + 70, { steps: 4 });
+  await expect(kitchenWidget(page)).not.toHaveAttribute("style", place);
+
+  await finishCommands(page);
+  for (const name of ["Next", "Skip"]) {
+    await dialog(page)
+      .getByRole("button", { name, exact: true })
+      .press("Enter");
+  }
+  await finishCommands(page);
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(kitchenWidget(page)).toHaveCount(0);
+  await page.mouse.move(before.x + 120, before.y + 90, { steps: 3 });
+  await page.mouse.up();
+
+  await page.keyboard.press("Control+z");
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+  await expect(kitchenWidget(page)).toHaveAttribute("style", place);
+});
+
+test("a drag in the layers ends when a file replaces the elements", async ({
+  page,
+}) => {
+  const file = JSON.parse(storedDashboardFile("version-1-advanced"));
+  const [first] = file.dashboard.items;
+  file.dashboard.items = ["temperature", "n1", "n2"].map((id) => ({
+    ...first,
+    id,
+    name: id,
+  }));
+  await onCommand(page, "opendisplay_studio/prepare_import", "wait");
+  await importFile(page, JSON.stringify(file));
+  await holdRowOverRoot(page, "temperature");
+
+  await finishCommands(page);
+  for (const name of ["Next", "Skip"]) {
+    await dialog(page)
+      .getByRole("button", { name, exact: true })
+      .press("Enter");
+  }
+  await finishCommands(page);
+  await expect(page.locator(".layer-row")).toHaveCount(3);
+  const before = await rowIds(page);
+  await letGoOverRoot(page);
+
+  expect(await rowIds(page)).toEqual(before);
+  // The import is the only step to undo.
+  await page.keyboard.press("Control+z");
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
 });
 
 for (const leave of ["cancelling", "leaving the view"]) {

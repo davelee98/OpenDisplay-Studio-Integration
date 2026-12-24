@@ -483,7 +483,7 @@ menu on an element first selects it.
 - [x] **6.6 Order.** Bring to Front / Send to Back move to the last / first
   position among siblings; Move Up / Down swap with the next / previous sibling.
 - [x] **6.7 Keyboard shortcuts** *(zoom toward the cursor and panning with Ctrl/Space belong to the canvas work of phase 2.8–2.10 and are not done yet)* (Ctrl = ⌘ on macOS; ignored while typing in a
-  field, except Escape):
+  field and while a popover, menu or dialog is open, except Escape):
 
   | Action | Keys |
   |---|---|
@@ -794,8 +794,14 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
   for the weather icon. It tries four arrangements and takes the one with the largest temperature.
   A frame without room leaves out the words, then the min/max, then the icon. An entity without a
   daily forecast shows everything but the min/max.
-- [ ] **9.5 Section title.** No sources. Options: text (expressions allowed),
-  icon, alignment, divider line, size. For headings on dashboards.
+- [x] **9.5 Section title.** No sources. Options: text (plain text), icon, alignment,
+  divider line, size. For headings on dashboards. Templates in Inklet options may become a
+  step of their own.
+  *Done as `section-title`.* Without a text it shows the word "Title" in the dashboard's language.
+  Unlike other Inklets it has no frame by default, because a heading belongs to what is under it.
+  A long title gets smaller, down to 12 px, and is then cut. An icon that cannot be drawn is left
+  out. The words for alignment and size are now shared by all Inklets. Text with square brackets is
+  measured as it is drawn, in every Inklet.
 - [x] **9.6 Clock & date.** No sources. Options: format (time, date, both),
   24 h, show weekday, size. Shows the render time — the device shows what was
   true at its last refresh; the Properties panel says so.
@@ -1912,8 +1918,15 @@ Inklets, editing tools, package support, touch and optional AI assistance.
 
 ### Phase 16 continued — Basic layout and display previews
 
-- [ ] **16.10 Moving Inklets in Basic.** An Inklet can be dragged to another region, also with the
+- [x] **16.10 Moving Inklets in Basic.** An Inklet can be dragged to another region, also with the
   keyboard. If that region is taken, the two swap. It is one undo step.
+  - On the `Widgets` tab only. The region under the pointer is marked and says whether the Inklet
+    moves there or swaps. Escape, or a drop beside the regions, changes nothing. What moves the view
+    (Space, the middle button, Ctrl) still does.
+  - The arrow keys move the selected Inklet to the neighbouring region: the one past its edge, in
+    its first row for left and right and in its first column for up and down. At the edge of the
+    display nothing happens. A key that is held moves it once.
+  - The Inklet stays selected and keeps its settings. Only its region changes.
 - [x] **16.11 Changing a layout keeps Inklets.** They move to the regions of the new layout in
   reading order. If there are too few regions, Studio names the ones that will not fit before it
   changes anything.
@@ -2139,12 +2152,25 @@ acceptance of phase 9.
   such as the target temperature of a thermostat.
 - [ ] **18.3 Status strip.** The time of the last update, and the battery and signal of the
   dashboard's own display, without any setup. Values the display does not report are left out.
-- [ ] **18.4 Room or person status.** Free or busy, until when, and what is next, from a calendar.
+- [x] **18.4 Room or person status.** Free or busy, until when, and what is next, from a calendar.
   Titles are hidden by default.
-- [ ] **18.5 Day and week against the hours.** A view of the Calendar Inklet for one day or a week:
+  *Done as `room-status`.* "Busy" is a filled block and "Free" an outline, so they differ without
+  color. Events without a gap between them are one busy time. An event of the whole day means busy,
+  as in the state of the calendar in Home Assistant. It looks at today and the next 13 days. A
+  calendar that cannot be read is said to be so and never looks free.
+- [x] **18.5 Day and week against the hours.** A view of the Calendar Inklet for one day or a week:
   events as blocks at their time, overlapping ones side by side, all-day events on top. The user
   sets the first and last hour. A line for the current time is off by default.
-- [ ] **18.6 Hourly weather chart.** A temperature curve with rain, from the hourly forecast.
+  *Done as the views `day` and `week` of `calendar`.* What lies before or after the hours is named
+  or counted above and below them. Events of 24 hours or more are bars like all-day events. The
+  color of a calendar is a stripe and never the ground of a text, so blocks can be read on a black
+  and white display. A frame too small for the hours shows the agenda of the same days.
+- [x] **18.6 Hourly weather chart.** A temperature curve with rain, from the hourly forecast.
+  *Done as the Inklet `hourly-weather-chart`.* It is an Inklet of its own because a beginner sees its
+  picture in the library, while a view of Weather would hide it behind an option. The rain is below
+  the curve and not behind it, so both are told apart in black and white. The bars show the amount,
+  or the chance of rain when the forecast has no amount, or only 0 although it may rain. An hour
+  without data never looks dry.
 - [ ] **18.7 Long-term statistics.** The history provider also reads Home Assistant's long-term
   statistics, for charts over weeks, months and years.
 - [ ] **18.8 Bar charts.** The History chart Inklet (9.10) can draw bars, such as rain or energy per

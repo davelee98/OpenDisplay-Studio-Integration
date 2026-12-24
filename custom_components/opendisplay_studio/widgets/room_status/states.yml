@@ -1,0 +1,122 @@
+# Simulated states of this widget. The preview tool and the tests draw each one.
+
+busy:
+  name: Busy, with an event later today
+  language: en
+  now: "2026-12-02T10:12:00+01:00"
+  options: {}
+  sources:
+    calendar:
+      - {id: calendar.meeting_room}
+  data:
+    calendar:
+      - id: calendar.meeting_room
+        missing: false
+        icon: null
+        events:
+          - {summary: Review, start: "2026-12-02T10:00:00+01:00", end: "2026-12-02T11:00:00+01:00", all_day: false, location: "", description: "", source: calendar.meeting_room}
+          - {summary: Planning, start: "2026-12-02T11:00:00+01:00", end: "2026-12-02T11:30:00+01:00", all_day: false, location: "", description: "", source: calendar.meeting_room}
+          - {summary: Interview, start: "2026-12-02T14:00:00+01:00", end: "2026-12-02T15:00:00+01:00", all_day: false, location: "", description: "", source: calendar.meeting_room}
+
+free:
+  name: Free until an event later today
+  language: en
+  now: "2026-12-02T12:40:00+01:00"
+  options: {}
+  sources:
+    calendar:
+      - {id: calendar.meeting_room}
+  data:
+    calendar:
+      - id: calendar.meeting_room
+        missing: false
+        icon: null
+        events:
+          - {summary: Interview, start: "2026-12-02T14:00:00+01:00", end: "2026-12-02T15:00:00+01:00", all_day: false, location: "", description: "", source: calendar.meeting_room}
+
+titles:
+  name: Busy, with the name of the room and the titles of the events
+  language: en
+  now: "2026-12-02T10:12:00+01:00"
+  options:
+    title: Meeting room 1
+    showTitles: true
+  sources:
+    calendar:
+      - {id: calendar.meeting_room}
+  data:
+    calendar:
+      - id: calendar.meeting_room
+        missing: false
+        icon: null
+        events:
+          - {summary: Review of the new website, start: "2026-12-02T10:00:00+01:00", end: "2026-12-02T11:30:00+01:00", all_day: false, location: "", description: "", source: calendar.meeting_room}
+          - {summary: Interview, start: "2026-12-02T14:00:00+01:00", end: "2026-12-02T15:00:00+01:00", all_day: false, location: "", description: "", source: calendar.meeting_room}
+
+home-office:
+  name: Free for the rest of the day at the door of a home office, in German
+  language: de
+  now: "2026-12-02T17:20:00+01:00"
+  options:
+    title: Arbeitszimmer Ola
+  sources:
+    calendar:
+      - {id: calendar.ola}
+  data:
+    calendar:
+      - id: calendar.ola
+        missing: false
+        icon: null
+        events:
+          - {summary: Besprechung, start: "2026-12-03T09:30:00+01:00", end: "2026-12-03T10:15:00+01:00", all_day: false, location: "", description: "", source: calendar.ola}
+
+all-day:
+  name: Busy all day and again next week, in Polish
+  language: pl
+  now: "2026-12-02T10:12:00+01:00"
+  options: {}
+  sources:
+    calendar:
+      - {id: calendar.sala}
+  data:
+    calendar:
+      - id: calendar.sala
+        missing: false
+        icon: null
+        events:
+          - {summary: Szkolenie, start: "2026-12-02T00:00:00+01:00", end: "2026-12-03T00:00:00+01:00", all_day: true, location: "", description: "", source: calendar.sala}
+          - {summary: Remont, start: "2026-12-07T00:00:00+01:00", end: "2026-12-09T00:00:00+01:00", all_day: true, location: "", description: "", source: calendar.sala}
+
+nothing-planned:
+  name: Free, with nothing planned
+  language: en
+  now: "2026-12-02T10:12:00+01:00"
+  options: {}
+  sources:
+    calendar:
+      - {id: calendar.meeting_room}
+  data:
+    calendar:
+      - {id: calendar.meeting_room, missing: false, icon: null, events: []}
+
+unavailable:
+  name: The calendar cannot be read
+  language: en
+  now: "2026-12-02T10:12:00+01:00"
+  options: {}
+  sources:
+    calendar:
+      - {id: calendar.meeting_room}
+  data:
+    calendar:
+      - {id: calendar.meeting_room, missing: true, icon: null, events: []}
+
+missing-sources:
+  name: No calendar yet
+  language: en
+  now: "2026-12-02T10:12:00+01:00"
+  options: {}
+  sources:
+    calendar: []
+  data:
+    calendar: []

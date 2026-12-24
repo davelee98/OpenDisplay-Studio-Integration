@@ -4,6 +4,7 @@ import {
   cellsOf,
   evenLayout,
   mergeRegions,
+  neighbourOf,
   rectangleBetween,
   regionAt,
   regionIdAtPoint,
@@ -11,7 +12,10 @@ import {
   regionsIn,
   resizeGrid,
   splitRegion,
+  type CellRectangle,
+  type Direction,
 } from "./grid-layout";
+import type { GridLayout } from "./types";
 
 const ids = (regions: { id: string }[]): string[] =>
   regions.map((region) => region.id);
@@ -171,6 +175,66 @@ describe("resizeGrid", () => {
     expect(
       regionsIn(layout, { row: 0, column: 0, rowSpan: 4, columnSpan: 2 })
     ).toHaveLength(8);
+  });
+});
+
+describe("neighbourOf", () => {
+  const joinAll = (rectangles: CellRectangle[]): GridLayout =>
+    rectangles.reduce(
+      (joined, rectangle) => mergeRegions(joined, rectangle, new Set()),
+      evenLayout(3, 3, 8)
+    );
+  // A tall region on the left, a wide one at the top right, and single cells.
+  const layout = joinAll([
+    { row: 0, column: 0, rowSpan: 3, columnSpan: 1 },
+    { row: 0, column: 1, rowSpan: 1, columnSpan: 2 },
+  ]);
+  const neighbour = (
+    row: number,
+    column: number,
+    direction: Direction
+  ): string | undefined => {
+    const region = regionAt(layout, { row, column });
+    const next = region && neighbourOf(layout, region, direction);
+    return next && `${next.row},${next.column}`;
+  };
+
+  it("is the region past the edge, in the first row or column", () => {
+    expect(neighbour(0, 0, "right")).toBe("0,1");
+    expect(neighbour(0, 1, "left")).toBe("0,0");
+    expect(neighbour(0, 1, "down")).toBe("1,1");
+    expect(neighbour(1, 2, "up")).toBe("0,1");
+    expect(neighbour(2, 1, "left")).toBe("0,0");
+    expect(neighbour(1, 1, "right")).toBe("1,2");
+  });
+
+  it("is nothing at the edge of the display", () => {
+    expect(neighbour(0, 0, "left")).toBeUndefined();
+    expect(neighbour(0, 0, "up")).toBeUndefined();
+    expect(neighbour(0, 0, "down")).toBeUndefined();
+    expect(neighbour(0, 1, "right")).toBeUndefined();
+  });
+
+  it("leads from every region to every other, also around a ring", () => {
+    const ring = joinAll([
+      { row: 0, column: 0, rowSpan: 1, columnSpan: 2 },
+      { row: 0, column: 2, rowSpan: 2, columnSpan: 1 },
+      { row: 2, column: 1, rowSpan: 1, columnSpan: 2 },
+      { row: 1, column: 0, rowSpan: 2, columnSpan: 1 },
+    ]);
+    for (const grid of [layout, ring]) {
+      for (const start of grid.regions) {
+        // A set also visits what is added to it on the way.
+        const reached = new Set([start]);
+        for (const region of reached) {
+          for (const direction of ["left", "right", "up", "down"] as const) {
+            const next = neighbourOf(grid, region, direction);
+            if (next) reached.add(next);
+          }
+        }
+        expect(reached.size).toBe(grid.regions.length);
+      }
+    }
   });
 });
 
