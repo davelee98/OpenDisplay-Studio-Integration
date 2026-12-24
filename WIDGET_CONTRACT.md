@@ -81,6 +81,8 @@ A renderer must:
 
 - be pure and deterministic: no Home Assistant, storage, network or clock but
   `context.now`;
+- expect old data: when a source fails, `context.data` holds what it returned last, and
+  `context.old_data_from(key)` tells since when;
 - stay inside `context.box` (elements starting outside are dropped with a warning);
 - adapt to small and large frames;
 - draw a readable placeholder when a required source is missing;

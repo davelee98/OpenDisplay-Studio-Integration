@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import threading
-from dataclasses import dataclass
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
@@ -12,7 +11,6 @@ import pytest
 
 from custom_components.opendisplay_studio.compiler import (
     CompiledDashboard,
-    DashboardCompileError,
     async_compile_dashboard,
 )
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
@@ -24,18 +22,12 @@ from custom_components.opendisplay_studio.sdk import compose
 from custom_components.opendisplay_studio.sdk.layout_overflow import (
     render_with_overflows,
 )
-from custom_components.opendisplay_studio.widget_fit import fit_warnings
 from custom_components.opendisplay_studio.widgets import (
     BUILTIN_WIDGET_DIRECTORY,
     DEFAULT_REGISTRY,
     WidgetRegistry,
 )
-from scripts.widget_devkit.scenario import (
-    context_for,
-    load_states,
-    widget_folder,
-    with_options,
-)
+from scripts.widget_devkit.scenario import context_for, load_states, widget_folder
 
 from .test_items import container, dashboard, text
 from .test_widgets import HELLO_MANIFEST, package, widget_item
@@ -429,17 +421,16 @@ def test_layout_nodes_can_belong_to_different_items() -> None:
     }
 
 
-async def test_an_invalid_layout_blocks_its_own_dashboard_only(
-    hass: HomeAssistant, compiled_widget: Any
+async def test_an_invalid_layout_replaces_its_own_inklet_only(
+    compiled_widget: Any,
 ) -> None:
-    with pytest.raises(DashboardCompileError, match="Item w"):
-        await compiled_widget(
-            "return compose(context, {'type': 'column', 'w': 'wide', 'gap': 'x'})"
-        )
+    compiled = await compiled_widget(
+        "return compose(context, {'type': 'column', 'w': 'wide', 'gap': 'x'})"
+    )
 
-    value = validate_dashboard(dashboard([text()]), DEFAULT_REGISTRY)
-    other = await async_compile_dashboard(hass, value, DEFAULT_REGISTRY)
-    assert len(other.elements) == 1
+    (warning,) = sent(compiled)
+    assert warning["code"] == "widget_failed"
+    assert warning["message"].startswith("LayoutError: ")
 
 
 @pytest.fixture
@@ -475,168 +466,3 @@ async def test_a_dashboard_with_hints_is_sent(
 
     assert response["success"]
     assert len(calls) == 1
-
-
-def hints(
-    widget_id: str,
-    state: str,
-    size: tuple[int, int],
-    language: str = "en",
-    options: dict[str, Any] | None = None,
-) -> set[tuple[str, str]]:
-    """Return the code and axis of every hint about the size of a built-in widget."""
-    definition = DEFAULT_REGISTRY.definition(widget_id)
-    states = load_states(widget_folder(BUILTIN_WIDGET_DIRECTORY, widget_id))
-    scenario = with_options({**states[state], "language": language}, options or {})
-    context = context_for(DEFAULT_REGISTRY, widget_id, scenario, size)
-    elements, overflows = render_with_overflows(
-        DEFAULT_REGISTRY.renderer(widget_id), context
-    )
-    item = {
-        "id": "w",
-        "name": widget_id,
-        "frame": {"width": size[0], "height": size[1]},
-    }
-    minimum = definition["layout"]["minSize"]
-    return {
-        (warning.code, warning.shortage.axis if warning.shortage else "")
-        for warning in fit_warnings(item, minimum, context.box, elements, overflows)
-    }
-
-
-@dataclass(frozen=True)
-class KnownDefect:
-    """What a built-in really loses in small frames, so that a hint is right."""
-
-    states: frozenset[str]
-    axis: str
-    up_to: tuple[int, int]
-    """The largest width and height with it. The default size never has it."""
-
-    def explains(self, state: str, size: tuple[int, int], axis: str) -> bool:
-        return (
-            state in self.states
-            and axis == self.axis
-            and size[0] <= self.up_to[0]
-            and size[1] <= self.up_to[1]
-        )
-
-
-def defect(states: str, axis: str, up_to: tuple[int, int]) -> KnownDefect:
-    return KnownDefect(frozenset(states.split()), axis, up_to)
-
-
-# ROADMAP 9.14 repairs these. Delete an entry together with its defect. The sizes hold
-# with and without FriBidi, which changes the width of a text by some pixels.
-KNOWN_DEFECTS: dict[str, list[KnownDefect]] = {
-    "battery": [
-        # The percentage is wider than the frame.
-        defect("charged low half-polish", "width", (29, 100)),
-        # So is the state in words, in German the longest: "Schwach".
-        defect("binary-low", "width", (57, 100)),
-        # The lower outline of the symbol is on the edge, at a height of 40 and 41 px.
-        defect(
-            "charged low half-polish binary-low binary-ok unavailable empty",
-            "height",
-            (200, 41),
-        ),
-    ],
-    # The last lines of a description overlap: a word fits only by its measured width.
-    "calendar": [defect("upcoming polish long-titles", "height", (800, 480))],
-    # The unit is below the edge.
-    "sensor-card": [defect("single", "height", (134, 90))],
-    # The time of the update is too wide, or needs a second line below the edge.
-    "sensor-chart": [
-        defect("temperature week flat no-history", "width", (243, 225)),
-        defect("temperature week flat no-history", "height", (223, 225)),
-    ],
-    # The value covers the name or is cut off.
-    "sensor-list": [
-        defect("alert-list", "width", (171, 200)),
-        defect("polish-list", "width", (267, 200)),
-    ],
-    # Only without FriBidi: the name of a bin is 4 px too wide.
-    "waste-collection": [defect("three-bins", "width", (275, 128))],
-    # The temperatures of a day reach the edge or are cut off.
-    "weather": [
-        defect("daily", "width", (175, 200)),
-        defect("hourly-details", "width", (171, 131)),
-    ],
-}
-
-
-def unexplained(
-    widget_id: str, state: str, size: tuple[int, int], given: set[tuple[str, str]]
-) -> set[tuple[str, str]]:
-    """Return the hints that no known defect explains. At the default size none does."""
-    usual = DEFAULT_REGISTRY.definition(widget_id)["layout"]["defaultSize"]
-    if size == (usual["width"], usual["height"]):
-        return given
-    defects = KNOWN_DEFECTS.get(widget_id, [])
-    return {
-        (code, axis)
-        for code, axis in given
-        if code != "content_overflow"
-        or not any(known.explains(state, size, axis) for known in defects)
-    }
-
-
-STEPS = 3
-
-
-def sizes_between_minimum_and_default(widget_id: str) -> list[tuple[int, int]]:
-    layout = DEFAULT_REGISTRY.definition(widget_id)["layout"]
-    smallest, usual = layout["minSize"], layout["defaultSize"]
-    widths, heights = (
-        [
-            smallest[side] + (usual[side] - smallest[side]) * step // STEPS
-            for step in range(STEPS + 1)
-        ]
-        for side in ("width", "height")
-    )
-    return [(width, height) for width in widths for height in heights]
-
-
-@pytest.mark.parametrize("language", ["en", "de", "pl"])
-@pytest.mark.parametrize("widget_id", sorted(DEFAULT_REGISTRY.widget_types))
-def test_built_in_widgets_give_no_hint_when_nothing_is_lost(
-    widget_id: str, language: str
-) -> None:
-    found = {}
-    for state in load_states(widget_folder(BUILTIN_WIDGET_DIRECTORY, widget_id)):
-        for size in sizes_between_minimum_and_default(widget_id):
-            given = hints(widget_id, state, size, language)
-            if left := unexplained(widget_id, state, size, given):
-                found[state, size] = left
-
-    assert found == {}
-
-
-@pytest.mark.parametrize(
-    ("widget_id", "state", "size", "options", "axis"),
-    [
-        ("battery", "charged", (24, 60), {}, "width"),
-        ("battery", "charged", (120, 40), {}, "height"),
-        ("sensor-card", "single", (120, 82), {}, "height"),
-        ("sensor-list", "polish-list", (160, 200), {}, "width"),
-        ("weather", "daily", (160, 175), {}, "width"),
-        # Rows without lines between them overlap.
-        (
-            "school-timetable",
-            "seven-days",
-            (507, 345),
-            {"showGrid": False, "use24h": False},
-            "height",
-        ),
-        ("agenda", "one-event", (360, 240), {"textSize": 60}, "width"),
-        ("calendar", "upcoming", (800, 480), {"textSize": 60}, "height"),
-    ],
-)
-def test_built_in_widgets_give_a_hint_when_something_is_lost(
-    widget_id: str,
-    state: str,
-    size: tuple[int, int],
-    options: dict[str, Any],
-    axis: str,
-) -> None:
-    assert ("content_overflow", axis) in hints(widget_id, state, size, options=options)

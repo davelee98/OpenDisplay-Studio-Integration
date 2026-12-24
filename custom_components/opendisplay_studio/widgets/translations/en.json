@@ -52,6 +52,7 @@
   "runtime.more_unavailable": "{count} unavailable",
   "runtime.ok": "OK",
   "runtime.weather_unavailable": "Weather unavailable",
+  "runtime.widget_failed": "{name} could not be drawn",
   "sections.appearance": "Appearance",
   "sections.chart": "Chart",
   "sections.content": "Content",

@@ -40,6 +40,10 @@ export const warningText = (warning: RenderWarning): string => {
       return texts.widgetNotInstalled(warning.itemName, warning.widget);
     case "widget_slow":
       return texts.widgetSlow(warning.itemName, warning.budget);
+    case "widget_failed":
+      return texts.widgetFailed(warning.itemName, warning.message);
+    case "element_failed":
+      return texts.elementFailed(warning.itemName, warning.message);
     case "font_not_installed":
       return texts.fontNotInstalled(
         warning.itemName,
@@ -49,13 +53,21 @@ export const warningText = (warning: RenderWarning): string => {
     case "expression_failed":
       return `${warning.itemName}.${warning.field}: ${warning.message}`;
     case "source_failed":
-      return `${warning.source}: ${warning.message}`;
+      return warning.age === undefined
+        ? `${warning.source}: ${warning.message}`
+        : texts.sourceFailedWithOldData(
+            warning.source,
+            warning.message,
+            warning.age
+          );
     case "image_failed":
       return texts.imageFailed(warning.url, warning.message);
     case "recorder_not_running":
       return texts.recorderNotRunning;
     case "history_empty":
       return texts.historyEmpty(warning.entities);
+    case "history_failed":
+      return texts.historyFailed(warning.message);
     default:
       return unknownText(warning);
   }

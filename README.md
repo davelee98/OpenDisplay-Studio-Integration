@@ -607,9 +607,10 @@ After adding, renaming or removing a Python file of the integration, also of an 
 ### Working on the layout and renderer libraries
 
 To run Studio with local checkouts of
-[odl-layout](https://github.com/OpenDisplay/odl-layout) and
+[odl-layout](https://github.com/OpenDisplay/odl-layout),
+[odl-taffy](https://github.com/OpenDisplay/odl-taffy) and
 [odl-renderer](https://github.com/OpenDisplay/odl-renderer) instead of their released
-versions, clone them beside this repository and run this from the repository root, with
+versions, clone their `studio_v2` branches beside this repository and run this from the root, with
 Python 3.14.2 or newer:
 
 ```bash
@@ -618,39 +619,79 @@ python -m scripts.dev_environment
 ```
 
 On Windows the second command is `.venv-dev\Scripts\python -m pytest`. The script installs
-both checkouts in editable mode in `.venv-dev`, together with the rest of
-`requirements_test.txt` in the versions Home Assistant supports. It then verifies that both
-libraries are imported from the checkouts and prints the three revisions with their
+all three checkouts in editable mode in `.venv-dev`, together with the rest of
+`requirements_test.txt` in the versions Home Assistant supports. It then verifies that all three
+libraries are imported from the checkouts and prints the four revisions with their
 branches and uncommitted changes. Keep that report with your test results.
 
-- **Other checkouts:** add `--odl-layout PATH` and `--odl-renderer PATH`, for example
+- **Other checkouts:** add `--odl-layout PATH`, `--odl-taffy PATH` and `--odl-renderer PATH`, for example
   `--odl-layout ../odl-layout-agent-1`. Add `--environment PATH` to keep several
   environments.
 - **Python changes** in a checkout are used by the next run without installing again.
 - **Rust or dependency changes** need the script again, with the same options. This applies
   after an edit, and after a pull or a branch switch that changes Rust sources or the
-  dependencies in a checkout's `pyproject.toml`. When `odl-layout` contains the native
-  engine, building it needs Rust. To rebuild only the binding, run
-  `.venv-dev/bin/python -m pip install --no-deps --editable ../odl-layout`.
+  dependencies in a checkout's `pyproject.toml`. Building `odl-taffy` needs Rust. To rebuild only the binding, run
+  `.venv-dev/bin/python -m pip install --no-deps --editable ../odl-taffy`.
 - **Before a test run,** `python -m scripts.dev_environment --check` verifies the imports
   and prints the revisions again without installing anything. Give it the same paths. It
   cannot detect an outdated native build: it reports the revision of the sources.
 - **To start over,** delete `.venv-dev`.
 
-This environment is only for development. Compare rendering baselines and verify releases
-in a clean environment with released packages.
+Use a clean environment for baseline comparisons and release verification.
+
+#### Testing the Taffy candidate locally
+
+While PyPI Trusted Publishing is delayed, normal Studio development and CI can continue
+with the checkouts above. To try the unpublished `odl-taffy` 0.1.0 wheel, use a separate
+environment. The development checkout of `odl-layout` requires `odl-taffy==0.0.0.dev0`.
+
+Download the [candidate artifact][taffy-artifact] while signed in to GitHub. Alternatively,
+use the saved bundle at `../odl-candidates/odl-taffy-0.1.0/odl-taffy-0.1.0-local.zip`
+if available. Extract either archive into a new folder. From the Studio root on Linux,
+replace the example path with the folder containing
+`dist/`. These commands check all seven files and install only the matching wheel offline.
+
+```bash
+candidate=/path/to/extracted-folder
+checksums="$PWD/docs/odl-taffy-0.1.0.sha256"
+(cd "$candidate/dist" && sha256sum --check "$checksums") &&
+  python -m venv "$candidate/venv" &&
+  "$candidate/venv/bin/python" -m pip install --no-index --only-binary=:all: \
+    --find-links="$candidate/dist" odl-taffy==0.1.0 &&
+  "$candidate/venv/bin/python" -c "from odl_taffy import compute"
+```
+
+Only the saved local bundle includes the matching test build of `odl-layout`. To test
+the pair, run the following in the same shell. Pip may download renderer dependencies.
+
+```bash
+"$candidate/venv/bin/python" -m pip install --only-binary=odl-taffy \
+  "$candidate/test-only/odl_layout-0.1.2-py3-none-any.whl"
+"$candidate/venv/bin/python" -m pip check
+```
+
+Keep this layout wheel out of production and release uploads. It reuses version 0.1.2
+with a different dependency. See the [verification record](LAYOUT.md#taffy-010-candidate)
+for the exact builds and outstanding release checks.
+
+[taffy-artifact]: https://github.com/OpenDisplay/odl-taffy/actions/runs/51638581269/artifacts/17790055937
 
 ### Checks of `studio_v2`
 
-`.github/workflows/integration.yml` tests every push and pull request of `studio_v2` with
-wheels built from the `studio_v2` branches of both libraries, instead of the released ones.
+Pushes and pull requests skip automatic checks when they change only top-level Markdown,
+Markdown or checksums directly under `docs/`, or files in `docs/design/` and `docs/ha-frontend/`.
+Generated widget docs and changes that also touch code still run the checks. Manual runs
+and release validation always run.
+
+`.github/workflows/integration.yml` tests `studio_v2` with wheels built from the three
+library revisions selected in the workflow.
 It has four jobs:
 
-- **Build the library wheels** looks up the three revisions once. The other jobs use them.
+- **Build the library wheels** looks up the four revisions once. The other jobs use them.
 - **Checks** runs `ruff`, `mypy` and all tests with the oldest Home Assistant in `hacs.json`
   and with the newest one that `pytest-homeassistant-custom-component` supports. A skipped
   test fails the run.
-- **Set up Studio without a wheel of odl-layout** starts the latest stable Home Assistant
+- **Set up Studio without a wheel of odl-taffy** starts the latest stable Home Assistant
   with a version of the library that has no wheel for the computer, then adds the wheel.
   Home Assistant has to keep running, the log has to give the reason, stored dashboards must
   not change, and Studio has to work again after a restart.
