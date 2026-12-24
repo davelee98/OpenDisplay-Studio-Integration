@@ -193,6 +193,8 @@ if (!customElements.get("ha-button")) {
         this.style.opacity = disabled ? ".5" : "1";
       }
       set disabled(value: boolean) {
+        // The button inside the real one loses the focus when it is disabled.
+        if (value && this.matches(":focus")) this.blur();
         this.toggleAttribute("disabled", value);
         this.setAttribute("aria-disabled", String(value));
         this.setAttribute("tabindex", value ? "-1" : "0");
@@ -973,31 +975,39 @@ const recoloured = (value: unknown, map: Record<string, string>): unknown => {
   );
 };
 
-/** What the backend makes of a file: its elements, and the colors still to be mapped. */
-const preparedImport = (message: Record<string, unknown>): unknown => {
+/** The dashboard a file holds, or the refusal of the backend. */
+const fileDashboard = (
+  message: Record<string, unknown>
+): { name: string; items: unknown[]; display: { palette: string } } => {
   const file = message.file as {
     format?: string;
-    dashboard?: { items: unknown[]; display: { palette: string } };
+    dashboard?: ReturnType<typeof fileDashboard>;
   };
   if (file?.format !== "opendisplay-studio-dashboard" || !file.dashboard) {
     throw Object.assign(new Error("This is not a dashboard file"), {
       code: "not_a_dashboard_file",
     });
   }
+  return file.dashboard;
+};
+
+/** What the backend makes of a file: its elements, and the colors still to be mapped. */
+const preparedImport = (message: Record<string, unknown>): unknown => {
+  const dashboard = fileDashboard(message);
   const { palette } = message.display as { palette: PaletteId };
   const map = (message.colorMap ?? {}) as Record<string, string>;
-  const lacking = [...colorsUsed(file.dashboard.items)].filter(
+  const lacking = [...colorsUsed(dashboard.items)].filter(
     (color) => !PALETTE_COLORS[palette].includes(color)
   );
   return {
-    items: recoloured(file.dashboard.items, map),
+    items: recoloured(dashboard.items, map),
     colorsToMap: lacking
       .filter((color) => !(color in map))
       .map((color) => ({
         source: color,
         suggestion: PALETTE_COLORS[palette][0],
       })),
-    sourcePalette: file.dashboard.display.palette,
+    sourcePalette: dashboard.display.palette,
     adjusted: false,
   };
 };
@@ -1296,6 +1306,11 @@ const hass: HomeAssistant = {
     }
     if (message.type === "opendisplay_studio/prepare_import") {
       return preparedImport(message) as T;
+    }
+    if (message.type === "opendisplay_studio/read_dashboard_file") {
+      const { name, display, items } = fileDashboard(message);
+      const design = { name, display: { ...display, deviceId: null }, items };
+      return { design } as T;
     }
     if (message.type === "opendisplay_studio/list_devices") {
       return { devices: DISPLAY_DEVICES } as T;

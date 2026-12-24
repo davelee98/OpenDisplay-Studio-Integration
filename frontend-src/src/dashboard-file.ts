@@ -1,6 +1,26 @@
 /** The file a dashboard is exported to and imported from: the parts the panel handles. */
 
+import { fileSizeLabel } from "./font-file";
+import { strings } from "./strings";
+
 const FALLBACK_FILE_NAME = "dashboard";
+
+export const DASHBOARD_FILE_ACCEPT = ".json,application/json";
+
+/** The largest file that is read; Export indents it, so it is far larger than what is sent. */
+export const MAX_FILE_BYTES = 16 * 1024 * 1024;
+
+/**
+ * The most a file may hold as it is sent. Home Assistant closes the connection on a message
+ * over 4 MiB, and the message holds more than the content of the file.
+ */
+export const MAX_DASHBOARD_BYTES = 3.5 * 1024 * 1024;
+
+/** The levels the backend takes in a dashboard, and one for the file around it. */
+const MAX_NESTING = 201;
+
+/** An escaped half of a character in JSON, but not a backslash the text itself has. */
+const HALF_CHARACTER = /(?<!\\)(?:\\\\)*\\ud[89a-f]/;
 
 /** The name of the file for a dashboard: its name as a slug, so it is safe on any system. */
 export const exportFileName = (dashboardName: string): string => {
@@ -33,4 +53,38 @@ export const parseJson = (text: string): unknown => {
   } catch {
     return undefined;
   }
+};
+
+/** Whether JSON has more levels than allowed; it does not recurse, so any depth is safe. */
+const isNestedTooDeeply = (content: unknown): boolean => {
+  let level = [content];
+  for (let depth = 0; depth < MAX_NESTING; depth += 1) {
+    level = level.flatMap((value) =>
+      typeof value === "object" && value !== null ? Object.values(value) : []
+    );
+    if (level.length === 0) return false;
+  }
+  return true;
+};
+
+/**
+ * The content of a dashboard file the user chose; a file that is no use raises a message.
+ * Home Assistant closes the connection on a message it cannot read, so what would make one is
+ * refused here. The content is measured as it is sent, not as the file spells it.
+ */
+export const readDashboardFile = async (file: Blob): Promise<unknown> => {
+  if (file.size > MAX_FILE_BYTES) {
+    throw new Error(strings.app.fileTooLarge(fileSizeLabel(MAX_FILE_BYTES)));
+  }
+  const content = parseJson(await file.text());
+  if (content === undefined) throw new Error(strings.app.notAJsonFile);
+  if (isNestedTooDeeply(content)) throw new Error(strings.app.fileTooDeep);
+  const sent = JSON.stringify(content);
+  if (new TextEncoder().encode(sent).length > MAX_DASHBOARD_BYTES) {
+    throw new Error(
+      strings.app.contentTooLarge(fileSizeLabel(MAX_DASHBOARD_BYTES))
+    );
+  }
+  if (HALF_CHARACTER.test(sent)) throw new Error(strings.app.notAJsonFile);
+  return content;
 };

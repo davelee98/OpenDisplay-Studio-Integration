@@ -68,6 +68,11 @@ export const german: StringsOverride = {
       "Das entfernt den Container und alles darin. Mit „Rückgängig“ lässt es sich wiederherstellen.",
     exportFailed: "Das Dashboard konnte nicht exportiert werden",
     importFailed: "Die Datei konnte nicht gelesen werden",
+    fileTooLarge: (size: string): string =>
+      `Die Datei ist zu groß. Eine Dashboard-Datei darf höchstens ${size} groß sein.`,
+    contentTooLarge: (size: string): string =>
+      `Die Datei enthält zu viel. Das Dashboard darin darf höchstens ${size} groß sein.`,
+    fileTooDeep: "Die Datei ist zu tief verschachtelt für ein Dashboard",
     notAJsonFile: "Die Datei ist keine JSON-Datei",
     imported: (count: number): string => `${count} Elemente importiert`,
     loading: "OpenDisplay Studio wird geladen…",
@@ -100,6 +105,8 @@ export const german: StringsOverride = {
     count: (count: number): string =>
       `${count} ${count === 1 ? "Dashboard" : "Dashboards"}`,
     newDashboard: "Neues Dashboard",
+    importDashboard: "Importieren",
+    importTitle: "Ein neues Dashboard aus einer Dashboard-Datei erstellen",
     settings: "Einstellungen",
     addDashboard: "Dashboard hinzufügen",
     filters: "Dashboard-Filter",

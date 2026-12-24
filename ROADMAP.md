@@ -955,7 +955,7 @@ and out of backups. Deliberately simple: export writes a file, import reads a fi
   change the dashboard. It is a command in the registry like every other action.
 - [x] **11.3 Import.** An `Import` button in the header opens a file chooser for a `.json`
   file; there is no paste area. The file is validated by the backend
-  (`opendisplay_studio/validate_import`, which runs the same `validate_dashboard` as
+  (`opendisplay_studio/prepare_import`, which runs the same `validate_dashboard` as
   saving); an invalid file shows the error that names the item and field, and nothing
   changes. A valid file opens a confirmation dialog (`ha-dialog`):
   - A notice: "Importing replaces the elements of this dashboard." The dashboard keeps its
@@ -1376,8 +1376,10 @@ Legacy layout payloads still produce identical ODL.
     dashboard and history unchanged. Verify that safe edits preserve authored rules
     through undo, redo, save and reload.
 
-- [ ] **16.1 Import makes a new dashboard.** `Import` is in the list of dashboards and creates one
-  from the file, as a Draft. Replacing content (11.3) stays a second choice in the editor.
+- [x] **16.1 Import makes a new dashboard.** `Import` is in the list of dashboards and creates one
+  from the file, as a Draft, and opens it. It takes the name, display settings and items of the
+  file, without a device. A name that is in use gets "copy", as Duplicate does. Replacing content
+  (11.3) stays a second choice in the editor.
 - [ ] **16.2 A file is complete and checked.** File version 2 adds mode, language, time format
   (when set in 16.5) and the entire Basic layout, including empty regions. Keep `schemaVersion`
   at 1. Name missing Inklets and fonts before import.

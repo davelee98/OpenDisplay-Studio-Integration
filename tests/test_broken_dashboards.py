@@ -60,6 +60,14 @@ def stored(dashboard_id: str, items: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def nested(levels: int) -> dict[str, Any]:
+    """Return an object with this many objects inside each other."""
+    value: dict[str, Any] = {}
+    for _ in range(levels):
+        value = {"in": value}
+    return value
+
+
 def hello_dashboard(dashboard_id: str = "hall") -> dict[str, Any]:
     return stored(dashboard_id, [widget_item("hello", options={"greeting": "Welcome"})])
 
@@ -294,8 +302,18 @@ async def test_the_media_source_says_that_a_dashboard_is_broken(
         # A value of a type the check of the palette does not expect.
         {**stored("x", []), "display": {"width": 400, "height": 300, "palette": []}},
         stored("kitchen", []),
+        # Deeper than a dashboard may be, and still something Home Assistant can store.
+        stored("x", [widget_item("not-installed", options=nested(210))]),
     ],
-    ids=["text", "null", "wrong types", "no id", "odd palette", "id in use"],
+    ids=[
+        "text",
+        "null",
+        "wrong types",
+        "no id",
+        "odd palette",
+        "id in use",
+        "too deep",
+    ],
 )
 async def test_a_record_of_any_shape_is_kept_exported_and_deleted(
     hass: HomeAssistant, call: Call, storage: dict[str, Any], record: Any

@@ -543,6 +543,9 @@ export interface PreviewState extends ComposePreviewResponse {
   composedFrom: Dashboard;
 }
 
+/** What a dashboard file holds, checked by the backend; a new dashboard is made from it. */
+export type DashboardDesign = Pick<Dashboard, "name" | "display" | "items">;
+
 /** What the backend makes of a dashboard file for the dashboard that is open. */
 export interface ImportPlan {
   items: StudioItem[];
