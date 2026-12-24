@@ -18,6 +18,25 @@ export const openDashboard = async (page: Page, name: string) => {
   ).toBeVisible();
 };
 
+/** Opens the menu of a dashboard in the gallery; its button shows once it is pointed at. */
+export const openDashboardMenu = async (page: Page, name: string) => {
+  await page
+    .getByRole("button", { name: `Open dashboard ${name}`, exact: true })
+    .hover();
+  const trigger = page.getByRole("button", {
+    name: `Dashboard actions for ${name}`,
+    exact: true,
+  });
+  await expect(trigger).toHaveCSS("opacity", "1");
+  await trigger.click();
+  const menu = page.getByRole("menu", {
+    name: `Actions for ${name}`,
+    exact: true,
+  });
+  await expect(menu).toBeVisible();
+  return menu;
+};
+
 export const openKitchen = async (page: Page) => {
   await openGallery(page);
   await openDashboard(page, "Kitchen display");

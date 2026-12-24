@@ -1611,7 +1611,7 @@ without a picture. A failure stays in the Inklet it happens in, and the rest is 
 - [ ] **13.6 A failing picture is contained.** A picture that cannot be loaded is left out with a
   warning, wherever it comes from. Today that works for files and entities, but a web address that
   fails stops the whole dashboard.
-- [ ] **13.7 Two people, one dashboard.** Saving sends the `updatedAt` the editor opened. If the
+- [x] **13.7 Two people, one dashboard.** Saving sends the `updatedAt` the editor opened. If the
   stored dashboard is newer, nothing is saved, and the editor offers to open the newer one, to save
   this one as a copy, or to overwrite.
 - [ ] **13.8 Earlier versions.** Studio keeps the last 10 saved versions of each dashboard in a

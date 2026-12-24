@@ -17,6 +17,8 @@ export type EditorView = "dashboards" | "design" | "code" | "settings";
 export type BasicStep = "layout" | "widgets";
 export type DashboardAction = "rename" | "duplicate" | "settings" | "delete";
 export type DashboardDialog = Exclude<DashboardAction, "duplicate">;
+/** What to do with a dashboard that somebody else saved or deleted in the meantime. */
+export type ConflictChoice = "open" | "copy" | "overwrite";
 /** Enough of a dashboard, broken or not, to ask the user about it. */
 export type DashboardReference = Pick<Dashboard, "id" | "name">;
 /** Why an action of the gallery failed, and the stored dashboard it was about, if any. */
@@ -83,6 +85,9 @@ export interface OdsEventMap {
   /** The user's entities for a slot of the file; none leaves it empty. */
   "import-slot-choose": { id: string; chosen: string[] };
   "import-cancel": undefined;
+  // saving
+  "conflict-choose": { choice: ConflictChoice };
+  "conflict-cancel": undefined;
   // library
   "library-collapse": { collapsed: boolean };
   "catalog-add": { value: string };

@@ -105,6 +105,38 @@ test("importing a file asks first, then replaces the elements in one undo step",
   await expect(layers).toHaveCount(before);
 });
 
+test("an import into the open dashboard is saved like any other change", async ({
+  page,
+}) => {
+  await libraryItem(page, "Circle").click();
+  const exported = await exportFile(page);
+  await page.getByRole("button", { name: "Undo" }).click();
+  const save = page
+    .locator("ods-header")
+    .getByRole("button", { name: "Save", exact: true });
+  const conflict = page.getByRole("dialog", {
+    name: "There is a newer version",
+  });
+  const importAndSave = async () => {
+    await importFile(page, JSON.stringify(exported));
+    await showEntities(page);
+    await skipEntities(page);
+    await expect(dialog(page)).toHaveCount(0);
+    await save.click();
+  };
+
+  await importAndSave();
+  await expect(save).toBeDisabled();
+  await expect(conflict).toHaveCount(0);
+
+  await libraryItem(page, "Circle").click();
+  await page.evaluate(() =>
+    window.__ODS_E2E__.saveElsewhere("demo", { name: "Theirs" })
+  );
+  await importAndSave();
+  await expect(conflict).toBeVisible();
+});
+
 test("cancelling the import changes nothing", async ({ page }) => {
   const exported = await exportFile(page);
   const before = await page.locator(".layer-row").count();

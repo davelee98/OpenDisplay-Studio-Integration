@@ -87,3 +87,15 @@ async def served(
     hass.http.register_view(FontFileView(hass))
     hass.http.register_view(IconFontView(hass))
     return studio
+
+
+@pytest.fixture
+def storage(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    studio: OpenDisplayStudioData,
+    tmp_path: Path,
+) -> dict[str, Any]:
+    """The storage of Home Assistant, and an empty folder for widget packages."""
+    hass.config.config_dir = str(tmp_path)
+    return hass_storage

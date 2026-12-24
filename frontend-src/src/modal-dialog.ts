@@ -25,6 +25,38 @@ export const modalStyles = css`
   }
 `;
 
+/** The look of a dialog with a header and a footer; each sets the width of its `.dialog`. */
+export const dialogStyles = css`
+  :host {
+    display: contents;
+  }
+  .dialog {
+    max-height: calc(100vh - 40px);
+    overflow: auto;
+    border-radius: 14px;
+    background: var(--studio-surface);
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.35);
+  }
+  .dialog > header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 20px 8px;
+  }
+  .dialog h2 {
+    margin: 3px 0 0;
+    font-size: 21px;
+  }
+  .dialog footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 14px 20px;
+    border-top: 1px solid var(--studio-border);
+  }
+`;
+
 /**
  * Shows the `<dialog>` of an element as a modal for as long as the element is on the page.
  * The browser keeps the focus out of the page behind it. Escape and a click beside the
