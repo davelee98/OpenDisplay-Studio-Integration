@@ -40,7 +40,7 @@
   Waste collection and Weather no longer cut off or cover a text below their usual size.
 - Write a message such as "Choose a weather entity" smaller before cutting it off.
 - Draw an event of the Agenda on one line when its title or location has line breaks.
-- Draw a Battery whose sensor reports "inf" instead of failing the whole dashboard.
+- Show "Unknown" for a Battery whose sensor reports an infinite level.
 - Leave out the words of an unknown weather condition, and write 0° instead of -0°.
 
 ## 0.3.0

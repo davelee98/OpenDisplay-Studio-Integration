@@ -553,6 +553,11 @@ async def test_sizes_between_the_checked_ones_lose_nothing(widget_id: str) -> No
 @pytest.mark.parametrize(
     ("widget_id", "state", "size", "options", "axis"),
     [
+        ("battery", "charged", (24, 60), {"percentagePlacement": "inside"}, "width"),
+        ("agenda", "one-event", (180, 90), {"font": "IBMPlexMono-Medium.ttf"}, "width"),
+        ("calendar", "upcoming", (240, 140), {"textSize": 100}, "width"),
+        ("calendar", "upcoming", (240, 140), {"textSize": 100}, "height"),
+        ("calendar", "long-titles", (240, 140), {"textSize": 100}, "height"),
         # Rows without lines between them overlap.
         (
             "school-timetable",

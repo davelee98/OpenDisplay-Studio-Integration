@@ -896,13 +896,15 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
   Waste collection and Weather lose nothing between their minimum and default size. Only
   pictures that lost something change. Agenda draws a title with line breaks on one line.
   - Battery leaves out a percentage or word that is wider than the frame and keeps the name.
-    A state such as `inf` shows "--", as every state that is not a number.
+    Infinite levels show "Unknown" in the dashboard language. Other invalid states show "--".
   - Sensor card lies down when its lines are too high for the frame. Sensor chart leaves out
     the entity id when only the time of the update fits. Sensor list writes a row smaller,
     and only that row, when no letter of the name would show or the value is higher than
     the row.
-  - Calendar, view `weeks`: a week too low for bars counts all its events beside the day,
-    and times wider than a day are left out.
+  - Calendar, view `weeks`: when there is no room below the bars, the count of hidden
+    events goes beside the day number. In a week too low for bars the count includes all
+    events. The month name is left out if the count needs its space. Times wider than a
+    day are left out.
   - The message of an Inklet without a source is written smaller before it is cut.
   - Weather writes nothing for a condition without words, and no temperature is "-0°".
 

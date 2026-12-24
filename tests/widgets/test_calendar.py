@@ -968,3 +968,40 @@ def test_a_low_week_counts_its_events_beside_the_day(width: int) -> None:
 def test_times_wider_than_a_day_are_left_out_of_the_cells() -> None:
     assert not any(":" in text for text in _texts(_elements("weeks", (240, 480))))
     assert any(":" in text for text in _texts(_elements("weeks", (426, 480))))
+
+
+def test_a_count_clears_the_bar_when_only_the_bar_fits_below_the_day() -> None:
+    elements = _elements("weeks", (350, 174))
+
+    assert any(value.startswith("Sec") for value in _texts(elements))
+    assert any(value.startswith("+7") for value in _texts(elements))
+    assert overlapping(elements) == []
+
+
+def test_a_count_beside_the_first_of_the_month_leaves_room_for_the_day() -> None:
+    state = _state("weeks")
+    state["data"]["calendars"][0]["events"].append(
+        _raw_event("Meeting", _day(1, "09:00"), _day(1, "10:00"))
+    )
+    size = (240, 140)
+    elements = _draw(state, size)
+
+    assert overlapping(elements) == []
+    assert "1" in _texts(elements)
+    assert _texts(elements).count("+1") > _texts(_elements("weeks", size)).count("+1")
+    assert outside(elements, size) == []
+
+
+def test_an_item_leaves_space_for_the_count_of_hidden_bars() -> None:
+    state = _with_events(
+        [
+            _raw_event("Trip", _day(12), _day(14), all_day=True),
+            _raw_event("Leave", _day(12), _day(14), all_day=True),
+            _raw_event("Call", _day(12, "09:00"), _day(12, "10:00")),
+        ],
+        "weeks",
+    )
+    elements = _draw(state, (600, 260), includeTime=False)
+
+    assert overlapping(elements) == []
+    assert any(value.startswith("+2") for value in _texts(elements))

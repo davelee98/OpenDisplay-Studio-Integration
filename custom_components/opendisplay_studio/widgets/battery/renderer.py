@@ -14,6 +14,7 @@ from custom_components.opendisplay_studio.sdk import (
     compose,
     fit_text,
     line_height,
+    state_word,
     text_width,
 )
 
@@ -87,7 +88,9 @@ def _charge(context: WidgetContext, data: dict[str, Any]) -> Charge:
         return Charge(LOW_LEVEL_SHOWN if low else FULL, context.t(BINARY_STATES[state]))
     try:
         level = round(clamp(round(float(state)), 0, FULL))
-    except OverflowError, ValueError:
+    except OverflowError:
+        return Charge(None, state_word("unknown", context.language) or NO_VALUE)
+    except ValueError:
         return Charge(None, NO_VALUE)
     return Charge(level, f"{level}%")
 
@@ -107,21 +110,19 @@ def _body_size(direction: str, width: int, height: int, share: float) -> int:
     return clamp(round(reach), MIN_BODY, MAX_BODY)
 
 
-def _widest_caption(context: WidgetContext) -> str:
+def _widest_caption(context: WidgetContext, charge: Charge) -> str:
     """Return the caption that takes the most room, whichever one is shown."""
     return max(
         f"{FULL}%",
+        charge.caption,
         context.t("low"),
         context.t("ok"),
         key=lambda word: text_width(word, 20),
     )
 
 
-def _caption_size(
-    context: WidgetContext, direction: str, width: int, height: int
-) -> int:
+def _caption_size(widest: str, direction: str, width: int, height: int) -> int:
     """Return one size for every caption: what the widest one needs, not this one."""
-    widest = _widest_caption(context)
     if direction == HORIZONTAL:
         room, ceiling = round(width * CAPTION_SHARE), height * BODY_SHARE
     else:
@@ -283,7 +284,7 @@ def _inside_caption(
     inside = _inside_room(shape, room)
     across = inside[1] if shape.direction == HORIZONTAL else inside[0]
     text_size = fit_text(
-        _widest_caption(context),
+        _widest_caption(context, charge),
         max(MIN_TEXT, inside[0]),
         clamp(round(across * INSIDE_TEXT_SHARE), MIN_TEXT, MAX_TEXT),
         MIN_TEXT,
@@ -359,9 +360,12 @@ def _draw(
         name_room = name_height + name_gap
         children.append(_name(look, pick.get("label") or data["name"], name_size))
     room_h = inner_h - name_room
-    caption_size = MIN_TEXT
+    caption_size, caption_width = MIN_TEXT, 0
     if beside:
-        caption_size = _caption_size(context, direction, inner_w, room_h)
+        widest = _widest_caption(context, charge)
+        caption_size = _caption_size(widest, direction, inner_w, room_h)
+        if direction == HORIZONTAL:
+            caption_width = text_width(widest, caption_size)
     # Beside a lying battery the caption takes width; under a standing one, height.
     under = line_height(caption_size) + GAP if beside and direction == VERTICAL else 0
     share = INSIDE_BODY_SHARE if inside else BODY_SHARE
@@ -369,11 +373,6 @@ def _draw(
     if bare:
         reach = room_h if direction == HORIZONTAL else inner_w
         thickness = max(MIN_FITTED_BODY, reach)
-    # The caption beside a lying battery has the width of the widest one, so the body
-    # is as long for every charge and its segments as well.
-    caption_width = 0
-    if beside and direction == HORIZONTAL:
-        caption_width = text_width(_widest_caption(context), caption_size)
     room = (inner_w - (GAP + caption_width if caption_width else 0), room_h - under)
     shape = Shape(direction, color, thickness)
     if options["style"] == SEGMENTS:

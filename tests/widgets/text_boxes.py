@@ -24,16 +24,20 @@ def text_box(element: dict[str, Any]) -> Box:
     return Box(x, y, width, height)
 
 
+def _placements(elements: list[dict[str, Any]]) -> list[tuple[str, Box]]:
+    return [(e["value"], text_box(e)) for e in elements if e["type"] == "text"]
+
+
 def text_boxes(elements: list[dict[str, Any]]) -> dict[str, Box]:
     """The place of every text, by what it says."""
-    return {e["value"]: text_box(e) for e in elements if e["type"] == "text"}
+    return dict(_placements(elements))
 
 
 def outside(elements: list[dict[str, Any]], size: tuple[int, int]) -> list[str]:
     """The texts that are partly outside a frame of `size`."""
     return [
         value
-        for value, box in text_boxes(elements).items()
+        for value, box in _placements(elements)
         if box.x < -REACH
         or box.y < -REACH
         or box.right > size[0] + REACH
@@ -45,7 +49,7 @@ def overlapping(elements: list[dict[str, Any]]) -> list[tuple[str, str]]:
     """The pairs of texts of which one covers a part of the other."""
     return [
         (first, second)
-        for (first, a), (second, b) in combinations(text_boxes(elements).items(), 2)
+        for (first, a), (second, b) in combinations(_placements(elements), 2)
         if min(a.right, b.right) - max(a.x, b.x) > REACH
         and min(a.bottom, b.bottom) - max(a.y, b.y) > REACH
     ]

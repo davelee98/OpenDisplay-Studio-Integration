@@ -313,7 +313,7 @@ async def test_a_caption_too_wide_for_the_frame_is_left_out(
 
     _, elements = await drawn_state(state, size)
 
-    assert not {"Schwach", "80%"} & set(captions(elements))
+    assert not {"Schwach", "87%"} & set(captions(elements))
     assert outside(elements, size) == []
     assert body_of(elements)[1] > 10
 
@@ -337,7 +337,20 @@ async def test_a_low_frame_keeps_the_name_and_the_whole_battery(
     assert battery_bottom < size[1] - 3
 
 
-@pytest.mark.parametrize("level", ["inf", "-inf", "nan"])
+@pytest.mark.parametrize(
+    ("language", "word"), [("en", "Unknown"), ("de", "Unbekannt"), ("pl", "Nieznany")]
+)
+@pytest.mark.parametrize("level", ["inf", "-inf"])
+async def test_an_infinite_level_shows_unknown(
+    level: str, language: str, word: str
+) -> None:
+    _, elements = await drawn_state({**with_level(level), "language": language})
+
+    assert captions(elements) == ["Front door", word]
+    assert outside(elements, WIDE) == []
+
+
+@pytest.mark.parametrize("level", ["nan", "unknown"])
 async def test_a_level_that_is_no_number_shows_dashes(level: str) -> None:
     _, elements = await drawn_state(with_level(level))
 
