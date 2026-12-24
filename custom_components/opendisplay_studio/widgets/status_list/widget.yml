@@ -1,0 +1,110 @@
+api: 1
+id: status-list
+name: Status list
+version: 1.0.0
+description: "What is open, on or unlocked: doors, windows, lights and locks, one line each."
+icon: mdi:format-list-checks
+category: Sensors
+author: OpenDisplay Studio
+
+layout:
+  defaultSize: { width: 280, height: 200 }
+  minSize: { width: 160, height: 80 }
+
+sources:
+  - key: entities
+    label: Entities
+    selector:
+      entity:
+        # The domains of the table in activity.py.
+        filter:
+          domain:
+            - alarm_control_panel
+            - binary_sensor
+            - climate
+            - cover
+            - device_tracker
+            - fan
+            - humidifier
+            - input_boolean
+            - lawn_mower
+            - light
+            - lock
+            - media_player
+            - person
+            - siren
+            - switch
+            - update
+            - vacuum
+            - valve
+            - water_heater
+        multiple: true
+    required: true
+    max: 24
+    data: entity_status
+    perSource:
+      - key: label
+        label: Label
+        selector: { text: {} }
+      - key: activeIcon
+        label: Icon when active
+        selector: { text: {} }
+      - key: inactiveIcon
+        label: Icon when not active
+        selector: { text: {} }
+
+options:
+  - section: content
+    fields:
+      - key: onlyActive
+        label: Show only what is active
+        default: false
+        selector: { boolean: {} }
+      - key: emptyText
+        label: Text when nothing is active
+        default: ""
+        selector: { text: {} }
+      - key: columns
+        label: Columns
+        default: auto
+        selector:
+          select:
+            options: [auto, "1", "2", "3"]
+      - key: showIcon
+        label: Show icon
+        default: true
+        selector: { boolean: {} }
+      - key: showDividers
+        label: Show dividers
+        default: true
+        selector: { boolean: {} }
+      - key: activeColor
+        label: Color when active
+        default: accent
+        selector: { opendisplay_color: {} }
+  - section: appearance
+    fields:
+      - key: showFrame
+        label: Show frame
+        default: true
+        selector: { boolean: {} }
+      - key: cornerRadius
+        label: Corner radius
+        default: 6
+        selector: { number: { min: 0, max: 24, mode: box } }
+      - key: color
+        label: Color
+        default: black
+        selector: { opendisplay_color: {} }
+      - key: background
+        label: Background
+        default: white
+        selector: { opendisplay_color: {} }
+      - key: font
+        label: Font
+        default: ppb.ttf
+        selector: { opendisplay_font: {} }
+      - key: textSize
+        label: Text size
+        optional: true
+        selector: { number: { min: 10, max: 128, mode: box } }

@@ -74,7 +74,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Long-term charts | Recorded history only, which Home Assistant deletes after 10 days by default | Also Home Assistant's long-term statistics (R 18.7) |
 | Example data | An Inklet without an entity shows a message | The editor shows example data, clearly marked. The display never gets example data (R 16.6) |
 | **Inklets** | | |
-| Sensors | Sensor card, list, chart, gauge, thermometer and battery | Add status list, battery overview, history chart for up to four entities, device card and table (R 9.7, 9.9–9.11, 9.13) |
+| Sensors | Sensor card, list, status list, chart, gauge, thermometer and battery | Add battery overview, history chart for up to four entities, device card and table (R 9.9–9.11, 9.13) |
 | Calendar and tasks | Agenda, calendar, school timetable and waste collection | Add to-do; show "+N more" in Agenda as Calendar already does (R 9.8, 9.13) |
 | Day and week against the hours | Calendar shows days as lists of events only | A view in the Calendar Inklet for one day or a week, with events as blocks at their time, overlapping ones side by side and all-day events on top. The user sets the first and last hour. A line for the current time is optional and off by default (R 18.5) |
 | Room or person status | Only Agenda and Calendar, which show the titles of events | An Inklet that shows free or busy, until when, and what is next, from a calendar. Titles are hidden by default. Also for a home office door (R 18.4) |
@@ -104,7 +104,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | An Inklet fails while drawing | The whole dashboard fails | Only that Inklet shows a placeholder, with a warning (R 13.2) |
 | A data source fails | Common errors give a warning and a placeholder; other errors stop the render | Any error gives a warning and the last good data, marked as old (R 13.3) |
 | A data source hangs | The render waits; there is no time limit of our own | A time limit per source, then the same fallback (R 13.4) |
-| Reporting a problem | Only Home Assistant's log | A report to download through Home Assistant's own diagnostics, without private data (R 13.9) |
+| Reporting a problem | A report to download through Home Assistant's own diagnostics, with versions, Inklets, displays and the structure of the dashboards, without private data | Keep |
 | A picture fails to load | A web address that fails stops the whole dashboard. Other pictures are left out with a warning | Only that picture is left out, with a warning, wherever it comes from (R 13.6) |
 | **Rendering** | | |
 | Preview | Drawn by the backend, with the same pixels the display is sent | Keep |

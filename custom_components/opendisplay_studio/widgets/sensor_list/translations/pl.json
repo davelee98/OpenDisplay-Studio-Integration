@@ -4,7 +4,5 @@
   "options.alertColor": "Kolor alarmu",
   "name": "Lista czujników",
   "description": "Wartości kilku encji, po jednej w wierszu.",
-  "sources.entities": "Encje",
-  "options.showDividers": "Pokaż linie rozdzielające",
-  "runtime.choose_entities": "Wybierz encje"
+  "sources.entities": "Encje"
 }

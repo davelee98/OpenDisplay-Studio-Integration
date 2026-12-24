@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  builtinWidgetCount,
   lastCall,
   libraryItem,
   openKitchen,
@@ -163,7 +164,9 @@ test.describe("reloading widgets", () => {
     await expect(libraryItem(page, "Hello world")).toBeVisible();
     await expect(libraryItem(page, "Hello world")).toContainText("user");
     await expect(page.locator(".catalog-category")).toContainText(["Examples"]);
-    await expect(page.getByText("Widgets reloaded — 12 loaded")).toBeVisible();
+    await expect(
+      page.getByText(`Widgets reloaded — ${builtinWidgetCount() + 1} loaded`)
+    ).toBeVisible();
   });
 
   test("a broken package is reported and the other widgets keep working", async ({
@@ -180,7 +183,9 @@ test.describe("reloading widgets", () => {
     await expect(page.getByText("unsupported widget API 2")).toBeVisible();
     await expect(libraryItem(page, "Agenda")).toBeVisible();
     await expect(
-      page.getByText("Widgets reloaded — 11 loaded, 1 failed")
+      page.getByText(
+        `Widgets reloaded — ${builtinWidgetCount()} loaded, 1 failed`
+      )
     ).toBeVisible();
   });
 

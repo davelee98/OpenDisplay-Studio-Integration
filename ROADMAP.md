@@ -638,7 +638,7 @@ data:                               # provider parameters, may reference options
 
 ### 8.2 Data providers
 
-- [ ] **8.2.1 Shared built-in providers** *(3 of 6: `entity_state`, `calendar_events`, `weather_forecast`; `todo_items`, `history`, `device_entities` arrive with 9.7–9.11)* in
+- [ ] **8.2.1 Shared built-in providers** *(3 of 6: `entity_state`, `calendar_events`, `weather_forecast`; `entity_status` adds Home Assistant's words and icons to the first; `todo_items`, `history`, `device_entities` arrive with 9.7–9.11)* in
   `custom_components/opendisplay_studio/data_providers/`, one per data kind,
   deduplicated across **all** widget instances of a render:
 
@@ -795,9 +795,12 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
 - [ ] **9.6 Clock & date.** No sources. Options: format (time, date, both),
   24 h, show weekday, size. Shows the render time — the device shows what was
   true at its last refresh; the Properties panel says so.
-- [ ] **9.7 Status list.** Sources: multiple entities (doors, windows, lights,
+- [x] **9.7 Status list.** Sources: multiple entities (doors, windows, lights,
   locks …) with per-source label. Options: show only "active" states, columns,
   icon on/off per state. Each row: state-aware icon, name, localized state.
+  *Done as `status-list`.* A new shared provider, `entity_status`, gives the words and icons
+  of Home Assistant for a state. What counts as active is one table in `activity.py`, explained
+  on the widgets page. An entity that cannot be read is never hidden and never looks closed.
 - [ ] **9.8 To-do.** Sources: one or more todo lists (per-source label).
   Options: number of items, hide completed, show due date. Merged list like
   Agenda, sorted by due date then list order.
@@ -1618,9 +1621,11 @@ without a picture. A failure stays in the Inklet it happens in, and the rest is 
   store of their own, which is read only when someone asks for it. The list of dashboards shows them
   with their time and picture. Going back makes a new version, so nothing is lost by it. Deleting a
   dashboard deletes its versions.
-- [ ] **13.9 Problem report.** Home Assistant's diagnostics for Studio: versions, installed Inklets
+- [x] **13.9 Problem report.** Home Assistant's diagnostics for Studio: versions, installed Inklets
   with their load errors, displays, and the structure of the dashboards. Names, texts, templates,
-  entity ids and addresses are left out.
+  entity ids and addresses are left out. The report is built from a list of what is known to be
+  safe (`diagnostics.py`, `dashboard_outline.py`, `safe_values.py`), so a new field stays out
+  until it is added there.
 
 **Accepted when:** no update of a package can erase a stored dashboard. With one failing
 Inklet, one failing source, one hanging source and one web picture that does not load on a
