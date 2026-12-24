@@ -39,7 +39,7 @@ MARK = (255, 0, 0)
 # How far the unchanged part of a marked picture is faded towards white.
 FADE = 0.75
 # What belongs to the libraries under test. Anything else must be the same in both runs.
-LIBRARIES = ("odl-renderer", "odl-layout")
+LIBRARIES = ("odl-renderer", "odl-layout", "odl-taffy")
 UNDER_TEST = (
     *(f"package {name}" for name in LIBRARIES),
     "odl-renderer font ",
