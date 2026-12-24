@@ -71,6 +71,11 @@ def validate_layout_rules(
     return deepcopy(rules)
 
 
+def accepts_layout_value(key: str, value: object) -> bool:
+    """Return whether a layout property can have a value in at least one mode."""
+    return any(_matches(value, kind) for kind in _kinds(key, None))
+
+
 def _check_allowed(
     name: str, key: object, mode: str | None, parent_mode: str | None
 ) -> None:
