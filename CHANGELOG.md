@@ -26,6 +26,10 @@
 - Keep the rest of a dashboard when a widget fails: a frame with its name takes its place on the
   display, and the editor and the log say what went wrong. An element that cannot be drawn is
   left out with a warning.
+- Keep the picture when a source of data fails or does not answer. The widget shows the last data
+  of that source, up to 24 hours old, and the editor says how old it is. A value that Home
+  Assistant knows now, such as the temperature beside a missing forecast, is always the current
+  one. Each source, and the history of a plot, has 10 seconds.
 - Draw pictures for displays faster, most of all for dashboards with many elements. The text of
   the Code view is now written only for the editor.
 - Keep keyboard shortcuts away from the dashboard while a picker of the properties, the list
@@ -38,6 +42,11 @@
   like. A long title gets smaller before it is cut.
 - Fit text that contains square brackets, such as `[red]`, in every widget. It could be wider
   than its room.
+- Leave out only the picture that cannot be loaded, with a warning, and draw the rest. A web
+  address that failed, or a file that was no picture, stopped the whole dashboard. All pictures
+  now load at the same time, each for at most 10 seconds.
+- Enlarge a picture that is smaller than its frame when it is set to cover or crop, and draw a
+  line break in the times of a history plot as a space. Both stopped the whole dashboard.
 
 ## 0.3.0
 
