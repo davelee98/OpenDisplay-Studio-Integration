@@ -24,7 +24,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Gallery | Create, rename, duplicate, configure and delete. Cards draw the display, not its content | Cards show the last rendered picture (R 10.1) |
 | Starting points | A device, a display profile or a custom size, always empty | Starters ask once for each named source, such as an outdoor temperature sensor. Skip any and see the actual missing-source message before sending (R 16.4, 16.12) |
 | First dashboard | An empty list, then a dialog that makes an empty dashboard | Pick a display and a starter, then confirm once to save it as Ready, link it as the normal dashboard, send it and turn on automatic refreshing (R 16.13, 15.1) |
-| Editors | Basic (grid of regions) and Advanced (free placement), chosen at creation, with no conversion | Keep both. A Basic dashboard can be copied as an Advanced one; there is no way back from Advanced to Basic (R 12.7) |
+| Editors | Basic (grid of regions) and Advanced (free placement), chosen at creation. A Basic dashboard can be copied as an Advanced one that looks the same; there is no way back from Advanced to Basic | Keep both |
 | Import and export | JSON or YAML file with the mode, grid, language, display settings and elements, and with color mapping. An old Basic file, which has no grid, becomes a new Advanced Draft with its Inklets where they were | Files also carry the time format (R 16.5), and later styles ([starter dashboards](LAYOUT_BACKLOG.md#make-inklets-work-together)) |
 | Importing a file | From the gallery, a file makes a new Draft with its own name and display. In the editor, a file replaces the content of the open dashboard if both are Basic or both Advanced. In Basic the grid and Inklets change together. It is one undo step | As today |
 | Checking a file | Before importing, Studio names missing Inklets and fonts and says when an old file has lost its grid. It lists web addresses. The editor also asks about missing colors. Then the same dialog asks for entities | As today |
@@ -36,7 +36,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Preview on another display | The preview uses the dashboard's own display settings | Try another display or profile, including its size, orientation, colors and margins, without changing the dashboard or where it is sent (R 16.17) |
 | Editing in two places | Saving never replaces a version the user has not seen. When the dashboard was saved in another tab or by another person, the editor offers to open the newer version, to save this one as a copy, or to overwrite. When it was deleted, it offers the copy | As today |
 | Undo and saving | Up to 100 undo steps in memory; saving is manual | Keep |
-| Earlier versions | Undo works only until the editor is closed | Studio keeps the last few saved versions of each dashboard, and the user can go back to one (R 13.8) |
+| Earlier versions | Studio confirms each save by reading it back. If confirmation fails, edits stay open for another try. Studio keeps the last 10 saved versions of each dashboard. The list of dashboards shows them with their time, name and a picture drawn with today's data. Going back is a save of its own, so it can be undone the same way. It also works for a dashboard that is broken. When the version before cannot be stored, a save goes on and says so, but overwriting and going back stop and change nothing. Deleting a dashboard deletes its versions, and exports do not hold them | As today |
 | **Layout** | | |
 | Advanced containers | Absolute positions only; groups scale their content | Keep Absolute as the default. Offer Row, Column, Grid and Masonry with [common controls](LAYOUT.md#step-5-studio-editor). Preserve additional settings in dashboard YAML (L 3, 5) |
 | Basic grid | Equal cells, up to 12 × 12, merged into rectangles | Start with equal cells. Drag a divider or use the keyboard to resize neighbouring regions (R 16.15). Moving to the shared layout engine remains a [separate decision](LAYOUT_BACKLOG.md#basic-regions) |
@@ -101,11 +101,11 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Checking an Inklet | Only the manifest is checked | One command checks an Inklet at every size for errors, cut-off text and missing translations (R 20.3) |
 | **Reliability** | | |
 | A saved dashboard no longer passes validation | Kept unchanged, shown as broken with the reason, and never overwritten. It can be exported or deleted, and comes back by itself once it validates again | Keep |
-| An Inklet fails while drawing | The whole dashboard fails | Only that Inklet shows a placeholder, with a warning (R 13.2) |
+| An Inklet fails while drawing | Only that Inklet shows a placeholder with its name. The editor and the log say why | Keep |
 | A data source fails | Common errors give a warning and a placeholder; other errors stop the render | Any error gives a warning and the last good data, marked as old (R 13.3) |
 | A data source hangs | The render waits; there is no time limit of our own | A time limit per source, then the same fallback (R 13.4) |
 | Reporting a problem | A report to download through Home Assistant's own diagnostics, with versions, Inklets, displays and the structure of the dashboards, without private data | Keep |
-| A picture fails to load | A web address that fails stops the whole dashboard. Other pictures are left out with a warning | Only that picture is left out, with a warning, wherever it comes from (R 13.6) |
+| A picture fails to load | The picture is left out with a warning. When a web address in an Inklet fails, a placeholder replaces the whole Inklet | Only that picture is left out, with a warning, wherever it comes from (R 13.6) |
 | **Rendering** | | |
 | Preview | Drawn by the backend, with the same pixels the display is sent | Keep |
 | Photos in the preview | Shown in full color, so they can look very different on the display | The editor shows the picture as it is sent, already dithered. A switch shows it without that, for comparison ([color spec](docs/color-spec.md), R 17.4) |

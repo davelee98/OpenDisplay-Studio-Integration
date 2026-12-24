@@ -1058,7 +1058,7 @@ display is still ODL drawn by `odl-renderer`.
   Frontend unit: region operations and lettering, placing a widget, hit testing, display
   shape and rotation motion. E2E: choosing the editor, the grid, joining and removing
   regions, filling them, saving, the gallery marks, selection and borders, the preview.
-- [ ] **12.7 Copy as Advanced.** A Basic dashboard in the list has the action `Copy as Advanced`.
+- [x] **12.7 Copy as Advanced.** A Basic dashboard in the list has the action `Copy as Advanced`.
   It makes a new Advanced dashboard, as a Draft with its own id and address, and leaves the Basic
   one as it is. Each Inklet keeps its content, options and the frame its region had; the grid and
   the regions are gone. The copy must give exactly the same picture as the original, and a test
@@ -1070,18 +1070,19 @@ display is still ODL drawn by `odl-renderer`.
 ## Milestone 0 — Lean Taffy
 
 Start here. Studio owns [coordination and integration](LAYOUT.md#repository-ownership).
-Use `studio_v2` in the Studio fork and both upstream libraries. Follow the
+Use `studio_v2` in the Studio fork and all three upstream libraries. Follow the
 [frozen layout plan](LAYOUT.md#steps) in the order below. The reusable API and engine
 work live in the [odl-layout specification][engine]. Test the matching library builds
 in Studio before marking their integration steps complete.
 Keep Absolute as the default. Basic and legacy dashboards keep their existing algorithms.
 
 [engine]: https://github.com/OpenDisplay/odl-layout/blob/studio_v2/LAYOUT.md
+[split-run]: https://github.com/davelee98/OpenDisplay-Studio-Integration/actions/runs/51633216371
 
 Follow YAML-first delivery (G11, option B). No separate public release is required.
 
 **Effort and contingency (G24, option A).** Keep the [stage estimates](LAYOUT.md#steps)
-and target 75 developer days across all three repositories, with contingency up to
+and target 75 developer days across all four repositories, with contingency up to
 100 developer days total. At each of the five checkpoints, record acceptance evidence
 and actual developer days spent to date in Studio. Reestimate remaining work and add
 it to actual effort to forecast the total. If the forecast exceeds 100 developer days,
@@ -1122,6 +1123,7 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
     differ, all caused by the renderer. L0.2a reviews them.
 - [x] **L0.2 Mandatory Studio dependency (G02 and G13, option C).** Ship the native
   engine inside `odl-layout`. Prove wheel availability before raising Studio's pin.
+  L0.2c supersedes the packaging choice; the wheel requirement still applies.
   - **Home Assistant versions (G33).** Test the oldest version in `hacs.json` (2026.7.0
     today) and the latest stable release here, in L0.3 and in L6.1.
   - Require wheels for supported Home Assistant Python versions on Linux amd64 and
@@ -1169,6 +1171,8 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
   The maintainer agreed on 2026-12-24 to merge it (pull request 5 of `odl-layout`) into
   the experimental branch `studio_v2`. The other maintainers of `odl-layout` have to agree
   to a compiled package before it goes to `main`.
+  The owner superseded the one-package decision with L0.2c; the results below describe
+  the original combined package and do not establish wheel coverage for the split.
   - Publish one stable-ABI wheel per platform and a source distribution. Keep `test.yml`
     and `release.yml` and extend them to build and test the wheels. Keep the existing
     Release Please setup and PyPI project. Gate publishing by L6.0.
@@ -1225,8 +1229,10 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
     including existing validation jobs. Keep normal validation on `main`. Do not add
     a second job testing developing Studio against old release pins. Leave production
     pins unchanged until L6.1.
-    Use `studio_v2` of all three repositories. Library pushes require no
+    Use `studio_v2` of all four repositories after L0.2c. Library pushes require no
     cross-repository write access.
+  - [x] Skip automatic runs for [documentation-only changes](README.md#checks-of-studio_v2).
+    Keep generated widget docs under test and share one frontend install across checks.
   - Update the golden images on Linux and Windows in the same change that switches the
     checks on `studio_v2` to the development libraries. L6.1 changes only the production
     pins. Until those change, `requirements_test.txt` keeps 0.5.13, so run the golden
@@ -1236,7 +1242,7 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
     legacy dashboards against the approved L0.2a baseline on every combined run.
     Reuse the suite with candidate artifacts in L6.0 and published pins in L6.1–L6.2.
   - **Record the integration environment (G22, option C).** Keep each repository's
-    existing dependency management and L6.1 production pins. Save all three commit
+    existing dependency management and L6.1 production pins. Save all four commit
     SHAs, runner image and architecture, Python and Rust versions, `pip freeze` output,
     wheel hashes and test results as Studio CI artifacts, including on failed runs.
     For rendering failures, retain expected and actual images and pixel differences.
@@ -1288,7 +1294,7 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
     Repeat the L0.2b dependency failure and recovery test with a real `box`
     dashboard in L3. *(Still open; it belongs to L3.)*
 
-**Checkpoint 1** — All three repositories work together in CI. Stored dashboards survive
+**Checkpoint 1** — All repositories work together in CI. Stored dashboards survive
 validation failures. Prototype wheels load on all required Linux targets.
 
 ### Stage 2 — Layout engine
@@ -1413,6 +1419,41 @@ validation failures. Prototype wheels load on all required Linux targets.
 Legacy layout payloads still produce identical ODL.
 
 ### Stage 3 — Dashboard compiler, YAML and portability
+
+- [x] **L0.2c Separate the Taffy distribution.** Before integrating automatic layouts
+  in Studio, move the native binding to `OpenDisplay/odl-taffy` and publish it as the
+  separate `odl-taffy` project when release approval is given. Keep `odl-layout`'s
+  public API and behavior and make it depend on the compatible binding. Define and test
+  their interface, preserve the source license and attribution, and keep the existing
+  native work limits and error behavior. Give each package its own build, tests, version,
+  release workflow and artifacts; do not publish or bump an existing version without
+  approval.
+  - Update Studio's editable development environment and integration CI to use matching
+    revisions of `odl-taffy`, `odl-layout` and `odl-renderer`. Keep the production pins
+    unchanged until L6.1. Record the revisions and the effect on active work.
+  - Repeat clean wheel installation and tests without Rust for the L0.2 platform matrix,
+    including the missing-wheel Home Assistant recovery test. Run the layout geometry
+    fixtures and Studio's approved L0.2a baseline with the split packages. The L0.2b
+    combined-wheel results do not substitute for these checks.
+  - Update the package documentation, notices and release candidate verification.
+    Test and publish candidates in dependency order under L6.0; a missing compatible
+    `odl-taffy` wheel blocks the Studio dependency update.
+  - Tested together on Studio branch `codex/separate-odl-taffy` with
+    [odl-taffy 21e46cb](https://github.com/OpenDisplay/odl-taffy/pull/1),
+    [odl-layout 058b317](https://github.com/OpenDisplay/odl-layout/pull/15)
+    and renderer `b045241`. The binding passed 84 Python tests, two Rust tests and
+    clean wheel installs on all six L0.2 platforms with Python 3.11 and 3.14.
+    Layout passed 1,572 tests with the matching renderer. The compiler still calls
+    `resolve_layout()`. Existing worktrees can keep their combined package until
+    switching to the split branches and rebuilding the development environment.
+  - [Studio integration run 51633216371][split-run] tested the merge of `750eb9d`
+    as `1f882e4` with those library revisions. On Home Assistant 2026.12.3 all 665
+    approved fixtures matched exactly. All five starts passed, including a missing
+    transitive binding wheel and recovery after a restart for upgrades and new installs.
+    Binding PR 1 merged into `main` as `6767c68`. Layout PR 15 merged as `15a6d46`
+    and binding PR 2 synced `main` to `studio_v2` as `c99ac12`. Studio CI now tracks
+    `studio_v2` for all three libraries again. At L6.0 replace
+    the development binding pin and Git source with the approved release dependency.
 
 - [ ] **L3.3b Dashboard compiler.** In Studio, resolve data before calling
   `resolve_layout()` for Flexbox, Grid and Masonry. Keep measurement
@@ -1651,23 +1692,30 @@ Verify backend previews, selection bounds and undo without requiring hand-writte
 ### Stage 5 — Release verification
 
 - [ ] **L6.0 Verify candidates before publication (G17 and G26).** Request one build
-  per changed package from its owning repository using L0.2b. Use published versions
+  per changed package from its owning repository using L0.2c. Use published versions
   for unchanged dependencies. Verify downloaded artifacts against the recorded hashes.
   Run standalone library tests, then install the candidate set in clean environments
   across the L0.2 matrix without source builds. Run the L0.3 Studio suite against
   that set, including the G27 startup tests in L6.1. Record revisions, artifact hashes
   and results in Studio. Repeat verification for any changed artifact.
+  - **In progress.** The [Taffy 0.1.0 candidate](LAYOUT.md#taffy-010-candidate) passed
+    standalone checks and a Linux Studio run with a test build of the layout library.
+    While Trusted Publishing is delayed, use the
+    [local workaround](README.md#testing-the-taffy-candidate-locally). Verify the final
+    layout candidate with the approved binding before completing this step.
   - After all checks pass, obtain explicit release approval for the tested revisions,
     workflow runs and hashes. Each owning repository retrieves the approved files,
     verifies their hashes again and publishes them without rebuilding. Publish in
-    dependency order (`odl-renderer`, `odl-layout`), skipping unchanged packages.
+    dependency order (`odl-renderer` and `odl-taffy` before `odl-layout`), skipping
+    unchanged packages.
   - Verify that missing approval, expired artifacts or mismatched files block publication.
     Any replacement build must repeat candidate verification and approval.
 - [ ] **L6.1 Exact release pins (G14, option A).** Keep editable installs for local
   development and exact commit revisions for branch CI. For production, select exact
   published versions of `odl-renderer` and `odl-layout`.
+  Record and verify the resolved compatible `odl-taffy` version as part of that set.
   Verify published artifacts against the approved hashes before updating pins.
-  - Repeat the L0.2b installation checks with published wheels, also in Home Assistant's own
+  - Repeat the L0.2c installation checks with published wheels, also in Home Assistant's own
     Alpine container on amd64 and aarch64. Require a compatible wheel from the
     intended package source for every supported production target before raising
     the `odl-layout` pin in Studio's manifest. Missing coverage blocks the dependency change
@@ -1715,12 +1763,13 @@ and keep a useful picture on the display when a source or an Inklet fails.
 A display is often far from anyone who could fix it, so one faulty part must not leave it
 without a picture. A failure stays in the Inklet it happens in, and the rest is drawn.
 
-- [ ] **13.2 A failing Inklet is contained.** When a renderer raises any exception or returns
+- [x] **13.2 A failing Inklet is contained.** When a renderer raises any exception or returns
   something that is not a list of ODL elements, its frame shows a readable placeholder and
-  the render returns a warning `<name>: <message>`. The full error goes to the log. Today a
-  `ValueError` stops the whole dashboard, and an `IndexError` is not caught at all. Contain an
-  element that the ODL renderer cannot draw too: an Inklet that emits text with several lines
-  and a top or bottom anchor makes the whole picture fail today.
+  the render returns a warning `<name>: <message>`. The full error goes to the log. An
+  element that the ODL renderer cannot draw is contained too: the placeholder replaces the
+  whole Inklet, because a part that is silently missing on the wall can mislead. A primitive
+  is left out with a warning. The placeholder says "Weather could not be drawn" in the
+  language of the dashboard; the error is only in the editor and the log.
 - [ ] **13.3 A failing data source is contained.** Any exception of a provider is caught, not
   only the expected ones. The Inklet gets the last data that source returned for the same
   request, marked as old, and the warning says how old it is. With no earlier data it gets
@@ -1734,15 +1783,17 @@ without a picture. A failure stays in the Inklet it happens in, and the rest is 
   is drawn pixel for pixel as it is alone, for `ValueError`, `IndexError` and a wrong
   return value. Test a provider that raises, one that hangs and one that works then fails.
 - [ ] **13.6 A failing picture is contained.** A picture that cannot be loaded is left out with a
-  warning, wherever it comes from. Today that works for files and entities, but a web address that
-  fails stops the whole dashboard.
+  warning, wherever it comes from. Today a web address that fails in
+  an Inklet replaces the whole Inklet (13.2).
 - [x] **13.7 Two people, one dashboard.** Saving sends the `updatedAt` the editor opened. If the
   stored dashboard is newer, nothing is saved, and the editor offers to open the newer one, to save
   this one as a copy, or to overwrite.
-- [ ] **13.8 Earlier versions.** Studio keeps the last 10 saved versions of each dashboard in a
+- [x] **13.8 Earlier versions.** Studio keeps the last 10 saved versions of each dashboard in a
   store of their own, which is read only when someone asks for it. The list of dashboards shows them
-  with their time and picture. Going back makes a new version, so nothing is lost by it. Deleting a
-  dashboard deletes its versions.
+  with their time and picture. Going back makes a new version, so nothing is lost by it. When the
+  version before cannot be stored, a save goes on and says so, but overwriting and going back stop.
+  Studio reads each dashboard save back before reporting success. If it cannot confirm the save,
+  the edits stay open for another try. Deleting a dashboard deletes its versions.
 - [x] **13.9 Problem report.** Home Assistant's diagnostics for Studio: versions, installed Inklets
   with their load errors, displays, and the structure of the dashboards. Names, texts, templates,
   entity ids and addresses are left out. The report is built from a list of what is known to be

@@ -15,6 +15,7 @@ export const codeFrom = (error: unknown): string | undefined => {
 const KNOWN_FAILURES = new Map<string, () => string>([
   ["layout_does_not_fit", () => strings.app.layoutDoesNotFit],
   ["mode_is_fixed", () => strings.app.modeIsFixed],
+  ["save_unconfirmed", () => strings.app.saveUnconfirmed],
 ]);
 
 /**
@@ -31,3 +32,6 @@ export const messageFrom = (error: unknown, fallback: string): string => {
   }
   return textOf(error) ?? fallback;
 };
+
+export const isSaveUnconfirmed = (error: unknown): boolean =>
+  codeFrom(error) === "save_unconfirmed";

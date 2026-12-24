@@ -184,3 +184,15 @@ def apply_layout(
         # `in_regions` misses an id that only the validation of the items cleaned up.
         _check_frame(frames[region_id], layout, display)
         item["frame"] = frames[region_id]
+
+
+def without_region(item: dict[str, Any]) -> dict[str, Any]:
+    """Return a widget that is no longer in a region; it keeps its frame."""
+    return {key: value for key, value in item.items() if key != "region"}
+
+
+def as_advanced(basic: dict[str, Any]) -> dict[str, Any]:
+    """Return the advanced dashboard that looks like a valid basic one."""
+    freed = {key: value for key, value in basic.items() if key != "layout"}
+    items = [without_region(item) for item in basic["items"]]
+    return {**freed, "mode": "advanced", "items": items}

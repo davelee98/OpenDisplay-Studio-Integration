@@ -3,9 +3,15 @@ name: Validate
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
+    branches: [main]
+    paths-ignore: &docs
+      - "*.md"
+      - "docs/*.md"
+      - "docs/*.sha256"
+      - "docs/design/**"
+      - "docs/ha-frontend/**"
   pull_request:
+    paths-ignore: *docs
   workflow_call:
 
 permissions:
@@ -49,19 +55,6 @@ jobs:
         working-directory: .
         run: git diff --exit-code -- custom_components/opendisplay_studio/frontend/opendisplay-studio.js
 
-  frontend-e2e:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: frontend-src
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v6
-        with:
-          node-version: "24"
-          cache: npm
-          cache-dependency-path: frontend-src/package-lock.json
-      - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
       - uses: actions/upload-artifact@v7

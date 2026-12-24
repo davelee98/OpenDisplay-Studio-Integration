@@ -1,5 +1,5 @@
 import { css, html, LitElement, type TemplateResult } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { customElement, property, query } from "lit/decorators.js";
 import { dashboardDate } from "./dashboards";
 import { emit } from "./events";
 import { strings } from "./strings";
@@ -54,6 +54,13 @@ export class OdsBrokenCard extends LitElement {
 
   @property({ attribute: false }) public dashboard!: BrokenDashboard;
   @property() public language = "en";
+
+  @query(".dashboard-card-open") private openButton?: HTMLButtonElement;
+
+  /** Puts the focus on the button that says what is wrong. */
+  public focus(options?: FocusOptions): void {
+    this.openButton?.focus(options);
+  }
 
   private open(): void {
     emit(this, "broken-dashboard-open", { dashboardId: this.dashboard.id });

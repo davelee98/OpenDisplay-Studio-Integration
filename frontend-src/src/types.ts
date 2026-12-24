@@ -692,6 +692,7 @@ export type RenderWarning =
   | (AboutItem & { code: "frame_empty"; axis: LayoutAxis })
   | (AboutItem & { code: "widget_not_installed"; widget: string })
   | (AboutItem & { code: "widget_slow"; budget: number })
+  | (AboutItem & { code: "widget_failed" | "element_failed"; message: string })
   | (AboutItem & {
       code: "font_not_installed";
       font: string;
@@ -758,6 +759,23 @@ export interface BrokenDashboard {
 /** The stored version of one dashboard, or what is wrong with it. */
 export type StoredDashboard =
   { dashboard: Dashboard } | { brokenDashboard: BrokenDashboard };
+
+/** What a save stored. */
+export interface SavedDashboard {
+  dashboard: Dashboard;
+  /** The replaced version could not be stored, so it is not in the earlier versions. */
+  versionLost: boolean;
+}
+
+/** An earlier version of a dashboard, which its `updatedAt` identifies. */
+export interface DashboardVersion {
+  updatedAt: string;
+  name: string;
+  /** What the version says; one that cannot be used may say anything. */
+  status: string;
+  /** Why it cannot be used any more, or an empty string. */
+  error: string;
+}
 
 export interface BootstrapResponse {
   version: string;

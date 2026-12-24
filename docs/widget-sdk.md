@@ -235,6 +235,8 @@ the real `odl-renderer`. Save `renderer.py`, `widget.yml`, a translation, `state
 or `preview.yml` and the page refreshes by itself. In the page you can switch the
 state, change any option, switch the palette and edit the state's data as JSON to
 try another situation; a mistake in the renderer is shown as the error it raised.
+On a dashboard, a renderer that raises an error or returns an element that cannot be
+drawn is replaced by a placeholder; the editor and the log show the error.
 Leave out `--root` to preview the built-in widgets.
 
 `python -m scripts.widget_devkit render --out pictures` writes a PNG per state and

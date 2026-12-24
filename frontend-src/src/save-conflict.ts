@@ -1,4 +1,5 @@
-import { codeFrom } from "./error-message";
+import { codeFrom, messageFrom } from "./error-message";
+import { strings } from "./strings";
 import * as api from "./studio-api";
 import type { BrokenDashboard, Dashboard, HomeAssistant } from "./types";
 
@@ -9,7 +10,12 @@ export type SaveConflict =
   | { kind: "broken"; dashboard: BrokenDashboard }
   | { kind: "deleted" };
 
-const CONFLICT_CODES = new Set(["dashboard_changed", "not_found"]);
+/** An earlier version is only dropped when somebody saves, so that is a conflict too. */
+const CONFLICT_CODES = new Set([
+  "dashboard_changed",
+  "not_found",
+  "version_not_found",
+]);
 
 /**
  * The conflict that made a save fail, or `undefined` when it failed for another reason.
@@ -31,6 +37,12 @@ export const conflictFrom = async (
     throw failure;
   }
 };
+
+/** What to tell the user when a save, or going back to an earlier version, failed. */
+export const saveFailure = (error: unknown, fallback: string): string =>
+  codeFrom(error) === "version_not_kept"
+    ? strings.versions.notKept
+    : messageFrom(error, fallback);
 
 /** The dashboards of the gallery, those that can be used and the broken ones. */
 export interface DashboardLists {

@@ -29,8 +29,16 @@ import "./ods-display-preview";
 /** The field the display is drawn in: the picture area of a card, less its padding. */
 const DISPLAY_BOX: Size = { width: 240, height: 92 };
 
+type MenuEntry = ContextMenuEntry & { id: DashboardAction };
+
+const COPY_AS_ADVANCED = (): MenuEntry => ({
+  id: "copy-as-advanced",
+  label: strings.gallery.menu.copyAsAdvanced,
+  icon: "mdi:arrow-all",
+});
+
 /** The actions of a card, read when it is drawn so they speak the language of the panel. */
-const menu = (): Array<ContextMenuEntry & { id: DashboardAction }> => [
+const menuOf = ({ mode }: Dashboard): MenuEntry[] => [
   {
     id: "rename",
     label: strings.gallery.menu.rename,
@@ -41,10 +49,16 @@ const menu = (): Array<ContextMenuEntry & { id: DashboardAction }> => [
     label: strings.gallery.menu.duplicate,
     icon: "mdi:content-copy",
   },
+  ...(mode === "basic" ? [COPY_AS_ADVANCED()] : []),
   {
     id: "settings",
     label: strings.gallery.menu.settings,
     icon: "mdi:cog-outline",
+  },
+  {
+    id: "versions",
+    label: strings.gallery.menu.versions,
+    icon: "mdi:history",
   },
   {
     id: "delete",
@@ -180,6 +194,12 @@ export class OdsDashboardCard extends LitElement {
   @property() public draftName = "";
 
   @query(".dashboard-rename-input") private renameInput?: HTMLInputElement;
+  @query(".dashboard-menu-trigger") private menuTrigger?: HTMLButtonElement;
+
+  /** Puts the focus on the button that opens the menu. */
+  public focus(options?: FocusOptions): void {
+    this.menuTrigger?.focus(options);
+  }
 
   protected updated(changed: PropertyValues<this>): void {
     if (changed.has("renaming") && this.renaming) {
@@ -202,7 +222,9 @@ export class OdsDashboardCard extends LitElement {
   }
 
   private onMenuSelect(event: OdsEvent<"menu-select">): void {
-    const entry = menu().find((candidate) => candidate.id === event.detail.id);
+    const entry = menuOf(this.dashboard).find(
+      (candidate) => candidate.id === event.detail.id
+    );
     if (entry) {
       event.stopPropagation();
       emit(this, "dashboard-menu-action", {
@@ -318,7 +340,7 @@ export class OdsDashboardCard extends LitElement {
         class="dashboard-menu"
         id=${this.menuId}
         label=${strings.gallery.menuFor(this.dashboard.name)}
-        .entries=${menu()}
+        .entries=${menuOf(this.dashboard)}
         @menu-select=${this.onMenuSelect}
         @menu-close=${this.toggleMenu}
       ></ods-context-menu>

@@ -376,8 +376,8 @@ class DataProvider(ABC):
 **Requests.** A request is the provider name, the source id and the sorted parameters. Equal
 requests are fetched once per render, for all Inklets together, and all requests run concurrently
 in the event loop. There is no time limit and nothing is kept between renders. Parameter values must
-be hashable: a parameter that refers to an `opendisplay_ranges` option raises an uncaught
-`TypeError` *(tested)*. Hidden Inklets request nothing.
+be hashable: with a parameter that refers to an `opendisplay_ranges` option, the Inklet
+[fails](#failure-behaviour) *(tested)*. Hidden Inklets request nothing.
 
 **In the renderer**, `context.data[key][i]` belongs to `context.sources[key][i]`. A source without
 `data` in the manifest has no key in `context.data`.
@@ -754,17 +754,33 @@ Sources: [`widgets/__init__.py`][registry], [`compiler.py`][compiler], [`resolve
 | A provider raises anything else | The whole render stops with that exception |
 | A provider hangs | The render waits; Studio has no time limit |
 | An entity does not exist | The shared state, history and weather providers return a placeholder without a warning |
-| A renderer raises `KeyError`, `TypeError`, `ValueError`, or a subclass such as `LayoutError` | `DashboardCompileError: Item <id>: <error>`. The whole dashboard stops (`async_compile_dashboard` in [`compiler.py`][compiler]) |
-| A renderer raises anything else, such as `IndexError`, `ZeroDivisionError` or `AttributeError` | Not caught by the compiler. The whole dashboard stops with that exception |
-| A renderer returns `None` or something without a length | `TypeError`, handled as above |
-| A renderer returns an element `odl-renderer` rejects | `OdlRenderError` for `TypeError`, `ValueError` and `OSError`. The whole dashboard stops |
+| A renderer raises anything, `SystemExit` included | A placeholder in its frame. Warning `widget_failed` with the error |
+| A renderer returns something that is not a list or other iterable of ODL elements, or one with a position that is no number, a value that is not plain, or without what Studio reads itself, such as the `url` of a picture ([`element_check.py`][element-check]) | The same |
+| `odl-renderer` rejects one of its elements, such as an unknown icon | The same, for the whole Inklet. The rejected elements stay visible in the Code view |
+| The data it needs cannot be asked for, because a parameter is not hashable | The same |
+| A renderer never returns | The render waits. A thread cannot be stopped |
 | Rendering takes longer than 200 ms | Warning `widget_slow`. The result is used |
 | Elements start outside the frame | They are dropped. One warning `elements_dropped` per Inklet, unless a `content_overflow` on the same axis explains it |
 | Content does not fit, or the Inklet is below `minSize` | It is drawn. Warning `content_overflow` or `below_minimum_size` with the axis and the pixels |
 | Nothing is picked | No error. `context.sources[key]` and `context.data[key]` are `[]`, and the renderer has to draw a message |
 | Stored sources or options are invalid | `DashboardValidationError`. Saving or preview is refused. At startup and after a reload the dashboard is kept unchanged and shown as broken |
 
-What the caller sees when the whole dashboard stops:
+**The placeholder** is a frame with "<name> could not be drawn" in the language of the dashboard, cut
+to fit ([`placeholders.py`][placeholders]). The error itself is only in the warning and the log. The
+traceback is logged once per item and kind of failure, which is the type of the error and the line that
+raised it. Until the Inklets are reloaded, the same failure is then only logged at the debug level.
+All other items are drawn as without the failure, for the preview, the Media Source and sending.
+
+**Plain values.** Studio copies what a renderer returns, so changing it later has no effect. Allowed are
+text, numbers of up to 64 bits, `True`, `False`, `None`, bytes, lists, tuples and dictionaries. A date
+or time becomes its text. An Inklet may return 200,000 values, nested 20 deep.
+
+`odl-renderer` stops at the first element it cannot draw. Studio then replaces the Inklet of that
+element and draws again ([`contained_drawing.py`][contained-drawing]). A primitive is left out, with
+the warning `element_failed`. Without a failure, there is one drawing.
+
+The whole dashboard still stops when Studio itself cannot compile a container or a primitive, or when
+the renderer names no element. What the caller sees then:
 
 | Caller | `DashboardCompileError`, `OdlRenderError` | Any other exception |
 |---|---|---|
@@ -979,7 +995,8 @@ All have English, German and Polish translations.
   and cannot be shown, edited or sent until the option returns. The same happens when limits or
   choices become stricter.
 - **Version numbers have no effect**, and there are no migrations.
-- **One failure stops the whole dashboard.** See [Failure behaviour](#failure-behaviour).
+- **A provider can still stop the whole dashboard**, and a renderer that never returns holds it up.
+  See [Failure behaviour](#failure-behaviour).
 - **An optional option cannot return to Auto in the panel.** `optionsFromForm` drops `null`
   ([`widget-fields.ts`][widget-fields]), so clearing Text size or resetting its section keeps the
   old value. Read from the code, not tried in a browser.
@@ -1129,7 +1146,10 @@ _To be written._
 [calendar-provider]: ../custom_components/opendisplay_studio/widgets/calendar/provider.py
 [color-mapping]: ../custom_components/opendisplay_studio/color_mapping.py
 [compiler]: ../custom_components/opendisplay_studio/compiler.py
+[contained-drawing]: ../custom_components/opendisplay_studio/contained_drawing.py
+[element-check]: ../custom_components/opendisplay_studio/element_check.py
 [layout-overflow]: ../custom_components/opendisplay_studio/sdk/layout_overflow.py
+[placeholders]: ../custom_components/opendisplay_studio/placeholders.py
 [widget-fit]: ../custom_components/opendisplay_studio/widget_fit.py
 [render-warnings]: ../custom_components/opendisplay_studio/render_warnings.py
 [compose]: ../custom_components/opendisplay_studio/sdk/compose.py

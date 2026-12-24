@@ -7,13 +7,13 @@ import re
 from copy import deepcopy
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, NamedTuple
 from uuid import uuid4
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers.storage import Store
 
-from .basic_layout import apply_layout, in_regions, validate_layout
+from .basic_layout import apply_layout, as_advanced, in_regions, validate_layout
 from .const import LOGGER, SCHEMA_VERSION, STORAGE_KEY, STORAGE_VERSION
 from .items import validate_items
 from .palette import PALETTE_COLORS
@@ -29,11 +29,21 @@ from .validation import (
     rotation,
     string,
 )
+from .versions import (
+    StoredVersion,
+    StoredVersions,
+    VersionNotFoundError,
+    VersionNotKeptError,
+    VersionStore,
+)
 from .widgets import WidgetRegistry
 
 type Dashboard = dict[str, Any]
 # What the gallery shows of a dashboard that cannot be used: id, name, date and error.
 type BrokenDashboard = dict[str, str]
+# What the list of versions shows of one: updatedAt, name, status and error.
+type DashboardVersion = dict[str, str]
+type DashboardVersions = list[DashboardVersion]
 
 MAX_DASHBOARDS = 100
 MAX_NAME_LENGTH = 100
@@ -41,6 +51,10 @@ LANGUAGE_PATTERN = re.compile(r"^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")
 PALETTES = frozenset(PALETTE_COLORS)
 # Advanced: a free canvas. Basic: a grid of regions with a widget in each.
 MODES = frozenset({"advanced", "basic"})
+
+
+class SaveUnconfirmedError(Exception):
+    """The dashboards file could not be verified after saving."""
 
 
 class DashboardConflictError(Exception):
@@ -51,6 +65,12 @@ def _text(record: object, key: str) -> str:
     """Return a text of a record, or "" when it has none under `key`."""
     value = record.get(key) if isinstance(record, dict) else None
     return value if isinstance(value, str) else ""
+
+
+def _content(dashboard: Dashboard) -> Dashboard:
+    """Return what the user makes of a dashboard, without what a save adds to it."""
+    added = ("id", "createdAt", "updatedAt")
+    return {key: value for key, value in dashboard.items() if key not in added}
 
 
 def _next_version(previous: str) -> str:
@@ -203,12 +223,24 @@ class _Record:
             self.error = ""
 
 
+class SavedDashboard(NamedTuple):
+    """A dashboard as it was stored, and what became of the version it replaced."""
+
+    dashboard: Dashboard
+    # True when there was one to keep, but it could not be stored.
+    version_lost: bool
+
+
 class DashboardStore:
     """Serialize dashboard mutations and persist them through HA Store."""
 
     def __init__(self, hass: HomeAssistant, registry: WidgetRegistry) -> None:
-        self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, STORAGE_KEY)
+        self._hass = hass
+        self._store: Store[dict[str, Any]] = Store(
+            hass, STORAGE_VERSION, STORAGE_KEY, atomic_writes=True
+        )
         self._registry = registry
+        self._versions = VersionStore(hass)
         # What the storage holds; whatever is there besides the dashboards is kept.
         self._data: dict[str, Any] = {}
         self._records: dict[str, _Record] = {}
@@ -300,22 +332,39 @@ class DashboardStore:
         record = self._records.get(dashboard_id)
         return deepcopy(record.dashboard) if record is not None else None
 
-    async def async_create(self, value: object) -> Dashboard:
+    async def async_create(self, value: object, *, advanced: bool = False) -> Dashboard:
+        """
+        Store a new dashboard.
+
+        With `advanced`, a basic one becomes an advanced one with the same picture: the
+        widgets stay in the frames that their regions gave them.
+        """
         async with self._lock:
             if len(self._records) >= MAX_DASHBOARDS:
                 raise DashboardValidationError("dashboard limit reached")
             dashboard = validate_dashboard(value, self._registry)
+            if advanced and dashboard["mode"] == "basic":
+                dashboard = validate_dashboard(as_advanced(dashboard), self._registry)
             now = datetime.now(UTC).isoformat()
             dashboard.update({"id": str(uuid4()), "createdAt": now, "updatedAt": now})
             return await self._async_put(dashboard)
 
-    async def async_update(self, dashboard_id: str, value: object) -> Dashboard:
+    async def async_update(
+        self, dashboard_id: str, value: object, *, must_keep_version: bool = False
+    ) -> SavedDashboard:
         """
         Replace a dashboard, a broken one too, once the new content is valid.
 
         The `updatedAt` of `value` names the version it was made from. Any other than
         the stored one raises `DashboardConflictError`, and so does a missing one,
         unless the stored record has none either. The mode never changes.
+
+        The version that is replaced is kept, unless the new one has the same content.
+        It is kept before the new one is stored: if Home Assistant stops in between,
+        both hold the same version, and none is lost.
+
+        When it cannot be kept, the save goes on and the answer says so. With
+        `must_keep_version` nothing is saved and `VersionNotKeptError` is raised.
         """
         async with self._lock:
             current = self._records[dashboard_id]
@@ -338,19 +387,114 @@ class DashboardStore:
                     "updatedAt": updated_at,
                 }
             )
-            return await self._async_put(dashboard)
+            replaced = current.dashboard
+            has_changed = replaced is None or _content(replaced) != _content(dashboard)
+            staged: StoredVersions = []
+            if has_changed:
+                staged = await self._versions.async_keep(dashboard_id, current.stored)
+                if not staged and must_keep_version:
+                    raise VersionNotKeptError(
+                        "the version that would be replaced cannot be stored"
+                    )
+            elif not await self._versions.async_clear_staged(dashboard_id, version):
+                # Preserve the timestamp that keeps a possible staged copy hidden.
+                dashboard["updatedAt"] = version
+            saved = await self._async_put(dashboard)
+            if staged:
+                await self._versions.async_prune(dashboard_id, staged)
+            return SavedDashboard(saved, version_lost=has_changed and not staged)
 
     async def async_delete(self, dashboard_id: str) -> None:
+        """Remove earlier versions only after the dashboard is gone."""
         async with self._lock:
-            del self._records[dashboard_id]
-            await self._async_save()
+            records = self._records.copy()
+            del records[dashboard_id]
+            await self._async_save(records)
+            await self._versions.async_remove(dashboard_id)
+
+    async def _async_earlier(self, dashboard_id: str) -> StoredVersions:
+        """Return the stored earlier versions of a dashboard, newest first."""
+        current = self._records[dashboard_id].text("updatedAt")
+        # A staged copy of the current dashboard must not displace an earlier one.
+        earlier = [
+            version
+            for version in await self._versions.async_load(dashboard_id)
+            if _text(version, "updatedAt") != current
+        ]
+        return await self._versions.async_limit(earlier)
+
+    def _checked(self, dashboard_id: str, version: StoredVersion) -> _Record:
+        record = _Record({**version, "id": dashboard_id})
+        record.check(dashboard_id, self._registry)
+        return record
+
+    async def async_versions(self, dashboard_id: str) -> DashboardVersions:
+        """
+        Return what identifies each earlier version, newest first.
+
+        `error` says why a version cannot be used any more; it is empty for the others.
+        """
+        records = [
+            self._checked(dashboard_id, version)
+            for version in await self._async_earlier(dashboard_id)
+        ]
+        return [
+            {
+                "updatedAt": record.text("updatedAt"),
+                "name": record.text("name").strip(),
+                "status": record.text("status"),
+                "error": record.error,
+            }
+            for record in records
+        ]
+
+    async def async_version(self, dashboard_id: str, version: str) -> Dashboard:
+        """Return the earlier version saved at `version`, if it can still be used."""
+        for stored in await self._async_earlier(dashboard_id):
+            if _text(stored, "updatedAt") == version:
+                record = self._checked(dashboard_id, stored)
+                if record.dashboard is None:
+                    raise DashboardValidationError(record.error)
+                return record.dashboard
+        raise VersionNotFoundError("the dashboard has no such version any more")
+
+    async def async_restore(
+        self, dashboard_id: str, version: str, updated_at: str
+    ) -> Dashboard:
+        """
+        Save an earlier version again, in place of the version `updated_at`.
+
+        It is a save like any other, but only when the version it replaces is kept.
+        """
+        dashboard = await self.async_version(dashboard_id, version)
+        saved = await self.async_update(
+            dashboard_id,
+            {**dashboard, "updatedAt": updated_at},
+            must_keep_version=True,
+        )
+        return saved.dashboard
 
     async def _async_put(self, dashboard: Dashboard) -> Dashboard:
         """Store what the user saved, which becomes the record that is kept."""
-        self._records[dashboard["id"]] = _Record(dashboard, dashboard)
-        await self._async_save()
+        records = {**self._records, dashboard["id"]: _Record(dashboard, dashboard)}
+        await self._async_save(records)
         return deepcopy(dashboard)
 
-    async def _async_save(self) -> None:
-        records = [record.stored for record in self._records.values()]
-        await self._store.async_save({**self._data, "dashboards": records})
+    async def _async_save(self, records: dict[str, _Record]) -> None:
+        """Publish changes only after reading them back under the same write lock."""
+        # At shutdown Store would return a queued write without touching the disk.
+        if self._hass.state is CoreState.stopping:
+            raise SaveUnconfirmedError("Home Assistant is stopping")
+        data = {
+            **self._data,
+            "dashboards": [record.stored for record in records.values()],
+        }
+        try:
+            # Store logs some write failures without raising them.
+            await self._store.async_save(data)
+            stored = await self._store.async_load()
+        except Exception as err:
+            raise SaveUnconfirmedError("could not verify the dashboards file") from err
+        if stored != data:
+            raise SaveUnconfirmedError("the dashboards file differs from the save")
+        self._records = records
