@@ -215,3 +215,85 @@ test("a narrow page has Import, and a wider one shows all formats", async ({
     await expect(button(name)).toBeInViewport({ ratio: 1 });
   }
 });
+
+/** Somebody else saves a dashboard, so that the next save here has to ask. */
+const saveElsewhere = (page: Page, id: string) =>
+  page.evaluate(
+    (dashboardId) =>
+      window.__ODS_E2E__.saveElsewhere(dashboardId, { name: "Theirs" }),
+    id
+  );
+
+const storedElements = (page: Page, name: string) =>
+  page.evaluate(
+    (wanted) =>
+      window.__ODS_E2E__
+        .dashboards()
+        .filter((dashboard) => dashboard.name === wanted)
+        .map((dashboard) => dashboard.items.map((item) => item.id)),
+    name
+  );
+
+const elementsOf = (name: string): string[] =>
+  JSON.parse(storedDashboardFile(name)).dashboard.items.map(
+    (item: { id: string }) => item.id
+  );
+
+const conflict = (page: Page) => page.locator("ods-conflict-dialog");
+const saveButton = (page: Page) =>
+  page.locator("ods-header").getByRole("button", { name: "Save", exact: true });
+
+for (const [choice, name] of [
+  ["Overwrite", "Kitchen display"],
+  ["Save mine as a copy", "Kitchen display"],
+]) {
+  test(`${choice}: an imported YAML file meets a newer version`, async ({
+    page,
+  }) => {
+    await importYaml(page, storedDashboardFile("version-2-advanced", "yaml"));
+    await showEntities(page);
+    await skipEntities(page);
+    await expect(dialog(page)).toHaveCount(0);
+    await saveElsewhere(page, "demo");
+    await saveButton(page).click();
+    await expect(conflict(page)).toHaveCount(1);
+    expect(await storedElements(page, "Theirs")).toHaveLength(1);
+
+    await conflict(page)
+      .getByRole("button", { name: new RegExp(`^${choice}`) })
+      .click();
+
+    await expect(conflict(page)).toHaveCount(0);
+    await expect(saveButton(page)).toBeDisabled();
+    expect(await storedElements(page, name)).toEqual([
+      elementsOf("version-2-advanced"),
+    ]);
+  });
+}
+
+test("a dashboard made from a YAML file can be changed and saved, and asks", async ({
+  page,
+}) => {
+  await showGallery(page);
+  await importYaml(page, storedDashboardFile("version-2-basic", "yaml"));
+  await skipEntities(page);
+  const field = page.getByRole("textbox", { name: "Dashboard name" });
+  await expect(field).toHaveValue("Hall");
+
+  await field.fill("Hallway");
+  await saveButton(page).click();
+  await expect(saveButton(page)).toBeDisabled();
+  await expect(conflict(page)).toHaveCount(0);
+  expect(await storedElements(page, "Hallway")).toEqual([
+    elementsOf("version-2-basic"),
+  ]);
+
+  const id = await page.evaluate(
+    () =>
+      window.__ODS_E2E__.dashboards().find(({ name }) => name === "Hallway")?.id
+  );
+  await saveElsewhere(page, id ?? "");
+  await field.fill("Mine");
+  await saveButton(page).click();
+  await expect(conflict(page)).toHaveCount(1);
+});

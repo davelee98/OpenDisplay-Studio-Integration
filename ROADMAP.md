@@ -1680,7 +1680,7 @@ without a picture. A failure stays in the Inklet it happens in, and the rest is 
 - [ ] **13.6 A failing picture is contained.** A picture that cannot be loaded is left out with a
   warning, wherever it comes from. Today that works for files and entities, but a web address that
   fails stops the whole dashboard.
-- [ ] **13.7 Two people, one dashboard.** Saving sends the `updatedAt` the editor opened. If the
+- [x] **13.7 Two people, one dashboard.** Saving sends the `updatedAt` the editor opened. If the
   stored dashboard is newer, nothing is saved, and the editor offers to open the newer one, to save
   this one as a copy, or to overwrite.
 - [ ] **13.8 Earlier versions.** Studio keeps the last 10 saved versions of each dashboard in a
@@ -2105,8 +2105,12 @@ acceptance of phase 9.
   *Done as `countdown`.* The date is entered with Home Assistant's date picker and can repeat
   every year. A picked calendar goes before the date. Days are calendar days, so the number
   changes only at midnight. An event that is over makes room for another one of today.
-- [ ] **18.11 Sun and moon.** Sunrise, sunset, day length and moon phase, calculated without a web
+- [x] **18.11 Sun and moon.** Sunrise, sunset, day length and moon phase, calculated without a web
   service.
+  *(Done as `sun-and-moon`. Its provider uses the location and time zone of Home Assistant, which a
+  package asks for with `homeData` in `widget.yml`. The place itself is never passed on. A day
+  without a sunrise or sunset is said in words. The moon is drawn as seen from the home, so its lit
+  side is mirrored in the south. Its `missing-sources` state is a home without a location.)*
 
 **Accepted when:** the acceptance of phase 9 holds for each, and a status strip works on a new
 dashboard without any setting.

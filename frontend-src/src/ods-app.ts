@@ -83,6 +83,8 @@ import {
 } from "./commands";
 import {
   copyName,
+  draftCopy,
+  freeName,
   PRESET_PROFILES,
   dashboardFromDevice,
   dashboardFromFile,
@@ -147,6 +149,16 @@ import {
 } from "./align-selection";
 import { hasEntityQuestions } from "./entity-questions";
 import { hasSomethingToTell } from "./import-notes";
+import {
+  afterConflict,
+  asVersion,
+  conflictFrom,
+  renewedDraft,
+  withSettingsSaved,
+  withStored,
+  type DashboardLists,
+  type SaveConflict,
+} from "./save-conflict";
 import * as api from "./studio-api";
 import { clamp } from "./math";
 import { baseStyles, chromeStyles } from "./studio-styles";
@@ -175,6 +187,7 @@ import type { OdsCanvas } from "./ods-canvas";
 import "./ods-canvas";
 import "./ods-code-view";
 import "./ods-confirm-dialog";
+import "./ods-conflict-dialog";
 import "./ods-import-dialog";
 import "./ods-context-menu";
 import "./ods-shortcuts-dialog";
@@ -404,7 +417,12 @@ export class OdsApp extends LitElement {
   @state() private preview?: PreviewState;
   @state() private loading = true;
   @state() private saving = false;
+  /** Save was asked for while a save was on its way. */
+  private saveAgain = false;
   @state() private dirty = false;
+  /** Why the open dashboard could not be saved, until the user chose what to do. */
+  @state() private conflict?: SaveConflict;
+  @state() private conflictError = "";
   @state() private error = "";
   /** Kept apart from `error`, which composing the preview sets and clears by itself. */
   @state() private galleryFailure?: GalleryFailure;
@@ -567,7 +585,7 @@ export class OdsApp extends LitElement {
     this.newDashboard = dashboardFromProfile(this.newDashboard, profile);
   }
   private async createDashboard(): Promise<void> {
-    if (!this.hass) return;
+    if (!this.hass || this.saving) return;
     this.saving = true;
     this.error = "";
     try {
@@ -583,41 +601,160 @@ export class OdsApp extends LitElement {
       this.show("design");
       this.basicStep = "layout";
       this.clearHistory();
-      await this.composePreview();
-      await this.updateComplete;
-      this.showWholeCanvas();
     } catch (error) {
       this.error = messageFrom(error, strings.app.createFailed);
+      return;
     } finally {
       this.saving = false;
     }
+    // It can be changed and saved while its first preview is drawn.
+    await this.composePreview();
+    await this.updateComplete;
+    this.showWholeCanvas();
   }
   private async saveDashboard(): Promise<void> {
-    if (!this.hass || !this.current) return;
-    this.saving = true;
+    if (!this.current) return;
+    if (this.saving) {
+      this.saveAgain = true;
+      return;
+    }
+    this.saveAgain = false;
     this.error = "";
+    await this.storeChanges(this.current.updatedAt);
+    // Only what was changed after the first save is left to save.
+    if (this.saveAgain && this.dirty && !this.conflict) {
+      await this.saveDashboard();
+    }
+  }
+
+  /** Saves the open dashboard in place of the stored version the user knows about. */
+  private async storeChanges(version: string): Promise<void> {
+    const { hass, current: sent } = this;
+    if (!hass || !sent) return;
+    this.saving = true;
     try {
-      const saved = await api.updateDashboard(this.hass, this.current);
-      this.current = structuredClone(saved);
-      this.keepSaved(saved);
-      this.dirty = false;
+      const saved = await api.updateDashboard(hass, {
+        ...sent,
+        updatedAt: version,
+      });
+      this.renewOpenDraft(saved);
+      this.showLists(withStored(this.lists, saved));
+      this.takeSaved(sent, saved);
+      this.closeConflict();
     } catch (error) {
-      this.error = messageFrom(error, strings.app.saveFailed);
+      await this.failToStore(hass, sent.id, error);
     } finally {
       this.saving = false;
     }
   }
-  /** Puts a saved dashboard in the list; a broken one is repaired by saving a valid edit. */
-  private keepSaved(saved: Dashboard): void {
-    const known = this.dashboards.some(({ id }) => id === saved.id);
-    this.dashboards = known
-      ? this.dashboards.map((dashboard) =>
-          dashboard.id === saved.id ? saved : dashboard
-        )
-      : [...this.dashboards, saved];
-    this.brokenDashboards = this.brokenDashboards.filter(
-      ({ id }) => id !== saved.id
-    );
+
+  /** A dialog over the list may have been opened while the save was on its way. */
+  private renewOpenDraft(saved: Dashboard): void {
+    const before = this.dashboards.find(({ id }) => id === saved.id);
+    const draft = this.dashboardDraft;
+    if (!before || draft?.id !== saved.id) return;
+    this.dashboardDraft = renewedDraft(draft, before, saved);
+  }
+
+  /** What was changed while the save was on its way stays, as unsaved changes. */
+  private takeSaved(sent: Dashboard, saved: Dashboard): void {
+    const { current } = this;
+    if (current?.id !== saved.id) return;
+    if (current === sent) {
+      this.current = structuredClone(saved);
+      this.dirty = false;
+      return;
+    }
+    this.current = asVersion(current, saved);
+  }
+
+  private async failToStore(
+    hass: HomeAssistant,
+    dashboardId: string,
+    error: unknown
+  ): Promise<void> {
+    const overwriting = this.conflict !== undefined;
+    let failure = error;
+    try {
+      const conflict = await conflictFrom(hass, dashboardId, error);
+      if (conflict) {
+        const isLater = overwriting && conflict.kind !== "deleted";
+        this.conflict = conflict;
+        this.conflictError = isLater ? strings.conflict.changedAgain : "";
+        return;
+      }
+    } catch (reason) {
+      failure = reason;
+    }
+    const message = messageFrom(failure, strings.app.saveFailed);
+    if (overwriting) {
+      this.conflictError = message;
+    } else {
+      this.error = message;
+    }
+  }
+
+  private get lists(): DashboardLists {
+    const { dashboards, brokenDashboards } = this;
+    return { dashboards, brokenDashboards };
+  }
+
+  private showLists({ dashboards, brokenDashboards }: DashboardLists): void {
+    this.dashboards = dashboards;
+    this.brokenDashboards = brokenDashboards;
+  }
+
+  /** Back to the unsaved changes; the next save asks again. */
+  private closeConflict(): void {
+    this.conflict = undefined;
+    this.conflictError = "";
+  }
+
+  private onConflictChoose(event: OdsEvent<"conflict-choose">): void {
+    const { conflict } = this;
+    const { choice } = event.detail;
+    if (!conflict || this.saving) return;
+    if (choice === "copy") {
+      void this.saveAsCopy(conflict);
+      return;
+    }
+    if (conflict.kind === "deleted") return;
+    if (choice === "overwrite") {
+      void this.storeChanges(conflict.dashboard.updatedAt);
+    } else if (conflict.kind === "newer") {
+      this.openNewer(conflict.dashboard);
+    }
+  }
+
+  private openNewer(dashboard: Dashboard): void {
+    this.closeConflict();
+    this.showLists(withStored(this.lists, dashboard));
+    this.loadDashboard(dashboard);
+    if (this.view !== "code") this.show("design");
+  }
+
+  /** Makes a dashboard of the user's version, which stays open; a failure changes nothing. */
+  private async saveAsCopy(conflict: SaveConflict): Promise<void> {
+    const { hass, current } = this;
+    if (!hass || !current) return;
+    const lists = afterConflict(this.lists, current.id, conflict);
+    const others = [...lists.dashboards, ...lists.brokenDashboards];
+    const name = freeName(current, others, this.language);
+    this.saving = true;
+    this.conflictError = "";
+    try {
+      const created = await api.createDashboard(hass, draftCopy(current, name));
+      this.showLists(withStored(lists, created));
+      this.current = structuredClone(created);
+      this.dirty = false;
+      this.clearHistory();
+      this.closeConflict();
+      this.showNotice(strings.conflict.savedAsCopy(created.name));
+    } catch (error) {
+      this.conflictError = messageFrom(error, strings.app.saveFailed);
+    } finally {
+      this.saving = false;
+    }
   }
   /** Tries the design as it is, saved or not, on the device the dashboard is made for. */
   private async exportDashboard(
@@ -820,19 +957,28 @@ export class OdsApp extends LitElement {
     }
   }
   private openDashboard(dashboard: Dashboard): void {
-    if (this.current?.id === dashboard.id) {
+    const { current } = this;
+    const isOpen = current?.id === dashboard.id;
+    // The list has a newer version once a rename or its settings met somebody else's save.
+    if (isOpen && (this.dirty || current.updatedAt === dashboard.updatedAt)) {
       this.show("design");
       if (!this.preview) void this.composePreview();
       return;
     }
     if (this.dirty && !window.confirm(strings.app.discardChanges)) return;
+    this.show("design");
+    this.loadDashboard(dashboard);
+  }
+  /** Puts a stored dashboard in the editor, in place of what is there. */
+  private loadDashboard(dashboard: Dashboard): void {
     this.current = structuredClone(dashboard);
+    // It was about the widgets of the version that was open before.
+    this.pendingLayout = undefined;
     this.clearSelection();
     this.selectedRegionId = "";
     this.basicStep = widgetsOf(dashboard).length > 0 ? "widgets" : "layout";
     this.dirty = false;
     this.clearHistory();
-    this.show("design");
     void this.composePreview().then(() => this.showWholeCanvas());
   }
   private openAction(dashboard: Dashboard, action: DashboardDialog): void {
@@ -854,24 +1000,81 @@ export class OdsApp extends LitElement {
     dashboard: Dashboard,
     fallback: string
   ): Promise<Dashboard | undefined> {
-    if (!this.hass || this.saving) return undefined;
+    const { hass } = this;
+    if (!hass || this.saving) return undefined;
+    const before = this.dashboards.find(({ id }) => id === dashboard.id);
     this.saving = true;
     this.clearErrors();
     try {
-      const saved = await api.updateDashboard(this.hass, dashboard);
-      this.keepSaved(saved);
-      if (this.current?.id === saved.id) {
-        this.current = structuredClone(saved);
-        this.preview = undefined;
-        this.dirty = false;
-      }
+      const saved = await api.updateDashboard(hass, dashboard);
+      this.showLists(withStored(this.lists, saved));
+      this.takeSettings(before ?? saved, saved);
       return saved;
     } catch (error) {
-      this.failInGallery(dashboard.id, error, fallback);
+      await this.failToUpdate(hass, dashboard, error, fallback);
       return undefined;
     } finally {
       this.saving = false;
     }
+  }
+  /** The dashboard saved from the gallery may be open, with or without unsaved changes. */
+  private takeSettings(before: Dashboard, saved: Dashboard): void {
+    const { current } = this;
+    if (current?.id !== saved.id) return;
+    const isSameVersion = current.updatedAt === before.updatedAt;
+    this.preview = undefined;
+    if (isSameVersion) {
+      // Undo is for the editor and must not take back what was saved from the list.
+      this.history.update((step) => withSettingsSaved(step, before, saved));
+    }
+    if (!this.dirty) {
+      this.current = structuredClone(saved);
+      if (!isSameVersion) this.clearHistory();
+      this.keepExistingSelection(saved);
+    } else if (isSameVersion) {
+      this.current = withSettingsSaved(current, before, saved);
+    }
+    // Unsaved changes of an older version stay as they are, and saving them asks the user.
+  }
+  /** Shows the newest version when somebody else saved the dashboard in the meantime. */
+  private async failToUpdate(
+    hass: HomeAssistant,
+    sent: Dashboard,
+    error: unknown,
+    fallback: string
+  ): Promise<void> {
+    let conflict: SaveConflict | undefined;
+    try {
+      conflict = await conflictFrom(hass, sent.id, error);
+    } catch (reason) {
+      this.failInGallery(sent.id, reason, fallback);
+      return;
+    }
+    if (!conflict) {
+      this.failInGallery(sent.id, error, fallback);
+      return;
+    }
+    if (conflict.kind === "deleted") {
+      this.failInGallery(sent.id, undefined, strings.app.dashboardChanged);
+      return;
+    }
+    this.showLists(afterConflict(this.lists, sent.id, conflict));
+    if (conflict.kind === "broken") {
+      this.closeAction();
+      this.failInGallery(sent.id, undefined, strings.app.newerIsBroken);
+      return;
+    }
+    this.renewDraft(sent, conflict.dashboard);
+    this.failInGallery(sent.id, undefined, strings.app.newerLoaded);
+  }
+  /** The open dialog goes on with the newer version; a typed name is kept. */
+  private renewDraft(sent: Dashboard, newer: Dashboard): void {
+    if (this.dashboardDraft?.id !== sent.id) return;
+    const renaming = this.dashboardDialog === "rename";
+    this.dashboardDraft = {
+      ...structuredClone(newer),
+      name: renaming ? sent.name : newer.name,
+    };
   }
   private async saveRename(): Promise<void> {
     if (
@@ -902,14 +1105,12 @@ export class OdsApp extends LitElement {
     if (!this.hass || this.saving) return;
     this.saving = true;
     this.clearErrors();
-    const duplicate = structuredClone(dashboard);
-    duplicate.id = "";
-    duplicate.name = copyName(dashboard, this.dashboards, this.language);
-    duplicate.status = "draft";
-    duplicate.createdAt = "";
-    duplicate.updatedAt = "";
+    const name = copyName(dashboard, this.dashboards, this.language);
     try {
-      const created = await api.createDashboard(this.hass, duplicate);
+      const created = await api.createDashboard(
+        this.hass,
+        draftCopy(dashboard, name)
+      );
       this.dashboards = [...this.dashboards, created];
     } catch (error) {
       this.failInGallery(dashboard.id, error, strings.app.duplicateFailed);
@@ -996,8 +1197,9 @@ export class OdsApp extends LitElement {
     this.redoCount = this.history.redoCount;
   }
   private restore(snapshot: Dashboard | undefined): void {
-    if (!snapshot) return;
-    this.current = snapshot;
+    if (!snapshot || !this.current) return;
+    // Undo takes back what the user did, not that the dashboard was saved since then.
+    this.current = asVersion(snapshot, this.current);
     this.dirty = true;
     this.keepExistingSelection(snapshot);
     this.syncHistory();
@@ -1773,6 +1975,8 @@ export class OdsApp extends LitElement {
   // --- events from the elements ---------------------------------------------
 
   private onDashboardOpen(event: OdsEvent<"dashboard-open">): void {
+    // A save that is on its way may still need the open dashboard, if it fails.
+    if (this.saving) return;
     this.openDashboard(event.detail.dashboard);
   }
 
@@ -1951,7 +2155,11 @@ export class OdsApp extends LitElement {
 
   /** Escape during a drag or resize puts the dashboard back, without an undo step. */
   private onGestureCancel(event: OdsEvent<"gesture-cancel">): void {
-    this.current = event.detail.before;
+    if (!this.current) return;
+    const { before } = event.detail;
+    // A save during the drag stored what Escape takes back.
+    if (before.updatedAt !== this.current.updatedAt) this.dirty = true;
+    this.current = asVersion(before, this.current);
     this.schedulePreview();
   }
 
@@ -2203,6 +2411,20 @@ export class OdsApp extends LitElement {
         @import-confirm=${this.onImportConfirm}
         @import-cancel=${this.cancelImport}
       ></ods-import-dialog>
+    `;
+  }
+
+  private renderConflictDialog(): TemplateResult | typeof nothing {
+    if (!this.conflict) return nothing;
+    return html`
+      <ods-conflict-dialog
+        .conflict=${this.conflict}
+        .language=${this.language}
+        .error=${this.conflictError}
+        .busy=${this.saving}
+        @conflict-choose=${this.onConflictChoose}
+        @conflict-cancel=${this.closeConflict}
+      ></ods-conflict-dialog>
     `;
   }
 
@@ -2500,6 +2722,12 @@ export class OdsApp extends LitElement {
   }
 
   protected render(): TemplateResult {
+    return html`
+      ${this.renderView()} ${this.renderConflictDialog()}
+    `;
+  }
+
+  private renderView(): TemplateResult {
     if (this.loading) {
       return html`
         <div class="dashboard-empty">

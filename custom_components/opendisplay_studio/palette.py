@@ -33,7 +33,21 @@ SUPPORTED_COLORS: Final[frozenset[str]] = frozenset(
     color for colors in PALETTE_COLORS.values() for color in colors
 )
 
+HEX_BY_COLOR: Final[dict[str, str]] = {
+    color["value"]: color["hex"]
+    for definition in _PALETTES.values()
+    for color in definition["colors"]
+}
+
 
 def accent_color_for_palette(palette: str) -> str:
     """Return the renderer accent used by a display palette."""
     return str(_PALETTES[palette]["accent"])
+
+
+def lightness(color: str) -> float:
+    """Return how light a supported color looks, from 0 for black to 1 for white."""
+    red, green, blue = (
+        int(HEX_BY_COLOR[color][start : start + 2], 16) / 255 for start in (1, 3, 5)
+    )
+    return 0.299 * red + 0.587 * green + 0.114 * blue

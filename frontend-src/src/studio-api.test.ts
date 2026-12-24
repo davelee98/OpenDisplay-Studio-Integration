@@ -62,6 +62,22 @@ describe("studio API", () => {
     ]);
   });
 
+  it("sends the version the dashboard was opened with", async () => {
+    const dashboard = { ...dashboardWith(), id: "abc", updatedAt: "monday" };
+    const { hass, messages } = fakeHass({ dashboard });
+    await api.updateDashboard(hass, dashboard);
+    expect(messages[0]).toMatchObject({ dashboard: { updatedAt: "monday" } });
+  });
+
+  it("asks for the stored version of a dashboard", async () => {
+    const reply = { dashboard: dashboardWith() };
+    const { hass, messages } = fakeHass(reply);
+    expect(await api.getDashboard(hass, "abc")).toBe(reply);
+    expect(messages).toEqual([
+      { type: "opendisplay_studio/get_dashboard", dashboard_id: "abc" },
+    ]);
+  });
+
   it("deletes a dashboard by id", async () => {
     const { hass, messages } = fakeHass();
     await api.deleteDashboard(hass, "abc");
