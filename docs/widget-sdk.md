@@ -111,7 +111,9 @@ if old data could mislead:
 ```python
 since = context.old_data_from("calendars")
 if since is not None:
-    children.append({"type": "text", "value": context.t("as_of", time=f"{since:%H:%M}")})
+    children.append(
+        {"type": "text", "value": context.t("as_of", time=f"{since:%H:%M}")}
+    )
 ```
 
 `context.old_data["calendars"]` has the time of each pick. Without earlier data you get the
@@ -139,7 +141,7 @@ class Departures(DataProvider):
         try:
             async with asyncio.timeout(8):
                 stop["departures"] = await read_departures(hass, source_id)
-        except (TimeoutError, OSError):
+        except TimeoutError, OSError:
             error = HomeAssistantError("no answer")
             return IncompleteData(stop, "departures", error)
         return stop
