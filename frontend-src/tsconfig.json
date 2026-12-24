@@ -59,6 +59,7 @@
     "src/ready-made-layouts.ts",
     "src/ods-layout-picker.ts",
     "src/dev-layout.ts",
+    "src/dev-automatic-layout.ts",
     "src/dev-dashboard-file.ts",
     "src/dev-web-addresses.ts",
     "src/types.ts",
