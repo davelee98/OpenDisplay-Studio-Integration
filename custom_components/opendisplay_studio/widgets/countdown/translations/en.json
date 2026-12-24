@@ -14,6 +14,5 @@
   "runtime.days_ago": "{count} days ago",
   "runtime.choose_target": "Choose a date or calendar",
   "runtime.invalid_date": "Choose the date again",
-  "runtime.no_events": "Nothing planned",
-  "runtime.calendar_missing": "Calendar not available"
+  "runtime.no_events": "Nothing planned"
 }

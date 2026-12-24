@@ -711,7 +711,7 @@ overrides pause without ending it. The [SVG limits](FEATURES.md#svg-limits) appl
 | Sensors | R9.7, 9.9–9.11, 9.13 | Shared | Fit rows, tables and charts. |
 | Calendar and tasks | R9.8, 9.13 | Shared | Merge sources and reserve room for omitted counts. |
 | Day and week against the hours | R18.5 | Shared | Place overlapping events side by side. |
-| Room or person status | R18.4 | Other | Use calendar availability. Hide titles by default. |
+| Room or person status | R18.4 | Other | Done: free or busy from the events of a calendar. Titles are hidden by default. |
 | Weather | R9.4 / L2 | Shared | Fit separate views using shared forecast data. |
 | Hourly weather chart | R18.6 | Shared | Align rain bars and temperature by forecast time. |
 | Energy overview | R18.9 | Other | Inklet combines HA energy sources and totals. |

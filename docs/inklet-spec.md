@@ -907,6 +907,7 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`clock`][w-clock] | none | 280 × 140 | 120 × 64 | none | `format` (`both`, `time`, `date`), `showWeekday`, `size` |
 | [`countdown`][w-countdown] | `calendar`, 1 (optional) | 240 × 160 | 160 × 80 | `calendar_events` | `title`, `date`, `yearly`, `showDate`, `ignore` |
 | [`gauge`][w-gauge] | `entities`, 1 | 240 × 160 | 96 × 64 | `entity_state` | `style` (`needle`, `arc`), `min`, `max`, `ranges` |
+| [`room-status`][w-room] | `calendar`, 1 | 240 × 160 | 160 × 80 | `calendar_events` | `title`, `showTitles`, `busyColor`, `ignore` |
 | [`school-timetable`][w-school] | `calendars`, 1 | 800 × 480 | 360 × 200 | `calendar_events` | `days`, `weekend`, `aliases`, `stripText`, `highlightColor` |
 | [`sensor-card`][w-card] | `entities`, 1 | 280 × 160 | 120 × 80 | `entity_state` | `valueSize`, `align`, `alertBelow`, `alertAbove` |
 | [`sensor-chart`][w-chart] | `entities`, 1 | 385 × 225 | 200 × 120 | `entity_history` | `hours`, `smoothing`, `placement`, `showMinMax` |
@@ -1179,6 +1180,7 @@ _To be written._
 [w-countdown]: ../custom_components/opendisplay_studio/widgets/countdown
 [w-gauge]: ../custom_components/opendisplay_studio/widgets/gauge
 [w-list]: ../custom_components/opendisplay_studio/widgets/sensor_list
+[w-room]: ../custom_components/opendisplay_studio/widgets/room_status
 [w-school]: ../custom_components/opendisplay_studio/widgets/school_timetable
 [w-status]: ../custom_components/opendisplay_studio/widgets/status_list
 [w-sun]: ../custom_components/opendisplay_studio/widgets/sun_and_moon

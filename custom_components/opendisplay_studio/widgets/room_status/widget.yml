@@ -1,0 +1,75 @@
+api: 1
+id: room-status
+name: Room status
+version: 1.0.0
+description: Whether a room or a person is free or busy, until when, and what is next, from a calendar. It is the status of the last refresh of the display.
+icon: mdi:door-open
+category: Calendar
+author: OpenDisplay Studio
+
+layout:
+  defaultSize: { width: 240, height: 160 }
+  minSize: { width: 160, height: 80 }
+
+sources:
+  - key: calendar
+    label: Calendar
+    selector:
+      entity: { filter: { domain: calendar } }
+    required: true
+    max: 1
+    data: calendar_events
+
+options:
+  - section: content
+    fields:
+      - key: title
+        label: Name of the room or person
+        default: ""
+        selector: { text: {} }
+      # Off, because everybody who passes by can read the display.
+      - key: showTitles
+        label: Show titles of events
+        default: false
+        selector: { boolean: {} }
+      - key: use24h
+        label: 24 h clock
+        default: true
+        selector: { boolean: {} }
+      - key: busyColor
+        label: Color when busy
+        default: accent
+        selector: { opendisplay_color: {} }
+  - section: calendar
+    fields:
+      - key: ignore
+        label: Hide events containing (one per line)
+        default: ""
+        selector: { text: { multiline: true } }
+  - section: appearance
+    fields:
+      - key: showFrame
+        label: Show frame
+        default: true
+        selector: { boolean: {} }
+      - key: cornerRadius
+        label: Corner radius
+        default: 6
+        selector: { number: { min: 0, max: 24, mode: box } }
+      - key: color
+        label: Color
+        default: black
+        selector: { opendisplay_color: {} }
+      - key: background
+        label: Background
+        default: white
+        selector: { opendisplay_color: {} }
+      - key: font
+        label: Font
+        default: ppb.ttf
+        selector: { opendisplay_font: {} }
+
+data:
+  calendar_events:
+    # As many as the Agenda, so both share one request for the same calendar.
+    days: 14

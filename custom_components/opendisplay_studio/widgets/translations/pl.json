@@ -16,6 +16,8 @@
   "options.showUnit": "Pokaż jednostkę",
   "options.textSize": "Rozmiar tekstu",
   "options.use24h": "Zegar 24 h",
+  "runtime.calendar_missing": "Kalendarz niedostępny",
+  "runtime.choose_calendar": "Wybierz kalendarz",
   "runtime.choose_calendars": "Wybierz kalendarze",
   "runtime.choose_entities": "Wybierz encje",
   "runtime.choose_entity": "Wybierz encję",

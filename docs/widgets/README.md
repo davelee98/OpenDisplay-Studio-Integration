@@ -32,6 +32,7 @@ a display with red and yellow you can have yellow on red. A few widgets also hav
 | <a href="#clock-and-date"><img src="images/clock-1.png" width="150" alt="Clock and date"></a> | [**Clock and date**](#clock-and-date) | The time and date when the display was last refreshed. |
 | <a href="#countdown"><img src="images/countdown-1.png" width="150" alt="Countdown"></a> | [**Countdown**](#countdown) | Days until a date, or until the next event of a calendar. The number is the one of the last refresh of the display. |
 | <a href="#gauge"><img src="images/gauge-1.png" width="150" alt="Gauge"></a> | [**Gauge**](#gauge) | The value of a sensor on a half dial, with a marker or a filled arc. |
+| <a href="#room-status"><img src="images/room-status-1.png" width="150" alt="Room status"></a> | [**Room status**](#room-status) | Whether a room or a person is free or busy, until when, and what is next, from a calendar. It is the status of the last refresh of the display. |
 | <a href="#school-timetable"><img src="images/school-timetable-1.png" width="150" alt="School timetable"></a> | [**School timetable**](#school-timetable) | A school week of one calendar as a table of days and lesson slots. |
 | <a href="#sensor-card"><img src="images/sensor-card-1.png" width="150" alt="Sensor card"></a> | [**Sensor card**](#sensor-card) | The value of one entity as a tile that follows the shape of its frame. |
 | <a href="#sensor-chart"><img src="images/sensor-chart-1.png" width="150" alt="Sensor chart"></a> | [**Sensor chart**](#sensor-chart) | The value of one entity with its history as a line chart. |
@@ -541,6 +542,75 @@ are left out, so the dial itself is as big as it can be.
 <tr><td align="center" valign="top"><img src="images/gauge-12.png" alt="White on black" width="240"><br><sub>White on black</sub></td><td align="center" valign="top"><img src="images/gauge-13.png" alt="Nothing chosen yet" width="240"><br><sub>Nothing chosen yet</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/gauge-14.png" alt="In IBM Plex Mono" width="240"><br><sub>In IBM Plex Mono</sub></td><td align="center" valign="top"><img src="images/gauge-15.png" alt="The filled arc in Barlow Condensed" width="240"><br><sub>The filled arc in Barlow Condensed</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/gauge-16.png" alt="In Inter on a tall frame" width="160"><br><sub>In Inter on a tall frame</sub></td><td align="center" valign="top"><img src="images/gauge-17.png" alt="In Atkinson Hyperlegible on a tag" width="296"><br><sub>In Atkinson Hyperlegible on a tag</sub></td></tr>
+</table>
+
+---
+
+## Room status
+
+*Whether a room or a person is free or busy, until when, and what is next, from a calendar. It is the status of the last refresh of the display.*
+
+| Default size | Smallest | Id |
+|---|---|---|
+| 240 × 160 px | 160 × 80 px | `room-status` |
+
+<p align="center"><img src="images/room-status-1.png" alt="A busy room on a Spectra 6 display" width="380"><br><sub>A busy room on a Spectra 6 display</sub></p>
+
+A sign for the door of a meeting room or a home office. "Busy" is filled and "Free" is only an
+outline, so you can tell them apart from afar, also on a black and white display. Below it, or
+beside it in a wide frame, stand until when that is so and when the next event is.
+
+**The titles of events are hidden**, because everybody who passes by can read the display. Turn on
+**Show titles of events** to show the title of the current and of the next event. The place and the
+description of an event are never shown.
+
+Every event in the calendar means busy, and so does an event of the whole day, as in the state of
+the calendar in Home Assistant. Events that overlap or follow each other without a gap count as one
+busy time. **Hide events containing** leaves out events by their title or description, such as
+birthdays. The widget looks at today and the 13 days after it. "Nothing planned" means that there
+is no event in this time.
+
+When Home Assistant cannot read the calendar, the widget says so and never "Free".
+
+A display shows what was true at its last refresh. The time after "until" tells how long that
+holds, unless somebody changes the calendar in the meantime. Refresh the display often during the
+day, so that it changes soon after an event begins or ends.
+
+A small frame leaves out the title of the current event first, then the next event, then the name
+of the room or person. A time is never cut off.
+
+### Sources
+
+| Source | What to pick | Per pick |
+|---|---|---|
+| Calendar | one calendar entity | — |
+
+### Options
+
+**Content**
+
+| Option | Key | Values | Default |
+|---|---|---|---|
+| Name of the room or person | `title` | text | empty |
+| Show titles of events | `showTitles` | on / off | off |
+| 24 h clock | `use24h` | on / off | on |
+| Color when busy | `busyColor` | color | `accent` |
+
+**Events of the calendar**
+
+| Option | Key | Values | Default |
+|---|---|---|---|
+| Hide events containing (one per line) | `ignore` | text | empty |
+
+### Examples
+
+<table>
+<tr><td align="center" valign="top"><img src="images/room-status-2.png" alt="Busy in black and white" width="380"><br><sub>Busy in black and white</sub></td><td align="center" valign="top"><img src="images/room-status-3.png" alt="Free until the next event" width="380"><br><sub>Free until the next event</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/room-status-4.png" alt="With the name of the room and the titles of events" width="380"><br><sub>With the name of the room and the titles of events</sub></td><td align="center" valign="top"><img src="images/room-status-5.png" alt="The door of a home office, in German" width="380"><br><sub>The door of a home office, in German</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/room-status-6.png" alt="An event of the whole day, in Polish" width="380"><br><sub>An event of the whole day, in Polish</sub></td><td align="center" valign="top"><img src="images/room-status-7.png" alt="A wide frame has the status on the left" width="380"><br><sub>A wide frame has the status on the left</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/room-status-8.png" alt="A small display" width="296"><br><sub>A small display</sub></td><td align="center" valign="top"><img src="images/room-status-9.png" alt="A tall frame with a 12 h clock" width="160"><br><sub>A tall frame with a 12 h clock</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/room-status-10.png" alt="White on black, in Barlow Condensed" width="296"><br><sub>White on black, in Barlow Condensed</sub></td><td align="center" valign="top"><img src="images/room-status-11.png" alt="Nothing planned" width="296"><br><sub>Nothing planned</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/room-status-12.png" alt="The calendar cannot be read" width="296"><br><sub>The calendar cannot be read</sub></td><td align="center" valign="top"><img src="images/room-status-13.png" alt="No calendar picked yet" width="296"><br><sub>No calendar picked yet</sub></td></tr>
 </table>
 
 ---
