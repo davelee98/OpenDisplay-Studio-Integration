@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from dataclasses import dataclass
 from datetime import datetime, tzinfo
 from itertools import count
 from math import ceil, floor
@@ -52,11 +53,23 @@ def rain_scale(largest: float, unit: str) -> float:
     return next(number for number in _round_numbers() if number >= needed) / 100
 
 
-def whole_hours(
-    start: float, end: float, zone: tzinfo | None
-) -> list[tuple[float, datetime]]:
+@dataclass(frozen=True, slots=True)
+class FullHour:
+    """A full hour on the clock of a place, and when it is."""
+
+    moment: float
+    local: datetime
+    # The first one of a day is not midnight where the clocks skip that.
+    starts_day: bool
+
+    def is_written(self, hours_between: int) -> bool:
+        """Tell whether it is written when only every so many hours are."""
+        return self.starts_day or self.local.hour % hours_between == 0
+
+
+def full_hours(start: float, end: float, zone: tzinfo | None) -> list[FullHour]:
     """
-    Return every full hour on the clock of the place, with when it is.
+    Return every full hour on the clock of the place.
 
     When the clocks are set back one hour is there twice, and when they are set forward
     one is missing. In half hours, because some places are half an hour apart from the
@@ -64,18 +77,19 @@ def whole_hours(
     """
     first = datetime.fromtimestamp(start, zone)
     moment = start - first.minute * 60 - first.second
-    found: list[tuple[float, datetime]] = []
+    found: list[FullHour] = []
     while moment <= end:
         local = datetime.fromtimestamp(moment, zone)
         if moment >= start and local.minute == 0:
-            found.append((moment, local))
+            before = datetime.fromtimestamp(moment - HALF_HOUR, zone)
+            found.append(FullHour(moment, local, before.date() < local.date()))
         moment += HALF_HOUR
     return found
 
 
-def hour_label(context: WidgetContext, moment: datetime) -> str:
-    """Return a full hour as "15:00" or "3 PM", and midnight as the day that starts."""
-    if moment.hour == 0:
-        return weekday_name(moment.date(), context.language)
-    label = format_time(moment, use_24h=context.options["use24h"])
+def hour_label(context: WidgetContext, hour: FullHour) -> str:
+    """Return an hour as "15:00" or "3 PM", and the first of a day as its weekday."""
+    if hour.starts_day:
+        return weekday_name(hour.local.date(), context.language)
+    label = format_time(hour.local, use_24h=context.options["use24h"])
     return label.replace(":00 ", " ")
