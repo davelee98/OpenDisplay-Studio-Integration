@@ -1,0 +1,138 @@
+"""Recorded steps and the line pattern for each position in the legend."""
+
+from collections.abc import Iterator
+from dataclasses import dataclass
+from itertools import pairwise
+from math import isfinite
+from typing import Any
+
+from custom_components.opendisplay_studio.sdk import Look, WidgetContext, line
+
+type Point = tuple[int, int]
+type Run = list[tuple[float, float]]
+
+
+@dataclass(frozen=True, slots=True)
+class Series:
+    """One pick, even when the recorder returned nothing for it."""
+
+    index: int
+    name: str
+    reading: str
+    color: str
+    unit: str
+    missing: bool
+    runs: list[Run]
+
+    def strokes(self, points: list[Point], width: int) -> Iterator[dict[str, Any]]:
+        """Continue the pattern even when a step is shorter than a dash."""
+        period = (0, 7, 3, 9)[self.index] * width
+        distance = 0
+        for start, end in pairwise(points):
+            length = abs(end[0] - start[0]) + abs(end[1] - start[1])
+            if not length:
+                continue
+            if not period:
+                yield line(start, end, width=width, color=self.color)
+            else:
+                dash = 1 if self.index == 2 else 4 * width
+                yield from self._dashes(start, end, width, (distance, period, dash))
+                if self.index == 3:
+                    yield from self._dashes(
+                        start, end, width, (distance - 6 * width, period, 1)
+                    )
+            distance += length
+        if not distance:
+            yield line(points[0], points[0], width=width, color=self.color)
+
+    def _dashes(
+        self, start: Point, end: Point, width: int, pattern: tuple[int, int, int]
+    ) -> Iterator[dict[str, Any]]:
+        """Finish a partial dash, then let the renderer repeat the complete pattern."""
+        distance, period, dash = pattern
+        dx, dy = end[0] - start[0], end[1] - start[1]
+        length = abs(dx) + abs(dy)
+
+        def at(offset: int) -> Point:
+            return start[0] + dx * offset // length, start[1] + dy * offset // length
+
+        phase = distance % period
+        if 0 < phase <= dash:
+            yield line(
+                start, at(min(length, dash - phase)), width=width, color=self.color
+            )
+        first = (-phase) % period
+        if first <= length:
+            yield {
+                **line(at(first), end, width=width, color=self.color),
+                "dashed": True,
+                "dash_length": dash,
+                "space_length": period - dash,
+            }
+
+
+def _runs(data: dict[str, Any], start: float, end: float, *, extend: bool) -> list[Run]:
+    """Clip to the visible window, holding a value until the last successful read."""
+    result = []
+    runs = data.get("runs", [])
+    for index, run in enumerate(runs):
+        visible: Run = []
+        for point in run:
+            moment = point["datetime"].timestamp()
+            value = point["value"]
+            if not isfinite(value):
+                if visible:
+                    result.append(visible)
+                visible = []
+                continue
+            if moment > end:
+                break
+            if moment <= start:
+                visible = []
+            visible.append((moment, value))
+        if not visible:
+            continue
+        if extend and index == len(runs) - 1:
+            visible.append((end, visible[-1][1]))
+        if visible[-1][0] >= start:
+            visible[0] = (max(start, visible[0][0]), visible[0][1])
+            result.append(visible)
+    return result
+
+
+def series_of(context: WidgetContext, look: Look, start: float) -> list[Series]:
+    """Match each source to its own reading, color and history."""
+    result = []
+    picks = context.sources["entities"]
+    old = context.old_data.get("entities", [None] * len(picks))
+    for index, (pick, data) in enumerate(
+        zip(picks, context.data["entities"], strict=True)
+    ):
+        unit = data.get("unit", "")
+        available = data.get("available", False)
+        read = old[index]
+        end = context.now.timestamp()
+        if read is not None:
+            end = min(end, read.timestamp())
+        runs = _runs(
+            data,
+            start,
+            end,
+            extend=available or read is not None,
+        )
+        reading = context.t("unavailable")
+        if available and runs:
+            reading = f"{runs[-1][-1][1]:g} {unit}".strip()
+        color = look.highlight(pick.get("color") or look.ink, context.display)
+        result.append(
+            Series(
+                index,
+                pick.get("label") or data["name"],
+                reading,
+                color,
+                unit,
+                data.get("missing", False),
+                runs,
+            )
+        )
+    return result

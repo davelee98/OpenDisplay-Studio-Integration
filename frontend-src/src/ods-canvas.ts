@@ -1,3 +1,4 @@
+import { type DesignPolicy } from "./design-policy";
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
@@ -651,6 +652,7 @@ export class OdsCanvas extends LitElement {
     `,
   ];
 
+  @property({ attribute: false }) public policy!: DesignPolicy;
   @property({ attribute: false }) public dashboard!: Dashboard;
   @property({ attribute: false }) public preview?: PreviewState;
   @property({ attribute: false }) public widgets: WidgetDefinition[] = [];
@@ -981,6 +983,7 @@ export class OdsCanvas extends LitElement {
     moving: string[]
   ): void {
     const locks = itemLocks(target, this.primitives);
+    if (!this.policy.allows("move", moving)) return;
     if (target.locked || locks.position.length > 0) return;
     this.stopGesture?.();
     const before = structuredClone(this.dashboard);
@@ -1035,12 +1038,7 @@ export class OdsCanvas extends LitElement {
             : undefined;
         emit(this, "item-transform-end", { before, drop });
       },
-      onCancel: () => {
-        stopWatching();
-        this.dropContainerId = "";
-        this.guides = [];
-        this.spacing = [];
-      },
+      onCancel: this.cancelChange,
     });
     this.stopGesture = () => {
       stopTracking();
@@ -1049,7 +1047,7 @@ export class OdsCanvas extends LitElement {
   }
 
   /**
-   * Escape cancels the drag or resize in progress: the pointer listeners go, the dashboard
+   * Escape and pointer cancellation end the same gesture. The pointer listeners go, the dashboard
    * is put back as it was before the gesture, and no history step is made. It listens
    * in the capture phase so the shell does not also treat the key as "deselect".
    */
@@ -1129,11 +1127,7 @@ export class OdsCanvas extends LitElement {
         this.guides = [];
         if (activated) emit(this, "item-transform-end", { before });
       },
-      onCancel: () => {
-        stopWatching();
-        this.resizing = undefined;
-        this.guides = [];
-      },
+      onCancel: this.cancelChange,
     });
     this.stopGesture = () => {
       stopTracking();
@@ -1199,7 +1193,7 @@ export class OdsCanvas extends LitElement {
         stopWatching();
         if (activated) emit(this, "item-transform-end", { before });
       },
-      onCancel: stopWatching,
+      onCancel: this.cancelChange,
     });
     this.stopGesture = () => {
       stopTracking();
@@ -1242,7 +1236,11 @@ export class OdsCanvas extends LitElement {
     );
     const parent = locate(this.dashboard.items, moving[0] ?? "")?.parent;
     this.dropContainerId =
-      container && container.id !== parent?.id ? container.id : "";
+      container &&
+      container.id !== parent?.id &&
+      this.policy.allows("move", moving, container.id)
+        ? container.id
+        : "";
   }
 
   /** Drag out a box on empty canvas to select what it touches; a plain click deselects. */
@@ -1666,7 +1664,7 @@ export class OdsCanvas extends LitElement {
         stopWatching();
         if (activated) emit(this, "item-transform-end", { before });
       },
-      onCancel: stopWatching,
+      onCancel: this.cancelChange,
     });
     this.stopGesture = () => {
       stopTracking();
@@ -1679,7 +1677,7 @@ export class OdsCanvas extends LitElement {
     if (!selected || item.locked || this.selectedItemIds.length !== 1) {
       return false;
     }
-    return true;
+    return this.policy.allows("move", [item.id]);
   }
 
   private showsGroupHint(item: StudioItem, selected: boolean): boolean {
@@ -1714,7 +1712,7 @@ export class OdsCanvas extends LitElement {
       entered: item.id === this.enteredGroupId,
       "holds-selection": holdsSelection,
       "drop-target": item.id === this.dropContainerId,
-      locked: item.locked,
+      locked: item.locked || !this.policy.allows("move", [item.id]),
       hidden: item.hidden,
       turned: rotationOf(item) !== 0,
     };
@@ -1880,6 +1878,7 @@ export class OdsCanvas extends LitElement {
       canUndo: false,
       canRedo: false,
       targets,
+      policy: this.policy,
       alignTo: this.alignTo,
     };
   }

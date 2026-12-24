@@ -17,6 +17,7 @@ from __future__ import annotations
 import io
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -30,8 +31,13 @@ from custom_components.opendisplay_studio.measure import (
 )
 from custom_components.opendisplay_studio.odl import Box, DisplayContext, WidgetContext
 from custom_components.opendisplay_studio.palette import accent_color_for_palette
+from custom_components.opendisplay_studio.render_warnings import RenderWarning
+from custom_components.opendisplay_studio.sdk.layout_overflow import (
+    render_with_overflows,
+)
 from custom_components.opendisplay_studio.sdk.typeface import render_in_font
-from custom_components.opendisplay_studio.widgets import WidgetRegistry
+from custom_components.opendisplay_studio.widget_fit import fit_warnings
+from custom_components.opendisplay_studio.widgets import WidgetRegistry, WidgetRenderer
 from custom_components.opendisplay_studio.widgets.options import option_defaults
 from custom_components.opendisplay_studio.widgets.states import (
     load_states,
@@ -157,6 +163,10 @@ def context_for(
         sources=resolved["sources"],
         data=resolved["data"],
         now=resolved["now"],
+        old_data={
+            key: [datetime.fromisoformat(value) if value else None for value in times]
+            for key, times in resolved.get("old_data", {}).items()
+        },
         strings=registry.strings(widget_id, language),
     )
 
@@ -178,6 +188,19 @@ def showcase_contexts(
             (size.width, size.height),
             showcase.palette or preview.palette,
         )
+
+
+def render_with_warnings(
+    context: WidgetContext,
+    renderer: WidgetRenderer,
+    widget_id: str,
+    minimum: dict[str, int],
+) -> tuple[list[dict[str, Any]], list[RenderWarning]]:
+    """Collect the same layout warnings for the preview and the package check."""
+    frame = {"width": context.box.width, "height": context.box.height}
+    item = {"id": widget_id, "name": widget_id, "frame": frame}
+    elements, overflows = render_with_overflows(renderer, context)
+    return elements, fit_warnings(item, minimum, context.box, elements, overflows)
 
 
 async def draw(

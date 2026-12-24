@@ -169,16 +169,18 @@ include frame visibility, corner radius, foreground, background and font.
 | Hourly weather chart | Show the temperature of the next hours as a curve, with the amount or the chance of rain as bars |
 | Sun and moon | Show sunrise, sunset, day length and the phase of the moon for the home |
 | Sensor card | Fit one entity reading to a tile |
+| Device card | Show one device with its name, area and automatically selected readings |
 | Sensor list | Show several entity readings in rows |
 | Status list | Show doors, lights, locks and similar entities with their state in words, or only the active ones |
 | Sensor chart | Combine one reading and its historical line chart |
+| History chart | Compare up to four entities as step charts with two scales and a legend |
 | Battery | Show a charge percentage and filled battery symbol |
 | Battery overview | List many batteries with a bar and percentage, the lowest first, with a warning for low ones |
 | Gauge | Place a value on a half dial with a marker or arc |
 | Thermometer | Place a temperature needle on a round dial |
 
 The compiler resolves HA Jinja expressions, flattens the tree and requests data for visible
-widgets. Shared providers cover entity state, entity history, calendar events, to-do items and
+widgets. Shared providers cover entity state and history, device readings, calendar events, to-do items and
 weather forecasts. Equivalent requests are shared within a render. Python widget renderers receive
 data, time, language, display and frame information and return ODL. The compiler warns when
 the content of a widget does not fit or the widget is below its minimum size. It drops

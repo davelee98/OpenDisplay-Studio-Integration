@@ -13,13 +13,15 @@ from custom_components.opendisplay_studio.sdk import (
     line_height,
     text_width,
 )
+from custom_components.opendisplay_studio.sdk.charts import (
+    full_hours,
+    hour_label,
+)
 from custom_components.opendisplay_studio.widgets.hourly_weather_chart.forecast import (
     Forecast,
     Rain,
 )
 from custom_components.opendisplay_studio.widgets.hourly_weather_chart.scale import (
-    full_hours,
-    hour_label,
     temperature_scale,
 )
 

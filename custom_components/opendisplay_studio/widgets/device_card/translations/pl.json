@@ -1,0 +1,11 @@
+{
+  "name": "Karta urządzenia",
+  "description": "Automatycznie wybrany stan i odczyty jednego urządzenia.",
+  "sources.device": "Urządzenie",
+  "options.title": "Tytuł",
+  "options.showArea": "Pokaż obszar",
+  "options.maxRows": "Maksymalna liczba odczytów",
+  "runtime.choose_device": "Wybierz urządzenie",
+  "runtime.not_found": "Nie znaleziono urządzenia",
+  "runtime.nothing": "Brak danych"
+}

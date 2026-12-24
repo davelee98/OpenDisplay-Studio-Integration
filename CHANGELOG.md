@@ -4,7 +4,10 @@
 
 - See labeled example data before picking a widget's sources in either editor. After sending,
   Studio names widgets that show a prompt on the display until you choose sources.
-
+- Add Device card. Pick one device to see its state, temperature, humidity, power and battery
+  level when available. The card adds other readings as space allows.
+- Compare up to four entities in History chart. Temperature and humidity can share the same
+  hours with a scale on each side. Different line styles work on black and white displays.
 - Draw containers that arrange their elements themselves, in a row, a column, a grid or a
   masonry. For now they come from a dashboard file that you import; there are no controls for
   them in the editor yet. A hidden element makes room for the others, and a hint names what

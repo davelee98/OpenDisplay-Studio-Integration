@@ -30,11 +30,8 @@ from custom_components.opendisplay_studio.render_warnings import (
     RenderWarning,
     WarningCode,
 )
-from custom_components.opendisplay_studio.sdk.layout_overflow import (
-    render_with_overflows,
-)
 from custom_components.opendisplay_studio.validation import DashboardValidationError
-from custom_components.opendisplay_studio.widget_fit import fit_warnings, inside
+from custom_components.opendisplay_studio.widget_fit import inside
 from custom_components.opendisplay_studio.widgets import (
     BUILTIN_WIDGET_DIRECTORY,
     COMMON_TRANSLATIONS,
@@ -57,6 +54,7 @@ from scripts.widget_devkit.scenario import (
     load_preview,
     load_states,
     picture_of,
+    render_with_warnings,
     widget_folder,
 )
 
@@ -480,16 +478,15 @@ async def findings_of_drawing(
         return [Finding(Trouble.ERROR, problem)]
     strings = _Strings(context.strings)
     minimum = packages.registry.definition(widget_id)["layout"]["minSize"]
-    frame = {"width": size[0], "height": size[1]}
-    item = {"id": widget_id, "name": widget_id, "frame": frame}
     try:
         # The log of the layout library says less than the overflows do.
         with _messages_of("odl_layout"):
-            elements, overflows = render_with_overflows(
-                _returning_a_list(packages.registry.renderer(widget_id)),
+            elements, warnings = render_with_warnings(
                 replace(context, strings=strings),
+                _returning_a_list(packages.registry.renderer(widget_id)),
+                widget_id,
+                minimum,
             )
-        warnings = fit_warnings(item, minimum, context.box, elements, overflows)
         drawn = [element for element in elements if inside(context.box, element)]
         _forget_warned_names()
         with _messages_of("odl_renderer") as messages:

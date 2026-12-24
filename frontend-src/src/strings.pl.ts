@@ -434,6 +434,10 @@ export const polish: StringsOverride = {
     dashboardHint: "Ustawienia obszaru roboczego",
     workingAreaHelp:
       "Margines wyznacza bezpieczny obszar edycji. Przyciąganie wyrównuje ruch i zmianę rozmiaru do pełnych pikseli.",
+    automaticLayout:
+      "Automatyczny układ, rozmiar i kolejność zmienisz w pliku YAML panelu.",
+    unplaced:
+      "Element jest ukryty lub nie ma ramki, więc nie można go przesunąć ani zmienić jego rozmiaru na obszarze roboczym.",
     layout: "Układ",
     widgetSettings: "Ustawienia widżetu",
     exampleData: "Dane przykładowe",

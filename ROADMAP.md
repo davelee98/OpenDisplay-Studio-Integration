@@ -638,18 +638,19 @@ data:                               # provider parameters, may reference options
 
 ### 8.2 Data providers
 
-- [ ] **8.2.1 Shared built-in providers** *(4 of 6: `entity_state`, `calendar_events`, `weather_forecast`, `todo_items`; `entity_status` adds Home Assistant's words and icons to the first; `history` and `device_entities` arrive with 9.10 and 9.11)* in
+- [x] **8.2.1 Shared built-in providers** in
   `custom_components/opendisplay_studio/data_providers/`, one per data kind,
   deduplicated across **all** widget instances of a render:
 
   | Provider | Input | Normalized output (per source) |
   |---|---|---|
   | `entity_state` | entity ids | `id, name, state, display_state, unit, icon, device_class, attributes, last_changed` |
+  | `entity_status` | entity ids | `entity_state` with Home Assistant’s words and icons |
   | `calendar_events` | calendar ids, `days` | events `summary, start, end, all_day, location, description, source` |
   | `weather_forecast` | weather ids, `type` (daily/hourly) | current conditions + forecast list |
   | `todo_items` | todo ids, `completed` | items `summary, completed, due, due_has_time, source` |
-  | `history` | entity ids, `hours` | series for charts (recorder) |
-  | `device_entities` | device ids | device `name, model, area` + its entities grouped by domain/device_class, with states |
+  | `entity_history` | entity ids, `hours`, optional `runs` | current state, averaged points and optional runs separated by gaps |
+  | `device_entities` | device ids | device `name, model, area` and states with domain and device class, sorted by entity id |
 
   Values are already localized (`display_state` uses HA translations for the
   dashboard language; timestamps in HA's time zone).
@@ -831,12 +832,29 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
   or reports a negative number or text, never looks empty or full. More than 100 % is shown as
   100 %. The counter says when some of what has no place is low or unavailable.
   *Deviation:* it warns at or below X %, like `battery`, so both say the same about one battery.
-- [ ] **9.10 History chart.** Sources: 1–4 numeric entities (per-source color).
-  Options: hours, min/max or auto, legend. Wraps the ODL `plot` primitive with
-  sensible axes and legend for the frame size.
-- [ ] **9.11 Device card.** Source: one device. Shows the device name and its
+- [x] **9.10 History chart.** Sources: 1–4 numeric entities (per-source color).
+  Options: hours, min/max or auto, legend. *Done as `history-chart`.* The Inklet draws
+  steps, scales and a legend with ODL lines and text so the labels fit the available room.
+  The first unit goes on the left and the second on the right. Further units appear only in
+  the legend. A missing value leaves a gap. Limits extend both scales without hiding data.
+  Tested with layout `3f29cf8` and renderer `b045241`. The catalog checks passed for all three
+  charts, with 33 new History chart images and unchanged Sensor chart and Hourly weather chart
+  images. Four simulated sources with 60,000 records each took 91 ms to reduce off the event
+  loop on the development machine, excluding database reads.
+  With layout `15a6d46`, Taffy `c99ac12` and renderer `b045241`, the three chart catalogs
+  still passed and `widget_devkit check --widget history-chart` found no problems.
+  With 13.10 the History chart shows the shared warning below cached curves. The three
+  cached-history images include the warning. Fresh chart images are unchanged.
+- [x] **9.11 Device card.** Source: one device. Shows the device name and its
   most useful entities (battery, temperature, humidity, power, state) chosen by
   device class, via `device_entities`.
+  *Done as `device-card`.* The card picks automatically. Its help points to Sensor list and
+  Status list for manual choices. Preview watches the states on the device. A clock marks
+  reused readings until the next successful update (13.10). Focused checks on Home Assistant
+  2026.7.0, 2026.8.2 and 2026.10.4 with layout `15a6d46`, Taffy `c99ac12` and renderer
+  `b045241` passed, including a device with 200 readings and recovery after a failed read.
+  Device card passed the full Inklet check with and without
+  FriBidi. The live Home Assistant device picker remains untested.
 
 - [x] **9.12 School timetable**, ported from the
   *OpenDisplay – Weekly school timetable* blueprint (Misiu) — its Jinja payload
@@ -927,7 +945,7 @@ fixture.
   of `docs/design/DESIGN_SPECS.md`, `ARCHITECTURE.md`, `WIDGET_CONTRACT.md` and `README.md`
   as each step lands. Remove outdated descriptions and link to the owning repository
   for reusable APIs.
-- [ ] **10.3 Widget development environment.** People must be able to write a
+- [x] **10.3 Widget development environment.** People must be able to write a
   widget outside Home Assistant and see exactly what `odl-renderer` draws for it,
   the way TRMNL's tooling lets its developers do. Nothing here needs a running
   Home Assistant.
@@ -944,12 +962,12 @@ fixture.
   - *(done)* A local preview page with a watch (it refreshes when a `.py`, `.yml` or
     `.json` file changes): every size of the chosen state, an options form built
     from `widget.yml`, a palette switch, the state editable as JSON and the error a
-    renderer raised. *(pending: the generated ODL YAML and the layout warnings next
-    to each picture.)*
+    renderer raised. Each picture shows its own layout warnings and lets the author
+    expand the generated ODL YAML.
   - *(done)* `docs/widgets/README.md` is generated by `python -m scripts.widget_docs`
     from the manifests, translations and the `docs` list of `preview.yml`; a test
     fails when it is out of date.
-  - A VS Code setup shipped in `examples/widgets/hello_world/`: `.vscode/tasks.json`
+  - *(done)* A VS Code setup shipped in `examples/widgets/hello_world/`: `.vscode/tasks.json`
     (start the preview), `launch.json` (debug a renderer against one state),
     `settings.json` (YAML schema for `widget.yml` and `states.yml`), and a
     `widget.schema.json` published from the manifest schema of 8.1.1.
@@ -1554,11 +1572,8 @@ Legacy layout payloads still produce identical ODL.
   - *Done* in four parts: the startup check, the 14 primitives, the canvas of the editor and the
     [compiler](LAYOUT.md#from-rules-to-frames). `tests/test_automatic_layout.py` has the checks
     above for all three modes.
-  - **Files may have automatic layouts before L3.5** (decided 2026-12-24). They are drawn,
-    saved and sent. Moving elements in or out of such a container in the editor is only
-    partly protected until then: an element loses rules that do not apply in its new place,
-    and an automatic container cannot be made a group. Dropping an element that cannot be
-    placed there, such as a rotated text, gives an error that says what to do.
+  - **Files with automatic layouts** (decided 2026-12-24). Studio draws, saves and sends
+    these dashboards. L3.5 protects their placement and sizing in Design.
 - [x] **L3.4 Inklet sizing (G07, option A).** For each axis in an automatic layout,
   use an explicit dashboard size first, then the parent allocation, then the Inklet's
   `layout.defaultSize` for any unresolved dimension. Apply dashboard size constraints
@@ -1584,7 +1599,7 @@ Legacy layout payloads still produce identical ODL.
   - Test both axes, explicit overrides and undersized frames in Flexbox, Grid and Masonry.
     With sizing inputs and visibility unchanged, new readings or appointment counts must leave
     Inklet frames and sibling positions unchanged.
-- [ ] **L3.5 Protect automatic geometry in Design (G15, option A).** Before enabling
+- [x] **L3.5 Protect automatic geometry in Design (G15, option A).** Before enabling
   YAML editing, add one shared check for each operation, selection
   and destination. Use it in the inspector, canvas, keyboard shortcuts, context menus,
   tree and clipboard commands. Enforce it when executing commands as well as showing them.
@@ -1601,6 +1616,9 @@ Legacy layout payloads still produce identical ODL.
   - Test nested containers and mixed selections. Blocked commands must leave the
     dashboard and history unchanged. Verify that safe edits preserve authored rules
     through undo, redo, save and reload.
+  - **Built.** The editor shares `design-policy.ts` across commands and direct edits.
+    The browser tests in `automatic-layout.spec.ts` cover JSON import, a nested Inklet
+    edit and YAML export after undo, redo, save and reopening. Repeat after Apply in 19.11.
 
 - [x] **16.1 Import makes a new dashboard.** `Import` is in the list of dashboards and creates one
   from the file, as a Draft, and opens it. It takes the name, display settings and items of the
@@ -2265,7 +2283,7 @@ not, and the display gets exactly the pixels the editor shows, in `bwr` and `spe
 
 ### Phase 18 — More Inklets
 
-Finish 8.2.1 and the open steps of 9.4–9.13 here. Each Inklet follows phase 8 and the
+Finish the open steps of 9.4–9.13 here. Each Inklet follows phase 8 and the
 acceptance of phase 9.
 
 - [ ] **18.1 Options that hide.** An option in `widget.yml` can name the option and the value it
@@ -2351,7 +2369,7 @@ template, and an Inklet turned by 90 degrees has the same pixels in the preview 
 In Studio, choose a ready-made Inklet, place it and configure its sources and options.
 Authors create packages outside the visual editor with the SDK and devkit. Anyone can
 make Inklets, and every package uses the same contract (`VISION.md`, V3). Finish 8.3.2,
-8.3.4 and the open parts of 10.3 and 10.4 first.
+8.3.4, 10.3 and 10.4 first.
 
 - [ ] **20.1 Upload and confirm installation.** In Settings, read the uploaded manifest as
   data only. Show the name, version and declared author, or “Author not provided” if absent.

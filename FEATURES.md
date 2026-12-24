@@ -38,7 +38,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Undo and saving | Up to 100 undo steps in memory; saving is manual | Keep |
 | Earlier versions | Studio confirms each save by reading it back. If confirmation fails, edits stay open for another try. Studio keeps the last 10 saved versions of each dashboard. The list of dashboards shows them with their time, name and a picture drawn with today's data. Going back is a save of its own, so it can be undone the same way. It also works for a dashboard that is broken. When the version before cannot be stored, a save goes on and says so, but overwriting and going back stop and change nothing. Deleting a dashboard deletes its versions, and exports do not hold them | As today |
 | **Layout** | | |
-| Advanced containers | Absolute positions; groups scale their content. A dashboard file can also have containers that arrange their elements in a row, column, grid or masonry. Studio draws and sends them, but has no controls for them yet | Keep Absolute as the default. Offer Row, Column, Grid and Masonry with [common controls](LAYOUT.md#step-5-studio-editor). Preserve additional settings in dashboard YAML (L 3, 5) |
+| Advanced containers | Absolute positions; groups scale their content. A dashboard file can also have containers that arrange their elements in a row, column, grid or masonry. Design protects their size, placement and child order while you edit Inklet settings | Keep Absolute as the default. Offer Row, Column, Grid and Masonry with [common controls](LAYOUT.md#step-5-studio-editor). Preserve additional settings in dashboard YAML (L 3, 5) |
 | Basic grid | Equal cells, up to 12 × 12, merged into rectangles | Start with equal cells. Drag a divider or use the keyboard to resize neighbouring regions (R 16.15). Moving to the shared layout engine remains a [separate decision](LAYOUT_BACKLOG.md#basic-regions) |
 | Splitting a Basic region | A merged region can be broken back into its original cells | Split any region into two, side by side or one above the other, keeping its Inklet (R 16.16) |
 | Basic layouts | Ten ready-made layouts to pick from when a dashboard is made and in the `Layout` tab, such as one large area on top, two columns or three rows. Only those that suit the display are offered. 2 × 2 is the default, and cells can still be joined by hand | As today |
@@ -69,12 +69,12 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Writing a template | A plain text box | Entities are suggested while typing (R 19.4) |
 | Result of a template | Only the drawn picture, or a warning | The result is shown next to the field while editing (R 19.5) |
 | Rules instead of templates | Only alert colors in some Inklets; anything else needs a template | Simple rules, such as "red above 25" or "show only when the door is open" (R 19.6) |
-| Data for Inklets | Entity state, entity history, calendars, to-do lists and weather | Add the entities of a device (R 8.2.1) |
+| Data for Inklets | Entity state, entity history, devices and their entities, calendars, to-do lists and weather | Keep |
 | Attributes | Sensor Inklets show only the main value of an entity | They can also show an attribute, such as the target temperature of a thermostat (R 18.2) |
 | Long-term charts | Recorded history only, which Home Assistant deletes after 10 days by default | Also Home Assistant's long-term statistics (R 18.7) |
 | Example data | Both editors label examples until a source is chosen. The display shows a prompt. After sending, Studio names the Inklets that need sources | Keep |
 | **Inklets** | | |
-| Sensors | Sensor card, list, status list, chart, gauge, thermometer, battery and battery overview | Add history chart for up to four entities, device card and table (R 9.10–9.11, 9.13) |
+| Sensors | Sensor card, list, status list, chart, gauge, thermometer, battery, battery overview, device card and a history chart for up to four entities with two scales | Add table (R 9.13) |
 | Calendar and tasks | Agenda, calendar, to-do list, school timetable and waste collection | Show "+N more" in Agenda as Calendar and To-do list already do (R 9.13) |
 | Day and week against the hours | Two views of Calendar show one day or a week, with events as blocks at their time, overlapping ones side by side and all-day events on top. The user sets the first and last hour, and what lies outside them is named or counted. A line for the time of the last refresh is off by default | Keep |
 | Room or person status | Free or busy, until when, and what is next, from a calendar. Titles are hidden by default. Also for a home office door | Keep |
@@ -98,7 +98,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Updates | The version is stored, but old options are not converted | Packages convert old options themselves (R 8.3.4) |
 | Studio version an Inklet needs | Only a fixed format number is checked | An Inklet can name the Studio version it needs, and Studio says so when it is too old (R 20.2) |
 | Options of an Inklet | All options always show | An option can appear only when it matters, such as chart settings only when the chart is on (R 18.1) |
-| Development tools | Local preview with simulated states, and golden-image tests | Add generated YAML and layout warnings to the preview, and a VS Code setup (R 10.3) |
+| Development tools | Local preview with simulated states, generated ODL YAML and layout warnings for each size, golden-image tests and a [VS Code example](docs/widget-sdk.md#use-vs-code) with YAML schemas and single-state debugging | Keep |
 | Checking an Inklet | One command checks an Inklet at every size for errors, cut-off text, drawing outside the frame and missing translations | Keep |
 | **Reliability** | | |
 | A saved dashboard no longer passes validation | Kept unchanged, shown as broken with the reason, and never overwritten. It can be exported or deleted, and comes back by itself once it validates again | Keep |
@@ -156,7 +156,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Code view | Read-only ODL YAML with absolute coordinates | Keep read-only. Clipping needs a decision on nested output (B10, B24) |
 | Dashboard YAML | Dashboard files can be exported and imported as YAML (R 19.10). No editable dashboard YAML in the panel | Edit the complete dashboard in the YAML tab. Apply validates and updates Design in one undo step. Cancel discards the draft (R 19.11). |
 | Languages | Panel in English, German and Polish. The language of a dashboard is set when it is created and cannot be changed | Panel: keep. The language of a dashboard can be changed at any time (R 16.5) |
-| Time format | Three Inklets have their own 24-hour switch; Weather always uses 24 hours | 12 or 24 hours is chosen once per dashboard, for all Inklets (R 16.5) |
+| Time format | Several Inklets have their own 24-hour switch; Weather always uses 24 hours | 12 or 24 hours is chosen once per dashboard, for all Inklets (R 16.5) |
 | Languages of Inklets | English, German and Polish | More languages (R 20.5) |
 
 ## Studio refresh and pause
@@ -221,8 +221,3 @@ A pasted SVG drawing comes from outside, so these limits always apply:
 - Switches and sliders drawn on the display. E-paper refreshes too slowly for them to feel right
 - A full automation editor; anything longer than a simple rule belongs in a Home Assistant
   automation
-
-## To decide
-
-1. Which Inklets come next? Recommended: the history chart and the device card (R 9.10, 9.11),
-   because they do not need the new layout engine.

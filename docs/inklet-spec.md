@@ -179,8 +179,8 @@ sources:
         selector: { opendisplay_color: {} }
 ```
 
-The code accepts any selector, but the six shared providers read entities, and all built-ins use
-`entity`. A `device` or `area` source needs a provider of its own.
+The code accepts any selector. Use `device_entities` for a `device` source. The other shared
+providers read entities. An `area` source needs a provider of its own.
 
 An import asks for the user's own entities in every source, option and `perSource` field with an
 `entity` selector, and offers only what its filters allow. A filter it does not
@@ -433,8 +433,9 @@ provider. The panel shows nothing for `homeData`.
 | Provider | Parameters | Reads |
 |---|---|---|
 | `entity_state` | none | The state object |
+| `device_entities` | none | The device, area and entity registries and current states |
 | `entity_status` | none | The state object, and Home Assistant's translations and icons |
-| `entity_history` | `hours`, default 24 | The state object and the recorder |
+| `entity_history` | `hours`, default 24, `runs`, default false | The state object and the recorder |
 | `calendar_events` | `days`, default 14; `week`: empty, `current` or `next` | The action `calendar.get_events` |
 | `todo_items` | `completed`, default `false` | The state object and the action `todo.get_items` |
 | `weather_forecast` | `type`, default `daily`; `optional`, default `false` | The state object and the action `weather.get_forecasts` |
@@ -463,11 +464,27 @@ read, it has those of `entity_state` and there is a warning. Without icons, a bi
 cover has the icon `help-circle-outline` too. Nothing is old then, because an old word could belong
 to another state.
 
+**`device_entities`** ([source][device-entities]) returns `id`, `missing`, `name`, `model`, `area`
+and the lists `entity_ids` and `entities`. Missing devices have empty labels and lists.
+The preview watches all `entity_ids`, including those awaiting a first state after a reload.
+Only entries with a current state appear in `entities`.
+The list contains visible, enabled states and readings in entity id order. Configuration
+entities are excluded. Each entry adds `domain`, `category`, `short_name` and `kind_name` to
+`entity_status`. For a main entity with no name of its own, `kind_name` gives Home Assistant's
+word for its kind in the dashboard language when available.
+
 **`entity_history`** ([source][entity-history]) returns the same as `entity_state`, plus `points`: a list of
 `{"datetime": datetime, "value": float}`, oldest first. States that are not numbers are left out.
 More than 240 values are averaged in equal groups down to at most 240. `points` is `[]` without a
 recorder and in the placeholder. When the recorder fails or takes longer than 8 s, only `points` is
 old, or `[]`; the state is the current one.
+
+With `runs: true` there is also a list of runs, each a list of points in time order.
+A nonnumeric or nonfinite state ends a run with the last known value at that time. An
+empty final run marks an outage that has not ended. For more than 480 points, each of
+120 equal time intervals keeps its first, lowest, highest and last sample in time order.
+The recorder job does this reduction before returning. Without a recorder, `runs` is
+empty. On a read failure only `runs` can be old in this mode, and `points` is empty.
 
 **`calendar_events`** ([source][calendar-events]) returns `id`, `missing`, `icon` (the entity's own,
 or `None`) and `events`. The range starts at today's midnight. With `week: current` it starts on
@@ -943,8 +960,10 @@ count again and leaves the saved size alone.
 
 Sources: [`compiler.py`][compiler], [`preview-refresh.ts`][preview-refresh].
 
-- Every picked id that a provider reads is added to `dependencies.entities` in the preview's
-  result, along with the entities the templates use.
+- The preview adds the set from `DataProvider.entities_read(source_id, value)` for each pick
+  to `dependencies.entities`, along with the entities the templates use. The default is
+  `{source_id}`. For a device the provider returns the ids of its entities. A hook that
+  raises or returns anything other than a set of strings falls back to the default.
 - When one of those states changes, the panel composes the preview again after 500 ms.
 - The panel also composes every minute, but only when a **template** reads the clock. An Inklet
   cannot ask for that. Times such as "in 2 days", a lesson in progress or the clock stay as drawn
@@ -970,19 +989,23 @@ The Code view, warnings, dependencies and delivered pictures use the actual conf
 An unusable example falls back to the normal drawing. Simulated picks never request live
 images or recorder history. Choosing any source ends the example, even if that source fails.
 
-**`states.yml`** maps a state id to one scenario:
+**`states.yml`** maps each state ID to a scenario. Include at least one state.
 
 | Key | Required | Meaning |
 |---|---|---|
 | `name` | No | Title in the preview page |
 | `language` | Yes | Language of the runtime strings |
 | `now` | Yes | ISO 8601 time, used as `context.now` |
-| `options` | Yes, may be `{}` | Overrides of the defaults. Not validated |
+| `options` | Yes, may be `{}` | Overrides of the defaults. Only `check` validates them |
 | `sources` | Yes, may be `{}` | Picks by source key |
 | `data` | Yes, may be `{}` | What the provider would return for each pick, in the same order |
+| `old_data` | No | Reading times by source key |
 
-At any depth, text under the keys `now`, `start`, `end` and `datetime` becomes a `datetime`. From
-[Weather][weather-states]:
+For each source in `old_data`, list one entry per pick in order. Use the ISO 8601 time
+of the last reading for old data and `null` for a fresh reading.
+
+At any depth, text under the keys `now`, `start`, `end`, `due` and `datetime` becomes a
+`datetime`. From [Weather][weather-states]:
 
 ```yaml
 missing-sources:
@@ -1033,9 +1056,14 @@ Below the minimum size only errors count. The exit code is 0 without a problem, 
 no package was found. Known defects of built-ins are listed in
 `scripts/widget_devkit/known_defects.py` and are not reported.
 
-**What the preview and the pictures do not show:** warnings, dropping of elements outside the frame,
-padding, validation of options and fonts installed by the user. The palette sets only `palette` and
-`accent_color`; the picture is not reduced to the display's colors.
+**What the preview shows.** Each size has its own layout warnings and an expandable
+**ODL YAML** section with the elements used to draw that picture. The preview and the PNGs
+from `render` send all elements to `odl-renderer`, so part of a label may still be visible
+when its anchor is outside the frame. Studio and `check` drop elements anchored outside the
+frame before drawing.
+
+The preview and `render` omit dashboard padding, option validation and fonts installed by the
+user. The palette sets only `palette` and `accent_color`. The picture keeps its original colors.
 
 **Tests of built-ins.** Each state is drawn at the minimum, default and a large size (twice the
 default, at most 800 × 480):
@@ -1063,8 +1091,10 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`calendar`][w-calendar] | `calendars`, 10 | 800 × 480 | 240 × 140 | `calendar:events` | `view` (`upcoming`, `agenda`, `day`, `week`, `weeks`), `firstHour`, `lastHour`, `monthMode`, `ignore` |
 | [`clock`][w-clock] | none | 280 × 140 | 120 × 64 | none | `format` (`both`, `time`, `date`), `showWeekday`, `size` |
 | [`countdown`][w-countdown] | `calendar`, 1 (optional) | 240 × 160 | 160 × 80 | `calendar_events` | `title`, `date`, `yearly`, `showDate`, `ignore` |
+| [`device-card`][w-device] | `device`, 1 | 240 × 160 | 160 × 80 | `device_entities` | `title`, `showArea`, `maxRows`, `decimals`, `showIcon`, `showDividers` |
 | [`gauge`][w-gauge] | `entities`, 1 | 240 × 160 | 96 × 64 | `entity_state` | `style` (`needle`, `arc`), `min`, `max`, `ranges` |
 | [`hero-weather`][w-hero] | `weather`, 1 | 320 × 200 | 160 × 80 | `weather_forecast` | `decimals`, `accentColor` |
+| [`history-chart`][w-history] | `entities`, 1–4 | 400 × 200 | 200 × 100 | `entity_history` | `hours`, `low`, `high`, `showLegend`, `use24h` |
 | [`hourly-weather-chart`][w-hourly] | `weather`, 1 | 400 × 200 | 200 × 100 | `weather_forecast` | `hours`, `rain`, `use24h`, `accentColor` |
 | [`room-status`][w-room] | `calendar`, 1 | 240 × 160 | 160 × 80 | `calendar_events` | `title`, `showTitles`, `busyColor`, `ignore` |
 | [`school-timetable`][w-school] | `calendars`, 1 | 800 × 480 | 360 × 200 | `calendar_events` | `days`, `weekend`, `aliases`, `stripText`, `highlightColor` |
@@ -1093,7 +1123,7 @@ All have English, German and Polish translations.
 | Text option | 4096 characters |
 | Entries of a list option | 100, or 12 ranges by default |
 | Renderer time before a warning | 200 ms |
-| Points of history | 240 |
+| Points of history | 240 averaged, optionally 480 in runs |
 | Time for one source | 10 s |
 | Last data | 256 requests, shown for at most 24 hours |
 
@@ -1122,7 +1152,6 @@ Line numbers of `ROADMAP.md` are those of the working copy on 23 December 2026.
 
 | Doc | Says | Code |
 |---|---|---|
-| [`WIDGET_CONTRACT.md` 55][contract-55], [`ROADMAP.md` 639][roadmap-639] | Five shared providers | Six: `entity_history` is missing from the lists ([`__init__.py` 83][dp-83]). The roadmap still plans it as `history` |
 | [`WIDGET_CONTRACT.md` 12][contract-12], [58][contract-58] | A package may ship `provider.py` exporting `PROVIDER` | It is ignored unless the manifest has `provider: provider.py` ([line 131][loader-131]). The keys `provider`, `renderer`, `author` are not described there |
 | [`WIDGET_CONTRACT.md` 98][contract-98], [`ROADMAP.md` 712][roadmap-712] | Reload loads changed code without a restart | True for user packages. Built-in Python modules stay cached ([line 91][loader-91]) |
 | [`ROADMAP.md` 560][roadmap-560] | `preview.png` is a Library thumbnail | Shown only in Settings ([`ods-settings-widgets.ts` 130][settings-130]) |
@@ -1263,7 +1292,6 @@ _To be written._
 [render-warnings]: ../custom_components/opendisplay_studio/render_warnings.py
 [compose]: ../custom_components/opendisplay_studio/sdk/compose.py
 [contract-12]: ../WIDGET_CONTRACT.md#L12
-[contract-55]: ../WIDGET_CONTRACT.md#L55
 [contract-58]: ../WIDGET_CONTRACT.md#L58
 [contract-98]: ../WIDGET_CONTRACT.md#L98
 [dashboard-import]: ../custom_components/opendisplay_studio/dashboard_import.py
@@ -1273,7 +1301,8 @@ _To be written._
 [devkit]: ../scripts/widget_devkit
 [dial]: ../custom_components/opendisplay_studio/sdk/dial.py
 [docs-generator]: ../scripts/widget_docs.py
-[dp-83]: ../custom_components/opendisplay_studio/data_providers/__init__.py#L83
+[w-device]: ../custom_components/opendisplay_studio/widgets/device_card/widget.yml
+[device-entities]: ../custom_components/opendisplay_studio/data_providers/device_entities.py
 [entity-history]: ../custom_components/opendisplay_studio/data_providers/entity_history.py
 [entity-state]: ../custom_components/opendisplay_studio/data_providers/entity_state.py
 [entity-status]: ../custom_components/opendisplay_studio/data_providers/entity_status.py
@@ -1314,7 +1343,6 @@ _To be written._
 [last-data]: ../custom_components/opendisplay_studio/data_providers/last_data.py
 [resolver]: ../custom_components/opendisplay_studio/data_providers/resolver.py
 [roadmap-560]: ../ROADMAP.md#L560
-[roadmap-639]: ../ROADMAP.md#L639
 [roadmap-645]: ../ROADMAP.md#L645
 [roadmap-652]: ../ROADMAP.md#L652
 [roadmap-664]: ../ROADMAP.md#L664
@@ -1343,6 +1371,7 @@ _To be written._
 [w-calendar]: ../custom_components/opendisplay_studio/widgets/calendar
 [w-card]: ../custom_components/opendisplay_studio/widgets/sensor_card
 [w-card-yml]: ../custom_components/opendisplay_studio/widgets/sensor_card/widget.yml
+[w-history]: ../custom_components/opendisplay_studio/widgets/history_chart
 [w-chart]: ../custom_components/opendisplay_studio/widgets/sensor_chart
 [w-clock]: ../custom_components/opendisplay_studio/widgets/clock
 [w-countdown]: ../custom_components/opendisplay_studio/widgets/countdown

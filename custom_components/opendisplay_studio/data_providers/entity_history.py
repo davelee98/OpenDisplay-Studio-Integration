@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
-from datetime import datetime
-from math import ceil
+from datetime import datetime, timedelta
+from itertools import groupby
+from math import ceil, isfinite
+from operator import itemgetter
 from typing import TYPE_CHECKING, Any, Final, override
+
+from homeassistant.util import dt as dt_util
 
 from custom_components.opendisplay_studio.contained_reading import (
     ReadError,
@@ -40,6 +44,12 @@ def normalize_points(
             )
         except ValueError:
             continue
+    return _averages(numeric, limit)
+
+
+def _averages(
+    numeric: list[tuple[datetime, float]], limit: int
+) -> list[dict[str, Any]]:
     group = ceil(len(numeric) / limit) if numeric else 1
     points: list[dict[str, Any]] = []
     for start in range(0, len(numeric), group):
@@ -57,6 +67,81 @@ async def _points(
     return normalize_points(records.get(entity_id, []) if records else [])
 
 
+MAX_RUN_POINTS: Final = 480
+type Sample = tuple[datetime, float, int]
+
+
+def _thin(samples: list[Sample]) -> list[Sample]:
+    """Keep both ends and both extremes of each of 120 equal time intervals."""
+    if len(samples) <= MAX_RUN_POINTS:
+        return samples
+    start = samples[0][0]
+    buckets = MAX_RUN_POINTS // 4
+    seconds = max((samples[-1][0] - start).total_seconds(), 1)
+
+    def interval(sample: Sample) -> int:
+        return min(
+            buckets - 1, int((sample[0] - start).total_seconds() * buckets / seconds)
+        )
+
+    kept: list[Sample] = []
+    for _, group in groupby(samples, interval):
+        chunk = list(group)
+        indices = {
+            0,
+            len(chunk) - 1,
+            min(range(len(chunk)), key=lambda i: chunk[i][1]),
+            max(range(len(chunk)), key=lambda i: chunk[i][1]),
+        }
+        kept.extend(chunk[index] for index in sorted(indices))
+    return kept
+
+
+def _history(hass: HomeAssistant, entity_id: str, hours: int) -> dict[str, Any]:
+    """Read and reduce the recorder rows together, outside the event loop."""
+    from homeassistant.components.recorder import history  # noqa: PLC0415
+
+    end = dt_util.utcnow()
+    records = history.get_significant_states(
+        hass, end - timedelta(hours=hours), end, [entity_id], no_attributes=True
+    )
+    samples: list[Sample] = []
+    numeric: list[tuple[datetime, float]] = []
+    run = 0
+    for state in records.get(entity_id, []):
+        if isinstance(state, dict):
+            continue
+        moment = state.last_changed
+        try:
+            value = float(state.state)
+        except ValueError:
+            value = float("nan")
+        if isfinite(value):
+            numeric.append((moment, value))
+            samples.append((moment, value, run))
+        elif samples and samples[-1][2] == run:
+            # The previous state lasted until the outage began.
+            samples.append((moment, samples[-1][1], run))
+            run += 1
+    runs = [
+        [{"datetime": moment, "value": value} for moment, value, _ in group]
+        for _, group in groupby(_thin(samples), itemgetter(2))
+    ]
+    if samples and samples[-1][2] != run:
+        runs.append([])
+    return {"points": _averages(numeric, MAX_POINTS), "runs": runs}
+
+
+async def _with_runs(hass: HomeAssistant, entity_id: str, hours: int) -> dict[str, Any]:
+    if "recorder" not in hass.config.components:
+        return {"points": [], "runs": []}
+    from homeassistant.components.recorder import get_instance  # noqa: PLC0415
+
+    return await get_instance(hass).async_add_executor_job(
+        _history, hass, entity_id, hours
+    )
+
+
 class EntityHistoryProvider(EntityStateProvider):
     """The state of an entity, plus its numeric history over `hours` hours."""
 
@@ -72,6 +157,13 @@ class EntityHistoryProvider(EntityStateProvider):
     ) -> dict[str, Any] | IncompleteData:
         current = self.current(hass, source_id, language)
         hours = int(params.get("hours", DEFAULT_HOURS))
+        if params.get("runs"):
+            history = await async_read_part(lambda: _with_runs(hass, source_id, hours))
+            if isinstance(history, ReadError):
+                return IncompleteData(
+                    {**current, "points": [], "runs": []}, "runs", history
+                )
+            return {**current, **history}
         points = await async_read_part(lambda: _points(hass, source_id, hours))
         if isinstance(points, ReadError):
             return IncompleteData({**current, "points": []}, "points", points)
