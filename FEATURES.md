@@ -69,12 +69,12 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Writing a template | A plain text box | Entities are suggested while typing (R 19.4) |
 | Result of a template | Only the drawn picture, or a warning | The result is shown next to the field while editing (R 19.5) |
 | Rules instead of templates | Only alert colors in some Inklets; anything else needs a template | Simple rules, such as "red above 25" or "show only when the door is open" (R 19.6) |
-| Data for Inklets | Entity state, entity history, calendars, to-do lists and weather | Add the entities of a device (R 8.2.1) |
+| Data for Inklets | Entity state, entity history, devices and their entities, calendars, to-do lists and weather | Keep |
 | Attributes | Sensor Inklets show only the main value of an entity | They can also show an attribute, such as the target temperature of a thermostat (R 18.2) |
 | Long-term charts | Recorded history only, which Home Assistant deletes after 10 days by default | Also Home Assistant's long-term statistics (R 18.7) |
 | Example data | An Inklet without an entity shows a message | The editor shows example data, clearly marked. The display never gets example data (R 16.6) |
 | **Inklets** | | |
-| Sensors | Sensor card, list, status list, chart, gauge, thermometer, battery, battery overview and a history chart for up to four entities with two scales | Add device card and table (R 9.11, 9.13) |
+| Sensors | Sensor card, list, status list, chart, gauge, thermometer, battery, battery overview, device card and a history chart for up to four entities with two scales | Add table (R 9.13) |
 | Calendar and tasks | Agenda, calendar, to-do list, school timetable and waste collection | Show "+N more" in Agenda as Calendar and To-do list already do (R 9.13) |
 | Day and week against the hours | Two views of Calendar show one day or a week, with events as blocks at their time, overlapping ones side by side and all-day events on top. The user sets the first and last hour, and what lies outside them is named or counted. A line for the time of the last refresh is off by default | Keep |
 | Room or person status | Free or busy, until when, and what is next, from a calendar. Titles are hidden by default. Also for a home office door | Keep |
@@ -221,7 +221,3 @@ A pasted SVG drawing comes from outside, so these limits always apply:
 - Switches and sliders drawn on the display. E-paper refreshes too slowly for them to feel right
 - A full automation editor; anything longer than a simple rule belongs in a Home Assistant
   automation
-
-## To decide
-
-1. Which Inklet comes next? The device card (R 9.11) can proceed without the new layout engine.

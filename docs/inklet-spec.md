@@ -179,8 +179,8 @@ sources:
         selector: { opendisplay_color: {} }
 ```
 
-The code accepts any selector, but the six shared providers read entities, and all built-ins use
-`entity`. A `device` or `area` source needs a provider of its own.
+The code accepts any selector. Use `device_entities` for a `device` source. The other shared
+providers read entities. An `area` source needs a provider of its own.
 
 An import asks for the user's own entities in every source, option and `perSource` field with an
 `entity` selector, and offers only what its filters allow. A filter it does not
@@ -433,6 +433,7 @@ provider. The panel shows nothing for `homeData`.
 | Provider | Parameters | Reads |
 |---|---|---|
 | `entity_state` | none | The state object |
+| `device_entities` | none | The device, area and entity registries and current states |
 | `entity_status` | none | The state object, and Home Assistant's translations and icons |
 | `entity_history` | `hours`, default 24, `runs`, default false | The state object and the recorder |
 | `calendar_events` | `days`, default 14; `week`: empty, `current` or `next` | The action `calendar.get_events` |
@@ -462,6 +463,15 @@ icon `help-circle-outline`, so it does not look closed or locked. When the words
 read, it has those of `entity_state` and there is a warning. Without icons, a binary sensor, lock or
 cover has the icon `help-circle-outline` too. Nothing is old then, because an old word could belong
 to another state.
+
+**`device_entities`** ([source][device-entities]) returns `id`, `missing`, `name`, `model`, `area`
+and the lists `entity_ids` and `entities`. Missing devices have empty labels and lists.
+The preview watches all `entity_ids`, including those awaiting a first state after a reload.
+Only entries with a current state appear in `entities`.
+The list contains visible, enabled states and readings in entity id order. Configuration
+entities are excluded. Each entry adds `domain`, `category`, `short_name` and `kind_name` to
+`entity_status`. For a main entity with no name of its own, `kind_name` gives Home Assistant's
+word for its kind in the dashboard language when available.
 
 **`entity_history`** ([source][entity-history]) returns the same as `entity_state`, plus `points`: a list of
 `{"datetime": datetime, "value": float}`, oldest first. States that are not numbers are left out.
@@ -950,8 +960,10 @@ count again and leaves the saved size alone.
 
 Sources: [`compiler.py`][compiler], [`preview-refresh.ts`][preview-refresh].
 
-- Every picked id that a provider reads is added to `dependencies.entities` in the preview's
-  result, along with the entities the templates use.
+- The preview adds the set from `DataProvider.entities_read(source_id, value)` for each pick
+  to `dependencies.entities`, along with the entities the templates use. The default is
+  `{source_id}`. For a device the provider returns the ids of its entities. A hook that
+  raises or returns anything other than a set of strings falls back to the default.
 - When one of those states changes, the panel composes the preview again after 500 ms.
 - The panel also composes every minute, but only when a **template** reads the clock. An Inklet
   cannot ask for that. Times such as "in 2 days", a lesson in progress or the clock stay as drawn
@@ -1058,6 +1070,7 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`calendar`][w-calendar] | `calendars`, 10 | 800 × 480 | 240 × 140 | `calendar:events` | `view` (`upcoming`, `agenda`, `day`, `week`, `weeks`), `firstHour`, `lastHour`, `monthMode`, `ignore` |
 | [`clock`][w-clock] | none | 280 × 140 | 120 × 64 | none | `format` (`both`, `time`, `date`), `showWeekday`, `size` |
 | [`countdown`][w-countdown] | `calendar`, 1 (optional) | 240 × 160 | 160 × 80 | `calendar_events` | `title`, `date`, `yearly`, `showDate`, `ignore` |
+| [`device-card`][w-device] | `device`, 1 | 240 × 160 | 160 × 80 | `device_entities` | `title`, `showArea`, `maxRows`, `decimals`, `showIcon`, `showDividers` |
 | [`gauge`][w-gauge] | `entities`, 1 | 240 × 160 | 96 × 64 | `entity_state` | `style` (`needle`, `arc`), `min`, `max`, `ranges` |
 | [`hero-weather`][w-hero] | `weather`, 1 | 320 × 200 | 160 × 80 | `weather_forecast` | `decimals`, `accentColor` |
 | [`history-chart`][w-history] | `entities`, 1–4 | 400 × 200 | 200 × 100 | `entity_history` | `hours`, `low`, `high`, `showLegend`, `use24h` |
@@ -1267,6 +1280,8 @@ _To be written._
 [devkit]: ../scripts/widget_devkit
 [dial]: ../custom_components/opendisplay_studio/sdk/dial.py
 [docs-generator]: ../scripts/widget_docs.py
+[w-device]: ../custom_components/opendisplay_studio/widgets/device_card/widget.yml
+[device-entities]: ../custom_components/opendisplay_studio/data_providers/device_entities.py
 [entity-history]: ../custom_components/opendisplay_studio/data_providers/entity_history.py
 [entity-state]: ../custom_components/opendisplay_studio/data_providers/entity_state.py
 [entity-status]: ../custom_components/opendisplay_studio/data_providers/entity_status.py

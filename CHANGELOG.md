@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add Device card. Pick one device to see its state, temperature, humidity, power and battery
+  level when available. The card adds other readings as space allows.
 - Compare up to four entities in History chart. Temperature and humidity can share the same
   hours with a scale on each side. Different line styles work on black and white displays.
 - Draw containers that arrange their elements themselves, in a row, a column, a grid or a

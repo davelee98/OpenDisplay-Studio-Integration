@@ -638,20 +638,19 @@ data:                               # provider parameters, may reference options
 
 ### 8.2 Data providers
 
-- [ ] **8.2.1 Shared built-in providers** *(5 of 6: `entity_state`, `entity_history`,
-  `calendar_events`, `weather_forecast`, `todo_items`. `entity_status` adds Home Assistant's
-  words and icons to the first. `device_entities` arrives with 9.11.)* in
+- [x] **8.2.1 Shared built-in providers** in
   `custom_components/opendisplay_studio/data_providers/`, one per data kind,
   deduplicated across **all** widget instances of a render:
 
   | Provider | Input | Normalized output (per source) |
   |---|---|---|
   | `entity_state` | entity ids | `id, name, state, display_state, unit, icon, device_class, attributes, last_changed` |
+  | `entity_status` | entity ids | `entity_state` with Home Assistant’s words and icons |
   | `calendar_events` | calendar ids, `days` | events `summary, start, end, all_day, location, description, source` |
   | `weather_forecast` | weather ids, `type` (daily/hourly) | current conditions + forecast list |
   | `todo_items` | todo ids, `completed` | items `summary, completed, due, due_has_time, source` |
   | `entity_history` | entity ids, `hours`, optional `runs` | current state, averaged points and optional runs separated by gaps |
-  | `device_entities` | device ids | device `name, model, area` + its entities grouped by domain/device_class, with states |
+  | `device_entities` | device ids | device `name, model, area` and states with domain and device class, sorted by entity id |
 
   Values are already localized (`display_state` uses HA translations for the
   dashboard language; timestamps in HA's time zone).
@@ -846,9 +845,16 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
   still passed and `widget_devkit check --widget history-chart` found no problems.
   With 13.10 the History chart shows the shared warning below cached curves. The three
   cached-history images include the warning. Fresh chart images are unchanged.
-- [ ] **9.11 Device card.** Source: one device. Shows the device name and its
+- [x] **9.11 Device card.** Source: one device. Shows the device name and its
   most useful entities (battery, temperature, humidity, power, state) chosen by
   device class, via `device_entities`.
+  *Done as `device-card`.* The card picks automatically. Its help points to Sensor list and
+  Status list for manual choices. Preview watches the states on the device. A clock marks
+  reused readings until the next successful update (13.10). Focused checks on Home Assistant
+  2026.7.0, 2026.8.2 and 2026.10.4 with layout `15a6d46`, Taffy `c99ac12` and renderer
+  `b045241` passed, including a device with 200 readings and recovery after a failed read.
+  Device card passed the full Inklet check with and without
+  FriBidi. The live Home Assistant device picker remains untested.
 
 - [x] **9.12 School timetable**, ported from the
   *OpenDisplay – Weekly school timetable* blueprint (Misiu) — its Jinja payload
@@ -2275,7 +2281,7 @@ not, and the display gets exactly the pixels the editor shows, in `bwr` and `spe
 
 ### Phase 18 — More Inklets
 
-Finish 8.2.1 and the open steps of 9.4–9.13 here. Each Inklet follows phase 8 and the
+Finish the open steps of 9.4–9.13 here. Each Inklet follows phase 8 and the
 acceptance of phase 9.
 
 - [ ] **18.1 Options that hide.** An option in `widget.yml` can name the option and the value it

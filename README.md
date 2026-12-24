@@ -30,6 +30,7 @@ display can fetch.
   Gauge, Thermometer, Calendar, Agenda, Room status, Countdown, To-do list, School timetable,
   Waste collection, Battery, Battery overview, Weather, Hero weather and Hourly weather chart.
   They read your entities, recorded history, calendars, tasks and forecasts.
+  Device card automatically picks the main state and readings of a device you choose.
   Clock and date shows when the display was last refreshed, and Sun and moon shows sunrise, sunset, day
   length and the moon without a web service. Section title is a heading for a part of a dashboard. Write
   your own widget as a small Python package (see
@@ -192,8 +193,8 @@ and a **reset** link puts it back in one step; rarely needed fields wait under
 
 ## Widgets
 
-Widgets decide *how* to lay out your data; you decide *what* to show. Pick the
-entities, calendars or weather source, choose the options, and resize the frame.
+Pick a device, entities, calendars, to-do lists or a weather source. Choose the options
+and resize the frame. For Device card, use the device picker to select one device.
 The layout adapts to the size you give it. Every widget can be drawn without its
 frame and background, or in white on black. [The widgets page](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/docs/widgets/README.md)
 lists each widget with its sources, options and pictures.
@@ -331,6 +332,14 @@ The widgets that come with Studio:
       <img src="docs/widgets/images/todo-list-1.png" alt="To-do list" width="360"><br>
       <b>To-do list</b><br>
       What is left to do on one or more to-do lists, the first due on top, with a warning for what is overdue.
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" valign="top" align="center">
+      <img src="docs/widgets/images/device-card-1.png" alt="Device card" width="360"><br>
+      <b>Device card</b><br>
+      See the device name and area. The card automatically selects readings such as
+      temperature, humidity, power and battery level when available.
     </td>
   </tr>
 </table>
