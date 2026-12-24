@@ -6,6 +6,8 @@
   event of a calendar, as one large number.
 - Add the Status list: doors, windows, lights, locks and more, one line each with an icon that
   follows the state, the name and the state in words. It can show only what is active.
+- Add Clock and date: the time, the date or both, as they were when the display was last
+  refreshed, written the way of your language and as large as the frame allows.
 
 ## 0.3.0
 

@@ -1,0 +1,59 @@
+api: 1
+id: clock
+name: Clock and date
+version: 1.0.0
+description: The time and date when the display was last refreshed.
+icon: mdi:clock-outline
+category: Calendar
+author: OpenDisplay Studio
+
+layout:
+  defaultSize: { width: 280, height: 140 }
+  minSize: { width: 120, height: 64 }
+
+options:
+  # The heading of this section tells the user that the time stands still.
+  - section: refresh
+    fields:
+      - key: format
+        label: Show
+        default: both
+        selector:
+          select:
+            options: [both, time, date]
+      - key: use24h
+        label: 24 h clock
+        default: true
+        selector: { boolean: {} }
+      - key: showWeekday
+        label: Show weekday
+        default: true
+        selector: { boolean: {} }
+      - key: size
+        label: Size
+        default: auto
+        selector:
+          select:
+            options: [auto, small, medium]
+  - section: appearance
+    fields:
+      - key: showFrame
+        label: Show frame
+        default: true
+        selector: { boolean: {} }
+      - key: cornerRadius
+        label: Corner radius
+        default: 6
+        selector: { number: { min: 0, max: 24, mode: box } }
+      - key: color
+        label: Color
+        default: black
+        selector: { opendisplay_color: {} }
+      - key: background
+        label: Background
+        default: white
+        selector: { opendisplay_color: {} }
+      - key: font
+        label: Font
+        default: ppb.ttf
+        selector: { opendisplay_font: {} }

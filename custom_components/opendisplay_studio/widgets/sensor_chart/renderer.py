@@ -14,6 +14,7 @@ from custom_components.opendisplay_studio.sdk import (
     WidgetContext,
     clamp,
     compose,
+    fit_height,
     fit_text,
     format_value,
     line_height,
@@ -78,13 +79,6 @@ def _sensor(context: WidgetContext) -> Sensor | None:
         last_changed=datetime.fromisoformat(changed) if changed else None,
         points=data["points"],
     )
-
-
-def _tallest_size(ceiling: int, height: int) -> int:
-    """Return the largest size up to `ceiling` whose line fits `height`."""
-    while ceiling > MIN_TEXT and line_height(ceiling) > height:
-        ceiling -= 1
-    return ceiling
 
 
 def _updated_text(context: WidgetContext, changed: datetime) -> str:
@@ -153,7 +147,7 @@ def _value_row(
     unit_room = text_width(sensor.unit, unit_size) + GAP if sensor.unit else 0
     room = area.width - (icon_size + GAP if icon_size else 0) - unit_room
     value_size = fit_text(
-        sensor.value, room, max(MIN_TEXT, _tallest_size(area.height, area.height))
+        sensor.value, room, max(MIN_TEXT, fit_height(area.height, area.height))
     )
     figures = [look.text(sensor.value, size=value_size)]
     if sensor.unit:
