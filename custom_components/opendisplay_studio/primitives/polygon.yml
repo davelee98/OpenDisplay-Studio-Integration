@@ -5,6 +5,7 @@ description: Filled or outlined polygon
 icon: mdi:vector-polygon
 category: shapes
 geometry: points
+automaticPlacement: true
 fields:
   - key: points
     label: Points

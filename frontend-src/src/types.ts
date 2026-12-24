@@ -1,3 +1,5 @@
+import type { LayoutChildRules, LayoutContainerRules } from "./layout-schema";
+
 export type PaletteId =
   | "bw"
   | "bwr"
@@ -39,6 +41,8 @@ export interface ItemState {
   locked: boolean;
   hidden: boolean;
   expressions?: ItemExpressions;
+  /** What the item asks of the automatic container it is in; never a calculated frame. */
+  layoutRules?: LayoutChildRules;
 }
 
 export interface WidgetItem extends ItemState {
@@ -277,6 +281,8 @@ export interface ContainerBackground {
  */
 export interface ContainerItem extends ItemState {
   kind: "container";
+  /** With a `display`, the container arranges its children; without one it is absolute. */
+  layoutRules?: LayoutChildRules | (LayoutContainerRules & LayoutChildRules);
   x: number;
   y: number;
   width: number;
@@ -488,6 +494,8 @@ export interface PrimitiveField {
   options?: string[];
   /** What to call each option, where it is not the value itself. */
   optionLabels?: Record<string, string>;
+  /** Values the field used to offer, each with the option the backend stores instead. */
+  aliases?: Record<string, string>;
   maxLength?: number;
   maxBytes?: number;
   /** False for fields the backend fixes and the panel never shows. */
@@ -511,6 +519,8 @@ export interface PrimitiveDefinition {
     | "pattern"
     | "image"
     | "canvas";
+  /** Whether an automatic container can place this type without an absolute wrapper. */
+  automaticPlacement: boolean;
   /** How far a new box or line reaches from where it is dropped. */
   extent?: { x: number; y: number };
   fields: PrimitiveField[];
@@ -532,6 +542,9 @@ export interface ItemBounds {
 export interface PreviewState extends ComposePreviewResponse {
   composedFrom: Dashboard;
 }
+
+/** What a dashboard file holds, checked by the backend; a new dashboard is made from it. */
+export type DashboardDesign = Pick<Dashboard, "name" | "display" | "items">;
 
 /** What the backend makes of a dashboard file for the dashboard that is open. */
 export interface ImportPlan {

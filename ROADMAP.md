@@ -955,7 +955,7 @@ and out of backups. Deliberately simple: export writes a file, import reads a fi
   change the dashboard. It is a command in the registry like every other action.
 - [x] **11.3 Import.** An `Import` button in the header opens a file chooser for a `.json`
   file; there is no paste area. The file is validated by the backend
-  (`opendisplay_studio/validate_import`, which runs the same `validate_dashboard` as
+  (`opendisplay_studio/prepare_import`, which runs the same `validate_dashboard` as
   saving); an invalid file shows the error that names the item and field, and nothing
   changes. A valid file opens a confirmation dialog (`ha-dialog`):
   - A notice: "Importing replaces the elements of this dashboard." The dashboard keeps its
@@ -1119,8 +1119,9 @@ checkboxes below. Two questions remain open.
     `scripts/render_comparison` and `--exact`. L0.3 updated the golden images in
     `tests/widgets/` to it.
   - The `solid` grid of a history plot was missing in both versions, because Studio
-    passed on a name the renderer does not know. A separate fix draws it, so the
-    fixture `fields/plots` changes on purpose once that fix merges.
+    passed on a name the renderer does not know. This is fixed: Studio now passes on
+    `lines`, so the fixture `fields/plots` changed on purpose. The approved baseline is
+    still what the released 0.5.19 draws.
   - Thereafter require exact legacy geometry, ODL element lists, image dimensions and
     decoded pixels per platform. Ignore PNG compression and metadata. Require review
     and approval for later intentional changes. Keep new Taffy fixtures separate.
@@ -1264,6 +1265,12 @@ validation failures. Prototype wheels load on all required Linux targets.
   - Test defaults, units, allowed modes and invalid combinations across both repositories.
     Reject unknown properties with item and field errors. Check that supported YAML-only
     settings survive unrelated visual edits in L5 and file round trips in 19.10.
+  - *Done:* the schema in the wheel, the generated files and their check, the validation of
+    rules and direct placement, and the [mapping](LAYOUT.md#layout-rules-in-the-dashboard).
+    The dashboard validator refuses automatic containers until L3.3b.
+    *Still open:* run the check and the agreement tests in L0.3 CI with the branch wheel and
+    make sure they are not skipped there. Apply the placement rules in YAML Apply (19.11) and
+    in Design (L3.5, L5). Check the YAML-only settings in 19.10 and L5.
 - [ ] **L3.2 Geometry API (G05, option A).** Add `resolve_layout()` in `odl-layout`
   with the completed private native binding. Automate standalone tests and clean
   wheel installation and import checks across the L0.2 matrix on native changes.
@@ -1365,8 +1372,10 @@ Legacy layout payloads still produce identical ODL.
     dashboard and history unchanged. Verify that safe edits preserve authored rules
     through undo, redo, save and reload.
 
-- [ ] **16.1 Import makes a new dashboard.** `Import` is in the list of dashboards and creates one
-  from the file, as a Draft. Replacing content (11.3) stays a second choice in the editor.
+- [x] **16.1 Import makes a new dashboard.** `Import` is in the list of dashboards and creates one
+  from the file, as a Draft, and opens it. It takes the name, display settings and items of the
+  file, without a device. A name that is in use gets "copy", as Duplicate does. Replacing content
+  (11.3) stays a second choice in the editor.
 - [ ] **16.2 A file is complete and checked.** File version 2 adds mode, language, time format
   (when set in 16.5) and the entire Basic layout, including empty regions. Keep `schemaVersion`
   at 1. Name missing Inklets and fonts before import.

@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { exportFileName, parseJson, suggestedMapping } from "./dashboard-file";
+import {
+  exportFileName,
+  MAX_DASHBOARD_BYTES,
+  MAX_FILE_BYTES,
+  parseJson,
+  readDashboardFile,
+  suggestedMapping,
+} from "./dashboard-file";
 
 describe("exportFileName", () => {
   it("turns the name of a dashboard into a safe file name", () => {
@@ -35,5 +42,66 @@ describe("parseJson", () => {
   it("reads JSON and gives nothing for anything else", () => {
     expect(parseJson('{"a": 1}')).toEqual({ a: 1 });
     expect(parseJson("not json")).toBeUndefined();
+  });
+});
+
+describe("readDashboardFile", () => {
+  it("gives the content of a JSON file and refuses any other", async () => {
+    expect(await readDashboardFile(new Blob(['{"a": 1}']))).toEqual({ a: 1 });
+    await expect(readDashboardFile(new Blob(["text"]))).rejects.toThrow(
+      "The file is not a JSON file"
+    );
+  });
+
+  it("accepts the indented file of a large dashboard, as Export writes it", async () => {
+    const polygon = Array.from({ length: 256 }, (_, index) => [index, index]);
+    const items = Array.from({ length: 256 }, () => ({
+      primitive: { points: polygon },
+    }));
+    const content = { dashboard: { items } };
+    const file = new Blob([JSON.stringify(content, null, 2)]);
+    expect(file.size).toBeGreaterThan(MAX_DASHBOARD_BYTES);
+
+    expect(await readDashboardFile(file)).toEqual(content);
+  });
+
+  it("refuses JSON nested so deeply that Home Assistant would disconnect", async () => {
+    const nested = (levels: number) =>
+      new Blob(["[".repeat(levels), "]".repeat(levels)]);
+
+    expect(await readDashboardFile(nested(201))).toHaveLength(1);
+    for (const levels of [202, 1_100, 500_000]) {
+      await expect(readDashboardFile(nested(levels))).rejects.toThrow(
+        "nested too deeply"
+      );
+    }
+  });
+
+  it("refuses a file that grows too large in the message for Home Assistant", async () => {
+    const numbers = new Blob([`[${"1e20,".repeat(200_000)}1]`]);
+    const letters = new Blob([`["${"é".repeat(1_800_000)}"]`]);
+    expect(numbers.size).toBeLessThan(MAX_DASHBOARD_BYTES);
+    expect(letters.size).toBeLessThan(MAX_DASHBOARD_BYTES);
+
+    await expect(readDashboardFile(numbers)).rejects.toThrow("at most 3.5 MB");
+    expect(await readDashboardFile(letters)).toHaveLength(1);
+  });
+
+  it("refuses half of a character, which Home Assistant cannot read", async () => {
+    const half = new Blob([String.raw`["\ud83d"]`]);
+    const written = new Blob([String.raw`["\\ud83d", "\ud83c\udfe0"]`]);
+
+    await expect(readDashboardFile(half)).rejects.toThrow("not a JSON file");
+    expect(await readDashboardFile(written)).toEqual([
+      String.raw`\ud83d`,
+      "🏠",
+    ]);
+  });
+
+  it("refuses a file that is too large without reading it", async () => {
+    const file = new Blob([new Uint8Array(MAX_FILE_BYTES + 1)]);
+    file.text = () => Promise.reject(new Error("The file was read"));
+
+    await expect(readDashboardFile(file)).rejects.toThrow("at most 16.0 MB");
   });
 });

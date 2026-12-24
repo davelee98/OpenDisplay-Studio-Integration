@@ -246,6 +246,7 @@ class TestLoader:
             "icon": "mdi:circle",
             "category": "shapes",
             "geometry": "point",
+            "automaticPlacement": "true",
         }
         lines.update({key: str(value) for key, value in overrides.items()})
         header = "\n".join(f"{key}: {value}" for key, value in lines.items())
@@ -272,6 +273,7 @@ class TestLoader:
             ({"geometry": "cube"}, "geometry"),
             ({"category": ""}, "category"),
             ({"type": "Other"}, "does not match"),
+            ({"automaticPlacement": "sometimes"}, "automaticPlacement"),
         ],
     )
     def test_rejects_a_malformed_header(
@@ -294,6 +296,30 @@ class TestLoader:
         self.write(tmp_path, "dot", text)
 
         with pytest.raises(PrimitiveDefinitionError, match="default"):
+            PrimitiveRegistry.from_directory(tmp_path)
+
+    @pytest.mark.parametrize(
+        ("shape", "aliases", "message"),
+        [
+            ("enum", "{old: missing}", "must replace an old value"),
+            ("enum", "{new: new}", "must replace an old value"),
+            ("enum", "[old]", "must map old values"),
+            # YAML reads an unquoted `off` as false.
+            ("enum", "{off: new}", "alias False must be text"),
+            ("flags", "{old: new}", "only an enum"),
+        ],
+    )
+    def test_rejects_aliases_that_would_never_work(
+        self, tmp_path: Path, shape: str, aliases: str, message: str
+    ) -> None:
+        text = self.valid() + (
+            f"  - key: style\n    label: Style\n    shape: {shape}\n"
+            f"    options: [new]\n    aliases: {aliases}\n"
+            "    default: new\n    section: appearance\n"
+        )
+        self.write(tmp_path, "dot", text)
+
+        with pytest.raises(PrimitiveDefinitionError, match=message):
             PrimitiveRegistry.from_directory(tmp_path)
 
 

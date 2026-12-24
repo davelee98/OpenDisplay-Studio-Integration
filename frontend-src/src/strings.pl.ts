@@ -84,6 +84,11 @@ export const polish: StringsOverride = {
       "To usuwa kontener i wszystko, co w nim jest. Możesz to cofnąć przyciskiem Cofnij.",
     exportFailed: "Nie udało się wyeksportować dashboardu",
     importFailed: "Nie udało się odczytać pliku",
+    fileTooLarge: (size: string): string =>
+      `Plik jest za duży. Plik dashboardu może mieć najwyżej ${size}.`,
+    contentTooLarge: (size: string): string =>
+      `Plik zawiera za dużo danych. Dashboard w pliku może mieć najwyżej ${size}.`,
+    fileTooDeep: "Plik jest zbyt głęboko zagnieżdżony, aby był dashboardem",
     notAJsonFile: "To nie jest plik JSON",
     imported: (count: number): string => `Zaimportowano elementy: ${count}`,
     loading: "Ładowanie OpenDisplay Studio…",
@@ -115,6 +120,8 @@ export const polish: StringsOverride = {
     count: (count: number): string =>
       `${count} ${plural(count, "dashboard", "dashboardy", "dashboardów")}`,
     newDashboard: "Nowy dashboard",
+    importDashboard: "Importuj",
+    importTitle: "Utwórz nowy dashboard z pliku dashboardu",
     settings: "Ustawienia",
     addDashboard: "Dodaj dashboard",
     filters: "Filtry dashboardów",

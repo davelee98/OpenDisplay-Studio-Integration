@@ -84,6 +84,7 @@ import {
   copyName,
   PRESET_PROFILES,
   dashboardFromDevice,
+  dashboardFromFile,
   dashboardFromForm,
   dashboardFromProfile,
   dashboardIsValid,
@@ -91,7 +92,11 @@ import {
   type DashboardSource,
 } from "./dashboards";
 import { chooseFile, downloadFile, isMacPlatform, isTypingTarget } from "./dom";
-import { exportFileName, parseJson } from "./dashboard-file";
+import {
+  DASHBOARD_FILE_ACCEPT,
+  exportFileName,
+  readDashboardFile,
+} from "./dashboard-file";
 import { codeFrom, messageFrom } from "./error-message";
 import { rememberFonts } from "./font-catalog";
 import {
@@ -325,6 +330,8 @@ export class OdsApp extends LitElement {
   @state() private sending = false;
   /** A dashboard file waiting for the user to confirm its import. */
   @state() private importing?: { file: unknown; plan: ImportPlan };
+  /** Counts the files imported in the gallery; a file chooser opened before is void. */
+  private importRound = 0;
   private noticeTimer?: number;
   @state() private primitives: PrimitiveDefinition[] = [];
   @state() private current?: Dashboard;
@@ -596,18 +603,44 @@ export class OdsApp extends LitElement {
     }
   }
 
+  /**
+   * Makes a new draft from a dashboard file and opens it; any failure makes nothing. More
+   * than one file chooser can be open, and one may never answer: the first file chosen counts.
+   */
+  private async importNewDashboard(): Promise<void> {
+    if (!this.hass || this.saving) return;
+    const round = this.importRound;
+    const chosen = await chooseFile(DASHBOARD_FILE_ACCEPT);
+    if (!chosen || this.saving || round !== this.importRound) return;
+    this.importRound += 1;
+    this.saving = true;
+    this.clearErrors();
+    try {
+      const file = await readDashboardFile(chosen);
+      const design = await api.readDashboardFile(this.hass, file);
+      const created = await api.createDashboard(
+        this.hass,
+        dashboardFromFile(design, this.dashboards, this.language)
+      );
+      this.dashboards = [...this.dashboards, created];
+      this.openDashboard(created);
+    } catch (error) {
+      this.galleryFailure = {
+        message: messageFrom(error, strings.app.importFailed),
+      };
+    } finally {
+      this.saving = false;
+    }
+  }
+
   /** Reads a dashboard file and, if the backend accepts it, asks the user to confirm. */
   private async chooseImport(): Promise<void> {
     if (!this.hass || !this.current) return;
-    const chosen = await chooseFile(".json,application/json");
+    const chosen = await chooseFile(DASHBOARD_FILE_ACCEPT);
     if (!chosen) return;
-    this.error = "";
-    const file = parseJson(await chosen.text());
-    if (file === undefined) {
-      this.error = strings.app.notAJsonFile;
-      return;
-    }
+    this.clearErrors();
     try {
+      const file = await readDashboardFile(chosen);
       const plan = await api.prepareImport(
         this.hass,
         file,
@@ -1978,6 +2011,7 @@ export class OdsApp extends LitElement {
         .draft=${this.dashboardDraft}
         .deleting=${this.deleting}
         @dashboard-new=${this.openNewDashboard}
+        @dashboard-new-from-file=${this.importNewDashboard}
         @settings-open=${this.openSettings}
         @dashboard-open=${this.onDashboardOpen}
         @dashboard-menu-action=${this.onDashboardMenuAction}

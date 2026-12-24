@@ -70,6 +70,11 @@ export const strings = {
   app: {
     exportFailed: "Could not export the dashboard",
     importFailed: "Could not read the file",
+    fileTooLarge: (size: string): string =>
+      `The file is too large. A dashboard file can be at most ${size}.`,
+    contentTooLarge: (size: string): string =>
+      `The file holds too much. The dashboard in it can be at most ${size}.`,
+    fileTooDeep: "The file is nested too deeply to be a dashboard",
     notAJsonFile: "The file is not a JSON file",
     imported: (count: number): string => `Imported ${count} elements`,
     loading: "Loading OpenDisplay Studio…",
@@ -104,6 +109,8 @@ export const strings = {
     count: (count: number): string =>
       `${count} ${count === 1 ? "dashboard" : "dashboards"}`,
     newDashboard: "New dashboard",
+    importDashboard: "Import",
+    importTitle: "Make a new dashboard from a dashboard file",
     settings: "Settings",
     addDashboard: "Add dashboard",
     filters: "Dashboard filters",

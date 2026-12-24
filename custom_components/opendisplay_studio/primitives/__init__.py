@@ -114,6 +114,8 @@ def _check_field(field: object, where: str, *, nested: bool = False) -> dict[str
         isinstance(field.get("options"), list) and field["options"]
     ):
         _malformed(f"{where}: {shape} needs options")
+    if "aliases" in field:
+        _check_aliases(field, where)
     if shape in {"object", "objects"}:
         children = field.get("nested")
         if not isinstance(children, list) or not children:
@@ -121,6 +123,19 @@ def _check_field(field: object, where: str, *, nested: bool = False) -> dict[str
         for child in children:
             _check_field(child, where, nested=True)
     return field
+
+
+def _check_aliases(field: dict[str, Any], where: str) -> None:
+    if field["shape"] != "enum":
+        _malformed(f"{where}: only an enum may have aliases")
+    aliases = field["aliases"]
+    if not isinstance(aliases, dict):
+        _malformed(f"{where}: aliases must map old values to options")
+    for old, option in aliases.items():
+        if not isinstance(old, str):
+            _malformed(f"{where}: alias {old!r} must be text")
+        if old in field["options"] or option not in field["options"]:
+            _malformed(f"{where}: alias {old!r} must replace an old value by an option")
 
 
 def _check_number_limits(field: dict[str, Any], where: str) -> None:
@@ -143,6 +158,8 @@ def _check_definition(raw: object, path: Path) -> dict[str, Any]:
         _malformed(f"{where} requires an integer order")
     if raw.get("geometry") not in GEOMETRIES:
         _malformed(f"{where}: unknown geometry {raw.get('geometry')!r}")
+    if not isinstance(raw.get("automaticPlacement"), bool):
+        _malformed(f"{where}: automaticPlacement must be true or false")
     fields = raw.get("fields")
     if not isinstance(fields, list) or not fields:
         _malformed(f"{where} requires fields")
@@ -225,6 +242,10 @@ class PrimitiveRegistry:
     def coordinate_keys(self, primitive_type: str) -> frozenset[str]:
         """Return the keys of a type's position fields; none for an unknown type."""
         return self.keys_of_shape(primitive_type, "coordinate")
+
+    def allows_automatic_placement(self, primitive_type: str) -> bool:
+        """Return whether an automatic container can place a type directly."""
+        return bool(self._definitions[primitive_type]["automaticPlacement"])
 
     def normalize(
         self,
@@ -421,6 +442,9 @@ def _check_enum(
     _display: tuple[int, int],
     _relative: bool,  # noqa: FBT001
 ) -> Any:
+    if isinstance(value, str):
+        # Older dashboards and files may hold a value the field used to offer.
+        value = field.get("aliases", {}).get(value, value)
     if value not in field["options"]:
         fail(f"{name} is invalid")
     return value

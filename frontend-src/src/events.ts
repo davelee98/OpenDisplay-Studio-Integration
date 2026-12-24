@@ -18,9 +18,9 @@ export type DashboardAction = "rename" | "duplicate" | "settings" | "delete";
 export type DashboardDialog = Exclude<DashboardAction, "duplicate">;
 /** Enough of a dashboard, broken or not, to ask the user about it. */
 export type DashboardReference = Pick<Dashboard, "id" | "name">;
-/** Why an action of the gallery failed, and the dashboard it was about. */
+/** Why an action of the gallery failed, and the stored dashboard it was about, if any. */
 export interface GalleryFailure {
-  dashboardId: string;
+  dashboardId?: string;
   message: string;
 }
 
@@ -31,6 +31,8 @@ export interface GalleryFailure {
 export interface OdsEventMap {
   // gallery and dialogs
   "dashboard-new": undefined;
+  /** Make a new dashboard from a file; `dashboard-import` is about the open one. */
+  "dashboard-new-from-file": undefined;
   "settings-open": undefined;
   "settings-close": undefined;
   "dashboard-open": { dashboard: Dashboard };

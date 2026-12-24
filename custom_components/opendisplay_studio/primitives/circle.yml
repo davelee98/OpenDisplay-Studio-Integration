@@ -5,6 +5,7 @@ description: Filled or outlined circle
 icon: mdi:circle-outline
 category: shapes
 geometry: point
+automaticPlacement: true
 fields:
   - key: x
     label: "Center X"
