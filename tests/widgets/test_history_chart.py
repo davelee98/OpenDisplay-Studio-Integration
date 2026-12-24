@@ -543,6 +543,39 @@ def test_an_entity_without_statistics_is_named_beside_one_with(language, words):
     assert_labels_fit(small, (200, 100))
 
 
+@pytest.mark.parametrize("language", ["en", "de", "pl"])
+def test_a_long_name_gives_way_to_the_reason_for_a_missing_curve(language):
+    words = DEFAULT_REGISTRY.package(WIDGET).translations[language]
+    for frame in [(400, 200), (800, 400)]:
+        context = context_for(
+            DEFAULT_REGISTRY,
+            WIDGET,
+            {**STATES["year-two-scales"], "language": language},
+            frame,
+            "spectra6",
+        )
+        first, second = context.data["entities"]
+        first["name"] = second["name"] = "Temperature of the cellar under the kitchen"
+        for reason in ("no_statistics", "unavailable"):
+            first["runs"] = []
+            if reason == "unavailable":
+                del first["runs"]
+            drawn = render_in_font(DEFAULT_REGISTRY.renderer(WIDGET), context)
+            assert_labels_fit(drawn, frame)
+            legend = [e["value"] for e in drawn if e.get("anchor") == "lm"][:2]
+            name, reason_shown = legend[0].split("… ")
+            assert name.startswith("T")
+            assert reason_shown == words[f"runtime.{reason}"]
+            # A value is left out as before: its curve is there.
+            assert legend[1].endswith("…")
+
+
+def test_a_reason_without_room_for_a_name_stands_alone():
+    data = {"name": "Temperature of the cellar", "runs": []}
+    drawn = with_other_entity(data, (225, 125), "de")
+    assert "keine Statistik" in [e.get("value") for e in drawn]
+
+
 def three_long(*without):
     """Draw min, °C and % over a year; those in `without` have no statistics."""
     context = context_for(

@@ -6,6 +6,7 @@ import asyncio
 import gc
 import logging
 from datetime import date, datetime, timedelta
+from io import BytesIO
 from threading import Event, current_thread, main_thread
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
@@ -20,6 +21,8 @@ from homeassistant.components.recorder.models import (
 )
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
+from homeassistant.util.async_ import run_callback_threadsafe
+from PIL import Image
 from pytest_homeassistant_custom_component.components.recorder.common import (
     async_wait_recording_done,
 )
@@ -40,11 +43,13 @@ from .test_media_rotation import media_picture
 from .test_widgets import widget_item
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator, Iterable, Mapping
+    from collections.abc import AsyncIterator, Callable, Iterable, Mapping
 
     from freezegun.api import FrozenDateTimeFactory
     from homeassistant.components.recorder import Recorder
     from homeassistant.core import HomeAssistant
+
+    from custom_components.opendisplay_studio.delivery import RenderedDashboard
 
 ENTITY = "sensor.kitchen"
 WARSAW = ZoneInfo("Europe/Warsaw")
@@ -98,7 +103,8 @@ async def import_rows(
     hours = [
         StatisticData(start=moment, mean=value, min=value - 1, max=value + 1)
         if has_mean
-        else StatisticData(start=moment, state=value, sum=value)
+        # The sum goes on when a meter begins again, so it is never the reading.
+        else StatisticData(start=moment, state=value, sum=value + 1000)
         for moment, value in rows.items()
     ]
     if mean_type is CIRCULAR:
@@ -373,6 +379,17 @@ async def test_values_that_cannot_be_converted_keep_their_own_unit(
 
 
 @pytest.mark.usefixtures("warsaw")
+async def test_a_removed_entity_has_no_curve(hass: HomeAssistant) -> None:
+    """Home Assistant keeps the statistics of an entity that is gone."""
+    await import_rows(hass, {NOW - HOUR: 20})
+
+    with patch(READ, side_effect=AssertionError):
+        result = await fetch(hass)
+
+    assert result == EntityHistoryProvider().placeholder(ENTITY)
+
+
+@pytest.mark.usefixtures("warsaw")
 async def test_an_entity_without_statistics_has_a_state_and_no_runs(
     hass: HomeAssistant,
 ) -> None:
@@ -549,9 +566,12 @@ class HeldRead:
     """A database that answers, or fails, only when the test tells it to."""
 
     def __init__(self) -> None:
+        self._loop = asyncio.get_running_loop()
         self.calls = 0
         self.error: Exception | None = None
         self.released = Event()
+        # What happens in Home Assistant while the answer is on its way.
+        self.answered: Callable[[], None] | None = None
         self._read = statistics.statistics_during_period
 
     def __call__(self, *args: Any) -> Any:
@@ -559,7 +579,10 @@ class HeldRead:
         assert self.released.wait(10)
         if self.error is not None:
             raise self.error
-        return self._read(*args)
+        answer = self._read(*args)
+        if self.answered is not None:
+            run_callback_threadsafe(self._loop, self.answered).result(10)
+        return answer
 
 
 class TestSlowRead:
@@ -608,6 +631,27 @@ class TestSlowRead:
         assert held.calls == 1
         assert not hass.data[long_term_statistics.ANSWERS].running
 
+    async def test_an_answer_in_a_unit_that_changed_is_not_shown_or_kept(
+        self, held: HeldRead, hass: HomeAssistant
+    ) -> None:
+        """Home Assistant converts before the change, and names the unit after it."""
+        render = asyncio.ensure_future(
+            EntityHistoryProvider().async_fetch(hass, ENTITY, {"span": "4-weeks"}, "en")
+        )
+        await asyncio.sleep(0.05)
+        held.answered = lambda: set_state(hass, "70", "°F")
+        held.released.set()
+
+        result = await render
+        assert isinstance(result, IncompleteData)
+        assert "runs" not in result.value
+        held.answered = None
+
+        set_state(hass)
+        again = await fetch(hass)
+        assert held.calls == 2
+        assert (again["runs"][0][0]["value"], again["unit"]) == (20, "°C")
+
     async def test_renders_after_one_that_gave_up_read_once(
         self, held: HeldRead, hass: HomeAssistant
     ) -> None:
@@ -652,14 +696,18 @@ class TestSlowRead:
             await self.release(hass, held)
         gc.collect()
         await asyncio.sleep(0)
+
+        def errors() -> list[logging.LogRecord]:
+            return [entry for entry in caplog.records if entry.levelno >= logging.ERROR]
+
+        assert len(errors()) == entries
         # In time it is the same failure, so it is not written again either.
         await draw_four_weeks(hass)
 
         assert held.calls == 4
         assert not hass.data[long_term_statistics.ANSWERS].running
-        errors = [entry for entry in caplog.records if entry.levelno >= logging.ERROR]
-        assert len(errors) == entries
-        assert all(ENTITY in entry.getMessage() for entry in errors)
+        assert len(errors()) == entries
+        assert all(ENTITY in entry.getMessage() for entry in errors())
 
         held.error = None
         assert (await fetch(hass))["runs"]
@@ -689,7 +737,7 @@ async def test_the_editor_and_the_display_show_the_same_statistics(
         "history-chart",
         frame=frame,
         sources={"entities": [{"id": ENTITY}]},
-        options={"span": span},
+        options={"span": span, "showLegend": False},
     )
     checked = validate_dashboard(
         {**dashboard([chart]), "id": "hall", "status": "ready"}, studio.widgets
@@ -699,3 +747,49 @@ async def test_the_editor_and_the_display_show_the_same_statistics(
 
     assert preview.compiled.warnings == []
     assert await media_picture(hass, checked) == preview.picture.png
+    steps = [
+        element
+        for element in preview.compiled.elements
+        if element["type"] == "line" and element["width"] > 1
+    ]
+    assert steps
+    picture = Image.open(BytesIO(preview.picture.png)).convert("RGB")
+    for step in steps:
+        middle = (
+            (step["x_start"] + step["x_end"]) // 2,
+            (step["y_start"] + step["y_end"]) // 2,
+        )
+        assert picture.getpixel(middle) == (0, 0, 0)
+
+
+@pytest.mark.parametrize(
+    ("span", "example"),
+    [
+        ("4-weeks", "Living room"),
+        ("3-months", "Cellar humidity"),
+        ("12-months", "Outdoor"),
+        ("5-years", "Electricity"),
+    ],
+)
+async def test_without_sources_only_the_editor_shows_an_example(
+    hass: HomeAssistant, studio: Any, span: str, example: str
+) -> None:
+    frame = {"x": 0, "y": 0, "width": 400, "height": 200}
+    chart = widget_item("history-chart", frame=frame, options={"span": span})
+    checked = validate_dashboard(
+        {**dashboard([chart]), "id": "hall", "status": "ready"}, studio.widgets
+    )
+
+    editor = await async_render_dashboard(
+        hass, checked, for_device=False, examples=True
+    )
+    sent = await async_render_dashboard(hass, checked, for_device=True, examples=True)
+
+    def texts(rendered: RenderedDashboard) -> list[str]:
+        elements = rendered.compiled.elements
+        return [element["value"] for element in elements if element["type"] == "text"]
+
+    assert any(text.startswith(example) for text in texts(editor))
+    assert " ".join(texts(sent)) == "Choose entities"
+    assert await media_picture(hass, checked) == sent.picture.png
+    assert sent.picture.png != editor.picture.png

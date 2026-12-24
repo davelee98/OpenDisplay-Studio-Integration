@@ -28,6 +28,7 @@ from custom_components.opendisplay_studio.sdk.charts import (
     hour_label,
     span_start,
 )
+from custom_components.opendisplay_studio.sdk.fitting import ELLIPSIS
 from custom_components.opendisplay_studio.widgets.history_chart.series import (
     Series,
     series_of,
@@ -84,9 +85,28 @@ def _label(value: float, unit: str, size: int, room: int, language: str) -> str:
     return compact if text_width(compact, size) <= room else ""
 
 
+def _legend_label(item: Series, room: int, size: int, *, is_long: bool) -> str:
+    """Return the name and what it reads now, or as much of it as there is room for."""
+    name = " ".join(item.name.split())
+    label = f"{name} {item.reading}"
+    if text_width(label, size) <= room:
+        return label
+    short = truncate(name, room, size)
+    if item.runs or not is_long:
+        return short
+    # The reading says why there is no curve, so the name gives way to it.
+    for length in range(len(short) - 1, 0, -1):
+        label = f"{name[:length].rstrip()}{ELLIPSIS} {item.reading}"
+        if text_width(label, size) <= room:
+            return label
+    return item.reading if text_width(item.reading, size) <= room else short
+
+
 def _legend(
-    series: list[Series], inner: Box, size: int, look: Look, width: int
+    context: WidgetContext, series: list[Series], inner: Box, size: int, width: int
 ) -> Iterator[dict[str, Any]]:
+    look = Look.of(context)
+    is_long = context.options["span"] != HOURS
     columns = len(series)
     if len(series) > 2 and inner.height >= 11 * size:
         columns = 2
@@ -99,10 +119,7 @@ def _legend(
         x = inner.x + index % columns * cell
         y = inner.y + size + index // columns * (line_height(size) + 4)
         yield from item.strokes([(x, y), (x + sample, y)], width)
-        name = " ".join(item.name.split())
-        label = f"{name} {item.reading}"
-        if text_width(label, size) > room:
-            label = truncate(name, room, size)
+        label = _legend_label(item, room, size, is_long=is_long)
         yield look.text(label, size=size, x=x + sample + size // 2, y=y, anchor="lm")
 
 
@@ -254,7 +271,7 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
     width = clamp(inner.height // 55, 2, 5)
     legend = []
     if context.options["showLegend"]:
-        legend = list(_legend(series, inner, size, look, width))
+        legend = list(_legend(context, series, inner, size, width))
     top = (
         max((e["y"] for e in legend if e["type"] == "text"), default=inner.y - size)
         + 2 * size

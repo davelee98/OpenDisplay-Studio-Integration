@@ -18,6 +18,7 @@ from time import monotonic
 from typing import TYPE_CHECKING, Any, Final, Literal, cast
 
 from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 
@@ -145,9 +146,7 @@ async def async_read_statistics(
     # Imported here: the recorder is an optional dependency of the integration.
     from homeassistant.components.recorder import get_instance  # noqa: PLC0415
 
-    units = frozenset(
-        (entity_id, _state_unit(hass, entity_id)) for entity_id in query.entity_ids
-    )
+    units = _state_units(hass, query.entity_ids)
     request = _Request(query, units, hass.config.time_zone)
     answers = hass.data.setdefault(ANSWERS, _Answers())
     if (kept := answers.read(request)) is not None:
@@ -158,7 +157,7 @@ async def async_read_statistics(
     reading = answers.running.get(request)
     if reading is None:
         future = asyncio.ensure_future(
-            get_instance(hass).async_add_executor_job(_read, hass, query)
+            get_instance(hass).async_add_executor_job(_read, hass, request)
         )
         reading = answers.running[request] = _Reading(future)
         future.add_done_callback(partial(answers.finish, request))
@@ -172,12 +171,17 @@ async def async_read_statistics(
     return reading.future.result()
 
 
-def _state_unit(hass: HomeAssistant, entity_id: str) -> str | None:
-    state = hass.states.get(entity_id)
-    return None if state is None else state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
+def _state_units(
+    hass: HomeAssistant, entity_ids: frozenset[str]
+) -> frozenset[tuple[str, str | None]]:
+    states = {entity_id: hass.states.get(entity_id) for entity_id in entity_ids}
+    return frozenset(
+        (entity_id, state.attributes.get(ATTR_UNIT_OF_MEASUREMENT) if state else None)
+        for entity_id, state in states.items()
+    )
 
 
-def _read(hass: HomeAssistant, query: StatisticsQuery) -> Answer:
+def _read(hass: HomeAssistant, request: _Request) -> Answer:
     """Read and reduce the rows; blocks, so it runs in the recorder's executor."""
     from homeassistant.components.recorder.statistics import (  # noqa: PLC0415
         get_display_unit,
@@ -185,6 +189,7 @@ def _read(hass: HomeAssistant, query: StatisticsQuery) -> Answer:
         statistics_during_period,
     )
 
+    query = request.query
     metadata = get_metadata(hass, statistic_ids=set(query.entity_ids))
     # Home Assistant changes the set of kinds it is given.
     rows = statistics_during_period(
@@ -210,6 +215,11 @@ def _read(hass: HomeAssistant, query: StatisticsQuery) -> Answer:
                 for row in entity_rows
             ),
         )
+    # Home Assistant converts the values before their unit is asked for above. After a
+    # change in between, the values of one unit would have the name of the other.
+    if _state_units(hass, query.entity_ids) != request.state_units:
+        message = "the unit changed while the statistics were read"
+        raise HomeAssistantError(message)
     return answer
 
 

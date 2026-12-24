@@ -228,6 +228,9 @@ class EntityHistoryProvider(EntityStateProvider):
         if span not in LONG_SPANS:
             message = f"unknown span {span!r}"
             raise ValueError(message)
+        if current["missing"]:
+            # Home Assistant keeps the statistics of an entity that was removed.
+            return current
         now = dt_util.now()
 
         def log_late_failure(error: BaseException) -> None:
