@@ -17,6 +17,7 @@ import {
 import { itemBounds } from "./geometry";
 import {
   circleItem,
+  containerItem,
   dashboardWith,
   rectangleItem,
   textItem,
@@ -73,6 +74,33 @@ describe("setItemNumber", () => {
 });
 
 describe("display settings", () => {
+  it.each(["padding", "snapSize"] as const)(
+    "keeps automatic roots and their wrappers in place when changing %s",
+    (key) => {
+      const frame = { x: key === "padding" ? 0 : -20, y: 0, width: 400 };
+      const row = containerItem("row", [], {
+        ...frame,
+        layoutRules: { display: "flex" },
+      });
+      const wrapper = containerItem(
+        "wrapper",
+        [
+          containerItem("nested", [], {
+            layoutRules: { display: "grid", columns: 2 },
+          }),
+        ],
+        frame
+      );
+      const free = containerItem("free", [], frame);
+      const dashboard = dashboardWith([row, wrapper, free]);
+      const before = structuredClone([row, wrapper]);
+      setDisplayNumber(dashboard, key, 10);
+      expect(dashboard.display[key]).toBe(10);
+      expect([row, wrapper]).toEqual(before);
+      expect(free.x).toBe(key === "padding" ? 10 : 0);
+    }
+  );
+
   it("clamps padding to half of the smaller side", () => {
     const dashboard = dashboardWith();
     setDisplayNumber(dashboard, "padding", 9999);

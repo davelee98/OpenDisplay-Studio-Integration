@@ -10,7 +10,8 @@ import {
   type CommandActions,
   type CommandContext,
 } from "./commands";
-import { circleItem } from "./test-support";
+import { circleItem, containerItem } from "./test-support";
+import { designPolicy } from "./design-policy";
 
 const idle: CommandContext = { canUndo: false, canRedo: false };
 
@@ -277,4 +278,13 @@ describe("menus", () => {
     expect(isCommandId("copy")).toBe(true);
     expect(isCommandId("nothing")).toBe(false);
   });
+});
+
+it("a mixed selection cannot nudge just its absolute items", () => {
+  const targets = [circleItem("free"), circleItem("arranged")];
+  const row = containerItem("row", [targets[1]], {
+    layoutRules: { display: "flex" },
+  });
+  const context = { ...idle, targets, policy: designPolicy([targets[0], row]) };
+  expect(commandForKey(key("ArrowRight"), context)).toBeUndefined();
 });

@@ -1,3 +1,4 @@
+import { designPolicy } from "./design-policy";
 import { seedExpression, VISIBLE_KEY } from "./expressions";
 import { optionDefaults } from "./widget-fields";
 import { scaleChildren } from "./scale";
@@ -214,9 +215,6 @@ const displayValue = (
   return value;
 };
 
-const constrainAll = (dashboard: Dashboard): void =>
-  dashboard.items.forEach((item) => constrainItem(item, dashboard));
-
 export const setDisplayNumber = (
   dashboard: Dashboard,
   key: "padding" | "snapSize",
@@ -232,7 +230,10 @@ export const setDisplayNumber = (
     );
   }
   if (key === "snapSize") dashboard.display.snapSize = clamp(value, 1, 256);
-  constrainAll(dashboard);
+  const policy = designPolicy(dashboard.items);
+  for (const item of dashboard.items) {
+    if (policy.allows("move", [item.id])) constrainItem(item, dashboard);
+  }
 };
 
 /** Sets the background to a color of the display's palette; any other value is ignored. */
