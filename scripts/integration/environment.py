@@ -1,5 +1,5 @@
 """
-Create a clean environment for one Home Assistant version and one pair of libraries.
+Create a clean environment for one Home Assistant version and one set of libraries.
 
 The rest comes from `requirements_test.txt`, but where Home Assistant ships a package,
 its own version replaces the one in that file. The libraries are the wheels in a folder,
