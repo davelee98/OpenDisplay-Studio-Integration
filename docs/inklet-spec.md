@@ -453,8 +453,9 @@ provider. The panel shows nothing for `homeData`.
 that is `on`, and `icon` follows the state. A state it has no word for stays as it is. An entity
 that is missing, `unavailable`, `unknown` or empty is not `available`, has the word for that and the
 icon `help-circle-outline`, so it does not look closed or locked. When the words or icons cannot be
-read, it has those of `entity_state`, a door or lock has that icon, and there is a warning. Nothing
-is old then, because an old word could belong to another state.
+read, it has those of `entity_state` and there is a warning. Without icons, a binary sensor, lock or
+cover has the icon `help-circle-outline` too. Nothing is old then, because an old word could belong
+to another state.
 
 **`entity_history`** ([source][entity-history]) returns the same as `entity_state`, plus `points`: a list of
 `{"datetime": datetime, "value": float}`, oldest first. States that are not numbers are left out.

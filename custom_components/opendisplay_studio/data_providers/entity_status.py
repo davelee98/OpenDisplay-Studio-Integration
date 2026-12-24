@@ -35,6 +35,8 @@ NO_DEVICE_CLASS: Final = "_"
 UNREADABLE_ICON: Final = "help-circle-outline"
 # Their icon for a state it does not know is a closed door or a closed lock.
 CLOSED_BY_DEFAULT: Final = frozenset({"binary_sensor", "lock"})
+# Without Home Assistant's icons, these would get Studio's own one of a closed thing.
+CLOSED_WITHOUT_ICONS: Final = CLOSED_BY_DEFAULT | {"cover"}
 
 
 def _own_key(hass: HomeAssistant, entity_id: str) -> tuple[str, str] | None:
@@ -169,12 +171,17 @@ class EntityStatusProvider(EntityStateProvider):
         # An old word or icon could be the one of another state, so none is used.
         errors = [part for part in (word, icons) if isinstance(part, ReadError)]
         known_word = None if isinstance(word, ReadError) else word
-        known_icons = {} if isinstance(icons, ReadError) else icons
-        has_word = known_word is not None and not isinstance(icons, ReadError)
+        has_word = known_word is not None
+        if not isinstance(icons, ReadError):
+            icon = _state_icon(state, icons, status["icon"], has_word=has_word)
+        elif state.domain in CLOSED_WITHOUT_ICONS:
+            icon = UNREADABLE_ICON
+        else:
+            icon = _state_icon(state, {}, status["icon"], has_word=has_word)
         shown = {
             **status,
             "display_state": known_word or status["display_state"],
-            "icon": _state_icon(state, known_icons, status["icon"], has_word=has_word),
+            "icon": icon,
         }
         return IncompleteData(shown, None, errors[0]) if errors else shown
 

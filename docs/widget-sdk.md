@@ -127,6 +127,7 @@ do not lose that when the rest fails. Return an `IncompleteData`:
 ```python
 import asyncio
 
+from homeassistant.exceptions import HomeAssistantError
 from opendisplay_studio.data_providers import DataProvider, IncompleteData
 
 
@@ -138,14 +139,16 @@ class Departures(DataProvider):
         try:
             async with asyncio.timeout(8):
                 stop["departures"] = await read_departures(hass, source_id)
-        except (TimeoutError, OSError) as error:
+        except (TimeoutError, OSError):
+            error = HomeAssistantError("no answer")
             return IncompleteData(stop, "departures", error)
         return stop
 ```
 
 The name is then new, and the departures are the last ones that could be read, or the empty
 list. The limit of 8 seconds is yours: after 10 seconds Studio stops the whole provider, and
-everything it had is lost.
+everything it had is lost. The editor shows the text of a `HomeAssistantError`. Studio takes
+most other errors for a mistake in the code and writes them to the log with a traceback.
 
 A widget can also show something about the home itself, for which there is nothing to pick.
 **Sun and moon** needs the location of the home, and asks its own provider for what it can
