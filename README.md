@@ -336,7 +336,7 @@ The widgets that come with Studio:
   </tr>
   <tr>
     <td colspan="2" valign="top" align="center">
-      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/device-card-1.png" alt="Device card" width="360"><br>
+      <img src="docs/widgets/images/device-card-1.png" alt="Device card" width="360"><br>
       <b>Device card</b><br>
       See the device name and area. The card automatically selects readings such as
       temperature, humidity, power and battery level when available.
