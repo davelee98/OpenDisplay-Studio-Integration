@@ -24,7 +24,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Gallery | Create, rename, duplicate, configure and delete. Cards draw the display, not its content | Cards show the last rendered picture (R 10.1) |
 | Starting points | A device, a display profile or a custom size, always empty | Starters ask once for each named source, such as an outdoor temperature sensor. Skip any and see the actual missing-source message before sending (R 16.4, 16.12) |
 | First dashboard | An empty list, then a dialog that makes an empty dashboard | Pick a display and a starter, then confirm once to save it as Ready, link it as the normal dashboard, send it and turn on automatic refreshing (R 16.13, 15.1) |
-| Editors | Basic (grid of regions) and Advanced (free placement), chosen at creation, with no conversion | Keep both. A Basic dashboard can be copied as an Advanced one; there is no way back from Advanced to Basic (R 12.7) |
+| Editors | Basic (grid of regions) and Advanced (free placement), chosen at creation. A Basic dashboard can be copied as an Advanced one that looks the same; there is no way back from Advanced to Basic | Keep both |
 | Import and export | JSON or YAML file with the mode, grid, language, display settings and elements, and with color mapping. An old Basic file, which has no grid, becomes a new Advanced Draft with its Inklets where they were | Files also carry the time format (R 16.5), and later styles ([starter dashboards](LAYOUT_BACKLOG.md#make-inklets-work-together)) |
 | Importing a file | From the gallery, a file makes a new Draft with its own name and display. In the editor, a file replaces the content of the open dashboard if both are Basic or both Advanced. In Basic the grid and Inklets change together. It is one undo step | As today |
 | Checking a file | Before importing, Studio names missing Inklets and fonts and says when an old file has lost its grid. It lists web addresses. The editor also asks about missing colors. Then the same dialog asks for entities | As today |
@@ -86,6 +86,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Countdown | Days until a date the user enters, which can repeat every year, or until the next event of a calendar | Keep |
 | Sun and moon | Sunrise, sunset, day length and moon phase, calculated for the location of Home Assistant without a web service | Keep |
 | Status strip | Only by picking each sensor by hand | An Inklet with the time of the last update and the battery and signal of the dashboard's own display, without any setup (R 18.3) |
+| Inklet size in an automatic layout | The layout uses the package default for dimensions left open. If the package is removed, its placeholder uses the saved default, or 100 px per open dimension in older files | Keep |
 | Fitting the frame | Each Inklet decides for itself | Main value first, then whole rows; never a cut-off number ([content that fits](LAYOUT_BACKLOG.md#make-inklets-work-together)) |
 | Text size | A text size option in some Inklets | A text scale for every Inklet, separate from canvas zoom (B34) |
 | Reusable compositions | Copy and paste, or duplicate a group | Save a group as a template, drop it from the library and share it as a file (R 9.13) |

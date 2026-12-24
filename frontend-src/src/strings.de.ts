@@ -79,6 +79,8 @@ export const german: StringsOverride = {
       `Die Datei ist zu groß. Eine Dashboard-Datei darf höchstens ${size} groß sein.`,
     contentTooLarge: (size: string): string =>
       `Die Datei enthält zu viel. Das Dashboard darin darf höchstens ${size} groß sein.`,
+    invalidFallbackSize: (name: string) =>
+      `${name}.widget.fallbackSize: Breite und Höhe müssen ganze Zahlen von 1 bis 4096 sein`,
     fileTooDeep: "Die Datei ist zu tief verschachtelt für ein Dashboard",
     notAJsonFile: "Die Datei ist keine JSON-Datei",
     notAYamlFile: "Die Datei ist keine YAML-Datei",
@@ -112,6 +114,10 @@ export const german: StringsOverride = {
     saveUnconfirmed:
       "Speichern konnte nicht bestätigt werden. Deine Änderungen sind noch da. Versuche es erneut.",
     saveFailed: "Das Dashboard konnte nicht gespeichert werden",
+    layoutDoesNotFit:
+      "Das Layout passt nicht auf das Display. Mit diesen Abständen und diesem Rand läge ein Widget zu weit außerhalb. Nimm weniger Spalten oder Zeilen oder verkleinere „Abstand“ oder „Äußerer Rand“.",
+    modeIsFixed:
+      "Ein Dashboard bleibt immer im einfachen oder im erweiterten Editor. Erstelle für den anderen Editor ein neues Dashboard.",
     dashboardChanged:
       "Dieses Dashboard wurde an anderer Stelle geändert oder gelöscht. Lade die Seite neu, um den aktuellen Stand zu sehen.",
     newerLoaded:
@@ -121,6 +127,8 @@ export const german: StringsOverride = {
     deleteFailed: "Das Dashboard konnte nicht gelöscht werden",
     renameFailed: "Das Dashboard konnte nicht umbenannt werden",
     duplicateFailed: "Das Dashboard konnte nicht dupliziert werden",
+    copyAsAdvancedFailed:
+      "Das Dashboard konnte nicht als „Erweitert“ kopiert werden",
     settingsFailed:
       "Die Dashboard-Einstellungen konnten nicht aktualisiert werden",
     previewFailed: "Die Vorschau konnte nicht gerendert werden",
@@ -230,6 +238,7 @@ export const german: StringsOverride = {
     menu: {
       rename: "Umbenennen",
       duplicate: "Duplizieren",
+      copyAsAdvanced: "Als „Erweitert“ kopieren",
       settings: "Display-Einstellungen",
       versions: "Frühere Versionen",
       delete: "Löschen",

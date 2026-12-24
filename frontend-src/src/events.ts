@@ -19,10 +19,15 @@ export type EditorView = "dashboards" | "design" | "code" | "settings";
 /** The two tabs of the basic editor: cut the screen into regions, then fill them. */
 export type BasicStep = "layout" | "widgets";
 export type DashboardAction =
-  "rename" | "duplicate" | "settings" | "versions" | "delete";
+  | "rename"
+  | "duplicate"
+  | "copy-as-advanced"
+  | "settings"
+  | "versions"
+  | "delete";
 export type DashboardDialog = Exclude<
   DashboardAction,
-  "duplicate" | "versions"
+  "duplicate" | "copy-as-advanced" | "versions"
 >;
 /** What to do with a dashboard that somebody else saved or deleted in the meantime. */
 export type ConflictChoice = "open" | "copy" | "overwrite";

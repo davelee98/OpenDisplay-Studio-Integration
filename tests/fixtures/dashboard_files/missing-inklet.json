@@ -1,0 +1,68 @@
+{
+  "format": "opendisplay-studio-dashboard",
+  "version": 2,
+  "exportedAt": "2026-12-01T08:00:00+00:00",
+  "dashboard": {
+    "name": "Missing Inklet",
+    "mode": "advanced",
+    "language": "en",
+    "display": {
+      "profileId": "custom",
+      "width": 640,
+      "height": 384,
+      "palette": "bwr",
+      "background": "white",
+      "padding": 10,
+      "snapSize": 5,
+      "rotation": 0,
+      "mediaAsDesigned": false
+    },
+    "items": [
+      {
+        "id": "row",
+        "locked": false,
+        "hidden": false,
+        "name": "row",
+        "layoutRules": {
+          "display": "flex",
+          "align": "start"
+        },
+        "kind": "container",
+        "x": 10,
+        "y": 10,
+        "width": 600,
+        "height": 110,
+        "grouped": false,
+        "background": null,
+        "children": [
+          {
+            "id": "inklet",
+            "locked": false,
+            "hidden": false,
+            "name": "inklet",
+            "kind": "widget",
+            "widget": {
+              "type": "gone",
+              "version": "1.0.0",
+              "sources": {},
+              "options": {},
+              "fallbackSize": {
+                "width": 180,
+                "height": 95
+              }
+            },
+            "frame": {
+              "x": 1,
+              "y": 2,
+              "width": 100,
+              "height": 80
+            },
+            "layout": {
+              "padding": 0
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
