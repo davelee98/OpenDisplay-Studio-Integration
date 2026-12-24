@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from typing import Any
 
 from .flatten import Placed, background_element, shift_primitive
@@ -27,7 +28,9 @@ def _visible(placed: Placed, template: str | None) -> str | None:
     return "{{ " + " and ".join(f"({body})" for body in bodies) + " }}"
 
 
-def _primitive_element(placed: Placed, primitives: PrimitiveRegistry) -> dict[str, Any]:
+def _primitive_element(
+    placed: Placed, primitives: PrimitiveRegistry, *, exact: bool
+) -> dict[str, Any]:
     item = placed.item
     element = shift_primitive(item["primitive"], placed.x, placed.y, primitives)
     axes = {
@@ -41,15 +44,23 @@ def _primitive_element(placed: Placed, primitives: PrimitiveRegistry) -> dict[st
             element[key] = _shifted_template(template, offset)
         elif key != "visible":
             element[key] = template
+    if exact:
+        element["exact_layout"] = True
     return element
 
 
 def raw_elements(
     placed_items: list[Placed],
     widget_elements: dict[str, list[dict[str, Any]]],
+    exact_items: Collection[str] = (),
     primitives: PrimitiveRegistry = DEFAULT_PRIMITIVES,
 ) -> list[dict[str, Any]]:
-    """Return the elements of every visible item, expressions kept as written."""
+    """
+    Return the elements of every visible item, expressions kept as written.
+
+    `exact_items` holds the ids of the texts that the renderer only draws with its
+    exact text layout.
+    """
     elements: list[dict[str, Any]] = []
     for placed in placed_items:
         item = placed.item
@@ -62,7 +73,9 @@ def raw_elements(
                 else []
             )
         elif item["kind"] == "primitive":
-            drawn = [_primitive_element(placed, primitives)]
+            drawn = [
+                _primitive_element(placed, primitives, exact=item["id"] in exact_items)
+            ]
         else:
             drawn = [dict(element) for element in widget_elements.get(item["id"], [])]
         visible = _visible(placed, item.get("expressions", {}).get("visible"))

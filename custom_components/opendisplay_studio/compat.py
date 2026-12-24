@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from importlib import import_module
 from importlib.metadata import PackageNotFoundError, version
+from inspect import signature
 
 import odl_renderer  # type: ignore[import-untyped]
 
@@ -30,6 +32,22 @@ def renderer_problem() -> str | None:
         "older odl-renderer and shares it with every integration: update it to a "
         f"version that uses odl-renderer {MINIMUM_RENDERER} or newer, "
         "then restart Home Assistant."
+    )
+
+
+def supports_exact_text() -> bool:
+    """
+    Return whether the loaded libraries can measure text exactly as it is drawn.
+
+    Studio works without it, so it is checked where it is used and not at setup.
+    `odl-layout` must have the measurer and `odl-renderer` the layout it asks for; a
+    release number says little, because another integration may have loaded either one.
+    """
+    # Imported here because it fails next to a renderer that `renderer_problem` names.
+    layout = import_module("odl_layout")
+    return (
+        hasattr(layout, "TextMeasurer")
+        and "exact_layout" in signature(odl_renderer.measure_text).parameters
     )
 
 
