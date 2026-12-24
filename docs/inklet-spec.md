@@ -214,6 +214,7 @@ starts with its declared default, or else the neutral one below.
 | `number` | A number, not a boolean, within `min` and `max` where given. `step` is not checked | `min`, or `0` |
 | `select` | One of `options`, each compared as text | The first choice, or `""` |
 | `text` | Text of at most 4096 characters | `""` |
+| `date` | A day written as `2026-12-31`, or `""` for none | `""` |
 | `opendisplay_color` | A color of any palette, `accent` or `transparent` | `black` |
 | `opendisplay_font` | A file name matching `^[A-Za-z0-9][A-Za-z0-9 _.\-]{0,127}$`. It need not be installed | `ppb.ttf` |
 | `opendisplay_ranges` | A list of colored ranges, at most `max` (12 if not given) | `[]` |

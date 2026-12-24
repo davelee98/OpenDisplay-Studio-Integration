@@ -220,6 +220,43 @@ def test_an_event_that_starts_today_goes_before_one_that_runs_for_days() -> None
     assert captions(drawn([running, dinner]))[0] == "Dinner"
 
 
+def test_the_earlier_of_two_events_on_one_day_goes_first() -> None:
+    late = event("2026-12-28T19:00", "2026-12-28T20:00", "Late")
+    early = event("2026-12-28T09:00", "2026-12-28T10:00", "Early")
+
+    assert captions(drawn([late, early]))[0] == "Early"
+
+
+def test_an_event_of_the_whole_day_goes_before_one_at_a_time_of_that_day() -> None:
+    party = event("2026-12-28T00:00", "2026-12-28T02:00", "Party")
+    birthday = event("2026-12-28T00:00", "2026-12-29T00:00", "Birthday", all_day=True)
+
+    assert captions(drawn([party, birthday]))[0] == "Birthday"
+
+
+@pytest.mark.parametrize(
+    ("other", "title"),
+    [
+        (event("2026-12-24T18:00", "2026-12-24T19:00", "Ahead"), "Ahead"),
+        (event("2026-12-24T11:00", "2026-12-24T13:00", "Running"), "Running"),
+        (event("2026-12-24T12:00", "2026-12-24T12:30", "Starting"), "Starting"),
+        (event("2026-12-20T10:00", "2026-12-28T10:00", "For days"), "For days"),
+        # Ends at noon, which is now.
+        (event("2026-12-24T11:00", "2026-12-24T12:00", "Also over"), "Over"),
+        # What is over keeps the word "Today" until midnight.
+        (event("2026-12-25T09:00", "2026-12-25T10:00", "Next day"), "Over"),
+    ],
+)
+def test_an_event_that_is_over_hides_none_that_still_matters_today(
+    other: dict[str, Any], title: str
+) -> None:
+    over = event("2026-12-24T09:00", "2026-12-24T10:00", "Over")
+
+    shown = captions(drawn([over, other], showDate=False))
+
+    assert shown == [title, "Today"]
+
+
 def test_the_next_event_can_be_found_among_others() -> None:
     events = [
         event("2026-12-25T10:00", "2026-12-25T11:00", "Team WORK meeting"),
@@ -234,6 +271,28 @@ def test_a_title_of_your_own_replaces_the_name_of_the_event() -> None:
     concert = event("2026-12-28T10:00", "2026-12-28T11:00", "Concert")
 
     assert captions(drawn([concert], title="Our evening"))[0] == "Our evening"
+
+
+def test_a_title_with_line_breaks_stays_on_one_line() -> None:
+    concert = event(
+        "2026-12-28T10:00", "2026-12-28T11:00", " Concert\n\r\nin the\tpark "
+    )
+
+    assert captions(drawn([concert]))[0] == "Concert in the park"
+    assert captions(drawn([concert], title="Our\nevening"))[0] == "Our evening"
+    assert captions(drawn(date="2026-12-28", title="Our\nevening"))[0] == "Our evening"
+
+
+def test_a_title_of_only_spaces_is_no_title() -> None:
+    concert = event("2026-12-28T10:00", "2026-12-28T11:00", "Concert")
+    unnamed = event("2026-12-28T10:00", "2026-12-28T11:00", " \n ")
+    without_title = ["in", "4", "days"]
+
+    assert captions(drawn([concert], title="  "))[0] == "Concert"
+    assert captions(drawn([unnamed], showDate=False)) == without_title
+    assert (
+        captions(drawn(date="2026-12-28", title=" ", showDate=False)) == without_title
+    )
 
 
 def test_a_picked_calendar_goes_before_a_typed_date() -> None:
@@ -254,11 +313,26 @@ def test_the_date_is_shown_with_its_year_when_that_is_not_obvious() -> None:
 
 
 @pytest.mark.parametrize(
+    ("day", "shown"),
+    [
+        ("2027-12-23", "Thursday, 23 December"),
+        ("2027-12-24", "Friday, 24 December 2027"),
+        ("2025-12-25", "Thursday, 25 December"),
+        ("2025-12-24", "Wednesday, 24 December 2025"),
+    ],
+)
+def test_the_year_is_shown_from_365_days_on(day: str, shown: str) -> None:
+    assert captions(drawn(date=day, size=(600, 240)))[-1] == shown
+
+
+@pytest.mark.parametrize(
     ("options", "message"),
     [
         ({}, "Choose a date or calendar"),
-        ({"date": "24.12.2026"}, "Use a date like 2026-12-31"),
-        ({"date": "2026-02-30"}, "Use a date like 2026-12-31"),
+        ({"date": "24.12.2026"}, "Choose the date again"),
+        ({"date": "2026-02-30"}, "Choose the date again"),
+        ({"date": ["2026-12-24"]}, "Choose the date again"),
+        ({"date": 20261224}, "Choose the date again"),
         ({"events": []}, "Nothing planned"),
         ({"events": [], "missing": True}, "Calendar not available"),
     ],
@@ -358,4 +432,4 @@ async def test_the_events_come_from_the_calendar_up_to_a_year_ahead(
     assert compiled.dependencies.entities == {"calendar.home"}
     asked = calls[0].data
     assert asked["start_date_time"] == dt_util.start_of_local_day()
-    assert asked["end_date_time"] - asked["start_date_time"] >= timedelta(days=366)
+    assert asked["end_date_time"] - asked["start_date_time"] == timedelta(days=367)

@@ -13,7 +13,7 @@
   "runtime.in_days": "in {count} days",
   "runtime.days_ago": "{count} days ago",
   "runtime.choose_target": "Choose a date or calendar",
-  "runtime.invalid_date": "Use a date like 2026-12-31",
+  "runtime.invalid_date": "Choose the date again",
   "runtime.no_events": "Nothing planned",
   "runtime.calendar_missing": "Calendar not available"
 }

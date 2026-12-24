@@ -47,25 +47,30 @@ def next_anniversary(day: date, today: date) -> date:
     return this_year if this_year >= today else _in_year(day, today.year + 1)
 
 
+def _on_one_line(text: str) -> str:
+    """Return a title without line breaks, which would be drawn over the number."""
+    return " ".join(text.split())
+
+
 def _entered(context: WidgetContext) -> Target | NoTarget:
     options = context.options
     if not options["date"]:
         return NoTarget("choose_target")
     try:
         day = date.fromisoformat(options["date"])
-    except ValueError:
+    except TypeError, ValueError:
         return NoTarget("invalid_date")
     if options["yearly"]:
         day = next_anniversary(day, context.now.date())
-    return Target(day, options["title"])
+    return Target(day, _on_one_line(options["title"]))
 
 
 def _next_event(context: WidgetContext) -> Target | NoTarget:
     """
     Return the next event, or the one that is under way, as if it began today.
 
-    An event of today counts until midnight, also when it is over. The picture stays on
-    the display for hours, so it must not depend on the time of day.
+    An event of today that is over counts until midnight, because the picture stays on
+    the display for hours. It never hides one that is running or still to come today.
     """
     calendar = context.data["calendar"][0]
     if calendar["missing"]:
@@ -83,11 +88,17 @@ def _next_event(context: WidgetContext) -> Target | NoTarget:
 
     def order(event: dict[str, Any]) -> tuple[Any, ...]:
         first_day = event["start"].date()
-        running = first_day < today
-        return max(first_day, today), running, not event["all_day"], event["start"]
+        return (
+            max(first_day, today),
+            event["end"] <= context.now,
+            first_day < today,
+            not event["all_day"],
+            event["start"],
+        )
 
     event = min(ahead, key=order)
-    title = context.options["title"] or event["summary"].strip()
+    own_title = _on_one_line(context.options["title"])
+    title = own_title or _on_one_line(event["summary"])
     return Target(max(event["start"].date(), today), title)
 
 

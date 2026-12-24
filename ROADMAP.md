@@ -2020,8 +2020,8 @@ acceptance of phase 9.
   sources of Home Assistant's energy dashboard.
 - [x] **18.10 Countdown.** Days until a date, or until the next event of a calendar.
   *Done as `countdown`.* The date is entered with Home Assistant's date picker and can repeat
-  every year. A picked calendar goes before the date. Days are calendar days, so the picture
-  changes only at midnight.
+  every year. A picked calendar goes before the date. Days are calendar days, so the number
+  changes only at midnight. An event that is over makes room for another one of today.
 - [ ] **18.11 Sun and moon.** Sunrise, sunset, day length and moon phase, calculated without a web
   service.
 

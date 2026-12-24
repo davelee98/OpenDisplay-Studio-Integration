@@ -13,7 +13,7 @@
   "runtime.in_days": "in {count} Tagen",
   "runtime.days_ago": "vor {count} Tagen",
   "runtime.choose_target": "Datum oder Kalender wählen",
-  "runtime.invalid_date": "Datum wie 2026-12-31 eingeben",
+  "runtime.invalid_date": "Datum neu wählen",
   "runtime.no_events": "Nichts geplant",
   "runtime.calendar_missing": "Kalender nicht verfügbar"
 }
