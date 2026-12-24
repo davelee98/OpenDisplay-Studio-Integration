@@ -13,6 +13,7 @@ from custom_components.opendisplay_studio import OpenDisplayStudioData
 from custom_components.opendisplay_studio.cache import RenderCache
 from custom_components.opendisplay_studio.const import DOMAIN
 from custom_components.opendisplay_studio.dashboards import DashboardStore
+from custom_components.opendisplay_studio.data_providers.last_data import LastData
 from custom_components.opendisplay_studio.fonts import (
     BUNDLED_FONTS,
     FONT_FOLDER,
@@ -38,6 +39,12 @@ def remove_installed_fonts(library: FontLibrary) -> None:
     for name in library.names():
         if name not in BUNDLED_FONTS:
             library.remove(name)
+
+
+@pytest.fixture(autouse=True)
+def without_last_data(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep the data that sources returned out of the next test."""
+    monkeypatch.setattr(DEFAULT_REGISTRY, "last_data", LastData())
 
 
 @pytest.fixture
