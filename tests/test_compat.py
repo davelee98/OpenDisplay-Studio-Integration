@@ -175,14 +175,83 @@ def test_a_native_engine_that_fails_is_reported() -> None:
     assert "the engine is broken" in problem
 
 
-def test_a_layout_library_that_cannot_be_imported_is_reported() -> None:
-    # None in `sys.modules` makes the import fail.
-    problem = problem_after(
-        lambda patch: patch.setitem(sys.modules, "odl_layout", None)
-    )
+class RustPanic(BaseException):
+    """A panic of the native engine, which is not an `Exception` either."""
+
+
+def failing_import(name: str, error: BaseException) -> Callable[[str], Any]:
+    """Return an `import_module` that fails for one library."""
+
+    def load(wanted: str) -> Any:
+        if wanted == name:
+            raise error
+        return import_module(wanted)
+
+    return load
+
+
+@pytest.mark.parametrize("package", ["odl-renderer", "odl-layout"])
+@pytest.mark.parametrize(
+    ("error", "reason"),
+    [
+        (ModuleNotFoundError("No module named 'x'"), "No module named 'x'"),
+        (OSError("file too short"), "OSError: file too short"),
+        (RuntimeError(), "RuntimeError"),
+        (RustPanic("it panicked"), "it panicked"),
+    ],
+)
+def test_a_library_that_does_not_load_is_named_with_what_to_do(
+    package: str, error: BaseException, reason: str
+) -> None:
+    load = failing_import(package.replace("-", "_"), error)
+
+    problem = problem_after(lambda patch: patch.setattr(compat, "import_module", load))
+
+    assert f"could not load {package}" in problem
+    assert reason in problem
+    assert "()" not in problem
+    assert "that is loaded" not in problem
+    assert "OpenDisplay from HACS" not in problem
+    assert "not made for this computer" in problem
+
+
+@pytest.mark.parametrize("name", ["resolve_layout", "MeasuredSize"])
+def test_a_panic_while_the_library_is_tried_is_reported(name: str) -> None:
+    def panic(*_arguments: Any, **_options: Any) -> None:
+        raise RustPanic("it panicked")
+
+    problem = problem_after(lambda patch: patch.setattr(odl_layout, name, panic))
 
     assert "odl-layout" in problem
-    assert "import of odl_layout halted" in problem
+    assert "it panicked" in problem
+
+
+@pytest.mark.parametrize("stop", [KeyboardInterrupt, SystemExit])
+def test_a_request_to_stop_is_not_taken_for_a_problem(
+    stop: type[BaseException], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def stopped(*_arguments: Any, **_options: Any) -> None:
+        raise stop
+
+    with monkeypatch.context() as patch:
+        patch.setattr(odl_layout, "resolve_layout", stopped)
+        with pytest.raises(stop):
+            compat.library_problem()
+    monkeypatch.setattr(compat, "import_module", failing_import("odl_renderer", stop()))
+    with pytest.raises(stop):
+        compat.library_problem()
+
+
+@pytest.mark.parametrize("name", ["odl_renderer", "odl_layout"])
+def test_studio_is_not_imported_without_a_library(
+    name: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # None in `sys.modules` makes the import fail.
+    monkeypatch.setitem(sys.modules, name, None)
+    monkeypatch.delitem(sys.modules, compat.__name__)
+
+    with pytest.raises(ImportError, match=f"could not load {name.replace('_', '-')}"):
+        import_module(compat.__name__)
 
 
 @pytest.mark.usefixtures("enable_custom_integrations")

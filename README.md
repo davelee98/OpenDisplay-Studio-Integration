@@ -534,6 +534,10 @@ It works on Home Assistant OS, Supervised, Container and Core.
 The log of Home Assistant says "OpenDisplay Studio does not work with the odl-renderer … that
 is loaded" and names what is missing. Your dashboards stay as they are.
 
+If it says "could not load" instead, the package is missing, damaged or not made for your
+computer. Update Studio and Home Assistant, then restart. If that does not help, report a
+problem with the message from the log.
+
 Studio and the OpenDisplay integration from HACS both use the `odl-renderer` package, and
 Home Assistant keeps only one copy of it. An OpenDisplay that needs an older version than
 Studio, such as 3.1.0 with 0.5.12, cannot be installed together with Studio. (The OpenDisplay
