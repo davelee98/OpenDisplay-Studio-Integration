@@ -99,7 +99,7 @@ and [field coverage](odl-coverage.md).
 ## Widgets and live data
 
 The [widget catalog](widgets/README.md) gives sizes, options and pictured examples for the
-12 built-ins. Widgets combine source selections with presentation options. Shared controls
+built-in widgets. Widgets combine source selections with presentation options. Shared controls
 include frame visibility, corner radius, foreground, background and font.
 
 | Widget | Input and result |

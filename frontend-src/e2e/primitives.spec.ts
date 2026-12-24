@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  builtinWidgetCount,
   chooseAnchor,
   libraryItem,
   openKitchen,
@@ -222,7 +223,7 @@ test("offers every primitive in the library, in the backend's order", async ({
     "ods-library .catalog-section:not([data-section='widgets']):not([data-section='containers']) .catalog-item strong"
   );
 
-  await expect(primitives).toHaveText([
+  const names = [
     "Text",
     "Multiline text",
     "Line",
@@ -239,10 +240,12 @@ test("offers every primitive in the library, in the backend's order", async ({
     "Progress bar",
     "History plot",
     "Debug grid",
-  ]);
+  ];
+  const containers = 1;
+  await expect(primitives).toHaveText(names);
   await expect(
     page.locator("ods-library .catalog-section .catalog-item")
-  ).toHaveCount(16 + 1 + 11);
+  ).toHaveCount(names.length + containers + builtinWidgetCount());
 });
 
 for (const primitive of PRIMITIVES) {
