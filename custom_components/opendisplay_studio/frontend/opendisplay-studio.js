@@ -19267,7 +19267,7 @@ var Bv = (e, t) => `${e.name} ${g(e)}`.toLocaleLowerCase().includes(t), Vv = (e,
 				e.preventDefault(), this.draggingId && (this.dropTarget = this.dropTargetAt(e, t));
 			},
 			onEnd: (e) => {
-				let n = this.draggingId ? this.dropTargetAt(e, t) : void 0;
+				let n = this.isUncoveredAt(e) ? this.dropTarget : void 0;
 				this.clearDrag(), window.setTimeout(() => {
 					this.suppressClick = !1;
 				}, 0), n && W(this, "layers-reorder", {
@@ -19276,8 +19276,14 @@ var Bv = (e, t) => `${e.name} ${g(e)}`.toLocaleLowerCase().includes(t), Vv = (e,
 					edge: n.zone
 				});
 			},
-			onCancel: () => this.clearDrag()
+			onCancel: () => {
+				this.suppressClick = !1, this.clearDrag();
+			}
 		});
+	}
+	isUncoveredAt({ clientX: e, clientY: t }) {
+		let n = this.shadowRoot?.elementFromPoint(e, t);
+		return !!(n && this.renderRoot.contains(n));
 	}
 	dropTargetAt(e, t) {
 		let n = this.shadowRoot?.elementFromPoint(e.clientX, e.clientY)?.closest(".layer-row, .root-row");

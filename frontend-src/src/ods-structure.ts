@@ -472,10 +472,8 @@ export class OdsStructure extends LitElement {
         this.dropTarget = this.dropTargetAt(move, itemId);
       },
       onEnd: (end) => {
-        // What is under the pointer can have changed since it moved, as with a question.
-        const target = this.draggingId
-          ? this.dropTargetAt(end, itemId)
-          : undefined;
+        // The row lands where the mark is, unless a question has opened in front of the panel.
+        const target = this.isUncoveredAt(end) ? this.dropTarget : undefined;
         this.clearDrag();
         window.setTimeout(() => {
           this.suppressClick = false;
@@ -488,14 +486,21 @@ export class OdsStructure extends LitElement {
           });
         }
       },
-      onCancel: () => this.clearDrag(),
+      onCancel: () => {
+        // No click follows, so the next one is a real one.
+        this.suppressClick = false;
+        this.clearDrag();
+      },
     });
   }
 
-  /**
-   * The row under the pointer and where in it, unless dropping there is impossible. A row that
-   * is hidden by a panel or a question does not count.
-   */
+  /** Whether the panel itself is under the pointer, and not something in front of it. */
+  private isUncoveredAt({ clientX, clientY }: PointerEvent): boolean {
+    const element = this.shadowRoot?.elementFromPoint(clientX, clientY);
+    return Boolean(element && this.renderRoot.contains(element));
+  }
+
+  /** The row under the pointer and where in it, unless dropping there is impossible. */
   private dropTargetAt(
     move: PointerEvent,
     draggedId: string

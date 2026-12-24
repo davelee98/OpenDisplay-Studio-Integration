@@ -399,6 +399,55 @@ test.describe("containers", () => {
     });
   }
 
+  test("take a row that is let go after scrolling where the mark is", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const cluster = row(page, "cluster");
+    const source = await centerOf(row(page, "dot").locator("strong"));
+    const target = await centerOf(cluster);
+    await page.mouse.move(source.x, source.y);
+    await page.mouse.down();
+    await page.mouse.move(target.x, target.y, { steps: 8 });
+    await expect(cluster).toHaveClass(/drop-inside/);
+
+    await page.mouse.wheel(0, 60);
+    await expect
+      .poll(async () => (await centerOf(cluster)).y)
+      .toBeLessThanOrEqual(target.y - 60);
+    await expect(cluster).toHaveClass(/drop-inside/);
+    await page.mouse.up();
+
+    await expect(rowNames(page)).toHaveText([
+      "Cluster",
+      "Dot",
+      "Right",
+      "Left",
+      "Panel",
+      "Chip",
+      "Reading",
+    ]);
+  });
+
+  test("let a row be selected after a drag that the browser cancelled", async ({
+    page,
+  }) => {
+    const source = await centerOf(row(page, "reading").locator("strong"));
+    const target = await centerOf(row(page, "panel"));
+    await page.mouse.move(source.x, source.y);
+    await page.mouse.down();
+    await page.mouse.move(target.x, target.y, { steps: 8 });
+    await expect(row(page, "panel")).toHaveClass(/drop-inside/);
+    await page.evaluate(() =>
+      window.dispatchEvent(new PointerEvent("pointercancel"))
+    );
+    await page.mouse.up();
+    await expect(row(page, "reading")).toHaveAttribute("data-depth", "0");
+
+    await row(page, "chip").click();
+    await expect(row(page, "chip")).toHaveClass(/active/);
+  });
+
   test("keep an element dropped above or below one of their rows inside them", async ({
     page,
   }) => {
