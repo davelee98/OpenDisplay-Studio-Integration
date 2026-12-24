@@ -284,6 +284,21 @@ for (const [choice, command] of [
   });
 }
 
+test("a lost overwrite and a later save do not replace what somebody saved", async ({
+  page,
+}) => {
+  await meetConflict(page);
+  await onCommand(page, UPDATE, "drop");
+  await choose(page, "Overwrite");
+  await expect(newer(page)).toContainText("Connection lost");
+  await choose(page, "Keep editing");
+
+  await save(page);
+
+  await expect(newer(page)).toBeVisible();
+  expect(await storedName(page)).toBe("Theirs");
+});
+
 test("a choice that is being carried out cannot be left or made twice", async ({
   page,
 }) => {
@@ -335,7 +350,7 @@ test.describe("the user's own saves", () => {
     );
   });
 
-  test("are not mistaken for somebody else's when an answer was lost", async ({
+  test("ask like any other when the answer to one was lost", async ({
     page,
   }) => {
     await openKitchen(page);
@@ -347,25 +362,10 @@ test.describe("the user's own saves", () => {
     await rename(page, "Two");
     await save(page);
 
-    await expect(saveButton(page)).toBeDisabled();
-    await expect(page.locator("ods-conflict-dialog")).toHaveCount(0);
-    expect(await storedName(page)).toBe("Two");
-  });
-
-  test("ask after a lost answer when somebody else saved since", async ({
-    page,
-  }) => {
-    await openKitchen(page);
-    await rename(page, "One");
-    await onCommand(page, UPDATE, "lose");
-    await save(page);
-    await expect(page.getByText("Connection lost")).toBeVisible();
-    await saveElsewhere(page, { status: "ready" });
-    await rename(page, "Two");
-    await save(page);
-
     await expect(newer(page)).toBeVisible();
     expect(await storedName(page)).toBe("One");
+    await choose(page, "Overwrite");
+    await expectLaterSavesWork(page);
   });
 
   test("never meet each other", async ({ page }) => {

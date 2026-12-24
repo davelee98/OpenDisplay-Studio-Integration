@@ -41,12 +41,11 @@ A physical display is optional for design and Media Source use.
   in-memory snapshots with up to 100 undo steps.
 - A save names the version it was made from with its `updatedAt`, which changes on every save. If
   the stored dashboard has another one, or the save names none, nothing is saved and the backend
-  answers `dashboard_changed`, unless it is asked to save exactly what is stored already: that is
-  how the editor knows its own version again after a lost answer. The editor then asks: open the
-  newer version, save this one as a copy (a Draft), or overwrite the version it showed. A deleted
-  dashboard can only be saved as a copy, and a newer version that is broken cannot be opened.
-  Escape keeps the unsaved changes. Renaming and Display Settings in the gallery show the newer
-  version and ask for the change again.
+  answers `dashboard_changed`. The editor then asks: open the newer version, save this one as a
+  copy (a Draft), or overwrite the version it showed. A deleted dashboard can only be saved as a
+  copy, and a newer version that is broken cannot be opened. Escape keeps the unsaved changes.
+  Renaming and Display Settings in the gallery show the newer version and ask for the change
+  again.
 
 See [HACS requirements](../hacs.json),
 [manifest](../custom_components/opendisplay_studio/manifest.json),

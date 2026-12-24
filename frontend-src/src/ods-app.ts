@@ -143,7 +143,6 @@ import {
   afterConflict,
   asVersion,
   conflictFrom,
-  DashboardSaver,
   renewedDraft,
   withSettingsSaved,
   withStored,
@@ -430,7 +429,6 @@ export class OdsApp extends LitElement {
   private layoutKey = "";
   private bootstrapStarted = false;
   private readonly history = new History<Dashboard>();
-  private readonly saver = new DashboardSaver();
 
   private get selectedItemId(): string {
     return this.selection.at(-1) ?? "";
@@ -562,7 +560,6 @@ export class OdsApp extends LitElement {
       this.newDashboardOpen = false;
       this.show("design");
       this.basicStep = "layout";
-      this.saver.forget();
       this.clearHistory();
     } catch (error) {
       this.error = messageFrom(error, strings.app.createFailed);
@@ -596,7 +593,7 @@ export class OdsApp extends LitElement {
     if (!hass || !sent) return;
     this.saving = true;
     try {
-      const saved = await this.saver.save(hass, {
+      const saved = await api.updateDashboard(hass, {
         ...sent,
         updatedAt: version,
       });
@@ -710,7 +707,6 @@ export class OdsApp extends LitElement {
       this.showLists(withStored(lists, created));
       this.current = structuredClone(created);
       this.dirty = false;
-      this.saver.forget();
       this.clearHistory();
       this.closeConflict();
       this.showNotice(strings.conflict.savedAsCopy(created.name));
@@ -930,7 +926,6 @@ export class OdsApp extends LitElement {
   }
   /** Puts a stored dashboard in the editor, in place of what is there. */
   private loadDashboard(dashboard: Dashboard): void {
-    this.saver.forget();
     this.current = structuredClone(dashboard);
     this.clearSelection();
     this.selectedRegionId = "";

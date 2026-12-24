@@ -52,12 +52,6 @@ def _text(record: object, key: str) -> str:
     return value if isinstance(value, str) else ""
 
 
-def _content(dashboard: Dashboard) -> Dashboard:
-    """Return what the user makes of a dashboard, without what a save adds to it."""
-    added = ("id", "createdAt", "updatedAt")
-    return {key: value for key, value in dashboard.items() if key not in added}
-
-
 def _next_version(previous: str) -> str:
     """
     Return the `updatedAt` of a save that replaces the version `previous`.
@@ -309,18 +303,11 @@ class DashboardStore:
         The `updatedAt` of `value` names the version it was made from. Any other than
         the stored one raises `DashboardConflictError`, and so does a missing one,
         unless the stored record has none either.
-
-        A save of exactly what is stored has nothing to replace, so it returns the
-        stored dashboard whatever it names. That also answers a save which is sent
-        again because the connection was lost before its first answer arrived.
         """
         async with self._lock:
             current = self._records[dashboard_id]
             version = current.text("updatedAt")
             if _text(value, "updatedAt") != version:
-                stored = current.dashboard
-                if stored is not None and self._has_content(stored, value):
-                    return deepcopy(stored)
                 raise DashboardConflictError(
                     "the dashboard was saved since this version was opened"
                 )
@@ -334,14 +321,6 @@ class DashboardStore:
                 }
             )
             return await self._async_put(dashboard)
-
-    def _has_content(self, stored: Dashboard, value: object) -> bool:
-        """Return whether saving `value` would change nothing in a stored dashboard."""
-        try:
-            dashboard = validate_dashboard(value, self._registry)
-        except DashboardValidationError:
-            return False
-        return _content(dashboard) == _content(stored)
 
     async def async_delete(self, dashboard_id: str) -> None:
         async with self._lock:

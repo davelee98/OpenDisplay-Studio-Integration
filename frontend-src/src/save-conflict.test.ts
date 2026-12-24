@@ -3,7 +3,6 @@ import {
   afterConflict,
   asVersion,
   conflictFrom,
-  DashboardSaver,
   renewedDraft,
   withSettingsSaved,
   withStored,
@@ -86,88 +85,6 @@ describe("conflictFrom", () => {
   });
 });
 
-describe("DashboardSaver", () => {
-  const LOST = { code: 3, message: "Connection lost" };
-
-  /** A backend with one dashboard; a save can lose its answer on the way back. */
-  const backend = (stored: Dashboard) => {
-    const state = { stored, saves: 0, loseNext: false };
-    const contentOf = (dashboard: Dashboard): string =>
-      JSON.stringify({ ...dashboard, updatedAt: "" });
-    const update = (sent: Dashboard): Promise<{ dashboard: Dashboard }> => {
-      const isSame = contentOf(sent) === contentOf(state.stored);
-      if (sent.updatedAt !== state.stored.updatedAt && !isSame) {
-        return Promise.reject(CHANGED);
-      }
-      if (sent.updatedAt === state.stored.updatedAt) {
-        state.saves += 1;
-        state.stored = { ...sent, updatedAt: `save ${state.saves}` };
-      }
-      const { loseNext } = state;
-      state.loseNext = false;
-      return loseNext
-        ? Promise.reject(LOST)
-        : Promise.resolve({ dashboard: state.stored });
-    };
-    const hass: HomeAssistant = {
-      language: "en",
-      callWS: <T>(message: Record<string, unknown>): Promise<T> =>
-        update(message.dashboard as Dashboard) as Promise<T>,
-    };
-    return { hass, state };
-  };
-
-  const opened = named("hall");
-  const first = { ...opened, name: "First" };
-  const second = { ...opened, name: "Second" };
-
-  it("goes on from its own version when the answer to it was lost", async () => {
-    const { hass, state } = backend(opened);
-    const saver = new DashboardSaver();
-    state.loseNext = true;
-    await expect(saver.save(hass, first)).rejects.toBe(LOST);
-
-    expect(await saver.save(hass, second)).toMatchObject({ name: "Second" });
-    expect(state.saves).toBe(2);
-  });
-
-  it("knows its own version among several without an answer", async () => {
-    const { hass, state } = backend(opened);
-    const saver = new DashboardSaver();
-    state.loseNext = true;
-    await expect(saver.save(hass, first)).rejects.toBe(LOST);
-    const offline: HomeAssistant = {
-      language: "en",
-      callWS: () => Promise.reject(LOST),
-    };
-    await expect(saver.save(offline, second)).rejects.toBe(LOST);
-
-    const third = { ...opened, name: "Third" };
-    expect(await saver.save(hass, third)).toMatchObject({ name: "Third" });
-  });
-
-  it("does not replace a version that somebody else saved after it", async () => {
-    const { hass, state } = backend(opened);
-    const saver = new DashboardSaver();
-    state.loseNext = true;
-    await expect(saver.save(hass, first)).rejects.toBe(LOST);
-    state.stored = { ...first, status: "ready", updatedAt: "theirs" };
-
-    await expect(saver.save(hass, second)).rejects.toBe(CHANGED);
-    expect(state.stored.updatedAt).toBe("theirs");
-  });
-
-  it("does not know a version of before the dashboard was opened again", async () => {
-    const { hass, state } = backend(opened);
-    const saver = new DashboardSaver();
-    state.loseNext = true;
-    await expect(saver.save(hass, first)).rejects.toBe(LOST);
-    saver.forget();
-
-    await expect(saver.save(hass, second)).rejects.toBe(CHANGED);
-  });
-});
-
 describe("renewedDraft", () => {
   it("keeps what was typed and takes the rest from what was saved", () => {
     const before = named("hall");
@@ -183,6 +100,14 @@ describe("renewedDraft", () => {
       ...saved,
       display: { ...display, background: "black", padding: 12 },
     });
+  });
+
+  it("does not take what somebody else changed for typed", () => {
+    const draft = named("hall");
+    const theirs = named("hall", { name: "Theirs", updatedAt: "thursday" });
+    const saved = named("hall", { name: "Theirs", updatedAt: "friday" });
+
+    expect(renewedDraft(draft, theirs, saved)).toBe(draft);
   });
 });
 
