@@ -459,7 +459,14 @@ async def test_a_missing_widget_is_drawn_as_a_placeholder_with_a_warning(
 
     assert "gone" in texts(compiled)
     assert any(element["type"] == "line" for element in compiled.elements)
-    assert compiled.warnings == ["gone_1: widget gone is not installed"]
+    assert [warning.as_dict() for warning in compiled.warnings] == [
+        {
+            "code": "widget_not_installed",
+            "itemId": "w",
+            "itemName": "gone_1",
+            "widget": "gone",
+        }
+    ]
     assert compiled.item_bounds["w"] == FRAME
 
 

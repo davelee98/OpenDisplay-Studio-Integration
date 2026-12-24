@@ -256,6 +256,13 @@ The widgets that come with Studio:
   <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/widget-properties.webp" alt="The properties of a sensor card widget" width="900">
 </p>
 
+### When something does not fit
+
+Make a widget too small for what it shows, and the panel on the right says so, for example
+"Weather: the content needs 40 px more height". Nothing extra appears in the picture, and
+the dashboard can still be sent. An element that you place over the edge of the display on
+purpose gives no hint.
+
 ## Undo, redo and a safety net
 
 Every change is one undo step: moving, resizing, typing a value, ordering,

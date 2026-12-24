@@ -242,7 +242,7 @@ async def websocket_compose_preview(
             "yaml": compiled.yaml,
             "itemBounds": compiled.item_bounds,
             "itemPivots": rendered.item_pivots,
-            "warnings": compiled.warnings,
+            "warnings": [warning.as_dict() for warning in compiled.warnings],
             "dependencies": {
                 "entities": sorted(compiled.dependencies.entities),
                 "domains": sorted(compiled.dependencies.domains),

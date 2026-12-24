@@ -51,5 +51,10 @@ def supports_exact_text() -> bool:
     )
 
 
+def supports_layout_report() -> bool:
+    """Return whether the loaded odl-layout says which content did not fit."""
+    return hasattr(import_module("odl_layout"), "layout_report")
+
+
 if problem := renderer_problem():
     raise ImportError(problem)

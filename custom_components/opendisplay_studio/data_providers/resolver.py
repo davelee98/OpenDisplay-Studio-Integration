@@ -7,6 +7,11 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.exceptions import HomeAssistantError
 
+from custom_components.opendisplay_studio.render_warnings import (
+    RenderWarning,
+    WarningCode,
+)
+
 from . import DataProvider, ParamsKey, params_key
 
 if TYPE_CHECKING:
@@ -38,7 +43,7 @@ class DataResolver:
         self._providers = providers
         self._keys: set[RequestKey] = set()
         self._results: dict[RequestKey, Any] = {}
-        self.warnings: list[str] = []
+        self.warnings: list[RenderWarning] = []
 
     def request(
         self, provider_name: str, source_id: str, params: dict[str, Any]
@@ -62,7 +67,10 @@ class DataResolver:
         try:
             return await provider.async_fetch(hass, source_id, dict(params), language)
         except (HomeAssistantError, KeyError, ValueError) as err:
-            self.warnings.append(f"{source_id}: {err}")
+            details = {"source": source_id, "message": str(err)}
+            self.warnings.append(
+                RenderWarning(WarningCode.SOURCE_FAILED, details=details)
+            )
             return provider.placeholder(source_id)
 
     def value(self, key: RequestKey) -> Any:

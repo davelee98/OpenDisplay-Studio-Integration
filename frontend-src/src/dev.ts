@@ -41,6 +41,7 @@ import type {
   StudioItem,
   WidgetItem,
   GridLayout,
+  RenderWarning,
 } from "./types";
 
 const primitiveDefinitions = loadPrimitiveDefinitions();
@@ -1354,7 +1355,7 @@ const hass: HomeAssistant = {
         yaml: promo?.yamls?.[dashboard.id] ?? yaml,
         itemBounds: promo?.bounds ?? itemBounds(dashboard),
         itemPivots: promo?.pivots,
-        warnings: [],
+        warnings: renderWarnings,
         dependencies: {
           entities: expressionEntities(dashboard),
           domains: [],
@@ -1404,6 +1405,7 @@ const panel = document.querySelector("ods-app") as HTMLElement & {
 };
 
 const cloneData = <T>(value: T): T => structuredClone(value);
+let renderWarnings: RenderWarning[] = [];
 let hassRevision = 0;
 const assignFreshHass = (): void => {
   hassRevision += 1;
@@ -1428,6 +1430,8 @@ declare global {
       breakDashboard: (dashboardId: string, error?: string) => void;
       /** Deletes a dashboard behind the panel's back, as another window does. */
       deleteElsewhere: (dashboardId: string) => void;
+      /** What the next previews tell; the mock draws nothing, so it finds none itself. */
+      setWarnings: (warnings: RenderWarning[]) => void;
       hassRevision: () => number;
     };
   }
@@ -1450,6 +1454,9 @@ window.__ODS_E2E__ = {
   setState: (entityId, state) => {
     hass.states = { ...hass.states, [entityId]: { state } };
     assignFreshHass();
+  },
+  setWarnings: (warnings) => {
+    renderWarnings = warnings;
   },
   hassRevision: () => hassRevision,
 };

@@ -4,12 +4,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from odl_layout import layout  # type: ignore[import-untyped]
+import odl_layout  # type: ignore[import-untyped]
 
+from custom_components.opendisplay_studio.compat import supports_layout_report
 from custom_components.opendisplay_studio.flatten import translate_elements
 from custom_components.opendisplay_studio.fonts import DEFAULT_FONT
 from custom_components.opendisplay_studio.odl import WidgetContext
 
+from .layout_overflow import note_layout
 from .typeface import with_font
 
 
@@ -24,13 +26,20 @@ def compose(
     its own size and then moved to where it lies on the display. Text is measured with
     the renderer's fonts, in the font the widget has chosen, so the first call reads a
     font file from disk.
+
+    Content that does not fit is still returned. When the renderer returns it too, the
+    editor shows a hint by itself.
     """
     nodes = with_font(
         root if isinstance(root, list) else [root],
         context.options.get("font", DEFAULT_FONT),
     )
     box = context.box
-    elements: list[dict[str, Any]] = layout(
-        nodes, box.width, box.height, list(context.display.font_dirs)
-    )
-    return translate_elements(elements, box.x, box.y)
+    fonts = list(context.display.font_dirs)
+    if not supports_layout_report():
+        laid_out = odl_layout.layout(nodes, box.width, box.height, fonts)
+        return translate_elements(laid_out, box.x, box.y)
+    report = odl_layout.layout_report(nodes, box.width, box.height, fonts)
+    elements = translate_elements(report.elements, box.x, box.y)
+    note_layout(elements, report.overflows)
+    return elements

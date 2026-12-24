@@ -98,7 +98,7 @@ parameters under `data`.
 | `category` | string | No | `General` | Not empty. Groups the Library |
 | `author` | string | No | `""` | Sent to the panel, which does not show it |
 | `layout.defaultSize` | `{width, height}` | Yes | | Integers from 1 to 4096. Size of a new item |
-| `layout.minSize` | `{width, height}` | Yes | | Integers from 1 to 4096. Limits resizing by mouse only |
+| `layout.minSize` | `{width, height}` | Yes | | Integers from 1 to 4096. Limits resizing by mouse. A smaller Inklet gives a warning |
 | `sources` | list | No | `[]` | See [Sources](#sources) |
 | `options` | list of sections | No | `[]` | See [Options](#options) |
 | `data` | map | No | `{}` | Provider name to parameters. See below |
@@ -328,7 +328,7 @@ After validation `options` holds every declared option, not only these two.
 | `widget.type` | 1 to 64 characters. The Inklet's `id` |
 | `widget.version` | 1 to 64 characters. Default: the installed version |
 | `frame.x`, `frame.y` | Integers from minus one to two times the display's size along that side |
-| `frame.width`, `frame.height` | Integers from 1 to twice the display's size. `minSize` is not checked |
+| `frame.width`, `frame.height` | Integers from 1 to twice the display's size. Below `minSize` the editor shows a warning |
 | `layout.padding` | 0 to 128, default 0. Shrinks the box the renderer gets |
 | `expressions.visible` | A Home Assistant template. The only expression an Inklet can have |
 | `region` | Basic dashboards only |
@@ -490,9 +490,9 @@ validate them; `odl-renderer` is the first to reject a wrong field. In particula
 
 **Outside the frame.** The compiler looks at one point of each element: `x`, `y` or `x_start`,
 `y_start`. If both are integers and the point is outside the box, the element is dropped with a
-warning. The right and bottom edges count as inside. Elements without such a point, such as a
-polygon, are always kept. An element that starts inside and runs out is drawn as it is, because ODL
-has no clipping.
+warning, unless a warning about the content already explains it. The right and bottom edges count as
+inside. Elements without such a point, such as a polygon, are always kept. An element that starts
+inside and runs out is drawn as it is, because ODL has no clipping.
 
 #### Rules
 
@@ -636,12 +636,33 @@ and `ticks` return lists; `pointer`, `needle` and `hub` return one element.
   type inside a container raises `LayoutError`.
 - **Sizes** are pixels, a percentage, or `xs`, `sm`, `md`, `lg`, `xl`, `xxl`. The names scale with
   the shorter side of the Inklet's own box, not of the display.
-- **Content that does not fit** is only written to the log.
+- **Lines of a text** are limited with `clamp`. `max_lines` is passed on, but the layout still keeps
+  room for all lines.
+- **Content that does not fit** is still returned, and the editor shows a warning. See
+  [Content that does not fit](#content-that-does-not-fit).
 
 Two limits come from Studio: the chosen `font` reaches `children` but not the `items` of a `list`,
 and a dial has to be placed by arithmetic rather than by `compose`.
 
 The smallest complete renderer is [`hello_world/renderer.py`][hello-renderer].
+
+#### Content that does not fit
+
+Sources: [`sdk/layout_overflow.py`][layout-overflow], [`widget_fit.py`][widget-fit],
+[`render_warnings.py`][render-warnings].
+
+The editor shows a hint automatically. A renderer does nothing for it and stays a pure function.
+
+- `compose` notes what `odl-layout` reports for the render that is running. Its result is the same.
+  This needs an `odl-layout` with `layout_report()`; the pinned 0.1.1 has none, so there is no hint.
+- Only layouts whose elements the renderer returns count. If it returns copies of all of them, the
+  last layout counts.
+- A row lacks width; a column or a grid lacks height. More than 1 px has to be missing.
+- An Inklet smaller than `minSize` gives a hint too. Each axis has at most one: the one with the
+  larger shortage.
+- Rows that a `list` leaves out and text shortened by `clamp` or `truncate` give no hint.
+- Not reported: a single text wider than its box, content too large across a row, column or stack,
+  and anything placed without `compose`.
 
 ### Failure behaviour
 
@@ -651,8 +672,8 @@ Sources: [`widgets/__init__.py`][registry], [`compiler.py`][compiler], [`resolve
 | What goes wrong | Result |
 |---|---|
 | A package fails to load, for any reason | It is skipped, listed in `widgetErrors` and logged. Others load |
-| The package is not installed | The item is kept and drawn as a hatched frame with its type. Warning `<name>: widget <type> is not installed` |
-| A provider raises `HomeAssistantError`, `KeyError` or `ValueError`, or a subclass | The pick gets the provider's placeholder. Warning `<source id>: <error>` |
+| The package is not installed | The item is kept and drawn as a hatched frame with its type. Warning `widget_not_installed` |
+| A provider raises `HomeAssistantError`, `KeyError` or `ValueError`, or a subclass | The pick gets the provider's placeholder. Warning `source_failed` with the source and the error |
 | A provider raises anything else | The whole render stops with that exception |
 | A provider hangs | The render waits; Studio has no time limit |
 | An entity does not exist | The shared state, history and weather providers return a placeholder without a warning |
@@ -660,8 +681,9 @@ Sources: [`widgets/__init__.py`][registry], [`compiler.py`][compiler], [`resolve
 | A renderer raises anything else, such as `IndexError`, `ZeroDivisionError` or `AttributeError` | Not caught by the compiler. The whole dashboard stops with that exception |
 | A renderer returns `None` or something without a length | `TypeError`, handled as above |
 | A renderer returns an element `odl-renderer` rejects | `OdlRenderError` for `TypeError`, `ValueError` and `OSError`. The whole dashboard stops |
-| Rendering takes longer than 200 ms | Warning `<name>: rendering took longer than 200 ms`. The result is used |
-| Elements start outside the frame | They are dropped. One warning per Inklet: `<name>: elements outside the frame were dropped` |
+| Rendering takes longer than 200 ms | Warning `widget_slow`. The result is used |
+| Elements start outside the frame | They are dropped. One warning `elements_dropped` per Inklet, unless a `content_overflow` on the same axis explains it |
+| Content does not fit, or the Inklet is below `minSize` | It is drawn. Warning `content_overflow` or `below_minimum_size` with the axis and the pixels |
 | Nothing is picked | No error. `context.sources[key]` and `context.data[key]` are `[]`, and the renderer has to draw a message |
 | Stored sources or options are invalid | `DashboardValidationError`. Saving or preview is refused. At startup and after a reload the dashboard is kept unchanged and shown as broken |
 
@@ -673,7 +695,9 @@ What the caller sees when the whole dashboard stops:
 | Send to device | Error `render_failed` | Not caught by Studio, except `HomeAssistantError`, which gives `send_failed` |
 | Media Source | `Unresolvable`, and an error in the log | Not caught by Studio |
 
-The preview shows warnings in the editor. For the Media Source and for sending they are discarded.
+A warning is a code with the item's id and name and its values. The panel turns it into text in the
+language of Home Assistant. For the Media Source and for sending, warnings are discarded: they never
+appear in the picture and never stop it.
 
 ### Loading and reload
 
@@ -747,7 +771,7 @@ a "user" badge, and packages that failed are listed. `preview.png` appears only 
 
 **Placing.** A new item gets `defaultSize`, reduced to the working area, and empty sources. In a
 Basic dashboard it goes to the chosen region if that is free, or else to the first free one.
-Resizing by mouse stops at `minSize`; typed sizes and regions do not.
+Resizing by mouse stops at `minSize`; typed sizes and regions do not, but give a warning.
 
 ### Preview refresh and dependencies
 
@@ -873,11 +897,10 @@ All have English, German and Polish translations.
   ([`widget-fields.ts`][widget-fields]), so clearing Text size or resetting its section keeps the
   old value. Read from the code, not tried in a browser.
 - **A user package cannot split its code** into helper files.
-- **Overflow is not reported.** Only an element's starting point is checked, and `odl-layout`
-  writes overflow to the log only.
+- **Not every overflow is reported.** See [Content that does not fit](#content-that-does-not-fit).
 - **No clock refresh** of the preview for Inklets that show times.
 - **Options take no expressions** and have no conditions.
-- **`minSize` is a hint**: Basic regions, typed sizes and the backend ignore it.
+- **`minSize` is not enforced**: Basic regions and typed sizes can go below it, with a warning.
 
 ---
 
@@ -1022,6 +1045,9 @@ _To be written._
 [compiler-128]: ../custom_components/opendisplay_studio/compiler.py#L128
 [compiler-204]: ../custom_components/opendisplay_studio/compiler.py#L204
 [compiler-305]: ../custom_components/opendisplay_studio/compiler.py#L305
+[layout-overflow]: ../custom_components/opendisplay_studio/sdk/layout_overflow.py
+[widget-fit]: ../custom_components/opendisplay_studio/widget_fit.py
+[render-warnings]: ../custom_components/opendisplay_studio/render_warnings.py
 [compose]: ../custom_components/opendisplay_studio/sdk/compose.py
 [contract-12]: ../WIDGET_CONTRACT.md#L12
 [contract-55]: ../WIDGET_CONTRACT.md#L55

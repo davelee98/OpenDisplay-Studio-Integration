@@ -92,8 +92,8 @@ The existing implementation has the following limitations. Some need later work.
 1. `sdk/typeface.py` sets the Inklet's font on `children` but skips the `items` of a `list`.
 2. Studio pins `odl-layout` 0.1.1, so it has no `layout_report`, row spans or readable-text
    floor.
-3. `sdk.compose` calls `layout()`, so overflow never becomes a warning. `_inside` in
-   `compiler.py` checks only an element's anchor point.
+3. Studio reports overflow only where `odl-layout` does: along a row or column and in a
+   grid. For a single element, `widget_fit.py` checks only the anchor point.
 4. `sdk/layout.py` and `odl-layout` compute the same grid with different rounding.
 5. Text is measured in three places. In a test render, three lines at 20 px drew 7 px higher
    with `parse_colors` than without.
@@ -177,12 +177,13 @@ Test each change as it lands.
 
 ### Step 2: warnings
 
-- [ ] Follow [L2](ROADMAP.md#milestone-0--lean-taffy) for structured warnings and
+- [x] Follow [L2](ROADMAP.md#milestone-0--lean-taffy) for structured warnings and
       delivery rules. Preserve existing Inklet filtering and legacy layout output.
-      Automatic containers keep overflowing children visible. Only the display edge
-      crops the delivered picture. Show overhang in the editor margin.
       For example, when Calendar needs 184 px of height in a 160 px frame, report
       24 px of vertical overflow by name. Omit unavailable measurements.
+- [ ] With automatic containers in L3, warn about their overflow in the same way. Keep
+      overflowing children visible. Only the display edge crops the delivered picture.
+      Show overhang in the editor margin.
 
 ### Step 3: layout
 

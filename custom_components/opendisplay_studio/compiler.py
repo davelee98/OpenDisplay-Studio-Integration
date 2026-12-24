@@ -31,7 +31,9 @@ from .odl import Box, DisplayContext, WidgetContext, rectangle, text
 from .palette import accent_color_for_palette
 from .prepared_primitives import PreparedPrimitive, prepare_primitives
 from .raw_yaml import raw_elements
-from .sdk.typeface import render_in_font
+from .render_warnings import RenderWarning, WarningCode, item_warning
+from .sdk.layout_overflow import render_with_overflows
+from .widget_fit import fit_warnings, inside
 from .widgets import WidgetPackage, WidgetPackageError, WidgetRegistry
 from .widgets.options import option_defaults
 
@@ -52,7 +54,7 @@ class CompiledDashboard:
 
     elements: list[dict[str, Any]]
     item_bounds: dict[str, dict[str, int]]
-    warnings: list[str]
+    warnings: list[RenderWarning]
     dependencies: Resolution
     yaml: str
     data_ms: float
@@ -92,7 +94,9 @@ def _turned_primitives(
 
 
 def _draw_primitive(
-    primitive: PreparedPrimitive, elements: list[dict[str, Any]], warnings: list[str]
+    primitive: PreparedPrimitive,
+    elements: list[dict[str, Any]],
+    warnings: list[RenderWarning],
 ) -> None:
     """Add the element of a shown primitive, unless it cannot be drawn, and its warnings."""
     warnings.extend(primitive.warnings)
@@ -114,7 +118,7 @@ def _plan_widgets(
     registry: WidgetRegistry,
     resolver: DataResolver,
     installed: InstalledFonts,
-    warnings: list[str],
+    warnings: list[RenderWarning],
 ) -> dict[str, _WidgetJob]:
     """Register the data every visible, installed widget needs."""
     jobs: dict[str, _WidgetJob] = {}
@@ -126,12 +130,16 @@ def _plan_widgets(
         try:
             package = registry.package(widget["type"])
         except WidgetPackageError:
-            warnings.append(f"{item['name']}: widget {widget['type']} is not installed")
+            warnings.append(
+                item_warning(
+                    item, WarningCode.WIDGET_NOT_INSTALLED, widget=widget["type"]
+                )
+            )
             continue
         manifest = package.manifest
         options = {**option_defaults(manifest), **widget.get("options", {})}
         if "font" in options:
-            options["font"] = installed.resolve(options["font"], item["name"], warnings)
+            options["font"] = installed.resolve(options["font"], item, warnings)
         job = _WidgetJob(placed, package, options, widget.get("sources", {}))
         for source in manifest["sources"]:
             provider_name = source.get("data")
@@ -176,21 +184,12 @@ def _missing_widget_elements(box: Box, widget_type: str) -> list[dict[str, Any]]
     return elements
 
 
-def _inside(box: Box, element: dict[str, Any]) -> bool:
-    """Whether an element's anchor lies in the frame (right and bottom edges included)."""
-    x = element.get("x", element.get("x_start"))
-    y = element.get("y", element.get("y_start"))
-    if not isinstance(x, int) or not isinstance(y, int):
-        return True
-    return box.x <= x <= box.right and box.y <= y <= box.bottom
-
-
 def _render_widget(
     job: _WidgetJob,
     resolver: DataResolver,
     context_parts: tuple[Box, DisplayContext, str, datetime],
     registry: WidgetRegistry,
-    warnings: list[str],
+    warnings: list[RenderWarning],
 ) -> list[dict[str, Any]]:
     box, display, language, now = context_parts
     item = job.placed.item
@@ -209,14 +208,13 @@ def _render_widget(
         strings=registry.strings(item["widget"]["type"], language),
     )
     started = monotonic()
-    rendered = render_in_font(job.package.renderer, context)
+    rendered, overflows = render_with_overflows(job.package.renderer, context)
     if monotonic() - started > RENDER_BUDGET_SECONDS:
         budget_ms = round(RENDER_BUDGET_SECONDS * 1000)
-        warnings.append(f"{item['name']}: rendering took longer than {budget_ms} ms")
-    kept = [element for element in rendered if _inside(box, element)]
-    if len(kept) != len(rendered):
-        warnings.append(f"{item['name']}: elements outside the frame were dropped")
-    return kept
+        warnings.append(item_warning(item, WarningCode.WIDGET_SLOW, budget=budget_ms))
+    minimum = job.package.manifest["layout"]["minSize"]
+    warnings.extend(fit_warnings(item, minimum, box, rendered, overflows))
+    return [element for element in rendered if inside(box, element)]
 
 
 async def async_compile_dashboard(
@@ -226,7 +224,7 @@ async def async_compile_dashboard(
 ) -> CompiledDashboard:
     """Resolve declared data once, then compile every item in z-order."""
     started = monotonic()
-    warnings: list[str] = []
+    warnings: list[RenderWarning] = []
     display_value = dashboard["display"]
     resolution = Resolution(items=dashboard["items"])
     if has_expressions(dashboard["items"]):

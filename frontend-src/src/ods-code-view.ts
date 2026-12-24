@@ -9,6 +9,7 @@ import {
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, chromeStyles } from "./studio-styles";
 import { strings } from "./strings";
+import { warningText } from "./warning-text";
 import type { ComposePreviewResponse } from "./types";
 
 type CopyState = "idle" | "copied" | "failed";
@@ -158,7 +159,9 @@ export class OdsCodeView extends LitElement {
           ${
             this.preview?.warnings.map(
               (warning) => html`
-                <ha-alert alert-type="warning">${warning}</ha-alert>
+                <ha-alert alert-type="warning">
+                  ${warningText(warning)}
+                </ha-alert>
               `
             ) ?? nothing
           }

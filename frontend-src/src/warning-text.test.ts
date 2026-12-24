@@ -1,0 +1,101 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { applyLanguage } from "./i18n";
+import type { LayoutAxis, RenderWarning, SizeWarning } from "./types";
+import { warningText } from "./warning-text";
+
+const shortage = (
+  code: SizeWarning["code"],
+  axis: LayoutAxis
+): RenderWarning => ({
+  code,
+  itemId: "w",
+  itemName: "Weather",
+  axis,
+  available: 60,
+  required: 100,
+  excess: 40,
+});
+const item = { itemId: "w", itemName: "Weather" };
+
+afterEach(() => applyLanguage("en"));
+
+describe("the text of a warning", () => {
+  it.each<[string, LayoutAxis, string]>([
+    ["en", "height", "Weather: the content needs 40 px more height"],
+    ["en", "width", "Weather: the content needs 40 px more width"],
+    ["de", "height", "Weather: Der Inhalt braucht 40 px mehr Höhe"],
+    ["de", "width", "Weather: Der Inhalt braucht 40 px mehr Breite"],
+    ["pl", "height", "Weather: zawartość potrzebuje o 40 px więcej wysokości"],
+    ["pl", "width", "Weather: zawartość potrzebuje o 40 px więcej szerokości"],
+  ])("says in %s how much %s the content lacks", (language, axis, text) => {
+    applyLanguage(language);
+
+    expect(warningText(shortage("content_overflow", axis))).toBe(text);
+  });
+
+  it("says how large a widget has to be", () => {
+    expect(warningText(shortage("below_minimum_size", "width"))).toBe(
+      "Weather: the widget needs a width of 100 px and has 60 px"
+    );
+  });
+
+  it("tells the text of an element from the content of a widget", () => {
+    expect(warningText(shortage("text_overflow", "height"))).toBe(
+      "Weather: the text needs 40 px more height"
+    );
+  });
+
+  it("names the item and the field of a failed expression", () => {
+    expect(
+      warningText({
+        ...item,
+        code: "expression_failed",
+        field: "size",
+        message: "must be a number",
+      })
+    ).toBe("Weather.size: must be a number");
+  });
+
+  it("names what a warning without an item is about", () => {
+    expect(
+      warningText({
+        code: "source_failed",
+        source: "calendar.family",
+        message: "not found",
+      })
+    ).toBe("calendar.family: not found");
+  });
+
+  it.each<[RenderWarning, string[]]>([
+    [{ ...item, code: "text_anchor_unsupported", anchor: "rt" }, ["rt"]],
+    [{ ...item, code: "elements_dropped" }, ["Weather"]],
+    [{ ...item, code: "widget_not_installed", widget: "gone" }, ["gone"]],
+    [{ ...item, code: "widget_slow", budget: 200 }, ["200 ms"]],
+    [
+      {
+        ...item,
+        code: "font_not_installed",
+        font: "Gone.ttf",
+        replacement: "ppb.ttf",
+      },
+      ["Gone.ttf", "ppb.ttf"],
+    ],
+    [
+      { code: "image_failed", url: "/local/a.png", message: "no file" },
+      ["/local/a.png", "no file"],
+    ],
+    [{ code: "recorder_not_running" }, []],
+    [{ code: "history_empty", entities: "sensor.mode" }, ["sensor.mode"]],
+  ])("is translated for %o and keeps its values", (warning, values) => {
+    const inEnglish = warningText(warning);
+    expect(values.filter((value) => !inEnglish.includes(value))).toEqual([]);
+
+    for (const language of ["de", "pl"]) {
+      applyLanguage(language);
+      const text = warningText(warning);
+
+      expect(text).not.toBe(inEnglish);
+      expect(values.filter((value) => !text.includes(value))).toEqual([]);
+    }
+  });
+});

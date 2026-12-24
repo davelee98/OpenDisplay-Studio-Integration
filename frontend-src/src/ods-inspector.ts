@@ -49,6 +49,7 @@ import {
   withPickFields,
   widgetFieldAsPrimitive,
 } from "./widget-fields";
+import { warningText } from "./warning-text";
 import "./ods-expression-field";
 import "./ods-anchor-picker";
 import "./ods-property-field";
@@ -498,7 +499,9 @@ export class OdsInspector extends LitElement {
     return html`
       ${preview.warnings.map(
         (warning) => html`
-          <ha-alert class="warning" alert-type="warning">${warning}</ha-alert>
+          <ha-alert class="warning" alert-type="warning">
+            ${warningText(warning)}
+          </ha-alert>
         `
       )}
       <details class="inspector-section telemetry">

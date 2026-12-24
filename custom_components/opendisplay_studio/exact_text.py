@@ -8,20 +8,7 @@ from typing import Any
 import odl_layout  # type: ignore[import-untyped]
 
 from .odl import Box
-
-
-@dataclass(frozen=True, slots=True)
-class TextShortage:
-    """An axis on which a text needs more room than it has, in pixels."""
-
-    axis: str
-    available: int
-    required: int
-
-    @property
-    def excess(self) -> int:
-        """Return how far the text hangs out."""
-        return self.required - self.available
+from .render_warnings import Shortage
 
 
 def _drawn_box(element: dict[str, Any], metrics: Any) -> Box:
@@ -54,15 +41,7 @@ class FittedText:
 
     element: dict[str, Any]
     box: Box
-    shortages: tuple[TextShortage, ...]
-
-    def warnings(self, name: str) -> list[str]:
-        """Say for the item `name` on which axes the text does not fit."""
-        return [
-            f"{name}: the text needs {shortage.required} px of {shortage.axis} "
-            f"but has {shortage.available}"
-            for shortage in self.shortages
-        ]
+    shortages: tuple[Shortage, ...]
 
 
 class TextFitter:
@@ -70,9 +49,9 @@ class TextFitter:
     Fits `text` elements into the room they have, for one render of a dashboard.
 
     For code that places text and must know its size: the anchors that need it now,
-    then automatic layouts (ROADMAP L3.3b), structured warnings (L2) and text that
-    shrinks to its box (19.8). A text that Studio already draws without it keeps its
-    own pixels and is measured by `measure.py`.
+    then automatic layouts (ROADMAP L3.3b) and text that shrinks to its box (19.8).
+    A text that Studio already draws without it keeps its own pixels and is measured by
+    `measure.py`.
 
     Check `compat.supports_exact_text()` first. Create one per render, in the
     executor, and use it there: it reads font files. The names of fonts must already
@@ -99,7 +78,7 @@ class TextFitter:
         """
         fit = self._measurer.fit(element, width, height, min_size=min_size)
         shortages = tuple(
-            TextShortage(overflow.axis, overflow.available, overflow.required)
+            Shortage(overflow.axis, overflow.available, overflow.required)
             for overflow in fit.overflows
         )
         return FittedText(fit.element, _drawn_box(element, fit.metrics), shortages)

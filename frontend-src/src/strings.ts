@@ -402,6 +402,47 @@ export const strings = {
     preset: (value: number): string => `${value}×`,
   },
 
+  warnings: {
+    contentOverflow: {
+      width: (name: string, excess: number): string =>
+        `${name}: the content needs ${excess} px more width`,
+      height: (name: string, excess: number): string =>
+        `${name}: the content needs ${excess} px more height`,
+    },
+    belowMinimumSize: {
+      width: (name: string, required: number, available: number): string =>
+        `${name}: the widget needs a width of ${required} px and has ${available} px`,
+      height: (name: string, required: number, available: number): string =>
+        `${name}: the widget needs a height of ${required} px and has ${available} px`,
+    },
+    textOverflow: {
+      width: (name: string, excess: number): string =>
+        `${name}: the text needs ${excess} px more width`,
+      height: (name: string, excess: number): string =>
+        `${name}: the text needs ${excess} px more height`,
+    },
+    textAnchorUnsupported: (name: string, anchor: string): string =>
+      `${name}: text with several lines is not drawn at anchor ${anchor} yet. ` +
+      "Choose a middle anchor.",
+    elementsDropped: (name: string): string =>
+      `${name}: parts outside the frame are not drawn`,
+    widgetNotInstalled: (name: string, widget: string): string =>
+      `${name}: the widget ${widget} is not installed`,
+    widgetSlow: (name: string, budget: number): string =>
+      `${name}: drawing the widget took longer than ${budget} ms`,
+    fontNotInstalled: (
+      name: string,
+      font: string,
+      replacement: string
+    ): string =>
+      `${name}: the font ${font} is not installed, so ${replacement} is used`,
+    imageFailed: (url: string, message: string): string =>
+      `Image ${url}: ${message}`,
+    recorderNotRunning: "History plot: the recorder is not running",
+    historyEmpty: (entities: string): string =>
+      `History plot: no numeric history for ${entities}`,
+  },
+
   code: {
     eyebrow: "Generated output",
     title: "Generated ODL YAML",
