@@ -45,7 +45,9 @@ def _content(context: WidgetContext, data: dict[str, Any]) -> Content | None:
     if forecast is None:
         return None
     wants_rain = options["rain"] != "none"
-    rain = rain_of(forecast, options["rain"], data["precipitation_unit"])
+    rain = rain_of(
+        forecast, options["rain"], data["precipitation_unit"], context.language
+    )
     if rain is None and not forecast.temperatures:
         return None
     return Content(forecast, rain, wants_rain)

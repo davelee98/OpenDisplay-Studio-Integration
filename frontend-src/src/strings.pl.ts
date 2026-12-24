@@ -250,7 +250,7 @@ export const polish: StringsOverride = {
       rename: "Zmień nazwę",
       duplicate: "Duplikuj",
       copyAsAdvanced: "Kopiuj jako zaawansowany",
-      settings: "Ustawienia wyświetlacza",
+      settings: "Ustawienia dashboardu",
       versions: "Wcześniejsze wersje",
       delete: "Usuń",
     },
@@ -277,7 +277,6 @@ export const polish: StringsOverride = {
       "Wcześniejsze wersje też zostaną usunięte. Tej operacji nie można cofnąć.",
     deleteAction: "Usuń dashboard",
     deleting: "Usuwanie…",
-    settingsTitle: "Ustawienia wyświetlacza",
     settingsSave: "Zapisz zmiany",
     saving: "Zapisywanie…",
   },
@@ -608,6 +607,12 @@ export const polish: StringsOverride = {
   fields: {
     anchor: "Kotwica",
     name: "Nazwa dashboardu",
+    language: "Język",
+    timeFormat: "Format czasu",
+    hours24: "24 godziny",
+    hours12: "12 godzin",
+    timeFormatHelp:
+      "Do czasu wyboru każdy widżet korzysta z własnego ustawienia.",
     rotation: "Obrót",
     resolution: "Rozdzielczość",
     width: "Szerokość",
@@ -793,9 +798,9 @@ export const polish: StringsOverride = {
     eyebrow: "Import",
     heading: "Importuj dashboard",
     replaces:
-      "Import zastępuje elementy tego dashboardu. Przejmuje też język, jeśli plik go podaje. Nazwa, status i ustawienia wyświetlacza zostają.",
+      "Import zastępuje elementy tego dashboardu. Przejmuje też język i format czasu z pliku. Brakujące ustawienia pozostają bez zmian. Nazwa, status i ustawienia wyświetlacza zostają.",
     replacesBasic:
-      "Import zastępuje siatkę i wszystkie widżety tego dashboardu. Przejmuje też język, jeśli plik go podaje. Nazwa, status i ustawienia wyświetlacza zostają.",
+      "Import zastępuje siatkę i wszystkie widżety tego dashboardu. Przejmuje też język i format czasu z pliku. Brakujące ustawienia pozostają bez zmian. Nazwa, status i ustawienia wyświetlacza zostają.",
     gridLost: {
       title: "Siatki nie da się odtworzyć",
       help: "Plik pochodzi ze starszej wersji Studio, która nie zapisywała siatki dashboardu podstawowego. Import utworzy dashboard zaawansowany, w którym każdy widżet jest na swoim miejscu.",

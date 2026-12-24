@@ -425,7 +425,7 @@ async def test_the_outline_shows_the_structure_that_was_stored(
             container("c", [text("b", x=3, y=4)]) | {"hidden": True},
             widget_item("battery", frame={"x": 1, "y": 2, "width": 90, "height": 80}),
         ]
-    ) | {"id": "hall"}
+    ) | {"id": "hall", "timeFormat": "12"}
     await load(hass, storage, dashboard)
 
     report = await async_get_config_entry_diagnostics(hass, entry)
@@ -434,6 +434,7 @@ async def test_the_outline_shows_the_structure_that_was_stored(
     assert outline["mode"] == "advanced"
     assert outline["schemaVersion"] == 1
     assert outline["language"] == "en"
+    assert outline["timeFormat"] == "12"
     assert (outline["display"]["width"], outline["display"]["height"]) == (800, 480)
     assert outline["display"]["palette"] == "bw"
     assert outline["display"]["rotation"] == 0

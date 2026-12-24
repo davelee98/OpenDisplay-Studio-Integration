@@ -114,6 +114,11 @@ export const withSettingsSaved = (
   return {
     ...asVersion(open, saved),
     name: saved.name === before.name ? open.name : saved.name,
+    language:
+      saved.language === before.language ? open.language : saved.language,
+    ...(saved.timeFormat === before.timeFormat
+      ? {}
+      : { timeFormat: saved.timeFormat }),
     display: { ...open.display, ...Object.fromEntries(changed) },
   };
 };

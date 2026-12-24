@@ -695,6 +695,12 @@ renderer's own fonts, in the font the user chose.
 | `size_limit(options, default)` | The option `textSize`, or `default` when it is unset |
 | `SIZE_SCALE` | The share of the automatic size for the choices `auto`, `small`, `medium` and `large` of a size option |
 
+Use `context.language` for numbers and temperatures. The decimal sign changes only the
+displayed text. Keep the raw reading for comparisons. For times, pass
+`use_24h=context.options.get("use24h", True)` to `format_time`. A dashboard with
+`timeFormat` set supplies `use24h` to every renderer and hides that option in the inspector.
+Without it the widget keeps its own setting.
+
 **Dates, times and icons** ([`sdk/formatting.py`][formatting], [`sdk/locale.py`][locale],
 [`sdk/events.py`][events])
 
@@ -728,8 +734,9 @@ sensor Inklets.
 |---|---|
 | `Reading(name, icon, value, unit, color)` | What one entity shows. `text` joins value and unit |
 | `readings_of(context, ink)` | A `Reading` per pick. Needs a source `entities` and the options `decimals`, `showUnit` and, with alerts, `alertColor` |
-| `format_value(state, display_state, decimals)` | A number with `decimals` places, or as reported for `"auto"`. Other states give `display_state` |
-| `format_temperature(value, unit, decimals)` | A number with its unit, `°` when that is empty, or `—` for anything but a number. Never "-0" |
+| `format_value(state, display_state, decimals, language="en")` | A number with `decimals` places, or as reported for `"auto"`. Other states give `display_state` |
+| `number_text(text, language)` | Write a numeric string with the decimal sign of the dashboard language. |
+| `format_temperature(value, unit, decimals, language="en")` | A number with its unit, `°` when that is empty, or `—` for anything but a number. Never "-0" |
 | `number_of(value)` | The number in a text, or `None` |
 | `limit_of(options, key)` | The number in a text option, or `None` |
 | `is_alert(state, options)` | Whether the state is below `alertBelow` or above `alertAbove` |

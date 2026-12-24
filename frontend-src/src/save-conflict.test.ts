@@ -215,3 +215,18 @@ describe("saveFailure", () => {
     expect(saveFailure(undefined, "Failed")).toBe("Failed");
   });
 });
+
+it("keeps unsaved edits while the gallery changes language and clock", () => {
+  const before = named("hall");
+  const open = { ...before, name: "Draft" };
+  const saved = named("hall", { language: "de", timeFormat: "12" });
+  expect(withSettingsSaved(open, before, saved)).toEqual({
+    ...open,
+    language: "de",
+    timeFormat: "12",
+  });
+  expect(withSettingsSaved(saved, before, open)).toEqual({
+    ...saved,
+    name: "Draft",
+  });
+});

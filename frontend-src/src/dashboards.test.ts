@@ -14,6 +14,8 @@ import {
   dashboardFromDevice,
   dashboardFromFile,
   dashboardFromForm,
+  languageChoices,
+  profileTimeFormat,
   dashboardFromProfile,
   PRESET_PROFILES,
   dashboardIsValid,
@@ -511,5 +513,52 @@ describe("rotation", () => {
     );
 
     expect(JSON.stringify(rotation)).toContain('"value":"270"');
+  });
+});
+
+describe("dashboard language and time format", () => {
+  it("follows the profile on creation, leaving older files alone", () => {
+    expect(
+      profileTimeFormat({ time_format: "language", language: "en-US" })
+    ).toBe("12");
+    expect(profileTimeFormat({ time_format: "language", language: "de" })).toBe(
+      "24"
+    );
+    expect(profileTimeFormat({ time_format: "24", language: "en-US" })).toBe(
+      "24"
+    );
+    expect(profileTimeFormat({ time_format: "12", language: "de" })).toBe("12");
+    const original = freshDashboard("pl", "custom", "12");
+    expect(original.timeFormat).toBe("12");
+    expect(dashboardFromFile(original, [], "en").timeFormat).toBe("12");
+    delete original.timeFormat;
+    expect(dashboardFromFile(original, [], "en")).not.toHaveProperty(
+      "timeFormat"
+    );
+  });
+
+  it("keeps each original language available by its own name", () => {
+    for (const code of ["en-GB", "fr", "de"]) {
+      const choices = languageChoices(["de", "en", "pl"], code);
+      expect(choices.map(({ value }) => value)).toEqual([
+        ...new Set(["de", "en", "pl", code]),
+      ]);
+      expect(choices[0].label).toBe("Deutsch");
+    }
+  });
+
+  it("applies both settings and never clears a chosen time format", () => {
+    const before = dashboardWith();
+    const saved = dashboardFromForm(before, {
+      language: "pl",
+      timeFormat: "12",
+    });
+    expect(dashboardFormData(saved)).toMatchObject({
+      language: "pl",
+      timeFormat: "12",
+    });
+    expect(dashboardFromForm(saved, { timeFormat: undefined }).timeFormat).toBe(
+      "12"
+    );
   });
 });

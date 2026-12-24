@@ -20,6 +20,12 @@ FULL_STYLE: Final = "full"
 
 
 @cache
+def dashboard_languages() -> list[str]:
+    """Return the language codes for which the SDK ships words."""
+    return sorted(path.stem for path in LOCALE_DIRECTORY.glob("*.json"))
+
+
+@cache
 def _read(code: str) -> dict[str, Any]:
     path = LOCALE_DIRECTORY / f"{code}.json"
     data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
@@ -29,7 +35,7 @@ def _read(code: str) -> dict[str, Any]:
 def locale(language: str) -> dict[str, Any]:
     """Return the words of `language`, or of English when it has no file."""
     code = language.split("-", maxsplit=1)[0]
-    if (LOCALE_DIRECTORY / f"{code}.json").is_file():
+    if code in dashboard_languages():
         return _read(code)
     return _read(DEFAULT_LANGUAGE)
 

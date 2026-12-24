@@ -120,3 +120,10 @@ async def test_a_tiny_frame_can_be_drawn(state_id: str, size: tuple[int, int]) -
     image, _ = await draw(context, DEFAULT_REGISTRY.renderer(WIDGET))
 
     assert image.size == size
+
+
+async def test_polish_hourly_weather_with_twelve_hours() -> None:
+    state = with_options(deepcopy(STATES["hourly-details"]), {"use24h": False})
+    words = await words_of(state)
+    assert "15,2°C" in words
+    assert any(word.endswith(" AM") for word in words)

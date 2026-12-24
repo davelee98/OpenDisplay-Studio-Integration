@@ -133,14 +133,15 @@ class TestVersion2:
         assert copy == original
         assert await pixels(hass, copy) == await pixels(hass, original)
 
-    def test_the_time_format_is_carried_once_a_dashboard_has_one(self) -> None:
-        dashboard = created(stored_file("version-2-advanced"))
-
-        file = export_file({**dashboard, "timeFormat": "24"})
-
-        assert file["dashboard"]["timeFormat"] == "24"
-        # No dashboard has one before ROADMAP 16.5, and unknown keys are never stored.
-        assert "timeFormat" not in new(file)["design"]
+    @pytest.mark.parametrize("mode", ["basic", "advanced"])
+    @pytest.mark.parametrize("clock", ["12", "24"])
+    def test_time_format_round_trips(self, mode: str, clock: str) -> None:
+        dashboard = created(stored_file(f"version-2-{mode}"))
+        assert "timeFormat" not in dashboard
+        assert "timeFormat" not in replacing(export_file(dashboard), mode)["content"]
+        file = export_file({**dashboard, "timeFormat": clock})
+        assert created(file)["timeFormat"] == clock
+        assert replacing(file, mode)["content"]["timeFormat"] == clock
 
     @pytest.mark.parametrize(
         ("change", "message"),
@@ -150,6 +151,9 @@ class TestVersion2:
             ({"layout": {"columns": 1, "rows": 1, "regions": []}}, r"layout\.regions"),
             ({"items": [text()]}, "widgets only"),
             ({"items": [widget_item("gauge")]}, "needs a region"),
+            ({"timeFormat": 12}, "timeFormat"),
+            ({"timeFormat": "am"}, "timeFormat"),
+            ({"timeFormat": None}, "timeFormat"),
             ({"language": 5}, "language is invalid"),
         ],
     )

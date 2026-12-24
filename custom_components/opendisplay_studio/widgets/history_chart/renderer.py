@@ -14,6 +14,7 @@ from custom_components.opendisplay_studio.sdk import (
     limit_of,
     line,
     line_height,
+    number_text,
     show_old_data,
     text_width,
     truncate,
@@ -38,6 +39,7 @@ class Chart:
     end: float
     size: int
     label_width: int
+    language: str
 
     def x(self, moment: float) -> int:
         """Return the column at an instant, independent of local clock changes."""
@@ -66,15 +68,15 @@ def _ticks(values: list[float], options: dict[str, Any], steps: int) -> list[flo
     return decimal_scale(low, high, steps)
 
 
-def _label(value: float, unit: str, size: int, room: int) -> str:
+def _label(value: float, unit: str, size: int, room: int, language: str) -> str:
     """Keep the value whole even when a long unit has to go."""
-    number = f"{value:.1f}".removesuffix(".0")
+    number = number_text(f"{value:.1f}".removesuffix(".0"), language)
     label = number + " ".join(unit.split())
     if text_width(label, size) <= room:
         return label
     if text_width(number, size) <= room:
         return number
-    compact = f"{value:g}"
+    compact = number_text(f"{value:g}", language)
     return compact if text_width(compact, size) <= room else ""
 
 
@@ -164,7 +166,7 @@ def _draw(
                     "dash_length": 1,
                     "space_length": 4,
                 }
-            label = _label(value, unit, size, chart.label_width)
+            label = _label(value, unit, size, chart.label_width, chart.language)
             if label:
                 yield look.text(
                     label, size=size, x=x, y=y, anchor="lm" if side else "rm"
@@ -247,7 +249,9 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
     margins = [
         max(
             (
-                text_width(_label(value, unit, size, label_width), size)
+                text_width(
+                    _label(value, unit, size, label_width, context.language), size
+                )
                 for value in ticks
             ),
             default=0,
@@ -258,7 +262,7 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
     area = Box(inner.x + margins[0], top, inner.width - sum(margins), height)
     if area.width < 12 or area.height <= label_height:
         return frame
-    chart = Chart(area, start, end, size, label_width)
+    chart = Chart(area, start, end, size, label_width, context.language)
     return [
         *frame,
         *legend,

@@ -99,6 +99,7 @@ import {
   dashboardFromProfile,
   dashboardIsValid,
   freshDashboard,
+  profileTimeFormat,
   hasSameContent,
   type DashboardSource,
   versionTime,
@@ -507,6 +508,7 @@ export class OdsApp extends LitElement {
   /** The names, by id, of the dashboards that lost a version, until the user closes the hint. */
   @state() private versionsLostOf: ReadonlyMap<string, string> = new Map();
   @state() private versionsError = "";
+  @state() private dashboardLanguages: string[] = [];
   @state() private layoutLimits?: LayoutLimits;
   /** Where the cells and regions of the open basic dashboard are on its display. */
   @state() private layoutFrames?: LayoutFrames;
@@ -587,11 +589,12 @@ export class OdsApp extends LitElement {
       this.primitives = data.primitives;
       rememberFonts(data.fonts);
       this.layoutLimits = data.layoutLimits;
+      this.dashboardLanguages = data.dashboardLanguages;
       this.current = undefined;
       this.preview = undefined;
       this.show("dashboards");
       this.clearHistory();
-      this.newDashboard = freshDashboard(hass.language);
+      this.newDashboard = this.dashboardFromProfileSettings();
     } catch (error) {
       this.error = messageFrom(error, strings.app.loadFailed);
     } finally {
@@ -601,10 +604,18 @@ export class OdsApp extends LitElement {
 
   // --- dashboards (gallery) --------------------------------------------------------------------
 
+  private dashboardFromProfileSettings(): Dashboard {
+    return freshDashboard(
+      this.language,
+      "custom",
+      profileTimeFormat(this.hass?.locale)
+    );
+  }
+
   /** The devices come first, so the dialog opens on the source that fits what there is. */
   private async openNewDashboard(): Promise<void> {
     this.displayDevices = await this.loadDisplayDevices();
-    this.newDashboard = freshDashboard(this.language);
+    this.newDashboard = this.dashboardFromProfileSettings();
     this.newDashboardLayout = undefined;
     this.newDashboardDeviceId = "";
     this.clearErrors();
@@ -2809,6 +2820,7 @@ export class OdsApp extends LitElement {
     return html`
       ${this.renderVersionLost()}
       <ods-gallery
+        .dashboardLanguages=${this.dashboardLanguages}
         .dashboards=${this.dashboards}
         .brokenDashboards=${this.brokenDashboards}
         .hass=${this.hass}

@@ -20,6 +20,7 @@ from custom_components.opendisplay_studio.sdk import (
     fit_text,
     format_value,
     line_height,
+    number_text,
     show_old_data,
     text_width,
 )
@@ -59,11 +60,12 @@ class Plan:
     chart: Box | None
 
 
-def _format_extreme(value: float, decimals: str) -> str:
+def _format_extreme(value: float, context: WidgetContext) -> str:
     """Format a minimum or maximum; as reported means one decimal without trailing 0."""
+    decimals = context.options["decimals"]
     if decimals == "auto":
-        return f"{value:.1f}".rstrip("0").rstrip(".")
-    return f"{value:.{int(decimals)}f}"
+        return number_text(f"{value:.1f}".rstrip("0").rstrip("."), context.language)
+    return format_value(str(value), "", decimals, context.language)
 
 
 def _sensor(context: WidgetContext) -> Sensor | None:
@@ -77,7 +79,9 @@ def _sensor(context: WidgetContext) -> Sensor | None:
         entity_id=data["id"],
         name=pick.get("label") or data["name"],
         icon=pick.get("icon") or data["icon"],
-        value=format_value(data["state"], data["display_state"], options["decimals"]),
+        value=format_value(
+            data["state"], data["display_state"], options["decimals"], context.language
+        ),
         unit=data["unit"] if options["showUnit"] else "",
         last_changed=datetime.fromisoformat(changed) if changed else None,
         points=data["points"],
@@ -174,10 +178,9 @@ def _extremes(
 ) -> dict[str, Any]:
     """Minimum, the span of the chart and maximum, in one row."""
     values = [point["value"] for point in sensor.points]
-    decimals = context.options["decimals"]
     unit = f" {sensor.unit}" if sensor.unit else ""
-    low = context.t("min", value=_format_extreme(min(values), decimals) + unit)
-    high = context.t("max", value=_format_extreme(max(values), decimals) + unit)
+    low = context.t("min", value=_format_extreme(min(values), context) + unit)
+    high = context.t("max", value=_format_extreme(max(values), context) + unit)
     return {
         "type": "row",
         "gap": GAP,

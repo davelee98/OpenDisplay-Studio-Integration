@@ -12,6 +12,7 @@ from custom_components.opendisplay_studio.sdk import (
     columns,
     compose,
     condition_icon,
+    fit_height,
     fit_text,
     format_temperature,
     format_time,
@@ -58,14 +59,16 @@ def _forecast(context: WidgetContext, data: dict[str, Any]) -> list[dict[str, An
 def _label(context: WidgetContext, item: dict[str, Any]) -> str:
     moment = item["datetime"]
     if context.options["forecastType"] == "hourly":
-        return format_time(moment, use_24h=True)
+        return format_time(moment, use_24h=context.options.get("use24h", True))
     return weekday_name(moment.date(), context.language)
 
 
-def _temperatures(item: dict[str, Any], decimals: str) -> str:
-    high = format_temperature(item["temperature"], "°", decimals)
+def _temperatures(item: dict[str, Any], context: WidgetContext) -> str:
+    decimals = context.options["decimals"]
+    high = format_temperature(item["temperature"], "°", decimals, context.language)
     if isinstance(item["templow"], int | float):
-        return f"{high}/{format_temperature(item['templow'], '°', decimals)}"
+        low = format_temperature(item["templow"], "°", decimals, context.language)
+        return f"{high}/{low}"
     return high
 
 
@@ -79,6 +82,7 @@ def _details(context: WidgetContext, data: dict[str, Any]) -> list[str]:
             data["apparent_temperature"],
             data["temperature_unit"],
             context.options["decimals"],
+            context.language,
         )
         details.append(context.t("feels_like", value=feels))
     if options["showWind"] and data["wind_speed"] is not None:
@@ -124,7 +128,10 @@ def _current(
     head, condition_row, *detail_rows = parts
     icon_size = clamp(min(head.height, head.width // 3), 20, 96)
     temperature = format_temperature(
-        data["temperature"], data["temperature_unit"], context.options["decimals"]
+        data["temperature"],
+        data["temperature_unit"],
+        context.options["decimals"],
+        context.language,
     )
     reach = SECTION_GAP - CLEARANCE
     room = head.width - icon_size - 8
@@ -134,6 +141,9 @@ def _current(
         icon_size -= given
         room += given
     temperature_size = fit_text(temperature, room, clamp(head.height, 12, 96))
+    # A decimal comma extends below the digits into the condition on the next line.
+    if "," in temperature:
+        temperature_size = fit_height(head.height, temperature_size)
     children: list[dict[str, Any]] = [
         {
             "type": "row",
@@ -189,13 +199,12 @@ def _forecast_columns(
     """Forecast as columns: label on top, icon, temperatures below."""
     count = max(1, min(len(items), area.width // COLUMN_WIDTH))
     shown = items[:count]
-    decimals = context.options["decimals"]
     slots = columns(area, count)
     label_size = _shared_size(
         [_label(context, item) for item in shown], slots, rows(slots[0], [1, 2, 1])[0]
     )
     temperature_size = _shared_size(
-        [_temperatures(item, decimals) for item in shown],
+        [_temperatures(item, context) for item in shown],
         slots,
         rows(slots[0], [1, 2, 1])[2],
     )
@@ -203,7 +212,7 @@ def _forecast_columns(
     for cell, item in zip(slots, shown, strict=True):
         parts = rows(cell, [1, 2, 1])
         icon_size = clamp(min(parts[1].height, cell.width - 6), 16, 72)
-        temperatures = _temperatures(item, decimals)
+        temperatures = _temperatures(item, context)
         cells.append(
             {
                 "type": "column",
@@ -256,10 +265,19 @@ def _row_text_size(
     context: WidgetContext, slots: list[Box], items: list[dict[str, Any]], padding: int
 ) -> int:
     """Return the size every row fits at, once one has too much for its room."""
-    decimals = context.options["decimals"]
-    texts = [_temperatures(item, decimals) for item in items]
+    texts = [_temperatures(item, context) for item in items]
     usual = max(_usual_row_size(row) for row in slots)
     room = min(_temperature_room(row) for row in slots)
+    # A twelve-hour label can wrap at the space before AM or PM.
+    if (
+        not context.options.get("use24h", True)
+        and context.options["forecastType"] == "hourly"
+    ):
+        label_room = min((row.width - _row_icon_size(row)) // 2 for row in slots)
+        usual = min(
+            _line_size(_label(context, item), label_room - CLEARANCE, usual)
+            for item in items
+        )
     reach = padding - CLEARANCE
     if all(text_width(text, usual) <= room + reach for text in texts):
         return usual
@@ -297,7 +315,7 @@ def _forecast_rows(
                             ),
                             _reaching(
                                 look.text(
-                                    _temperatures(item, context.options["decimals"]),
+                                    _temperatures(item, context),
                                     size=size,
                                     align="right",
                                 ),

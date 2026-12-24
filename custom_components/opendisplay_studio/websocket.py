@@ -37,6 +37,7 @@ from .icons import ICON_CODEPOINTS, SORTED_ICON_NAMES
 from .palette import PALETTE_COLORS
 from .primitives import DEFAULT_PRIMITIVES
 from .rendering import OdlRenderError, OdlRenderService
+from .sdk.locale import dashboard_languages
 from .source_slots import MAX_SLOTS
 from .versions import VersionNotFoundError, VersionNotKeptError, VersionsUnreadableError
 from .web_addresses import MAX_WEB_ADDRESSES
@@ -145,6 +146,9 @@ async def websocket_bootstrap(
         msg["id"],
         {
             "version": INTEGRATION_VERSION,
+            "dashboardLanguages": await hass.async_add_executor_job(
+                dashboard_languages
+            ),
             **_library(hass),
             "widgets": _widgets(hass).definitions(msg["language"]),
             "widgetErrors": [error.as_dict() for error in _widgets(hass).errors],

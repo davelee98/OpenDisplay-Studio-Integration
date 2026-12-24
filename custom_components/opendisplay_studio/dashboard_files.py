@@ -22,8 +22,7 @@ from custom_components.opendisplay_studio.validation import check_nesting
 
 FILE_FORMAT: Final = "opendisplay-studio-dashboard"
 FILE_VERSION: Final = 2
-# What a file carries of a dashboard, as far as the dashboard has it. `timeFormat` is
-# for ROADMAP 16.5; until then no dashboard has one.
+# What a file carries of a dashboard, as far as the dashboard has it.
 DESIGN_KEYS: Final = (
     "name",
     "mode",

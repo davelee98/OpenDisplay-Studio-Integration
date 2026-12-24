@@ -6,7 +6,12 @@ from itertools import pairwise
 from math import isfinite
 from typing import Any
 
-from custom_components.opendisplay_studio.sdk import Look, WidgetContext, line
+from custom_components.opendisplay_studio.sdk import (
+    Look,
+    WidgetContext,
+    line,
+    number_text,
+)
 
 type Point = tuple[int, int]
 type Run = list[tuple[float, float]]
@@ -122,7 +127,8 @@ def series_of(context: WidgetContext, look: Look, start: float) -> list[Series]:
         )
         reading = context.t("unavailable")
         if available and runs:
-            reading = f"{runs[-1][-1][1]:g} {unit}".strip()
+            number = number_text(f"{runs[-1][-1][1]:g}", context.language)
+            reading = f"{number} {unit}".strip()
         color = look.highlight(pick.get("color") or look.ink, context.display)
         result.append(
             Series(

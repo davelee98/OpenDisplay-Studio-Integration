@@ -218,7 +218,7 @@ test("reveals an accessible dashboard menu on hover and renames in place", async
     menu.getByRole("menuitem", { name: "Duplicate", exact: true })
   ).toBeVisible();
   await expect(
-    menu.getByRole("menuitem", { name: "Display Settings", exact: true })
+    menu.getByRole("menuitem", { name: "Dashboard settings", exact: true })
   ).toBeVisible();
   await expect(
     menu.getByRole("menuitem", { name: "Delete", exact: true })
@@ -293,10 +293,10 @@ test("duplicates a dashboard as Draft and edits its display settings", async ({
 
   menu = await openDashboardMenu(page, "Kitchen display copy");
   await menu
-    .getByRole("menuitem", { name: "Display Settings", exact: true })
+    .getByRole("menuitem", { name: "Dashboard settings", exact: true })
     .click();
   const dialog = page.getByRole("dialog", {
-    name: "Display settings",
+    name: "Dashboard settings",
     exact: true,
   });
   await dialog.getByRole("spinbutton", { name: "Width" }).fill("640");
@@ -549,9 +549,12 @@ test.describe("the display settings of a dashboard", () => {
   const openSettings = async (page: Page, name: string) => {
     const menu = await openDashboardMenu(page, name);
     await menu
-      .getByRole("menuitem", { name: "Display Settings", exact: true })
+      .getByRole("menuitem", { name: "Dashboard settings", exact: true })
       .click();
-    return page.getByRole("dialog", { name: "Display settings", exact: true });
+    return page.getByRole("dialog", {
+      name: "Dashboard settings",
+      exact: true,
+    });
   };
 
   const save = async (dialog: Locator) => {
@@ -560,6 +563,32 @@ test.describe("the display settings of a dashboard", () => {
       .click();
     await expect(dialog).toHaveCount(0);
   };
+
+  test("choose the language and time format for every widget", async ({
+    page,
+  }) => {
+    const dialog = await openSettings(page, "Kitchen display");
+    await expect(
+      dialog.getByRole("combobox", { name: "Time format" })
+    ).toHaveValue("");
+    await dialog.getByRole("combobox", { name: "Language" }).selectOption("de");
+    await dialog
+      .getByRole("combobox", { name: "Time format" })
+      .selectOption("12");
+    await save(dialog);
+    expect(
+      await lastCall(page, "opendisplay_studio/update_dashboard")
+    ).toMatchObject({
+      dashboard: { language: "de", timeFormat: "12" },
+    });
+    const reopened = await openSettings(page, "Kitchen display");
+    await expect(
+      reopened.getByRole("combobox", { name: "Time format" })
+    ).toHaveValue("12");
+    await expect(
+      reopened.getByRole("combobox", { name: "Language" })
+    ).toHaveValue("de");
+  });
 
   test("turn the canvas and change the background", async ({ page }) => {
     const dialog = await openSettings(page, "Kitchen display");
@@ -704,9 +733,12 @@ test.describe("the Media Source picture in the display settings", () => {
   const openSettings = async (page: Page, name: string) => {
     const menu = await openDashboardMenu(page, name);
     await menu
-      .getByRole("menuitem", { name: "Display Settings", exact: true })
+      .getByRole("menuitem", { name: "Dashboard settings", exact: true })
       .click();
-    return page.getByRole("dialog", { name: "Display settings", exact: true });
+    return page.getByRole("dialog", {
+      name: "Dashboard settings",
+      exact: true,
+    });
   };
 
   test("is turned for the display until the setting is switched on", async ({

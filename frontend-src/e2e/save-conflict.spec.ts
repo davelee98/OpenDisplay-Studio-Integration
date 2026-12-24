@@ -630,6 +630,28 @@ test.describe("the list of dashboards", () => {
   const backToList = (page: Page) =>
     page.getByRole("button", { name: "Dashboards", exact: true }).click();
 
+  test("dashboard settings keep unsaved edits when the editor saves again", async ({
+    page,
+  }) => {
+    await openKitchen(page);
+    await page.getByRole("button", { name: "Set Ready" }).click();
+    await backToList(page);
+    await openMenuItem(page, "Kitchen display", "Dashboard settings");
+    const dialog = page.getByRole("dialog", { name: "Dashboard settings" });
+    await dialog.getByRole("combobox", { name: "Language" }).selectOption("pl");
+    await dialog
+      .getByRole("combobox", { name: "Time format" })
+      .selectOption("24");
+    await dialog.getByRole("button", { name: "Save changes" }).click();
+    await expect(dialog).toHaveCount(0);
+    await openDashboard(page, "Kitchen display");
+    await save(page);
+    await expect(saveButton(page)).toBeDisabled();
+    expect(await lastCall(page, UPDATE)).toMatchObject({
+      dashboard: { status: "ready", language: "pl", timeFormat: "24" },
+    });
+  });
+
   test("a rename keeps the unsaved changes of the open dashboard", async ({
     page,
   }) => {
@@ -712,8 +734,8 @@ test.describe("the list of dashboards", () => {
     page,
   }) => {
     await openGallery(page);
-    await openMenuItem(page, "Kitchen display", "Display Settings");
-    const dialog = page.getByRole("dialog", { name: "Display settings" });
+    await openMenuItem(page, "Kitchen display", "Dashboard settings");
+    const dialog = page.getByRole("dialog", { name: "Dashboard settings" });
     await dialog.getByLabel("Name").fill("Mine");
     await saveElsewhere(page, { name: "Theirs" });
     const saveSettings = dialog.getByRole("button", { name: "Save changes" });

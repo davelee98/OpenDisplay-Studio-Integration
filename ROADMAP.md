@@ -1208,6 +1208,12 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
     changes to `856776e`. It keeps all fixtures and the released libraries. On Linux with
     Home Assistant 2026.10.4, all 665 matched Studio `a290b2c` exactly with layout
     `15a6d46`, Taffy `c99ac12` and renderer `b045241`.
+  - **Step 16.5.** The maintainer approved decimal commas in 29 legacy fixtures.
+    Seven each changed for Gauge, Sensor chart and Thermometer, and eight for Weather.
+    Baseline `76e9089` applies the changes to `936fa59` with released libraries, including
+    the approved adjustment to keep the Polish Weather comma above the next line.
+    On Linux with Home Assistant 2026.10.4 all 665 fixtures matched Studio `566d811`
+    exactly with layout `15a6d46`, Taffy `c99ac12` and renderer `b045241`.
   - Thereafter require exact legacy geometry, ODL element lists, image dimensions and
     decoded pixels per platform. Ignore PNG compression and metadata. Require review
     and approval for later intentional changes. Keep new Taffy fixtures separate.
@@ -1625,7 +1631,7 @@ Legacy layout payloads still produce identical ODL.
   file, without a device. A name that is in use gets "copy", as Duplicate does. Replacing content
   (11.3) stays a second choice in the editor.
 - [x] **16.2 A file is complete and checked.** File version 2 adds mode, language, time format
-  (when set in 16.5) and the entire Basic layout, including empty regions. Keep `schemaVersion`
+  (when set) and the entire Basic layout, including empty regions. Keep `schemaVersion`
   at 1. Name missing Inklets and fonts before import.
   - Version 1 omitted mode and layout. Read files without region references as Advanced, including
     empty files whose mode is unknowable. For Inklets with region references, explain that the
@@ -1905,10 +1911,12 @@ send for the guided start, then connect it to the shared delivery action in 14.2
 A beginner gets from an installed Studio to a filled dashboard on the wall in a few clicks, without
 writing anything (`VISION.md`, V2).
 
-- [ ] **16.5 Language, time and numbers.** The language of a dashboard can be changed at any time,
+- [x] **16.5 Language, time and numbers.** The language of a dashboard can be changed at any time,
   and 12 or 24 hours is chosen once for all its Inklets. The switches of single Inklets go away
   through 8.3.4, or keep working until then. Numbers are written the way of that language, such as
-  21,5 in German and Polish.
+  21,5 in German and Polish. New dashboards use the Home Assistant profile clock. Older
+  dashboards keep their individual switches until someone chooses a time format in Dashboard
+  settings. The dashboard choice hides the switches and leaves the stored options intact.
 - [x] **16.6 Example data.** An Inklet without a source shows example data in the editor, clearly
   marked. It comes from its `states.yml`. A display and the Media Source never get example data, but
   the message as today. The editors overlay an Example data label. Sending needs no extra

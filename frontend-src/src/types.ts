@@ -348,6 +348,7 @@ export interface Dashboard {
   layout?: GridLayout;
   status: DashboardStatus;
   language: string;
+  timeFormat?: "12" | "24";
   display: {
     profileId: string | null;
     width: number;
@@ -554,7 +555,7 @@ export type DashboardDesign = Pick<
   Dashboard,
   "name" | "mode" | "display" | "items"
 > &
-  Partial<Pick<Dashboard, "language" | "layout">>;
+  Partial<Pick<Dashboard, "language" | "timeFormat" | "layout">>;
 
 /** A web address a dashboard file would load. */
 export interface WebAddress {
@@ -658,7 +659,10 @@ export interface DashboardImport {
 /** What the backend makes of a dashboard file for the dashboard that is open. */
 export interface ImportPlan {
   /** What replaces the same parts of the open dashboard, all at once. */
-  content: Pick<DashboardDesign, "language" | "layout" | "items">;
+  content: Pick<
+    DashboardDesign,
+    "language" | "timeFormat" | "layout" | "items"
+  >;
   /** The colors the file uses that the palette lacks, each with the nearest color. */
   colorsToMap: Array<{ source: string; suggestion: string }>;
   sourcePalette: string | null;
@@ -795,6 +799,7 @@ export interface BootstrapResponse {
   primitives: PrimitiveDefinition[];
   fonts: FontInfo[];
   layoutLimits: LayoutLimits;
+  dashboardLanguages: string[];
 }
 
 export interface ReloadWidgetsResponse {
@@ -814,6 +819,10 @@ export interface HomeAssistant {
   /** Fetches an address of Home Assistant as the logged-in user. */
   fetchWithAuth?(path: string, init?: RequestInit): Promise<Response>;
   language: string;
+  locale?: {
+    language: string;
+    time_format: "12" | "24" | "system" | "language";
+  };
   states?: Record<
     string,
     { state: string; attributes?: Record<string, unknown> }
