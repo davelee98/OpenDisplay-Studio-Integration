@@ -1659,9 +1659,11 @@ without a picture. A failure stays in the Inklet it happens in, and the rest is 
   store of their own, which is read only when someone asks for it. The list of dashboards shows them
   with their time and picture. Going back makes a new version, so nothing is lost by it. Deleting a
   dashboard deletes its versions.
-- [ ] **13.9 Problem report.** Home Assistant's diagnostics for Studio: versions, installed Inklets
+- [x] **13.9 Problem report.** Home Assistant's diagnostics for Studio: versions, installed Inklets
   with their load errors, displays, and the structure of the dashboards. Names, texts, templates,
-  entity ids and addresses are left out.
+  entity ids and addresses are left out. The report is built from a list of what is known to be
+  safe (`diagnostics.py`, `dashboard_outline.py`, `safe_values.py`), so a new field stays out
+  until it is added there.
 
 **Accepted when:** no update of a package can erase a stored dashboard. With one failing
 Inklet, one failing source, one hanging source and one web picture that does not load on a
