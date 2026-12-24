@@ -1,23 +1,46 @@
+import { isSingleExpression } from "./expressions";
 import type { PrimitiveDefinition, StudioItem } from "./types";
 
+/** What keeps an item from being placed directly in an automatic container. */
+export interface PlacementBlocker {
+  /** The field of the primitive, or `type` for the primitive itself. */
+  field: string;
+  /**
+   * Whether an absolute container around the item helps. It does not for a template that
+   * no container accepts, because the offset of the container cannot be added to it.
+   */
+  wrapperHelps: boolean;
+}
+
 /**
- * The field that keeps an item from being placed directly in an automatic container, or
- * `undefined` when nothing does. An absolute container around the item always helps.
- *
- * The backend refuses the same items (`_check_direct_placement` in `items.py`).
+ * Why an item cannot be placed directly in an automatic container, or `undefined` when it
+ * can. The backend refuses the same items (`_validate_primitive` in `items.py`).
  */
 export const directPlacementBlocker = (
   item: StudioItem,
   definitions: PrimitiveDefinition[]
-): string | undefined => {
+): PlacementBlocker | undefined => {
   if (item.kind !== "primitive") return undefined;
   const { primitive, expressions = {} } = item;
   const definition = definitions.find(({ type }) => type === primitive.type);
-  if (!definition?.automaticPlacement) return "type";
-  if ("rotation" in primitive && primitive.rotation) return "rotation";
-  const placed = definition.fields.filter(
+  const expressed =
+    definition?.fields.filter(({ key }) => key in expressions) ?? [];
+  const refusedInContainers = expressed.find(
     ({ key, shape }) =>
-      key === "rotation" || shape === "coordinate" || shape === "points"
+      shape === "points" ||
+      (shape === "coordinate" && !isSingleExpression(expressions[key]))
   );
-  return placed.find(({ key }) => key in expressions)?.key;
+  if (refusedInContainers) {
+    return { field: refusedInContainers.key, wrapperHelps: false };
+  }
+  if (!definition?.automaticPlacement) {
+    return { field: "type", wrapperHelps: true };
+  }
+  if ("rotation" in primitive && primitive.rotation) {
+    return { field: "rotation", wrapperHelps: true };
+  }
+  const placed = expressed.find(
+    ({ key, shape }) => key === "rotation" || shape === "coordinate"
+  );
+  return placed && { field: placed.key, wrapperHelps: true };
 };

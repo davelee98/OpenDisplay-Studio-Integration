@@ -29,7 +29,10 @@ describe("directPlacementBlocker", () => {
   });
 
   it("names the type of a primitive that needs an absolute container", () => {
-    expect(blocker(primitiveItem("debug_grid", "grid"))).toBe("type");
+    expect(blocker(primitiveItem("debug_grid", "grid"))).toEqual({
+      field: "type",
+      wrapperHelps: true,
+    });
   });
 
   it("names a rotation, but not one that leaves the element upright", () => {
@@ -38,7 +41,7 @@ describe("directPlacementBlocker", () => {
     const upright = textItem();
     upright.primitive.rotation = 0;
 
-    expect(blocker(turned)).toBe("rotation");
+    expect(blocker(turned)).toEqual({ field: "rotation", wrapperHelps: true });
     expect(blocker(upright)).toBeUndefined();
   });
 
@@ -47,8 +50,26 @@ describe("directPlacementBlocker", () => {
     const turned = { ...textItem(), expressions: { rotation: "{{ 45 }}" } };
     const sized = { ...textItem(), expressions: { size: "{{ 20 }}" } };
 
-    expect(blocker(placed)).toBe("x");
-    expect(blocker(turned)).toBe("rotation");
+    expect(blocker(placed)).toEqual({ field: "x", wrapperHelps: true });
+    expect(blocker(turned)).toEqual({ field: "rotation", wrapperHelps: true });
     expect(blocker(sized)).toBeUndefined();
+  });
+
+  it("says that no container helps a template for points", () => {
+    const polygon = {
+      ...primitiveItem("polygon", "shape", { rotation: 45 }),
+      expressions: { points: "{{ [[0, 0], [9, 0], [9, 9]] }}" },
+    };
+
+    expect(blocker(polygon)).toEqual({ field: "points", wrapperHelps: false });
+  });
+
+  it("says that no container helps a coordinate that is not a single expression", () => {
+    const placed = {
+      ...textItem(),
+      expressions: { x: "{% if true %}1{% endif %}" },
+    };
+
+    expect(blocker(placed)).toEqual({ field: "x", wrapperHelps: false });
   });
 });

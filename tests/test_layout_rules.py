@@ -136,6 +136,15 @@ INVALID: list[tuple[dict[str, Any], str | None, str]] = [
 ]
 
 
+# Every property with a default, in each role and mode it applies to.
+DEFAULTS = [
+    (name, role, mode)
+    for name, definition in LAYOUT_PROPERTIES.items()
+    if "default" in definition
+    for role, mode in product(definition["roles"], definition["modes"])
+]
+
+
 def rules_of(rules: object, parent_mode: str | None) -> dict[str, Any]:
     return validate_layout_rules(
         rules,
@@ -218,17 +227,21 @@ class TestRules:
         with pytest.raises(DashboardValidationError, match="layoutRules must be an"):
             rules_of(["flex"], "flex")
 
-    @pytest.mark.parametrize("mode", LAYOUT_MODES)
-    @pytest.mark.parametrize("name", LAYOUT_PROPERTIES)
-    def test_every_default_is_a_valid_value(self, name: str, mode: str) -> None:
-        definition = LAYOUT_PROPERTIES[name]
-        if "default" not in definition or mode not in definition["modes"]:
-            return
-        rule = {name: definition["default"]}
-        if "container" in definition["roles"]:
-            assert rules_of({**CONTAINERS[mode], **rule}, None)
+    @pytest.mark.parametrize(("name", "role", "mode"), DEFAULTS)
+    def test_every_default_is_a_valid_value(
+        self, name: str, role: str, mode: str
+    ) -> None:
+        rules = {name: LAYOUT_PROPERTIES[name]["default"]}
+
+        if role == "container":
+            assert rules_of({**CONTAINERS[mode], **rules}, None)
         else:
-            assert rules_of(rule, mode)
+            assert rules_of(rules, mode) == rules
+
+    def test_the_defaults_cover_sizes_as_container_and_as_child(self) -> None:
+        for name in ("w", "h", "min_w", "min_h", "max_w", "max_h"):
+            for role, mode in product(("container", "child"), LAYOUT_MODES):
+                assert (name, role, mode) in DEFAULTS
 
     def test_the_result_does_not_share_the_input(self) -> None:
         rules = {**FLEX, "padding": [4, 8]}
@@ -342,6 +355,19 @@ class TestDocument:
         with pytest.raises(DashboardValidationError, match=r"^box\.layoutRules\."):
             tree([box])
 
+    def test_a_group_cannot_arrange_its_members(self) -> None:
+        group = container([primitive_item()], grouped=True, layoutRules=FLEX)
+
+        with pytest.raises(
+            DashboardValidationError, match=r"^Sensors\.grouped .*layoutRules\.display"
+        ):
+            tree([group])
+
+    def test_a_group_can_be_placed_in_an_automatic_container(self) -> None:
+        group = container([primitive_item()], id="group", grouped=True)
+
+        assert tree([container([group], layoutRules=FLEX)])
+
 
 class TestDirectPlacement:
     def test_the_definitions_name_the_fourteen_types(self) -> None:
@@ -407,6 +433,31 @@ class TestDirectPlacement:
             tree([container([item], layoutRules=FLEX)])
         wrapper = container([item], id="wrapper")
         assert tree([container([wrapper], layoutRules=FLEX)])
+
+    @pytest.mark.parametrize("rules", [{}, {"layoutRules": FLEX}])
+    def test_a_template_for_points_is_refused_in_every_container(
+        self, rules: dict[str, Any]
+    ) -> None:
+        item = primitive_item(
+            "polygon", expressions={"points": "{{ [[0, 0], [9, 0], [9, 9]] }}"}
+        )
+
+        assert tree([item])
+        with pytest.raises(
+            DashboardValidationError, match=r"^Label\.expressions\.points cannot"
+        ):
+            tree([container([item], **rules)])
+
+    @pytest.mark.parametrize("rules", [{}, {"layoutRules": FLEX}])
+    def test_a_coordinate_template_in_a_container_is_a_single_expression(
+        self, rules: dict[str, Any]
+    ) -> None:
+        item = primitive_item(expressions={"x": "{% if true %}1{% endif %}"})
+
+        with pytest.raises(
+            DashboardValidationError, match=r"^Label\.expressions\.x must be a single"
+        ):
+            tree([container([item], **rules)])
 
     def test_other_templates_and_an_upright_rotation_are_allowed(self) -> None:
         item = primitive_item(

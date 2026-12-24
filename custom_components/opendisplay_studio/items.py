@@ -84,6 +84,7 @@ def _label(item: dict[str, Any]) -> str:
 def _expressions(
     value: dict[str, Any],
     allowed: frozenset[str],
+    label: str,
     *,
     single: frozenset[str] = frozenset(),
 ) -> dict[str, str]:
@@ -93,16 +94,17 @@ def _expressions(
     The fields in `single` must be one `{{ ... }}` expression, so the Code view can
     fold a container's offset or visibility into it.
     """
+    name = f"{label}.expressions"
     raw = value.get("expressions", {})
     if not isinstance(raw, dict):
-        fail("expressions must be an object")
+        fail(f"{name} must be an object")
     result: dict[str, str] = {}
     for key, template in raw.items():
         if key not in allowed:
-            fail(f"expressions.{key} is not a field that can be an expression")
-        result[key] = expression(template, f"expressions.{key}")
+            fail(f"{name}.{key} is not a field that can be an expression")
+        result[key] = expression(template, f"{name}.{key}")
         if key in single and single_expression_body(result[key]) is None:
-            fail(f"expressions.{key} must be a single {{{{ ... }}}} expression")
+            fail(f"{name}.{key} must be a single {{{{ ... }}}} expression")
     return result
 
 
@@ -176,7 +178,10 @@ def _validate_widget(
         # The region of a basic dashboard the widget fills; its frame follows from it.
         item["region"] = string(value["region"], "item.region", 64)
     _with_expressions(
-        item, _expressions(value, ITEM_EXPRESSIONS, single=_single(relative=relative))
+        item,
+        _expressions(
+            value, ITEM_EXPRESSIONS, _label(state), single=_single(relative=relative)
+        ),
     )
     item["_type"] = body["type"]
     return item
@@ -201,9 +206,11 @@ def _validate_primitive(
     single = _single(relative=relative)
     if relative:
         single |= walk.primitives.coordinate_keys(primitive_type)
-    expressions = _expressions(value, known | ITEM_EXPRESSIONS, single=single)
+    label = _label(state)
+    expressions = _expressions(value, known | ITEM_EXPRESSIONS, label, single=single)
+    points = walk.primitives.keys_of_shape(primitive_type, "points")
     if relative:
-        _reject_relative_points(walk.primitives, primitive_type, expressions)
+        _reject_relative_points(points & expressions.keys(), label)
     item = {
         **state,
         "kind": "primitive",
@@ -229,7 +236,7 @@ def _check_direct_placement(
     Refuse a primitive that an automatic container cannot place itself.
 
     The panel applies the same rules in `automatic-placement.ts`. An absolute container
-    around the primitive is placed in its stead, so everything is allowed in there.
+    around the primitive is placed in its stead, so all of these are allowed in there.
     """
     label = _label(item)
     primitive_type = item["primitive"]["type"]
@@ -246,17 +253,15 @@ def _check_direct_placement(
             fail(f"{label}.expressions.{key} cannot be used directly {advice}")
 
 
-def _reject_relative_points(
-    primitives: PrimitiveRegistry, primitive_type: str, expressions: dict[str, str]
-) -> None:
+def _reject_relative_points(expressed: frozenset[str], label: str) -> None:
     """
     Refuse a template for the points of a shape inside a container.
 
     The container's offset has to be added to every point, which the Code view can do
     for a single coordinate but not for the points a template returns.
     """
-    for key in primitives.keys_of_shape(primitive_type, "points") & expressions.keys():
-        fail(f"expressions.{key} cannot be an expression inside a container")
+    for key in expressed:
+        fail(f"{label}.expressions.{key} cannot be an expression inside a container")
 
 
 def _validate_background(value: object) -> dict[str, Any] | None:
@@ -287,6 +292,9 @@ def _validate_container(
     x = integer(value.get("x"), "container.x", *reach(width))
     y = integer(value.get("y"), "container.y", *reach(height))
     grouped = boolean(value.get("grouped", False), "container.grouped")
+    if grouped and layout_mode(state) is not None:
+        # A group is as large as its members, so there is no space to arrange them in.
+        fail(f"{_label(state)}.grouped cannot be used with {LAYOUT_RULES}.display")
     background = None if grouped else _validate_background(value.get("background"))
     raw_children = value.get("children", [])
     if not isinstance(raw_children, list):
@@ -318,7 +326,10 @@ def _validate_container(
         # ungrouping can give it back instead of dissolving it.
         item["savedBackground"] = _validate_background(value["savedBackground"])
     _with_expressions(
-        item, _expressions(value, ITEM_EXPRESSIONS, single=_single(relative=True))
+        item,
+        _expressions(
+            value, ITEM_EXPRESSIONS, _label(state), single=_single(relative=True)
+        ),
     )
     item["_type"] = CONTAINER_KIND
     return item

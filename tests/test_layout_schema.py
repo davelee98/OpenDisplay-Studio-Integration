@@ -16,26 +16,44 @@ from scripts.layout_schema import LayoutSchemaError, installed_schema, main
 type Change = Callable[[dict[str, Any]], object]
 
 
+DISPLAY: dict[str, Any] = {
+    "x-kind": "property",
+    "x-roles": ["container"],
+    "x-modes": ["flex"],
+    "description": "How the box arranges its children.",
+    "type": "string",
+    "enum": ["flex"],
+}
+
+
 def reference(name: str) -> dict[str, str]:
     return {"$ref": f"#/$defs/{name}"}
 
 
-def node(properties: list[str], required: list[str], **keywords: str) -> dict[str, Any]:
-    return {
+def node(properties: list[str], **keywords: str) -> dict[str, Any]:
+    display = {**DISPLAY, "enum": ["flex"]}
+    schema: dict[str, Any] = {
         "x-kind": "node",
         **keywords,
         "description": "A node.",
         "type": "object",
-        "properties": {name: reference(name) for name in properties},
-        "required": required,
+        "properties": {
+            name: display if name == "display" else reference(name)
+            for name in properties
+        },
         "additionalProperties": False,
     }
+    if "display" in properties:
+        schema["required"] = ["display"]
+    return schema
 
 
 def small_schema() -> dict[str, Any]:
     """Return a schema with one mode, so that these tests run without the library."""
-    return {
+    schema = {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
         "x-version": "1.0",
+        "anyOf": [reference("flex_container")],
         "$defs": {
             "pixels": {
                 "x-kind": "value",
@@ -45,14 +63,15 @@ def small_schema() -> dict[str, Any]:
                 "minimum": 0,
                 "maximum": 100,
             },
-            "display": {
-                "x-kind": "property",
-                "x-roles": ["container"],
-                "x-modes": ["flex"],
-                "description": "How the box arranges its children.",
-                "type": "string",
-                "enum": ["flex"],
+            "pair": {
+                "x-kind": "value",
+                "description": "[vertical, horizontal] pixels",
+                "type": "array",
+                "items": reference("pixels"),
+                "minItems": 2,
+                "maxItems": 2,
             },
+            "display": DISPLAY,
             "gap": {
                 "x-kind": "property",
                 "x-roles": ["container"],
@@ -66,13 +85,17 @@ def small_schema() -> dict[str, Any]:
                 "x-roles": ["container", "child"],
                 "x-modes": ["flex"],
                 "description": "Width.",
-                **reference("pixels"),
+                "anyOf": [reference("pixels"), reference("pair")],
             },
-            "flex_container": node(["display", "gap", "w"], ["display"]),
-            "flex_child": node(["w"], []),
-            "flex_container_in_flex": node(["display", "gap", "w"], ["display"]),
+            "flex_container": node(["display", "gap", "w"], **{"x-display": "flex"}),
+            "flex_child": node(["w"], **{"x-parent": "flex"}),
+            "flex_container_in_flex": node(
+                ["display", "gap", "w"], **{"x-display": "flex", "x-parent": "flex"}
+            ),
         },
     }
+    # Each test changes its own copy.
+    return deepcopy(schema)
 
 
 @pytest.fixture
@@ -145,48 +168,90 @@ def test_check_names_both_versions_when_they_differ(
     assert "has 1.1" in error
 
 
-UNSUPPORTED: dict[str, Change] = {
-    "a new major version": lambda schema: schema.update({"x-version": "2.0"}),
-    "a new kind of definition": lambda schema: schema["$defs"]["gap"].update(
-        {"x-kind": "preset"}
+# What changes: the definition, or None for the root, and its new keys.
+UNSUPPORTED: dict[str, tuple[str | None, dict[str, Any]]] = {
+    "a new major version": (None, {"x-version": "2.0"}),
+    "a version that is a number": (None, {"x-version": 1.0}),
+    "another dialect": (None, {"$schema": "https://example.com/schema"}),
+    "a rule for the whole schema": (None, {"allOf": [{"required": ["gap"]}]}),
+    "an excluded case for the whole schema": (None, {"not": {"required": ["gap"]}}),
+    "a mode missing at the root": (None, {"anyOf": []}),
+    "a keyword beside a reference at the root": (
+        None,
+        {"anyOf": [{**reference("flex_container"), "minProperties": 2}]},
     ),
-    "a new type of value": lambda schema: schema["$defs"]["pixels"].update(
-        {"type": "object"}
+    "a new kind of definition": ("gap", {"x-kind": "preset"}),
+    "a new type of value": ("pixels", {"type": "object"}),
+    "a new limit": ("pixels", {"multipleOf": 2}),
+    "a new annotation of a value": ("pixels", {"x-step": 2}),
+    "a keyword beside the reference of a list": (
+        "pair",
+        {"items": {**reference("pixels"), "maximum": 9}},
     ),
-    "a new limit": lambda schema: schema["$defs"]["pixels"].update({"multipleOf": 2}),
-    "a new keyword of a property": lambda schema: schema["$defs"]["gap"].update(
-        {"deprecated": True}
+    "a list with an inline value": ("pair", {"items": {"type": "number"}}),
+    "a list of an undefined value": ("pair", {"items": reference("ems")}),
+    "a list of lists": ("pair", {"items": reference("pair")}),
+    "a new keyword of a property": ("gap", {"deprecated": True}),
+    "a limit beside a reference": ("gap", {"maximum": 9}),
+    "a limit beside a reference in a choice": (
+        "w",
+        {"anyOf": [{**reference("pixels"), "maximum": 9}, reference("pair")]},
     ),
-    "a new role": lambda schema: schema["$defs"]["gap"]["x-roles"].append("page"),
-    "a value without a definition": lambda schema: schema["$defs"]["gap"].update(
-        reference("ems")
+    "words of another type": ("display", {"type": "integer"}),
+    "a reference beside words": ("display", reference("pixels")),
+    "a new role": ("gap", {"x-roles": ["container", "page"]}),
+    "a value without a definition": ("gap", reference("ems")),
+    "a fallback without a definition": ("gap", {"x-fallback": "space"}),
+    "a new mode without nodes": ("display", {"enum": ["flex", "flow"]}),
+    "a property of an unknown mode": ("gap", {"x-modes": ["flex", "flow"]}),
+    "a property a node leaves out": ("flex_child", {"properties": {}}),
+    "a property only children require": ("flex_child", {"required": ["w"]}),
+    "a rule between properties": (
+        "flex_container",
+        {"dependentRequired": {"gap": ["w"]}},
     ),
-    "a new mode without nodes": lambda schema: schema["$defs"]["display"][
-        "enum"
-    ].append("flow"),
-    "a property a node leaves out": lambda schema: schema["$defs"]["flex_child"][
-        "properties"
-    ].pop("w"),
-    "a property only children require": lambda schema: schema["$defs"]["flex_child"][
-        "required"
-    ].append("w"),
-    "a rule between properties": lambda schema: schema["$defs"][
-        "flex_container"
-    ].update({"dependentRequired": {"gap": ["w"]}}),
-    "a node that allows anything": lambda schema: schema["$defs"]["flex_child"].update(
-        {"additionalProperties": True}
-    ),
+    "a node that allows anything": ("flex_child", {"additionalProperties": True}),
+}
+CHANGES: dict[str, Change] = {
+    name: lambda schema, target=target, keys=keys: (
+        schema["$defs"][target] if target else schema
+    ).update(keys)
+    for name, (target, keys) in UNSUPPORTED.items()
+}
+# The entry of a property in one node, which may only differ in the values it accepts.
+CHANGES |= {
     "a default that depends on the mode": lambda schema: schema["$defs"][
         "flex_container"
     ]["properties"].update({"gap": {**schema["$defs"]["gap"], "default": 4}}),
     "a value only a nested container accepts": lambda schema: schema["$defs"][
         "flex_container_in_flex"
-    ]["properties"].update({"gap": deepcopy(schema["$defs"]["w"])}),
+    ]["properties"].update({"gap": {**schema["$defs"]["gap"], **reference("pair")}}),
+}
+# A definition without a keyword that every one of its kind has.
+CHANGES |= {
+    f"{target or 'the root'} without {key}": lambda schema, target=target, key=key: (
+        schema["$defs"][target] if target else schema
+    ).pop(key)
+    for target, key in (
+        (None, "x-version"),
+        (None, "$defs"),
+        (None, "anyOf"),
+        ("pixels", "type"),
+        ("pixels", "description"),
+        ("pixels", "maximum"),
+        ("gap", "x-kind"),
+        ("gap", "description"),
+        ("gap", "$ref"),
+        ("display", "type"),
+        ("display", "enum"),
+        ("flex_child", "properties"),
+        ("flex_child", "type"),
+    )
 }
 
 
 @pytest.mark.parametrize("arguments", [[], ["--check"]])
-@pytest.mark.parametrize("change", UNSUPPORTED.values(), ids=UNSUPPORTED)
+@pytest.mark.parametrize("change", CHANGES.values(), ids=CHANGES)
 def test_an_unsupported_schema_is_refused_and_changes_nothing(
     schema: dict[str, Any],
     capsys: pytest.CaptureFixture[str],
@@ -200,6 +265,21 @@ def test_an_unsupported_schema_is_refused_and_changes_nothing(
     assert main(arguments) == 1
     assert "Unsupported layout schema" in capsys.readouterr().err
     assert layout_schema.METADATA.read_text(encoding="utf-8") == before
+
+
+def test_values_that_depend_on_the_mode_are_carried_over(
+    schema: dict[str, Any],
+) -> None:
+    gap = {**schema["$defs"]["gap"], **reference("pair")}
+    for name in ("flex_container", "flex_container_in_flex"):
+        schema["$defs"][name]["properties"]["gap"] = gap
+
+    assert main([]) == 0
+    metadata = json.loads(layout_schema.METADATA.read_text(encoding="utf-8"))
+    types = layout_schema.TYPES.read_text(encoding="utf-8")
+
+    assert metadata["properties"]["gap"]["valuesByMode"] == {"flex": ["pair"]}
+    assert "  gap?: [number, number];\n" in types
 
 
 def test_a_library_without_a_schema_is_named(

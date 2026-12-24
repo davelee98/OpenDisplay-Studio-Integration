@@ -243,6 +243,8 @@ stores as JSON.
 - `widget.layout.padding` stays the space inside an Inklet's frame. `layoutRules.padding` is
   only for containers that arrange. The `layout` of a Basic dashboard is unrelated.
 - Rules hold literal values. Templates in them are rejected.
+- A group (`grouped: true`) cannot have a `display`. It is the bounding box of its members, so
+  it has no space to arrange them in. Like any item, it can be placed in an automatic container.
 
 An error names the item and field, such as `Sensors.layoutRules.columns is required with
 display: grid`. The checks are in [`layout_rules.py`][rules].
@@ -280,7 +282,9 @@ and nested containers remain supported. Use the resolved frame for placement.
 Keep `rectangle_pattern`, `debug_grid`, individually rotated primitives and items with
 coordinate expressions that conflict with automatic placement in absolute containers.
 Each `primitives/<type>.yml` says with `automaticPlacement` whether its type is accepted, and
-an error names the item and the field that needs the absolute container.
+an error names the item and the field that needs the absolute container. Two templates are
+refused in every container, so there an absolute container does not help: one for the `points`
+of a polygon, and one for a coordinate that is not a single `{{ … }}` expression.
 Preserve their authored fields. For Studio lines, preserve diagonal endpoints when
 compiling absolute ODL. The existing library line adapter draws horizontal or vertical
 dividers. Keep that legacy behavior unchanged.
