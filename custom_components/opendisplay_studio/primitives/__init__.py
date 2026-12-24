@@ -22,6 +22,7 @@ from custom_components.opendisplay_studio.fonts import FONT_PATTERN
 from custom_components.opendisplay_studio.icons import ICON_NAMES, icon_name
 from custom_components.opendisplay_studio.validation import (
     MAX_TEXT_LENGTH,
+    DashboardValidationError,
     boolean,
     color,
     decimal,
@@ -290,9 +291,13 @@ class PrimitiveRegistry:
         definition = self._definitions[primitive_type]
         normalized: dict[str, Any] = {"type": primitive_type}
         for field in definition["fields"]:
-            normalized[field["key"]] = self._normalize_field(
-                field, primitive, (width, height), relative=relative
-            )
+            try:
+                normalized[field["key"]] = self._normalize_field(
+                    field, primitive, (width, height), relative=relative
+                )
+            except DashboardValidationError as err:
+                err.field = field["key"]
+                raise
         if not expressed & self.coordinate_keys(primitive_type):
             self.check_geometry(normalized)
         return normalized

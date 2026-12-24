@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import json
 import platform
+import sys
 from collections.abc import Callable, Iterator
 from copy import deepcopy
+from enum import Enum
 from importlib.metadata import PackageNotFoundError, version
 from itertools import count
 from pathlib import Path
@@ -14,10 +16,12 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import __version__ as home_assistant_version
+from homeassistant.helpers import device_registry as dr
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.opendisplay_studio import diagnostics
+from custom_components import opendisplay_studio
+from custom_components.opendisplay_studio import diagnostics, safe_values, widgets
 from custom_components.opendisplay_studio.const import (
     DOMAIN,
     INTEGRATION_VERSION,
@@ -27,15 +31,22 @@ from custom_components.opendisplay_studio.dashboards import (
     DashboardStore,
     validate_dashboard,
 )
+from custom_components.opendisplay_studio.devices import list_display_devices
 from custom_components.opendisplay_studio.diagnostics import (
     async_get_config_entry_diagnostics,
 )
 from custom_components.opendisplay_studio.primitives import DEFAULT_PRIMITIVES
+from custom_components.opendisplay_studio.safe_values import (
+    describe_error,
+    inklet_version,
+    release,
+)
 from custom_components.opendisplay_studio.widget_reload import async_load_registry
 from custom_components.opendisplay_studio.widgets import (
     DEFAULT_REGISTRY,
     WidgetRegistry,
 )
+from scripts import shipped_files
 
 from .test_devices import ColorScheme, add_device
 from .test_items import container, text
@@ -176,7 +187,10 @@ def advanced_dashboard() -> dict[str, Any]:
     }
     child = text(marker(), value=marker()) | {"name": marker()}
     box = container(marker(), [child]) | {"name": marker()}
-    return private_dashboard([*items, agenda, missing, box])
+    grouped = text(marker(), value=marker()) | {"name": marker()}
+    group = container(marker(), [grouped], grouped=True, savedBackground=None)
+    group["name"] = marker()
+    return private_dashboard([*items, agenda, missing, box, group])
 
 
 def basic_dashboard() -> dict[str, Any]:
@@ -436,6 +450,28 @@ async def test_the_outline_shows_the_structure_that_was_stored(
     assert (battery["width"], battery["height"]) == (90, 80)
 
 
+def keys(value: Any) -> Iterator[str]:
+    """Yield the keys of every object in a part of the report."""
+    for path in leaves(value):
+        if isinstance(path[-1], str):
+            yield path[-1]
+
+
+async def test_every_key_of_a_valid_dashboard_is_known(
+    hass: HomeAssistant, entry: ConfigEntry, storage: dict[str, Any]
+) -> None:
+    await load(hass, storage, advanced_dashboard(), basic_dashboard())
+
+    report = await async_get_config_entry_diagnostics(hass, entry)
+
+    assert report["dashboards"]["count"] == 2
+    unknown = {key for key in keys(report["dashboards"]) if key.startswith("unknown")}
+    assert not unknown, (
+        "A dashboard has a new key: describe it in dashboard_outline.py when it is "
+        "safe, and add it to the known keys there"
+    )
+
+
 async def test_the_outline_of_a_basic_dashboard_has_its_regions(
     hass: HomeAssistant, entry: ConfigEntry, storage: dict[str, Any]
 ) -> None:
@@ -480,6 +516,33 @@ async def test_a_broken_dashboard_shows_the_failed_check_and_its_layout_rules(
         "grow": 1,
         "unknownKeys": 1,
     }
+
+
+async def test_the_numbers_of_layout_rules_are_short(
+    hass: HomeAssistant, entry: ConfigEntry, storage: dict[str, Any]
+) -> None:
+    child = text("a") | {"layoutRules": {"w": "33.4917012345%", "grow": 1.4917012345}}
+    rules = {"display": "grid", "columns": ["2.4917012345fr", "1fr"], "gap": 4}
+    dashboard = dashboard_with([container("c", [child]) | {"layoutRules": rules}])
+    await load(hass, storage, dashboard | {"id": "a"})
+
+    report = await async_get_config_entry_diagnostics(hass, entry)
+
+    [box] = report["brokenDashboards"]["list"][0]["items"]
+    assert box["layoutRules"] == {**rules, "columns": ["2.49fr", "1fr"]}
+    assert box["children"][0]["layoutRules"] == {"w": "33.49%", "grow": 1.49}
+
+
+async def test_a_broken_primitive_names_the_field(
+    hass: HomeAssistant, entry: ConfigEntry, storage: dict[str, Any]
+) -> None:
+    await load(hass, storage, dashboard_with([text(anchor=marker())]) | {"id": "a"})
+
+    report = await async_get_config_entry_diagnostics(hass, entry)
+
+    [outline] = report["brokenDashboards"]["list"]
+    assert outline["reason"]["field"] == "anchor"
+    assert_private(report)
 
 
 async def test_a_dashboard_without_an_id_of_its_own_says_so(
@@ -549,6 +612,14 @@ async def test_installed_inklets_are_numbered_and_their_errors_are_safe(
         "SyntaxError",
         "ValueError",
     ]
+    lines = {error["kind"]: error.get("inInklet") for error in failed.values()}
+    assert lines == {
+        "ManifestError": None,
+        "NameError": {"file": "renderer", "line": 1},
+        "ParserError": None,
+        "SyntaxError": {"file": "renderer", "line": 1},
+        "ValueError": {"file": "renderer", "line": 6},
+    }
     for error in failed.values():
         assert any("widgets/__init__.py" in step for step in error["raisedAt"])
     built_in = {inklet["inklet"] for inklet in inklets if inklet["builtIn"]}
@@ -574,7 +645,223 @@ async def test_a_built_in_inklet_that_fails_is_named(
 
     [inklet] = report["inklets"]["list"]
     assert (inklet["inklet"], inklet["loaded"]) == ("battery", False)
+    assert inklet["builtIn"] is True
     assert inklet["error"]["kind"] == "ManifestError"
+
+
+def test_the_list_of_shipped_files_is_complete() -> None:
+    stored = safe_values.SHIPPED_LIST.read_text(encoding="utf-8")
+
+    assert stored == shipped_files.render(), f"Run {shipped_files.COMMAND}"
+
+
+def test_every_shipped_inklet_is_on_the_list() -> None:
+    assert DEFAULT_REGISTRY.widget_types == safe_values.SHIPPED_INKLETS
+
+
+@pytest.fixture
+def own_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """Let a temporary folder be the one of the integration, with files of a user."""
+    root = tmp_path / "studio"
+    monkeypatch.setattr(safe_values, "PACKAGE_FOLDER", root)
+    monkeypatch.setattr(widgets, "__path__", [*widgets.__path__, str(root / "widgets")])
+    before = set(sys.modules)
+    yield root
+    for name in set(sys.modules) - before:
+        if MARKER in name:
+            del sys.modules[name]
+
+
+async def test_an_inklet_that_a_user_put_among_the_built_in_ones_is_numbered(
+    hass: HomeAssistant, entry: ConfigEntry, storage: dict[str, Any], own_folder: Path
+) -> None:
+    hello = HELLO_MANIFEST.format(widget_id=f"{MARKER}-good")
+    raises = f"def {MARKER}_call():\n    raise ValueError\n\n\n{MARKER}_call()"
+    codes = {"good": HELLO_RENDERER.format(greeting=MARKER), "raises": raises}
+    root = own_folder / "widgets"
+    for name, code in codes.items():
+        manifest = hello.replace("good", name)
+        await hass.async_add_executor_job(
+            package, root, f"{MARKER}_{name}", manifest, code
+        )
+    hass.data[DOMAIN].widgets = await hass.async_add_executor_job(
+        WidgetRegistry.from_directories, root
+    )
+
+    report = await async_get_config_entry_diagnostics(hass, entry)
+
+    assert_private(report)
+    failed, loaded = report["inklets"]["list"]
+    assert (failed["loaded"], loaded["loaded"]) == (False, True)
+    assert {failed["inklet"], loaded["inklet"]} == {"installed-1", "installed-2"}
+    assert not failed["builtIn"]
+    assert not loaded["builtIn"]
+    assert failed["error"]["kind"] == "ValueError"
+    assert failed["error"]["inInklet"] == {"file": "renderer", "line": 2}
+
+
+@pytest.mark.parametrize(
+    "file", [f"{MARKER}.py", f"widgets/{MARKER}/renderer.py", f"sdk/{MARKER}.py"]
+)
+def test_a_file_that_a_user_added_to_the_integration_is_not_named(file: str) -> None:
+    path = safe_values.PACKAGE_FOLDER / file
+    code = compile(f"def {MARKER}():\n    raise ValueError\n", str(path), "exec")
+    names: dict[str, Any] = {}
+    exec(code, names)  # noqa: S102 - the code is written above
+
+    with pytest.raises(ValueError) as caught:  # noqa: PT011 - it has no message
+        names[MARKER]()
+
+    assert describe_error(caught.value).as_dict() == {
+        "kind": "ValueError",
+        "raisedAt": [],
+    }
+
+
+async def install_and_report(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    storage: dict[str, Any],
+    manifest: str,
+    files: dict[str, str],
+) -> dict[str, Any]:
+    """Install one Inklet that does not load, and return what the report says of it."""
+    folder = f"{MARKER}_own"
+    manifest = manifest.format(widget_id=folder.replace("_", "-"))
+    code = {"renderer.py": HELLO_RENDERER.format(greeting=MARKER), **files}
+    await install(hass, folder, manifest, code.pop("renderer.py"))
+    directory = Path(hass.config.path(DOMAIN, "widgets", folder))
+    for name, content in code.items():
+        await hass.async_add_executor_job((directory / name).write_text, content)
+    await load(hass, storage)
+    report = await async_get_config_entry_diagnostics(hass, entry)
+    assert_private(report)
+    inklets = report["inklets"]["list"]
+    [error] = [inklet["error"] for inklet in inklets if not inklet["loaded"]]
+    assert isinstance(error, dict)
+    return error
+
+
+@pytest.mark.parametrize(
+    ("code", "line"),
+    [(f"\n\n{MARKER}_name", 3), (f"\n{MARKER} = = 1", 2)],
+    ids=["raises", "syntax"],
+)
+async def test_an_error_in_a_provider_has_its_line(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    storage: dict[str, Any],
+    code: str,
+    line: int,
+) -> None:
+    name = f"{MARKER}_data.py"
+    manifest = f"{HELLO_MANIFEST}provider: {name}\n"
+
+    error = await install_and_report(hass, entry, storage, manifest, {name: code})
+
+    assert error["inInklet"] == {"file": "provider", "line": line}
+
+
+@pytest.mark.parametrize(
+    ("change", "field"),
+    [
+        (("width: 200", f"width: {MARKER}"), "layout.defaultSize.width"),
+        (("name: Hello", f"{MARKER}: Hello"), "unknown"),
+        (("api: 1", f"api: 1\ndata:\n  {MARKER}:\n    a: '@options.b'"), "data"),
+    ],
+    ids=["known", "unknown", "reference"],
+)
+async def test_a_wrong_manifest_names_only_keys_of_studio(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    storage: dict[str, Any],
+    change: tuple[str, str],
+    field: str,
+) -> None:
+    manifest = HELLO_MANIFEST.replace(*change)
+
+    error = await install_and_report(hass, entry, storage, manifest, {})
+
+    assert (error["kind"], error["field"]) == ("ManifestError", field)
+
+
+HOSTILE_ERROR = """
+class Hostile(type):
+    def __getattribute__(cls, name):
+        if name == "__module__":
+            raise RuntimeError(name)
+        return super().__getattribute__(name)
+
+
+class HostileError(Exception, metaclass=Hostile):
+    pass
+
+
+raise HostileError
+"""
+
+
+async def test_an_error_that_cannot_be_described_does_not_stop_the_loading(
+    hass: HomeAssistant, entry: ConfigEntry, storage: dict[str, Any]
+) -> None:
+    error = await install_and_report(
+        hass, entry, storage, HELLO_MANIFEST, {"renderer.py": HOSTILE_ERROR}
+    )
+
+    assert error == {"kind": "Exception", "raisedAt": []}
+    assert hass.data[DOMAIN].widgets.widget_types == DEFAULT_REGISTRY.widget_types
+
+
+@pytest.mark.parametrize(
+    ("version_text", "shown"),
+    [
+        ("1.2.3", "1.2.3"),
+        ("1.2.3-beta.1", "1.2.3 with a suffix"),
+        ("192.168.1.20", "unknown"),
+        ("0555.123.4567", "unknown"),
+        ("555.123.4567", "unknown"),
+        ("1.0.dev491701234567", "unknown"),
+        (MARKER, "unknown"),
+        (None, "unknown"),
+    ],
+)
+def test_the_version_of_an_inklet_has_three_short_numbers(
+    version_text: object, shown: str
+) -> None:
+    assert inklet_version(version_text) == shown
+
+
+async def test_the_version_that_a_dashboard_stores_for_an_inklet_is_short(
+    hass: HomeAssistant, entry: ConfigEntry, storage: dict[str, Any]
+) -> None:
+    item = widget_item("battery")
+    item["widget"]["version"] = "192.168.1.20"
+    await load(hass, storage, dashboard_with([item]) | {"id": "a"})
+
+    report = await async_get_config_entry_diagnostics(hass, entry)
+
+    listed = report["dashboards"]["list"] + report["brokenDashboards"]["list"]
+    assert listed[0]["items"][0]["version"] == "unknown"
+
+
+def test_a_package_may_have_the_version_of_a_development_build() -> None:
+    assert release("0.9.1.dev20260901") == "0.9.1.dev20260901"
+    assert release("2026.8.0b3") == "2026.8.0b3"
+
+
+async def test_a_color_scheme_that_studio_does_not_know_is_unknown(
+    hass: HomeAssistant, entry: ConfigEntry, studio: OpenDisplayStudioData
+) -> None:
+    class NewScheme(Enum):
+        MARKER = 99
+
+    add_device(hass, marker(), (800, 480, NewScheme.MARKER))
+
+    report = await async_get_config_entry_diagnostics(hass, entry)
+
+    assert report["displays"]["list"][0]["palette"] == "unknown"
+    assert_private(report)
+    assert list_display_devices(hass)[0]["palette"] == "bw"
 
 
 async def test_displays_have_a_number_that_dashboards_refer_to(
@@ -586,13 +873,11 @@ async def test_displays_have_a_number_that_dashboards_refer_to(
     broken = hass.config_entries.async_entries("opendisplay")[2]
     broken.runtime_data.device_config.displays.clear()
     offline = hass.config_entries.async_entries("opendisplay")[1]
+    registry = dr.async_get(hass)
     device_ids = [
-        next(
-            device.id
-            for device in hass.data["device_registry"].devices.values()
-            if display.entry_id in device.config_entries
-        )
+        device.id
         for display in (offline, broken)
+        for device in dr.async_entries_for_config_entry(registry, display.entry_id)
     ]
     dashboards = []
     for number, device_id in enumerate((*device_ids, marker())):
@@ -653,19 +938,6 @@ async def test_a_missing_package_does_not_hide_the_other_versions(
     assert report["versions"]["Pillow"]["error"]["kind"] == "OSError"
     assert report["versions"]["odl-renderer"] not in ("not installed", "unknown")
     assert_private(report)
-
-
-async def test_a_report_can_be_made_when_studio_did_not_start(
-    hass: HomeAssistant, entry: ConfigEntry
-) -> None:
-    add_device(hass, marker(), (800, 480, ColorScheme.BWR))
-
-    report = await async_get_config_entry_diagnostics(hass, entry)
-
-    assert report["versions"]["studio"] == INTEGRATION_VERSION
-    assert report["displays"]["count"] == 1
-    for part in ("inklets", "dashboards", "brokenDashboards"):
-        assert report[part] == {"state": "not loaded"}
 
 
 @pytest.mark.parametrize(
@@ -756,3 +1028,26 @@ async def test_the_report_can_be_downloaded_from_home_assistant(
     assert download["data"]["displays"]["count"] == 1
     # Also what Home Assistant adds must not have the title of the entry in it.
     assert_private(download)
+
+
+@pytest.mark.usefixtures("enable_custom_integrations")
+async def test_there_is_no_report_when_studio_did_not_start(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    hass_client: Callable[..., Coroutine[Any, Any, Client]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The README sends the user to the log then, because this download is missing."""
+
+    async def fail(_hass: HomeAssistant) -> None:
+        raise OSError
+
+    monkeypatch.setattr(opendisplay_studio, "async_load_registry", fail)
+    assert not await async_setup_component(hass, DOMAIN, {})
+    assert await async_setup_component(hass, "diagnostics", {})
+    await hass.async_block_till_done()
+
+    client = await hass_client()
+    response = await client.get(f"/api/diagnostics/config_entry/{entry.entry_id}")
+
+    assert response.status == 404

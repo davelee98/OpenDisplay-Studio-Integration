@@ -8,10 +8,12 @@ person, a room or a network.
 
 from __future__ import annotations
 
+import json
 import re
 import sys
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
+from fnmatch import fnmatch
 from pathlib import Path
 from traceback import walk_tb
 from typing import Any, Final
@@ -20,14 +22,27 @@ UNKNOWN: Final = "unknown"
 # Far more than a display or its settings need, and too small for a phone number.
 LARGEST_NUMBER: Final = 10_000
 PACKAGE_FOLDER: Final = Path(__file__).parent
+SHIPPED_LIST: Final = PACKAGE_FOLDER / "shipped_files.json"
+# A user can add files to the folder of the integration, with any name. Only these are
+# Studio's own. `scripts/shipped_files.py` writes the list.
+SHIPPED_FILES: Final[frozenset[str]] = frozenset(
+    json.loads(SHIPPED_LIST.read_text(encoding="utf-8"))
+)
+SHIPPED_INKLETS: Final[frozenset[str]] = frozenset(
+    Path(file).parent.name.replace("_", "-")
+    for file in SHIPPED_FILES
+    if fnmatch(file, "widgets/*/renderer.py")
+)
 # Studio, and the libraries whose errors it passes on. Any other class may be from an
 # Inklet, where the user chose its name.
 ERROR_LIBRARIES: Final = frozenset({"voluptuous", "yaml"})
 MAX_ERROR_STEPS: Final = 6
 # A version as Python packages and Home Assistant write it, without a local part.
-RELEASE: Final = re.compile(
+PACKAGE_VERSION: Final = re.compile(
     r"[0-9]{1,4}(?:\.[0-9]{1,4}){1,3}(?:(?:a|b|rc|\.post|\.dev)[0-9]{1,12})*"
 )
+# Too short for a phone number or an address in a network.
+INKLET_VERSION: Final = re.compile(r"[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}(?=[-+]|$)")
 
 
 def whole_number(value: object) -> int | str:
@@ -48,8 +63,18 @@ def choice(value: object, choices: Collection[Any]) -> str:
 
 
 def release(value: object) -> str:
-    """Return the number of a version; what its author added to it is not repeated."""
-    match = RELEASE.match(value) if isinstance(value, str) else None
+    """Return the number of a version of a Python package or of Home Assistant."""
+    return _version_number(PACKAGE_VERSION, value)
+
+
+def inklet_version(value: object) -> str:
+    """Return the three numbers of an Inklet's version, which its author chooses."""
+    return _version_number(INKLET_VERSION, value)
+
+
+def _version_number(pattern: re.Pattern[str], value: object) -> str:
+    """Return the number of a version, and say when its author added something to it."""
+    match = pattern.match(value) if isinstance(value, str) else None
     if match is None:
         return UNKNOWN
     return match[0] if match.end() == len(match.string) else f"{match[0]} with a suffix"
@@ -57,44 +82,91 @@ def release(value: object) -> str:
 
 @dataclass(frozen=True, slots=True)
 class SafeError:
-    """The kind of an error and where Studio met it, without its message."""
+    """The kind of an error and where it was met, without its message."""
 
     kind: str
     # Files, lines and functions of Studio, the innermost last.
-    steps: tuple[str, ...]
+    steps: tuple[str, ...] = ()
+    # The setting that is wrong, by its name in Studio's own definitions.
+    field: str | None = None
+    # Where it was met in the code of an installed Inklet.
+    inklet_file: str | None = None
+    inklet_line: int | str = UNKNOWN
 
     def as_dict(self) -> dict[str, Any]:
         """Return the fields of the report."""
-        return {"kind": self.kind, "raisedAt": list(self.steps)}
+        result: dict[str, Any] = {"kind": self.kind, "raisedAt": list(self.steps)}
+        if self.field is not None:
+            result["field"] = self.field
+        if self.inklet_file is not None:
+            result["inInklet"] = {"file": self.inklet_file, "line": self.inklet_line}
+        return result
 
 
-def describe_error(error: BaseException) -> SafeError:
+def describe_error(
+    error: BaseException, inklet_files: Mapping[Path, str] | None = None
+) -> SafeError:
     """
     Say what went wrong without the message, which holds names, values and paths.
 
-    The line in Studio that raised the error tells a developer which check failed. The
-    code of an installed Inklet is left out, because its folder can be anything.
+    The line in Studio that raised the error tells a developer which check failed. Of
+    `inklet_files`, the code of an installed Inklet, only the role and line are told.
+    It never raises: it runs while Inklets are loaded, whose errors can be anything.
     """
-    steps = [
-        f"{path.relative_to(PACKAGE_FOLDER).as_posix()}:{line} {frame.f_code.co_name}"
+    try:
+        return _describe(error, inklet_files or {})
+    except Exception:  # noqa: BLE001 - see above
+        return SafeError("Exception")
+
+
+def _describe(error: BaseException, inklet_files: Mapping[Path, str]) -> SafeError:
+    places = [
+        (Path(frame.f_code.co_filename), line, frame.f_code.co_name)
         for frame, line in walk_tb(error.__traceback__)
-        if (path := Path(frame.f_code.co_filename)).is_relative_to(PACKAGE_FOLDER)
     ]
-    return SafeError(_kind(type(error)), tuple(steps[-MAX_ERROR_STEPS:]))
+    steps = [
+        f"{name}:{line} {function}"
+        for path, line, function in places
+        if (name := _shipped_name(path)) is not None
+    ]
+    own = [(path, line) for path, line, _ in places if path in inklet_files]
+    if not own and isinstance(error, SyntaxError) and error.filename:
+        # The code never ran, so only the error knows the line.
+        own = [
+            (path, error.lineno or 0)
+            for path in inklet_files
+            if path == Path(error.filename)
+        ]
+    return SafeError(
+        kind=next(kind.__name__ for kind in type(error).__mro__ if _is_known(kind)),
+        steps=tuple(steps[-MAX_ERROR_STEPS:]),
+        field=getattr(error, "field", None) if _is_of_studio(type(error)) else None,
+        inklet_file=inklet_files[own[-1][0]] if own else None,
+        inklet_line=whole_number(own[-1][1]) if own else UNKNOWN,
+    )
 
 
-def _kind(error: type[BaseException]) -> str:
-    """Return the name of the nearest class that did not come from an Inklet."""
-    return next(kind.__name__ for kind in error.__mro__ if _is_known(kind))
+def _shipped_name(path: Path) -> str | None:
+    """Return a file of Studio by its path in the integration, or None for another."""
+    if not path.is_relative_to(PACKAGE_FOLDER):
+        return None
+    name = path.relative_to(PACKAGE_FOLDER).as_posix()
+    return name if name in SHIPPED_FILES else None
 
 
 def _is_known(kind: type[BaseException]) -> bool:
+    """Return whether a class is from Python, a library or Studio, not an Inklet."""
     module = str(kind.__module__)
     if getattr(sys.modules.get(module), kind.__name__, None) is not kind:
         return False  # made while running, or only pretending to be from there
     library = module.split(".", maxsplit=1)[0]
     return (
-        module.startswith(f"{__package__}.")
+        _is_of_studio(kind)
         or library in ERROR_LIBRARIES
         or library in sys.stdlib_module_names
     )
+
+
+def _is_of_studio(kind: type[BaseException]) -> bool:
+    file = getattr(sys.modules.get(str(kind.__module__)), "__file__", None)
+    return isinstance(file, str) and _shipped_name(Path(file)) is not None

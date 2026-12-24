@@ -470,18 +470,33 @@ with the three dots. Studio does not send it anywhere.
 It contains, under `data`:
 
 - the versions of Studio, Home Assistant, Python and the libraries that draw text
-- the widgets (Inklets), and which of them could not be loaded
+- each widget (Inklet) with its version. For one that could not be loaded, also the kind of
+  error and its line, or the wrong key of `widget.yml`.
 - the size and colors of each display
-- the structure of each dashboard: its size, the kinds of elements, where they are, and
-  which fields have a template. For a broken dashboard, also the check that it fails.
+- the structure of each dashboard: its size, language and Draft or Ready status, the kinds of
+  elements, where they are, their layout rules, and which fields have a template. For a widget,
+  also its version and how many sources it uses. For a broken dashboard, also the check that
+  fails.
 
-It does not contain names, texts, templates, entity ids, web addresses, file names or the
-settings of a widget. Displays, and widgets you installed yourself, get a number instead of
-their name. Studio lists only what is known to be safe, and writes `unknown` for the rest.
+It does not contain names, texts, templates, entity ids, web addresses, names of your files or
+the settings of a widget. Displays, and widgets that do not come with Studio, get a number
+instead of their name. Studio lists only what is known to be safe, and writes `unknown` for the
+rest.
 
-Home Assistant adds a part of its own around `data`. It has your time zone, the kind of
-installation, the custom integrations you use with their versions, and the id of the Studio
-entry, which is also in the name of the file. Remove what you do not want to share.
+Home Assistant adds a part of its own around `data`:
+
+- your time zone, the kind of installation, the operating system and the type of processor, with
+  versions
+- what Studio's `manifest.json` says, how long Studio took to start, and its open repair issues
+- every custom integration you use, with its version, requirements and a link to its
+  documentation. **The link of a private integration can show who you are.**
+- the id of the Studio entry, which is also in the name of the file
+
+Open the file in a text editor, and remove what you do not want to share.
+
+The download needs Studio to have started. If it did not, copy the error from **Settings →
+System → Logs** instead. The log can have names, addresses and entity ids in it, so check it
+before you share it.
 
 ## Development
 
@@ -501,6 +516,9 @@ npm test
 npm run build
 npm run test:e2e
 ```
+
+After adding, renaming or removing a Python file of the integration, also of an Inklet, run
+`python -m scripts.shipped_files`. The problem report names only the files on that list.
 
 ### Working on the layout and renderer libraries
 

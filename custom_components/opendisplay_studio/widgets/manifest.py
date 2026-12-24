@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Collection, Iterator
 from typing import Any, Final
 
 import voluptuous as vol
@@ -18,6 +18,11 @@ OPTION_REFERENCE_PREFIX: Final = "@options."
 
 class ManifestError(ValueError):
     """A `widget.yml` does not follow the widget API."""
+
+    def __init__(self, message: str, field: str | None = None) -> None:
+        """Say what is wrong; `field` is the key, without anything the author chose."""
+        super().__init__(message)
+        self.field = field
 
 
 def _selector(value: object) -> dict[str, Any]:
@@ -120,13 +125,33 @@ MANIFEST_SCHEMA: Final = vol.Schema(
 )
 
 
-def _path(error: vol.Invalid) -> str:
+def _schema_keys(schema: object) -> Iterator[str]:
+    """Yield every key that the schema of a manifest names, at any depth."""
+    if isinstance(schema, vol.Schema):
+        yield from _schema_keys(schema.schema)
+    elif isinstance(schema, dict):
+        for key, value in schema.items():
+            name = key.schema if isinstance(key, vol.Marker) else key
+            if isinstance(name, str):
+                yield name
+            yield from _schema_keys(value)
+    elif isinstance(schema, list):
+        for entry in schema:
+            yield from _schema_keys(entry)
+
+
+MANIFEST_KEYS: Final = frozenset(_schema_keys(MANIFEST_SCHEMA))
+
+
+def _path(error: vol.Invalid, keys: Collection[str] | None = None) -> str:
+    """Return where an error is; a step that is not in `keys` is not repeated."""
     parts: list[str] = []
     for step in error.path:
         if isinstance(step, int):
             parts[-1:] = [f"{parts[-1]}[{step}]"] if parts else [f"[{step}]"]
         else:
-            parts.append(str(step))
+            name = str(step)
+            parts.append(name if keys is None or name in keys else "unknown")
     return ".".join(parts)
 
 
@@ -140,7 +165,7 @@ def parse_manifest(raw: object, folder: str) -> dict[str, Any]:
     except vol.MultipleInvalid as err:
         first = err.errors[0]
         message = f"{folder}/widget.yml: {_path(first) or 'manifest'}: {first.msg}"
-        raise ManifestError(message) from err
+        raise ManifestError(message, _path(first, MANIFEST_KEYS) or None) from err
     _check_references(manifest, folder)
     return manifest
 
@@ -155,7 +180,7 @@ def _check_references(manifest: dict[str, Any], folder: str) -> None:
         duplicated = {key for key in keys if keys.count(key) > 1}
         if duplicated:
             message = f"{folder}/widget.yml: {label}: duplicate key {min(duplicated)}"
-            raise ManifestError(message)
+            raise ManifestError(message, label)
     for provider, params in manifest["data"].items():
         for name, value in params.items():
             if not isinstance(value, str) or not value.startswith(
@@ -167,4 +192,4 @@ def _check_references(manifest: dict[str, Any], folder: str) -> None:
                     f"{folder}/widget.yml: data.{provider}.{name}: "
                     f"unknown option {value}"
                 )
-                raise ManifestError(message)
+                raise ManifestError(message, "data")

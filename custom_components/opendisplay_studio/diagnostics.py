@@ -9,7 +9,7 @@ Every part is made on its own: what fails is named, and the other parts are stil
 from __future__ import annotations
 
 import platform
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from functools import partial
 from importlib.metadata import PackageNotFoundError, version
 from typing import TYPE_CHECKING, Any, Final
@@ -22,15 +22,23 @@ from .compat import supports_exact_text
 from .const import DOMAIN, INTEGRATION_VERSION, LOGGER
 from .dashboard_outline import Allowance, DashboardOutliner, Outline
 from .dashboards import DashboardStore, validate_dashboard
-from .devices import OPENDISPLAY_DOMAIN, display_device
-from .palette import PALETTE_COLORS
+from .devices import OPENDISPLAY_DOMAIN, display_device, known_palette
 from .primitives import DEFAULT_PRIMITIVES
-from .safe_values import UNKNOWN, choice, describe_error, release, whole_number
-from .widgets import WidgetRegistry
+from .safe_values import (
+    SHIPPED_INKLETS,
+    UNKNOWN,
+    describe_error,
+    inklet_version,
+    release,
+    whole_number,
+)
+from .widgets import LoadError, WidgetRegistry
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
+
+    from . import OpenDisplayStudioData
 
 PACKAGES: Final = ("odl-renderer", "odl-layout", "Pillow")
 # The parts of Pillow that decide how wide a text is.
@@ -47,20 +55,19 @@ async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, _entry: ConfigEntry
 ) -> dict[str, Any]:
     """Return the problem report. The entry has only a title and ids, which stay out."""
-    studio = hass.data.get(DOMAIN)
+    # Home Assistant offers diagnostics only for an integration that has started.
+    studio: OpenDisplayStudioData = hass.data[DOMAIN]
     # The registry of devices and the store belong to the event loop. What they return
     # is a copy, so the rest can be worked out beside it.
     displays = _DisplayReport()
     display_part = _contained(partial(displays.build, hass))
-    store: DashboardStore | None = getattr(studio, "dashboards", None)
-    usable = _contained(partial(_usable_dashboards, store))
-    broken = _contained(partial(_broken_dashboards, store))
-    registry: WidgetRegistry | None = getattr(studio, "widgets", None)
+    usable = _contained(partial(_usable_dashboards, studio.dashboards))
+    broken = _contained(partial(_broken_dashboards, studio.dashboards))
+    registry = studio.widgets
 
     def report() -> dict[str, Any]:
-        inklets = _contained(partial(InkletLabels, registry))
-        if not isinstance(inklets, InkletLabels):
-            inklets = InkletLabels(None)
+        found = _contained(partial(_found_inklets, registry))
+        inklets = InkletLabels(found if isinstance(found, list) else [])
         outliner = partial(
             DashboardOutliner, DEFAULT_PRIMITIVES, inklets.label, displays.numbers
         )
@@ -124,67 +131,57 @@ def _text_library(name: str) -> str:
 
 class InkletLabels:
     """
-    What the report calls each Inklet: only the ids of those of Studio are repeated.
+    What the report calls each Inklet: only the ids of those Studio ships are repeated.
 
-    An installed one is a number, and so is one that a dashboard uses but that is not
-    installed. The same Inklet has the same name everywhere in the report.
+    Any other one that was found is a number, and so is one that a dashboard uses but
+    that is not there. The same Inklet has the same name everywhere in the report.
     """
 
-    def __init__(self, registry: WidgetRegistry | None) -> None:
-        """Name the Inklets in the registry; without one, all of them are missing."""
-        self._labels: dict[str, str] = {}
+    def __init__(self, found: Iterable[str]) -> None:
+        """Give a number to each found Inklet that Studio does not ship."""
+        others = (name for name in dict.fromkeys(found) if name not in SHIPPED_INKLETS)
+        self._labels = {name: f"installed-{n}" for n, name in enumerate(others, 1)}
         self._missing = 0
-        if registry is None:
-            return
-        # A built-in one keeps its id, also when an installed one uses the same.
-        installed = []
-        for widget_type in sorted(registry.widget_types):
-            if registry.package(widget_type).builtin:
-                self._labels[widget_type] = widget_type
-            else:
-                installed.append(widget_type)
-        for error in registry.errors:
-            widget_type = error.folder.replace("_", "-")
-            if error.builtin:
-                self._labels[widget_type] = widget_type
-            else:
-                installed.append(widget_type)
-        new = (name for name in dict.fromkeys(installed) if name not in self._labels)
-        self._labels |= {name: f"installed-{n}" for n, name in enumerate(new, 1)}
 
     def label(self, widget_type: str) -> str:
         """Return the name of an Inklet in the report."""
+        if widget_type in SHIPPED_INKLETS:
+            return widget_type
         if widget_type not in self._labels:
             self._missing += 1
             self._labels[widget_type] = f"missing-{self._missing}"
         return self._labels[widget_type]
 
 
-def _inklets(registry: WidgetRegistry | None, inklets: InkletLabels) -> dict[str, Any]:
-    if registry is None:
-        return {"state": "not loaded"}
-    entries: list[dict[str, Any]] = []
+def _inklet_id(error: LoadError) -> str:
+    """Return the id that an Inklet should have, which is the name of its folder."""
+    return error.folder.replace("_", "-")
+
+
+def _found_inklets(registry: WidgetRegistry) -> list[str]:
+    return [*sorted(registry.widget_types), *map(_inklet_id, registry.errors)]
+
+
+def _inklets(registry: WidgetRegistry, inklets: InkletLabels) -> dict[str, Any]:
+    entries: list[dict[str, Any]] = [
+        {
+            "inklet": inklets.label(_inklet_id(error)),
+            "builtIn": error.builtin and _inklet_id(error) in SHIPPED_INKLETS,
+            "loaded": False,
+            "error": error.reason.as_dict() if error.reason else UNKNOWN,
+        }
+        for error in registry.errors
+    ]
     for widget_type in sorted(registry.widget_types):
         package = registry.package(widget_type)
         entries.append(
             {
                 "inklet": inklets.label(widget_type),
-                "builtIn": package.builtin,
-                "version": release(package.manifest["version"]),
+                "builtIn": package.builtin and widget_type in SHIPPED_INKLETS,
+                "version": inklet_version(package.manifest["version"]),
                 "loaded": True,
             }
         )
-    entries.extend(
-        {
-            "inklet": inklets.label(error.folder.replace("_", "-")),
-            "builtIn": error.builtin,
-            "loaded": False,
-            "error": error.reason.as_dict() if error.reason else UNKNOWN,
-        }
-        for error in registry.errors
-    )
-    # The failed ones are what a report is about, so they are not the ones to go.
-    entries.sort(key=lambda entry: entry["loaded"])
     return _limited(entries[:MAX_INKLETS], MAX_INKLETS, len(entries))
 
 
@@ -214,22 +211,22 @@ def _display(entry: ConfigEntry, registry: dr.DeviceRegistry) -> dict[str, Any]:
     device = display_device(entry, registry)
     if device is None:
         return {"loaded": False}
+    scheme = entry.runtime_data.device_config.displays[0].color_scheme_enum
     return {
         "loaded": True,
         "width": whole_number(device["width"]),
         "height": whole_number(device["height"]),
-        "palette": choice(device["palette"], PALETTE_COLORS),
+        # Studio draws in black and white for a color scheme that it does not know.
+        "palette": known_palette(scheme) or UNKNOWN,
     }
 
 
-def _usable_dashboards(store: DashboardStore | None) -> list[dict[str, Any]] | None:
-    return None if store is None else store.list()
+def _usable_dashboards(store: DashboardStore) -> list[dict[str, Any]]:
+    return store.list()
 
 
-def _broken_dashboards(store: DashboardStore | None) -> dict[str, Any] | None:
+def _broken_dashboards(store: DashboardStore) -> dict[str, Any]:
     """Return copies of the first broken records, and how many there are."""
-    if store is None:
-        return None
     ids = [record["id"] for record in store.broken()]
     records = [
         _contained(partial(_broken_record, store, record_id))
@@ -246,8 +243,6 @@ type _Outliner = Callable[[Allowance], DashboardOutliner]
 
 
 def _usable_part(dashboards: Any, outliner: _Outliner) -> Any:
-    if dashboards is None:
-        return {"state": "not loaded"}
     if not isinstance(dashboards, list):
         return dashboards  # the error met while reading them
     outline = outliner(Allowance(MAX_ITEMS)).outline
@@ -258,11 +253,7 @@ def _usable_part(dashboards: Any, outliner: _Outliner) -> Any:
     return _limited(listed, MAX_DASHBOARDS, len(dashboards))
 
 
-def _broken_part(
-    broken: Any, outliner: _Outliner, registry: WidgetRegistry | None
-) -> Any:
-    if broken is None:
-        return {"state": "not loaded"}
+def _broken_part(broken: Any, outliner: _Outliner, registry: WidgetRegistry) -> Any:
     if "records" not in broken:
         return broken  # the error met while reading them
     outline = outliner(Allowance(MAX_ITEMS)).outline
@@ -278,14 +269,12 @@ def _broken_part(
     return _limited(listed, MAX_DASHBOARDS, broken["count"])
 
 
-def _broken_reason(record: object, registry: WidgetRegistry | None) -> Outline | str:
+def _broken_reason(record: object, registry: WidgetRegistry) -> Outline | str:
     """
     Check a broken dashboard again to learn which check it fails.
 
     The reason that the store keeps is a message with the names of items and values.
     """
-    if registry is None:
-        return "the Inklets are not loaded"
     try:
         validate_dashboard(record, registry)
     except Exception as err:  # noqa: BLE001 - whatever is wrong with it is the answer

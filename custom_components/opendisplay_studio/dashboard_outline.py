@@ -8,6 +8,7 @@ It also reads dashboards that do not validate, so every value may be anything.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from functools import partial
@@ -22,7 +23,7 @@ from .items import CONTAINER_KIND, ITEM_EXPRESSIONS, MAX_DEPTH
 from .layout_rules import LAYOUT_PROPERTIES, LAYOUT_RULES, accepts_layout_value
 from .palette import PALETTE_COLORS
 from .primitives import PrimitiveRegistry
-from .safe_values import UNKNOWN, choice, release, switch, whole_number
+from .safe_values import UNKNOWN, choice, inklet_version, switch, whole_number
 
 KINDS: Final = ("primitive", "widget", CONTAINER_KIND)
 STATUSES: Final = ("draft", "ready")
@@ -30,13 +31,21 @@ FRAME: Final = ("x", "y", "width", "height")
 REGION: Final = ("row", "column", "rowSpan", "columnSpan")
 OWN_PROFILE: Final = "custom"
 MAX_REGIONS: Final = MAX_LINES * MAX_LINES
-# A longer text or list in a layout rule is described by its length.
-MAX_RULE_LENGTH: Final = 12
+# A longer list in a layout rule is described by its length.
+MAX_RULE_ENTRIES: Final = 12
+# A number with a unit in a layout rule, such as "33.3%" or "1.5fr".
+SHARE: Final = re.compile(r"([0-9.]+)(%|fr)")
 
 DASHBOARD_KEYS: Final = frozenset(
     {
         *("id", "schemaVersion", "name", "mode", "layout", "status", "language"),
         *("display", "items", "createdAt", "updatedAt"),
+    }
+)
+DISPLAY_KEYS: Final = frozenset(
+    {
+        *("profileId", "width", "height", "palette", "background", "padding"),
+        *("snapSize", "rotation", "deviceId", "mediaAsDesigned"),
     }
 )
 ITEM_KEYS: Final = frozenset(
@@ -155,6 +164,7 @@ class DashboardOutliner:
                 display, ("palette",), lambda value: choice(value, PALETTE_COLORS)
             ),
             **_switches(display, ("mediaAsDesigned",)),
+            **_unknown_keys(display, DISPLAY_KEYS),
         }
         if profile is not None:
             # The panel owns the list of profiles, so their ids cannot be checked here.
@@ -222,7 +232,7 @@ class DashboardOutliner:
         picks = _object(widget.get("sources")).values()
         return {
             "inklet": self.inklet_label(inklet) if isinstance(inklet, str) else UNKNOWN,
-            **_present(widget, ("version",), release),
+            **_present(widget, ("version",), inklet_version),
             **_numbers(_object(item.get("frame")), FRAME),
             **_numbers(_object(item.get("layout")), ("padding",)),
             "sourceCount": sum(len(_entries(pick)) for pick in picks),
@@ -299,12 +309,21 @@ def _layout_rules(rules: Mapping[str, Any]) -> Outline:
 
 def _layout_rule(key: str, value: object) -> Any:
     """Return a value that the layout schema accepts; of a long list only its length."""
-    entries = value if isinstance(value, list) else [value]
-    if len(entries) > MAX_RULE_LENGTH:
-        return _length(entries)
-    # The schema has no limit for the digits behind the point.
-    if any(
-        isinstance(entry, str) and len(entry) > MAX_RULE_LENGTH for entry in entries
-    ):
+    if isinstance(value, list) and len(value) > MAX_RULE_ENTRIES:
+        return _length(value)
+    if not accepts_layout_value(key, value):
         return UNKNOWN
-    return value if accepts_layout_value(key, value) else UNKNOWN
+    return (
+        [_rounded(entry) for entry in value]
+        if isinstance(value, list)
+        else _rounded(value)
+    )
+
+
+def _rounded(value: Any) -> Any:
+    """Round a number, also one with a unit: the schema has no limit for its digits."""
+    if isinstance(value, float):
+        return round(value, 2)
+    if isinstance(value, str) and (match := SHARE.fullmatch(value)):
+        return f"{round(float(match[1]), 2):g}{match[2]}"
+    return value

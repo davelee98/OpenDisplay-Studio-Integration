@@ -147,12 +147,18 @@ def _load_provider(
     return {f"{manifest['id']}:{provider.name}": provider}
 
 
-def _load_package(directory: Path, *, builtin: bool) -> WidgetPackage:
+def _read_manifest(directory: Path) -> dict[str, Any]:
     raw = yaml.safe_load((directory / "widget.yml").read_text(encoding="utf-8"))
     manifest = parse_manifest(raw, directory.name)
     if manifest["id"].replace("-", "_") != directory.name:
         message = f"{directory.name}/widget.yml: id: must match the folder name"
-        raise ManifestError(message)
+        raise ManifestError(message, "id")
+    return manifest
+
+
+def _load_package(
+    directory: Path, manifest: dict[str, Any], *, builtin: bool
+) -> WidgetPackage:
     _expose_sdk()
     renderer = getattr(
         _load_module(directory, manifest["renderer"], builtin=builtin),
@@ -224,11 +230,18 @@ class WidgetRegistry:
                 self._add(directory, builtin=builtin)
 
     def _add(self, directory: Path, *, builtin: bool) -> None:
+        files: dict[Path, str] = {}
         try:
-            package = _load_package(directory, builtin=builtin)
+            manifest = _read_manifest(directory)
+            files = {
+                directory / manifest[role]: role
+                for role in ("provider", "renderer")
+                if role in manifest
+            }
+            package = _load_package(directory, manifest, builtin=builtin)
             self._check_providers(package)
         except Exception as err:  # noqa: BLE001 - one broken package must not stop the rest
-            self._report(directory.name, err, builtin=builtin)
+            self._report(directory.name, err, files, builtin=builtin)
             return
         widget_id = package.manifest["id"]
         if widget_id in self._packages:
@@ -236,14 +249,17 @@ class WidgetRegistry:
                 f"id {widget_id} is already installed; "
                 "copy a package under a new id to customise it"
             )
-            self._report(directory.name, duplicate, builtin=builtin)
+            self._report(directory.name, duplicate, files, builtin=builtin)
             return
         self._packages[widget_id] = package
         self.providers.update(package.providers)
 
-    def _report(self, folder: str, error: Exception, *, builtin: bool) -> None:
+    def _report(
+        self, folder: str, error: Exception, files: dict[Path, str], *, builtin: bool
+    ) -> None:
         message = str(error) or type(error).__name__
-        self.errors.append(LoadError(folder, message, builtin, describe_error(error)))
+        reason = describe_error(error, files)
+        self.errors.append(LoadError(folder, message, builtin, reason))
 
     def _check_providers(self, package: WidgetPackage) -> None:
         """Reject a package that reads data through a provider nobody offers."""
@@ -257,7 +273,7 @@ class WidgetRegistry:
                 f"{package.folder}/widget.yml: sources: "
                 f"unknown data provider {missing[0]}"
             )
-            raise ManifestError(message)
+            raise ManifestError(message, "sources")
 
     @property
     def widget_types(self) -> set[str]:
