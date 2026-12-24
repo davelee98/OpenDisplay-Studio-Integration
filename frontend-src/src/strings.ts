@@ -105,6 +105,8 @@ export const strings = {
       "This dashboard was changed or deleted somewhere else. Reload the page to see how it is now.",
     newerLoaded:
       "This dashboard was saved somewhere else in the meantime, so your change was not saved. You see the newest version now. Check it and make your change again.",
+    newerIsBroken:
+      "This dashboard was saved somewhere else in the meantime, so your change was not saved. The newest version cannot be opened here. Select it to see what you can do.",
     deleteFailed: "Could not delete the dashboard",
     renameFailed: "Could not rename the dashboard",
     duplicateFailed: "Could not duplicate the dashboard",

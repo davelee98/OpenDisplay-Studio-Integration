@@ -90,7 +90,12 @@ export class ModalDialog implements ReactiveController {
     if (!this.dialog || this.dialog.open) return;
     this.dialog.showModal();
     // The browser would choose the button that closes the dialog.
-    this.dialog.focus();
+    this.focus();
+  }
+
+  /** Starts at the top of the dialog again, for when the element with the focus went away. */
+  public focus(): void {
+    this.dialog?.focus();
   }
 
   public hostDisconnected(): void {

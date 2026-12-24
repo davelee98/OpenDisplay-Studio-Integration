@@ -117,7 +117,7 @@ async def test_every_save_changes_the_version_whatever_the_clock_says(
         now += clock
 
     assert versions == sorted(set(versions), key=datetime.fromisoformat)
-    refused = await save(call, {**opened, "updatedAt": versions[1]})
+    refused = await save(call, opened, name="Mine", updatedAt=versions[1])
     assert refused["error"]["code"] == "dashboard_changed"
 
 
@@ -162,7 +162,23 @@ async def test_a_record_with_an_unusual_version_can_be_saved(
     updated_at = saved["result"]["dashboard"]["updatedAt"]
     assert updated_at != version
     assert datetime.fromisoformat(updated_at).tzinfo is not None
-    assert (await save(call, record))["error"]["code"] == "dashboard_changed"
+    refused = await save(call, record, name="Again")
+    assert refused["error"]["code"] == "dashboard_changed"
+
+
+async def test_a_save_of_what_is_stored_is_no_conflict(
+    call: Call, storage: dict[str, Any], kitchen: dict[str, Any]
+) -> None:
+    """The answer to the first save was lost, so the editor sends it once more."""
+    saved = (await save(call, kitchen, name="Mine"))["result"]["dashboard"]
+    before = stored_records(storage)
+
+    # The backend fills in and cleans up, so the two are not equal as they are sent.
+    del kitchen["display"]["padding"]
+    again = await save(call, kitchen, name=" Mine ")
+
+    assert again["result"]["dashboard"] == saved
+    assert stored_records(storage) == before
 
 
 async def test_a_deleted_dashboard_is_not_found(

@@ -108,18 +108,35 @@ export const storedDashboardFile = (name: string): string =>
     "utf-8"
   );
 
-/** Stands between the panel and the backend for one command, which fails or has to wait. */
-export const onCommand = (page: Page, type: string, how: "refuse" | "wait") =>
+/**
+ * Stands between the panel and the backend for one command, which fails or has to wait. With
+ * `lose` the backend carries it out once, but the connection breaks before the answer.
+ */
+export const onCommand = (
+  page: Page,
+  type: string,
+  how: "refuse" | "wait" | "lose"
+) =>
   page.evaluate(
     ([command, behaviour]) => {
       const panel = document.querySelector("ods-app") as HTMLElement & {
         hass: { callWS: (message: { type: string }) => Promise<unknown> };
       };
       const { hass } = panel;
+      let lost = false;
       const answer = async (message: { type: string }): Promise<unknown> => {
         if (message.type !== command) return hass.callWS(message);
         if (behaviour === "refuse") {
-          throw { message: "dashboard limit reached" };
+          throw {
+            code: "invalid_dashboard",
+            message: "dashboard limit reached",
+          };
+        }
+        if (behaviour === "lose") {
+          const response = await hass.callWS(message);
+          if (lost) return response;
+          lost = true;
+          throw { code: 3, message: "Connection lost" };
         }
         await new Promise((resolve) =>
           window.addEventListener("finish-commands", resolve, { once: true })

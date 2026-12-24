@@ -119,6 +119,8 @@ export const polish: StringsOverride = {
       "Ten dashboard został zmieniony lub usunięty w innym miejscu. Odśwież stronę, aby zobaczyć aktualny stan.",
     newerLoaded:
       "Ten dashboard zapisano w międzyczasie w innym miejscu, więc Twojej zmiany nie zapisano. Widzisz teraz najnowszą wersję. Sprawdź ją i wprowadź zmianę jeszcze raz.",
+    newerIsBroken:
+      "Ten dashboard zapisano w międzyczasie w innym miejscu, więc Twojej zmiany nie zapisano. Najnowszej wersji nie można tu otworzyć. Wybierz ją, aby zobaczyć, co możesz zrobić.",
     deleteFailed: "Nie udało się usunąć dashboardu",
     renameFailed: "Nie udało się zmienić nazwy dashboardu",
     duplicateFailed: "Nie udało się zduplikować dashboardu",

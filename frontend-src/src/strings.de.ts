@@ -104,6 +104,8 @@ export const german: StringsOverride = {
       "Dieses Dashboard wurde an anderer Stelle geändert oder gelöscht. Lade die Seite neu, um den aktuellen Stand zu sehen.",
     newerLoaded:
       "Dieses Dashboard wurde inzwischen an anderer Stelle gespeichert, daher wurde deine Änderung nicht gespeichert. Du siehst jetzt die neueste Version. Prüfe sie und mache deine Änderung noch einmal.",
+    newerIsBroken:
+      "Dieses Dashboard wurde inzwischen an anderer Stelle gespeichert, daher wurde deine Änderung nicht gespeichert. Die neueste Version lässt sich hier nicht öffnen. Wähle sie aus, um zu sehen, was du tun kannst.",
     deleteFailed: "Das Dashboard konnte nicht gelöscht werden",
     renameFailed: "Das Dashboard konnte nicht umbenannt werden",
     duplicateFailed: "Das Dashboard konnte nicht dupliziert werden",

@@ -143,6 +143,8 @@ import {
   afterConflict,
   asVersion,
   conflictFrom,
+  DashboardSaver,
+  renewedDraft,
   withSettingsSaved,
   withStored,
   type DashboardLists,
@@ -428,6 +430,7 @@ export class OdsApp extends LitElement {
   private layoutKey = "";
   private bootstrapStarted = false;
   private readonly history = new History<Dashboard>();
+  private readonly saver = new DashboardSaver();
 
   private get selectedItemId(): string {
     return this.selection.at(-1) ?? "";
@@ -559,15 +562,18 @@ export class OdsApp extends LitElement {
       this.newDashboardOpen = false;
       this.show("design");
       this.basicStep = "layout";
+      this.saver.forget();
       this.clearHistory();
-      await this.composePreview();
-      await this.updateComplete;
-      this.showWholeCanvas();
     } catch (error) {
       this.error = messageFrom(error, strings.app.createFailed);
+      return;
     } finally {
       this.saving = false;
     }
+    // It can be changed and saved while its first preview is drawn.
+    await this.composePreview();
+    await this.updateComplete;
+    this.showWholeCanvas();
   }
   private async saveDashboard(): Promise<void> {
     if (!this.current) return;
@@ -590,10 +596,11 @@ export class OdsApp extends LitElement {
     if (!hass || !sent) return;
     this.saving = true;
     try {
-      const saved = await api.updateDashboard(hass, {
+      const saved = await this.saver.save(hass, {
         ...sent,
         updatedAt: version,
       });
+      this.renewOpenDraft(saved);
       this.showLists(withStored(this.lists, saved));
       this.takeSaved(sent, saved);
       this.closeConflict();
@@ -602,6 +609,14 @@ export class OdsApp extends LitElement {
     } finally {
       this.saving = false;
     }
+  }
+
+  /** A dialog over the list may have been opened while the save was on its way. */
+  private renewOpenDraft(saved: Dashboard): void {
+    const before = this.dashboards.find(({ id }) => id === saved.id);
+    const draft = this.dashboardDraft;
+    if (!before || draft?.id !== saved.id) return;
+    this.dashboardDraft = renewedDraft(draft, before, saved);
   }
 
   /** What was changed while the save was on its way stays, as unsaved changes. */
@@ -695,6 +710,7 @@ export class OdsApp extends LitElement {
       this.showLists(withStored(lists, created));
       this.current = structuredClone(created);
       this.dirty = false;
+      this.saver.forget();
       this.clearHistory();
       this.closeConflict();
       this.showNotice(strings.conflict.savedAsCopy(created.name));
@@ -914,6 +930,7 @@ export class OdsApp extends LitElement {
   }
   /** Puts a stored dashboard in the editor, in place of what is there. */
   private loadDashboard(dashboard: Dashboard): void {
+    this.saver.forget();
     this.current = structuredClone(dashboard);
     this.clearSelection();
     this.selectedRegionId = "";
@@ -964,6 +981,10 @@ export class OdsApp extends LitElement {
     if (current?.id !== saved.id) return;
     const isSameVersion = current.updatedAt === before.updatedAt;
     this.preview = undefined;
+    if (isSameVersion) {
+      // Undo is for the editor and must not take back what was saved from the list.
+      this.history.update((step) => withSettingsSaved(step, before, saved));
+    }
     if (!this.dirty) {
       this.current = structuredClone(saved);
       if (!isSameVersion) this.clearHistory();
@@ -996,8 +1017,12 @@ export class OdsApp extends LitElement {
       return;
     }
     this.showLists(afterConflict(this.lists, sent.id, conflict));
-    if (conflict.kind === "broken") this.closeAction();
-    else this.renewDraft(sent, conflict.dashboard);
+    if (conflict.kind === "broken") {
+      this.closeAction();
+      this.failInGallery(sent.id, undefined, strings.app.newerIsBroken);
+      return;
+    }
+    this.renewDraft(sent, conflict.dashboard);
     this.failInGallery(sent.id, undefined, strings.app.newerLoaded);
   }
   /** The open dialog goes on with the newer version; a typed name is kept. */

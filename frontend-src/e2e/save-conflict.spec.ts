@@ -302,7 +302,72 @@ test("a choice that is being carried out cannot be left or made twice", async ({
   expect(await callCount(page, CREATE)).toBe(1);
 });
 
+test("the focus stays in the dialog when the choices change", async ({
+  page,
+}) => {
+  await meetConflict(page);
+  await deleteElsewhere(page);
+  const overwrite = newer(page).getByRole("button", { name: /^Overwrite/ });
+  await overwrite.focus();
+
+  await page.keyboard.press("Enter");
+
+  await expect(deleted(page)).toBeVisible();
+  await expect(deleted(page)).toBeFocused();
+});
+
 test.describe("the user's own saves", () => {
+  test("work while a new dashboard is drawn for the first time", async ({
+    page,
+  }) => {
+    await openGallery(page);
+    await onCommand(page, "opendisplay_studio/compose_preview", "wait");
+    await page.getByRole("button", { name: "Add dashboard" }).click();
+    const dialog = page.getByRole("dialog", { name: "New dashboard" });
+    await dialog.getByLabel("Name").fill("Fresh");
+    await dialog.getByRole("button", { name: "Create dashboard" }).click();
+    await rename(page, "Changed at once");
+    await save(page);
+
+    await expect(saveButton(page)).toBeDisabled();
+    expect((await stored(page)).map(({ name }) => name)).toContain(
+      "Changed at once"
+    );
+  });
+
+  test("are not mistaken for somebody else's when an answer was lost", async ({
+    page,
+  }) => {
+    await openKitchen(page);
+    await rename(page, "One");
+    await onCommand(page, UPDATE, "lose");
+    await save(page);
+    await expect(page.getByText("Connection lost")).toBeVisible();
+    await expect(saveButton(page)).toBeEnabled();
+    await rename(page, "Two");
+    await save(page);
+
+    await expect(saveButton(page)).toBeDisabled();
+    await expect(page.locator("ods-conflict-dialog")).toHaveCount(0);
+    expect(await storedName(page)).toBe("Two");
+  });
+
+  test("ask after a lost answer when somebody else saved since", async ({
+    page,
+  }) => {
+    await openKitchen(page);
+    await rename(page, "One");
+    await onCommand(page, UPDATE, "lose");
+    await save(page);
+    await expect(page.getByText("Connection lost")).toBeVisible();
+    await saveElsewhere(page, { status: "ready" });
+    await rename(page, "Two");
+    await save(page);
+
+    await expect(newer(page)).toBeVisible();
+    expect(await storedName(page)).toBe("One");
+  });
+
   test("never meet each other", async ({ page }) => {
     await openKitchen(page);
     for (const name of ["One", "Two", "Three"]) {
@@ -431,6 +496,46 @@ test.describe("the list of dashboards", () => {
     });
   });
 
+  test("a rename opened during a save goes on from what was saved", async ({
+    page,
+  }) => {
+    await openKitchen(page);
+    await page.getByRole("button", { name: "Set Ready" }).click();
+    await onCommand(page, UPDATE, "wait");
+    await save(page);
+    await backToList(page);
+    await openMenuItem(page, "Kitchen display", "Rename");
+    const input = page.locator("ods-dashboard-card").getByRole("textbox");
+    await input.fill("Renamed");
+    await finishCommands(page);
+    await expect(
+      page.locator("ods-dashboard-card").first().getByText("Ready")
+    ).toBeVisible();
+    await expect(input).toHaveValue("Renamed");
+    await input.press("Enter");
+    await expect.poll(() => callCount(page, UPDATE)).toBe(1);
+    await finishCommands(page);
+
+    await expect
+      .poll(() => stored(page))
+      .toContainEqual({ id: "demo", name: "Renamed", status: "ready" });
+  });
+
+  test("undo in the editor does not take a rename back", async ({ page }) => {
+    await openKitchen(page);
+    await page.getByRole("button", { name: "Set Ready" }).click();
+    await save(page);
+    await expect(saveButton(page)).toBeDisabled();
+    await backToList(page);
+    await renameInList(page, "Kitchen display", "Renamed");
+    await openDashboard(page, "Renamed");
+
+    await page.keyboard.press("Control+z");
+
+    await expect(page.getByRole("button", { name: "Set Ready" })).toBeVisible();
+    await expect(nameField(page)).toHaveValue("Renamed");
+  });
+
   test("a rename of an older version shows the newer one first", async ({
     page,
   }) => {
@@ -479,7 +584,8 @@ test.describe("the list of dashboards", () => {
     await renameInList(page, "Kitchen display", "Renamed");
 
     await expect(page.locator("ods-broken-card")).toContainText("Theirs");
-    await expect(page.getByText("your change was not saved")).toBeVisible();
+    await expect(page.getByText("cannot be opened here")).toBeVisible();
+    await expect(page.getByText("make your change again")).toHaveCount(0);
   });
 
   test("a newer version it found is the one that opens", async ({ page }) => {

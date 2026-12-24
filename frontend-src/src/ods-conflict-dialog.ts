@@ -1,4 +1,11 @@
-import { css, html, LitElement, nothing, type TemplateResult } from "lit";
+import {
+  css,
+  html,
+  LitElement,
+  nothing,
+  type PropertyValues,
+  type TemplateResult,
+} from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
 import { dashboardTime } from "./dashboards";
@@ -108,6 +115,12 @@ export class OdsConflictDialog extends LitElement {
   @property({ type: Boolean }) public busy = false;
 
   protected readonly modal = new ModalDialog(this, () => this.cancel());
+
+  /** Another kind of conflict has other choices, and the one with the focus may be gone. */
+  protected updated(changed: PropertyValues<this>): void {
+    const before = changed.get("conflict");
+    if (before && before.kind !== this.conflict?.kind) this.modal.focus();
+  }
 
   /** What was chosen is already being done. */
   private cancel(): void {

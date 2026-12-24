@@ -32,6 +32,56 @@ export const conflictFrom = async (
   }
 };
 
+/**
+ * Saves the open dashboard. When the connection is lost before the answer arrives, the save
+ * may be stored or not. It is remembered, so that the user's own version is not mistaken for
+ * that of somebody else later.
+ */
+export class DashboardSaver {
+  private unanswered: Dashboard[] = [];
+
+  public async save(
+    hass: HomeAssistant,
+    dashboard: Dashboard
+  ): Promise<Dashboard> {
+    try {
+      const saved = await api.updateDashboard(hass, dashboard);
+      this.forget();
+      return saved;
+    } catch (error) {
+      const code = codeFrom(error);
+      // Every refusal of the backend has a code, a lost connection has none.
+      if (code === undefined) this.unanswered.push(dashboard);
+      if (code !== "dashboard_changed") throw error;
+      const own = await this.storedOwn(hass);
+      if (!own) throw error;
+      return this.save(hass, asVersion(dashboard, own));
+    }
+  }
+
+  /** The open dashboard is no longer made from what was sent before. */
+  public forget(): void {
+    this.unanswered = [];
+  }
+
+  /**
+   * What is stored now, if it is exactly a version without an answer. Only the backend can
+   * compare them: it accepts what it already has, and refuses anything else.
+   */
+  private async storedOwn(hass: HomeAssistant): Promise<Dashboard | undefined> {
+    const { unanswered } = this;
+    this.forget();
+    for (const dashboard of unanswered) {
+      try {
+        return await api.updateDashboard(hass, dashboard);
+      } catch (error) {
+        if (codeFrom(error) !== "dashboard_changed") throw error;
+      }
+    }
+    return undefined;
+  }
+}
+
 /** The dashboards of the gallery, those that can be used and the broken ones. */
 export interface DashboardLists {
   dashboards: Dashboard[];
@@ -105,3 +155,10 @@ export const withSettingsSaved = (
     display: { ...open.display, ...Object.fromEntries(changed) },
   };
 };
+
+/** What was typed in a dialog over the list, on top of the version that was saved meanwhile. */
+export const renewedDraft = (
+  draft: Dashboard,
+  before: Dashboard,
+  saved: Dashboard
+): Dashboard => asVersion(withSettingsSaved(saved, before, draft), saved);
