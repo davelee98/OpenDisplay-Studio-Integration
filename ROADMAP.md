@@ -1159,13 +1159,13 @@ checkboxes below. Two questions remain open.
   pull request checks and run its own tests on pushes to `studio_v2`. Include Python
   3.14 in the layout library tests. Studio owns the combined GitHub Actions workflow.
   - **Development testing only (G25, option B).** Run combined checks on Studio
-    `studio_v2` pushes, pull requests targeting that branch, nightly and on request.
+    `studio_v2` pushes and pull requests targeting that branch, and on request.
     Use matching development wheels for all Studio checks that need the libraries,
     including existing validation jobs. Keep normal validation on `main`. Do not add
     a second job testing developing Studio against old release pins. Leave production
     pins unchanged until L6.1.
-    Verify the nightly trigger from the default branch targets `studio_v2` in all
-    three repositories. Library pushes require no cross-repository write access.
+    Use `studio_v2` of all three repositories. Library pushes require no
+    cross-repository write access.
   - Update the golden images on Linux and Windows in the same change that switches the
     checks on `studio_v2` to the development libraries. L6.1 changes only the production
     pins. Until those change, `requirements_test.txt` keeps 0.5.13, so run the golden
@@ -1199,9 +1199,9 @@ checkboxes below. Two questions remain open.
     - The 50 golden images that changed are the ones L0.2a lists, all only in icons. There
       is one set of golden images, drawn on Linux. It never matched the text Windows draws,
       so there is no Windows set to update. L0.2a compared Windows.
-    - **No nightly run.** The maintainer decided on 2026-12-23 not to add it, so
-      `integration-nightly.yml` does not go to `main` and never runs. Pushes and pull requests
-      of `studio_v2` start the checks.
+    - **No nightly run.** The maintainer decided on 2026-12-23 not to add it. Pushes and
+      pull requests of `studio_v2` start the checks. GitHub offers a run on request only once
+      `integration.yml` is on `main`.
     - Still open: Python 3.14 in the layout library's tests (its pull request 5), which comes
       with L0.2b, and the startup checks below for what L3 needs.
   - **Startup compatibility (G27, option A).** Extend Studio's `compat.py` as each

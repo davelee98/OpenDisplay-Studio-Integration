@@ -513,7 +513,7 @@ It has three jobs:
 
 The artifacts hold the revisions, hashes, installed packages, test results and the pictures
 that differ. The scripts behind the jobs are in `scripts/integration`. There is no nightly
-run: `integration-nightly.yml` would have to be on `main`, and it was decided not to add it.
+run.
 
 `main` and releases use the released libraries (`validate.yml`). The golden images in
 `tests/widgets/golden` show the development renderer, so run them in the environment above.
