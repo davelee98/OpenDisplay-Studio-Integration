@@ -565,12 +565,16 @@ in a clean environment with released packages.
 
 `.github/workflows/integration.yml` tests every push and pull request of `studio_v2` with
 wheels built from the `studio_v2` branches of both libraries, instead of the released ones.
-It has three jobs:
+It has four jobs:
 
 - **Build the library wheels** looks up the three revisions once. The other jobs use them.
 - **Checks** runs `ruff`, `mypy` and all tests with the oldest Home Assistant in `hacs.json`
   and with the newest one that `pytest-homeassistant-custom-component` supports. A skipped
   test fails the run.
+- **Set up Studio without a wheel of odl-layout** starts the latest stable Home Assistant
+  with a version of the library that has no wheel for the computer, then adds the wheel.
+  Home Assistant has to keep running, the log has to give the reason, stored dashboards must
+  not change, and Studio has to work again after a restart.
 - **Compare legacy dashboards** draws the fixtures twice with the latest stable Home
   Assistant: with an approved Studio revision and the approved released libraries, then with
   this Studio and the wheels. ODL, geometry and pixels must be the same. A missing fixture
