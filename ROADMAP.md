@@ -1198,7 +1198,7 @@ validation failures. Prototype wheels load on all required Linux targets.
 
 ### Stage 2 — Layout engine
 
-- [ ] **L1.1 Shared text metrics (G06, option A).** Extend `odl_renderer.measure_text()`
+- [x] **L1.1 Shared text metrics (G06, option A).** Extend `odl_renderer.measure_text()`
   as the common API for measurement and drawing. Use the same font selection, line breaks,
   wrapping, spacing, baselines, line limits, truncation and existing color markup handling.
   Preserve explicit breaks even with a maximum width. Opt into changed behavior so legacy
@@ -1211,6 +1211,9 @@ validation failures. Prototype wheels load on all required Linux targets.
     spacing, line limits, truncation, long labels, changing digits, accents, existing
     color markup and different fonts and sizes. Require unchanged legacy snapshots.
     Verify preview and Media Source pixels in Studio under L1.2.
+  - Merged in `odl-renderer` as `b47951b`. Its CI compared measured and drawn text on Linux,
+    and on Windows in the job "Text Measurement (Windows)". `tests/test_exact_text.py` in
+    Studio compares preview, Media Source and bounds.
 - [x] **L1.2 Text fitting and integration.** In `odl-layout`, use the renderer API at the
   available width for fitting, readable minimums and bounded measurement caching. In
   Studio, pass the selected font and text settings, validate inputs and display fit
@@ -1520,7 +1523,9 @@ without a picture. A failure stays in the Inklet it happens in, and the rest is 
 - [ ] **13.2 A failing Inklet is contained.** When a renderer raises any exception or returns
   something that is not a list of ODL elements, its frame shows a readable placeholder and
   the render returns a warning `<name>: <message>`. The full error goes to the log. Today a
-  `ValueError` stops the whole dashboard, and an `IndexError` is not caught at all.
+  `ValueError` stops the whole dashboard, and an `IndexError` is not caught at all. Contain an
+  element that the ODL renderer cannot draw too: an Inklet that emits text with several lines
+  and a top or bottom anchor makes the whole picture fail today.
 - [ ] **13.3 A failing data source is contained.** Any exception of a provider is caught, not
   only the expected ones. The Inklet gets the last data that source returned for the same
   request, marked as old, and the warning says how old it is. With no earlier data it gets

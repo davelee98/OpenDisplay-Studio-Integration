@@ -2,19 +2,27 @@
 
 from __future__ import annotations
 
+import shutil
 import threading
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import odl_layout  # type: ignore[import-untyped]
 import pytest
 from odl_renderer import generate_image  # type: ignore[import-untyped]
 
-from custom_components.opendisplay_studio import compat, exact_text, prepared_primitives
+from custom_components.opendisplay_studio import (
+    compat,
+    exact_text,
+    measure,
+    prepared_primitives,
+)
 from custom_components.opendisplay_studio.compiler import (
     CompiledDashboard,
     async_compile_dashboard,
 )
 from custom_components.opendisplay_studio.delivery import (
+    RenderedDashboard,
     async_render_dashboard,
     preview_margin,
 )
@@ -34,6 +42,8 @@ from .test_output_matches_preview import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Callable, Iterator
+
     from homeassistant.core import HomeAssistant
 
     from custom_components.opendisplay_studio import OpenDisplayStudioData
@@ -178,6 +188,85 @@ async def test_a_missing_font_is_replaced_and_named(hass: HomeAssistant) -> None
     assert same_picture(
         await shown_in_the_editor(hass, dashboard(missing)),
         await shown_in_the_editor(hass, dashboard(default)),
+    )
+
+
+@pytest.fixture
+def replace_font(studio: OpenDisplayStudioData) -> Iterator[Callable[[str], None]]:
+    """Install a bundled font as `Custom.ttf`, over the one that was there."""
+    measure.use_font_directories(studio.fonts.directories)
+    (folder, _) = studio.fonts.directories
+    studio.fonts.create_directory()
+
+    def replace(source: str) -> None:
+        partial = Path(folder) / "Custom.part"
+        shutil.copyfile(studio.fonts.path_of(source), partial)
+        partial.replace(Path(folder) / "Custom.ttf")
+
+    yield replace
+    measure.use_font_directories([])
+
+
+@needs_exact_text
+@pytest.mark.parametrize("anchor", ["lt", "lm"])
+async def test_a_replaced_font_is_measured_as_it_is_drawn(
+    hass: HomeAssistant, replace_font: Callable[[str], None], anchor: str
+) -> None:
+    async def rendered(font: str) -> tuple[RenderedDashboard, dict[str, int]]:
+        fields = {"value": "Living room lamp", "size": 23, "max_width": 170}
+        item = text_item(x=100, y=90, anchor=anchor, font=font, **fields)
+        result = await async_render_dashboard(
+            hass, dashboard([item]), for_device=False, with_margin=True
+        )
+        return result, result.compiled.item_bounds["label"]
+
+    narrow, wide = "BarlowCondensed-Bold.ttf", "IBMPlexMono-Medium.ttf"
+    replace_font(narrow)
+    _, one_line = await rendered("Custom.ttf")
+
+    replace_font(wide)
+    picture_now, several_lines = await rendered("Custom.ttf")
+
+    expected, expected_box = await rendered(wide)
+    assert several_lines == expected_box
+    assert several_lines["height"] > 1.5 * one_line["height"]
+    assert same_picture(picture(picture_now.picture.png), picture(expected.picture.png))
+
+
+async def test_lines_are_counted_once_for_the_same_text(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    items = [text_item(anchor="lt", value="Counted only once", max_width=90)]
+    await compiled(hass, items)
+    measured: list[str] = []
+    monkeypatch.setattr(
+        measure, "measure_text", lambda value, *_, **__: measured.append(value)
+    )
+
+    await compiled(hass, items)
+
+    assert measured == []
+
+
+@needs_exact_text
+@pytest.mark.parametrize("anchor", ["mt", "mb", "mm", "rm", "lb", "ls"])
+@pytest.mark.parametrize("value", ["A\nHello", "Hello", "WWW\nHi", "One\ntwo\nthree"])
+@pytest.mark.parametrize("size", [19, 20, 21, 22])
+async def test_a_fitted_box_moves_with_the_ink(
+    anchor: str, value: str, size: int
+) -> None:
+    async def box_and_ink(at: str) -> tuple[tuple[int, int], tuple[int, int]]:
+        element = {"type": "text", "value": value, "x": 170, "y": 90, "size": size}
+        fitted = TextFitter([]).fit({**element, "anchor": at})
+        ink = ink_box((await generate_image(360, 184, [fitted.element])).convert("RGB"))
+        return (fitted.box.x, fitted.box.y), ink[:2]
+
+    top_left, top_left_ink = await box_and_ink("la")
+    box, ink = await box_and_ink(anchor)
+
+    assert (box[0] - top_left[0], box[1] - top_left[1]) == (
+        ink[0] - top_left_ink[0],
+        ink[1] - top_left_ink[1],
     )
 
 

@@ -9,7 +9,12 @@ from typing import Any
 from .compat import supports_exact_text
 from .exact_text import TextFitter
 from .flatten import Placed, shift_primitive
-from .measure import font_directories_in_use, primitive_box, text_lines
+from .measure import (
+    font_directories_in_use,
+    primitive_box,
+    refresh_fonts,
+    text_lines,
+)
 from .odl import Box
 
 
@@ -64,6 +69,7 @@ def prepare_primitives(
     Reads font files: call it from an executor job. The editor's boxes and every
     picture come from this one result, so they agree.
     """
+    refresh_fonts()
     fitter = TextFitter(font_directories_in_use()) if supports_exact_text() else None
     return {
         placed.item["id"]: _prepare(

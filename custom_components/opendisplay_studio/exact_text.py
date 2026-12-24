@@ -7,7 +7,6 @@ from typing import Any
 
 import odl_layout  # type: ignore[import-untyped]
 
-from .measure import anchored_box
 from .odl import Box
 
 
@@ -23,6 +22,30 @@ class TextShortage:
     def excess(self) -> int:
         """Return how far the text hangs out."""
         return self.required - self.available
+
+
+def _drawn_box(element: dict[str, Any], metrics: Any) -> Box:
+    """
+    Return where the renderer's exact text layout puts a text of `metrics`.
+
+    It rounds the middle down, unlike the boxes of `measure.py`.
+    """
+    across, down = element.get("anchor") or "la"
+    left = element["x"]
+    top = element["y"]
+    match across:
+        case "m":
+            left -= metrics.width // 2
+        case "r":
+            left -= metrics.width
+    match down:
+        case "m":
+            top -= metrics.height // 2
+        case "s":
+            top -= metrics.baseline
+        case "b" | "d":
+            top -= metrics.height
+    return Box(left, top, max(1, metrics.width), max(1, metrics.height))
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,17 +98,8 @@ class TextFitter:
         `min_size` a text that does not fit is drawn smaller, but not below it.
         """
         fit = self._measurer.fit(element, width, height, min_size=min_size)
-        metrics = fit.metrics
-        anchor = element.get("anchor") or "la"
-        box = anchored_box(
-            element["x"],
-            element["y"],
-            (max(1, metrics.width), max(1, metrics.height)),
-            anchor,
-            metrics.baseline,
-        )
         shortages = tuple(
             TextShortage(overflow.axis, overflow.available, overflow.required)
             for overflow in fit.overflows
         )
-        return FittedText(fit.element, box, shortages)
+        return FittedText(fit.element, _drawn_box(element, fit.metrics), shortages)
