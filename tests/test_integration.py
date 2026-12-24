@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -15,6 +16,8 @@ from scripts.dev_environment import LIBRARIES, REQUIREMENTS, DevEnvironmentError
 from scripts.integration import environment, home_assistant, record, wheels
 from scripts.integration.environment import shared_requirements
 from scripts.integration.skipped_tests import main as refuse_skipped_tests
+
+RUST_VERSION = wheels._rust_version
 
 WORKFLOWS = Path(__file__).parents[1] / ".github/workflows"
 CONSTRAINTS = """\
@@ -93,6 +96,7 @@ def test_the_tests_use_the_newest_version_the_plugin_supports_and_say_so(
     output = capsys.readouterr()
     assert output.out == 'tested=["2026.7.0", "2026.10.4"]\nlatest=2026.12.3\n'
     assert output.err.startswith("::warning::The latest stable Home Assistant is")
+    assert "comparison of legacy dashboards and the setup of Studio" in output.err
 
 
 def test_there_is_no_warning_when_the_plugin_supports_the_latest_version(
@@ -178,7 +182,7 @@ def _checkout(folder: Path, name: str) -> Path:
 @pytest.fixture
 def checkouts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]:
     monkeypatch.setattr(wheels, "git", lambda name, *_: f"commit of {name}\n")
-    monkeypatch.setattr(wheels, "_rust_version", lambda: "rustc 1.100.1")
+    monkeypatch.setattr(wheels, "_rust_version", lambda _: "rustc 1.100.1")
     return {name: _checkout(tmp_path / name, name) for name in LIBRARIES}
 
 
@@ -222,6 +226,19 @@ def test_a_failed_build_keeps_its_revisions(
     assert set(build.revisions) == {"studio", *LIBRARIES}
     assert build.rust == "rustc 1.100.1"
     assert build.wheels == {}
+
+
+def test_the_rust_version_is_the_one_for_the_layout_library(
+    checkouts: dict[str, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Like rustup, this program chooses the version by the folder it starts in.
+    rustc = tmp_path / "rustc"
+    rustc.write_text("#!/bin/sh\ncat rust-version\n", encoding="utf-8")
+    rustc.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path), prepend=os.pathsep)
+    (checkouts["odl-layout"] / "rust-version").write_text("rustc 1.2.3\n")
+
+    assert RUST_VERSION(checkouts["odl-layout"]) == "rustc 1.2.3"
 
 
 def test_two_wheels_of_one_library_are_refused(tmp_path: Path) -> None:
@@ -301,6 +318,27 @@ def test_the_checks_use_studio_v2_of_the_libraries_and_only_read() -> None:
     assert not [job for job in workflow["jobs"].values() if "permissions" in job]
     text = (WORKFLOWS / "integration.yml").read_text(encoding="utf-8")
     assert "secrets." not in text
+
+
+def _position(steps: list[dict[str, Any]], text: str) -> int:
+    return next(i for i, step in enumerate(steps) if text in step.get("run", ""))
+
+
+@pytest.mark.parametrize(
+    ("job", "module"),
+    [
+        ("build", "scripts.integration.wheels"),
+        ("missing-wheel", "scripts.integration.missing_wheel"),
+    ],
+)
+def test_the_layout_library_is_built_with_the_rust_version_it_asks_for(
+    job: str, module: str
+) -> None:
+    steps = _workflow("integration.yml")["jobs"][job]["steps"]
+    install = _position(steps, "rustup toolchain install")
+
+    assert steps[install]["working-directory"] == "build/libraries/odl-layout"
+    assert install < _position(steps, module)
 
 
 def test_the_constraints_are_found_without_importing_home_assistant(

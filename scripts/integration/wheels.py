@@ -64,11 +64,13 @@ def file_hash(path: Path) -> str:
     return sha256(path.read_bytes()).hexdigest()
 
 
-def _rust_version() -> str:
+def _rust_version(checkout: Path) -> str:
+    """Return the Rust version that rustup selects for the sources in `checkout`."""
     # Only a layout library with a native engine needs Rust.
     if shutil.which("rustc") is None:
         return "not installed"
-    return run(["rustc", "--version"], "Rust does not start, see above").strip()
+    failure = "Rust does not start, see above"
+    return run(["rustc", "--version"], failure, cwd=checkout).strip()
 
 
 def build_wheels(checkouts: Mapping[str, Path], out: Path) -> Build:
@@ -81,7 +83,7 @@ def build_wheels(checkouts: Mapping[str, Path], out: Path) -> Build:
     }
     if head := os.environ.get("PULL_REQUEST_HEAD"):
         revisions["studio pull request"] = head
-    build = Build(revisions, _rust_version())
+    build = Build(revisions, _rust_version(checkouts["odl-layout"]))
     build.save(out)
     for name, checkout in checkouts.items():
         pip_wheel = (sys.executable, "-I", "-m", "pip", "wheel", "--no-deps")

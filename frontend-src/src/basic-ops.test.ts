@@ -37,6 +37,15 @@ describe("withMode", () => {
     expect(layoutOf(dashboard).gap).toBe(8);
   });
 
+  it("keeps the layout when basic is chosen once more", () => {
+    const dashboard = basicDashboard();
+    resizeGridIn(dashboard, { columns: 1, rows: 3 });
+
+    const again = withMode(dashboard, "basic", 8);
+
+    expect(again.layout).toEqual(dashboard.layout);
+  });
+
   it("leaves an advanced dashboard without a layout", () => {
     const dashboard = withMode(basicDashboard(), "advanced", 8);
 

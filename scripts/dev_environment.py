@@ -146,7 +146,9 @@ def git(name: str, path: Path, *arguments: str) -> str:
     return run(command, f"{name}: Git cannot read {path}")
 
 
-def run(command: Sequence[str], failure: str, *, capture: bool = True) -> str:
+def run(
+    command: Sequence[str], failure: str, *, capture: bool = True, cwd: Path = ROOT
+) -> str:
     """Run a command and return its captured output; its errors go to the terminal."""
     try:
         result = subprocess.run(  # noqa: S603 - commands on the developer's own paths
@@ -154,7 +156,7 @@ def run(command: Sequence[str], failure: str, *, capture: bool = True) -> str:
             check=True,
             stdout=subprocess.PIPE if capture else None,
             encoding="utf-8",
-            cwd=ROOT,
+            cwd=cwd,
         )
     except subprocess.CalledProcessError as err:
         raise DevEnvironmentError(failure) from err

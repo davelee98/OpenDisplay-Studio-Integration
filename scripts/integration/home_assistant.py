@@ -85,8 +85,9 @@ def main() -> None:
         sys.stderr.write(
             f"::warning::The latest stable Home Assistant is {latest}, but "
             f"{TEST_PLUGIN} supports {testable} at most. The test suite "
-            f"runs with {testable}, and only the comparison of legacy dashboards runs "
-            f"with {latest}.\n"
+            f"runs with {testable}. With {latest} run only the comparison of legacy "
+            "dashboards and the setup of Studio without and with a wheel of "
+            "odl-layout.\n"
         )
     sys.stdout.write(job_outputs(oldest_version(), testable, latest))
 
