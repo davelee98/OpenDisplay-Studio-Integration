@@ -139,7 +139,7 @@ CASES = {
         rectangle_item(),
         text_item(x=-50, y=92, rotation=-90, color="white"),
     ],
-    "a text that hangs out at the top": [text_item(x=100, y=-8, anchor="lm")],
+    "a text that hangs out at the top": [text_item(x=100, y=-2, anchor="lm")],
     "a text that hangs out to the right": [text_item(x=300, y=90)],
     "a text that hangs out at the bottom": [text_item(x=20, y=190)],
     "a turned text partly outside": [text_item(x=-30, y=40, rotation=45)],

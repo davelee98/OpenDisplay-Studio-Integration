@@ -24,6 +24,7 @@ from scripts.widget_devkit.scenario import (
     load_registry,
     load_states,
     png_bytes,
+    widget_folder,
     with_options,
 )
 
@@ -40,10 +41,6 @@ def _snapshot(root: Path) -> dict[str, float]:
         for path in root.rglob("*")
         if path.is_file() and path.suffix in WATCHED_SUFFIXES
     }
-
-
-def _folder(root: Path, widget_id: str) -> Path:
-    return root / widget_id.replace("-", "_")
 
 
 async def _index(_request: web.Request) -> web.FileResponse:
@@ -69,7 +66,7 @@ async def _widget(request: web.Request) -> web.Response:
     registry = load_registry(root)
     if widget_id not in registry.widget_types:
         raise web.HTTPNotFound
-    folder = _folder(root, widget_id)
+    folder = widget_folder(root, widget_id)
     preview = load_preview(folder)
     body = {
         "definition": next(
