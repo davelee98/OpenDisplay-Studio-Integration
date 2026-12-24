@@ -261,7 +261,9 @@ def test_check_rejects_a_released_library(workspace, capsys) -> None:
     _use_checkouts(workspace, site_packages)
     _module(site_packages, "odl-renderer")
     assert main(_arguments(workspace, "--check")) == 1
-    assert "odl-renderer is imported from" in capsys.readouterr().err
+    error = capsys.readouterr().err
+    assert "odl-renderer is imported from" in error
+    assert "without --check with the same paths, and unset PYTHONPATH" in error
 
 
 def test_python_path_does_not_hide_released_libraries(
@@ -296,6 +298,20 @@ def test_run_installs_checkouts_and_remaining_requirements(workspace) -> None:
     released = (ROOT / "requirements_test.txt").read_text(encoding="utf-8")
     installed = (site_packages / "requirements.txt").read_text(encoding="utf-8")
     assert installed == remaining_requirements(released, LIBRARIES)
+
+
+def test_failed_creation_shows_its_cause(workspace, capfd, monkeypatch) -> None:
+    # Debian's venv explains on standard output that python3-venv is missing.
+    fake = workspace / "fake"
+    fake.mkdir()
+    (fake / "venv.py").write_text(
+        "print('install python3-venv')\nraise SystemExit(1)\n", encoding="utf-8"
+    )
+    monkeypatch.setenv("PYTHONPATH", str(fake))
+    assert main(_arguments(workspace)) == 1
+    output, error = capfd.readouterr()
+    assert "install python3-venv" in output
+    assert "Fix the error above, then use a new --environment path" in error
 
 
 def test_failed_installation_never_advises_deleting(workspace, capsys) -> None:

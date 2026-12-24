@@ -112,7 +112,10 @@ def check_imports(
         file = files[name].resolve()
         installed = file.is_relative_to(environment.resolve())
         if installed or not file.is_relative_to(checkout.resolve()):
-            message = f"{name} is imported from {file} instead of {checkout}"
+            message = (
+                f"{name} is imported from {file} instead of {checkout}. Run the script "
+                "without --check with the same paths, and unset PYTHONPATH if it is set"
+            )
             raise DevEnvironmentError(message)
 
 
@@ -176,7 +179,10 @@ def _create_environment(environment: Path) -> None:
     # The command links to the interpreter where a copy would not run.
     _run(
         [sys.executable, "-m", "venv", str(environment)],
-        f"Cannot create the environment, see above. {USE_NEW_ENVIRONMENT}",
+        # The failed attempt leaves a partial folder behind.
+        "Cannot create the environment. Fix the error above, then use a new "
+        "--environment path",
+        capture=False,  # venv explains some failures on its standard output
     )
 
 
