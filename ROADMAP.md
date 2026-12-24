@@ -1448,8 +1448,9 @@ Legacy layout payloads still produce identical ODL.
     as `1f882e4` with those library revisions. On Home Assistant 2026.12.3 all 665
     approved fixtures matched exactly. All five starts passed, including a missing
     transitive binding wheel and recovery after a restart for upgrades and new installs.
-    Review the binding first, then layout. Switch the two temporary CI revisions back
-    to `studio_v2` after the library merges and before merging Studio. At L6.0 replace
+    Binding PR 1 merged into `main` as `6767c68`. Layout PR 15 merged as `15a6d46`
+    and binding PR 2 synced `main` to `studio_v2` as `c99ac12`. Studio CI now tracks
+    `studio_v2` for all three libraries again. At L6.0 replace
     the development binding pin and Git source with the approved release dependency.
 
 - [ ] **L3.3b Dashboard compiler.** In Studio, resolve data before calling

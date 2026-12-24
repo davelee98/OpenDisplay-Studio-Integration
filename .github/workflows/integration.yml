@@ -45,14 +45,14 @@ jobs:
         id: odl-taffy
         with:
           repository: OpenDisplay/odl-taffy
-          ref: 21e46cbb7e6552e2280cf81d80b5fa74fe75e528  # L0.2c review revision
+          ref: studio_v2
           path: build/libraries/odl-taffy
           persist-credentials: false
       - uses: actions/checkout@v7
         id: odl-layout
         with:
           repository: OpenDisplay/odl-layout
-          ref: 058b3173f71280acae1e3bb448e9d1a6d3ca1569  # L0.2c review revision
+          ref: studio_v2
           path: build/libraries/odl-layout
           persist-credentials: false
       - uses: actions/checkout@v7

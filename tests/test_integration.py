@@ -315,9 +315,7 @@ def test_the_checks_select_all_libraries_and_only_read() -> None:
         for entry in checkouts
         if "repository" in entry
     }
-    assert set(sources) == {f"OpenDisplay/{name}" for name in LIBRARIES}
-    for ref in sources.values():
-        assert ref == "studio_v2" or (len(ref) == 40 and int(ref, 16))
+    assert sources == {f"OpenDisplay/{name}": "studio_v2" for name in LIBRARIES}
     assert workflow["permissions"] == {"contents": "read"}
     assert not [job for job in workflow["jobs"].values() if "permissions" in job]
     text = (WORKFLOWS / "integration.yml").read_text(encoding="utf-8")
