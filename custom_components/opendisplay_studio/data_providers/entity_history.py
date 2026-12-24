@@ -15,6 +15,15 @@ from custom_components.opendisplay_studio.contained_reading import (
     async_read_part,
 )
 from custom_components.opendisplay_studio.history import async_fetch_records
+from custom_components.opendisplay_studio.long_term_statistics import (
+    StatisticsPeriod,
+    async_read_statistics,
+)
+from custom_components.opendisplay_studio.sdk.charts import (
+    HOURS,
+    LONG_SPANS,
+    span_start,
+)
 
 from . import IncompleteData
 from .entity_state import EntityStateProvider
@@ -142,8 +151,46 @@ async def _with_runs(hass: HomeAssistant, entity_id: str, hours: int) -> dict[st
     )
 
 
+# The newest hour is written just after it ends, so a younger gap is no outage.
+OUTAGE_AFTER: Final = timedelta(hours=2)
+
+
+def _runs_of_periods(
+    periods: tuple[StatisticsPeriod, ...], now: datetime
+) -> list[list[dict[str, Any]]]:
+    """
+    Return each period as a point at its start, with a new run after a gap.
+
+    A sensor has a mean. A meter has none, and shows its reading at the end of the
+    period instead.
+    """
+    kind: Final = "mean" if any("mean" in p.values for p in periods) else "state"
+    runs: list[list[dict[str, Any]]] = []
+    end = None
+    for period in periods:
+        value = period.values.get(kind)
+        if value is None:
+            continue
+        if end != period.start:
+            if end is not None:
+                runs[-1].append({"datetime": end, "value": runs[-1][-1]["value"]})
+            runs.append([])
+        runs[-1].append({"datetime": period.start, "value": value})
+        end = period.end
+    if end is not None:
+        runs[-1].append({"datetime": min(end, now), "value": runs[-1][-1]["value"]})
+        if now - end > OUTAGE_AFTER:
+            runs.append([])
+    return runs
+
+
 class EntityHistoryProvider(EntityStateProvider):
-    """The state of an entity, plus its numeric history over `hours` hours."""
+    """
+    The state of an entity, plus its numeric history.
+
+    It covers the last `hours` hours, or one of the long spans of the charts with the
+    long-term statistics of Home Assistant.
+    """
 
     name = "entity_history"
 
@@ -156,6 +203,8 @@ class EntityHistoryProvider(EntityStateProvider):
         language: str,
     ) -> dict[str, Any] | IncompleteData:
         current = self.current(hass, source_id, language)
+        if (span := params.get("span", HOURS)) != HOURS:
+            return await self._with_statistics(hass, source_id, current, span)
         hours = int(params.get("hours", DEFAULT_HOURS))
         if params.get("runs"):
             history = await async_read_part(lambda: _with_runs(hass, source_id, hours))
@@ -168,6 +217,36 @@ class EntityHistoryProvider(EntityStateProvider):
         if isinstance(points, ReadError):
             return IncompleteData({**current, "points": []}, "points", points)
         return {**current, "points": points}
+
+    async def _with_statistics(
+        self, hass: HomeAssistant, source_id: str, current: dict[str, Any], span: str
+    ) -> dict[str, Any] | IncompleteData:
+        """Add one value for each day, week or month of a long span."""
+        if span not in LONG_SPANS:
+            message = f"unknown span {span!r}"
+            raise ValueError(message)
+        now = dt_util.now()
+        found = await async_read_part(
+            lambda: async_read_statistics(
+                hass,
+                frozenset({source_id}),
+                span_start(span, now),
+                LONG_SPANS[span].period,
+                frozenset({"mean", "state"}),
+            )
+        )
+        # The values can have another unit than the state, so both are given.
+        data = {**current, "state_unit": current["unit"], "points": [], "runs": []}
+        if isinstance(found, ReadError):
+            return IncompleteData(data, ("runs", "unit"), found)
+        if source_id not in found:
+            return data
+        statistics = found[source_id]
+        return {
+            **data,
+            "unit": statistics.unit or "",
+            "runs": _runs_of_periods(statistics.periods, now),
+        }
 
     @override
     def placeholder(self, source_id: str) -> dict[str, Any]:

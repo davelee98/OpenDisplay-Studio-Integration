@@ -1,0 +1,600 @@
+"""Weeks, months and years of a sensor, from Home Assistant's long-term statistics."""
+
+from __future__ import annotations
+
+import asyncio
+from datetime import date, datetime, timedelta
+from threading import Event, current_thread, main_thread
+from typing import TYPE_CHECKING, Any
+from unittest.mock import patch
+from zoneinfo import ZoneInfo
+
+import pytest
+from homeassistant.components.recorder import statistics
+from homeassistant.components.recorder.models import (
+    StatisticData,
+    StatisticMeanType,
+    StatisticMetaData,
+)
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.components.recorder.common import (
+    async_wait_recording_done,
+)
+
+from custom_components.opendisplay_studio import long_term_statistics
+from custom_components.opendisplay_studio.dashboards import validate_dashboard
+from custom_components.opendisplay_studio.data_providers import IncompleteData
+from custom_components.opendisplay_studio.data_providers.entity_history import (
+    EntityHistoryProvider,
+)
+from custom_components.opendisplay_studio.delivery import async_render_dashboard
+from custom_components.opendisplay_studio.sdk.charts import LONG_SPANS, span_start
+
+from .test_items import dashboard
+from .test_media_rotation import media_picture
+from .test_widgets import widget_item
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping
+
+    from freezegun.api import FrozenDateTimeFactory
+    from homeassistant.components.recorder import Recorder
+    from homeassistant.core import HomeAssistant
+
+ENTITY = "sensor.kitchen"
+WARSAW = ZoneInfo("Europe/Warsaw")
+NOW = datetime(2026, 9, 30, 12, 0, tzinfo=WARSAW)
+READ = "homeassistant.components.recorder.statistics.statistics_during_period"
+HOUR = timedelta(hours=1)
+ARITHMETIC = StatisticMeanType.ARITHMETIC
+CIRCULAR = StatisticMeanType.CIRCULAR
+NO_MEAN = StatisticMeanType.NONE
+
+
+@pytest.fixture
+async def warsaw(
+    recorder_mock: Recorder,
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> FrozenDateTimeFactory:
+    """A recorder that runs in Warsaw at the end of September."""
+    del recorder_mock
+    # Only some callers would get the stopped clock from `freezer`.
+    monkeypatch.setattr(long_term_statistics, "monotonic", lambda: 1000.0)
+    await hass.config.async_set_time_zone("Europe/Warsaw")
+    freezer.move_to(NOW)
+    return freezer
+
+
+def set_state(hass: HomeAssistant, value: str = "21.5", unit: str = "°C") -> None:
+    hass.states.async_set(ENTITY, value, {"unit_of_measurement": unit})
+
+
+async def import_rows(
+    hass: HomeAssistant,
+    rows: Mapping[datetime, float],
+    *,
+    unit: str = "°C",
+    unit_class: str | None = "temperature",
+    mean_type: StatisticMeanType = ARITHMETIC,
+) -> None:
+    """Store one value for each of the hours: a mean, or the reading of a meter."""
+    has_mean = mean_type is not NO_MEAN
+    metadata: StatisticMetaData = {
+        "has_sum": not has_mean,
+        "mean_type": mean_type,
+        "name": None,
+        "source": "recorder",
+        "statistic_id": ENTITY,
+        "unit_class": unit_class,
+        "unit_of_measurement": unit,
+    }
+    hours = [
+        StatisticData(start=moment, mean=value, min=value - 1, max=value + 1)
+        if has_mean
+        else StatisticData(start=moment, state=value, sum=value)
+        for moment, value in rows.items()
+    ]
+    if mean_type is CIRCULAR:
+        hours = [{**hour, "mean_weight": 1.0} for hour in hours]
+    statistics.async_import_statistics(hass, metadata, hours)
+    await async_wait_recording_done(hass)
+
+
+def hours_of(day: date, zone: ZoneInfo = WARSAW) -> list[datetime]:
+    """Return each hour of a local day: 23, 24 or 25 of them."""
+    moment = datetime(day.year, day.month, day.day, tzinfo=zone).astimezone(
+        ZoneInfo("UTC")
+    )
+    hours = []
+    while moment.astimezone(zone).date() == day:
+        hours.append(moment)
+        moment += HOUR
+    return hours
+
+
+def days(first: date, values: Iterable[float | None]) -> dict[datetime, float]:
+    """Return a value for every hour of each day; None leaves the day out."""
+    return {
+        moment: value
+        for index, value in enumerate(values)
+        if value is not None
+        for moment in hours_of(first + timedelta(days=index))
+        if moment < NOW
+    }
+
+
+async def fetch(hass: HomeAssistant, span: str = "4-weeks") -> dict[str, Any]:
+    result = await EntityHistoryProvider().async_fetch(
+        hass, ENTITY, {"hours": 24, "runs": True, "span": span}, "en"
+    )
+    assert isinstance(result, dict)
+    return result
+
+
+def written(run: list[dict[str, Any]], zone: ZoneInfo = WARSAW) -> list[Any]:
+    return [
+        (f"{point['datetime'].astimezone(zone):%m-%d %H:%M}", round(point["value"], 3))
+        for point in run
+    ]
+
+
+@pytest.mark.usefixtures("warsaw")
+async def test_each_day_is_its_mean_until_now(hass: HomeAssistant) -> None:
+    set_state(hass)
+    await import_rows(hass, days(date(2026, 9, 28), [18, 20, 22]))
+
+    result = await fetch(hass)
+
+    assert result["state"] == "21.5"
+    assert result["points"] == []
+    assert [written(run) for run in result["runs"]] == [
+        [
+            ("09-28 00:00", 18),
+            ("09-29 00:00", 20),
+            ("09-30 00:00", 22),
+            ("09-30 12:00", 22),
+        ]
+    ]
+    assert all(point["datetime"].tzinfo for point in result["runs"][0])
+
+
+@pytest.mark.parametrize(
+    ("span", "oldest", "first", "second"),
+    [
+        ("4-weeks", date(2026, 9, 2), "2026-09-02", "2026-09-03"),
+        ("3-months", date(2026, 7, 1), "2026-07-01", "2026-07-02"),
+        # Weeks start on Monday and months on the first, also before the span does.
+        ("12-months", date(2025, 9, 30), "2025-09-29", "2025-10-06"),
+        ("5-years", date(2021, 9, 30), "2021-09-01", "2021-10-01"),
+    ],
+)
+@pytest.mark.usefixtures("warsaw")
+async def test_each_span_starts_at_its_own_midnight(
+    hass: HomeAssistant,
+    span: str,
+    oldest: date,
+    first: str,
+    second: str,
+) -> None:
+    set_state(hass)
+    before = datetime.fromisoformat(first).replace(tzinfo=WARSAW) - HOUR
+    after = datetime.fromisoformat(second).replace(tzinfo=WARSAW)
+    start = after - HOUR
+    await import_rows(hass, {before: 1, start: 2, after + HOUR: 3})
+
+    assert span_start(span, NOW) == datetime.combine(
+        oldest, datetime.min.time(), WARSAW
+    )
+    run = (await fetch(hass, span))["runs"][0]
+
+    assert [f"{p['datetime'].astimezone(WARSAW):%Y-%m-%d}" for p in run[:2]] == [
+        first,
+        second,
+    ]
+    assert [point["value"] for point in run[:2]] == [2, 3]
+
+
+@pytest.mark.parametrize(
+    ("changed", "length"), [(date(2026, 3, 29), 23), (date(2026, 10, 25), 25)]
+)
+async def test_a_day_of_a_clock_change_keeps_all_its_hours(
+    warsaw: FrozenDateTimeFactory,
+    hass: HomeAssistant,
+    changed: date,
+    length: int,
+) -> None:
+    set_state(hass)
+    hours = hours_of(changed)
+    assert len(hours) == length
+    rows = {moment: float(index) for index, moment in enumerate(hours)}
+    before = hours_of(changed - timedelta(days=1))
+    after = hours_of(changed + timedelta(days=1))
+    await import_rows(hass, dict.fromkeys(before, 5) | rows | dict.fromkeys(after, 7))
+    warsaw.move_to(after[-1] + HOUR)
+
+    (run,) = (await fetch(hass))["runs"]
+
+    mean = (length - 1) / 2
+    assert [point["value"] for point in run] == [5, mean, 7, 7]
+    assert run[2]["datetime"] - run[1]["datetime"] == length * HOUR
+    assert {point["datetime"].astimezone(WARSAW).hour for point in run} == {0}
+
+
+async def test_the_first_hour_of_the_longest_day_is_not_an_outage(
+    warsaw: FrozenDateTimeFactory, hass: HomeAssistant
+) -> None:
+    set_state(hass)
+    first, *_ = hours_of(date(2026, 10, 25))
+    yesterday = hours_of(date(2026, 10, 24))
+    await import_rows(hass, dict.fromkeys(yesterday, 5) | {first: 9})
+    warsaw.move_to(first + timedelta(minutes=90))
+
+    (run,) = (await fetch(hass))["runs"]
+
+    assert run[0]["value"] == 5
+    assert run[-1]["datetime"] <= first + timedelta(minutes=90)
+
+
+@pytest.mark.usefixtures("warsaw")
+async def test_days_are_cut_at_a_midnight_between_two_full_hours(
+    hass: HomeAssistant,
+) -> None:
+    zone = ZoneInfo("Asia/Kathmandu")
+    await hass.config.async_set_time_zone("Asia/Kathmandu")
+    set_state(hass)
+    first = datetime(2026, 9, 28, 18, 0, tzinfo=ZoneInfo("UTC"))
+    # 23:45 on the 28th belongs to that day, 00:45 already to the next.
+    await import_rows(hass, {first: 1, first + HOUR: 2, first + 2 * HOUR: 4})
+
+    run = (await fetch(hass))["runs"][0]
+
+    assert written(run, zone) == [
+        ("09-28 00:00", 1),
+        ("09-29 00:00", 3),
+        ("09-30 00:00", 3),
+    ]
+
+
+@pytest.mark.usefixtures("warsaw")
+async def test_a_day_without_a_value_is_a_gap(hass: HomeAssistant) -> None:
+    set_state(hass)
+    await import_rows(hass, days(date(2026, 9, 27), [18, 19, None, 22]))
+
+    runs = (await fetch(hass))["runs"]
+
+    assert [written(run) for run in runs] == [
+        [("09-27 00:00", 18), ("09-28 00:00", 19), ("09-29 00:00", 19)],
+        [("09-30 00:00", 22), ("09-30 12:00", 22)],
+    ]
+
+
+@pytest.mark.usefixtures("warsaw")
+async def test_a_sensor_that_stopped_ends_with_an_outage(hass: HomeAssistant) -> None:
+    set_state(hass, "unavailable")
+    await import_rows(hass, days(date(2026, 9, 24), [18, 19]))
+
+    result = await fetch(hass)
+
+    assert not result["available"]
+    assert [written(run) for run in result["runs"]] == [
+        [("09-24 00:00", 18), ("09-25 00:00", 19), ("09-26 00:00", 19)],
+        [],
+    ]
+
+
+async def test_just_after_midnight_the_new_day_is_not_an_outage(
+    warsaw: FrozenDateTimeFactory, hass: HomeAssistant
+) -> None:
+    set_state(hass)
+    await import_rows(hass, days(date(2026, 9, 28), [18, 19]))
+    warsaw.move_to(NOW.replace(hour=0, minute=20))
+
+    (run,) = (await fetch(hass))["runs"]
+
+    assert written(run)[-1] == ("09-30 00:00", 19)
+
+
+@pytest.mark.parametrize("readings", [(100, 110, 125), (100, 110, 5)])
+@pytest.mark.usefixtures("warsaw")
+async def test_a_meter_shows_its_reading_at_the_end_of_each_day(
+    hass: HomeAssistant,
+    readings: tuple[float, ...],
+) -> None:
+    """A lower reading is a meter that began again, not an error."""
+    set_state(hass, "126", "kWh")
+    ends = [hours_of(date(2026, 9, day))[-1] for day in (28, 29)]
+    ends.append(NOW - HOUR)
+    rows = {}
+    for end, reading in zip(ends, readings, strict=True):
+        rows |= {end - HOUR: reading - 4, end: reading}
+    await import_rows(
+        hass,
+        rows,
+        unit="kWh",
+        unit_class="energy",
+        mean_type=NO_MEAN,
+    )
+
+    result = await fetch(hass)
+
+    (run,) = result["runs"]
+    assert [point["value"] for point in run] == [*readings, readings[-1]]
+    assert result["unit"] == "kWh"
+
+
+@pytest.mark.usefixtures("warsaw")
+async def test_a_wind_direction_has_the_mean_of_a_circle(hass: HomeAssistant) -> None:
+    set_state(hass, "0", "°")
+    await import_rows(
+        hass,
+        {NOW - 2 * HOUR: 350, NOW - HOUR: 20},
+        unit="°",
+        unit_class=None,
+        mean_type=CIRCULAR,
+    )
+
+    (run,) = (await fetch(hass))["runs"]
+
+    assert run[0]["value"] == pytest.approx(5)
+
+
+@pytest.mark.usefixtures("warsaw")
+async def test_stored_watts_are_shown_in_the_unit_of_the_sensor(
+    hass: HomeAssistant,
+) -> None:
+    set_state(hass, "2.5", "kW")
+    await import_rows(hass, {NOW - HOUR: 1500}, unit="W", unit_class="power")
+
+    result = await fetch(hass)
+
+    assert result["runs"][0][0]["value"] == 1.5
+    assert result["unit"] == result["state_unit"] == "kW"
+
+
+@pytest.mark.usefixtures("warsaw")
+async def test_values_that_cannot_be_converted_keep_their_own_unit(
+    hass: HomeAssistant,
+) -> None:
+    set_state(hass, "2.5", "m³")
+    await import_rows(hass, {NOW - HOUR: 1500}, unit="W", unit_class="power")
+
+    result = await fetch(hass)
+
+    assert result["runs"][0][0]["value"] == 1500
+    assert result["unit"] == "W"
+    assert result["state_unit"] == "m³"
+
+
+@pytest.mark.usefixtures("warsaw")
+async def test_an_entity_without_statistics_has_a_state_and_no_runs(
+    hass: HomeAssistant,
+) -> None:
+    hass.states.async_set("input_number.target", "21", {"unit_of_measurement": "°C"})
+
+    result = await EntityHistoryProvider().async_fetch(
+        hass, "input_number.target", {"span": "5-years"}, "en"
+    )
+
+    assert isinstance(result, dict)
+    assert (result["state"], result["unit"], result["runs"]) == ("21", "°C", [])
+
+
+@pytest.mark.usefixtures("warsaw")
+async def test_a_new_sensor_has_no_runs(hass: HomeAssistant) -> None:
+    set_state(hass)
+    await import_rows(hass, {NOW - timedelta(days=60): 20})
+
+    assert (await fetch(hass))["runs"] == []
+    assert (await fetch(hass, "3-months"))["runs"]
+
+
+async def test_without_a_recorder_there_are_no_runs(hass: HomeAssistant) -> None:
+    set_state(hass)
+
+    assert (await fetch(hass))["runs"] == []
+
+
+async def test_an_unknown_span_is_refused(hass: HomeAssistant) -> None:
+    set_state(hass)
+
+    with pytest.raises(ValueError, match="2-years"):
+        await fetch(hass, "2-years")
+
+
+@pytest.mark.usefixtures("warsaw")
+async def test_hours_ignore_the_statistics(hass: HomeAssistant) -> None:
+    set_state(hass)
+    await import_rows(hass, {NOW - HOUR: 99})
+
+    with patch(READ, side_effect=AssertionError):
+        plain = await EntityHistoryProvider().async_fetch(
+            hass, ENTITY, {"hours": 24, "runs": True}, "en"
+        )
+        named = await fetch(hass, "hours")
+
+    assert plain == named
+    assert "state_unit" not in named
+
+
+class TestReading:
+    """The statistics are read outside the event loop, and not at every refresh."""
+
+    @staticmethod
+    async def reads(hass: HomeAssistant, times: int = 1) -> int:
+        read = statistics.statistics_during_period
+
+        def outside_the_loop(*args: Any) -> Any:
+            assert current_thread() is not main_thread()
+            return read(*args)
+
+        with patch(READ, side_effect=outside_the_loop) as spy:
+            for _ in range(times):
+                assert (await fetch(hass))["runs"]
+        return spy.call_count
+
+    @pytest.mark.usefixtures("warsaw")
+    async def test_two_renders_read_once(self, hass: HomeAssistant) -> None:
+        set_state(hass)
+        await import_rows(hass, {NOW - HOUR: 20})
+
+        assert await self.reads(hass, 2) == 1
+
+        set_state(hass, "22")
+        assert await self.reads(hass) == 0
+        assert (await fetch(hass))["state"] == "22"
+
+    @pytest.mark.usefixtures("warsaw")
+    async def test_reads_again_after_five_minutes(
+        self,
+        hass: HomeAssistant,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        set_state(hass)
+        await import_rows(hass, {NOW - HOUR: 20})
+
+        assert await self.reads(hass) == 1
+        monkeypatch.setattr(long_term_statistics, "monotonic", lambda: 1299.0)
+        assert await self.reads(hass) == 0
+        monkeypatch.setattr(long_term_statistics, "monotonic", lambda: 1301.0)
+        assert await self.reads(hass) == 1
+
+    async def test_reads_again_on_a_new_day(
+        self, warsaw: FrozenDateTimeFactory, hass: HomeAssistant
+    ) -> None:
+        set_state(hass)
+        await import_rows(hass, {NOW - HOUR: 20})
+        await self.reads(hass)
+
+        warsaw.move_to(NOW + timedelta(hours=13))
+
+        assert await self.reads(hass) == 1
+
+    @pytest.mark.usefixtures("warsaw")
+    async def test_reads_again_for_another_unit_or_time_zone(
+        self, hass: HomeAssistant
+    ) -> None:
+        set_state(hass)
+        await import_rows(hass, {NOW - HOUR: 20})
+        await self.reads(hass)
+
+        set_state(hass, "70", "°F")
+        assert await self.reads(hass) == 1
+        assert (await fetch(hass))["runs"][0][0]["value"] == pytest.approx(68)
+        # The same midnight, and from October another one.
+        await hass.config.async_set_time_zone("Africa/Johannesburg")
+        assert await self.reads(hass) == 1
+
+    @pytest.mark.usefixtures("warsaw")
+    async def test_a_failure_and_an_empty_answer_are_not_kept(
+        self, hass: HomeAssistant
+    ) -> None:
+        set_state(hass)
+        assert (await fetch(hass))["runs"] == []
+        await import_rows(hass, {NOW - HOUR: 20})
+        with patch(READ, side_effect=RuntimeError("locked")):
+            failed = await EntityHistoryProvider().async_fetch(
+                hass, ENTITY, {"span": "4-weeks"}, "en"
+            )
+        assert isinstance(failed, IncompleteData)
+        assert failed.value["state"] == "21.5"
+        assert failed.value["runs"] == []
+
+        assert await self.reads(hass) == 1
+
+    async def test_an_answer_after_the_time_limit_is_kept_for_the_next_render(
+        self,
+        recorder_mock: Recorder,
+        hass: HomeAssistant,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        del recorder_mock
+        set_state(hass)
+        hour = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
+        await import_rows(hass, {hour - HOUR: 20})
+        read = statistics.statistics_during_period
+        released = Event()
+        kept = asyncio.Event()
+        keep = long_term_statistics._Answers.keep
+
+        def keep_and_tell(*args: Any) -> None:
+            keep(*args)
+            kept.set()
+
+        monkeypatch.setattr(long_term_statistics._Answers, "keep", keep_and_tell)
+
+        def slow(*args: Any) -> Any:
+            released.wait(10)
+            return read(*args)
+
+        limit = "custom_components.opendisplay_studio.contained_reading"
+        with patch(f"{limit}.PART_TIMEOUT_SECONDS", 0.01), patch(READ, slow):
+            late = await EntityHistoryProvider().async_fetch(
+                hass, ENTITY, {"span": "4-weeks"}, "en"
+            )
+            released.set()
+            async with asyncio.timeout(10):
+                await kept.wait()
+
+        assert isinstance(late, IncompleteData)
+        assert await self.reads(hass) == 0
+
+    @pytest.mark.usefixtures("warsaw")
+    async def test_only_the_latest_answers_are_kept(self, hass: HomeAssistant) -> None:
+        set_state(hass)
+        await import_rows(hass, {NOW - HOUR: 20})
+        await self.reads(hass)
+
+        with patch.object(long_term_statistics, "MAX_ENTRIES", 2):
+            await fetch(hass, "3-months")
+            await fetch(hass, "12-months")
+
+        assert await self.reads(hass) == 1
+
+    @pytest.mark.usefixtures("warsaw")
+    async def test_several_entities_and_kinds_are_read_at_once(
+        self, hass: HomeAssistant
+    ) -> None:
+        set_state(hass)
+        await import_rows(hass, {NOW - HOUR: 20})
+        kinds = frozenset({"min", "max"})
+
+        found = await long_term_statistics.async_read_statistics(
+            hass,
+            frozenset({ENTITY, "sensor.other"}),
+            span_start("4-weeks", NOW),
+            "day",
+            kinds,
+        )
+
+        assert list(found) == [ENTITY]
+        assert found[ENTITY].unit == "°C"
+        assert [period.values for period in found[ENTITY].periods] == [
+            {"min": 19, "max": 21}
+        ]
+
+
+@pytest.mark.parametrize("span", LONG_SPANS)
+@pytest.mark.usefixtures("warsaw")
+async def test_the_editor_and_the_display_show_the_same_statistics(
+    hass: HomeAssistant, studio: Any, span: str
+) -> None:
+    set_state(hass)
+    first = date(2026, 9, 10)
+    await import_rows(hass, days(first, [15 + index % 7 for index in range(21)]))
+    frame = {"x": 0, "y": 0, "width": 400, "height": 200}
+    chart = widget_item(
+        "history-chart",
+        frame=frame,
+        sources={"entities": [{"id": ENTITY}]},
+        options={"span": span},
+    )
+    checked = validate_dashboard(
+        {**dashboard([chart]), "id": "hall", "status": "ready"}, studio.widgets
+    )
+
+    preview = await async_render_dashboard(hass, checked, for_device=False)
+
+    assert preview.compiled.warnings == []
+    assert await media_picture(hass, checked) == preview.picture.png

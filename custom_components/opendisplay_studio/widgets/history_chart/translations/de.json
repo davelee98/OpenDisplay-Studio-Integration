@@ -3,10 +3,18 @@
   "description": "Vergleiche die aufgezeichneten Werte von bis zu vier Entitäten.",
   "sources.entities": "Entitäten",
   "sources.entities.color": "Linienfarbe",
+  "options.span": "Angezeigter Zeitraum",
+  "options.span.hours": "Stunden, unten eingestellt",
+  "options.span.4-weeks": "Letzte 4 Wochen",
+  "options.span.3-months": "Letzte 3 Monate",
+  "options.span.12-months": "Letzte 12 Monate",
+  "options.span.5-years": "Letzte 5 Jahre",
   "options.low": "Skala nach unten erweitern bis",
   "options.high": "Skala nach oben erweitern bis",
   "options.showLegend": "Legende anzeigen",
   "runtime.first_two_units": "Nur die ersten zwei Einheiten",
   "runtime.no_history": "Noch kein Verlauf",
+  "runtime.no_long_term_statistics": "Keine Langzeitstatistik",
+  "runtime.no_statistics": "keine Statistik",
   "runtime.unavailable": "Nicht verfügbar"
 }

@@ -3,10 +3,18 @@
   "description": "Compare the recorded values of up to four entities.",
   "sources.entities": "Entities",
   "sources.entities.color": "Line color",
+  "options.span": "Time shown",
+  "options.span.hours": "Hours, set below",
+  "options.span.4-weeks": "Last 4 weeks",
+  "options.span.3-months": "Last 3 months",
+  "options.span.12-months": "Last 12 months",
+  "options.span.5-years": "Last 5 years",
   "options.low": "Extend scale down to",
   "options.high": "Extend scale up to",
   "options.showLegend": "Show legend",
   "runtime.first_two_units": "Only the first two units are plotted",
   "runtime.no_history": "No history yet",
+  "runtime.no_long_term_statistics": "No long-term statistics",
+  "runtime.no_statistics": "no statistics",
   "runtime.unavailable": "Unavailable"
 }

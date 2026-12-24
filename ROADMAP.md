@@ -2319,8 +2319,14 @@ acceptance of phase 9.
   the curve and not behind it, so both are told apart in black and white. The bars show the amount,
   or the chance of rain when the forecast has no amount, or only 0 although it may rain. An hour
   without data never looks dry.
-- [ ] **18.7 Long-term statistics.** The history provider also reads Home Assistant's long-term
+- [x] **18.7 Long-term statistics.** The history provider also reads Home Assistant's long-term
   statistics, for charts over weeks, months and years.
+  *Done as "Time shown" in the History chart:* hours as before, or the last 4 weeks, 3 months,
+  12 months or 5 years. A long time has one value per day, per week for 12 months and per month for
+  5 years. It is the average, or for a meter its reading at the end of the period. Amounts used come
+  as bars with 18.8. An entity without statistics is named in the legend, and its recorded states
+  never stand in for them. The answers are kept for 5 minutes, because Home Assistant works them out
+  from every hour.
 - [ ] **18.8 Bar charts.** The History chart Inklet (9.10) can draw bars, such as rain or energy per
   day.
 - [ ] **18.9 Energy overview.** Solar, grid, battery and home, now and today. It starts with the

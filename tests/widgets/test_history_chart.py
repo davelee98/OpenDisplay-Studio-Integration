@@ -17,9 +17,16 @@ from custom_components.opendisplay_studio.data_providers.entity_history import (
     EntityHistoryProvider,
 )
 from custom_components.opendisplay_studio.measure import primitive_box
-from custom_components.opendisplay_studio.sdk.charts import full_hours
+from custom_components.opendisplay_studio.sdk.charts import (
+    HOURS,
+    LONG_SPANS,
+    date_marks,
+    full_hours,
+    span_start,
+)
 from custom_components.opendisplay_studio.sdk.typeface import render_in_font
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
+from custom_components.opendisplay_studio.widgets.options import option_defaults
 from scripts.widget_devkit.scenario import context_for, load_states, with_options
 from tests.test_widgets import compile_widget, texts, widget_item
 from tests.widgets.test_catalog import widget_folder
@@ -376,3 +383,192 @@ def test_cached_curve_and_labels_fit_above_the_warning(frame):
 def test_localized_history_reading() -> None:
     drawn = elements("one-without-history", (800, 400), language="de")
     assert "Kitchen 21,5 °C" in [e.get("value") for e in drawn]
+
+
+LONG_STATES = {
+    "4-weeks": "four-weeks",
+    "3-months": "three-months",
+    "12-months": "year-two-scales",
+    "5-years": "five-years-meter",
+}
+FRAMES = [(200, 100), (225, 125), (296, 128), (400, 200), (800, 400)]
+
+
+def long_chart(span, *, now=None, frame=(400, 200), language="en", **options):
+    """Draw two meters with large readings and a scale each, over any span."""
+    state = with_options(
+        {**STATES["year-two-scales"], "language": language}, {"span": span, **options}
+    )
+    context = context_for(DEFAULT_REGISTRY, WIDGET, state, frame, "spectra6")
+    now = now or context.now
+    start = span_start(span, now)
+    for index, data in enumerate(context.data["entities"]):
+        values = [(start, 14532.7 + index), (now, 14988.3 + index)]
+        data["runs"] = [[{"datetime": at, "value": value} for at, value in values]]
+    return render_in_font(DEFAULT_REGISTRY.renderer(WIDGET), replace(context, now=now))
+
+
+def dates(drawn):
+    """Return the labels below the chart, from left to right."""
+    marks = [e for e in drawn if e.get("anchor") == "mm"]
+    return [e["value"] for e in marks]
+
+
+def assert_labels_fit(drawn, frame):
+    assert_inside(drawn, frame)
+    labels = [primitive_box(e, frame) for e in drawn if e["type"] == "text"]
+    assert not any(overlap(*pair) for pair in combinations(labels, 2)), frame
+
+
+def test_the_choices_are_the_spans_of_the_sdk():
+    fields = DEFAULT_REGISTRY.definition(WIDGET)["options"][0]["fields"]
+    assert fields[0]["key"] == "span"
+    assert fields[0]["default"] == HOURS
+    assert fields[0]["selector"]["select"]["options"] == [HOURS, *LONG_SPANS]
+
+
+def test_every_span_has_an_english_example_of_its_own():
+    examples = DEFAULT_REGISTRY.package(WIDGET).examples
+    defaults = option_defaults(DEFAULT_REGISTRY.definition(WIDGET))
+    for hours in (24, 48):
+        for span, state_id in LONG_STATES.items():
+            state = examples.select({**defaults, "hours": hours, "span": span})
+            assert STATES[state_id]["language"] == "en"
+            assert state["name"] == STATES[state_id]["name"], (hours, span)
+        assert (
+            examples.select({**defaults, "hours": hours})["name"] == "One temperature"
+        )
+
+
+@pytest.mark.parametrize("language", ["en", "de", "pl"])
+@pytest.mark.parametrize("state_id", [*LONG_STATES.values(), "year-polish"])
+def test_long_labels_fit(state_id, language):
+    for frame in FRAMES:
+        drawn = elements(state_id, frame, language)
+        assert_labels_fit(drawn, frame)
+        assert 2 <= len(dates(drawn)) <= 9, frame
+
+
+@pytest.mark.parametrize("span", LONG_SPANS)
+@pytest.mark.parametrize("language", ["en", "de", "pl"])
+@pytest.mark.parametrize("font", ["ppb.ttf", "IBMPlexMono-Medium.ttf"])
+def test_two_scales_of_large_readings_leave_room_for_dates(span, language, font):
+    """The marks move through the chart with the days."""
+    first = datetime(2026, 1, 1, 9, tzinfo=ZoneInfo("Europe/Warsaw"))
+    for days in range(0, 365, 9):
+        now = first + timedelta(days=days)
+        drawn = long_chart(
+            span, now=now, frame=(200, 100), language=language, font=font
+        )
+        assert_labels_fit(drawn, (200, 100))
+        assert len(dates(drawn)) >= 2, now
+
+
+def test_four_weeks_are_marked_on_mondays():
+    assert dates(long_chart("4-weeks", frame=(800, 400))) == [
+        "Sep 7",
+        "Sep 14",
+        "Sep 21",
+        "Sep 28",
+    ]
+    assert dates(long_chart("4-weeks", frame=(800, 400), language="de"))[0] == "7. Sep"
+    assert dates(long_chart("4-weeks", frame=(800, 400), language="pl"))[0] == "7 wrz"
+
+
+def test_months_have_their_names_and_january_its_year():
+    now = datetime(2026, 2, 10, 9, tzinfo=ZoneInfo("Europe/Warsaw"))
+    assert dates(long_chart("3-months", now=now)) == ["Dec", "2026", "Feb"]
+    german = dates(long_chart("12-months", frame=(800, 400), language="de"))
+    polish = dates(long_chart("12-months", frame=(800, 400), language="pl"))
+    assert "2026" in german
+    assert german != polish
+    years = [str(year) for year in range(2022, 2027)]
+    assert dates(long_chart("5-years", frame=(800, 400))) == years
+
+
+def test_a_date_is_at_its_local_midnight():
+    zone = ZoneInfo("Europe/Warsaw")
+    now = datetime(2026, 4, 10, 9, tzinfo=zone)
+    start, end = span_start("3-months", now).timestamp(), now.timestamp()
+    [months, *_] = date_marks("3-months", start, end, zone, "en")
+    assert [datetime.fromtimestamp(at, zone) for at, _ in months] == [
+        datetime(2026, month, 1, tzinfo=zone) for month in (2, 3, 4)
+    ]
+
+
+@pytest.mark.parametrize("state_id", LONG_STATES.values())
+def test_the_clock_does_not_change_a_long_span(state_id):
+    assert elements(state_id, use24h=True) == elements(state_id, use24h=False)
+
+
+def test_hours_do_not_change_a_long_span():
+    assert elements("four-weeks", hours=1) == elements("four-weeks", hours=168)
+
+
+def test_long_values_are_steps():
+    lines = curves(elements("four-weeks", (800, 400)))
+    assert lines
+    assert all(e["x_start"] == e["x_end"] or e["y_start"] == e["y_end"] for e in lines)
+
+
+def test_the_legend_of_a_long_span_shows_the_value_of_now():
+    drawn = elements("five-years-meter", (800, 400))
+    state = STATES["five-years-meter"]["data"]["entities"][0]
+    last = state["runs"][-1][-1]["value"]
+    assert state["state"] != f"{last:g}"
+    assert f"{state['name']} {state['state']} kWh" in [e.get("value") for e in drawn]
+
+
+def with_other_entity(data, frame=(800, 400), language="en"):
+    context = context_for(
+        DEFAULT_REGISTRY,
+        WIDGET,
+        {**STATES["year-two-scales"], "language": language},
+        frame,
+        "spectra6",
+    )
+    context.data["entities"][0].update(data)
+    return render_in_font(DEFAULT_REGISTRY.renderer(WIDGET), context)
+
+
+@pytest.mark.parametrize(
+    ("language", "words"),
+    [("en", "no statistics"), ("de", "keine Statistik"), ("pl", "brak statystyk")],
+)
+def test_an_entity_without_statistics_is_named_beside_one_with(language, words):
+    drawn = with_other_entity({"name": "Target", "runs": []}, language=language)
+    assert f"Target {words}" in [e.get("value") for e in drawn]
+    assert {e["fill"] for e in curves(drawn)} == {"blue"}
+    small = with_other_entity({"name": "Target", "runs": []}, (200, 100), language)
+    assert_labels_fit(small, (200, 100))
+
+
+def test_an_unavailable_entity_keeps_its_curve():
+    drawn = with_other_entity({"state": "unavailable", "available": False})
+    assert any("Unavailable" in e.get("value", "") for e in drawn)
+    assert {e["fill"] for e in curves(drawn)} == {"red", "blue"}
+
+
+def test_the_legend_keeps_the_unit_of_the_state():
+    drawn = with_other_entity(
+        {"name": "Gas", "state": "12.5", "unit": "ft³", "state_unit": "m³"}
+    )
+    values = [e.get("value", "") for e in drawn]
+    assert "Gas 12.5 m³" in values
+    assert any(value.endswith("ft³") for value in values)
+
+
+@pytest.mark.parametrize(
+    ("language", "message"),
+    [
+        ("en", "No long-term statistics"),
+        ("de", "Keine Langzeitstatistik"),
+        ("pl", "Brak statystyk długoterminowych"),
+    ],
+)
+def test_no_statistics_at_all(language, message):
+    for frame in FRAMES:
+        drawn = elements("no-statistics", frame, language)
+        assert_inside(drawn, frame)
+        written = " ".join(e["value"] for e in drawn if e["type"] == "text")
+        assert written == message

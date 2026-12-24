@@ -71,7 +71,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Rules instead of templates | Only alert colors in some Inklets; anything else needs a template | Simple rules, such as "red above 25" or "show only when the door is open" (R 19.6) |
 | Data for Inklets | Entity state, entity history, devices and their entities, calendars, to-do lists and weather | Keep |
 | Attributes | Sensor Inklets show only the main value of an entity | They can also show an attribute, such as the target temperature of a thermostat (R 18.2) |
-| Long-term charts | Recorded history only, which Home Assistant deletes after 10 days by default | Also Home Assistant's long-term statistics (R 18.7) |
+| Long-term charts | History chart also shows 4 weeks, 3 months, 12 months or 5 years from Home Assistant's long-term statistics, for sensors with a state class. Sensor chart and plots use recorded history, which Home Assistant deletes after 10 days by default | Keep |
 | Example data | Both editors label examples until a source is chosen. The display shows a prompt. After sending, Studio names the Inklets that need sources | Keep |
 | **Inklets** | | |
 | Sensors | Sensor card, list, status list, chart, gauge, thermometer, battery, battery overview, device card and a history chart for up to four entities with two scales | Add table (R 9.13) |

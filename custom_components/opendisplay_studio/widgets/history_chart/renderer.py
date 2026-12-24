@@ -20,9 +20,13 @@ from custom_components.opendisplay_studio.sdk import (
     truncate,
 )
 from custom_components.opendisplay_studio.sdk.charts import (
+    HOURS,
+    Marks,
+    date_marks,
     decimal_scale,
     full_hours,
     hour_label,
+    span_start,
 )
 from custom_components.opendisplay_studio.widgets.history_chart.series import (
     Series,
@@ -102,22 +106,43 @@ def _legend(
         yield look.text(label, size=size, x=x + sample + size // 2, y=y, anchor="lm")
 
 
+def _hour_marks(chart: Chart, context: WidgetContext) -> Iterator[Marks]:
+    """Return the hours to write, from the closest marks to the widest."""
+    quarters = context.options["hours"] <= 3
+    ticks = [
+        (
+            tick.local.toordinal() * 1440 + tick.local.hour * 60 + tick.local.minute,
+            tick.moment,
+            hour_label(context, tick),
+        )
+        for tick in full_hours(
+            chart.start, chart.end, context.now.tzinfo, quarters=quarters
+        )
+    ]
+    for minutes in (15, 30, 60, 120, 180, 240, 360, 720, 1440, 2880, 4320):
+        yield [
+            (moment, label) for minute, moment, label in ticks if minute % minutes == 0
+        ]
+
+
 def _times(
     chart: Chart, context: WidgetContext, look: Look
 ) -> Iterator[dict[str, Any]]:
-    hours = context.options["hours"]
-    ticks = full_hours(chart.start, chart.end, context.now.tzinfo, quarters=hours <= 3)
+    """Write the closest marks that fit below the chart."""
+    span = context.options["span"]
+    choices = (
+        _hour_marks(chart, context)
+        if span == HOURS
+        else date_marks(
+            span, chart.start, chart.end, context.now.tzinfo, context.language
+        )
+    )
     size = chart.size
-    for minutes in (15, 30, 60, 120, 180, 240, 360, 720, 1440, 2880, 4320):
+    for marks in choices:
         labels: list[dict[str, Any]] = []
         right = context.box.x
-        for tick in ticks:
-            local = tick.local
-            minute = local.toordinal() * 1440 + local.hour * 60 + local.minute
-            if minute % minutes:
-                continue
-            label = hour_label(context, tick)
-            x = chart.x(tick.moment)
+        for moment, label in marks:
+            x = chart.x(moment)
             half = (text_width(label, size) + 1) // 2
             if x - half < context.box.x + 3 or x + half > context.box.right - 3:
                 continue
@@ -197,7 +222,12 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
     if not context.sources["entities"]:
         return compose(context, look.message(box, context.t("choose_entities")))
     end = context.now.timestamp()
-    start = end - int(context.options["hours"]) * 3600
+    span = context.options["span"]
+    start = (
+        end - int(context.options["hours"]) * 3600
+        if span == HOURS
+        else span_start(span, context.now).timestamp()
+    )
     series = series_of(context, look, start)
     groups: dict[str, list[float]] = {}
     for item in series:
@@ -206,7 +236,8 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
                 value for run in item.runs for _, value in run
             )
     if not any(item.runs for item in series):
-        return compose(context, look.message(box, context.t("no_history")))
+        reason = "no_history" if span == HOURS else "no_long_term_statistics"
+        return compose(context, look.message(box, context.t(reason)))
     frame = compose(context, frame_node)
     inner = box.inset(clamp(min(box.width, box.height) // 18, 4, 18))
     size = clamp(min(inner.height // 12, inner.width // 24), 10, 22)

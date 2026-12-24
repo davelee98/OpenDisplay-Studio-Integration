@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Show the last 4 weeks, 3 months, 12 months or 5 years in History chart. It uses Home
+  Assistant's long-term statistics, with one value for each day, week or month.
 - Choose the language and a 12- or 24-hour clock for all widgets in Dashboard settings.
   New dashboards start with the clock in your Home Assistant profile. German and Polish
   dashboards use a comma for decimals.
