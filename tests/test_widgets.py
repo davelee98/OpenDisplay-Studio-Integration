@@ -123,6 +123,7 @@ class TestBuiltInCatalog:
             "clock",
             "sensor-card",
             "sensor-chart",
+            "history-chart",
             "sensor-list",
             "agenda",
             "weather",
@@ -166,6 +167,7 @@ class TestBuiltInCatalog:
         [
             "sensor-card",
             "sensor-chart",
+            "history-chart",
             "sensor-list",
             "agenda",
             "weather",
@@ -195,6 +197,7 @@ class TestBuiltInCatalog:
         [
             "sensor-card",
             "sensor-chart",
+            "history-chart",
             "sensor-list",
             "agenda",
             "weather",

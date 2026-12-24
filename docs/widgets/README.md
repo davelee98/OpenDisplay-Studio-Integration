@@ -33,6 +33,7 @@ a display with red and yellow you can have yellow on red. A few widgets also hav
 | <a href="#countdown"><img src="images/countdown-1.png" width="150" alt="Countdown"></a> | [**Countdown**](#countdown) | Days until a date, or until the next event of a calendar. The number is the one of the last refresh of the display. |
 | <a href="#gauge"><img src="images/gauge-1.png" width="150" alt="Gauge"></a> | [**Gauge**](#gauge) | The value of a sensor on a half dial, with a marker or a filled arc. |
 | <a href="#hero-weather"><img src="images/hero-weather-1.png" width="150" alt="Hero weather"></a> | [**Hero weather**](#hero-weather) | The temperature of a weather entity as one large number, with the condition and today's lowest and highest. |
+| <a href="#history-chart"><img src="images/history-chart-1.png" width="150" alt="History chart"></a> | [**History chart**](#history-chart) | Compare the recorded values of up to four entities. |
 | <a href="#hourly-weather-chart"><img src="images/hourly-weather-chart-1.png" width="150" alt="Hourly weather chart"></a> | [**Hourly weather chart**](#hourly-weather-chart) | The temperature of the next hours as a curve, with the rain as bars below it. |
 | <a href="#room-status"><img src="images/room-status-1.png" width="150" alt="Room status"></a> | [**Room status**](#room-status) | Whether a room or a person is free or busy, until when, and what is next, from a calendar. It is the status of the last refresh of the display. |
 | <a href="#school-timetable"><img src="images/school-timetable-1.png" width="150" alt="School timetable"></a> | [**School timetable**](#school-timetable) | A school week of one calendar as a table of days and lesson slots. |
@@ -625,6 +626,59 @@ makes the number larger.
 <tr><td align="center" valign="top"><img src="images/hero-weather-6.png" alt="On a strip everything is in one row" width="380"><br><sub>On a strip everything is in one row</sub></td><td align="center" valign="top"><img src="images/hero-weather-7.png" alt="In a tall frame the icon is above the temperature" width="160"><br><sub>In a tall frame the icon is above the temperature</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/hero-weather-8.png" alt="Without a forecast for today" width="320"><br><sub>Without a forecast for today</sub></td><td align="center" valign="top"><img src="images/hero-weather-9.png" alt="In the smallest size" width="160"><br><sub>In the smallest size</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/hero-weather-10.png" alt="Nothing chosen yet" width="296"><br><sub>Nothing chosen yet</sub></td></tr>
+</table>
+
+---
+
+## History chart
+
+*Compare the recorded values of up to four entities.*
+
+| Default size | Smallest | Id |
+|---|---|---|
+| 400 × 200 px | 200 × 100 px | `history-chart` |
+
+<p align="center"><img src="images/history-chart-1.png" alt="Temperature and humidity" width="380"><br><sub>Temperature and humidity</sub></p>
+
+Use **History chart** to compare up to four entities. For a single reading in large type
+with a small chart beside it, choose **Sensor chart**.
+
+Choose the first two units in the order you want to read them. The first goes on the left
+and the second on the right. A third unit appears only in the legend. The lines are solid,
+dashed, dotted and dash-dot in the order you pick the entities, even on a black and white
+display. You can set a name and a color for each one.
+
+The chart shows the last 1 to 168 hours in Home Assistant’s time zone. Each value stays
+level until the next recorded change. A gap means the value was unavailable. If there is
+no history yet, check that Home Assistant’s recorder includes the entities you chose.
+
+Both scales adjust to the data. Set either limit to extend them, for example down to zero.
+Values beyond the limits remain visible.
+
+### Sources
+
+| Source | What to pick | Per pick |
+|---|---|---|
+| Entities | one or more sensor or input_number or number or counter entity | Label, Line color |
+
+### Options
+
+**Chart**
+
+| Option | Key | Values | Default |
+|---|---|---|---|
+| Hours to show | `hours` | number 1 to 168 | `24` |
+| Extend scale down to | `low` | number | automatic |
+| Extend scale up to | `high` | number | automatic |
+| Show legend | `showLegend` | on / off | on |
+| 24 h clock | `use24h` | on / off | on |
+
+### Examples
+
+<table>
+<tr><td align="center" valign="top"><img src="images/history-chart-2.png" alt="Four rooms in black and white" width="380"><br><sub>Four rooms in black and white</sub></td><td align="center" valign="top"><img src="images/history-chart-3.png" alt="A gap during an outage" width="380"><br><sub>A gap during an outage</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/history-chart-4.png" alt="Power peaks" width="200"><br><sub>Power peaks</sub></td><td align="center" valign="top"><img src="images/history-chart-5.png" alt="A week in Polish" width="380"><br><sub>A week in Polish</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/history-chart-6.png" alt="Without a legend" width="380"><br><sub>Without a legend</sub></td></tr>
 </table>
 
 ---

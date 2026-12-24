@@ -1,0 +1,11 @@
+{
+  "name": "Verlaufsdiagramm",
+  "description": "Vergleiche die aufgezeichneten Werte von bis zu vier Entitäten.",
+  "sources.entities": "Entitäten",
+  "sources.entities.color": "Linienfarbe",
+  "options.low": "Skala nach unten erweitern bis",
+  "options.high": "Skala nach oben erweitern bis",
+  "options.showLegend": "Legende anzeigen",
+  "runtime.no_history": "Noch kein Verlauf",
+  "runtime.unavailable": "Nicht verfügbar"
+}

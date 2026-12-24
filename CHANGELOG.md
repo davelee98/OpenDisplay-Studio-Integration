@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Compare up to four entities in History chart. Temperature and humidity can share the same
+  hours with a scale on each side. Different line styles work on black and white displays.
 - Add Room status, a sign for the door of a meeting room or a home office: free or busy, until
   when, and what is next, from a calendar. The titles of events are hidden unless you turn them on.
 - Add two views to the Calendar: one day and one week by the hour. Events are blocks at their
