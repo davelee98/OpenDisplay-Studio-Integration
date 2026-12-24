@@ -370,6 +370,35 @@ test.describe("containers", () => {
     await expect(row(page, "reading")).toHaveAttribute("data-depth", "1");
   });
 
+  for (const move of ["", " after a move"]) {
+    test(`do not take a row that is let go behind a question${move}`, async ({
+      page,
+    }) => {
+      await row(page, "reading").click();
+      const source = await centerOf(row(page, "reading").locator("strong"));
+      const target = await centerOf(row(page, "panel"));
+      await page.mouse.move(source.x, source.y);
+      await page.mouse.down();
+      await page.mouse.move(target.x, target.y, { steps: 8 });
+      await expect(row(page, "panel")).toHaveClass(/drop-inside/);
+
+      await page.keyboard.press("Delete");
+      const question = page.locator("ods-confirm-dialog");
+      await expect(question).toHaveCount(1);
+      if (move) await page.mouse.move(target.x + 3, target.y);
+      await page.mouse.up();
+      await page.keyboard.press("Escape");
+
+      await expect(question).toHaveCount(0);
+      await expect(row(page, "reading")).toHaveAttribute("data-depth", "0");
+      await expect(row(page, "panel")).not.toHaveClass(/drop-/);
+      await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+      // The next click on a row selects it again.
+      await row(page, "panel").click();
+      await expect(row(page, "panel")).toHaveClass(/active/);
+    });
+  }
+
   test("keep an element dropped above or below one of their rows inside them", async ({
     page,
   }) => {

@@ -2670,6 +2670,7 @@ export class OdsApp extends LitElement {
         .selectedItemId=${this.selectedItemId}
         .selectedItemIds=${this.selection}
         .enteredGroupId=${this.enteredGroupId}
+        .focusSource=${this.focusSource}
         .renameRequestId=${this.renameRequestId}
         .collapsed=${this.rightCollapsed}
         .width=${this.inspectorWidth}

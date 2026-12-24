@@ -15,8 +15,9 @@ import {
   itemContext,
   type CommandId,
 } from "./commands";
-import { inputValue, isAdditiveClick, isMacPlatform } from "./dom";
+import { inputValue, isAdditiveClick, isMacPlatform, usesSpace } from "./dom";
 import { emit } from "./events";
+import type { FocusSource } from "./focus-source";
 import { itemIcon } from "./item-labels";
 import { trackPointerGesture } from "./pointer-gesture";
 import { strings } from "./strings";
@@ -336,6 +337,7 @@ export class OdsStructure extends LitElement {
   @property() public selectedItemId = "";
   @property({ attribute: false }) public selectedItemIds: string[] = [];
   @property() public enteredGroupId = "";
+  @property({ attribute: false }) public focusSource!: FocusSource;
   /** An element whose name should be edited now, asked for by the Rename command. */
   @property() public renameRequestId = "";
 
@@ -469,13 +471,16 @@ export class OdsStructure extends LitElement {
         if (!this.draggingId) return;
         this.dropTarget = this.dropTargetAt(move, itemId);
       },
-      onEnd: (_end, activated) => {
-        const target = this.dropTarget;
+      onEnd: (end) => {
+        // What is under the pointer can have changed since it moved, as with a question.
+        const target = this.draggingId
+          ? this.dropTargetAt(end, itemId)
+          : undefined;
         this.clearDrag();
         window.setTimeout(() => {
           this.suppressClick = false;
         }, 0);
-        if (activated && target) {
+        if (target) {
           emit(this, "layers-reorder", {
             itemId,
             targetId: target.itemId,
@@ -487,7 +492,10 @@ export class OdsStructure extends LitElement {
     });
   }
 
-  /** The row under the pointer and where in it, unless dropping there is impossible. */
+  /**
+   * The row under the pointer and where in it, unless dropping there is impossible. A row that
+   * is hidden by a panel or a question does not count.
+   */
   private dropTargetAt(
     move: PointerEvent,
     draggedId: string
@@ -555,8 +563,13 @@ export class OdsStructure extends LitElement {
     });
   }
 
+  /** After a click on a row, Space belongs to the canvas, which it moves with a drag. */
+  private isSpaceForRow(event: KeyboardEvent): boolean {
+    return event.key === " " && usesSpace(event, this.focusSource.isPointer);
+  }
+
   private onRootKeyDown(event: KeyboardEvent): void {
-    if (event.key === "Enter" || event.key === " ") {
+    if (event.key === "Enter" || this.isSpaceForRow(event)) {
       event.preventDefault();
       this.selectRoot();
     }
@@ -564,7 +577,7 @@ export class OdsStructure extends LitElement {
 
   private onRowKeyDown(event: KeyboardEvent, item: StudioItem): void {
     if (event.target !== event.currentTarget) return;
-    if (event.key === " ") {
+    if (this.isSpaceForRow(event)) {
       event.preventDefault();
       emit(this, "item-select", { itemId: item.id });
     }
