@@ -638,7 +638,7 @@ data:                               # provider parameters, may reference options
 
 ### 8.2 Data providers
 
-- [ ] **8.2.1 Shared built-in providers** *(3 of 6: `entity_state`, `calendar_events`, `weather_forecast`; `todo_items`, `history`, `device_entities` arrive with 9.7–9.11)* in
+- [ ] **8.2.1 Shared built-in providers** *(3 of 6: `entity_state`, `calendar_events`, `weather_forecast`; `entity_status` adds Home Assistant's words and icons to the first; `todo_items`, `history`, `device_entities` arrive with 9.7–9.11)* in
   `custom_components/opendisplay_studio/data_providers/`, one per data kind,
   deduplicated across **all** widget instances of a render:
 
@@ -795,9 +795,12 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
 - [ ] **9.6 Clock & date.** No sources. Options: format (time, date, both),
   24 h, show weekday, size. Shows the render time — the device shows what was
   true at its last refresh; the Properties panel says so.
-- [ ] **9.7 Status list.** Sources: multiple entities (doors, windows, lights,
+- [x] **9.7 Status list.** Sources: multiple entities (doors, windows, lights,
   locks …) with per-source label. Options: show only "active" states, columns,
   icon on/off per state. Each row: state-aware icon, name, localized state.
+  *Done as `status-list`.* A new shared provider, `entity_status`, gives the words and icons
+  of Home Assistant for a state. What counts as active is one table in `activity.py`, explained
+  on the widgets page. An entity that cannot be read is never hidden and never looks closed.
 - [ ] **9.8 To-do.** Sources: one or more todo lists (per-source label).
   Options: number of items, hide completed, show due date. Merged list like
   Agenda, sorted by due date then list order.

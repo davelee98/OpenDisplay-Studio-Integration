@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add the Status list: doors, windows, lights, locks and more, one line each with an icon that
+  follows the state, the name and the state in words. It can show only what is active.
+
 ## 0.3.0
 
 - Add the Basic editor. When you create a dashboard you choose the editor: Advanced is the
