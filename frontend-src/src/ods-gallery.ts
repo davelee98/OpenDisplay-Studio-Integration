@@ -16,6 +16,7 @@ import {
   emit,
   type DashboardDialog,
   type DashboardReference,
+  type GalleryFailure,
   type OdsEvent,
 } from "./events";
 import { strings } from "./strings";
@@ -216,7 +217,9 @@ export class OdsGallery extends LitElement {
   @property({ attribute: false }) public brokenDashboards: BrokenDashboard[] =
     [];
   @property({ attribute: false }) public hass?: HomeAssistant;
+  /** What went wrong outside the gallery, such as loading or drawing a dashboard. */
   @property() public error = "";
+  @property({ attribute: false }) public failure?: GalleryFailure;
   @property({ type: Boolean }) public saving = false;
   /** The open dialog, if any; the owner keeps it so it can close it once a save succeeds. */
   @property() public dialog?: DashboardDialog;
@@ -361,7 +364,7 @@ export class OdsGallery extends LitElement {
       <ods-broken-dialog
         .dashboard=${dashboard}
         .saving=${this.saving}
-        .error=${this.error}
+        .error=${this.failureInDialog}
         @broken-dashboard-close=${this.closeBroken}
         @broken-dashboard-delete=${this.closeBroken}
       ></ods-broken-dialog>
@@ -378,7 +381,7 @@ export class OdsGallery extends LitElement {
         @closed=${() => emit(this, "dashboard-dialog-close")}
       >
         <div class="dashboard-delete-content">
-          ${this.renderError()}
+          ${this.renderError(this.failureInDialog)}
           <p>
             <strong>${this.deleting.name}</strong>
             ${strings.gallery.deleteBody}
@@ -407,19 +410,30 @@ export class OdsGallery extends LitElement {
     `;
   }
 
-  /** Whether a dialog covers the page; a failure is then shown in the dialog. */
-  private get dialogIsOpen(): boolean {
-    return (
-      this.dialog === "settings" ||
-      this.dialog === "delete" ||
-      this.brokenDashboards.some(({ id }) => id === this.brokenDashboardId)
-    );
+  /** The dashboard the open dialog is about; empty when no dialog covers the page. */
+  private get dialogDashboardId(): string {
+    if (this.dialog === "delete") return this.deleting?.id ?? "";
+    if (this.dialog === "settings") return this.draft?.id ?? "";
+    return this.brokenDashboards.some(({ id }) => id === this.brokenDashboardId)
+      ? this.brokenDashboardId
+      : "";
   }
 
-  private renderError(): TemplateResult | typeof nothing {
-    if (!this.error) return nothing;
+  private get failureInDialog(): string {
+    return this.failure?.dashboardId === this.dialogDashboardId
+      ? this.failure.message
+      : "";
+  }
+
+  /** The failure on the page, unless the open dialog shows it. */
+  private get failureOnPage(): string {
+    return this.failureInDialog ? "" : (this.failure?.message ?? "");
+  }
+
+  private renderError(message: string): TemplateResult | typeof nothing {
+    if (!message) return nothing;
     return html`
-      <ha-alert alert-type="error">${this.error}</ha-alert>
+      <ha-alert alert-type="error">${message}</ha-alert>
     `;
   }
 
@@ -435,7 +449,7 @@ export class OdsGallery extends LitElement {
         @closed=${() => emit(this, "dashboard-dialog-close")}
       >
         <div class="dashboard-settings-content">
-          ${this.renderError()}
+          ${this.renderError(this.failureInDialog)}
           <ha-form
             autofocus
             .hass=${this.hass}
@@ -512,7 +526,7 @@ export class OdsGallery extends LitElement {
             </ha-button>
           </div>
         </header>
-        ${this.dialogIsOpen ? nothing : this.renderError()}
+        ${this.renderError(this.error)} ${this.renderError(this.failureOnPage)}
         <section
           class="dashboard-library-tools"
           aria-label=${strings.gallery.filters}

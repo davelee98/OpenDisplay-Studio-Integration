@@ -1315,6 +1315,8 @@ const hass: HomeAssistant = {
     }
     if (message.type === "opendisplay_studio/compose_preview") {
       const dashboard = message.dashboard as Dashboard;
+      const problem = dashboardErrors.get(dashboard.id);
+      if (problem) throw { code: "invalid_dashboard", message: problem };
       const yaml = allItems(dashboard.items)
         .filter((item) => item.kind !== "container")
         .map((item) =>

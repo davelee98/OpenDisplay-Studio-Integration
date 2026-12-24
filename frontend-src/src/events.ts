@@ -18,6 +18,11 @@ export type DashboardAction = "rename" | "duplicate" | "settings" | "delete";
 export type DashboardDialog = Exclude<DashboardAction, "duplicate">;
 /** Enough of a dashboard, broken or not, to ask the user about it. */
 export type DashboardReference = Pick<Dashboard, "id" | "name">;
+/** Why an action of the gallery failed, and the dashboard it was about. */
+export interface GalleryFailure {
+  dashboardId: string;
+  message: string;
+}
 
 /**
  * Every intent an element reports to its owner. Children never change the dashboard;

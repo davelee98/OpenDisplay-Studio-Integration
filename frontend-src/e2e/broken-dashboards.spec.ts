@@ -1,5 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
-import { lastCall, openGallery, openKitchen } from "./helpers";
+import {
+  callCount,
+  lastCall,
+  openDashboard,
+  openGallery,
+  openKitchen,
+} from "./helpers";
 
 /** A stored dashboard that stops validating: shown as broken, never opened, never lost. */
 
@@ -10,6 +16,17 @@ const breakKitchen = (page: Page, error?: string) =>
     (message) => window.__ODS_E2E__.breakDashboard("demo", message),
     error
   );
+
+/** Changes an entity the open dashboard reads, and waits until it is composed again. */
+const composeInBackground = async (page: Page, state: string) => {
+  const type = "opendisplay_studio/compose_preview";
+  const before = await callCount(page, type);
+  await page.evaluate(
+    (value) => window.__ODS_E2E__.setState("sensor.kitchen_temperature", value),
+    state
+  );
+  await expect.poll(() => callCount(page, type)).toBe(before + 1);
+};
 
 const reloadWidgets = async (page: Page) => {
   await page.getByRole("button", { name: "Open settings" }).click();
@@ -108,6 +125,46 @@ test("a failed deletion says so in the dialog", async ({ page }) => {
   const confirm = page.getByRole("dialog", { name: "Delete dashboard?" });
   await confirm.getByRole("button", { name: "Delete dashboard" }).click();
 
+  await expect(confirm).toContainText(CHANGED);
+});
+
+test("a dialog shows its own failure, not that of another dashboard", async ({
+  page,
+}) => {
+  await openDashboard(page, "Hallway overview");
+  await expect(
+    page.getByAltText("Authoritative rendered display preview")
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Dashboards", exact: true }).click();
+  await brokenCard(page).click();
+  await explanation(page)
+    .getByRole("button", { name: "Delete dashboard" })
+    .click();
+  const confirm = page.getByRole("dialog", { name: "Delete dashboard?" });
+  const hallwayReason = "The hallway cannot be drawn";
+  const breakHallway = (reason?: string) =>
+    page.evaluate(
+      (message) => window.__ODS_E2E__.breakDashboard("hallway", message),
+      reason
+    );
+
+  await breakHallway(hallwayReason);
+  await composeInBackground(page, "23");
+  await expect(page.getByText(hallwayReason)).toBeVisible();
+  await expect(confirm).not.toContainText(hallwayReason);
+
+  await page.evaluate(() => window.__ODS_E2E__.deleteElsewhere("demo"));
+  await confirm.getByRole("button", { name: "Delete dashboard" }).click();
+  await expect(confirm).toContainText(CHANGED);
+
+  await composeInBackground(page, "24");
+  await expect(page.getByText(hallwayReason)).toBeVisible();
+  await expect(confirm).toContainText(CHANGED);
+  await expect(confirm).not.toContainText(hallwayReason);
+
+  await breakHallway();
+  await composeInBackground(page, "25");
+  await expect(page.getByText(hallwayReason)).toHaveCount(0);
   await expect(confirm).toContainText(CHANGED);
 });
 
