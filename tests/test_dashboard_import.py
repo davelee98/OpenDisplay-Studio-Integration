@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Any
+from copy import deepcopy
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -13,11 +14,21 @@ from custom_components.opendisplay_studio.dashboard_files import (
     export_file,
     read_file,
 )
-from custom_components.opendisplay_studio.dashboard_import import prepare_import
+from custom_components.opendisplay_studio.dashboard_import import (
+    prepare_import,
+    read_design,
+)
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
 from custom_components.opendisplay_studio.primitives import DEFAULT_PRIMITIVES
 from custom_components.opendisplay_studio.validation import DashboardValidationError
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
+
+from .test_basic_layout import basic, in_region
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Coroutine
+
+    type Call = Callable[..., Coroutine[Any, Any, dict[str, Any]]]
 
 
 def display(palette: str) -> dict[str, Any]:
@@ -268,6 +279,108 @@ class TestOtherDisplaySize:
         assert fitted["agenda"]["frame"]["width"] == 800
         assert fitted["box"]["y"] == -400
         assert fitted["box"]["height"] == 800
+
+
+class TestNewDashboard:
+    def read(self, file: object) -> dict[str, Any]:
+        return read_design(file, DEFAULT_REGISTRY, DEFAULT_PRIMITIVES)
+
+    def test_the_name_display_and_elements_come_from_the_file(self) -> None:
+        design = self.read(export_file(SIX_COLORS))
+
+        assert design == {
+            "name": "Hall",
+            "display": {**SIX_COLORS["display"], "deviceId": None},
+            "items": SIX_COLORS["items"],
+        }
+
+    def test_a_custom_size_keeps_every_setting_and_color(self) -> None:
+        original = deepcopy(SIX_COLORS)
+        original["display"].update(
+            profileId="custom",
+            width=333,
+            height=777,
+            palette="bw",
+            background="red",
+            padding=7,
+            snapSize=3,
+            rotation=270,
+            mediaAsDesigned=True,
+        )
+        original = validate_dashboard(original, DEFAULT_REGISTRY)
+
+        design = self.read(export_file(original))
+
+        assert design["display"] == {**original["display"], "deviceId": None}
+        assert design["items"] == original["items"]
+
+    def test_what_belongs_to_an_installation_is_ignored(self) -> None:
+        file = export_file(SIX_COLORS)
+        file["dashboard"].update(id="hall", status="ready")
+        file["dashboard"]["display"]["deviceId"] = "someone-elses"
+
+        design = self.read(file)
+
+        assert set(design) == {"name", "display", "items"}
+        assert design["display"]["deviceId"] is None
+
+    @pytest.mark.parametrize(
+        ("change", "message"),
+        [
+            ({"name": " "}, "name must contain"),
+            ({"display": {"width": 1}}, r"display\.width"),
+            ({"items": [rectangle("r", type="nonsense")]}, "nonsense"),
+        ],
+    )
+    def test_a_design_that_is_not_valid_is_refused(
+        self, change: dict[str, Any], message: str
+    ) -> None:
+        file = export_file(SIX_COLORS)
+        file["dashboard"].update(change)
+
+        with pytest.raises(DashboardValidationError, match=message):
+            self.read(file)
+
+    def test_a_file_of_a_basic_dashboard_with_widgets_is_refused(self) -> None:
+        original = validate_dashboard(basic([in_region("a")]), DEFAULT_REGISTRY)
+
+        with pytest.raises(DashboardValidationError, match="basic dashboard"):
+            self.read(export_file(original))
+
+
+@pytest.mark.usefixtures("studio")
+class TestReadFileCommand:
+    async def test_the_design_can_be_saved_as_a_new_dashboard(self, call: Call) -> None:
+        file = export_file(SIX_COLORS)
+
+        read = await call("read_dashboard_file", file=file)
+        assert (await call("bootstrap"))["result"]["dashboards"] == []
+        created = await call(
+            "create_dashboard",
+            dashboard={"schemaVersion": 1, **read["result"]["design"]},
+        )
+
+        dashboard_of_file = created["result"]["dashboard"]
+        assert dashboard_of_file["status"] == "draft"
+        assert export_file(dashboard_of_file)["dashboard"] == file["dashboard"]
+
+    @pytest.mark.parametrize(
+        ("change", "code"),
+        [
+            ({"format": "other"}, "not_a_dashboard_file"),
+            ({"version": 99}, "file_too_new"),
+            ({"dashboard": {"display": {}, "items": []}}, "invalid_dashboard"),
+        ],
+    )
+    async def test_a_refused_file_gives_a_code(
+        self, call: Call, change: dict[str, Any], code: str
+    ) -> None:
+        response = await call(
+            "read_dashboard_file", file={**export_file(SIX_COLORS), **change}
+        )
+
+        assert response["error"]["code"] == code
+        assert (await call("bootstrap"))["result"]["dashboards"] == []
 
 
 @pytest.mark.parametrize(

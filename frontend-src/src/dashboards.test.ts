@@ -8,6 +8,7 @@ import {
   dashboardFormLabel,
   dashboardFormSchema,
   dashboardFromDevice,
+  dashboardFromFile,
   dashboardFromForm,
   dashboardFromProfile,
   PRESET_PROFILES,
@@ -174,6 +175,28 @@ describe("copyName", () => {
         "en"
       )
     ).toBe("Kitchen copy 2");
+  });
+});
+
+describe("dashboardFromFile", () => {
+  const { display, items } = dashboardWith();
+  const design = { name: "Kitchen", display, items };
+
+  it("is a new draft with the name, display and elements of the file", () => {
+    expect(dashboardFromFile(design, [], "pl")).toEqual({
+      ...freshDashboard("pl"),
+      ...design,
+    });
+  });
+
+  it("is named as a copy only when a dashboard already has the name", () => {
+    const named = (name: string) => ({ ...dashboardWith(), name });
+    const nameIn = (...names: string[]) =>
+      dashboardFromFile(design, names.map(named), "en").name;
+
+    expect(nameIn("Hall")).toBe("Kitchen");
+    expect(nameIn("kitchen")).toBe("Kitchen copy");
+    expect(nameIn("Kitchen", "Kitchen copy")).toBe("Kitchen copy 2");
   });
 });
 

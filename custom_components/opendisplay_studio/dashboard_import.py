@@ -1,4 +1,4 @@
-"""Bring the elements of a dashboard file into the dashboard that is open."""
+"""Read a dashboard file, for the dashboard that is open or for a new one."""
 
 from __future__ import annotations
 
@@ -10,13 +10,46 @@ from custom_components.opendisplay_studio.color_mapping import (
     recolored,
     used_colors,
 )
-from custom_components.opendisplay_studio.dashboard_files import read_file
+from custom_components.opendisplay_studio.const import SCHEMA_VERSION
+from custom_components.opendisplay_studio.dashboard_files import (
+    INSTALLATION_DISPLAY_KEYS,
+    read_file,
+)
+from custom_components.opendisplay_studio.dashboards import validate_dashboard
 from custom_components.opendisplay_studio.item_fit import fit_items
 from custom_components.opendisplay_studio.items import validate_items
 from custom_components.opendisplay_studio.palette import PALETTE_COLORS
 from custom_components.opendisplay_studio.primitives import PrimitiveRegistry
 from custom_components.opendisplay_studio.validation import fail
 from custom_components.opendisplay_studio.widgets import WidgetRegistry
+
+
+def read_design(
+    raw_file: object, registry: WidgetRegistry, primitives: PrimitiveRegistry
+) -> dict[str, Any]:
+    """
+    Return the name, display and elements of a file, checked for a new dashboard.
+
+    The elements stay on the display they were made for, so nothing is fitted or
+    recolored, and whatever else the file holds is left out.
+    """
+    imported = read_file(raw_file)
+    display = {
+        key: value
+        for key, value in imported["display"].items()
+        if key not in INSTALLATION_DISPLAY_KEYS
+    }
+    dashboard = validate_dashboard(
+        {
+            "schemaVersion": SCHEMA_VERSION,
+            "name": imported.get("name"),
+            "display": display,
+            "items": imported["items"],
+        },
+        registry,
+        primitives,
+    )
+    return {key: dashboard[key] for key in ("name", "display", "items")}
 
 
 def _checked_mapping(mapping: dict[str, str], palette: str) -> dict[str, str]:

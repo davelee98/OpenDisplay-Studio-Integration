@@ -104,6 +104,8 @@ export const strings = {
     count: (count: number): string =>
       `${count} ${count === 1 ? "dashboard" : "dashboards"}`,
     newDashboard: "New dashboard",
+    importDashboard: "Import",
+    importTitle: "Make a new dashboard from a dashboard file",
     settings: "Settings",
     addDashboard: "Add dashboard",
     filters: "Dashboard filters",

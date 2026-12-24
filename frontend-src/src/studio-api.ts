@@ -2,6 +2,7 @@ import type {
   BootstrapResponse,
   ComposePreviewResponse,
   Dashboard,
+  DashboardDesign,
   DisplayDevice,
   FontInfo,
   HomeAssistant,
@@ -148,6 +149,18 @@ export const prepareImport = (
     display,
     colorMap,
   });
+
+/** Checks a dashboard file and returns the design a new dashboard is made from. */
+export const readDashboardFile = async (
+  hass: HomeAssistant,
+  file: unknown
+): Promise<DashboardDesign> => {
+  const result = await hass.callWS<{ design: DashboardDesign }>({
+    type: "opendisplay_studio/read_dashboard_file",
+    file,
+  });
+  return result.design;
+};
 
 let iconCatalog: Promise<IconCatalog> | undefined;
 

@@ -84,6 +84,7 @@ import {
   copyName,
   PRESET_PROFILES,
   dashboardFromDevice,
+  dashboardFromFile,
   dashboardFromForm,
   dashboardFromProfile,
   dashboardIsValid,
@@ -596,18 +597,46 @@ export class OdsApp extends LitElement {
     }
   }
 
+  /** The content of the JSON file the user chooses; `undefined` when none is chosen. */
+  private async chooseDashboardFile(): Promise<unknown> {
+    const chosen = await chooseFile(".json,application/json");
+    if (!chosen) return undefined;
+    const content = parseJson(await chosen.text());
+    if (content === undefined) throw new Error(strings.app.notAJsonFile);
+    return content;
+  }
+
+  /** Makes a new draft from a dashboard file and opens it; any failure makes nothing. */
+  private async importNewDashboard(): Promise<void> {
+    if (!this.hass || this.saving) return;
+    try {
+      const file = await this.chooseDashboardFile();
+      if (file === undefined) return;
+      this.saving = true;
+      this.clearErrors();
+      const design = await api.readDashboardFile(this.hass, file);
+      const created = await api.createDashboard(
+        this.hass,
+        dashboardFromFile(design, this.dashboards, this.language)
+      );
+      this.dashboards = [...this.dashboards, created];
+      this.openDashboard(created);
+    } catch (error) {
+      this.galleryFailure = {
+        message: messageFrom(error, strings.app.importFailed),
+      };
+    } finally {
+      this.saving = false;
+    }
+  }
+
   /** Reads a dashboard file and, if the backend accepts it, asks the user to confirm. */
   private async chooseImport(): Promise<void> {
     if (!this.hass || !this.current) return;
-    const chosen = await chooseFile(".json,application/json");
-    if (!chosen) return;
-    this.error = "";
-    const file = parseJson(await chosen.text());
-    if (file === undefined) {
-      this.error = strings.app.notAJsonFile;
-      return;
-    }
     try {
+      const file = await this.chooseDashboardFile();
+      if (file === undefined) return;
+      this.error = "";
       const plan = await api.prepareImport(
         this.hass,
         file,
@@ -1978,6 +2007,7 @@ export class OdsApp extends LitElement {
         .draft=${this.dashboardDraft}
         .deleting=${this.deleting}
         @dashboard-new=${this.openNewDashboard}
+        @dashboard-new-from-file=${this.importNewDashboard}
         @settings-open=${this.openSettings}
         @dashboard-open=${this.onDashboardOpen}
         @dashboard-menu-action=${this.onDashboardMenuAction}

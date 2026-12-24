@@ -115,6 +115,8 @@ export const polish: StringsOverride = {
     count: (count: number): string =>
       `${count} ${plural(count, "dashboard", "dashboardy", "dashboardów")}`,
     newDashboard: "Nowy dashboard",
+    importDashboard: "Importuj",
+    importTitle: "Utwórz nowy dashboard z pliku dashboardu",
     settings: "Ustawienia",
     addDashboard: "Dodaj dashboard",
     filters: "Filtry dashboardów",

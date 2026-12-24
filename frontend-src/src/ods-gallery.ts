@@ -197,8 +197,9 @@ export class OdsGallery extends LitElement {
         .dashboard-library {
           padding: 18px 12px;
         }
-        .dashboard-library-header {
-          align-items: flex-start;
+        .dashboard-library-header,
+        .dashboard-library-actions {
+          flex-wrap: wrap;
         }
         .dashboard-library-tools {
           grid-template-columns: 1fr;
@@ -276,6 +277,10 @@ export class OdsGallery extends LitElement {
 
   private openSettings(): void {
     emit(this, "settings-open");
+  }
+
+  private importFile(): void {
+    emit(this, "dashboard-new-from-file");
   }
 
   private onSearchInput(event: Event): void {
@@ -511,6 +516,18 @@ export class OdsGallery extends LitElement {
               <span class="dashboard-new-button-label">
                 <ha-icon icon="mdi:cog-outline"></ha-icon>
                 <span>${strings.gallery.settings}</span>
+              </span>
+            </ha-button>
+            <ha-button
+              class="dashboard-import-button"
+              appearance="plain"
+              title=${strings.gallery.importTitle}
+              .disabled=${this.saving}
+              @click=${this.importFile}
+            >
+              <span class="dashboard-new-button-label">
+                <ha-icon icon="mdi:upload"></ha-icon>
+                <span>${strings.gallery.importDashboard}</span>
               </span>
             </ha-button>
             <ha-button

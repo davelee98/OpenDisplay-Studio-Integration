@@ -100,6 +100,8 @@ export const german: StringsOverride = {
     count: (count: number): string =>
       `${count} ${count === 1 ? "Dashboard" : "Dashboards"}`,
     newDashboard: "Neues Dashboard",
+    importDashboard: "Importieren",
+    importTitle: "Ein neues Dashboard aus einer Dashboard-Datei erstellen",
     settings: "Einstellungen",
     addDashboard: "Dashboard hinzufügen",
     filters: "Dashboard-Filter",

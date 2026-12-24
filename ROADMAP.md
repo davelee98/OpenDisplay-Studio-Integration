@@ -1330,8 +1330,10 @@ Legacy layout payloads still produce identical ODL.
     dashboard and history unchanged. Verify that safe edits preserve authored rules
     through undo, redo, save and reload.
 
-- [ ] **16.1 Import makes a new dashboard.** `Import` is in the list of dashboards and creates one
-  from the file, as a Draft. Replacing content (11.3) stays a second choice in the editor.
+- [x] **16.1 Import makes a new dashboard.** `Import` is in the list of dashboards and creates one
+  from the file, as a Draft, and opens it. It takes the name, display settings and items of the
+  file, without a device. A name that is in use gets "copy", as Duplicate does. Replacing content
+  (11.3) stays a second choice in the editor.
 - [ ] **16.2 A file is complete and checked.** File version 2 adds mode, language, time format
   (when set in 16.5) and the entire Basic layout, including empty regions. Keep `schemaVersion`
   at 1. Name missing Inklets and fonts before import.

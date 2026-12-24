@@ -1,0 +1,187 @@
+import { expect, test, type FileChooser, type Page } from "@playwright/test";
+import { lastCall, withoutRandomUuid } from "./helpers";
+
+/** Importing a dashboard file in the gallery, which makes a new dashboard from it. */
+
+const FILE = {
+  format: "opendisplay-studio-dashboard",
+  version: 1,
+  dashboard: {
+    name: "Garden",
+    display: {
+      profileId: "custom",
+      width: 640,
+      height: 384,
+      palette: "spectra6",
+      background: "yellow",
+      padding: 4,
+      snapSize: 5,
+      rotation: 0,
+      mediaAsDesigned: false,
+    },
+    items: [
+      {
+        id: "sun",
+        kind: "primitive",
+        primitive: {
+          type: "rectangle",
+          x_start: 10,
+          y_start: 10,
+          x_end: 90,
+          y_end: 50,
+          fill: "green",
+        },
+      },
+    ],
+  },
+};
+
+test.beforeEach(async ({ page }) => {
+  await withoutRandomUuid(page);
+  await page.goto("/");
+  await expect(page.getByText("3 dashboards", { exact: true })).toBeVisible();
+});
+
+const openChooser = async (page: Page): Promise<FileChooser> => {
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+  return chooser;
+};
+
+const importFile = async (page: Page, content: string) => {
+  const chooser = await openChooser(page);
+  await chooser.setFiles({
+    name: "dashboard.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(content),
+  });
+};
+
+const editorName = (page: Page) =>
+  page.getByRole("textbox", { name: "Dashboard name" });
+
+const showGallery = (page: Page) =>
+  page.getByRole("button", { name: "Dashboards", exact: true }).click();
+
+const storedNames = (page: Page) =>
+  page.evaluate(() =>
+    window.__ODS_E2E__.dashboards().map((dashboard) => dashboard.name)
+  );
+
+const expectNothingCreated = async (page: Page) => {
+  await expect(page.getByText("3 dashboards", { exact: true })).toBeVisible();
+  expect(await storedNames(page)).toHaveLength(3);
+};
+
+test("a file becomes a new draft with its own display and opens in the editor", async ({
+  page,
+}) => {
+  await importFile(page, JSON.stringify(FILE));
+
+  await expect(editorName(page)).toHaveValue("Garden");
+  await expect(page.locator(".workspace-meta")).toContainText("640 × 384 px");
+  await expect(page.locator(".layer-row")).toHaveCount(1);
+  await expect(page.locator("ods-import-dialog")).toHaveCount(0);
+  const { dashboard } = (await lastCall(
+    page,
+    "opendisplay_studio/create_dashboard"
+  )) as { dashboard: Record<string, unknown> };
+  expect(dashboard).toMatchObject({
+    id: "",
+    name: "Garden",
+    status: "draft",
+    display: { ...FILE.dashboard.display, deviceId: null },
+    items: FILE.dashboard.items,
+  });
+
+  await showGallery(page);
+  await expect(page.getByText("4 dashboards", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Open dashboard Garden" })
+  ).toBeVisible();
+});
+
+test("a name that is in use becomes a copy", async ({ page }) => {
+  const dashboard = { ...FILE.dashboard, name: "Office status" };
+  await importFile(page, JSON.stringify({ ...FILE, dashboard }));
+
+  await expect(editorName(page)).toHaveValue("Office status copy");
+});
+
+test("a file that cannot be read makes nothing and says why", async ({
+  page,
+}) => {
+  await importFile(page, "this is not json");
+  await expect(page.getByText("The file is not a JSON file")).toBeVisible();
+  await expectNothingCreated(page);
+
+  await importFile(page, JSON.stringify({ hello: "world" }));
+  await expect(page.getByText("This is not a dashboard file")).toBeVisible();
+  await expect(page.getByText("The file is not a JSON file")).toHaveCount(0);
+  await expectNothingCreated(page);
+});
+
+test("cancelling the file chooser changes nothing", async ({ page }) => {
+  const chooser = await openChooser(page);
+  await chooser.element().dispatchEvent("cancel");
+
+  await expect(page.locator("ha-alert")).toHaveCount(0);
+  await expectNothingCreated(page);
+  await importFile(page, JSON.stringify(FILE));
+  await expect(editorName(page)).toHaveValue("Garden");
+});
+
+test("a failed save adds nothing, and the import can be tried again", async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    const panel = document.querySelector("ods-app") as HTMLElement & {
+      hass: { callWS: (message: { type: string }) => Promise<unknown> };
+    };
+    const { hass } = panel;
+    panel.hass = {
+      ...hass,
+      callWS: (message) =>
+        message.type === "opendisplay_studio/create_dashboard"
+          ? Promise.reject({ message: "dashboard limit reached" })
+          : hass.callWS(message),
+    };
+  });
+  await importFile(page, JSON.stringify(FILE));
+  await expect(page.getByText("dashboard limit reached")).toBeVisible();
+  await expectNothingCreated(page);
+
+  await page.evaluate(() => window.__ODS_E2E__.replaceHass());
+  await importFile(page, JSON.stringify(FILE));
+  await expect(editorName(page)).toHaveValue("Garden");
+});
+
+test("unsaved changes of the open dashboard are kept unless the user discards them", async ({
+  page,
+}) => {
+  await page
+    .getByRole("button", { name: "Open dashboard Kitchen display" })
+    .click();
+  await editorName(page).fill("Kitchen draft");
+  await showGallery(page);
+
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await importFile(page, JSON.stringify(FILE));
+
+  await expect(page.getByText("4 dashboards", { exact: true })).toBeVisible();
+  await page
+    .getByRole("button", { name: "Open dashboard Kitchen display" })
+    .click();
+  await expect(editorName(page)).toHaveValue("Kitchen draft");
+});
+
+test("the actions of the gallery stay on a narrow page", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+
+  await expect(
+    page.getByRole("button", { name: "Import", exact: true })
+  ).toBeInViewport({ ratio: 1 });
+  await expect(
+    page.getByRole("button", { name: "New dashboard", exact: true })
+  ).toBeInViewport({ ratio: 1 });
+});

@@ -8,6 +8,7 @@ import {
 import { strings } from "./strings";
 import type {
   Dashboard,
+  DashboardDesign,
   DisplayDevice,
   DisplayProfile,
   PaletteId,
@@ -241,15 +242,16 @@ export const listDashboards = <
     );
 };
 
+const namesInUse = (all: Dashboard[], language: string): Set<string> =>
+  new Set(all.map(({ name }) => name.toLocaleLowerCase(language)));
+
 /** "<name> copy", then "<name> copy 2", … until no dashboard has that name. */
 export const copyName = (
-  dashboard: Dashboard,
+  dashboard: Pick<Dashboard, "name">,
   all: Dashboard[],
   language: string
 ): string => {
-  const names = new Set(
-    all.map((candidate) => candidate.name.toLocaleLowerCase(language))
-  );
+  const names = namesInUse(all, language);
   const base = `${dashboard.name} copy`;
   let candidate = base;
   let suffix = 2;
@@ -257,6 +259,22 @@ export const copyName = (
     candidate = `${base} ${suffix++}`;
   }
   return candidate;
+};
+
+/** A new draft with the design of a file; it is named as a copy when its name is in use. */
+export const dashboardFromFile = (
+  design: DashboardDesign,
+  all: Dashboard[],
+  language: string
+): Dashboard => {
+  const inUse = namesInUse(all, language).has(
+    design.name.toLocaleLowerCase(language)
+  );
+  return {
+    ...freshDashboard(language),
+    ...design,
+    name: inUse ? copyName(design, all, language) : design.name,
+  };
 };
 
 /** Which display fields a form offers: the size, and the palettes to pick from. */
