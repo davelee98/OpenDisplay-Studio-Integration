@@ -1,12 +1,30 @@
 /** The file a dashboard is exported to and imported from: the parts the panel handles. */
 
+import { readYaml, writeYaml } from "./dashboard-yaml";
 import { codeFrom, messageFrom } from "./error-message";
 import { fileSizeLabel } from "./font-file";
 import { strings } from "./strings";
 
 const FALLBACK_FILE_NAME = "dashboard";
 
-export const DASHBOARD_FILE_ACCEPT = ".json,application/json";
+/** The ways to write a dashboard file; both hold the same document. */
+export type DashboardFileFormat = "json" | "yaml";
+
+const YAML_EXTENSION = /\.ya?ml$/i;
+const YAML_TYPES = [
+  "application/yaml",
+  "application/x-yaml",
+  "text/yaml",
+  "text/x-yaml",
+];
+
+export const DASHBOARD_FILE_ACCEPT = [
+  ".json",
+  "application/json",
+  ".yaml",
+  ".yml",
+  ...YAML_TYPES,
+].join(",");
 
 /** The largest file that is read; Export indents it, so it is far larger than what is sent. */
 export const MAX_FILE_BYTES = 16 * 1024 * 1024;
@@ -27,7 +45,10 @@ export const MAX_WEB_ADDRESSES = 100;
 const HALF_CHARACTER = /(?<!\\)(?:\\\\)*\\ud[89a-f]/;
 
 /** The name of the file for a dashboard: its name as a slug, so it is safe on any system. */
-export const exportFileName = (dashboardName: string): string => {
+export const exportFileName = (
+  dashboardName: string,
+  format: DashboardFileFormat
+): string => {
   const slug = dashboardName
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
@@ -36,8 +57,17 @@ export const exportFileName = (dashboardName: string): string => {
     .replace(/ł/g, "l")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
-  return `${slug || FALLBACK_FILE_NAME}.json`;
+  return `${slug || FALLBACK_FILE_NAME}.${format}`;
 };
+
+/** What a dashboard file has in it, and the type of file it is, for the browser. */
+export const dashboardFile = (
+  content: unknown,
+  format: DashboardFileFormat
+): { text: string; type: string } =>
+  format === "yaml"
+    ? { text: writeYaml(content), type: "application/yaml" }
+    : { text: JSON.stringify(content, null, 2), type: "application/json" };
 
 /** What the backend finds for a color of the file that the dashboard's palette lacks. */
 export interface ColorToMap {
@@ -59,7 +89,7 @@ export const parseJson = (text: string): unknown => {
   }
 };
 
-/** Whether JSON has more levels than allowed; it does not recurse, so any depth is safe. */
+/** Whether a value has more levels than allowed; it does not recurse, so any depth is safe. */
 const isNestedTooDeeply = (content: unknown): boolean => {
   let level = [content];
   for (let depth = 0; depth < MAX_NESTING; depth += 1) {
@@ -71,25 +101,56 @@ const isNestedTooDeeply = (content: unknown): boolean => {
   return true;
 };
 
+/** JSON and YAML can both spell a number that JSON cannot send, such as `1e400`. */
+const hasInfiniteNumber = (value: unknown): boolean => {
+  if (typeof value === "number") return !Number.isFinite(value);
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    Object.values(value).some(hasInfiniteNumber)
+  );
+};
+
+const isYamlFile = ({ name = "", type }: ChosenFile): boolean =>
+  YAML_EXTENSION.test(name) || YAML_TYPES.includes(type);
+
+const readJson = (text: string): unknown => {
+  const content = parseJson(text);
+  if (content === undefined) throw new Error(strings.app.notAJsonFile);
+  return content;
+};
+
+/** What the file chooser gives; the name tells the format. */
+type ChosenFile = Blob & { name?: string };
+
 /**
  * The content of a dashboard file the user chose; a file that is no use raises a message.
  * Home Assistant closes the connection on a message it cannot read, so what would make one is
- * refused here. The content is measured as it is sent, not as the file spells it.
+ * refused here. The content is measured as it is sent, not as the file spells it, so the
+ * format of the file makes no difference after it is parsed.
  */
-export const readDashboardFile = async (file: Blob): Promise<unknown> => {
+export const readDashboardFile = async (file: ChosenFile): Promise<unknown> => {
   if (file.size > MAX_FILE_BYTES) {
     throw new Error(strings.app.fileTooLarge(fileSizeLabel(MAX_FILE_BYTES)));
   }
-  const content = parseJson(await file.text());
-  if (content === undefined) throw new Error(strings.app.notAJsonFile);
+  const isYaml = isYamlFile(file);
+  const text = await file.text();
+  const content = isYaml ? readYaml(text) : readJson(text);
   if (isNestedTooDeeply(content)) throw new Error(strings.app.fileTooDeep);
+  if (hasInfiniteNumber(content)) {
+    throw new Error(strings.app.numberNotFinite);
+  }
   const sent = JSON.stringify(content);
   if (new TextEncoder().encode(sent).length > MAX_DASHBOARD_BYTES) {
     throw new Error(
       strings.app.contentTooLarge(fileSizeLabel(MAX_DASHBOARD_BYTES))
     );
   }
-  if (HALF_CHARACTER.test(sent)) throw new Error(strings.app.notAJsonFile);
+  if (HALF_CHARACTER.test(sent)) {
+    throw new Error(
+      isYaml ? strings.app.notAYamlFile : strings.app.notAJsonFile
+    );
+  }
   return content;
 };
 

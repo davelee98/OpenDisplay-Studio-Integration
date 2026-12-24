@@ -100,6 +100,7 @@ parameters under `data`.
 | `layout.defaultSize` | `{width, height}` | Yes | | Integers from 1 to 4096. Size of a new item |
 | `layout.minSize` | `{width, height}` | Yes | | Integers from 1 to 4096. Limits resizing by mouse only |
 | `sources` | list | No | `[]` | See [Sources](#sources) |
+| `homeData` | map | No | `{}` | Name to provider. See [Data about the home](#data-about-the-home) |
 | `options` | list of sections | No | `[]` | See [Options](#options) |
 | `data` | map | No | `{}` | Provider name to parameters. See below |
 | `renderer` | string | No | `renderer.py` | File that exports `RENDERER` |
@@ -119,7 +120,7 @@ data:
 ```
 
 **Keys** of sources, options and `perSource` fields match `^[A-Za-z][A-Za-z0-9_]*$`. Option keys
-must be unique across all sections, and source keys across all sources. Duplicate `perSource` keys
+must be unique across all sections, and source keys across all sources and `homeData`. Duplicate `perSource` keys
 are not detected.
 
 **Errors** name the folder, the path and the reason. Only the first schema error is reported:
@@ -132,7 +133,8 @@ agenda/widget.yml: sources[0].selector: must hold exactly one Home Assistant sel
 
 - whether an option's `default` is valid for its selector *(tested)*;
 - whether the name of a selector is known *(tested)*;
-- whether `data` names a provider that exists. Only the `data` key of a source is checked.
+- whether `data` names a provider that exists. Only the `data` key of a source and `homeData` are
+  checked.
 
 ### Sources
 
@@ -260,7 +262,7 @@ or add them, so each manifest declares them.
 | `color` | `opendisplay_color` | `black` | `Look`, as the ink |
 | `background` | `opendisplay_color` | `white` | `Look`, as the paper |
 | `font` | `opendisplay_font` | `ppb.ttf` | The compiler and `compose` |
-| `textSize` | `number`, 10 to 128, `optional` | none | `size_limit`. Only Agenda, Calendar, Sensor list and Status list have it |
+| `textSize` | `number`, 10 to 128, `optional` | none | `size_limit`. Only Agenda, Battery overview, Calendar, Sensor list and Status list have it |
 
 All built-ins have the first five. The key `font` has special meaning in the backend: the compiler,
 [`font_usage.py`][font-usage] and `compose` look for exactly that key.
@@ -379,6 +381,21 @@ be hashable: a parameter that refers to an `opendisplay_ranges` option raises an
 **In the renderer**, `context.data[key][i]` belongs to `context.sources[key][i]`. A source without
 `data` in the manifest has no key in `context.data`.
 
+#### Data about the home
+
+Some data belongs to the home and not to an entity, so there is nothing to pick. A manifest asks
+for it with `homeData`: a name, and the provider. From [Sun and moon][sun-yml]:
+
+```yaml
+homeData:
+  sky: sun-and-moon:sky
+```
+
+The provider is asked with an empty `source_id` and the parameters under `data`.
+`context.data["sky"]` is a list with that one value, and `context.sources` has no such key. The
+request is not a dependency of the preview, and a warning about it starts with the name of the
+provider. The panel shows nothing for `homeData`.
+
 #### Shared providers
 
 | Provider | Parameters | Reads |
@@ -451,6 +468,20 @@ before it.
 |---|---|---|---|
 | `waste-collection:next` ([source][waste-provider]) | none | `id`, `missing`, `name`, `start` (local `datetime` of the next event, or `None`) | `name`: the entity id, `start: None` |
 | `calendar:events` ([source][calendar-provider]) | `view`, `lookahead`, `firstDay`, `monthMode` | `id`, `missing`, `name`, `range_start` (ISO date), `events` as above | Empty text and `events: []` |
+
+**`sun-and-moon:sky`** ([source][sun-provider]) has no parameters. It calculates the sun and the
+moon of today from the location, height and time zone in the settings of Home Assistant, and never
+returns the location. It is for `homeData`, needs no pick and has no placeholder of its own:
+
+| Key | Value |
+|---|---|
+| `sun` | `None` when Home Assistant has no location (latitude and longitude are both 0), else the next four keys |
+| `sun.start`, `sun.end` | Sunrise and sunset as local `datetime`, to the minute, or `None` when this day has none. A sunset after midnight belongs to the day before |
+| `sun.always` | `up` or `down` when the sun does not cross the horizon, else `None` |
+| `sun.minutes` | Minutes of daylight, 0 to 1440 |
+| `moon.phase` | `new_moon`, `waxing_crescent`, `first_quarter`, `waxing_gibbous`, `full_moon`, `waning_gibbous`, `last_quarter` or `waning_crescent`. New moon, full moon and the quarters name the whole local day in which they fall |
+| `moon.angle` | How far the moon is past new moon now, in degrees from 0 to 360 |
+| `southern` | `True` south of the equator, where the moon is seen the other way round |
 
 ### Renderer contract
 
@@ -549,7 +580,8 @@ Coordinates and sizes are integers in pixels.
 | `Look.of(context)` | Reads the shared appearance options into `ink`, `paper`, `framed` and `radius` |
 
 Methods of `Look`: `visible(color)` returns a picked color, or the ink when none is picked or it equals
-the background. `frame()` returns the container fields for the frame and background, or `{}` when
+the background. `highlight(color, display)` does the same for a color that calls attention, with
+`accent` as the accent color of the display. `frame()` returns the container fields for the frame and background, or `{}` when
 it is off. `text(value, **fields)`, `icon(name, **fields)`, `divider(**fields)` and
 `vertical_divider(height, **fields)` return nodes in the ink color. `message(box, message)` returns
 a framed column with one centered line, for a missing source. These return nodes for `compose`, not
@@ -573,8 +605,12 @@ user chose.
 | `text_width(value, size)` | Width in pixels |
 | `line_height(size)` | Height of one line |
 | `fit_text(value, width, maximum, minimum=10, *, steady_digits=False)` | Largest size that fits `width`. Returns `minimum` even when that is too wide. `steady_digits` makes the size independent of which digits are shown |
+| `fit_height(height, maximum, minimum=10)` | Largest size whose line fits `height`. Returns `minimum` even when that is too high |
+| `largest_size(maximum, fits, minimum)` | Largest size for which `fits(size)` is true, by halving the range |
+| `widest_digits(value, size)` | `value` with every digit replaced by the widest one |
 | `truncate(value, width, size)` | Cuts text with an ellipsis |
 | `size_limit(options, default)` | The option `textSize`, or `default` when it is unset |
+| `SIZE_SCALE` | The share of the automatic size for the choices `auto`, `small`, `medium` and `large` of a size option |
 
 **Dates, times and icons** ([`sdk/formatting.py`][formatting], [`sdk/locale.py`][locale],
 [`sdk/events.py`][events])
@@ -613,6 +649,20 @@ sensor Inklets.
 | `number_of(value)` | The number in a text, or `None` |
 | `limit_of(options, key)` | The number in a text option, or `None` |
 | `is_alert(state, options)` | Whether the state is below `alertBelow` or above `alertAbove` |
+
+**Lists** ([`sdk/lists.py`][lists]). For one line per entry, with a name and a value, and a last line
+that counts what has no place. Status list and Battery overview use them.
+
+| Export | What it does |
+|---|---|
+| `list_rows(height, needed, most=None)` | `ListRows(count, height, has_counter)`: the rows that fit and how high each is, with room kept for the counter when some do not |
+| `most_important(entries, places, importance)` | The entries that get a place, lowest `importance` first, and those that do not. Both stay in order |
+| `list_text_size(options, row_height, fits)` | The largest text size at which `fits(size)` is true, but not so small that nobody can read it |
+| `text_room(value, size)` | The width a box needs to keep a text on one line |
+| `value_width(name, value, size, room)` | The width of the value: whole, unless a long name needs some of it |
+| `list_counter(look, value, width, color)` | The node of the last line |
+| `fits_counter(value, width)` | Whether a text fits in the last line at its usual size |
+| `LIST_GAP` | The space between the parts of a line and at its ends |
 
 **Dials and ranges** ([`sdk/dial.py`][dial], [`sdk/ranges.py`][ranges])
 
@@ -771,8 +821,8 @@ Sources: [`compiler.py`][compiler], [`preview-refresh.ts`][preview-refresh].
   result, along with the entities the templates use.
 - When one of those states changes, the panel composes the preview again after 500 ms.
 - The panel also composes every minute, but only when a **template** reads the clock. An Inklet
-  cannot ask for that. Times such as "in 2 days" or a lesson in progress stay as drawn until
-  something else causes a render.
+  cannot ask for that. Times such as "in 2 days", a lesson in progress or the clock stay as drawn
+  until something else causes a render.
 - Entities that a renderer uses by itself, for example in a `plot` or `dlimg`, are not dependencies.
 - The Media Source renders on every request, so nothing there depends on this.
 
@@ -837,7 +887,7 @@ default, at most 800 × 480):
 - in `spectra6`, checked only for size.
 
 In both, no element may start outside the frame. Every built-in needs a state `missing-sources` that
-draws text. `UPDATE_GOLDEN=1 python -m pytest tests/widgets` writes the pictures again. On `studio_v2`
+draws text; one without sources draws what it always draws. `UPDATE_GOLDEN=1 python -m pytest tests/widgets` writes the pictures again. On `studio_v2`
 run it on Linux with `.venv-dev/bin/python`, made by `python -m scripts.dev_environment`, because the
 released renderer draws old icons. Another test fails when the generated catalog page is out of date.
 
@@ -852,7 +902,9 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 |---|---|---|---|---|---|
 | [`agenda`][w-agenda] | `calendars`, 10 | 360 × 240 | 180 × 90 | `calendar_events` | `maxEvents`, `days`, `groupByDay`, `emptyText` |
 | [`battery`][w-battery] | `entities`, 1 | 200 × 100 | 24 × 24 | `entity_state` | `style`, `percentagePlacement`, `orientation`, `lowLevel` |
+| [`battery-overview`][w-battery-overview] | `entities`, 100 | 280 × 200 | 160 × 80 | `entity_state` | `sortLowest`, `maxRows`, `lowLevel`, `alertColor` |
 | [`calendar`][w-calendar] | `calendars`, 10 | 800 × 480 | 240 × 140 | `calendar:events` | `view` (`upcoming`, `agenda`, `weeks`), `monthMode`, `ignore` |
+| [`clock`][w-clock] | none | 280 × 140 | 120 × 64 | none | `format` (`both`, `time`, `date`), `showWeekday`, `size` |
 | [`countdown`][w-countdown] | `calendar`, 1 (optional) | 240 × 160 | 160 × 80 | `calendar_events` | `title`, `date`, `yearly`, `showDate`, `ignore` |
 | [`gauge`][w-gauge] | `entities`, 1 | 240 × 160 | 96 × 64 | `entity_state` | `style` (`needle`, `arc`), `min`, `max`, `ranges` |
 | [`school-timetable`][w-school] | `calendars`, 1 | 800 × 480 | 360 × 200 | `calendar_events` | `days`, `weekend`, `aliases`, `stripText`, `highlightColor` |
@@ -860,11 +912,13 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`sensor-chart`][w-chart] | `entities`, 1 | 385 × 225 | 200 × 120 | `entity_history` | `hours`, `smoothing`, `placement`, `showMinMax` |
 | [`sensor-list`][w-list] | `entities`, 12 | 280 × 200 | 160 × 80 | `entity_state` | `showDividers`, `alertBelow`, `alertAbove` |
 | [`status-list`][w-status] | `entities`, 24 | 280 × 200 | 160 × 80 | `entity_status` | `onlyActive`, `emptyText`, `columns`, `activeColor` |
+| [`sun-and-moon`][w-sun] | none | 360 × 160 | 120 × 64 | `sun-and-moon:sky` | `show` (`both`, `sun`, `moon`), `showDayLength`, `size` |
 | [`thermometer`][w-thermometer] | `entities`, 1 | 200 × 200 | 96 × 96 | `entity_state` | `min`, `max`, `majorStep`, `ranges`, `needleColor` |
 | [`waste-collection`][w-waste] | `bins`, 4 | 296 × 128 | 160 × 96 | `waste-collection:next` | `highlightDays`, `alertColor` |
 | [`weather`][w-weather] | `weather`, 1 | 360 × 200 | 160 × 100 | `weather_forecast` | `forecastType`, `forecastItems`, `showWind` |
 
-Each has one source, marked `required` except in Countdown, which can use a typed date instead. All are version 1.0.0 except Sensor card, which is 2.0.0.
+Clock and date and Sun and moon have no source. Each other one has one, marked `required` except in
+Countdown, which can use a typed date instead. All are version 1.0.0 except Sensor card, which is 2.0.0.
 All have English, German and Polish translations.
 
 ### Limits and known gaps
@@ -891,7 +945,7 @@ All have English, German and Polish translations.
 - **A user package cannot split its code** into helper files.
 - **Overflow is not reported.** Only an element's starting point is checked, and `odl-layout`
   writes overflow to the log only.
-- **No clock refresh** of the preview for Inklets that show times.
+- **No clock refresh** of the preview for Inklets that show times, such as Clock and date.
 - **Options take no expressions** and have no conditions.
 - **`minSize` is a hint**: Basic regions, typed sizes and the backend ignore it.
 
@@ -909,14 +963,14 @@ Line numbers of `ROADMAP.md` are those of the working copy on 23 December 2026.
 | [`ROADMAP.md` 560][roadmap-560] | `preview.png` is a Library thumbnail | Shown only in Settings ([`ods-settings-widgets.ts` 130][settings-130]) |
 | [`ROADMAP.md` 645][roadmap-645] | `entity_state` returns `attributes` | It does not. It also returns `missing` and `available` ([`entity_state.py` 41][es-41]) |
 | [`ROADMAP.md` 652][roadmap-652] | `display_state` uses Home Assistant's translations | It uses ten words from Studio's own locale files; only `entity_status` uses Home Assistant's ([`entity_state.py` 18][es-18]) |
-| [`ROADMAP.md` 664][roadmap-664] | `from opendisplay_studio.sdk import WidgetContext, odl` | The SDK does not export `odl` ([`sdk/__init__.py` 51][sdk-51]). `format_datetime` (line 663) does not exist either |
+| [`ROADMAP.md` 664][roadmap-664] | `from opendisplay_studio.sdk import WidgetContext, odl` | The SDK does not export `odl` ([`sdk/__init__.py` 74][sdk-74]). `format_datetime` (line 663) does not exist either |
 | [`ROADMAP.md` 679][roadmap-679] | `data` always has a list per source | Only for sources with a `data` key ([`compiler.py` 128][compiler-128]) |
 | [`ROADMAP.md` 692][roadmap-692] | A renderer may return warnings | It can return only elements ([`compiler.py` 204][compiler-204]) |
 | [`ROADMAP.md` 730][roadmap-730], [comment in `ods-inspector.ts` 1120][inspector-1120] | Data sources first, `Layout` last | `Layout` comes first ([line 1122][inspector-1122]), as `CLAUDE.md` says |
 | [`ROADMAP.md` 767][roadmap-767] | Sensor card takes several entities and has list and grid layouts | One entity, no such option ([`widget.yml`][w-card-yml]). Sensor list is a package of its own |
 | [`ROADMAP.md` 889][roadmap-889] | Every devkit request sees the current code | Not for helper modules of a built-in, such as `calendar/events.py`, which Python caches ([import][calendar-import]) |
 | [`ROADMAP.md` 895][roadmap-895] | Default sizes include a small one | There are four, without a small one ([`scenario.py` 38][scenario-38]) |
-| [`widget-sdk.md` 60][sdkdoc-60] | `Look` carries two options, draws a white background, and draws in black or white | Four options, and any color the user picks ([`look.py` 33][look-33]) |
+| [`widget-sdk.md` 60][sdkdoc-60] | `Look` carries two options, draws a white background, and draws in black or white | Four options, and any color the user picks ([`look.py` 39][look-39]) |
 
 ---
 
@@ -1074,9 +1128,10 @@ _To be written._
 [library]: ../frontend-src/src/ods-library.ts
 [loader-131]: ../custom_components/opendisplay_studio/widgets/__init__.py#L131
 [loader-91]: ../custom_components/opendisplay_studio/widgets/__init__.py#L91
+[lists]: ../custom_components/opendisplay_studio/sdk/lists.py
 [locale]: ../custom_components/opendisplay_studio/sdk/locale.py
 [look]: ../custom_components/opendisplay_studio/sdk/look.py
-[look-33]: ../custom_components/opendisplay_studio/sdk/look.py#L33
+[look-39]: ../custom_components/opendisplay_studio/sdk/look.py#L39
 [manifest]: ../custom_components/opendisplay_studio/widgets/manifest.py
 [media-source]: ../custom_components/opendisplay_studio/media_source.py
 [odl]: ../custom_components/opendisplay_studio/odl.py
@@ -1104,24 +1159,29 @@ _To be written._
 [roadmap-895]: ../ROADMAP.md#L895
 [scenario-38]: ../scripts/widget_devkit/scenario.py#L38
 [sdk]: ../custom_components/opendisplay_studio/sdk/__init__.py
-[sdk-51]: ../custom_components/opendisplay_studio/sdk/__init__.py#L51
+[sdk-74]: ../custom_components/opendisplay_studio/sdk/__init__.py#L74
 [sdk-layout]: ../custom_components/opendisplay_studio/sdk/layout.py
 [sdkdoc-60]: widget-sdk.md#L60
 [settings-130]: ../frontend-src/src/ods-settings-widgets.ts#L130
 [shared-translations]: ../custom_components/opendisplay_studio/widgets/translations
+[sun-provider]: ../custom_components/opendisplay_studio/widgets/sun_and_moon/provider.py
+[sun-yml]: ../custom_components/opendisplay_studio/widgets/sun_and_moon/widget.yml
 [typeface]: ../custom_components/opendisplay_studio/sdk/typeface.py
 [validation]: ../custom_components/opendisplay_studio/validation.py
 [w-agenda]: ../custom_components/opendisplay_studio/widgets/agenda
 [w-battery]: ../custom_components/opendisplay_studio/widgets/battery
+[w-battery-overview]: ../custom_components/opendisplay_studio/widgets/battery_overview
 [w-calendar]: ../custom_components/opendisplay_studio/widgets/calendar
 [w-card]: ../custom_components/opendisplay_studio/widgets/sensor_card
 [w-card-yml]: ../custom_components/opendisplay_studio/widgets/sensor_card/widget.yml
 [w-chart]: ../custom_components/opendisplay_studio/widgets/sensor_chart
+[w-clock]: ../custom_components/opendisplay_studio/widgets/clock
 [w-countdown]: ../custom_components/opendisplay_studio/widgets/countdown
 [w-gauge]: ../custom_components/opendisplay_studio/widgets/gauge
 [w-list]: ../custom_components/opendisplay_studio/widgets/sensor_list
 [w-school]: ../custom_components/opendisplay_studio/widgets/school_timetable
 [w-status]: ../custom_components/opendisplay_studio/widgets/status_list
+[w-sun]: ../custom_components/opendisplay_studio/widgets/sun_and_moon
 [w-thermometer]: ../custom_components/opendisplay_studio/widgets/thermometer
 [w-waste]: ../custom_components/opendisplay_studio/widgets/waste_collection
 [w-weather]: ../custom_components/opendisplay_studio/widgets/weather

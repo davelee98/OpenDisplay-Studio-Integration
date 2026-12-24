@@ -719,6 +719,10 @@ export interface BrokenDashboard {
   error: string;
 }
 
+/** The stored version of one dashboard, or what is wrong with it. */
+export type StoredDashboard =
+  { dashboard: Dashboard } | { brokenDashboard: BrokenDashboard };
+
 export interface BootstrapResponse {
   version: string;
   dashboards: Dashboard[];

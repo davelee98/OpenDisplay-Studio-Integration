@@ -6,9 +6,7 @@ import { strings } from "./strings";
 import { baseStyles, fieldStyles } from "./studio-styles";
 import type { HomeAssistant, PrimitiveField } from "./types";
 import "./ods-image-picker";
-import "./ods-popover";
-
-const REOPEN_GUARD_MS = 250;
+import { REOPEN_GUARD_MS } from "./ods-popover";
 
 const KIND_ICONS = {
   entity: "mdi:cctv",

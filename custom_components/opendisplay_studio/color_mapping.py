@@ -9,13 +9,11 @@ color is visited by one walk, so finding the colors and replacing them cannot di
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable
 from copy import deepcopy
-from pathlib import Path
 from typing import Any, Final, TypeGuard
 
-from custom_components.opendisplay_studio.palette import PALETTE_COLORS
+from custom_components.opendisplay_studio.palette import HEX_BY_COLOR, PALETTE_COLORS
 from custom_components.opendisplay_studio.primitives import PrimitiveRegistry
 from custom_components.opendisplay_studio.widgets import WidgetRegistry
 
@@ -25,14 +23,6 @@ COLOR_SELECTOR: Final = "opendisplay_color"
 RANGES_SELECTOR: Final = "opendisplay_ranges"
 
 type Recolor = Callable[[str], str]
-
-_HEX_BY_COLOR: Final[dict[str, str]] = {
-    color["value"]: color["hex"]
-    for definition in json.loads(
-        (Path(__file__).parent / "palettes.json").read_text(encoding="utf-8")
-    ).values()
-    for color in definition["colors"]
-}
 
 
 def _is_color(value: object) -> TypeGuard[str]:
@@ -140,7 +130,7 @@ def recolored(
 
 
 def _rgb(color: str) -> tuple[int, int, int]:
-    text = _HEX_BY_COLOR.get(color, color).removeprefix("#")
+    text = HEX_BY_COLOR.get(color, color).removeprefix("#")
     return int(text[0:2], 16), int(text[2:4], 16), int(text[4:6], 16)
 
 

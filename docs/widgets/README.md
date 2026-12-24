@@ -27,7 +27,9 @@ a display with red and yellow you can have yellow on red. A few widgets also hav
 |---|---|---|
 | <a href="#agenda"><img src="images/agenda-1.png" width="150" alt="Agenda"></a> | [**Agenda**](#agenda) | Upcoming events from one or more calendars on one list. |
 | <a href="#battery"><img src="images/battery-1.png" width="150" alt="Battery"></a> | [**Battery**](#battery) | The charge of a battery as a battery that fills up, with its percentage. |
+| <a href="#battery-overview"><img src="images/battery-overview-1.png" width="150" alt="Battery overview"></a> | [**Battery overview**](#battery-overview) | All your batteries in one list, the ones to charge or replace first. |
 | <a href="#calendar"><img src="images/calendar-1.png" width="150" alt="Calendar"></a> | [**Calendar**](#calendar) | Events of one or more calendars as upcoming days, an agenda or a grid of weeks. |
+| <a href="#clock-and-date"><img src="images/clock-1.png" width="150" alt="Clock and date"></a> | [**Clock and date**](#clock-and-date) | The time and date when the display was last refreshed. |
 | <a href="#countdown"><img src="images/countdown-1.png" width="150" alt="Countdown"></a> | [**Countdown**](#countdown) | Days until a date, or until the next event of a calendar. The number is the one of the last refresh of the display. |
 | <a href="#gauge"><img src="images/gauge-1.png" width="150" alt="Gauge"></a> | [**Gauge**](#gauge) | The value of a sensor on a half dial, with a marker or a filled arc. |
 | <a href="#school-timetable"><img src="images/school-timetable-1.png" width="150" alt="School timetable"></a> | [**School timetable**](#school-timetable) | A school week of one calendar as a table of days and lesson slots. |
@@ -35,6 +37,7 @@ a display with red and yellow you can have yellow on red. A few widgets also hav
 | <a href="#sensor-chart"><img src="images/sensor-chart-1.png" width="150" alt="Sensor chart"></a> | [**Sensor chart**](#sensor-chart) | The value of one entity with its history as a line chart. |
 | <a href="#sensor-list"><img src="images/sensor-list-1.png" width="150" alt="Sensor list"></a> | [**Sensor list**](#sensor-list) | The values of several entities, one line each. |
 | <a href="#status-list"><img src="images/status-list-1.png" width="150" alt="Status list"></a> | [**Status list**](#status-list) | What is open, on or unlocked: doors, windows, lights and locks, one line each. |
+| <a href="#sun-and-moon"><img src="images/sun-and-moon-1.png" width="150" alt="Sun and moon"></a> | [**Sun and moon**](#sun-and-moon) | Sunrise, sunset, day length and the phase of the moon for your home. |
 | <a href="#thermometer"><img src="images/thermometer-1.png" width="150" alt="Thermometer"></a> | [**Thermometer**](#thermometer) | A temperature on a classic round dial with a needle. |
 | <a href="#waste-collection"><img src="images/waste-collection-1.png" width="150" alt="Waste collection"></a> | [**Waste collection**](#waste-collection) | When each bin is collected, from up to four calendars, with the nearest dates highlighted. |
 | <a href="#weather"><img src="images/weather-1.png" width="150" alt="Weather"></a> | [**Weather**](#weather) | Current conditions and a daily or hourly forecast of a weather entity. |
@@ -168,6 +171,83 @@ follow the charge, rounded to the nearest, and at least one while there is any c
 
 ---
 
+## Battery overview
+
+*All your batteries in one list, the ones to charge or replace first.*
+
+| Default size | Smallest | Id |
+|---|---|---|
+| 280 × 200 px | 160 × 80 px | `battery-overview` |
+
+<p align="center"><img src="images/battery-overview-1.png" alt="Lowest first on a Spectra 6 display" width="380"><br><sub>Lowest first on a Spectra 6 display</sub></p>
+
+Shows the charge of all the batteries you pick in one list: the name, a small bar and the
+percentage. The lowest comes first, so you see at once what to charge or replace.
+
+The picker offers every battery that Home Assistant knows, with the device it belongs to. That
+includes yes/no sensors (`binary_sensor`), which only say whether a battery is low. They have
+no bar, and say "Low" or "OK" instead of a percentage. Type a label where the name of
+an entity is too long.
+
+A battery with the percentage of **Low battery at or below**, or less, is drawn in **Low battery
+color**. A warning sign beside the bar says the same on a display without colors. A yes/no sensor
+that says "low" always gets the warning, whatever the percentage is.
+
+A battery that cannot be read never looks empty or full: it has no bar and says "Unavailable" or
+"Unknown". That also goes for a value that is not a number or is below 0, because some devices report
+-1 when they do not know their charge. A value above 100 is shown as 100%.
+
+With **Lowest first** the low batteries are at the top, then those that cannot be read, then the
+rest. Turn it off to keep the order in which you picked them.
+
+**Maximum rows** limits how many batteries are shown; empty means as many as fit. When not all are
+shown, the low ones get a place first, then those that cannot be read, also in the order you
+picked. The last line counts the others and says when some of them are low or unavailable, such
+as "+9 more, 1 low, 2 unavailable". Where that is too long it says "+9 more, 3 to check".
+
+A widget narrower than 120 pixels leaves out the bars and the warning signs. One lower than 40
+pixels has room for the most urgent battery only, and not for the line that counts the others.
+
+### Sources
+
+| Source | What to pick | Per pick |
+|---|---|---|
+| Batteries | one or more sensor or binary_sensor entity | Label |
+
+### Options
+
+**Content**
+
+| Option | Key | Values | Default |
+|---|---|---|---|
+| Lowest first | `sortLowest` | on / off | on |
+| Maximum rows | `maxRows` | number 1 to 50 | automatic |
+| Show dividers | `showDividers` | on / off | on |
+
+**Thresholds**
+
+| Option | Key | Values | Default |
+|---|---|---|---|
+| Low battery at or below | `lowLevel` | number 0 to 100 | `20` |
+| Low battery color | `alertColor` | color | `accent` |
+
+**Appearance**
+
+| Option | Key | Values | Default |
+|---|---|---|---|
+| Text size | `textSize` | number 10 to 128 | automatic |
+
+### Examples
+
+<table>
+<tr><td align="center" valign="top"><img src="images/battery-overview-2.png" alt="The same in black and white" width="380"><br><sub>The same in black and white</sub></td><td align="center" valign="top"><img src="images/battery-overview-3.png" alt="More batteries than fit, in German" width="296"><br><sub>More batteries than fit, in German</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/battery-overview-4.png" alt="At most four rows, in Polish" width="380"><br><sub>At most four rows, in Polish</sub></td><td align="center" valign="top"><img src="images/battery-overview-5.png" alt="In the order you picked, some cannot be read" width="380"><br><sub>In the order you picked, some cannot be read</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/battery-overview-6.png" alt="White on black without dividers" width="380"><br><sub>White on black without dividers</sub></td><td align="center" valign="top"><img src="images/battery-overview-7.png" alt="Without a frame" width="296"><br><sub>Without a frame</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/battery-overview-8.png" alt="Nothing chosen yet" width="296"><br><sub>Nothing chosen yet</sub></td></tr>
+</table>
+
+---
+
 ## Calendar
 
 *Events of one or more calendars as upcoming days, an agenda or a grid of weeks.*
@@ -273,6 +353,50 @@ for declined invitations, and the color is that of the calendar.
 <tr><td align="center" valign="top"><img src="images/calendar-14.png" alt="White on black" width="380"><br><sub>White on black</sub></td><td align="center" valign="top"><img src="images/calendar-15.png" alt="Nothing planned" width="296"><br><sub>Nothing planned</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/calendar-16.png" alt="Upcoming events in Inter" width="380"><br><sub>Upcoming events in Inter</sub></td><td align="center" valign="top"><img src="images/calendar-17.png" alt="A smaller text size fits more of the agenda" width="380"><br><sub>A smaller text size fits more of the agenda</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/calendar-18.png" alt="Weeks in Carlito, the look of Calibri" width="380"><br><sub>Weeks in Carlito, the look of Calibri</sub></td><td align="center" valign="top"><img src="images/calendar-19.png" alt="Upcoming events in IBM Plex Mono" width="380"><br><sub>Upcoming events in IBM Plex Mono</sub></td></tr>
+</table>
+
+---
+
+## Clock and date
+
+*The time and date when the display was last refreshed.*
+
+| Default size | Smallest | Id |
+|---|---|---|
+| 280 × 140 px | 120 × 64 px | `clock` |
+
+<p align="center"><img src="images/clock-1.png" alt="Time and date in the colors of a Spectra 6 display" width="380"><br><sub>Time and date in the colors of a Spectra 6 display</sub></p>
+
+The widget shows the time at which the picture was made, in the time zone of Home Assistant.
+A display keeps that picture until its next refresh, so the time stands still in between.
+Show only the date on a display that is refreshed once a day.
+
+The text is never cut off, because a time that is cut off could be read as another one. A frame
+that is too small for the date shows only the time, and one far below the smallest size stays empty.
+
+### Sources
+
+None. There is nothing to pick for this widget.
+
+### Options
+
+**Shows the last refresh, not live time**
+
+| Option | Key | Values | Default |
+|---|---|---|---|
+| Show | `format` | one of `both`, `time`, `date` | `both` |
+| 24 h clock | `use24h` | on / off | on |
+| Show weekday | `showWeekday` | on / off | on |
+| Size | `size` | one of `auto`, `small`, `medium` | `auto` |
+
+### Examples
+
+<table>
+<tr><td align="center" valign="top"><img src="images/clock-2.png" alt="Time and date" width="280"><br><sub>Time and date</sub></td><td align="center" valign="top"><img src="images/clock-3.png" alt="12 hours, without the weekday" width="280"><br><sub>12 hours, without the weekday</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/clock-4.png" alt="German" width="380"><br><sub>German</sub></td><td align="center" valign="top"><img src="images/clock-5.png" alt="Polish" width="380"><br><sub>Polish</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/clock-6.png" alt="On a strip the date stands beside the time" width="380"><br><sub>On a strip the date stands beside the time</sub></td><td align="center" valign="top"><img src="images/clock-7.png" alt="Only the time, white on black" width="280"><br><sub>Only the time, white on black</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/clock-8.png" alt="Only the date" width="280"><br><sub>Only the date</sub></td><td align="center" valign="top"><img src="images/clock-9.png" alt="A tall frame, without frame and background" width="160"><br><sub>A tall frame, without frame and background</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/clock-10.png" alt="Size set to medium, in Barlow Condensed" width="296"><br><sub>Size set to medium, in Barlow Condensed</sub></td><td align="center" valign="top"><img src="images/clock-11.png" alt="A small frame uses the short names" width="120"><br><sub>A small frame uses the short names</sub></td></tr>
 </table>
 
 ---
@@ -722,6 +846,61 @@ unavailable, such as "+5 more, 2 active". An open door is never left out for a c
 <tr><td align="center" valign="top"><img src="images/status-list-4.png" alt="Nothing is active" width="296"><br><sub>Nothing is active</sub></td><td align="center" valign="top"><img src="images/status-list-5.png" alt="Two columns in Polish" width="380"><br><sub>Two columns in Polish</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/status-list-6.png" alt="More entities than fit, in German" width="296"><br><sub>More entities than fit, in German</sub></td><td align="center" valign="top"><img src="images/status-list-7.png" alt="White on black without icons" width="380"><br><sub>White on black without icons</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/status-list-8.png" alt="Without frame and dividers" width="380"><br><sub>Without frame and dividers</sub></td><td align="center" valign="top"><img src="images/status-list-9.png" alt="Nothing chosen yet" width="296"><br><sub>Nothing chosen yet</sub></td></tr>
+</table>
+
+---
+
+## Sun and moon
+
+*Sunrise, sunset, day length and the phase of the moon for your home.*
+
+| Default size | Smallest | Id |
+|---|---|---|
+| 360 × 160 px | 120 × 64 px | `sun-and-moon` |
+
+<p align="center"><img src="images/sun-and-moon-1.png" alt="Sun and moon in the colors of a Spectra 6 display" width="360"><br><sub>Sun and moon in the colors of a Spectra 6 display</sub></p>
+
+The widget calculates the times and the moon by itself, for the location and the time zone in the
+settings of Home Assistant. It needs no web service. The location itself is never shown or exported,
+but whoever sees the times and the date can work out roughly where the home is. Without a location
+it asks you to set one and still shows the moon.
+
+The times are those of the day on which the picture was made. A display keeps that picture until
+its next refresh, so refresh it at least once a day, soon after midnight.
+
+Where the sun does not rise or set on a day, the widget says so: "Midnight sun", "Polar night", or
+"none" on a day with only a sunrise or only a sunset. The day length is the time between the two.
+A height above sea level in the settings makes the day a little longer, as in Home Assistant.
+
+The picture of the moon is as you see it in the sky: the lit side is on the right while the moon
+grows, and on the left in the southern half of the earth. New moon, full moon and the quarters are
+named on the day on which they fall.
+
+### Sources
+
+None. There is nothing to pick for this widget.
+
+### Options
+
+**Shows the day of the last refresh**
+
+| Option | Key | Values | Default |
+|---|---|---|---|
+| Show | `show` | one of `both`, `sun`, `moon` | `both` |
+| Show day length | `showDayLength` | on / off | on |
+| 24 h clock | `use24h` | on / off | on |
+| Size | `size` | one of `auto`, `small`, `medium` | `auto` |
+
+### Examples
+
+<table>
+<tr><td align="center" valign="top"><img src="images/sun-and-moon-2.png" alt="Sun and moon" width="360"><br><sub>Sun and moon</sub></td><td align="center" valign="top"><img src="images/sun-and-moon-3.png" alt="12 hours" width="380"><br><sub>12 hours</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/sun-and-moon-4.png" alt="German" width="380"><br><sub>German</sub></td><td align="center" valign="top"><img src="images/sun-and-moon-5.png" alt="Polish, on the southern half of the earth" width="380"><br><sub>Polish, on the southern half of the earth</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/sun-and-moon-6.png" alt="A small frame uses icons instead of words" width="296"><br><sub>A small frame uses icons instead of words</sub></td><td align="center" valign="top"><img src="images/sun-and-moon-7.png" alt="On a strip everything is on one line" width="380"><br><sub>On a strip everything is on one line</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/sun-and-moon-8.png" alt="A tall frame, without frame and background" width="160"><br><sub>A tall frame, without frame and background</sub></td><td align="center" valign="top"><img src="images/sun-and-moon-9.png" alt="Only the moon, white on black" width="200"><br><sub>Only the moon, white on black</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/sun-and-moon-10.png" alt="Only the sun, without the day length" width="296"><br><sub>Only the sun, without the day length</sub></td><td align="center" valign="top"><img src="images/sun-and-moon-11.png" alt="The sun does not set" width="360"><br><sub>The sun does not set</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/sun-and-moon-12.png" alt="The sun does not rise" width="360"><br><sub>The sun does not rise</sub></td><td align="center" valign="top"><img src="images/sun-and-moon-13.png" alt="The first day without a sunset" width="360"><br><sub>The first day without a sunset</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/sun-and-moon-14.png" alt="Home Assistant does not know where the home is" width="360"><br><sub>Home Assistant does not know where the home is</sub></td></tr>
 </table>
 
 ---

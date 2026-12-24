@@ -82,6 +82,12 @@ export class OdsPropertyField extends LitElement {
 
   @query("input") private input?: HTMLInputElement;
 
+  /** Shows the value again when what was typed is not, or not yet, taken over. */
+  public showValue(): void {
+    if (!this.input) return;
+    this.input.value = this.value === null ? "" : String(this.value);
+  }
+
   /** Step the value by one, ten with Shift, and report it like a typed one. */
   private step(direction: 1 | -1, event: MouseEvent): void {
     const input = this.input;

@@ -792,9 +792,13 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
   colors.
 - [ ] **9.5 Section title.** No sources. Options: text (expressions allowed),
   icon, alignment, divider line, size. For headings on dashboards.
-- [ ] **9.6 Clock & date.** No sources. Options: format (time, date, both),
+- [x] **9.6 Clock & date.** No sources. Options: format (time, date, both),
   24 h, show weekday, size. Shows the render time — the device shows what was
   true at its last refresh; the Properties panel says so.
+  *(Done as `clock`. The heading of its options says "Shows the last refresh, not live time". A
+  small frame uses short names of days and months, and one that is smaller still shows only the
+  time, or nothing rather than a time that is cut off. With nothing to pick, its `missing-sources`
+  state draws the time and date like any other.)*
 - [x] **9.7 Status list.** Sources: multiple entities (doors, windows, lights,
   locks …) with per-source label. Options: show only "active" states, columns,
   icon on/off per state. Each row: state-aware icon, name, localized state.
@@ -804,9 +808,14 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
 - [ ] **9.8 To-do.** Sources: one or more todo lists (per-source label).
   Options: number of items, hide completed, show due date. Merged list like
   Agenda, sorted by due date then list order.
-- [ ] **9.9 Battery overview.** Sources: multiple devices or battery sensors.
+- [x] **9.9 Battery overview.** Sources: multiple devices or battery sensors.
   Options: warn below X %, sort lowest first, max rows. Each row: name,
   percentage, small progress bar (accent below threshold).
+  *Done as `battery-overview`.* There is one source, for battery entities: Home Assistant's picker
+  shows each with its device, so a device needs no source of its own. A battery that cannot be read,
+  or reports a negative number or text, never looks empty or full. More than 100 % is shown as
+  100 %. The counter says when some of what has no place is low or unavailable.
+  *Deviation:* it warns at or below X %, like `battery`, so both say the same about one battery.
 - [ ] **9.10 History chart.** Sources: 1–4 numeric entities (per-source color).
   Options: hours, min/max or auto, legend. Wraps the ODL `plot` primitive with
   sensible axes and legend for the frame size.
@@ -935,8 +944,8 @@ fixture.
   - *(open)* Turning widgets on and off, removing a package, adding a widget to a dashboard
     straight from the list and more statistics. Upload and installation belong to 20.1.
 
-Dashboard YAML import and editing are planned in 19.10–19.11. Several screens per dashboard
-remain out of scope.
+Dashboard YAML files are in 19.10 and editing them in the panel is planned in 19.11. Several
+screens per dashboard remain out of scope.
 
 ---
 
@@ -945,7 +954,7 @@ remain out of scope.
 Moves the design of a dashboard from one dashboard or installation to another, and into
 and out of backups. Deliberately simple: export writes a file, import reads a file.
 
-- [x] **11.1 Dashboard file format.** One JSON object:
+- [x] **11.1 Dashboard file format.** One JSON object, which can also be written as YAML (19.10):
   `{ "format": "opendisplay-studio-dashboard", "version": 2, "exportedAt": …,
   "dashboard": { name, mode, language, display, layout, items } }`, with `layout` only for a
   basic dashboard. A file made for others can also have `slots` (16.4). Version 1 had `name`, `display` and `items` alone; it is still read, as 16.2
@@ -954,12 +963,12 @@ and out of backups. Deliberately simple: export writes a file, import reads a fi
   function in the backend (`dashboard_files.py`) and read by one, both tested with a stored
   fixture per `version`; a file with a newer `version` is refused with a message that says
   to update the integration.
-- [x] **11.2 Export.** An `Export` button in the header, next to `Save`, downloads the
-  dashboard as `<dashboard name as a slug>.json` (`dashboard.json` when the name is
-  empty). There is no preview, no clipboard and no dialog. Exporting does not save or
-  change the dashboard. It is a command in the registry like every other action.
-- [x] **11.3 Import.** An `Import` button in the header opens a file chooser for a `.json`
-  file; there is no paste area. The file is validated by the backend
+- [x] **11.2 Export.** An `Export` button in the header, next to `Save`, asks for JSON
+  or YAML (19.10) and downloads the dashboard as `<dashboard name as a slug>.json` or `.yaml`
+  (`dashboard.json` when the name is empty). There is no preview and no clipboard. Exporting
+  does not save or change the dashboard.
+- [x] **11.3 Import.** An `Import` button in the header opens a file chooser for a `.json`,
+  `.yaml` or `.yml` file; there is no paste area. The file is validated by the backend
   (`opendisplay_studio/prepare_import`, which runs the same `validate_dashboard` as
   saving); an invalid file shows the error that names the item and field, and nothing
   changes. A valid file opens a confirmation dialog:
@@ -1520,6 +1529,30 @@ Legacy layout payloads still produce identical ODL.
   templates and all supported layout settings. Round-trip `widget.fallbackSize` with
   the package absent and verify older files without it. Compare the document and rendered
   pixels. Test new visual layout controls against these fixtures in L5.
+  - *Done:* `Export` asks for JSON or YAML, and both imports read both. The panel turns YAML into
+    the same values as JSON, so everything after that is the one path of 16.1–16.4. The name of
+    the file (`.yaml`, `.yml`) tells the format, or its type when the name does not.
+  - A file is YAML 1.2: `on`, `no` and dates are text. Export puts quotes around what a reader of
+    YAML 1.1 would take for something else. Text of several lines, such as a template, is
+    written as a block when every reader gives it back exactly, and otherwise with escapes.
+  - Refused, with the line where it can be named: a repeated key, a key that is not text, a tag
+    (also `!!str`), a reference (`*name`), YAML 1.1 and several documents. A template without
+    quotes gets a message of its own.
+  - The limits on size and depth are those of JSON. A file with more than two million parts
+    (names, values, signs, line ends) is refused before it is parsed, because the page stands
+    still while it is. The most points a dashboard can have take less than half of that.
+  - A number that is not finite is refused in both formats. A repeated key in a JSON file is
+    not noticed: the last one counts, as before.
+  - **References are refused altogether**, not only those that expand without limit. No export has
+    one, and a limit on what they expand to would be a rule that JSON does not have.
+  - The exact copy of a broken dashboard stays JSON.
+  - The fixtures are pairs, `<name>.json` and `<name>.yaml` in `tests/fixtures/dashboard_files/`.
+    A new case is a new pair and its name in the list of `test_dashboard_file_versions.py`.
+  - *Still open, L3.3b:* automatic layouts are refused in both formats until they can be drawn.
+    `automatic-layouts` has every layout setting and is compared as a document only. Move it from
+    `AUTOMATIC_PAIRS` to `DRAWN_PAIRS`, which adds the import and the pixels.
+  - *Still open, L3.4:* add a pair with `widget.fallbackSize` for an Inklet that is not installed.
+    The pairs of today are the older files without it.
 - [ ] **19.11 Editable dashboard YAML tab.** After 19.10, add YAML alongside Design and
   read-only ODL (3.6). Open the current dashboard including unsaved edits. Keep typing
   local to the draft. Apply uses the backend validation and source checks from 19.10.
@@ -1652,7 +1685,7 @@ without a picture. A failure stays in the Inklet it happens in, and the rest is 
 - [ ] **13.6 A failing picture is contained.** A picture that cannot be loaded is left out with a
   warning, wherever it comes from. Today that works for files and entities, but a web address that
   fails stops the whole dashboard.
-- [ ] **13.7 Two people, one dashboard.** Saving sends the `updatedAt` the editor opened. If the
+- [x] **13.7 Two people, one dashboard.** Saving sends the `updatedAt` the editor opened. If the
   stored dashboard is newer, nothing is saved, and the editor offers to open the newer one, to save
   this one as a copy, or to overwrite.
 - [ ] **13.8 Earlier versions.** Studio keeps the last 10 saved versions of each dashboard in a
@@ -1703,10 +1736,7 @@ writing anything (`VISION.md`, V2).
     2 × 2 starts with one region.
   - The number of cells is part of a layout. A finer grid that only looks like a ready-made one,
     such as 4 × 2 joined into two halves, is the user's own and is not marked.
-  - Picking one in the `Layout` tab is one undo step. As when regions are joined by hand, an Inklet
-    stays in the part of the display it was in, and if two end up in one region the first stays.
-    The tab says so before, and undo brings the others back. 16.11 replaces this rule
-    (`replaceLayout` in `grid-layout.ts`).
+  - Picking one in the `Layout` tab is one undo step. 16.11 says where the Inklets go.
 
 Finish **10.1** (gallery thumbnails) before the starter dashboards.
 
@@ -1839,9 +1869,14 @@ Inklets, editing tools, package support, touch and optional AI assistance.
 
 - [ ] **16.10 Moving Inklets in Basic.** An Inklet can be dragged to another region, also with the
   keyboard. If that region is taken, the two swap. It is one undo step.
-- [ ] **16.11 Changing a layout keeps Inklets.** They move to the regions of the new layout in
+- [x] **16.11 Changing a layout keeps Inklets.** They move to the regions of the new layout in
   reading order. If there are too few regions, Studio names the ones that will not fit before it
   changes anything.
+  - One rule for every change (`changeLayout` in `basic-ops.ts`). An Inklet stays where its region
+    is still there. The others fill the free regions in reading order, from top to bottom and left
+    to right. A ready-made layout has only new regions, so there every Inklet is placed in order.
+  - If some do not fit, a dialog names them with the letter of their region. Cancel changes
+    nothing, and a confirmed change is one undo step.
 - [ ] **16.14 Display margins.** In display settings, set the number of pixels hidden by the
   physical frame on the top, right, bottom and left. Each starts at zero. Show the visible area
   as the values change and refuse values that leave no room for a picture. The margins belong to
@@ -2075,8 +2110,12 @@ acceptance of phase 9.
   *Done as `countdown`.* The date is entered with Home Assistant's date picker and can repeat
   every year. A picked calendar goes before the date. Days are calendar days, so the number
   changes only at midnight. An event that is over makes room for another one of today.
-- [ ] **18.11 Sun and moon.** Sunrise, sunset, day length and moon phase, calculated without a web
+- [x] **18.11 Sun and moon.** Sunrise, sunset, day length and moon phase, calculated without a web
   service.
+  *(Done as `sun-and-moon`. Its provider uses the location and time zone of Home Assistant, which a
+  package asks for with `homeData` in `widget.yml`. The place itself is never passed on. A day
+  without a sunrise or sunset is said in words. The moon is drawn as seen from the home, so its lit
+  side is mirrored in the south. Its `missing-sources` state is a home without a location.)*
 
 **Accepted when:** the acceptance of phase 9 holds for each, and a status strip works on a new
 dashboard without any setting.

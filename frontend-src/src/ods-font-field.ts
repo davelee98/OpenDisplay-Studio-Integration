@@ -6,9 +6,8 @@ import { strings } from "./strings";
 import { baseStyles, fieldStyles } from "./studio-styles";
 import type { FontInfo, HomeAssistant, PrimitiveField } from "./types";
 import "./ods-font-sample";
-import "./ods-popover";
+import { REOPEN_GUARD_MS } from "./ods-popover";
 
-const REOPEN_GUARD_MS = 250;
 const POPOVER_WIDTH = 400;
 
 /**
