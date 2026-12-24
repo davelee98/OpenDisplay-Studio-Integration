@@ -469,6 +469,44 @@ Assistant does not use `odl-renderer`.) Until the HACS OpenDisplay is released w
 be installed together, and the log says so. Update OpenDisplay to such a version, then
 restart Home Assistant. A restart is always needed after a package changes.
 
+### Report a problem
+
+Download a report and attach it to your
+[issue](https://github.com/Misiu/OpenDisplay-Studio-Integration/issues): open **Settings →
+Devices & services → OpenDisplay Studio**, and choose **Download diagnostics** in the menu
+with the three dots. Studio does not send it anywhere.
+
+It contains, under `data`:
+
+- the versions of Studio, Home Assistant, Python and the libraries that draw text
+- each widget (Inklet) with its version. For one that could not be loaded, also the kind of
+  error and its line, or the wrong key of `widget.yml`.
+- the size and colors of each display
+- the structure of each dashboard: its size, language and Draft or Ready status, the kinds of
+  elements, where they are, their layout rules, and which fields have a template. For a widget,
+  also its version and how many sources it uses. For a broken dashboard, also the check that
+  fails.
+
+It does not contain names, texts, templates, entity ids, web addresses, names of your files or
+the settings of a widget. Displays, and widgets that do not come with Studio, get a number
+instead of their name. Studio lists only what is known to be safe, and writes `unknown` for the
+rest.
+
+Home Assistant adds a part of its own around `data`:
+
+- your time zone and the kind of installation
+- the operating system and its version, and the type of processor
+- what Studio's `manifest.json` says, how long Studio took to start, and its open repair issues
+- every custom integration you use, with its version, requirements and a link to its
+  documentation. **The link of a private integration can show who you are.**
+- the id of the Studio entry, which is also in the name of the file
+
+Open the file in a text editor, and remove what you do not want to share.
+
+The download needs Studio to have started. If it did not, copy the error from **Settings →
+System → Logs** instead. The log can have names, addresses and entity ids in it, so check it
+before you share it.
+
 ## Development
 
 On `studio_v2`, replace the first line with the
@@ -487,6 +525,9 @@ npm test
 npm run build
 npm run test:e2e
 ```
+
+After adding, renaming or removing a Python file of the integration, also of an Inklet, run
+`python -m scripts.shipped_files`. The problem report names only the files on that list.
 
 ### Working on the layout and renderer libraries
 
