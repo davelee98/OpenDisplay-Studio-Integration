@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta
-from itertools import pairwise, product
+from itertools import combinations, pairwise, product
 from typing import Any
 
 import pytest
@@ -225,6 +225,32 @@ def test_text_wants_more_height_where_it_wraps() -> None:
     assert measured(value, available_width=90).height > measured(value).height
 
 
+@pytest.mark.parametrize("known", [False, True])
+def test_a_primitive_that_scales_keeps_its_proportions_in_less_space(
+    *, known: bool
+) -> None:
+    def in_space(value: dict[str, Any], **space: int) -> tuple[float, float]:
+        prefix = "" if known else "available_"
+        size = measured(value, **{prefix + axis: room for axis, room in space.items()})
+        return size.width, size.height
+
+    circle = element("circle")
+    image = element("dlimg", xsize=120, ysize=60)
+
+    assert in_space(circle, width=20) == (20, 20)
+    assert in_space(circle, height=20) == (20, 20)
+    assert in_space(image, width=60) == (60, 30)
+    assert in_space(image, height=20) == (40, 20)
+    assert in_space(image, width=60, height=20) == ((60, 20) if known else (40, 20))
+    assert in_space(image, width=0) == (0, 0)
+
+
+def test_a_primitive_that_scales_does_not_grow_with_its_space() -> None:
+    size = measured(element("circle"), available_width=300, height=200)
+
+    assert (size.width, size.height) == (41, 200)
+
+
 # -- text and icons ---------------------------------------------------------
 
 
@@ -268,7 +294,10 @@ async def test_content_larger_than_its_frame_starts_where_the_frame_starts(
 
     left, top, right, bottom = await ink(fitted(value, Box(60, 40, 12, 10)))
 
-    assert (left, top) >= (60, 40)
+    # The space above a capital letter is part of its size.
+    slack = 8
+    assert 60 <= left <= 60 + slack
+    assert 40 <= top <= 40 + slack
     assert right <= 60 + size.width
     assert bottom <= 40 + size.height
     assert (size.drawn[0] > 12, size.drawn[1] > 10) == (right > 72, bottom > 50)
@@ -436,12 +465,117 @@ async def test_a_round_rectangle_stays_in_its_frame(
     assert await ink(fitted(element("rectangle", radius=radius), frame)) == edges(frame)
 
 
+CORNER_NAMES = ["top_left", "top_right", "bottom_right", "bottom_left"]
+SOME_CORNERS = [
+    ",".join(corners)
+    for count in (1, 2, 3)
+    for corners in combinations(CORNER_NAMES, count)
+]
+
+
+@pytest.mark.parametrize("corners", SOME_CORNERS)
+@pytest.mark.parametrize("size", [(200, 60), (31, 90), (12, 60), (5, 5), (2, 9)])
+async def test_some_round_corners_with_a_large_radius_are_drawn(
+    corners: str, size: tuple[int, int]
+) -> None:
+    frame = Box(60, 40, *size)
+    value = element("rectangle", corners=corners, radius=256, width=1, fill="red")
+
+    assert is_inside(await ink(fitted(value, frame)), frame)
+
+
+@pytest.mark.parametrize(
+    ("corners", "size", "largest"),
+    [
+        ("top_left", (200, 60), 58),
+        ("top_left,bottom_right", (200, 60), 58),
+        ("top_left,top_right", (200, 60), 58),
+        ("top_left,bottom_left", (200, 60), 28),
+        ("top_left,top_right", (60, 200), 28),
+        ("top_left,top_right,bottom_left", (200, 60), 28),
+    ],
+)
+def test_the_radius_is_limited_only_where_pillow_fails(
+    corners: str, size: tuple[int, int], largest: int
+) -> None:
+    """Pillow 12.2 fails one pixel above; 12.3 allows more at corners on their own."""
+
+    def drawn_radius(radius: int) -> int:
+        value = element("rectangle", corners=corners, radius=radius)
+        placed: int = fitted(value, Box(60, 40, *size))["radius"]
+        return placed
+
+    assert drawn_radius(largest - 1) == largest - 1
+    assert drawn_radius(largest) == largest
+    assert drawn_radius(largest + 1) == largest
+
+
+@pytest.mark.parametrize("radius", [5, 50, 100])
+@pytest.mark.parametrize("size", [(200, 60), (31, 90), (2, 9)])
+async def test_four_listed_corners_look_like_no_list(
+    size: tuple[int, int], radius: int
+) -> None:
+    frame = Box(60, 40, *size)
+    listed = element("rectangle", corners=",".join(CORNER_NAMES), radius=radius)
+
+    placed = fitted(element("rectangle", radius=radius), frame)
+
+    assert await render(fitted(listed, frame)) == await render(placed)
+
+
 async def test_a_progress_bar_shows_its_percentage_where_it_has_room() -> None:
     value = element("progress_bar")
 
     assert fitted(value, Box(60, 40, 100, 30))["show_percentage"] is True
     assert fitted(value, Box(60, 40, 12, 60))["show_percentage"] is False
     assert fitted(value, Box(60, 40, 100, 5))["show_percentage"] is False
+
+
+LABELS: dict[str, dict[str, Any]] = {
+    "default": {"xlegend": {}, "ylegend": {}},
+    "large": {"xlegend": {"size": 24}, "ylegend": {"size": 40}},
+    "high": {"xlegend": {"height": 60, "position": "top"}},
+    "right": {"ylegend": {"width": 90, "position": "right"}, "xlegend": {"height": 0}},
+    "none": {},
+}
+AXES: dict[str, dict[str, Any]] = {
+    "default": {"xaxis": {}, "yaxis": {}},
+    "thick": {
+        "xaxis": {"width": 16, "tick_length": 32, "tick_width": 16},
+        "yaxis": {"width": 16, "tick_length": 32, "tick_width": 16},
+    },
+    "none": {},
+}
+
+
+@pytest.mark.parametrize("labels", LABELS.values(), ids=LABELS)
+@pytest.mark.parametrize("axes", AXES.values(), ids=AXES)
+@pytest.mark.parametrize("debug", [False, True])
+async def test_a_plot_is_drawn_in_every_frame(
+    labels: dict[str, Any], axes: dict[str, Any], *, debug: bool
+) -> None:
+    value = element("plot", **labels, **axes, debug=debug)
+    sides = [1, 5, 7, 13, 14, 15, 28, 60, 200]
+
+    # The renderer raises when labels leave no room, and then draws no picture at all.
+    for size in product(sides, sides):
+        await ink(fitted(value, Box(60, 40, *size)))
+
+
+def test_a_plot_leaves_out_only_what_has_no_room() -> None:
+    value = element("plot", **LABELS["default"], **AXES["default"], debug=True)
+
+    def kept(width: int, height: int) -> set[str]:
+        placed = fitted(value, Box(60, 40, width, height))
+        optional = {"xlegend", "ylegend", "xaxis", "yaxis"} & set(placed)
+        return optional | ({"debug"} if placed["debug"] else set())
+
+    assert kept(200, 90) == {"xlegend", "ylegend", "xaxis", "yaxis", "debug"}
+    assert kept(200, 18) == {"ylegend", "xaxis", "yaxis", "debug"}
+    assert kept(60, 90) == {"xlegend", "ylegend", "xaxis", "yaxis"}
+    assert kept(30, 90) == {"xlegend", "xaxis", "yaxis", "debug"}
+    assert kept(200, 7) == {"debug"}
+    assert kept(7, 90) == {"debug"}
 
 
 @pytest.mark.parametrize(
@@ -493,6 +627,37 @@ def test_two_images_shrink_to_share_a_row() -> None:
 
     assert [geometry.boxes[child].w for child in "01"] == [100, 100]
     assert geometry.overflows == []
+
+
+@pytest.mark.parametrize("align", ["start", "center", "stretch"])
+@pytest.mark.parametrize(
+    "container",
+    [
+        {"display": "flex", "direction": "column"},
+        {"display": "flex"},
+        {"display": "masonry", "columns": 1},
+    ],
+    ids=["column", "row", "masonry"],
+)
+def test_a_large_circle_shrinks_to_its_container(
+    container: dict[str, Any], align: str
+) -> None:
+    if container["display"] == "flex":
+        container = {**container, "align": align}
+
+    geometry = laid_out(container, element("circle", radius=80), size=(100, 120))
+
+    placed = geometry.boxes["0"]
+    assert min(placed.w, placed.h) == 100
+    assert geometry.overflows == []
+
+
+def test_an_image_scales_in_a_narrow_column() -> None:
+    image = element("dlimg", xsize=150, ysize=90)
+
+    geometry = laid_out({"display": "masonry", "columns": 2}, image, size=(100, 200))
+
+    assert (geometry.boxes["0"].w, geometry.boxes["0"].h) == (50, 30)
 
 
 def test_an_icon_that_is_too_large_is_reported() -> None:

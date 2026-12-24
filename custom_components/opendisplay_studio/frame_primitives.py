@@ -10,7 +10,9 @@ Text reads font files, so call them from an executor job.
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import UTC, datetime
 from functools import lru_cache
+from math import inf
 from typing import Any, Final
 
 from odl_layout import (  # type: ignore[import-untyped]
@@ -38,6 +40,16 @@ _LARGEST_PERCENTAGE: Final = 20
 # The smallest font size that a text can have.
 _SMALLEST_PERCENTAGE: Final = 6
 
+# A plot keeps its labels and axes only if its diagram stays this wide and high.
+_SMALLEST_DIAGRAM: Final = 8
+# The renderer's gap between the diagram of a plot and its time labels.
+_TIME_LABEL_GAP: Final = 2
+_NO_LABEL: Final = MeasuredSize(0, 0)
+# The history is not loaded yet, so the values and times of a plot are assumed.
+_TYPICAL_VALUE: Final = "1000"
+_LONGEST_VALUE: Final = "-100000000000000.00"
+_SAMPLE_TIME: Final = datetime(2028, 12, 28, 20, 0, tzinfo=UTC)
+
 type _Element = dict[str, Any]
 
 
@@ -52,12 +64,16 @@ def measure_primitive(
     """
     if element["type"] in _TEXT_TYPES:
         return texts.measure(element, constraints)
+    width: float
+    height: float
     if element["type"] in _TYPES_OF_FIXED_SIZE:
         box = _natural_box(_from_its_corner(element))
         width, height = box.width, box.height
+        # For an icon this is its square and not its ink, which the public API of the
+        # library gives only for text. The same square is what is aligned in the frame.
         drawn = (width, height)
     else:
-        width, height = _wanted_size(element)
+        width, height = _shrunk(_wanted_size(element), constraints)
         # It is drawn in the size of its frame, so it can shrink and never hangs out.
         drawn = (0, 0)
         if constraints.available_width is ContentSize.MIN_CONTENT:
@@ -205,6 +221,19 @@ def _wanted_size(element: _Element) -> tuple[int, int]:
     return 0, 0
 
 
+def _shrunk(size: tuple[int, int], constraints: Constraints) -> tuple[float, float]:
+    """Scale both sides of `size` down by the same factor, to the space there is."""
+    scale = 1.0
+    for wanted, known, available in (
+        (size[0], constraints.width, constraints.available_width),
+        (size[1], constraints.height, constraints.available_height),
+    ):
+        space = available if known is None else known
+        if not isinstance(space, ContentSize) and space < wanted:
+            scale = min(scale, space / wanted)
+    return size[0] * scale, size[1] * scale
+
+
 def _fit_round(element: _Element, frame: Box, _texts: TextMeasurer) -> _Element:
     """Draw the largest circle that fits, in the middle."""
     radius = (min(frame.width, frame.height) - 1) // 2
@@ -236,18 +265,45 @@ def _fit_rectangle(element: _Element, frame: Box, texts: TextMeasurer) -> _Eleme
     """
     Fill the frame with a rectangle that the renderer can draw in that size.
 
-    It fails on single round corners that are larger than the rectangle, and draws an
-    outline outside of a rectangle that is too small for it.
+    It fails on single round corners that do not fit on a side, and draws an outline
+    outside of a rectangle that is too small for it.
     """
     filled = _fill(element, frame, texts)
     shorter_side = min(frame.width, frame.height)
     if "corners" in element:
         radius = element.get("radius", _DEFAULT_CORNER_RADIUS)
-        filled["radius"] = min(radius, (shorter_side - 1) // 2)
+        filled["radius"] = min(radius, _largest_radius(element["corners"], frame))
     if 2 * element.get("width", 1) >= shorter_side:
         # The outline covers everything.
         filled |= {"fill": element.get("outline", "black"), "width": 0}
     return filled
+
+
+def _largest_radius(corners: str, frame: Box) -> float:
+    """
+    Return the largest radius that the renderer can draw at some of the corners.
+
+    Each side needs a straight pixel beside its round corners. When all four corners are
+    round, the renderer joins them instead.
+    """
+    is_round = [
+        corner in corners
+        for corner in ("top_left", "top_right", "bottom_right", "bottom_left")
+    ]
+    if all(is_round):
+        return inf
+    top_left, top_right, bottom_right, bottom_left = is_round
+    limits = [
+        (length - 1) // round_corners - 1
+        for length, round_corners in (
+            (frame.width, top_left + top_right),
+            (frame.width, bottom_left + bottom_right),
+            (frame.height, top_left + bottom_left),
+            (frame.height, top_right + bottom_right),
+        )
+        if round_corners
+    ]
+    return max(0, min(limits))
 
 
 def _fit_progress_bar(element: _Element, frame: Box, texts: TextMeasurer) -> _Element:
@@ -282,6 +338,70 @@ def _has_room_for_percentage(
     return width + 2 <= frame.width
 
 
+def _fit_plot(element: _Element, frame: Box, texts: TextMeasurer) -> _Element:
+    """
+    Fill the frame with a plot, without the labels and axes that have no room in it.
+
+    The renderer subtracts the labels from the frame and fails when nothing is left for
+    the diagram itself. Labels go first, so that the line stays visible.
+    """
+    filled = _fill(element, frame, texts)
+    label = _time_label(element, texts)
+    if label.width > frame.width or label.height > frame.height - _SMALLEST_DIAGRAM:
+        filled.pop("xlegend", None)
+        label = _NO_LABEL
+    height = frame.height - int(label.height)
+
+    label = _value_label(element, _TYPICAL_VALUE, texts)
+    if label.width > frame.width - _SMALLEST_DIAGRAM or label.height > height:
+        filled.pop("ylegend", None)
+        label = _NO_LABEL
+    width = frame.width - int(label.width)
+
+    for axis in ("xaxis", "yaxis"):
+        if min(width, height) < max(_SMALLEST_DIAGRAM, _axis_size(element.get(axis))):
+            filled.pop(axis, None)
+    if element.get("debug"):
+        # Its borders are drawn around the diagram, which must exist for any value.
+        longest = _value_label(filled, _LONGEST_VALUE, texts).width
+        filled["debug"] = height > 0 and frame.width > longest
+    return filled
+
+
+def _time_label(element: _Element, texts: TextMeasurer) -> MeasuredSize:
+    """Return the room that the time labels of a plot take, at least."""
+    legend = element.get("xlegend")
+    if not legend or legend["height"] == 0:
+        return _NO_LABEL
+    label = _label_size(_SAMPLE_TIME.strftime(legend["format"]), element, legend, texts)
+    if legend["height"] > 0:
+        return MeasuredSize(label.width, legend["height"])
+    tick_width = (element.get("xaxis") or {}).get("tick_width", 0)
+    return MeasuredSize(label.width, label.height + tick_width + _TIME_LABEL_GAP)
+
+
+def _value_label(element: _Element, value: str, texts: TextMeasurer) -> MeasuredSize:
+    """Return the room that a value label of a plot takes, as if it were `value`."""
+    legend = element.get("ylegend")
+    if not legend:
+        return _NO_LABEL
+    label = _label_size(value, element, legend, texts)
+    width = label.width if legend["width"] < 0 else legend["width"]
+    return MeasuredSize(width, label.height)
+
+
+def _label_size(
+    value: str, plot: _Element, legend: dict[str, Any], texts: TextMeasurer
+) -> MeasuredSize:
+    font = plot.get("font", DEFAULT_FONT)
+    text = {"type": "text", "value": value, "font": font, "size": legend["size"]}
+    return texts.measure(text, Constraints())
+
+
+def _axis_size(axis: dict[str, Any] | None) -> int:
+    return max(axis["width"], axis["tick_length"]) if axis else 0
+
+
 _TEXT_TYPES: Final = frozenset({"text", "multiline"})
 _TYPES_OF_FIXED_SIZE: Final = frozenset(
     {"icon", "icon_sequence", "qrcode", "line", "polygon"}
@@ -295,5 +415,5 @@ _FITS: Final[dict[str, Callable[[_Element, Box, TextMeasurer], _Element]]] = {
     "rectangle": _fit_rectangle,
     "ellipse": _fill,
     "progress_bar": _fit_progress_bar,
-    "plot": _fill,
+    "plot": _fit_plot,
 }
