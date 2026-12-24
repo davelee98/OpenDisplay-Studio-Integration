@@ -63,7 +63,8 @@ A physical display is optional for design and Media Source use.
 
 - Every save that changes something keeps the version it replaces: Save in the editor, also when it
   overwrites or stores an import, Rename, Dashboard settings and going back. Unsaved edits and a save
-  without a change make no version. A new dashboard, a copy and an imported one start without any.
+  without a change make no version. The first save of a dashboard in an older form is a change: it
+  adds new settings and converted widgets, and keeps the original once. A new dashboard, a copy and an imported one start without any.
 - The versions of a dashboard are in a store of their own, `opendisplay_studio.versions.<id>`: the
   last 10, exactly as they were stored, or fewer when they are over 5 MB together. It is read only
   for a save of this dashboard and for Earlier versions in the gallery. A replaced version is stored
@@ -375,7 +376,9 @@ See [rendering](../custom_components/opendisplay_studio/delivery.py),
 - Place trusted packages in `/config/opendisplay_studio/widgets/<widget_id>/`. They execute
   Python inside HA. Reload through the panel or `opendisplay_studio.reload_widgets`.
   Broken packages are skipped individually. Missing widgets preserve configuration and
-  draw a placeholder. Stored versions alone provide no automatic configuration migration.
+  draw a placeholder. A package can convert the options and sources of older dashboards with a
+  [`migrations.py`](inklet-spec.md#migrations). Loading and drawing convert a copy, and only a
+  save of the dashboard stores it.
 - The store allows 100 dashboards. Names allow 100 characters. Each dashboard supports
   256 items and eight container levels. Each display dimension is 64–4096 px. Snap is
   1–256 px. Padding is 0–1024 px and must leave a working area. Position limits extend

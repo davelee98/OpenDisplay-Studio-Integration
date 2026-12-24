@@ -364,7 +364,8 @@ class DashboardStore:
         the stored one raises `DashboardConflictError`, and so does a missing one,
         unless the stored record has none either. The mode never changes.
 
-        The version that is replaced is kept, unless the new one has the same content.
+        The stored version that is replaced is kept as it was, unless the new one has
+        the same content. A widget converted to its installed version is a change.
         It is kept before the new one is stored: if Home Assistant stops in between,
         both hold the same version, and none is lost.
 
@@ -392,8 +393,11 @@ class DashboardStore:
                     "updatedAt": updated_at,
                 }
             )
-            replaced = current.dashboard
-            has_changed = replaced is None or _content(replaced) != _content(dashboard)
+            # A widget may have converted the checked copy already, so only the stored
+            # record tells whether this save replaces something that is not kept yet.
+            has_changed = current.dashboard is None or (
+                _content(current.stored) != _content(dashboard)
+            )
             staged: StoredVersions = []
             if has_changed:
                 staged = await self._versions.async_keep(dashboard_id, current.stored)

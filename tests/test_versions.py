@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from copy import deepcopy
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -15,8 +16,10 @@ from homeassistant.util.file import WriteError
 from custom_components.opendisplay_studio import versions
 from custom_components.opendisplay_studio.const import DOMAIN, STORAGE_KEY
 from custom_components.opendisplay_studio.dashboard_files import export_file
+from custom_components.opendisplay_studio.dashboards import validate_dashboard
 from custom_components.opendisplay_studio.delivery import async_render_dashboard
 from custom_components.opendisplay_studio.versions import VersionStore, storage_key
+from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
 
 from .test_broken_dashboards import (
     REMOVED_OPTION,
@@ -85,8 +88,9 @@ async def go_back(call: Call, opened: dict[str, Any], version: str) -> dict[str,
 async def kitchen(
     hass: HomeAssistant, storage: dict[str, Any], call: Call
 ) -> dict[str, Any]:
-    """The dashboard Kitchen as the editor opened it."""
-    store_records(storage, stored("kitchen", [text()]))
+    """The dashboard Kitchen as the editor opened it, stored in the present form."""
+    record = validate_dashboard(stored("kitchen", [text()]), DEFAULT_REGISTRY)
+    store_records(storage, record)
     await restart(hass)
     opened: dict[str, Any] = (await call("bootstrap"))["result"]["dashboards"][0]
     return opened
@@ -119,6 +123,21 @@ async def test_a_save_without_a_change_makes_no_version(
         opened = await save(call, opened)
 
     assert await listed(call) == []
+
+
+async def test_a_record_in_an_older_form_is_kept_once_by_a_save_without_a_change(
+    hass: HomeAssistant, call: Call, storage: dict[str, Any]
+) -> None:
+    # Valid, but without settings that Studio has added since.
+    original = stored("kitchen", [text()])
+    store_records(storage, deepcopy(original))
+    await restart(hass)
+    opened = (await call("bootstrap"))["result"]["dashboards"][0]
+
+    for _ in range(3):
+        opened = await save(call, opened)
+
+    assert storage[KEY]["data"]["versions"] == [original]
 
 
 async def test_a_change_after_a_save_without_one_keeps_the_content(

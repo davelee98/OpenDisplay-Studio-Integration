@@ -31,6 +31,12 @@ from custom_components.opendisplay_studio.safe_values import (
 )
 
 from .manifest import MANIFEST_KEYS, ManifestError, parse_manifest
+from .migrations import (
+    MIGRATIONS_FILE,
+    MIGRATIONS_NAME,
+    Migration,
+    read_migrations,
+)
 from .options import option_defaults
 from .preview import read_preview
 from .states import ExampleStates
@@ -61,6 +67,8 @@ class WidgetPackage:
     examples: ExampleStates
     # `preview.png` of the folder as a data URL; None when it has none.
     preview: str | None = None
+    # What converts the options and sources of older versions, the oldest first.
+    migrations: tuple[Migration, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -154,6 +162,15 @@ def _load_provider(
     return {f"{manifest['id']}:{provider.name}": provider}
 
 
+def _load_migrations(
+    directory: Path, manifest: dict[str, Any], *, builtin: bool
+) -> tuple[Migration, ...]:
+    if not (directory / MIGRATIONS_FILE).is_file():
+        return ()
+    module = _load_module(directory, MIGRATIONS_FILE, builtin=builtin)
+    return read_migrations(getattr(module, MIGRATIONS_NAME, None), manifest["version"])
+
+
 def _read_manifest(directory: Path) -> dict[str, Any]:
     raw = yaml.safe_load((directory / "widget.yml").read_text(encoding="utf-8"))
     manifest = parse_manifest(raw, directory.name)
@@ -184,6 +201,7 @@ def _load_package(
         folder=directory.name,
         examples=ExampleStates(directory, manifest),
         preview=read_preview(directory),
+        migrations=_load_migrations(directory, manifest, builtin=builtin),
     )
 
 
@@ -255,9 +273,12 @@ class WidgetRegistry:
         try:
             manifest = _read_manifest(directory)
             files = {
-                directory / manifest[role]: role
-                for role in ("provider", "renderer")
-                if role in manifest
+                directory / MIGRATIONS_FILE: "migrations",
+                **{
+                    directory / manifest[role]: role
+                    for role in ("provider", "renderer")
+                    if role in manifest
+                },
             }
             package = _load_package(directory, manifest, builtin=builtin)
             self._check_providers(package)

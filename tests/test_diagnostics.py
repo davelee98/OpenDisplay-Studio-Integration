@@ -911,7 +911,8 @@ def test_the_version_of_an_inklet_has_three_short_numbers(
 async def test_the_version_that_a_dashboard_stores_for_an_inklet_is_short(
     hass: HomeAssistant, entry: ConfigEntry, storage: dict[str, Any]
 ) -> None:
-    item = widget_item("battery")
+    # An installed one gets the installed version.
+    item = widget_item("not-installed")
     item["widget"]["version"] = "192.168.1.20"
     await load(hass, storage, dashboard_with([item]) | {"id": "a"})
 

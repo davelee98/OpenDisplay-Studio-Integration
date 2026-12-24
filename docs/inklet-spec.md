@@ -54,6 +54,7 @@ Sources: [`widgets/__init__.py`][registry], [`widget_reload.py`][reload],
 | `translations/en.json` | Yes | Loader | English labels and runtime strings; may be `{}` |
 | `translations/<language>.json` | No | Loader | Other languages |
 | `provider.py` | Only when the manifest names it with `provider` | Loader | Exports `PROVIDER`, an instance of `DataProvider` |
+| `migrations.py` | No | Loader | Exports `MIGRATIONS`, which [converts older dashboards](#migrations) |
 | `preview.png` | No | Loader | Picture in Settings: a PNG of at most 400 × 240 px and 200 KB (200 × 1024 bytes) |
 | `states.yml` | No; a test requires it for built-ins | Editor, devkit, tests, docs | Simulated states |
 | `preview.yml` | No | Devkit, docs | Sizes, palette and documentation pictures |
@@ -299,6 +300,52 @@ the language.
 - **Choices written as `{value, label}`** lose their label. The panel shows the raw object as text
   unless a translation exists *(tested)*. Use plain values with translations instead.
 
+### Migrations
+
+Sources: [`widgets/migrations.py`][migrations], [`items.py`][items].
+
+A new version of a package can rename, remove or change its options and sources. An optional
+`migrations.py` beside the renderer converts what dashboards stored with an older version. The
+loader finds it by its name. `widget.yml` has no key for it.
+
+```python
+def to_2_0_0(config):
+    options = config["options"]
+    if "size" in options:
+        options["textSize"] = options.pop("size")
+    return config
+
+
+MIGRATIONS = {"2.0.0": to_2_0_0}
+```
+
+**Which ones run.** A key is the version that has the new form. Studio runs every migration that is
+newer than the stored `version`, the oldest first. An item without a `version` is one of the
+installed version, so none runs. A stored text that is no version counts as the oldest. Versions
+have the order of semantic versioning: `2.0.0-beta` is older than `2.0.0`.
+
+**What a migration gets.** `config` is a dictionary with two others, `options` and `sources`, as the
+dashboard stored them. They are not checked yet: a key can be missing, or hold anything. They are
+copies, so a migration may edit them.
+
+**What it returns.** `config` with exactly these two keys, holding plain values: text, numbers,
+`True`, `False`, `None`, lists and dictionaries with text as keys. Studio then checks both against
+the manifest, and fills missing options with their defaults.
+
+**Rules**
+
+- It is a pure function like a renderer: no Home Assistant, files, network or clock.
+- It is fast. It runs in the event loop, each time an item in the old form is checked.
+- It copes with options that already have the new form, as in the example. Before migrations
+  existed, Studio kept the `version` of an item when its options were saved again.
+- It sees one item, not the dashboard. Only `options` and `sources` can change.
+
+**When the result is stored.** Loading, reloading and drawing convert a copy in memory. The stored
+dashboard keeps every byte until the user saves it. That save keeps the original as an earlier
+version.
+
+**When it fails.** See [Failure behaviour](#failure-behaviour).
+
 ### The stored item
 
 Sources: [`items.py`][items], [`dashboards.py`][dashboards], [`basic_layout.py`][basic-layout].
@@ -340,10 +387,13 @@ After validation `options` holds every declared option, not only these two.
 **Position.** An Inklet is a leaf; it cannot have children. It can be at the root or in a container
 or group, where `x` and `y` are relative to the container.
 
-**Version.** The panel stores the package version when it creates the item. Nothing reads it again:
-it is never compared with the installed version or updated, and there are no migrations.
+**Version.** The panel stores the package version when it creates the item. If the package is
+installed, a check compares both and runs the [migrations](#migrations) in between. The checked
+item then always has the installed version, also when there was no migration or the stored version
+is newer. The next save stores it.
 
-**When the package is not installed**, `sources` and `options` are kept as they are, without checks.
+**When the package is not installed**, `version`, `sources` and `options` are kept as they are,
+without checks. When it returns, its migrations run.
 
 **Basic dashboards.** Every item must be an Inklet with a `region`: the id of one region of the
 dashboard's `layout`. A region holds at most one Inklet. The backend replaces `frame` with the
@@ -848,6 +898,10 @@ Sources: [`widgets/__init__.py`][registry], [`compiler.py`][compiler], [`resolve
 | Elements start outside the frame | They are dropped. One warning `elements_dropped` per Inklet, unless a `content_overflow` on the same axis explains it |
 | Content does not fit, or the Inklet is below `minSize` | It is drawn. Warning `content_overflow` or `below_minimum_size` with the axis and the pixels |
 | Nothing is picked | No error. `context.sources[key]` and `context.data[key]` are `[]`, and the renderer has to draw a message |
+| `migrations.py` does not run, has no dictionary `MIGRATIONS`, or a key in it is no version or newer than the package, or a value is no function | The package fails to load, as above |
+| A migration raises anything, `SystemExit` included, or returns something that is no `config` | Like invalid options. The error names the item, the Inklet, both versions and the migration. The traceback is logged once |
+| Migrated sources or options are invalid | Like invalid options. The error names the item, the Inklet and both versions |
+| An item from a newer version than the installed one | It is used if its sources and options fit. Otherwise like invalid options, and the error names the newer version |
 | Stored sources or options are invalid | `DashboardValidationError`. Saving or preview is refused. At startup and after a reload the dashboard is kept unchanged and shown as broken |
 
 **The placeholder** is a frame with "<name> could not be drawn" in the language of the dashboard, cut
@@ -893,8 +947,8 @@ All use `async_reload_widgets`, which builds a new registry in the executor and 
 Reloading the config entry does not reload packages.
 
 **Per package**, in order: read `widget.yml`, check the manifest, check the folder name, load the
-renderer, load the provider, load translations, read `preview.png`, check that the `data` of every
-source exists, check that the id is free.
+renderer, load the provider, load translations, read `preview.png`, load `migrations.py`, check that
+the `data` of every source exists, check that the id is free.
 
 **Module names.** A user package's file is run from source under
 `opendisplay_studio_widget_<folder>_<file>_<digest>`, where the digest covers all `*.py` files of
@@ -903,7 +957,11 @@ Python keeps its modules: a reload picks up a changed `widget.yml`, translation 
 changed Python code only after a restart.
 
 **Stored dashboards** are checked again after a reload. One that no longer validates is shown as
-broken and keeps its stored record. One that validates again returns by itself.
+broken and keeps its stored record. One that validates again returns by itself. Items from an older
+version are [converted](#migrations) in memory. A reload never writes a dashboard.
+
+A dashboard that is open in the editor during a reload keeps the old form until its next save
+(ROADMAP 8.3.4).
 
 ### What the panel receives and shows
 
@@ -1136,11 +1194,13 @@ All have English, German and Polish translations.
 | Time for one source | 10 s |
 | Last data | 256 requests, shown for at most 24 hours |
 
-- **A package update can break dashboards.** An option or source removed from a manifest makes stored
-  items that still have it invalid. The whole dashboard is then [kept as broken][dashboards-record]
-  and cannot be shown, edited or sent until the option returns. The same happens when limits or
-  choices become stricter.
-- **Version numbers have no effect**, and there are no migrations.
+- **A package update without a migration can break dashboards.** An option or source removed from a
+  manifest makes stored items that still have it invalid, unless a [migration](#migrations) converts
+  them. The whole dashboard is then [kept as broken][dashboards-record] and cannot be shown, edited
+  or sent until the option returns. The same happens when limits or choices become stricter.
+- **An older package cannot read newer options.** There is no migration back.
+- **A package update can meet an open editor.** A dashboard changed there after the reload still has
+  old options with the old version, so a migration can overwrite the change (ROADMAP 8.3.4).
 - **A renderer that never returns holds the whole dashboard up**, and so does a provider that blocks
   the event loop. Pictures, sources and history are read one after the other, each kind for at most
   10 s, so a render can wait 30 s. See [Failure behaviour](#failure-behaviour).
@@ -1339,6 +1399,7 @@ _To be written._
 [look-39]: ../custom_components/opendisplay_studio/sdk/look.py#L39
 [manifest]: ../custom_components/opendisplay_studio/widgets/manifest.py
 [media-source]: ../custom_components/opendisplay_studio/media_source.py
+[migrations]: ../custom_components/opendisplay_studio/widgets/migrations.py
 [odl]: ../custom_components/opendisplay_studio/odl.py
 [options]: ../custom_components/opendisplay_studio/widgets/options.py
 [palettes]: ../custom_components/opendisplay_studio/palettes.json
