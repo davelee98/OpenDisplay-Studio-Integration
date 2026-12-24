@@ -816,8 +816,6 @@ export const german: StringsOverride = {
     layoutTitle: "Layout",
     layoutHeading: "Bereiche",
     readyMadeHeading: "Fertige Layouts",
-    readyMadeRemoves:
-      "Von den Widgets in einem Teil des Displays behält ein neuer Bereich das erste. Die anderen werden entfernt, auch wenn ein anderer Bereich leer ist. Rückgängig holt sie zurück.",
     readyMade: {
       "one-region": "Ein Bereich",
       "two-columns": "Zwei Spalten",
@@ -830,6 +828,13 @@ export const german: StringsOverride = {
       "large-left": "Groß links",
       "large-right": "Groß rechts",
     },
+    leftOutTitle: (count: number): string =>
+      count === 1 ? "Ein Widget passt nicht" : `${count} Widgets passen nicht`,
+    leftOutBody: (count: number): string =>
+      count === 1
+        ? "Das neue Layout hat zu wenige Bereiche. Dieses Widget wird entfernt. Mit „Rückgängig“ kannst du es wiederherstellen."
+        : "Das neue Layout hat zu wenige Bereiche. Diese Widgets werden entfernt. Mit „Rückgängig“ kannst du sie wiederherstellen.",
+    changeLayout: "Layout ändern",
     gridHeading: "Raster",
     columns: "Spalten",
     rows: "Zeilen",

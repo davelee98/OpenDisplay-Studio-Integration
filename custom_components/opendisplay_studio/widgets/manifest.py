@@ -119,6 +119,8 @@ MANIFEST_SCHEMA: Final = vol.Schema(
             }
         ),
         vol.Optional("sources", default=list): [SOURCE_SCHEMA],
+        # Data about the home itself, for which the user picks nothing: name → provider.
+        vol.Optional("homeData", default=dict): {_key: vol.All(str, vol.Length(min=1))},
         vol.Optional("options", default=list): [SECTION_SCHEMA],
         vol.Optional("data", default=dict): DATA_SCHEMA,
         vol.Optional("renderer", default="renderer.py"): str,
@@ -198,7 +200,13 @@ def _check_references(manifest: dict[str, Any], folder: str) -> None:
         field["key"] for section in manifest["options"] for field in section["fields"]
     ]
     source_keys = [source["key"] for source in manifest["sources"]]
-    for label, keys in (("options", option_keys), ("sources", source_keys)):
+    # Both name a value of `context.data`, so they share their names.
+    data_keys = [*dict.fromkeys(source_keys), *manifest["homeData"]]
+    for label, keys in (
+        ("options", option_keys),
+        ("sources", source_keys),
+        ("homeData", data_keys),
+    ):
         duplicated = {key for key in keys if keys.count(key) > 1}
         if duplicated:
             message = f"{folder}/widget.yml: {label}: duplicate key {min(duplicated)}"

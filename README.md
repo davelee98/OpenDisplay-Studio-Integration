@@ -27,7 +27,9 @@ display can fetch.
   and pick it for any text or widget, previewed in its own letters. Removing a font that
   dashboards use asks first, and nothing breaks if it is gone.
 - **Live widgets**: Sensor card, Sensor list, Status list, Sensor chart, Gauge, Thermometer,
-  Calendar, Agenda, Countdown, School timetable, Waste collection, Battery and Weather read your entities, calendars and forecasts. Write
+  Calendar, Agenda, Countdown, School timetable, Waste collection, Battery, Battery overview and Weather read your entities, calendars and forecasts.
+  Clock and date shows when the display was last refreshed, and Sun and moon shows sunrise, sunset, day
+  length and the moon without a web service. Write
   your own widget as a small Python package (see
   [`docs/widget-sdk.md`](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/docs/widget-sdk.md)). Every widget is described, with its
   options and pictures, in [`docs/widgets`](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/docs/widgets/README.md).
@@ -71,10 +73,9 @@ converted from one to the other.
 
 **1. Pick a layout.** Choose a ready-made one, such as two columns, three rows or one large
 region on top, when you create the dashboard or later on the *Layout* tab. Studio offers the
-ones that suit the size of the display. Of the widgets in one part of the display, a new region
-keeps the first; the others are removed, even if another region is empty, and undo brings them
-back. To cut the screen your own way, set the number of columns and rows and the gap between the
-cells.
+ones that suit the size of the display. Your widgets move along in reading order, and Studio asks
+first when the new layout has no region for some of them. To cut the screen your own way, set the
+number of columns and rows and the gap between the cells.
 
 <p align="center">
   <img src="docs/images/basic-grid.webp" alt="A grid of three columns and two rows" width="900">
@@ -264,6 +265,23 @@ The widgets that come with Studio:
       <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/countdown-1.png" alt="Countdown" width="360"><br>
       <b>Countdown</b><br>
       The days until a date, once or every year, or until the next event of a calendar, as one large number.
+    </td>
+    <td width="50%" valign="top" align="center">
+      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/clock-1.png" alt="Clock and date" width="360"><br>
+      <b>Clock and date</b><br>
+      The time and date when the display was last refreshed, in the way of your language.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top" align="center">
+      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/battery-overview-1.png" alt="Battery overview" width="360"><br>
+      <b>Battery overview</b><br>
+      All your batteries in one list, the ones to charge or replace first, with a warning for those that are low.
+    </td>
+    <td width="50%" valign="top" align="center">
+      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/sun-and-moon-1.png" alt="Sun and moon" width="360"><br>
+      <b>Sun and moon</b><br>
+      Sunrise, sunset, day length and the phase of the moon for your home, without a web service.
     </td>
   </tr>
 </table>

@@ -792,9 +792,13 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
   colors.
 - [ ] **9.5 Section title.** No sources. Options: text (expressions allowed),
   icon, alignment, divider line, size. For headings on dashboards.
-- [ ] **9.6 Clock & date.** No sources. Options: format (time, date, both),
+- [x] **9.6 Clock & date.** No sources. Options: format (time, date, both),
   24 h, show weekday, size. Shows the render time — the device shows what was
   true at its last refresh; the Properties panel says so.
+  *(Done as `clock`. The heading of its options says "Shows the last refresh, not live time". A
+  small frame uses short names of days and months, and one that is smaller still shows only the
+  time, or nothing rather than a time that is cut off. With nothing to pick, its `missing-sources`
+  state draws the time and date like any other.)*
 - [x] **9.7 Status list.** Sources: multiple entities (doors, windows, lights,
   locks …) with per-source label. Options: show only "active" states, columns,
   icon on/off per state. Each row: state-aware icon, name, localized state.
@@ -804,9 +808,14 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
 - [ ] **9.8 To-do.** Sources: one or more todo lists (per-source label).
   Options: number of items, hide completed, show due date. Merged list like
   Agenda, sorted by due date then list order.
-- [ ] **9.9 Battery overview.** Sources: multiple devices or battery sensors.
+- [x] **9.9 Battery overview.** Sources: multiple devices or battery sensors.
   Options: warn below X %, sort lowest first, max rows. Each row: name,
   percentage, small progress bar (accent below threshold).
+  *Done as `battery-overview`.* There is one source, for battery entities: Home Assistant's picker
+  shows each with its device, so a device needs no source of its own. A battery that cannot be read,
+  or reports a negative number or text, never looks empty or full. More than 100 % is shown as
+  100 %. The counter says when some of what has no place is low or unavailable.
+  *Deviation:* it warns at or below X %, like `battery`, so both say the same about one battery.
 - [ ] **9.10 History chart.** Sources: 1–4 numeric entities (per-source color).
   Options: hours, min/max or auto, legend. Wraps the ODL `plot` primitive with
   sensible axes and legend for the frame size.
@@ -1727,10 +1736,7 @@ writing anything (`VISION.md`, V2).
     2 × 2 starts with one region.
   - The number of cells is part of a layout. A finer grid that only looks like a ready-made one,
     such as 4 × 2 joined into two halves, is the user's own and is not marked.
-  - Picking one in the `Layout` tab is one undo step. As when regions are joined by hand, an Inklet
-    stays in the part of the display it was in, and if two end up in one region the first stays.
-    The tab says so before, and undo brings the others back. 16.11 replaces this rule
-    (`replaceLayout` in `grid-layout.ts`).
+  - Picking one in the `Layout` tab is one undo step. 16.11 says where the Inklets go.
 
 Finish **10.1** (gallery thumbnails) before the starter dashboards.
 
@@ -1863,9 +1869,14 @@ Inklets, editing tools, package support, touch and optional AI assistance.
 
 - [ ] **16.10 Moving Inklets in Basic.** An Inklet can be dragged to another region, also with the
   keyboard. If that region is taken, the two swap. It is one undo step.
-- [ ] **16.11 Changing a layout keeps Inklets.** They move to the regions of the new layout in
+- [x] **16.11 Changing a layout keeps Inklets.** They move to the regions of the new layout in
   reading order. If there are too few regions, Studio names the ones that will not fit before it
   changes anything.
+  - One rule for every change (`changeLayout` in `basic-ops.ts`). An Inklet stays where its region
+    is still there. The others fill the free regions in reading order, from top to bottom and left
+    to right. A ready-made layout has only new regions, so there every Inklet is placed in order.
+  - If some do not fit, a dialog names them with the letter of their region. Cancel changes
+    nothing, and a confirmed change is one undo step.
 - [ ] **16.14 Display margins.** In display settings, set the number of pixels hidden by the
   physical frame on the top, right, bottom and left. Each starts at zero. Show the visible area
   as the values change and refuse values that leave no room for a picture. The margins belong to
@@ -2099,8 +2110,12 @@ acceptance of phase 9.
   *Done as `countdown`.* The date is entered with Home Assistant's date picker and can repeat
   every year. A picked calendar goes before the date. Days are calendar days, so the number
   changes only at midnight. An event that is over makes room for another one of today.
-- [ ] **18.11 Sun and moon.** Sunrise, sunset, day length and moon phase, calculated without a web
+- [x] **18.11 Sun and moon.** Sunrise, sunset, day length and moon phase, calculated without a web
   service.
+  *(Done as `sun-and-moon`. Its provider uses the location and time zone of Home Assistant, which a
+  package asks for with `homeData` in `widget.yml`. The place itself is never passed on. A day
+  without a sunrise or sunset is said in words. The moon is drawn as seen from the home, so its lit
+  side is mirrored in the south. Its `missing-sources` state is a home without a location.)*
 
 **Accepted when:** the acceptance of phase 9 holds for each, and a status strip works on a new
 dashboard without any setting.

@@ -126,7 +126,12 @@ import {
   widgetsOf,
   withMode,
 } from "./basic-ops";
-import { regionAt, regionIdAtPoint } from "./grid-layout";
+import {
+  regionAt,
+  regionIdAtPoint,
+  regionLetter,
+  type CellPosition,
+} from "./grid-layout";
 import { matchingLayout, withFittingLayout } from "./ready-made-layouts";
 import { snapToGrid, workingArea } from "./geometry";
 import { FocusSource } from "./focus-source";
@@ -178,6 +183,7 @@ import type {
   StudioItem,
   WidgetLoadError,
   WidgetDefinition,
+  WidgetItem,
 } from "./types";
 import type { OdsCanvas } from "./ods-canvas";
 import "./ods-canvas";
@@ -274,6 +280,18 @@ interface ReplacingImport {
 }
 
 type PendingImport = NewImport | ReplacingImport;
+
+/** A change of the layout of a basic dashboard, which returns the widgets it leaves out. */
+interface LayoutChange {
+  change: (dashboard: Dashboard) => WidgetItem[];
+  /** The cell whose region is selected afterwards; without it the selection stays. */
+  selectAt?: CellPosition;
+}
+
+/** The same while the user is asked about the widgets that it leaves out. */
+interface PendingLayout extends LayoutChange {
+  leftOut: WidgetItem[];
+}
 
 /**
  * The panel shell. It owns the dashboards, the open dashboard, the selection and the history;
@@ -415,6 +433,8 @@ export class OdsApp extends LitElement {
   @state() private undoCount = 0;
   @state() private redoCount = 0;
   @state() private pendingDeleteIds: string[] = [];
+  /** A change of the layout that waits, because it has no region for some widgets. */
+  @state() private pendingLayout?: PendingLayout;
   @state() private leftCollapsed = false;
   @state() private rightCollapsed = false;
   @state() private inspectorWidth = 350;
@@ -921,7 +941,7 @@ export class OdsApp extends LitElement {
       );
       if (!isWanted()) return;
       this.mutate((next) => Object.assign(next, content));
-      this.clearSelection();
+      this.forgetReplacedItems();
       this.showNotice(strings.app.imported(content.items.length));
     } catch (error) {
       if (!isWanted()) return;
@@ -959,12 +979,17 @@ export class OdsApp extends LitElement {
   /** Puts a stored dashboard in the editor, in place of what is there. */
   private loadDashboard(dashboard: Dashboard): void {
     this.current = structuredClone(dashboard);
-    this.clearSelection();
-    this.selectedRegionId = "";
+    this.forgetReplacedItems();
     this.basicStep = widgetsOf(dashboard).length > 0 ? "widgets" : "layout";
     this.dirty = false;
     this.clearHistory();
     void this.composePreview().then(() => this.showWholeCanvas());
+  }
+  /** An open question and the selection are about the items that were there before. */
+  private forgetReplacedItems(): void {
+    this.pendingLayout = undefined;
+    this.pendingDeleteIds = [];
+    this.clearSelection();
   }
   private openAction(dashboard: Dashboard, action: DashboardDialog): void {
     this.clearErrors();
@@ -1726,6 +1751,7 @@ export class OdsApp extends LitElement {
   private keepExistingSelection(dashboard: Dashboard): void {
     const kept = this.selection.filter((id) => findItem(dashboard.items, id));
     if (kept.length !== this.selection.length) this.selection = kept;
+    if (dashboard.mode === "basic") this.keepSelectedRegion(dashboard);
     if (
       this.enteredGroupId &&
       !findItem(dashboard.items, this.enteredGroupId)
@@ -1882,11 +1908,11 @@ export class OdsApp extends LitElement {
     const definition = this.widgets.find((widget) => widget.id === type);
     if (!dashboard || !layout || kind !== "widget" || !definition) return;
     const region = regionForNewWidget(dashboard, layout, chosenRegionId);
-    const frame = this.layoutFrames?.regions.find((r) => r.id === region?.id);
-    if (!region || !frame) {
+    if (!region) {
       this.showNotice(strings.basic.noEmptyRegion);
       return;
     }
+    const frame = this.layoutFrames?.regions.find((r) => r.id === region.id);
     this.mutate((next) => placeWidget(next, definition, region, frame));
     this.selectRegion(region.id);
     void this.composePreview();
@@ -1906,13 +1932,55 @@ export class OdsApp extends LitElement {
     this.selectRegion(event.detail.regionId);
   }
 
+  /** Changes the layout, after asking when it has no region for some of the widgets. */
+  private changeLayout(change: LayoutChange): void {
+    if (!this.current) return;
+    const leftOut = change.change(structuredClone(this.current));
+    if (leftOut.length > 0) {
+      this.pendingLayout = { ...change, leftOut };
+      return;
+    }
+    this.applyLayoutChange(change);
+  }
+
+  private applyLayoutChange({ change, selectAt }: LayoutChange): void {
+    this.mutate(change);
+    const layout = this.current?.layout;
+    if (!this.current || !layout) return;
+    if (selectAt) {
+      this.selectRegion(regionAt(layout, selectAt)?.id ?? "");
+    } else {
+      this.keepExistingSelection(this.current);
+    }
+    void this.composePreview();
+  }
+
+  private confirmLayoutChange(): void {
+    const pending = this.pendingLayout;
+    this.pendingLayout = undefined;
+    if (pending) this.applyLayoutChange(pending);
+  }
+
+  private cancelLayoutChange(): void {
+    this.pendingLayout = undefined;
+  }
+
+  /** After the layout changed, the selected region is the one the selected widget is in. */
+  private keepSelectedRegion(dashboard: Dashboard): void {
+    const selected = widgetsOf(dashboard).find(
+      (widget) => widget.id === this.selectedItemId
+    );
+    const regionId = selected?.region ?? this.selectedRegionId;
+    const remains = dashboard.layout?.regions.some(({ id }) => id === regionId);
+    this.selectRegion(remains ? regionId : "");
+  }
+
   private onRegionsMerge(event: OdsEvent<"regions-merge">): void {
     const { rectangle } = event.detail;
-    this.mutate((next) => mergeRegionsIn(next, rectangle));
-    const layout = this.current?.layout;
-    const merged = layout && regionAt(layout, rectangle);
-    this.selectRegion(merged?.id ?? "");
-    void this.composePreview();
+    this.changeLayout({
+      change: (next) => mergeRegionsIn(next, rectangle),
+      selectAt: rectangle,
+    });
   }
 
   private onRegionSplit(event: OdsEvent<"region-split">): void {
@@ -1922,26 +1990,23 @@ export class OdsApp extends LitElement {
 
   private onGridChange(event: OdsEvent<"grid-change">): void {
     const { columns, rows, gap } = event.detail;
-    this.mutate((next) => {
+    const change = (next: Dashboard): WidgetItem[] => {
       const layout = next.layout;
-      if (!layout) return;
+      if (!layout) return [];
       if (gap !== undefined) setGapIn(next, gap);
-      resizeGridIn(next, {
+      return resizeGridIn(next, {
         columns: columns ?? layout.columns,
         rows: rows ?? layout.rows,
       });
-    });
-    if (this.current) this.keepExistingSelection(this.current);
-    void this.composePreview();
+    };
+    this.changeLayout({ change });
   }
 
   private onReadyMadePick(event: OdsEvent<"ready-made-pick">): void {
     const { layout } = event.detail;
     const current = this.current?.layout;
     if (!current || matchingLayout(current) === layout) return;
-    this.mutate((next) => applyReadyMade(next, layout));
-    if (this.current) this.keepExistingSelection(this.current);
-    void this.composePreview();
+    this.changeLayout({ change: (next) => applyReadyMade(next, layout) });
   }
 
   // --- groups ----------------------------------------------------------------
@@ -2384,6 +2449,31 @@ export class OdsApp extends LitElement {
     `;
   }
 
+  /** Names a widget with its region, which has the same letter on the canvas. */
+  private nameWithRegion(widget: WidgetItem, layout: GridLayout): string {
+    const index = layout.regions.findIndex(({ id }) => id === widget.region);
+    return `${widget.name} (${strings.basic.region(regionLetter(index))})`;
+  }
+
+  /** Asks before a change of the layout takes widgets away. */
+  private renderLayoutDialog(): TemplateResult | typeof nothing {
+    const layout = this.current?.layout;
+    if (!this.pendingLayout || !layout) return nothing;
+    const { leftOut } = this.pendingLayout;
+    const text = strings.basic;
+    return html`
+      <ods-confirm-dialog
+        eyebrow=${strings.app.confirmRemoval}
+        heading=${text.leftOutTitle(leftOut.length)}
+        body=${text.leftOutBody(leftOut.length)}
+        confirmLabel=${text.changeLayout}
+        .names=${leftOut.map((widget) => this.nameWithRegion(widget, layout))}
+        @confirm-accept=${this.confirmLayoutChange}
+        @confirm-cancel=${this.cancelLayoutChange}
+      ></ods-confirm-dialog>
+    `;
+  }
+
   private renderImportDialog(): TemplateResult | typeof nothing {
     const { importing, current } = this;
     if (!importing) return nothing;
@@ -2615,7 +2705,8 @@ export class OdsApp extends LitElement {
   private renderDialogs(): TemplateResult {
     return html`
       ${this.renderDeleteDialog()} ${this.renderImportDialog()}
-      ${this.renderMenu()} ${this.renderShortcutsDialog()}
+      ${this.renderLayoutDialog()} ${this.renderMenu()}
+      ${this.renderShortcutsDialog()}
     `;
   }
 
@@ -2654,7 +2745,6 @@ export class OdsApp extends LitElement {
                   .layout=${dashboard.layout}
                   .limits=${this.layoutLimits}
                   .display=${dashboard.display}
-                  .hasWidgets=${dashboard.items.length > 0}
                   @ready-made-pick=${this.onReadyMadePick}
                   @grid-change=${this.onGridChange}
                   @display-number-change=${this.onDisplayNumberChange}

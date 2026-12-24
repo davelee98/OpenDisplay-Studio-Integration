@@ -1005,6 +1005,8 @@ const itemBounds = (dashboard: Dashboard): Record<string, Box> => {
 let dashboards = (
   promo?.dashboards ?? [demoDashboard, hallwayDashboard, officeDashboard]
 ).map((dashboard) => structuredClone(dashboard));
+let layoutFramesReady = Promise.resolve();
+let releaseLayoutFrames = (): void => {};
 const calls: Array<Record<string, unknown>> = [];
 
 /** What the backend finds wrong with dashboards an e2e test broke, by dashboard id. */
@@ -1342,6 +1344,7 @@ const hass: HomeAssistant = {
       } as T;
     }
     if (message.type === "opendisplay_studio/layout_frames") {
+      await layoutFramesReady;
       const { width, height, padding, layout } = message as unknown as {
         width: number;
         height: number;
@@ -1531,6 +1534,9 @@ declare global {
       uninstallPackage: (name: MockPackage) => void;
       /** From the next reload on, a dashboard fails validation; no error repairs it. */
       breakDashboard: (dashboardId: string, error?: string) => void;
+      /** Lets the next answers about the frames of a layout wait until they are released. */
+      holdLayoutFrames: () => void;
+      releaseLayoutFrames: () => void;
       /** Deletes a dashboard behind the panel's back, as another window does. */
       deleteElsewhere: (dashboardId: string) => void;
       /** Saves a dashboard with some changes behind the panel's back. */
@@ -1553,6 +1559,12 @@ window.__ODS_E2E__ = {
     if (error === undefined) dashboardErrors.delete(dashboardId);
     else dashboardErrors.set(dashboardId, error);
   },
+  holdLayoutFrames: () => {
+    layoutFramesReady = new Promise((resolve) => {
+      releaseLayoutFrames = resolve;
+    });
+  },
+  releaseLayoutFrames: () => releaseLayoutFrames(),
   deleteElsewhere: removeStored,
   saveElsewhere: (dashboardId, changes) => {
     const stored = storedDashboard(dashboardId);

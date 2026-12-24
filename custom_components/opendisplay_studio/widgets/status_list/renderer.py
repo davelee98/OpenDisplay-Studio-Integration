@@ -6,33 +6,27 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from custom_components.opendisplay_studio.sdk import (
+    LIST_GAP,
+    ListRows,
     Look,
     WidgetContext,
     clamp,
     compose,
     drawable_icon,
-    fit_text,
-    size_limit,
-    text_width,
+    fits_counter,
+    list_counter,
+    list_rows,
+    list_text_size,
+    most_important,
+    text_room,
+    value_width,
 )
 from custom_components.opendisplay_studio.widgets.status_list.activity import is_active
 
-MIN_ROW_HEIGHT: Final = 22
 # Columns the user asks for may be narrower than those the widget adds by itself.
 MIN_COLUMN_WIDTH: Final = 130
 ROOMY_COLUMN_WIDTH: Final = 190
 MAX_COLUMNS: Final = 3
-GAP: Final = 8
-MIN_SIZE: Final = 10
-MAX_SIZE: Final = 28
-# Names are cut rather than drawn smaller than this.
-READABLE_SIZE: Final = 12
-COUNTER_SIZE: Final = 12
-COUNTER_HEIGHT: Final = 18
-# The share of the text that a long state may take from a long name.
-STATE_SHARE: Final = 0.6
-# Text measured alone wraps when its box is exactly as wide.
-SLACK: Final = 4
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,10 +47,8 @@ class Plan:
     shown: list[Entry]
     left_out: list[Entry]
     columns: int
-    rows: int
-    row_height: int
+    rows: ListRows
     size: int
-    has_counter: bool
 
 
 def _entry(pick: dict[str, Any], data: dict[str, Any]) -> Entry:
@@ -98,75 +90,45 @@ def _column_width(context: WidgetContext, columns: int) -> int:
 
 def _text_room(context: WidgetContext, width: int, size: int) -> int:
     """Return what the name and the state share: the line without icon and gaps."""
-    icon = size + GAP if context.options["showIcon"] else 0
-    return width - icon - 3 * GAP
-
-
-def _width_of(text: str, size: int) -> int:
-    return text_width(text, size) + SLACK
-
-
-def _state_width(entry: Entry, size: int, room: int) -> int:
-    """Return the width of the state: whole, unless a long name needs some of it."""
-    left_by_name = room - _width_of(entry.name, size)
-    longest = max(left_by_name, round(room * STATE_SHARE))
-    return max(1, min(_width_of(entry.state, size), longest))
+    icon = size + LIST_GAP if context.options["showIcon"] else 0
+    return width - icon - 3 * LIST_GAP
 
 
 def _text_size(
     context: WidgetContext, entries: list[Entry], width: int, height: int
 ) -> int:
-    """Return the largest size at which every line fits, but keep it readable."""
-    largest = clamp(height * 6 // 10, MIN_SIZE, size_limit(context.options, MAX_SIZE))
-    smallest = min(largest, READABLE_SIZE)
-    for size in range(largest, smallest, -1):
+    """Return the largest size at which every name and state fits."""
+
+    def fits(size: int) -> bool:
         room = _text_room(context, width, size)
-        if all(
-            _width_of(entry.name, size) + _width_of(entry.state, size) <= room
+        return all(
+            text_room(entry.name, size) + text_room(entry.state, size) <= room
             for entry in entries
-        ):
-            return size
-    return smallest
+        )
+
+    return list_text_size(context.options, height, fits)
 
 
-def _chosen(entries: list[Entry], places: int) -> tuple[list[Entry], list[Entry]]:
+def _importance(entry: Entry) -> tuple[bool, bool]:
     """
-    Return the entries that get a place and those that do not.
+    Return what gets a place first: what is active, then what cannot be read.
 
-    What is active comes first, then what cannot be read, so that an open door is never
-    left out for a closed one. Both lists keep the order in which the user picked.
+    So an open door is never left out for a closed one.
     """
-    by_importance = sorted(
-        range(len(entries)),
-        key=lambda index: (not entries[index].active, entries[index].available, index),
-    )
-    placed = set(by_importance[:places])
-    shown = [entry for index, entry in enumerate(entries) if index in placed]
-    left_out = [entry for index, entry in enumerate(entries) if index not in placed]
-    return shown, left_out
+    return not entry.active, entry.available
 
 
 def _plan(context: WidgetContext, entries: list[Entry], columns: int) -> Plan:
     """Arrange as many entries as fit in this number of columns."""
-    height = context.box.height
-    rows = max(1, height // MIN_ROW_HEIGHT)
-    has_counter = (
-        len(entries) > rows * columns and height >= MIN_ROW_HEIGHT + COUNTER_HEIGHT
-    )
-    if has_counter:
-        height -= COUNTER_HEIGHT
-        rows = height // MIN_ROW_HEIGHT
-    rows = min(rows, -(-len(entries) // columns))
-    shown, left_out = _chosen(entries, rows * columns)
+    rows = list_rows(context.box.height, -(-len(entries) // columns))
+    shown, left_out = most_important(entries, rows.count * columns, _importance)
     width = _column_width(context, columns)
     return Plan(
         shown=shown,
         left_out=left_out,
         columns=columns,
         rows=rows,
-        row_height=height // rows,
-        size=_text_size(context, shown, width, height // rows),
-        has_counter=has_counter,
+        size=_text_size(context, shown, width, rows.height),
     )
 
 
@@ -183,13 +145,7 @@ def _best_plan(context: WidgetContext, entries: list[Entry]) -> Plan:
 
 
 def _active_color(context: WidgetContext, look: Look) -> str:
-    """Return the color of what is active, as this display can show it."""
-    color = context.options["activeColor"]
-    if color == "accent":
-        # The renderer draws "accent" in red even on a display without colors, where
-        # red text turns into a pattern of dots.
-        color = context.display.accent_color
-    return look.visible(color)
+    return look.highlight(context.options["activeColor"], context.display)
 
 
 def _line(
@@ -211,13 +167,15 @@ def _line(
             color=color,
             align="right",
             truncate=True,
-            w=_state_width(entry, size, _text_room(context, width, size)),
+            w=value_width(
+                entry.name, entry.state, size, _text_room(context, width, size)
+            ),
         )
     )
     return {
         "type": "row",
-        "gap": GAP,
-        "padding": [0, GAP],
+        "gap": LIST_GAP,
+        "padding": [0, LIST_GAP],
         "w": width,
         "children": children,
     }
@@ -230,8 +188,8 @@ def _row(
     children: list[dict[str, Any]] = []
     for entry in entries:
         # A frame of a few pixels has no room for the line.
-        if children and context.options["showDividers"] and plan.row_height > 1:
-            children.append(look.vertical_divider(plan.row_height - 1))
+        if children and context.options["showDividers"] and plan.rows.height > 1:
+            children.append(look.vertical_divider(plan.rows.height - 1))
         children.append(_line(context, look, entry, plan))
     return {"type": "row", "grow": 1, "children": children}
 
@@ -245,8 +203,7 @@ def _counter_text(context: WidgetContext, plan: Plan) -> str:
         text += ", " + context.t("more_active", count=active)
     if unreadable:
         longer = text + ", " + context.t("more_unavailable", count=unreadable)
-        room = context.box.width - 2 * GAP
-        if not active or _width_of(longer, COUNTER_SIZE) <= room:
+        if not active or fits_counter(longer, context.box.width):
             return longer
     return text
 
@@ -254,33 +211,20 @@ def _counter_text(context: WidgetContext, plan: Plan) -> str:
 def _counter(context: WidgetContext, look: Look, plan: Plan) -> dict[str, Any]:
     """Return the last line, in the color of what is active if some of that is left."""
     any_active = any(entry.active for entry in plan.left_out)
-    text = _counter_text(context, plan)
-    more = look.text(
-        text,
-        size=fit_text(text, context.box.width - 2 * GAP - SLACK, COUNTER_SIZE),
-        color=_active_color(context, look) if any_active else look.ink,
-        align="right",
-        truncate=True,
-        grow=1,
-    )
-    return {
-        "type": "row",
-        "h": COUNTER_HEIGHT,
-        "padding": [0, GAP],
-        "children": [more],
-    }
+    color = _active_color(context, look) if any_active else look.ink
+    return list_counter(look, _counter_text(context, plan), context.box.width, color)
 
 
 def _list(context: WidgetContext, look: Look, entries: list[Entry]) -> dict[str, Any]:
     """Lay out the entries in rows from left to right, and count what does not fit."""
     plan = _best_plan(context, entries)
     children: list[dict[str, Any]] = []
-    for start in range(0, plan.rows * plan.columns, plan.columns):
+    for start in range(0, plan.rows.count * plan.columns, plan.columns):
         if children and context.options["showDividers"]:
             children.append(look.divider())
         neighbours = plan.shown[start : start + plan.columns]
         children.append(_row(context, look, neighbours, plan))
-    if plan.has_counter:
+    if plan.rows.has_counter:
         children.append(_counter(context, look, plan))
     return {"type": "column", **look.frame(), "children": children}
 
