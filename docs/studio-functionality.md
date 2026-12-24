@@ -129,6 +129,7 @@ include frame visibility, corner radius, foreground, background and font.
 | Status list | Show doors, lights, locks and similar entities with their state in words, or only the active ones |
 | Sensor chart | Combine one reading and its historical line chart |
 | Battery | Show a charge percentage and filled battery symbol |
+| Battery overview | List many batteries with a bar and percentage, the lowest first, with a warning for low ones |
 | Gauge | Place a value on a half dial with a marker or arc |
 | Thermometer | Place a temperature needle on a round dial |
 

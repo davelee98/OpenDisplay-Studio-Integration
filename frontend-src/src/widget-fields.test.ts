@@ -28,6 +28,7 @@ describe("the built-in widget definitions", () => {
     expect(english).toEqual([
       "Agenda",
       "Battery",
+      "Battery overview",
       "Calendar",
       "Clock and date",
       "Countdown",
@@ -45,6 +46,7 @@ describe("the built-in widget definitions", () => {
     expect(polish).toEqual([
       "Agenda",
       "Bateria",
+      "Przegląd baterii",
       "Kalendarz",
       "Zegar i data",
       "Odliczanie",

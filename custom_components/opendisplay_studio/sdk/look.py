@@ -5,8 +5,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Final
 
-from custom_components.opendisplay_studio.odl import Box, WidgetContext, clamp
+from custom_components.opendisplay_studio.odl import (
+    Box,
+    DisplayContext,
+    WidgetContext,
+    clamp,
+)
 
+ACCENT: Final = "accent"
 BLACK: Final = "black"
 WHITE: Final = "white"
 DEFAULT_RADIUS: Final = 6
@@ -54,6 +60,15 @@ class Look:
         if color is None or (self.framed and color == self.paper):
             return self.ink
         return color
+
+    def highlight(self, color: str, display: DisplayContext) -> str:
+        """
+        Return the color picked for what needs attention, as the display can show it.
+
+        The renderer draws "accent" in red even on a display without colors, where red
+        text turns into a pattern of dots.
+        """
+        return self.visible(display.accent_color if color == ACCENT else color)
 
     def message(self, box: Box, message: str) -> dict[str, Any]:
         """Return the frame of a widget with one centered line, for a missing source."""
