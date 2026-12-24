@@ -2,6 +2,7 @@ import type { AlignTarget } from "./align-selection";
 import type { CommandId } from "./commands";
 import type { DashboardFormData, DashboardSource } from "./dashboards";
 import type { CellRectangle } from "./grid-layout";
+import type { ReadyMadeLayout } from "./ready-made-layouts";
 import type {
   ImportChoices,
   BrokenDashboard,
@@ -129,6 +130,8 @@ export interface OdsEventMap {
   /** Two cells were chosen; the regions between them are to become one. */
   "regions-merge": { rectangle: CellRectangle };
   "region-split": { regionId: string };
+  /** One of the ready-made layouts was picked, for the open dashboard or a new one. */
+  "ready-made-pick": { layout: ReadyMadeLayout };
   "grid-change": { columns?: number; rows?: number; gap?: number };
   // structure and inspector
   "layers-reorder": {

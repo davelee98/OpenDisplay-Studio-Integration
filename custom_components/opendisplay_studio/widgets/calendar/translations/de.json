@@ -50,7 +50,6 @@
   "options.weekNumbers": "Kalenderwochen zeigen",
   "options.monthHeader": "Monat zeigen",
   "options.shadeWeekends": "Wochenenden schattieren",
-  "options.ignore": "Termine ausblenden, die enthalten (einer pro Zeile)",
   "options.ignoreExact": "Termine mit genauem Namen ausblenden (einer pro Zeile)",
   "runtime.no_events": "Keine kommenden Termine",
   "runtime.no_events_today": "Heute keine Termine",

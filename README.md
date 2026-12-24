@@ -27,7 +27,7 @@ display can fetch.
   and pick it for any text or widget, previewed in its own letters. Removing a font that
   dashboards use asks first, and nothing breaks if it is gone.
 - **Live widgets**: Sensor card, Sensor list, Status list, Sensor chart, Gauge, Thermometer,
-  Calendar, Agenda, School timetable, Waste collection, Battery and Weather read your entities, calendars and forecasts. Write
+  Calendar, Agenda, Countdown, School timetable, Waste collection, Battery and Weather read your entities, calendars and forecasts. Write
   your own widget as a small Python package (see
   [`docs/widget-sdk.md`](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/docs/widget-sdk.md)). Every widget is described, with its
   options and pictures, in [`docs/widgets`](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/docs/widgets/README.md).
@@ -69,8 +69,12 @@ converted from one to the other.
   <img src="docs/images/basic-new-dashboard.webp" alt="The new dashboard dialog with the Basic editor chosen" width="400">
 </p>
 
-**1. Set the grid.** On the *Layout* tab pick the number of columns and rows, and the gap
-between the cells.
+**1. Pick a layout.** Choose a ready-made one, such as two columns, three rows or one large
+region on top, when you create the dashboard or later on the *Layout* tab. Studio offers the
+ones that suit the size of the display. Of the widgets in one part of the display, a new region
+keeps the first; the others are removed, even if another region is empty, and undo brings them
+back. To cut the screen your own way, set the number of columns and rows and the gap between the
+cells.
 
 <p align="center">
   <img src="docs/images/basic-grid.webp" alt="A grid of three columns and two rows" width="900">
@@ -253,6 +257,13 @@ The widgets that come with Studio:
       <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/status-list-1.png" alt="Status list" width="360"><br>
       <b>Status list</b><br>
       What is open, on or unlocked: doors, windows, lights and locks, one line each, or only what is active.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top" align="center">
+      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/countdown-1.png" alt="Countdown" width="360"><br>
+      <b>Countdown</b><br>
+      The days until a date, once or every year, or until the next event of a calendar, as one large number.
     </td>
   </tr>
 </table>
@@ -472,6 +483,44 @@ Assistant does not use `odl-renderer`.) Until the HACS OpenDisplay is released w
 be installed together, and the log says so. Update OpenDisplay to such a version, then
 restart Home Assistant. A restart is always needed after a package changes.
 
+### Report a problem
+
+Download a report and attach it to your
+[issue](https://github.com/Misiu/OpenDisplay-Studio-Integration/issues): open **Settings →
+Devices & services → OpenDisplay Studio**, and choose **Download diagnostics** in the menu
+with the three dots. Studio does not send it anywhere.
+
+It contains, under `data`:
+
+- the versions of Studio, Home Assistant, Python and the libraries that draw text
+- each widget (Inklet) with its version. For one that could not be loaded, also the kind of
+  error and its line, or the wrong key of `widget.yml`.
+- the size and colors of each display
+- the structure of each dashboard: its size, language and Draft or Ready status, the kinds of
+  elements, where they are, their layout rules, and which fields have a template. For a widget,
+  also its version and how many sources it uses. For a broken dashboard, also the check that
+  fails.
+
+It does not contain names, texts, templates, entity ids, web addresses, names of your files or
+the settings of a widget. Displays, and widgets that do not come with Studio, get a number
+instead of their name. Studio lists only what is known to be safe, and writes `unknown` for the
+rest.
+
+Home Assistant adds a part of its own around `data`:
+
+- your time zone and the kind of installation
+- the operating system and its version, and the type of processor
+- what Studio's `manifest.json` says, how long Studio took to start, and its open repair issues
+- every custom integration you use, with its version, requirements and a link to its
+  documentation. **The link of a private integration can show who you are.**
+- the id of the Studio entry, which is also in the name of the file
+
+Open the file in a text editor, and remove what you do not want to share.
+
+The download needs Studio to have started. If it did not, copy the error from **Settings →
+System → Logs** instead. The log can have names, addresses and entity ids in it, so check it
+before you share it.
+
 ## Development
 
 On `studio_v2`, replace the first line with the
@@ -490,6 +539,9 @@ npm test
 npm run build
 npm run test:e2e
 ```
+
+After adding, renaming or removing a Python file of the integration, also of an Inklet, run
+`python -m scripts.shipped_files`. The problem report names only the files on that list.
 
 ### Working on the layout and renderer libraries
 
@@ -531,12 +583,16 @@ in a clean environment with released packages.
 
 `.github/workflows/integration.yml` tests every push and pull request of `studio_v2` with
 wheels built from the `studio_v2` branches of both libraries, instead of the released ones.
-It has three jobs:
+It has four jobs:
 
 - **Build the library wheels** looks up the three revisions once. The other jobs use them.
 - **Checks** runs `ruff`, `mypy` and all tests with the oldest Home Assistant in `hacs.json`
   and with the newest one that `pytest-homeassistant-custom-component` supports. A skipped
   test fails the run.
+- **Set up Studio without a wheel of odl-layout** starts the latest stable Home Assistant
+  with a version of the library that has no wheel for the computer, then adds the wheel.
+  Home Assistant has to keep running, the log has to give the reason, stored dashboards must
+  not change, and Studio has to work again after a restart.
 - **Compare legacy dashboards** draws the fixtures twice with the latest stable Home
   Assistant: with an approved Studio revision and the approved released libraries, then with
   this Studio and the wheels. ODL, geometry and pixels must be the same. A missing fixture

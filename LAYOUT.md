@@ -157,9 +157,10 @@ Test each change as it lands.
       on every combined run (G25). Keep normal validation on `main`. Isolate the
       L0.2a baseline comparison and L6 release checks from development testing.
 - [ ] Confirm maintainer acceptance of the [packaging decision](#packaging).
-- [ ] Follow L0.2b to build and test prototype wheels on the L0.2 platform matrix.
-- [ ] Record cold and warm baseline results. Verify text metrics in L1 and the full
-      [layout memory budget](#resource-limits) with the completed binding and cache in L6.
+- [x] Follow L0.2b to build and test prototype wheels on the L0.2 platform matrix.
+- [x] Record cold and warm [baseline results](#baseline-before-the-native-engine).
+- [ ] Verify text metrics in L1 and the full [layout memory budget](#resource-limits)
+      with the completed binding and cache in L6.
 - [ ] Freeze inputs for the three [acceptance dashboards](#acceptance-dashboards).
       Test new layouts separately in L3.
 - [x] Compare renderer 0.5.13 with 0.5.19 on Linux and Windows and approve the baseline
@@ -466,6 +467,40 @@ sampling interval and background load.
 - Repeat with changing readings and long unique labels. Check that memory plateaus
   after the text cache fills. Keep per-render data sharing and avoid stale dashboard PNGs.
 
+### Baseline before the native engine
+
+Measured on 2026-12-24 with `python -m scripts.performance`, through the delivery path
+inside a real Home Assistant. Studio does not call the native engine yet. Times are
+medians in milliseconds, memory is in MiB.
+
+| Dashboard | Cold | Warm | Warm p95 | Data / compile / draw / encode / other | Memory before / peak |
+|---|---|---|---|---|---|
+| `dashboards/kitchen`, 800×480 | 25.7 (20.7 to 32.1) | 10.2 (8.9 to 11.1) | 13.1 | 0.2 / 2.2 / 1.7 / 4.8 / 1.0 | 338 / 370 |
+| `primitives/dlimg`, 800×480 | 25.4 (24.0 to 28.6) | 22.1 (19.9 to 25.3) | 27.7 | 0.1 / 0.4 / 5.3 / 13.4 / 2.6 | 339 / 398 |
+| `primitives/plot`, 800×480 | 16.5 (14.3 to 21.8) | 13.7 (12.7 to 15.0) | 17.7 | 0.1 / 0.9 / 3.6 / 8.0 / 0.9 | 338 / 366 |
+| `full/800x480` | 132.3 (115.5 to 157.8) | 81.7 (73.8 to 90.1) | 96.6 | 1.3 / 13.4 / 27.8 / 12.3 / 26.1 | 337 / 430 |
+| `full/1200x1600` | 197.1 (186.9 to 227.0) | 139.6 (129.0 to 145.3) | 160.5 | 1.2 / 11.6 / 39.4 / 54.1 / 31.8 | 338 / 529 |
+
+- **Cold** is the first drawing after a start of Home Assistant, in ten new processes.
+  The files were already in the cache of the system. **Warm** is 30 more drawings in each.
+  The range in brackets is the lowest and highest process, so it shows the noise.
+- **Dashboards:** the first three are legacy fixtures. No fixture has several Inklets or
+  1200×1600, so the full ones are new: a calendar, the weather, a history chart, a sensor
+  list, four sensor cards, a photo and German text. All data is local and changes with the
+  clock, which was not frozen. The peak includes the 1600×1200 photo.
+- **Other** is mostly the YAML of the Code view, which Studio writes for every picture.
+  One drawing at a time never waits in the queue. Studio does no dithering or color
+  conversion yet.
+- **Computer:** Intel Core Ultra 7 265KF, 20 threads, 32 GB, Linux 6.18 in WSL 2. Home
+  Assistant 2026.12.3, Python 3.14.6, Pillow 13.0.0, Studio `16082bf`, `odl-layout`
+  `c0967d2` (0.1.2) and `odl-renderer` `b045241` (0.5.19) with its fonts. The system counts
+  the peak memory, so there is no sampling interval.
+- **Noise:** other programs kept 11 to 17 of the 20 threads busy (load average, median 14).
+  A complete run just before gave warm medians within 5 % and cold ones within 11 %.
+  Take differences below that as noise, and repeat on a quiet computer before a decision.
+- **Not measured here:** live providers, ten rapid edits with a Media Source request,
+  changing readings, the acceptance dashboards (L3) and the memory of the layout alone (L6).
+
 ### How to test on a Green
 
 At the end of the roadmap, repeat the [performance tests](#performance-testing) on a
@@ -487,11 +522,12 @@ These Green targets are aspirational. The estimates multiply measured PC times b
 | Layout: 400 cells without text | 0.24 ms | 4–5 ms | under 10 ms |
 | Draw and encode: 800×480, 48 elements | 8.6 ms | 0.13–0.17 s | see below |
 | Draw and encode: 1200×1600, 96 elements | 29 ms | 0.4–0.6 s | see below |
-| Whole picture: 800×480 | Not run | 0.15–0.2 s | under 0.5 s |
-| Whole picture: 1200×1600 | Not run | 0.5–0.6 s | under 1.5 s |
+| Whole picture: 800×480 | 82 ms | 1.2–1.6 s | under 0.5 s |
+| Whole picture: 1200×1600 | 140 ms | 2.1–2.8 s | under 1.5 s |
 
-The whole-picture estimates include only the 14-box layout, drawing and encoding.
-Measure the full pipeline before reporting compatibility.
+The whole pictures are the full dashboards of the
+[baseline](#baseline-before-the-native-engine), warm, on a busy computer and without the
+native engine. By this estimate, dashboards as full as these miss both targets on a Green.
 
 The 400-cell cases are standalone engine benchmarks. Studio keeps the 256-item and
 eight-level limits from R 1.5. See the [prototype results][engine] for measurement context.
