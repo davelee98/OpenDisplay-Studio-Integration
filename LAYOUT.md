@@ -274,14 +274,20 @@ and nested containers remain supported. Use the resolved frame for placement.
 
 | Primitive | Sizing and placement |
 |---|---|
-| `text`, `multiline` | Measure with renderer metrics at the allocated width. Honor wrapping and explicit breaks. |
-| `icon`, `icon_sequence` | Use configured icon size, sequence direction and spacing. |
-| `dlimg` | Use explicit dimensions or parent allocation. Natural image sizing stays in B35. |
-| `qrcode` | Preserve a square with whole-pixel modules and the configured border. |
-| `rectangle`, `ellipse`, `progress_bar`, `plot` | Fill the allocated frame. |
-| `line` | Translate both endpoints together, preserving direction and relative offsets. |
-| `circle`, `arc` | Center in the frame and fit the diameter to its shorter side. |
-| `polygon` | Translate local points together to preserve shape. |
+| `text`, `multiline` | Measure with renderer metrics at the allocated width. Honor wrapping and explicit breaks. In a larger frame the anchor decides where the text sits. |
+| `icon`, `icon_sequence` | Use configured icon size, sequence direction, spacing and stroke. In a larger frame the anchor decides where the square of the icon sits. |
+| `dlimg` | Want the stored `xsize` and `ysize`, and fill the allocated frame. Natural image sizing stays in B35. |
+| `qrcode` | Preserve a square with the configured module size and border. Center it in a larger frame. |
+| `rectangle`, `ellipse`, `progress_bar`, `plot` | Fill the allocated frame. They want no size of their own. A progress bar leaves out a percentage that has no room, and a plot its labels and axes. |
+| `line` | Translate both endpoints together, preserving direction and relative offsets. Its size includes the line width. Center it in a larger frame. |
+| `circle`, `arc` | Want the stored diameter. Center in the frame and fit the diameter to its shorter side. |
+| `polygon` | Translate local points together to preserve shape. Center it in a larger frame. |
+
+Images, circles, arcs and the types without a size of their own can shrink to any frame. In
+less space, an image or circle wants both sides smaller by the same factor. The other types
+keep their size, and start at the top left corner of a frame that is too small. The rules are
+in [`frame_primitives.py`](custom_components/opendisplay_studio/frame_primitives.py).
+The compiler does not use them before L3.3b is complete.
 
 Keep `rectangle_pattern`, `debug_grid`, individually rotated primitives and items with
 coordinate expressions that conflict with automatic placement in absolute containers.

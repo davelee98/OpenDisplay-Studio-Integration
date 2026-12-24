@@ -404,7 +404,7 @@ provider. The panel shows nothing for `homeData`.
 | `entity_status` | none | The state object, and Home Assistant's translations and icons |
 | `entity_history` | `hours`, default 24 | The state object and the recorder |
 | `calendar_events` | `days`, default 14; `week`: empty, `current` or `next` | The action `calendar.get_events` |
-| `weather_forecast` | `type`, default `daily` | The state object and the action `weather.get_forecasts` |
+| `weather_forecast` | `type`, default `daily`; `optional`, default `false` | The state object and the action `weather.get_forecasts` |
 
 **`entity_state`** ([source][entity-state]):
 
@@ -455,7 +455,9 @@ placeholder has `icon: None` and `events: []`. Each event:
 | `wind_speed_unit` | The attribute, or `""` | `""` |
 | `forecast` | List of `{datetime, condition, temperature, templow, precipitation}`. `datetime` is local or `None`; the others may be `None` | `[]` |
 
-The forecast is passed on as returned, past entries included.
+The forecast is passed on as returned, past entries included. When it cannot be read, for example
+because the entity offers no daily one, the pick gets the placeholder and a warning. With
+`optional: true` only `forecast` is empty, without a warning, for an Inklet that can do without it.
 
 #### Package providers
 
@@ -604,6 +606,7 @@ user chose.
 |---|---|
 | `text_width(value, size)` | Width in pixels |
 | `line_height(size)` | Height of one line |
+| `line_width(value, size)` | `text_width` with the spare room that keeps the layout from breaking the line |
 | `fit_text(value, width, maximum, minimum=10, *, steady_digits=False)` | Largest size that fits `width`. Returns `minimum` even when that is too wide. `steady_digits` makes the size independent of which digits are shown |
 | `fit_height(height, maximum, minimum=10)` | Largest size whose line fits `height`. Returns `minimum` even when that is too high |
 | `largest_size(maximum, fits, minimum)` | Largest size for which `fits(size)` is true, by halving the range |
@@ -646,6 +649,7 @@ sensor Inklets.
 | `Reading(name, icon, value, unit, color)` | What one entity shows. `text` joins value and unit |
 | `readings_of(context, ink)` | A `Reading` per pick. Needs a source `entities` and the options `decimals`, `showUnit` and, with alerts, `alertColor` |
 | `format_value(state, display_state, decimals)` | A number with `decimals` places, or as reported for `"auto"`. Other states give `display_state` |
+| `format_temperature(value, unit, decimals)` | A number with its unit, `°` when that is empty, or `—` for anything but a number |
 | `number_of(value)` | The number in a text, or `None` |
 | `limit_of(options, key)` | The number in a text option, or `None` |
 | `is_alert(state, options)` | Whether the state is below `alertBelow` or above `alertAbove` |
@@ -936,6 +940,7 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`clock`][w-clock] | none | 280 × 140 | 120 × 64 | none | `format` (`both`, `time`, `date`), `showWeekday`, `size` |
 | [`countdown`][w-countdown] | `calendar`, 1 (optional) | 240 × 160 | 160 × 80 | `calendar_events` | `title`, `date`, `yearly`, `showDate`, `ignore` |
 | [`gauge`][w-gauge] | `entities`, 1 | 240 × 160 | 96 × 64 | `entity_state` | `style` (`needle`, `arc`), `min`, `max`, `ranges` |
+| [`hero-weather`][w-hero] | `weather`, 1 | 320 × 200 | 160 × 80 | `weather_forecast` | `decimals`, `accentColor` |
 | [`school-timetable`][w-school] | `calendars`, 1 | 800 × 480 | 360 × 200 | `calendar_events` | `days`, `weekend`, `aliases`, `stripText`, `highlightColor` |
 | [`sensor-card`][w-card] | `entities`, 1 | 280 × 160 | 120 × 80 | `entity_state` | `valueSize`, `align`, `alertBelow`, `alertAbove` |
 | [`sensor-chart`][w-chart] | `entities`, 1 | 385 × 225 | 200 × 120 | `entity_history` | `hours`, `smoothing`, `placement`, `showMinMax` |
@@ -991,7 +996,7 @@ Line numbers of `ROADMAP.md` are those of the working copy on 23 December 2026.
 | [`ROADMAP.md` 560][roadmap-560] | `preview.png` is a Library thumbnail | Shown only in Settings ([`ods-settings-widgets.ts` 130][settings-130]) |
 | [`ROADMAP.md` 645][roadmap-645] | `entity_state` returns `attributes` | It does not. It also returns `missing` and `available` ([`entity_state.py` 41][es-41]) |
 | [`ROADMAP.md` 652][roadmap-652] | `display_state` uses Home Assistant's translations | It uses ten words from Studio's own locale files; only `entity_status` uses Home Assistant's ([`entity_state.py` 18][es-18]) |
-| [`ROADMAP.md` 664][roadmap-664] | `from opendisplay_studio.sdk import WidgetContext, odl` | The SDK does not export `odl` ([`sdk/__init__.py` 74][sdk-74]). `format_datetime` (line 663) does not exist either |
+| [`ROADMAP.md` 664][roadmap-664] | `from opendisplay_studio.sdk import WidgetContext, odl` | The SDK does not export `odl` ([`sdk/__init__.py` 76][sdk-76]). `format_datetime` (line 663) does not exist either |
 | [`ROADMAP.md` 679][roadmap-679] | `data` always has a list per source | Only for sources with a `data` key (`_plan_widgets` in [`compiler.py`][compiler]) |
 | [`ROADMAP.md` 692][roadmap-692] | A renderer may return warnings | It can return only elements (`_render_widget` in [`compiler.py`][compiler]) |
 | [`ROADMAP.md` 730][roadmap-730], comment above the sections of an item in [`ods-inspector.ts`][inspector] | Data sources first, `Layout` last | `Layout` comes first in the code below it, as `CLAUDE.md` says |
@@ -1185,7 +1190,7 @@ _To be written._
 [roadmap-895]: ../ROADMAP.md#L895
 [scenario-38]: ../scripts/widget_devkit/scenario.py#L38
 [sdk]: ../custom_components/opendisplay_studio/sdk/__init__.py
-[sdk-74]: ../custom_components/opendisplay_studio/sdk/__init__.py#L74
+[sdk-76]: ../custom_components/opendisplay_studio/sdk/__init__.py#L76
 [sdk-layout]: ../custom_components/opendisplay_studio/sdk/layout.py
 [sdkdoc-60]: widget-sdk.md#L60
 [settings-130]: ../frontend-src/src/ods-settings-widgets.ts#L130
@@ -1204,6 +1209,7 @@ _To be written._
 [w-clock]: ../custom_components/opendisplay_studio/widgets/clock
 [w-countdown]: ../custom_components/opendisplay_studio/widgets/countdown
 [w-gauge]: ../custom_components/opendisplay_studio/widgets/gauge
+[w-hero]: ../custom_components/opendisplay_studio/widgets/hero_weather
 [w-list]: ../custom_components/opendisplay_studio/widgets/sensor_list
 [w-school]: ../custom_components/opendisplay_studio/widgets/school_timetable
 [w-status]: ../custom_components/opendisplay_studio/widgets/status_list
