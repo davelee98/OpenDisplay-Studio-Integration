@@ -26,6 +26,7 @@ from custom_components.opendisplay_studio.widgets import (
     BUILTIN_WIDGET_DIRECTORY,
     WidgetRegistry,
 )
+from custom_components.opendisplay_studio.widgets.manifest import MAX_VERSION_LENGTH
 from custom_components.opendisplay_studio.widgets.migrations import version_order
 
 from .test_broken_dashboards import (
@@ -115,6 +116,32 @@ MIGRATIONS = {
     # Written newest first; the order in the file means nothing.
     "3.0.0": f'{TO_2}{TO_3}\n\nMIGRATIONS = {{"3.0.0": to_3_0_0, "2.0.0": to_2_0_0}}\n',
 }
+
+
+# Each migration adds its own version to the sentence. The file lists them unordered.
+LEAVING_MARKS = """
+def leaving(mark):
+    def convert(config):
+        config["options"]["title"] += " " + mark
+        return config
+    return convert
+
+
+VERSIONS = ("2.10.0", "3.0.0", "2.0.0", "2.9.0")
+MIGRATIONS = {version: leaving(version) for version in VERSIONS}
+"""
+# The first migration returns an object of the package, and the second one edits it.
+SHARING = """
+CONFIG = {"options": {}, "sources": {"subject": [{"id": "sensor.shared"}]}}
+
+
+def to_3_0_0(config):
+    config["sources"]["subject"][0]["id"] += "+3"
+    return config
+
+
+MIGRATIONS = {"2.0.0": lambda config: CONFIG, "3.0.0": to_3_0_0}
+"""
 
 
 def failing(body: str) -> str:
@@ -222,21 +249,32 @@ class TestConverting:
         assert json.dumps(item) == before
 
     @pytest.mark.parametrize(
-        ("item", "sentence"),
+        ("version", "ran"),
         [
-            (notice("1.0.0"), "Door open!"),
-            (notice("2.0.0"), "Door open!"),
-            (notice("3.0.0"), "Door open"),
+            ("1.0.0", ["2.0.0", "2.9.0", "2.10.0", "3.0.0"]),
+            ("2.0.0", ["2.9.0", "2.10.0", "3.0.0"]),
+            ("2.10.0", ["3.0.0"]),
+            ("3.0.0", []),
         ],
-        ids=["both in order", "only the last", "none"],
+        ids=["all", "from the second", "only the last", "none"],
     )
     def test_every_newer_migration_runs_once_oldest_first(
-        self, tmp_path: Path, item: dict[str, Any], sentence: str
+        self, tmp_path: Path, version: str, ran: list[str]
     ) -> None:
-        widget = converted(item, registry_with(tmp_path, "3.0.0"))
+        item = notice("3.0.0", title="Ran:")
+        item["widget"]["version"] = version
+
+        widget = converted(item, registry_with(tmp_path, "3.0.0", LEAVING_MARKS))
 
         assert widget["version"] == "3.0.0"
-        assert widget["options"] == {"title": sentence}
+        assert widget["options"]["title"].split() == ["Ran:", *ran]
+
+    def test_each_migration_gets_the_form_that_the_one_before_made(
+        self, tmp_path: Path
+    ) -> None:
+        widget = converted(notice(), registry_with(tmp_path, "3.0.0"))
+
+        assert widget["options"] == {"title": "Door open!"}
 
     def test_an_item_without_a_version_is_one_of_the_installed_version(
         self, tmp_path: Path
@@ -291,16 +329,12 @@ class TestConverting:
     def test_results_do_not_share_what_a_migration_returns(
         self, tmp_path: Path
     ) -> None:
-        code = (
-            'CONFIG = {"sources": {}, "options": {"headline": "Same"}}\n'
-            'MIGRATIONS = {"2.0.0": lambda config: CONFIG}\n'
-        )
-        registry = registry_with(tmp_path, "2.0.0", code)
+        registry = registry_with(tmp_path, "3.0.0", SHARING)
 
-        first = converted(notice(), registry)
-        first["options"]["headline"] = "Changed"
+        first, second = (converted(notice(), registry) for _ in range(2))
 
-        assert converted(notice(), registry)["options"] == {"headline": "Same"}
+        assert first["sources"] == {"subject": [{"id": "sensor.shared+3"}]}
+        assert second == first
 
 
 def test_versions_have_the_order_of_semantic_versions() -> None:
@@ -502,6 +536,35 @@ class TestFailing:
 
 
 class TestLoading:
+    def test_a_converted_dashboard_with_the_longest_version_passes_again(
+        self, tmp_path: Path
+    ) -> None:
+        version = "2.0.0-" + "a" * (MAX_VERSION_LENGTH - len("2.0.0-"))
+        code = MIGRATIONS["2.0.0"].replace('"2.0.0"', f'"{version}"')
+        registry = registry_with(tmp_path, version, code)
+
+        once = validate_dashboard(hall(), registry)
+
+        assert widget_of(once)["version"] == version
+        assert widget_of(once)["options"] == {"headline": "Door open"}
+        assert validate_dashboard(once, registry) == once
+
+    def test_a_version_too_long_for_a_dashboard_does_not_load(
+        self, tmp_path: Path
+    ) -> None:
+        version = "2.0.0-" + "a" * (MAX_VERSION_LENGTH - len("2.0.0-") + 1)
+
+        registry = registry_with(tmp_path, version)
+
+        [error] = registry.errors
+        assert error.message == (
+            "notice/widget.yml: version: must have at most 64 characters"
+        )
+        # Nothing is converted to a version that the next check would refuse.
+        kept = validate_dashboard(hall(), registry)
+        assert widget_of(kept) == notice()["widget"]
+        assert validate_dashboard(kept, registry) == kept
+
     @pytest.mark.parametrize(
         ("code", "reason"),
         [

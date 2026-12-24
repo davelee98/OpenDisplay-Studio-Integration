@@ -25,7 +25,7 @@ from .validation import (
     string,
 )
 from .widgets import WidgetPackage, WidgetRegistry
-from .widgets.manifest import SIZE_SCHEMA
+from .widgets.manifest import MAX_VERSION_LENGTH, SIZE_SCHEMA
 from .widgets.migrations import (
     MigrationFailedError,
     is_newer,
@@ -143,7 +143,9 @@ def _installed_body(
     definition = package.manifest
     widget_type = definition["id"]
     installed = definition["version"]
-    stored = string(widget.get("version", installed), "widget.version", 64)
+    stored = string(
+        widget.get("version", installed), "widget.version", MAX_VERSION_LENGTH
+    )
     config = {
         "sources": widget.get("sources", {}),
         "options": widget.get("options", {}),
@@ -192,7 +194,9 @@ def _widget_body(
     widget_type = string(widget.get("type"), "widget.type", 64)
     if widget_type not in walk.registry.widget_types:
         # The package may return; until then the item keeps everything it had.
-        version = string(widget.get("version", "0.0.0"), "widget.version", 64)
+        version = string(
+            widget.get("version", "0.0.0"), "widget.version", MAX_VERSION_LENGTH
+        )
         sources = widget.get("sources", {})
         options = widget.get("options", {})
         if not isinstance(sources, dict):

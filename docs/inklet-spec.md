@@ -93,7 +93,7 @@ parameters under `data`.
 | `api` | integer | Yes | | Must be `1`, the only widget API |
 | `id` | string | Yes | | Kebab-case: `^[a-z0-9]+(?:-[a-z0-9]+)*$`. Unique across all packages |
 | `name` | string | Yes | | Not empty. Used when no translation has `name` |
-| `version` | string | Yes | | `MAJOR.MINOR.PATCH`, with an optional `-suffix` |
+| `version` | string | Yes | | `MAJOR.MINOR.PATCH`, with an optional `-suffix`. At most 64 characters, as in [the stored item](#the-stored-item) |
 | `description` | string | Yes | | Not empty. Shown and searched in the Library |
 | `icon` | string | Yes | | Not empty. Used as an `ha-icon` name, such as `mdi:calendar-text`; not checked |
 | `category` | string | No | `General` | Not empty. Groups the Library |
