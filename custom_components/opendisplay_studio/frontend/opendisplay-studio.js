@@ -657,7 +657,7 @@ var e = "partial-panel-resolver", t = "lovelace", n = async (n, r) => {
 			"large-right": "Large on the right"
 		},
 		leftOutTitle: (e) => e === 1 ? "One widget does not fit" : `${e} widgets do not fit`,
-		leftOutBody: "The new layout has too few regions. These widgets will be removed. You can restore them with Undo.",
+		leftOutBody: (e) => e === 1 ? "The new layout has too few regions. This widget will be removed. You can restore it with Undo." : "The new layout has too few regions. These widgets will be removed. You can restore them with Undo.",
 		changeLayout: "Change layout",
 		gridHeading: "Grid",
 		columns: "Columns",
@@ -1313,7 +1313,7 @@ var e = "partial-panel-resolver", t = "lovelace", n = async (n, r) => {
 			"large-right": "Groß rechts"
 		},
 		leftOutTitle: (e) => e === 1 ? "Ein Widget passt nicht" : `${e} Widgets passen nicht`,
-		leftOutBody: "Das neue Layout hat zu wenige Bereiche. Diese Widgets werden entfernt. Mit „Rückgängig“ kannst du sie wiederherstellen.",
+		leftOutBody: (e) => e === 1 ? "Das neue Layout hat zu wenige Bereiche. Dieses Widget wird entfernt. Mit „Rückgängig“ kannst du es wiederherstellen." : "Das neue Layout hat zu wenige Bereiche. Diese Widgets werden entfernt. Mit „Rückgängig“ kannst du sie wiederherstellen.",
 		changeLayout: "Layout ändern",
 		gridHeading: "Raster",
 		columns: "Spalten",
@@ -1974,7 +1974,7 @@ var e = "partial-panel-resolver", t = "lovelace", n = async (n, r) => {
 			"large-right": "Duży po prawej"
 		},
 		leftOutTitle: (e) => `${e} ${o(e, "widżet się nie mieści", "widżety się nie mieszczą", "widżetów się nie mieści")}`,
-		leftOutBody: "Nowy układ ma za mało regionów. Te widżety zostaną usunięte. Możesz je przywrócić poleceniem Cofnij.",
+		leftOutBody: (e) => e === 1 ? "Nowy układ ma za mało regionów. Ten widżet zostanie usunięty. Możesz go przywrócić poleceniem Cofnij." : "Nowy układ ma za mało regionów. Te widżety zostaną usunięte. Możesz je przywrócić poleceniem Cofnij.",
 		changeLayout: "Zmień układ",
 		gridHeading: "Siatka",
 		columns: "Kolumny",
@@ -10092,7 +10092,13 @@ var Am = (e) => ({
 		super.disconnectedCallback(), window.removeEventListener("keydown", this.onKeyDown);
 	}
 	willUpdate(e) {
-		(e.has("step") || this.gridChanged(e.get("dashboard"))) && this.stopJoining();
+		(e.has("step") || this.gridChanged(e.get("dashboard"))) && this.stopJoining(), this.framesMatchLayout() && (this.placed = this.dashboard);
+	}
+	framesMatchLayout() {
+		let { frames: e, layout: t } = this;
+		if (!e || !t) return !1;
+		let n = new Set(e.regions.map((e) => e.id));
+		return e.cells.length === t.columns * t.rows && n.size === t.regions.length && t.regions.every((e) => n.has(e.id));
 	}
 	gridChanged(e) {
 		return e ? JSON.stringify(e.layout) !== JSON.stringify(this.layout) : !1;
@@ -10148,7 +10154,7 @@ var Am = (e) => ({
 		n && this.isInJoinedRegion(e, t) && (this.stopJoining(), U(this, "region-split", { regionId: n.id }));
 	}
 	onSlotClick(e) {
-		U(this, "region-select", { regionId: e });
+		this.layout?.regions.some(({ id: t }) => t === e) && U(this, "region-select", { regionId: e });
 	}
 	renderCell(e, t, n) {
 		let r = this.cellAt(t, n), a = this.isInJoin(r);
@@ -10186,7 +10192,7 @@ var Am = (e) => ({
 	}
 	renderLayoutStep(e, t) {
 		return I`
-      ${t.regions.map((t, n) => this.renderOutline(e, t, n))}
+      ${this.placed?.layout?.regions.map((t, n) => this.renderOutline(e, t, n))}
       ${e.cells.map((e, n) => this.renderCell(e, n, t))}
       ${this.renderStatus(t)}
     `;
@@ -10200,8 +10206,11 @@ var Am = (e) => ({
       <div class="status" role="status">${t}</div>
     ` : L;
 	}
+	placedWidget(e) {
+		return $f(this.placed ?? this.dashboard, e);
+	}
 	renderSlotContent(e, t) {
-		let n = $f(this.dashboard, e);
+		let n = this.placedWidget(e);
 		return n ? e === this.selectedRegionId ? I`
       <span class="slot-label">${n.name}</span>
     ` : L : I`
@@ -10212,7 +10221,7 @@ var Am = (e) => ({
       `;
 	}
 	renderSlot(e, t, n) {
-		let r = !$f(this.dashboard, t), a = t === this.selectedRegionId;
+		let r = !this.placedWidget(t), a = t === this.selectedRegionId;
 		return I`
       <button
         type="button"
@@ -11968,9 +11977,11 @@ var Um = F`
         display: contents;
       }
       .dialog {
+        display: flex;
+        flex-direction: column;
         width: min(430px, 100%);
         max-height: calc(100vh - 40px);
-        overflow: auto;
+        overflow: hidden;
         border-radius: 14px;
         background: var(--studio-surface);
         box-shadow: 0 24px 80px rgba(0, 0, 0, 0.35);
@@ -11985,7 +11996,12 @@ var Um = F`
         margin: 3px 0 0;
         font-size: 21px;
       }
-      .dialog > p {
+      /* Only the text scrolls, so the title and the buttons are always there. */
+      .content {
+        min-height: 0;
+        overflow: auto;
+      }
+      .content > p {
         margin: 0;
         padding: 4px 20px 18px;
         color: var(--studio-muted);
@@ -11995,10 +12011,8 @@ var Um = F`
       .names {
         display: grid;
         gap: 6px;
-        max-height: 40vh;
         margin: 0;
         padding: 0 20px 18px 38px;
-        overflow: auto;
         font-size: 13px;
         line-height: 1.4;
         overflow-wrap: anywhere;
@@ -12030,7 +12044,12 @@ var Um = F`
 	}
 	render() {
 		return I`
-      <dialog class="scrim" tabindex="-1" aria-labelledby="confirm-title">
+      <dialog
+        class="scrim"
+        tabindex="-1"
+        aria-labelledby="confirm-title"
+        aria-describedby="confirm-content"
+      >
         <section class="dialog">
           <header>
             <div>
@@ -12045,8 +12064,10 @@ var Um = F`
               <ha-icon icon="mdi:close"></ha-icon>
             </button>
           </header>
-          <p>${this.body}</p>
-          ${this.renderNames()}
+          <div id="confirm-content" class="content">
+            <p>${this.body}</p>
+            ${this.renderNames()}
+          </div>
           <footer>
             <ha-button appearance="plain" @click=${this.cancel}>
               ${i.common.cancel}
@@ -21536,7 +21557,7 @@ var iv = (e, t) => kt(e.items, t).map((e) => e.id), av = "opendisplay_studio.cli
       <ods-confirm-dialog
         eyebrow=${i.app.confirmRemoval}
         heading=${n.leftOutTitle(t.length)}
-        body=${n.leftOutBody}
+        body=${n.leftOutBody(t.length)}
         confirmLabel=${n.changeLayout}
         .names=${t.map((t) => this.nameWithRegion(t, e))}
         @confirm-accept=${this.confirmLayoutChange}

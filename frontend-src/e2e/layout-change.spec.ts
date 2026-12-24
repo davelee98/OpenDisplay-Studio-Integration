@@ -260,3 +260,73 @@ test("a phone shows the whole question", async ({ page }) => {
       .evaluate((element) => element.scrollWidth <= element.clientWidth)
   ).toBe(true);
 });
+
+test("the question says which widgets go to a screen reader too", async ({
+  page,
+}) => {
+  await openWithWidgets(page, "ABC");
+
+  await layout(page, "Two columns").click();
+
+  const question = page.getByRole("dialog", {
+    name: "One widget does not fit",
+  });
+  await expect(question).toHaveAccessibleDescription(
+    /This widget will be removed\..*sensor-card_3 \(Region C\)/
+  );
+});
+
+test("a low screen shows both buttons below a long list", async ({ page }) => {
+  await openWithWidgets(page, "ABCD");
+  for (const name of ["Columns", "Rows"]) {
+    await field(page, name).fill("4");
+    await field(page, name).press("Enter");
+  }
+  await showStep(page, "Widgets");
+  const card = page
+    .locator("ods-library .catalog-item")
+    .filter({ hasText: "Sensor card" });
+  for (let added = 4; added < 12; added += 1) await card.click();
+  await expect(page.locator("ods-region-layer .slot:not(.empty)")).toHaveCount(
+    12
+  );
+  await showStep(page, "Layout");
+  await page.setViewportSize({ width: 740, height: 360 });
+
+  await layout(page, "One region").click();
+
+  await expect(dialog(page).getByRole("listitem")).toHaveCount(11);
+  const box = await dialog(page).locator(".dialog").boundingBox();
+  const footer = await dialog(page).locator("footer").boundingBox();
+  if (!box || !footer) throw new Error("The dialog is not visible");
+  expect(footer.y + footer.height).toBeLessThanOrEqual(box.y + box.height);
+  await dialog(page).getByRole("listitem").last().scrollIntoViewIfNeeded();
+  await expect(dialog(page).getByRole("listitem").last()).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(
+    dialog(page).getByRole("button", { name: "Change layout" })
+  ).toBeInViewport({ ratio: 1 });
+});
+
+test("the old regions stay until the backend has placed the new ones", async ({
+  page,
+}) => {
+  await openWithWidgets(page, "A");
+  const outlines = page.locator("ods-region-layer .outline");
+  await page.evaluate(() => window.__ODS_E2E__.holdLayoutFrames());
+
+  await layout(page, "Three rows").click();
+  await expect(layout(page, "Three rows")).toBeChecked();
+  await expect(outlines).toHaveCount(4);
+
+  // Also on the Widgets tab, where the region of the widget is not shown as empty.
+  await showStep(page, "Widgets");
+  await expect(slots(page)).toHaveCount(4);
+  await expect(page.locator("ods-region-layer .slot.empty")).toHaveCount(3);
+  await slots(page).last().click();
+  await showStep(page, "Layout");
+
+  await page.evaluate(() => window.__ODS_E2E__.releaseLayoutFrames());
+  await expect(outlines).toHaveCount(3);
+});

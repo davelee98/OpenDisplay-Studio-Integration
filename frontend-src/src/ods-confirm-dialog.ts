@@ -17,9 +17,11 @@ export class OdsConfirmDialog extends LitElement {
         display: contents;
       }
       .dialog {
+        display: flex;
+        flex-direction: column;
         width: min(430px, 100%);
         max-height: calc(100vh - 40px);
-        overflow: auto;
+        overflow: hidden;
         border-radius: 14px;
         background: var(--studio-surface);
         box-shadow: 0 24px 80px rgba(0, 0, 0, 0.35);
@@ -34,7 +36,12 @@ export class OdsConfirmDialog extends LitElement {
         margin: 3px 0 0;
         font-size: 21px;
       }
-      .dialog > p {
+      /* Only the text scrolls, so the title and the buttons are always there. */
+      .content {
+        min-height: 0;
+        overflow: auto;
+      }
+      .content > p {
         margin: 0;
         padding: 4px 20px 18px;
         color: var(--studio-muted);
@@ -44,10 +51,8 @@ export class OdsConfirmDialog extends LitElement {
       .names {
         display: grid;
         gap: 6px;
-        max-height: 40vh;
         margin: 0;
         padding: 0 20px 18px 38px;
-        overflow: auto;
         font-size: 13px;
         line-height: 1.4;
         overflow-wrap: anywhere;
@@ -94,7 +99,12 @@ export class OdsConfirmDialog extends LitElement {
 
   protected render(): TemplateResult {
     return html`
-      <dialog class="scrim" tabindex="-1" aria-labelledby="confirm-title">
+      <dialog
+        class="scrim"
+        tabindex="-1"
+        aria-labelledby="confirm-title"
+        aria-describedby="confirm-content"
+      >
         <section class="dialog">
           <header>
             <div>
@@ -109,8 +119,10 @@ export class OdsConfirmDialog extends LitElement {
               <ha-icon icon="mdi:close"></ha-icon>
             </button>
           </header>
-          <p>${this.body}</p>
-          ${this.renderNames()}
+          <div id="confirm-content" class="content">
+            <p>${this.body}</p>
+            ${this.renderNames()}
+          </div>
           <footer>
             <ha-button appearance="plain" @click=${this.cancel}>
               ${strings.common.cancel}

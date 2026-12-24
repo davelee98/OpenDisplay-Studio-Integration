@@ -27,6 +27,7 @@ import type {
   GridRegion,
   ItemFrame,
   LayoutFrames,
+  WidgetItem,
 } from "./types";
 
 /** A box on the display, as the canvas draws it: in display pixels. */
@@ -179,6 +180,9 @@ export class OdsRegionLayer extends LitElement {
   /** The cell under the pointer; with a corner set, it is the second corner. */
   @state() private hover?: CellPosition;
 
+  /** The dashboard as it was when the frames last matched its layout. */
+  private placed?: Dashboard;
+
   connectedCallback(): void {
     super.connectedCallback();
     window.addEventListener("keydown", this.onKeyDown);
@@ -193,6 +197,22 @@ export class OdsRegionLayer extends LitElement {
     if (changed.has("step") || this.gridChanged(changed.get("dashboard"))) {
       this.stopJoining();
     }
+    if (this.framesMatchLayout()) this.placed = this.dashboard;
+  }
+
+  /**
+   * The frames come from the backend a moment after the layout changes. Until then the
+   * regions stay as they were, like the picture of the display.
+   */
+  private framesMatchLayout(): boolean {
+    const { frames, layout } = this;
+    if (!frames || !layout) return false;
+    const placedIds = new Set(frames.regions.map((region) => region.id));
+    return (
+      frames.cells.length === layout.columns * layout.rows &&
+      placedIds.size === layout.regions.length &&
+      layout.regions.every((region) => placedIds.has(region.id))
+    );
   }
 
   /** A first corner means a cell of the grid it was chosen in, and of no other one. */
@@ -288,6 +308,8 @@ export class OdsRegionLayer extends LitElement {
   }
 
   private onSlotClick(regionId: string): void {
+    const exists = this.layout?.regions.some(({ id }) => id === regionId);
+    if (!exists) return;
     emit(this, "region-select", { regionId });
   }
 
@@ -324,7 +346,6 @@ export class OdsRegionLayer extends LitElement {
     region: GridRegion,
     index: number
   ): TemplateResult | typeof nothing {
-    // The frames come from the backend a moment after the layout changes.
     const frame = frames.regions.find(
       (candidate) => candidate.id === region.id
     );
@@ -348,7 +369,7 @@ export class OdsRegionLayer extends LitElement {
     layout: GridLayout
   ): TemplateResult {
     return html`
-      ${layout.regions.map((region, index) =>
+      ${this.placed?.layout?.regions.map((region, index) =>
         this.renderOutline(frames, region, index)
       )}
       ${frames.cells.map((frame, index) =>
@@ -375,12 +396,16 @@ export class OdsRegionLayer extends LitElement {
     `;
   }
 
+  private placedWidget(regionId: string): WidgetItem | undefined {
+    return widgetInRegion(this.placed ?? this.dashboard, regionId);
+  }
+
   /** An empty region says so; a filled one names its widget while it is selected. */
   private renderSlotContent(
     regionId: string,
     letter: string
   ): TemplateResult | typeof nothing {
-    const widget = widgetInRegion(this.dashboard, regionId);
+    const widget = this.placedWidget(regionId);
     if (!widget) {
       return html`
         <span class="slot-empty">
@@ -400,7 +425,7 @@ export class OdsRegionLayer extends LitElement {
     regionId: string,
     letter: string
   ): TemplateResult {
-    const empty = !widgetInRegion(this.dashboard, regionId);
+    const empty = !this.placedWidget(regionId);
     const selected = regionId === this.selectedRegionId;
     const classes = [
       "slot",

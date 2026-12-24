@@ -736,8 +736,10 @@ export const german: StringsOverride = {
     },
     leftOutTitle: (count: number): string =>
       count === 1 ? "Ein Widget passt nicht" : `${count} Widgets passen nicht`,
-    leftOutBody:
-      "Das neue Layout hat zu wenige Bereiche. Diese Widgets werden entfernt. Mit „Rückgängig“ kannst du sie wiederherstellen.",
+    leftOutBody: (count: number): string =>
+      count === 1
+        ? "Das neue Layout hat zu wenige Bereiche. Dieses Widget wird entfernt. Mit „Rückgängig“ kannst du es wiederherstellen."
+        : "Das neue Layout hat zu wenige Bereiche. Diese Widgets werden entfernt. Mit „Rückgängig“ kannst du sie wiederherstellen.",
     changeLayout: "Layout ändern",
     gridHeading: "Raster",
     columns: "Spalten",

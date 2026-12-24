@@ -746,8 +746,10 @@ export const polish: StringsOverride = {
     },
     leftOutTitle: (count: number): string =>
       `${count} ${plural(count, "widżet się nie mieści", "widżety się nie mieszczą", "widżetów się nie mieści")}`,
-    leftOutBody:
-      "Nowy układ ma za mało regionów. Te widżety zostaną usunięte. Możesz je przywrócić poleceniem Cofnij.",
+    leftOutBody: (count: number): string =>
+      count === 1
+        ? "Nowy układ ma za mało regionów. Ten widżet zostanie usunięty. Możesz go przywrócić poleceniem Cofnij."
+        : "Nowy układ ma za mało regionów. Te widżety zostaną usunięte. Możesz je przywrócić poleceniem Cofnij.",
     changeLayout: "Zmień układ",
     gridHeading: "Siatka",
     columns: "Kolumny",

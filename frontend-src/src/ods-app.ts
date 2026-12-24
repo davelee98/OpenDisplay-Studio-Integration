@@ -2157,7 +2157,7 @@ export class OdsApp extends LitElement {
       <ods-confirm-dialog
         eyebrow=${strings.app.confirmRemoval}
         heading=${text.leftOutTitle(leftOut.length)}
-        body=${text.leftOutBody}
+        body=${text.leftOutBody(leftOut.length)}
         confirmLabel=${text.changeLayout}
         .names=${leftOut.map((widget) => this.nameWithRegion(widget, layout))}
         @confirm-accept=${this.confirmLayoutChange}

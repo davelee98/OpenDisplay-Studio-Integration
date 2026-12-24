@@ -740,8 +740,10 @@ export const strings = {
     },
     leftOutTitle: (count: number): string =>
       count === 1 ? "One widget does not fit" : `${count} widgets do not fit`,
-    leftOutBody:
-      "The new layout has too few regions. These widgets will be removed. You can restore them with Undo.",
+    leftOutBody: (count: number): string =>
+      count === 1
+        ? "The new layout has too few regions. This widget will be removed. You can restore it with Undo."
+        : "The new layout has too few regions. These widgets will be removed. You can restore them with Undo.",
     changeLayout: "Change layout",
     gridHeading: "Grid",
     columns: "Columns",
