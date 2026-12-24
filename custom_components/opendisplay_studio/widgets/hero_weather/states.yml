@@ -1,0 +1,109 @@
+# Simulated states of this widget. The preview tool and the tests draw each one.
+
+partly-cloudy:
+  name: A mild day
+  language: en
+  now: "2026-09-30T08:30:00+02:00"
+  options: {}
+  sources:
+    weather:
+      - id: weather.home
+  data:
+    weather:
+      - &home
+        id: weather.home
+        missing: false
+        name: Home
+        condition: partlycloudy
+        temperature: 18.4
+        apparent_temperature: 16.0
+        humidity: 62
+        wind_speed: 12.0
+        temperature_unit: "°C"
+        wind_speed_unit: km/h
+        forecast:
+          - {datetime: "2026-09-30T12:00:00+02:00", condition: sunny, temperature: 21, templow: 11, precipitation: 0}
+          - {datetime: "2026-10-01T12:00:00+02:00", condition: rainy, temperature: 17, templow: 10, precipitation: 4}
+
+cold-german:
+  name: Below zero with decimals, in German
+  language: de
+  now: "2026-01-12T07:30:00+01:00"
+  options: {}
+  sources:
+    weather:
+      - id: weather.home
+  data:
+    weather:
+      - <<: *home
+        condition: snowy-rainy
+        temperature: -12.5
+        forecast:
+          - {datetime: "2026-01-12T12:00:00+01:00", condition: snowy, temperature: -10.4, templow: -18.6, precipitation: 3}
+
+longest-polish:
+  name: The longest words, in Polish
+  language: pl
+  now: "2026-09-30T08:30:00+02:00"
+  options: {}
+  sources:
+    weather:
+      - id: weather.home
+  data:
+    weather:
+      - *home
+
+no-forecast:
+  name: A hot day in Fahrenheit without a forecast for today
+  language: en
+  now: "2026-07-14T16:30:00-05:00"
+  options: {}
+  sources:
+    weather:
+      - id: weather.home
+  data:
+    weather:
+      - <<: *home
+        condition: sunny
+        temperature: 101
+        temperature_unit: "°F"
+        forecast: []
+
+unknown-condition:
+  name: A temperature without a known condition
+  language: en
+  now: "2026-09-30T08:30:00+02:00"
+  options: {}
+  sources:
+    weather:
+      - id: weather.home
+  data:
+    weather:
+      - <<: *home
+        condition: unknown
+
+unavailable:
+  name: The weather entity cannot be read
+  language: de
+  now: "2026-09-30T08:30:00+02:00"
+  options: {}
+  sources:
+    weather:
+      - id: weather.home
+  data:
+    weather:
+      - <<: *home
+        missing: true
+        condition: unknown
+        temperature: null
+        forecast: []
+
+missing-sources:
+  name: No weather entity chosen yet
+  language: en
+  now: "2026-09-30T08:30:00+02:00"
+  options: {}
+  sources:
+    weather: []
+  data:
+    weather: []

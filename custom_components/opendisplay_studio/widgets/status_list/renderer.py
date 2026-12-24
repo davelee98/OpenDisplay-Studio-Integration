@@ -183,13 +183,8 @@ def _best_plan(context: WidgetContext, entries: list[Entry]) -> Plan:
 
 
 def _active_color(context: WidgetContext, look: Look) -> str:
-    """Return the color of what is active, as this display can show it."""
-    color = context.options["activeColor"]
-    if color == "accent":
-        # The renderer draws "accent" in red even on a display without colors, where
-        # red text turns into a pattern of dots.
-        color = context.display.accent_color
-    return look.visible(color)
+    """Return the color of what is active."""
+    return look.highlight(context.options["activeColor"], context.display)
 
 
 def _line(

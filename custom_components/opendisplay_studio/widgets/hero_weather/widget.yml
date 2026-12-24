@@ -1,0 +1,63 @@
+api: 1
+id: hero-weather
+name: Hero weather
+version: 1.0.0
+description: The temperature of a weather entity as one large number, with the condition and today's lowest and highest.
+icon: mdi:weather-sunny
+category: Weather
+author: OpenDisplay Studio
+
+layout:
+  defaultSize: { width: 320, height: 200 }
+  minSize: { width: 120, height: 80 }
+
+sources:
+  - key: weather
+    label: Weather entity
+    selector:
+      entity: { filter: { domain: weather } }
+    required: true
+    max: 1
+    data: weather_forecast
+
+options:
+  - section: details
+    fields:
+      - key: decimals
+        label: Decimals
+        default: auto
+        selector:
+          select:
+            options: [auto, "0", "1", "2", "3"]
+  - section: appearance
+    fields:
+      - key: showFrame
+        label: Show frame
+        default: true
+        selector: { boolean: {} }
+      - key: cornerRadius
+        label: Corner radius
+        default: 6
+        selector: { number: { min: 0, max: 24, mode: box } }
+      - key: color
+        label: Color
+        default: black
+        selector: { opendisplay_color: {} }
+      - key: accentColor
+        label: Icon color
+        default: accent
+        selector: { opendisplay_color: {} }
+      - key: background
+        label: Background
+        default: white
+        selector: { opendisplay_color: {} }
+      - key: font
+        label: Font
+        default: ppb.ttf
+        selector: { opendisplay_font: {} }
+
+data:
+  weather_forecast:
+    type: daily
+    # The temperature is shown for an entity without a daily forecast too.
+    optional: true

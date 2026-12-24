@@ -1,0 +1,5 @@
+{
+  "name": "Hero weather",
+  "description": "The temperature of a weather entity as one large number, with the condition and today's lowest and highest.",
+  "options.accentColor": "Icon color"
+}
