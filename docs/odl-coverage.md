@@ -97,8 +97,8 @@ renderer's own code paths:
   the element has `exact_layout: true`, so the backend adds it (`exact_text.py`) and the
   Code view shows it. Typed line breaks then stay when the text also wraps. The box is
   the one the renderer places the text by: as wide as the widest line, spacing after its
-  last glyph included. The pinned `odl-renderer` 0.5.13 has no `exact_layout` yet. With it the
-  text is left out with a warning, and the rest of the picture is drawn.
+  last glyph included. Studio does not start with an `odl-renderer` that has no `exact_layout`,
+  such as the pinned 0.5.13 (`compat.py`).
 
   The Code view shows `exact_layout` when the text has several lines at that moment. If a
   template sets `value`, `size` or `max_width`, a text with one line now is shown without

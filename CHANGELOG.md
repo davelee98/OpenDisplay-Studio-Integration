@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add Room status, a sign for the door of a meeting room or a home office: free or busy, until
+  when, and what is next, from a calendar. The titles of events are hidden unless you turn them on.
+- Add two views to the Calendar: one day and one week by the hour. Events are blocks at their
+  time, side by side when they overlap, with all-day events on top. You set the first and last
+  hour, and events outside them are named above or below.
 - Add Sun and moon: sunrise, sunset, day length and the phase of the moon, calculated for the
   location in Home Assistant without a web service.
 - Add the Countdown: the days until a date, which can repeat every year, or until the next
@@ -14,11 +19,23 @@
   the lowest first, and a warning for those that are low.
 - Add Hero weather: the temperature as one large number with the icon and name of the condition,
   and today's lowest and highest, to read from across the room.
+- Add the Hourly weather chart: the temperature of the next hours as a curve, with the amount or the
+  chance of rain as bars below it.
 - Keep the rest of a dashboard when a widget fails: a frame with its name takes its place on the
   display, and the editor and the log say what went wrong. An element that cannot be drawn is
   left out with a warning.
 - Draw pictures for displays faster, most of all for dashboards with many elements. The text of
   the Code view is now written only for the editor.
+- Keep keyboard shortcuts away from the dashboard while a picker of the properties, the list
+  of export formats or a context menu is open. Delete, the arrow keys or Ctrl+D no longer
+  change the selected element behind it. The arrow keys now walk through a context menu.
+- Fix dashboards arriving as a narrow strip on a display that is configured with a rotation of
+  90 or 270 degrees. A new dashboard for such a display now has the right size. One you already
+  have keeps its size: make a new one for the display.
+- Add the Section title: a heading for a part of a dashboard, with an icon and a line if you
+  like. A long title gets smaller before it is cut.
+- Fit text that contains square brackets, such as `[red]`, in every widget. It could be wider
+  than its room.
 
 ## 0.3.0
 

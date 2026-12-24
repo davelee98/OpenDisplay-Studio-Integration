@@ -29,8 +29,6 @@ export const warningText = (warning: RenderWarning): string => {
       return warning.partsDropped
         ? texts.withDroppedParts(sizeText(warning))
         : sizeText(warning);
-    case "text_anchor_unsupported":
-      return texts.textAnchorUnsupported(warning.itemName, warning.anchor);
     case "elements_dropped":
       return texts.elementsDropped(warning.itemName);
     case "frame_empty":

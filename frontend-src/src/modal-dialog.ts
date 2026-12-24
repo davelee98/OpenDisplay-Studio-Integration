@@ -1,5 +1,5 @@
 import { css, type LitElement, type ReactiveController } from "lit";
-import { focusedElement } from "./dom";
+import { rememberFocus } from "./focus-source";
 
 /** The look of the `<dialog class="scrim">` around a dialog, which covers the whole page. */
 export const modalStyles = css`
@@ -65,7 +65,7 @@ export const dialogStyles = css`
  */
 export class ModalDialog implements ReactiveController {
   private dialog?: HTMLDialogElement;
-  private focusedBefore?: HTMLElement;
+  private giveFocusBack?: () => void;
   private readonly host: LitElement;
   private readonly onCancel: () => void;
 
@@ -76,7 +76,7 @@ export class ModalDialog implements ReactiveController {
   }
 
   public hostConnected(): void {
-    this.focusedBefore = focusedElement();
+    this.giveFocusBack = rememberFocus();
     window.addEventListener("keydown", this.onWindowKeyDown, true);
   }
 
@@ -100,7 +100,7 @@ export class ModalDialog implements ReactiveController {
 
   public hostDisconnected(): void {
     window.removeEventListener("keydown", this.onWindowKeyDown, true);
-    this.focusedBefore?.focus({ preventScroll: true });
+    this.giveFocusBack?.();
   }
 
   /** The browser would close the dialog by itself on Escape. */

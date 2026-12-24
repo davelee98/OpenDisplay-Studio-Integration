@@ -1,0 +1,23 @@
+# Sizes and palette the preview tool draws every state at.
+palette: bw
+sizes:
+  - {name: full, width: 800, height: 480}
+  - {name: half horizontal, width: 800, height: 240}
+  - {name: half vertical, width: 400, height: 480}
+  - {name: quadrant, width: 400, height: 240}
+  - {name: small, width: 296, height: 128}
+  - {name: tall, width: 160, height: 400}
+docs:
+  - {title: "A busy room on a Spectra 6 display", state: busy, size: quadrant, palette: spectra6}
+  - {title: "Busy in black and white", state: busy, size: quadrant}
+  - {title: "Free until the next event", state: free, size: quadrant}
+  - {title: "With the name of the room and the titles of events", state: titles, size: quadrant, palette: spectra6, options: {busyColor: blue}}
+  - {title: "The door of a home office, in German", state: home-office, size: quadrant}
+  - {title: "An event of the whole day, in Polish", state: all-day, size: quadrant, palette: bwy}
+  - {title: "A wide frame has the status on the left", state: busy, size: half horizontal}
+  - {title: "A small display", state: free, size: small}
+  - {title: "A tall frame with a 12 h clock", state: busy, size: tall, options: {use24h: false}}
+  - {title: "White on black, in Barlow Condensed", state: free, size: small, options: {color: white, background: black, font: BarlowCondensed-Bold.ttf}}
+  - {title: "Nothing planned", state: nothing-planned, size: small}
+  - {title: "The calendar cannot be read", state: unavailable, size: small}
+  - {title: "No calendar picked yet", state: missing-sources, size: small}

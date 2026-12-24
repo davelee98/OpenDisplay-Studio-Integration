@@ -18,7 +18,6 @@ from homeassistant.const import __version__ as home_assistant_version
 from homeassistant.helpers import device_registry as dr
 from PIL import features
 
-from .compat import supports_exact_text
 from .const import DOMAIN, INTEGRATION_VERSION, LOGGER
 from .dashboard_outline import Allowance, DashboardOutliner, Outline
 from .dashboards import DashboardStore, validate_dashboard
@@ -118,7 +117,6 @@ def _versions() -> dict[str, Any]:
         "textLibraries": {
             name: _contained(partial(_text_library, name)) for name in TEXT_LIBRARIES
         },
-        "exactText": _contained(supports_exact_text),
     }
 
 

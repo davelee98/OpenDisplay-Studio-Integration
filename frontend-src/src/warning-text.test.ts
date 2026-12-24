@@ -90,7 +90,6 @@ describe("the text of a warning", () => {
   });
 
   it.each<[RenderWarning, string[]]>([
-    [{ ...item, code: "text_anchor_unsupported", anchor: "rt" }, ["rt"]],
     [{ ...item, code: "elements_dropped" }, ["Weather"]],
     [{ ...item, code: "frame_empty", axis: "width" }, ["Weather", "0 px"]],
     [{ ...item, code: "frame_empty", axis: "height" }, ["Weather", "0 px"]],

@@ -8,10 +8,8 @@ from dataclasses import dataclass
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
-import odl_layout  # type: ignore[import-untyped]
 import pytest
 
-from custom_components.opendisplay_studio import compat
 from custom_components.opendisplay_studio.compiler import (
     CompiledDashboard,
     async_compile_dashboard,
@@ -50,11 +48,6 @@ if TYPE_CHECKING:
     from custom_components.opendisplay_studio import OpenDisplayStudioData
 
     type Call = Callable[..., Coroutine[Any, Any, dict[str, Any]]]
-
-needs_overflow_report = pytest.mark.skipif(
-    not compat.supports_overflow_report(),
-    reason="the installed odl-layout has no `frame_overflows` yet",
-)
 
 # Larger than the minimum of 100 x 50, so that only the content matters.
 ROOMY = {"x": 20, "y": 20, "width": 200, "height": 100}
@@ -125,7 +118,6 @@ def hint(
     }
 
 
-@needs_overflow_report
 class TestContentThatDoesNotFit:
     async def test_the_hint_names_the_item_the_axis_and_the_pixels(
         self, compiled_widget: Any
@@ -300,7 +292,6 @@ class TestSmallerThanItsMinimum:
 
         assert compiled.warnings == []
 
-    @needs_overflow_report
     @pytest.mark.parametrize(
         ("content", "expected"),
         [
@@ -355,7 +346,6 @@ class TestElementsOutsideTheFrame:
         assert compiled.elements == []
         assert sent(compiled) == [DROPPED]
 
-    @needs_overflow_report
     async def test_it_is_not_repeated_on_the_axis_of_a_hint(
         self, compiled_widget: Any
     ) -> None:
@@ -366,7 +356,6 @@ class TestElementsOutsideTheFrame:
             {**hint("content_overflow", "height", 100, 160), "partsDropped": True}
         ]
 
-    @needs_overflow_report
     async def test_it_is_said_beside_a_hint_for_the_other_axis(
         self, compiled_widget: Any
     ) -> None:
@@ -437,19 +426,6 @@ def test_layout_nodes_can_belong_to_different_items() -> None:
         "a": [Shortage("width", available=40, required=60)],
         "b": [Shortage("height", available=50, required=90)],
     }
-
-
-async def test_an_odl_layout_without_a_report_draws_the_same_without_a_hint(
-    compiled_widget: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    body = "return compose(context, column(90, 50))"
-    expected = await compiled_widget(body)
-
-    monkeypatch.delattr(odl_layout, "FrameOverflow", raising=False)
-    compiled = await compiled_widget(body)
-
-    assert compiled.elements == expected.elements
-    assert compiled.warnings == []
 
 
 async def test_an_invalid_layout_replaces_its_own_inklet_only(
@@ -619,7 +595,6 @@ def sizes_between_minimum_and_default(widget_id: str) -> list[tuple[int, int]]:
     return [(width, height) for width in widths for height in heights]
 
 
-@needs_overflow_report
 @pytest.mark.parametrize("language", ["en", "de", "pl"])
 @pytest.mark.parametrize("widget_id", sorted(DEFAULT_REGISTRY.widget_types))
 def test_built_in_widgets_give_no_hint_when_nothing_is_lost(
@@ -635,7 +610,6 @@ def test_built_in_widgets_give_no_hint_when_nothing_is_lost(
     assert found == {}
 
 
-@needs_overflow_report
 @pytest.mark.parametrize(
     ("widget_id", "state", "size", "options", "axis"),
     [

@@ -1,0 +1,64 @@
+api: 1
+id: section-title
+name: Section title
+version: 1.0.0
+description: A heading for a part of a dashboard, with an icon and a line if you like.
+icon: mdi:format-title
+category: General
+author: OpenDisplay Studio
+
+layout:
+  defaultSize: { width: 280, height: 48 }
+  minSize: { width: 80, height: 24 }
+
+options:
+  - section: content
+    fields:
+      # Without a text the widget shows the word "Title" in the dashboard's language.
+      - key: text
+        label: Text
+        default: ""
+        selector: { text: {} }
+      - key: icon
+        label: Icon
+        default: ""
+        selector: { icon: {} }
+      - key: align
+        label: Alignment
+        default: left
+        selector:
+          select:
+            options: [left, center, right]
+      - key: showLine
+        label: Show line
+        default: true
+        selector: { boolean: {} }
+      - key: size
+        label: Size
+        default: auto
+        selector:
+          select:
+            options: [auto, small, medium]
+  - section: appearance
+    fields:
+      # A heading belongs to what is under it. A frame would make it a card of its own.
+      - key: showFrame
+        label: Show frame
+        default: false
+        selector: { boolean: {} }
+      - key: cornerRadius
+        label: Corner radius
+        default: 6
+        selector: { number: { min: 0, max: 24, mode: box } }
+      - key: color
+        label: Color
+        default: black
+        selector: { opendisplay_color: {} }
+      - key: background
+        label: Background
+        default: white
+        selector: { opendisplay_color: {} }
+      - key: font
+        label: Font
+        default: ppb.ttf
+        selector: { opendisplay_font: {} }
