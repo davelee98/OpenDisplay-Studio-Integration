@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import threading
+from copy import deepcopy
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
@@ -27,10 +28,11 @@ from custom_components.opendisplay_studio.widgets import (
     DEFAULT_REGISTRY,
     WidgetRegistry,
 )
-from scripts.widget_devkit.scenario import context_for, load_states, widget_folder
+from scripts.widget_devkit.scenario import context_for
 
 from .test_items import container, dashboard, text
 from .test_widgets import HELLO_MANIFEST, package, widget_item
+from .widgets.test_catalog import STATES
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine
@@ -245,7 +247,7 @@ class TestContentThatDoesNotFit:
         hello = context_for(
             DEFAULT_REGISTRY,
             "battery",
-            load_states(widget_folder(BUILTIN_WIDGET_DIRECTORY, "battery"))["charged"],
+            deepcopy(STATES["battery"]["charged"]),
             (100, 100),
         )
 

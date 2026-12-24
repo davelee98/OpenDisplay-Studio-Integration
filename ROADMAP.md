@@ -1249,6 +1249,24 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
     cross-repository write access.
   - [x] Skip automatic runs for [documentation-only changes](README.md#checks-of-studio_v2).
     Keep generated widget docs under test and share one frontend install across checks.
+  - [x] Parallelize pull request checks to reduce elapsed CI time. Split Playwright across
+    four jobs and run the full suite with four workers per Home Assistant version. Keep
+    all checks and failure artifacts. Run Ruff and the TypeScript compiler once each.
+  - [x] Sample layout warnings at nine of the 16 frame sizes for each built-in state
+    in English, German and Polish. Keep the four corners, the four inner points and
+    the first intermediate width at minimum height, where Room status can lose its
+    details. Keep all 16 sizes for states with known defects and all eight explicit
+    warning cases. Draw identical inputs once and check each state's expected warnings.
+    This reduced the size and language matrix from 6,720 to 4,071 renders with the
+    same line and branch coverage in the warning tests.
+  - [x] Measure from the first workflow's creation to the last workflow's completion.
+    PR #58 at `2f4b657` took 479 seconds (19:18:10–19:26:09 UTC, Validate 51651432911
+    and Integration 51651432903). That cut elapsed time by 39.06% against PR #44
+    (786 seconds) and 38.03% against PR #37 (773 seconds).
+    Before merging [PR #58](https://github.com/davelee98/OpenDisplay-Studio-Integration/pull/58),
+    verify that the final run with parsed widget states reused across layout warning tests
+    cuts elapsed time by at least 39% against **both** baselines. Record the final results
+    on the pull request to avoid triggering another build.
   - Update the golden images on Linux and Windows in the same change that switches the
     checks on `studio_v2` to the development libraries. L6.1 changes only the production
     pins. Until those change, `requirements_test.txt` keeps 0.5.13, so run the golden
@@ -1819,9 +1837,14 @@ without a picture. A failure stays in the Inklet it happens in, and the rest is 
   entity ids and addresses are left out. The report is built from a list of what is known to be
   safe (`diagnostics.py`, `dashboard_outline.py`, `safe_values.py`), so a new field stays out
   until it is added there.
-- [ ] **13.10 Old data on the display.** Studio's own Inklets show that their data is old, because
-  nobody at the display sees the warning in the editor. Decide the look first: it changes
-  pictures.
+- [x] **13.10 Old data on the display.** Built-in Inklets that use data opt in with
+  `@show_old_data`. When any part of a source is reused, reserve one strip at the bottom
+  for a clock with an exclamation mark and “Some data is old” in the dashboard language.
+  Show just the symbol in tight spaces. Keep the age in the editor because a picture
+  can stay on the display for hours and a current reading can sit beside an old forecast.
+  The [source tests](tests/test_failing_sources.py) verify recovery and matching display
+  and preview pixels. The [Inklet tests](tests/widgets/test_old_data.py) check the strip
+  at minimum and default sizes, including inverse colors and frameless Inklets.
 
 **Accepted when:** no update of a package can erase a stored dashboard. With one failing
 Inklet, one failing source, one hanging source and one web picture that does not load on a
@@ -2319,9 +2342,11 @@ make Inklets, and every package uses the same contract (`VISION.md`, V3). Finish
   is older, the package is reported and skipped, with the version it needs.
 - [x] **20.3 One command to check an Inklet.** `widget_devkit check` draws every state at every size
   and reports errors, cut-off text, drawing outside the frame and missing translations.
-  *Done.* The sizes are those of `preview.yml` and a grid from the minimum to the default size.
-  Each problem names the states, sizes and languages with it. The tests of the built-in Inklets
-  run the same check. Step 9.14 cleared the list in `scripts/widget_devkit/known_defects.py`.
+  *Done.* The command checks all 16 sizes from minimum to default, the large size and every
+  size in `preview.yml`. Each problem names the affected states, sizes and languages.
+  The built-in tests sample nine grid sizes as in milestone 0 and keep all extra sizes.
+  They check the full grid for states in `scripts/widget_devkit/known_defects.py` and states
+  with identical inputs. Step 9.14 cleared the list of defects.
 - [ ] **20.4 Inklets from other integrations.** An integration can offer a folder of packages
   through Home Assistant's integration platforms. They have the same format and loader, appear in
   the library by themselves, are updated with that integration, and go away with it; their items
