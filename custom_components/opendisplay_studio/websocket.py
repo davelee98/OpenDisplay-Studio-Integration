@@ -159,6 +159,8 @@ async def websocket_bootstrap(
     {
         vol.Required("type"): "opendisplay_studio/create_dashboard",
         vol.Required("dashboard"): dict,
+        # Store a basic dashboard as an advanced one that looks the same.
+        vol.Optional("as_advanced", default=False): bool,
     }
 )
 @websocket_api.require_admin
@@ -169,7 +171,9 @@ async def websocket_create_dashboard(
     msg: dict[str, Any],
 ) -> None:
     try:
-        dashboard = await _store(hass).async_create(msg["dashboard"])
+        dashboard = await _store(hass).async_create(
+            msg["dashboard"], advanced=msg["as_advanced"]
+        )
     except (DashboardValidationError, SaveUnconfirmedError) as err:
         _error(connection, msg, err)
         return

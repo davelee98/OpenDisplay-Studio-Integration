@@ -13,7 +13,7 @@ from uuid import uuid4
 from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers.storage import Store
 
-from .basic_layout import apply_layout, validate_layout
+from .basic_layout import apply_layout, as_advanced, validate_layout
 from .const import LOGGER, SCHEMA_VERSION, STORAGE_KEY, STORAGE_VERSION
 from .items import validate_items
 from .palette import PALETTE_COLORS
@@ -319,11 +319,19 @@ class DashboardStore:
         record = self._records.get(dashboard_id)
         return deepcopy(record.dashboard) if record is not None else None
 
-    async def async_create(self, value: object) -> Dashboard:
+    async def async_create(self, value: object, *, advanced: bool = False) -> Dashboard:
+        """
+        Store a new dashboard.
+
+        With `advanced`, a basic one becomes an advanced one with the same picture: the
+        widgets stay in the frames that their regions gave them.
+        """
         async with self._lock:
             if len(self._records) >= MAX_DASHBOARDS:
                 raise DashboardValidationError("dashboard limit reached")
             dashboard = validate_dashboard(value, self._registry)
+            if advanced and dashboard["mode"] == "basic":
+                dashboard = validate_dashboard(as_advanced(dashboard), self._registry)
             now = datetime.now(UTC).isoformat()
             dashboard.update({"id": str(uuid4()), "createdAt": now, "updatedAt": now})
             return await self._async_put(dashboard)

@@ -1058,7 +1058,7 @@ display is still ODL drawn by `odl-renderer`.
   Frontend unit: region operations and lettering, placing a widget, hit testing, display
   shape and rotation motion. E2E: choosing the editor, the grid, joining and removing
   regions, filling them, saving, the gallery marks, selection and borders, the preview.
-- [ ] **12.7 Copy as Advanced.** A Basic dashboard in the list has the action `Copy as Advanced`.
+- [x] **12.7 Copy as Advanced.** A Basic dashboard in the list has the action `Copy as Advanced`.
   It makes a new Advanced dashboard, as a Draft with its own id and address, and leaves the Basic
   one as it is. Each Inklet keeps its content, options and the frame its region had; the grid and
   the regions are gone. The copy must give exactly the same picture as the original, and a test

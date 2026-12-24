@@ -59,6 +59,19 @@ export const createDashboard = async (
   return result.dashboard;
 };
 
+/** Stores a basic dashboard as an advanced one that looks the same. */
+export const createAsAdvanced = async (
+  hass: HomeAssistant,
+  dashboard: Dashboard
+): Promise<Dashboard> => {
+  const result = await hass.callWS<{ dashboard: Dashboard }>({
+    type: "opendisplay_studio/create_dashboard",
+    dashboard,
+    as_advanced: true,
+  });
+  return result.dashboard;
+};
+
 /** With `overwrite` nothing is saved unless the version that is replaced can be kept. */
 export const updateDashboard = (
   hass: HomeAssistant,

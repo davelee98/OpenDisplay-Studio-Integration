@@ -68,6 +68,19 @@ export const mockLayoutFrames = (
   return { cells, regions };
 };
 
+/** The advanced dashboard that looks like a basic one, as the backend makes it. */
+export const asAdvanced = (basic: Dashboard): Dashboard => {
+  const advanced: Dashboard = {
+    ...structuredClone(withRegionFrames(basic)),
+    mode: "advanced",
+  };
+  delete advanced.layout;
+  for (const item of advanced.items) {
+    if (item.kind === "widget") delete item.region;
+  }
+  return advanced;
+};
+
 /** The dashboard with every widget in the frame of its region, as the backend does. */
 export const withRegionFrames = <
   T extends Pick<Dashboard, "mode" | "layout" | "display" | "items">,
