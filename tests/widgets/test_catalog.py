@@ -92,18 +92,24 @@ async def test_widget_matches_its_golden_image(
     image, elements = await draw_state(widget_id, state_id, size, "bw")
 
     assert anchors_inside(elements, size) == []
-    if state_id == "missing-sources" and size_name == "default":
-        assert any(element["type"] == "text" for element in elements)
     # A dashboard draws a checked copy, which must not differ from what is drawn here.
     assert checked_elements(elements) == elements
     golden = GOLDEN / widget_id / f"{state_id}-{size_name}.png"
+    missing_text = (
+        state_id == "missing-sources"
+        and size_name == "default"
+        and not any(element["type"] == "text" for element in elements)
+    )
     if os.environ.get("UPDATE_GOLDEN"):
+        assert not missing_text
         golden.parent.mkdir(parents=True, exist_ok=True)
         image.save(golden)
     assert golden.is_file(), f"no golden image {golden.name}; run with UPDATE_GOLDEN=1"
     with Image.open(golden) as file:
         expected = file.convert("RGB")
     if image.size == expected.size and image.tobytes() == expected.tobytes():
+        # Let pixel mismatches reach the comparison below even when text is missing.
+        assert not missing_text
         return
     # Expected, drawn and marked: the workflow keeps this picture of a failed run.
     comparison = tmp_path / f"golden-{widget_id}-{golden.name}"
