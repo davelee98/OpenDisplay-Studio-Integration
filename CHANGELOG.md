@@ -26,6 +26,9 @@
 - Keep keyboard shortcuts away from the dashboard while a picker of the properties, the list
   of export formats or a context menu is open. Delete, the arrow keys or Ctrl+D no longer
   change the selected element behind it. The arrow keys now walk through a context menu.
+- Fix dashboards arriving as a narrow strip on a display that is configured with a rotation of
+  90 or 270 degrees. A new dashboard for such a display now has the right size. One you already
+  have keeps its size: make a new one for the display.
 
 ## 0.3.0
 

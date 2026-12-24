@@ -30,7 +30,9 @@ A physical display is optional for design and Media Source use.
   Older documents without a mode open in Advanced.
 - Start from a loaded OpenDisplay device, a predefined profile or custom dimensions. Device
   discovery takes the first display of each loaded OpenDisplay entry. It supplies size and
-  palette and associates a device ID for sending. Check the orientation in the display preview.
+  palette and associates a device ID for sending. A display configured at 90° or 270° is listed
+  with its width and height swapped, because OpenDisplay turns every picture for it. Check the
+  orientation in the display preview.
 - Display settings include background, padding, rotation, snap size and Media Source orientation.
   The eight palette choices span monochrome, red and/or yellow, Spectra 6, seven colors and
   4- or 16-level grayscale. Profiles can restrict the choices.
