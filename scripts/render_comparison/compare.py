@@ -41,6 +41,9 @@ FADE = 0.75
 # What belongs to the libraries under test; anything else must be the same in both runs.
 LIBRARIES = ("odl-renderer", "odl-layout")
 UNDER_TEST = (*(f"package {name}" for name in LIBRARIES), "odl-renderer font ")
+# Approved changes of the renderer's own dependencies, by their name in the report, such
+# as "package pillow". The pictures still have to be the same. Each one needs a review.
+APPROVED_INPUTS: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True, slots=True)
@@ -213,11 +216,13 @@ def _names(folder: Path) -> set[str]:
 
 
 def changed_inputs(old: dict[str, str], new: dict[str, str]) -> list[str]:
-    """Return what differs between two runs besides the libraries under test."""
+    """Return what differs between two runs besides the approved differences."""
     return sorted(
         name
         for name in old.keys() | new.keys()
-        if old.get(name) != new.get(name) and not name.startswith(UNDER_TEST)
+        if old.get(name) != new.get(name)
+        and name not in APPROVED_INPUTS
+        and not name.startswith(UNDER_TEST)
     )
 
 

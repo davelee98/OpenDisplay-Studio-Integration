@@ -13,6 +13,8 @@ permissions:
 
 jobs:
   quality:
+    # On studio_v2, integration.yml does this with the development libraries.
+    if: github.base_ref != 'studio_v2' && github.ref_name != 'studio_v2'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

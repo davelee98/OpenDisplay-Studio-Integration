@@ -1116,8 +1116,8 @@ checkboxes below. Two questions remain open.
       `invoice-schedule`, `invoice-schedule-outline` and `receipt-text-pending`.
   - **The approved baseline is what the released 0.5.19 draws**, not a stored set of
     pictures. A check draws it again beside the candidate, on the same platform, with
-    `scripts/render_comparison` and `--exact`. The golden images in `tests/widgets/`
-    still show 0.5.13. They are updated in L0.3, not here.
+    `scripts/render_comparison` and `--exact`. L0.3 updated the golden images in
+    `tests/widgets/` to it.
   - The `solid` grid of a history plot was missing in both versions, because Studio
     passed on a name the renderer does not know. A separate fix draws it, so the
     fixture `fields/plots` changes on purpose once that fix merges.
@@ -1172,6 +1172,18 @@ checkboxes below. Two questions remain open.
   - Extend every combined run as features land. Cover text metrics in L1, actual wheel
     installation, Flexbox, Grid and Masonry in L3, YAML round trips and Apply in
     19.10–19.11, then visual editing in L5.
+  - **Built, but not run on GitHub yet.** `integration.yml` does the combined run, and the
+    README describes it. The checks passed locally with Studio `b56152a` and this step,
+    `odl-layout` `a77038d` and `odl-renderer` `c1e8e19`, on Home Assistant 2026.7.0 and
+    2026.10.4. On 2026.12.3 all 665 legacy fixtures are the same as the approved baseline.
+    - The full tests need `pytest-homeassistant-custom-component`, which supports
+      2026.10.4 at most. The workflow warns about the gap and closes it by itself once a
+      newer plugin is out. The latest stable release draws the legacy dashboards.
+    - The 50 golden images that changed are the ones L0.2a lists, all only in icons. There
+      is one set of golden images, drawn on Linux. It never matched the text Windows draws,
+      so there is no Windows set to update. L0.2a compared Windows.
+    - Still open: the first real run, `integration-nightly.yml` on `main` with a first
+      nightly run, and Python 3.14 in the layout library's tests, which comes with L0.2b.
   - **Startup compatibility (G27, option A).** Extend Studio's `compat.py` as each
     dependency becomes necessary. Once per setup, before reading dashboards, check
     the loaded renderer's measurement API and extended metrics (L1), the compatible

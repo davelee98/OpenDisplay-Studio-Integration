@@ -1,0 +1,33 @@
+name: Nightly integration
+
+# GitHub starts scheduled and manual runs only from the default branch, so this file has
+# to be on main. It runs integration.yml of studio_v2 with the same branch of the three
+# repositories. A manual run can name other revisions.
+on:
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+    inputs:
+      studio:
+        description: Studio branch, tag or full commit SHA
+        type: string
+        default: studio_v2
+      odl-layout:
+        description: odl-layout branch, tag, full commit SHA or refs/pull/NUMBER/head
+        type: string
+        default: studio_v2
+      odl-renderer:
+        description: odl-renderer branch, tag, full commit SHA or refs/pull/NUMBER/head
+        type: string
+        default: studio_v2
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    uses: davelee98/OpenDisplay-Studio-Integration/.github/workflows/integration.yml@studio_v2
+    with:
+      studio: ${{ inputs.studio || 'studio_v2' }}
+      odl-layout: ${{ inputs.odl-layout || 'studio_v2' }}
+      odl-renderer: ${{ inputs.odl-renderer || 'studio_v2' }}

@@ -17,6 +17,7 @@ from custom_components.opendisplay_studio.widgets import (
     BUILTIN_WIDGET_DIRECTORY,
     DEFAULT_REGISTRY,
 )
+from scripts.render_comparison import compare
 from scripts.render_comparison.areas import turned_area
 from scripts.render_comparison.compare import (
     compare_folders,
@@ -412,6 +413,21 @@ def test_an_exact_comparison_fails_on_everything_that_may_change_a_dashboard(
         assert main([str(before), str(after), str(out), "--exact"]) == 1
         assert summary in capsys.readouterr().out
         assert summary in (out / "report.html").read_text(encoding="utf-8")
+
+
+def test_an_approved_change_of_a_dependency_is_allowed_and_no_other(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fixtures = {NAME: fixture()}
+    before = run(tmp_path / "old", fixtures, **{"package pillow": "12.3.0"})
+    changed = {"package pillow": "13.0.0"}
+    after = run(tmp_path / "new", fixtures, **changed)
+    other = run(tmp_path / "other", fixtures, **changed, **{"package numpy": "2.3.2"})
+
+    assert compare_folders(before, after).changed_inputs == ["package pillow"]
+    monkeypatch.setattr(compare, "APPROVED_INPUTS", frozenset({"package pillow"}))
+    assert compare_folders(before, after).identical
+    assert compare_folders(before, other).changed_inputs == ["package numpy"]
 
 
 def test_the_command_forgets_the_pictures_of_the_report_before(tmp_path: Path) -> None:

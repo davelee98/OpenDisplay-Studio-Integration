@@ -16,12 +16,14 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from PIL import Image, ImageChops
+from PIL import Image
 
 from custom_components.opendisplay_studio.widgets import (
     BUILTIN_WIDGET_DIRECTORY,
     DEFAULT_REGISTRY,
 )
+from scripts.render_comparison.compare import marked_picture
+from scripts.render_comparison.report import side_by_side
 from scripts.widget_devkit import scenario
 from scripts.widget_devkit.scenario import (
     catalog_sizes,
@@ -77,7 +79,7 @@ async def draw_state(
 
 @pytest.mark.parametrize(("widget_id", "state_id", "size_name"), cases())
 async def test_widget_matches_its_golden_image(
-    widget_id: str, state_id: str, size_name: str
+    widget_id: str, state_id: str, size_name: str, tmp_path: Path
 ) -> None:
     size = sizes(widget_id)[size_name]
 
@@ -89,9 +91,15 @@ async def test_widget_matches_its_golden_image(
         golden.parent.mkdir(parents=True, exist_ok=True)
         image.save(golden)
     assert golden.is_file(), f"no golden image {golden.name}; run with UPDATE_GOLDEN=1"
-    with Image.open(golden) as expected:
-        difference = ImageChops.difference(image, expected.convert("RGB"))
-    assert difference.getbbox() is None, f"{golden.name} differs from what is drawn"
+    with Image.open(golden) as file:
+        expected = file.convert("RGB")
+    if image.size == expected.size and image.tobytes() == expected.tobytes():
+        return
+    # Expected, drawn and marked: the workflow keeps this picture of a failed run.
+    comparison = tmp_path / f"golden-{widget_id}-{golden.name}"
+    marked = marked_picture(expected, image)
+    side_by_side([expected, image, marked]).save(comparison)
+    pytest.fail(f"{golden.name} differs from what is drawn, see {comparison}")
 
 
 @pytest.mark.parametrize(("widget_id", "state_id", "size_name"), cases())

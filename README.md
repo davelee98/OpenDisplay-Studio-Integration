@@ -471,6 +471,29 @@ branches and uncommitted changes. Keep that report with your test results.
 This environment is only for development. Compare rendering baselines and verify releases
 in a clean environment with released packages.
 
+### Checks of `studio_v2`
+
+`.github/workflows/integration.yml` tests every push and pull request of `studio_v2` with
+wheels built from the `studio_v2` branches of both libraries, instead of the released ones.
+It has three jobs:
+
+- **Build the library wheels** looks up the three revisions once. The other jobs use them.
+- **Checks** runs `ruff`, `mypy` and all tests with the oldest Home Assistant in `hacs.json`
+  and with the newest one that `pytest-homeassistant-custom-component` supports. A skipped
+  test fails the run.
+- **Compare legacy dashboards** draws every fixture with the approved renderer and with the
+  wheels, using the latest stable Home Assistant. Geometry, ODL and pixels must be the same.
+
+The artifacts hold the revisions, hashes, installed packages, test results and the pictures
+that differ. **Nightly integration** does the same every night. Start it by hand in the
+Actions tab to test other revisions, such as `refs/pull/5/head` for an open pull request of a
+library. GitHub offers both only once `integration-nightly.yml` is on `main`. The scripts
+behind the jobs are in `scripts/integration`.
+
+`main` and releases use the released libraries (`validate.yml`). The golden images in
+`tests/widgets/golden` show the development renderer, so run them in the environment above.
+They are drawn on Linux, and text looks different on Windows.
+
 See [ARCHITECTURE.md](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/ARCHITECTURE.md) for the render boundary,
 [WIDGET_CONTRACT.md](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/WIDGET_CONTRACT.md) for the widget contract and
 [ROADMAP.md](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/ROADMAP.md) for what is done and what is next.

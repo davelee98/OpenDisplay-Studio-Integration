@@ -42,9 +42,11 @@ print(json.dumps(files))
 # Never advise deleting: the folder may be an environment that others use.
 USE_NEW_ENVIRONMENT = "Use a new --environment path"
 PRINT_VERSION = "import json, sys; print(json.dumps(sys.version_info[:3]))"
+# Finds Home Assistant without importing it, because its dependencies come later.
 PRINT_CONSTRAINTS = """\
-import homeassistant, pathlib
-print(pathlib.Path(homeassistant.__file__).with_name("package_constraints.txt"))
+import importlib.util, pathlib
+module = importlib.util.find_spec("homeassistant").origin
+print(pathlib.Path(module).with_name("package_constraints.txt"))
 """
 
 
@@ -57,11 +59,12 @@ def remaining_requirements(requirements: str, local: Collection[str]) -> str:
     return "".join(
         line
         for line in requirements.splitlines(keepends=True)
-        if _requirement_name(line) not in local
+        if requirement_name(line) not in local
     )
 
 
-def _requirement_name(line: str) -> str | None:
+def requirement_name(line: str) -> str | None:
+    """Return the normalized name of the package on a line, if there is one."""
     match = REQUIREMENT_NAME.match(line)
     if match is None:
         return None
@@ -127,22 +130,23 @@ def revision_report(repositories: Mapping[str, Path]) -> str:
         if not (path / ".git").exists():
             message = f"{name}: {path} is not the root of a Git checkout"
             raise DevEnvironmentError(message)
-        revision = _git(name, path, "rev-parse", "HEAD").strip()
-        branch = _git(name, path, "branch", "--show-current").strip() or "detached"
-        changes = _git(name, path, "status", "--porcelain").splitlines()
+        revision = git(name, path, "rev-parse", "HEAD").strip()
+        branch = git(name, path, "branch", "--show-current").strip() or "detached"
+        changes = git(name, path, "status", "--porcelain").splitlines()
         summary = "uncommitted changes" if changes else "no uncommitted changes"
         lines.append(f"{name} {revision} ({branch}): {summary}")
         lines.extend(f"  {change}" for change in changes)
     return "\n".join(lines) + "\n"
 
 
-def _git(name: str, path: Path, *arguments: str) -> str:
+def git(name: str, path: Path, *arguments: str) -> str:
+    """Return the output of a Git command in a checkout, which it must not change."""
     # Without the option, `git status` may rewrite the index of the checkout.
     command = ["git", "--no-optional-locks", "-C", str(path), *arguments]
-    return _run(command, f"{name}: Git cannot read {path}")
+    return run(command, f"{name}: Git cannot read {path}")
 
 
-def _run(command: Sequence[str], failure: str, *, capture: bool = True) -> str:
+def run(command: Sequence[str], failure: str, *, capture: bool = True) -> str:
     """Run a command and return its captured output; its errors go to the terminal."""
     try:
         result = subprocess.run(  # noqa: S603 - commands on the developer's own paths
@@ -157,7 +161,7 @@ def _run(command: Sequence[str], failure: str, *, capture: bool = True) -> str:
     return result.stdout or ""
 
 
-def _environment_python(environment: Path) -> str:
+def environment_python(environment: Path) -> str:
     """Return the Python of a virtual environment that Studio can use."""
     # A folder with a Python may be a system installation, which must stay as it is.
     if not (environment / "pyvenv.cfg").is_file():
@@ -169,21 +173,27 @@ def _environment_python(environment: Path) -> str:
         message = f"{environment} is incomplete. {USE_NEW_ENVIRONMENT}"
         raise DevEnvironmentError(message)
     failure = f"Python does not start, see above. {USE_NEW_ENVIRONMENT}"
-    version = json.loads(_run([python, "-I", "-c", PRINT_VERSION], failure))
+    version = json.loads(run([python, "-I", "-c", PRINT_VERSION], failure))
     _check_python_version(version, str(environment), USE_NEW_ENVIRONMENT)
     return python
 
 
-def _create_environment(environment: Path) -> None:
+def create_environment(environment: Path) -> None:
+    """Create a virtual environment with the Python that runs this script."""
     _check_python_version(sys.version_info[:3], "this script", "Run it with that one")
     # The command links to the interpreter where a copy would not run.
-    _run(
+    run(
         [sys.executable, "-m", "venv", str(environment)],
         # The failed attempt leaves a partial folder behind.
         "Cannot create the environment. Fix the error above, then use a new "
         "--environment path",
         capture=False,  # venv explains some failures on its standard output
     )
+
+
+def constraints_file(python: str, failure: str) -> str:
+    """Return the file with the versions that the installed Home Assistant ships."""
+    return run([python, "-I", "-c", PRINT_CONSTRAINTS], failure).strip()
 
 
 def _install(python: str, checkouts: Mapping[str, Path]) -> None:
@@ -207,11 +217,11 @@ def _install(python: str, checkouts: Mapping[str, Path]) -> None:
         requirements = ("-r", str(remaining))
         # Home Assistant ships the versions it works with, so it has to be there first.
         # Otherwise pip picks newer packages that break Home Assistant's test plugin.
-        _run([*pip_install, "--no-deps", *requirements], failure, capture=False)
-        constraints = _run([python, "-I", "-c", PRINT_CONSTRAINTS], failure).strip()
+        run([*pip_install, "--no-deps", *requirements], failure, capture=False)
+        constraints = constraints_file(python, failure)
         # One command, so that pip resolves the libraries' dependencies on each other
         # with the checkouts instead of with released versions.
-        _run(
+        run(
             [*pip_install, "--constraint", constraints, *requirements, *editables],
             failure,
             capture=False,
@@ -220,7 +230,7 @@ def _install(python: str, checkouts: Mapping[str, Path]) -> None:
 
 def _imported_files(python: str, *options: str) -> dict[str, Path]:
     modules: dict[str, str] = json.loads(
-        _run(
+        run(
             [python, *options, "-c", PRINT_MODULE_FILES, *LIBRARIES.values()],
             "The libraries cannot be imported, see above. "
             "After --check, run the script without it to install the checkouts",
@@ -242,8 +252,8 @@ def prepare(
         message = f"No environment in {environment} yet. Run the script without --check"
         raise DevEnvironmentError(message)
     if is_new:
-        _create_environment(environment)
-    python = _environment_python(environment)
+        create_environment(environment)
+    python = environment_python(environment)
     if install:
         _install(python, checkouts)
     # What the environment holds by itself, then what a test run gets: PYTHONPATH can
