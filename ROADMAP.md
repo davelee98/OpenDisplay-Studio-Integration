@@ -1228,7 +1228,7 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
     including existing validation jobs. Keep normal validation on `main`. Do not add
     a second job testing developing Studio against old release pins. Leave production
     pins unchanged until L6.1.
-    Use `studio_v2` of all three repositories. Library pushes require no
+    Use `studio_v2` of all four repositories after L0.2c. Library pushes require no
     cross-repository write access.
   - Update the golden images on Linux and Windows in the same change that switches the
     checks on `studio_v2` to the development libraries. L6.1 changes only the production
@@ -1239,7 +1239,7 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
     legacy dashboards against the approved L0.2a baseline on every combined run.
     Reuse the suite with candidate artifacts in L6.0 and published pins in L6.1–L6.2.
   - **Record the integration environment (G22, option C).** Keep each repository's
-    existing dependency management and L6.1 production pins. Save all three commit
+    existing dependency management and L6.1 production pins. Save all four commit
     SHAs, runner image and architecture, Python and Rust versions, `pip freeze` output,
     wheel hashes and test results as Studio CI artifacts, including on failed runs.
     For rendering failures, retain expected and actual images and pixel differences.
@@ -1291,7 +1291,7 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
     Repeat the L0.2b dependency failure and recovery test with a real `box`
     dashboard in L3. *(Still open; it belongs to L3.)*
 
-**Checkpoint 1** — All three repositories work together in CI. Stored dashboards survive
+**Checkpoint 1** — All repositories work together in CI. Stored dashboards survive
 validation failures. Prototype wheels load on all required Linux targets.
 
 ### Stage 2 — Layout engine
@@ -1435,6 +1435,15 @@ Legacy layout payloads still produce identical ODL.
   - Update the package documentation, notices and release candidate verification.
     Test and publish candidates in dependency order under L6.0; a missing compatible
     `odl-taffy` wheel blocks the Studio dependency update.
+
+  - Tested together on Studio branch `codex/separate-odl-taffy` with
+    [odl-taffy 21e46cb](https://github.com/OpenDisplay/odl-taffy/pull/1),
+    [odl-layout 058b317](https://github.com/OpenDisplay/odl-layout/pull/15)
+    and renderer `b045241`. The binding passed 84 Python tests, two Rust tests and
+    clean wheel installs on all six L0.2 platforms with Python 3.11 and 3.14.
+    Layout passed 1,572 tests with the matching renderer. The compiler still calls
+    `resolve_layout()`. Existing worktrees can keep their combined package until
+    switching to the split branches and rebuilding the development environment.
 
 - [ ] **L3.3b Dashboard compiler.** In Studio, resolve data before calling
   `resolve_layout()` for Flexbox, Grid and Masonry. Keep measurement
