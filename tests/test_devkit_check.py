@@ -566,12 +566,24 @@ async def built_in_findings(
         ("waste-collection", "three-bins", "en", (274, 110)),
         ("weather", "daily", "en", (160, 175)),
         ("weather", "hourly-details", "en", (162, 110)),
+        ("weather", "hourly-details", "de", (160, 200)),
+        ("weather", "hourly-details", "pl", (235, 188)),
+        ("weather", "hourly-details", "pl", (400, 480)),
     ],
 )
 async def test_sizes_that_once_lost_something_lose_nothing(
     widget_id: str, state: str, language: str, size: tuple[int, int]
 ) -> None:
     assert await built_in_findings(widget_id, state, size, {}, language) == []
+
+
+async def test_weather_fits_a_twelve_hour_label_in_a_narrow_row() -> None:
+    assert (
+        await built_in_findings(
+            "weather", "hourly-details", (160, 200), {"use24h": False}, "de"
+        )
+        == []
+    )
 
 
 SIZES_AT_RANDOM = 4

@@ -12,6 +12,7 @@ from custom_components.opendisplay_studio.sdk import (
     columns,
     compose,
     condition_icon,
+    fit_height,
     fit_text,
     format_temperature,
     format_time,
@@ -140,6 +141,9 @@ def _current(
         icon_size -= given
         room += given
     temperature_size = fit_text(temperature, room, clamp(head.height, 12, 96))
+    # A decimal comma extends below the digits into the condition on the next line.
+    if "," in temperature:
+        temperature_size = fit_height(head.height, temperature_size)
     children: list[dict[str, Any]] = [
         {
             "type": "row",
@@ -264,6 +268,16 @@ def _row_text_size(
     texts = [_temperatures(item, context) for item in items]
     usual = max(_usual_row_size(row) for row in slots)
     room = min(_temperature_room(row) for row in slots)
+    # A twelve-hour label can wrap at the space before AM or PM.
+    if (
+        not context.options.get("use24h", True)
+        and context.options["forecastType"] == "hourly"
+    ):
+        label_room = min((row.width - _row_icon_size(row)) // 2 for row in slots)
+        usual = min(
+            _line_size(_label(context, item), label_room - CLEARANCE, usual)
+            for item in items
+        )
     reach = padding - CLEARANCE
     if all(text_width(text, usual) <= room + reach for text in texts):
         return usual
