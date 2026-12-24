@@ -668,6 +668,19 @@ def plot(item_id: str = "plot") -> dict[str, Any]:
 
 
 class TestTheHistoryOfAPlot:
+    async def test_of_a_cancelled_render_stops_it(
+        self, hass: HomeAssistant, studio: OpenDisplayStudioData
+    ) -> None:
+        del studio
+        with patch(FETCH, hang_and_break):
+            rendering = asyncio.create_task(compiled(hass, plot()))
+            await asyncio.sleep(0.05)
+
+            rendering.cancel()
+
+            with pytest.raises(asyncio.CancelledError):
+                await rendering
+
     async def test_of_a_recorder_that_works_is_drawn(
         self, hass: HomeAssistant, studio: OpenDisplayStudioData
     ) -> None:
@@ -922,3 +935,22 @@ class TestAnEntity:
         assert answer.value["display_state"] != "Closed"
         if function == "async_get_icons":
             assert answer.value["icon"] == "help-circle-outline"
+
+    @pytest.mark.parametrize("device_class", [None, "garage", "door"])
+    async def test_that_is_an_open_cover_does_not_look_closed(
+        self, hass: HomeAssistant, books: Books, device_class: str | None
+    ) -> None:
+        kind = {"device_class": device_class} if device_class else {}
+        hass.states.async_set("cover.garage", "open", kind)
+        provider = books.registry.providers["entity_status"]
+        module = "custom_components.opendisplay_studio.data_providers.entity_status"
+        error = RuntimeError("broken")
+
+        with patch(f"{module}.async_get_icons", side_effect=error):
+            without_icons = await provider.async_fetch(hass, "cover.garage", {}, "en")
+        with patch(f"{module}.async_get_translations", side_effect=error):
+            without_words = await provider.async_fetch(hass, "cover.garage", {}, "en")
+        whole = await provider.async_fetch(hass, "cover.garage", {}, "en")
+
+        assert without_icons.value["icon"] == "help-circle-outline"
+        assert without_words.value["icon"] == whole["icon"] != "help-circle-outline"
