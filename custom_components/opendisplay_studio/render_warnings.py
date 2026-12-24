@@ -36,6 +36,7 @@ class WarningCode(StrEnum):
     IMAGE_FAILED = "image_failed"
     RECORDER_NOT_RUNNING = "recorder_not_running"
     HISTORY_EMPTY = "history_empty"
+    HISTORY_FAILED = "history_failed"
 
 
 @dataclass(frozen=True, slots=True)

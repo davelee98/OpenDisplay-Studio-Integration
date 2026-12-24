@@ -1,4 +1,5 @@
 import type { StringsOverride } from "./i18n";
+import { timeAgo } from "./time-ago";
 
 /**
  * The German text of the panel. Anything missing here is shown in English, so a
@@ -493,11 +494,19 @@ export const german: StringsOverride = {
       replacement: string
     ): string =>
       `${name}: Die Schrift ${font} ist nicht installiert, daher wird ${replacement} verwendet`,
+    sourceFailedWithOldData: (
+      source: string,
+      message: string,
+      age: number
+    ): string =>
+      `${source}: ${message}, es werden Daten von ${timeAgo(age, "de")} gezeigt`,
     imageFailed: (url: string, message: string): string =>
       `Bild ${url}: ${message}`,
     recorderNotRunning: "Verlaufsdiagramm: Der Recorder läuft nicht",
     historyEmpty: (entities: string): string =>
       `Verlaufsdiagramm: Kein Verlauf mit Zahlen für ${entities}`,
+    historyFailed: (message: string): string =>
+      `Verlaufsdiagramme fehlen: ${message}`,
     unknown: (name: string | undefined, code: string): string =>
       name
         ? `${name}: Unbekannter Hinweis ${code}`

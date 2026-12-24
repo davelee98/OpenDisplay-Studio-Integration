@@ -370,17 +370,29 @@ class DataProvider(ABC):
     def placeholder(self, source_id) -> Any: ...
 ```
 
-`async_fetch` is abstract. The default `placeholder` returns `{"id": source_id, "missing": True}`.
+`async_fetch` is abstract and may return an `IncompleteData` instead of the data. The default `placeholder` returns `{"id": source_id, "missing": True}`.
 `language` is that of the dashboard.
 
 **Requests.** A request is the provider name, the source id and the sorted parameters. Equal
 requests are fetched once per render, for all Inklets together, and all requests run concurrently
-in the event loop. There is no time limit and nothing is kept between renders. Parameter values must
-be hashable: with a parameter that refers to an `opendisplay_ranges` option, the Inklet
+in the event loop. Each has 10 s; then it counts as failed ([`contained_reading.py`][contained-reading]).
+A provider that blocks the event loop, or that catches its own cancellation and goes on, cannot be
+stopped. Work that it started in a thread goes on too. Parameter values must be hashable: with a parameter that refers to an `opendisplay_ranges` option, the Inklet
 [fails](#failure-behaviour) *(tested)*. Hidden Inklets request nothing.
 
 **In the renderer**, `context.data[key][i]` belongs to `context.sources[key][i]`. A source without
 `data` in the manifest has no key in `context.data`.
+
+**Last data.** Studio keeps a copy of what each request returned last, for the same parameters and
+language ([`last_data.py`][last-data]). When the provider fails later, the renderer gets a copy of
+that, and `context.old_data` tells when it was read. Data is shown for at most 24 hours. It is in
+memory only, for the latest 256 requests, and reloading the Inklets drops it. These are not kept:
+data with `missing: True`, and data that `copy.deepcopy` cannot copy. An entity that no longer
+exists gets the placeholder, not old data.
+
+**A part that fails.** A provider that could read a source except for one key returns
+`IncompleteData(value, missing_key, error)`. The rest of `value` is then fresh, the key comes from
+the last data if there is any, and the warning is the same as for a source that failed.
 
 #### Data about the home
 
@@ -457,8 +469,11 @@ placeholder has `icon: None` and `events: []`. Each event:
 | `forecast` | List of `{datetime, condition, temperature, templow, precipitation, precipitation_probability}`. `datetime` is local or `None`; the others may be `None`. The amount is in `precipitation_unit`, the probability in percent | `[]` |
 
 The forecast is passed on as returned, past entries included. When it cannot be read, for example
-because the entity offers no daily one, the pick gets the placeholder and a warning. With
-`optional: true` only `forecast` is empty, without a warning, for an Inklet that can do without it.
+because the entity offers no daily one, the source has [failed](#failure-behaviour). `optional: true`
+is for an Inklet that can do without the forecast. An entity that does not offer the type then gives
+an empty `forecast` without a warning. If it does offer it and the forecast fails, or takes longer
+than 8 s, the current conditions are fresh and only the forecast is old or empty, with a warning.
+An `unavailable` entity has no current conditions, so it fails as a whole.
 
 #### Package providers
 
@@ -510,6 +525,8 @@ A frozen dataclass:
 | `options` | `dict[str, Any]` | Every option, with defaults filled in |
 | `sources` | `dict[str, list[dict]]` | The picks: `id` plus the `perSource` fields that are set |
 | `data` | `dict[str, list[Any]]` | What the providers returned, in the order of the picks |
+| `old_data` | `dict[str, list[datetime \| None]]` | In the order of `data`: when the data was read, in local time, or `None` for data of this render |
+| `old_data_from(key)` | method | The oldest of these times for one source key, or `None` when all of it is new |
 | `now` | `datetime` | Local time, the same for every Inklet of a render |
 | `strings` | `dict[str, str]` | Runtime strings, without the prefix `runtime.` |
 | `t(key, **values)` | method | The runtime string for `key`, formatted when values are given |
@@ -750,9 +767,10 @@ Sources: [`widgets/__init__.py`][registry], [`compiler.py`][compiler], [`resolve
 |---|---|
 | A package fails to load, for any reason | It is skipped, listed in `widgetErrors` and logged. Others load |
 | The package is not installed | The item is kept and drawn as a hatched frame with its type. Warning `widget_not_installed` |
-| A provider raises `HomeAssistantError`, `KeyError` or `ValueError`, or a subclass | The pick gets the provider's placeholder. Warning `source_failed` with the source and the error |
-| A provider raises anything else | The whole render stops with that exception |
-| A provider hangs | The render waits; Studio has no time limit |
+| A provider raises anything, `SystemExit` included | The pick gets its last data, at most 24 hours old, or else the provider's placeholder. Warning `source_failed` with the source, the error and the `age` of the data in seconds. Without `age` there was none. An error other than `HomeAssistantError`, `KeyError` or `ValueError` is logged with its traceback, once like that of a renderer |
+| A provider hangs | The same after 10 s, with the message "no answer within 10 s" |
+| `placeholder` raises | The pick gets `{"id": source_id, "missing": True}` |
+| The history of a `plot` cannot be read, or takes longer than 10 s | All plots of the dashboard are left out. One warning `history_failed` with the error |
 | An entity does not exist | The shared state, history and weather providers return a placeholder without a warning |
 | A renderer raises anything, `SystemExit` included | A placeholder in its frame. Warning `widget_failed` with the error |
 | A renderer returns something that is not a list or other iterable of ODL elements, or one with a position that is no number, a value that is not plain, or without what Studio reads itself, such as the `url` of a picture ([`element_check.py`][element-check]) | The same |
@@ -989,14 +1007,17 @@ All have English, German and Polish translations.
 | Entries of a list option | 100, or 12 ranges by default |
 | Renderer time before a warning | 200 ms |
 | Points of history | 240 |
+| Time for one source | 10 s |
+| Last data | 256 requests, shown for at most 24 hours |
 
 - **A package update can break dashboards.** An option or source removed from a manifest makes stored
   items that still have it invalid. The whole dashboard is then [kept as broken][dashboards-record]
   and cannot be shown, edited or sent until the option returns. The same happens when limits or
   choices become stricter.
 - **Version numbers have no effect**, and there are no migrations.
-- **A provider can still stop the whole dashboard**, and a renderer that never returns holds it up.
-  See [Failure behaviour](#failure-behaviour).
+- **A renderer that never returns holds the whole dashboard up**, and so does a provider that blocks
+  the event loop. Pictures, sources and history are read one after the other, each kind for at most
+  10 s, so a render can wait 30 s. See [Failure behaviour](#failure-behaviour).
 - **An optional option cannot return to Auto in the panel.** `optionsFromForm` drops `null`
   ([`widget-fields.ts`][widget-fields]), so clearing Text size or resetting its section keeps the
   old value. Read from the code, not tried in a browser.
@@ -1147,6 +1168,7 @@ _To be written._
 [color-mapping]: ../custom_components/opendisplay_studio/color_mapping.py
 [compiler]: ../custom_components/opendisplay_studio/compiler.py
 [contained-drawing]: ../custom_components/opendisplay_studio/contained_drawing.py
+[contained-reading]: ../custom_components/opendisplay_studio/contained_reading.py
 [element-check]: ../custom_components/opendisplay_studio/element_check.py
 [layout-overflow]: ../custom_components/opendisplay_studio/sdk/layout_overflow.py
 [placeholders]: ../custom_components/opendisplay_studio/placeholders.py
@@ -1202,6 +1224,7 @@ _To be written._
 [readings]: ../custom_components/opendisplay_studio/sdk/readings.py
 [registry]: ../custom_components/opendisplay_studio/widgets/__init__.py
 [reload]: ../custom_components/opendisplay_studio/widget_reload.py
+[last-data]: ../custom_components/opendisplay_studio/data_providers/last_data.py
 [resolver]: ../custom_components/opendisplay_studio/data_providers/resolver.py
 [roadmap-560]: ../ROADMAP.md#L560
 [roadmap-639]: ../ROADMAP.md#L639

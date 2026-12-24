@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -27,6 +28,20 @@ def response_items(response: object, source_id: str, key: str) -> list[dict[str,
     return [item for item in items if isinstance(item, dict)]
 
 
+@dataclass(frozen=True, slots=True)
+class IncompleteData:
+    """
+    What a provider returns when it could read a source except for one key.
+
+    The key takes its value from the last data of the source, if there is any, and from
+    `value` otherwise. The editor shows `error` as for a source that failed.
+    """
+
+    value: dict[str, Any]
+    missing_key: str
+    error: Exception
+
+
 class DataProvider(ABC):
     """
     Fetch and normalize the data of one source (an entity, a calendar, ...).
@@ -46,7 +61,7 @@ class DataProvider(ABC):
         params: dict[str, Any],
         language: str,
     ) -> Any:
-        """Return the normalized data of one source."""
+        """Return the normalized data of one source, or `IncompleteData`."""
 
     def placeholder(self, source_id: str) -> Any:
         """Return what a widget sees for a source that could not be read."""

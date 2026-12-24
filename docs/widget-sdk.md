@@ -103,6 +103,20 @@ The renderer receives the picks in `context.sources["calendars"]` (each with its
 `label`, `color`) and what the provider returned in `context.data["calendars"]`, one
 entry per pick in the same order.
 
+When a source fails or takes longer than 10 seconds, `context.data` holds what it returned
+last, up to 24 hours old. `context.old_data_from("calendars")` tells you since when: it
+returns the time the oldest of that data was read, or `None` when all of it is new. Show it
+if old data could mislead:
+
+```python
+since = context.old_data_from("calendars")
+if since is not None:
+    children.append({"type": "text", "value": context.t("as_of", time=f"{since:%H:%M}")})
+```
+
+`context.old_data["calendars"]` has the time of each pick. Without earlier data you get the
+placeholder of the provider, with `missing` set.
+
 A widget can also show something about the home itself, for which there is nothing to pick.
 **Sun and moon** needs the location of the home, and asks its own provider for what it can
 be used for:

@@ -1722,13 +1722,13 @@ without a picture. A failure stays in the Inklet it happens in, and the rest is 
   whole Inklet, because a part that is silently missing on the wall can mislead. A primitive
   is left out with a warning. The placeholder says "Weather could not be drawn" in the
   language of the dashboard; the error is only in the editor and the log.
-- [ ] **13.3 A failing data source is contained.** Any exception of a provider is caught, not
+- [x] **13.3 A failing data source is contained.** Any exception of a provider is caught, not
   only the expected ones. The Inklet gets the last data that source returned for the same
   request, marked as old, and the warning says how old it is. With no earlier data it gets
   the provider's placeholder, as today. The last data is kept in memory with a size limit,
-  so it is gone after a restart. The SDK tells a renderer that its data is old, so it can
-  show that.
-- [ ] **13.4 A time limit for data.** Each source has 10 s; after that it counts as failed
+  so it is gone after a restart. It is shown for at most 24 hours, then the placeholder
+  takes its place. The SDK tells a renderer that its data is old, so it can show that.
+- [x] **13.4 A time limit for data.** Each source has 10 s; after that it counts as failed
   (13.3). Sources are read at the same time, so one that hangs cannot hold the picture up
   for longer than that. The same limit covers the history of a plot and images.
 - [ ] **13.5 Tests.** With one good and one failing Inklet, verify that the good one
@@ -1749,6 +1749,9 @@ without a picture. A failure stays in the Inklet it happens in, and the rest is 
   entity ids and addresses are left out. The report is built from a list of what is known to be
   safe (`diagnostics.py`, `dashboard_outline.py`, `safe_values.py`), so a new field stays out
   until it is added there.
+- [ ] **13.10 Old data on the display.** Studio's own Inklets show that their data is old, because
+  nobody at the display sees the warning in the editor. Decide the look first: it changes
+  pictures.
 
 **Accepted when:** no update of a package can erase a stored dashboard. With one failing
 Inklet, one failing source, one hanging source and one web picture that does not load on a

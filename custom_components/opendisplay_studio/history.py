@@ -13,6 +13,8 @@ from typing import TYPE_CHECKING, Any, Final
 
 from homeassistant.util import dt as dt_util
 
+from .contained_reading import ReadError, async_read
+from .item_failures import FailureLog
 from .render_warnings import RenderWarning, WarningCode
 
 if TYPE_CHECKING:
@@ -74,18 +76,29 @@ def _series_entities(plot: dict[str, Any]) -> list[str]:
 
 
 async def async_prefetch_history(
-    hass: HomeAssistant, elements: list[dict[str, Any]], warnings: list[RenderWarning]
+    hass: HomeAssistant,
+    elements: list[dict[str, Any]],
+    warnings: list[RenderWarning],
+    log: FailureLog | None = None,
 ) -> tuple[list[dict[str, Any]], RecordedHistory | None]:
     """
     Return `elements` without the plots that have nothing to draw, and the history.
 
     A plot is dropped, and reported, when the recorder is not running or holds no
-    numeric state for any of its entities in the plot's time span.
+    numeric state for any of its entities in the plot's time span. When the recorder
+    fails or hangs, all plots are dropped with one warning.
     """
     plots = [element for element in elements if element.get("type") == "plot"]
     if not plots:
         return elements, None
-    records = await _async_fetch(hass, plots)
+    try:
+        records = await async_read(lambda: _async_fetch(hass, plots))
+    except ReadError as err:
+        err.log(log or FailureLog(), ("history",), "read the history of a plot")
+        warnings.append(
+            RenderWarning(WarningCode.HISTORY_FAILED, details={"message": str(err)})
+        )
+        return [element for element in elements if element.get("type") != "plot"], None
     kept: list[dict[str, Any]] = []
     for element in elements:
         if element.get("type") != "plot":
