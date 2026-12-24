@@ -219,12 +219,14 @@ export const dashboardIsValid = (dashboard: Dashboard): boolean => {
 };
 
 /** The gallery list: filtered by name, then sorted; the input array is left alone. */
-export const listDashboards = (
-  dashboards: Dashboard[],
+export const listDashboards = <
+  Entry extends Pick<Dashboard, "name" | "updatedAt">,
+>(
+  dashboards: Entry[],
   query: string,
   sort: DashboardSort,
   language: string
-): Dashboard[] => {
+): Entry[] => {
   const needle = query.trim().toLocaleLowerCase(language);
   return dashboards
     .filter(
@@ -442,7 +444,7 @@ export const dashboardAccent = (palette: PaletteId): string =>
 
 /** Medium-style date of the last update, or an empty string when the stored value is not a date. */
 export const dashboardDate = (
-  dashboard: Dashboard,
+  dashboard: Pick<Dashboard, "updatedAt">,
   language: string
 ): string => {
   const date = new Date(dashboard.updatedAt);

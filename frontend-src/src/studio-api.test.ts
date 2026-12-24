@@ -70,6 +70,18 @@ describe("studio API", () => {
     ]);
   });
 
+  it("asks for the stored record of a broken dashboard and returns it untouched", async () => {
+    const record = { anything: ["the", "storage", "holds"] };
+    const { hass, messages } = fakeHass({ record });
+    expect(await api.exportBrokenDashboard(hass, "abc")).toBe(record);
+    expect(messages).toEqual([
+      {
+        type: "opendisplay_studio/export_broken_dashboard",
+        dashboard_id: "abc",
+      },
+    ]);
+  });
+
   it("previews a copy, so later edits cannot change what was sent", async () => {
     const { hass, messages } = fakeHass({ imageUrl: "x" });
     const dashboard = dashboardWith();

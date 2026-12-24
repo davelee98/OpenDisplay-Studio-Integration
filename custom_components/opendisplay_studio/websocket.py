@@ -31,6 +31,12 @@ def _store(hass: HomeAssistant) -> DashboardStore:
     return cast("DashboardStore", hass.data[DOMAIN].dashboards)
 
 
+def _library(hass: HomeAssistant) -> dict[str, Any]:
+    """Return the dashboards that can be used, and what is wrong with the others."""
+    store = _store(hass)
+    return {"dashboards": store.list(), "brokenDashboards": store.broken()}
+
+
 def _widgets(hass: HomeAssistant) -> WidgetRegistry:
     return cast("WidgetRegistry", hass.data[DOMAIN].widgets)
 
@@ -66,7 +72,7 @@ async def websocket_bootstrap(
         msg["id"],
         {
             "version": INTEGRATION_VERSION,
-            "dashboards": _store(hass).list(),
+            **_library(hass),
             "widgets": _widgets(hass).definitions(msg["language"]),
             "widgetErrors": [error.as_dict() for error in _widgets(hass).errors],
             "primitives": DEFAULT_PRIMITIVES.localized(msg["language"]),
@@ -252,13 +258,14 @@ async def websocket_reload_widgets(
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
-    """Load the widget packages again and return the new catalog."""
+    """Load the widget packages again; return the catalog and the dashboards."""
     registry = await async_reload_widgets(hass)
     connection.send_result(
         msg["id"],
         {
             "widgets": registry.definitions(msg["language"]),
             "widgetErrors": [error.as_dict() for error in registry.errors],
+            **_library(hass),
         },
     )
 
@@ -314,6 +321,27 @@ def websocket_export_dashboard(
 
 @websocket_api.websocket_command(
     {
+        vol.Required("type"): "opendisplay_studio/export_broken_dashboard",
+        vol.Required("dashboard_id"): str,
+    }
+)
+@websocket_api.require_admin
+def websocket_export_broken_dashboard(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Return the record of a broken dashboard exactly as it is stored."""
+    try:
+        record = _store(hass).broken_record(msg["dashboard_id"])
+    except KeyError as err:
+        _error(connection, msg, err)
+        return
+    connection.send_result(msg["id"], {"record": record})
+
+
+@websocket_api.websocket_command(
+    {
         vol.Required("type"): "opendisplay_studio/prepare_import",
         vol.Required("file"): object,
         vol.Required("display"): vol.Schema(
@@ -355,6 +383,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
     async_register_font_commands(hass)
     async_register_basic_commands(hass)
     websocket_api.async_register_command(hass, websocket_export_dashboard)
+    websocket_api.async_register_command(hass, websocket_export_broken_dashboard)
     websocket_api.async_register_command(hass, websocket_prepare_import)
     websocket_api.async_register_command(hass, websocket_list_icons)
     websocket_api.async_register_command(hass, websocket_list_devices)

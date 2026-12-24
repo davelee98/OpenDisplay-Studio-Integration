@@ -92,12 +92,14 @@ import {
 } from "./dashboards";
 import { chooseFile, downloadFile, isMacPlatform, isTypingTarget } from "./dom";
 import { exportFileName, parseJson } from "./dashboard-file";
-import { messageFrom } from "./error-message";
+import { codeFrom, messageFrom } from "./error-message";
 import { rememberFonts } from "./font-catalog";
 import {
   type BasicStep,
   type DashboardDialog,
+  type DashboardReference,
   type EditorView,
+  type GalleryFailure,
   type OdsEvent,
 } from "./events";
 import {
@@ -132,6 +134,7 @@ import { baseStyles, chromeStyles } from "./studio-styles";
 import { DEFAULT_VIEWPORT, type Viewport } from "./viewport";
 import type {
   PreviewState,
+  BrokenDashboard,
   Dashboard,
   DisplayDevice,
   HomeAssistant,
@@ -313,6 +316,8 @@ export class OdsApp extends LitElement {
   @property({ attribute: false }) public hass?: HomeAssistant;
 
   @state() private dashboards: Dashboard[] = [];
+  /** Stored dashboards that no longer validate; they can only be exported or deleted. */
+  @state() private brokenDashboards: BrokenDashboard[] = [];
   @state() private view: EditorView = "dashboards";
   @state() private widgets: WidgetDefinition[] = [];
   @state() private widgetErrors: WidgetLoadError[] = [];
@@ -338,6 +343,8 @@ export class OdsApp extends LitElement {
   @state() private saving = false;
   @state() private dirty = false;
   @state() private error = "";
+  /** Kept apart from `error`, which composing the preview sets and clears by itself. */
+  @state() private galleryFailure?: GalleryFailure;
   @state() private draggingCatalog = false;
   @state() private undoCount = 0;
   @state() private redoCount = 0;
@@ -355,6 +362,7 @@ export class OdsApp extends LitElement {
   @state() private displayDevices: DisplayDevice[] = [];
   @state() private dashboardDialog?: DashboardDialog;
   @state() private dashboardDraft?: Dashboard;
+  @state() private deleting?: DashboardReference;
   @state() private layoutLimits?: LayoutLimits;
   /** Where the cells and regions of the open basic dashboard are on its display. */
   @state() private layoutFrames?: LayoutFrames;
@@ -421,6 +429,7 @@ export class OdsApp extends LitElement {
     try {
       const data = await api.bootstrap(hass);
       this.dashboards = data.dashboards;
+      this.brokenDashboards = data.brokenDashboards;
       this.widgets = data.widgets;
       this.widgetErrors = data.widgetErrors;
       this.primitives = data.primitives;
@@ -515,9 +524,7 @@ export class OdsApp extends LitElement {
     try {
       const saved = await api.updateDashboard(this.hass, this.current);
       this.current = structuredClone(saved);
-      this.dashboards = this.dashboards.map((dashboard) =>
-        dashboard.id === saved.id ? saved : dashboard
-      );
+      this.keepSaved(saved);
       this.dirty = false;
     } catch (error) {
       this.error = messageFrom(error, strings.app.saveFailed);
@@ -525,18 +532,67 @@ export class OdsApp extends LitElement {
       this.saving = false;
     }
   }
+  /** Puts a saved dashboard in the list; a broken one is repaired by saving a valid edit. */
+  private keepSaved(saved: Dashboard): void {
+    const known = this.dashboards.some(({ id }) => id === saved.id);
+    this.dashboards = known
+      ? this.dashboards.map((dashboard) =>
+          dashboard.id === saved.id ? saved : dashboard
+        )
+      : [...this.dashboards, saved];
+    this.brokenDashboards = this.brokenDashboards.filter(
+      ({ id }) => id !== saved.id
+    );
+  }
   /** Tries the design as it is, saved or not, on the device the dashboard is made for. */
   private async exportDashboard(): Promise<void> {
     if (!this.hass || !this.current) return;
     this.error = "";
     try {
       const file = await api.exportDashboard(this.hass, this.current);
-      downloadFile(
-        exportFileName(this.current.name),
-        JSON.stringify(file, null, 2)
-      );
+      this.downloadJson(this.current.name, file);
     } catch (error) {
       this.error = messageFrom(error, strings.app.exportFailed);
+    }
+  }
+
+  private downloadJson(dashboardName: string, content: unknown): void {
+    downloadFile(
+      exportFileName(dashboardName),
+      JSON.stringify(content, null, 2)
+    );
+  }
+
+  /** Says why an action on a stored dashboard failed; the dashboard may be gone by now. */
+  private failInGallery(
+    dashboardId: string,
+    error: unknown,
+    fallback: string
+  ): void {
+    const message =
+      codeFrom(error) === "not_found"
+        ? strings.app.dashboardChanged
+        : messageFrom(error, fallback);
+    this.galleryFailure = { dashboardId, message };
+  }
+
+  /** An old failure has nothing to do with the action or dialog that starts now. */
+  private clearErrors(): void {
+    this.error = "";
+    this.galleryFailure = undefined;
+  }
+
+  /** Downloads the record of a broken dashboard as it is stored. */
+  private async exportBroken(
+    event: OdsEvent<"broken-dashboard-export">
+  ): Promise<void> {
+    if (!this.hass) return;
+    const { id, name } = event.detail.dashboard;
+    this.clearErrors();
+    try {
+      this.downloadJson(name, await api.exportBrokenDashboard(this.hass, id));
+    } catch (error) {
+      this.failInGallery(id, error, strings.app.exportFailed);
     }
   }
 
@@ -622,12 +678,19 @@ export class OdsApp extends LitElement {
     void this.composePreview().then(() => this.showWholeCanvas());
   }
   private openAction(dashboard: Dashboard, action: DashboardDialog): void {
+    this.clearErrors();
     this.dashboardDraft = structuredClone(dashboard);
     this.dashboardDialog = action;
+  }
+  private askDelete({ id, name }: DashboardReference): void {
+    this.clearErrors();
+    this.deleting = { id, name };
+    this.dashboardDialog = "delete";
   }
   private closeAction(): void {
     this.dashboardDialog = undefined;
     this.dashboardDraft = undefined;
+    this.deleting = undefined;
   }
   private async updateFromGallery(
     dashboard: Dashboard,
@@ -635,12 +698,10 @@ export class OdsApp extends LitElement {
   ): Promise<Dashboard | undefined> {
     if (!this.hass || this.saving) return undefined;
     this.saving = true;
-    this.error = "";
+    this.clearErrors();
     try {
       const saved = await api.updateDashboard(this.hass, dashboard);
-      this.dashboards = this.dashboards.map((candidate) =>
-        candidate.id === saved.id ? saved : candidate
-      );
+      this.keepSaved(saved);
       if (this.current?.id === saved.id) {
         this.current = structuredClone(saved);
         this.preview = undefined;
@@ -648,7 +709,7 @@ export class OdsApp extends LitElement {
       }
       return saved;
     } catch (error) {
-      this.error = messageFrom(error, fallback);
+      this.failInGallery(dashboard.id, error, fallback);
       return undefined;
     } finally {
       this.saving = false;
@@ -665,7 +726,7 @@ export class OdsApp extends LitElement {
     const dashboard = structuredClone(this.dashboardDraft);
     dashboard.name = dashboard.name.trim();
     if (!dashboard.name) {
-      this.error = strings.app.renameEmpty;
+      this.failInGallery(dashboard.id, undefined, strings.app.renameEmpty);
       return;
     }
     if (
@@ -682,7 +743,7 @@ export class OdsApp extends LitElement {
   private async duplicateDashboard(dashboard: Dashboard): Promise<void> {
     if (!this.hass || this.saving) return;
     this.saving = true;
-    this.error = "";
+    this.clearErrors();
     const duplicate = structuredClone(dashboard);
     duplicate.id = "";
     duplicate.name = copyName(dashboard, this.dashboards, this.language);
@@ -693,7 +754,7 @@ export class OdsApp extends LitElement {
       const created = await api.createDashboard(this.hass, duplicate);
       this.dashboards = [...this.dashboards, created];
     } catch (error) {
-      this.error = messageFrom(error, strings.app.duplicateFailed);
+      this.failInGallery(dashboard.id, error, strings.app.duplicateFailed);
     } finally {
       this.saving = false;
     }
@@ -715,18 +776,21 @@ export class OdsApp extends LitElement {
   private async confirmDeleteDashboard(): Promise<void> {
     if (
       this.dashboardDialog !== "delete" ||
-      !this.dashboardDraft ||
+      !this.deleting ||
       !this.hass ||
       this.saving
     ) {
       return;
     }
-    const id = this.dashboardDraft.id;
+    const id = this.deleting.id;
     this.saving = true;
-    this.error = "";
+    this.clearErrors();
     try {
       await api.deleteDashboard(this.hass, id);
       this.dashboards = this.dashboards.filter(
+        (dashboard) => dashboard.id !== id
+      );
+      this.brokenDashboards = this.brokenDashboards.filter(
         (dashboard) => dashboard.id !== id
       );
       if (this.current?.id === id) {
@@ -738,7 +802,7 @@ export class OdsApp extends LitElement {
       }
       this.closeAction();
     } catch (error) {
-      this.error = messageFrom(error, strings.app.deleteFailed);
+      this.failInGallery(id, error, strings.app.deleteFailed);
     } finally {
       this.saving = false;
     }
@@ -1517,7 +1581,15 @@ export class OdsApp extends LitElement {
       void this.duplicateDashboard(dashboard);
       return;
     }
+    if (action === "delete") {
+      this.askDelete(dashboard);
+      return;
+    }
     this.openAction(dashboard, action);
+  }
+
+  private onBrokenDelete(event: OdsEvent<"broken-dashboard-delete">): void {
+    this.askDelete(event.detail.dashboard);
   }
 
   private onRenameInput(event: OdsEvent<"dashboard-rename-input">): void {
@@ -1570,6 +1642,7 @@ export class OdsApp extends LitElement {
   }
 
   private showGallery(): void {
+    this.galleryFailure = undefined;
     this.view = "dashboards";
   }
 
@@ -1756,6 +1829,8 @@ export class OdsApp extends LitElement {
       const result = await api.reloadWidgets(this.hass);
       this.widgets = result.widgets;
       this.widgetErrors = result.widgetErrors;
+      this.dashboards = result.dashboards;
+      this.brokenDashboards = result.brokenDashboards;
       this.showNotice(
         strings.library.widgetsReloaded(
           result.widgets.length,
@@ -1894,11 +1969,14 @@ export class OdsApp extends LitElement {
     return html`
       <ods-gallery
         .dashboards=${this.dashboards}
+        .brokenDashboards=${this.brokenDashboards}
         .hass=${this.hass}
         .error=${this.error}
+        .failure=${this.galleryFailure}
         .saving=${this.saving}
         .dialog=${this.dashboardDialog}
         .draft=${this.dashboardDraft}
+        .deleting=${this.deleting}
         @dashboard-new=${this.openNewDashboard}
         @settings-open=${this.openSettings}
         @dashboard-open=${this.onDashboardOpen}
@@ -1910,6 +1988,9 @@ export class OdsApp extends LitElement {
         @dashboard-settings-save=${this.saveSettings}
         @dashboard-delete-confirm=${this.confirmDeleteDashboard}
         @dashboard-dialog-close=${this.closeAction}
+        @broken-dashboard-open=${this.clearErrors}
+        @broken-dashboard-export=${this.exportBroken}
+        @broken-dashboard-delete=${this.onBrokenDelete}
       ></ods-gallery>
       ${this.renderNewDashboardDialog()}
     `;

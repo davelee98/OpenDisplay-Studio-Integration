@@ -12,10 +12,18 @@ import {
   type DashboardSort,
 } from "./dashboards";
 import { inputValue } from "./dom";
-import { emit, type DashboardDialog, type OdsEvent } from "./events";
+import {
+  emit,
+  type DashboardDialog,
+  type DashboardReference,
+  type GalleryFailure,
+  type OdsEvent,
+} from "./events";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles, tileStyles } from "./studio-styles";
-import type { Dashboard, HomeAssistant } from "./types";
+import type { BrokenDashboard, Dashboard, HomeAssistant } from "./types";
+import "./ods-broken-card";
+import "./ods-broken-dialog";
 import "./ods-dashboard-card";
 
 /** The dashboard library: search, sort, the cards, and the settings and delete dialogs. */
@@ -206,16 +214,24 @@ export class OdsGallery extends LitElement {
   ];
 
   @property({ attribute: false }) public dashboards: Dashboard[] = [];
+  @property({ attribute: false }) public brokenDashboards: BrokenDashboard[] =
+    [];
   @property({ attribute: false }) public hass?: HomeAssistant;
+  /** What went wrong outside the gallery, such as loading or drawing a dashboard. */
   @property() public error = "";
+  @property({ attribute: false }) public failure?: GalleryFailure;
   @property({ type: Boolean }) public saving = false;
   /** The open dialog, if any; the owner keeps it so it can close it once a save succeeds. */
   @property() public dialog?: DashboardDialog;
   @property({ attribute: false }) public draft?: Dashboard;
+  /** The dashboard, broken or not, the delete dialog asks about. */
+  @property({ attribute: false }) public deleting?: DashboardReference;
 
   @state() private searchText = "";
   @state() private sort: DashboardSort = "updated";
   @state() private menuDashboardId = "";
+  /** The broken dashboard whose explanation is open. */
+  @state() private brokenDashboardId = "";
 
   private get language(): string {
     return this.hass?.language || "en";
@@ -249,6 +265,9 @@ export class OdsGallery extends LitElement {
     if (this.menuDashboardId) {
       this.menuDashboardId = "";
       event.stopPropagation();
+    } else if (this.brokenDashboardId) {
+      this.closeBroken();
+      event.stopPropagation();
     } else if (this.dialog) {
       emit(this, "dashboard-dialog-close");
       event.stopPropagation();
@@ -279,6 +298,30 @@ export class OdsGallery extends LitElement {
     this.menuDashboardId = "";
   }
 
+  private openBroken(event: OdsEvent<"broken-dashboard-open">): void {
+    this.brokenDashboardId = event.detail.dashboardId;
+  }
+
+  private closeBroken(): void {
+    this.brokenDashboardId = "";
+  }
+
+  /** The broken dashboards, each with a name to show it by. */
+  private get namedBroken(): BrokenDashboard[] {
+    return this.brokenDashboards.map((dashboard) => ({
+      ...dashboard,
+      name: dashboard.name || strings.gallery.broken.unnamed,
+    }));
+  }
+
+  private countLabel(): string {
+    const count = strings.gallery.count(this.dashboards.length);
+    const broken = this.brokenDashboards.length;
+    return broken === 0
+      ? count
+      : `${count} · ${strings.gallery.broken.count(broken)}`;
+  }
+
   private settingsChanged(
     event: CustomEvent<{ value: Partial<DashboardFormData> }>
   ): void {
@@ -301,45 +344,102 @@ export class OdsGallery extends LitElement {
     `;
   }
 
-  private renderDialog(): TemplateResult | typeof nothing {
+  private renderBrokenCard(dashboard: BrokenDashboard): TemplateResult {
+    return html`
+      <ods-broken-card
+        .dashboard=${dashboard}
+        .language=${this.language}
+        @broken-dashboard-open=${this.openBroken}
+      ></ods-broken-card>
+    `;
+  }
+
+  /** What is wrong with the chosen broken dashboard; gone as soon as it recovers. */
+  private renderBrokenDialog(): TemplateResult | typeof nothing {
+    const dashboard = this.namedBroken.find(
+      (candidate) => candidate.id === this.brokenDashboardId
+    );
+    if (!dashboard) return nothing;
+    return html`
+      <ods-broken-dialog
+        .dashboard=${dashboard}
+        .saving=${this.saving}
+        .error=${this.failureInDialog}
+        @broken-dashboard-close=${this.closeBroken}
+        @broken-dashboard-delete=${this.closeBroken}
+      ></ods-broken-dialog>
+    `;
+  }
+
+  private renderDeleteDialog(): TemplateResult | typeof nothing {
+    if (this.dialog !== "delete" || !this.deleting) return nothing;
+    return html`
+      <ha-dialog
+        .open=${true}
+        width="small"
+        header-title=${strings.gallery.deleteTitle}
+        @closed=${() => emit(this, "dashboard-dialog-close")}
+      >
+        <div class="dashboard-delete-content">
+          ${this.renderError(this.failureInDialog)}
+          <p>
+            <strong>${this.deleting.name}</strong>
+            ${strings.gallery.deleteBody}
+          </p>
+          <p>${strings.gallery.deleteWarning}</p>
+        </div>
+        <ha-dialog-footer slot="footer">
+          <ha-button
+            slot="secondaryAction"
+            appearance="plain"
+            @click=${() => emit(this, "dashboard-dialog-close")}
+          >
+            ${strings.common.cancel}
+          </ha-button>
+          <ha-button
+            slot="primaryAction"
+            variant="danger"
+            appearance="filled"
+            .disabled=${this.saving}
+            @click=${() => emit(this, "dashboard-delete-confirm")}
+          >
+            ${this.saving ? strings.gallery.deleting : strings.gallery.deleteAction}
+          </ha-button>
+        </ha-dialog-footer>
+      </ha-dialog>
+    `;
+  }
+
+  /** The dashboard the open dialog is about; empty when no dialog covers the page. */
+  private get dialogDashboardId(): string {
+    if (this.dialog === "delete") return this.deleting?.id ?? "";
+    if (this.dialog === "settings") return this.draft?.id ?? "";
+    return this.brokenDashboards.some(({ id }) => id === this.brokenDashboardId)
+      ? this.brokenDashboardId
+      : "";
+  }
+
+  private get failureInDialog(): string {
+    return this.failure?.dashboardId === this.dialogDashboardId
+      ? this.failure.message
+      : "";
+  }
+
+  /** The failure on the page, unless the open dialog shows it. */
+  private get failureOnPage(): string {
+    return this.failureInDialog ? "" : (this.failure?.message ?? "");
+  }
+
+  private renderError(message: string): TemplateResult | typeof nothing {
+    if (!message) return nothing;
+    return html`
+      <ha-alert alert-type="error">${message}</ha-alert>
+    `;
+  }
+
+  private renderSettingsDialog(): TemplateResult | typeof nothing {
     const dashboard = this.draft;
-    if (!dashboard || !this.dialog || this.dialog === "rename") return nothing;
-    if (this.dialog === "delete") {
-      return html`
-        <ha-dialog
-          .open=${true}
-          width="small"
-          header-title=${strings.gallery.deleteTitle}
-          @closed=${() => emit(this, "dashboard-dialog-close")}
-        >
-          <div class="dashboard-delete-content">
-            <p>
-              <strong>${dashboard.name}</strong>
-              ${strings.gallery.deleteBody}
-            </p>
-            <p>${strings.gallery.deleteWarning}</p>
-          </div>
-          <ha-dialog-footer slot="footer">
-            <ha-button
-              slot="secondaryAction"
-              appearance="plain"
-              @click=${() => emit(this, "dashboard-dialog-close")}
-            >
-              ${strings.common.cancel}
-            </ha-button>
-            <ha-button
-              slot="primaryAction"
-              variant="danger"
-              appearance="filled"
-              .disabled=${this.saving}
-              @click=${() => emit(this, "dashboard-delete-confirm")}
-            >
-              ${this.saving ? strings.gallery.deleting : strings.gallery.deleteAction}
-            </ha-button>
-          </ha-dialog-footer>
-        </ha-dialog>
-      `;
-    }
+    if (this.dialog !== "settings" || !dashboard) return nothing;
     return html`
       <ha-dialog
         .open=${true}
@@ -349,6 +449,7 @@ export class OdsGallery extends LitElement {
         @closed=${() => emit(this, "dashboard-dialog-close")}
       >
         <div class="dashboard-settings-content">
+          ${this.renderError(this.failureInDialog)}
           <ha-form
             autofocus
             .hass=${this.hass}
@@ -387,12 +488,18 @@ export class OdsGallery extends LitElement {
       this.sort,
       this.language
     );
+    const broken = listDashboards(
+      this.namedBroken,
+      this.searchText,
+      this.sort,
+      this.language
+    );
     return html`
       <main class="dashboard-library">
         <header class="dashboard-library-header">
           <div>
             <h1>${strings.gallery.title}</h1>
-            <p>${strings.gallery.count(this.dashboards.length)}</p>
+            <p>${this.countLabel()}</p>
           </div>
           <div class="dashboard-library-actions">
             <ha-button
@@ -419,13 +526,7 @@ export class OdsGallery extends LitElement {
             </ha-button>
           </div>
         </header>
-        ${
-          this.error
-            ? html`
-                <ha-alert alert-type="error">${this.error}</ha-alert>
-              `
-            : nothing
-        }
+        ${this.renderError(this.error)} ${this.renderError(this.failureOnPage)}
         <section
           class="dashboard-library-tools"
           aria-label=${strings.gallery.filters}
@@ -464,9 +565,10 @@ export class OdsGallery extends LitElement {
             <ha-icon icon="mdi:plus"></ha-icon>
             <strong>${strings.gallery.newDashboard}</strong>
           </button>
+          ${broken.map((dashboard) => this.renderBrokenCard(dashboard))}
           ${dashboards.map((dashboard) => this.renderCard(dashboard))}
           ${
-            !dashboards.length
+            dashboards.length + broken.length === 0
               ? html`
                   <div class="dashboard-no-results">
                     <ha-icon icon="mdi:magnify"></ha-icon>
@@ -478,7 +580,8 @@ export class OdsGallery extends LitElement {
           }
         </section>
       </main>
-      ${this.renderDialog()}
+      ${this.renderSettingsDialog()} ${this.renderDeleteDialog()}
+      ${this.renderBrokenDialog()}
     `;
   }
 }

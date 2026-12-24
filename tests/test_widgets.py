@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from datetime import timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -18,7 +19,10 @@ from custom_components.opendisplay_studio.compiler import (
     async_compile_dashboard,
 )
 from custom_components.opendisplay_studio.const import DOMAIN
-from custom_components.opendisplay_studio.dashboards import validate_dashboard
+from custom_components.opendisplay_studio.dashboards import (
+    DashboardStore,
+    validate_dashboard,
+)
 from custom_components.opendisplay_studio.validation import DashboardValidationError
 from custom_components.opendisplay_studio.widget_reload import async_reload_widgets
 from custom_components.opendisplay_studio.widgets import (
@@ -464,11 +468,8 @@ async def test_reloading_swaps_the_registry_for_every_user(
 ) -> None:
     hass.config.config_dir = str(tmp_path)
 
-    class Data:
-        widgets = DEFAULT_REGISTRY
-        dashboards = type("Store", (), {"registry": DEFAULT_REGISTRY})()
-
-    hass.data[DOMAIN] = Data()
+    dashboards = DashboardStore(hass, DEFAULT_REGISTRY)
+    hass.data[DOMAIN] = SimpleNamespace(widgets=DEFAULT_REGISTRY, dashboards=dashboards)
     installed = Path(hass.config.path(DOMAIN, "widgets"))
     package(
         installed,
@@ -481,7 +482,11 @@ async def test_reloading_swaps_the_registry_for_every_user(
 
     assert "hello" in registry.widget_types
     assert hass.data[DOMAIN].widgets is registry
-    assert hass.data[DOMAIN].dashboards.registry is registry
+    # Options of a widget that is not installed are not checked; those of hello now are.
+    with pytest.raises(DashboardValidationError, match="is not an option of hello"):
+        await dashboards.async_create(
+            dashboard([widget_item("hello", options={"unknown": 1})])
+        )
 
 
 class TestSensorCard:

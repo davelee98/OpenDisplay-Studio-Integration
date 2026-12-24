@@ -44,6 +44,14 @@ export const chromeStyles = css`
     color: #635b00;
     background: #f7efc3;
   }
+  .status.broken {
+    color: var(--studio-text);
+    background: color-mix(
+      in srgb,
+      var(--error-color, #db4437) 22%,
+      transparent
+    );
+  }
   .eyebrow {
     display: block;
     color: var(--studio-muted);
@@ -105,6 +113,72 @@ export const tileStyles = css`
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.09);
     outline: 0;
     transform: translateY(-1px);
+  }
+`;
+
+/** The parts of a card in the gallery: its picture, its lines of text and the whole as a button. */
+export const cardStyles = css`
+  .dashboard-card {
+    position: relative;
+    display: grid;
+    grid-template-rows: 150px auto;
+  }
+  .dashboard-card-open {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    padding: 0;
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+  }
+  .dashboard-card-open:focus-visible {
+    outline: 2px solid var(--studio-accent);
+    outline-offset: 2px;
+  }
+  .dashboard-card-preview {
+    position: relative;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    padding: 35px 23px 23px;
+    border-radius: 12px 12px 0 0;
+    background: color-mix(
+      in srgb,
+      var(--primary-background-color, #f5f7f8) 70%,
+      var(--studio-surface)
+    );
+    pointer-events: none;
+  }
+  .dashboard-card-copy {
+    min-width: 0;
+    display: grid;
+    align-content: start;
+    gap: 7px;
+    padding: 13px 15px 15px;
+    border-radius: 0 0 12px 12px;
+    pointer-events: none;
+  }
+  .dashboard-card-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .dashboard-card-title strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14px;
+  }
+  .dashboard-card-title .status {
+    flex: none;
+    padding: 3px 7px;
+    font-size: 8px;
+  }
+  .dashboard-card-copy small {
+    color: var(--studio-muted);
+    font-size: 10px;
   }
 `;
 

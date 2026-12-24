@@ -11,7 +11,7 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
 
 from .const import DOMAIN
-from .font_usage import dashboards_using
+from .font_usage import stored_dashboards_using
 from .fonts import FontError
 from .measure import use_font_directories
 
@@ -24,11 +24,10 @@ async def async_describe_fonts(hass: HomeAssistant) -> list[dict[str, Any]]:
     """Return every font with its picture and the dashboards that use it."""
     data = _data(hass)
     infos = await hass.async_add_executor_job(data.fonts.infos)
-    dashboards = data.dashboards.list()
     return [
         {
             **info.as_dict(),
-            "usedBy": dashboards_using(dashboards, info.name),
+            "usedBy": stored_dashboards_using(data.dashboards, info.name),
         }
         for info in infos
     ]
@@ -102,7 +101,7 @@ async def websocket_delete_font(
     msg: dict[str, Any],
 ) -> None:
     """Remove a font; one that dashboards use needs `force`."""
-    using = dashboards_using(_data(hass).dashboards.list(), msg["name"])
+    using = stored_dashboards_using(_data(hass).dashboards, msg["name"])
     if using and not msg["force"]:
         message = f"{msg['name']} is used by {len(using)} dashboard(s)"
         connection.send_error(msg["id"], "font_in_use", message)

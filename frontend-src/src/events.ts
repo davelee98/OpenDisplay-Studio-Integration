@@ -2,7 +2,13 @@ import type { AlignTarget } from "./align-selection";
 import type { CommandId } from "./commands";
 import type { DashboardFormData, DashboardSource } from "./dashboards";
 import type { CellRectangle } from "./grid-layout";
-import type { Dashboard, DashboardMode, StudioItem, WidgetPick } from "./types";
+import type {
+  BrokenDashboard,
+  Dashboard,
+  DashboardMode,
+  StudioItem,
+  WidgetPick,
+} from "./types";
 import type { Viewport } from "./viewport";
 
 export type EditorView = "dashboards" | "design" | "code" | "settings";
@@ -10,6 +16,13 @@ export type EditorView = "dashboards" | "design" | "code" | "settings";
 export type BasicStep = "layout" | "widgets";
 export type DashboardAction = "rename" | "duplicate" | "settings" | "delete";
 export type DashboardDialog = Exclude<DashboardAction, "duplicate">;
+/** Enough of a dashboard, broken or not, to ask the user about it. */
+export type DashboardReference = Pick<Dashboard, "id" | "name">;
+/** Why an action of the gallery failed, and the dashboard it was about. */
+export interface GalleryFailure {
+  dashboardId: string;
+  message: string;
+}
 
 /**
  * Every intent an element reports to its owner. Children never change the dashboard;
@@ -30,6 +43,11 @@ export interface OdsEventMap {
   "dashboard-settings-save": undefined;
   "dashboard-delete-confirm": undefined;
   "dashboard-dialog-close": undefined;
+  /** A broken dashboard: ask what is wrong with it, take a copy of it, or delete it. */
+  "broken-dashboard-open": { dashboardId: string };
+  "broken-dashboard-close": undefined;
+  "broken-dashboard-export": { dashboard: BrokenDashboard };
+  "broken-dashboard-delete": { dashboard: BrokenDashboard };
   "new-dashboard-change": { value: Partial<DashboardFormData> };
   "new-dashboard-close": undefined;
   "new-dashboard-source": { source: DashboardSource };

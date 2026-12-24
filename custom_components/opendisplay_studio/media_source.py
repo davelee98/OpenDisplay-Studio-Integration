@@ -39,6 +39,10 @@ class OpenDisplayStudioMediaSource(MediaSource):
         if item.identifier.startswith(SENT_PREFIX):
             return self._resolve_sent(item.identifier.removeprefix(SENT_PREFIX))
         dashboard = data.dashboards.get(item.identifier)
+        if dashboard is None and data.dashboards.is_broken(item.identifier):
+            raise Unresolvable(
+                translation_domain=DOMAIN, translation_key="dashboard_broken"
+            )
         if dashboard is None or dashboard["status"] != "ready":
             raise Unresolvable("Unknown or Draft OpenDisplay Studio dashboard")
         try:

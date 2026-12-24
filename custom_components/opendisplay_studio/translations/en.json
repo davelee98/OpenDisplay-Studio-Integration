@@ -12,6 +12,9 @@
     }
   },
   "exceptions": {
+    "dashboard_broken": {
+      "message": "This dashboard is broken and cannot be shown. It is kept as it was. Open OpenDisplay Studio to see what is wrong and what you can do."
+    },
     "render_failed": {
       "message": "OpenDisplay Studio could not generate this screen."
     }
