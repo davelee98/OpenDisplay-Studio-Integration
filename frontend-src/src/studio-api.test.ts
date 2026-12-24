@@ -51,15 +51,24 @@ describe("studio API", () => {
 
   it("updates a dashboard by its own id", async () => {
     const dashboard = { ...dashboardWith(), id: "abc" };
-    const { hass, messages } = fakeHass({ dashboard });
-    await api.updateDashboard(hass, dashboard);
+    const saved = { dashboard, versionLost: false };
+    const { hass, messages } = fakeHass(saved);
+    expect(await api.updateDashboard(hass, dashboard)).toBe(saved);
     expect(messages).toEqual([
       {
         type: "opendisplay_studio/update_dashboard",
         dashboard_id: "abc",
         dashboard,
+        overwrite: false,
       },
     ]);
+  });
+
+  it("says when a save replaces a version of somebody else", async () => {
+    const dashboard = { ...dashboardWith(), id: "abc" };
+    const { hass, messages } = fakeHass({ dashboard, versionLost: false });
+    await api.updateDashboard(hass, dashboard, true);
+    expect(messages[0]).toMatchObject({ overwrite: true });
   });
 
   it("sends the version the dashboard was opened with", async () => {
@@ -150,5 +159,39 @@ describe("studio API", () => {
     await expect(api.deleteDashboard(hass, "abc")).rejects.toThrow(
       "invalid_dashboard"
     );
+  });
+
+  it("asks for the earlier versions of a dashboard and for their pictures", async () => {
+    const versions = [
+      { updatedAt: "monday", name: "Hall", status: "ready", error: "" },
+    ];
+    const { hass, messages } = fakeHass({ versions, imageUrl: "/picture" });
+
+    expect(await api.listVersions(hass, "hall")).toBe(versions);
+    expect(await api.previewVersion(hass, "hall", "monday")).toBe("/picture");
+    expect(messages).toEqual([
+      { type: "opendisplay_studio/list_versions", dashboard_id: "hall" },
+      {
+        type: "opendisplay_studio/preview_version",
+        dashboard_id: "hall",
+        version: "monday",
+      },
+    ]);
+  });
+
+  it("goes back to an earlier version in place of the one the user knows", async () => {
+    const saved = dashboardWith([]);
+    const { hass, messages } = fakeHass({ dashboard: saved });
+    const known = { id: "hall", updatedAt: "tuesday" };
+
+    expect(await api.restoreVersion(hass, known, "monday")).toBe(saved);
+    expect(messages).toEqual([
+      {
+        type: "opendisplay_studio/restore_version",
+        dashboard_id: "hall",
+        version: "monday",
+        updated_at: "tuesday",
+      },
+    ]);
   });
 });
