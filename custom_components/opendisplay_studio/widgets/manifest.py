@@ -57,10 +57,18 @@ def _api(value: object) -> int:
     return WIDGET_API
 
 
+def _dimension(value: object) -> int:
+    """Package sizes are also stored in dashboards, where True is not a pixel."""
+    if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 4096:
+        message = "expected a whole number from 1 to 4096"
+        raise vol.Invalid(message)
+    return value
+
+
 SIZE_SCHEMA: Final = vol.Schema(
     {
-        vol.Required("width"): vol.All(int, vol.Range(min=1, max=4096)),
-        vol.Required("height"): vol.All(int, vol.Range(min=1, max=4096)),
+        vol.Required("width"): _dimension,
+        vol.Required("height"): _dimension,
     }
 )
 

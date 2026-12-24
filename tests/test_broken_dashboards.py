@@ -132,6 +132,8 @@ async def test_only_saving_adds_a_missing_fallback_to_storage(
     assert stored_records(storage)[0] == original
     saved = await call("update_dashboard", dashboard_id="hall", dashboard=original)
     assert saved["success"]
+    await restart(hass)
+    assert (await library(call))[1] == []
     widget = stored_records(storage)[0]["items"][0]["children"][0]["widget"]
     assert widget["fallbackSize"] == {"width": 240, "height": 160}
 

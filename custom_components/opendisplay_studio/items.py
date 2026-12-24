@@ -181,9 +181,6 @@ def _fallback_size(value: object, label: str) -> dict[str, int]:
     except vol.Invalid as error:
         message = f"{label}.widget.fallbackSize: {error}"
         raise DashboardValidationError(message) from error
-    # Voluptuous accepts True as the integer 1.
-    if any(isinstance(pixels, bool) for pixels in size.values()):
-        fail(f"{label}.widget.fallbackSize must contain whole numbers")
     return size
 
 
