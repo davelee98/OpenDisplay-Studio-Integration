@@ -10,7 +10,7 @@ from .const import DOMAIN, SENT_PREFIX
 from .palette import PALETTE_BY_COLOR_SCHEME, PALETTE_COLORS
 
 if TYPE_CHECKING:
-    from homeassistant.core import HomeAssistant
+    from homeassistant.core import Context, HomeAssistant
 
 OPENDISPLAY_DOMAIN: Final = "opendisplay"
 QUARTER_TURNS: Final = (90, 270)
@@ -34,9 +34,18 @@ def _size(display: Any) -> tuple[int, int]:
     configuration, and shrinks a picture that does not fit after that.
     """
     width, height = int(display.pixel_width), int(display.pixel_height)
-    if getattr(display, "rotation_enum", None) in QUARTER_TURNS:
-        return height, width
-    return width, height
+    return _turned(width, height, getattr(display, "rotation_enum", None))
+
+
+def _turned(width: int, height: int, rotation: Any) -> tuple[int, int]:
+    """Return the size of a picture after it is turned by `rotation` degrees."""
+    return (height, width) if rotation in QUARTER_TURNS else (width, height)
+
+
+def sent_picture_size(dashboard: dict[str, Any]) -> tuple[int, int]:
+    """Return the size of a dashboard's picture as it is sent, turned for a display."""
+    display = dashboard["display"]
+    return _turned(display["width"], display["height"], display["rotation"])
 
 
 def display_device(entry: Any, registry: dr.DeviceRegistry) -> dict[str, Any] | None:
@@ -74,7 +83,28 @@ def list_display_devices(hass: HomeAssistant) -> list[dict[str, Any]]:
     )
 
 
-async def async_send_to_device(hass: HomeAssistant, device_id: str, png: bytes) -> None:
+def display_name(hass: HomeAssistant, device_id: str) -> str | None:
+    """
+    Return the name of an OpenDisplay display, also of one that is not loaded.
+
+    None means that OpenDisplay has no display with this ID.
+    """
+    device = dr.async_get(hass).async_get(device_id)
+    if device is None:
+        return None
+    entries = map(hass.config_entries.async_get_entry, device.config_entries)
+    if not any(entry and entry.domain == OPENDISPLAY_DOMAIN for entry in entries):
+        return None
+    return device.name_by_user or device.name or device_id
+
+
+async def async_send_to_device(
+    hass: HomeAssistant,
+    device_id: str,
+    png: bytes,
+    *,
+    context: Context | None = None,
+) -> None:
     """
     Upload a picture to an OpenDisplay device with the integration's own service.
 
@@ -95,4 +125,5 @@ async def async_send_to_device(hass: HomeAssistant, device_id: str, png: bytes) 
             "rotation": 0,
         },
         blocking=True,
+        context=context,
     )

@@ -17,12 +17,53 @@
     },
     "render_failed": {
       "message": "OpenDisplay Studio konnte diesen Bildschirm nicht erzeugen."
+    },
+    "dashboard_unknown": {
+      "message": "Es gibt kein Dashboard mit der ID {dashboard_id}. Vielleicht wurde es gelöscht. Wähle in der Aktion ein anderes aus."
+    },
+    "dashboard_draft": {
+      "message": "Das Dashboard „{dashboard}“ ist ein Entwurf (Draft). Öffne es in OpenDisplay Studio und setze es auf Ready, um es mit einer Aktion zu senden."
+    },
+    "no_own_display": {
+      "message": "Das Dashboard „{dashboard}“ ist keinem Display zugeordnet. Wähle in der Aktion mindestens ein Display aus."
+    },
+    "no_display_chosen": {
+      "message": "Die Liste der Displays ist leer. Wähle mindestens ein Display aus oder lasse das Feld weg, um das Display des Dashboards zu verwenden."
+    },
+    "display_unknown": {
+      "message": "Es gibt kein OpenDisplay-Display mit der ID {device_id}."
+    },
+    "display_unavailable": {
+      "message": "Das Display „{display}“ ist im Moment nicht verfügbar."
+    },
+    "display_size": {
+      "message": "Das Display „{display}“ braucht ein Bild mit {display_size} Pixeln, aber das Dashboard „{dashboard}“ ergibt eines mit {picture_size}."
+    },
+    "upload_failed": {
+      "message": "Das Bild konnte nicht gesendet werden: {error}"
+    },
+    "displays_failed": {
+      "message": "Das Dashboard konnte nicht an diese Displays gesendet werden:\n{reasons}"
     }
   },
   "services": {
     "reload_widgets": {
       "name": "Widgets neu laden",
       "description": "Lädt die Widget-Pakete im Widget-Ordner von OpenDisplay Studio neu, ohne Home Assistant neu zu starten."
+    },
+    "send_dashboard": {
+      "name": "Dashboard senden",
+      "description": "Zeichnet ein Dashboard im Status Ready mit aktuellen Daten und sendet es an sein eigenes Display oder an die ausgewählten Displays.",
+      "fields": {
+        "dashboard_id": {
+          "name": "Dashboard",
+          "description": "Das Dashboard, das gesendet wird. Nur Dashboards im Status Ready stehen zur Auswahl."
+        },
+        "device_id": {
+          "name": "Displays",
+          "description": "Die Displays, an die statt an das eigene Display des Dashboards gesendet wird. Sie müssen dieselbe Größe haben. Lasse das Feld weg, um das eigene Display des Dashboards zu verwenden."
+        }
+      }
     }
   }
 }

@@ -119,8 +119,8 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Display output | Draws the preview margin, then cuts it off | No margin when nothing hangs out or is turned, if that saves enough time (R 14.6) |
 | **Delivery** | | |
 | Media Source | Fixed address, rendered on every request | Keep |
-| Send to device | Manual, from the editor; no action for automations. Dithering and refresh mode use HA defaults | Automations send saved Ready dashboards. The editor can still send a Draft or unsaved edits once without changing the schedule. Set dithering and refresh mode per dashboard (R 14.1, 14.2) |
-| Choosing where to send | Only to the one display the dashboard is linked to | To any display of the right size, or to several at once, from the editor or an automation (R 14.2 for the action, 14.8 for the editor) |
+| Send to device | From the editor, also a Draft or unsaved edits. Automations send saved Ready dashboards with the action `opendisplay_studio.send_dashboard` and pick them by name. Dithering and refresh mode use HA defaults | A send from the editor never changes the schedule (phase 15). Set dithering and refresh mode per dashboard (R 14.1) |
+| Choosing where to send | The editor sends to the one display the dashboard is linked to. The action sends to it too, or to one or more others of the same size, and names each display that failed | To any display of the right size, or to several at once, from the editor too (R 14.8) |
 | Waiting for a display | Studio says "Sent to the device" even when the display is asleep and the picture is only queued | Studio says that the picture is waiting, and later whether it arrived or was dropped (R 14.7) |
 | Refreshing | The user writes an HA automation | Studio combines changes and renders the latest data when due. Set a [minimum refresh interval](#studio-refresh-and-pause) per display. Quiet hours hold only automatic content refresh (R 15.1). |
 | Switching dashboards | The user writes an HA automation | Rules by time or HA trigger work during quiet hours. Timed switches and returns happen when due, even inside the refresh interval (R 15.2, 15.3) |

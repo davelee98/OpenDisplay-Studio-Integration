@@ -17,12 +17,53 @@
     },
     "render_failed": {
       "message": "OpenDisplay Studio could not generate this screen."
+    },
+    "dashboard_unknown": {
+      "message": "There is no dashboard with the ID {dashboard_id}. It may have been deleted. Pick another one in the action."
+    },
+    "dashboard_draft": {
+      "message": "The dashboard \"{dashboard}\" is a Draft. Open it in OpenDisplay Studio and set it to Ready to send it with an action."
+    },
+    "no_own_display": {
+      "message": "The dashboard \"{dashboard}\" is not made for a display. Choose at least one display in the action."
+    },
+    "no_display_chosen": {
+      "message": "The list of displays is empty. Choose at least one display, or leave the field out to use the display of the dashboard."
+    },
+    "display_unknown": {
+      "message": "There is no OpenDisplay display with the ID {device_id}."
+    },
+    "display_unavailable": {
+      "message": "The display \"{display}\" is not available right now."
+    },
+    "display_size": {
+      "message": "The display \"{display}\" needs a picture of {display_size} pixels, but the dashboard \"{dashboard}\" gives one of {picture_size}."
+    },
+    "upload_failed": {
+      "message": "The picture could not be sent: {error}"
+    },
+    "displays_failed": {
+      "message": "The dashboard could not be sent to these displays:\n{reasons}"
     }
   },
   "services": {
     "reload_widgets": {
       "name": "Reload widgets",
       "description": "Loads the widget packages in the OpenDisplay Studio widgets folder again, without restarting Home Assistant."
+    },
+    "send_dashboard": {
+      "name": "Send dashboard",
+      "description": "Draws a Ready dashboard with current data and sends it to its own display, or to the displays you choose.",
+      "fields": {
+        "dashboard_id": {
+          "name": "Dashboard",
+          "description": "The dashboard to send. Only Ready dashboards are listed."
+        },
+        "device_id": {
+          "name": "Displays",
+          "description": "The displays to send to instead of the dashboard's own one. They need the same size. Leave this out to use the dashboard's own display."
+        }
+      }
     }
   }
 }

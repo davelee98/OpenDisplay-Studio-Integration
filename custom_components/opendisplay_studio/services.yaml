@@ -1,1 +1,14 @@
 reload_widgets:
+
+send_dashboard:
+  fields:
+    dashboard_id:
+      required: true
+      # Studio offers the Ready dashboards instead once it runs, see send_action.py.
+      selector:
+        text:
+    device_id:
+      selector:
+        device:
+          integration: opendisplay
+          multiple: true

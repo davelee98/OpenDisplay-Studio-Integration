@@ -215,20 +215,40 @@ See [compiler](../custom_components/opendisplay_studio/compiler.py),
 |---|---|
 | Design | Working PNG with a margin of 40% of the shorter side, capped at 256 px |
 | Send to device | Current design, including unsaved edits or a Draft, sent to the linked display |
+| Action `opendisplay_studio.send_dashboard` | Saved Ready dashboard with live data, sent to its linked display or to the displays chosen in the action |
 | Save as Ready | Browsable image rendered from saved content and live data on each request |
 | Code | Read-only ODL YAML with absolute coordinates, primitive templates and expanded widgets |
 | Export | Version 2 file, as JSON or YAML, with name, mode, language, optional time format, display settings (device ID omitted), item tree and, in Basic, the whole grid |
 
-For periodic delivery, use an HA automation to request the Ready Media Source at
-`media-source://opendisplay_studio/<dashboard-id>`. Preview refresh
-alone never updates hardware. Media Source output normally follows device rotation, with an
+For periodic delivery, call the action `opendisplay_studio.send_dashboard` in an HA automation.
+It takes the ID of a Ready dashboard as `dashboard_id`; the automation editor lists them by name.
+Optional `device_id` names one or more displays to use instead of the linked one. Any HA user can
+call it.
+
+- The dashboard is drawn once. Each display in turn gets that same picture, as **Send to device**
+  would send it.
+- A Draft, a broken or unknown dashboard, an empty list of displays, or no display at all is
+  refused and nothing is sent.
+- Other displays need the size of the turned picture. The linked display is exempt. Colors may
+  differ.
+- Every display is tried. If one is unknown, unavailable, of another size or fails, the action
+  ends with an error that names each such display and why. The others still get the picture.
+- The optional response has a `status` for each device ID under `results`. `unconfirmed` means
+  that OpenDisplay accepted the picture; whether it arrived is not known. New statuses can come,
+  so do not treat an unknown one as a failure.
+
+While an automation is open, its form shows raw data for up to five seconds after a change to the
+list of Ready dashboards, until HA has fetched the new list.
+
+Preview refresh and reading the Media Source
+`media-source://opendisplay_studio/<dashboard-id>` alone never update hardware. Media Source output normally follows device rotation, with an
 option to keep the design orientation. Direct send applies device rotation once
 and calls `opendisplay.upload_image` with the cropped image.
 The [renderer](../custom_components/opendisplay_studio/rendering.py) limits drawing and PNG
 encoding to two concurrent jobs. Earlier layout work runs outside that limit.
 The PNG cache holds up to 32 entries for up to
 300 seconds. Anyone with a valid temporary image URL can read it until expiry or eviction.
-Keep the stable Media Source identifier in automations.
+Use the stable Media Source identifier, not that URL, wherever a picture is needed later.
 
 **Import in the gallery makes a new Draft.** It takes the whole design of the file, Basic or
 Advanced, and opens the new dashboard. The display is the one the file was made for, so nothing

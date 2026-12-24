@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Send a Ready dashboard from an automation with the action `opendisplay_studio.send_dashboard`.
+  Pick the dashboard by name. It goes to its own display, or to one or more others of the same
+  size.
 - Choose the language and a 12- or 24-hour clock for all widgets in Dashboard settings.
   New dashboards start with the clock in your Home Assistant profile. German and Polish
   dashboards use a comma for decimals.

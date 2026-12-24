@@ -79,6 +79,8 @@
   "sdk/readings.py",
   "sdk/typeface.py",
   "sdk/wrapping.py",
+  "send_action.py",
+  "sending.py",
   "source_slots.py",
   "template_entities.py",
   "validation.py",
