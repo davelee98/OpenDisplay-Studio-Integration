@@ -15,6 +15,7 @@ The preview tool, the tests and the documentation images all read them here.
 from __future__ import annotations
 
 import io
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -35,6 +36,7 @@ STATES_FILE = "states.yml"
 PREVIEW_FILE = "preview.yml"
 DATETIME_KEYS = {"now", "start", "end", "datetime"}
 DEFAULT_PALETTE = "bw"
+CATALOG_LIMIT = (800, 480)
 DEFAULT_SIZES = (
     {"name": "full", "width": 800, "height": 480},
     {"name": "half horizontal", "width": 800, "height": 240},
@@ -77,9 +79,30 @@ def load_registry(widgets_root: Path) -> WidgetRegistry:
     return WidgetRegistry.from_directories(Path("/nonexistent"), widgets_root)
 
 
-def load_preview(widget_folder: Path) -> Preview:
+def widget_folder(widgets_root: Path, widget_id: str) -> Path:
+    """Return the folder that holds the package of `widget_id`."""
+    return widgets_root / widget_id.replace("-", "_")
+
+
+def catalog_sizes(
+    registry: WidgetRegistry, widget_id: str
+) -> dict[str, tuple[int, int]]:
+    """Return the sizes the catalog of golden images draws every state at."""
+    layout = registry.definition(widget_id)["layout"]
+    default = layout["defaultSize"]
+    return {
+        "min": (layout["minSize"]["width"], layout["minSize"]["height"]),
+        "default": (default["width"], default["height"]),
+        "large": (
+            min(default["width"] * 2, CATALOG_LIMIT[0]),
+            min(default["height"] * 2, CATALOG_LIMIT[1]),
+        ),
+    }
+
+
+def load_preview(folder: Path) -> Preview:
     """Read `preview.yml`; a widget without one is drawn at the usual sizes."""
-    path = widget_folder / PREVIEW_FILE
+    path = folder / PREVIEW_FILE
     raw: dict[str, Any] = {}
     if path.is_file():
         raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
@@ -91,9 +114,9 @@ def load_preview(widget_folder: Path) -> Preview:
     )
 
 
-def load_states(widget_folder: Path) -> dict[str, dict[str, Any]]:
+def load_states(folder: Path) -> dict[str, dict[str, Any]]:
     """Read `states.yml`: state id → state, timestamps still as text."""
-    path = widget_folder / STATES_FILE
+    path = folder / STATES_FILE
     if not path.is_file():
         return {}
     states: dict[str, dict[str, Any]] = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -162,6 +185,25 @@ def context_for(
         now=resolved["now"],
         strings=registry.strings(widget_id, language),
     )
+
+
+def showcase_contexts(
+    registry: WidgetRegistry, widgets_root: Path, widget_id: str
+) -> Iterator[WidgetContext]:
+    """Build what the renderer receives for every documentation picture, in order."""
+    folder = widget_folder(widgets_root, widget_id)
+    preview = load_preview(folder)
+    states = load_states(folder)
+    sizes = {size.name: size for size in preview.sizes}
+    for showcase in preview.showcases:
+        size = sizes[showcase.size]
+        yield context_for(
+            registry,
+            widget_id,
+            with_options(states[showcase.state], showcase.options),
+            (size.width, size.height),
+            showcase.palette or preview.palette,
+        )
 
 
 async def draw(

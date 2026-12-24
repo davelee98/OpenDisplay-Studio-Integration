@@ -17,6 +17,7 @@ from scripts.widget_devkit.scenario import (
     load_registry,
     load_states,
     png_bytes,
+    widget_folder,
     with_options,
 )
 from scripts.widget_devkit.server import create_app
@@ -68,7 +69,7 @@ async def _render_all(arguments: argparse.Namespace) -> int:
     for widget_id in sorted(registry.widget_types):
         if arguments.widget and arguments.widget != widget_id:
             continue
-        folder = arguments.root / widget_id.replace("-", "_")
+        folder = widget_folder(arguments.root, widget_id)
         preview = load_preview(folder)
         for state_id, state in load_states(folder).items():
             for size in preview.sizes:

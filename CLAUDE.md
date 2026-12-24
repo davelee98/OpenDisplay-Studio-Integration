@@ -175,6 +175,9 @@ Test what the user or the Media Source sees: a pixel, `itemBounds`, a rendered s
 a shortcut. Do not test that a function was called. Check claims about `odl-renderer` against its
 source or a real render. Snapshots exist for linux and win32; update both on purpose and say so.
 
+To test with local `odl-layout` and `odl-renderer` checkouts, use
+`python -m scripts.dev_environment` (see the README).
+
 ```bash
 # backend (repo root)
 python -m pip install -r requirements_test.txt

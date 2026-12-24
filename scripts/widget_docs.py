@@ -28,13 +28,12 @@ from custom_components.opendisplay_studio.widgets.preview import (
 from scripts.widget_devkit.scenario import (
     PreviewSize,
     Showcase,
-    context_for,
     draw,
     load_preview,
     load_registry,
-    load_states,
     png_bytes,
-    with_options,
+    showcase_contexts,
+    widget_folder,
 )
 
 DOCS = Path("docs/widgets")
@@ -199,10 +198,6 @@ def _first_picture(
     return [f'<p align="center">{picture}<br><sub>{first.title}</sub></p>', ""]
 
 
-def _folder(root: Path, widget_id: str) -> Path:
-    return root / widget_id.replace("-", "_")
-
-
 def _facts(definition: dict[str, Any]) -> list[str]:
     size = definition["layout"]["defaultSize"]
     minimum = definition["layout"]["minSize"]
@@ -221,9 +216,9 @@ def _widget_section(registry: WidgetRegistry, widget_id: str, root: Path) -> str
     definition = next(
         item for item in registry.definitions() if item["id"] == widget_id
     )
-    preview = load_preview(_folder(root, widget_id))
+    preview = load_preview(widget_folder(root, widget_id))
     sizes = {size.name: size for size in preview.sizes}
-    about = _folder(root, widget_id) / ABOUT_FILE
+    about = widget_folder(root, widget_id) / ABOUT_FILE
     about_text = about.read_text(encoding="utf-8").strip() if about.is_file() else ""
     lines = [
         f"## {definition['name']}",
@@ -251,7 +246,7 @@ def _contents(registry: WidgetRegistry, root: Path) -> str:
     rows = ["## The widgets", "", "| | Widget | Shows |", "|---|---|---|"]
     for definition in sorted(registry.definitions(), key=lambda item: item["id"]):
         widget_id = definition["id"]
-        has_picture = load_preview(_folder(root, widget_id)).showcases
+        has_picture = load_preview(widget_folder(root, widget_id)).showcases
         thumbnail = (
             f'<a href="#{_anchor(definition["name"])}">'
             f'<img src="images/{widget_id}-1.png" width="{THUMBNAIL_WIDTH}" '
@@ -295,23 +290,15 @@ async def write_images(root: Path = BUILTIN_WIDGET_DIRECTORY) -> int:
     IMAGES.mkdir(parents=True, exist_ok=True)
     written = 0
     for widget_id in sorted(registry.widget_types):
-        folder = _folder(root, widget_id)
-        preview = load_preview(folder)
-        states = load_states(folder)
-        sizes = {size.name: size for size in preview.sizes}
-        for number, showcase in enumerate(preview.showcases, start=1):
-            size = sizes[showcase.size]
-            state = with_options(states[showcase.state], showcase.options)
-            palette = showcase.palette or preview.palette
-            context = context_for(
-                registry, widget_id, state, (size.width, size.height), palette
-            )
+        contexts = showcase_contexts(registry, root, widget_id)
+        for number, context in enumerate(contexts, start=1):
             image, _ = await draw(context, registry.renderer(widget_id))
             png = png_bytes(image)
             (IMAGES / f"{widget_id}-{number}.png").write_bytes(png)
             if number == 1:
                 # The first showcase is the widget as the list of widgets shows it.
-                (folder / PREVIEW_FILE).write_bytes(preview_bytes(image))
+                preview_file = widget_folder(root, widget_id) / PREVIEW_FILE
+                preview_file.write_bytes(preview_bytes(image))
             written += 1
     return written
 
