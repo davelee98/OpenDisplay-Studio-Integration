@@ -9,8 +9,10 @@ import {
 import { customElement, property, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { widgetInRegion } from "./basic-ops";
+import { elementAt } from "./dom";
 import { emit } from "./events";
 import type { BasicStep } from "./events";
+import type { FocusSource } from "./focus-source";
 import {
   canMerge,
   rectangleBetween,
@@ -19,6 +21,7 @@ import {
   type CellPosition,
   type CellRectangle,
 } from "./grid-layout";
+import { trackPointerGesture } from "./pointer-gesture";
 import { strings } from "./strings";
 import { baseStyles } from "./studio-styles";
 import type {
@@ -29,6 +32,18 @@ import type {
   LayoutFrames,
   WidgetItem,
 } from "./types";
+
+const DRAG_THRESHOLD = 4;
+
+/** A widget on its way to another region. */
+interface WidgetDrag {
+  itemId: string;
+  /** How far it was moved, in display pixels. */
+  dx: number;
+  dy: number;
+  /** The region it would be dropped on. */
+  targetId?: string;
+}
 
 /** A box on the display, as the canvas draws it: in display pixels. */
 const boxStyle = (frame: ItemFrame): Record<string, string> => ({
@@ -41,7 +56,8 @@ const boxStyle = (frame: ItemFrame): Record<string, string> => ({
 /**
  * The regions of a basic dashboard, drawn over the picture of the display. On the Layout
  * tab the cells of the grid take two clicks to join into a region; on the Widgets tab each
- * region is a place a widget goes into, and a click selects what is in it.
+ * region is a place a widget goes into. There a click selects what is in it, and a widget
+ * can be dragged to another region.
  */
 @customElement("ods-region-layer")
 export class OdsRegionLayer extends LitElement {
@@ -132,6 +148,48 @@ export class OdsRegionLayer extends LitElement {
       .slot.empty.selected {
         background: var(--studio-accent-soft);
       }
+      .slot:not(.empty) {
+        touch-action: none;
+        cursor: grab;
+      }
+      .slot.dragged {
+        background: color-mix(in srgb, var(--studio-surface) 70%, transparent);
+      }
+      .slot.target,
+      .slot.target:hover {
+        border: calc(2px * var(--ui, 1)) solid var(--studio-accent);
+        background: color-mix(in srgb, var(--studio-accent) 30%, transparent);
+      }
+      .drop-hint {
+        display: inline-block;
+        box-sizing: border-box;
+        max-width: 100%;
+        padding: calc(4px * var(--ui, 1)) calc(10px * var(--ui, 1));
+        overflow: hidden;
+        border-radius: calc(14px * var(--ui, 1));
+        background: var(--studio-accent);
+        color: var(--studio-on-accent, #fff);
+        font-size: calc(12px * var(--ui, 1));
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .ghost {
+        position: absolute;
+        box-sizing: border-box;
+        border: calc(1px * var(--ui, 1)) solid var(--studio-accent);
+        opacity: 0.85;
+        box-shadow: 0 calc(6px * var(--ui, 1)) calc(18px * var(--ui, 1))
+          rgba(0, 0, 0, 0.25);
+        pointer-events: none;
+      }
+      .move-message {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
       .slot-label {
         position: absolute;
         top: 0;
@@ -175,10 +233,23 @@ export class OdsRegionLayer extends LitElement {
   @property() public step: BasicStep = "layout";
   @property() public selectedRegionId = "";
 
+  /** Where the widget moved last went, for a screen reader. */
+  @property() public moveMessage = "";
+  @property({ attribute: false }) public focusSource!: FocusSource;
+  /** Whether a press moves the view, so that no widget is dragged. */
+  @property({ attribute: false }) public movesView!: (
+    event: PointerEvent
+  ) => boolean;
+
   /** The first corner of a region being drawn. */
   @state() private corner?: CellPosition;
   /** The cell under the pointer; with a corner set, it is the second corner. */
   @state() private hover?: CellPosition;
+
+  @state() private drag?: WidgetDrag;
+  private stopGesture?: () => void;
+  /** A click that ends a drag selects nothing. */
+  private suppressClick = false;
 
   /** The dashboard as it was when the frames last matched its layout. */
   private placed?: Dashboard;
@@ -186,11 +257,15 @@ export class OdsRegionLayer extends LitElement {
   connectedCallback(): void {
     super.connectedCallback();
     window.addEventListener("keydown", this.onKeyDown);
+    window.addEventListener("keydown", this.cancelDragOnEscape, true);
   }
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
     window.removeEventListener("keydown", this.onKeyDown);
+    window.removeEventListener("keydown", this.cancelDragOnEscape, true);
+    this.stopGesture?.();
+    this.drag = undefined;
   }
 
   protected willUpdate(changed: PropertyValues<this>): void {
@@ -198,6 +273,17 @@ export class OdsRegionLayer extends LitElement {
       this.stopJoining();
     }
     if (this.framesMatchLayout()) this.placed = this.dashboard;
+  }
+
+  /** The focus goes with the widget that was moved, so the next key moves it on. */
+  protected updated(changed: PropertyValues<this>): void {
+    if (!changed.has("selectedRegionId")) return;
+    const focused = this.shadowRoot?.activeElement;
+    const selected =
+      this.renderRoot.querySelector<HTMLElement>(".slot.selected");
+    if (focused?.matches(".slot") && selected && focused !== selected) {
+      this.focusSource.moveTo(selected);
+    }
   }
 
   /**
@@ -312,7 +398,69 @@ export class OdsRegionLayer extends LitElement {
     }
   }
 
+  private onSlotPointerDown(event: PointerEvent, itemId: string): void {
+    if (event.button !== 0 || this.movesView(event)) return;
+    this.stopGesture?.();
+    this.stopGesture = trackPointerGesture({
+      origin: event,
+      threshold: DRAG_THRESHOLD,
+      onActivate: () => {
+        this.drag = { itemId, dx: 0, dy: 0 };
+      },
+      onMove: (move) => this.moveDrag(event, move),
+      onEnd: (_end, activated) => {
+        if (activated) this.endDrag();
+      },
+      onCancel: () => {
+        this.drag = undefined;
+      },
+    });
+  }
+
+  private moveDrag(start: PointerEvent, move: PointerEvent): void {
+    // Escape put the widget back; the gesture only waits for the button to be released.
+    if (!this.drag) return;
+    const zoom = this.getBoundingClientRect().width / this.offsetWidth;
+    this.drag = {
+      itemId: this.drag.itemId,
+      dx: (move.clientX - start.clientX) / zoom,
+      dy: (move.clientY - start.clientY) / zoom,
+      targetId: this.targetAt(move, this.drag.itemId),
+    };
+  }
+
+  /** The other region under the pointer; one that is hidden by a panel does not count. */
+  private targetAt(pointer: PointerEvent, itemId: string): string | undefined {
+    const element = elementAt(pointer.clientX, pointer.clientY);
+    if (element?.getRootNode() !== this.renderRoot) return undefined;
+    const slot = element.closest<HTMLElement>(".slot");
+    const regionId = slot?.dataset.regionId;
+    if (!regionId || this.placedWidget(regionId)?.id === itemId) {
+      return undefined;
+    }
+    return regionId;
+  }
+
+  private endDrag(): void {
+    const { drag } = this;
+    this.drag = undefined;
+    this.suppressClick = true;
+    window.setTimeout(() => {
+      this.suppressClick = false;
+    }, 0);
+    if (!drag?.targetId) return;
+    emit(this, "region-move", { itemId: drag.itemId, regionId: drag.targetId });
+  }
+
+  /** In the capture phase, so that the shell does not take the key as "deselect". */
+  private cancelDragOnEscape = (event: KeyboardEvent): void => {
+    if (event.key !== "Escape" || !this.drag) return;
+    event.preventDefault();
+    this.drag = undefined;
+  };
+
   private onSlotClick(regionId: string): void {
+    if (this.suppressClick) return;
     const exists = this.layout?.regions.some(({ id }) => id === regionId);
     if (!exists) return;
     emit(this, "region-select", { regionId });
@@ -425,15 +573,45 @@ export class OdsRegionLayer extends LitElement {
     `;
   }
 
+  /** What a drop on this region does. */
+  private renderDropHint(widget: WidgetItem | undefined): TemplateResult {
+    const { moveHere, swapWith } = strings.basic;
+    return html`
+      <span class="drop-hint">
+        ${widget ? swapWith(widget.name) : moveHere}
+      </span>
+    `;
+  }
+
+  /** The widget being dragged, as an outline with its name under the pointer. */
+  private renderGhost(frames: LayoutFrames): TemplateResult | typeof nothing {
+    const { drag } = this;
+    if (!drag) return nothing;
+    const region = frames.regions.find(
+      ({ id }) => this.placedWidget(id)?.id === drag.itemId
+    );
+    if (!region) return nothing;
+    const frame = { ...region, x: region.x + drag.dx, y: region.y + drag.dy };
+    return html`
+      <div class="ghost" style=${styleMap(boxStyle(frame))}>
+        <span class="slot-label">${this.placedWidget(region.id)?.name}</span>
+      </div>
+    `;
+  }
+
   private renderSlot(
     frame: ItemFrame,
     regionId: string,
     letter: string
   ): TemplateResult {
-    const empty = !this.placedWidget(regionId);
+    const widget = this.placedWidget(regionId);
+    const empty = !widget;
     const selected = regionId === this.selectedRegionId;
+    const target = regionId === this.drag?.targetId;
     const classes = [
       "slot",
+      target ? "target" : "",
+      widget && widget.id === this.drag?.itemId ? "dragged" : "",
       empty ? "empty" : "",
       selected ? "selected" : "",
     ].join(" ");
@@ -446,8 +624,15 @@ export class OdsRegionLayer extends LitElement {
         aria-label=${strings.basic.region(letter)}
         aria-pressed=${selected ? "true" : "false"}
         @click=${() => this.onSlotClick(regionId)}
+        @pointerdown=${(event: PointerEvent) => {
+          if (widget) this.onSlotPointerDown(event, widget.id);
+        }}
       >
-        ${this.renderSlotContent(regionId, letter)}
+        ${
+          target
+            ? this.renderDropHint(widget)
+            : this.renderSlotContent(regionId, letter)
+        }
       </button>
     `;
   }
@@ -457,6 +642,8 @@ export class OdsRegionLayer extends LitElement {
       ${frames.regions.map((region, index) =>
         this.renderSlot(region, region.id, regionLetter(index))
       )}
+      ${this.renderGhost(frames)}
+      <div class="move-message" role="status">${this.moveMessage}</div>
     `;
   }
 

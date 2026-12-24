@@ -65,6 +65,12 @@ export const strings = {
       up: "Nudge up",
       down: "Nudge down",
     },
+    moveToRegion: {
+      left: "Move to the region on the left",
+      right: "Move to the region on the right",
+      up: "Move to the region above",
+      down: "Move to the region below",
+    },
   },
 
   app: {
@@ -764,6 +770,17 @@ export const strings = {
     region: (name: string): string => `Region ${name}`,
     emptyRegion: "Empty region",
     emptyRegionHint: "Pick a widget from the list.",
+    moveHere: "Move here",
+    swapWith: (name: string): string => `Swap with ${name}`,
+    movedTo: (name: string, region: string): string =>
+      `${name} moved to region ${region}`,
+    swapped: (
+      name: string,
+      region: string,
+      other: string,
+      otherRegion: string
+    ): string =>
+      `${name} moved to region ${region}, ${other} to region ${otherRegion}`,
     noEmptyRegion: "Every region already holds a widget.",
     layoutStepHint:
       "Draw the regions first, then fill them on the Widgets tab.",

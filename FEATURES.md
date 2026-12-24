@@ -42,7 +42,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Basic grid | Equal cells, up to 12 × 12, merged into rectangles | Start with equal cells. Drag a divider or use the keyboard to resize neighbouring regions (R 16.15). Moving to the shared layout engine remains a [separate decision](LAYOUT_BACKLOG.md#basic-regions) |
 | Splitting a Basic region | A merged region can be broken back into its original cells | Split any region into two, side by side or one above the other, keeping its Inklet (R 16.16) |
 | Basic layouts | Ten ready-made layouts to pick from when a dashboard is made and in the `Layout` tab, such as one large area on top, two columns or three rows. Only those that suit the display are offered. 2 × 2 is the default, and cells can still be joined by hand | As today |
-| Moving Inklets in Basic | Not possible | Drag an Inklet to another region; if that region is taken, the two swap (R 16.10) |
+| Moving Inklets in Basic | Drag an Inklet to another region, or select it and press an arrow key. If that region is taken, the two swap | As today |
 | Changing a Basic layout | Inklets are kept. Those whose region goes away move to the free regions in reading order. Studio names the ones that will not fit before it changes anything | As today |
 | Different display sizes | One dashboard fits one size | Variants by screen size and orientation (B12) |
 | Clipping | None; content can stick out of a container or Inklet | Keep overhang visible in Lean Taffy. Later add per-axis Hidden and Clip with nested and rounded clips (B10, B23, B24) |

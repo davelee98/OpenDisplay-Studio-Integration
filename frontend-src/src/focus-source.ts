@@ -31,6 +31,12 @@ export class FocusSource implements ReactiveController {
     return this.fromPointer;
   }
 
+  /** Moves the focus to what stands for the same thing, so it still counts as before. */
+  moveTo(element: HTMLElement): void {
+    element.focus({ preventScroll: true });
+    this.focusBeforeKey = element;
+  }
+
   private onPointerDown = (): void => {
     this.fromPointer = true;
     this.lastInput = "pointer";

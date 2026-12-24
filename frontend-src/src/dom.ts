@@ -80,6 +80,17 @@ export const chooseFile = (accept: string): Promise<File | undefined> =>
     input.click();
   });
 
+/** The topmost element at a point of the window, also inside of web components. */
+export const elementAt = (x: number, y: number): Element | undefined => {
+  let element = document.elementFromPoint(x, y);
+  let inner = element?.shadowRoot?.elementFromPoint(x, y);
+  while (inner && inner !== element) {
+    element = inner;
+    inner = element.shadowRoot?.elementFromPoint(x, y);
+  }
+  return element ?? undefined;
+};
+
 /** The element that has the focus, also inside of web components. */
 export const focusedElement = (): HTMLElement | undefined => {
   let focused = document.activeElement;

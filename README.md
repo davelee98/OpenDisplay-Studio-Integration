@@ -102,6 +102,13 @@ tree and no alignment tools there is more room for them.
   <img src="docs/images/basic-widgets.webp" alt="Four widgets in four regions, the weather widget selected" width="900">
 </p>
 
+Drag a widget to move it to another region, or select it and press an arrow key. If there is a
+widget already, the two swap. One undo puts both back.
+
+<p align="center">
+  <img src="docs/images/basic-move.webp" alt="The weather widget dragged over the calendar, whose region is marked and offers to swap the two" width="900">
+</p>
+
 Only empty regions are drawn with a border. Click beside the regions to let go of the
 selection and you see the picture as it will be rendered.
 
@@ -350,6 +357,7 @@ it was.
 | Middle button, or <kbd>Space</kbd> + drag | Move the view |
 | <kbd>Shift</kbd> or <kbd>Ctrl</kbd> / <kbd>⌘</kbd> + click | Add to the selection; click an element again to take it out |
 | Arrow keys, <kbd>Shift</kbd> + arrow | Nudge by 1 px, or by the grid size |
+| Arrow keys in Basic, on the *Widgets* tab | Move the widget to the next region, or swap the two |
 | <kbd>Ctrl</kbd> + <kbd>G</kbd> | Group the selection |
 | <kbd>Ctrl</kbd> + <kbd>D</kbd>, <kbd>Ctrl</kbd> + <kbd>C</kbd> / <kbd>V</kbd> | Duplicate, copy and paste |
 | <kbd>Ctrl</kbd> + <kbd>Z</kbd> / <kbd>Y</kbd> | Undo and redo |
@@ -374,7 +382,7 @@ and the shortcut list (<kbd>?</kbd>) all use the same ones.
 | Bring to front, Move up, Move down, Send to back | arrange bar, context menus | Change the drawing order; the last element is on top |
 | Align | arrange bar | Put the edges or the middles of the selection on one line |
 | Space out evenly | arrange bar | Make the gaps between the elements equal |
-| Nudge | arrow keys, <kbd>Shift</kbd> + arrow keys | Move by 1 px, or by the snap size |
+| Nudge | arrow keys, <kbd>Shift</kbd> + arrow keys | Move by 1 px, or by the snap size. In Basic the arrow keys move the widget to the next region |
 | Save | <kbd>Ctrl</kbd> + <kbd>S</kbd> | Save the dashboard |
 | Design / Code | <kbd>Ctrl</kbd> + <kbd>E</kbd> | Switch between the canvas and the generated YAML |
 | Zoom in, out, reset | <kbd>Ctrl</kbd> + <kbd>=</kbd> / <kbd>-</kbd> / <kbd>0</kbd> | Change the view |

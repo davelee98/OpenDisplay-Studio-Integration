@@ -666,6 +666,8 @@ export class OdsCanvas extends LitElement {
   /** The tab of the basic editor, which decides what the regions on the canvas do. */
   @property() public basicStep: BasicStep = "layout";
   @property() public selectedRegionId = "";
+  /** Where the widget moved last went, for a screen reader. */
+  @property() public moveMessage = "";
 
   @property({ attribute: false }) public focusSource!: FocusSource;
   /** Pan and zoom live in the shell so they survive a trip to the code view. */
@@ -806,9 +808,13 @@ export class OdsCanvas extends LitElement {
     return this.spaceHeld || (onEmptyArea && (event.ctrlKey || event.metaKey));
   }
 
+  /** The regions leave such a press to the stage. */
+  private readonly movesViewOnStage = (event: PointerEvent): boolean =>
+    this.startsViewDrag(event, true);
+
   /** A drag that moves the view, wherever the pointer is. */
   private onStagePointerDown(event: PointerEvent): void {
-    if (!this.startsViewDrag(event, true)) {
+    if (!this.movesViewOnStage(event)) {
       this.releaseRegion(event);
       return;
     }
@@ -2019,6 +2025,9 @@ export class OdsCanvas extends LitElement {
         .frames=${this.layoutFrames}
         .step=${this.basicStep}
         .selectedRegionId=${this.selectedRegionId}
+        .moveMessage=${this.moveMessage}
+        .focusSource=${this.focusSource}
+        .movesView=${this.movesViewOnStage}
       ></ods-region-layer>
     `;
   }
