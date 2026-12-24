@@ -18,6 +18,9 @@
   chance of rain as bars below it.
 - Draw pictures for displays faster, most of all for dashboards with many elements. The text of
   the Code view is now written only for the editor.
+- Keep keyboard shortcuts away from the dashboard while a picker of the properties, the list
+  of export formats or a context menu is open. Delete, the arrow keys or Ctrl+D no longer
+  change the selected element behind it. The arrow keys now walk through a context menu.
 
 ## 0.3.0
 
