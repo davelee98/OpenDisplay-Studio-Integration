@@ -64,8 +64,12 @@ You choose the editor when you create a dashboard, and the dashboard keeps it.
 **Advanced** is the full editor described below: place and arrange every element
 freely. **Basic** cuts the screen into regions and puts one widget in each; there is
 nothing to align, so a screen is made in a few clicks. Advanced is the default, and
-the list of dashboards marks each one as Basic or Advanced. A dashboard is never
-converted from one to the other.
+the list of dashboards marks each one as Basic or Advanced.
+
+When you want to do more with a Basic dashboard than its regions allow, choose **Copy as
+Advanced** in its menu in the list. You get a new Advanced dashboard, as a Draft, that looks
+exactly the same: every widget is where its region was. The Basic one stays as it is. There
+is no way back, because freely placed elements do not fit a grid.
 
 <p align="center">
   <img src="docs/images/basic-new-dashboard.webp" alt="The new dashboard dialog with the Basic editor chosen" width="400">

@@ -1079,7 +1079,7 @@ display is still ODL drawn by `odl-renderer`.
   Frontend unit: region operations and lettering, placing a widget, hit testing, display
   shape and rotation motion. E2E: choosing the editor, the grid, joining and removing
   regions, filling them, saving, the gallery marks, selection and borders, the preview.
-- [ ] **12.7 Copy as Advanced.** A Basic dashboard in the list has the action `Copy as Advanced`.
+- [x] **12.7 Copy as Advanced.** A Basic dashboard in the list has the action `Copy as Advanced`.
   It makes a new Advanced dashboard, as a Draft with its own id and address, and leaves the Basic
   one as it is. Each Inklet keeps its content, options and the frame its region had; the grid and
   the regions are gone. The copy must give exactly the same picture as the original, and a test
@@ -1551,7 +1551,7 @@ Legacy layout payloads still produce identical ODL.
     partly protected until then: an element loses rules that do not apply in its new place,
     and an automatic container cannot be made a group. Dropping an element that cannot be
     placed there, such as a rotated text, gives an error that says what to do.
-- [ ] **L3.4 Inklet sizing (G07, option A).** For each axis in an automatic layout,
+- [x] **L3.4 Inklet sizing (G07, option A).** For each axis in an automatic layout,
   use an explicit dashboard size first, then the parent allocation, then the Inklet's
   `layout.defaultSize` for any unresolved dimension. Apply dashboard size constraints
   and aspect ratio. If the resulting frame falls below `layout.minSize` on either axis,
@@ -1659,7 +1659,7 @@ Legacy layout payloads still produce identical ODL.
   - A version 2 file can have `slots` beside `dashboard`, as
     [the file format](docs/studio-functionality.md#the-dashboard-file) says. No dashboard stores
     them and no export writes them.
-- [ ] **19.10 Dashboard YAML import and export.** Offer YAML alongside JSON for the same
+- [x] **19.10 Dashboard YAML import and export.** Offer YAML alongside JSON for the same
   versioned dashboard document. Use the same validation and import rules (16.1–16.4).
   Keep Home Assistant Store for persistence. Reject duplicate keys and unsupported types.
   Test both modes through YAML and JSON, including empty regions, Inklet options, raw
@@ -1687,8 +1687,8 @@ Legacy layout payloads still produce identical ODL.
     A new case is a new pair and its name in the list of `test_dashboard_file_versions.py`.
   - Automatic layouts are read, written and drawn the same in both formats (L3.3b). The pair
     `automatic-layouts` has every layout setting.
-  - *Still open, L3.4:* add a pair with `widget.fallbackSize` for an Inklet that is not installed.
-    The pairs of today are the older files without it.
+  - The `missing-inklet` pair keeps `widget.fallbackSize` without the package. The
+    `automatic-layouts` pair checks an older file without that field (L3.4).
 - [ ] **19.11 Editable dashboard YAML tab.** After 19.10, add YAML alongside Design and
   read-only ODL (3.6). Open the current dashboard including unsaved edits. Keep typing
   local to the draft. Apply uses the backend validation and source checks from 19.10.

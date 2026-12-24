@@ -24,6 +24,7 @@ from custom_components.opendisplay_studio.dashboards import validate_dashboard
 from custom_components.opendisplay_studio.delivery import async_render_dashboard
 from custom_components.opendisplay_studio.palette import accent_color_for_palette
 from custom_components.opendisplay_studio.rendering import OdlRenderService
+from custom_components.opendisplay_studio.validation import DashboardValidationError
 from custom_components.opendisplay_studio.widgets import (
     BUILTIN_WIDGET_DIRECTORY,
     WidgetRegistry,
@@ -459,6 +460,132 @@ class TestHiddenItems:
         assert compiled.warnings == []
 
 
+class TestInkletSizing:
+    @pytest.mark.parametrize("widget_type", ["gauge", "gone"])
+    @pytest.mark.parametrize(
+        "size",
+        [
+            None,
+            {"width": 0, "height": 1},
+            {"width": 1, "height": 4097},
+            {"width": 1.5, "height": 1},
+            {"width": True, "height": 1},
+            {"width": 1, "height": "1"},
+            {"width": 1},
+            {"width": 1, "height": 1, "other": 1},
+        ],
+    )
+    def test_a_bad_fallback_names_the_item_and_field(
+        self, draw: Studio, widget_type: str, size: object
+    ) -> None:
+        item = inklet("i", widget_type, name="Meter")
+        item["widget"]["fallbackSize"] = size
+
+        with pytest.raises(
+            DashboardValidationError, match=r"Meter.*widget\.fallbackSize"
+        ):
+            draw.checked([automatic("box", FLEX, [item])])
+
+    @pytest.mark.parametrize("mode", MODES)
+    @pytest.mark.parametrize("rules", [{}, {"w": 130}, {"h": 85}])
+    @pytest.mark.parametrize("saved", [True, False])
+    async def test_the_place_of_a_removed_inklet(
+        self,
+        draw: Studio,
+        studio: OpenDisplayStudioData,
+        mode: str,
+        rules: Item,
+        *,
+        saved: bool,
+    ) -> None:
+        item = inklet("i", "gauge", name="Meter", layoutRules=rules)
+        parent = {**MODES[mode]}
+        if mode != "flex":
+            parent["columns"] = 1
+        box = automatic(
+            "box", parent, [item, block("next", 10, 10)], width=396, height=170
+        )
+        items = draw.checked([box])["items"]
+        widget = items[0]["children"][0]["widget"]
+        assert widget["fallbackSize"] == {"width": 240, "height": 160}
+        installed = await draw.frames(items)
+        assert installed["i"][2:] == (
+            rules.get("w", 240 if mode == "flex" else 396),
+            rules.get("h", 160),
+        )
+        if not saved:
+            del widget["fallbackSize"]
+        original = deepcopy(items)
+        packages = studio.widgets
+        studio.widgets = WidgetRegistry()
+        missing = await draw.compiled(items)
+        assert warnings(missing) == [("widget_not_installed", "Meter", None, None)]
+        outline = missing.elements[0]
+        x, y, width, height = frames(missing)["i"]
+        assert (outline["x_start"], outline["y_start"]) == (x, y)
+        assert (outline["x_end"], outline["y_end"]) == (x + width - 1, y + height - 1)
+        if saved:
+            assert frames(missing) == installed
+        else:
+            width = rules.get("w", 100 if mode == "flex" else 396)
+            height = rules.get("h", 100)
+            if mode == "grid" and "h" not in rules:
+                height = 130
+            assert frames(missing)["i"] == (100, 50, width, height)
+            if mode == "flex":
+                assert frames(missing)["next"][0] == 100 + width
+            elif "h" not in rules:
+                assert frames(missing)["next"][1] == 50 + height
+        studio.widgets = packages
+        assert await draw.frames(items) == installed
+        assert items == original
+
+    @pytest.mark.parametrize("mode", MODES)
+    @pytest.mark.parametrize("widget_type", ["gauge", "gone"])
+    @pytest.mark.parametrize(
+        ("rules", "size"),
+        [
+            ({"w": 140, "aspect_ratio": 2}, (140, 70)),
+            ({"max_w": 125, "min_h": 180}, (125, 180)),
+            ({"min_w": 250, "max_h": 75}, (250, 75)),
+        ],
+    )
+    async def test_the_same_constraints_apply_without_a_package(
+        self,
+        draw: Studio,
+        mode: str,
+        widget_type: str,
+        rules: Item,
+        size: tuple[int, int],
+    ) -> None:
+        item = inklet("i", widget_type, layoutRules=rules)
+        item["widget"]["fallbackSize"] = {"width": 240, "height": 160}
+        box = automatic("box", MODES[mode], [item], width=440, height=160)
+
+        assert (await draw.frames([box]))["i"][2:] == size
+
+    async def test_a_new_default_wins_without_overwriting_the_saved_size(
+        self, draw: Studio, hass: HomeAssistant
+    ) -> None:
+        item = inklet("i", "gauge")
+        item["widget"].update(
+            fallbackSize={"width": 1, "height": 4096},
+            sources={"entities": [{"id": "sensor.garden"}]},
+        )
+        items = draw.checked([automatic("box", FLEX, [item], width=400, height=200)])[
+            "items"
+        ]
+
+        for reading in [None, "2", "1234567"]:
+            if reading:
+                hass.states.async_set("sensor.garden", reading)
+            assert (await draw.frames(items))["i"] == (100, 50, 240, 160)
+        assert items[0]["children"][0]["widget"]["fallbackSize"] == {
+            "width": 1,
+            "height": 4096,
+        }
+
+
 @pytest.mark.usefixtures("black_inklet")
 class TestInklets:
     @pytest.mark.parametrize(
@@ -500,6 +627,13 @@ class TestInklets:
         compiled = await draw.compiled([automatic("box", FLEX, [small])])
 
         assert warnings(compiled) == [("below_minimum_size", "Small", "width", 40)]
+        assert frames(compiled)["i"] == (100, 50, 60, 80)
+        assert ink(await draw.picture([automatic("box", FLEX, [small])])) == (
+            100,
+            50,
+            160,
+            130,
+        )
 
     async def test_one_that_fails_keeps_its_frame_and_shows_its_placeholder(
         self, draw: Studio
