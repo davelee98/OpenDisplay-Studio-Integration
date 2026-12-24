@@ -14,7 +14,10 @@ from custom_components.opendisplay_studio.fonts import STUDIO_FOLDER
 from custom_components.opendisplay_studio.measure import primitive_box, text_lines
 from custom_components.opendisplay_studio.odl import Box
 from custom_components.opendisplay_studio.sdk import fit_height, line_height
-from custom_components.opendisplay_studio.sdk.typeface import measuring_with
+from custom_components.opendisplay_studio.sdk.typeface import (
+    measuring_with,
+    render_in_font,
+)
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
 from scripts.widget_devkit.scenario import catalog_sizes, context_for, draw
 from tests.test_widgets import compile_widget, widget_item
@@ -40,7 +43,7 @@ def elements_of(
     context = context_for(
         DEFAULT_REGISTRY, WIDGET, state_of(now, language, options), frame
     )
-    return DEFAULT_REGISTRY.renderer(WIDGET)(context)
+    return render_in_font(DEFAULT_REGISTRY.renderer(WIDGET), context)
 
 
 def state_of(now: datetime, language: str, options: dict[str, Any]) -> dict[str, Any]:
@@ -204,7 +207,9 @@ def test_a_smaller_size_shrinks_everything_and_still_follows_the_frame() -> None
     assert min(sizes("small", "min")) >= 10
 
 
-@pytest.mark.parametrize("font", ["ppb.ttf", "BarlowCondensed-Bold.ttf"])
+@pytest.mark.parametrize(
+    "font", ["ppb.ttf", "BarlowCondensed-Bold.ttf", "IBMPlexMono-Medium.ttf"]
+)
 @pytest.mark.parametrize("options", [{"use24h": True}, {"use24h": False}])
 @pytest.mark.parametrize("language", ["en", "de", "pl"])
 @pytest.mark.parametrize("shown", ["both", "time", "date"])
