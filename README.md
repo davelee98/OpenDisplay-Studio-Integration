@@ -27,7 +27,7 @@ display can fetch.
   and pick it for any text or widget, previewed in its own letters. Removing a font that
   dashboards use asks first, and nothing breaks if it is gone.
 - **Live widgets**: Sensor card, Sensor list, Status list, Sensor chart, Gauge, Thermometer,
-  Calendar, Agenda, Countdown, School timetable, Waste collection, Battery, Battery overview, Weather and Hero weather read your entities, calendars and forecasts.
+  Calendar, Agenda, Countdown, School timetable, Waste collection, Battery, Battery overview, Weather, Hero weather and Hourly weather chart read your entities, calendars and forecasts.
   Clock and date shows when the display was last refreshed, and Sun and moon shows sunrise, sunset, day
   length and the moon without a web service. Write
   your own widget as a small Python package (see
@@ -289,6 +289,11 @@ The widgets that come with Studio:
       <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/hero-weather-1.png" alt="Hero weather" width="360"><br>
       <b>Hero weather</b><br>
       The temperature as one large number, with the condition and today's lowest and highest.
+    </td>
+    <td width="50%" valign="top" align="center">
+      <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/widgets/images/hourly-weather-chart-1.png" alt="Hourly weather chart" width="360"><br>
+      <b>Hourly weather chart</b><br>
+      The temperature of the next hours as a curve, with the rain as bars below it.
     </td>
   </tr>
 </table>
