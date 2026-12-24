@@ -3,6 +3,7 @@ import {
   expectFocusStaysIn,
   finishCommands,
   onCommand,
+  openDashboardMenu,
   openGallery,
   showEntities,
   skipEntities,
@@ -469,4 +470,37 @@ test("the question goes away when a file replaces the widgets it was about", asy
     "",
     "",
   ]);
+});
+
+test("the question goes away with the version before an earlier one came back", async ({
+  page,
+}) => {
+  await openWithWidgets(page, "ABC");
+  await page.keyboard.press("Control+s");
+  await expect(
+    page
+      .locator("ods-header")
+      .getByRole("button", { name: "Save", exact: true })
+  ).toBeDisabled();
+  await layout(page, "Two columns").click();
+  await expect(dialog(page)).toHaveCount(1);
+  // The question covers this button, so a pointer cannot reach it.
+  await page
+    .getByRole("button", { name: "Dashboards", exact: true })
+    .dispatchEvent("click");
+  const menu = await openDashboardMenu(page, "Hall");
+  await menu.getByRole("menuitem", { name: "Earlier versions" }).click();
+  const versions = page.locator("ods-versions-dialog");
+  await versions
+    .getByRole("button", { name: /^Go back to this version/ })
+    .click();
+  await expect(versions.getByRole("status")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page
+    .getByRole("button", { name: "Open dashboard Hall", exact: true })
+    .click();
+  await expect(layout(page, "Two by two")).toBeChecked();
+
+  await expect(dialog(page)).toHaveCount(0);
+  expect(await widgetsInRegions(page)).toEqual(["", "", "", ""]);
 });
