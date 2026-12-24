@@ -1,13 +1,16 @@
+import { parse } from "yaml";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   finishCommands,
-  holdRowOverRoot,
-  lastCall,
+  callCount,
+  exportAs,
+  importFile,
+  libraryItem,
   onCommand,
   openDashboard,
   openGallery,
 } from "./helpers";
-import type { ContainerItem, Dashboard, StudioItem } from "../src/types";
+import type { ContainerItem, Dashboard } from "../src/types";
 
 /**
  * The canvas over a container that arranges its children. The backend decides where they
@@ -90,6 +93,7 @@ const dashboard: Dashboard = {
     mediaAsDesigned: false,
   },
   items: [
+    box("free", "Free", undefined),
     {
       ...box("row", "Row", { display: "flex" }),
       x: 100,
@@ -97,7 +101,27 @@ const dashboard: Dashboard = {
       width: 200,
       height: 60,
       children: [
-        box("wide", "Wide", { w: 200 }),
+        {
+          ...box("wide", "Wide", { w: 200 }),
+          children: [
+            {
+              id: "heading",
+              name: "Heading",
+              kind: "widget",
+              locked: false,
+              hidden: false,
+              widget: {
+                type: "section-title",
+                version: "1.0.0",
+                sources: {},
+                options: { text: "First" },
+                fallbackSize: { width: 280, height: 48 },
+              },
+              layout: { padding: 0 },
+              frame: { x: 0, y: 0, width: 80, height: 24 },
+            },
+          ],
+        },
         box("rest", "Rest", { grow: 1 }),
       ],
     },
@@ -134,6 +158,10 @@ test("hiding an element removes its outline before the new picture is there", as
 
   await expect(outline(page, "wide")).toHaveCount(0);
   await expect(row(page, "wide")).toHaveClass(/active/);
+  await expect(page.getByText(/hidden or has no frame/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Delete Wide" })).toHaveCount(
+    1
+  );
   await expect(page.locator(".resize-handle, .rotate-handle")).toHaveCount(0);
 
   await expect(async () => {
@@ -182,22 +210,128 @@ test("an element that gets a size back can be clicked again", async ({
   await expect(page.locator(".selection-size")).toHaveText("200 × 60");
 });
 
-test("an element taken out of its container leaves the rules of the container behind", async ({
+test("automatic geometry stays read-only across the tree, keyboard and canvas", async ({
   page,
 }) => {
-  const sentItems = async (): Promise<StudioItem[]> => {
-    const call = (await lastCall(page, PREVIEW)) as { dashboard: Dashboard };
-    return call.dashboard.items;
-  };
+  const wide = outline(page, "wide");
+  await wide.click();
+  const before = await callCount(page, PREVIEW);
+  await expect(
+    page.getByText(/automatic layout, size and order/)
+  ).toBeVisible();
+  await expect(
+    page.locator(".resize-handle, .properties input[data-field=x]")
+  ).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Delete Wide" })).toHaveCount(
+    0
+  );
+  await page.keyboard.press("Control+c");
+  await wide.click({ button: "right" });
+  for (const name of [/^Duplicate/, /^Delete/, /^Paste/, /^Cut/]) {
+    await expect(page.getByRole("menuitem", { name })).toBeDisabled();
+  }
+  await page.keyboard.press("Escape");
+  for (const key of [
+    "ArrowRight",
+    "Control+d",
+    "Control+v",
+    "Control+x",
+    "Delete",
+  ]) {
+    await page.keyboard.press(key);
+  }
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await row(page, "wide").dragTo(page.locator(".root-row"));
+  await wide.dragTo(outline(page, "free"));
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "Save", exact: true })
+  ).toBeDisabled();
+  expect(await callCount(page, PREVIEW)).toBe(before);
+});
 
-  await holdRowOverRoot(page, "wide");
-  await page.mouse.up();
+test("an absolute item cannot be dropped into an automatic container", async ({
+  page,
+}) => {
+  const free = outline(page, "free");
+  const before = await frameOf(page, "free");
+  await free.dragTo(outline(page, "wide"));
+  expect(await frameOf(page, "free")).toEqual(before);
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "Save", exact: true })
+  ).toBeDisabled();
+  await free.click();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("button", { name: "Undo" })).toBeEnabled();
+});
 
-  await expect.poll(async () => (await sentItems()).length).toBe(2);
-  const items = await sentItems();
-  const wide = items.find((item) => item.id === "wide");
-  const container = items.find((item) => item.id === "row");
-  expect(wide).toBeDefined();
-  expect(wide).not.toHaveProperty("layoutRules");
-  expect(container?.layoutRules).toEqual({ display: "flex" });
+test("editing a nested Inklet keeps automatic rules through history and reopening", async ({
+  page,
+}) => {
+  const original = await exportAs(page, "JSON");
+  await libraryItem(page, "Circle").click();
+  await importFile(page, original.text);
+  await page
+    .locator("ods-import-dialog")
+    .getByRole("button", { name: "Import", exact: true })
+    .click();
+  await expect(page.locator("ods-import-dialog")).toHaveCount(0);
+  await row(page, "heading").click();
+  await expect(
+    page.getByText(/automatic layout, size and order/)
+  ).toBeVisible();
+  const input = page
+    .locator("ods-inspector")
+    .getByLabel("Text", { exact: true });
+  await input.fill("Living room");
+  await input.press("Enter");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await row(page, "heading").click();
+  await expect(input).toHaveValue("First");
+  await page.getByRole("button", { name: "Redo" }).click();
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  await save.click();
+  await expect(save).toBeDisabled();
+  await page.getByRole("button", { name: "Dashboards", exact: true }).click();
+  await openDashboard(page, dashboard.name);
+  await row(page, "heading").click();
+  await expect(input).toHaveValue("Living room");
+  const exported = parse((await exportAs(page, "YAML")).text);
+  expect(exported.dashboard.items).toMatchObject([
+    { id: "free" },
+    {
+      layoutRules: { display: "flex" },
+      children: [
+        {
+          layoutRules: { w: 200 },
+          children: [
+            {
+              widget: {
+                fallbackSize: { width: 280, height: 48 },
+                options: { text: "Living room" },
+              },
+            },
+          ],
+        },
+        { layoutRules: { grow: 1 } },
+      ],
+    },
+  ]);
+});
+
+test("a mixed selection cannot move or duplicate its absolute member", async ({
+  page,
+}) => {
+  const free = outline(page, "free");
+  await outline(page, "wide").click();
+  await free.click({ modifiers: ["Shift"] });
+  await expect(page.locator(".layer-row.active")).toHaveCount(2);
+  await page.keyboard.press("Control+d");
+  await page.keyboard.press("ArrowRight");
+  await free.dragTo(page.locator(".canvas"), {
+    targetPosition: { x: 130, y: 60 },
+  });
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+  expect(await frameOf(page, "free")).toEqual([0, 0, 30, 30]);
 });

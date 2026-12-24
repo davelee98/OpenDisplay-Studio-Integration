@@ -1,3 +1,4 @@
+import { type DesignPolicy } from "./design-policy";
 import {
   css,
   html,
@@ -368,6 +369,7 @@ export class OdsInspector extends LitElement {
     `,
   ];
 
+  @property({ attribute: false }) public policy!: DesignPolicy;
   @property({ attribute: false }) public hass?: HomeAssistant;
   @property({ attribute: false }) public dashboard!: Dashboard;
   @property({ attribute: false }) public widgets: WidgetDefinition[] = [];
@@ -732,7 +734,28 @@ export class OdsInspector extends LitElement {
     `;
   }
 
+  private renderLayoutNotice(ids: string[]): TemplateResult {
+    return html`
+      <div class="locked-notice">${strings.inspector.automaticLayout}</div>
+      ${
+        ids.some(this.policy.withoutFrame)
+          ? html`
+              <div class="locked-notice">${strings.inspector.unplaced}</div>
+            `
+          : nothing
+      }
+    `;
+  }
+
   private renderLayoutSection(item: StudioItem): TemplateResult {
+    if (!this.policy.allows("move", [item.id])) {
+      return html`
+        <details class="inspector-section" open>
+          <summary>${strings.inspector.layout}</summary>
+          ${this.renderLayoutNotice([item.id])} ${this.renderVisibility(item)}
+        </details>
+      `;
+    }
     const { grid, extra } = layoutFields(
       item,
       this.dashboard,
@@ -1216,6 +1239,7 @@ export class OdsInspector extends LitElement {
         "mdi:select-multiple"
       )}
       ${this.renderSelectionWarnings()}
+      ${this.policy.allows("move", this.selectedItemIds) ? nothing : this.renderLayoutNotice(this.selectedItemIds)}
       ${
         box
           ? html`
@@ -1294,6 +1318,7 @@ export class OdsInspector extends LitElement {
     return html`
       <ods-structure
         .items=${this.dashboard.items}
+        .policy=${this.policy}
         .widgets=${this.widgets}
         .primitives=${this.primitives}
         .selectedItemId=${this.selectedItemId}

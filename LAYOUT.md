@@ -273,11 +273,16 @@ on stale files, another schema version or a schema change it does not support. A
 the check when the installed library has the schema and is skipped otherwise. The released
 0.1.1 has none.
 
-**In the editor.** Until the controls of L5, an automatic container comes only from a
-dashboard file. An element that is moved out of one, or into one with another `display`,
-loses the rules that do not apply there (`misplaced-rules.ts`), in the same undo step. The
-backend would refuse to draw or save the dashboard with them. For the same reason an
-automatic container cannot be made a group. L3.5 protects the rest.
+**In the editor.** Until L5, use dashboard YAML to change automatic placement, size
+and child order. Design protects the entire selection if an edit would change an
+automatic layout, including by moving a container around it or dropping an element
+into it. Inklet settings, visibility and names stay editable. An element without a
+frame can still be selected, copied and deleted in the tree. A zero-sized placement
+has a frame and keeps the same protections as any other placed element.
+
+The L3.5 editor tests use the Studio preview harness. They check that JSON import,
+editing an Inklet, undo, redo, saving and reopening preserve the layout rules and
+the Inklet's saved size in exported YAML. The backend and library pins are unchanged.
 
 ### From rules to frames
 

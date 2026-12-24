@@ -1526,11 +1526,8 @@ Legacy layout payloads still produce identical ODL.
   - *Done* in four parts: the startup check, the 14 primitives, the canvas of the editor and the
     [compiler](LAYOUT.md#from-rules-to-frames). `tests/test_automatic_layout.py` has the checks
     above for all three modes.
-  - **Files may have automatic layouts before L3.5** (decided 2026-12-24). They are drawn,
-    saved and sent. Moving elements in or out of such a container in the editor is only
-    partly protected until then: an element loses rules that do not apply in its new place,
-    and an automatic container cannot be made a group. Dropping an element that cannot be
-    placed there, such as a rotated text, gives an error that says what to do.
+  - **Files with automatic layouts** (decided 2026-12-24). Studio draws, saves and sends
+    these dashboards. L3.5 protects their placement and sizing in Design.
 - [x] **L3.4 Inklet sizing (G07, option A).** For each axis in an automatic layout,
   use an explicit dashboard size first, then the parent allocation, then the Inklet's
   `layout.defaultSize` for any unresolved dimension. Apply dashboard size constraints
@@ -1556,7 +1553,7 @@ Legacy layout payloads still produce identical ODL.
   - Test both axes, explicit overrides and undersized frames in Flexbox, Grid and Masonry.
     With sizing inputs and visibility unchanged, new readings or appointment counts must leave
     Inklet frames and sibling positions unchanged.
-- [ ] **L3.5 Protect automatic geometry in Design (G15, option A).** Before enabling
+- [x] **L3.5 Protect automatic geometry in Design (G15, option A).** Before enabling
   YAML editing, add one shared check for each operation, selection
   and destination. Use it in the inspector, canvas, keyboard shortcuts, context menus,
   tree and clipboard commands. Enforce it when executing commands as well as showing them.
@@ -1573,6 +1570,9 @@ Legacy layout payloads still produce identical ODL.
   - Test nested containers and mixed selections. Blocked commands must leave the
     dashboard and history unchanged. Verify that safe edits preserve authored rules
     through undo, redo, save and reload.
+  - **Built.** The editor shares `design-policy.ts` across commands and direct edits.
+    The browser tests in `automatic-layout.spec.ts` cover JSON import, a nested Inklet
+    edit and YAML export after undo, redo, save and reopening. Repeat after Apply in 19.11.
 
 - [x] **16.1 Import makes a new dashboard.** `Import` is in the list of dashboards and creates one
   from the file, as a Draft, and opens it. It takes the name, display settings and items of the
