@@ -52,6 +52,7 @@ async def async_render_dashboard(
     *,
     for_device: bool,
     with_margin: bool = False,
+    examples: bool = False,
 ) -> RenderedDashboard:
     """
     Compile and render a validated dashboard.
@@ -66,7 +67,8 @@ async def async_render_dashboard(
     margin is cut off afterwards when it is not wanted. The renderer draws an element
     that hangs out of the picture only as far as the picture goes, and a turned text is
     turned after it is drawn, so drawing the display on its own would give another
-    picture than the editor shows. The display receives exactly what the editor shows.
+    picture than the editor shows. Only the editor requests marked examples in place
+    of the messages that ask the user to pick a source.
     """
     started = monotonic()
     data = hass.data[DOMAIN]
@@ -76,6 +78,7 @@ async def async_render_dashboard(
         dashboard,
         registry,
         with_code=with_margin,
+        examples=examples and not for_device,
         run_job=data.renderer.async_run_job,
     )
     display = dashboard["display"]
@@ -107,7 +110,9 @@ async def async_render_dashboard(
             show_margin=with_margin,
         )
     )
-    compiled = replace(compiled, warnings=drawing.warnings)
+    compiled = replace(
+        compiled, warnings=drawing.warnings, example_messages=drawing.example_messages
+    )
     pipeline_ms = round((monotonic() - started) * 1000, 2)
     LOGGER.info(
         "Rendered dashboard=%s canvas=%dx%d rotation=%d queue=%.2f ms data=%.2f ms "

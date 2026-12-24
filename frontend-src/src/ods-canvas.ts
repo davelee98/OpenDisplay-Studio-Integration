@@ -88,6 +88,7 @@ import {
 } from "./viewport";
 import type { OdsRegionLayer } from "./ods-region-layer";
 import "./ods-region-layer";
+import "./ods-example-badge";
 import "./ods-zoom-bar";
 
 const GESTURE_THRESHOLD = 3;
@@ -1364,6 +1365,13 @@ export class OdsCanvas extends LitElement {
   private renderBadges(item: StudioItem): TemplateResult {
     return html`
       ${
+        this.preview?.exampleItems.includes(item.id)
+          ? html`
+              <ods-example-badge></ods-example-badge>
+            `
+          : nothing
+      }
+      ${
         item.hidden
           ? html`
               <span class="hidden-label">${strings.canvas.hidden}</span>
@@ -2068,6 +2076,7 @@ export class OdsCanvas extends LitElement {
     return html`
       <ods-region-layer
         .dashboard=${this.dashboard}
+        .exampleItems=${this.preview?.exampleItems ?? []}
         .frames=${this.layoutFrames}
         .step=${this.basicStep}
         .selectedRegionId=${this.selectedRegionId}

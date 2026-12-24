@@ -13,7 +13,7 @@ Code view treat it like any primitive. How to write one: [`docs/widget-sdk.md`](
 ├── translations/
 │   ├── en.json             # labels and runtime strings (required)
 │   └── pl.json
-├── states.yml              # optional simulated states, for the preview and tests
+├── states.yml              # optional states for editor examples, the devkit and tests
 ├── preview.yml             # optional preview sizes, palette and documentation pictures
 └── preview.png             # optional picture for the list of widgets, at most 400 × 240 px, 200 KB
 ```

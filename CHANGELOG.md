@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- See labeled example data before picking a widget's sources in either editor. After sending,
+  Studio names widgets that show a prompt on the display until you choose sources.
+
 - Draw containers that arrange their elements themselves, in a row, a column, a grid or a
   masonry. For now they come from a dashboard file that you import; there are no controls for
   them in the editor yet. A hidden element makes room for the others, and a hint names what

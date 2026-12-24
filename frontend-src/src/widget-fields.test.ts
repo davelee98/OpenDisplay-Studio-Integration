@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { groupByCategory } from "./catalog";
-import { widgetDefinition } from "./test-support";
+import {
+  widgetDefinition,
+  widgetItem,
+  widgetDefinitions,
+} from "./test-support";
 import { loadWidgetDefinitions } from "./widget-definitions";
 import {
+  widgetsAwaitingSources,
   formSelector,
   idsFromPicks,
   isMultiple,
@@ -300,4 +305,19 @@ describe("an optional color option", () => {
     expect(spec?.nullable).toBeUndefined();
     expect(spec?.emptyLabel).toBeUndefined();
   });
+});
+
+it("names only visible widgets that still need a source after sending", () => {
+  const empty = widgetItem("empty");
+  const hidden = { ...widgetItem("hidden"), hidden: true };
+  const selected = widgetItem("selected");
+  selected.widget.sources = { entities: [{ id: "sensor.gone" }] };
+  const optional = widgetItem("optional");
+  optional.widget.type = "countdown";
+  expect(
+    widgetsAwaitingSources(
+      [empty, hidden, selected, optional],
+      widgetDefinitions
+    )
+  ).toEqual([empty]);
 });

@@ -33,7 +33,7 @@ import {
   isGroup,
   locate,
 } from "./tree";
-import { optionsFromForm } from "./widget-fields";
+import { optionsFromForm, widgetsAwaitingSources } from "./widget-fields";
 import {
   CLOCK_REFRESH_MS,
   STATE_REFRESH_DELAY_MS,
@@ -1018,8 +1018,16 @@ export class OdsApp extends LitElement {
     this.sending = true;
     this.error = "";
     try {
+      const names = widgetsAwaitingSources(
+        this.current.items,
+        this.widgets
+      ).map((item) => item.name);
       await api.sendToDevice(this.hass, this.current);
-      this.showNotice(strings.app.sentToDevice);
+      this.showNotice(
+        names.length
+          ? strings.app.sentWithPrompts(names.join(", "))
+          : strings.app.sentToDevice
+      );
     } catch (error) {
       this.error = messageFrom(error, strings.app.sendFailed);
     } finally {

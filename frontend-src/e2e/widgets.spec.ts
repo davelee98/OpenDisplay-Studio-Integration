@@ -299,3 +299,24 @@ test("a section title takes a text and an icon, and gives the icon up again", as
     icon: "",
   });
 });
+
+test("example data is marked until a calendar is chosen", async ({ page }) => {
+  await addAgenda(page);
+  const badge = page.locator("ods-canvas ods-example-badge");
+  await expect(badge).toHaveText("Example data");
+  await expect(page.locator("ods-inspector")).toContainText("Example data");
+  await page.getByLabel("Calendars", { exact: true }).fill("calendar.ola");
+  await expect(badge).toHaveCount(0);
+  await page.getByRole("button", { name: /^Undo/ }).click();
+  await expect(badge).toBeVisible();
+});
+
+test("sending immediately names widgets that still need sources", async ({
+  page,
+}) => {
+  await addAgenda(page);
+  await page.getByRole("button", { name: "Send to device" }).click();
+  await expect(
+    page.getByText("Sent. The display asks for sources for: agenda_1")
+  ).toBeVisible();
+});

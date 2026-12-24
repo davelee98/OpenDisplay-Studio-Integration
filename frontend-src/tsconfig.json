@@ -26,6 +26,7 @@
   "include": [
     "src/ods-app.ts",
     "src/ods-canvas.ts",
+    "src/ods-example-badge.ts",
     "src/ods-code-view.ts",
     "src/ods-confirm-dialog.ts",
     "src/ods-conflict-dialog.ts",

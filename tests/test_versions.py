@@ -15,6 +15,7 @@ from homeassistant.util.file import WriteError
 from custom_components.opendisplay_studio import versions
 from custom_components.opendisplay_studio.const import DOMAIN, STORAGE_KEY
 from custom_components.opendisplay_studio.dashboard_files import export_file
+from custom_components.opendisplay_studio.delivery import async_render_dashboard
 from custom_components.opendisplay_studio.versions import VersionStore, storage_key
 
 from .test_broken_dashboards import (
@@ -29,6 +30,7 @@ from .test_broken_dashboards import (
 )
 from .test_items import dashboard as dashboard_with
 from .test_items import text
+from .test_widgets import widget_item
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Callable, Coroutine
@@ -789,3 +791,16 @@ def test_an_id_never_leads_out_of_the_storage_folder(strange: str) -> None:
 
 def test_the_file_is_named_after_the_id_of_the_dashboard() -> None:
     assert storage_key("0b0e-a1") == f"{DOMAIN}.versions.0b0e-a1"
+
+
+async def test_a_version_keeps_the_source_prompt_instead_of_example_data(
+    hass: HomeAssistant, call: Call, kitchen: dict[str, Any]
+) -> None:
+    saved = await save(call, kitchen, items=[widget_item("agenda")])
+    await save(call, saved, items=[])
+    expected = await async_render_dashboard(hass, saved, for_device=False)
+    drawn = await call(
+        "preview_version", dashboard_id="kitchen", version=saved["updatedAt"]
+    )
+    token = drawn["result"]["imageUrl"].rsplit("/", 1)[1].removesuffix(".png")
+    assert hass.data[DOMAIN].cache.get(token) == expected.picture.png

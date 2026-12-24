@@ -253,6 +253,14 @@ with the reason under the Library's warning; the others keep working.
 
 ## 5. Preview it with simulated states
 
+The dashboard editor also uses these states for **Example data** when a widget needs a
+source and the user has chosen none. Put a useful example first, with a pick for each
+required source and one reading per pick. Studio prefers states matching the provider
+parameters and then English examples. It draws with the state's time and the dashboard's
+options and language. Keep drawing a clear prompt with no picks. That is what appears on
+the display, in the Media Source and in Code view. Reload widgets after editing the file
+to refresh the examples in Studio.
+
 A widget looks different with ten calendar entries, with two and with none. Put those
 situations in `states.yml`, next to `widget.yml`; each is one scenario:
 

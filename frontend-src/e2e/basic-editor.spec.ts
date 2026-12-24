@@ -471,3 +471,15 @@ test.describe("a layout that does not fit the display", () => {
     });
   }
 });
+
+test("the basic editor marks example data even after deselection", async ({
+  page,
+}) => {
+  await createBasicDashboard(page, "Examples");
+  await addWidgetToFirstRegion(page);
+  await page.locator("ods-region-layer .slot").nth(1).click();
+  const badge = page.locator("ods-region-layer ods-example-badge");
+  await expect(badge).toBeVisible();
+  await page.getByRole("button", { name: "Layout", exact: true }).click();
+  await expect(badge).toBeVisible();
+});

@@ -31,7 +31,7 @@ import { loadPrimitiveDefinitions } from "./primitive-definitions";
 import { primitiveBounds } from "./primitive-shape";
 import { createPrimitive } from "./primitives";
 import { allItems, isAutomatic } from "./tree";
-import { optionDefaults } from "./widget-fields";
+import { optionDefaults, widgetsAwaitingSources } from "./widget-fields";
 import { loadWidgetDefinitions } from "./widget-definitions";
 import type {
   BrokenDashboard,
@@ -1469,6 +1469,10 @@ const hass: HomeAssistant = {
         imageUrl: preview(dashboard),
         margin: promo?.margin ?? 0,
         yaml: promo?.yamls?.[dashboard.id] ?? yaml,
+        exampleItems: widgetsAwaitingSources(
+          dashboard.items,
+          installedWidgets(hass.language)
+        ).map((item) => item.id),
         itemBounds: promo?.bounds ?? itemBounds(dashboard),
         itemPivots: promo?.pivots,
         warnings: renderWarnings,
