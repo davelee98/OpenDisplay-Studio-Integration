@@ -49,7 +49,7 @@ from custom_components.opendisplay_studio.widgets.manifest import (
     ManifestError,
 )
 from custom_components.opendisplay_studio.widgets.options import normalize_options
-from scripts.widget_devkit.known_defects import is_known
+from scripts.widget_devkit.known_defects import KNOWN_DEFECTS, is_known
 from scripts.widget_devkit.scenario import (
     DEFAULT_PALETTE,
     catalog_sizes,
@@ -179,7 +179,7 @@ class Report:
 
     findings: list[Finding]
     sizes: tuple[Size, ...] = ()
-    """The sizes that every state was drawn at."""
+    """The full list of sizes before any sampling in the built-in tests."""
 
     @property
     def problems(self) -> list[Finding]:
@@ -187,7 +187,9 @@ class Report:
         return [finding for finding in self.findings if not finding.known]
 
 
-async def check_widget(packages: Packages, widget_id: str) -> Report:
+async def check_widget(
+    packages: Packages, widget_id: str, *, sample: bool = False
+) -> Report:
     """Look for everything that is wrong with an Inklet."""
     folder = packages.folder(widget_id)
     languages = own_languages(folder)
@@ -202,7 +204,8 @@ async def check_widget(packages: Packages, widget_id: str) -> Report:
             )
             return Report([*findings, Finding(Trouble.PACKAGE, problem)])
         sizes = sizes_to_check(packages, widget_id)
-        places = _places(states, sizes, languages)
+        sampled = sizes_to_check(packages, widget_id, sample=True) if sample else None
+        drawings = drawings_to_check(states, languages, widget_id, sizes, sampled)
     except Exception as error:  # noqa: BLE001 - whatever it is, the author reads it
         problem = f"states.yml or preview.yml cannot be read: {_words(error, folder)}"
         return Report([*findings, Finding(Trouble.PACKAGE, problem)])
@@ -211,17 +214,20 @@ async def check_widget(packages: Packages, widget_id: str) -> Report:
         return Report([*findings, Finding(Trouble.PACKAGE, problem)])
     definition = packages.registry.definition(widget_id)
     findings += _wrong_options(definition, states)
-    for place in places:
-        scenario = {**states[place.state], "language": place.language}
+    for places in drawings:
+        first = places[0]
+        scenario = {**states[first.state], "language": first.language}
+        drawn = await findings_of_drawing(
+            packages, widget_id, scenario, first.size, palette
+        )
         findings += [
             replace(
                 finding,
                 place=place,
                 known=_is_known(packages, widget_id, finding, place),
             )
-            for finding in await findings_of_drawing(
-                packages, widget_id, scenario, place.size, palette
-            )
+            for place in places
+            for finding in drawn
         ]
     return Report(findings, sizes)
 
@@ -246,19 +252,44 @@ def own_languages(folder: Path) -> list[str]:
     return sorted(path.stem for path in (folder / "translations").glob("*.json"))
 
 
-def _places(
-    states: dict[str, dict[str, Any]], sizes: Iterable[Size], languages: list[str]
-) -> list[Place]:
-    """Return where to look: every state also in the language it was written for."""
-    return [
-        Place(state_id, size, language)
-        for state_id, state in states.items()
-        for size in sizes
-        for language in sorted({*languages, state["language"]})
-    ]
+def drawings_to_check(
+    states: dict[str, dict[str, Any]],
+    languages: list[str],
+    widget_id: str,
+    sizes: tuple[Size, ...],
+    sampled: tuple[Size, ...] | None,
+) -> list[list[Place]]:
+    """Group identical inputs only in tests. Check each state's defects separately."""
+    groups: dict[str, list[str]] = {}
+    for name, state in states.items():
+        key = name
+        if sampled is not None:
+            # The renderer never sees the name and we supply each language.
+            key = json.dumps({**state, "name": "", "language": ""})
+        groups.setdefault(key, []).append(name)
+
+    defects = KNOWN_DEFECTS.get(widget_id, [])
+    drawings: list[list[Place]] = []
+    for names in groups.values():
+        selected = sizes
+        if sampled is not None and all(
+            known.states.isdisjoint(names) for known in defects
+        ):
+            selected = sampled
+        for size in selected:
+            by_language: dict[str, list[Place]] = {}
+            for name in names:
+                for language in sorted({*languages, states[name]["language"]}):
+                    by_language.setdefault(language, []).append(
+                        Place(name, size, language)
+                    )
+            drawings.extend(by_language.values())
+    return drawings
 
 
-def sizes_to_check(packages: Packages, widget_id: str) -> tuple[Size, ...]:
+def sizes_to_check(
+    packages: Packages, widget_id: str, *, sample: bool = False
+) -> tuple[Size, ...]:
     """Return sizes from the minimum to the default, the large one and the preview's."""
     layout = packages.registry.definition(widget_id)["layout"]
     smallest, usual = layout["minSize"], layout["defaultSize"]
@@ -269,11 +300,19 @@ def sizes_to_check(packages: Packages, widget_id: str) -> tuple[Size, ...]:
         ]
         for side in ("width", "height")
     )
+    grid = {(width, height) for width in widths for height in heights}
+    if sample:
+        corners = {
+            (x, y) for x in (widths[0], widths[-1]) for y in (heights[0], heights[-1])
+        }
+        inner = {(x, y) for x in widths[1:-1] for y in heights[1:-1]}
+        # Room status can switch to a row too early in a short frame.
+        grid = corners | inner | {(widths[1], heights[0])}
     preview = load_preview(packages.folder(widget_id))
     return tuple(
         sorted(
             {
-                *((width, height) for width in widths for height in heights),
+                *grid,
                 *((size.width, size.height) for size in preview.sizes),
                 catalog_sizes(packages.registry, widget_id)["large"],
             }

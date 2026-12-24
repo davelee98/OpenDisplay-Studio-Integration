@@ -126,9 +126,9 @@ jobs:
           echo "$PWD/build/environment/bin" >> "$GITHUB_PATH"
       # Every check runs, also after another one failed.
       - run: ruff check .
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && strategy.job-index == 0 }}
       - run: ruff format --check .
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && strategy.job-index == 0 }}
       - name: Check types
         # Home Assistant now has its own version of voluptuous, whose types do not match
         # those of the voluptuous that Studio uses. The first job, for the oldest Home
@@ -143,7 +143,9 @@ jobs:
       - name: Test
         id: test
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: python -m pytest --basetemp=build/pytest --junitxml=build/results/pytest.xml
+        run: >-
+          python -m pytest -n 4 --dist worksteal
+          --basetemp=build/pytest --junitxml=build/results/pytest.xml
       - name: Refuse skipped tests
         if: ${{ !cancelled() && steps.test.outcome == 'success' }}
         run: python -m scripts.integration.skipped_tests build/results/pytest.xml

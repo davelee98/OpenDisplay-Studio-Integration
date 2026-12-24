@@ -309,9 +309,10 @@ One command looks for everything that is easy to miss in the preview:
 python -m scripts.widget_devkit check --root examples/widgets
 ```
 
-It draws every state in every language you translated, at the sizes of `preview.yml` and at
-sizes from the minimum to the default, and says in plain words what is wrong: errors, text
-that is cut off, drawing outside the frame and missing translations. For example:
+It draws every state in every language you translated. It checks a grid of 16 sizes from
+the minimum to the default, twice the default size (up to 800 × 480) and all sizes in
+`preview.yml`. It reports errors, cut-off text, drawing outside the frame and missing
+translations. Here is an example.
 
 ```text
 hello-world
@@ -331,8 +332,9 @@ widgets. On `studio_v2` the command needs the development libraries, see the
 
 Built-in widgets are drawn from their `states.yml` at their minimum, default and a
 large size, through the real `odl-renderer`, and compared with golden images. A state
-that cannot be drawn without leaving the frame fails the test. Another test runs the check above
-on every built-in widget and expects no problem. Run
+that cannot be drawn without leaving the frame fails the test. Another test checks every
+built-in widget using nine of the 16 grid sizes plus all preview sizes and the large size.
+States with known defects and those with identical inputs keep the full grid. Run
 `UPDATE_GOLDEN=1 python -m pytest tests/widgets`, look at the PNGs, and commit them
 with the widget. On `studio_v2` run it on Linux with `.venv-dev/bin/python`, made by
 `python -m scripts.dev_environment`, because the released renderer draws old icons.
