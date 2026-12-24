@@ -28,10 +28,11 @@ ROW_HEIGHT: Final = 26
 SECTION_GAP: Final = 8
 
 
-def _degrees(value: object, unit: str, decimals: str) -> str:
+def _degrees(value: object, unit: str, context: WidgetContext) -> str:
     if not isinstance(value, int | float):
         return "—"
-    return f"{format_value(str(value), '', decimals)}{unit or '°'}"
+    number = format_value(str(value), "", context.options["decimals"], context.language)
+    return f"{number}{unit or '°'}"
 
 
 def _condition_label(context: WidgetContext, condition: str) -> str:
@@ -62,10 +63,10 @@ def _label(context: WidgetContext, item: dict[str, Any]) -> str:
     return weekday_name(moment.date(), context.language)
 
 
-def _temperatures(item: dict[str, Any], decimals: str) -> str:
-    high = _degrees(item["temperature"], "°", decimals)
+def _temperatures(item: dict[str, Any], context: WidgetContext) -> str:
+    high = _degrees(item["temperature"], "°", context)
     if isinstance(item["templow"], int | float):
-        return f"{high}/{_degrees(item['templow'], '°', decimals)}"
+        return f"{high}/{_degrees(item['templow'], '°', context)}"
     return high
 
 
@@ -78,7 +79,7 @@ def _details(context: WidgetContext, data: dict[str, Any]) -> list[str]:
         feels = _degrees(
             data["apparent_temperature"],
             data["temperature_unit"],
-            context.options["decimals"],
+            context,
         )
         details.append(context.t("feels_like", value=feels))
     if options["showWind"] and data["wind_speed"] is not None:
@@ -100,9 +101,7 @@ def _current(
     parts = rows(area, [3, 1, *[1] * len(details)], gap=2)
     head, condition_row, *detail_rows = parts
     icon_size = clamp(min(head.height, head.width // 3), 20, 96)
-    temperature = _degrees(
-        data["temperature"], data["temperature_unit"], context.options["decimals"]
-    )
+    temperature = _degrees(data["temperature"], data["temperature_unit"], context)
     temperature_size = fit_text(
         temperature, head.width - icon_size - 8, clamp(head.height, 12, 96)
     )
@@ -156,13 +155,12 @@ def _forecast_columns(
     """Forecast as columns: label on top, icon, temperatures below."""
     count = max(1, min(len(items), area.width // COLUMN_WIDTH))
     shown = items[:count]
-    decimals = context.options["decimals"]
     slots = columns(area, count)
     label_size = _shared_size(
         [_label(context, item) for item in shown], slots, rows(slots[0], [1, 2, 1])[0]
     )
     temperature_size = _shared_size(
-        [_temperatures(item, decimals) for item in shown],
+        [_temperatures(item, context) for item in shown],
         slots,
         rows(slots[0], [1, 2, 1])[2],
     )
@@ -170,7 +168,7 @@ def _forecast_columns(
     for cell, item in zip(slots, shown, strict=True):
         parts = rows(cell, [1, 2, 1])
         icon_size = clamp(min(parts[1].height, cell.width - 6), 16, 72)
-        temperatures = _temperatures(item, decimals)
+        temperatures = _temperatures(item, context)
         cells.append(
             {
                 "type": "column",
@@ -229,7 +227,7 @@ def _forecast_rows(
                                 size=clamp(row.height - 4, 16, 40),
                             ),
                             look.text(
-                                _temperatures(item, context.options["decimals"]),
+                                _temperatures(item, context),
                                 size=size,
                                 grow=1,
                                 align="right",

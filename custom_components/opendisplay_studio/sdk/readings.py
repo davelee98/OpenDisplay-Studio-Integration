@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from custom_components.opendisplay_studio.odl import WidgetContext
+from custom_components.opendisplay_studio.sdk.locale import DEFAULT_LANGUAGE, locale
 
 
 @dataclass(frozen=True, slots=True)
@@ -32,7 +33,14 @@ def number_of(value: str) -> float | None:
         return None
 
 
-def format_value(state: str, display_state: str, decimals: str) -> str:
+def number_text(text: str, language: str) -> str:
+    """Write a numeric string with the decimal sign of the dashboard."""
+    return text.replace(".", locale(language)["format"]["decimal"])
+
+
+def format_value(
+    state: str, display_state: str, decimals: str, language: str = DEFAULT_LANGUAGE
+) -> str:
     """
     Return the value of a sensor as it is shown.
 
@@ -42,9 +50,8 @@ def format_value(state: str, display_state: str, decimals: str) -> str:
     number = number_of(state)
     if number is None:
         return display_state
-    if decimals == "auto":
-        return state
-    return f"{number:.{int(decimals)}f}"
+    text = state if decimals == "auto" else f"{number:.{int(decimals)}f}"
+    return number_text(text, language)
 
 
 def limit_of(options: dict[str, Any], key: str) -> float | None:
@@ -82,7 +89,10 @@ def readings_of(context: WidgetContext, ink: str) -> list[Reading]:
                 name=pick.get("label") or data["name"],
                 icon=pick.get("icon") or data["icon"],
                 value=format_value(
-                    data["state"], data["display_state"], options["decimals"]
+                    data["state"],
+                    data["display_state"],
+                    options["decimals"],
+                    context.language,
                 ),
                 unit=data["unit"] if options["showUnit"] else "",
                 color=options["alertColor"] if alert else ink,
