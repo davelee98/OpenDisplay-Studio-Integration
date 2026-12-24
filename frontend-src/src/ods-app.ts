@@ -127,7 +127,7 @@ import {
   regionLetter,
   type CellPosition,
 } from "./grid-layout";
-import { withFittingLayout } from "./ready-made-layouts";
+import { matchingLayout, withFittingLayout } from "./ready-made-layouts";
 import { snapToGrid, workingArea } from "./geometry";
 import { History } from "./history";
 import { strings } from "./strings";
@@ -419,6 +419,8 @@ export class OdsApp extends LitElement {
   @state() private viewport: Viewport = DEFAULT_VIEWPORT;
   @state() private newDashboardOpen = false;
   @state() private newDashboard = freshDashboard("en");
+  /** The layout of the new dashboard, kept while the user looks at the advanced editor. */
+  private newDashboardLayout?: GridLayout;
   @state() private newDashboardSource: DashboardSource = "custom";
   @state() private newDashboardDeviceId = "";
   @state() private displayDevices: DisplayDevice[] = [];
@@ -518,6 +520,7 @@ export class OdsApp extends LitElement {
   private async openNewDashboard(): Promise<void> {
     this.displayDevices = await this.loadDisplayDevices();
     this.newDashboard = freshDashboard(this.language);
+    this.newDashboardLayout = undefined;
     this.newDashboardDeviceId = "";
     this.newDashboardOpen = true;
     this.chooseNewDashboardSource(
@@ -1709,6 +1712,8 @@ export class OdsApp extends LitElement {
 
   private onReadyMadePick(event: OdsEvent<"ready-made-pick">): void {
     const { layout } = event.detail;
+    const current = this.current?.layout;
+    if (!current || matchingLayout(current) === layout) return;
     this.changeLayout({ change: (next) => applyReadyMade(next, layout) });
   }
 
@@ -1805,7 +1810,14 @@ export class OdsApp extends LitElement {
 
   private onNewDashboardMode(event: OdsEvent<"new-dashboard-mode">): void {
     const gap = this.layoutLimits?.defaultGap ?? 8;
-    this.newDashboard = withMode(this.newDashboard, event.detail.mode, gap);
+    this.newDashboardLayout =
+      this.newDashboard.layout ?? this.newDashboardLayout;
+    this.newDashboard = withMode(
+      this.newDashboard,
+      event.detail.mode,
+      gap,
+      this.newDashboardLayout
+    );
   }
 
   private onNewDashboardLayout(event: OdsEvent<"ready-made-pick">): void {

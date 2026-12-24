@@ -22,17 +22,20 @@ import type {
 export const STARTING_COLUMNS = 2;
 export const STARTING_ROWS = 2;
 
-/** A dashboard of the basic editor, started with its grid, or an advanced one without. */
+/**
+ * A dashboard of the basic editor, with the layout picked before or else the grid it starts
+ * with, or an advanced one without.
+ */
 export const withMode = (
   dashboard: Dashboard,
   mode: Dashboard["mode"],
-  gap: number
+  gap: number,
+  picked?: GridLayout
 ): Dashboard => {
   const next = structuredClone(dashboard);
   next.mode = mode;
   if (mode === "basic") {
-    // Choosing Basic once more keeps the layout picked since.
-    next.layout ??= evenLayout(STARTING_COLUMNS, STARTING_ROWS, gap);
+    next.layout ??= picked ?? evenLayout(STARTING_COLUMNS, STARTING_ROWS, gap);
   } else {
     delete next.layout;
   }

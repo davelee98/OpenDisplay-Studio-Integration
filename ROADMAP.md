@@ -1658,6 +1658,8 @@ writing anything (`VISION.md`, V2).
     make by hand. 2 × 2 stays the default. Only those that suit the display are offered: every
     region has room for a readable Inklet and is not a narrow column. A display too small for
     2 × 2 starts with one region.
+  - The number of cells is part of a layout. A finer grid that only looks like a ready-made one,
+    such as 4 × 2 joined into two halves, is the user's own and is not marked.
   - Picking one in the `Layout` tab is one undo step. 16.11 says where the Inklets go.
 
 Finish **10.1** (gallery thumbnails) before the starter dashboards.

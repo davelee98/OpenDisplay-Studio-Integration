@@ -139,6 +139,16 @@ const readyMade = (id: string): ReadyMadeLayout => {
   return found;
 };
 
+/** Every choice of some of the items, from none to all of them. */
+const subsetsOf = <T>(items: readonly T[]): T[][] =>
+  items.reduce<T[][]>(
+    (subsets, item) => [
+      ...subsets,
+      ...subsets.map((subset) => [...subset, item]),
+    ],
+    [[]]
+  );
+
 const TOP_ROW = rectangleBetween({ row: 0, column: 0 }, { row: 0, column: 1 });
 const WHOLE = rectangleBetween({ row: 0, column: 0 }, { row: 1, column: 1 });
 
@@ -286,14 +296,17 @@ describe("applyReadyMade", () => {
     expect(layoutOf(dashboard).gap).toBe(20);
   });
 
-  it("never loses a widget without naming it, from any layout to any other", () => {
-    for (const from of READY_MADE_LAYOUTS) {
-      for (const to of READY_MADE_LAYOUTS) {
+  const pairs = READY_MADE_LAYOUTS.flatMap((from) =>
+    READY_MADE_LAYOUTS.map((to) => ({ from, to }))
+  );
+
+  it.each(pairs)(
+    "from $from.id to $to.id leaves out only widgets there is no region for",
+    ({ from, to }) => {
+      for (const filled of subsetsOf(from.regions)) {
+        const cells = filled.map(({ row, column }) => `${row},${column}`);
         const dashboard = basicDashboard();
         applyReadyMade(dashboard, from);
-        const cells = layoutOf(dashboard).regions.map(
-          ({ row, column }) => `${row},${column}`
-        );
         fillCells(dashboard, ...cells);
 
         const leftOut = applyReadyMade(dashboard, to);
@@ -302,8 +315,11 @@ describe("applyReadyMade", () => {
         const fitting = Math.min(cells.length, to.regions.length);
         expect(taken).not.toContain("none");
         expect(new Set(taken).size).toBe(fitting);
+        expect(
+          [...names(widgetsOf(dashboard)), ...names(leftOut)].sort()
+        ).toEqual(cells.sort());
         expect(leftOut).toHaveLength(cells.length - fitting);
       }
     }
-  });
+  );
 });

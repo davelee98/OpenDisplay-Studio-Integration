@@ -15,6 +15,36 @@ export const isTypingTarget = (event: Event): boolean =>
         (target.matches("input, textarea, select") || target.isContentEditable)
     );
 
+const PRESSED_WITH_SPACE = [
+  "button",
+  "summary",
+  "[role='button']",
+  "[role='checkbox']",
+  "[role='menuitem']",
+  "[role='option']",
+  "[role='radio']",
+  "[role='switch']",
+  "[role='tab']",
+].join();
+
+/**
+ * True when Space belongs to the control that has the focus: a field, or a button that was
+ * reached with the keyboard. A button in `clicked` was pressed with the pointer, or had the
+ * focus when something else was; there Space belongs to the page.
+ */
+export const usesSpace = (
+  event: Event,
+  clicked: readonly EventTarget[]
+): boolean => {
+  if (event.defaultPrevented || isTypingTarget(event)) return true;
+  const [target] = event.composedPath();
+  return (
+    target instanceof HTMLElement &&
+    target.matches(PRESSED_WITH_SPACE) &&
+    !clicked.includes(target)
+  );
+};
+
 /** True on macOS and iOS, where shortcuts use ⌘ instead of Ctrl. */
 export const isMacPlatform = (): boolean =>
   /Mac|iPhone|iPad/.test(navigator.platform);

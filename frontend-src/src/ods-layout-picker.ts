@@ -136,6 +136,8 @@ export class OdsLayoutPicker extends LitElement {
   }
 
   private onKeyDown(event: KeyboardEvent): void {
+    // With one of these the key is a shortcut of the browser or the panel.
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
     const buttons = [...this.renderRoot.querySelectorAll("button")];
     const index = buttons.findIndex((button) => button.matches(":focus"));
     const step = this.stepOf(event.key);
@@ -153,7 +155,6 @@ export class OdsLayoutPicker extends LitElement {
   }
 
   private pick(layout: ReadyMadeLayout): void {
-    if (matchingLayout(this.layout) === layout) return;
     emit(this, "ready-made-pick", { layout });
   }
 

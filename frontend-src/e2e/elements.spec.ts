@@ -549,6 +549,43 @@ test.describe("ods-canvas", () => {
     expect(await viewport.getAttribute("style")).not.toBe(transformBefore);
   });
 
+  test("Space and drag still moves the view after a toolbar button was clicked", async ({
+    page,
+  }) => {
+    await openKitchen(page);
+    const snap = page.getByRole("button", { name: /^Snap/ });
+    await snap.click();
+    await expect(snap).toBeFocused();
+    const pressed = await snap.getAttribute("aria-pressed");
+    const viewport = page.locator(".canvas-viewport");
+    const transformBefore = await viewport.getAttribute("style");
+
+    await page.keyboard.down("Space");
+    // A key that is held repeats.
+    await page.keyboard.down("Space");
+    await dragBy(page, kitchenWidget(page), 50, 30);
+    await page.keyboard.up("Space");
+
+    expect(await viewport.getAttribute("style")).not.toBe(transformBefore);
+    expect(await snap.getAttribute("aria-pressed")).toBe(pressed);
+  });
+
+  test("Space presses a button that was reached with the keyboard", async ({
+    page,
+  }) => {
+    await openKitchen(page);
+    const snap = page.getByRole("button", { name: /^Snap/ });
+    const pressed = await snap.getAttribute("aria-pressed");
+    await snap.focus();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Shift+Tab");
+    await expect(snap).toBeFocused();
+
+    await page.keyboard.press("Space");
+
+    expect(await snap.getAttribute("aria-pressed")).not.toBe(pressed);
+  });
+
   test("Ctrl and drag on the empty stage moves the view", async ({ page }) => {
     await openKitchen(page);
     const stage = await page.locator(".canvas-stage").boundingBox();
