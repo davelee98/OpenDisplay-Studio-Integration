@@ -76,6 +76,8 @@ export const german: StringsOverride = {
     sentToDevice: "An das Gerät gesendet",
     sendFailed: "Das Dashboard konnte nicht an das Gerät gesendet werden",
     saveFailed: "Das Dashboard konnte nicht gespeichert werden",
+    dashboardChanged:
+      "Dieses Dashboard wurde an anderer Stelle geändert oder gelöscht. Lade die Seite neu, um den aktuellen Stand zu sehen.",
     deleteFailed: "Das Dashboard konnte nicht gelöscht werden",
     renameFailed: "Das Dashboard konnte nicht umbenannt werden",
     duplicateFailed: "Das Dashboard konnte nicht dupliziert werden",

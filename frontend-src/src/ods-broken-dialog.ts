@@ -1,4 +1,4 @@
-import { css, html, LitElement, type TemplateResult } from "lit";
+import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { emit } from "./events";
 import { strings } from "./strings";
@@ -41,6 +41,8 @@ export class OdsBrokenDialog extends LitElement {
 
   @property({ attribute: false }) public dashboard!: BrokenDashboard;
   @property({ type: Boolean }) public saving = false;
+  /** Why the last action failed, if it did. */
+  @property() public error = "";
 
   private close(): void {
     emit(this, "broken-dashboard-close");
@@ -65,6 +67,13 @@ export class OdsBrokenDialog extends LitElement {
         @closed=${this.close}
       >
         <div class="content">
+          ${
+            this.error
+              ? html`
+                  <ha-alert alert-type="error">${this.error}</ha-alert>
+                `
+              : nothing
+          }
           <p>${text.kept}</p>
           <p>
             ${text.reason}

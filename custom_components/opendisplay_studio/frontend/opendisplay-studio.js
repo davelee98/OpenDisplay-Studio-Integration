@@ -69,6 +69,7 @@ var e = (e, t) => `${e} × ${t}`, t = {
 		sentToDevice: "Sent to the device",
 		sendFailed: "Could not send the dashboard to the device",
 		saveFailed: "Could not save the dashboard",
+		dashboardChanged: "This dashboard was changed or deleted somewhere else. Reload the page to see how it is now.",
 		deleteFailed: "Could not delete the dashboard",
 		renameFailed: "Could not rename the dashboard",
 		duplicateFailed: "Could not duplicate the dashboard",
@@ -654,6 +655,7 @@ var e = (e, t) => `${e} × ${t}`, t = {
 		sentToDevice: "An das Gerät gesendet",
 		sendFailed: "Das Dashboard konnte nicht an das Gerät gesendet werden",
 		saveFailed: "Das Dashboard konnte nicht gespeichert werden",
+		dashboardChanged: "Dieses Dashboard wurde an anderer Stelle geändert oder gelöscht. Lade die Seite neu, um den aktuellen Stand zu sehen.",
 		deleteFailed: "Das Dashboard konnte nicht gelöscht werden",
 		renameFailed: "Das Dashboard konnte nicht umbenannt werden",
 		duplicateFailed: "Das Dashboard konnte nicht dupliziert werden",
@@ -1234,6 +1236,7 @@ var e = (e, t) => `${e} × ${t}`, t = {
 		sentToDevice: "Wysłano na urządzenie",
 		sendFailed: "Nie udało się wysłać dashboardu na urządzenie",
 		saveFailed: "Nie udało się zapisać dashboardu",
+		dashboardChanged: "Ten dashboard został zmieniony lub usunięty w innym miejscu. Odśwież stronę, aby zobaczyć aktualny stan.",
 		deleteFailed: "Nie udało się usunąć dashboardu",
 		renameFailed: "Nie udało się zmienić nazwy dashboardu",
 		duplicateFailed: "Nie udało się zduplikować dashboardu",
@@ -1281,9 +1284,9 @@ var e = (e, t) => `${e} × ${t}`, t = {
 			open: (e) => `Co jest nie tak z ${e}`,
 			hint: "Nie można otworzyć. Wybierz, aby zobaczyć, co możesz zrobić.",
 			title: "Nie można otworzyć tego dashboardu",
-			kept: "Nie pasuje już do Twoich widżetów albo do tej wersji OpenDisplay Studio. Nic nie przepadło: jest zapisany dokładnie tak, jak go zostawiono, ale nie można go wyświetlić, edytować ani wysłać.",
+			kept: "Nie pasuje już do Twoich widgetów albo do tej wersji OpenDisplay Studio. Nic nie przepadło: jest zapisany dokładnie tak, jak go zostawiono, ale nie można go wyświetlić, edytować ani wysłać.",
 			reason: "Co nie pasuje:",
-			recover: "Jeśli widżet został zaktualizowany lub podmieniony, przywróć jego wcześniejszą wersję. Następnie w Ustawieniach otwórz Widżety i wybierz „Przeładuj widżety”. Dashboard wróci sam.",
+			recover: "Jeśli widget został zaktualizowany lub podmieniony, przywróć jego wcześniejszą wersję. Następnie w Ustawieniach otwórz Widgety i wybierz „Przeładuj widgety”. Dashboard wróci sam.",
 			copy: "Możesz też zapisać dokładną kopię jako kopię zapasową lub do prośby o pomoc albo usunąć dashboard. Import nie odczyta tej kopii.",
 			export: "Eksportuj dokładną kopię"
 		},
@@ -14109,7 +14112,7 @@ Y([z({ attribute: !1 })], mh.prototype, "dashboard", void 0), Y([z()], mh.protot
 //#region src/ods-broken-dialog.ts
 var hh = class extends L {
 	constructor(...e) {
-		super(...e), this.saving = !1;
+		super(...e), this.saving = !1, this.error = "";
 	}
 	static {
 		this.styles = [
@@ -14163,6 +14166,9 @@ var hh = class extends L {
         @closed=${this.close}
       >
         <div class="content">
+          ${this.error ? F`
+                  <ha-alert alert-type="error">${this.error}</ha-alert>
+                ` : I}
           <p>${e.kept}</p>
           <p>
             ${e.reason}
@@ -14193,7 +14199,7 @@ var hh = class extends L {
     `;
 	}
 };
-Y([z({ attribute: !1 })], hh.prototype, "dashboard", void 0), Y([z({ type: Boolean })], hh.prototype, "saving", void 0), hh = Y([R("ods-broken-dialog")], hh);
+Y([z({ attribute: !1 })], hh.prototype, "dashboard", void 0), Y([z({ type: Boolean })], hh.prototype, "saving", void 0), Y([z()], hh.prototype, "error", void 0), hh = Y([R("ods-broken-dialog")], hh);
 //#endregion
 //#region src/display-shape.ts
 var gh = .03, _h = 2.5, vh = 5, yh = (e, t, n) => Math.min(n, Math.max(t, e)), bh = (e) => e === 90 || e === 270, xh = (e, t) => bh(t) ? {
@@ -14958,6 +14964,7 @@ var Hh = class extends L {
       <ods-broken-dialog
         .dashboard=${e}
         .saving=${this.saving}
+        .error=${this.error}
         @broken-dashboard-close=${this.closeBroken}
         @broken-dashboard-delete=${this.closeBroken}
       ></ods-broken-dialog>
@@ -14972,6 +14979,7 @@ var Hh = class extends L {
         @closed=${() => W(this, "dashboard-dialog-close")}
       >
         <div class="dashboard-delete-content">
+          ${this.renderError()}
           <p>
             <strong>${this.deleting.name}</strong>
             ${t.gallery.deleteBody}
@@ -14999,6 +15007,14 @@ var Hh = class extends L {
       </ha-dialog>
     `;
 	}
+	get dialogIsOpen() {
+		return this.dialog === "settings" || this.dialog === "delete" || this.brokenDashboards.some(({ id: e }) => e === this.brokenDashboardId);
+	}
+	renderError() {
+		return this.error ? F`
+      <ha-alert alert-type="error">${this.error}</ha-alert>
+    ` : I;
+	}
 	renderSettingsDialog() {
 		let e = this.draft;
 		return this.dialog !== "settings" || !e ? I : F`
@@ -15010,6 +15026,7 @@ var Hh = class extends L {
         @closed=${() => W(this, "dashboard-dialog-close")}
       >
         <div class="dashboard-settings-content">
+          ${this.renderError()}
           <ha-form
             autofocus
             .hass=${this.hass}
@@ -15074,9 +15091,7 @@ var Hh = class extends L {
             </ha-button>
           </div>
         </header>
-        ${this.error ? F`
-                <ha-alert alert-type="error">${this.error}</ha-alert>
-              ` : I}
+        ${this.dialogIsOpen ? I : this.renderError()}
         <section
           class="dashboard-library-tools"
           aria-label=${t.gallery.filters}
@@ -19249,6 +19264,12 @@ var Vg = (e, t) => Ot(e.items, t).map((e) => e.id), Hg = "opendisplay_studio.cli
 	downloadJson(e, t) {
 		wd(Dd(e), JSON.stringify(t, null, 2));
 	}
+	libraryFailure(e, n) {
+		return jd(e) === "not_found" ? t.app.dashboardChanged : U(e, n);
+	}
+	clearError() {
+		this.error = "";
+	}
 	async exportBroken(e) {
 		if (!this.hass) return;
 		let { id: n, name: r } = e.detail.dashboard;
@@ -19256,7 +19277,7 @@ var Vg = (e, t) => Ot(e.items, t).map((e) => e.id), Hg = "opendisplay_studio.cli
 		try {
 			this.downloadJson(r, await Hd(this.hass, n));
 		} catch (e) {
-			this.error = U(e, t.app.exportFailed);
+			this.error = this.libraryFailure(e, t.app.exportFailed);
 		}
 	}
 	async chooseImport() {
@@ -19313,10 +19334,10 @@ var Vg = (e, t) => Ot(e.items, t).map((e) => e.id), Hg = "opendisplay_studio.cli
 		this.dirty && !window.confirm(t.app.discardChanges) || (this.current = structuredClone(e), this.clearSelection(), this.selectedRegionId = "", this.basicStep = Sf(e).length > 0 ? "widgets" : "layout", this.dirty = !1, this.clearHistory(), this.view = "design", this.composePreview().then(() => this.showWholeCanvas()));
 	}
 	openAction(e, t) {
-		this.dashboardDraft = structuredClone(e), this.dashboardDialog = t;
+		this.clearError(), this.dashboardDraft = structuredClone(e), this.dashboardDialog = t;
 	}
 	askDelete({ id: e, name: t }) {
-		this.deleting = {
+		this.clearError(), this.deleting = {
 			id: e,
 			name: t
 		}, this.dashboardDialog = "delete";
@@ -19331,7 +19352,7 @@ var Vg = (e, t) => Ot(e.items, t).map((e) => e.id), Hg = "opendisplay_studio.cli
 				let t = await Id(this.hass, e);
 				return this.keepSaved(t), this.current?.id === t.id && (this.current = structuredClone(t), this.preview = void 0, this.dirty = !1), t;
 			} catch (e) {
-				this.error = U(e, t);
+				this.error = this.libraryFailure(e, t);
 				return;
 			} finally {
 				this.saving = !1;
@@ -19377,7 +19398,7 @@ var Vg = (e, t) => Ot(e.items, t).map((e) => e.id), Hg = "opendisplay_studio.cli
 		try {
 			await Ld(this.hass, e), this.dashboards = this.dashboards.filter((t) => t.id !== e), this.brokenDashboards = this.brokenDashboards.filter((t) => t.id !== e), this.current?.id === e && (this.current = void 0, this.clearSelection(), this.preview = void 0, this.dirty = !1, this.clearHistory()), this.closeAction();
 		} catch (e) {
-			this.error = U(e, t.app.deleteFailed);
+			this.error = this.libraryFailure(e, t.app.deleteFailed);
 		} finally {
 			this.saving = !1;
 		}
@@ -20032,6 +20053,7 @@ var Vg = (e, t) => Ot(e.items, t).map((e) => e.id), Hg = "opendisplay_studio.cli
         @dashboard-settings-save=${this.saveSettings}
         @dashboard-delete-confirm=${this.confirmDeleteDashboard}
         @dashboard-dialog-close=${this.closeAction}
+        @broken-dashboard-open=${this.clearError}
         @broken-dashboard-export=${this.exportBroken}
         @broken-dashboard-delete=${this.onBrokenDelete}
       ></ods-gallery>

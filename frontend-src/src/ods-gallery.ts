@@ -361,6 +361,7 @@ export class OdsGallery extends LitElement {
       <ods-broken-dialog
         .dashboard=${dashboard}
         .saving=${this.saving}
+        .error=${this.error}
         @broken-dashboard-close=${this.closeBroken}
         @broken-dashboard-delete=${this.closeBroken}
       ></ods-broken-dialog>
@@ -377,6 +378,7 @@ export class OdsGallery extends LitElement {
         @closed=${() => emit(this, "dashboard-dialog-close")}
       >
         <div class="dashboard-delete-content">
+          ${this.renderError()}
           <p>
             <strong>${this.deleting.name}</strong>
             ${strings.gallery.deleteBody}
@@ -405,6 +407,22 @@ export class OdsGallery extends LitElement {
     `;
   }
 
+  /** Whether a dialog covers the page; a failure is then shown in the dialog. */
+  private get dialogIsOpen(): boolean {
+    return (
+      this.dialog === "settings" ||
+      this.dialog === "delete" ||
+      this.brokenDashboards.some(({ id }) => id === this.brokenDashboardId)
+    );
+  }
+
+  private renderError(): TemplateResult | typeof nothing {
+    if (!this.error) return nothing;
+    return html`
+      <ha-alert alert-type="error">${this.error}</ha-alert>
+    `;
+  }
+
   private renderSettingsDialog(): TemplateResult | typeof nothing {
     const dashboard = this.draft;
     if (this.dialog !== "settings" || !dashboard) return nothing;
@@ -417,6 +435,7 @@ export class OdsGallery extends LitElement {
         @closed=${() => emit(this, "dashboard-dialog-close")}
       >
         <div class="dashboard-settings-content">
+          ${this.renderError()}
           <ha-form
             autofocus
             .hass=${this.hass}
@@ -493,13 +512,7 @@ export class OdsGallery extends LitElement {
             </ha-button>
           </div>
         </header>
-        ${
-          this.error
-            ? html`
-                <ha-alert alert-type="error">${this.error}</ha-alert>
-              `
-            : nothing
-        }
+        ${this.dialogIsOpen ? nothing : this.renderError()}
         <section
           class="dashboard-library-tools"
           aria-label=${strings.gallery.filters}

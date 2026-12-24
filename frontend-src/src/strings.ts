@@ -78,6 +78,8 @@ export const strings = {
     sentToDevice: "Sent to the device",
     sendFailed: "Could not send the dashboard to the device",
     saveFailed: "Could not save the dashboard",
+    dashboardChanged:
+      "This dashboard was changed or deleted somewhere else. Reload the page to see how it is now.",
     deleteFailed: "Could not delete the dashboard",
     renameFailed: "Could not rename the dashboard",
     duplicateFailed: "Could not duplicate the dashboard",

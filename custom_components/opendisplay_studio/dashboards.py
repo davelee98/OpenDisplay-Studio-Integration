@@ -166,13 +166,15 @@ class DashboardStore:
     def __init__(self, hass: HomeAssistant, registry: WidgetRegistry) -> None:
         self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, STORAGE_KEY)
         self._registry = registry
+        # What the storage holds; whatever is there besides the dashboards is kept.
+        self._data: dict[str, Any] = {}
         self._records: dict[str, _Record] = {}
         self._lock = asyncio.Lock()
 
     async def async_load(self) -> None:
         """Load every stored dashboard; one that fails validation is kept as broken."""
-        data = await self._store.async_load() or {"dashboards": []}
-        stored = data.get("dashboards", [])
+        self._data = await self._store.async_load() or {}
+        stored = self._data.get("dashboards", [])
         for value in stored if isinstance(stored, list) else [stored]:
             record = _Record(value)
             record_id = record.text("id")
@@ -183,9 +185,23 @@ class DashboardStore:
             self._records[record_id] = record
         self.revalidate(self._registry)
 
+    def _reclaim_ids(self) -> None:
+        """Name a record by its stored id again once no other record has that id."""
+        taken = set(self._records)
+        records: dict[str, _Record] = {}
+        for record_id, record in self._records.items():
+            stored_id = record.text("id")
+            if stored_id and stored_id not in taken:
+                taken.add(stored_id)
+                records[stored_id] = record
+            else:
+                records[record_id] = record
+        self._records = records
+
     def revalidate(self, registry: WidgetRegistry) -> None:
         """Check every stored record against `registry`, which is used from now on."""
         self._registry = registry
+        self._reclaim_ids()
         for record_id, record in self._records.items():
             record.check(record_id, registry)
             if record.dashboard is None:
@@ -274,4 +290,4 @@ class DashboardStore:
 
     async def _async_save(self) -> None:
         records = [record.stored for record in self._records.values()]
-        await self._store.async_save({"dashboards": records})
+        await self._store.async_save({**self._data, "dashboards": records})

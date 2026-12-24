@@ -1016,6 +1016,13 @@ const calls: Array<Record<string, unknown>> = [];
 /** What the backend finds wrong with dashboards an e2e test broke, by dashboard id. */
 const dashboardErrors = new Map<string, string>();
 
+/** Home Assistant rejects a command with a code and a message, not an `Error`. */
+const notFound = () => ({ code: "not_found", message: "'demo'" });
+
+const removeStored = (dashboardId: string): void => {
+  dashboards = dashboards.filter(({ id }) => id !== dashboardId);
+};
+
 /** The dashboards as the backend sorts them out: those that can be used, and the others. */
 const mockLibrary = () => ({
   dashboards: dashboards.filter(({ id }) => !dashboardErrors.has(id)),
@@ -1303,6 +1310,7 @@ const hass: HomeAssistant = {
     }
     if (message.type === "opendisplay_studio/export_broken_dashboard") {
       const { dashboard_id } = message;
+      if (!dashboardErrors.has(String(dashboard_id))) throw notFound();
       return { record: dashboards.find(({ id }) => id === dashboard_id) } as T;
     }
     if (message.type === "opendisplay_studio/compose_preview") {
@@ -1356,9 +1364,10 @@ const hass: HomeAssistant = {
       return { dashboard } as T;
     }
     if (message.type === "opendisplay_studio/delete_dashboard") {
-      dashboards = dashboards.filter(
-        (item) => item.id !== message.dashboard_id
-      );
+      if (!dashboards.some(({ id }) => id === message.dashboard_id)) {
+        throw notFound();
+      }
+      removeStored(String(message.dashboard_id));
       return {} as T;
     }
     throw new Error(`Unsupported command ${String(message.type)}`);
@@ -1392,6 +1401,8 @@ declare global {
       uninstallPackage: (name: "hello" | "broken") => void;
       /** From the next reload on, a dashboard fails validation; no error repairs it. */
       breakDashboard: (dashboardId: string, error?: string) => void;
+      /** Deletes a dashboard behind the panel's back, as another window does. */
+      deleteElsewhere: (dashboardId: string) => void;
       hassRevision: () => number;
     };
   }
@@ -1410,6 +1421,7 @@ window.__ODS_E2E__ = {
     if (error === undefined) dashboardErrors.delete(dashboardId);
     else dashboardErrors.set(dashboardId, error);
   },
+  deleteElsewhere: removeStored,
   setState: (entityId, state) => {
     hass.states = { ...hass.states, [entityId]: { state } };
     assignFreshHass();

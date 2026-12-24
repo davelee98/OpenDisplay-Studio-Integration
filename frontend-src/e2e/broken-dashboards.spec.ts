@@ -82,6 +82,35 @@ test("the original record can be exported", async ({ page }) => {
   expect(JSON.parse(Buffer.concat(chunks).toString("utf-8"))).toEqual(stored);
 });
 
+const CHANGED = "This dashboard was changed or deleted somewhere else.";
+
+test("a failed export says so in the dialog", async ({ page }) => {
+  await brokenCard(page).click();
+  await breakKitchen(page);
+  await explanation(page)
+    .getByRole("button", { name: "Export exact copy" })
+    .click();
+
+  await expect(explanation(page)).toContainText(CHANGED);
+
+  await page.keyboard.press("Escape");
+  await brokenCard(page).click();
+  await expect(explanation(page)).toBeVisible();
+  await expect(explanation(page)).not.toContainText(CHANGED);
+});
+
+test("a failed deletion says so in the dialog", async ({ page }) => {
+  await brokenCard(page).click();
+  await explanation(page)
+    .getByRole("button", { name: "Delete dashboard" })
+    .click();
+  await page.evaluate(() => window.__ODS_E2E__.deleteElsewhere("demo"));
+  const confirm = page.getByRole("dialog", { name: "Delete dashboard?" });
+  await confirm.getByRole("button", { name: "Delete dashboard" }).click();
+
+  await expect(confirm).toContainText(CHANGED);
+});
+
 test("deleting a broken dashboard asks first", async ({ page }) => {
   await brokenCard(page).click();
   await explanation(page)

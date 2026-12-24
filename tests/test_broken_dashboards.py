@@ -316,6 +316,46 @@ async def test_a_record_of_any_shape_is_kept_exported_and_deleted(
     assert [entry["name"] for entry in stored_records(storage)] == ["Kitchen", "Tree"]
 
 
+async def test_a_dashboard_gets_its_id_back_once_a_reload_finds_it_free(
+    hass: HomeAssistant, call: Call, storage: dict[str, Any]
+) -> None:
+    valid = {**stored("hall", [text()]), "name": "Second"}
+    store_records(storage, hello_dashboard(), valid, stored("kitchen", [text()]))
+    await install_hello(hass, with_option=False)
+    await restart(hass)
+    names, broken = await library(call)
+    assert names == ["Kitchen"]
+    assert [entry["name"] for entry in broken] == ["Hall", "Second"]
+    assert broken[0]["id"] == "hall"
+
+    await call("delete_dashboard", dashboard_id="hall")
+    reloaded = (await call("reload_widgets"))["result"]
+
+    assert reloaded["brokenDashboards"] == []
+    assert [(entry["id"], entry["name"]) for entry in reloaded["dashboards"]] == [
+        ("kitchen", "Kitchen"),
+        ("hall", "Second"),
+    ]
+    assert await media_names(hass) == ["Kitchen", "Second"]
+    assert [record["name"] for record in stored_records(storage)] == [
+        "Second",
+        "Kitchen",
+    ]
+
+
+async def test_a_save_keeps_whatever_else_the_storage_holds(
+    hass: HomeAssistant, call: Call, storage: dict[str, Any]
+) -> None:
+    store_records(storage, stored("kitchen", [text()]))
+    storage[STORAGE_KEY]["data"]["later"] = {"schedule": [1, 2]}
+    await restart(hass)
+
+    await call("create_dashboard", dashboard=dashboard_with([]))
+
+    assert len(stored_records(storage)) == 2
+    assert storage[STORAGE_KEY]["data"]["later"] == {"schedule": [1, 2]}
+
+
 async def test_dashboards_that_are_not_a_list_are_kept_too(
     hass: HomeAssistant, call: Call, storage: dict[str, Any]
 ) -> None:

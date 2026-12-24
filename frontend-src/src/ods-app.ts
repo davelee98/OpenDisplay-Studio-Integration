@@ -92,7 +92,7 @@ import {
 } from "./dashboards";
 import { chooseFile, downloadFile, isMacPlatform, isTypingTarget } from "./dom";
 import { exportFileName, parseJson } from "./dashboard-file";
-import { messageFrom } from "./error-message";
+import { codeFrom, messageFrom } from "./error-message";
 import { rememberFonts } from "./font-catalog";
 import {
   type BasicStep,
@@ -560,6 +560,18 @@ export class OdsApp extends LitElement {
     );
   }
 
+  /** What to say when an action on a stored dashboard fails; it may be gone by now. */
+  private libraryFailure(error: unknown, fallback: string): string {
+    return codeFrom(error) === "not_found"
+      ? strings.app.dashboardChanged
+      : messageFrom(error, fallback);
+  }
+
+  /** An old failure has nothing to do with the dialog that opens now. */
+  private clearError(): void {
+    this.error = "";
+  }
+
   /** Downloads the record of a broken dashboard as it is stored. */
   private async exportBroken(
     event: OdsEvent<"broken-dashboard-export">
@@ -570,7 +582,7 @@ export class OdsApp extends LitElement {
     try {
       this.downloadJson(name, await api.exportBrokenDashboard(this.hass, id));
     } catch (error) {
-      this.error = messageFrom(error, strings.app.exportFailed);
+      this.error = this.libraryFailure(error, strings.app.exportFailed);
     }
   }
 
@@ -656,10 +668,12 @@ export class OdsApp extends LitElement {
     void this.composePreview().then(() => this.showWholeCanvas());
   }
   private openAction(dashboard: Dashboard, action: DashboardDialog): void {
+    this.clearError();
     this.dashboardDraft = structuredClone(dashboard);
     this.dashboardDialog = action;
   }
   private askDelete({ id, name }: DashboardReference): void {
+    this.clearError();
     this.deleting = { id, name };
     this.dashboardDialog = "delete";
   }
@@ -685,7 +699,7 @@ export class OdsApp extends LitElement {
       }
       return saved;
     } catch (error) {
-      this.error = messageFrom(error, fallback);
+      this.error = this.libraryFailure(error, fallback);
       return undefined;
     } finally {
       this.saving = false;
@@ -778,7 +792,7 @@ export class OdsApp extends LitElement {
       }
       this.closeAction();
     } catch (error) {
-      this.error = messageFrom(error, strings.app.deleteFailed);
+      this.error = this.libraryFailure(error, strings.app.deleteFailed);
     } finally {
       this.saving = false;
     }
@@ -1962,6 +1976,7 @@ export class OdsApp extends LitElement {
         @dashboard-settings-save=${this.saveSettings}
         @dashboard-delete-confirm=${this.confirmDeleteDashboard}
         @dashboard-dialog-close=${this.closeAction}
+        @broken-dashboard-open=${this.clearError}
         @broken-dashboard-export=${this.exportBroken}
         @broken-dashboard-delete=${this.onBrokenDelete}
       ></ods-gallery>
