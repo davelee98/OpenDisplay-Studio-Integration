@@ -9,7 +9,7 @@ author: OpenDisplay Studio
 
 layout:
   defaultSize: { width: 320, height: 200 }
-  minSize: { width: 120, height: 80 }
+  minSize: { width: 160, height: 80 }
 
 sources:
   - key: weather

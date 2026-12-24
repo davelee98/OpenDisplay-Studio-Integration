@@ -1,5 +1,5 @@
 {
-  "name": "Wetter groß",
+  "name": "Wetter auf einen Blick",
   "description": "Die Temperatur einer Wetter-Entität als eine große Zahl, mit dem Wetterzustand und dem heutigen Tiefst- und Höchstwert.",
   "options.accentColor": "Farbe des Symbols"
 }

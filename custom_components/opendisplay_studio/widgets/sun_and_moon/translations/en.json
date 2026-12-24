@@ -1,7 +1,6 @@
 {
   "name": "Sun and moon",
   "description": "Sunrise, sunset, day length and the phase of the moon for your home.",
-  "categories.Weather": "Weather",
   "sections.refresh": "Shows the day of the last refresh",
   "options.show": "Show",
   "options.show.both": "Sun and moon",

@@ -7,7 +7,7 @@ sizes:
   - {name: small, width: 296, height: 128}
   - {name: strip, width: 400, height: 60}
   - {name: tall, width: 160, height: 400}
-  - {name: minimum, width: 120, height: 80}
+  - {name: minimum, width: 160, height: 80}
 docs:
   - {title: "In the colors of a Spectra 6 display", state: partly-cloudy, size: quadrant, palette: spectra6}
   - {title: "In black and white", state: partly-cloudy, size: default}

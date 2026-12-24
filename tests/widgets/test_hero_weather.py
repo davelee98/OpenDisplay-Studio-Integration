@@ -25,7 +25,12 @@ from scripts.widget_devkit.scenario import (
     widget_folder,
     with_options,
 )
-from tests.test_widgets import compile_widget, serve_forecast, weather_state, widget_item
+from tests.test_widgets import (
+    compile_widget,
+    serve_forecast,
+    weather_state,
+    widget_item,
+)
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant, ServiceCall
@@ -37,6 +42,7 @@ STATES = load_states(widget_folder(BUILTIN_WIDGET_DIRECTORY, WIDGET))
 SIZES = catalog_sizes(DEFAULT_REGISTRY, WIDGET)
 STRIP = (400, 60)
 TALL = (160, 400)
+ELLIPSES = ("…", "...")
 
 
 def elements_of(
@@ -213,7 +219,7 @@ def test_a_smaller_frame_leaves_out_the_words_first_and_the_temperature_never() 
         (texts(elements), icons(elements))
         for elements in (
             elements_of(STATES["partly-cloudy"], frame)
-            for frame in ((120, 80), (76, 48), (60, 30), (40, 24))
+            for frame in ((120, 80), (98, 65), (120, 36), (60, 30))
         )
     ]
 
@@ -271,6 +277,10 @@ def test_nothing_is_cut_off_or_overlaps_at_any_size(
     for frame in frames():
         elements = elements_of(state, frame, font=font)
         assert texts(elements)
+        # The message for a missing source has the size that all widgets share, at which
+        # a font as wide as IBM Plex Mono may cut it.
+        if (state_id, font) != ("missing-sources", "IBMPlexMono-Medium.ttf"):
+            assert not [value for value in texts(elements) if value.endswith(ELLIPSES)]
         content = [e for e in elements if e["type"] in ("text", "icon")]
         boxes = [primitive_box(element, frame) for element in content]
         for element, box in zip(content, boxes, strict=True):
@@ -285,7 +295,7 @@ def test_nothing_is_cut_off_or_overlaps_at_any_size(
 
 
 @pytest.mark.parametrize("language", ["en", "de", "pl"])
-def test_every_condition_fits_the_smallest_frame(language: str) -> None:
+def test_every_condition_is_in_words_on_the_smallest_frame(language: str) -> None:
     strings = DEFAULT_REGISTRY.strings(WIDGET, language)
     conditions = {
         key.removeprefix("condition."): word
@@ -305,7 +315,7 @@ def test_a_large_frame_needs_few_measurements(frame: tuple[int, int]) -> None:
 
     elements_of(STATES["partly-cloudy"], frame)
 
-    assert measure._measured_size.cache_info().misses <= 160
+    assert measure._measured_size.cache_info().misses <= 120
 
 
 PICKED = {"weather": [{"id": "weather.home"}]}

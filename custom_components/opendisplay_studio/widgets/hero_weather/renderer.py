@@ -24,7 +24,7 @@ MAX_TEMPERATURE: Final = 400
 # Something is left out before the temperature becomes smaller than this.
 MIN_TEMPERATURE_WITH_DETAILS: Final = 20
 # The words and the range are at least this large, compared to the temperature.
-DETAIL_SHARE: Final = 0.2
+DETAIL_SHARE: Final = 0.25
 GAP_SHARE: Final = 0.12
 # The space between the lowest and the highest, compared to the size of their text.
 RANGE_GAP_SHARE: Final = 0.6
@@ -60,6 +60,7 @@ class Shape:
     """One way to arrange the content. The shares are compared to the temperature."""
 
     icon_share: float
+    largest_icon_share: float
     largest_detail_share: float
     icon_above: bool = False
     details_beside: bool = False
@@ -67,37 +68,27 @@ class Shape:
 
 
 SHAPES: Final = (
-    Shape(icon_share=1.1, largest_detail_share=0.32),
-    Shape(icon_share=1.1, largest_detail_share=0.32, details_in_one_line=True),
-    Shape(icon_share=1.3, largest_detail_share=0.32, icon_above=True),
-    Shape(icon_share=1.1, largest_detail_share=0.4, details_beside=True),
+    Shape(1.1, 1.1, 0.32),
+    Shape(1.1, 1.1, 0.32, details_in_one_line=True),
+    Shape(1.3, 2.0, 0.32, icon_above=True),
+    Shape(1.1, 1.1, 0.4, details_beside=True),
 )
 
 
 @dataclass(frozen=True, slots=True)
 class Plan:
-    """The content in a shape, at a size of the temperature and one of the details."""
+    """The content in a shape: how large the temperature, the icon and the rest are."""
 
     content: Content
     shape: Shape
     size: int
+    icon_size: int
     detail_size: int
-
-    @property
-    def icon_size(self) -> int:
-        """Return the size of the weather icon, 0 without one."""
-        return round(self.size * self.shape.icon_share) if self.content.icon else 0
 
     @property
     def gap(self) -> int:
         """Return the space beside the temperature."""
         return round(self.size * GAP_SHARE)
-
-    @property
-    def temperature_width(self) -> int:
-        """Return the room for the temperature, whichever digits it has."""
-        widest = widest_digits(self.content.temperature, DIGIT_SIZE)
-        return line_width(widest, self.size)
 
     @property
     def range_gap(self) -> int:
@@ -119,10 +110,9 @@ class Plan:
         ]
         return sum(widths) + self.range_gap * max(0, len(widths) - 1)
 
-    @property
-    def head(self) -> tuple[int, int]:
-        """Return the width and height of the icon and the temperature together."""
-        icon, width = self.icon_size, self.temperature_width
+    def head(self, temperature: str) -> tuple[int, int]:
+        """Return the width and height of the icon and `temperature` together."""
+        icon, width = self.icon_size, line_width(temperature, self.size)
         height = line_height(self.size)
         if self.shape.icon_above:
             return max(icon, width), icon + height
@@ -141,8 +131,9 @@ class Plan:
         return max(widths), height * len(widths)
 
     def fits(self, width: int, height: int) -> bool:
-        """Tell whether all of it is inside the room."""
-        head_width, head_height = self.head
+        """Tell whether all of it is inside the room, whichever digits it has."""
+        widest = widest_digits(self.content.temperature, DIGIT_SIZE)
+        head_width, head_height = self.head(widest)
         details_width, details_height = self.details
         if self.shape.details_beside and details_width:
             needed = head_width + 2 * self.gap + details_width
@@ -151,43 +142,79 @@ class Plan:
         return max(head_width, details_width) <= width and needed <= height
 
 
-def _fitted(content: Content, shape: Shape, width: int, height: int) -> Plan | None:
-    """Return the shape with the largest temperature, then the largest details."""
+def _with_smallest_around(content: Content, shape: Shape, size: int) -> Plan:
+    """Return the shape with the least that belongs to a temperature of this size."""
+    return Plan(
+        content=content,
+        shape=shape,
+        size=size,
+        icon_size=round(size * shape.icon_share) if content.icon else 0,
+        detail_size=max(MIN_TEXT, round(size * DETAIL_SHARE)),
+    )
 
-    def with_smallest_details(size: int) -> Plan:
-        return Plan(content, shape, size, max(MIN_TEXT, round(size * DETAIL_SHARE)))
 
+def _fitted(
+    content: Content, shape: Shape, width: int, height: int, smallest: int
+) -> Plan | None:
+    """
+    Return the shape at the largest temperature that fits, None if `smallest` does not.
+
+    The words, the range and then the icon grow into the room that is left.
+    """
     size = largest_size(
         fit_height(height, MAX_TEMPERATURE),
-        lambda size: with_smallest_details(size).fits(width, height),
-        MIN_TEXT,
+        lambda size: _with_smallest_around(content, shape, size).fits(width, height),
+        smallest,
     )
-    plan = with_smallest_details(size)
+    plan = _with_smallest_around(content, shape, size)
     if not plan.fits(width, height):
         return None
     detail_size = largest_size(
         round(size * shape.largest_detail_share),
-        lambda detail: replace(plan, detail_size=detail).fits(width, height),
+        lambda size: replace(plan, detail_size=size).fits(width, height),
         plan.detail_size,
     )
-    return replace(plan, detail_size=detail_size)
+    plan = replace(plan, detail_size=detail_size)
+    if not content.icon:
+        return plan
+    icon_size = largest_size(
+        round(size * shape.largest_icon_share),
+        lambda size: replace(plan, icon_size=size).fits(width, height),
+        plan.icon_size,
+    )
+    return replace(plan, icon_size=icon_size)
+
+
+def _best_shape(content: Content, width: int, height: int) -> Plan | None:
+    """Return the shape with the largest temperature, then the largest text around."""
+    best: Plan | None = None
+    for shape in SHAPES:
+        # What cannot be as large as the best one so far is not measured any further.
+        smallest = best.size if best is not None else MIN_TEMPERATURE_WITH_DETAILS
+        plan = _fitted(content, shape, width, height, smallest)
+        if plan is None:
+            continue
+        if best is None or (plan.size, plan.detail_size) > (
+            best.size,
+            best.detail_size,
+        ):
+            best = plan
+    return best
 
 
 def _plan(content: Content, width: int, height: int) -> Plan | None:
     """
-    Return the most content that fits around a temperature of a good size.
+    Return the most content that fits around a temperature of a readable size.
 
     None when even the temperature alone does not fit: one that is cut off could be
     read as another one.
     """
     *with_details, alone = content.shorter()
     for shown in with_details:
-        fitted = [_fitted(shown, shape, width, height) for shape in SHAPES]
-        plans = [plan for plan in fitted if plan is not None]
-        best = max(plans, key=lambda plan: (plan.size, plan.detail_size), default=None)
-        if best is not None and best.size >= MIN_TEMPERATURE_WITH_DETAILS:
-            return best
-    return _fitted(alone, SHAPES[0], width, height)
+        plan = _best_shape(shown, width, height)
+        if plan is not None:
+            return plan
+    return _fitted(alone, SHAPES[0], width, height, MIN_TEXT)
 
 
 def _line(look: Look, value: str, size: int) -> dict[str, Any]:
@@ -197,15 +224,8 @@ def _line(look: Look, value: str, size: int) -> dict[str, Any]:
 
 def _head(look: Look, plan: Plan, accent: str) -> dict[str, Any]:
     """Return the weather icon and the temperature."""
-    width, height = plan.head
-    temperature = look.text(
-        plan.content.temperature,
-        size=plan.size,
-        w=plan.temperature_width,
-        h=line_height(plan.size),
-        align="center",
-    )
-    children = [temperature]
+    width, height = plan.head(plan.content.temperature)
+    children = [_line(look, plan.content.temperature, plan.size)]
     if plan.content.icon:
         icon = look.icon(plan.content.icon, size=plan.icon_size, color=accent)
         children.insert(0, icon)
