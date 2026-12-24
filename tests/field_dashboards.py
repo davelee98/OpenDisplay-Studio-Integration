@@ -26,6 +26,9 @@ PALETTE_DISPLAYS: Final = {
 }
 
 
+type Fields = dict[str, Any]
+
+
 def item(item_id: str, primitive_type: str, **fields: Any) -> dict[str, Any]:
     return {
         "id": item_id,
@@ -39,7 +42,7 @@ def on_display(items: list[dict[str, Any]], **display: Any) -> dict[str, Any]:
     return {**value, "display": {**value["display"], **display}}
 
 
-def _items(primitive_type: str, *variants: dict[str, Any]) -> list[dict[str, Any]]:
+def _items(primitive_type: str, *variants: Fields) -> list[dict[str, Any]]:
     return [
         item(f"{primitive_type}-{index}", primitive_type, **fields)
         for index, fields in enumerate(variants)
@@ -47,7 +50,7 @@ def _items(primitive_type: str, *variants: dict[str, Any]) -> list[dict[str, Any
 
 
 def _texts() -> list[dict[str, Any]]:
-    anchored = [
+    anchored: list[Fields] = [
         {
             "value": f"Ag {anchor}",
             "x": 60 + 100 * (index % 3),
@@ -58,7 +61,7 @@ def _texts() -> list[dict[str, Any]]:
         for index, anchor in enumerate(NINE_ANCHORS)
     ]
     long = "A long line that is wrapped to the width"
-    wrapped = [
+    wrapped: list[Fields] = [
         {
             "value": long,
             "x": 20 + 180 * index,
@@ -70,7 +73,7 @@ def _texts() -> list[dict[str, Any]]:
         }
         for index, align in enumerate(ALIGNMENTS)
     ]
-    styled = [
+    styled: list[Fields] = [
         {"value": MARKUP, "x": 420, "y": 20, "parse_colors": True, "color": "green"},
         {
             "value": "Outline",
@@ -88,7 +91,7 @@ def _texts() -> list[dict[str, Any]]:
 
 
 def _multilines() -> list[dict[str, Any]]:
-    anchored = [
+    anchored: list[Fields] = [
         {
             "value": f"One {anchor}|Two",
             "x": 80 + 130 * (index % 3),
@@ -100,8 +103,8 @@ def _multilines() -> list[dict[str, Any]]:
         }
         for index, anchor in enumerate(NINE_ANCHORS)
     ]
-    outline = {"stroke_width": 3, "stroke_fill": "yellow", "font": "rbm.ttf"}
-    styled = [
+    outline: Fields = {"stroke_width": 3, "stroke_fill": "yellow", "font": "rbm.ttf"}
+    styled: list[Fields] = [
         {"value": f"{MARKUP}|{MARKUP}", "x": 450, "y": 40, "parse_colors": True},
         {"value": "First;Second", "delimiter": ";", "x": 450, "y": 150, **outline},
         {"value": "Up|Down", "x": 600, "y": 330, "rotation": 60, "color": "red"},
@@ -112,7 +115,7 @@ def _multilines() -> list[dict[str, Any]]:
 
 def _rectangles() -> list[dict[str, Any]]:
     corners = ("top_left", "top_right", "bottom_right", "bottom_left")
-    rounded = [
+    rounded: list[Fields] = [
         {
             "x_start": 20 + 110 * index,
             "y_start": 20,
@@ -126,7 +129,7 @@ def _rectangles() -> list[dict[str, Any]]:
         }
         for index, corner in enumerate(corners)
     ]
-    others = [
+    others: list[Fields] = [
         {"x_start": 480, "y_start": 20, "x_end": 580, "y_end": 90, "radius": 12},
         {"x_start": 600, "y_start": 20, "x_end": 700, "y_end": 90, "width": 0},
         {
@@ -138,8 +141,8 @@ def _rectangles() -> list[dict[str, Any]]:
             "fill": "blue",
         },
     ]
-    grid = {"x_size": 30, "y_size": 20, "x_repeat": 4, "y_repeat": 5}
-    patterns = [
+    grid: Fields = {"x_size": 30, "y_size": 20, "x_repeat": 4, "y_repeat": 5}
+    patterns: list[Fields] = [
         {"x_start": 20, "y_start": 120, "x_offset": 10, "y_offset": 6, **grid},
         {
             **grid,
@@ -171,7 +174,7 @@ def _rectangles() -> list[dict[str, Any]]:
 
 def _lines_and_curves() -> list[dict[str, Any]]:
     dashes = {"dashed": True, "dash_length": 14, "space_length": 9}
-    lines = [
+    lines: list[Fields] = [
         {"x_start": 20, "y_start": 20, "x_end": 300, "y_end": 20, "width": 7},
         {"x_start": 20, "y_start": 45, "x_end": 300, "y_end": 45, **dashes},
         {"x_start": 20, "y_start": 60, "x_end": 300, "y_end": 130, "fill": "red"},
@@ -180,23 +183,30 @@ def _lines_and_curves() -> list[dict[str, Any]]:
     points = [[460, 20], [560, 40], [540, 120], [480, 110]]
     shifted = [[x + 130, y] for x, y in points]
     turned = [[x + 220, y] for x, y in points]
-    polygons = [
+    polygons: list[Fields] = [
         {"points": points, "fill": "green", "outline": "red"},
         {"points": shifted},
         {"points": turned, "rotation": 45, "fill": "black"},
     ]
-    round_style = {"fill": "yellow", "outline": "blue", "width": 6}
-    circles = [
+    round_style: Fields = {"fill": "yellow", "outline": "blue", "width": 6}
+    circles: list[Fields] = [
         {"x": 80, "y": 210, "radius": 50, **round_style},
         {"x": 200, "y": 210, "radius": 50, "width": 0, "fill": "red"},
         {"x": 320, "y": 210, "radius": 45, "rotation": 30, "width": 9},
     ]
-    ellipses = [
+    ellipses: list[Fields] = [
         {"x_start": 400, "y_start": 160, "x_end": 540, "y_end": 250, **round_style},
         {"x_start": 560, "y_start": 160, "x_end": 640, "y_end": 260, "width": 1},
         {"x_start": 660, "y_start": 180, "x_end": 780, "y_end": 230, "rotation": 40},
     ]
-    arcs = [
+    slices: list[tuple[int, int, Fields]] = [
+        (30, 200, {"fill": "red", "outline": "black"}),
+        (-90, 45, {"width": 12, "outline": "blue"}),
+        (0, 360, {"width": 1}),
+        (300, 400, {"fill": "yellow", "rotation": 70}),
+        (10, 350, {"width": 20, "rotation": 90}),
+    ]
+    arcs: list[Fields] = [
         {
             "x": 80 + 150 * index,
             "y": 370,
@@ -205,15 +215,7 @@ def _lines_and_curves() -> list[dict[str, Any]]:
             "end_angle": end,
             **style,
         }
-        for index, (start, end, style) in enumerate(
-            (
-                (30, 200, {"fill": "red", "outline": "black"}),
-                (-90, 45, {"width": 12, "outline": "blue"}),
-                (0, 360, {"width": 1}),
-                (300, 400, {"fill": "yellow", "rotation": 70}),
-                (10, 350, {"width": 20, "rotation": 90}),
-            )
-        )
+        for index, (start, end, style) in enumerate(slices)
     ]
     return [
         *_items("line", *lines),
@@ -225,7 +227,7 @@ def _lines_and_curves() -> list[dict[str, Any]]:
 
 
 def _progress_bars() -> list[dict[str, Any]]:
-    bars = []
+    bars: list[Fields] = []
     for row, direction in enumerate(("right", "left", "up", "down")):
         for column, progress in enumerate((0, 7, 63, 100)):
             left = 20 + 160 * column
@@ -246,12 +248,12 @@ def _progress_bars() -> list[dict[str, Any]]:
                     "font_name": "rbm.ttf" if row == 2 else "ppb.ttf",
                 }
             )
-    turned = {"x_start": 670, "y_start": 200, "x_end": 780, "y_end": 230}
+    turned: Fields = {"x_start": 670, "y_start": 200, "x_end": 780, "y_end": 230}
     return _items("progress_bar", *bars, {**turned, "progress": 40, "rotation": 60})
 
 
 def _codes() -> list[dict[str, Any]]:
-    codes = [
+    codes: list[Fields] = [
         {"x": 20, "y": 20, "boxsize": 1, "border": 0},
         {"x": 80, "y": 20, "boxsize": 6, "border": 4, "color": "red"},
         {"x": 330, "y": 20, "boxsize": 5, "color": "white", "bgcolor": "blue"},
@@ -265,7 +267,7 @@ def _codes() -> list[dict[str, Any]]:
 
 
 def _plots() -> list[dict[str, Any]]:
-    axis = {
+    axis: Fields = {
         "width": 3,
         "color": "blue",
         "tick_length": 9,
@@ -273,7 +275,7 @@ def _plots() -> list[dict[str, Any]]:
         "grid": True,
         "grid_color": "red",
     }
-    full = {
+    full: Fields = {
         "x_start": 10,
         "y_start": 10,
         "x_end": 480,
@@ -314,7 +316,7 @@ def _plots() -> list[dict[str, Any]]:
         },
         "xaxis": {**axis, "grid_style": "dashed"},
     }
-    left_open = {
+    left_open: Fields = {
         "x_start": 500,
         "y_start": 10,
         "x_end": 790,
@@ -326,7 +328,7 @@ def _plots() -> list[dict[str, Any]]:
         "xlegend": {"position": "bottom"},
         "xaxis": {"grid": False},
     }
-    turned = {
+    turned: Fields = {
         "x_start": 520,
         "y_start": 290,
         "x_end": 760,
@@ -357,7 +359,7 @@ def _icon_sequences() -> list[dict[str, Any]]:
 def _debug_grid() -> list[dict[str, Any]]:
     dashes = {"dash_length": 6, "space_length": 10}
     labels = {"label_step": 160, "label_color": "blue", "label_font_size": 20}
-    grid = {"spacing": 80, "line_color": "red", "font": "rbm.ttf"}
+    grid: Fields = {"spacing": 80, "line_color": "red", "font": "rbm.ttf"}
     return _items("debug_grid", {**dashes, **labels, **grid})
 
 

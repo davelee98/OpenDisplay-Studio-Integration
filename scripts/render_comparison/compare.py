@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 import shutil
-from collections.abc import Iterable
+from collections.abc import Iterable, Sized
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -81,7 +81,7 @@ class Comparison:
     @property
     def summary(self) -> list[str]:
         """Everything that keeps the two runs from being the same, in short."""
-        counts = {
+        found: dict[str, Sized] = {
             f"of {self.fixtures} fixtures differ": self.differences,
             "fixtures are only in the old run": self.only_old,
             "fixtures are only in the new run": self.only_new,
@@ -89,7 +89,7 @@ class Comparison:
             "icon names look different": self.icons.redrawn,
             "other inputs differ": self.changed_inputs,
         }
-        return [f"{len(found)} {what}" for what, found in counts.items() if found]
+        return [f"{len(items)} {what}" for what, items in found.items() if len(items)]
 
     @property
     def identical(self) -> bool:
