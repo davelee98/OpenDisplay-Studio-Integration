@@ -65,7 +65,9 @@ def shared_requirements(
     shipped = _names(constraints)
     left_out = {*LIBRARIES, HOME_ASSISTANT}
     added = [f"{HOME_ASSISTANT}=={home_assistant}"]
-    if not test_plugin:
+    if test_plugin:
+        added.append("pytest-xdist")
+    else:
         left_out.add(TEST_PLUGIN)
         added.append(CLOCK_LIBRARY)
     lines = [

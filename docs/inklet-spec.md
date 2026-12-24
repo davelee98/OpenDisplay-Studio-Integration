@@ -407,6 +407,12 @@ the provider, and the fresh values are lost too. The shared providers give a par
 the whole pick as old**, though only the part is: do not write "as of 08:00" next to a value that
 can be fresh.
 
+**On the display.** Built-in Inklets with data use the SDK's `@show_old_data` decorator.
+It reserves a strip inside the box when any pick has a time in `context.old_data`, including
+home data. A clock with an exclamation mark appears once, with the translated label
+`runtime.old_data` where it fits. Other packages can [opt in](widget-sdk.md#2-say-what-the-user-picks-sources).
+The age stays in the editor.
+
 #### Data about the home
 
 Some data belongs to the home and not to an entity, so there is nothing to pick. A manifest asks
