@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { importNotes } from "./import-notes";
+import { hasSomethingToTell, importNotes } from "./import-notes";
 import { strings } from "./strings";
 
-const NOTHING = { missingWidgets: [], missingFonts: [], gridLost: false };
+const NOTHING = {
+  missingWidgets: [],
+  missingFonts: [],
+  webAddresses: [],
+  gridLost: false,
+};
 
 describe("importNotes", () => {
   it("has nothing to say about a file that arrives whole", () => {
@@ -14,6 +19,7 @@ describe("importNotes", () => {
 
     expect(
       importNotes({
+        ...NOTHING,
         missingWidgets: ["ghost"],
         missingFonts: ["Own.ttf", "Other.ttf"],
         gridLost: true,
@@ -23,5 +29,20 @@ describe("importNotes", () => {
       { ...text.missingWidgets, names: ["ghost"] },
       { ...text.missingFonts, names: ["Own.ttf", "Other.ttf"] },
     ]);
+  });
+});
+
+describe("hasSomethingToTell", () => {
+  const address = { template: false, images: ["photo"], widgets: [] };
+
+  it("asks about anything the report has, also only a web address", () => {
+    expect(hasSomethingToTell(NOTHING)).toBe(false);
+    expect(hasSomethingToTell({ ...NOTHING, gridLost: true })).toBe(true);
+    expect(
+      hasSomethingToTell({
+        ...NOTHING,
+        webAddresses: [{ ...address, address: "https://a.example" }],
+      })
+    ).toBe(true);
   });
 });

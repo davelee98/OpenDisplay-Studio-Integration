@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, cast
+from typing import Any, Final, cast
 
 import voluptuous as vol
 from homeassistant.components import websocket_api
@@ -13,7 +13,12 @@ from .basic_layout import LAYOUT_LIMITS
 from .compiler import DashboardCompileError
 from .const import DOMAIN, INTEGRATION_VERSION, LOGGER, RENDER_HTTP_PATH
 from .dashboard_files import DashboardFileError, export_file
-from .dashboard_import import Installation, prepare_import, prepare_new
+from .dashboard_import import (
+    Choices,
+    Installation,
+    prepare_import,
+    prepare_new,
+)
 from .dashboards import (
     MODES,
     DashboardStore,
@@ -48,6 +53,10 @@ def _widgets(hass: HomeAssistant) -> WidgetRegistry:
 
 def _renderer(hass: HomeAssistant) -> OdlRenderService:
     return cast("OdlRenderService", hass.data[DOMAIN].renderer)
+
+
+# The answer both imports can give to the report of a file.
+LEAVE_OUT_CHOICE: Final = {vol.Optional("leaveOut", default=list): [str]}
 
 
 async def _async_installation(hass: HomeAssistant) -> Installation:
@@ -365,7 +374,10 @@ def websocket_export_broken_dashboard(
             },
             extra=vol.ALLOW_EXTRA,
         ),
-        vol.Optional("colorMap", default={}): {str: str},
+        vol.Optional("choices", default=dict): {
+            vol.Optional("colorMap", default=dict): {str: str},
+            **LEAVE_OUT_CHOICE,
+        },
     }
 )
 @websocket_api.require_admin
@@ -382,7 +394,10 @@ async def websocket_prepare_import(
             msg["file"],
             msg["mode"],
             msg["display"],
-            msg["colorMap"],
+            Choices(
+                color_map=msg["choices"]["colorMap"],
+                leave_out=frozenset(msg["choices"]["leaveOut"]),
+            ),
             installation,
         )
     except (DashboardFileError, DashboardValidationError) as err:
@@ -395,6 +410,7 @@ async def websocket_prepare_import(
     {
         vol.Required("type"): "opendisplay_studio/read_dashboard_file",
         vol.Required("file"): object,
+        vol.Optional("choices", default=dict): LEAVE_OUT_CHOICE,
     }
 )
 @websocket_api.require_admin
@@ -406,8 +422,9 @@ async def websocket_read_dashboard_file(
 ) -> None:
     """Return what a dashboard file holds for a new dashboard; nothing is saved."""
     installation = await _async_installation(hass)
+    choices = Choices(leave_out=frozenset(msg["choices"]["leaveOut"]))
     try:
-        result = prepare_new(msg["file"], installation)
+        result = prepare_new(msg["file"], installation, choices)
     except (DashboardFileError, DashboardValidationError) as err:
         _error(connection, msg, err)
         return

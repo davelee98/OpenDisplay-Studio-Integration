@@ -15,13 +15,15 @@ import type {
   PaletteId,
   PrimitiveField,
 } from "./types";
+import "./ods-import-addresses";
 import "./ods-value-field";
 
 /**
  * The dialog that confirms an import, of a new dashboard or into the open one. It says what
  * is replaced and what the user has to know first. When the file uses colors the dashboard's
  * palette does not have, it lists each of them with a picker for the color of the palette it
- * becomes. It reports the choice with `import-confirm`.
+ * becomes. Each web address the file would load can be left out. The dialog changes nothing
+ * in the file: it reports the choices with `import-confirm`, and the backend applies them.
  */
 @customElement("ods-import-dialog")
 export class OdsImportDialog extends LitElement {
@@ -122,7 +124,11 @@ export class OdsImportDialog extends LitElement {
   /** The color of the palette chosen for each color of the file. */
   @state() private mapping: Record<string, string> = {};
 
+  /** The web addresses the user does not want. */
+  @state() private leftOut: ReadonlySet<string> = new Set();
+
   protected willUpdate(changed: Map<string, unknown>): void {
+    if (changed.has("report")) this.leftOut = new Set();
     if (changed.has("colors")) this.mapping = suggestedMapping(this.colors);
   }
 
@@ -137,7 +143,18 @@ export class OdsImportDialog extends LitElement {
   }
 
   private confirm(): void {
-    emit(this, "import-confirm", { colorMap: this.mapping });
+    emit(this, "import-confirm", {
+      choices: { colorMap: this.mapping, leaveOut: [...this.leftOut] },
+    });
+  }
+
+  private onLeaveOut(event: OdsEvent<"import-leave-out">): void {
+    event.stopPropagation();
+    const { address, leaveOut } = event.detail;
+    const leftOut = new Set(this.leftOut);
+    if (leaveOut) leftOut.add(address);
+    else leftOut.delete(address);
+    this.leftOut = leftOut;
   }
 
   private onTargetChange(event: OdsEvent<"primitive-field-change">): void {
@@ -229,6 +246,18 @@ export class OdsImportDialog extends LitElement {
     return importNotes(this.report).map((note) => this.renderNote(note));
   }
 
+  private renderAddresses(): TemplateResult | typeof nothing {
+    const addresses = this.report?.webAddresses ?? [];
+    if (addresses.length === 0) return nothing;
+    return html`
+      <ods-import-addresses
+        .addresses=${addresses}
+        .leftOut=${this.leftOut}
+        @import-leave-out=${this.onLeaveOut}
+      ></ods-import-addresses>
+    `;
+  }
+
   private renderAdjusted(): TemplateResult | typeof nothing {
     if (!this.adjusted) return nothing;
     return html`
@@ -256,6 +285,7 @@ export class OdsImportDialog extends LitElement {
           <div class="body">
             ${this.renderReplaceNotice()} ${this.renderNotes()}
             ${this.renderAdjusted()} ${this.renderMapping()}
+            ${this.renderAddresses()}
           </div>
           <footer>
             <ha-button appearance="plain" @click=${this.cancel}>

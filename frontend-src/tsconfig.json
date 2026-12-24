@@ -65,6 +65,8 @@
     "src/ods-import-dialog.ts",
     "src/dashboard-file.ts",
     "src/import-notes.ts",
+    "src/ods-import-addresses.ts",
+    "src/visible-text.ts",
     "src/modal-dialog.ts",
     "src/error-message.ts",
     "src/ods-series-field.ts",

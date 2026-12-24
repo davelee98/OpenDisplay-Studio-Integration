@@ -25,6 +25,15 @@ MEDIA_SOURCE_PREFIX: Final = "media-source://"
 MAX_IMAGE_BYTES: Final = 16 * 1024 * 1024
 
 
+# The renderer loads these itself; what it takes as an address is its own rule.
+WEB_PREFIXES: Final = ("http://", "https://")
+
+
+def is_web_address(url: str) -> bool:
+    """Return whether an image source is loaded from the network."""
+    return url.startswith(WEB_PREFIXES)
+
+
 class ImageSourceError(Exception):
     """An image source could not be turned into image data."""
 
@@ -54,7 +63,7 @@ async def async_load_images(
 
 async def _async_load(hass: HomeAssistant, url: str) -> str | bytes:
     """Return image bytes, or `url` itself when the renderer can fetch it safely."""
-    if url.startswith(("http://", "https://", "data:")):
+    if is_web_address(url) or url.startswith("data:"):
         return url
     if ENTITY_PATTERN.fullmatch(url):
         return await _async_entity_image(hass, url)

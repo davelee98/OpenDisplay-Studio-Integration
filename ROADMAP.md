@@ -970,7 +970,7 @@ and out of backups. Deliberately simple: export writes a file, import reads a fi
   - The dialog lists what is missing here: widgets and fonts (16.2). It does not list a font
     that an expression chooses, and of a user's widget it knows only the option named `font`.
     The import in the list of dashboards (16.1) shows the same dialog, but only when there is
-    something to tell.
+    something to tell. Both list the web addresses of the file (16.3).
   - **Color mapping.** When the file uses colors the dashboard's palette does not have, the
     dialog warns ("The file was made for another set of colors") and lists one row for each
     such color the file really uses, from its items, containers and widgets: the **source
@@ -1199,8 +1199,11 @@ checkboxes below. Two questions remain open.
     - The 50 golden images that changed are the ones L0.2a lists, all only in icons. There
       is one set of golden images, drawn on Linux. It never matched the text Windows draws,
       so there is no Windows set to update. L0.2a compared Windows.
-    - Still open: `integration-nightly.yml` on `main` with its first scheduled run, and
-      Python 3.14 in the layout library's tests, which comes with L0.2b.
+    - **No nightly run.** The maintainer decided on 2026-12-23 not to add it, so
+      `integration-nightly.yml` does not go to `main` and never runs. Pushes and pull requests
+      of `studio_v2` start the checks.
+    - Still open: Python 3.14 in the layout library's tests (its pull request 5), which comes
+      with L0.2b, and the startup checks below for what L3 needs.
   - **Startup compatibility (G27, option A).** Extend Studio's `compat.py` as each
     dependency becomes necessary. Once per setup, before reading dashboards, check
     the loaded renderer's measurement API and extended metrics (L1), the compatible
@@ -1423,9 +1426,17 @@ Legacy layout payloads still produce identical ODL.
   - Test version 1 Advanced, empty, recoverable and invalid files. Round-trip both modes in
     version 2 and compare settings and pixels. Replace a different Basic grid, undo and check
     both grids and their Inklets. Reject both directions of mixed-mode replacement.
-- [ ] **16.3 Web addresses are named.** Before importing, Studio lists every web address the
+- [x] **16.3 Web addresses are named.** Before importing, Studio lists every web address the
   dashboard would load, templates included, and each can be removed. Nothing is loaded before the
   user agrees.
+  - Counted are the addresses of Image elements, every template in such an address as it is
+    written, and every text with a web address in the options or sources of an Inklet. An address
+    that the code of an Inklet puts together itself cannot be found.
+  - Addresses are kept unless the user leaves them out. Leaving one out removes the Images that
+    use it. Of an Inklet only the setting goes, and it takes its default. If the default is a web
+    address as well, the import is refused.
+  - The backend applies the choices to the file and validates the result again. A choice that does
+    not match the file imports nothing.
 - [ ] **16.4 Choosing your own entities.** After importing, one dialog lists every entity, calendar
   and other source the dashboard uses, with a picker for your own. An entity used in several places
   is asked for once. Templates that name an entity are listed too. Skipping keeps imported ids.

@@ -3,6 +3,7 @@ import type { CommandId } from "./commands";
 import type { DashboardFormData, DashboardSource } from "./dashboards";
 import type { CellRectangle } from "./grid-layout";
 import type {
+  ImportChoices,
   BrokenDashboard,
   Dashboard,
   DashboardMode,
@@ -75,7 +76,8 @@ export interface OdsEventMap {
   "send-to-device": undefined;
   "dashboard-export": undefined;
   "dashboard-import": undefined;
-  "import-confirm": { colorMap: Record<string, string> };
+  "import-confirm": { choices: ImportChoices };
+  "import-leave-out": { address: string; leaveOut: boolean };
   "import-cancel": undefined;
   // library
   "library-collapse": { collapsed: boolean };

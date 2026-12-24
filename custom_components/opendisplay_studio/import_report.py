@@ -11,6 +11,7 @@ from collections.abc import Collection, Iterator
 from typing import Any
 
 from .font_usage import fonts_used_by
+from .web_addresses import web_addresses
 from .widgets import WidgetRegistry
 
 
@@ -28,9 +29,10 @@ def import_report(
     *,
     grid_lost: bool,
 ) -> dict[str, Any]:
-    """Return what validated elements miss here, and whether their grid is lost."""
+    """Return what validated elements miss and load, and whether their grid is lost."""
     return {
         "missingWidgets": sorted(set(_widget_types(items)) - registry.widget_types),
         "missingFonts": sorted(fonts_used_by(items) - set(installed_fonts)),
+        "webAddresses": web_addresses(items),
         "gridLost": grid_lost,
     }

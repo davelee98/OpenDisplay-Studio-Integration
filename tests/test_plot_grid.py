@@ -12,6 +12,7 @@ from custom_components.opendisplay_studio.compiler import async_compile_dashboar
 from custom_components.opendisplay_studio.const import STORAGE_KEY, STORAGE_VERSION
 from custom_components.opendisplay_studio.dashboard_files import FILE_FORMAT
 from custom_components.opendisplay_studio.dashboard_import import (
+    Choices,
     Installation,
     prepare_import,
 )
@@ -157,7 +158,7 @@ async def test_an_imported_solid_grid_is_drawn(hass: HomeAssistant, axis: str) -
     old = plot_dashboard(axis, grid_style="solid")
     file = {"format": FILE_FORMAT, "version": 1, "dashboard": old}
     installation = Installation(DEFAULT_REGISTRY, DEFAULT_PRIMITIVES, BUNDLED_FONTS)
-    plan = prepare_import(file, "advanced", old["display"], {}, installation)
+    plan = prepare_import(file, "advanced", old["display"], Choices(), installation)
     dashboard = validate_dashboard(
         {**old, "items": plan["content"]["items"]}, DEFAULT_REGISTRY
     )

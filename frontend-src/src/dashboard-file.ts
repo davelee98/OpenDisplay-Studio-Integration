@@ -101,6 +101,10 @@ export const importFailure = (error: unknown): string => {
       return strings.app.fileHasNoMode;
     case "grid_lost":
       return strings.app.fileLostGrid;
+    case "address_stays":
+      return strings.app.addressStays;
+    case "choice_not_in_file":
+      return strings.app.choiceNotInFile;
     default:
       return messageFrom(error, strings.app.importFailed);
   }

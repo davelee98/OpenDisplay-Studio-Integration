@@ -14,6 +14,7 @@ from custom_components.opendisplay_studio.dashboard_files import (
     export_file,
 )
 from custom_components.opendisplay_studio.dashboard_import import (
+    Choices,
     Installation,
     prepare_import,
     prepare_new,
@@ -38,7 +39,12 @@ if TYPE_CHECKING:
 
 FILES = Path(__file__).parent / "fixtures" / "dashboard_files"
 HERE = Installation(DEFAULT_REGISTRY, DEFAULT_PRIMITIVES, BUNDLED_FONTS)
-NOTHING_TO_REPORT = {"missingWidgets": [], "missingFonts": [], "gridLost": False}
+NOTHING_TO_REPORT = {
+    "missingWidgets": [],
+    "missingFonts": [],
+    "webAddresses": [],
+    "gridLost": False,
+}
 LARGER_DISPLAY = {"width": 1000, "height": 800, "palette": "bwr", "padding": 20}
 
 
@@ -66,7 +72,7 @@ def created(file: object) -> dict[str, Any]:
 def replacing(
     file: object, mode: str, display: dict[str, Any] | None = None
 ) -> dict[str, Any]:
-    return prepare_import(file, mode, display or LARGER_DISPLAY, {}, HERE)
+    return prepare_import(file, mode, display or LARGER_DISPLAY, Choices(), HERE)
 
 
 async def pixels(hass: HomeAssistant, dashboard: dict[str, Any]) -> bytes:
@@ -332,6 +338,7 @@ class TestReport:
         assert result["report"] == {
             "missingWidgets": ["another", "ghost"],
             "missingFonts": ["Missing.ttf", "Other.ttf"],
+            "webAddresses": [],
             "gridLost": False,
         }
         items = (result.get("design") or result["content"])["items"]

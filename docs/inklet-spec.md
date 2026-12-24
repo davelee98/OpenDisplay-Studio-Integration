@@ -474,6 +474,9 @@ validate them; `odl-renderer` is the first to reject a wrong field. In particula
 
 - `dlimg` elements have their image loaded, and `plot` elements their history, after rendering. One
   that cannot be loaded is dropped with a warning.
+- Before a dashboard file is imported, the user sees every text with `http://` or `https://` in the
+  options and sources, and may leave that setting out. An address that the code puts together is
+  not listed, so take addresses from an option.
 - A text without `font` gets the font of the option `font`. A font that is not installed was
   already replaced by `ppb.ttf`, with a warning. This check covers only the option, not a font the
   renderer names in an element.

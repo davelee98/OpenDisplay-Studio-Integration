@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Collection
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Final
 
 from custom_components.opendisplay_studio.color_mapping import (
@@ -27,6 +27,10 @@ from custom_components.opendisplay_studio.item_fit import fit_items
 from custom_components.opendisplay_studio.palette import PALETTE_COLORS
 from custom_components.opendisplay_studio.primitives import PrimitiveRegistry
 from custom_components.opendisplay_studio.validation import fail, string
+from custom_components.opendisplay_studio.web_addresses import (
+    web_addresses,
+    without_web_addresses,
+)
 from custom_components.opendisplay_studio.widgets import WidgetRegistry
 
 # What an import into the open dashboard replaces, as far as the file has it.
@@ -42,6 +46,19 @@ class Installation:
     widgets: WidgetRegistry
     primitives: PrimitiveRegistry
     fonts: Collection[str]
+
+
+@dataclass(frozen=True, slots=True)
+class Choices:
+    """What the user answered to the report of a file; nothing, before it was shown."""
+
+    # Which color of the dashboard's palette each color of the file becomes.
+    color_map: dict[str, str] = field(default_factory=dict)
+    # The web addresses the dashboard must not load.
+    leave_out: frozenset[str] = frozenset()
+
+
+NO_CHOICES: Final = Choices()
 
 
 def _validated(design: dict[str, Any], installation: Installation) -> dict[str, Any]:
@@ -102,7 +119,37 @@ def _report(
     )
 
 
-def prepare_new(raw_file: object, installation: Installation) -> dict[str, Any]:
+def _found_addresses(design: dict[str, Any]) -> set[str]:
+    return {entry["address"] for entry in web_addresses(design["items"])}
+
+
+def _without_left_out(
+    design: dict[str, Any], leave_out: frozenset[str], installation: Installation
+) -> dict[str, Any]:
+    """Take the addresses the user does not want out of a validated design."""
+    if not leave_out:
+        return design
+    found = _found_addresses(design)
+    if not leave_out <= found:
+        raise DashboardFileError(
+            "choice_not_in_file",
+            "The file does not have a web address that was left out; import it again",
+        )
+    items = without_web_addresses(design["items"], leave_out)
+    design = _validated({**design, "items": items}, installation)
+    # An option that is left out takes its default. That can be an address too: the same
+    # one, or one the user was not asked about.
+    if not _found_addresses(design) <= found - leave_out:
+        raise DashboardFileError(
+            "address_stays",
+            "A widget uses a web address by default, so it cannot be left out",
+        )
+    return design
+
+
+def prepare_new(
+    raw_file: object, installation: Installation, choices: Choices = NO_CHOICES
+) -> dict[str, Any]:
     """
     Check a file for a new dashboard.
 
@@ -115,6 +162,7 @@ def prepare_new(raw_file: object, installation: Installation) -> dict[str, Any]:
     if grid_lost:
         design["items"] = _without_regions(design["items"])
     design = _validated(design, installation)
+    design = _without_left_out(design, choices.leave_out, installation)
     return {
         "design": design,
         "report": _report(design["items"], installation, grid_lost=grid_lost),
@@ -149,14 +197,14 @@ def prepare_import(
     raw_file: object,
     mode: str,
     display: dict[str, Any],
-    color_map: dict[str, str],
+    choices: Choices,
     installation: Installation,
 ) -> dict[str, Any]:
     """
     Validate a file against the open dashboard's display and bring its colors over.
 
     Returns the `content` ready to replace that of the dashboard, the colors the palette
-    lacks that the user still has to map (those not yet in `color_map`), and what the
+    lacks that the user still has to map (those not yet in `choices`), and what the
     user has to know first. In a basic dashboard the layout comes with the widgets, and
     the display of the open dashboard decides their frames.
     """
@@ -179,8 +227,9 @@ def prepare_import(
     design = _validated(
         {**design, "name": ANY_NAME, "display": display, "items": fitted}, installation
     )
+    design = _without_left_out(design, choices.leave_out, installation)
     to_map = colors_to_map(used_colors(design["items"], registry, primitives), palette)
-    mapping = _checked_mapping(color_map, palette)
+    mapping = _checked_mapping(choices.color_map, palette)
     if mapping:
         recolored_items = recolored(design["items"], mapping, registry, primitives)
         design = _validated({**design, "items": recolored_items}, installation)

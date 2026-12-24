@@ -553,14 +553,33 @@ export type DashboardDesign = Pick<
 > &
   Partial<Pick<Dashboard, "language" | "layout">>;
 
+/** A web address a dashboard file would load. */
+export interface WebAddress {
+  address: string;
+  /** Home Assistant fills in values when it is loaded; the address is as it is written. */
+  template: boolean;
+  /** The names of the Images and of the widgets that use it. */
+  images: string[];
+  widgets: string[];
+}
+
 /** What the user has to know before a dashboard file is imported. */
 export interface ImportReport {
   /** The types of the widgets that are not installed; they are drawn as placeholders. */
   missingWidgets: string[];
   /** The fonts that are not installed; text is drawn with another one. */
   missingFonts: string[];
+  webAddresses: WebAddress[];
   /** The file has the widgets of a grid but not the grid itself. */
   gridLost: boolean;
+}
+
+/** What the user chose in the import dialog; the backend applies it to the file. */
+export interface ImportChoices {
+  /** The color of the dashboard's palette each color of the file becomes. */
+  colorMap: Record<string, string>;
+  /** The web addresses the dashboard must not load. */
+  leaveOut: string[];
 }
 
 /** What the backend makes of a dashboard file for a new dashboard. */

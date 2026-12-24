@@ -5,6 +5,10 @@ import {
   onCommand,
   storedDashboardFile,
   withoutRandomUuid,
+  fileWithAddresses,
+  PHOTO_ADDRESS,
+  TEMPLATE_ADDRESS,
+  watchRequests,
 } from "./helpers";
 
 /** Importing a dashboard file in the gallery, which makes a new dashboard from it. */
@@ -306,6 +310,78 @@ test("widgets and fonts that are not installed are listed before the import", as
   await expect(page.getByText("dashboard limit reached")).toBeVisible();
   await expect(dialog(page)).toHaveCount(0);
   await expectNothingCreated(page);
+});
+
+test("web addresses are shown as text before anything is made or loaded", async ({
+  page,
+}) => {
+  const requests = watchRequests(page);
+  await importFile(page, fileWithAddresses());
+
+  const entries = dialog(page).locator("ods-import-addresses li");
+  await expect(entries).toHaveCount(2);
+  await expect(entries.nth(0)).toContainText(PHOTO_ADDRESS);
+  await expect(entries.nth(0)).toContainText("Used by: photo");
+  await expect(entries.nth(0)).not.toContainText("template");
+  await expect(entries.nth(1)).toContainText(TEMPLATE_ADDRESS);
+  await expect(entries.nth(1)).toContainText(
+    "It can send values from your Home Assistant to that server"
+  );
+  await expect(dialog(page).locator("a, img")).toHaveCount(0);
+  await expect(entries.getByRole("checkbox", { checked: true })).toHaveCount(0);
+  expect(
+    await lastCall(page, "opendisplay_studio/compose_preview")
+  ).toBeUndefined();
+  expect(requests).toEqual([]);
+
+  await dialog(page).getByRole("button", { name: "Cancel" }).click();
+  await expectNothingCreated(page);
+});
+
+test("only what the user leaves out is missing in the new dashboard", async ({
+  page,
+}) => {
+  await importFile(page, fileWithAddresses());
+  const entries = dialog(page).locator("ods-import-addresses li");
+  const leaveOut = entries.getByRole("checkbox", {
+    name: "Leave this address out",
+  });
+  await leaveOut.nth(0).check();
+  await expect(entries.nth(0)).toContainText(
+    "left out of the dashboard: photo"
+  );
+  await leaveOut.nth(0).uncheck();
+  await expect(entries.nth(0)).not.toContainText("left out of the dashboard");
+  await leaveOut.nth(1).check();
+  await dialog(page).getByRole("button", { name: "Import" }).click();
+
+  await expect(page.locator(".layer-row")).toHaveCount(2);
+  const { items } = await createdDashboard(page);
+  expect((items as Array<{ id: string }>).map(({ id }) => id)).toEqual([
+    "photo",
+    "home",
+  ]);
+  expect(JSON.stringify(items)).not.toContain("spy.example");
+});
+
+test("a very long or odd address cannot break the dialog or hide", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  const odd = `https://a.example/\u202Egnp.${"x".repeat(1900)}<b>bold</b>`;
+  const file = JSON.parse(fileWithAddresses());
+  file.dashboard.items[0].primitive.url = odd;
+  await importFile(page, JSON.stringify(file));
+
+  const address = dialog(page).locator("ods-import-addresses code").first();
+  await expect(address).toContainText("https://a.example/\\u{202e}gnp.xxx");
+  await expect(address).toContainText("<b>bold</b>");
+  const box = await address.boundingBox();
+  expect(box?.height).toBeLessThan(100);
+  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThan(360);
+  await expect(
+    dialog(page).getByRole("button", { name: "Import" })
+  ).toBeEnabled();
 });
 
 test("the actions of the gallery stay on a narrow page", async ({ page }) => {

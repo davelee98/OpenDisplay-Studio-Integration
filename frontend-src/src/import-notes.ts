@@ -10,7 +10,7 @@ export interface ImportNote {
   names: string[];
 }
 
-/** The notes of a report, in the order the dialog shows them; none means nothing to confirm. */
+/** The notes of a report, in the order the dialog shows them. */
 export const importNotes = (report: ImportReport): ImportNote[] => {
   const text = strings.importDialog;
   const notes: ImportNote[] = [];
@@ -23,3 +23,7 @@ export const importNotes = (report: ImportReport): ImportNote[] => {
   }
   return notes;
 };
+
+/** Whether the user has to see the report; without anything in it the import just goes on. */
+export const hasSomethingToTell = (report: ImportReport): boolean =>
+  importNotes(report).length > 0 || report.webAddresses.length > 0;

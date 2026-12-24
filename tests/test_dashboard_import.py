@@ -15,6 +15,7 @@ from custom_components.opendisplay_studio.dashboard_files import (
     read_file,
 )
 from custom_components.opendisplay_studio.dashboard_import import (
+    Choices,
     Installation,
     prepare_import,
     prepare_new,
@@ -143,7 +144,7 @@ def import_file(
         file,
         mode,
         into,
-        color_map or {},
+        Choices(color_map=color_map or {}),
         HERE,
     )
 

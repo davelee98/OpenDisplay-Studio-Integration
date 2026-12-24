@@ -13,7 +13,27 @@ import {
 /** The harness has to agree with the files the tests of the backend use. */
 
 const INSTALLED = { widgets: ["sensor-card"], fonts: ["ppb.ttf"] };
-const NOTHING = { missingWidgets: [], missingFonts: [], gridLost: false };
+const PHOTO = "https://a.example/a.png";
+const PHOTOS = [
+  { id: "a", url: PHOTO },
+  {
+    id: "b",
+    url: "/local/b.png",
+    expressions: { url: "https://b.example/{{ now() }}" },
+  },
+].map(({ id, url, ...item }) => ({
+  ...item,
+  id,
+  name: id,
+  kind: "primitive",
+  primitive: { type: "dlimg", url, x: 0, y: 0, xsize: 9, ysize: 9 },
+}));
+const NOTHING = {
+  missingWidgets: [],
+  missingFonts: [],
+  webAddresses: [],
+  gridLost: false,
+};
 
 const created = (file: unknown) => ({
   ...freshDashboard("en"),
@@ -58,6 +78,7 @@ describe("the dashboard files of the harness", () => {
     expect(report).toEqual({
       missingWidgets: ["sensor-card"],
       missingFonts: ["ppb.ttf"],
+      webAddresses: [],
       gridLost: false,
     });
   });
@@ -73,5 +94,21 @@ describe("the dashboard files of the harness", () => {
     expect(into("basic")(version2Advanced)).toBe("file_is_advanced");
     expect(into("advanced")(version1Basic)).toBe("grid_lost");
     expect(into("basic")(version1Empty)).toBe("mode_unknown");
+  });
+
+  it("name the web addresses, and leave out what uses one", () => {
+    const file = {
+      ...version2Advanced,
+      dashboard: { ...version2Advanced.dashboard, items: PHOTOS },
+    };
+    const names = ({ report }: { report: { webAddresses: object[] } }) =>
+      report.webAddresses.map((entry) => Reflect.get(entry, "address"));
+
+    const all = readNewDashboard(file, INSTALLED);
+    const fewer = readNewDashboard(file, INSTALLED, { leaveOut: [PHOTO] });
+
+    expect(names(all)).toEqual([PHOTO, "https://b.example/{{ now() }}"]);
+    expect(names(fewer)).toEqual(["https://b.example/{{ now() }}"]);
+    expect(fewer.design.items).toHaveLength(1);
   });
 });

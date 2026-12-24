@@ -1,13 +1,16 @@
 import { withRegionFrames } from "./dev-layout";
 import { PALETTE_COLORS, PALETTE_IDS } from "./palettes";
+import { allItems } from "./tree";
 import type {
   Dashboard,
   DashboardDesign,
   DashboardImport,
+  ImportChoices,
   ImportPlan,
   ImportReport,
   PaletteId,
   StudioItem,
+  WebAddress,
 } from "./types";
 
 /**
@@ -81,6 +84,64 @@ const widgetTypes = (items: StudioItem[]): string[] =>
     return item.kind === "widget" ? [item.widget.type] : [];
   });
 
+const WEB_ADDRESS = /https?:\/\//;
+
+/** The addresses an element uses; of a widget only the options that are a plain text. */
+const addressesOf = (item: StudioItem): string[] => {
+  if (item.kind === "widget") {
+    return Object.values(item.widget.options).filter(
+      (value): value is string =>
+        typeof value === "string" && WEB_ADDRESS.test(value)
+    );
+  }
+  if (item.kind !== "primitive" || item.primitive.type !== "dlimg") return [];
+  const { url } = item.primitive;
+  const template = item.expressions?.url;
+  return [
+    ...(template === undefined ? [] : [template]),
+    ...(WEB_ADDRESS.test(url) ? [url] : []),
+  ];
+};
+
+const webAddresses = (items: StudioItem[]): WebAddress[] => {
+  const found = new Map<string, WebAddress>();
+  for (const item of allItems(items)) {
+    const users = item.kind === "widget" ? "widgets" : "images";
+    for (const address of addressesOf(item)) {
+      const entry = found.get(address) ?? {
+        address,
+        template: address.includes("{{"),
+        images: [],
+        widgets: [],
+      };
+      entry[users].push(item.name);
+      found.set(address, entry);
+    }
+  }
+  return [...found.values()];
+};
+
+const withoutAddresses = (
+  items: StudioItem[],
+  leaveOut: string[]
+): StudioItem[] =>
+  items.flatMap((item): StudioItem[] => {
+    if (item.kind === "container") {
+      const children = withoutAddresses(item.children, leaveOut);
+      return [{ ...item, children }];
+    }
+    if (!addressesOf(item).some((address) => leaveOut.includes(address))) {
+      return [item];
+    }
+    if (item.kind === "primitive") return [];
+    const options = Object.fromEntries(
+      Object.entries(item.widget.options).filter(
+        ([, value]) => !leaveOut.includes(String(value))
+      )
+    );
+    return [{ ...item, widget: { ...item.widget, options } }];
+  });
+
 const reportOn = (
   items: StudioItem[],
   gridLost: boolean,
@@ -91,6 +152,7 @@ const reportOn = (
   return {
     missingWidgets: missing(widgetTypes(items), installed.widgets),
     missingFonts: missing(textsIn(items, ["font"]), installed.fonts),
+    webAddresses: webAddresses(items),
     gridLost,
   };
 };
@@ -115,10 +177,12 @@ const readFile = (
 /** What the backend makes of a file for a new dashboard. */
 export const readNewDashboard = (
   file: unknown,
-  installed: MockInstallation
+  installed: MockInstallation,
+  choices: Partial<ImportChoices> = {}
 ): DashboardImport => {
+  const { leaveOut = [] } = choices;
   const { design, gridLost } = readFile(file);
-  const items = structuredClone(design.items);
+  const items = withoutAddresses(structuredClone(design.items), leaveOut);
   for (const item of items) {
     if (gridLost && item.kind === "widget") delete item.region;
   }
@@ -133,9 +197,10 @@ export const readNewDashboard = (
 export const preparedImport = (
   file: unknown,
   open: Pick<Dashboard, "mode" | "display">,
-  colorMap: Record<string, string>,
+  choices: Partial<ImportChoices>,
   installed: MockInstallation
 ): ImportPlan => {
+  const { colorMap = {}, leaveOut = [] } = choices;
   const { design, gridLost } = readFile(file);
   if (gridLost) throw refusal("grid_lost", "The file does not have its grid");
   if (design.mode !== open.mode && (file as FileContent).version === 1) {
@@ -146,7 +211,7 @@ export const preparedImport = (
   }
   const { language, layout } = design;
   const placed = withRegionFrames({ ...design, display: open.display });
-  const items = recolored(placed.items, colorMap);
+  const items = recolored(withoutAddresses(placed.items, leaveOut), colorMap);
   const palette: PaletteId = open.display.palette;
   const lacking = [...textsIn(design.items, COLOR_KEYS)].filter(
     (color) =>

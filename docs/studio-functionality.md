@@ -181,6 +181,17 @@ it knows only the option named `font`. The gallery asks only when there is somet
 entities must be available on the destination and are not checked. Generated YAML cannot restore
 the editable design.
 
+**The dialog lists every web address.** The renderer loads what an Image element points to, so an
+imported dashboard could contact someone else's server, and a template in the address could send
+it the state of an entity. Before either import, Studio lists each `http` or `https` address
+once, with the elements that use it. A template is listed as it is written, whatever it gives.
+Of a widget, every text with an address in its options or sources is listed. Entities, media
+sources, `/local`, `/media` and `data:` are not web addresses. Nothing is loaded and no template
+is evaluated for the list. An address stays unless the user leaves it out: then the Images that
+use it are gone, and a widget only loses that setting, which takes its default. The backend
+applies the choices and validates the result. An address that a widget's own code puts together
+cannot be listed.
+
 **Files of version 1 are still read.** They have no mode, language or grid. Without region
 references they are Advanced, also when they are empty. A file with widgets in regions has lost
 its grid: the gallery makes a new Advanced Draft from it after asking, with the widgets where
