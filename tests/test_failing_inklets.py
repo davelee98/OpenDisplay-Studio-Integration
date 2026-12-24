@@ -187,9 +187,15 @@ class TestFailuresWhileCompiling:
         rendered = await draw(hass, with_neighbour())
 
         assert_contained(rendered, message)
-        assert "bad" not in rendered.compiled.yaml
-        assert rendered.compiled.yaml.count("- type") == 1
         assert rendered.compiled.item_bounds["bad"] == FRAME
+
+        # Only the editor gets the text of the Code view; it must not fail there either.
+        editor = await draw(hass, with_neighbour(), with_margin=True)
+
+        assert sent(editor) == sent(rendered)
+        assert editor.compiled.elements == rendered.compiled.elements
+        assert rendered.compiled.yaml == ""
+        assert editor.compiled.yaml.count("- type") == 1
 
     async def test_a_generator_of_elements_still_works(
         self, hass: HomeAssistant, install: Install
@@ -269,7 +275,9 @@ class TestElementsTheRendererRejects:
     ) -> None:
         install("bad", REJECTED[0][0])
 
-        rendered = await draw(hass, dashboard([inklet("bad", FRAME)]))
+        value = dashboard([inklet("bad", FRAME)])
+
+        rendered = await draw(hass, value, with_margin=True)
 
         assert "no-such-icon" in rendered.compiled.yaml
 

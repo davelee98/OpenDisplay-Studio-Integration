@@ -67,6 +67,7 @@ class CompiledDashboard:
     item_bounds: dict[str, dict[str, int]]
     warnings: list[RenderWarning]
     dependencies: Resolution
+    # The text of the Code view, or empty for a picture that is not for the editor.
     yaml: str
     data_ms: float
     compile_ms: float
@@ -317,12 +318,34 @@ def _render_widget(
     return [element for element in rendered if inside(box, element)], warnings
 
 
+def _code(
+    dashboard: dict[str, Any],
+    widget_elements: dict[str, list[dict[str, Any]]],
+    primitives: dict[str, PreparedPrimitive],
+) -> str:
+    """Return the text of the Code view."""
+    elements = raw_elements(
+        flatten_items(dashboard["items"]), widget_elements, _exact_texts(primitives)
+    )
+    text_of_elements: str = yaml.safe_dump(
+        elements, sort_keys=False, allow_unicode=True
+    )
+    return text_of_elements
+
+
 async def async_compile_dashboard(
     hass: HomeAssistant,
     dashboard: dict[str, Any],
     registry: WidgetRegistry,
+    *,
+    with_code: bool = True,
 ) -> CompiledDashboard:
-    """Resolve declared data once, then compile every item in z-order."""
+    """
+    Resolve declared data once, then compile every item in z-order.
+
+    Without `with_code` the text of the Code view is left out. Writing it can take a
+    quarter of the time of a picture, and only the editor shows it.
+    """
     started = monotonic()
     warnings: list[RenderWarning] = []
     display_value = dashboard["display"]
@@ -392,15 +415,7 @@ async def async_compile_dashboard(
         item_bounds=item_bounds,
         warnings=warnings,
         dependencies=resolution,
-        yaml=yaml.safe_dump(
-            raw_elements(
-                flatten_items(dashboard["items"]),
-                widget_elements,
-                _exact_texts(primitives),
-            ),
-            sort_keys=False,
-            allow_unicode=True,
-        ),
+        yaml=_code(dashboard, widget_elements, primitives) if with_code else "",
         data_ms=round((data_done - started) * 1000, 2),
         compile_ms=round((compiled_done - data_done) * 1000, 2),
         history=history,
