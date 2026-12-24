@@ -1236,8 +1236,14 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
   - [x] Parallelize pull request checks to reduce elapsed CI time. Split Playwright across
     four jobs and run the full suite with four workers per Home Assistant version. Keep
     all checks and failure artifacts. Run Ruff and the TypeScript compiler once each.
-  - [ ] Verify at least a 39% reduction in elapsed time on comparable full pull request
-    runs. Record the before and after times from workflow start to the last required check.
+  - [x] Measure from the first workflow's creation to the last workflow's completion.
+    PR #58 at `2f4b657` took 479 seconds (19:18:10–19:26:09 UTC, Validate 51651432911
+    and Integration 51651432903). That cut elapsed time by 39.06% against PR #44
+    (786 seconds) and 38.03% against PR #37 (773 seconds).
+  - [ ] Verify a reduction of at least 39% against **both** runs after reusing parsed
+    widget states across layout warning tests. Record the final measurement on
+    [PR #58](https://github.com/davelee98/OpenDisplay-Studio-Integration/pull/58)
+    so reporting the result does not trigger another build.
   - Update the golden images on Linux and Windows in the same change that switches the
     checks on `studio_v2` to the development libraries. L6.1 changes only the production
     pins. Until those change, `requirements_test.txt` keeps 0.5.13, so run the golden
