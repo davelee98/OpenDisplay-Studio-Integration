@@ -1,0 +1,73 @@
+api: 1
+id: countdown
+name: Countdown
+version: 1.0.0
+description: Days until a date, or until the next event of a calendar. The number is the one of the last refresh of the display.
+icon: mdi:calendar-clock
+category: Calendar
+author: OpenDisplay Studio
+
+layout:
+  defaultSize: { width: 240, height: 160 }
+  minSize: { width: 160, height: 80 }
+
+sources:
+  - key: calendar
+    label: Calendar (instead of a date)
+    selector:
+      entity: { filter: { domain: calendar } }
+    max: 1
+    data: calendar_events
+
+options:
+  - section: content
+    fields:
+      - key: title
+        label: Title
+        default: ""
+        selector: { text: {} }
+      - key: date
+        label: Date
+        default: ""
+        selector: { date: {} }
+      - key: yearly
+        label: Repeats every year
+        default: false
+        selector: { boolean: {} }
+      - key: showDate
+        label: Show the date
+        default: true
+        selector: { boolean: {} }
+  - section: calendar
+    fields:
+      - key: ignore
+        label: Hide events containing (one per line)
+        default: ""
+        selector: { text: { multiline: true } }
+  - section: appearance
+    fields:
+      - key: showFrame
+        label: Show frame
+        default: true
+        selector: { boolean: {} }
+      - key: cornerRadius
+        label: Corner radius
+        default: 6
+        selector: { number: { min: 0, max: 24, mode: box } }
+      - key: color
+        label: Color
+        default: black
+        selector: { opendisplay_color: {} }
+      - key: background
+        label: Background
+        default: white
+        selector: { opendisplay_color: {} }
+      - key: font
+        label: Font
+        default: ppb.ttf
+        selector: { opendisplay_font: {} }
+
+data:
+  calendar_events:
+    # A year and a day, so an event that comes back every year is always found.
+    days: 367

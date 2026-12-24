@@ -28,6 +28,7 @@ a display with red and yellow you can have yellow on red. A few widgets also hav
 | <a href="#agenda"><img src="images/agenda-1.png" width="150" alt="Agenda"></a> | [**Agenda**](#agenda) | Upcoming events from one or more calendars on one list. |
 | <a href="#battery"><img src="images/battery-1.png" width="150" alt="Battery"></a> | [**Battery**](#battery) | The charge of a battery as a battery that fills up, with its percentage. |
 | <a href="#calendar"><img src="images/calendar-1.png" width="150" alt="Calendar"></a> | [**Calendar**](#calendar) | Events of one or more calendars as upcoming days, an agenda or a grid of weeks. |
+| <a href="#countdown"><img src="images/countdown-1.png" width="150" alt="Countdown"></a> | [**Countdown**](#countdown) | Days until a date, or until the next event of a calendar. The number is the one of the last refresh of the display. |
 | <a href="#gauge"><img src="images/gauge-1.png" width="150" alt="Gauge"></a> | [**Gauge**](#gauge) | The value of a sensor on a half dial, with a marker or a filled arc. |
 | <a href="#school-timetable"><img src="images/school-timetable-1.png" width="150" alt="School timetable"></a> | [**School timetable**](#school-timetable) | A school week of one calendar as a table of days and lesson slots. |
 | <a href="#sensor-card"><img src="images/sensor-card-1.png" width="150" alt="Sensor card"></a> | [**Sensor card**](#sensor-card) | The value of one entity as a tile that follows the shape of its frame. |
@@ -272,6 +273,74 @@ for declined invitations, and the color is that of the calendar.
 <tr><td align="center" valign="top"><img src="images/calendar-14.png" alt="White on black" width="380"><br><sub>White on black</sub></td><td align="center" valign="top"><img src="images/calendar-15.png" alt="Nothing planned" width="296"><br><sub>Nothing planned</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/calendar-16.png" alt="Upcoming events in Inter" width="380"><br><sub>Upcoming events in Inter</sub></td><td align="center" valign="top"><img src="images/calendar-17.png" alt="A smaller text size fits more of the agenda" width="380"><br><sub>A smaller text size fits more of the agenda</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/calendar-18.png" alt="Weeks in Carlito, the look of Calibri" width="380"><br><sub>Weeks in Carlito, the look of Calibri</sub></td><td align="center" valign="top"><img src="images/calendar-19.png" alt="Upcoming events in IBM Plex Mono" width="380"><br><sub>Upcoming events in IBM Plex Mono</sub></td></tr>
+</table>
+
+---
+
+## Countdown
+
+*Days until a date, or until the next event of a calendar. The number is the one of the last refresh of the display.*
+
+| Default size | Smallest | Id |
+|---|---|---|
+| 240 × 160 px | 160 × 80 px | `countdown` |
+
+<p align="center"><img src="images/countdown-1.png" alt="Days until a date on a Spectra 6 display" width="380"><br><sub>Days until a date on a Spectra 6 display</sub></p>
+
+Counts the days until a date you enter, or until the next event of a calendar you pick. If
+you do both, the calendar is used. The days are those on the calendar, in the time zone of
+Home Assistant: an event tomorrow morning is "Tomorrow" all day today, however few hours
+are left.
+
+**Repeats every year** suits a birthday or an anniversary. Once the day has passed, the
+widget counts to the next one, so any year in the past will do. In a
+year without 29 February it uses the 28th. Without the switch it says how many days ago the
+date was.
+
+To remove a date, click **reset** beside **Content**. That also clears the title and the other
+settings of that section. To count to an event instead, just pick a calendar: the date is then
+not used.
+
+With a calendar, the widget looks a year ahead and shows the name of the event, or your own
+**Title**. An event of today counts as "Today" until midnight, and one of several days as
+"Today" until it ends. When there is more than one today, an event that is over makes room for
+one that is running or still to come, and one that starts today goes before one that has run for
+days. **Hide events containing** leaves out events by their title or description.
+
+A display shows what was true at its last refresh. Refresh it shortly after midnight to
+keep the number right.
+
+### Sources
+
+| Source | What to pick | Per pick |
+|---|---|---|
+| Calendar (instead of a date) (optional) | one calendar entity | — |
+
+### Options
+
+**Content**
+
+| Option | Key | Values | Default |
+|---|---|---|---|
+| Title | `title` | text | empty |
+| Date | `date` | date | empty |
+| Repeats every year | `yearly` | on / off | off |
+| Show the date | `showDate` | on / off | on |
+
+**Events of the calendar**
+
+| Option | Key | Values | Default |
+|---|---|---|---|
+| Hide events containing (one per line) | `ignore` | text | empty |
+
+### Examples
+
+<table>
+<tr><td align="center" valign="top"><img src="images/countdown-2.png" alt="Days until a date" width="380"><br><sub>Days until a date</sub></td><td align="center" valign="top"><img src="images/countdown-3.png" alt="The next event of a calendar, in German" width="380"><br><sub>The next event of a calendar, in German</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/countdown-4.png" alt="A birthday that comes back every year, in Polish" width="296"><br><sub>A birthday that comes back every year, in Polish</sub></td><td align="center" valign="top"><img src="images/countdown-5.png" alt="Tomorrow" width="296"><br><sub>Tomorrow</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/countdown-6.png" alt="A tall frame puts the words above and below the number" width="160"><br><sub>A tall frame puts the words above and below the number</sub></td><td align="center" valign="top"><img src="images/countdown-7.png" alt="A date that has passed" width="380"><br><sub>A date that has passed</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/countdown-8.png" alt="Without frame and date" width="296"><br><sub>Without frame and date</sub></td><td align="center" valign="top"><img src="images/countdown-9.png" alt="In Barlow Condensed" width="380"><br><sub>In Barlow Condensed</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/countdown-10.png" alt="Nothing chosen yet" width="296"><br><sub>Nothing chosen yet</sub></td></tr>
 </table>
 
 ---
