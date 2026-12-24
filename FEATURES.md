@@ -46,7 +46,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Changing a Basic layout | Inklets are kept. Those whose region goes away move to the free regions in reading order. Studio names the ones that will not fit before it changes anything | As today |
 | Different display sizes | One dashboard fits one size | Variants by screen size and orientation (B12) |
 | Clipping | None; content can stick out of a container or Inklet | Keep overhang visible in Lean Taffy. Later add per-axis Hidden and Clip with nested and rounded clips (B10, B23, B24) |
-| Overflow warnings | Only when an element's anchor point is outside its Inklet | Name the overflowing item (L 2). Later add ink measurements and interactive guides (B47, B48) |
+| Overflow warnings | A hint in the editor names an Inklet whose content does not fit or that is smaller than its minimum, with the axis and the missing pixels, in English, German and Polish. Elements placed over an edge on purpose give none | The same for automatic containers (L 3). Later add ink measurements and interactive guides (B47, B48) |
 | **Text and style** | | |
 | Text | One font and size per element; colors can change within the text | Mixed sizes, fonts and colors on one baseline, with line height and line limits (B25) |
 | Text that fits | A Text element has a fixed size; only text inside Inklets can shrink | A Text element can shrink its text to fit a box (R 19.8) |
@@ -78,7 +78,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Calendar and tasks | Agenda, calendar, school timetable and waste collection | Add to-do; show "+N more" in Agenda as Calendar already does (R 9.8, 9.13) |
 | Day and week against the hours | Calendar shows days as lists of events only | A view in the Calendar Inklet for one day or a week, with events as blocks at their time, overlapping ones side by side and all-day events on top. The user sets the first and last hour. A line for the current time is optional and off by default (R 18.5) |
 | Room or person status | Only Agenda and Calendar, which show the titles of events | An Inklet that shows free or busy, until when, and what is next, from a calendar. Titles are hidden by default. Also for a home office door (R 18.4) |
-| Weather | One Inklet with current conditions and a forecast | Add a large hero view, and place conditions and forecast separately (R 9.4, [reusable parts](LAYOUT_BACKLOG.md#make-inklets-work-together)) |
+| Weather | One Inklet with current conditions and a forecast, and a large one with the temperature, the condition and today's lowest and highest | Place conditions and forecast separately ([reusable parts](LAYOUT_BACKLOG.md#make-inklets-work-together)) |
 | Hourly weather chart | An hourly forecast as text and icons, without rain | A temperature curve with rain (R 18.6) |
 | Energy overview | Single values only | Solar, grid, battery and home, now and today (R 18.9) |
 | Photo frame | An Image element shows one fixed picture | A picture from a media folder, changed daily or at another interval (R 17.11) |

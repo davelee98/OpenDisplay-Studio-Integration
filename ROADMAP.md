@@ -787,9 +787,13 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
   hourly, number of forecast items, show humidity / feels like / wind. Current
   condition icon + temperature, then a forecast row or column depending on the
   frame's aspect ratio.
-- [ ] **9.4 Hero weather.** Source: one weather entity. Large current
+- [x] **9.4 Hero weather.** Source: one weather entity. Large current
   temperature, condition icon and text, today's min/max; primary and accent
   colors.
+  *Done as `hero-weather`.* The primary color is the shared `color` option, and the accent color is
+  for the weather icon. It tries four arrangements and takes the one with the largest temperature.
+  A frame without room leaves out the words, then the min/max, then the icon. An entity without a
+  daily forecast shows everything but the min/max.
 - [ ] **9.5 Section title.** No sources. Options: text (expressions allowed),
   icon, alignment, divider line, size. For headings on dashboards.
 - [x] **9.6 Clock & date.** No sources. Options: format (time, date, both),
@@ -1086,13 +1090,13 @@ installation. In `odl-renderer`, document how text measurement matches drawing.
 
 ### Lean Taffy review status
 
-Decisions G01–G30 and G33 are recorded. Implementation progress is tracked by the
-checkboxes below. Two questions remain open.
+Decisions G01–G33 are recorded. Implementation progress is tracked by the checkboxes
+below. No question is open. The maintainer decided the last two on 2026-12-24:
 
-| Gap | Decision pending | Relevant steps |
+| Gap | Decision | Relevant steps |
 |---|---|---|
-| G31 | Which editing actions are available when a hidden or unplaced item has no frame? | L3.5, L5.2 |
-| G32 | How should internal Inklet layout warnings reach Studio through `sdk.compose()`? | L2, L3.4 |
+| G31 | An element without a frame on the canvas, because it is hidden or not placed, can be selected in the tree. Its settings can be changed, and it can be shown again, renamed, copied and deleted. It cannot be moved or resized on the canvas, because it has no position there, and the properties panel says why | L3.5, L5.2 |
+| G32 | When the content of an Inklet does not fit its box, Studio shows a hint in the editor automatically. The author of the Inklet does nothing for it | L2, L3.4 |
 
 ### Stage 1 — Foundation
 
@@ -1155,8 +1159,10 @@ checkboxes below. Two questions remain open.
 - [x] **L0.2b One package (G17, revised).** Build the Taffy binding into `odl-layout` as a
   private extension module. Replace Hatchling with Maturin and PyO3 and add the Cargo
   manifest, lockfile and Rust sources. Keep one version, one changelog and the public
-  Python API. Start with a minimal binding. Agree the change with the package's
-  maintainers before merging it.
+  Python API. Start with a minimal binding.
+  The maintainer agreed on 2026-12-24 to merge it (pull request 5 of `odl-layout`) into
+  the experimental branch `studio_v2`. The other maintainers of `odl-layout` have to agree
+  to a compiled package before it goes to `main`.
   - Publish one stable-ABI wheel per platform and a source distribution. Keep `test.yml`
     and `release.yml` and extend them to build and test the wheels. Keep the existing
     Release Please setup and PyPI project. Gate publishing by L6.0.
@@ -1307,19 +1313,44 @@ validation failures. Prototype wheels load on all required Linux targets.
     665 fixtures of the render comparison are identical before and after the change.
   - Moved: structured and translated warnings to L2, the startup check and text in automatic
     layouts to L3.3b, SDK text measurements to L3.4, shrinking text to 19.8.
-- [ ] **L2 Visible overflow and structured warnings (G10, option A).** Map layout
+- [x] **L2 Visible overflow and structured warnings (G10, option A).** Map layout
   diagnostics to stable dashboard item ids and names. Include a warning code, affected
   axis and, when measurable, available, required and excess pixels. Show translated
   messages in the existing warning UI. Keep warnings out of the rendered picture.
-  - Warn about container or display overflow, undersized Inklets and text that still
-    cannot fit after configured fitting. These warnings allow delivery. Invalid layout
-    settings block delivery of the affected dashboard.
+  - Warn about Inklet content that does not fit, Inklets below their `layout.minSize`
+    and text that still cannot fit after configured fitting. These warnings allow
+    delivery. Invalid layout settings block delivery of the affected dashboard.
+  - **Clarification of G10 (2026-12-24; the maintainer may still object).** An element
+    that the user places over an edge of the display or of an absolute container gives
+    no warning: the user chose that place, and the editor shows it in the margin. In
+    automatic containers (L3) overflow does give one, because there Studio decides the
+    place.
   - Preserve existing Inklet filtering and legacy layout behavior. In L3, keep placed
     children visible beyond automatic container edges. Show overhang in the editor
     margin and crop at the display edge. Defer configurable clipping and ink detection.
   - Test the warning mapping in L2. In L3, verify overflow on both axes across Flexbox,
     Grid and Masonry, including an item crossing the display edge. Compare the cropped
     preview with Media Source output and check that warnings do not block sends.
+  - **Built (G32).** `sdk.compose()` notes the `frame_overflows` of `odl_layout.layout_report()`
+    for the render that is running, with the same signature, result and pixels. Only
+    layouts that the renderer returns count, so an Inklet may try several. All warnings
+    are a code with values (`render_warnings.py`); the panel writes the text in English,
+    German and Polish. Each axis of an Inklet has at most one size warning, the one with
+    the larger shortage. More than 3 px has to be missing. The hint of a selected element
+    is at the top of the properties panel. The closed panel shows a mark, and a phone,
+    which has no such panel, shows it over the canvas until the user closes it. If parts
+    are not drawn, the hint says so.
+  - All built-in Inklets were drawn at their minimum and default size, in every state and
+    in all three languages, and a test checks sizes in between. A hint appears only where
+    something is really cut off or overlaps, all below the default size: battery,
+    calendar, sensor-card, sensor-chart, sensor-list and weather. Repairing those changes
+    their pictures, so step 9.14 does it. `KNOWN_DEFECTS` in `tests/test_render_warnings.py`
+    lists each case.
+  - Needs the `odl-layout` that lists `frame_overflows`. It reports what is drawn, on both
+    axes, also for a single text or icon. With the pinned 0.1.1, only the warnings about
+    content are missing. All fixtures of the render comparison are identical to `b33462d`.
+    That comparison no longer compares warnings, which are not part of what a display
+    shows.
 - [ ] **L3.1 Shared layout schema (G04, option A).** Define reusable properties once in
   YAML in `odl-layout`. Generate JSON Schema for external tools. Derive Studio's Python
   validation and TypeScript types from the same definitions.
@@ -1453,6 +1484,10 @@ Legacy layout payloads still produce identical ODL.
     edits that would change automatic layout, including through a mixed selection.
   - Allow edits to Inklet sources, options and appearance that preserve layout rules.
     Keep unrelated absolute items and Basic dashboards editable. Preserve undo and redo.
+  - **Elements without a frame (G31).** A hidden or unplaced element can be selected in
+    the tree. Allow changing its settings, showing it again, renaming, copying and
+    deleting it. Block moving and resizing it on the canvas, where it has no position,
+    and say why in the properties panel.
   - Test nested containers and mixed selections. Blocked commands must leave the
     dashboard and history unchanged. Verify that safe edits preserve authored rules
     through undo, redo, save and reload.
@@ -1586,6 +1621,8 @@ YAML-only rules protected across all editing paths.
     requests. On drop, let the backend place the items. Support the same reorder by
     keyboard and in the tree. When moving to an absolute parent, convert the resolved
     frame to that parent's coordinates. Respect locks and template-driven geometry.
+  - An element without a frame has no outline or handles on the canvas and cannot be
+    moved or resized there. Everything else works from the tree, as in L3.5 (G31).
   - Show handles only on controllable axes. Resize the preferred dimension in Flexbox,
     a supported dimension in Grid and height in vertical Masonry. Set only the dragged
     axis to pixels. Reflow automatic containers on resize. Keep proportional scaling

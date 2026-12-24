@@ -16,6 +16,7 @@ from custom_components.opendisplay_studio.history import (
     RecordedHistory,
     async_prefetch_history,
 )
+from custom_components.opendisplay_studio.render_warnings import RenderWarning
 
 from .test_measure import HEIGHT, WIDTH, ink_box
 
@@ -54,7 +55,7 @@ async def test_a_plot_is_drawn_from_the_history_it_was_given(
             record(5, "25"),
         ]
     }
-    warnings: list[str] = []
+    warnings: list[RenderWarning] = []
     with patch(FETCH, return_value=history):
         elements, provider = await async_prefetch_history(
             hass, [plot_element()], warnings
@@ -73,25 +74,28 @@ async def test_a_plot_is_drawn_from_the_history_it_was_given(
 async def test_a_plot_without_a_recorder_is_left_out_with_a_warning(
     hass: HomeAssistant,
 ) -> None:
-    warnings: list[str] = []
+    warnings: list[RenderWarning] = []
 
     elements, _ = await async_prefetch_history(hass, [plot_element()], warnings)
 
     assert elements == []
-    assert warnings == ["History plot: the recorder is not running"]
+    assert [warning.code for warning in warnings] == ["recorder_not_running"]
 
 
 async def test_a_plot_of_entities_that_never_had_a_number_is_left_out(
     hass: HomeAssistant,
 ) -> None:
     history = {"sensor.temperature": [record(10, "unavailable"), record(5, "unknown")]}
-    warnings: list[str] = []
+    warnings: list[RenderWarning] = []
 
     with patch(FETCH, return_value=history):
         elements, _ = await async_prefetch_history(hass, [plot_element()], warnings)
 
     assert elements == []
-    assert "sensor.temperature" in warnings[0]
+    assert warnings[0].as_dict() == {
+        "code": "history_empty",
+        "entities": "sensor.temperature",
+    }
 
 
 async def test_other_elements_are_kept_and_need_no_history(
@@ -127,7 +131,7 @@ async def test_a_plot_is_drawn_from_what_a_real_recorder_stored(
     hass.states.async_set("sensor.temperature", "20")
     hass.states.async_set("sensor.mode", "eco")
     await async_wait_recording_done(hass)
-    warnings: list[str] = []
+    warnings: list[RenderWarning] = []
 
     kept, history = await async_prefetch_history(
         hass,
@@ -136,7 +140,7 @@ async def test_a_plot_is_drawn_from_what_a_real_recorder_stored(
     )
 
     assert [element["data"][0]["entity"] for element in kept] == ["sensor.temperature"]
-    assert warnings == ["History plot: no numeric history for sensor.mode"]
+    assert [warning.details for warning in warnings] == [{"entities": "sensor.mode"}]
     assert history is not None
     end = dt_util.utcnow()
     stored = await history.get_history(

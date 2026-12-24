@@ -47,6 +47,13 @@ def format_value(state: str, display_state: str, decimals: str) -> str:
     return f"{number:.{int(decimals)}f}"
 
 
+def format_temperature(value: object, unit: str, decimals: str) -> str:
+    """Return a temperature with its unit as `format_value` does, "—" without one."""
+    if not isinstance(value, int | float):
+        return "—"
+    return f"{format_value(str(value), '', decimals)}{unit or '°'}"
+
+
 def limit_of(options: dict[str, Any], key: str) -> float | None:
     """Return the number a text option holds, or None when it is empty or not one."""
     return number_of(str(options.get(key, "")))

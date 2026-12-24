@@ -1,0 +1,5 @@
+{
+  "name": "Pogoda w skrócie",
+  "description": "Temperatura z encji pogody jako jedna duża liczba, z warunkami oraz dzisiejszym minimum i maksimum.",
+  "options.accentColor": "Kolor ikony"
+}

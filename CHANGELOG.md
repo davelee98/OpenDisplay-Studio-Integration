@@ -12,6 +12,8 @@
   refreshed, written the way of your language and as large as the frame allows.
 - Add the Battery overview: all your batteries in one list with a small bar and the percentage,
   the lowest first, and a warning for those that are low.
+- Add Hero weather: the temperature as one large number with the icon and name of the condition,
+  and today's lowest and highest, to read from across the room.
 - Fix dashboards arriving as a narrow strip on a display that is configured with a rotation of
   90 or 270 degrees. A new dashboard for such a display now has the right size. One you already
   have keeps its size: make a new one for the display, and in Advanced copy the elements over.
