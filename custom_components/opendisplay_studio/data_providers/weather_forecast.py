@@ -8,16 +8,16 @@ from homeassistant.components.weather.const import WeatherEntityFeature
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.util import dt as dt_util
 
-from custom_components.opendisplay_studio.const import DATA_TIMEOUT_SECONDS
-from custom_components.opendisplay_studio.contained_reading import ReadError, async_read
+from custom_components.opendisplay_studio.contained_reading import (
+    ReadError,
+    async_read_part,
+)
 
 from . import DataProvider, IncompleteData, response_items
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant, State
 
-# Less than the source as a whole has, so that the current conditions are not lost.
-OPTIONAL_FORECAST_SECONDS: Final = DATA_TIMEOUT_SECONDS - 2
 FORECAST_FEATURES: Final = {
     "daily": WeatherEntityFeature.FORECAST_DAILY,
     "hourly": WeatherEntityFeature.FORECAST_HOURLY,
@@ -77,21 +77,19 @@ class WeatherForecastProvider(DataProvider):
         state = hass.states.get(source_id)
         if state is None:
             return self.placeholder(source_id)
-        if not params.get("optional", False):
-            forecast = await _forecast(hass, source_id, params)
-            return self._conditions(state) | {"forecast": forecast}
-        try:
-            forecast = await async_read(
-                lambda: _forecast(hass, source_id, params), OPTIONAL_FORECAST_SECONDS
-            )
-        except ReadError as err:
-            without = {**self._conditions(state), "forecast": []}
-            if not _offers_forecast(state, params):
-                return without
-            if state.state == STATE_UNAVAILABLE:
-                raise
-            return IncompleteData(without, "forecast", err)
-        return self._conditions(state) | {"forecast": forecast}
+        forecast = await async_read_part(lambda: _forecast(hass, source_id, params))
+        is_offered = _offers_forecast(state, params)
+        if is_offered and forecast == []:
+            # Integrations answer like this after a failed update.
+            forecast = ReadError("the forecast is empty")
+        if not isinstance(forecast, ReadError):
+            return {**self._conditions(state), "forecast": forecast}
+        without = {**self._conditions(state), "forecast": []}
+        if not is_offered and params.get("optional", False):
+            return without
+        if state.state == STATE_UNAVAILABLE:
+            raise forecast
+        return IncompleteData(without, "forecast", forecast, is_required=not is_offered)
 
     @staticmethod
     def _conditions(state: State) -> dict[str, Any]:

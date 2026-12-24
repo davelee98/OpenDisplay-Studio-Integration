@@ -4,10 +4,9 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
-from homeassistant.core import valid_entity_id
 from homeassistant.util import dt as dt_util
 
 from custom_components.opendisplay_studio.contained_reading import (
@@ -21,7 +20,6 @@ from custom_components.opendisplay_studio.render_warnings import (
 )
 
 from . import DataProvider, IncompleteData, ParamsKey, params_key
-from .last_data import last_data
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -64,8 +62,8 @@ def _placeholder(provider: DataProvider, source_id: str) -> Any:
     """Return the placeholder of a provider, or the common one if that fails too."""
     try:
         return provider.placeholder(source_id)
-    # The provider of a package can raise anything, or exit.
-    except Exception, SystemExit:  # noqa: BLE001
+    # The provider of a package can raise anything.
+    except BaseException:  # noqa: BLE001
         return DataProvider.placeholder(provider, source_id)
 
 
@@ -74,20 +72,25 @@ def _is_missing(value: Any) -> bool:
     return isinstance(value, dict) and value.get("missing") is True
 
 
-def _old_data(hass: HomeAssistant, last: LastData, key: DataKey) -> OldData | None:
-    """Return the last data of a source; an entity that is gone has none."""
-    source_id = key[1]
-    if valid_entity_id(source_id) and hass.states.get(source_id) is None:
-        return None
-    return last.read(key)
+def _part_of(old: OldData | None, key: str | None) -> dict[str, Any]:
+    """Return the entry `key` of the last data, or nothing when it has none."""
+    if old is None or key is None or not isinstance(old.value, dict):
+        return {}
+    return {key: old.value[key]} if key in old.value else {}
 
 
 class DataResolver:
     """Deduplicates the requests of all widget instances in one render."""
 
-    def __init__(self, providers: dict[str, DataProvider], log: FailureLog) -> None:
+    def __init__(
+        self,
+        providers: dict[str, DataProvider],
+        last_data: LastData,
+        log: FailureLog,
+    ) -> None:
         """Resolve requests through `providers`, keyed by name."""
         self._providers = providers
+        self._last_data = last_data
         self._log = log
         self._keys: set[RequestKey] = set()
         self._readings: dict[RequestKey, _Reading] = {}
@@ -103,42 +106,50 @@ class DataResolver:
     async def async_resolve(self, hass: HomeAssistant, language: str) -> None:
         """Fetch every distinct request once, concurrently."""
         keys = sorted(self._keys, key=repr)
-        if not keys:
-            return
-        # One for the whole render: a reload meanwhile starts with an empty one.
-        last = last_data(hass)
         readings = await asyncio.gather(
-            *(self._read(hass, last, key, language) for key in keys)
+            *(self._read(hass, key, language) for key in keys)
         )
         self._readings = dict(zip(keys, readings, strict=True))
 
     async def _read(
-        self, hass: HomeAssistant, last: LastData, key: RequestKey, language: str
+        self, hass: HomeAssistant, key: RequestKey, language: str
     ) -> _Reading:
         """Read one source; when it fails, use its last data or the placeholder."""
+        try:
+            return await async_read(lambda: self._fetch(hass, key, language))
+        except ReadError as err:
+            old = self._old_data(hass, (*key, language))
+            if old is None:
+                shown = _placeholder(self._providers[key[0]], key[1])
+                return self._failed(key, err, shown, None)
+            return self._failed(key, err, old.value, old)
+
+    async def _fetch(
+        self, hass: HomeAssistant, key: RequestKey, language: str
+    ) -> _Reading:
+        """Ask the provider; what it returned is only looked at in here."""
         provider_name, source_id, params = key
         provider = self._providers[provider_name]
-        data_key = (*key, language)
-        try:
-            value = await async_read(
-                lambda: provider.async_fetch(hass, source_id, dict(params), language)
-            )
-        except ReadError as err:
-            old = _old_data(hass, last, data_key)
-            shown = _placeholder(provider, source_id) if old is None else old.value
-            return self._failed(key, err, shown, old)
+        value = await provider.async_fetch(hass, source_id, dict(params), language)
         if isinstance(value, IncompleteData):
-            old = _old_data(hass, last, data_key)
+            old = self._old_data(hass, (*key, language))
+            part = _part_of(old, value.missing_key)
+            shown = {**value.value, **part}
+            if value.is_required and not part:
+                shown = _placeholder(provider, source_id)
             error = read_error(value.error)
-            if old is None or not isinstance(old.value, dict):
-                return self._failed(key, error, value.value, None)
-            if value.missing_key not in old.value:
-                return self._failed(key, error, value.value, None)
-            part = {value.missing_key: old.value[value.missing_key]}
-            return self._failed(key, error, {**value.value, **part}, old)
+            return self._failed(key, error, shown, old if part else None)
         if not _is_missing(value):
-            last.keep(data_key, value)
+            is_entity = hass.states.get(source_id) is not None
+            self._last_data.keep((*key, language), value, is_entity=is_entity)
         return _Reading(value)
+
+    def _old_data(self, hass: HomeAssistant, key: DataKey) -> OldData | None:
+        """Return the last data of a source; an entity that is gone has none."""
+        old = self._last_data.read(key)
+        if old is not None and old.is_entity and hass.states.get(key[1]) is None:
+            return None
+        return old
 
     def _failed(
         self, key: RequestKey, error: ReadError, value: Any, old: OldData | None
@@ -148,12 +159,10 @@ class DataResolver:
         what = f"read {source_id or 'the home'} with {provider_name}"
         error.log(self._log, ("source", provider_name, source_id), what)
         source = {"source": source_id or provider_name, "message": str(error)}
-        age = {} if old is None else {"age": round(old.age.total_seconds())}
-        return _Reading(
-            value,
-            None if old is None else dt_util.as_local(old.read_at),
-            RenderWarning(WarningCode.SOURCE_FAILED, details=source | age),
-        )
+        age = {} if old is None else {"age": round(old.age)}
+        old_since = None if old is None else dt_util.now() - timedelta(seconds=old.age)
+        warning = RenderWarning(WarningCode.SOURCE_FAILED, details=source | age)
+        return _Reading(value, old_since, warning)
 
     @property
     def warnings(self) -> list[RenderWarning]:

@@ -115,7 +115,37 @@ if since is not None:
 ```
 
 `context.old_data["calendars"]` has the time of each pick. Without earlier data you get the
-placeholder of the provider, with `missing` set.
+placeholder of the provider, with `missing` set. For a weather entity, a history or a
+provider of a package, only a part of a pick may be old while the rest is new. The mark is
+for the whole pick, so do not write the time next to a current value.
+
+### When only a part of a source fails
+
+If you write a provider and it can read some of a source without waiting, such as a state,
+do not lose that when the rest fails. Return an `IncompleteData`:
+
+```python
+import asyncio
+
+from opendisplay_studio.data_providers import DataProvider, IncompleteData
+
+
+class Departures(DataProvider):
+    name = "departures"
+
+    async def async_fetch(self, hass, source_id, params, language):
+        stop = {"name": source_id, "missing": False, "departures": []}
+        try:
+            async with asyncio.timeout(8):
+                stop["departures"] = await read_departures(hass, source_id)
+        except (TimeoutError, OSError) as error:
+            return IncompleteData(stop, "departures", error)
+        return stop
+```
+
+The name is then new, and the departures are the last ones that could be read, or the empty
+list. The limit of 8 seconds is yours: after 10 seconds Studio stops the whole provider, and
+everything it had is lost.
 
 A widget can also show something about the home itself, for which there is nothing to pick.
 **Sun and moon** needs the location of the home, and asks its own provider for what it can

@@ -1727,7 +1727,9 @@ without a picture. A failure stays in the Inklet it happens in, and the rest is 
   request, marked as old, and the warning says how old it is. With no earlier data it gets
   the provider's placeholder, as today. The last data is kept in memory with a size limit,
   so it is gone after a restart. It is shown for at most 24 hours, then the placeholder
-  takes its place. The SDK tells a renderer that its data is old, so it can show that.
+  takes its place. Only what could not be read is old: a value that Home Assistant knows now
+  is always shown as it is now. The SDK tells a renderer that its data is old, so it can show
+  that.
 - [x] **13.4 A time limit for data.** Each source has 10 s; after that it counts as failed
   (13.3). Sources are read at the same time, so one that hangs cannot hold the picture up
   for longer than that. The same limit covers the history of a plot and images.

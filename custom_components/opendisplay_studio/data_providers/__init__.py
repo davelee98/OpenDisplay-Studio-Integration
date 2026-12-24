@@ -31,15 +31,27 @@ def response_items(response: object, source_id: str, key: str) -> list[dict[str,
 @dataclass(frozen=True, slots=True)
 class IncompleteData:
     """
-    What a provider returns when it could read a source except for one key.
+    What a provider returns when it could read a source except for a part.
 
-    The key takes its value from the last data of the source, if there is any, and from
-    `value` otherwise. The editor shows `error` as for a source that failed.
+    `value` is shown, with `missing_key` from the last data of the source if there is
+    any. Without a `missing_key` nothing old is used. The editor shows `error` as for a
+    source that failed. With `is_required` the placeholder is shown when there is no
+    last data for the key.
     """
 
     value: dict[str, Any]
-    missing_key: str
+    missing_key: str | None
     error: Exception
+    is_required: bool = False
+
+    def __post_init__(self) -> None:
+        """Refuse a wrong value here, where it counts as a failure of the provider."""
+        if not isinstance(self.value, dict):
+            raise TypeError("IncompleteData: value must be a dictionary")
+        if not isinstance(self.missing_key, str | None):
+            raise TypeError("IncompleteData: missing_key must be a text or None")
+        if not isinstance(self.error, Exception):
+            raise TypeError("IncompleteData: error must be an exception")
 
 
 class DataProvider(ABC):

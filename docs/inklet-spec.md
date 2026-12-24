@@ -385,14 +385,27 @@ stopped. Work that it started in a thread goes on too. Parameter values must be 
 
 **Last data.** Studio keeps a copy of what each request returned last, for the same parameters and
 language ([`last_data.py`][last-data]). When the provider fails later, the renderer gets a copy of
-that, and `context.old_data` tells when it was read. Data is shown for at most 24 hours. It is in
-memory only, for the latest 256 requests, and reloading the Inklets drops it. These are not kept:
-data with `missing: True`, and data that `copy.deepcopy` cannot copy. An entity that no longer
-exists gets the placeholder, not old data.
+that, and `context.old_data` tells when it was read. Data is shown for at most 24 hours, measured
+without the time of day, so a corrected clock changes nothing. It is in memory only, for the latest
+256 requests, and belongs to the loaded Inklets: reloading them drops it. These are not kept: data
+with `missing: True`, and data that `copy.deepcopy` cannot copy. An entity that no longer exists
+gets the placeholder, not old data.
 
-**A part that fails.** A provider that could read a source except for one key returns
-`IncompleteData(value, missing_key, error)`. The rest of `value` is then fresh, the key comes from
-the last data if there is any, and the warning is the same as for a source that failed.
+**A part that fails.** What Home Assistant knows now is never replaced by old data. A provider that
+could read a source except for a part returns an `IncompleteData`:
+
+| Field | Meaning |
+|---|---|
+| `value` | The data, a dictionary, with an empty value for the part. It is fresh |
+| `missing_key` | The key of the part. It comes from the last data if there is any. `None` uses nothing old |
+| `error` | The exception. The warning is the same as for a source that failed |
+| `is_required` | `True` gives the placeholder when there is no last data for the key. Default `False` |
+
+The provider has to stop reading the part itself before the 10 s are over: after that Studio stops
+the provider, and the fresh values are lost too. The shared providers give a part 8 s. A wrong
+`IncompleteData` raises `TypeError` and so counts as a failure of the provider. **`old_data` marks
+the whole pick as old**, though only the part is: do not write "as of 08:00" next to a value that
+can be fresh.
 
 #### Data about the home
 
@@ -438,12 +451,15 @@ provider. The panel shows nothing for `homeData`.
 `display_state` is Home Assistant's own word in the dashboard's language, such as `Open` for a door
 that is `on`, and `icon` follows the state. A state it has no word for stays as it is. An entity
 that is missing, `unavailable`, `unknown` or empty is not `available`, has the word for that and the
-icon `help-circle-outline`, so it does not look closed or locked.
+icon `help-circle-outline`, so it does not look closed or locked. When the words or icons cannot be
+read, it has those of `entity_state`, a door or lock has that icon, and there is a warning. Nothing
+is old then, because an old word could belong to another state.
 
 **`entity_history`** ([source][entity-history]) returns the same as `entity_state`, plus `points`: a list of
 `{"datetime": datetime, "value": float}`, oldest first. States that are not numbers are left out.
 More than 240 values are averaged in equal groups down to at most 240. `points` is `[]` without a
-recorder and in the placeholder.
+recorder and in the placeholder. When the recorder fails or takes longer than 8 s, only `points` is
+old, or `[]`; the state is the current one.
 
 **`calendar_events`** ([source][calendar-events]) returns `id`, `missing`, `icon` (the entity's own,
 or `None`) and `events`. The range starts at today's midnight. With `week: current` it starts on
@@ -468,12 +484,12 @@ placeholder has `icon: None` and `events: []`. Each event:
 | `wind_speed_unit`, `precipitation_unit` | The attribute, or `""` | `""` |
 | `forecast` | List of `{datetime, condition, temperature, templow, precipitation, precipitation_probability}`. `datetime` is local or `None`; the others may be `None`. The amount is in `precipitation_unit`, the probability in percent | `[]` |
 
-The forecast is passed on as returned, past entries included. When it cannot be read, for example
-because the entity offers no daily one, the source has [failed](#failure-behaviour). `optional: true`
-is for an Inklet that can do without the forecast. An entity that does not offer the type then gives
-an empty `forecast` without a warning. If it does offer it and the forecast fails, or takes longer
-than 8 s, the current conditions are fresh and only the forecast is old or empty, with a warning.
-An `unavailable` entity has no current conditions, so it fails as a whole.
+The forecast is passed on as returned, past entries included. When it cannot be read, takes longer
+than 8 s, or is empty although the entity offers this type, only the forecast is old, or empty
+without an old one. The current conditions are fresh, and there is a warning. An entity that does not
+offer the type gives the placeholder and a warning. With `optional: true`, for an Inklet that can do
+without the forecast, it gives an empty `forecast` without a warning. An `unavailable` entity has no
+current conditions, so it [fails](#failure-behaviour) as a whole.
 
 #### Package providers
 
@@ -767,7 +783,7 @@ Sources: [`widgets/__init__.py`][registry], [`compiler.py`][compiler], [`resolve
 |---|---|
 | A package fails to load, for any reason | It is skipped, listed in `widgetErrors` and logged. Others load |
 | The package is not installed | The item is kept and drawn as a hatched frame with its type. Warning `widget_not_installed` |
-| A provider raises anything, `SystemExit` included | The pick gets its last data, at most 24 hours old, or else the provider's placeholder. Warning `source_failed` with the source, the error and the `age` of the data in seconds. Without `age` there was none. An error other than `HomeAssistantError`, `KeyError` or `ValueError` is logged with its traceback, once like that of a renderer |
+| A provider raises anything, `SystemExit` included, or a wrong `IncompleteData` | The pick gets its last data, at most 24 hours old, or else the provider's placeholder. Warning `source_failed` with the source, the error and the `age` of the data in seconds. Without `age` there was none. An error other than `HomeAssistantError`, `KeyError` or `ValueError` is logged with its traceback, once like that of a renderer; the others are in the log at the debug level |
 | A provider hangs | The same after 10 s, with the message "no answer within 10 s" |
 | `placeholder` raises | The pick gets `{"id": source_id, "missing": True}` |
 | The history of a `plot` cannot be read, or takes longer than 10 s | All plots of the dashboard are left out. One warning `history_failed` with the error |

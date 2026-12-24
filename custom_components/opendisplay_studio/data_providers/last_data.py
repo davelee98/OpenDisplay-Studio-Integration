@@ -5,21 +5,13 @@ from __future__ import annotations
 from collections import OrderedDict
 from copy import deepcopy
 from dataclasses import dataclass
-from datetime import datetime, timedelta
-from typing import TYPE_CHECKING, Any, Final
-
-from homeassistant.util import dt as dt_util
-from homeassistant.util.hass_dict import HassKey
-
-from custom_components.opendisplay_studio.const import DOMAIN
+from time import monotonic
+from typing import Any, Final
 
 from . import ParamsKey
 
-if TYPE_CHECKING:
-    from homeassistant.core import HomeAssistant
-
 MAX_ENTRIES: Final = 256
-MAX_AGE: Final = timedelta(hours=24)
+MAX_AGE_SECONDS: Final = 24 * 60 * 60
 
 # The provider, the source id, the parameters and the language: values are translated.
 type DataKey = tuple[str, str, ParamsKey, str]
@@ -27,15 +19,20 @@ type DataKey = tuple[str, str, ParamsKey, str]
 
 @dataclass(frozen=True, slots=True)
 class OldData:
-    """Data a source returned earlier, and when that was."""
+    """Data a source returned earlier, and how many seconds ago."""
 
     value: Any
-    read_at: datetime
+    age: float
+    # Whether the source was an entity: `example.com` only looks like the id of one.
+    is_entity: bool
 
-    @property
-    def age(self) -> timedelta:
-        """Return how old the data is; the clock can have been set back since."""
-        return max(dt_util.utcnow() - self.read_at, timedelta())
+
+@dataclass(frozen=True, slots=True)
+class _Entry:
+    value: Any
+    # Not the time of day: Home Assistant can start with a clock that is wrong by years.
+    read_at: float
+    is_entity: bool
 
 
 class LastData:
@@ -43,21 +40,22 @@ class LastData:
     Keeps the last data of the latest requests in memory.
 
     Data is copied on its way in and out, because an Inklet can change what it is given.
+    It belongs to a registry: after a reload a package can return another shape.
     """
 
     def __init__(self) -> None:
         """Start empty."""
-        self._entries: OrderedDict[DataKey, OldData] = OrderedDict()
+        self._entries: OrderedDict[DataKey, _Entry] = OrderedDict()
 
-    def keep(self, key: DataKey, value: Any) -> None:
+    def keep(self, key: DataKey, value: Any, *, is_entity: bool) -> None:
         """Remember what a source returned, in place of what it returned before."""
         self._entries.pop(key, None)
         try:
             copy = deepcopy(value)
         # A package can return anything, also what cannot be copied.
-        except Exception:  # noqa: BLE001
+        except BaseException:  # noqa: BLE001
             return
-        self._entries[key] = OldData(copy, dt_util.utcnow())
+        self._entries[key] = _Entry(copy, monotonic(), is_entity)
         if len(self._entries) > MAX_ENTRIES:
             self._entries.popitem(last=False)
 
@@ -66,21 +64,12 @@ class LastData:
         entry = self._entries.get(key)
         if entry is None:
             return None
-        if entry.age > MAX_AGE:
+        age = monotonic() - entry.read_at
+        if age > MAX_AGE_SECONDS:
             del self._entries[key]
             return None
         self._entries.move_to_end(key)
-        return OldData(deepcopy(entry.value), entry.read_at)
-
-
-LAST_DATA: HassKey[LastData] = HassKey(f"{DOMAIN}_last_data")
-
-
-def last_data(hass: HomeAssistant) -> LastData:
-    """Return the last data of this Home Assistant."""
-    return hass.data.setdefault(LAST_DATA, LastData())
-
-
-def forget_last_data(hass: HomeAssistant) -> None:
-    """Drop all data, also what a render that is still reading will keep."""
-    hass.data.pop(LAST_DATA, None)
+        try:
+            return OldData(deepcopy(entry.value), age, entry.is_entity)
+        except BaseException:  # noqa: BLE001 - as in `keep`
+            return None

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import TYPE_CHECKING, Any, Final, override
 
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
@@ -11,8 +12,13 @@ from homeassistant.helpers.icon import async_get_icons
 from homeassistant.helpers.translation import async_get_translations
 from homeassistant.loader import IntegrationNotFound
 
+from custom_components.opendisplay_studio.contained_reading import (
+    ReadError,
+    async_read_part,
+)
 from custom_components.opendisplay_studio.sdk.formatting import drawable_icon
 
+from . import IncompleteData
 from .entity_state import EntityStateProvider, display_state
 
 if TYPE_CHECKING:
@@ -111,16 +117,15 @@ async def _icons_of(hass: HomeAssistant, state: State) -> dict[str, Any]:
     return dict(shared)
 
 
-async def _state_icon(
-    hass: HomeAssistant, state: State, fallback: str, *, has_word: bool
+def _state_icon(
+    state: State, icons: dict[str, Any], fallback: str, *, has_word: bool
 ) -> str:
     """
-    Return the icon of a state, if the renderer can draw it.
+    Return the icon of a state from those of its entity, if the renderer can draw it.
 
     An icon set for the entity is the same in every state. It is used only where Home
     Assistant's own icon does not follow the state either, so an open door looks open.
     """
-    icons = await _icons_of(hass, state)
     by_state = icons.get("state", {})
     if state.state in by_state:
         return drawable_icon(by_state[state.state], fallback)
@@ -146,8 +151,8 @@ class EntityStatusProvider(EntityStateProvider):
         source_id: str,
         params: dict[str, Any],
         language: str,
-    ) -> dict[str, Any]:
-        status = await super().async_fetch(hass, source_id, params, language)
+    ) -> dict[str, Any] | IncompleteData:
+        status = self.current(hass, source_id, language)
         state = hass.states.get(source_id)
         if state is None or not status["available"] or not state.state:
             known = STATE_UNAVAILABLE if state is None else state.state or STATE_UNKNOWN
@@ -157,13 +162,21 @@ class EntityStatusProvider(EntityStateProvider):
                 "display_state": display_state(known, language),
                 "icon": UNREADABLE_ICON,
             }
-        word = await _state_word(hass, state, language)
-        icon = await _state_icon(hass, state, status["icon"], has_word=word is not None)
-        return {
+        word, icons = await asyncio.gather(
+            async_read_part(lambda: _state_word(hass, state, language)),
+            async_read_part(lambda: _icons_of(hass, state)),
+        )
+        # An old word or icon could be the one of another state, so none is used.
+        errors = [part for part in (word, icons) if isinstance(part, ReadError)]
+        known_word = None if isinstance(word, ReadError) else word
+        known_icons = {} if isinstance(icons, ReadError) else icons
+        has_word = known_word is not None and not isinstance(icons, ReadError)
+        shown = {
             **status,
-            "display_state": word or status["display_state"],
-            "icon": icon,
+            "display_state": known_word or status["display_state"],
+            "icon": _state_icon(state, known_icons, status["icon"], has_word=has_word),
         }
+        return IncompleteData(shown, None, errors[0]) if errors else shown
 
     @override
     def placeholder(self, source_id: str) -> dict[str, Any]:

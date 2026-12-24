@@ -366,7 +366,9 @@ async def async_compile_dashboard(
     placed_items = with_installed_fonts(
         flatten_items(resolution.items), installed, warnings
     )
-    resolver = DataResolver(registry.providers, registry.failure_log)
+    resolver = DataResolver(
+        registry.providers, registry.last_data, registry.failure_log
+    )
     failures = ItemFailures(registry.failure_log, dashboard.get("id"), warnings)
     jobs = _plan_widgets(placed_items, registry, resolver, installed, failures)
     await resolver.async_resolve(hass, dashboard["language"])

@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Final
 
 from homeassistant.exceptions import HomeAssistantError
 
-from .const import DATA_TIMEOUT_SECONDS
+from .const import DATA_TIMEOUT_SECONDS, LOGGER
 from .item_failures import error_text, message_of
 
 if TYPE_CHECKING:
@@ -15,6 +15,8 @@ if TYPE_CHECKING:
 
     from .item_failures import FailureKey, FailureLog
 
+# What a provider gives to a part of a source, so that the rest is not lost with it.
+PART_TIMEOUT_SECONDS: Final = DATA_TIMEOUT_SECONDS - 2
 # How a source says that it has no data. Any other error is a mistake in the code.
 EXPECTED_ERRORS: Final = (HomeAssistantError, KeyError, ValueError)
 
@@ -28,8 +30,10 @@ class ReadError(Exception):
         self.mistake = mistake
 
     def log(self, log: FailureLog, key: FailureKey, what: str) -> None:
-        """Write a mistake in the code to the log; other failures need no traceback."""
-        if self.mistake is not None:
+        """Write a mistake in the code to the log, and any other failure to debug it."""
+        if self.mistake is None:
+            LOGGER.debug("Could not %s: %s", what, self)
+        else:
             log.write_once(key, what, str(self), self.mistake)
 
 
@@ -53,19 +57,26 @@ async def async_read[T](
     """
     limit_seconds = DATA_TIMEOUT_SECONDS if seconds is None else seconds
     limit = asyncio.timeout(limit_seconds)
+    task = asyncio.current_task()
+    cancelled_before = task.cancelling() if task else 0
     try:
         async with limit:
             return await read()
-    except ReadError:
-        raise
-    except asyncio.CancelledError as err:
-        task = asyncio.current_task()
-        if task is not None and task.cancelling():
-            raise
-        # Nobody cancelled this render: the source waited for something that was.
-        raise read_error(err) from err
-    except (Exception, SystemExit) as err:
-        if limit.expired() and isinstance(err, TimeoutError):
+    # A source can raise anything, also the panic of a library written in Rust.
+    except BaseException as err:
+        if task and task.cancelling() > cancelled_before:
+            raise asyncio.CancelledError from err
+        if limit.expired():
             message = f"no answer within {limit_seconds} s"
             raise ReadError(message) from err
+        if isinstance(err, ReadError):
+            raise
         raise read_error(err) from err
+
+
+async def async_read_part[T](read: Callable[[], Awaitable[T]]) -> T | ReadError:
+    """Return a part of a source, or why it could not be read, in time for the rest."""
+    try:
+        return await async_read(read, PART_TIMEOUT_SECONDS)
+    except ReadError as err:
+        return err

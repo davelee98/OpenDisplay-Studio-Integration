@@ -21,7 +21,6 @@ from custom_components.opendisplay_studio.const import DATA_TIMEOUT_SECONDS, DOM
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
 from custom_components.opendisplay_studio.data_providers import IncompleteData
 from custom_components.opendisplay_studio.data_providers.last_data import (
-    LAST_DATA,
     MAX_ENTRIES,
     LastData,
 )
@@ -48,6 +47,15 @@ if TYPE_CHECKING:
     type Read = Callable[[str, dict[str, Any], str], Awaitable[Any]]
 
 LIMIT = "custom_components.opendisplay_studio.contained_reading.DATA_TIMEOUT_SECONDS"
+PART_LIMIT = (
+    "custom_components.opendisplay_studio.contained_reading.PART_TIMEOUT_SECONDS"
+)
+MONOTONIC = "custom_components.opendisplay_studio.data_providers.last_data.monotonic"
+INSTALLED = "custom_components.opendisplay_studio.widget_reload.installed_widgets_path"
+ENTITY_RECORDS = (
+    "custom_components.opendisplay_studio.data_providers.entity_history"
+    ".async_fetch_records"
+)
 READ_BOOK = "read_book"
 START = datetime.fromisoformat("2026-05-04T10:00:00+00:00")
 
@@ -200,6 +208,10 @@ class UnreadableError(Exception):
         raise RuntimeError
 
 
+class Panic(BaseException):
+    """What a mistake in a Rust library raises."""
+
+
 class TestAFailingSource:
     @pytest.mark.parametrize(
         ("error", "message"),
@@ -210,6 +222,13 @@ class TestAFailingSource:
             (TimeoutError(), "TimeoutError"),
             (asyncio.CancelledError(), "CancelledError"),
             (UnreadableError(), "UnreadableError"),
+            (Panic("in Rust"), "Panic: in Rust"),
+            (KeyboardInterrupt(), "KeyboardInterrupt"),
+            (GeneratorExit(), "GeneratorExit"),
+            (
+                BaseExceptionGroup("several", [SystemExit(3)]),
+                "BaseExceptionGroup: several",
+            ),
         ],
     )
     async def test_gets_the_placeholder_and_the_rest_is_drawn(
@@ -255,6 +274,7 @@ class TestAFailingSource:
 
         assert [warning["message"] for warning in warnings] == [message]
         assert logged_errors(caplog) == []
+        assert f"Could not read dune with shelf:books: {message}" in caplog.text
 
     async def test_the_same_failure_is_logged_once(
         self, hass: HomeAssistant, books: Books, caplog: pytest.LogCaptureFixture
@@ -266,17 +286,48 @@ class TestAFailingSource:
 
         assert len(logged_errors(caplog)) == 1
 
+    @pytest.mark.parametrize("error", [RuntimeError, SystemExit, Panic])
     async def test_a_placeholder_that_fails_too_is_replaced(
-        self, hass: HomeAssistant, books: Books
+        self, hass: HomeAssistant, books: Books, error: type[BaseException]
     ) -> None:
         books.fail(RuntimeError("broken"))
         provider = books.registry.providers["shelf:books"]
 
-        with patch.object(provider, "placeholder", side_effect=SystemExit):
+        with patch.object(provider, "placeholder", side_effect=error):
             lines, warnings = await drawn(hass, shelf())
 
         assert lines == ["no title"]
         assert len(warnings) == 1
+
+    @pytest.mark.parametrize(
+        ("value", "missing_key", "error"),
+        [
+            (["no dictionary"], "tags", ValueError("offline")),
+            ({"title": "new"}, ["tags"], ValueError("offline")),
+            ({"title": "new"}, "tags", "offline"),
+        ],
+    )
+    async def test_a_wrong_incomplete_answer_is_a_failure(
+        self,
+        hass: HomeAssistant,
+        books: Books,
+        value: Any,
+        missing_key: Any,
+        error: Any,
+    ) -> None:
+        async def read(*_: Any) -> Any:
+            return IncompleteData(value, missing_key, error)
+
+        await drawn(hass, shelf())
+        books.read = read
+        before = asyncio.all_tasks()
+
+        lines, (warning,) = await drawn(hass, shelf(), text("a", value="a"))
+
+        assert lines[0].startswith("dune novel en@")
+        assert lines[1] == "a"
+        assert warning["message"].startswith("TypeError: IncompleteData")
+        assert asyncio.all_tasks() == before
 
     async def test_warnings_are_in_the_order_of_the_sources(
         self, hass: HomeAssistant, books: Books
@@ -421,16 +472,24 @@ class TestOldData:
         assert later == ["no title"]
         assert "age" not in warning
 
-    async def test_is_never_from_the_future(
+    async def test_has_the_right_age_when_the_clock_is_corrected(
         self, hass: HomeAssistant, books: Books, clock: FrozenDateTimeFactory
     ) -> None:
-        await drawn(hass, shelf())
+        clock.move_to(START + timedelta(days=700))
+        with patch(MONOTONIC, return_value=1000):
+            await drawn(hass, shelf())
         books.fail(HomeAssistantError("offline"))
-        clock.move_to(START - timedelta(hours=1))
+        clock.move_to(START)
 
-        _, (warning,) = await drawn(hass, shelf())
+        with patch(MONOTONIC, return_value=1000 + 3600):
+            lines, (warning,) = await drawn(hass, shelf())
+        with patch(MONOTONIC, return_value=1000 + 24 * 3600 + 1):
+            later, _ = await drawn(hass, shelf())
 
-        assert warning["age"] == 0
+        an_hour_ago = local(START - timedelta(hours=1))
+        assert lines[0].startswith(f"dune novel en@{an_hour_ago}")
+        assert warning["age"] == 3600
+        assert later == ["no title"]
 
     async def test_a_source_that_was_missing_leaves_none(
         self, hass: HomeAssistant, books: Books
@@ -458,6 +517,16 @@ class TestOldData:
 
         assert lines == ["no title"]
         assert "age" not in warning
+
+    async def test_an_address_that_looks_like_an_entity_has_some(
+        self, hass: HomeAssistant, books: Books
+    ) -> None:
+        await drawn(hass, shelf("example.com"))
+        books.fail(HomeAssistantError("offline"))
+
+        lines, _ = await drawn(hass, shelf("example.com"))
+
+        assert lines[0].startswith("example.com novel en@")
 
     async def test_data_that_cannot_be_copied_is_drawn_and_not_kept(
         self, hass: HomeAssistant, books: Books
@@ -500,14 +569,16 @@ class TestOldData:
         assert warning["age"] == 60
 
     async def test_is_emptied_when_the_inklets_are_loaded_again(
-        self, hass: HomeAssistant, books: Books
+        self, hass: HomeAssistant, books: Books, tmp_path: Path
     ) -> None:
-        registry = books.registry
         await drawn(hass, shelf())
-        books.fail(HomeAssistantError("offline"))
 
-        await async_reload_widgets(hass)
-        hass.data[DOMAIN].widgets = registry
+        with patch(INSTALLED, return_value=tmp_path):
+            await async_reload_widgets(hass)
+        # A render that started before the reload still uses the old packages.
+        value = validate_dashboard(dashboard([shelf()]), books.registry)
+        await async_compile_dashboard(hass, value, books.registry)
+        books.fail(HomeAssistantError("offline"))
         lines, _ = await drawn(hass, shelf())
 
         assert lines == ["no title"]
@@ -516,33 +587,21 @@ class TestOldData:
         kept = LastData()
         keys = [("books", str(number), (), "en") for number in range(MAX_ENTRIES + 1)]
         for key in keys[:-1]:
-            kept.keep(key, {"title": key[1]})
+            kept.keep(key, {"title": key[1]}, is_entity=False)
         assert kept.read(keys[0]) is not None
 
-        kept.keep(keys[-1], {"title": "last"})
+        kept.keep(keys[-1], {"title": "last"}, is_entity=False)
 
         assert kept.read(keys[0]) is not None
         assert kept.read(keys[1]) is None
         assert kept.read(keys[-1]) is not None
 
-    async def test_a_render_that_outlives_a_reload_leaves_nothing(
-        self, hass: HomeAssistant, books: Books
-    ) -> None:
-        started, resume = asyncio.Event(), asyncio.Event()
 
-        async def read(source_id: str, params: Any, language: str) -> Any:
-            started.set()
-            await resume.wait()
-            return await books.titles(source_id, params, language)
-
-        books.read = read
-        rendering = hass.async_create_task(compiled(hass, shelf()))
-        await started.wait()
-        await async_reload_widgets(hass)
-        resume.set()
-        await rendering
-
-        assert LAST_DATA not in hass.data
+async def hang_and_break(*_: Any) -> None:
+    try:
+        await asyncio.Event().wait()
+    finally:
+        raise RuntimeError
 
 
 class TestAHangingSource:
@@ -578,10 +637,23 @@ class TestAHangingSource:
         assert lines[0].startswith("dune novel en@")
         assert warning["age"] == 0
 
-    async def test_a_render_that_is_cancelled_stops(
+    async def test_that_fails_when_it_is_stopped_gave_no_answer(
         self, hass: HomeAssistant, books: Books
     ) -> None:
+        books.read = hang_and_break
+
+        with patch(LIMIT, 0.01):
+            _, (warning,) = await drawn(hass, shelf())
+
+        assert warning["message"] == "no answer within 0.01 s"
+
+    @pytest.mark.parametrize("breaks", [False, True])
+    async def test_a_render_that_is_cancelled_stops(
+        self, hass: HomeAssistant, books: Books, *, breaks: bool
+    ) -> None:
         books.hang()
+        if breaks:
+            books.read = hang_and_break
         rendering = asyncio.create_task(compiled(hass, shelf()))
         await asyncio.sleep(0.05)
 
@@ -655,11 +727,13 @@ class TestTheHistoryOfAPlot:
 
 
 DAILY, HOURLY = 1, 2
-HERO = widget_item("hero-weather", sources={"weather": [{"id": "weather.home"}]})
+PICKED = {"weather": [{"id": "weather.home"}]}
+HERO = widget_item("hero-weather", sources=PICKED)
+WEATHER = widget_item("weather", sources=PICKED)
 
 
-class TestAnOptionalForecast:
-    """Hero weather and the hourly chart can do without the forecast."""
+class TestAForecast:
+    """The current conditions come from the state, the forecast from an action."""
 
     @staticmethod
     def weather(
@@ -678,7 +752,7 @@ class TestAnOptionalForecast:
                 raise answer
             if answer is None:
                 await asyncio.Event().wait()
-            return {"weather.home": {"forecast": [answer]}}
+            return {"weather.home": {"forecast": answer}}
 
         hass.services.async_register(
             "weather",
@@ -714,42 +788,41 @@ class TestAnOptionalForecast:
             (HomeAssistantError("offline"), "offline"),
             (RuntimeError("offline"), "RuntimeError: offline"),
             (None, "no answer within 0.01 s"),
+            ([], "the forecast is empty"),
         ],
     )
+    @pytest.mark.parametrize("item", [HERO, WEATHER])
     async def test_that_cannot_be_read_keeps_the_temperature_of_now(
         self,
         hass: HomeAssistant,
         books: Books,
-        failure: Exception | None,
+        *,
+        item: dict[str, Any],
+        failure: Any,
         message: str,
     ) -> None:
         del books
         self.weather(hass, 18)
         self.forecasts(hass, failure)
-        limit = (
-            "custom_components.opendisplay_studio.data_providers.weather_forecast"
-            ".OPTIONAL_FORECAST_SECONDS"
-        )
-
-        with patch(limit, 0.01):
-            alone, (warning,) = await drawn(hass, HERO)
-        assert alone[0] == "18°"
-        assert "23°" not in alone
+        with patch(PART_LIMIT, 0.01):
+            alone, (warning,) = await drawn(hass, item)
+        assert "18°" in alone[0]
+        assert not any("23°" in line for line in alone)
         assert warning == {
             "code": "source_failed",
             "source": "weather.home",
             "message": message,
         }
 
-        self.forecasts(hass, self.today())
-        await drawn(hass, HERO)
+        self.forecasts(hass, [self.today()])
+        await drawn(hass, item)
         self.weather(hass, 19)
         self.forecasts(hass, failure)
-        with patch(limit, 0.01):
-            lines, (warning,) = await drawn(hass, HERO)
+        with patch(PART_LIMIT, 0.01):
+            lines, (warning,) = await drawn(hass, item)
 
-        assert lines[0] == "19°"
-        assert "23°" in lines
+        assert "19°" in lines[0]
+        assert any("23°" in line for line in lines)
         assert warning["age"] == 0
 
     async def test_of_an_unavailable_entity_is_old_as_a_whole(
@@ -757,7 +830,7 @@ class TestAnOptionalForecast:
     ) -> None:
         del books
         self.weather(hass, 18)
-        self.forecasts(hass, self.today())
+        self.forecasts(hass, [self.today()])
         fresh, _ = await drawn(hass, HERO)
         self.weather(hass, None)
         self.forecasts(hass, HomeAssistantError("no entity"))
@@ -766,3 +839,86 @@ class TestAnOptionalForecast:
 
         assert lines == fresh
         assert warning["age"] == 0
+
+    async def test_that_the_entity_never_had_leaves_weather_unavailable(
+        self, hass: HomeAssistant, books: Books
+    ) -> None:
+        del books
+        self.weather(hass, 18, features=HOURLY)
+        self.forecasts(hass, HomeAssistantError("does not support 'daily' forecast"))
+
+        lines, warnings = await drawn(hass, WEATHER)
+
+        assert lines == ["Weather unavailable"]
+        assert len(warnings) == 1
+
+
+class TestAnEntity:
+    """What Home Assistant knows now is shown, also when the rest cannot be read."""
+
+    @staticmethod
+    def records(*states: str) -> dict[str, Any]:
+        count = len(states)
+        return {
+            "sensor.kitchen": [
+                record(60 * (count - index), state)
+                for index, state in enumerate(states)
+            ]
+        }
+
+    @pytest.mark.parametrize("hangs", [False, True])
+    async def test_shows_its_value_beside_the_history_of_before(
+        self, hass: HomeAssistant, books: Books, *, hangs: bool
+    ) -> None:
+        del books
+
+        async def hang(*_: Any) -> None:
+            await asyncio.Event().wait()
+
+        failing = hang if hangs else AsyncMock(side_effect=RuntimeError("locked"))
+        frame = {"x": 0, "y": 0, "width": 385, "height": 225}
+        picks = {"entities": [{"id": "sensor.kitchen"}]}
+        chart = widget_item("sensor-chart", sources=picks, frame=frame)
+        hass.states.async_set("sensor.kitchen", "21")
+        with patch(ENTITY_RECORDS, failing), patch(PART_LIMIT, 0.01):
+            alone, (warning,) = await drawn(hass, chart)
+        assert "21" in alone
+        assert "age" not in warning
+        with patch(ENTITY_RECORDS, AsyncMock(return_value=self.records("17", "20"))):
+            await drawn(hass, chart)
+        hass.states.async_set("sensor.kitchen", "35")
+
+        with patch(ENTITY_RECORDS, failing), patch(PART_LIMIT, 0.01):
+            lines, (warning,) = await drawn(hass, chart)
+
+        assert "35" in lines
+        assert "Min 17" in lines
+        assert warning["age"] == 0
+
+    @pytest.mark.parametrize("function", ["async_get_translations", "async_get_icons"])
+    async def test_shows_its_state_without_the_words_or_icons_for_it(
+        self, hass: HomeAssistant, books: Books, function: str
+    ) -> None:
+        picks = {"entities": [{"id": "binary_sensor.door"}]}
+        door = widget_item("status-list", sources=picks)
+        kind = {"device_class": "door", "friendly_name": "Door"}
+        hass.states.async_set("binary_sensor.door", "off", kind)
+        provider = books.registry.providers["entity_status"]
+        await drawn(hass, door)
+        hass.states.async_set("binary_sensor.door", "on", kind)
+        module = "custom_components.opendisplay_studio.data_providers.entity_status"
+
+        with patch(f"{module}.{function}", side_effect=RuntimeError("broken")):
+            _, (warning,) = await drawn(hass, door)
+            answer = await provider.async_fetch(hass, "binary_sensor.door", {}, "en")
+
+        assert warning == {
+            "code": "source_failed",
+            "source": "binary_sensor.door",
+            "message": "RuntimeError: broken",
+        }
+        assert isinstance(answer, IncompleteData)
+        assert answer.value["state"] == "on"
+        assert answer.value["display_state"] != "Closed"
+        if function == "async_get_icons":
+            assert answer.value["icon"] == "help-circle-outline"

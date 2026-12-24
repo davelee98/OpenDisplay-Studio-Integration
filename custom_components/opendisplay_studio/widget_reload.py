@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Final
 
 from .const import DOMAIN, LOGGER
-from .data_providers.last_data import forget_last_data
 from .widgets import BUILTIN_WIDGET_DIRECTORY, WidgetRegistry
 
 if TYPE_CHECKING:
@@ -32,8 +31,6 @@ async def async_load_registry(hass: HomeAssistant) -> WidgetRegistry:
     )
     for error in registry.errors:
         LOGGER.warning("Widget package %s was skipped: %s", error.folder, error.message)
-    # Another version of a package can return its data in another shape.
-    forget_last_data(hass)
     return registry
 
 

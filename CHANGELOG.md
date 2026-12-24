@@ -25,8 +25,9 @@
   display, and the editor and the log say what went wrong. An element that cannot be drawn is
   left out with a warning.
 - Keep the picture when a source of data fails or does not answer. The widget shows the last data
-  of that source, up to 24 hours old, and the editor says how old it is. Each source, and the
-  history of a plot, has 10 seconds.
+  of that source, up to 24 hours old, and the editor says how old it is. A value that Home
+  Assistant knows now, such as the temperature beside a missing forecast, is always the current
+  one. Each source, and the history of a plot, has 10 seconds.
 - Draw pictures for displays faster, most of all for dashboards with many elements. The text of
   the Code view is now written only for the editor.
 - Keep keyboard shortcuts away from the dashboard while a picker of the properties, the list
