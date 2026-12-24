@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import threading
+from copy import deepcopy
 from dataclasses import dataclass
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
@@ -29,15 +30,11 @@ from custom_components.opendisplay_studio.widgets import (
     DEFAULT_REGISTRY,
     WidgetRegistry,
 )
-from scripts.widget_devkit.scenario import (
-    context_for,
-    load_states,
-    widget_folder,
-    with_options,
-)
+from scripts.widget_devkit.scenario import context_for, with_options
 
 from .test_items import container, dashboard, text
 from .test_widgets import HELLO_MANIFEST, package, widget_item
+from .widgets.test_catalog import STATES
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine
@@ -252,7 +249,7 @@ class TestContentThatDoesNotFit:
         hello = context_for(
             DEFAULT_REGISTRY,
             "battery",
-            load_states(widget_folder(BUILTIN_WIDGET_DIRECTORY, "battery"))["charged"],
+            deepcopy(STATES["battery"]["charged"]),
             (100, 100),
         )
 
@@ -484,8 +481,8 @@ def hints(
 ) -> set[tuple[str, str]]:
     """Return the code and axis of every hint about the size of a built-in widget."""
     definition = DEFAULT_REGISTRY.definition(widget_id)
-    states = load_states(widget_folder(BUILTIN_WIDGET_DIRECTORY, widget_id))
-    scenario = with_options({**states[state], "language": language}, options or {})
+    scenario = with_options(deepcopy(STATES[widget_id][state]), options or {})
+    scenario["language"] = language
     context = context_for(DEFAULT_REGISTRY, widget_id, scenario, size)
     elements, overflows = render_with_overflows(
         DEFAULT_REGISTRY.renderer(widget_id), context
@@ -601,8 +598,9 @@ def test_built_in_widgets_give_no_hint_when_nothing_is_lost(
     widget_id: str, language: str
 ) -> None:
     found = {}
-    for state in load_states(widget_folder(BUILTIN_WIDGET_DIRECTORY, widget_id)):
-        for size in sizes_between_minimum_and_default(widget_id):
+    sizes = sizes_between_minimum_and_default(widget_id)
+    for state in STATES[widget_id]:
+        for size in sizes:
             given = hints(widget_id, state, size, language)
             if left := unexplained(widget_id, state, size, given):
                 found[state, size] = left
