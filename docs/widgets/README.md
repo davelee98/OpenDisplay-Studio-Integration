@@ -693,7 +693,7 @@ Every event in the calendar means busy, and so does an event of the whole day, a
 the calendar in Home Assistant. Events that overlap or follow each other without a gap count as one
 busy time. **Hide events containing** leaves out events by their title or description, such as
 birthdays. The widget looks at today and the 13 days after it. "Nothing planned" means that there
-is no event in this time.
+is no event in this time. When a busy time lasts longer, nothing is said about what is next.
 
 When Home Assistant cannot read the calendar, the widget says so and never "Free".
 

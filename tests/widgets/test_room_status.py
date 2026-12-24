@@ -19,6 +19,7 @@ from custom_components.opendisplay_studio.widgets import (
     BUILTIN_WIDGET_DIRECTORY,
     DEFAULT_REGISTRY,
 )
+from custom_components.opendisplay_studio.widgets.room_status.schedule import DAYS_READ
 from scripts.widget_devkit.scenario import (
     context_for,
     draw,
@@ -150,7 +151,7 @@ def said(events: list[dict[str, Any]], **options: Any) -> list[str]:
         ),
         (
             [event("2026-12-20T09:00", "2028-01-02T10:00")],
-            ["Busy", "until Jan 2 2028, 10:00", "Nothing after that"],
+            ["Busy", "until Jan 2 2028, 10:00"],
         ),
     ],
 )
@@ -191,6 +192,25 @@ def test_events_without_a_gap_are_one_busy_time(
     events: list[dict[str, Any]], until: str
 ) -> None:
     assert said(events)[:2] == ["Busy", until]
+
+
+@pytest.mark.parametrize(
+    ("end", "last"),
+    [
+        # From today on, 14 days are read: until the end of 6 January.
+        ("2027-01-06T23:59", "Nothing after that"),
+        ("2027-01-07T00:00", "until Jan 7, 00:00"),
+        ("2027-01-20T10:00", "until Jan 20, 10:00"),
+    ],
+)
+def test_nothing_is_said_about_a_time_that_was_not_read(end: str, last: str) -> None:
+    assert said([event("2026-12-20T09:00", end)])[-1] == last
+
+
+def test_the_days_that_are_read_are_those_the_widget_knows_about() -> None:
+    manifest = DEFAULT_REGISTRY.definition(WIDGET)
+
+    assert manifest["data"]["calendar_events"]["days"] == DAYS_READ
 
 
 def test_what_is_next_is_one_busy_time_too() -> None:

@@ -20,6 +20,7 @@ from custom_components.opendisplay_studio.sdk import (
 )
 from custom_components.opendisplay_studio.widgets.room_status.schedule import (
     Schedule,
+    is_read_after,
     schedule_of,
 )
 from custom_components.opendisplay_studio.widgets.room_status.wording import (
@@ -116,7 +117,7 @@ def _lines(context: WidgetContext, schedule: Schedule) -> list[Line]:
         # The end is that of all events without a gap, not of the one with the title.
         texts = (start,) if title else (next_time(context, following), start)
         lines.append(Line(rank=NEXT, texts=texts, title=title))
-    elif current:
+    elif current and is_read_after(context, current):
         lines.append(Line(rank=NEXT, texts=(context.t("nothing_after"),)))
     return lines
 

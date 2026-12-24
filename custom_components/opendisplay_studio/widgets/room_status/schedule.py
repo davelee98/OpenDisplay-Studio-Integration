@@ -4,12 +4,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 from custom_components.opendisplay_studio.sdk import lines_of, mentions_any
 
 if TYPE_CHECKING:
     from custom_components.opendisplay_studio.sdk import WidgetContext
+
+# As `days` in widget.yml: today counts as the first one.
+DAYS_READ: Final = 14
 
 
 @dataclass(frozen=True, slots=True)
@@ -124,3 +127,8 @@ def schedule_of(context: WidgetContext) -> Schedule:
     if times and _instant(times[0].start) <= _instant(context.now):
         return Schedule(times[0], times[1] if len(times) > 1 else None)
     return Schedule(None, times[0] if times else None)
+
+
+def is_read_after(context: WidgetContext, busy: BusyTime) -> bool:
+    """Tell whether the events right after a busy time have been read at all."""
+    return (busy.end.date() - context.now.date()).days < DAYS_READ
