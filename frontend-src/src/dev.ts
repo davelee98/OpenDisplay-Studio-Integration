@@ -219,6 +219,19 @@ if (!customElements.get("ha-alert")) {
       connectedCallback(): void {
         this.style.cssText =
           "display:block;margin:8px;padding:10px;border-radius:8px;background:#fff3cd;color:#5d4800";
+        if (this.hasAttribute("dismissable")) {
+          this.append(this.closeButton());
+        }
+      }
+
+      private closeButton(): HTMLButtonElement {
+        const button = document.createElement("button");
+        button.textContent = "×";
+        button.setAttribute("aria-label", "Dismiss alert");
+        button.addEventListener("click", () =>
+          this.dispatchEvent(new CustomEvent("alert-dismissed-clicked"))
+        );
+        return button;
       }
     }
   );

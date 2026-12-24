@@ -57,3 +57,15 @@ export const warningText = (warning: RenderWarning): string => {
       return unknownText(warning);
   }
 };
+
+/** What a warning is about, without its pixels: it stays the same while an element is resized. */
+export const warningKey = (warning: RenderWarning): string =>
+  JSON.stringify(warning, [
+    "code",
+    "itemId",
+    "axis",
+    "field",
+    "source",
+    "url",
+    "font",
+  ]);

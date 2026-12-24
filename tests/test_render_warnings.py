@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import threading
+from dataclasses import dataclass
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
@@ -527,24 +528,83 @@ def hints(
     }
 
 
-# Where content of a built-in really is cut off or overlaps, so that a hint is right.
-# Each of them says up to which size, and in which states.
-TOO_SMALL: dict[str, tuple[int, int, set[str]]] = {
-    # The percentage or state is wider than the frame.
-    "battery": (55, 1000, {"charged", "low", "half-polish", "binary-low"}),
-    # The lines of a description overlap when a word fits only in the measured width.
-    "calendar": (1000, 1000, {"upcoming", "polish", "long-titles"}),
+@dataclass(frozen=True)
+class KnownDefect:
+    """What a built-in really loses in small frames, so that a hint is right."""
+
+    states: frozenset[str]
+    axis: str
+    up_to: tuple[int, int]
+    """The largest width and height with it. The default size never has it."""
+
+    def explains(self, state: str, size: tuple[int, int], axis: str) -> bool:
+        return (
+            state in self.states
+            and axis == self.axis
+            and size[0] <= self.up_to[0]
+            and size[1] <= self.up_to[1]
+        )
+
+
+def defect(states: str, axis: str, up_to: tuple[int, int]) -> KnownDefect:
+    return KnownDefect(frozenset(states.split()), axis, up_to)
+
+
+# ROADMAP 9.14 repairs these. Delete an entry together with its defect. The sizes hold
+# with and without FriBidi, which changes the width of a text by some pixels.
+KNOWN_DEFECTS: dict[str, list[KnownDefect]] = {
+    "battery": [
+        # The percentage is wider than the frame.
+        defect("charged low half-polish", "width", (29, 100)),
+        # So is the state in words, in German the longest: "Schwach".
+        defect("binary-low", "width", (57, 100)),
+        # The lower outline of the symbol is on the edge, at a height of 40 and 41 px.
+        defect(
+            "charged low half-polish binary-low binary-ok unavailable empty",
+            "height",
+            (200, 41),
+        ),
+    ],
+    # The last lines of a description overlap: a word fits only by its measured width.
+    "calendar": [defect("upcoming polish long-titles", "height", (800, 480))],
     # The unit is below the edge.
-    "sensor-card": (1000, 89, {"single"}),
-    # The time of the update needs a second line, below the edge.
-    "sensor-chart": (235, 1000, {"temperature", "week", "flat", "no-history"}),
-    # The value covers the name.
-    "sensor-list": (1000, 1000, {"alert-list", "polish-list"}),
-    # Without FriBidi the text is some pixels wider.
-    "waste-collection": (275, 1000, {"three-bins"}),
-    # The temperatures of a day reach the edge.
-    "weather": (165, 1000, {"daily", "hourly-details"}),
+    "sensor-card": [defect("single", "height", (130, 89))],
+    # The time of the update is too wide, or needs a second line below the edge.
+    "sensor-chart": [
+        defect("temperature week flat no-history", "width", (243, 225)),
+        defect("temperature week flat no-history", "height", (223, 225)),
+    ],
+    # The value covers the name or is cut off.
+    "sensor-list": [
+        defect("alert-list", "width", (171, 200)),
+        defect("polish-list", "width", (267, 200)),
+    ],
+    # Only without FriBidi: the name of a bin is 4 px too wide.
+    "waste-collection": [defect("three-bins", "width", (275, 128))],
+    # The temperatures of a day reach the edge or are cut off.
+    "weather": [
+        defect("daily", "width", (175, 200)),
+        defect("hourly-details", "width", (171, 131)),
+    ],
 }
+
+
+def unexplained(
+    widget_id: str, state: str, size: tuple[int, int], given: set[tuple[str, str]]
+) -> set[tuple[str, str]]:
+    """Return the hints that no known defect explains. At the default size none does."""
+    usual = DEFAULT_REGISTRY.definition(widget_id)["layout"]["defaultSize"]
+    if size == (usual["width"], usual["height"]):
+        return given
+    defects = KNOWN_DEFECTS.get(widget_id, [])
+    return {
+        (code, axis)
+        for code, axis in given
+        if code != "content_overflow"
+        or not any(known.explains(state, size, axis) for known in defects)
+    }
+
+
 STEPS = 3
 
 
@@ -567,15 +627,12 @@ def sizes_between_minimum_and_default(widget_id: str) -> list[tuple[int, int]]:
 def test_built_in_widgets_give_no_hint_when_nothing_is_lost(
     widget_id: str, language: str
 ) -> None:
-    max_width, max_height, states = TOO_SMALL.get(widget_id, (0, 0, set()))
     found = {}
     for state in load_states(widget_folder(BUILTIN_WIDGET_DIRECTORY, widget_id)):
         for size in sizes_between_minimum_and_default(widget_id):
-            is_small = size[0] <= max_width and size[1] <= max_height
-            if is_small and state in states:
-                continue
-            if given := hints(widget_id, state, size, language):
-                found[state, size] = given
+            given = hints(widget_id, state, size, language)
+            if left := unexplained(widget_id, state, size, given):
+                found[state, size] = left
 
     assert found == {}
 
@@ -585,6 +642,7 @@ def test_built_in_widgets_give_no_hint_when_nothing_is_lost(
     ("widget_id", "state", "size", "options", "axis"),
     [
         ("battery", "charged", (24, 60), {}, "width"),
+        ("battery", "charged", (120, 40), {}, "height"),
         ("sensor-card", "single", (120, 82), {}, "height"),
         ("sensor-list", "polish-list", (160, 200), {}, "width"),
         ("weather", "daily", (160, 175), {}, "width"),

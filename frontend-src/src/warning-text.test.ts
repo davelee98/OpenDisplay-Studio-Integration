@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { applyLanguage } from "./i18n";
 import type { LayoutAxis, RenderWarning, SizeWarning } from "./types";
-import { warningText } from "./warning-text";
+import { warningKey, warningText } from "./warning-text";
 
 const shortage = (
   code: SizeWarning["code"],
@@ -119,5 +119,26 @@ describe("the text of a warning", () => {
       expect(text).not.toBe(inEnglish);
       expect(values.filter((value) => !text.includes(value))).toEqual([]);
     }
+  });
+});
+
+describe("the key of a warning", () => {
+  it("does not depend on the pixels", () => {
+    const warning = shortage("content_overflow", "height") as SizeWarning;
+
+    expect(warningKey({ ...warning, required: 120, excess: 60 })).toBe(
+      warningKey(warning)
+    );
+  });
+
+  it("differs by element, axis and kind", () => {
+    const warning = shortage("content_overflow", "height") as SizeWarning;
+    const others: SizeWarning[] = [
+      { ...warning, itemId: "other" },
+      { ...warning, axis: "width" },
+      { ...warning, code: "below_minimum_size" },
+    ];
+
+    expect(new Set([warning, ...others].map(warningKey)).size).toBe(4);
   });
 });

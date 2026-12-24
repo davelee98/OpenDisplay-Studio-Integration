@@ -1288,13 +1288,14 @@ validation failures. Prototype wheels load on all required Linux targets.
     German and Polish. Each axis of an Inklet has at most one size warning, the one with
     the larger shortage. More than 3 px has to be missing. The hint of a selected element
     is at the top of the properties panel. The closed panel shows a mark, and a phone,
-    which has no such panel, shows the hint above the canvas. If parts are not drawn, the
-    hint says so.
+    which has no such panel, shows it over the canvas until the user closes it. If parts
+    are not drawn, the hint says so.
   - All built-in Inklets were drawn at their minimum and default size, in every state and
     in all three languages, and a test checks sizes in between. A hint appears only where
     something is really cut off or overlaps, all below the default size: battery,
     calendar, sensor-card, sensor-chart, sensor-list and weather. Repairing those changes
-    their pictures, so it is a step of its own.
+    their pictures, so step 9.14 does it. `KNOWN_DEFECTS` in `tests/test_render_warnings.py`
+    lists each case.
   - Needs the `odl-layout` that lists `frame_overflows`. It reports what is drawn, on both
     axes, also for a single text or icon. With the pinned 0.1.1, only the warnings about
     content are missing. All fixtures of the render comparison are identical to `b33462d`.
