@@ -787,9 +787,13 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
   hourly, number of forecast items, show humidity / feels like / wind. Current
   condition icon + temperature, then a forecast row or column depending on the
   frame's aspect ratio.
-- [ ] **9.4 Hero weather.** Source: one weather entity. Large current
+- [x] **9.4 Hero weather.** Source: one weather entity. Large current
   temperature, condition icon and text, today's min/max; primary and accent
   colors.
+  *Done as `hero-weather`.* The primary color is the shared `color` option, and the accent color is
+  for the weather icon. It tries four arrangements and takes the one with the largest temperature.
+  A frame without room leaves out the words, then the min/max, then the icon. An entity without a
+  daily forecast shows everything but the min/max.
 - [ ] **9.5 Section title.** No sources. Options: text (expressions allowed),
   icon, alignment, divider line, size. For headings on dashboards.
 - [x] **9.6 Clock & date.** No sources. Options: format (time, date, both),

@@ -2,7 +2,6 @@
   "name": "Sensordiagramm",
   "description": "Der Wert einer Entität mit ihrem Verlauf als Liniendiagramm.",
   "sections.chart": "Diagramm",
-  "sections.details": "Details",
   "options.hours": "Anzuzeigende Stunden",
   "options.smoothing": "Glättung",
   "options.placement": "Position des Diagramms",

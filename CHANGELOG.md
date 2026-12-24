@@ -12,6 +12,8 @@
   refreshed, written the way of your language and as large as the frame allows.
 - Add the Battery overview: all your batteries in one list with a small bar and the percentage,
   the lowest first, and a warning for those that are low.
+- Add Hero weather: the temperature as one large number with the icon and name of the condition,
+  and today's lowest and highest, to read from across the room.
 - Keep keyboard shortcuts away from the dashboard while a picker of the properties, the list
   of export formats or a context menu is open. Delete, the arrow keys or Ctrl+D no longer
   change the selected element behind it. The arrow keys now walk through a context menu.

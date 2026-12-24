@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from math import ceil
 from typing import Any, Final
 
 from custom_components.opendisplay_studio.sdk import (
@@ -17,9 +16,9 @@ from custom_components.opendisplay_studio.sdk import (
     format_time,
     largest_size,
     line_height,
+    line_width,
     long_date,
     short_date,
-    text_width,
     weekday_name,
     widest_digits,
 )
@@ -33,9 +32,6 @@ SIDE_GAP: Final = 14
 DATE_SCALE: Final = 0.5
 # The weekday gets a line of its own only when the date becomes this much larger.
 LINE_BREAK_GAIN: Final = 1.25
-# The layout also counts the empty space beside the last letter, which grows with the
-# size. A line that gets this part of its size as spare width is never broken.
-SPARE_WIDTH: Final = 0.15
 # Which digit is the widest is looked up once, at this size.
 DIGIT_SIZE: Final = 40
 TIME_HEIGHT_SHARE: Final = 0.6
@@ -61,8 +57,7 @@ class Block:
     @property
     def width(self) -> int:
         """Return the width that the widest line needs."""
-        widest = max(text_width(line, self.size) for line in self.measured)
-        return widest + ceil(self.size * SPARE_WIDTH)
+        return max(line_width(line, self.size) for line in self.measured)
 
     @property
     def height(self) -> int:
