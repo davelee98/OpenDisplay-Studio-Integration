@@ -2108,8 +2108,12 @@ acceptance of phase 9.
   *Done as `countdown`.* The date is entered with Home Assistant's date picker and can repeat
   every year. A picked calendar goes before the date. Days are calendar days, so the number
   changes only at midnight. An event that is over makes room for another one of today.
-- [ ] **18.11 Sun and moon.** Sunrise, sunset, day length and moon phase, calculated without a web
+- [x] **18.11 Sun and moon.** Sunrise, sunset, day length and moon phase, calculated without a web
   service.
+  *(Done as `sun-and-moon`. Its provider uses the location and time zone of Home Assistant, which a
+  package asks for with `homeData` in `widget.yml`. The place itself is never passed on. A day
+  without a sunrise or sunset is said in words. The moon is drawn as seen from the home, so its lit
+  side is mirrored in the south. Its `missing-sources` state is a home without a location.)*
 
 **Accepted when:** the acceptance of phase 9 holds for each, and a status strip works on a new
 dashboard without any setting.

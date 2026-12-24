@@ -100,6 +100,7 @@ parameters under `data`.
 | `layout.defaultSize` | `{width, height}` | Yes | | Integers from 1 to 4096. Size of a new item |
 | `layout.minSize` | `{width, height}` | Yes | | Integers from 1 to 4096. Limits resizing by mouse only |
 | `sources` | list | No | `[]` | See [Sources](#sources) |
+| `homeData` | map | No | `{}` | Name to provider. See [Data about the home](#data-about-the-home) |
 | `options` | list of sections | No | `[]` | See [Options](#options) |
 | `data` | map | No | `{}` | Provider name to parameters. See below |
 | `renderer` | string | No | `renderer.py` | File that exports `RENDERER` |
@@ -119,7 +120,7 @@ data:
 ```
 
 **Keys** of sources, options and `perSource` fields match `^[A-Za-z][A-Za-z0-9_]*$`. Option keys
-must be unique across all sections, and source keys across all sources. Duplicate `perSource` keys
+must be unique across all sections, and source keys across all sources and `homeData`. Duplicate `perSource` keys
 are not detected.
 
 **Errors** name the folder, the path and the reason. Only the first schema error is reported:
@@ -132,7 +133,8 @@ agenda/widget.yml: sources[0].selector: must hold exactly one Home Assistant sel
 
 - whether an option's `default` is valid for its selector *(tested)*;
 - whether the name of a selector is known *(tested)*;
-- whether `data` names a provider that exists. Only the `data` key of a source is checked.
+- whether `data` names a provider that exists. Only the `data` key of a source and `homeData` are
+  checked.
 
 ### Sources
 
@@ -379,6 +381,21 @@ be hashable: a parameter that refers to an `opendisplay_ranges` option raises an
 **In the renderer**, `context.data[key][i]` belongs to `context.sources[key][i]`. A source without
 `data` in the manifest has no key in `context.data`.
 
+#### Data about the home
+
+Some data belongs to the home and not to an entity, so there is nothing to pick. A manifest asks
+for it with `homeData`: a name, and the provider. From [Sun and moon][sun-yml]:
+
+```yaml
+homeData:
+  sky: sun-and-moon:sky
+```
+
+The provider is asked with an empty `source_id` and the parameters under `data`.
+`context.data["sky"]` is a list with that one value, and `context.sources` has no such key. The
+request is not a dependency of the preview, and a warning about it starts with the name of the
+provider. The panel shows nothing for `homeData`.
+
 #### Shared providers
 
 | Provider | Parameters | Reads |
@@ -451,6 +468,20 @@ before it.
 |---|---|---|---|
 | `waste-collection:next` ([source][waste-provider]) | none | `id`, `missing`, `name`, `start` (local `datetime` of the next event, or `None`) | `name`: the entity id, `start: None` |
 | `calendar:events` ([source][calendar-provider]) | `view`, `lookahead`, `firstDay`, `monthMode` | `id`, `missing`, `name`, `range_start` (ISO date), `events` as above | Empty text and `events: []` |
+
+**`sun-and-moon:sky`** ([source][sun-provider]) has no parameters. It calculates the sun and the
+moon of today from the location, height and time zone in the settings of Home Assistant, and never
+returns the location. It is for `homeData`, needs no pick and has no placeholder of its own:
+
+| Key | Value |
+|---|---|
+| `sun` | `None` when Home Assistant has no location (latitude and longitude are both 0), else the next four keys |
+| `sun.start`, `sun.end` | Sunrise and sunset as local `datetime`, to the minute, or `None` when this day has none. A sunset after midnight belongs to the day before |
+| `sun.always` | `up` or `down` when the sun does not cross the horizon, else `None` |
+| `sun.minutes` | Minutes of daylight, 0 to 1440 |
+| `moon.phase` | `new_moon`, `waxing_crescent`, `first_quarter`, `waxing_gibbous`, `full_moon`, `waning_gibbous`, `last_quarter` or `waning_crescent`. New moon, full moon and the quarters name the whole local day in which they fall |
+| `moon.angle` | How far the moon is past new moon now, in degrees from 0 to 360 |
+| `southern` | `True` south of the equator, where the moon is seen the other way round |
 
 ### Renderer contract
 
@@ -881,12 +912,13 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`sensor-chart`][w-chart] | `entities`, 1 | 385 × 225 | 200 × 120 | `entity_history` | `hours`, `smoothing`, `placement`, `showMinMax` |
 | [`sensor-list`][w-list] | `entities`, 12 | 280 × 200 | 160 × 80 | `entity_state` | `showDividers`, `alertBelow`, `alertAbove` |
 | [`status-list`][w-status] | `entities`, 24 | 280 × 200 | 160 × 80 | `entity_status` | `onlyActive`, `emptyText`, `columns`, `activeColor` |
+| [`sun-and-moon`][w-sun] | none | 360 × 160 | 120 × 64 | `sun-and-moon:sky` | `show` (`both`, `sun`, `moon`), `showDayLength`, `size` |
 | [`thermometer`][w-thermometer] | `entities`, 1 | 200 × 200 | 96 × 96 | `entity_state` | `min`, `max`, `majorStep`, `ranges`, `needleColor` |
 | [`waste-collection`][w-waste] | `bins`, 4 | 296 × 128 | 160 × 96 | `waste-collection:next` | `highlightDays`, `alertColor` |
 | [`weather`][w-weather] | `weather`, 1 | 360 × 200 | 160 × 100 | `weather_forecast` | `forecastType`, `forecastItems`, `showWind` |
 
-Each but Clock and date has one source, marked `required` except in Countdown, which can use a typed
-date instead. All are version 1.0.0 except Sensor card, which is 2.0.0.
+Clock and date and Sun and moon have no source. Each other one has one, marked `required` except in
+Countdown, which can use a typed date instead. All are version 1.0.0 except Sensor card, which is 2.0.0.
 All have English, German and Polish translations.
 
 ### Limits and known gaps
@@ -1132,6 +1164,8 @@ _To be written._
 [sdkdoc-60]: widget-sdk.md#L60
 [settings-130]: ../frontend-src/src/ods-settings-widgets.ts#L130
 [shared-translations]: ../custom_components/opendisplay_studio/widgets/translations
+[sun-provider]: ../custom_components/opendisplay_studio/widgets/sun_and_moon/provider.py
+[sun-yml]: ../custom_components/opendisplay_studio/widgets/sun_and_moon/widget.yml
 [typeface]: ../custom_components/opendisplay_studio/sdk/typeface.py
 [validation]: ../custom_components/opendisplay_studio/validation.py
 [w-agenda]: ../custom_components/opendisplay_studio/widgets/agenda
@@ -1147,6 +1181,7 @@ _To be written._
 [w-list]: ../custom_components/opendisplay_studio/widgets/sensor_list
 [w-school]: ../custom_components/opendisplay_studio/widgets/school_timetable
 [w-status]: ../custom_components/opendisplay_studio/widgets/status_list
+[w-sun]: ../custom_components/opendisplay_studio/widgets/sun_and_moon
 [w-thermometer]: ../custom_components/opendisplay_studio/widgets/thermometer
 [w-waste]: ../custom_components/opendisplay_studio/widgets/waste_collection
 [w-weather]: ../custom_components/opendisplay_studio/widgets/weather

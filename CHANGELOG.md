@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add Sun and moon: sunrise, sunset, day length and the phase of the moon, calculated for the
+  location in Home Assistant without a web service.
 - Add the Countdown: the days until a date, which can repeat every year, or until the next
   event of a calendar, as one large number.
 - Add the Status list: doors, windows, lights, locks and more, one line each with an icon that
