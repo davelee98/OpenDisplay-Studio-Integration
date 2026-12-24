@@ -168,7 +168,7 @@ def test_a_native_engine_that_fails_is_reported() -> None:
     def broken(*_arguments: Any) -> None:
         raise SystemError("the engine is broken")
 
-    native = import_module("odl_layout._native")
+    native = import_module("odl_taffy")
 
     problem = problem_after(lambda patch: patch.setattr(native, "compute", broken))
 

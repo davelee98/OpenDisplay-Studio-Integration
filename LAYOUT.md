@@ -25,7 +25,8 @@ checks and [cross-repository backlog](LAYOUT_BACKLOG.md) in Studio.
 | Repository | Responsibility |
 |---|---|
 | [Studio fork](https://github.com/davelee98/OpenDisplay-Studio-Integration/tree/studio_v2) | Dashboard schema, editor, Inklet frames, Home Assistant and end-to-end tests |
-| [odl-layout](https://github.com/OpenDisplay/odl-layout/tree/studio_v2) | Layout properties, measurement, geometry, diagnostics and native wheels |
+| [odl-layout](https://github.com/OpenDisplay/odl-layout/tree/studio_v2) | Layout properties, measurement, geometry and diagnostics |
+| [odl-taffy](https://github.com/OpenDisplay/odl-taffy) | Taffy binding, native wheels and their independent release |
 | [odl-renderer](https://github.com/OpenDisplay/odl-renderer/tree/studio_v2) | Text metrics, ODL primitives and drawing |
 
 Use the [engine specification][engine] for reusable behavior. Studio validates dashboard
@@ -137,7 +138,7 @@ frames so YAML Apply can show a real backend preview. Deliver files and the YAML
 before the new visual controls in L5. R 19.8 still depends on L1.
 
 Follow the five checkpoints in [milestone 0](ROADMAP.md#milestone-0--lean-taffy).
-The estimates cover work across all three repositories, including dashboard preservation
+The estimates cover work across all four repositories, including dashboard preservation
 and file import prerequisites.
 
 | Stage | Roadmap steps | Developer days |
@@ -437,7 +438,7 @@ the order during a drag. The backend computes the new frames on drop.
       Verify published installs before updating pins and rerunning Studio checks.
 
 - [ ] Publish the acceptance dashboards as tested YAML examples and verify the
-      documentation links across all three repositories (R 10.2 and L6.2). Compare
+      documentation links across all four repositories (R 10.2 and L6.2). Compare
       old dashboards against the approved L0.2a baseline. Require unchanged legacy pixels and
       matching preview, Media Source and send pixels for the same data, destination
       and output settings after cropping and rotation.
@@ -468,16 +469,42 @@ Continue to evaluate Home Assistant templates only in supported fields.
 
 ### Packaging
 
-The native engine ships inside `odl-layout`, as one package with one version. Raise the
-`odl-layout` pin in Studio's manifest once the platform checks in
-[L0.2b and L6.1](ROADMAP.md#milestone-0--lean-taffy) pass. Verify prototype wheels
+L0.2c moves the native engine from `odl-layout` to the separate `odl-taffy` distribution
+and repository. Raise the `odl-layout` pin in Studio's manifest once the platform checks in
+[L0.2c and L6.1](ROADMAP.md#milestone-0--lean-taffy) pass. Verify prototype wheels
 first and published release wheels before changing the manifest. An installation failure
 can prevent Studio setup. A platform without a wheel needs Rust to install the package.
 
-Use matching exact published versions of both libraries in Studio's production
-manifest and release tests. Check loaded capabilities once at Studio setup (G27).
+Use matching published versions of all three libraries in release tests. Studio pins its
+direct dependencies; verify that the resolved `odl-taffy` version matches the tested set.
+Check loaded capabilities once at Studio setup (G27).
 Test candidate and published packages with Studio alone, with both OpenDisplay startup
 orders and after an upgrade and restart (L6.0–L6.1). Keep the compatibility record in Studio.
+
+### Taffy 0.1.0 candidate
+
+The first standalone [release candidate][taffy-pr] uses version `0.1.0` at commit
+`eaaa6326aac7a7e39b96945377f5a1883ca19ec3`. Publication awaits PyPI Trusted Publishing
+and release approval. Use the [temporary local setup](README.md#testing-the-taffy-candidate-locally)
+for development testing. Studio's production requirements are unchanged.
+
+- All 26 jobs in [candidate run 51638581269][taffy-run] passed. The six wheels and
+  source archive matched the [recorded SHA-256 hashes](docs/odl-taffy-0.1.0.sha256).
+  All 12 clean installs matched the wheel hashes on Python 3.11 and 3.14 across Linux
+  x86-64 and arm64 with glibc and musl, Windows x64 and Apple Silicon macOS.
+- On Linux x86-64, the candidate wheel passed 1,571 layout tests plus a separate
+  installed-resource test pointed at the candidate file. Studio `b3ec4f9` passed all
+  8,500 tests in a clean Home Assistant 2026.10.4 environment with renderer `b045241`.
+  The temporary layout wheel from `15a6d46` removed the development Git source and
+  required `odl-taffy==0.1.0`. Its SHA-256 is
+  `387dbaf8fee4a87c39fcb7e7376bbe8e342c98daefcfe5e9d4f27533e90b63fb`.
+
+The GitHub artifact expires on 2027-03-24. L6.0 still requires verification of the
+complete release set. If the artifact expires, rebuild and repeat verification and
+approval. L6.1 verifies the published wheels before Studio changes its pins.
+
+[taffy-pr]: https://github.com/OpenDisplay/odl-taffy/pull/3
+[taffy-run]: https://github.com/OpenDisplay/odl-taffy/actions/runs/51638581269
 
 ### Testing
 

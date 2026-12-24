@@ -1,7 +1,7 @@
 """
 What the workflow `integration.yml` does beyond calling the usual checks.
 
-It tests Studio with wheels built from development revisions of `odl-layout` and
+It tests Studio with development wheels of `odl-layout`, `odl-taffy` and
 `odl-renderer`. Each module is one command, in the order the workflow runs them. The
 second, the third and the last one need more options, which `--help` lists:
 
@@ -13,7 +13,7 @@ second, the third and the last one need more options, which `--help` lists:
     python -m scripts.integration.missing_wheel build/environment build/work ...
 
 They need nothing but Python, so they run before anything is installed. Only the wheel
-of `odl-layout` needs Rust, in the version that its `rust-toolchain.toml` names. To
-repeat a run on Linux, check out the three revisions from its `build.json` and run the
+of `odl-taffy` needs Rust, in the version that its `rust-toolchain.toml` names. To
+repeat a run on Linux, check out the four revisions from its `build.json` and run the
 same commands.
 """
