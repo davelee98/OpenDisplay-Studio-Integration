@@ -137,6 +137,10 @@ def _widget_body(widget: dict[str, Any], walk: _Walk) -> dict[str, Any]:
     if widget_type not in walk.registry.widget_types:
         # The package may return; until then the item keeps everything it had.
         version = string(widget.get("version", "0.0.0"), "widget.version", 64)
+        if not isinstance(sources, dict):
+            fail("widget.sources must be an object")
+        if not isinstance(options, dict):
+            fail("widget.options must be an object")
         return {
             "type": widget_type,
             "version": version,

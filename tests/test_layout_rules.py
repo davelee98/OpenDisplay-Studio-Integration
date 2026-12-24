@@ -12,8 +12,12 @@ from typing import Any
 import pytest
 
 from custom_components.opendisplay_studio.dashboard_files import FILE_FORMAT
-from custom_components.opendisplay_studio.dashboard_import import prepare_import
+from custom_components.opendisplay_studio.dashboard_import import (
+    Installation,
+    prepare_import,
+)
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
+from custom_components.opendisplay_studio.fonts import BUNDLED_FONTS
 from custom_components.opendisplay_studio.items import validate_item_tree
 from custom_components.opendisplay_studio.layout_rules import (
     LAYOUT_MODES,
@@ -516,8 +520,9 @@ class TestRefusal:
         design = {"display": display, "items": [container([], layoutRules=FLEX)]}
         file = {"format": FILE_FORMAT, "version": 1, "dashboard": design}
 
+        installation = Installation(DEFAULT_REGISTRY, DEFAULT_PRIMITIVES, BUNDLED_FONTS)
         with pytest.raises(DashboardValidationError, match=self.MESSAGE):
-            prepare_import(file, display, {}, DEFAULT_REGISTRY, DEFAULT_PRIMITIVES)
+            prepare_import(file, "advanced", display, {}, installation)
 
 
 def test_validation_never_changes_the_items() -> None:

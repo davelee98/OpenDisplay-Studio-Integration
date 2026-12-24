@@ -13,8 +13,13 @@ from .basic_layout import LAYOUT_LIMITS
 from .compiler import DashboardCompileError
 from .const import DOMAIN, INTEGRATION_VERSION, LOGGER, RENDER_HTTP_PATH
 from .dashboard_files import DashboardFileError, export_file
-from .dashboard_import import prepare_import, read_design
-from .dashboards import DashboardStore, DashboardValidationError, validate_dashboard
+from .dashboard_import import Installation, prepare_import, prepare_new
+from .dashboards import (
+    MODES,
+    DashboardStore,
+    DashboardValidationError,
+    validate_dashboard,
+)
 from .delivery import async_render_dashboard
 from .devices import async_send_to_device, list_display_devices
 from .icons import ICON_CODEPOINTS, SORTED_ICON_NAMES
@@ -43,6 +48,11 @@ def _widgets(hass: HomeAssistant) -> WidgetRegistry:
 
 def _renderer(hass: HomeAssistant) -> OdlRenderService:
     return cast("OdlRenderService", hass.data[DOMAIN].renderer)
+
+
+async def _async_installation(hass: HomeAssistant) -> Installation:
+    fonts = await hass.async_add_executor_job(hass.data[DOMAIN].fonts.names)
+    return Installation(_widgets(hass), DEFAULT_PRIMITIVES, fonts)
 
 
 def _error(
@@ -346,6 +356,7 @@ def websocket_export_broken_dashboard(
     {
         vol.Required("type"): "opendisplay_studio/prepare_import",
         vol.Required("file"): object,
+        vol.Required("mode"): vol.In(sorted(MODES)),
         vol.Required("display"): vol.Schema(
             {
                 vol.Required("width"): int,
@@ -358,19 +369,21 @@ def websocket_export_broken_dashboard(
     }
 )
 @websocket_api.require_admin
-def websocket_prepare_import(
+@websocket_api.async_response
+async def websocket_prepare_import(
     hass: HomeAssistant,
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
     """Check a dashboard file against the open dashboard and bring its colors over."""
+    installation = await _async_installation(hass)
     try:
         result = prepare_import(
             msg["file"],
+            msg["mode"],
             msg["display"],
             msg["colorMap"],
-            _widgets(hass),
-            DEFAULT_PRIMITIVES,
+            installation,
         )
     except (DashboardFileError, DashboardValidationError) as err:
         _error(connection, msg, err)
@@ -385,18 +398,20 @@ def websocket_prepare_import(
     }
 )
 @websocket_api.require_admin
-def websocket_read_dashboard_file(
+@websocket_api.async_response
+async def websocket_read_dashboard_file(
     hass: HomeAssistant,
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
     """Return what a dashboard file holds for a new dashboard; nothing is saved."""
+    installation = await _async_installation(hass)
     try:
-        design = read_design(msg["file"], _widgets(hass), DEFAULT_PRIMITIVES)
+        result = prepare_new(msg["file"], installation)
     except (DashboardFileError, DashboardValidationError) as err:
         _error(connection, msg, err)
         return
-    connection.send_result(msg["id"], {"design": design})
+    connection.send_result(msg["id"], result)
 
 
 def async_register_commands(hass: HomeAssistant) -> None:

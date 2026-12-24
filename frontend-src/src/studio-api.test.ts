@@ -82,6 +82,24 @@ describe("studio API", () => {
     ]);
   });
 
+  it("checks a file against the editor and the display of the open dashboard", async () => {
+    const plan = { content: { items: [] } };
+    const { hass, messages } = fakeHass(plan);
+    const dashboard = dashboardWith();
+    expect(
+      await api.prepareImport(hass, "file", dashboard, { red: "black" })
+    ).toBe(plan);
+    expect(messages).toEqual([
+      {
+        type: "opendisplay_studio/prepare_import",
+        file: "file",
+        mode: dashboard.mode,
+        display: dashboard.display,
+        colorMap: { red: "black" },
+      },
+    ]);
+  });
+
   it("previews a copy, so later edits cannot change what was sent", async () => {
     const { hass, messages } = fakeHass({ imageUrl: "x" });
     const dashboard = dashboardWith();

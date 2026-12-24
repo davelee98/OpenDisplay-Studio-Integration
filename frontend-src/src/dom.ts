@@ -51,3 +51,12 @@ export const chooseFile = (accept: string): Promise<File | undefined> =>
     input.addEventListener("cancel", () => resolve(undefined));
     input.click();
   });
+
+/** The element that has the focus, also inside of web components. */
+export const focusedElement = (): HTMLElement | undefined => {
+  let focused = document.activeElement;
+  while (focused?.shadowRoot?.activeElement) {
+    focused = focused.shadowRoot.activeElement;
+  }
+  return focused instanceof HTMLElement ? focused : undefined;
+};

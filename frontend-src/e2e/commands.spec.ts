@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openKitchen, withoutRandomUuid } from "./helpers";
+import { expectFocusStaysIn, openKitchen, withoutRandomUuid } from "./helpers";
 
 /**
  * Undo, redo, delete, hide and lock are commands in one registry. Their buttons and
@@ -109,6 +109,20 @@ test.describe("delete", () => {
       await expect(dialog).toHaveCount(0);
       await expect(layerRow(page)).toHaveCount(1);
     }
+  });
+
+  test("keeps the focus in the question, and Escape cancels it", async ({
+    page,
+  }) => {
+    await kitchenWidget(page).click();
+    await page.keyboard.press("Delete");
+    await expect(page.getByRole("dialog")).toBeVisible();
+
+    await expectFocusStaysIn(page, "ods-confirm-dialog");
+    await page.keyboard.press("Escape");
+
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(layerRow(page)).toHaveCount(1);
   });
 
   test("removes the element once confirmed, and undo brings it back", async ({

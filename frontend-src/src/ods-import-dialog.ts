@@ -2,40 +2,36 @@ import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { suggestedMapping, type ColorToMap } from "./dashboard-file";
 import { emit, type OdsEvent } from "./events";
+import { importNotes, type ImportNote } from "./import-notes";
 import { sourceColorHex } from "./palettes";
+import { ModalDialog, modalStyles } from "./modal-dialog";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles } from "./studio-styles";
 import type {
   Dashboard,
+  DashboardMode,
   HomeAssistant,
+  ImportReport,
   PaletteId,
   PrimitiveField,
 } from "./types";
 import "./ods-value-field";
 
 /**
- * The dialog that confirms an import. It says what is replaced and, when the file uses colors
- * the dashboard's palette does not have, lists each of them with a picker for the color of the
- * palette it becomes. It reports the choice with `import-confirm`.
+ * The dialog that confirms an import, of a new dashboard or into the open one. It says what
+ * is replaced and what the user has to know first. When the file uses colors the dashboard's
+ * palette does not have, it lists each of them with a picker for the color of the palette it
+ * becomes. It reports the choice with `import-confirm`.
  */
 @customElement("ods-import-dialog")
 export class OdsImportDialog extends LitElement {
   static styles = [
     baseStyles,
     chromeStyles,
+    modalStyles,
     css`
       :host {
         display: contents;
-      }
-      .scrim {
-        position: fixed;
-        inset: 0;
-        z-index: 1000;
-        display: grid;
-        place-items: center;
-        padding: 20px;
-        background: rgba(8, 15, 24, 0.62);
-        backdrop-filter: blur(3px);
       }
       .dialog {
         width: min(480px, 100%);
@@ -65,6 +61,11 @@ export class OdsImportDialog extends LitElement {
       .body p {
         margin: 0;
         color: var(--studio-muted);
+      }
+      .body ul {
+        margin: 4px 0 0;
+        padding-inline-start: 20px;
+        overflow-wrap: anywhere;
       }
       .mapping {
         display: grid;
@@ -106,14 +107,17 @@ export class OdsImportDialog extends LitElement {
   ];
 
   @property({ attribute: false }) public hass?: HomeAssistant;
+  /** What the user has to know before the import. */
+  @property({ attribute: false }) public report?: ImportReport;
   /** The colors of the file the palette lacks. */
   @property({ attribute: false }) public colors: ColorToMap[] = [];
-  /** Whether the open dashboard has elements that the import replaces. */
-  @property({ type: Boolean }) public replaces = false;
+  /** The editor of the open dashboard when the import replaces what is in it. */
+  @property({ attribute: false }) public replaces?: DashboardMode;
   @property({ type: Boolean }) public busy = false;
   /** Elements were made smaller or moved nearer so that they fit this display. */
   @property({ type: Boolean }) public adjusted = false;
-  @property({ attribute: false }) public display!: Dashboard["display"];
+  /** The display of the open dashboard; a new one brings its own and maps no colors. */
+  @property({ attribute: false }) public display?: Dashboard["display"];
 
   /** The color of the palette chosen for each color of the file. */
   @state() private mapping: Record<string, string> = {};
@@ -122,9 +126,11 @@ export class OdsImportDialog extends LitElement {
     if (changed.has("colors")) this.mapping = suggestedMapping(this.colors);
   }
 
-  private get palette(): PaletteId {
-    return this.display.palette;
+  private get palette(): PaletteId | undefined {
+    return this.display?.palette;
   }
+
+  protected readonly modal = new ModalDialog(this, () => this.cancel());
 
   private cancel(): void {
     emit(this, "import-cancel");
@@ -132,10 +138,6 @@ export class OdsImportDialog extends LitElement {
 
   private confirm(): void {
     emit(this, "import-confirm", { colorMap: this.mapping });
-  }
-
-  private onScrimClick(event: Event): void {
-    if (event.target === event.currentTarget) this.cancel();
   }
 
   private onTargetChange(event: OdsEvent<"primitive-field-change">): void {
@@ -193,9 +195,38 @@ export class OdsImportDialog extends LitElement {
 
   private renderReplaceNotice(): TemplateResult | typeof nothing {
     if (!this.replaces) return nothing;
+    const text = strings.importDialog;
     return html`
-      <p>${strings.importDialog.replaces}</p>
+      <p>${this.replaces === "basic" ? text.replacesBasic : text.replaces}</p>
     `;
+  }
+
+  private renderNote(note: ImportNote): TemplateResult {
+    return html`
+      <ha-alert alert-type="info">
+        <strong>${note.title}</strong>
+        <br />
+        ${note.help}
+        ${
+          note.names.length > 0
+            ? html`
+                <ul>
+                  ${note.names.map(
+                    (name) => html`
+                      <li>${name}</li>
+                    `
+                  )}
+                </ul>
+              `
+            : nothing
+        }
+      </ha-alert>
+    `;
+  }
+
+  private renderNotes(): TemplateResult[] {
+    if (!this.report) return [];
+    return importNotes(this.report).map((note) => this.renderNote(note));
   }
 
   private renderAdjusted(): TemplateResult | typeof nothing {
@@ -207,13 +238,8 @@ export class OdsImportDialog extends LitElement {
 
   protected render(): TemplateResult {
     return html`
-      <div class="scrim" role="presentation" @click=${this.onScrimClick}>
-        <section
-          class="dialog"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="import-title"
-        >
+      <dialog class="scrim" tabindex="-1" aria-labelledby="import-title">
+        <section class="dialog">
           <header>
             <div>
               <span class="eyebrow">${strings.importDialog.eyebrow}</span>
@@ -228,8 +254,8 @@ export class OdsImportDialog extends LitElement {
             </button>
           </header>
           <div class="body">
-            ${this.renderReplaceNotice()} ${this.renderAdjusted()}
-            ${this.renderMapping()}
+            ${this.renderReplaceNotice()} ${this.renderNotes()}
+            ${this.renderAdjusted()} ${this.renderMapping()}
           </div>
           <footer>
             <ha-button appearance="plain" @click=${this.cancel}>
@@ -244,7 +270,7 @@ export class OdsImportDialog extends LitElement {
             </ha-button>
           </footer>
         </section>
-      </div>
+      </dialog>
     `;
   }
 }
