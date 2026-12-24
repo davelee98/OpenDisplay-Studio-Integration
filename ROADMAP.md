@@ -483,7 +483,7 @@ menu on an element first selects it.
 - [x] **6.6 Order.** Bring to Front / Send to Back move to the last / first
   position among siblings; Move Up / Down swap with the next / previous sibling.
 - [x] **6.7 Keyboard shortcuts** *(zoom toward the cursor and panning with Ctrl/Space belong to the canvas work of phase 2.8–2.10 and are not done yet)* (Ctrl = ⌘ on macOS; ignored while typing in a
-  field, except Escape):
+  field and while a popover, menu or dialog is open, except Escape):
 
   | Action | Keys |
   |---|---|
