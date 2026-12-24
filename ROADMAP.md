@@ -1119,8 +1119,9 @@ checkboxes below. Two questions remain open.
     `scripts/render_comparison` and `--exact`. The golden images in `tests/widgets/`
     still show 0.5.13. They are updated in L0.3, not here.
   - The `solid` grid of a history plot was missing in both versions, because Studio
-    passed on a name the renderer does not know. A separate fix draws it, so the
-    fixture `fields/plots` changes on purpose once that fix merges.
+    passed on a name the renderer does not know. This is fixed: Studio now passes on
+    `lines`, so the fixture `fields/plots` changed on purpose. The approved baseline is
+    still what the released 0.5.19 draws.
   - Thereafter require exact legacy geometry, ODL element lists, image dimensions and
     decoded pixels per platform. Ignore PNG compression and metadata. Require review
     and approval for later intentional changes. Keep new Taffy fixtures separate.

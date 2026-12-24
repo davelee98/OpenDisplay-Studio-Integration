@@ -237,6 +237,23 @@ describe("fieldFormSchema", () => {
     expect(series.object.fields.value_scale.selector.number.step).toBe("any");
   });
 
+  it.each(["yaxis", "xaxis"])(
+    "calls the renderer's `lines` grid of %s Solid",
+    (key) => {
+      const axis = schemaOf("plot", key).selector as {
+        object: {
+          fields: {
+            grid_style: { selector: { select: { options: object[] } } };
+          };
+        };
+      };
+
+      expect(
+        axis.object.fields.grid_style.selector.select.options
+      ).toContainEqual({ value: "lines", label: "Solid" });
+    }
+  );
+
   it("limits the colors inside nested settings to the palette plus accent", () => {
     const series = schemaOf("plot", "data").selector as {
       object: {
