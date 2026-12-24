@@ -178,7 +178,11 @@ def test_more_rain_is_a_higher_bar_and_a_little_is_seen() -> None:
         ("amount", None, [90, 10], None, ["No rain data"]),
         ("chance", [0.4, 0], None, None, ["No rain data"]),
         ("auto", None, None, None, ["No rain data"]),
-        ("auto", [0, 0], [30, 10], None, ["Stays dry"]),
+        # Services round a little rain to 0, so the chance says more than the amount.
+        ("auto", [0, 0], [30, 0], "100%", []),
+        ("auto", [0, None], [None, 90], "100%", []),
+        ("auto", [0, 0], [0, 0], None, ["Stays dry"]),
+        ("amount", [0, 0], [30, 10], None, ["Stays dry"]),
         ("none", [0.4, 0], [90, 10], None, []),
     ],
 )
@@ -222,6 +226,19 @@ def test_an_hour_without_rain_data_does_not_look_dry() -> None:
         columns[3],
     ]
     assert known_rain(elements)[0][1] == columns[1]
+
+
+@pytest.mark.parametrize("choice", ["amount", "chance"])
+@pytest.mark.parametrize("missing", [slice(1, 22), slice(3, 4), slice(23, 24)])
+def test_missing_hours_are_not_said_to_be_dry(choice: str, missing: slice) -> None:
+    nothing: list[float | None] = [0] * 25
+    entries = hourly([10.0] * 25, nothing, nothing)
+
+    assert words(elements_of(with_forecast(entries), rain=choice)) == ["Stays dry"]
+
+    del entries[missing]
+
+    assert words(elements_of(with_forecast(entries), rain=choice)) == []
 
 
 def test_the_curve_has_a_gap_where_hours_are_missing() -> None:
@@ -330,7 +347,7 @@ def test_the_scale_of_the_rain_ends_at_a_round_amount(
 
 
 def elements_in(
-    zone: ZoneInfo, start: datetime, **options: Any
+    zone: ZoneInfo, start: datetime, width: int = 1600, **options: Any
 ) -> list[dict[str, Any]]:
     """Return the chart of 24 hours from `start` for a place in `zone`."""
     entries = hourly([10.0 + index % 5 for index in range(25)])
@@ -341,7 +358,7 @@ def elements_in(
         DEFAULT_REGISTRY,
         WIDGET,
         with_options(with_forecast(entries), options),
-        (1600, 480),
+        (width, 480),
     )
     context = replace(context, now=start.astimezone(zone))
     return render_in_font(DEFAULT_REGISTRY.renderer(WIDGET), context)
@@ -386,6 +403,33 @@ def test_an_hour_that_is_there_twice_is_written_twice() -> None:
     elements = elements_in(BERLIN, night, hours=6)
 
     assert hours(elements)[:4] == ["01:00", "02:00", "02:00", "03:00"]
+
+
+@pytest.mark.parametrize(
+    ("zone", "evening", "shown"),
+    [
+        ("Africa/Cairo", (2026, 4, 23, 18), ["18:00", "21:00", "Fri", "03:00"]),
+        ("America/Havana", (2026, 3, 7, 18), ["18:00", "21:00", "Sun", "03:00"]),
+        # Here midnight is there twice, and the day starts with the first one.
+        ("Atlantic/Azores", (2026, 10, 24, 18), ["18:00", "21:00", "Sun", "00:00"]),
+    ],
+)
+def test_a_day_is_named_when_its_midnight_is_skipped_or_repeated(
+    zone: str, evening: tuple[int, int, int, int], shown: list[str]
+) -> None:
+    place = ZoneInfo(zone)
+
+    elements = elements_in(place, datetime(*evening, tzinfo=place), width=2400)
+
+    assert hours(elements)[:4] == shown
+
+
+@pytest.mark.parametrize("huge", [1e308, -1e308, 10**400, float("inf"), float("nan")])
+def test_absurd_numbers_are_unknown(huge: float) -> None:
+    absurd = hourly([10, huge, 12], [1, huge, 0])
+    unknown = hourly([10, None, 12], [1, None, 0])
+
+    assert elements_of(with_forecast(absurd)) == elements_of(with_forecast(unknown))
 
 
 def test_full_hours_are_written_where_the_forecast_is_at_half_past() -> None:

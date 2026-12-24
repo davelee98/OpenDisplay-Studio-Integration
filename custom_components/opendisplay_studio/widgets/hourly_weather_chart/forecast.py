@@ -5,7 +5,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 from itertools import pairwise
-from math import isfinite
 from statistics import median_low
 from typing import Any, Final
 
@@ -18,6 +17,8 @@ PERCENT: Final = "%"
 FULL_CHANCE: Final = 100.0
 # Two entries further apart than this many usual steps have something missing between.
 LONGEST_STEP: Final = 1.5
+# No weather has more degrees or rain than this, whatever the unit.
+LARGEST_VALUE: Final = 10_000
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,6 +52,12 @@ class Forecast:
         return [hour for hour in self.hours if hour.start < self.end]
 
     @property
+    def has_gaps(self) -> bool:
+        """Tell whether a part of the time is in no entry."""
+        starts = [*(hour.start for hour in self.hours), self.end]
+        return any(after - before > self.step for before, after in pairwise(starts))
+
+    @property
     def temperatures(self) -> list[float]:
         """Return every temperature that is known."""
         return [hour.temperature for hour in self.hours if hour.temperature is not None]
@@ -78,6 +85,7 @@ class Rain:
     unit: str
     # What the top of the scale stands for.
     top: float
+    has_gaps: bool
 
     @property
     def known(self) -> list[float]:
@@ -86,8 +94,9 @@ class Rain:
 
     @property
     def stays_dry(self) -> bool:
-        """Tell whether the forecast says for every period that no rain falls."""
-        return len(self.known) == len(self.values) and not any(self.values)
+        """Tell whether the forecast says for the whole time that no rain falls."""
+        is_known = not self.has_gaps and None not in self.values
+        return is_known and not any(self.values)
 
     @property
     def label(self) -> str:
@@ -99,7 +108,8 @@ class Rain:
 
 
 def _number(value: object) -> float | None:
-    if isinstance(value, int | float) and isfinite(value):
+    """Return a value of the forecast, None when it cannot be one."""
+    if isinstance(value, int | float) and abs(value) <= LARGEST_VALUE:
         return float(value)
     return None
 
@@ -151,13 +161,17 @@ def rain_of(forecast: Forecast, choice: str, unit: str) -> Rain | None:
     """
     Return the amount or the chance of rain, None when the forecast does not have it.
 
-    `choice` is one of the two, or "auto" for the amount and without it the chance.
+    `choice` is one of the two, or "auto". That is the amount, unless it is not known
+    or 0 all the time although it may rain: services round a little rain to 0.
     """
     amounts = [hour.amount for hour in forecast.periods]
     chances = [hour.chance for hour in forecast.periods]
     known = [amount for amount in amounts if amount is not None]
-    if known and choice in ("auto", "amount"):
-        return Rain(amounts, unit, rain_scale(max(known), unit))
-    if choice in ("auto", "chance") and any(chance is not None for chance in chances):
-        return Rain(chances, PERCENT, FULL_CHANCE)
+    if choice == "auto":
+        may_rain_anyway = any(chances) and not any(known)
+        choice = "chance" if may_rain_anyway or not known else "amount"
+    if choice == "amount" and known:
+        return Rain(amounts, unit, rain_scale(max(known), unit), forecast.has_gaps)
+    if choice == "chance" and any(chance is not None for chance in chances):
+        return Rain(chances, PERCENT, FULL_CHANCE, forecast.has_gaps)
     return None

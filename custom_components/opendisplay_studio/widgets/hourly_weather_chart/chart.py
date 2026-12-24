@@ -18,9 +18,9 @@ from custom_components.opendisplay_studio.widgets.hourly_weather_chart.forecast 
     Rain,
 )
 from custom_components.opendisplay_studio.widgets.hourly_weather_chart.scale import (
+    full_hours,
     hour_label,
     temperature_scale,
-    whole_hours,
 )
 
 MIN_TEXT: Final = 10
@@ -152,12 +152,12 @@ def _span(x: int, label: str, size: int) -> tuple[int, int]:
 def written_hours(context: WidgetContext, chart: Chart) -> list[tuple[int, str]]:
     """Return the column and the label of each hour that is written below the chart."""
     forecast, inner, size = chart.content.forecast, chart.inner, chart.text_size
-    hours = whole_hours(forecast.start, forecast.end, context.now.tzinfo)
+    hours = full_hours(forecast.start, forecast.end, context.now.tzinfo)
     for between in HOURS_BETWEEN:
         marks = [
-            (chart.x_of(moment), hour_label(context, local))
-            for moment, local in hours
-            if local.hour % between == 0
+            (chart.x_of(hour.moment), hour_label(context, hour))
+            for hour in hours
+            if hour.is_written(between)
         ]
         spans = [(*_span(x, label, size), (x, label)) for x, label in marks]
         inside = [
