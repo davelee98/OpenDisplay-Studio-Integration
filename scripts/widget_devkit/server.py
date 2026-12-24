@@ -10,20 +10,25 @@ whenever one of those files changes.
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 from pathlib import Path
 from typing import Any
 
+import yaml  # type: ignore[import-untyped]
 from aiohttp import web
 
+from custom_components.opendisplay_studio.odl import WidgetContext
+from custom_components.opendisplay_studio.widgets import WidgetRegistry
 from scripts.widget_devkit.scenario import (
     PreviewSize,
     context_for,
-    draw,
     load_preview,
     load_registry,
     load_states,
+    picture_of,
     png_bytes,
+    render_with_warnings,
     widget_folder,
     with_options,
 )
@@ -101,18 +106,33 @@ async def _render(request: web.Request) -> web.Response:
             (request_body["width"], request_body["height"]),
             request_body["palette"],
         )
-        image, _ = await asyncio.to_thread(
-            _draw_blocking, context, registry.renderer(widget_id)
+        return await asyncio.to_thread(
+            _draw_blocking, context, registry, widget_id, request.headers.get("Accept")
         )
     except Exception as error:  # noqa: BLE001 - the page shows what the author got wrong
         return web.json_response(
             {"error": f"{type(error).__name__}: {error}"}, status=422
         )
-    return web.Response(body=png_bytes(image), content_type="image/png")
 
 
-def _draw_blocking(context: Any, renderer: Any) -> tuple[Any, list[dict[str, Any]]]:
-    return asyncio.run(draw(context, renderer))
+def _draw_blocking(
+    context: WidgetContext, registry: WidgetRegistry, widget_id: str, accept: str | None
+) -> web.Response:
+    minimum = registry.definition(widget_id)["layout"]["minSize"]
+    elements, warnings = render_with_warnings(
+        context, registry.renderer(widget_id), widget_id, minimum
+    )
+    size = (context.box.width, context.box.height)
+    png = png_bytes(asyncio.run(picture_of(context, elements, size)))
+    if accept != "application/json":
+        return web.Response(body=png, content_type="image/png")
+    return web.json_response(
+        {
+            "png": base64.b64encode(png).decode("ascii"),
+            "yaml": yaml.safe_dump(elements, sort_keys=False, allow_unicode=True),
+            "warnings": [warning.as_dict() for warning in warnings],
+        }
+    )
 
 
 async def _events(request: web.Request) -> web.StreamResponse:
