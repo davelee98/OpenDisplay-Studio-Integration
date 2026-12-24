@@ -478,7 +478,7 @@ test("the basic editor marks example data even after deselection", async ({
   await createBasicDashboard(page, "Examples");
   await addWidgetToFirstRegion(page);
   await page.locator("ods-region-layer .slot").nth(1).click();
-  const badge = page.locator("ods-region-layer ods-example-badge");
+  const badge = page.locator("ods-canvas ods-example-badge");
   await expect(badge).toBeVisible();
   await page.getByRole("button", { name: "Layout", exact: true }).click();
   await expect(badge).toBeVisible();

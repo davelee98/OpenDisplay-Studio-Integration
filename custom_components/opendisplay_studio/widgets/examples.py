@@ -43,10 +43,6 @@ def example_elements(
     package: WidgetPackage, context: WidgetContext, registry: WidgetRegistry
 ) -> list[dict[str, Any]]:
     """Fall back to the actual drawing if an optional example fails."""
-    if any(context.sources.values()) or not any(
-        source["required"] for source in package.manifest["sources"]
-    ):
-        return []
     try:
         state = package.examples.select(context.options)
         if state is None:

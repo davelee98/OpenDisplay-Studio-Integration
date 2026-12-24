@@ -13,6 +13,7 @@ class CachedRender:
 
     png: bytes
     expires_at: float
+    sent: bool
 
 
 class RenderCache:
@@ -24,7 +25,7 @@ class RenderCache:
         self._max_items = max_items
         self._items: dict[str, CachedRender] = {}
 
-    def put(self, png: bytes) -> str:
+    def put(self, png: bytes, *, sent: bool = False) -> str:
         """Store PNG and return an unguessable endpoint token."""
         now = monotonic()
         self._remove_expired(now)
@@ -32,15 +33,17 @@ class RenderCache:
             oldest = min(self._items, key=lambda key: self._items[key].expires_at)
             self._items.pop(oldest)
         token = token_urlsafe(32)
-        self._items[token] = CachedRender(png, now + self._ttl_seconds)
+        self._items[token] = CachedRender(png, now + self._ttl_seconds, sent)
         return token
 
-    def get(self, token: str) -> bytes | None:
+    def get(self, token: str, *, sent_only: bool = False) -> bytes | None:
         """Return a non-expired PNG without consuming it."""
         now = monotonic()
         self._remove_expired(now)
         item = self._items.get(token)
-        return item.png if item else None
+        if item is None or (sent_only and not item.sent):
+            return None
+        return item.png
 
     def _remove_expired(self, now: float) -> None:
         """Remove expired entries."""

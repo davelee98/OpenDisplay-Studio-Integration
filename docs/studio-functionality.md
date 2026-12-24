@@ -147,7 +147,7 @@ and [field coverage](odl-coverage.md).
 Both editors mark widgets showing **Example data** on the canvas and in their properties.
 A widget with a required source can show an example until the first pick. The Code view,
 earlier versions, Media Source and device use the widget's own source prompt. Sending proceeds
-immediately and names the widgets that still need sources.
+immediately and names the widgets whose source prompts appear in the sent picture.
 
 The [widget catalog](widgets/README.md) gives sizes, options and pictured examples for the
 built-in widgets. Widgets combine source selections with presentation options. Shared controls

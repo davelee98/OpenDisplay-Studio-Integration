@@ -78,6 +78,7 @@ class CompiledDashboard:
     data_ms: float
     compile_ms: float
     example_messages: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+    source_prompts: dict[str, str] = field(default_factory=dict)
     history: RecordedHistory | None = None
     # Turned primitives as drawn upright, by item id, to find what they turn about.
     turned: dict[str, dict[str, Any]] = field(default_factory=dict)
@@ -94,6 +95,13 @@ class _WidgetJob:
     show_example: bool = False
     example: list[dict[str, Any]] = field(default_factory=list)
     requests: dict[str, list[RequestKey]] = field(default_factory=dict)
+
+    @property
+    def awaiting_source(self) -> bool:
+        """The normal drawing prompts for a first source."""
+        return not any(self.picks.values()) and any(
+            source["required"] for source in self.package.manifest["sources"]
+        )
 
 
 def _bounds(placed: Placed, primitives: dict[str, PreparedPrimitive]) -> Box:
@@ -328,7 +336,7 @@ def _render_widget(
         warnings.append(item_warning(item, WarningCode.WIDGET_SLOW, budget=budget_ms))
     minimum = job.package.manifest["layout"]["minSize"]
     warnings.extend(fit_warnings(item, minimum, box, elements, overflows))
-    if job.show_example:
+    if job.show_example and job.awaiting_source:
         job.example = example_elements(job.package, context, registry)
     return [element for element in elements if inside(box, element)], warnings
 
@@ -507,6 +515,11 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
         elements=elements,
         element_items=element_items,
         example_messages=example_messages,
+        source_prompts={
+            item_id: jobs[item_id].placed.item["name"]
+            for item_id, drawn in widget_elements.items()
+            if drawn and jobs[item_id].awaiting_source
+        },
         item_bounds=item_bounds,
         warnings=warnings,
         dependencies=resolution,

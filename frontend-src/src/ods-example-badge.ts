@@ -8,11 +8,9 @@ export class OdsExampleBadge extends LitElement {
   static styles = css`
     :host {
       position: absolute;
-      bottom: 0;
-      left: 0;
       z-index: 2;
       pointer-events: none;
-      transform: scale(var(--ui, 1));
+      transform: translateY(-100%) scale(var(--ui, 1));
       transform-origin: left bottom;
       border-radius: 3px;
       padding: 2px 5px;

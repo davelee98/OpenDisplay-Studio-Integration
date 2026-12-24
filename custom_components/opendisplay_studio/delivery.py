@@ -111,7 +111,10 @@ async def async_render_dashboard(
         )
     )
     compiled = replace(
-        compiled, warnings=drawing.warnings, example_messages=drawing.example_messages
+        compiled,
+        warnings=drawing.warnings,
+        example_messages=drawing.example_messages,
+        source_prompts=drawing.source_prompts,
     )
     pipeline_ms = round((monotonic() - started) * 1000, 2)
     LOGGER.info(

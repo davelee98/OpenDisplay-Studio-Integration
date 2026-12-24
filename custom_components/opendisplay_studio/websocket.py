@@ -460,7 +460,9 @@ async def websocket_send_to_device(
         LOGGER.warning("Could not send the dashboard to the device: %s", err)
         connection.send_error(msg["id"], "send_failed", str(err))
         return
-    connection.send_result(msg["id"], {})
+    connection.send_result(
+        msg["id"], {"sourcePrompts": list(rendered.compiled.source_prompts.values())}
+    )
 
 
 @websocket_api.websocket_command(

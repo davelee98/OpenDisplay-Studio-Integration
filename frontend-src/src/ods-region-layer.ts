@@ -6,7 +6,6 @@ import {
   type PropertyValues,
   type TemplateResult,
 } from "lit";
-import "./ods-example-badge";
 import { customElement, property, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { widgetInRegion } from "./basic-ops";
@@ -233,7 +232,6 @@ export class OdsRegionLayer extends LitElement {
 
   @property({ attribute: false }) public dashboard!: Dashboard;
   @property({ attribute: false }) public frames?: LayoutFrames;
-  @property({ attribute: false }) public exampleItems: string[] = [];
   @property() public step: BasicStep = "layout";
   @property() public selectedRegionId = "";
 
@@ -536,7 +534,6 @@ export class OdsRegionLayer extends LitElement {
         class="outline ${selected ? "selected" : ""}"
         style=${styleMap(boxStyle(frame))}
       >
-        ${this.renderExampleBadge(this.placedWidget(region.id))}
         <span class="letter">${regionLetter(index)}</span>
         <span class="size">
           ${strings.basic.regionSize(region.columnSpan, region.rowSpan)}
@@ -581,15 +578,6 @@ export class OdsRegionLayer extends LitElement {
     return widgetInRegion(this.placed ?? this.dashboard, regionId);
   }
 
-  private renderExampleBadge(
-    widget?: WidgetItem
-  ): TemplateResult | typeof nothing {
-    if (!widget || !this.exampleItems.includes(widget.id)) return nothing;
-    return html`
-      <ods-example-badge></ods-example-badge>
-    `;
-  }
-
   /** An empty region says so; a filled one names its widget while it is selected. */
   private renderSlotContent(
     regionId: string,
@@ -604,15 +592,9 @@ export class OdsRegionLayer extends LitElement {
         </span>
       `;
     }
+    if (regionId !== this.selectedRegionId) return nothing;
     return html`
-      ${this.renderExampleBadge(widget)}
-      ${
-        regionId === this.selectedRegionId
-          ? html`
-              <span class="slot-label">${widget.name}</span>
-            `
-          : nothing
-      }
+      <span class="slot-label">${widget.name}</span>
     `;
   }
 

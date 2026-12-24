@@ -40,7 +40,7 @@ import {
   isGroup,
   locate,
 } from "./tree";
-import { optionsFromForm, widgetsAwaitingSources } from "./widget-fields";
+import { optionsFromForm } from "./widget-fields";
 import {
   CLOCK_REFRESH_MS,
   STATE_REFRESH_DELAY_MS,
@@ -1025,11 +1025,7 @@ export class OdsApp extends LitElement {
     this.sending = true;
     this.error = "";
     try {
-      const names = widgetsAwaitingSources(
-        this.current.items,
-        this.widgets
-      ).map((item) => item.name);
-      await api.sendToDevice(this.hass, this.current);
+      const names = await api.sendToDevice(this.hass, this.current);
       this.showNotice(
         names.length
           ? strings.app.sentWithPrompts(names.join(", "))
@@ -1068,6 +1064,8 @@ export class OdsApp extends LitElement {
    * question and the selection go, because they are about the items that are there now.
    */
   private leaveCurrentItems(): void {
+    this.previewRequest++;
+    this.preview = undefined;
     this.canvas?.cancelDrag();
     this.inspector?.cancelDrag();
     this.pendingLayout = undefined;

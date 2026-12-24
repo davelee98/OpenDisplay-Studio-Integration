@@ -3,10 +3,15 @@
 from __future__ import annotations
 
 import pytest
+from homeassistant.components.media_source import MediaSourceItem, Unresolvable
 
 from custom_components.opendisplay_studio.compiler import async_compile_dashboard
+from custom_components.opendisplay_studio.const import DOMAIN, SENT_PREFIX
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
 from custom_components.opendisplay_studio.delivery import async_render_dashboard
+from custom_components.opendisplay_studio.media_source import (
+    OpenDisplayStudioMediaSource,
+)
 from custom_components.opendisplay_studio.widgets import (
     DEFAULT_REGISTRY,
     WidgetRegistry,
@@ -163,7 +168,12 @@ async def test_media_source_and_upload_use_the_actual_message(
 
     async def upload(service):
         identifier = service.data["image"]["media_content_id"]
-        received.append(studio.cache.get(identifier.rsplit("sent-", 1)[-1]))
+        token = identifier.rsplit("sent-", 1)[-1]
+        media = await OpenDisplayStudioMediaSource(hass).async_resolve_media(
+            MediaSourceItem(hass, DOMAIN, SENT_PREFIX + token, None)
+        )
+        assert media.url.endswith(f"{token}.png")
+        received.append(studio.cache.get(token))
 
     hass.services.async_register("opendisplay", "upload_image", upload)
     expected = await async_render_dashboard(hass, value, for_device=True)
@@ -229,3 +239,46 @@ async def test_package_reload_replaces_cached_states(hass, user_package):
     reloaded = user_package(SAMPLE.replace("Example", "Second"))
     assert await reading(original) == "Example"
     assert await reading(reloaded) == "Second"
+
+
+async def test_editor_picture_is_not_a_sent_media_item(hass, studio, call):
+    value = dashboard([widget_item("agenda")])
+    result = (await call("compose_preview", dashboard=value))["result"]
+    token = result["imageUrl"].rsplit("/", 1)[1].removesuffix(".png")
+    assert result["exampleItems"] == ["w"]
+    assert studio.cache.get(token)
+    with pytest.raises(Unresolvable):
+        await OpenDisplayStudioMediaSource(hass).async_resolve_media(
+            MediaSourceItem(hass, DOMAIN, SENT_PREFIX + token, None)
+        )
+
+
+async def test_send_names_only_visible_source_prompts(hass, call):
+    async def upload(service):
+        pass
+
+    hass.services.async_register("opendisplay", "upload_image", upload)
+    value = dashboard(
+        [
+            {
+                **widget_item("agenda", item_id="hidden"),
+                "name": "Hidden",
+                "expressions": {"visible": "{{ false }}"},
+            },
+            {
+                **widget_item("agenda", item_id="failed"),
+                "name": "Failed",
+                "expressions": {"visible": "{{ 1/0 }}"},
+            },
+            {
+                **widget_item("agenda", item_id="visible"),
+                "name": "Visible",
+                "expressions": {"visible": "{{ true }}"},
+            },
+            widget_item("clock", item_id="clock"),
+        ]
+    )
+    value["display"]["deviceId"] = "test-device"
+    response = await call("send_to_device", dashboard=value)
+    assert response["success"], response
+    assert response["result"]["sourcePrompts"] == ["Visible"]

@@ -82,7 +82,7 @@ async def async_send_to_device(hass: HomeAssistant, device_id: str, png: bytes) 
     in the render cache and named by a `sent-<token>` identifier. It is already
     turned as the dashboard says, so the service adds only the display's own rotation.
     """
-    token = hass.data[DOMAIN].cache.put(png)
+    token = hass.data[DOMAIN].cache.put(png, sent=True)
     await hass.services.async_call(
         OPENDISPLAY_DOMAIN,
         "upload_image",

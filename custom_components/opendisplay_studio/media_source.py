@@ -63,7 +63,7 @@ class OpenDisplayStudioMediaSource(MediaSource):
 
     def _resolve_sent(self, token: str) -> PlayMedia:
         """Resolve a picture an administrator is sending to a device from the editor."""
-        if self.hass.data[DOMAIN].cache.get(token) is None:
+        if self.hass.data[DOMAIN].cache.get(token, sent_only=True) is None:
             raise Unresolvable("The picture is no longer available")
         return PlayMedia(RENDER_HTTP_PATH.replace("{token}", token), "image/png")
 

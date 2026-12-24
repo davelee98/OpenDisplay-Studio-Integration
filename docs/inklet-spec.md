@@ -986,6 +986,8 @@ data and time. The dashboard supplies the language, options, palette and frame.
 
 Only the picture in the editor uses the example. Its item ID appears in `exampleItems`.
 The Code view, warnings, dependencies and delivered pictures use the actual configuration.
+Only an image prepared for upload resolves as sent media. The send response lists the names
+of visible Inklets that drew a missing-source prompt in `sourcePrompts`.
 An unusable example falls back to the normal drawing. Simulated picks never request live
 images or recorder history. Choosing any source ends the example, even if that source fails.
 

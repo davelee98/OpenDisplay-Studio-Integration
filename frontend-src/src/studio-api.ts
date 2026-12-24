@@ -170,11 +170,12 @@ export const listDevices = async (
 export const sendToDevice = async (
   hass: HomeAssistant,
   dashboard: Dashboard
-): Promise<void> => {
-  await hass.callWS({
+): Promise<string[]> => {
+  const result = await hass.callWS<{ sourcePrompts: string[] }>({
     type: "opendisplay_studio/send_to_device",
     dashboard: structuredClone(dashboard),
   });
+  return result.sourcePrompts;
 };
 
 /** The file for a dashboard as the panel has it, saved or not. */
