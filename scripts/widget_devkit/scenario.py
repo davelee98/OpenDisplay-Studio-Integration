@@ -211,15 +211,20 @@ async def draw(
 ) -> tuple[Any, list[dict[str, Any]]]:
     """Run `renderer` and the real `odl-renderer`; return the picture and the ODL."""
     elements = render_in_font(renderer, context)
+    return await picture_of(context, elements), elements
+
+
+async def picture_of(context: WidgetContext, elements: list[dict[str, Any]]) -> Any:
+    """Draw `elements` on the display of `context` with the real `odl-renderer`."""
     image = await generate_image(
-        context.box.width,
-        context.box.height,
+        context.display.width,
+        context.display.height,
         elements,
         background="white",
         accent_color=context.display.accent_color,
         font_dirs=list(context.display.font_dirs),
     )
-    return image.convert("RGB"), elements
+    return image.convert("RGB")
 
 
 def png_bytes(image: Any) -> bytes:

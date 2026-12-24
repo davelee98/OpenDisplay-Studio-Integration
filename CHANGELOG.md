@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- For authors of Inklets: `python -m scripts.widget_devkit check` says what is wrong with an
+  Inklet: errors, text that is cut off, drawing outside the frame and missing translations, each
+  with the state, size and language.
 - Add Sun and moon: sunrise, sunset, day length and the phase of the moon, calculated for the
   location in Home Assistant without a web service.
 - Add the Countdown: the days until a date, which can repeat every year, or until the next

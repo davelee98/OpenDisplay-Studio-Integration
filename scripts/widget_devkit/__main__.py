@@ -1,15 +1,19 @@
-"""Command line of the widget devkit: serve a live preview or write the pictures."""
+"""Command line of the widget devkit: a live preview, pictures and a check."""
 
 from __future__ import annotations
 
 import argparse
 import asyncio
+import sys
 from pathlib import Path
 from typing import Any
 
 import yaml  # type: ignore[import-untyped]
 from aiohttp import web
 
+from custom_components.opendisplay_studio import compat
+from scripts.widget_devkit.check import check_widget, load_packages
+from scripts.widget_devkit.report import lines_of
 from scripts.widget_devkit.scenario import (
     context_for,
     draw,
@@ -24,6 +28,12 @@ from scripts.widget_devkit.server import create_app
 
 DEFAULT_ROOT = Path("custom_components/opendisplay_studio/widgets")
 DEFAULT_PORT = 8765
+# The exit code when no Inklet was found: neither a success nor a problem.
+NOTHING_CHECKED = 2
+NO_OVERFLOW_REPORT = (
+    "The installed odl-layout cannot say whether content fits, so text that is cut off "
+    "inside the frame is not found. The README says how to get the development version."
+)
 
 
 def _parse(arguments: list[str] | None) -> argparse.Namespace:
@@ -44,7 +54,12 @@ def _parse(arguments: list[str] | None) -> argparse.Namespace:
         help="set an option of the widget, e.g. --option showFrame=false",
     )
 
-    for command in (serve, render):
+    check = commands.add_parser(
+        "check", help="say what is wrong: errors, lost content, missing translations"
+    )
+    check.add_argument("--widget", help="check only this widget id")
+
+    for command in (serve, render, check):
         command.add_argument(
             "--root",
             type=Path,
@@ -89,15 +104,51 @@ async def _render_all(arguments: argparse.Namespace) -> int:
     return written
 
 
-def main(arguments: list[str] | None = None) -> None:
-    """Run the command named on the command line."""
+def _say(*lines: str) -> None:
+    """Print, and at once: checking every built-in takes a while."""
+    print(*lines, sep="\n", flush=True)  # noqa: T201 - a command line tool
+
+
+async def _check(arguments: argparse.Namespace) -> int:
+    """Say what is wrong and return the exit code: 0 for nothing, 1 for something."""
+    packages = load_packages(arguments.root)
+    ids, broken = packages.ids, packages.broken
+    if arguments.widget:
+        folder = packages.folder(arguments.widget).name
+        ids = [widget_id for widget_id in ids if widget_id == arguments.widget]
+        broken = {name: finding for name, finding in broken.items() if name == folder}
+    if not ids and not broken:
+        wanted = f"the Inklet {arguments.widget}" if arguments.widget else "an Inklet"
+        _say(
+            f"There is no folder of {wanted} in {arguments.root}. "
+            "--root takes the folder that holds the folders of the Inklets."
+        )
+        return NOTHING_CHECKED
+    if not compat.supports_overflow_report():
+        _say(NO_OVERFLOW_REPORT)
+    for name, finding in broken.items():
+        _say(name, f"  {finding.text}.")
+    has_problems = bool(broken)
+    for widget_id in ids:
+        report = await check_widget(packages, widget_id)
+        _say(widget_id, *lines_of(report))
+        has_problems = has_problems or bool(report.problems)
+    _say("There are problems." if has_problems else "No problems found.")
+    return int(has_problems)
+
+
+def main(arguments: list[str] | None = None) -> int:
+    """Run the command named on the command line and return its exit code."""
     parsed = _parse(arguments)
     if parsed.command == "serve":
         web.run_app(create_app(parsed.root), host="127.0.0.1", port=parsed.port)
-        return
+        return 0
+    if parsed.command == "check":
+        return asyncio.run(_check(parsed))
     count = asyncio.run(_render_all(parsed))
-    print(f"Wrote {count} pictures to {parsed.out}")  # noqa: T201 - a command line tool
+    _say(f"Wrote {count} pictures to {parsed.out}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

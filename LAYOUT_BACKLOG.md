@@ -339,7 +339,7 @@ following backend geometry alongside the picture, keyed by stable id and render 
 The SDK must propagate reports from `compose` and retain the owning Inklet's id. For
 Inklets emitting raw ODL, check the renderer's pre-clip ink against the same frame even
 without layout nodes. Test a polygon and rotated text with anchors inside and ink outside.
-Use the same warnings in preview and `widget_devkit check` (R 20.3). Keep pixel masks
+`widget_devkit check` (R 20.3) already uses the warnings of the preview; keep them the same. Keep pixel masks
 inside the worker and send only the geometry the caller needs.
 
 An empty intersection has no display hit. Test candidates front to back in local coordinates
