@@ -97,3 +97,10 @@ def truncate(value: str, width: int, size: int) -> str:
 def line_height(size: int) -> int:
     """Return the height in pixels of one line of text at `size`."""
     return text_size("Ag", size, current_font())[1]
+
+
+def fit_height(height: int, maximum: int, minimum: int = 10) -> int:
+    """Return the largest size between the limits whose line of text fits `height`."""
+    if maximum <= minimum:
+        return maximum
+    return largest_size(maximum, lambda size: line_height(size) <= height, minimum)

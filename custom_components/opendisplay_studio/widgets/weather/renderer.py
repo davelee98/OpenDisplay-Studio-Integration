@@ -20,6 +20,7 @@ from custom_components.opendisplay_studio.sdk import (
     text_width,
     weekday_name,
 )
+from custom_components.opendisplay_studio.sdk.fitting import fit_height
 
 WIDE_RATIO: Final = 1.3
 MIN_TEXT: Final = 10
@@ -105,6 +106,9 @@ def _current(
     temperature_size = fit_text(
         temperature, head.width - icon_size - 8, clamp(head.height, 12, 96)
     )
+    # A decimal comma extends below the digits into the condition on the next line.
+    if "," in temperature:
+        temperature_size = fit_height(head.height, temperature_size)
     children: list[dict[str, Any]] = [
         {
             "type": "row",
