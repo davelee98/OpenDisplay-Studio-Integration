@@ -257,7 +257,7 @@ or add them, so each manifest declares them.
 
 | Key | Selector | Default | Read by |
 |---|---|---|---|
-| `showFrame` | `boolean` | `true` | `Look` |
+| `showFrame` | `boolean` | `true`, but `false` for Section title | `Look` |
 | `cornerRadius` | `number`, 0 to 24 | `6` | `Look` |
 | `color` | `opendisplay_color` | `black` | `Look`, as the ink |
 | `background` | `opendisplay_color` | `white` | `Look`, as the paper |

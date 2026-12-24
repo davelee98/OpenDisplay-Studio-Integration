@@ -94,7 +94,7 @@ def ink_box(image: Image.Image) -> tuple[int, int, int, int] | None:
 
 
 def test_a_heading_is_the_text_with_a_line_under_it() -> None:
-    elements = elements_of("Living room", showFrame=False)
+    elements = elements_of("Living room")
 
     assert set(elements) == {"text", "line"}
     assert elements["text"]["value"] == "Living room"
@@ -179,8 +179,8 @@ def test_the_size_option_makes_the_title_smaller() -> None:
     assert small < medium < automatic
 
 
-def test_a_new_one_has_no_icon() -> None:
-    assert "icon" not in elements_of("Garden")
+def test_a_new_one_is_only_a_text_and_a_line() -> None:
+    assert set(elements_of("Garden")) == {"text", "line"}
 
 
 def test_the_icon_is_in_front_of_the_text() -> None:
@@ -230,12 +230,20 @@ async def test_the_alignment_moves_the_title_and_not_the_line(icon: str) -> None
 @pytest.mark.parametrize("font", FONTS)
 @pytest.mark.parametrize("text", ["", "Święty Ąg", LONG, WORD, "W" * 4096])
 @pytest.mark.parametrize("icon", ["", "mdi:square"])
-@pytest.mark.parametrize("show_line", [True, False])
+@pytest.mark.parametrize(
+    "switches",
+    [
+        {"showLine": show_line, "showFrame": framed}
+        for show_line in (True, False)
+        for framed in (True, False)
+    ],
+)
 @pytest.mark.parametrize("size", ["auto", "medium", "small"])
 def test_nothing_overlaps_or_leaves_the_frame(
-    size: str, icon: str, text: str, font: str, *, show_line: bool
+    size: str, icon: str, text: str, font: str, switches: dict[str, bool]
 ) -> None:
-    options = {"icon": icon, "font": font, "showLine": show_line, "size": size}
+    options = {"icon": icon, "font": font, "size": size, **switches}
+    show_line = switches["showLine"]
     for frame in (*SIZES.values(), FLAT, REGION, TALL, (800, 480), (200, 24)):
         for align in ("left", "center", "right"):
             elements = elements_of(text, frame, align=align, **options)

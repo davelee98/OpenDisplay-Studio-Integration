@@ -9,9 +9,9 @@ sizes:
   - {name: minimum, width: 80, height: 24}
 docs:
   - {title: "A title with an icon and a line", state: with-icon, size: default}
-  - {title: "Without a frame it lies straight on the dashboard", state: with-icon, size: default, options: {showFrame: false}}
-  - {title: "White on red, in the middle, without a line", state: with-icon, size: default, palette: spectra6, options: {align: center, showLine: false, color: white, background: red}}
-  - {title: "At the right side, in blue", state: right, size: default, palette: spectra6, options: {color: blue}}
+  - {title: "With a frame", state: with-icon, size: default, options: {showFrame: true}}
+  - {title: "White on red, in the middle, without a line", state: with-icon, size: default, palette: spectra6, options: {align: center, showLine: false, showFrame: true, color: white, background: red}}
+  - {title: "At the right side, in blue and with a frame", state: right, size: default, palette: spectra6, options: {color: blue}}
   - {title: "A flat and wide frame", state: with-icon, size: flat}
   - {title: "A long title gets smaller, then it is cut", state: long-title, size: default}
   - {title: "Size set to small, in Barlow Condensed", state: with-icon, size: default, options: {size: small, font: BarlowCondensed-Bold.ttf}}

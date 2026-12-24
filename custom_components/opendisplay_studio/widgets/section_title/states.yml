@@ -17,10 +17,10 @@ without-line:
   data: {}
 
 right:
-  name: At the right side
+  name: At the right side, in a frame
   language: en
   now: "2026-09-30T08:30:00+02:00"
-  options: {text: Energy, icon: "mdi:flash", align: right}
+  options: {text: Energy, icon: "mdi:flash", align: right, showFrame: true}
   sources: {}
   data: {}
 

@@ -679,8 +679,8 @@ The text is as high as the frame allows. Titles in frames of the same height hav
 long as they fit. A longer one gets smaller, down to 12 pixels, and is then cut with "…".
 **Small** and **Medium** leave more space around it.
 
-The line runs under the whole width. Turn off **Show frame** to place the title straight onto the
-dashboard. An icon that the display cannot draw is left out. In a frame below the smallest size the
+The line runs under the whole width. Unlike other widgets, a title has no frame until you turn on
+**Show frame**, so it lies straight on the dashboard. An icon that the display cannot draw is left out. In a frame below the smallest size the
 line goes first, then the icon, and then the text.
 
 ### Sources
@@ -702,8 +702,8 @@ None. There is nothing to pick for this widget.
 ### Examples
 
 <table>
-<tr><td align="center" valign="top"><img src="images/section-title-2.png" alt="Without a frame it lies straight on the dashboard" width="280"><br><sub>Without a frame it lies straight on the dashboard</sub></td><td align="center" valign="top"><img src="images/section-title-3.png" alt="White on red, in the middle, without a line" width="280"><br><sub>White on red, in the middle, without a line</sub></td></tr>
-<tr><td align="center" valign="top"><img src="images/section-title-4.png" alt="At the right side, in blue" width="280"><br><sub>At the right side, in blue</sub></td><td align="center" valign="top"><img src="images/section-title-5.png" alt="A flat and wide frame" width="380"><br><sub>A flat and wide frame</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/section-title-2.png" alt="With a frame" width="280"><br><sub>With a frame</sub></td><td align="center" valign="top"><img src="images/section-title-3.png" alt="White on red, in the middle, without a line" width="280"><br><sub>White on red, in the middle, without a line</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/section-title-4.png" alt="At the right side, in blue and with a frame" width="280"><br><sub>At the right side, in blue and with a frame</sub></td><td align="center" valign="top"><img src="images/section-title-5.png" alt="A flat and wide frame" width="380"><br><sub>A flat and wide frame</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/section-title-6.png" alt="A long title gets smaller, then it is cut" width="280"><br><sub>A long title gets smaller, then it is cut</sub></td><td align="center" valign="top"><img src="images/section-title-7.png" alt="Size set to small, in Barlow Condensed" width="280"><br><sub>Size set to small, in Barlow Condensed</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/section-title-8.png" alt="A new one, in German, until you type a text" width="280"><br><sub>A new one, in German, until you type a text</sub></td><td align="center" valign="top"><img src="images/section-title-9.png" alt="In a region of a Basic dashboard" width="380"><br><sub>In a region of a Basic dashboard</sub></td></tr>
 </table>

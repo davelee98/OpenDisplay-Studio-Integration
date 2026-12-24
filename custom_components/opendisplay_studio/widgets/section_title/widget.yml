@@ -41,9 +41,10 @@ options:
             options: [auto, small, medium]
   - section: appearance
     fields:
+      # A heading belongs to what is under it. A frame would make it a card of its own.
       - key: showFrame
         label: Show frame
-        default: true
+        default: false
         selector: { boolean: {} }
       - key: cornerRadius
         label: Corner radius

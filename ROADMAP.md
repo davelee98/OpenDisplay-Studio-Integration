@@ -798,6 +798,7 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
   divider line, size. For headings on dashboards. Templates in Inklet options may become a
   step of their own.
   *Done as `section-title`.* Without a text it shows the word "Title" in the dashboard's language.
+  Unlike other Inklets it has no frame by default, because a heading belongs to what is under it.
   A long title gets smaller, down to 12 px, and is then cut. An icon that cannot be drawn is left
   out. The words for alignment and size are now shared by all Inklets. Text with square brackets is
   measured as it is drawn, in every Inklet.
