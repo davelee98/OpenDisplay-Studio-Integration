@@ -110,9 +110,10 @@ built-in, user and third-party packages. Authors use the [SDK](docs/widget-sdk.m
 devkit outside the visual editor. Dashboard YAML references an Inklet and its settings.
 It cannot define a new package.
 
-Follow L3.4 in the [roadmap](ROADMAP.md#milestone-0--lean-taffy). Use the package's
-`layout.defaultSize` only for unresolved axes. In automatic layouts, `layout.minSize`
-is advisory. Warn by item name and let the Inklet adapt inside its assigned frame.
+In an automatic layout, resolve each dimension from an explicit dashboard rule,
+then the parent allocation, then the package's `layout.defaultSize`. Apply the dashboard
+constraints and aspect ratio. The package's `layout.minSize` is advisory. Warn by
+item name and let the Inklet adapt inside its assigned frame.
 No new package fields or measurement callbacks are required. For example, a Weather
 Inklet in a 396 px Masonry column with automatic height uses its default height of
 200 px. Changing the forecast alone leaves the frame at 396 × 200 px.
@@ -122,6 +123,10 @@ as `widget.fallbackSize` (G21). If the package disappears, its placeholder uses 
 defaults only on unresolved axes. Without saved defaults, use 100 px per unresolved
 axis. The example keeps its 396 px column width in either case. Reinstalling the
 package restores its own sizing rules.
+
+L3.4 checks with `odl-layout` `3f29cf8` and `odl-renderer` `b045241` passed for
+package removal and return in all three modes, JSON and YAML round trips, and
+the pixels of `sdk.fit_exact_text` in two fonts.
 
 Converting an Inklet to elements (R 8.5.4) makes a static dashboard snapshot. It leaves the
 package untouched.
@@ -249,8 +254,8 @@ stores as JSON.
 - The stored position of an item inside an automatic container (`frame`, `x`, `x_start` and
   so on) is kept, but places nothing. Set a size with `w` and `h`. Without them, an absolute
   container uses its stored `width` and `height`, an Image its `xsize` and `ysize`, and a
-  Circle or Arc its radius. An Inklet uses the `defaultSize` of its package, or 100 × 100
-  pixels when it is not installed (L3.4 completes this). It can shrink to any size.
+  Circle or Arc its radius. An Inklet uses its [package or saved size](#inklet-design)
+  and can shrink to any size.
 - `widget.layout.padding` stays the space inside an Inklet's frame. `layoutRules.padding` is
   only for containers that arrange. The `layout` of a Basic dashboard is unrelated.
 - Rules hold literal values. Templates in them are rejected.
@@ -346,8 +351,8 @@ dividers. Keep that legacy behavior unchanged.
 
 ### Dashboard files
 
-- [ ] Implement dashboard YAML file import and export alongside JSON (R 19.10). Done for
-      all that can be drawn, automatic layouts included; `fallbackSize` waits for L3.4.
+- [x] Implement dashboard YAML file import and export alongside JSON (R 19.10). Include
+      automatic layouts and the saved size of an Inklet that is missing (L3.4).
       Reuse the versioned document and all import checks in R 16.1–16.4. Reject duplicate keys
       and unsupported types. Offer a new Draft or same-mode replacement. Keep Home
       Assistant Store for persistence.

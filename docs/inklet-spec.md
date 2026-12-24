@@ -645,6 +645,7 @@ renderer's own fonts, in the font the user chose.
 
 | Export | What it does |
 |---|---|
+| `fit_exact_text(element, *, width=None, height=None, min_size=None)` | Returns the text element to draw, its exact layout box and any shortages. Uses the current font unless the element names one |
 | `text_width(value, size)` | Width in pixels. Color markup such as `[red]` counts as text |
 | `line_height(size)` | Height of one line |
 | `line_width(value, size)` | `text_width` with the spare room that keeps the layout from breaking the line |
@@ -907,6 +908,18 @@ a "user" badge, and packages that failed are listed. `preview.png` appears only 
 **Placing.** A new item gets `defaultSize`, reduced to the working area, and empty sources. In a
 Basic dashboard it goes to the chosen region if that is free, or else to the first free one.
 Resizing by mouse stops at `minSize`; typed sizes and regions do not, but give a warning.
+
+**Automatic layouts.** For each dimension, the dashboard size rule comes first, then the
+space allocated by Flexbox, Grid or Masonry, then the package's `layout.defaultSize`.
+The layout engine applies the dashboard's constraints and aspect ratio. A frame below
+`layout.minSize` gives a warning and stays that size. Changing readings or missing source
+data never changes the frame.
+
+Studio copies the package default into `widget.fallbackSize` when validating a new item in
+an automatic container. It has exactly two fields, `width` and `height`, whole numbers
+from 1 to 4096. If the package is missing, its placeholder uses the saved size for open
+dimensions, or 100 px each without it. Reinstalling a package makes its current defaults
+count again and leaves the saved size alone.
 
 ### Preview refresh and dependencies
 

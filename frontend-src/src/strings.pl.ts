@@ -95,6 +95,8 @@ export const polish: StringsOverride = {
       `Plik jest za duży. Plik dashboardu może mieć najwyżej ${size}.`,
     contentTooLarge: (size: string): string =>
       `Plik zawiera za dużo danych. Dashboard w pliku może mieć najwyżej ${size}.`,
+    invalidFallbackSize: (name: string) =>
+      `${name}.widget.fallbackSize: szerokość i wysokość to liczby całkowite od 1 do 4096`,
     fileTooDeep: "Plik jest zbyt głęboko zagnieżdżony, aby był dashboardem",
     notAJsonFile: "To nie jest plik JSON",
     notAYamlFile: "To nie jest plik YAML",

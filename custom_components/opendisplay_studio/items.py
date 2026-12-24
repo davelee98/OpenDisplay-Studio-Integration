@@ -7,6 +7,8 @@ from copy import deepcopy
 from dataclasses import dataclass, field
 from typing import Any, Final
 
+import voluptuous as vol
+
 from .layout_rules import LAYOUT_RULES, layout_mode, validate_layout_rules
 from .primitives import PrimitiveRegistry
 from .validation import (
@@ -23,6 +25,7 @@ from .validation import (
     string,
 )
 from .widgets import WidgetRegistry
+from .widgets.manifest import SIZE_SCHEMA
 from .widgets.options import normalize_options, normalize_sources
 
 MAX_ITEMS: Final = 256
@@ -127,7 +130,9 @@ def _with_expressions(item: dict[str, Any], expressions: dict[str, str]) -> None
         item["expressions"] = expressions
 
 
-def _widget_body(widget: dict[str, Any], walk: _Walk) -> dict[str, Any]:
+def _widget_body(
+    widget: dict[str, Any], walk: _Walk, *, automatic: bool
+) -> dict[str, Any]:
     """Validate a widget's sources and options; keep those of an uninstalled widget."""
     widget_type = string(widget.get("type"), "widget.type", 64)
     sources = widget.get("sources", {})
@@ -146,7 +151,7 @@ def _widget_body(widget: dict[str, Any], walk: _Walk) -> dict[str, Any]:
             "options": deepcopy(options),
         }
     definition = walk.registry.definition(widget_type)
-    return {
+    body = {
         "type": widget_type,
         "version": string(
             widget.get("version", definition["version"]), "widget.version", 64
@@ -154,6 +159,19 @@ def _widget_body(widget: dict[str, Any], walk: _Walk) -> dict[str, Any]:
         "sources": normalize_sources(definition, sources),
         "options": normalize_options(definition, options),
     }
+    if automatic and "fallbackSize" not in widget:
+        body["fallbackSize"] = dict(definition["layout"]["defaultSize"])
+    return body
+
+
+def _fallback_size(value: object, label: str) -> dict[str, int]:
+    """Check a saved size even when its package is no longer installed."""
+    try:
+        size: dict[str, int] = SIZE_SCHEMA(value)
+    except vol.Invalid as error:
+        message = f"{label}.widget.fallbackSize: {error}"
+        raise DashboardValidationError(message) from error
+    return size
 
 
 def _validate_widget(
@@ -166,7 +184,9 @@ def _validate_widget(
     layout = value.get("layout", {})
     if not isinstance(layout, dict):
         fail("widget layout must be an object")
-    body = _widget_body(widget, walk)
+    body = _widget_body(widget, walk, automatic=parent_mode is not None)
+    if "fallbackSize" in widget:
+        body["fallbackSize"] = _fallback_size(widget["fallbackSize"], _label(state))
     item = {
         **state,
         "kind": "widget",

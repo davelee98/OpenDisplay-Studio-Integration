@@ -82,6 +82,8 @@ export const strings = {
       `The file is too large. A dashboard file can be at most ${size}.`,
     contentTooLarge: (size: string): string =>
       `The file holds too much. The dashboard in it can be at most ${size}.`,
+    invalidFallbackSize: (name: string) =>
+      `${name}.widget.fallbackSize: width and height must be whole numbers from 1 to 4096`,
     fileTooDeep: "The file is nested too deeply to be a dashboard",
     notAJsonFile: "The file is not a JSON file",
     notAYamlFile: "The file is not a YAML file",
