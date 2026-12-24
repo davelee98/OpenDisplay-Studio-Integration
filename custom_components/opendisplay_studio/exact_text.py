@@ -53,9 +53,8 @@ class TextFitter:
     A text that Studio already draws without it keeps its own pixels and is measured by
     `measure.py`.
 
-    Check `compat.supports_exact_text()` first. Create one per render, in the
-    executor, and use it there: it reads font files. The names of fonts must already
-    be resolved to installed ones, see `font_fallback.py`.
+    Create one per render, in the executor, and use it there: it reads font files. The
+    names of fonts must already be resolved to installed ones, see `font_fallback.py`.
     """
 
     def __init__(self, font_directories: list[str]) -> None:

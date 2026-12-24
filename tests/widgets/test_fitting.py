@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from custom_components.opendisplay_studio.sdk import fit_text, text_width
+from custom_components.opendisplay_studio.sdk import fit_text, text_width, truncate
 from custom_components.opendisplay_studio.sdk.fitting import widest_digits
 
 VALUES = ("24.1", "25.4", "23.8", "11.1", "88.8", "10.0", "19.9")
@@ -16,6 +16,11 @@ def test_the_widest_digit_stands_for_every_digit() -> None:
     digits = {character for character in steady if character.isdigit()}
     assert len(digits) == 1
     assert steady.replace(next(iter(digits)), "0") == "00.0 °C"
+
+
+def test_square_brackets_count_as_letters_because_widgets_draw_them() -> None:
+    assert text_width("[red]Hot[/red]", 20) > 2 * text_width("Hot", 20)
+    assert truncate("[red]Hot[/red]", text_width("Hot", 20), 20) != "[red]Hot[/red]"
 
 
 @pytest.mark.parametrize("width", [60, 100, 160, 240])

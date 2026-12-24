@@ -141,6 +141,7 @@ calendar's label and colour. Use the SDK instead of measuring by hand:
 | `truncate(value, width, size)` | Cut with an ellipsis. |
 | `size_limit(context.options, default)` | The largest text size the user allows (the `textSize` option, empty means automatic), else `default`. |
 | `SIZE_SCALE[choice]` | How much of the automatic size the choices `auto`, `small`, `medium` and `large` of a size option use. |
+| `ALIGN_JUSTIFY[choice]` | The `justify` of a row for the choices `left`, `center` and `right` of an alignment option. |
 | `rows`, `columns`, `grid`, `inset` | Split the box into numbers, to size things before they are laid out. |
 | `format_time`, `format_relative_day`, `weekday_name` | Localized times and days. |
 | `format_temperature(value, unit, decimals)` | A temperature with its unit, or `—` when there is none. |
@@ -272,8 +273,8 @@ There are problems.
 Fix a text that is cut off with a smaller size (`fit_text`), `truncate`, or a larger `minSize`
 in `widget.yml`. `--widget <id>` checks one widget. The exit code is 0 when all is well and 1
 when there is a problem, so a script can use it. Leave out `--root` to check the built-in
-widgets. Finding text that is cut off needs the development libraries, see the
-[README](../README.md); without them the command says that it cannot.
+widgets. On `studio_v2` the command needs the development libraries, see the
+[README](../README.md).
 
 ### Golden images
 

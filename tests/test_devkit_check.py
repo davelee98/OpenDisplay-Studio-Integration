@@ -7,10 +7,8 @@ import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-import odl_layout  # type: ignore[import-untyped]
 import pytest
 
-from custom_components.opendisplay_studio import compat
 from custom_components.opendisplay_studio.widgets import BUILTIN_WIDGET_DIRECTORY
 from scripts.widget_devkit.__main__ import main
 from scripts.widget_devkit.check import (
@@ -29,11 +27,6 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     type Check = Callable[..., tuple[int, str]]
-
-needs_overflow_report = pytest.mark.skipif(
-    not compat.supports_overflow_report(),
-    reason="the installed odl-layout has no `frame_overflows` yet",
-)
 
 EXAMPLES = Path(__file__).parent.parent / "examples" / "widgets"
 BUILT_IN = load_packages(BUILTIN_WIDGET_DIRECTORY)
@@ -113,7 +106,6 @@ def test_the_example_package_passes(capsys: pytest.CaptureFixture[str]) -> None:
     assert (code, "No problems found" in output) == (0, True)
 
 
-@needs_overflow_report
 def test_a_text_that_is_cut_off_is_found(check: Check) -> None:
     code, output = check(
         "word = {'type': 'text', 'value': 'Good morning!', 'size': 24, 'w': 160}\n"
@@ -468,15 +460,6 @@ def test_an_id_that_a_built_in_inklet_has_is_a_problem(
     assert "already installed" in output
 
 
-def test_an_old_layout_library_is_not_a_silent_success(
-    check: Check, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.delattr(odl_layout, "FrameOverflow", raising=False)
-
-    assert "cannot say whether content fits" in check()[1]
-
-
-@needs_overflow_report
 @pytest.mark.parametrize("widget_id", BUILT_IN.ids)
 async def test_built_in_inklets_lose_nothing(widget_id: str) -> None:
     report = await check_widget(BUILT_IN, widget_id)
@@ -506,7 +489,6 @@ async def built_in_findings(
     )
 
 
-@needs_overflow_report
 @pytest.mark.parametrize(
     ("widget_id", "state", "size", "options", "axis"),
     [

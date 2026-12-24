@@ -1,0 +1,19 @@
+{
+  "name": "Status pokoju",
+  "description": "Czy pokój lub osoba jest wolna, czy zajęta, do kiedy i co jest następne, na podstawie kalendarza. To stan z ostatniego odświeżenia wyświetlacza.",
+  "sources.calendar": "Kalendarz",
+  "options.title": "Nazwa pokoju lub osoby",
+  "options.showTitles": "Pokaż tytuły wydarzeń",
+  "options.busyColor": "Kolor, gdy zajęte",
+  "sections.calendar": "Wydarzenia z kalendarza",
+  "runtime.free": "Wolne",
+  "runtime.busy": "Zajęte",
+  "runtime.until": "do {when}",
+  "runtime.until_tomorrow": "do jutra {time}",
+  "runtime.until_midnight": "do północy",
+  "runtime.next": "Następne: {when}",
+  "runtime.tomorrow": "jutro",
+  "runtime.all_day": "{day}, cały dzień",
+  "runtime.nothing_planned": "Nic nie zaplanowano",
+  "runtime.nothing_after": "Potem nic w planach"
+}

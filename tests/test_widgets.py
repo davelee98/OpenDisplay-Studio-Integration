@@ -135,8 +135,11 @@ class TestBuiltInCatalog:
             "countdown",
             "status-list",
             "battery-overview",
+            "section-title",
             "sun-and-moon",
             "hero-weather",
+            "hourly-weather-chart",
+            "room-status",
         }
 
     def test_labels_come_in_the_dashboard_language(self) -> None:

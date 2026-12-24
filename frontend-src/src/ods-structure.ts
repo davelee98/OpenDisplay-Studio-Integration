@@ -449,6 +449,13 @@ export class OdsStructure extends LitElement {
     this.startDrag(event, item.id);
   }
 
+  /** Ends a drag, or a press that would become one, without moving the row. */
+  public cancelDrag(): void {
+    // After a drag the gesture goes on, so that letting go is not taken for a click.
+    if (!this.draggingId) this.stopGesture?.();
+    this.clearDrag();
+  }
+
   private startDrag(event: PointerEvent, itemId: string): void {
     this.stopGesture = trackPointerGesture({
       origin: event,
@@ -459,6 +466,7 @@ export class OdsStructure extends LitElement {
       },
       onMove: (move) => {
         move.preventDefault();
+        if (!this.draggingId) return;
         this.dropTarget = this.dropTargetAt(move, itemId);
       },
       onEnd: (_end, activated) => {

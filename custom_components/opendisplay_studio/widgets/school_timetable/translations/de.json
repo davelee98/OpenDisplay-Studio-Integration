@@ -15,7 +15,6 @@
   "options.weekend": "Am Wochenende zeigen",
   "options.weekend.current": "Die aktuelle Woche",
   "options.weekend.next": "Die nächste Woche",
-  "runtime.choose_calendar": "Kalender wählen",
   "runtime.lesson": "Stunde",
   "runtime.no_lessons": "Keine Stunden in dieser Woche",
   "runtime.skipped": "Übersprungene Einträge: {count}",

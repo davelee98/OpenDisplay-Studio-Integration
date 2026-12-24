@@ -1,60 +1,130 @@
-"""Fail with a clear message when another integration has loaded an old odl-renderer."""
+"""
+Stop with a clear message when the loaded libraries lack what Studio needs.
+
+Home Assistant keeps one copy of a package for every integration, and whichever copy was
+imported first stays in memory. The OpenDisplay integration from HACS pins an older
+odl-renderer, so an old copy can be loaded although the versions in Studio's manifest
+are right. That is why this asks the loaded libraries what they can do, and not for a
+version.
+
+Studio imports this module first of all that uses a library, and before it reads the
+stored dashboards. So an old library never makes a good dashboard look broken.
+"""
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import fields
 from importlib import import_module
-from importlib.metadata import PackageNotFoundError, version
 from inspect import signature
+from types import ModuleType
+from typing import Any, Final
 
 import odl_renderer  # type: ignore[import-untyped]
 
-MINIMUM_RENDERER = "0.5.13"
+from .layout_rules import LAYOUT_MODES, LAYOUT_SCHEMA_VERSION
+
+# What Studio uses of odl-layout, beside what the functions below look at.
+_LAYOUT_NAMES: Final = (
+    "Constraints",
+    "ContentSize",
+    "LayoutError",
+    "LayoutReport",
+    "MeasuredSize",
+    "TextMeasurer",
+    "layout_report",
+    "resolve_layout",
+)
+_TEXT_MEASURES: Final = frozenset({"ascent", "descent", "baseline"})
 
 
-def renderer_problem() -> str | None:
-    """
-    Return what is wrong with the loaded odl-renderer, or None when it is new enough.
-
-    Home Assistant keeps one copy of a package for every integration. The OpenDisplay
-    integration from HACS pins an older odl-renderer, and whichever copy was imported
-    first stays in memory, so the layout library of Studio can find itself next to a
-    renderer without `TextMetrics`, which first shipped in 0.5.13.
-    """
-    if hasattr(odl_renderer, "TextMetrics"):
-        return None
+def library_problem() -> str | None:
+    """Return which loaded library does not fit and what to do, or None if both fit."""
+    if missing := _missing_in(_renderer_gaps):
+        return _message("odl-renderer", odl_renderer, missing)
+    # The layout library uses the renderer, so an old one can stop its import.
     try:
-        installed = version("odl-renderer")
-    except PackageNotFoundError:
-        installed = "an unknown version"
+        layout = import_module("odl_layout")
+    except Exception as err:  # noqa: BLE001 - an unknown library can fail in any way
+        return _message("odl-layout", None, f"to load it ({err})")
+    if missing := _missing_in(lambda: _layout_gaps(layout)):
+        return _message("odl-layout", layout, missing)
+    return None
+
+
+def _missing_in(find_gaps: Callable[[], list[str]]) -> str:
+    try:
+        return ", ".join(find_gaps())
+    except Exception as err:  # noqa: BLE001 - see `library_problem`
+        return f"one that works ({err!r})"
+
+
+def _message(package: str, module: ModuleType | None, missing: str) -> str:
+    # Not from the metadata: that is of the copy on the disk, which may be another one.
+    version = getattr(module, "__version__", "")
+    loaded = f"{package} {version}".strip()
     return (
-        f"OpenDisplay Studio needs odl-renderer {MINIMUM_RENDERER} or newer, "
-        f"but {installed} is loaded. The OpenDisplay integration from HACS pins an "
-        "older odl-renderer and shares it with every integration: update it to a "
-        f"version that uses odl-renderer {MINIMUM_RENDERER} or newer, "
-        "then restart Home Assistant."
+        f"OpenDisplay Studio does not work with the {loaded} that is loaded. "
+        f"It needs {missing}. Home Assistant shares {package} between all "
+        "integrations: update OpenDisplay Studio, and OpenDisplay from HACS if you "
+        "use it, then restart Home Assistant. Your dashboards stay as they are."
     )
 
 
-def supports_exact_text() -> bool:
+def _renderer_gaps() -> list[str]:
+    missing = []
+    metrics = getattr(odl_renderer, "TextMetrics", None)
+    if metrics is None or not _has_fields(metrics, _TEXT_MEASURES):
+        missing.append("`TextMetrics` with the baseline of a text")
+    measure_text = getattr(odl_renderer, "measure_text", None)
+    if measure_text is None or "exact_layout" not in signature(measure_text).parameters:
+        missing.append("`measure_text` with `exact_layout`")
+    return missing
+
+
+def _layout_gaps(layout: ModuleType) -> list[str]:
+    if missing := [f"`{name}`" for name in _LAYOUT_NAMES if not hasattr(layout, name)]:
+        return missing
+    if not _has_fields(layout.LayoutReport, {"frame_overflows"}):
+        return ["`LayoutReport` with `frame_overflows`"]
+    found = import_module("odl_layout.schema").schema_version()
+    if not schema_fits(found, LAYOUT_SCHEMA_VERSION):
+        return [f"layout schema {LAYOUT_SCHEMA_VERSION} and not {found}"]
+    return [gap for mode in LAYOUT_MODES if (gap := _mode_gap(layout, mode))]
+
+
+def _has_fields(record: Any, names: frozenset[str] | set[str]) -> bool:
+    return names <= {field.name for field in fields(record)}
+
+
+def schema_fits(found: str, needed: str) -> bool:
     """
-    Return whether the loaded libraries can measure text exactly as it is drawn.
+    Return whether a library with the schema `found` knows everything in `needed`.
 
-    Studio works without it, so it is checked where it is used and not at setup.
-    `odl-layout` must have the measurer and `odl-renderer` the layout it asks for; a
-    release number says little, because another integration may have loaded either one.
+    A new minor version only adds to a schema. A new major one changes what is there.
     """
-    # Imported here because it fails next to a renderer that `renderer_problem` names.
-    layout = import_module("odl_layout")
-    return (
-        hasattr(layout, "TextMeasurer")
-        and "exact_layout" in signature(odl_renderer.measure_text).parameters
-    )
+    major, minor = map(int, found.split("."))
+    needed_major, needed_minor = map(int, needed.split("."))
+    return major == needed_major and minor >= needed_minor
 
 
-def supports_overflow_report() -> bool:
-    """Return whether the loaded odl-layout says which drawn content does not fit."""
-    return hasattr(import_module("odl_layout"), "FrameOverflow")
+def _mode_gap(layout: ModuleType, mode: str) -> str | None:
+    """Lay out one item with the native engine; return what went wrong, if anything."""
+    tree: dict[str, Any] = {
+        "type": "box",
+        "id": "box",
+        "display": mode,
+        "children": [{"type": "item", "id": "item"}],
+    }
+    if mode != "flex":
+        tree["columns"] = 1
+    size = layout.MeasuredSize(10, 10, drawn=(10, 10))
+    try:
+        result = layout.resolve_layout(tree, 100, 100, measure=lambda *_: size)
+    except Exception as err:  # noqa: BLE001 - see `library_problem`
+        return f"`resolve_layout` for {mode} ({err})"
+    return None if "item" in result.boxes else f"`resolve_layout` for {mode}"
 
 
-if problem := renderer_problem():
+if problem := library_problem():
     raise ImportError(problem)

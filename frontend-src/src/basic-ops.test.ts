@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyReadyMade,
   mergeRegionsIn,
+  moveWidget,
   placeWidget,
   regionForNewWidget,
   resizeGridIn,
@@ -151,6 +152,60 @@ const subsetsOf = <T>(items: readonly T[]): T[][] =>
 
 const TOP_ROW = rectangleBetween({ row: 0, column: 0 }, { row: 0, column: 1 });
 const WHOLE = rectangleBetween({ row: 0, column: 0 }, { row: 1, column: 1 });
+
+describe("moveWidget", () => {
+  const regionIn = (dashboard: Dashboard, index: number): string =>
+    layoutOf(dashboard).regions[index].id;
+
+  it("moves a widget to a free region and leaves the others alone", () => {
+    const dashboard = basicDashboard();
+    fillCells(dashboard, "0,0", "0,1");
+    const [moved] = widgetsOf(dashboard);
+
+    moveWidget(dashboard, moved.id, regionIn(dashboard, 3));
+
+    expect(places(dashboard)).toEqual({ "0,0": "1,1", "0,1": "0,1" });
+  });
+
+  it("swaps with the widget of a region that is taken", () => {
+    const dashboard = basicDashboard();
+    fillCells(dashboard, "0,0", "0,1");
+    const [moved] = widgetsOf(dashboard);
+
+    moveWidget(dashboard, moved.id, regionIn(dashboard, 1));
+
+    expect(places(dashboard)).toEqual({ "0,0": "0,1", "0,1": "0,0" });
+  });
+
+  it("changes only the region of a widget", () => {
+    const dashboard = basicDashboard();
+    fillCells(dashboard, "0,0", "0,1");
+    const [first, second] = widgetsOf(dashboard);
+    first.widget.options = { decimals: 2 };
+    second.widget.sources = { entity: { id: "sensor.hall" } };
+    const expected = structuredClone(dashboard);
+    const [firstRegion, secondRegion] = [first.region, second.region];
+
+    moveWidget(dashboard, first.id, regionIn(dashboard, 1));
+
+    widgetsOf(expected)[0].region = secondRegion;
+    widgetsOf(expected)[1].region = firstRegion;
+    expect(dashboard).toEqual(expected);
+  });
+
+  it("changes nothing for its own region, an unknown one or an unknown widget", () => {
+    const dashboard = basicDashboard();
+    fillCells(dashboard, "0,0", "0,1");
+    const [widget] = widgetsOf(dashboard);
+    const before = structuredClone(dashboard);
+
+    moveWidget(dashboard, widget.id, regionIn(dashboard, 0));
+    moveWidget(dashboard, widget.id, "region-99");
+    moveWidget(dashboard, "nobody", regionIn(dashboard, 1));
+
+    expect(dashboard).toEqual(before);
+  });
+});
 
 describe("mergeRegionsIn", () => {
   it("keeps the first widget in the joined region and moves the other to a free one", () => {

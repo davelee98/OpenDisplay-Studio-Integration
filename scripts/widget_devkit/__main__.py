@@ -11,7 +11,6 @@ from typing import Any
 import yaml  # type: ignore[import-untyped]
 from aiohttp import web
 
-from custom_components.opendisplay_studio import compat
 from scripts.widget_devkit.check import check_widget, load_packages
 from scripts.widget_devkit.report import lines_of
 from scripts.widget_devkit.scenario import (
@@ -30,10 +29,6 @@ DEFAULT_ROOT = Path("custom_components/opendisplay_studio/widgets")
 DEFAULT_PORT = 8765
 # The exit code when no Inklet was found: neither a success nor a problem.
 NOTHING_CHECKED = 2
-NO_OVERFLOW_REPORT = (
-    "The installed odl-layout cannot say whether content fits, so text that is cut off "
-    "inside the frame is not found. The README says how to get the development version."
-)
 
 
 def _parse(arguments: list[str] | None) -> argparse.Namespace:
@@ -128,8 +123,6 @@ async def _check(arguments: argparse.Namespace) -> int:
             f"{found}--root takes the folder that holds the folders of the Inklets."
         )
         return NOTHING_CHECKED
-    if not compat.supports_overflow_report():
-        _say(NO_OVERFLOW_REPORT)
     for name, finding in broken.items():
         _say(name, f"  {finding.text}.")
     has_problems = bool(broken)

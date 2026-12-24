@@ -55,6 +55,7 @@ import "./ods-expression-field";
 import "./ods-anchor-picker";
 import "./ods-property-field";
 import "./ods-value-field";
+import type { OdsStructure } from "./ods-structure";
 import "./ods-structure";
 
 const MIN_WIDTH = 340;
@@ -382,7 +383,13 @@ export class OdsInspector extends LitElement {
   @state() private showCorners = false;
 
   @query(".properties") private propertiesPanel?: HTMLElement;
+  @query("ods-structure") private structure?: OdsStructure;
   private stopGesture?: () => void;
+
+  /** Ends a drag in the layers without moving anything. */
+  public cancelDrag(): void {
+    this.structure?.cancelDrag();
+  }
 
   protected willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("selectedItemId")) this.showCorners = false;

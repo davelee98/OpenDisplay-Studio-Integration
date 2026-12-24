@@ -1,0 +1,19 @@
+{
+  "name": "Raumstatus",
+  "description": "Ob ein Raum oder eine Person frei oder besetzt ist, bis wann, und was als Nächstes kommt, aus einem Kalender. Es ist der Status der letzten Aktualisierung des Displays.",
+  "sources.calendar": "Kalender",
+  "options.title": "Name des Raums oder der Person",
+  "options.showTitles": "Titel der Termine anzeigen",
+  "options.busyColor": "Farbe, wenn besetzt",
+  "sections.calendar": "Termine des Kalenders",
+  "runtime.free": "Frei",
+  "runtime.busy": "Besetzt",
+  "runtime.until": "bis {when}",
+  "runtime.until_tomorrow": "bis morgen {time}",
+  "runtime.until_midnight": "bis Mitternacht",
+  "runtime.next": "Nächster: {when}",
+  "runtime.tomorrow": "morgen",
+  "runtime.all_day": "{day}, ganztägig",
+  "runtime.nothing_planned": "Nichts geplant",
+  "runtime.nothing_after": "Danach nichts geplant"
+}

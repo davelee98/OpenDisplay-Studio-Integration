@@ -5,6 +5,7 @@ import {
   type AlignTarget,
   type DistributeAxis,
 } from "./align-selection";
+import type { Direction } from "./grid-layout";
 import { strings } from "./strings";
 import type { StudioItem } from "./types";
 
@@ -13,8 +14,6 @@ import type { StudioItem } from "./types";
  * menus and the shortcuts dialog all read their label, icon, shortcut and availability
  * from here, so nothing is implemented, or described, twice.
  */
-
-type Direction = "left" | "right" | "up" | "down";
 
 export type CommandId =
   | "undo"
@@ -72,6 +71,8 @@ export interface CommandContext {
   dirty?: boolean;
   /** Whether the dashboard is edited by regions, which leaves out most editing commands. */
   basic?: boolean;
+  /** Whether the regions of a basic dashboard are being filled, on its Widgets tab. */
+  fillingRegions?: boolean;
 }
 
 /** The effects a command can have; the shell provides them. */
@@ -125,6 +126,8 @@ export interface Command {
   isRelevant?(context: CommandContext): boolean;
   /** Whether the shortcut also works in the code view. */
   anywhere?: boolean;
+  /** Whether holding the key does no more than pressing it once. */
+  ignoresRepeat?(context: CommandContext): boolean;
   run(context: CommandContext, actions: CommandActions): void;
 }
 
@@ -184,16 +187,25 @@ const DIRECTIONS: Record<Direction, { key: string; icon: string }> = {
   down: { key: "ArrowDown", icon: "mdi:arrow-down" },
 };
 
-/** One nudge command per direction and step: 1 px, or the snap size with Shift. */
+/**
+ * One nudge command per direction and step: 1 px, or the snap size with Shift. In a basic
+ * dashboard the arrow keys move the widget to the next region instead.
+ */
 const nudgeCommands = (): Command[] =>
   (Object.keys(DIRECTIONS) as Direction[]).flatMap((direction) =>
     [false, true].map((snapped): Command => ({
       id: snapped ? `nudge-${direction}-snap` : `nudge-${direction}`,
       group: "arrange",
-      label: () => strings.commands.nudge[direction],
+      label: ({ basic }) =>
+        basic && !snapped
+          ? strings.commands.moveToRegion[direction]
+          : strings.commands.nudge[direction],
       icon: () => DIRECTIONS[direction].icon,
       shortcuts: [{ key: DIRECTIONS[direction].key, shift: snapped }],
-      isEnabled: hasTargets,
+      isEnabled: (context) =>
+        hasTargets(context) &&
+        (!context.basic || Boolean(context.fillingRegions)),
+      ignoresRepeat: ({ basic }) => Boolean(basic),
       isRelevant: () => false,
       run: (context, actions) =>
         withTargets(context, (ids) => actions.nudge(ids, direction, snapped)),
@@ -516,7 +528,7 @@ const EDITOR_COMMANDS: Command[] = [
 ];
 
 /**
- * What a basic dashboard still allows. The rest moves, copies or regroups elements, and
+ * What a basic dashboard still allows. The rest places, copies or regroups elements, and
  * in a basic dashboard a widget goes where its region is and nowhere else.
  */
 const BASIC_COMMAND_IDS: ReadonlySet<CommandId> = new Set<CommandId>([
@@ -530,6 +542,10 @@ const BASIC_COMMAND_IDS: ReadonlySet<CommandId> = new Set<CommandId>([
   "zoom-out",
   "zoom-reset",
   "show-shortcuts",
+  "nudge-left",
+  "nudge-right",
+  "nudge-up",
+  "nudge-down",
 ]);
 
 const forDashboardMode = (command: Command): Command => {

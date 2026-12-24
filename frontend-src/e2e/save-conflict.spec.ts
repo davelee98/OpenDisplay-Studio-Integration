@@ -3,12 +3,15 @@ import {
   callCount,
   expectFocusStaysIn,
   finishCommands,
+  holdRowOverRoot,
   lastCall,
+  letGoOverRoot,
   onCommand,
   openDashboard,
   openDashboardMenu,
   openGallery,
   openKitchen,
+  rowIds,
 } from "./helpers";
 
 /** Two people save one dashboard: nothing is lost without a question. */
@@ -439,6 +442,61 @@ test.describe("the user's own saves", () => {
     await expect(saveButton(page)).toBeDisabled();
     await expect(page.locator("ods-conflict-dialog")).toHaveCount(0);
     expect(await storedName(page)).toBe("Two");
+  });
+
+  test("a drag ends when the newer version is opened", async ({ page }) => {
+    await openKitchen(page);
+    await rename(page, "Mine");
+    await saveElsewhere(page, { name: "Theirs" });
+    const widget = page.locator('.selection[data-item-id="temperature"]');
+    const box = await widget.boundingBox();
+    if (!box) throw new Error("The widget is not on the canvas");
+    await page.mouse.move(box.x + 40, box.y + 40);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 90, box.y + 70, { steps: 4 });
+    await save(page);
+    await newer(page)
+      .getByRole("button", { name: /^Open the newer version/ })
+      .press("Enter");
+    await expect(nameField(page)).toHaveValue("Theirs");
+
+    await page.mouse.move(box.x + 120, box.y + 90, { steps: 3 });
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+
+    await expect(nameField(page)).toHaveValue("Theirs");
+    await expect(saveButton(page)).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+    expect(await widget.boundingBox()).toEqual(box);
+  });
+
+  test("a drag in the layers ends when the newer version is opened", async ({
+    page,
+  }) => {
+    await openKitchen(page);
+    await rename(page, "Mine");
+    await page.evaluate(() => {
+      const { dashboards, saveElsewhere: saveChanges } = window.__ODS_E2E__;
+      const kitchen = dashboards().find(({ id }) => id === "demo");
+      if (!kitchen) throw new Error("The dashboard is not stored");
+      const [first] = kitchen.items;
+      const added = ["n1", "n2"].map((id) => ({ ...first, id, name: id }));
+      saveChanges("demo", { items: [...kitchen.items, ...added] });
+    });
+    await holdRowOverRoot(page, "temperature");
+    await save(page);
+    await newer(page)
+      .getByRole("button", { name: /^Open the newer version/ })
+      .press("Enter");
+    const rows = page.locator(".layer-row");
+    await expect(rows).toHaveCount(3);
+    const before = await rowIds(page);
+
+    await letGoOverRoot(page);
+
+    expect(await rowIds(page)).toEqual(before);
+    await expect(saveButton(page)).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
   });
 
   test("go on after undo and redo", async ({ page }) => {

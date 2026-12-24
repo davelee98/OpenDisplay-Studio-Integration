@@ -30,7 +30,9 @@ A physical display is optional for design and Media Source use.
   Older documents without a mode open in Advanced.
 - Start from a loaded OpenDisplay device, a predefined profile or custom dimensions. Device
   discovery takes the first display of each loaded OpenDisplay entry. It supplies size and
-  palette and associates a device ID for sending. Check the orientation in the display preview.
+  palette and associates a device ID for sending. A display configured at 90° or 270° is listed
+  with its width and height swapped, because OpenDisplay turns every picture for it. Check the
+  orientation in the display preview.
 - Display settings include background, padding, rotation, snap size and Media Source orientation.
   The eight palette choices span monochrome, red and/or yellow, Spectra 6, seven colors and
   4- or 16-level grayscale. Profiles can restrict the choices.
@@ -65,6 +67,10 @@ cells. The backend computes pixel frames for the preview and saved dashboard.
 In Widgets, drop a widget into an empty region or click to use the selected free region,
 falling back to the first free one. Edit its sources and appearance on the right. Regions
 determine position and size. There is no free placement, structure tree or arrange bar.
+
+Drag a widget to another region, or select it and press an arrow key to move it to the
+neighbouring one. If that region holds a widget, the two swap. Only the regions of the widgets
+change, and it is one undo step. Escape or a drop beside the regions changes nothing.
 
 **Changing the layout keeps the widgets.** A widget stays where its region is still there: a
 joined region keeps the first occupied one of its parts, and a split one keeps its widget in the
@@ -117,13 +123,16 @@ include frame visibility, corner radius, foreground, background and font.
 | Widget | Input and result |
 |---|---|
 | Agenda | Merge calendars into upcoming events with optional grouping, time and location |
-| Calendar | Show calendar events by day, as an agenda or in a week grid |
+| Calendar | Show calendar events by day, as an agenda, by the hour or in a week grid |
 | Clock and date | Show the time of the last refresh, the date or both, in the dashboard's language |
+| Room status | Show whether a room or person is free or busy, until when, and what is next, from one calendar |
+| Section title | Show a heading on one line, with an optional icon and line |
 | Countdown | Count the days until a date or the next event of a calendar |
 | School timetable | Arrange one calendar by weekday and lesson slot, highlighting active lessons |
 | Waste collection | Highlight upcoming collections from up to four calendars |
 | Weather | Show current conditions and a daily or hourly forecast |
 | Hero weather | Show the temperature as one large number, with the condition and today's lowest and highest |
+| Hourly weather chart | Show the temperature of the next hours as a curve, with the amount or the chance of rain as bars |
 | Sun and moon | Show sunrise, sunset, day length and the phase of the moon for the home |
 | Sensor card | Fit one entity reading to a tile |
 | Sensor list | Show several entity readings in rows |

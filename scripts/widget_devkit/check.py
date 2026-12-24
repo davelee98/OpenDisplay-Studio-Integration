@@ -454,7 +454,8 @@ async def findings_of_drawing(
         drawn = [element for element in elements if inside(context.box, element)]
         _forget_warned_names()
         with _messages_of("odl_renderer") as messages:
-            picture = await picture_of(context, drawn)
+            canvas = (context.display.width, context.display.height)
+            picture = await picture_of(context, drawn, canvas)
     except (Exception, SystemExit) as error:  # noqa: BLE001 - see above
         problem = f"It cannot be drawn: {_words(error, folder)}"
         return [_error(problem, folder, error)]
