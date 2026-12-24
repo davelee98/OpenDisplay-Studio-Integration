@@ -16,7 +16,7 @@
   and today's lowest and highest, to read from across the room.
 - Fix dashboards arriving as a narrow strip on a display that is configured with a rotation of
   90 or 270 degrees. A new dashboard for such a display now has the right size. One you already
-  have keeps its size: make a new one for the display, and in Advanced copy the elements over.
+  have keeps its size: make a new one for the display.
 
 ## 0.3.0
 
