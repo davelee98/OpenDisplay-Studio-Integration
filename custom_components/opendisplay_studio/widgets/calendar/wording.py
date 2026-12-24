@@ -11,6 +11,7 @@ from custom_components.opendisplay_studio.sdk import (
     clip,
     line_height,
     text_width,
+    without_line_breaks,
 )
 from custom_components.opendisplay_studio.widgets.calendar.events import (
     Event,
@@ -55,7 +56,7 @@ def _details(context: WidgetContext, event: Event, room: int, size: int) -> list
         event.location if options["showLocation"] else "",
         event.description if options["includeDescription"] else "",
     )
-    return [" ".join(detail.split()) for detail in details if detail.strip()]
+    return [without_line_breaks(detail) for detail in details if detail.strip()]
 
 
 def _beside(details: list[str], room: int, size: int) -> tuple[str, int]:

@@ -1,0 +1,12 @@
+{
+  "name": "History chart",
+  "description": "Compare the recorded values of up to four entities.",
+  "sources.entities": "Entities",
+  "sources.entities.color": "Line color",
+  "options.low": "Extend scale down to",
+  "options.high": "Extend scale up to",
+  "options.showLegend": "Show legend",
+  "runtime.first_two_units": "Only the first two units are plotted",
+  "runtime.no_history": "No history yet",
+  "runtime.unavailable": "Unavailable"
+}

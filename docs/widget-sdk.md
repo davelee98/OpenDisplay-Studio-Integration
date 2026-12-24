@@ -103,6 +103,13 @@ The renderer receives the picks in `context.sources["calendars"]` (each with its
 `label`, `color`) and what the provider returned in `context.data["calendars"]`, one
 entry per pick in the same order.
 
+To pick a device, use `selector: { device: {} }` and `data: device_entities`. Each pick gives
+you the device name, model, area and a list of entities with their current states. See
+[Device card](../custom_components/opendisplay_studio/widgets/device_card/widget.yml).
+For a provider that reads several entities per pick, override `entities_read(source_id, value)`
+to return their ids as a set. The preview refreshes when any of those states changes. By
+default it watches the picked id.
+
 When a source fails or takes longer than 10 seconds, `context.data` holds what it returned
 last, up to 24 hours old. `context.old_data_from("calendars")` tells you since when: it
 returns the time the oldest of that data was read, or `None` when all of it is new.
@@ -126,6 +133,13 @@ language. Fresh data leaves the box unchanged.
 placeholder of the provider, with `missing` set. For a weather entity, a history or a
 provider of a package, only a part of a pick may be old while the rest is new. The mark is
 for the whole pick, so do not write the time next to a current value.
+
+To preview cached data, add `old_data` to a state in `states.yml`. Each source key holds
+one ISO timestamp or `null` per pick, in source order. See the History chart’s `old-data`
+state. It asks `entity_history` for `runs: true` so it can leave gaps between runs and
+stop a cached curve at the last successful read. The [provider contract](inklet-spec.md)
+describes the point format. The shared `sdk.charts` module supplies `decimal_scale` for round
+numeric ticks, `full_hours` for local clock marks and `hour_label` for their labels.
 
 ### When only a part of a source fails
 
@@ -195,6 +209,7 @@ calendar's label and colour. Use the SDK instead of measuring by hand:
 | `line_width(value, size)` | Width to give a line of text (`w`), so that the layout never breaks it. |
 | `truncate(value, width, size)` | Cut with an ellipsis. |
 | `size_limit(context.options, default)` | The largest text size the user allows (the `textSize` option, empty means automatic), else `default`. |
+| `without_line_breaks(value)` | A text without its line breaks, such as the title of an event. |
 | `SIZE_SCALE[choice]` | How much of the automatic size the choices `auto`, `small`, `medium` and `large` of a size option use. |
 | `ALIGN_JUSTIFY[choice]` | The `justify` of a row for the choices `left`, `center` and `right` of an alignment option. |
 | `rows`, `columns`, `grid`, `inset` | Split the box into numbers, to size things before they are laid out. |
@@ -308,13 +323,38 @@ and open <http://127.0.0.1:8765>. The page draws the chosen state at every size 
 the real `odl-renderer`. Save `renderer.py`, `widget.yml`, a translation, `states.yml`
 or `preview.yml` and the page refreshes by itself. In the page you can switch the
 state, change any option, switch the palette and edit the state's data as JSON to
-try another situation; a mistake in the renderer is shown as the error it raised.
+try another situation. If the renderer raises an error, the page shows it.
+
+Expand **ODL YAML** below a picture to see the elements drawn at that size. The section
+stays open while you change options. Layout warnings appear under the affected picture,
+so you can see which sizes fall below the minimum or leave too little room for the content.
+
 On a dashboard, a renderer that raises an error or returns an element that cannot be
 drawn is replaced by a placeholder; the editor and the log show the error.
 Leave out `--root` to preview the built-in widgets.
 
 `python -m scripts.widget_devkit render --out pictures` writes a PNG per state and
 size instead (`--option showFrame=false` sets an option; repeat it for more).
+
+### Use VS Code
+
+1. Set up the [development environment](../README.md#working-on-the-layout-and-renderer-libraries)
+   with `python -m scripts.dev_environment` from the Studio repository root. Install the
+   Python, Python Debugger and Red Hat YAML extensions in VS Code.
+2. Open **examples/widgets/hello_world** as the workspace folder. Use **Python: Select
+   Interpreter** to choose the repository's `.venv-dev` Python. The YAML extension checks
+   `widget.yml` and `states.yml` against the two local schemas.
+3. Run **Tasks: Run Task** and choose **Preview widgets**. Open <http://127.0.0.1:8765>.
+4. Set a breakpoint inside `render` in `renderer.py` and press F5 to **Debug one state**.
+   After you continue, the Debug Console shows the ODL for `default` at the first size
+   in `preview.yml`. Change the last argument in `.vscode/launch.json` to `long-name`
+   to try the Polish greeting.
+
+Keep your copy under `examples/widgets/` while developing and replace `hello-world` in
+the launch arguments with your widget ID. You can install the whole folder unchanged.
+The loader checks cross-references and duplicate keys when it loads the package. If you
+change Studio's manifest rules, regenerate the example's `widget.schema.json` from the
+repository root with `python -m scripts.widget_schema`.
 
 ### The picture in the list of widgets
 

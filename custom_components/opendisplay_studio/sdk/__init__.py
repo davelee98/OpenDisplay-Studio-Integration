@@ -19,6 +19,8 @@ from .compose import compose
 from .dial import Dial, Stroke
 from .events import last_day_of, lines_of, mentions_any
 from .fitting import (
+    CUT_MARK,
+    REACH,
     SIZE_SCALE,
     fit_exact_text,
     fit_height,
@@ -30,6 +32,7 @@ from .fitting import (
     text_width,
     truncate,
     widest_digits,
+    without_line_breaks,
 )
 from .formatting import (
     condition_icon,
@@ -78,7 +81,9 @@ from .wrapping import clip, one_line, wrap
 
 __all__ = [
     "ALIGN_JUSTIFY",
+    "CUT_MARK",
     "LIST_GAP",
+    "REACH",
     "SIZE_SCALE",
     "Box",
     "Dial",
@@ -146,5 +151,6 @@ __all__ = [
     "week_start",
     "weekday_name",
     "widest_digits",
+    "without_line_breaks",
     "wrap",
 ]

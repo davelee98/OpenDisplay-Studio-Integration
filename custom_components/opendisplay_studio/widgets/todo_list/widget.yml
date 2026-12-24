@@ -1,0 +1,90 @@
+api: 1
+id: todo-list
+name: To-do list
+version: 1.0.0
+description: What is left to do on one or more to-do lists, the first due on top.
+icon: mdi:format-list-checks
+category: Calendar
+author: OpenDisplay Studio
+
+layout:
+  defaultSize: { width: 280, height: 200 }
+  minSize: { width: 160, height: 80 }
+
+sources:
+  - key: lists
+    label: To-do lists
+    selector:
+      entity: { filter: { domain: todo }, multiple: true }
+    required: true
+    max: 10
+    data: todo_items
+    perSource:
+      - key: label
+        label: Label
+        selector: { text: {} }
+      - key: color
+        label: Color
+        selector: { opendisplay_color: {} }
+
+options:
+  - section: content
+    fields:
+      - key: maxItems
+        label: Maximum number of items
+        optional: true
+        selector: { number: { min: 1, max: 50, mode: box } }
+      - key: showCompleted
+        label: Show completed items
+        default: false
+        selector: { boolean: {} }
+      - key: showDue
+        label: Show due date
+        default: true
+        selector: { boolean: {} }
+      - key: use24h
+        label: 24 h clock
+        default: true
+        selector: { boolean: {} }
+      - key: emptyText
+        label: Text when nothing is left to do
+        default: ""
+        selector: { text: {} }
+      - key: overdueColor
+        label: Overdue color
+        default: accent
+        selector: { opendisplay_color: {} }
+      - key: showDividers
+        label: Show dividers
+        default: true
+        selector: { boolean: {} }
+  - section: appearance
+    fields:
+      - key: showFrame
+        label: Show frame
+        default: true
+        selector: { boolean: {} }
+      - key: cornerRadius
+        label: Corner radius
+        default: 6
+        selector: { number: { min: 0, max: 24, mode: box } }
+      - key: color
+        label: Color
+        default: black
+        selector: { opendisplay_color: {} }
+      - key: background
+        label: Background
+        default: white
+        selector: { opendisplay_color: {} }
+      - key: font
+        label: Font
+        default: ppb.ttf
+        selector: { opendisplay_font: {} }
+      - key: textSize
+        label: Text size
+        optional: true
+        selector: { number: { min: 10, max: 128, mode: box } }
+
+data:
+  todo_items:
+    completed: "@options.showCompleted"

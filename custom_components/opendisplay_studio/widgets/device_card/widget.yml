@@ -1,0 +1,76 @@
+api: 1
+id: device-card
+name: Device card
+version: 1.0.0
+description: The state and readings of one device, chosen automatically.
+icon: mdi:devices
+category: Sensors
+author: OpenDisplay Studio
+
+layout:
+  defaultSize: { width: 240, height: 160 }
+  minSize: { width: 160, height: 80 }
+
+sources:
+  - key: device
+    label: Device
+    selector: { device: {} }
+    required: true
+    max: 1
+    data: device_entities
+
+options:
+  - section: content
+    fields:
+      - key: title
+        label: Title
+        default: ""
+        selector: { text: {} }
+      - key: showArea
+        label: Show area
+        default: true
+        selector: { boolean: {} }
+      - key: maxRows
+        label: Maximum readings
+        optional: true
+        selector: { number: { min: 1, max: 12, mode: box } }
+      - key: showIcon
+        label: Show icon
+        default: true
+        selector: { boolean: {} }
+      - key: decimals
+        label: Decimals
+        default: auto
+        selector:
+          select:
+            options: [auto, "0", "1", "2", "3"]
+      - key: showDividers
+        label: Show dividers
+        default: true
+        selector: { boolean: {} }
+  - section: appearance
+    fields:
+      - key: showFrame
+        label: Show frame
+        default: true
+        selector: { boolean: {} }
+      - key: cornerRadius
+        label: Corner radius
+        default: 6
+        selector: { number: { min: 0, max: 24, mode: box } }
+      - key: color
+        label: Color
+        default: black
+        selector: { opendisplay_color: {} }
+      - key: background
+        label: Background
+        default: white
+        selector: { opendisplay_color: {} }
+      - key: font
+        label: Font
+        default: ppb.ttf
+        selector: { opendisplay_font: {} }
+      - key: textSize
+        label: Text size
+        optional: true
+        selector: { number: { min: 10, max: 128, mode: box } }

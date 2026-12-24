@@ -1,0 +1,16 @@
+# Sizes and palette the preview tool draws every state at.
+palette: bw
+sizes:
+  - {name: full, width: 800, height: 480}
+  - {name: half horizontal, width: 800, height: 240}
+  - {name: half vertical, width: 400, height: 480}
+  - {name: quadrant, width: 400, height: 240}
+  - {name: small, width: 296, height: 128}
+  - {name: tall, width: 160, height: 400}
+  - {name: minimum, width: 160, height: 80}
+docs:
+  - {title: A climate sensor, state: climate-sensor, size: quadrant}
+  - {title: A smart plug, state: smart-plug, size: small}
+  - {title: Two channels, state: two-channels, size: half horizontal}
+  - {title: A door in German, state: front-door-german, size: quadrant}
+  - {title: A sensor in Polish, state: polish, size: minimum}

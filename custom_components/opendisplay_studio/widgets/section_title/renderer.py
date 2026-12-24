@@ -18,6 +18,7 @@ from custom_components.opendisplay_studio.sdk import (
     line_width,
     text_width,
     truncate,
+    without_line_breaks,
 )
 from custom_components.opendisplay_studio.sdk.fitting import ELLIPSIS, MIN_TEXT
 
@@ -73,7 +74,7 @@ def _heading(context: WidgetContext) -> Heading:
     """Return the heading of the options; line breaks in the text become spaces."""
     options = context.options
     return Heading(
-        title=" ".join(options["text"].split()) or context.t("title"),
+        title=without_line_breaks(options["text"]) or context.t("title"),
         icon=drawable_icon(options["icon"], ""),
         has_line=options["showLine"],
     )

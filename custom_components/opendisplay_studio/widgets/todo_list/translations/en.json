@@ -1,0 +1,21 @@
+{
+  "name": "To-do list",
+  "description": "What is left to do on one or more to-do lists, the first due on top.",
+  "sources.lists": "To-do lists",
+  "sources.lists.label": "Label",
+  "sources.lists.color": "Color",
+  "options.maxItems": "Maximum number of items",
+  "options.showCompleted": "Show completed items",
+  "options.showDue": "Show due date",
+  "options.emptyText": "Text when nothing is left to do",
+  "options.overdueColor": "Overdue color",
+  "runtime.today": "Today",
+  "runtime.tomorrow": "Tomorrow",
+  "runtime.no_title": "No title",
+  "runtime.nothing_to_do": "Nothing to do",
+  "runtime.choose_lists": "Choose a to-do list",
+  "runtime.not_available": "List not available",
+  "runtime.more_overdue": "{count} overdue",
+  "runtime.list_unavailable": "{count} list unavailable",
+  "runtime.lists_unavailable": "{count} lists unavailable"
+}

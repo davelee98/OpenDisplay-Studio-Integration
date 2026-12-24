@@ -15,11 +15,16 @@ from custom_components.opendisplay_studio.measure import (
 from .typeface import current_font
 
 ELLIPSIS = "…"
+# What a text with `truncate` ends with when the layout cuts it, its least width.
+CUT_MARK: Final = "..."
 DIGITS = "0123456789"
 MIN_TEXT: Final = 10
 # The layout also counts the empty space beside the last letter, which grows with the
 # size. A line that gets this part of its size as spare width is never broken.
 SPARE_WIDTH: Final = 0.15
+# How far a text may reach into the gap or padding beside it before it counts as lost.
+# The editor gives no hint for less either.
+REACH: Final = 3
 # How large a widget draws what it is about, for the choices of its size option.
 SIZE_SCALE: Final = {"auto": 1.0, "small": 0.55, "medium": 0.8, "large": 1.0}
 
@@ -119,6 +124,11 @@ def truncate(value: str, width: int, size: int) -> str:
         else:
             high = middle - 1
     return value[:low].rstrip() + ELLIPSIS if low else ELLIPSIS
+
+
+def without_line_breaks(value: str) -> str:
+    """Return `value` without its line breaks, for a text that has room for one line."""
+    return " ".join(value.split())
 
 
 def line_width(value: str, size: int) -> int:

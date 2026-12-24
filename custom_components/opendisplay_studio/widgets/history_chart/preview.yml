@@ -1,0 +1,12 @@
+palette: bw
+sizes:
+  - {name: full, width: 800, height: 400}
+  - {name: default, width: 400, height: 200}
+  - {name: small, width: 200, height: 100}
+docs:
+  - {title: Temperature and humidity, state: temperature-and-humidity, size: default, palette: spectra6}
+  - {title: Four rooms in black and white, state: four-rooms, size: full}
+  - {title: A gap during an outage, state: outage, size: default}
+  - {title: Power peaks, state: power, size: small}
+  - {title: A week in Polish, state: week-polish, size: default}
+  - {title: Without a legend, state: one-temperature, size: default, options: {showLegend: false}}

@@ -1,0 +1,6 @@
+{
+  "yaml.schemas": {
+    "./widget.schema.json": "widget.yml",
+    "./states.schema.json": "states.yml"
+  }
+}

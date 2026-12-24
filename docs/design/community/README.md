@@ -52,8 +52,8 @@ option of an existing widget, not a new one.
 | Agenda / events with icons and "+N more events" | Agenda (9.2), options: category icons, overflow line |
 | Clock and date, sunrise / sunset, uptime | Clock & date (9.6) |
 | Section title, divider / spacer | Section title (9.5); divider is the `line` primitive |
-| History sparkline and 24 h chart with min / max / avg | History chart (9.10), plus a sparkline option on Sensor card |
-| Energy bars (per hour), monthly consumption bars | History chart (9.10) bar type; progress list = Gauge card list |
+| History sparkline and 24 h chart with min / max / avg | History chart (9.10) compares recorded values as steps. Sensor chart shows a single reading with its minimum and maximum. |
+| Energy bars (per hour), monthly consumption bars | Bars are planned for History chart in 18.8. |
 | Table (room status, power by room) | New: **Table** (9.13) |
 | Batteries with progress bars | Battery overview (9.9) |
 | Device list with state | Status list (9.7) |
