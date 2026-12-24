@@ -53,6 +53,9 @@
     },
     "display_failed": {
       "message": "Sending to the display \"{display}\" failed: {reason}"
+    },
+    "home_assistant_stopped": {
+      "message": "Home Assistant stopped before the picture was sent to the display \"{display}\"."
     }
   },
   "services": {

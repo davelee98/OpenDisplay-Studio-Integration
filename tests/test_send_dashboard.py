@@ -16,7 +16,7 @@ import pytest
 import voluptuous as vol
 from homeassistant.components.media_source import MediaSourceItem
 from homeassistant.config_entries import ConfigEntryState, ConfigFlow
-from homeassistant.core import Context
+from homeassistant.core import Context, CoreState
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.service import async_get_all_descriptions
@@ -572,6 +572,12 @@ class TestADisplayWithAProblem:
         assert not uploads.calls
 
 
+def stopped(display: str) -> str:
+    return (
+        f'Home Assistant stopped before the picture was sent to the display "{display}"'
+    )
+
+
 def upload_error() -> HomeAssistantError:
     """Return an error that OpenDisplay translates itself."""
     return HomeAssistantError(
@@ -698,6 +704,9 @@ class LatestWins:
 
     def finish(self, device_id: str) -> None:
         self._ends.setdefault(device_id, asyncio.Event()).set()
+
+    def cancel(self, device_id: str) -> None:
+        self._tasks[device_id].cancel()
 
     async def next_start(self) -> str:
         """Wait until an upload begins and return its display."""
@@ -881,6 +890,52 @@ async def test_a_stopped_automation_starts_no_further_display(
 
     assert displays.started == [hall]
     assert displays.arrived == [hall]
+
+
+@pytest.mark.parametrize("state", [CoreState.stopping, CoreState.final_write])
+@pytest.mark.usefixtures("loadable")
+async def test_no_further_upload_starts_while_home_assistant_stops(
+    hass: HomeAssistant, studio: OpenDisplayStudioData, state: CoreState
+) -> None:
+    hall, kitchen = add_display(hass, "Hall"), add_display(hass, "Kitchen")
+    dashboard = await save(studio)
+    displays = LatestWins(hass)
+    await displays.load(hass, hall, kitchen)
+    displays.finish(kitchen)
+    sender = hass.async_create_task(send(hass, dashboard["id"], hall, kitchen))
+    assert await displays.next_start() == hall
+
+    hass.set_state(state)
+    try:
+        displays.cancel(hall)
+        with pytest.raises(HomeAssistantError) as caught:
+            await sender
+    finally:
+        hass.set_state(CoreState.running)
+
+    assert str(caught.value).splitlines()[1:] == [stopped("Hall"), stopped("Kitchen")]
+    assert displays.started == [hall]
+
+
+@pytest.mark.usefixtures("loadable")
+async def test_the_shutdown_of_home_assistant_starts_no_further_upload(
+    hass: HomeAssistant, studio: OpenDisplayStudioData
+) -> None:
+    hall, kitchen = add_display(hass, "Hall"), add_display(hass, "Kitchen")
+    dashboard = await save(studio)
+    displays = LatestWins(hass)
+    await displays.load(hass, hall, kitchen)
+    displays.finish(kitchen)
+    # Home Assistant does not know this task, so it cancels the upload alone.
+    sender = asyncio.create_task(send(hass, dashboard["id"], hall, kitchen))
+    assert await displays.next_start() == hall
+
+    await hass.async_stop(force=True)
+
+    with pytest.raises(HomeAssistantError) as caught:
+        await sender
+    assert str(caught.value).splitlines()[1:] == [stopped("Hall"), stopped("Kitchen")]
+    assert displays.started == [hall]
 
 
 @pytest.mark.usefixtures("action")

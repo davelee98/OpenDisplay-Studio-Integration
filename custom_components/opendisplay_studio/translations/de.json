@@ -53,6 +53,9 @@
     },
     "display_failed": {
       "message": "Das Senden an das Display „{display}“ ist fehlgeschlagen: {reason}"
+    },
+    "home_assistant_stopped": {
+      "message": "Home Assistant wurde beendet, bevor das Bild an das Display „{display}“ gesendet war."
     }
   },
   "services": {

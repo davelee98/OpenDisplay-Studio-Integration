@@ -239,7 +239,9 @@ call it.
   newer picture may have replaced it. New statuses can come, so do not treat an unknown one as a failure.
 - The error of a failed upload names the display, also when only one was chosen. For the action and
   for **Send to device** alike it repeats what OpenDisplay says if that is translated and holds no
-  web address. The details of any other error are only in the HA log, without addresses.
+  web address. If OpenDisplay could not download the picture, Studio always uses its own text. The
+  details of errors it does not repeat are only in the HA log, without addresses.
+- Once HA is stopping, no further upload starts, and the displays left count as failed.
 
 While an automation is open, its form shows raw data for up to five seconds after a change to the
 list of Ready dashboards, until HA has fetched the new list.

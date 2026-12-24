@@ -53,6 +53,9 @@
     },
     "display_failed": {
       "message": "Wysyłanie na wyświetlacz „{display}” nie powiodło się: {reason}"
+    },
+    "home_assistant_stopped": {
+      "message": "Home Assistant został zatrzymany, zanim obraz został wysłany na wyświetlacz „{display}”."
     }
   },
   "services": {

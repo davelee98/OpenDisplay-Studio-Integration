@@ -23,11 +23,34 @@ if TYPE_CHECKING:
 ADDRESS: Final = re.compile(rf"\S*(?:://|/api/{DOMAIN}/|authSig)\S*")
 
 
+class Shutdown:
+    """
+    Tells whether Home Assistant began to stop.
+
+    It cancels the tasks that are left only after its last writes. By then `is_stopping`
+    is false again, and the state is the same as before the start.
+    """
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        """Remember whether Home Assistant was up when the send began."""
+        self._hass = hass
+        self._was_running = hass.is_running
+
+    @property
+    def has_begun(self) -> bool:
+        """Return whether Home Assistant is stopping or has stopped since."""
+        was_stopped = self._was_running and not self._hass.is_running
+        return self._hass.is_stopping or was_stopped
+
+
 class UploadFailure(NamedTuple):
     """Why an upload failed: the key of a text, and what OpenDisplay said about it."""
 
     translation_key: str
     reason: str = ""
+
+
+HOME_ASSISTANT_STOPPED: Final = UploadFailure("home_assistant_stopped")
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,18 +80,25 @@ async def async_send_dashboard(
 
     One display that fails never stops the others. They wait for each other because a
     Bluetooth adapter has few connections. An error while drawing is raised, and then
-    nothing is sent.
+    nothing is sent. No upload starts once Home Assistant is stopping.
     """
+    shutdown = Shutdown(hass)
     rendered = await async_render_dashboard(hass, dashboard, for_device=True)
     errors = {
-        device_id: await _async_upload(hass, device_id, rendered.picture.png, context)
+        device_id: await _async_upload(
+            hass, device_id, rendered.picture.png, context, shutdown
+        )
         for device_id in device_ids
     }
     return SentDashboard(rendered, errors)
 
 
 async def _async_upload(
-    hass: HomeAssistant, device_id: str, png: bytes, context: Context | None
+    hass: HomeAssistant,
+    device_id: str,
+    png: bytes,
+    context: Context | None,
+    shutdown: Shutdown,
 ) -> HomeAssistantError | None:
     """
     Upload the picture in a task of its own and return its error, if any.
@@ -79,14 +109,21 @@ async def _async_upload(
     swallows a cancellation: awaiting the task itself would lose the stop of an
     automation, and the next displays would still get the picture.
     """
+    if shutdown.has_begun:
+        return _upload_error(hass, device_id, HOME_ASSISTANT_STOPPED)
     task = hass.async_create_task(
-        _async_upload_outcome(hass, device_id, png, context),
+        _async_upload_outcome(hass, device_id, png, context, shutdown),
         f"Send an OpenDisplay Studio dashboard to {device_id}",
     )
     await asyncio.wait([task])
     failure = None if task.cancelled() else task.result()
-    if failure is None:
-        return None
+    return None if failure is None else _upload_error(hass, device_id, failure)
+
+
+def _upload_error(
+    hass: HomeAssistant, device_id: str, failure: UploadFailure
+) -> HomeAssistantError:
+    """Return the error for the user, which names the display."""
     placeholders = {"display": display_name(hass, device_id) or device_id}
     if failure.reason:
         placeholders["reason"] = failure.reason
@@ -98,7 +135,11 @@ async def _async_upload(
 
 
 async def _async_upload_outcome(
-    hass: HomeAssistant, device_id: str, png: bytes, context: Context | None
+    hass: HomeAssistant,
+    device_id: str,
+    png: bytes,
+    context: Context | None,
+    shutdown: Shutdown,
 ) -> UploadFailure | None:
     """
     Upload the picture and return why it failed, or None.
@@ -109,7 +150,8 @@ async def _async_upload_outcome(
     OpenDisplay cancels an upload for a newer one, but also when its entry is unloaded
     or loaded again, and answers both alike. This looks before the task ends, because
     the unload waits for that: afterwards the entry may be loaded again already. An
-    upload that nobody cancelled has done its work, whatever happens to the entry.
+    upload that nobody cancelled has done its work, whatever happens to the entry. Home
+    Assistant cancels it too when it stops.
     """
     task = asyncio.current_task()
     before = loaded_display(hass, device_id)
@@ -122,6 +164,8 @@ async def _async_upload_outcome(
     except Exception as error:  # noqa: BLE001
         failure = _failure(error, display_name(hass, device_id) or device_id)
     is_cancelled = task is not None and task.cancelling() > 0
+    if is_cancelled and shutdown.has_begun:
+        return HOME_ASSISTANT_STOPPED
     if is_cancelled and loaded_display(hass, device_id) is not before:
         return UploadFailure("upload_stopped")
     return failure
