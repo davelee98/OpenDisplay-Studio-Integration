@@ -1123,3 +1123,13 @@ async def test_there_is_no_report_when_studio_did_not_start(
     response = await client.get(f"/api/diagnostics/config_entry/{entry.entry_id}")
 
     assert response.status == 404
+
+
+async def test_device_card_keeps_device_id_private(
+    hass: HomeAssistant, entry: ConfigEntry, storage: dict[str, Any]
+) -> None:
+    item = widget_item("device-card", sources={"device": [{"id": marker()}]})
+    await load(hass, storage, dashboard_with([item]) | {"id": "hall"})
+    report = await async_get_config_entry_diagnostics(hass, entry)
+    assert report["dashboards"]["count"] == 1
+    assert_private(report)

@@ -31,6 +31,7 @@ a display with red and yellow you can have yellow on red. A few widgets also hav
 | <a href="#calendar"><img src="images/calendar-1.png" width="150" alt="Calendar"></a> | [**Calendar**](#calendar) | Events of one or more calendars as upcoming days, an agenda, by the hour or in weeks. |
 | <a href="#clock-and-date"><img src="images/clock-1.png" width="150" alt="Clock and date"></a> | [**Clock and date**](#clock-and-date) | The time and date when the display was last refreshed. |
 | <a href="#countdown"><img src="images/countdown-1.png" width="150" alt="Countdown"></a> | [**Countdown**](#countdown) | Days until a date, or until the next event of a calendar. The number is the one of the last refresh of the display. |
+| <a href="#device-card"><img src="images/device-card-1.png" width="150" alt="Device card"></a> | [**Device card**](#device-card) | The state and readings of one device, chosen automatically. |
 | <a href="#gauge"><img src="images/gauge-1.png" width="150" alt="Gauge"></a> | [**Gauge**](#gauge) | The value of a sensor on a half dial, with a marker or a filled arc. |
 | <a href="#hero-weather"><img src="images/hero-weather-1.png" width="150" alt="Hero weather"></a> | [**Hero weather**](#hero-weather) | The temperature of a weather entity as one large number, with the condition and today's lowest and highest. |
 | <a href="#hourly-weather-chart"><img src="images/hourly-weather-chart-1.png" width="150" alt="Hourly weather chart"></a> | [**Hourly weather chart**](#hourly-weather-chart) | The temperature of the next hours as a curve, with the rain as bars below it. |
@@ -491,6 +492,62 @@ keep the number right.
 <tr><td align="center" valign="top"><img src="images/countdown-6.png" alt="A tall frame puts the words above and below the number" width="160"><br><sub>A tall frame puts the words above and below the number</sub></td><td align="center" valign="top"><img src="images/countdown-7.png" alt="A date that has passed" width="380"><br><sub>A date that has passed</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/countdown-8.png" alt="Without frame and date" width="296"><br><sub>Without frame and date</sub></td><td align="center" valign="top"><img src="images/countdown-9.png" alt="In Barlow Condensed" width="380"><br><sub>In Barlow Condensed</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/countdown-10.png" alt="Nothing chosen yet" width="296"><br><sub>Nothing chosen yet</sub></td></tr>
+</table>
+
+---
+
+## Device card
+
+*The state and readings of one device, chosen automatically.*
+
+| Default size | Smallest | Id |
+|---|---|---|
+| 240 × 160 px | 160 × 80 px | `device-card` |
+
+<p align="center"><img src="images/device-card-1.png" alt="A climate sensor" width="380"><br><sub>A climate sensor</sub></p>
+
+Choose one device. The card shows its name and area. Enter a title to use in place of the name.
+
+The card looks for the main state first, such as whether a lock is locked or a door is open.
+It then looks for temperature, humidity, power and battery level, in that order. If space allows,
+it adds other readings of those kinds and then other sensors with units, such as energy. A wide
+frame shows two columns. **Maximum readings** limits the total across both columns.
+
+Hidden and disabled entities and configuration settings stay off the card. A reading that becomes
+unavailable keeps its place. If all readings are unavailable, the card says so once.
+
+To choose each entity yourself, use **Sensor list** for readings or **Status list** for states.
+
+### Sources
+
+| Source | What to pick | Per pick |
+|---|---|---|
+| Device | one device | — |
+
+### Options
+
+**Content**
+
+| Option | Key | Values | Default |
+|---|---|---|---|
+| Title | `title` | text | empty |
+| Show area | `showArea` | on / off | on |
+| Maximum readings | `maxRows` | number 1 to 12 | automatic |
+| Show icon | `showIcon` | on / off | on |
+| Decimals | `decimals` | one of `auto`, `0`, `1`, `2`, `3` | `auto` |
+| Show dividers | `showDividers` | on / off | on |
+
+**Appearance**
+
+| Option | Key | Values | Default |
+|---|---|---|---|
+| Text size | `textSize` | number 10 to 128 | automatic |
+
+### Examples
+
+<table>
+<tr><td align="center" valign="top"><img src="images/device-card-2.png" alt="A smart plug" width="296"><br><sub>A smart plug</sub></td><td align="center" valign="top"><img src="images/device-card-3.png" alt="Two channels" width="380"><br><sub>Two channels</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/device-card-4.png" alt="A door in German" width="380"><br><sub>A door in German</sub></td><td align="center" valign="top"><img src="images/device-card-5.png" alt="A sensor in Polish" width="160"><br><sub>A sensor in Polish</sub></td></tr>
 </table>
 
 ---

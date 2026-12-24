@@ -1,0 +1,11 @@
+{
+  "name": "Device card",
+  "description": "The state and readings of one device, chosen automatically.",
+  "sources.device": "Device",
+  "options.title": "Title",
+  "options.showArea": "Show area",
+  "options.maxRows": "Maximum readings",
+  "runtime.choose_device": "Choose a device",
+  "runtime.not_found": "Device not found",
+  "runtime.nothing": "Nothing to show"
+}

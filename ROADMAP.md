@@ -638,18 +638,19 @@ data:                               # provider parameters, may reference options
 
 ### 8.2 Data providers
 
-- [ ] **8.2.1 Shared built-in providers** *(3 of 6: `entity_state`, `calendar_events`, `weather_forecast`; `entity_status` adds Home Assistant's words and icons to the first; `todo_items`, `history`, `device_entities` arrive with 9.7–9.11)* in
+- [ ] **8.2.1 Shared built-in providers** *(Only `todo_items` remains for 9.8.)* in
   `custom_components/opendisplay_studio/data_providers/`, one per data kind,
   deduplicated across **all** widget instances of a render:
 
   | Provider | Input | Normalized output (per source) |
   |---|---|---|
   | `entity_state` | entity ids | `id, name, state, display_state, unit, icon, device_class, attributes, last_changed` |
+  | `entity_status` | entity ids | `entity_state` with Home Assistant’s words and icons |
   | `calendar_events` | calendar ids, `days` | events `summary, start, end, all_day, location, description, source` |
   | `weather_forecast` | weather ids, `type` (daily/hourly) | current conditions + forecast list |
   | `todo_items` | todo ids | items `summary, status, due` |
-  | `history` | entity ids, `hours` | series for charts (recorder) |
-  | `device_entities` | device ids | device `name, model, area` + its entities grouped by domain/device_class, with states |
+  | `entity_history` | entity ids, `hours` | series for charts (recorder) |
+  | `device_entities` | device ids | device `name, model, area` and states with domain and device class, sorted by entity id |
 
   Values are already localized (`display_state` uses HA translations for the
   dashboard language; timestamps in HA's time zone).
@@ -829,9 +830,13 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
 - [ ] **9.10 History chart.** Sources: 1–4 numeric entities (per-source color).
   Options: hours, min/max or auto, legend. Wraps the ODL `plot` primitive with
   sensible axes and legend for the frame size.
-- [ ] **9.11 Device card.** Source: one device. Shows the device name and its
+- [x] **9.11 Device card.** Source: one device. Shows the device name and its
   most useful entities (battery, temperature, humidity, power, state) chosen by
   device class, via `device_entities`.
+  *Done as `device-card`.* The card picks automatically. Its help points to Sensor list and
+  Status list for manual choices. Preview watches the states on the device. Tested on Home
+  Assistant 2026.7.0 and 2026.10.4 with layout `3f29cf8` and renderer `b045241` including
+  a device with 200 readings. The live Home Assistant device picker remains untested.
 
 - [x] **9.12 School timetable**, ported from the
   *OpenDisplay – Weekly school timetable* blueprint (Misiu) — its Jinja payload

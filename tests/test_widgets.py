@@ -139,6 +139,7 @@ class TestBuiltInCatalog:
             "hero-weather",
             "hourly-weather-chart",
             "room-status",
+            "device-card",
         }
 
     def test_labels_come_in_the_dashboard_language(self) -> None:
@@ -180,6 +181,7 @@ class TestBuiltInCatalog:
             "clock",
             "battery-overview",
             "room-status",
+            "device-card",
             "section-title",
         ],
     )
@@ -209,6 +211,7 @@ class TestBuiltInCatalog:
             "clock",
             "battery-overview",
             "room-status",
+            "device-card",
             "section-title",
         ],
     )

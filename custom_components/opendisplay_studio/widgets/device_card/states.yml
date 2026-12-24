@@ -1,0 +1,160 @@
+climate-sensor:
+  name: A climate sensor
+  language: en
+  now: '2026-12-02T10:12:00+01:00'
+  options: {}
+  sources:
+    device:
+    - {id: example}
+  data:
+    device:
+    - id: example
+      name: Meter
+      area: Hall
+      model: ''
+      missing: false
+      entities:
+      - {id: sensor.temperature, missing: false, name: Temperature, short_name: Temperature, kind_name: '', domain: sensor, category: '', state: '21.7', display_state: '21.7', unit: °C, icon: thermometer, device_class: temperature, available: true, last_changed: ''}
+      - {id: sensor.humidity, missing: false, name: Humidity, short_name: Humidity, kind_name: '', domain: sensor, category: '', state: '48', display_state: '48', unit: '%', icon: water-percent, device_class: humidity, available: true, last_changed: ''}
+      - {id: sensor.battery, missing: false, name: Battery, short_name: Battery, kind_name: '', domain: sensor, category: '', state: '86', display_state: '86', unit: '%', icon: battery, device_class: battery, available: true, last_changed: ''}
+
+smart-plug:
+  name: A smart plug
+  language: en
+  now: '2026-12-02T10:12:00+01:00'
+  options: {}
+  sources:
+    device:
+    - {id: example}
+  data:
+    device:
+    - id: example
+      name: Plug
+      area: Kitchen
+      model: ''
+      missing: false
+      entities:
+      - {id: switch.plug, missing: false, name: Switch, short_name: Switch, kind_name: '', domain: switch, category: '', state: 'on', display_state: 'On', unit: '', icon: power, device_class: null, available: true, last_changed: ''}
+      - {id: sensor.power, missing: false, name: Power, short_name: Power, kind_name: '', domain: sensor, category: '', state: '96', display_state: '96', unit: W, icon: flash, device_class: power, available: true, last_changed: ''}
+      - {id: sensor.energy, missing: false, name: Energy, short_name: Energy, kind_name: '', domain: sensor, category: '', state: '2.4', display_state: '2.4', unit: kWh, icon: lightning-bolt, device_class: energy, available: true, last_changed: ''}
+
+front-door-german:
+  name: A long German name
+  language: de
+  now: '2026-12-02T10:12:00+01:00'
+  options: {}
+  sources:
+    device:
+    - {id: example}
+  data:
+    device:
+    - id: example
+      name: Haupteingang im Erdgeschoss
+      area: Eingangsbereich
+      model: ''
+      missing: false
+      entities:
+      - {id: lock.front, missing: false, name: Türschloss, short_name: Türschloss, kind_name: '', domain: lock, category: '', state: locked, display_state: Verriegelt, unit: '', icon: lock, device_class: null, available: true, last_changed: ''}
+      - {id: binary_sensor.door, missing: false, name: Eingangstür, short_name: Eingangstür, kind_name: '', domain: binary_sensor, category: '', state: 'off', display_state: Geschlossen, unit: '', icon: door-closed, device_class: door, available: true, last_changed: ''}
+
+polish:
+  name: Temperature and humidity in Polish
+  language: pl
+  now: '2026-12-02T10:12:00+01:00'
+  options: {}
+  sources:
+    device:
+    - {id: example}
+  data:
+    device:
+    - id: example
+      name: Czujnik
+      area: Łazienka
+      model: ''
+      missing: false
+      entities:
+      - {id: sensor.temperature, missing: false, name: Temperature, short_name: Temperatura, kind_name: '', domain: sensor, category: '', state: '21.7', display_state: '21.7', unit: °C, icon: thermometer, device_class: temperature, available: true, last_changed: ''}
+      - {id: sensor.humidity, missing: false, name: Humidity, short_name: Wilgotność, kind_name: '', domain: sensor, category: '', state: '48', display_state: '48', unit: '%', icon: water-percent, device_class: humidity, available: true, last_changed: ''}
+
+two-channels:
+  name: Two channels with the same name
+  language: en
+  now: '2026-12-02T10:12:00+01:00'
+  options: {}
+  sources:
+    device:
+    - {id: example}
+  data:
+    device:
+    - id: example
+      name: Heat pump
+      area: Basement
+      model: ''
+      missing: false
+      entities:
+      - {id: sensor.temperature, missing: false, name: Inlet temperature, short_name: Temperature, kind_name: '', domain: sensor, category: '', state: '21.7', display_state: '21.7', unit: °C, icon: thermometer, device_class: temperature, available: true, last_changed: ''}
+      - {id: sensor.second, missing: false, name: Outlet temperature, short_name: Temperature, kind_name: '', domain: sensor, category: '', state: '24', display_state: '24', unit: °C, icon: thermometer, device_class: temperature, available: true, last_changed: ''}
+
+unavailable:
+  name: All readings unavailable
+  language: en
+  now: '2026-12-02T10:12:00+01:00'
+  options: {}
+  sources:
+    device:
+    - {id: example}
+  data:
+    device:
+    - id: example
+      name: Meter
+      area: Hall
+      model: ''
+      missing: false
+      entities:
+      - {id: sensor.temperature, missing: false, name: Temperature, short_name: Temperature, kind_name: '', domain: sensor, category: '', state: unavailable, display_state: Unavailable, unit: °C, icon: help-circle-outline, device_class: temperature, available: false, last_changed: ''}
+      - {id: sensor.humidity, missing: false, name: Humidity, short_name: Humidity, kind_name: '', domain: sensor, category: '', state: unavailable, display_state: Unavailable, unit: '%', icon: help-circle-outline, device_class: humidity, available: false, last_changed: ''}
+      - {id: sensor.battery, missing: false, name: Battery, short_name: Battery, kind_name: '', domain: sensor, category: '', state: unavailable, display_state: Unavailable, unit: '%', icon: help-circle-outline, device_class: battery, available: false, last_changed: ''}
+
+nothing-useful:
+  name: No useful readings
+  language: en
+  now: '2026-12-02T10:12:00+01:00'
+  options: {}
+  sources:
+    device:
+    - {id: example}
+  data:
+    device:
+    - id: example
+      name: Meter
+      area: Hall
+      model: ''
+      missing: false
+      entities: []
+
+device-removed:
+  name: A removed device
+  language: en
+  now: '2026-12-02T10:12:00+01:00'
+  options: {}
+  sources:
+    device:
+    - {id: example}
+  data:
+    device:
+    - id: example
+      name: ''
+      area: ''
+      model: ''
+      missing: true
+      entities: []
+
+missing-sources:
+  name: No device picked
+  language: en
+  now: '2026-12-02T10:12:00+01:00'
+  options: {}
+  sources:
+    device: []
+  data:
+    device: []

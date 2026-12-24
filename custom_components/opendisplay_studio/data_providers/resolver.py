@@ -181,4 +181,15 @@ class DataResolver:
     @property
     def source_ids(self) -> set[str]:
         """Return every source read, so the preview can refresh when one changes."""
-        return {source_id for _, source_id, _ in self._keys if source_id != HOME}
+        entities: set[str] = set()
+        for (provider, source_id, _), reading in self._readings.items():
+            if source_id == HOME:
+                continue
+            try:
+                entities.update(
+                    self._providers[provider].entities_read(source_id, reading.value)
+                )
+            except BaseException:  # noqa: BLE001
+                # A package with a broken hook still refreshes on its own source.
+                entities.add(source_id)
+        return entities

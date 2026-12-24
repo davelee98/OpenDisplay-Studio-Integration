@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add Device card. Pick one device to see its state, temperature, humidity, power and battery
+  level when available. The card adds other readings as space allows.
+
 - Add Room status, a sign for the door of a meeting room or a home office: free or busy, until
   when, and what is next, from a calendar. The titles of events are hidden unless you turn them on.
 - Add two views to the Calendar: one day and one week by the hour. Events are blocks at their

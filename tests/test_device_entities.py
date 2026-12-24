@@ -1,0 +1,182 @@
+"""Device metadata and the states a device can show."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+import pytest
+from homeassistant.const import EntityCategory
+from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    mock_device_registry,
+)
+
+from custom_components.opendisplay_studio.data_providers import built_in_providers
+from tests.test_widgets import compile_widget, texts, widget_item
+
+if TYPE_CHECKING:
+    from homeassistant.core import HomeAssistant
+
+
+@pytest.fixture
+def device(hass: HomeAssistant) -> dr.DeviceEntry:
+    entry = MockConfigEntry(domain="hue")
+    entry.add_to_hass(hass)
+    devices = dr.async_get(hass)
+    created = devices.async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={("hue", "1")},
+        name="Original",
+        model="Meter",
+    )
+    area = ar.async_get(hass).async_create("Hall")
+    return devices.async_update_device(
+        created.id, area_id=area.id, name_by_user="Thermostat"
+    )
+
+
+async def test_device_readings_and_preview(
+    hass: HomeAssistant, device: dr.DeviceEntry
+) -> None:
+    registry = er.async_get(hass)
+    for index, fields in enumerate(
+        [
+            {"entity_category": EntityCategory.CONFIG},
+            {"disabled_by": er.RegistryEntryDisabler.USER},
+            {"hidden_by": er.RegistryEntryHider.USER},
+            {"entity_category": EntityCategory.DIAGNOSTIC},
+        ]
+    ):
+        entry = registry.async_get_or_create(
+            "sensor",
+            "hue",
+            str(index),
+            device_id=device.id,
+            original_device_class="power",
+            **fields,
+        )
+        hass.states.async_set(
+            entry.entity_id,
+            "62",
+            {"device_class": "battery", "unit_of_measurement": "%"},
+        )
+    registry.async_update_entity(entry.entity_id, name="Charge")
+    main = registry.async_get_or_create("switch", "hue", "5", device_id=device.id)
+    hass.states.async_set(main.entity_id, "on")
+    value = await built_in_providers()["device_entities"].async_fetch(
+        hass, device.id, {}, "de"
+    )
+    assert (value["name"], value["model"], value["area"]) == (
+        "Thermostat",
+        "Meter",
+        "Hall",
+    )
+    battery, switch = value["entities"]
+    assert (battery["device_class"], battery["category"], battery["short_name"]) == (
+        "battery",
+        "diagnostic",
+        "Charge",
+    )
+    assert switch["short_name"] == ""
+    item = widget_item("device-card", sources={"device": [{"id": device.id}]})
+    compiled = await compile_widget(hass, item, "de")
+    assert compiled.dependencies.entities == {main.entity_id, entry.entity_id}
+    assert {"Schalter", "Charge", "62 %", "Ein"} <= set(texts(compiled))
+
+
+async def test_device_gone(hass: HomeAssistant) -> None:
+    value = await built_in_providers()["device_entities"].async_fetch(
+        hass, "gone", {}, "en"
+    )
+    assert value["missing"]
+    assert not value["name"]
+    assert not value["entities"]
+
+
+async def test_large_device(hass: HomeAssistant, device: dr.DeviceEntry) -> None:
+    for index in range(200):
+        entry = er.async_get(hass).async_get_or_create(
+            "sensor", "hue", str(index), device_id=device.id
+        )
+        hass.states.async_set(
+            entry.entity_id,
+            str(index),
+            {"unit_of_measurement": "W", "device_class": "power"},
+        )
+    value = await built_in_providers()["device_entities"].async_fetch(
+        hass, device.id, {}, "en"
+    )
+    ids = [row["id"] for row in value["entities"]]
+    assert len(ids) == 200
+    assert ids == sorted(ids)
+
+
+@pytest.mark.skipif(
+    not hasattr(dr.DeviceRegistry, "async_get_or_create_child"),
+    reason="Before child devices",
+)
+async def test_child_device(
+    hass: HomeAssistant, device: dr.DeviceEntry, caplog: pytest.LogCaptureFixture
+) -> None:
+    child = dr.async_get(hass).async_get_or_create_child(
+        config_entry_id=device.config_entry_id,
+        identifiers={("hue", "2")},
+        parent_device_id=device.id,
+        name="Child",
+    )
+    value = await built_in_providers()["device_entities"].async_fetch(
+        hass, child.id, {}, "en"
+    )
+    assert (value["model"], value["area"]) == ("Meter", "Hall")
+    assert "deprecated" not in caplog.text
+
+
+@pytest.mark.skipif(
+    not hasattr(dr.DeviceRegistry, "async_get_devices_for_composite_device_id"),
+    reason="Before devices were split",
+)
+async def test_original_device_id_still_reads_all_parts(
+    hass: HomeAssistant, caplog: pytest.LogCaptureFixture
+) -> None:
+    parts = {}
+    for name in ("heat", "light"):
+        entry = MockConfigEntry(domain=name)
+        entry.add_to_hass(hass)
+        parts[name] = dr.DeviceEntry(
+            id=name,
+            config_entry_id=entry.entry_id,
+            name="Lamp",
+            composite_device_id="original",
+        )
+    mock_device_registry(hass, parts)
+    for key in parts:
+        item = er.async_get(hass).async_get_or_create("switch", key, key, device_id=key)
+        hass.states.async_set(item.entity_id, "on")
+    value = await built_in_providers()["device_entities"].async_fetch(
+        hass, "original", {}, "en"
+    )
+    assert value["id"] == "original"
+    assert len(value["entities"]) == 2
+    assert "deprecated" not in caplog.text
+
+
+async def test_unavailable_sensor_keeps_its_kind(
+    hass: HomeAssistant, device: dr.DeviceEntry
+) -> None:
+    registry = er.async_get(hass)
+    sensor = registry.async_get_or_create(
+        "sensor",
+        "hue",
+        "temp",
+        device_id=device.id,
+        original_device_class="temperature",
+    )
+    hass.states.async_set(sensor.entity_id, "unavailable")
+    switch = registry.async_get_or_create("switch", "hue", "main", device_id=device.id)
+    hass.states.async_set(switch.entity_id, "on")
+    item = widget_item("device-card", sources={"device": [{"id": device.id}]})
+    compiled = await compile_widget(hass, item)
+    assert {"Temperature", "Unavailable", "On"} <= set(texts(compiled))

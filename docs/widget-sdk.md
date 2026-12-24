@@ -103,6 +103,13 @@ The renderer receives the picks in `context.sources["calendars"]` (each with its
 `label`, `color`) and what the provider returned in `context.data["calendars"]`, one
 entry per pick in the same order.
 
+To pick a device, use `selector: { device: {} }` and `data: device_entities`. Each pick gives
+you the device name, model, area and a list of entities with their current states. See
+[Device card](../custom_components/opendisplay_studio/widgets/device_card/widget.yml).
+For a provider that reads several entities per pick, override `entities_read(source_id, value)`
+to return their ids as a set. The preview refreshes when any of those states changes. By
+default it watches the picked id.
+
 When a source fails or takes longer than 10 seconds, `context.data` holds what it returned
 last, up to 24 hours old. `context.old_data_from("calendars")` tells you since when: it
 returns the time the oldest of that data was read, or `None` when all of it is new. Show it
