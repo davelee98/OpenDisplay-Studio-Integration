@@ -13,7 +13,7 @@ import {
   type ImportNote,
 } from "./import-notes";
 import { sourceColorHex } from "./palettes";
-import { ModalDialog, modalStyles } from "./modal-dialog";
+import { dialogStyles, ModalDialog, modalStyles } from "./modal-dialog";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles } from "./studio-styles";
 import type {
@@ -47,27 +47,10 @@ export class OdsImportDialog extends LitElement {
     baseStyles,
     chromeStyles,
     modalStyles,
+    dialogStyles,
     css`
-      :host {
-        display: contents;
-      }
       .dialog {
         width: min(480px, 100%);
-        max-height: calc(100vh - 40px);
-        overflow: auto;
-        border-radius: 14px;
-        background: var(--studio-surface);
-        box-shadow: 0 24px 80px rgba(0, 0, 0, 0.35);
-      }
-      .dialog > header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 18px 20px 8px;
-      }
-      .dialog h2 {
-        margin: 3px 0 0;
-        font-size: 21px;
       }
       .dialog h2:focus {
         outline: none;
@@ -116,14 +99,6 @@ export class OdsImportDialog extends LitElement {
       .arrow {
         color: var(--studio-muted);
         text-align: center;
-      }
-      .dialog footer {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: flex-end;
-        gap: 8px;
-        padding: 14px 20px;
-        border-top: 1px solid var(--studio-border);
       }
     `,
   ];

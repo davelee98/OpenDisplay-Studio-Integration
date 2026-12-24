@@ -1,7 +1,7 @@
 import { css, html, LitElement, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { emit } from "./events";
-import { ModalDialog, modalStyles } from "./modal-dialog";
+import { dialogStyles, ModalDialog, modalStyles } from "./modal-dialog";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles } from "./studio-styles";
 
@@ -12,27 +12,13 @@ export class OdsConfirmDialog extends LitElement {
     baseStyles,
     chromeStyles,
     modalStyles,
+    dialogStyles,
     css`
-      :host {
-        display: contents;
-      }
       .dialog {
         width: min(430px, 100%);
-        max-height: calc(100vh - 40px);
-        overflow: auto;
-        border-radius: 14px;
-        background: var(--studio-surface);
-        box-shadow: 0 24px 80px rgba(0, 0, 0, 0.35);
       }
       .dialog > header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 18px 20px 12px;
-      }
-      .dialog h2 {
-        margin: 3px 0 0;
-        font-size: 21px;
+        padding-bottom: 12px;
       }
       .dialog > p {
         margin: 0;
@@ -40,13 +26,6 @@ export class OdsConfirmDialog extends LitElement {
         color: var(--studio-muted);
         font-size: 13px;
         line-height: 1.5;
-      }
-      .dialog footer {
-        display: flex;
-        justify-content: flex-end;
-        gap: 8px;
-        padding: 14px 20px;
-        border-top: 1px solid var(--studio-border);
       }
     `,
   ];

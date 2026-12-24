@@ -18,6 +18,25 @@ export const openDashboard = async (page: Page, name: string) => {
   ).toBeVisible();
 };
 
+/** Opens the menu of a dashboard in the gallery; its button shows once it is pointed at. */
+export const openDashboardMenu = async (page: Page, name: string) => {
+  await page
+    .getByRole("button", { name: `Open dashboard ${name}`, exact: true })
+    .hover();
+  const trigger = page.getByRole("button", {
+    name: `Dashboard actions for ${name}`,
+    exact: true,
+  });
+  await expect(trigger).toHaveCSS("opacity", "1");
+  await trigger.click();
+  const menu = page.getByRole("menu", {
+    name: `Actions for ${name}`,
+    exact: true,
+  });
+  await expect(menu).toBeVisible();
+  return menu;
+};
+
 export const openKitchen = async (page: Page) => {
   await openGallery(page);
   await openDashboard(page, "Kitchen display");
@@ -113,18 +132,36 @@ export const storedDashboardFile = (
     "utf-8"
   );
 
-/** Stands between the panel and the backend for one command, which fails or has to wait. */
-export const onCommand = (page: Page, type: string, how: "refuse" | "wait") =>
+/**
+ * Stands between the panel and the backend for one command, which fails or has to wait. The
+ * connection breaks once with `drop`, before the backend gets the command, and with `lose`,
+ * after the backend carried it out.
+ */
+export const onCommand = (
+  page: Page,
+  type: string,
+  how: "refuse" | "wait" | "drop" | "lose"
+) =>
   page.evaluate(
     ([command, behaviour]) => {
       const panel = document.querySelector("ods-app") as HTMLElement & {
         hass: { callWS: (message: { type: string }) => Promise<unknown> };
       };
       const { hass } = panel;
+      let lost = false;
       const answer = async (message: { type: string }): Promise<unknown> => {
         if (message.type !== command) return hass.callWS(message);
         if (behaviour === "refuse") {
-          throw { message: "dashboard limit reached" };
+          throw {
+            code: "invalid_dashboard",
+            message: "dashboard limit reached",
+          };
+        }
+        if (behaviour === "drop" || behaviour === "lose") {
+          if (lost) return hass.callWS(message);
+          lost = true;
+          if (behaviour === "lose") await hass.callWS(message);
+          throw { code: 3, message: "Connection lost" };
         }
         await new Promise((resolve) =>
           window.addEventListener("finish-commands", resolve, { once: true })

@@ -28,6 +28,8 @@
     "src/ods-canvas.ts",
     "src/ods-code-view.ts",
     "src/ods-confirm-dialog.ts",
+    "src/ods-conflict-dialog.ts",
+    "src/save-conflict.ts",
     "src/ods-context-menu.ts",
     "src/ods-dashboard-card.ts",
     "src/ods-broken-card.ts",

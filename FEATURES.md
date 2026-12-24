@@ -34,7 +34,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Which way up a display hangs | The user picks 0, 90, 180 or 270 degrees, with a drawing as help | Studio can send a card with numbers to the display. The user says which number is at the top left, and Studio sets the rotation (R 16.8) |
 | Display margins | Dashboard padding is the same on every side | Set how many pixels the frame covers on each edge of a display. All dashboards on that display fit inside the visible area (R 16.14) |
 | Preview on another display | The preview uses the dashboard's own display settings | Try another display or profile, including its size, orientation, colors and margins, without changing the dashboard or where it is sent (R 16.17) |
-| Editing in two places | The last save wins, without a message | A warning before saving over changes made in another tab or by another person (R 13.7) |
+| Editing in two places | Saving never replaces a version the user has not seen. When the dashboard was saved in another tab or by another person, the editor offers to open the newer version, to save this one as a copy, or to overwrite. When it was deleted, it offers the copy | As today |
 | Undo and saving | Up to 100 undo steps in memory; saving is manual | Keep |
 | Earlier versions | Undo works only until the editor is closed | Studio keeps the last few saved versions of each dashboard, and the user can go back to one (R 13.8) |
 | **Layout** | | |
