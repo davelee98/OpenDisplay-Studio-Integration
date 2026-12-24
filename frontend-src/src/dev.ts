@@ -18,13 +18,14 @@ import {
   type MockInstallation,
 } from "./dev-dashboard-file";
 import "./dev-entity-picker";
+import { mockAutomaticFrames } from "./dev-automatic-layout";
 import { mockLayoutFrames, withRegionFrames } from "./dev-layout";
 import { hasSameContent } from "./dashboards";
 import { createId } from "./ids";
 import { loadPrimitiveDefinitions } from "./primitive-definitions";
 import { primitiveBounds } from "./primitive-shape";
 import { createPrimitive } from "./primitives";
-import { allItems } from "./tree";
+import { allItems, isAutomatic } from "./tree";
 import { optionDefaults } from "./widget-fields";
 import { loadWidgetDefinitions } from "./widget-definitions";
 import type {
@@ -982,33 +983,39 @@ const withNumberTemplates = (item: PrimitiveItem): Primitive => {
   return resolved;
 };
 
+/** Where the fields of an item put it, relative to the container it is in. */
+const storedBounds = (item: StudioItem): Box => {
+  if (item.kind !== "container") return leafBounds(item);
+  const { x, y, width, height } = item;
+  return { x, y, width, height };
+};
+
 /**
  * What the backend reports as item bounds, on the display: a container's children
- * store coordinates relative to it, so their offsets are added.
+ * store coordinates relative to it, so their offsets are added. An automatic container
+ * places its children itself, and nothing hidden has bounds anywhere below one.
  */
 const collectBounds = (
   items: StudioItem[],
   offset: { x: number; y: number },
-  result: Record<string, Box>
+  result: Record<string, Box>,
+  arranged = false,
+  frames: Record<string, Box> = {}
 ): void => {
   for (const item of items) {
-    if (item.kind === "container") {
-      const box = {
-        x: item.x,
-        y: item.y,
-        width: item.width,
-        height: item.height,
-      };
-      result[item.id] = { ...box, x: box.x + offset.x, y: box.y + offset.y };
-      collectBounds(
-        item.children,
-        { x: offset.x + item.x, y: offset.y + item.y },
-        result
-      );
-    } else {
-      const box = leafBounds(item);
-      result[item.id] = { ...box, x: box.x + offset.x, y: box.y + offset.y };
-    }
+    if (arranged && item.hidden) continue;
+    const box = frames[item.id] ?? storedBounds(item);
+    const placed = { ...box, x: box.x + offset.x, y: box.y + offset.y };
+    result[item.id] = placed;
+    if (item.kind !== "container") continue;
+    const automatic = isAutomatic(item);
+    collectBounds(
+      item.children,
+      placed,
+      result,
+      arranged || automatic,
+      automatic ? mockAutomaticFrames(item, box, storedBounds) : {}
+    );
   }
 };
 

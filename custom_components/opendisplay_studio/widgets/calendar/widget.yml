@@ -2,7 +2,7 @@ api: 1
 id: calendar
 name: Calendar
 version: 1.0.0
-description: Events of one or more calendars as upcoming days, an agenda or a grid of weeks.
+description: Events of one or more calendars as upcoming days, an agenda, by the hour or in weeks.
 icon: mdi:calendar-month
 category: Calendar
 author: OpenDisplay Studio
@@ -39,7 +39,7 @@ options:
         default: upcoming
         selector:
           select:
-            options: [upcoming, agenda, weeks]
+            options: [upcoming, agenda, day, week, weeks]
   - section: content
     fields:
       - key: includeTime
@@ -118,6 +118,21 @@ options:
         label: Text size
         optional: true
         selector: { number: { min: 10, max: 128, mode: box } }
+  - section: hours
+    fields:
+      - key: firstHour
+        label: First hour
+        default: 7
+        selector: { number: { min: 0, max: 23, mode: box } }
+      - key: lastHour
+        label: Last hour
+        default: 21
+        selector: { number: { min: 1, max: 24, mode: box } }
+      # The label tells the user that the line stands still between two refreshes.
+      - key: showNow
+        label: Line at the time of the last refresh
+        default: false
+        selector: { boolean: {} }
   - section: weeks
     fields:
       - key: weeks

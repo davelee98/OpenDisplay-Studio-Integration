@@ -144,7 +144,8 @@ Full contract: [`docs/inklet-spec.md`](docs/inklet-spec.md). How to write one:
   UI stays on screen.
 - Icon-only controls have an `aria-label` and a tooltip. Focus stays visible. The tree uses
   `role="tree"` / `treeitem`.
-- Shortcuts are ignored while typing in a field, except Escape.
+- Shortcuts are ignored while typing in a field and while a picker, menu or dialog is open, except
+  Escape.
 
 ## TypeScript and Lit
 

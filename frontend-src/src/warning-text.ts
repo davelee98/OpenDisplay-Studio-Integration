@@ -29,8 +29,6 @@ export const warningText = (warning: RenderWarning): string => {
       return warning.partsDropped
         ? texts.withDroppedParts(sizeText(warning))
         : sizeText(warning);
-    case "text_anchor_unsupported":
-      return texts.textAnchorUnsupported(warning.itemName, warning.anchor);
     case "elements_dropped":
       return texts.elementsDropped(warning.itemName);
     case "frame_empty":
@@ -42,6 +40,10 @@ export const warningText = (warning: RenderWarning): string => {
       return texts.widgetNotInstalled(warning.itemName, warning.widget);
     case "widget_slow":
       return texts.widgetSlow(warning.itemName, warning.budget);
+    case "widget_failed":
+      return texts.widgetFailed(warning.itemName, warning.message);
+    case "element_failed":
+      return texts.elementFailed(warning.itemName, warning.message);
     case "font_not_installed":
       return texts.fontNotInstalled(
         warning.itemName,

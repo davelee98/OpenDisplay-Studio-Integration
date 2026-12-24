@@ -52,6 +52,12 @@ export const polish: StringsOverride = {
       up: "Przesuń w górę",
       down: "Przesuń w dół",
     },
+    moveToRegion: {
+      left: "Przenieś do regionu po lewej",
+      right: "Przenieś do regionu po prawej",
+      up: "Przenieś do regionu powyżej",
+      down: "Przenieś do regionu poniżej",
+    },
     undo: "Cofnij",
     redo: "Ponów",
     delete: "Usuń",
@@ -517,9 +523,6 @@ export const polish: StringsOverride = {
     },
     withDroppedParts: (text: string): string =>
       `${text}. Niektóre części nie są rysowane.`,
-    textAnchorUnsupported: (name: string, anchor: string): string =>
-      `${name}: tekst w kilku wierszach nie jest jeszcze rysowany przy kotwicy ${anchor}. ` +
-      "Wybierz kotwicę środkową.",
     elementsDropped: (name: string): string =>
       `${name}: części poza ramką nie są rysowane`,
     frameEmpty: {
@@ -532,6 +535,10 @@ export const polish: StringsOverride = {
       `${name}: widżet ${widget} nie jest zainstalowany`,
     widgetSlow: (name: string, budget: number): string =>
       `${name}: rysowanie widżetu trwało dłużej niż ${budget} ms`,
+    widgetFailed: (name: string, message: string): string =>
+      `${name}: nie udało się narysować widżetu. ${message}`,
+    elementFailed: (name: string, message: string): string =>
+      `${name}: pominięto, bo nie można tego narysować. ${message}`,
     fontNotInstalled: (
       name: string,
       font: string,
@@ -922,6 +929,17 @@ export const polish: StringsOverride = {
     region: (name: string): string => `Region ${name}`,
     emptyRegion: "Pusty region",
     emptyRegionHint: "Wybierz widżet z listy.",
+    moveHere: "Przenieś tutaj",
+    swapWith: (name: string): string => `Zamień z: ${name}`,
+    movedTo: (name: string, region: string): string =>
+      `${name} jest teraz w regionie ${region}`,
+    swapped: (
+      name: string,
+      region: string,
+      other: string,
+      otherRegion: string
+    ): string =>
+      `${name} jest teraz w regionie ${region}, ${other} w regionie ${otherRegion}`,
     noEmptyRegion: "Każdy region ma już widżet.",
     layoutStepHint:
       "Najpierw narysuj regiony, potem wypełnij je na karcie Widżety.",

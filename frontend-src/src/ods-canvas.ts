@@ -17,13 +17,13 @@ import {
   boxBetween,
   marqueeSelection,
   moveSelection,
-  displayBoxOf,
   movedGuides,
   movedSpacing,
+  isZeroSized,
   moveTargets,
+  placedBox,
   resizeWithSnapping,
   snapTargetsFor,
-  type MeasuredBox,
   selectionBox,
 } from "./selection-gesture";
 import {
@@ -34,6 +34,7 @@ import {
   locate,
   selectionTarget,
   withOffsets,
+  type MeasuredBox,
   type Placed,
 } from "./tree";
 import { trackPointerGesture } from "./pointer-gesture";
@@ -85,6 +86,7 @@ import {
   zoomStep,
   type Viewport,
 } from "./viewport";
+import type { OdsRegionLayer } from "./ods-region-layer";
 import "./ods-region-layer";
 import "./ods-zoom-bar";
 
@@ -450,6 +452,9 @@ export class OdsCanvas extends LitElement {
         --border: var(--line);
         border: var(--border) dashed rgba(3, 169, 244, 0.75);
       }
+      .selection.zero-sized {
+        pointer-events: none;
+      }
       .hidden-label {
         position: absolute;
         left: calc(3px - var(--border));
@@ -666,12 +671,15 @@ export class OdsCanvas extends LitElement {
   /** The tab of the basic editor, which decides what the regions on the canvas do. */
   @property() public basicStep: BasicStep = "layout";
   @property() public selectedRegionId = "";
+  /** Where the widget moved last went, for a screen reader. */
+  @property() public moveMessage = "";
 
   @property({ attribute: false }) public focusSource!: FocusSource;
   /** Pan and zoom live in the shell so they survive a trip to the code view. */
   @property({ attribute: false }) public viewport: Viewport = DEFAULT_VIEWPORT;
   @query(".canvas") private canvas?: HTMLElement;
   @query(".canvas-stage") private stage?: HTMLElement;
+  @query("ods-region-layer") private regionLayer?: OdsRegionLayer;
   /** The container a dragged element would drop into. */
   @state() private dropContainerId = "";
   /** The box being dragged out on empty canvas, on the display. */
@@ -687,6 +695,8 @@ export class OdsCanvas extends LitElement {
   /** While Space is held a drag moves the view, whatever is under the pointer. */
   @state() private spaceHeld = false;
   private stopGesture?: () => void;
+  /** Ends a gesture that changes items and puts them back. */
+  private cancelChange?: () => void;
 
   connectedCallback(): void {
     super.connectedCallback();
@@ -701,6 +711,12 @@ export class OdsCanvas extends LitElement {
     window.removeEventListener("keyup", this.onSpaceUp);
     window.removeEventListener("blur", this.releaseSpace);
     this.stopGesture?.();
+  }
+
+  /** Ends what the pointer is changing, as Escape does. */
+  public cancelDrag(): void {
+    this.cancelChange?.();
+    this.regionLayer?.cancelDrag();
   }
 
   /** The display pixel under a screen point, or undefined outside the canvas. */
@@ -806,9 +822,13 @@ export class OdsCanvas extends LitElement {
     return this.spaceHeld || (onEmptyArea && (event.ctrlKey || event.metaKey));
   }
 
+  /** The regions leave such a press to the stage. */
+  private readonly movesViewOnStage = (event: PointerEvent): boolean =>
+    this.startsViewDrag(event, true);
+
   /** A drag that moves the view, wherever the pointer is. */
   private onStagePointerDown(event: PointerEvent): void {
-    if (!this.startsViewDrag(event, true)) {
+    if (!this.movesViewOnStage(event)) {
       this.releaseRegion(event);
       return;
     }
@@ -855,7 +875,11 @@ export class OdsCanvas extends LitElement {
   private resizing?: { original: StudioItem; measured?: ItemBounds };
 
   /** What the backend measured for the item, brought up to date for edits it has not rendered. */
-  private measure = (item: StudioItem): MeasuredBox | undefined => {
+  private measure = (
+    item: StudioItem,
+    arranged = false
+  ): MeasuredBox | undefined => {
+    if (arranged) return this.preview?.itemBounds[item.id];
     const measured = this.measureSize(item);
     if (measured && this.isPlacedByExpression(item)) {
       return { ...measured, absolute: true };
@@ -1029,15 +1053,22 @@ export class OdsCanvas extends LitElement {
    * in the capture phase so the shell does not also treat the key as "deselect".
    */
   private watchEscape(before: Dashboard, cleanup: () => void): () => void {
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
+    const cancel = (): void => {
       this.stopGesture?.();
       cleanup();
       emit(this, "gesture-cancel", { before });
     };
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      cancel();
+    };
+    this.cancelChange = cancel;
     window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
+    return () => {
+      this.cancelChange = undefined;
+      window.removeEventListener("keydown", onKeyDown, true);
+    };
   }
 
   private beginResize(
@@ -1205,7 +1236,8 @@ export class OdsCanvas extends LitElement {
       point.x,
       point.y,
       moving,
-      this.enteredGroupId || undefined
+      this.enteredGroupId || undefined,
+      this.measure
     );
     const parent = locate(this.dashboard.items, moving[0] ?? "")?.parent;
     this.dropContainerId =
@@ -1474,10 +1506,12 @@ export class OdsCanvas extends LitElement {
    * edge of a polygon adds a point there.
    */
   private renderPointHandles(
-    item: StudioItem,
-    offset: { x: number; y: number },
+    placed: Placed,
     box: ItemBounds
   ): TemplateResult[] {
+    const { item, offset } = placed;
+    // The stored points do not say where the backend drew them.
+    if (placed.arranged) return [];
     if (item.kind !== "primitive" || rotationOf(item) !== 0) return [];
     const points = editablePoints(item.primitive);
     if (!points || itemLocks(item, this.primitives).position.length > 0) {
@@ -1678,10 +1712,14 @@ export class OdsCanvas extends LitElement {
     };
   }
 
-  private renderPlaced(placed: Placed): TemplateResult {
+  private renderPlaced(placed: Placed): TemplateResult | typeof nothing {
     const { item } = placed;
-    const box = displayBoxOf(item, placed.offset, this.measure(item));
+    const box = placedBox(placed, this.measure);
+    if (!box) return nothing;
     const selected = this.selectedItemIds.includes(item.id);
+    if (isZeroSized(placed, box)) {
+      return selected ? this.renderZeroSized(item, box) : nothing;
+    }
     const single = this.selectedItemIds.length === 1;
     return html`
       <div
@@ -1704,9 +1742,23 @@ export class OdsCanvas extends LitElement {
         ${this.showsHandles(item, selected) ? this.renderRotateHandle(item) : nothing}
         ${
           this.showsHandles(item, selected)
-            ? this.renderPointHandles(item, placed.offset, box)
+            ? this.renderPointHandles(placed, box)
             : nothing
         }
+      </div>
+    `;
+  }
+
+  /** Shows where a selected item without a size is; there is nothing to point at. */
+  private renderZeroSized(item: StudioItem, box: ItemBounds): TemplateResult {
+    const single = this.selectedItemIds.length === 1;
+    return html`
+      <div
+        data-item-id=${item.id}
+        class="selection selected zero-sized"
+        style=${styleMap(percentBox(box, this.dashboard.display))}
+      >
+        ${single ? this.renderSelectionSize(box) : nothing}
       </div>
     `;
   }
@@ -2019,6 +2071,9 @@ export class OdsCanvas extends LitElement {
         .frames=${this.layoutFrames}
         .step=${this.basicStep}
         .selectedRegionId=${this.selectedRegionId}
+        .moveMessage=${this.moveMessage}
+        .focusSource=${this.focusSource}
+        .movesView=${this.movesViewOnStage}
       ></ods-region-layer>
     `;
   }

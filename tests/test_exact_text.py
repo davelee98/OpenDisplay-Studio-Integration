@@ -12,10 +12,8 @@ import pytest
 from odl_renderer import generate_image  # type: ignore[import-untyped]
 
 from custom_components.opendisplay_studio import (
-    compat,
     exact_text,
     measure,
-    prepared_primitives,
 )
 from custom_components.opendisplay_studio.compiler import (
     CompiledDashboard,
@@ -50,11 +48,6 @@ if TYPE_CHECKING:
 
 pytestmark = pytest.mark.usefixtures("studio")
 
-needs_exact_text = pytest.mark.skipif(
-    not compat.supports_exact_text(),
-    reason="the installed odl-layout and odl-renderer cannot measure exact text yet",
-)
-
 ANCHORS = [across + down for down in "tmb" for across in "lmr"]
 # The renderer's own drawing fails for several lines at these.
 FAILING_ANCHORS = [anchor for anchor in ANCHORS if anchor[1] != "m"]
@@ -74,7 +67,6 @@ def nested(item: dict[str, Any]) -> dict[str, Any]:
     return container("outer", [inner], x=40, y=30, width=300, height=150)
 
 
-@needs_exact_text
 @pytest.mark.parametrize("fields", [TYPED, WRAPPED], ids=["typed", "wrapped"])
 @pytest.mark.parametrize("anchor", ANCHORS)
 @pytest.mark.parametrize("contained", [False, True])
@@ -102,7 +94,6 @@ async def test_the_box_of_several_lines_holds_their_ink(
     assert rendered.compiled.warnings == []
 
 
-@needs_exact_text
 @pytest.mark.parametrize("anchor", FAILING_ANCHORS)
 async def test_the_anchor_is_the_edge_or_middle_of_the_box(
     hass: HomeAssistant, anchor: str
@@ -115,7 +106,6 @@ async def test_the_anchor_is_the_edge_or_middle_of_the_box(
     assert (box["x"] + across, box["y"] + down) == (170, 90)
 
 
-@needs_exact_text
 @pytest.mark.parametrize("rotation", [0, 90, 180, 270])
 @pytest.mark.parametrize("turn", [None, 30, -90])
 @pytest.mark.parametrize("anchor", FAILING_ANCHORS)
@@ -133,7 +123,6 @@ async def test_the_display_receives_the_lines_the_editor_shows(
     ink_box(display)
 
 
-@needs_exact_text
 async def test_a_turned_text_turns_about_the_middle_of_its_ink(
     hass: HomeAssistant,
 ) -> None:
@@ -153,7 +142,6 @@ async def test_a_turned_text_turns_about_the_middle_of_its_ink(
     }
 
 
-@needs_exact_text
 @pytest.mark.parametrize("anchor", ["lt", "mb"])
 async def test_changing_digits_do_not_move_the_lines(
     hass: HomeAssistant, anchor: str
@@ -174,7 +162,6 @@ async def test_changing_digits_do_not_move_the_lines(
     assert len({bottom for *_, bottom in clocks}) == 1
 
 
-@needs_exact_text
 async def test_a_missing_font_is_replaced_and_named(hass: HomeAssistant) -> None:
     missing = [text_item(anchor="lt", font="Gone.ttf", **TYPED)]
     default = [text_item(anchor="lt", **TYPED)]
@@ -205,7 +192,6 @@ def replace_font(studio: OpenDisplayStudioData) -> Iterator[Callable[[str], None
     measure.use_font_directories([])
 
 
-@needs_exact_text
 @pytest.mark.parametrize("anchor", ["lt", "lm"])
 async def test_a_replaced_font_is_measured_as_it_is_drawn(
     hass: HomeAssistant, replace_font: Callable[[str], None], anchor: str
@@ -231,7 +217,6 @@ async def test_a_replaced_font_is_measured_as_it_is_drawn(
     assert same_picture(picture(picture_now.picture.png), picture(expected.picture.png))
 
 
-@needs_exact_text
 def test_a_font_replaced_between_two_renders_is_not_kept_under_its_new_version(
     replace_font: Callable[[str], None], monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -272,7 +257,6 @@ async def test_lines_are_counted_once_for_the_same_text(
     assert measured == []
 
 
-@needs_exact_text
 @pytest.mark.parametrize("anchor", ["mt", "mb", "mm", "rm", "lb", "ls"])
 @pytest.mark.parametrize("value", ["A\nHello", "Hello", "WWW\nHi", "One\ntwo\nthree"])
 @pytest.mark.parametrize("size", [19, 20, 21, 22])
@@ -294,7 +278,6 @@ async def test_a_fitted_box_moves_with_the_ink(
     )
 
 
-@needs_exact_text
 async def test_a_word_wider_than_the_wrap_width_is_drawn_with_a_warning(
     hass: HomeAssistant,
 ) -> None:
@@ -373,41 +356,12 @@ async def test_lines_without_an_anchor_keep_their_element(hass: HomeAssistant) -
     assert "exact_layout" not in result.elements[0]
 
 
-@needs_exact_text
 async def test_the_code_view_shows_how_the_lines_are_drawn(hass: HomeAssistant) -> None:
     result = await compiled(hass, [text_item(anchor="lt", **TYPED)])
 
     assert "exact_layout: true" in result.yaml
 
 
-async def test_without_the_new_libraries_only_that_text_is_left_out(
-    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(prepared_primitives, "supports_exact_text", lambda: False)
-    failing = text_item(anchor="rt", rotation=20, **TYPED)
-    other = {**text_item(value="Other"), "id": "other", "name": "text_2"}
-    value = dashboard([failing, other])
-
-    rendered = await async_render_dashboard(
-        hass, value, for_device=False, with_margin=True
-    )
-
-    (warning,) = rendered.compiled.warnings
-    assert warning.as_dict() == {
-        "code": "text_anchor_unsupported",
-        "itemId": "label",
-        "itemName": "text_1",
-        "anchor": "rt",
-    }
-    assert [element["value"] for element in rendered.compiled.elements] == ["Other"]
-    assert set(rendered.compiled.item_bounds) == {"label", "other"}
-    assert same_picture(
-        await received_by_the_display(hass, value),
-        await received_by_the_display(hass, dashboard([other])),
-    )
-
-
-@needs_exact_text
 async def test_text_is_measured_outside_the_event_loop_by_one_measurer(
     hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -427,7 +381,6 @@ async def test_text_is_measured_outside_the_event_loop_by_one_measurer(
     assert threads[0] != threading.get_ident()
 
 
-@needs_exact_text
 def test_fitting_reports_the_axes_that_are_too_small(
     studio: OpenDisplayStudioData,
 ) -> None:

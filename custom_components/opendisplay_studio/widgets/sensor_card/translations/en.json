@@ -10,9 +10,5 @@
   "options.valueSize.medium": "Medium",
   "options.valueSize.large": "Large",
   "options.showSeparator": "Show separator",
-  "options.align": "Alignment",
-  "options.align.auto": "Automatic",
-  "options.align.left": "Left",
-  "options.align.center": "Center",
-  "options.align.right": "Right"
+  "options.align.auto": "Automatic"
 }

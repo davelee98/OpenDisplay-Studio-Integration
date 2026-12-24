@@ -6,7 +6,6 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
-from .compat import supports_exact_text
 from .exact_text import TextFitter
 from .flatten import Placed, shift_primitive
 from .measure import (
@@ -47,15 +46,10 @@ def _prepare(
     item: dict[str, Any],
     element: dict[str, Any],
     display: tuple[int, int],
-    fitter: TextFitter | None,
+    fitter: TextFitter,
 ) -> PreparedPrimitive:
     if not _needs_exact_text(element):
         return PreparedPrimitive(element, primitive_box(element, display), [])
-    if fitter is None:
-        warning = item_warning(
-            item, WarningCode.TEXT_ANCHOR_UNSUPPORTED, anchor=element["anchor"]
-        )
-        return PreparedPrimitive(None, primitive_box(element, display), [warning])
     fitted = fitter.fit(element)
     warnings = [
         item_warning(item, WarningCode.TEXT_OVERFLOW, shortage)
@@ -74,7 +68,7 @@ def prepare_primitives(
     picture come from this one result, so they agree.
     """
     refresh_fonts()
-    fitter = TextFitter(font_directories_in_use()) if supports_exact_text() else None
+    fitter = TextFitter(font_directories_in_use())
     return {
         placed.item["id"]: _prepare(
             placed.item,

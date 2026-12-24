@@ -331,6 +331,7 @@ export class OdsDashboardCard extends LitElement {
         label=${strings.gallery.menuFor(this.dashboard.name)}
         .entries=${menu()}
         @menu-select=${this.onMenuSelect}
+        @menu-close=${this.toggleMenu}
       ></ods-context-menu>
     `;
   }

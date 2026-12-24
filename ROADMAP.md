@@ -483,7 +483,7 @@ menu on an element first selects it.
 - [x] **6.6 Order.** Bring to Front / Send to Back move to the last / first
   position among siblings; Move Up / Down swap with the next / previous sibling.
 - [x] **6.7 Keyboard shortcuts** *(zoom toward the cursor and panning with Ctrl/Space belong to the canvas work of phase 2.8–2.10 and are not done yet)* (Ctrl = ⌘ on macOS; ignored while typing in a
-  field, except Escape):
+  field and while a popover, menu or dialog is open, except Escape):
 
   | Action | Keys |
   |---|---|
@@ -794,8 +794,14 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
   for the weather icon. It tries four arrangements and takes the one with the largest temperature.
   A frame without room leaves out the words, then the min/max, then the icon. An entity without a
   daily forecast shows everything but the min/max.
-- [ ] **9.5 Section title.** No sources. Options: text (expressions allowed),
-  icon, alignment, divider line, size. For headings on dashboards.
+- [x] **9.5 Section title.** No sources. Options: text (plain text), icon, alignment,
+  divider line, size. For headings on dashboards. Templates in Inklet options may become a
+  step of their own.
+  *Done as `section-title`.* Without a text it shows the word "Title" in the dashboard's language.
+  Unlike other Inklets it has no frame by default, because a heading belongs to what is under it.
+  A long title gets smaller, down to 12 px, and is then cut. An icon that cannot be drawn is left
+  out. The words for alignment and size are now shared by all Inklets. Text with square brackets is
+  measured as it is drawn, in every Inklet.
 - [x] **9.6 Clock & date.** No sources. Options: format (time, date, both),
   24 h, show weekday, size. Shows the render time — the device shows what was
   true at its last refresh; the Properties panel says so.
@@ -1210,7 +1216,7 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
     `odl-layout` also have to agree to the compiled package before `main`. L6.0 tests the
     workflows and publishes `odl-renderer` first. The missing wheel was not tested in Home
     Assistant's own Alpine container, on musl or on aarch64; L6.1 does that.
-- [ ] **L0.3 Studio-owned integration CI (G09, option A).** Keep each repository's
+- [x] **L0.3 Studio-owned integration CI (G09, option A).** Keep each repository's
   pull request checks and run its own tests on pushes to `studio_v2`. Include Python
   3.14 in the layout library tests. Studio owns the combined GitHub Actions workflow.
   - **Development testing only (G25, option B).** Run combined checks on Studio
@@ -1258,7 +1264,6 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
       pull requests of `studio_v2` start the checks. GitHub offers a run on request only once
       `integration.yml` is on `main`.
     - The layout library's tests include Python 3.14 since its pull request 5.
-    - Still open: the startup checks below for what L3 needs.
   - **Startup compatibility (G27, option A).** Extend Studio's `compat.py` as each
     dependency becomes necessary. Once per setup, before reading dashboards, check
     the loaded renderer's measurement API and extended metrics (L1), the compatible
@@ -1266,6 +1271,10 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
     Test with an incompatible module already loaded even when installed versions match.
     Stop Studio setup with an error naming the package, missing capability and recovery
     steps. Leave OpenDisplay and stored dashboards untouched.
+    - *Done in L3.3b:* `compat.py` checks this when Studio is imported, so before it reads the
+      dashboards. It asks the loaded libraries and not their version numbers, and lays out one
+      item in each mode. Without the capabilities the setup stops, also with the versions that
+      `manifest.json` pins now. L6.1 raises those.
 - [x] **13.1 Preserve stored dashboards (G03, option A).** Before L1, protect stored
   records across restarts, package reloads and saves of other dashboards. Keep the
   original record intact until a user explicitly deletes it or saves a valid edit.
@@ -1307,8 +1316,8 @@ validation failures. Prototype wheels load on all required Linux targets.
   - In Studio, `exact_text.py` fits text with `odl_layout.TextMeasurer`, once per render and
     in the executor. A `text` with several lines at a top or bottom anchor uses it. That text
     used to make the whole picture fail. All other text keeps its element, pixels and box.
-  - The pinned libraries cannot do this yet. With them, only that text is left out, with a
-    warning that names it. `compat.py` checks the capability and never stops the setup.
+  - The pinned libraries cannot do this yet. Since the startup check of L3.3b, Studio does not
+    start with them.
   - Tested on Studio `a2fbd8d` with `odl-layout` `fd26e99` and `odl-renderer` `7285bc4`. All
     665 fixtures of the render comparison are identical before and after the change.
   - Moved: structured and translated warnings to L2, the startup check and text in automatic
@@ -1347,11 +1356,11 @@ validation failures. Prototype wheels load on all required Linux targets.
     their pictures, so step 9.14 does it. `KNOWN_DEFECTS` in `tests/test_render_warnings.py`
     lists each case.
   - Needs the `odl-layout` that lists `frame_overflows`. It reports what is drawn, on both
-    axes, also for a single text or icon. With the pinned 0.1.1, only the warnings about
-    content are missing. All fixtures of the render comparison are identical to `b33462d`.
+    axes, also for a single text or icon. All fixtures of the render comparison are
+    identical to `b33462d`.
     That comparison no longer compares warnings, which are not part of what a display
     shows.
-- [ ] **L3.1 Shared layout schema (G04, option A).** Define reusable properties once in
+- [x] **L3.1 Shared layout schema (G04, option A).** Define reusable properties once in
   YAML in `odl-layout`. Generate JSON Schema for external tools. Derive Studio's Python
   validation and TypeScript types from the same definitions.
   - **Package and version the layout schema (G20, option A).** Ship the YAML definitions
@@ -1379,10 +1388,11 @@ validation failures. Prototype wheels load on all required Linux targets.
   - *Done:* the schema in the wheel, the generated files and their check, the validation of
     rules and direct placement, and the [mapping](LAYOUT.md#layout-rules-in-the-dashboard).
     The dashboard validator refuses automatic containers until L3.3b.
-    *Still open:* run the check and the agreement tests in L0.3 CI with the branch wheel and
-    make sure they are not skipped there. Apply the placement rules in YAML Apply (19.11) and
+    `integration.yml` runs the check and the agreement tests with the wheel of the branch, and
+    fails when a test is skipped.
+    *Still open:* apply the placement rules in YAML Apply (19.11) and
     in Design (L3.5, L5). Check the YAML-only settings in 19.10 and L5.
-- [ ] **L3.2 Geometry API (G05, option A).** Add `resolve_layout()` in `odl-layout`
+- [x] **L3.2 Geometry API (G05, option A).** Add `resolve_layout()` in `odl-layout`
   with the completed private native binding. Automate standalone tests and clean
   wheel installation and import checks across the L0.2 matrix on native changes.
   Return rectangles by stable id, overflow diagnostics,
@@ -1393,8 +1403,11 @@ validation failures. Prototype wheels load on all required Linux targets.
     offsets and padding. Keep fractional values internally and round shared edges once.
     Test the typed measurement callback with constrained, intrinsic and zero sizes.
     Return a reason code and no rectangle for each unplaced id.
-- [ ] **L3.3a Automatic layout.** Implement `box` in `odl-layout` for Flexbox, Grid and
+  - Merged in `odl-layout` as `b4c706d`, with Flexbox. Its CI builds and tests the wheels.
+- [x] **L3.3a Automatic layout.** Implement `box` in `odl-layout` for Flexbox, Grid and
   vertical Masonry. Verify nested frames, overflow, rounding and repeatable placement.
+  - Merged in `odl-layout` as `c4cd424`. Its tests compare all three modes with Chromium and
+    with random trees.
 
 **Checkpoint 2** — All three modes pass standalone geometry and compatibility tests.
 Legacy layout payloads still produce identical ODL.
@@ -1408,7 +1421,8 @@ Legacy layout payloads still produce identical ODL.
   Include layout in the shared two-job limit for existing callers.
   Test that an automatic container renders after an import left out all its Images (16.3).
   - Measure and draw direct text with `TextFitter` from `exact_text.py` (L1.2). From this
-    step on, `compat.py` stops the setup when the libraries cannot measure exact text (G27).
+    step on, `compat.py` stops the setup when the libraries cannot measure exact text (G27,
+    done).
   - Verify all 14 direct primitives in Flexbox, Grid and Masonry against renderer
     output (G29). Compare frames, absolute ODL and pixels. Include diagonal lines,
     offset polygons, circular shapes in nonsquare frames and integer QR module sizes.
@@ -1701,12 +1715,13 @@ and keep a useful picture on the display when a source or an Inklet fails.
 A display is often far from anyone who could fix it, so one faulty part must not leave it
 without a picture. A failure stays in the Inklet it happens in, and the rest is drawn.
 
-- [ ] **13.2 A failing Inklet is contained.** When a renderer raises any exception or returns
+- [x] **13.2 A failing Inklet is contained.** When a renderer raises any exception or returns
   something that is not a list of ODL elements, its frame shows a readable placeholder and
-  the render returns a warning `<name>: <message>`. The full error goes to the log. Today a
-  `ValueError` stops the whole dashboard, and an `IndexError` is not caught at all. Contain an
-  element that the ODL renderer cannot draw too: an Inklet that emits text with several lines
-  and a top or bottom anchor makes the whole picture fail today.
+  the render returns a warning `<name>: <message>`. The full error goes to the log. An
+  element that the ODL renderer cannot draw is contained too: the placeholder replaces the
+  whole Inklet, because a part that is silently missing on the wall can mislead. A primitive
+  is left out with a warning. The placeholder says "Weather could not be drawn" in the
+  language of the dashboard; the error is only in the editor and the log.
 - [ ] **13.3 A failing data source is contained.** Any exception of a provider is caught, not
   only the expected ones. The Inklet gets the last data that source returned for the same
   request, marked as old, and the warning says how old it is. With no earlier data it gets
@@ -1720,8 +1735,8 @@ without a picture. A failure stays in the Inklet it happens in, and the rest is 
   is drawn pixel for pixel as it is alone, for `ValueError`, `IndexError` and a wrong
   return value. Test a provider that raises, one that hangs and one that works then fails.
 - [ ] **13.6 A failing picture is contained.** A picture that cannot be loaded is left out with a
-  warning, wherever it comes from. Today that works for files and entities, but a web address that
-  fails stops the whole dashboard.
+  warning, wherever it comes from. Today a web address that fails in
+  an Inklet replaces the whole Inklet (13.2).
 - [x] **13.7 Two people, one dashboard.** Saving sends the `updatedAt` the editor opened. If the
   stored dashboard is newer, nothing is saved, and the editor offers to open the newer one, to save
   this one as a copy, or to overwrite.
@@ -1905,8 +1920,15 @@ Inklets, editing tools, package support, touch and optional AI assistance.
 
 ### Phase 16 continued — Basic layout and display previews
 
-- [ ] **16.10 Moving Inklets in Basic.** An Inklet can be dragged to another region, also with the
+- [x] **16.10 Moving Inklets in Basic.** An Inklet can be dragged to another region, also with the
   keyboard. If that region is taken, the two swap. It is one undo step.
+  - On the `Widgets` tab only. The region under the pointer is marked and says whether the Inklet
+    moves there or swaps. Escape, or a drop beside the regions, changes nothing. What moves the view
+    (Space, the middle button, Ctrl) still does.
+  - The arrow keys move the selected Inklet to the neighbouring region: the one past its edge, in
+    its first row for left and right and in its first column for up and down. At the edge of the
+    display nothing happens. A key that is held moves it once.
+  - The Inklet stays selected and keeps its settings. Only its region changes.
 - [x] **16.11 Changing a layout keeps Inklets.** They move to the regions of the new layout in
   reading order. If there are too few regions, Studio names the ones that will not fit before it
   changes anything.
@@ -2132,12 +2154,25 @@ acceptance of phase 9.
   such as the target temperature of a thermostat.
 - [ ] **18.3 Status strip.** The time of the last update, and the battery and signal of the
   dashboard's own display, without any setup. Values the display does not report are left out.
-- [ ] **18.4 Room or person status.** Free or busy, until when, and what is next, from a calendar.
+- [x] **18.4 Room or person status.** Free or busy, until when, and what is next, from a calendar.
   Titles are hidden by default.
-- [ ] **18.5 Day and week against the hours.** A view of the Calendar Inklet for one day or a week:
+  *Done as `room-status`.* "Busy" is a filled block and "Free" an outline, so they differ without
+  color. Events without a gap between them are one busy time. An event of the whole day means busy,
+  as in the state of the calendar in Home Assistant. It looks at today and the next 13 days. A
+  calendar that cannot be read is said to be so and never looks free.
+- [x] **18.5 Day and week against the hours.** A view of the Calendar Inklet for one day or a week:
   events as blocks at their time, overlapping ones side by side, all-day events on top. The user
   sets the first and last hour. A line for the current time is off by default.
-- [ ] **18.6 Hourly weather chart.** A temperature curve with rain, from the hourly forecast.
+  *Done as the views `day` and `week` of `calendar`.* What lies before or after the hours is named
+  or counted above and below them. Events of 24 hours or more are bars like all-day events. The
+  color of a calendar is a stripe and never the ground of a text, so blocks can be read on a black
+  and white display. A frame too small for the hours shows the agenda of the same days.
+- [x] **18.6 Hourly weather chart.** A temperature curve with rain, from the hourly forecast.
+  *Done as the Inklet `hourly-weather-chart`.* It is an Inklet of its own because a beginner sees its
+  picture in the library, while a view of Weather would hide it behind an option. The rain is below
+  the curve and not behind it, so both are told apart in black and white. The bars show the amount,
+  or the chance of rain when the forecast has no amount, or only 0 although it may rain. An hour
+  without data never looks dry.
 - [ ] **18.7 Long-term statistics.** The history provider also reads Home Assistant's long-term
   statistics, for charts over weeks, months and years.
 - [ ] **18.8 Bar charts.** The History chart Inklet (9.10) can draw bars, such as rain or energy per

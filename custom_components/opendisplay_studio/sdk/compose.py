@@ -6,7 +6,6 @@ from typing import Any
 
 import odl_layout  # type: ignore[import-untyped]
 
-from custom_components.opendisplay_studio.compat import supports_overflow_report
 from custom_components.opendisplay_studio.flatten import translate_elements
 from custom_components.opendisplay_studio.fonts import DEFAULT_FONT
 from custom_components.opendisplay_studio.odl import WidgetContext
@@ -36,9 +35,6 @@ def compose(
     )
     box = context.box
     fonts = list(context.display.font_dirs)
-    if not supports_overflow_report():
-        laid_out = odl_layout.layout(nodes, box.width, box.height, fonts)
-        return translate_elements(laid_out, box.x, box.y)
     report = odl_layout.layout_report(nodes, box.width, box.height, fonts)
     elements = translate_elements(report.elements, box.x, box.y)
     note_layout(elements, report.frame_overflows)

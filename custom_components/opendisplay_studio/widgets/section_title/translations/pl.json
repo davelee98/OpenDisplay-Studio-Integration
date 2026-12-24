@@ -1,0 +1,9 @@
+{
+  "name": "Tytuł sekcji",
+  "description": "Nagłówek części dashboardu, w razie potrzeby z ikoną i linią.",
+  "categories.General": "Ogólne",
+  "options.text": "Tekst",
+  "options.icon": "Ikona",
+  "options.showLine": "Pokaż linię",
+  "runtime.title": "Tytuł"
+}

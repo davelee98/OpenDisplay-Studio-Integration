@@ -1,6 +1,8 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { customElement, property, query } from "lit/decorators.js";
 import { emit } from "./events";
+import { FloatingPart } from "./floating-part";
+import { menuStep } from "./menu-step";
 import { baseStyles } from "./studio-styles";
 
 export interface ContextMenuEntry {
@@ -15,7 +17,11 @@ export interface ContextMenuEntry {
   separatorBefore?: boolean;
 }
 
-/** A vertical menu of actions. The owner decides where it sits and when it closes. */
+/**
+ * A vertical menu of actions. The owner decides where it sits and when it closes; Escape asks
+ * for that with `menu-close`. The menu takes the focus, so that the arrow keys walk through
+ * its entries and no key reaches the dashboard.
+ */
 @customElement("ods-context-menu")
 export class OdsContextMenu extends LitElement {
   static styles = [
@@ -31,6 +37,9 @@ export class OdsContextMenu extends LitElement {
         border-radius: 8px;
         background: var(--studio-surface);
         box-shadow: 0 16px 36px rgba(0, 0, 0, 0.18);
+      }
+      .menu:focus {
+        outline: 0;
       }
       .menu button {
         width: 100%;
@@ -80,8 +89,31 @@ export class OdsContextMenu extends LitElement {
   @property({ attribute: false }) public entries: ContextMenuEntry[] = [];
   @property() public label = "";
 
+  @query(".menu") private menu!: HTMLElement;
+
+  private readonly floating = new FloatingPart(this, () => {
+    emit(this, "menu-close");
+  });
+
+  protected firstUpdated(): void {
+    this.menu.focus({ preventScroll: true });
+  }
+
+  private onKeyDown(event: KeyboardEvent): void {
+    const buttons = [
+      ...this.menu.querySelectorAll<HTMLElement>("button:enabled"),
+    ];
+    const current = buttons.findIndex((button) => button.matches(":focus"));
+    const next = menuStep(event, current, buttons.length);
+    if (next === undefined) return;
+    event.preventDefault();
+    buttons.at(next)?.focus();
+  }
+
   private select(event: Event, entry: ContextMenuEntry): void {
     event.stopPropagation();
+    // The action can open a dialog or a field, which then has the focus.
+    this.floating.returnFocus();
     emit(this, "menu-select", { id: entry.id });
   }
 
@@ -110,7 +142,13 @@ export class OdsContextMenu extends LitElement {
 
   protected render(): TemplateResult {
     return html`
-      <div class="menu" role="menu" aria-label=${this.label}>
+      <div
+        class="menu"
+        role="menu"
+        tabindex="-1"
+        aria-label=${this.label}
+        @keydown=${this.onKeyDown}
+      >
         ${this.entries.map((entry) => this.renderEntry(entry))}
       </div>
     `;

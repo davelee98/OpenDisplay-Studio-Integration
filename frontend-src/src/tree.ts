@@ -20,6 +20,12 @@ export const isContainer = (item: StudioItem): item is ContainerItem =>
 export const isGroup = (item: StudioItem): item is ContainerItem =>
   item.kind === "container" && item.grouped;
 
+/** Whether a container arranges its children, so that the backend decides where they are. */
+export const isAutomatic = (item: StudioItem): boolean =>
+  isContainer(item) &&
+  item.layoutRules !== undefined &&
+  "display" in item.layoutRules;
+
 /** Where an item sits in the tree. */
 export interface Location {
   item: StudioItem;
@@ -237,39 +243,82 @@ export interface Placed {
   offset: Offset;
   parent?: ContainerItem;
   depth: number;
+  /** An automatic container above it, at any depth, decides where it is. */
+  arranged: boolean;
+  /** It is hidden itself, or a container above it is. */
+  concealed: boolean;
 }
 
 /** Every item in drawing order with its offset: what the canvas overlay is built from. */
-export const withOffsets = (
-  items: StudioItem[],
-  offset: Offset = ORIGIN,
-  parent?: ContainerItem,
-  depth = 0
-): Placed[] =>
-  items.flatMap((item) => {
-    const placed: Placed = { item, offset, parent, depth };
-    if (!isContainer(item)) return [placed];
-    return [
-      placed,
-      ...withOffsets(
-        item.children,
-        { x: offset.x + item.x, y: offset.y + item.y },
-        item,
-        depth + 1
-      ),
-    ];
-  });
+export const withOffsets = (items: StudioItem[]): Placed[] =>
+  items.flatMap((item) =>
+    withDescendants({
+      item,
+      offset: ORIGIN,
+      depth: 0,
+      arranged: false,
+      concealed: item.hidden,
+    })
+  );
+
+const withDescendants = (placed: Placed): Placed[] => {
+  const { item, offset, depth, arranged, concealed } = placed;
+  if (!isContainer(item)) return [placed];
+  const inside = item.children.flatMap((child) =>
+    withDescendants({
+      item: child,
+      offset: { x: offset.x + item.x, y: offset.y + item.y },
+      parent: item,
+      depth: depth + 1,
+      arranged: arranged || isAutomatic(item),
+      concealed: concealed || child.hidden,
+    })
+  );
+  return [placed, ...inside];
+};
+
+/**
+ * What the backend measured for an item. `absolute` marks a box whose place, not only
+ * whose size, is the backend's: an element positioned by an expression is where the
+ * expression put it, which the panel cannot work out from the stored literal.
+ */
+export interface MeasuredBox extends ItemBounds {
+  absolute?: boolean;
+}
+
+/**
+ * What the backend measured for an item, if it has rendered it. For an `arranged` item it
+ * is the frame of the last render as it is.
+ */
+export type MeasuredBounds = (
+  item: StudioItem,
+  arranged?: boolean
+) => MeasuredBox | undefined;
+
+/**
+ * The frame of an item in an automatic container on the display. Without one the item is
+ * not on the canvas: the backend did not place it, or it was hidden since the last render.
+ */
+export const arrangedBox = (
+  placed: Placed,
+  measure: MeasuredBounds
+): ItemBounds | undefined =>
+  placed.concealed ? undefined : measure(placed.item, true);
 
 /** A container's box on the display. */
-export const containerBox = (placed: Placed): ItemBounds | undefined =>
-  isContainer(placed.item)
-    ? {
-        x: placed.offset.x + placed.item.x,
-        y: placed.offset.y + placed.item.y,
-        width: placed.item.width,
-        height: placed.item.height,
-      }
-    : undefined;
+const containerBox = (
+  placed: Placed,
+  measure: MeasuredBounds
+): ItemBounds | undefined => {
+  if (!isContainer(placed.item)) return undefined;
+  if (placed.arranged) return arrangedBox(placed, measure);
+  return {
+    x: placed.offset.x + placed.item.x,
+    y: placed.offset.y + placed.item.y,
+    width: placed.item.width,
+    height: placed.item.height,
+  };
+};
 
 /**
  * The container an item dropped at (x, y) would go into: the deepest, topmost one under
@@ -281,7 +330,8 @@ export const containerAt = (
   x: number,
   y: number,
   dragged: string[],
-  enteredGroupId: string | undefined
+  enteredGroupId: string | undefined,
+  measure: MeasuredBounds
 ): ContainerItem | undefined => {
   const entered = new Set(
     enteredGroupId
@@ -289,7 +339,7 @@ export const containerAt = (
       : []
   );
   const candidates = withOffsets(items).filter((placed) => {
-    const box = containerBox(placed);
+    const box = containerBox(placed, measure);
     if (!box || !isContainer(placed.item)) return false;
     if (placed.item.hidden || placed.item.locked) return false;
     if (placed.item.grouped && !entered.has(placed.item.id)) return false;
