@@ -28,8 +28,13 @@ from custom_components.opendisplay_studio.fonts import STUDIO_FOLDER
 from custom_components.opendisplay_studio.measure import use_font_directories
 from custom_components.opendisplay_studio.odl import Box, DisplayContext, WidgetContext
 from custom_components.opendisplay_studio.palette import accent_color_for_palette
+from custom_components.opendisplay_studio.render_warnings import RenderWarning
+from custom_components.opendisplay_studio.sdk.layout_overflow import (
+    render_with_overflows,
+)
 from custom_components.opendisplay_studio.sdk.typeface import render_in_font
-from custom_components.opendisplay_studio.widgets import WidgetRegistry
+from custom_components.opendisplay_studio.widget_fit import fit_warnings
+from custom_components.opendisplay_studio.widgets import WidgetRegistry, WidgetRenderer
 from custom_components.opendisplay_studio.widgets.options import option_defaults
 
 STATES_FILE = "states.yml"
@@ -206,20 +211,40 @@ def showcase_contexts(
         )
 
 
+def render_with_warnings(
+    context: WidgetContext,
+    renderer: WidgetRenderer,
+    widget_id: str,
+    minimum: dict[str, int],
+) -> tuple[list[dict[str, Any]], list[RenderWarning]]:
+    """Collect the same layout warnings for the preview and the package check."""
+    frame = {"width": context.box.width, "height": context.box.height}
+    item = {"id": widget_id, "name": widget_id, "frame": frame}
+    elements, overflows = render_with_overflows(renderer, context)
+    return elements, fit_warnings(item, minimum, context.box, elements, overflows)
+
+
 async def draw(
     context: WidgetContext, renderer: Any
 ) -> tuple[Any, list[dict[str, Any]]]:
     """Run `renderer` and the real `odl-renderer`; return the picture and the ODL."""
     elements = render_in_font(renderer, context)
+    size = (context.box.width, context.box.height)
+    return await picture_of(context, elements, size), elements
+
+
+async def picture_of(
+    context: WidgetContext, elements: list[dict[str, Any]], size: tuple[int, int]
+) -> Any:
+    """Draw `elements` on a picture of `size` with the real `odl-renderer`."""
     image = await generate_image(
-        context.box.width,
-        context.box.height,
+        *size,
         elements,
         background="white",
         accent_color=context.display.accent_color,
         font_dirs=list(context.display.font_dirs),
     )
-    return image.convert("RGB"), elements
+    return image.convert("RGB")
 
 
 def png_bytes(image: Any) -> bytes:

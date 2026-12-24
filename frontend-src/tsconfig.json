@@ -149,6 +149,7 @@
     "src/studio-api.ts",
     "src/studio-styles.ts",
     "src/structure-model.ts",
+    "src/time-ago.ts",
     "src/tree.ts",
     "src/viewport.ts",
     "src/widget-definitions.ts",

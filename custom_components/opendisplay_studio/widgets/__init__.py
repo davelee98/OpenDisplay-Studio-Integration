@@ -19,6 +19,7 @@ from custom_components.opendisplay_studio.data_providers import (
     DataProvider,
     built_in_providers,
 )
+from custom_components.opendisplay_studio.data_providers.last_data import LastData
 from custom_components.opendisplay_studio.item_failures import (
     FailureLog,
     error_text,
@@ -225,6 +226,7 @@ class WidgetRegistry:
         self._packages: dict[str, WidgetPackage] = {}
         self.errors: list[LoadError] = []
         self.failure_log = FailureLog()
+        self.last_data = LastData()
         self.providers: dict[str, DataProvider] = built_in_providers()
 
     @classmethod

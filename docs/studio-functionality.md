@@ -160,8 +160,9 @@ affected item and reports a warning. The preview watches tracked HA state change
 
 Images can come from web or data URLs, camera or image entities, allowed local files under
 `/local/` or `/media/`, or Media Sources that resolve to readable files. Local image files
-have a 16 MiB limit. The backend can omit unavailable local images and plots without numeric
-Recorder history and report warnings.
+have a 16 MiB limit, web images 32 MiB. Each image has 10 s to load. The backend leaves out any
+image that cannot be loaded or decoded, and plots without numeric Recorder history, and reports
+warnings.
 
 See [compiler](../custom_components/opendisplay_studio/compiler.py),
 [providers](../custom_components/opendisplay_studio/data_providers/),
@@ -208,7 +209,7 @@ another font. The list leaves out a font that an expression chooses, and of a wi
 it knows only the option named `font`. The gallery asks only when there is something to tell.
 Generated YAML cannot restore the editable design.
 
-**The dialog lists every web address.** The renderer loads what an Image element points to, so an
+**The dialog lists every web address.** Studio loads what an Image element points to, so an
 imported dashboard could contact someone else's server, and a template in the address could send
 it the state of an entity. Before either import, Studio lists each `http` or `https` address
 once, with the elements that use it. A template is listed as it is written, whatever it gives.
@@ -348,7 +349,9 @@ See [rendering](../custom_components/opendisplay_studio/delivery.py),
 The [widget SDK](widget-sdk.md) covers manifests, translations, optional providers and pure
 renderers. The SDK provides layout, text fitting, dial, formatting and ODL helpers. Run
 `python -m scripts.widget_devkit serve` with simulated states for local preview or use
-`python -m scripts.widget_devkit render --out <folder>` for images. Regenerate the catalog
+`python -m scripts.widget_devkit render --out <folder>` for images.
+`python -m scripts.widget_devkit check` reports errors, cut-off text, drawing outside the
+frame and missing translations, with the state, size and language. Regenerate the catalog
 with `python -m scripts.widget_docs`.
 
 Verification references include [widget image tests](../tests/widgets/),
