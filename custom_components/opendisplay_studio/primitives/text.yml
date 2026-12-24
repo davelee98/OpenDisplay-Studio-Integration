@@ -5,6 +5,7 @@ description: Pixel-positioned text
 icon: mdi:format-text
 category: text
 geometry: point
+automaticPlacement: true
 fields:
   - key: value
     label: Text

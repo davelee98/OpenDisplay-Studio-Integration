@@ -5,6 +5,7 @@ description: Locally generated QR code
 icon: mdi:qrcode
 category: media
 geometry: point
+automaticPlacement: true
 fields:
   - key: data
     label: Content

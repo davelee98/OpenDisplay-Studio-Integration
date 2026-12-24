@@ -1,3 +1,5 @@
+import type { LayoutChildRules, LayoutContainerRules } from "./layout-schema";
+
 export type PaletteId =
   | "bw"
   | "bwr"
@@ -39,6 +41,8 @@ export interface ItemState {
   locked: boolean;
   hidden: boolean;
   expressions?: ItemExpressions;
+  /** What the item asks of the automatic container it is in; never a calculated frame. */
+  layoutRules?: LayoutChildRules;
 }
 
 export interface WidgetItem extends ItemState {
@@ -277,6 +281,8 @@ export interface ContainerBackground {
  */
 export interface ContainerItem extends ItemState {
   kind: "container";
+  /** With a `display`, the container arranges its children; without one it is absolute. */
+  layoutRules?: LayoutChildRules | (LayoutContainerRules & LayoutChildRules);
   x: number;
   y: number;
   width: number;
@@ -511,6 +517,8 @@ export interface PrimitiveDefinition {
     | "pattern"
     | "image"
     | "canvas";
+  /** Whether an automatic container can place this type without an absolute wrapper. */
+  automaticPlacement: boolean;
   /** How far a new box or line reaches from where it is dropped. */
   extent?: { x: number; y: number };
   fields: PrimitiveField[];

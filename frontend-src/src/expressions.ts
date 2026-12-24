@@ -9,6 +9,17 @@ export const VISIBLE_KEY = "visible";
 export const isExpressionValue = (value: unknown): value is string =>
   typeof value === "string" && (value.includes("{{") || value.includes("{%"));
 
+/**
+ * Whether a template is one `{{ … }}` expression and nothing else. The same rule is
+ * `single_expression_body` in the backend's `validation.py`.
+ */
+export const isSingleExpression = (template: string): boolean => {
+  const text = template.trim();
+  if (!text.startsWith("{{") || !text.endsWith("}}")) return false;
+  const body = text.slice(2, -2);
+  return !["{{", "}}", "{%", "%}"].some((token) => body.includes(token));
+};
+
 const BACKSLASH = String.fromCharCode(92);
 
 /** A Jinja string literal: backslashes and single quotes are escaped. */

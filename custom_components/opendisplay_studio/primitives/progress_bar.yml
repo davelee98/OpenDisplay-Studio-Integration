@@ -5,6 +5,7 @@ description: Directional progress indicator
 icon: mdi:progress-helper
 category: data
 geometry: box
+automaticPlacement: true
 extent:
   x: 160
   y: 32

@@ -52,6 +52,8 @@
     "src/grid-layout.ts",
     "src/dev-layout.ts",
     "src/types.ts",
+    "src/layout-schema.ts",
+    "src/automatic-placement.ts",
     "src/palettes.ts",
     "src/ods-popover.ts",
     "src/ods-anchor-picker.ts",

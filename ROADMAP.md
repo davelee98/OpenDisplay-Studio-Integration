@@ -1252,6 +1252,12 @@ validation failures. Prototype wheels load on all required Linux targets.
   - Test defaults, units, allowed modes and invalid combinations across both repositories.
     Reject unknown properties with item and field errors. Check that supported YAML-only
     settings survive unrelated visual edits in L5 and file round trips in 19.10.
+  - *Done:* the schema in the wheel, the generated files and their check, the validation of
+    rules and direct placement, and the [mapping](LAYOUT.md#layout-rules-in-the-dashboard).
+    The dashboard validator refuses automatic containers until L3.3b.
+    *Still open:* run the check and the agreement tests in L0.3 CI with the branch wheel and
+    make sure they are not skipped there. Apply the placement rules in YAML Apply (19.11) and
+    in Design (L3.5, L5). Check the YAML-only settings in 19.10 and L5.
 - [ ] **L3.2 Geometry API (G05, option A).** Add `resolve_layout()` in `odl-layout`
   with the completed private native binding. Automate standalone tests and clean
   wheel installation and import checks across the L0.2 matrix on native changes.

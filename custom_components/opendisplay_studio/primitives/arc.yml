@@ -5,6 +5,7 @@ description: An arc, or a pie slice when filled
 icon: mdi:circle-slice-3
 category: shapes
 geometry: radial
+automaticPlacement: true
 fields:
   - key: x
     label: "Center X"

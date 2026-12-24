@@ -246,6 +246,7 @@ class TestLoader:
             "icon": "mdi:circle",
             "category": "shapes",
             "geometry": "point",
+            "automaticPlacement": "true",
         }
         lines.update({key: str(value) for key, value in overrides.items()})
         header = "\n".join(f"{key}: {value}" for key, value in lines.items())
@@ -272,6 +273,7 @@ class TestLoader:
             ({"geometry": "cube"}, "geometry"),
             ({"category": ""}, "category"),
             ({"type": "Other"}, "does not match"),
+            ({"automaticPlacement": "sometimes"}, "automaticPlacement"),
         ],
     )
     def test_rejects_a_malformed_header(

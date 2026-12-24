@@ -6,6 +6,7 @@ from copy import deepcopy
 from dataclasses import dataclass, field
 from typing import Any, Final
 
+from .layout_rules import LAYOUT_RULES, layout_mode, validate_layout_rules
 from .primitives import PrimitiveRegistry
 from .validation import (
     DashboardValidationError,
@@ -46,7 +47,9 @@ class _Walk:
     has_debug_grid: bool = False
 
 
-def _item_state(value: dict[str, Any], walk: _Walk) -> dict[str, Any]:
+def _item_state(
+    value: dict[str, Any], walk: _Walk, parent_mode: str | None
+) -> dict[str, Any]:
     walk.count += 1
     if walk.count > MAX_ITEMS:
         fail(f"items must contain at most {MAX_ITEMS} items")
@@ -63,12 +66,25 @@ def _item_state(value: dict[str, Any], walk: _Walk) -> dict[str, Any]:
     if name is not None:
         state["name"] = string(name, "item.name", MAX_NAME_LENGTH)
         walk.used_names.add(state["name"])
+    if LAYOUT_RULES in value:
+        state[LAYOUT_RULES] = validate_layout_rules(
+            value[LAYOUT_RULES],
+            _label(state),
+            is_container=value.get("kind") == CONTAINER_KIND,
+            parent_mode=parent_mode,
+        )
     return state
+
+
+def _label(item: dict[str, Any]) -> str:
+    """Return what an error calls an item, which may not have a name yet."""
+    return str(item.get("name", item["id"]))
 
 
 def _expressions(
     value: dict[str, Any],
     allowed: frozenset[str],
+    label: str,
     *,
     single: frozenset[str] = frozenset(),
 ) -> dict[str, str]:
@@ -78,16 +94,17 @@ def _expressions(
     The fields in `single` must be one `{{ ... }}` expression, so the Code view can
     fold a container's offset or visibility into it.
     """
+    name = f"{label}.expressions"
     raw = value.get("expressions", {})
     if not isinstance(raw, dict):
-        fail("expressions must be an object")
+        fail(f"{name} must be an object")
     result: dict[str, str] = {}
     for key, template in raw.items():
         if key not in allowed:
-            fail(f"expressions.{key} is not a field that can be an expression")
-        result[key] = expression(template, f"expressions.{key}")
+            fail(f"{name}.{key} is not a field that can be an expression")
+        result[key] = expression(template, f"{name}.{key}")
         if key in single and single_expression_body(result[key]) is None:
-            fail(f"expressions.{key} must be a single {{{{ ... }}}} expression")
+            fail(f"{name}.{key} must be a single {{{{ ... }}}} expression")
     return result
 
 
@@ -138,9 +155,9 @@ def _widget_body(widget: dict[str, Any], walk: _Walk) -> dict[str, Any]:
 
 
 def _validate_widget(
-    value: dict[str, Any], walk: _Walk, *, relative: bool
+    value: dict[str, Any], walk: _Walk, *, relative: bool, parent_mode: str | None
 ) -> dict[str, Any]:
-    state = _item_state(value, walk)
+    state = _item_state(value, walk, parent_mode)
     widget = value.get("widget")
     if not isinstance(widget, dict):
         fail("widget item requires widget")
@@ -161,16 +178,19 @@ def _validate_widget(
         # The region of a basic dashboard the widget fills; its frame follows from it.
         item["region"] = string(value["region"], "item.region", 64)
     _with_expressions(
-        item, _expressions(value, ITEM_EXPRESSIONS, single=_single(relative=relative))
+        item,
+        _expressions(
+            value, ITEM_EXPRESSIONS, _label(state), single=_single(relative=relative)
+        ),
     )
     item["_type"] = body["type"]
     return item
 
 
 def _validate_primitive(
-    value: dict[str, Any], walk: _Walk, *, relative: bool
+    value: dict[str, Any], walk: _Walk, *, relative: bool, parent_mode: str | None
 ) -> dict[str, Any]:
-    state = _item_state(value, walk)
+    state = _item_state(value, walk, parent_mode)
     primitive = value.get("primitive")
     if not isinstance(primitive, dict):
         fail("primitive item requires primitive")
@@ -186,9 +206,11 @@ def _validate_primitive(
     single = _single(relative=relative)
     if relative:
         single |= walk.primitives.coordinate_keys(primitive_type)
-    expressions = _expressions(value, known | ITEM_EXPRESSIONS, single=single)
+    label = _label(state)
+    expressions = _expressions(value, known | ITEM_EXPRESSIONS, label, single=single)
+    points = walk.primitives.keys_of_shape(primitive_type, "points")
     if relative:
-        _reject_relative_points(walk.primitives, primitive_type, expressions)
+        _reject_relative_points(points & expressions.keys(), label)
     item = {
         **state,
         "kind": "primitive",
@@ -201,21 +223,45 @@ def _validate_primitive(
         ),
     }
     _with_expressions(item, expressions)
+    if parent_mode is not None:
+        _check_direct_placement(item, walk.primitives)
     item["_type"] = primitive_type
     return item
 
 
-def _reject_relative_points(
-    primitives: PrimitiveRegistry, primitive_type: str, expressions: dict[str, str]
+def _check_direct_placement(
+    item: dict[str, Any], primitives: PrimitiveRegistry
 ) -> None:
+    """
+    Refuse a primitive that an automatic container cannot place itself.
+
+    The panel applies the same rules in `automatic-placement.ts`. An absolute container
+    around the primitive is placed in its stead, so all of these are allowed in there.
+    """
+    label = _label(item)
+    primitive_type = item["primitive"]["type"]
+    advice = "in an automatic container; put it in an absolute container there"
+    if not primitives.allows_automatic_placement(primitive_type):
+        fail(
+            f"{label}.primitive.type {primitive_type} cannot be used directly {advice}"
+        )
+    if item["primitive"].get("rotation"):
+        fail(f"{label}.primitive.rotation cannot be used directly {advice}")
+    placed = primitives.coordinate_keys(primitive_type) | {"rotation"}
+    for key in item.get("expressions", {}):
+        if key in placed:
+            fail(f"{label}.expressions.{key} cannot be used directly {advice}")
+
+
+def _reject_relative_points(expressed: frozenset[str], label: str) -> None:
     """
     Refuse a template for the points of a shape inside a container.
 
     The container's offset has to be added to every point, which the Code view can do
     for a single coordinate but not for the points a template returns.
     """
-    for key in primitives.keys_of_shape(primitive_type, "points") & expressions.keys():
-        fail(f"expressions.{key} cannot be an expression inside a container")
+    for key in expressed:
+        fail(f"{label}.expressions.{key} cannot be an expression inside a container")
 
 
 def _validate_background(value: object) -> dict[str, Any] | None:
@@ -232,15 +278,23 @@ def _validate_background(value: object) -> dict[str, Any] | None:
 
 
 def _validate_container(
-    value: dict[str, Any], walk: _Walk, *, relative: bool, depth: int
+    value: dict[str, Any],
+    walk: _Walk,
+    *,
+    relative: bool,
+    parent_mode: str | None,
+    depth: int,
 ) -> dict[str, Any]:
     if depth > MAX_DEPTH:
         fail(f"containers can be nested at most {MAX_DEPTH} levels")
-    state = _item_state(value, walk)
+    state = _item_state(value, walk, parent_mode)
     width, height = walk.width, walk.height
     x = integer(value.get("x"), "container.x", *reach(width))
     y = integer(value.get("y"), "container.y", *reach(height))
     grouped = boolean(value.get("grouped", False), "container.grouped")
+    if grouped and layout_mode(state) is not None:
+        # A group is as large as its members, so there is no space to arrange them in.
+        fail(f"{_label(state)}.grouped cannot be used with {LAYOUT_RULES}.display")
     background = None if grouped else _validate_background(value.get("background"))
     raw_children = value.get("children", [])
     if not isinstance(raw_children, list):
@@ -257,7 +311,13 @@ def _validate_container(
         "grouped": grouped,
         "background": background,
         "children": [
-            _validate_item(child, walk, relative=True, depth=depth + 1)
+            _validate_item(
+                child,
+                walk,
+                relative=True,
+                parent_mode=layout_mode(state),
+                depth=depth + 1,
+            )
             for child in raw_children
         ],
     }
@@ -266,14 +326,17 @@ def _validate_container(
         # ungrouping can give it back instead of dissolving it.
         item["savedBackground"] = _validate_background(value["savedBackground"])
     _with_expressions(
-        item, _expressions(value, ITEM_EXPRESSIONS, single=_single(relative=True))
+        item,
+        _expressions(
+            value, ITEM_EXPRESSIONS, _label(state), single=_single(relative=True)
+        ),
     )
     item["_type"] = CONTAINER_KIND
     return item
 
 
 def _validate_item(
-    value: object, walk: _Walk, *, relative: bool, depth: int
+    value: object, walk: _Walk, *, relative: bool, parent_mode: str | None, depth: int
 ) -> dict[str, Any]:
     if not isinstance(value, dict):
         fail("every item must be an object")
@@ -281,11 +344,15 @@ def _validate_item(
     if kind != CONTAINER_KIND and "children" in value:
         fail("only a container can have children")
     if kind == "widget":
-        return _validate_widget(value, walk, relative=relative)
+        return _validate_widget(value, walk, relative=relative, parent_mode=parent_mode)
     if kind == "primitive":
-        return _validate_primitive(value, walk, relative=relative)
+        return _validate_primitive(
+            value, walk, relative=relative, parent_mode=parent_mode
+        )
     if kind == CONTAINER_KIND:
-        return _validate_container(value, walk, relative=relative, depth=depth)
+        return _validate_container(
+            value, walk, relative=relative, parent_mode=parent_mode, depth=depth
+        )
     message = "item.kind must be widget, primitive or container"
     raise DashboardValidationError(message)
 
@@ -307,6 +374,41 @@ def _name_items(items: list[dict[str, Any]], walk: _Walk) -> None:
         stack.extend(reversed(item.get("children", [])))
 
 
+def validate_item_tree(
+    raw_items: object,
+    registry: WidgetRegistry,
+    primitives: PrimitiveRegistry,
+    width: int,
+    height: int,
+) -> list[dict[str, Any]]:
+    """Validate and normalize an item tree, automatic containers included."""
+    if not isinstance(raw_items, list):
+        fail("items must be a list")
+    walk = _Walk(registry, primitives, width, height)
+    items = [
+        _validate_item(raw, walk, relative=False, parent_mode=None, depth=1)
+        for raw in raw_items
+    ]
+    _name_items(items, walk)
+    return items
+
+
+def _refuse_automatic_containers(items: list[dict[str, Any]]) -> None:
+    """
+    Refuse a tree with an automatic container, because nothing can draw one yet.
+
+    ROADMAP L3.3b adds the compiler for them. Remove this function and its call then,
+    and let `validate_items` be `validate_item_tree`.
+    """
+    for item in items:
+        if layout_mode(item) is not None:
+            fail(
+                f"{item['name']}.{LAYOUT_RULES}: automatic layouts cannot be drawn "
+                "yet; use an absolute container"
+            )
+        _refuse_automatic_containers(item.get("children", []))
+
+
 def validate_items(
     raw_items: object,
     registry: WidgetRegistry,
@@ -315,9 +417,6 @@ def validate_items(
     height: int,
 ) -> list[dict[str, Any]]:
     """Validate and normalize the whole item tree of a dashboard."""
-    if not isinstance(raw_items, list):
-        fail("items must be a list")
-    walk = _Walk(registry, primitives, width, height)
-    items = [_validate_item(raw, walk, relative=False, depth=1) for raw in raw_items]
-    _name_items(items, walk)
+    items = validate_item_tree(raw_items, registry, primitives, width, height)
+    _refuse_automatic_containers(items)
     return items

@@ -143,6 +143,8 @@ def _check_definition(raw: object, path: Path) -> dict[str, Any]:
         _malformed(f"{where} requires an integer order")
     if raw.get("geometry") not in GEOMETRIES:
         _malformed(f"{where}: unknown geometry {raw.get('geometry')!r}")
+    if not isinstance(raw.get("automaticPlacement"), bool):
+        _malformed(f"{where}: automaticPlacement must be true or false")
     fields = raw.get("fields")
     if not isinstance(fields, list) or not fields:
         _malformed(f"{where} requires fields")
@@ -225,6 +227,10 @@ class PrimitiveRegistry:
     def coordinate_keys(self, primitive_type: str) -> frozenset[str]:
         """Return the keys of a type's position fields; none for an unknown type."""
         return self.keys_of_shape(primitive_type, "coordinate")
+
+    def allows_automatic_placement(self, primitive_type: str) -> bool:
+        """Return whether an automatic container can place a type directly."""
+        return bool(self._definitions[primitive_type]["automaticPlacement"])
 
     def normalize(
         self,
