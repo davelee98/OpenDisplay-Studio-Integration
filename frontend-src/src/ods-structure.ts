@@ -1,3 +1,4 @@
+import { layerDestination, type DesignPolicy } from "./design-policy";
 import {
   css,
   html,
@@ -331,6 +332,7 @@ export class OdsStructure extends LitElement {
     `,
   ];
 
+  @property({ attribute: false }) public policy!: DesignPolicy;
   @property({ attribute: false }) public items: StudioItem[] = [];
   @property({ attribute: false }) public widgets: WidgetDefinition[] = [];
   @property({ attribute: false }) public primitives: PrimitiveDefinition[] = [];
@@ -448,7 +450,7 @@ export class OdsStructure extends LitElement {
     ) {
       return;
     }
-    this.startDrag(event, item.id);
+    if (this.policy.allows("move", [item.id])) this.startDrag(event, item.id);
   }
 
   /** Ends a drag, or a press that would become one, without moving the row. */
@@ -516,13 +518,13 @@ export class OdsStructure extends LitElement {
     const target = targetId ? findItem(this.items, targetId) : undefined;
     if (!target || isWithin(this.items, target.id, draggedId)) return undefined;
     const rect = row.getBoundingClientRect();
-    return {
-      itemId: target.id,
-      zone: dropZone(
-        (move.clientY - rect.top) / rect.height,
-        isContainer(target)
-      ),
-    };
+    const zone = dropZone(
+      (move.clientY - rect.top) / rect.height,
+      isContainer(target)
+    );
+    const parent = layerDestination(this.items, target.id, zone);
+    if (!this.policy.allows("move", [draggedId], parent)) return undefined;
+    return { itemId: target.id, zone };
   }
 
   private clearDrag(): void {
@@ -658,7 +660,7 @@ export class OdsStructure extends LitElement {
     id: CommandId,
     item: StudioItem
   ): TemplateResult | typeof nothing {
-    const context = itemContext(item);
+    const context = { ...itemContext(item), policy: this.policy };
     const command = commandById(id);
     if (!command.isEnabled(context)) return nothing;
     const view = commandView(command, context, isMacPlatform());

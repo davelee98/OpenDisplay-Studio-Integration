@@ -418,6 +418,9 @@ export const strings = {
     dashboardHint: "Working area settings",
     workingAreaHelp:
       "Padding defines the editable safe area. Snap aligns movement and resizing to pixel increments.",
+    automaticLayout: "Edit automatic layout, size and order in dashboard YAML.",
+    unplaced:
+      "This element is hidden or has no frame, so you cannot move or resize it on the canvas.",
     layout: "Layout",
     widgetSettings: "Widget settings",
     background: "Background",

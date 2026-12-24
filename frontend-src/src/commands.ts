@@ -1,3 +1,4 @@
+import type { DesignPolicy } from "./design-policy";
 import {
   MINIMUM_ITEMS,
   alignTargetFor,
@@ -51,6 +52,9 @@ export type ItemFlag = "locked" | "hidden";
 
 /** What decides whether a command can run and how it is described. */
 export interface CommandContext {
+  policy?: DesignPolicy;
+  pasteParent?: string;
+  pasteHereParent?: string;
   canUndo: boolean;
   canRedo: boolean;
   /** The item the command is about: the selection, or the row whose button was used. */
@@ -548,15 +552,27 @@ const BASIC_COMMAND_IDS: ReadonlySet<CommandId> = new Set<CommandId>([
   "nudge-down",
 ]);
 
-const forDashboardMode = (command: Command): Command => {
-  if (BASIC_COMMAND_IDS.has(command.id)) return command;
-  return {
-    ...command,
-    isEnabled: (context) => !context.basic && command.isEnabled(context),
-  };
+const permitted = (id: CommandId, context: CommandContext): boolean => {
+  if (context.basic) return BASIC_COMMAND_IDS.has(id);
+  const destination =
+    id === "paste-here" ? context.pasteHereParent : context.pasteParent;
+  return (
+    context.policy?.allows(
+      id,
+      targetsOf(context).map((item) => item.id),
+      id === "paste" || id === "paste-here" ? destination : undefined
+    ) ?? true
+  );
 };
 
-export const COMMANDS: Command[] = EDITOR_COMMANDS.map(forDashboardMode);
+export const COMMANDS: Command[] = EDITOR_COMMANDS.map((command) => ({
+  ...command,
+  isEnabled: (context) =>
+    permitted(command.id, context) && command.isEnabled(context),
+  run: (context, actions) => {
+    if (permitted(command.id, context)) command.run(context, actions);
+  },
+}));
 
 /** Whether a string is the id of a registered command. */
 export const isCommandId = (id: string): id is CommandId =>

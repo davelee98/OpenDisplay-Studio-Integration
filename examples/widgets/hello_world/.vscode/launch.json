@@ -1,0 +1,14 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug one state",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "scripts.widget_devkit.debug",
+      "cwd": "${workspaceFolder}/../../..",
+      "args": ["${workspaceFolder}/..", "hello-world", "default"],
+      "console": "internalConsole"
+    }
+  ]
+}

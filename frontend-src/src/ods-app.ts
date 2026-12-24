@@ -1,3 +1,10 @@
+import {
+  designPolicy,
+  layerDestination,
+  type DesignPolicy,
+} from "./design-policy";
+import { primitiveFields } from "./item-fields";
+import { VISIBLE_KEY } from "./expressions";
 import { loadHomeAssistantElements } from "./home-assistant-elements";
 import { applyLanguage } from "./i18n";
 import { backgroundFromForm } from "./container-fields";
@@ -1431,15 +1438,66 @@ export class OdsApp extends LitElement {
     },
   };
 
+  private policyCache?: {
+    dashboard: Dashboard;
+    preview?: PreviewState;
+    policy: DesignPolicy;
+  };
+
+  /** Share one tree walk between the canvas, properties and command handlers. */
+  private get policy(): DesignPolicy {
+    const { current, preview } = this;
+    if (!current) return designPolicy([]);
+    if (
+      current !== this.policyCache?.dashboard ||
+      preview !== this.policyCache.preview
+    ) {
+      // Renaming and changing Draft/Ready do not request a new preview.
+      const matchesPreview = (): boolean => {
+        if (!preview) return false;
+        const { name, status } = current;
+        return hasSameContent(
+          { ...preview.composedFrom, name, status },
+          current
+        );
+      };
+      const policy = designPolicy(
+        current.items,
+        preview?.itemBounds,
+        matchesPreview
+      );
+      this.policyCache = { dashboard: current, preview, policy };
+    }
+    return this.policyCache.policy;
+  }
+
+  private containerUnder(
+    point: { x: number; y: number },
+    moving: string[] = []
+  ): string | undefined {
+    return containerAt(
+      this.current?.items ?? [],
+      point.x,
+      point.y,
+      moving,
+      this.enteredGroupId || undefined,
+      this.measured
+    )?.id;
+  }
+
   private commandContext(
     item?: StudioItem,
-    targets?: StudioItem[]
+    targets?: StudioItem[],
+    point?: { x: number; y: number }
   ): CommandContext {
     const dashboard = this.current;
     const chosen = targets ?? (item ? [item] : this.selectedItems);
     const ids = chosen.map((target) => target.id);
     const primary = item ?? chosen.at(-1);
     return {
+      policy: this.policy,
+      pasteParent: dashboard && pasteTarget(dashboard, this.selection).parentId,
+      pasteHereParent: point && this.containerUnder(point),
       canUndo: this.undoCount > 0,
       canRedo: this.redoCount > 0,
       item: primary,
@@ -1526,18 +1584,9 @@ export class OdsApp extends LitElement {
     const point = this.menu?.point;
     const dashboard = this.current;
     if (!point || !dashboard) return;
-    const container = containerAt(
-      dashboard.items,
-      point.x,
-      point.y,
-      [],
-      this.enteredGroupId || undefined,
-      this.measured
-    );
-    this.pasteWith(
-      () => ({ anchor: point }),
-      container ? { parentId: container.id } : {}
-    );
+    this.pasteWith(() => ({ anchor: point }), {
+      parentId: this.containerUnder(point),
+    });
   }
 
   private pasteWith(
@@ -1549,9 +1598,10 @@ export class OdsApp extends LitElement {
     const dashboard = this.current;
     const data = this.clipboard ?? readClipboard();
     if (!dashboard || !data) return;
+    const target = forcedTarget ?? pasteTarget(dashboard, this.selection);
+    if (!this.policy.allows("insert", [], target.parentId)) return;
     let created: string[] = [];
     this.mutate((next) => {
-      const target = forcedTarget ?? pasteTarget(next, this.selection);
       created = pasteItems(next, data, target, placement());
     });
     if (created.length > 0) this.setSelection(created);
@@ -1673,7 +1723,7 @@ export class OdsApp extends LitElement {
     if (!itemId && source === "empty") this.clearSelection();
     const item = itemId ? findItem(dashboard.items, itemId) : undefined;
     const targets = item ? this.targetsForMenu(item) : [];
-    const context = this.commandContext(item, targets);
+    const context = this.commandContext(item, targets, point);
     const entries = menuEntries(
       this.menuLayout(source),
       context,
@@ -1730,7 +1780,8 @@ export class OdsApp extends LitElement {
     const command = commandById(event.detail.id);
     const context = this.commandContext(
       item,
-      item ? this.targetsForMenu(item) : []
+      item ? this.targetsForMenu(item) : [],
+      menu.point
     );
     if (!command.isEnabled(context)) return;
     // Paste Here reads the pointer position the menu was opened at.
@@ -1924,6 +1975,7 @@ export class OdsApp extends LitElement {
   private addAt(value: string, x: number, y: number, parentId?: string): void {
     const dashboard = this.current;
     if (!dashboard) return;
+    if (!this.policy.allows("insert", [], parentId)) return;
     const added = this.createFromCatalog(value, x, y, dashboard);
     if (!added) return;
     this.mutate((next) => insertOnDisplay(next, added, parentId));
@@ -1964,15 +2016,7 @@ export class OdsApp extends LitElement {
       area.y,
       area.y + area.height - 1
     );
-    const target = containerAt(
-      dashboard.items,
-      x,
-      y,
-      [],
-      this.enteredGroupId || undefined,
-      this.measured
-    );
-    this.addAt(value, x, y, target?.id);
+    this.addAt(value, x, y, this.containerUnder({ x, y }));
   }
 
   // --- the basic editor --------------------------------------------------------
@@ -2198,6 +2242,7 @@ export class OdsApp extends LitElement {
     const itemIds = this.pendingDeleteIds;
     if (itemIds.length === 0) return;
     this.pendingDeleteIds = [];
+    if (!this.policy.allows("delete-item", itemIds)) return;
     this.mutate((next) => {
       for (const itemId of itemIds) removeItem(next, itemId);
     });
@@ -2398,9 +2443,20 @@ export class OdsApp extends LitElement {
     this.viewport = event.detail;
   }
 
+  private dirtyBeforeGesture?: boolean;
+
   /** A live move or resize: replaces the items without a history step or preview. */
   private onItemsTransform(event: OdsEvent<"items-transform">): void {
     const { items } = event.detail;
+    if (
+      !this.policy.allows(
+        "move",
+        items.map((item) => item.id)
+      )
+    ) {
+      return;
+    }
+    this.dirtyBeforeGesture ??= this.dirty;
     this.mutate(
       (next) => {
         for (const item of items) replaceItem(next, item);
@@ -2412,8 +2468,13 @@ export class OdsApp extends LitElement {
 
   /** Escape during a drag or resize puts the dashboard back, without an undo step. */
   private onGestureCancel(event: OdsEvent<"gesture-cancel">): void {
+    this.restoreGesture(event.detail.before);
+  }
+
+  private restoreGesture(before: Dashboard): void {
     if (!this.current) return;
-    const { before } = event.detail;
+    this.dirty = this.dirtyBeforeGesture ?? this.dirty;
+    this.dirtyBeforeGesture = undefined;
     // A save during the drag stored what Escape takes back.
     if (before.updatedAt !== this.current.updatedAt) this.dirty = true;
     this.current = asVersion(before, this.current);
@@ -2422,29 +2483,25 @@ export class OdsApp extends LitElement {
 
   private onItemTransformEnd(event: OdsEvent<"item-transform-end">): void {
     const { before, drop } = event.detail;
-    if (drop) this.dropOnContainer(drop.itemId, drop.x, drop.y);
+    if (!this.current || this.dirtyBeforeGesture === undefined) return;
+    if (drop) {
+      const { itemId } = drop;
+      const parent = this.containerUnder(drop, [itemId]);
+      if (!this.policy.allows("move", [itemId], parent)) {
+        this.restoreGesture(before);
+        return;
+      }
+      if (parent !== locate(this.current.items, itemId)?.parent?.id) {
+        this.mutate(
+          (next) => reparentByDrop(next, itemId, parent),
+          false,
+          false
+        );
+      }
+    }
+    this.dirtyBeforeGesture = undefined;
     this.recordHistory(before);
     this.schedulePreview();
-  }
-
-  /** An element dropped after a drag goes into the container under the pointer. */
-  private dropOnContainer(itemId: string, x: number, y: number): void {
-    const dashboard = this.current;
-    if (!dashboard) return;
-    const target = containerAt(
-      dashboard.items,
-      x,
-      y,
-      [itemId],
-      this.enteredGroupId || undefined,
-      this.measured
-    );
-    if (target?.id === locate(dashboard.items, itemId)?.parent?.id) return;
-    this.mutate(
-      (next) => reparentByDrop(next, itemId, target?.id),
-      false,
-      false
-    );
   }
 
   private toggleSnap(): void {
@@ -2461,10 +2518,27 @@ export class OdsApp extends LitElement {
 
   private onLayersReorder(event: OdsEvent<"layers-reorder">): void {
     const { itemId, targetId, edge } = event.detail;
+    const parent = layerDestination(this.current?.items ?? [], targetId, edge);
+    if (!this.policy.allows("move", [itemId], parent)) return;
     this.mutate((next) => moveLayer(next, itemId, targetId, edge));
   }
 
+  private canEditFields(keys: string[]): boolean {
+    const item = this.selectedItem;
+    if (!item) return false;
+    if (this.policy.allows("move", this.selection)) return true;
+    const appearance =
+      item.kind === "primitive"
+        ? primitiveFields(item, this.primitives, "appearance")
+        : [];
+    return keys.every(
+      (key) =>
+        key === VISIBLE_KEY || appearance.some((field) => field.key === key)
+    );
+  }
+
   private onItemNumberChange(event: OdsEvent<"item-number-change">): void {
+    if (!this.policy.allows("move", this.selection)) return;
     const { key, value } = event.detail;
     this.mutate((next) =>
       setItemNumber(next, this.selectedItemId, key, value, this.primitives)
@@ -2472,6 +2546,7 @@ export class OdsApp extends LitElement {
   }
 
   private onExpressionChange(event: OdsEvent<"expression-change">): void {
+    if (!this.canEditFields([event.detail.key])) return;
     const { key, template } = event.detail;
     this.mutate((next) =>
       setItemExpression(next, this.selectedItemId, key, template)
@@ -2549,6 +2624,7 @@ export class OdsApp extends LitElement {
   }
 
   private onAlignInParent(event: OdsEvent<"align-in-parent">): void {
+    if (!this.policy.allows("move", this.selection)) return;
     const id = this.selectedItemId;
     const measured = this.preview?.itemBounds[id];
     this.mutate((next) =>
@@ -2559,6 +2635,7 @@ export class OdsApp extends LitElement {
   private onPrimitiveFieldChange(
     event: OdsEvent<"primitive-field-change">
   ): void {
+    if (!this.canEditFields([event.detail.key])) return;
     const { key, value } = event.detail;
     const id = this.selectedItemId;
     const measured = this.preview?.itemBounds[id];
@@ -2568,6 +2645,7 @@ export class OdsApp extends LitElement {
   private onPrimitiveFieldsReset(
     event: OdsEvent<"primitive-fields-reset">
   ): void {
+    if (!this.canEditFields(Object.keys(event.detail.values))) return;
     const { values } = event.detail;
     this.mutate((next) =>
       resetPrimitiveFields(next, this.selectedItemId, values)
@@ -2575,6 +2653,7 @@ export class OdsApp extends LitElement {
   }
 
   private onPrimitiveChange(event: OdsEvent<"primitive-change">): void {
+    if (!this.canEditFields(Object.keys(event.detail.value))) return;
     const { value } = event.detail;
     this.mutate((next) =>
       updatePrimitiveFields(next, this.selectedItemId, value, this.primitives)
@@ -2811,6 +2890,7 @@ export class OdsApp extends LitElement {
       <ods-canvas
         .dashboard=${dashboard}
         .preview=${this.preview}
+        .policy=${this.policy}
         .widgets=${this.widgets}
         .primitives=${this.primitives}
         .selectedItemId=${this.selectedItemId}
@@ -2850,6 +2930,7 @@ export class OdsApp extends LitElement {
         .widgets=${this.widgets}
         .primitives=${this.primitives}
         .preview=${this.preview}
+        .policy=${this.policy}
         .selectedItemId=${this.selectedItemId}
         .selectedItemIds=${this.selection}
         .enteredGroupId=${this.enteredGroupId}

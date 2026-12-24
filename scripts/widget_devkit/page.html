@@ -52,7 +52,18 @@
       }
       textarea { height: 260px; font: 12px ui-monospace, monospace; }
       .sizes { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
-      figure { margin: 0; }
+      figure { margin: 0; width: min-content; min-width: 200px; }
+      summary { cursor: pointer; color: var(--accent); padding: 6px 0; }
+      pre {
+        margin: 0;
+        max-height: 320px;
+        contain: inline-size;
+        overflow: auto;
+        padding: 8px;
+        border: 1px solid var(--line);
+        background: var(--surface);
+      }
+      .warnings { margin: 6px 0; padding-left: 20px; }
       figcaption { margin-bottom: 4px; color: var(--muted); font-size: 12px; }
       img { display: block; border: 1px solid var(--line); background: #fff; }
       .failure {
@@ -116,6 +127,7 @@
       let widget = null;
       let optionValues = {};
       let drawing = 0;
+      const expandedSizes = new Set();
 
       async function loadWidgets() {
         const response = await fetch("/api/widgets");
@@ -271,7 +283,7 @@
       async function drawSize(state, size) {
         const response = await fetch("/api/render", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
           body: JSON.stringify({
             widget: widget.definition.id,
             state,
@@ -281,8 +293,8 @@
             options: optionValues,
           }),
         });
+        const body = await response.json();
         if (!response.ok) {
-          const body = await response.json();
           return failure(body.error);
         }
         const image = document.createElement("img");
@@ -290,8 +302,58 @@
         image.width = size.width * scale;
         image.height = size.height * scale;
         image.style.imageRendering = scale > 1 ? "pixelated" : "auto";
-        image.src = URL.createObjectURL(await response.blob());
-        return image;
+        image.alt = `${widget.definition.name} at ${size.width}×${size.height}`;
+        image.src = `data:image/png;base64,${body.png}`;
+        const preview = document.createDocumentFragment();
+        preview.append(image);
+        if (body.warnings.length) {
+          preview.append(layoutWarnings(body.warnings));
+        }
+        preview.append(odlDetails(size, body.yaml));
+        return preview;
+      }
+
+      function layoutWarnings(warnings) {
+        const list = document.createElement("ul");
+        list.className = "warnings";
+        list.setAttribute("aria-label", "Layout warnings");
+        for (const warning of warnings) {
+          const item = document.createElement("li");
+          item.textContent = warningText(warning);
+          list.append(item);
+        }
+        return list;
+      }
+
+      function warningText(warning) {
+        const { code, axis, required, available, partsDropped } = warning;
+        const outside = "Some elements start outside the frame.";
+        if (code === "elements_dropped") {
+          return outside;
+        }
+        const reason = code === "below_minimum_size" ? "Minimum" : "Content";
+        const message = `${reason} ${axis} is ${required} px, but only ${available} px fit.`;
+        return partsDropped ? `${message} ${outside}` : message;
+      }
+
+      function odlDetails(size, yaml) {
+        const details = document.createElement("details");
+        const summary = document.createElement("summary");
+        summary.textContent = "ODL YAML";
+        summary.setAttribute("aria-label", `ODL YAML for ${size.name}`);
+        const code = document.createElement("pre");
+        code.textContent = yaml;
+        code.tabIndex = 0;
+        details.append(summary, code);
+        details.open = expandedSizes.has(size.name);
+        details.addEventListener("toggle", () => {
+          if (details.open) {
+            expandedSizes.add(size.name);
+          } else {
+            expandedSizes.delete(size.name);
+          }
+        });
+        return details;
       }
 
       elements.widget.addEventListener("change", loadWidget);

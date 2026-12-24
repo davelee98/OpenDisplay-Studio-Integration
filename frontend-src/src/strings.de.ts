@@ -422,6 +422,10 @@ export const german: StringsOverride = {
     dashboardHint: "Einstellungen des Arbeitsbereichs",
     workingAreaHelp:
       "Der Rand legt den sicheren Bearbeitungsbereich fest. Das Einrasten richtet Bewegen und Skalieren an ganzen Pixeln aus.",
+    automaticLayout:
+      "Automatisches Layout, Größe und Reihenfolge lassen sich im Dashboard-YAML ändern.",
+    unplaced:
+      "Dieses Element ist ausgeblendet oder hat keinen Rahmen. Es lässt sich auf der Arbeitsfläche weder verschieben noch skalieren.",
     layout: "Layout",
     widgetSettings: "Widget-Einstellungen",
     dataSources: "Datenquellen",
