@@ -54,8 +54,8 @@ placeholder until the package returns.
 ## Data
 
 A provider reads Home Assistant and returns plain, localized data. The built-in ones
-(`entity_state`, `entity_status`, `calendar_events`, `weather_forecast`) are shared: however many widget
-instances need the same source with the same parameters, it is fetched once per render.
+(`entity_state`, `entity_status`, `calendar_events`, `todo_items`, `weather_forecast`) are shared:
+however many widget instances need the same source with the same parameters, it is fetched once per render.
 A package may ship `provider.py` exporting `PROVIDER`; it is named
 `<widget_id>:<name>`. The entities a render reads are reported to the panel so the
 preview refreshes when one changes.

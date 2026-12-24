@@ -699,7 +699,7 @@ overrides pause without ending it. The [SVG limits](FEATURES.md#svg-limits) appl
 | Writing a template | R19.4 | Other | The editor suggests entity names and IDs. |
 | Result of a template | R19.5 | Other | The backend reports field values and errors. |
 | Rules instead of templates | R19.6 | Shared | Resolve visibility and colour before layout. |
-| Data for Inklets | R8.2.1 | Other | Providers supply tasks and device entities. |
+| Data for Inklets | R8.2.1 | Other | Providers supply device entities. To-do lists have one already. |
 | Attributes | R18.2 | Other | Providers read selected attributes for display. |
 | Long-term charts | R18.7 | Other | HA supplies statistics. Bound data before charting. |
 | Example data | R16.6 | Shared | Label editor samples. Never send simulated readings. |

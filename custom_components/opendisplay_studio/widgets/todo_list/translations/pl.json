@@ -1,0 +1,21 @@
+{
+  "name": "Lista zadań",
+  "description": "Co zostało do zrobienia na jednej lub kilku listach zadań, najpilniejsze na górze.",
+  "sources.lists": "Listy zadań",
+  "sources.lists.label": "Etykieta",
+  "sources.lists.color": "Kolor",
+  "options.maxItems": "Maksymalna liczba pozycji",
+  "options.showCompleted": "Pokaż ukończone pozycje",
+  "options.showDue": "Pokaż termin",
+  "options.emptyText": "Tekst, gdy nic nie zostało do zrobienia",
+  "options.overdueColor": "Kolor pozycji po terminie",
+  "runtime.today": "Dzisiaj",
+  "runtime.tomorrow": "Jutro",
+  "runtime.no_title": "Bez tytułu",
+  "runtime.nothing_to_do": "Nic do zrobienia",
+  "runtime.choose_lists": "Wybierz listę zadań",
+  "runtime.not_available": "Lista niedostępna",
+  "runtime.more_overdue": "{count} po terminie",
+  "runtime.list_unavailable": "{count} lista niedostępna",
+  "runtime.lists_unavailable": "Niedostępne listy: {count}"
+}

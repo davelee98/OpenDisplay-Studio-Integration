@@ -44,6 +44,7 @@ describe("the built-in widget definitions", () => {
       "Status list",
       "Sun and moon",
       "Thermometer",
+      "To-do list",
       "Waste collection",
       "Weather",
     ]);
@@ -66,6 +67,7 @@ describe("the built-in widget definitions", () => {
       "Lista stanów",
       "Słońce i Księżyc",
       "Termometr",
+      "Lista zadań",
       "Wywóz śmieci",
       "Pogoda",
     ]);

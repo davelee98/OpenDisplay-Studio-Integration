@@ -152,6 +152,7 @@ include frame visibility, corner radius, foreground, background and font.
 |---|---|
 | Agenda | Merge calendars into upcoming events with optional grouping, time and location |
 | Calendar | Show calendar events by day, as an agenda, by the hour or in a week grid |
+| To-do list | Merge to-do lists into one, the first due on top, with a warning for what is overdue |
 | Clock and date | Show the time of the last refresh, the date or both, in the dashboard's language |
 | Room status | Show whether a room or person is free or busy, until when, and what is next, from one calendar |
 | Section title | Show a heading on one line, with an optional icon and line |
@@ -172,8 +173,8 @@ include frame visibility, corner radius, foreground, background and font.
 | Thermometer | Place a temperature needle on a round dial |
 
 The compiler resolves HA Jinja expressions, flattens the tree and requests data for visible
-widgets. Shared providers cover entity state, entity history, calendar events and weather
-forecasts. Equivalent requests are shared within a render. Python widget renderers receive
+widgets. Shared providers cover entity state, entity history, calendar events, to-do items and
+weather forecasts. Equivalent requests are shared within a render. Python widget renderers receive
 data, time, language, display and frame information and return ODL. The compiler warns when
 the content of a widget does not fit or the widget is below its minimum size. It drops
 elements whose integer anchor lies outside the widget frame. It does not check the entire
