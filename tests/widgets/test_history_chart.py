@@ -266,8 +266,10 @@ def test_cached_flat_interval_stops_at_the_read_or_outage(*, closed):
         assert 350 < curve["x_end"] < 380
 
 
-@pytest.mark.parametrize("first_has_history", [True, False])
-def test_only_the_first_two_units_have_axes_and_curves(*, first_has_history):
+@pytest.mark.parametrize(
+    ("empty_count", "expected"), [(0, {"red", "blue"}), (1, {"blue"}), (2, set())]
+)
+def test_only_the_first_two_units_have_axes_and_curves(empty_count, expected):
     context = context_for(
         DEFAULT_REGISTRY,
         WIDGET,
@@ -278,14 +280,18 @@ def test_only_the_first_two_units_have_axes_and_curves(*, first_has_history):
     entities = context.data["entities"]
     context.sources["entities"].append({"id": "sensor.power", "color": "green"})
     entities.append({**entities[0], "unit": "W", "name": "Power"})
-    if not first_has_history:
-        entities[0]["runs"] = []
+    for entity in entities[:empty_count]:
+        entity["runs"] = []
     drawn = DEFAULT_REGISTRY.renderer(WIDGET)(context)
     assert any(e.get("value") == "Power 21.5 W" for e in drawn)
-    expected = {"red", "blue"} if first_has_history else {"blue"}
+    assert all(e.get("value") != "No history yet" for e in drawn)
     assert {e["fill"] for e in curves(drawn) if e["y_start"] > 100} == expected
     labels = [e for e in drawn if e.get("value", "").endswith("%") and e["y"] > 100]
-    assert labels
+    if not expected:
+        assert any(
+            e.get("value") == "Only the first two units are plotted" for e in drawn
+        )
+    assert bool(labels) == bool(expected)
     assert all(e["anchor"] == "lm" for e in labels)
 
 

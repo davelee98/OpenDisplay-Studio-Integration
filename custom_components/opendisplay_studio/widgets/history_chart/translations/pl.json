@@ -6,6 +6,7 @@
   "options.low": "Rozszerz skalę w dół do",
   "options.high": "Rozszerz skalę w górę do",
   "options.showLegend": "Pokaż legendę",
+  "runtime.first_two_units": "Tylko dwie pierwsze jednostki",
   "runtime.no_history": "Brak historii",
   "runtime.unavailable": "Niedostępna"
 }

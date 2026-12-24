@@ -197,7 +197,7 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
             groups.setdefault(item.unit, []).extend(
                 value for run in item.runs for _, value in run
             )
-    if not any(groups.values()):
+    if not any(item.runs for item in series):
         return compose(context, look.message(box, context.t("no_history")))
     frame = compose(context, {"type": "column", **look.frame(), "children": []})
     inner = box.inset(clamp(min(box.width, box.height) // 18, 4, 18))
@@ -210,6 +210,16 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
         max((e["y"] for e in legend if e["type"] == "text"), default=inner.y - size)
         + 2 * size
     )
+    if not any(groups.values()):
+        # Only legend entries have data. Explain why their curves are absent.
+        message = look.text(
+            truncate(context.t("first_two_units"), inner.width, size),
+            size=size,
+            x=inner.x + inner.width // 2,
+            y=(top + inner.bottom) // 2,
+            anchor="mm",
+        )
+        return [*frame, *legend, message]
     height = inner.bottom - top - 2 * line_height(size)
     steps = clamp((height - 1) // (line_height(size) + 3), 2, 6)
     scales = {
