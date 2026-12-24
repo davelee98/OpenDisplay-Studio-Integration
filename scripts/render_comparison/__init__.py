@@ -15,7 +15,8 @@ report is `report.html`. For two versions of the renderer, in an environment wit
 draw. With `--exact` the comparison fails unless the new run draws every fixture of the
 old one with the same ODL, geometry and pixels, and has the same icons and other inputs.
 New fixtures are only listed, and new icon names and fonts are allowed. What may differ
-is the code of Studio, the two libraries, and what `APPROVED_INPUTS` in `compare.py` lists.
+is the code of Studio, the two libraries, and what `APPROVED_INPUTS` in `compare.py`
+lists.
 
 **To approve an intended change,** commit it in a pull request. The comparison fails and
 shows the pictures. After their review, set `APPROVED_STUDIO` to that commit in a second

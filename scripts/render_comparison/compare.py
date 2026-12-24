@@ -87,8 +87,8 @@ class Comparison:
     icons: IconChanges
     # Versions, fonts and fixed inputs that differ, besides what is under test.
     changed_inputs: list[str]
-    # The commits of Studio, and the version of each library under test, also when it is the same: that may mean
-    # that the version to check was never installed.
+    # The commits of Studio when they are known, and the version of each library under
+    # test. Also when it is the same: the one to check may never have been installed.
     versions: list[str]
 
     @property
