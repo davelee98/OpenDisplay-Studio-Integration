@@ -41,7 +41,10 @@ A physical display is optional for design and Media Source use.
   The eight palette choices span monochrome, red and/or yellow, Spectra 6, seven colors and
   4- or 16-level grayscale. Profiles can restrict the choices.
 - The panel follows HA's language with English fallback and German and Polish translations.
-  The dashboard stores its own language for widget content.
+  In Dashboard settings you can change the language of widget content and choose a 12- or
+  24-hour clock. A new dashboard uses the Home Assistant profile clock. Existing dashboards
+  retain per-widget clock switches until a time format is chosen. German and Polish widgets
+  use decimal commas.
 - Save persists the current document in HA Store under `opendisplay_studio.dashboards`.
   Studio writes the file atomically and reads it back before confirming any change. If the
   file cannot be verified, the backend answers `save_unconfirmed` and the user can retry with
@@ -55,11 +58,11 @@ A physical display is optional for design and Media Source use.
   answers `dashboard_changed`. The editor then asks: open the newer version, save this one as a
   copy (a Draft), or overwrite the version it showed. A deleted dashboard can only be saved as a
   copy, and a newer version that is broken cannot be opened. Escape keeps the unsaved changes.
-  Renaming and Display Settings in the gallery show the newer version and ask for the change
+  Renaming and Dashboard settings in the gallery show the newer version and ask for the change
   again.
 
 - Every save that changes something keeps the version it replaces: Save in the editor, also when it
-  overwrites or stores an import, Rename, Display Settings and going back. Unsaved edits and a save
+  overwrites or stores an import, Rename, Dashboard settings and going back. Unsaved edits and a save
   without a change make no version. A new dashboard, a copy and an imported one start without any.
 - The versions of a dashboard are in a store of their own, `opendisplay_studio.versions.<id>`: the
   last 10, exactly as they were stored, or fewer when they are over 5 MB together. It is read only
@@ -209,7 +212,7 @@ See [compiler](../custom_components/opendisplay_studio/compiler.py),
 | Send to device | Current design, including unsaved edits or a Draft, sent to the linked display |
 | Save as Ready | Browsable image rendered from saved content and live data on each request |
 | Code | Read-only ODL YAML with absolute coordinates, primitive templates and expanded widgets |
-| Export | Version 2 file, as JSON or YAML, with name, mode, language, display settings (device ID omitted), item tree and, in Basic, the whole grid |
+| Export | Version 2 file, as JSON or YAML, with name, mode, language, optional time format, display settings (device ID omitted), item tree and, in Basic, the whole grid |
 
 For periodic delivery, use an HA automation to request the Ready Media Source at
 `media-source://opendisplay_studio/<dashboard-id>`. Preview refresh
@@ -230,9 +233,9 @@ is not valid creates nothing.
 **Import in the editor replaces the content.** The file must be of the same mode as the open
 dashboard. The backend adjusts geometry to the target's permitted ranges and offers mappings for
 missing palette colors. This can leave items off-screen. In Basic the grid and the widgets are
-replaced together, and the target display decides their frames. The language comes from the file
-when it has one. Confirmation is one undo step. The target keeps its identity, name, status and
-display. Save separately.
+replaced together, and the target display decides their frames. The file supplies the language and
+time format when present. Confirmation is one undo step. The target keeps its identity, name,
+status and display. Save separately.
 
 **A dialog says what is missing.** Before either import, Studio lists the widgets and fonts that
 are not installed. The widgets keep their settings and draw a placeholder; the text is drawn in
@@ -303,7 +306,7 @@ A file is one object, written as JSON or as YAML:
 | `format` | `"opendisplay-studio-dashboard"` |
 | `version` | `2`; version 1 is still read |
 | `exportedAt` | When it was exported; not read |
-| `dashboard` | `name`, `mode`, `language`, `display`, `items` and, for a Basic one, `layout` |
+| `dashboard` | `name`, `mode`, `language`, optional `timeFormat` (`"12"` or `"24"`), `display`, `items` and, for a Basic one, `layout` |
 | `slots` | Optional: sources its maker leaves for the user to fill |
 
 `slots` is for files made for others, such as a starter without entities of its own. Export never

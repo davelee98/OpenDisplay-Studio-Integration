@@ -479,7 +479,7 @@ test("the focus returns to the card the dialog was opened from", async ({
   await expect(actionsOf(page, "Kitchen display")).toBeFocused();
 });
 
-for (const entry of ["Delete", "Display settings"]) {
+for (const entry of ["Delete", "Dashboard settings"]) {
   test(`the focus returns to the card after ${entry} is cancelled`, async ({
     page,
   }) => {

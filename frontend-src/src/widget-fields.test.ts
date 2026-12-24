@@ -4,6 +4,7 @@ import { widgetDefinition } from "./test-support";
 import { loadWidgetDefinitions } from "./widget-definitions";
 import {
   formSelector,
+  visibleOptions,
   idsFromPicks,
   isMultiple,
   optionDefaults,
@@ -304,4 +305,13 @@ describe("an optional color option", () => {
     expect(spec?.nullable).toBeUndefined();
     expect(spec?.emptyLabel).toBeUndefined();
   });
+});
+
+it("hides only the clock switch once the dashboard chooses", () => {
+  const sections = widgetDefinition("clock").options;
+  const fields = sections.flatMap((section) => section.fields);
+  expect(visibleOptions(sections, undefined)).toEqual(sections);
+  expect(
+    visibleOptions(sections, "12").flatMap((section) => section.fields)
+  ).toEqual(fields.filter((field) => field.key !== "use24h"));
 });

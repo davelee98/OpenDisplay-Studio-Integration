@@ -18,6 +18,7 @@ from custom_components.opendisplay_studio.sdk import (
     fit_text,
     line_height,
     number_of,
+    number_text,
     readings_of,
     show_old_data,
     spans_of,
@@ -174,7 +175,9 @@ def _ticks(plan: Plan, scale: Dial, step: float, ink: str) -> list[dict[str, Any
     return elements
 
 
-def _labels(plan: Plan, scale: Dial, step: float, ink: str) -> list[dict[str, Any]]:
+def _labels(
+    plan: Plan, scale: Dial, step: float, ink: str, language: str
+) -> list[dict[str, Any]]:
     if scale.radius < LABELS_FROM_RADIUS:
         return []
     size = clamp(round(scale.radius * 0.11), MIN_TEXT, 16)
@@ -185,7 +188,7 @@ def _labels(plan: Plan, scale: Dial, step: float, ink: str) -> list[dict[str, An
         labels.append(
             {
                 "type": "text",
-                "value": f"{value:g}",
+                "value": number_text(f"{value:g}", language),
                 "x": x,
                 "y": y,
                 "size": size,
@@ -272,7 +275,7 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
     elements += dial.band(scale, scale.start, scale.end, thickness=RING, color=look.ink)
     elements += _ticks(plan, scale, step, look.ink)
     if options["showLabels"]:
-        elements += _labels(plan, scale, step, look.ink)
+        elements += _labels(plan, scale, step, look.ink, context.language)
     number = number_of(context.data["entities"][0]["state"])
     if number is not None:
         elements += _needle(plan, scale, number, options["needleColor"], look.ink)

@@ -33,12 +33,19 @@ def _name(entity: Entity) -> str:
     return str(entity["short_name"] or entity["kind_name"] or entity["name"])
 
 
-def _readings(entities: list[Entity], decimals: str, ink: str) -> list[Reading]:
+def _readings(
+    entities: list[Entity], context: WidgetContext, ink: str
+) -> list[Reading]:
     names = Counter(map(_name, entities))
     return [
         Reading(
             name=entity["name"] if names[_name(entity)] > 1 else _name(entity),
-            value=format_value(entity["state"], entity["display_state"], decimals),
+            value=format_value(
+                entity["state"],
+                entity["display_state"],
+                context.options["decimals"],
+                context.language,
+            ),
             unit=entity["unit"] if entity["available"] else "",
             icon=entity["icon"],
             color=ink,
@@ -87,7 +94,7 @@ def _rows(
     capacity = max(2, height // clamp(box.width // 9, 22, 38)) * columns
     if context.options["maxRows"] is not None:
         capacity = min(capacity, int(context.options["maxRows"]))
-    shown = _readings(entities[:capacity], context.options["decimals"], look.ink)
+    shown = _readings(entities[:capacity], context, look.ink)
     rows = -(-len(shown) // columns)
     icon = context.options["showIcon"] and box.height >= 100
 
@@ -122,9 +129,7 @@ def _card(context: WidgetContext, look: Look, device: Entity) -> dict[str, Any]:
     elif all(item["state"] == "unavailable" for item in entities):
         message = entities[0]["display_state"]
     if box.width < MIN_WIDTH or box.height < MIN_HEIGHT:
-        value = (
-            message or _readings(entities[:1], options["decimals"], look.ink)[0].text
-        )
+        value = message or _readings(entities[:1], context, look.ink)[0].text
         return look.message(box, value)
     size = min(clamp(box.height // 6, 14, 36), size_limit(options, 36))
     height = box.height - size * 2

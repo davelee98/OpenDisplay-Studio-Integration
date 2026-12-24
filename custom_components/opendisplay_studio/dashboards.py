@@ -50,6 +50,7 @@ MAX_NAME_LENGTH = 100
 LANGUAGE_PATTERN = re.compile(r"^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")
 PALETTES = frozenset(PALETTE_COLORS)
 # Advanced: a free canvas. Basic: a grid of regions with a widget in each.
+TIME_FORMATS = ("12", "24")
 MODES = frozenset({"advanced", "basic"})
 
 
@@ -158,6 +159,10 @@ def validate_dashboard(
         },
         "items": items,
     }
+    if "timeFormat" in value:
+        if value["timeFormat"] not in TIME_FORMATS:
+            raise DashboardValidationError("timeFormat must be 12 or 24")
+        normalized["timeFormat"] = value["timeFormat"]
     _apply_mode(normalized, value)
     for key in ("id", "createdAt", "updatedAt"):
         if key in value:

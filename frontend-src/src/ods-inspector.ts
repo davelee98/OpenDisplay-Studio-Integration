@@ -46,6 +46,7 @@ import type {
 } from "./types";
 import {
   formSelector,
+  visibleOptions,
   idsFromPicks,
   picksFromIds,
   withPickFields,
@@ -994,8 +995,8 @@ export class OdsInspector extends LitElement {
     if (!definition) return this.renderMissingWidget(item);
     return html`
       ${this.renderSources(item, definition)}
-      ${definition.options.map((section, index) =>
-        this.renderOptionSection(item, section, index === 0)
+      ${visibleOptions(definition.options, this.dashboard.timeFormat).map(
+        (section, index) => this.renderOptionSection(item, section, index === 0)
       )}
     `;
   }

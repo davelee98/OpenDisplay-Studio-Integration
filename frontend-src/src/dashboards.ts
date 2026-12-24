@@ -12,6 +12,7 @@ import type {
   DashboardDesign,
   DisplayDevice,
   DisplayProfile,
+  HomeAssistant,
   PaletteId,
   Rotation,
   StudioFormSchema,
@@ -64,8 +65,10 @@ const rotationFrom = (value: string, current: Rotation): Rotation => {
 
 export type DashboardSort = "updated" | "name";
 
-/** The fields the create and display-settings forms edit. */
+/** The fields the create and dashboard settings forms edit. */
 export interface DashboardFormData {
+  language: string;
+  timeFormat?: Dashboard["timeFormat"];
   name: string;
   width: number;
   height: number;
@@ -77,9 +80,27 @@ export interface DashboardFormData {
   mediaAsDesigned: boolean;
 }
 
+/** Match the clock selected in the Home Assistant profile. */
+export const profileTimeFormat = (
+  locale: HomeAssistant["locale"]
+): NonNullable<Dashboard["timeFormat"]> => {
+  if (!locale) return "24";
+  if (locale.time_format === "12" || locale.time_format === "24") {
+    return locale.time_format;
+  }
+  const language =
+    locale.time_format === "language" ? locale.language : undefined;
+  return new Intl.DateTimeFormat(language, {
+    hour: "numeric",
+  }).resolvedOptions().hour12
+    ? "12"
+    : "24";
+};
+
 export const freshDashboard = (
   language: string,
-  profileId = "custom"
+  profileId = "custom",
+  timeFormat?: Dashboard["timeFormat"]
 ): Dashboard => {
   const profile = profileById(profileId);
   return {
@@ -89,6 +110,7 @@ export const freshDashboard = (
     mode: "advanced",
     status: "draft",
     language: language || "en",
+    ...(timeFormat ? { timeFormat } : {}),
     display: {
       profileId: profile.id,
       width: profile.width,
@@ -109,6 +131,8 @@ export const freshDashboard = (
 
 export const dashboardFormData = (dashboard: Dashboard): DashboardFormData => ({
   name: dashboard.name,
+  language: dashboard.language,
+  timeFormat: dashboard.timeFormat,
   width: dashboard.display.width,
   height: dashboard.display.height,
   palette: dashboard.display.palette,
@@ -175,6 +199,10 @@ export const dashboardFromForm = (
   const value = { ...dashboardFormData(dashboard), ...partial };
   const next = structuredClone(dashboard);
   next.name = String(value.name);
+  if (value.language) next.language = value.language;
+  if (value.timeFormat === "12" || value.timeFormat === "24") {
+    next.timeFormat = value.timeFormat;
+  }
   const typed = {
     width: Math.round(Number(value.width) || 0),
     height: Math.round(Number(value.height) || 0),
@@ -318,6 +346,7 @@ export const dashboardFromFile = (
 
 /** Which display fields a form offers: the size, and the palettes to pick from. */
 export interface DisplayFields {
+  languageOptions?: { label: string; value: string }[];
   size: boolean;
   palettes: PaletteId[];
   /** The colors the background can be; none leaves the background out of the form. */
@@ -338,8 +367,24 @@ const ALL_DISPLAY_FIELDS: DisplayFields = {
   backgrounds: [],
 };
 
-/** The fields the display-settings dialog offers for a saved dashboard. */
-export const settingsFormFields = (dashboard: Dashboard): DisplayFields => ({
+/** Keep imported language codes selectable, even when Intl does not know them. */
+export const languageChoices = (languages: string[], current: string) =>
+  [...new Set([...languages, current])].map((value) => {
+    try {
+      const label = new Intl.DisplayNames([value], { type: "language" }).of(
+        value
+      );
+      return { value, label: label ?? value };
+    } catch {
+      return { value, label: value };
+    }
+  });
+
+export const settingsFormFields = (
+  dashboard: Dashboard,
+  languages: string[] = []
+): DisplayFields => ({
+  languageOptions: languageChoices(languages, dashboard.language),
   ...ALL_DISPLAY_FIELDS,
   backgrounds: PALETTE_COLORS[dashboard.display.palette],
 });
@@ -426,13 +471,17 @@ const mediaFields = (): StudioFormSchema[] => [
   },
 ];
 
-/** What a form tells about a field below it; only the Media Source switch has anything to say. */
+/** Help for settings whose effect depends on the dashboard. */
 export const dashboardFormHelper =
-  (rotation: Rotation) =>
-  (entry: StudioFormSchema): string =>
-    "name" in entry && entry.name === MEDIA_AS_DESIGNED
+  (rotation: Rotation, timeFormat?: Dashboard["timeFormat"]) =>
+  (entry: StudioFormSchema): string => {
+    if (entry.name === "timeFormat" && !timeFormat) {
+      return strings.fields.timeFormatHelp;
+    }
+    return entry.name === MEDIA_AS_DESIGNED
       ? strings.fields.mediaAsDesignedHelp(rotation)
       : "";
+  };
 
 export const advancedFields = (): StudioFormSchema[] => [
   {
@@ -469,7 +518,34 @@ export const nameFields = (): StudioFormSchema[] => [
   },
 ];
 
-/** The `ha-form` schema shared by the create and display-settings dialogs. */
+const localeFields = (
+  options: DisplayFields["languageOptions"]
+): StudioFormSchema[] => {
+  if (!options) return [];
+  return [
+    {
+      name: "language",
+      label: strings.fields.language,
+      required: true,
+      selector: { select: { mode: "dropdown", options } },
+    },
+    {
+      name: "timeFormat",
+      label: strings.fields.timeFormat,
+      selector: {
+        select: {
+          mode: "dropdown",
+          options: [
+            { value: "24", label: strings.fields.hours24 },
+            { value: "12", label: strings.fields.hours12 },
+          ],
+        },
+      },
+    },
+  ];
+};
+
+/** The `ha-form` schema shared by the create and settings dialogs. */
 export const dashboardFormSchema = (
   display: DisplayFields = ALL_DISPLAY_FIELDS
 ): StudioFormSchema[] => [
@@ -479,6 +555,7 @@ export const dashboardFormSchema = (
   ...(display.backgrounds.length > 0
     ? backgroundFields(display.backgrounds)
     : []),
+  ...localeFields(display.languageOptions),
   ...rotationFields(),
   ...mediaFields(),
   ...advancedFields(),

@@ -1,7 +1,9 @@
 import { PALETTE_COLORS } from "./display-profiles";
 import { strings } from "./strings";
 import type {
+  Dashboard,
   PaletteId,
+  WidgetOptionSection,
   PrimitiveField,
   WidgetDefinition,
   WidgetFieldDefinition,
@@ -206,4 +208,18 @@ export const withPickFields = (
     }
     return next;
   });
+};
+
+/** A dashboard clock overrides every local switch, including in user packages. */
+export const visibleOptions = (
+  sections: WidgetOptionSection[],
+  timeFormat: Dashboard["timeFormat"]
+): WidgetOptionSection[] => {
+  if (!timeFormat) return sections;
+  return sections
+    .map((section) => ({
+      ...section,
+      fields: section.fields.filter((field) => field.key !== "use24h"),
+    }))
+    .filter((section) => section.fields.length);
 };

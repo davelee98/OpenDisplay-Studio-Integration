@@ -377,16 +377,23 @@ an automation if you prefer to drive a display yourself.
 
 ## Move a design between dashboards
 
+Open **Dashboard settings** from a dashboard's menu to change the language of
+its widgets or choose a 12- or 24-hour clock. New dashboards start with the clock
+in your Home Assistant profile. Older dashboards keep each widget's clock until
+you choose one for the dashboard. German and Polish widgets show decimal numbers
+with a comma, for example 21,5 °C.
+
 **Export** saves the open dashboard as a JSON or a YAML file. Both hold the same
 and you can import both; YAML is easier to read and to change by hand.
 
 **Import** in the list of dashboards makes a new dashboard from such a file, as a
-draft with the name, language, display settings and, for a Basic dashboard, the
+draft with the name, language, time format if set, display settings and, for a Basic dashboard, the
 grid of the file.
 
 **Import** in an open dashboard replaces its elements with those of the file,
-keeping its name, status and display settings. The language comes from the file
-too, if it has one. A Basic dashboard takes only a Basic file, and its grid is
+keeping its name, status and display settings. The file supplies the language and
+time format when present. Missing settings stay as they are.
+A Basic dashboard takes only a Basic file, and its grid is
 replaced too; an Advanced one takes only an Advanced file. If the file was made
 for a display with more colours than yours, the import lists the colours your
 palette lacks and lets you pick a colour of your own for each; colours both
@@ -588,7 +595,8 @@ It contains, under `data`:
 - each widget (Inklet) with its version. For one that could not be loaded, also the kind of
   error and its line, or the wrong key of `widget.yml`.
 - the size and colors of each display
-- the structure of each dashboard: its size, language and Draft or Ready status, the kinds of
+- the structure of each dashboard: its size, language, time format and Draft or Ready status,
+  the kinds of
   elements, where they are, their layout rules, and which fields have a template. For a widget,
   also its version and how many sources it uses. For a broken dashboard, also the check that
   fails.

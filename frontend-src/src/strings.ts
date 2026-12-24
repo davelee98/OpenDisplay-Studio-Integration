@@ -237,7 +237,7 @@ export const strings = {
       rename: "Rename",
       duplicate: "Duplicate",
       copyAsAdvanced: "Copy as Advanced",
-      settings: "Display Settings",
+      settings: "Dashboard settings",
       versions: "Earlier versions",
       delete: "Delete",
     },
@@ -262,7 +262,6 @@ export const strings = {
       "Its earlier versions are deleted too. This action cannot be undone.",
     deleteAction: "Delete dashboard",
     deleting: "Deleting…",
-    settingsTitle: "Display settings",
     settingsSave: "Save changes",
     saving: "Saving…",
   },
@@ -600,6 +599,11 @@ export const strings = {
   fields: {
     anchor: "Anchor",
     name: "Dashboard name",
+    language: "Language",
+    timeFormat: "Time format",
+    hours24: "24 hours",
+    hours12: "12 hours",
+    timeFormatHelp: "Each widget uses its own switch until you choose.",
     rotation: "Rotation",
     resolution: "Resolution",
     width: "Width",
@@ -777,9 +781,9 @@ export const strings = {
     eyebrow: "Import",
     heading: "Import a dashboard",
     replaces:
-      "Importing replaces the elements of this dashboard. It takes over the language too, if the file has one. The name, status and display settings stay.",
+      "Importing replaces the elements of this dashboard. It uses the file’s language and time format when present. The name, status and display settings stay the same.",
     replacesBasic:
-      "Importing replaces the grid and all widgets of this dashboard. It takes over the language too, if the file has one. The name, status and display settings stay.",
+      "Importing replaces the grid and all widgets of this dashboard. It uses the file’s language and time format when present. The name, status and display settings stay the same.",
     gridLost: {
       title: "The grid cannot be restored",
       help: "The file comes from an older version of Studio, which did not save the grid of a Basic dashboard. The import makes an Advanced dashboard with every widget where it was.",

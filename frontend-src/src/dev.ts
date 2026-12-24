@@ -1381,6 +1381,7 @@ const hass: HomeAssistant = {
         primitives: primitiveDefinitions,
         fonts: describeFonts(),
         layoutLimits: LAYOUT_LIMITS,
+        dashboardLanguages: ["de", "en", "pl"],
       } as T;
     }
     if (message.type === "opendisplay_studio/layout_frames") {

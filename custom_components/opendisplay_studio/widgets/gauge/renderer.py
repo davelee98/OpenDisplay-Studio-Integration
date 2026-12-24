@@ -19,6 +19,7 @@ from custom_components.opendisplay_studio.sdk import (
     dial,
     line_height,
     number_of,
+    number_text,
     readings_of,
     show_old_data,
     spans_of,
@@ -64,10 +65,6 @@ def _scale(options: dict[str, Any]) -> tuple[float, float]:
     """Return the lowest and highest value; a scale with no length is one unit long."""
     low, high = float(options["min"]), float(options["max"])
     return (low, high) if high > low else (low, low + 1)
-
-
-def _number_text(value: float) -> str:
-    return f"{value:g}"
 
 
 def _plan(box: Box, reading: Reading, shown: Shown) -> Plan:
@@ -160,14 +157,16 @@ def _ticks(plan: Plan, scale: Dial, ink: str) -> list[dict[str, Any]]:
     return marks
 
 
-def _limits(plan: Plan, scale: Dial, thickness: int, ink: str) -> list[dict[str, Any]]:
+def _limits(
+    plan: Plan, scale: Dial, thickness: int, ink: str, language: str
+) -> list[dict[str, Any]]:
     """Return the lowest and the highest value, under the two ends of the arc."""
     middle = scale.radius - thickness / 2
     y = plan.center[1] + 3
     return [
         {
             "type": "text",
-            "value": _number_text(value),
+            "value": number_text(f"{value:g}", language),
             "x": scale.point(angle, middle)[0],
             "y": y,
             "size": plan.label_size,
@@ -268,7 +267,7 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
     if plan.shown.ticks:
         elements += _ticks(plan, scale, look.ink)
     if plan.shown.limits:
-        elements += _limits(plan, scale, thickness, look.ink)
+        elements += _limits(plan, scale, thickness, look.ink, context.language)
     if options["showValue"]:
         elements.append(_value_text(plan, thickness))
     if plan.shown.name:

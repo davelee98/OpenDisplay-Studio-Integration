@@ -15,9 +15,13 @@ from scripts.widget_devkit.scenario import context_for, load_states
 
 
 def card(
-    state: str = "climate-sensor", size: tuple[int, int] = (240, 160), **options: Any
+    state: str = "climate-sensor",
+    size: tuple[int, int] = (240, 160),
+    language: str = "en",
+    **options: Any,
 ) -> list[dict[str, Any]]:
     scenario = load_states(BUILTIN_WIDGET_DIRECTORY / "device_card")[state]
+    scenario["language"] = language
     scenario["options"].update(options)
     context = context_for(DEFAULT_REGISTRY, "device-card", scenario, size, "bw")
     return DEFAULT_REGISTRY.renderer("device-card")(context)
@@ -149,3 +153,7 @@ def test_row_limit_keeps_the_name_of_an_unavailable_reading() -> None:
         "Temperature",
         "Unavailable",
     ]
+
+
+def test_localized_device_reading() -> None:
+    assert "21,7 °C" in captions(card(language="pl"))

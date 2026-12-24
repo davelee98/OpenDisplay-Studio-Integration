@@ -239,7 +239,7 @@ export const german: StringsOverride = {
       rename: "Umbenennen",
       duplicate: "Duplizieren",
       copyAsAdvanced: "Als „Erweitert“ kopieren",
-      settings: "Display-Einstellungen",
+      settings: "Dashboard-Einstellungen",
       versions: "Frühere Versionen",
       delete: "Löschen",
     },
@@ -265,7 +265,6 @@ export const german: StringsOverride = {
       "Auch die früheren Versionen werden gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.",
     deleteAction: "Dashboard löschen",
     deleting: "Wird gelöscht…",
-    settingsTitle: "Display-Einstellungen",
     settingsSave: "Änderungen speichern",
     saving: "Wird gespeichert…",
   },
@@ -593,6 +592,12 @@ export const german: StringsOverride = {
   fields: {
     anchor: "Anker",
     name: "Dashboard-Name",
+    language: "Sprache",
+    timeFormat: "Zeitformat",
+    hours24: "24 Stunden",
+    hours12: "12 Stunden",
+    timeFormatHelp:
+      "Bis du dich entscheidest, verwendet jedes Widget seine eigene Einstellung.",
     rotation: "Drehung",
     resolution: "Auflösung",
     width: "Breite",
@@ -782,9 +787,9 @@ export const german: StringsOverride = {
     eyebrow: "Import",
     heading: "Dashboard importieren",
     replaces:
-      "Der Import ersetzt die Elemente dieses Dashboards. Er übernimmt auch die Sprache, wenn die Datei eine hat. Name, Status und Anzeigeeinstellungen bleiben.",
+      "Der Import ersetzt die Elemente dieses Dashboards. Er übernimmt auch Sprache und Zeitformat aus der Datei. Fehlende Einstellungen bleiben unverändert. Name, Status und Anzeigeeinstellungen bleiben.",
     replacesBasic:
-      "Der Import ersetzt das Raster und alle Widgets dieses Dashboards. Er übernimmt auch die Sprache, wenn die Datei eine hat. Name, Status und Anzeigeeinstellungen bleiben.",
+      "Der Import ersetzt das Raster und alle Widgets dieses Dashboards. Er übernimmt auch Sprache und Zeitformat aus der Datei. Fehlende Einstellungen bleiben unverändert. Name, Status und Anzeigeeinstellungen bleiben.",
     gridLost: {
       title: "Das Raster lässt sich nicht wiederherstellen",
       help: "Die Datei stammt aus einer älteren Version von Studio, die das Raster eines einfachen Dashboards nicht gespeichert hat. Der Import erstellt ein erweitertes Dashboard, in dem jedes Widget an seinem Platz ist.",

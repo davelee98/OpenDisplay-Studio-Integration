@@ -64,6 +64,7 @@
     ]
   },
   "format": {
+    "decimal": ".",
     "day_short": "{weekday}, {month} {day}",
     "day_full": "{weekday}, {day} {month}",
     "day_month": "{month} {day}",

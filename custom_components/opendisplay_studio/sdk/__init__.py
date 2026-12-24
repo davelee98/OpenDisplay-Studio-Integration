@@ -75,6 +75,7 @@ from .readings import (
     is_alert,
     limit_of,
     number_of,
+    number_text,
     readings_of,
 )
 from .wrapping import clip, one_line, wrap
@@ -133,6 +134,7 @@ __all__ = [
     "month_year",
     "most_important",
     "number_of",
+    "number_text",
     "one_line",
     "progress_bar",
     "readings_of",

@@ -296,7 +296,7 @@ def _extremes_of_today(
 
 def _degrees(context: WidgetContext, value: object) -> str:
     """Return a temperature with a degree sign."""
-    return format_temperature(value, "°", context.options["decimals"])
+    return format_temperature(value, "°", context.options["decimals"], context.language)
 
 
 def _content(context: WidgetContext, data: dict[str, Any]) -> Content | None:

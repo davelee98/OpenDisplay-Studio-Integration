@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from custom_components.opendisplay_studio.sdk import format_temperature, format_value
 from custom_components.opendisplay_studio.sdk.locale import (
     DEFAULT_LANGUAGE,
     LOCALE_DIRECTORY,
@@ -134,3 +135,24 @@ def test_no_python_module_spells_out_a_day_a_month_or_a_state() -> None:
             if isinstance(node, ast.Constant) and isinstance(node.value, str)
         } & names
         assert not spelled, f"{path.name}: {sorted(spelled)}"
+
+
+@pytest.mark.parametrize(
+    ("language", "sign"),
+    [("de", ","), ("pl", ","), ("en", "."), ("de-AT", ","), ("fr", ".")],
+)
+def test_readings_follow_the_dashboard(language: str, sign: str) -> None:
+    assert locale(language)["format"]["decimal"] == sign
+    assert format_value("21.50", "", "auto", language) == f"21{sign}50"
+    assert format_value("21.5", "", "1", language) == f"21{sign}5"
+    assert format_value("21.5", "", "0", language) == "22"
+    assert format_temperature(-0.01, "°", "1", language) == f"0{sign}0°"
+    assert format_value("off", "Mr. Smith", "auto", language) == "Mr. Smith"
+    for state in ("inf", "nan", "1e-5"):
+        assert format_value(state, "", "auto", language) == state
+    assert format_value("21.5", "", "auto") == "21.5"
+
+
+async def test_dashboard_languages_come_from_the_sdk(call) -> None:
+    result = (await call("bootstrap"))["result"]
+    assert result["dashboardLanguages"] == [path.stem for path in FILES]

@@ -217,6 +217,7 @@ export class OdsGallery extends LitElement {
     `,
   ];
 
+  @property({ attribute: false }) public dashboardLanguages: string[] = [];
   @property({ attribute: false }) public dashboards: Dashboard[] = [];
   @property({ attribute: false }) public brokenDashboards: BrokenDashboard[] =
     [];
@@ -470,7 +471,7 @@ export class OdsGallery extends LitElement {
       <ha-dialog
         .open=${true}
         width="medium"
-        header-title=${strings.gallery.settingsTitle}
+        header-title=${strings.gallery.menu.settings}
         header-subtitle=${dashboard.name}
         @closed=${() => emit(this, "dashboard-dialog-close")}
       >
@@ -480,9 +481,9 @@ export class OdsGallery extends LitElement {
             autofocus
             .hass=${this.hass}
             .data=${dashboardFormData(dashboard)}
-            .schema=${dashboardFormSchema(settingsFormFields(dashboard))}
+            .schema=${dashboardFormSchema(settingsFormFields(dashboard, this.dashboardLanguages))}
             .computeLabel=${dashboardFormLabel}
-            .computeHelper=${dashboardFormHelper(dashboard.display.rotation)}
+            .computeHelper=${dashboardFormHelper(dashboard.display.rotation, dashboard.timeFormat)}
             @value-changed=${this.settingsChanged}
           ></ha-form>
         </div>

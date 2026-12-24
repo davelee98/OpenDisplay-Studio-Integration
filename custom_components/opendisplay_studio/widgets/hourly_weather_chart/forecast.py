@@ -8,6 +8,7 @@ from itertools import pairwise
 from statistics import median_low
 from typing import Any, Final
 
+from custom_components.opendisplay_studio.sdk import number_text
 from custom_components.opendisplay_studio.widgets.hourly_weather_chart.scale import (
     rain_scale,
 )
@@ -86,6 +87,7 @@ class Rain:
     # What the top of the scale stands for.
     top: float
     has_gaps: bool
+    language: str = "en"
 
     @property
     def known(self) -> list[float]:
@@ -104,7 +106,8 @@ class Rain:
         if self.stays_dry:
             return ""
         separator = "" if self.unit == PERCENT else " "
-        return f"{self.top:g}{separator}{self.unit}".strip()
+        top = number_text(f"{self.top:g}", self.language)
+        return f"{top}{separator}{self.unit}".strip()
 
 
 def _number(value: object) -> float | None:
@@ -157,7 +160,9 @@ def forecast_of(
     return None if says_nothing else Forecast(shown, step, start, end)
 
 
-def rain_of(forecast: Forecast, choice: str, unit: str) -> Rain | None:
+def rain_of(
+    forecast: Forecast, choice: str, unit: str, language: str = "en"
+) -> Rain | None:
     """
     Return the amount or the chance of rain, None when the forecast does not have it.
 
@@ -171,7 +176,9 @@ def rain_of(forecast: Forecast, choice: str, unit: str) -> Rain | None:
         may_rain_anyway = any(chances) and not any(known)
         choice = "chance" if may_rain_anyway or not known else "amount"
     if choice == "amount" and known:
-        return Rain(amounts, unit, rain_scale(max(known), unit), forecast.has_gaps)
+        return Rain(
+            amounts, unit, rain_scale(max(known), unit), forecast.has_gaps, language
+        )
     if choice == "chance" and any(chance is not None for chance in chances):
-        return Rain(chances, PERCENT, FULL_CHANCE, forecast.has_gaps)
+        return Rain(chances, PERCENT, FULL_CHANCE, forecast.has_gaps, language)
     return None

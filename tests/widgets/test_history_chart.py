@@ -371,3 +371,8 @@ def test_cached_curve_and_labels_fit_above_the_warning(frame):
     assert "clock-alert-outline" not in [
         e.get("value") for e in elements("one-temperature", frame)
     ]
+
+
+def test_localized_history_reading() -> None:
+    drawn = elements("one-without-history", (800, 400), language="de")
+    assert "Kitchen 21,5 °C" in [e.get("value") for e in drawn]

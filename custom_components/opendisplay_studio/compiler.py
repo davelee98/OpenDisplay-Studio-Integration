@@ -234,6 +234,13 @@ def _plan_widgets(
     return jobs
 
 
+def _apply_time_format(jobs: dict[str, _WidgetJob], dashboard: dict[str, Any]) -> None:
+    """Override rendering options without changing the stored switches."""
+    if "timeFormat" in dashboard:
+        for job in jobs.values():
+            job.options["use24h"] = dashboard["timeFormat"] == "24"
+
+
 def _run_widget(
     job: _WidgetJob,
     resolver: DataResolver,
@@ -433,6 +440,7 @@ async def async_compile_dashboard(
     )
     failures = ItemFailures(registry.failure_log, dashboard.get("id"), warnings)
     jobs = _plan_widgets(flatten_items(items), registry, resolver, installed, failures)
+    _apply_time_format(jobs, dashboard)
     await resolver.async_resolve(hass, dashboard["language"])
     warnings.extend(resolver.warnings)
     resolution.entities |= resolver.source_ids

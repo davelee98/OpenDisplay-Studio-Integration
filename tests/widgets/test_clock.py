@@ -20,6 +20,7 @@ from custom_components.opendisplay_studio.sdk.typeface import (
 )
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
 from scripts.widget_devkit.scenario import catalog_sizes, context_for, draw
+from tests.test_items import dashboard
 from tests.test_widgets import compile_widget, widget_item
 
 if TYPE_CHECKING:
@@ -295,3 +296,17 @@ def test_the_tallest_text_that_fits_a_height() -> None:
     assert fit_height(40, maximum=12) == 12
     assert fit_height(4, maximum=200) == 10
     assert fit_height(4, maximum=6) == 6
+
+
+@pytest.mark.parametrize(("clock", "expected"), [("12", "2:05 PM"), ("24", "14:05")])
+async def test_dashboard_time_format_wins_without_changing_the_switch(
+    hass, freezer, call, clock, expected
+) -> None:
+    await hass.config.async_set_time_zone("UTC")
+    freezer.move_to("2026-03-20T14:05:00Z")
+    options = {"use24h": clock == "12", "format": "time"}
+    value = dashboard([widget_item(WIDGET, options=options)])
+    response = await call("compose_preview", dashboard={**value, "timeFormat": clock})
+    assert expected in response["result"]["yaml"]
+    old = await call("compose_preview", dashboard=value)
+    assert expected not in old["result"]["yaml"]

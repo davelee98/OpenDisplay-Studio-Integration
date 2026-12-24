@@ -57,14 +57,14 @@ interface FileContent {
 
 /** The file of a dashboard, as the backend writes it. */
 export const exportedFile = (dashboard: Dashboard, exportedAt: string) => {
-  const { name, mode, language, layout, items } = dashboard;
+  const { name, mode, language, timeFormat, layout, items } = dashboard;
   // The device belongs to an installation; JSON leaves an undefined value out.
   const display = { ...dashboard.display, deviceId: undefined };
   return {
     format: FILE_FORMAT,
     version: FILE_VERSION,
     exportedAt,
-    dashboard: { name, mode, language, display, layout, items },
+    dashboard: { name, mode, language, timeFormat, display, layout, items },
   };
 };
 
@@ -246,7 +246,7 @@ export const preparedImport = (
   if (design.mode !== open.mode) {
     throw refusal(`file_is_${design.mode}`, "The file is for the other editor");
   }
-  const { language, layout } = design;
+  const { language, timeFormat, layout } = design;
   const placed = withRegionFrames({ ...design, display: open.display });
   const imported = importedItems(placed.items, slots, choices, installed);
   const items = recolored(imported.items, colorMap);
@@ -258,6 +258,7 @@ export const preparedImport = (
   return {
     content: {
       ...(language === undefined ? {} : { language }),
+      ...(timeFormat === undefined ? {} : { timeFormat }),
       ...(layout === undefined ? {} : { layout }),
       items,
     },

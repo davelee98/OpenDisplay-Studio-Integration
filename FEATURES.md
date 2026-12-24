@@ -25,7 +25,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Starting points | A device, a display profile or a custom size, always empty | Starters ask once for each named source, such as an outdoor temperature sensor. Skip any and see the actual missing-source message before sending (R 16.4, 16.12) |
 | First dashboard | An empty list, then a dialog that makes an empty dashboard | Pick a display and a starter, then confirm once to save it as Ready, link it as the normal dashboard, send it and turn on automatic refreshing (R 16.13, 15.1) |
 | Editors | Basic (grid of regions) and Advanced (free placement), chosen at creation. A Basic dashboard can be copied as an Advanced one that looks the same; there is no way back from Advanced to Basic | Keep both |
-| Import and export | JSON or YAML file with the mode, grid, language, display settings and elements, and with color mapping. An old Basic file, which has no grid, becomes a new Advanced Draft with its Inklets where they were | Files also carry the time format (R 16.5), and later styles ([starter dashboards](LAYOUT_BACKLOG.md#make-inklets-work-together)) |
+| Import and export | JSON or YAML file with the mode, grid, language, optional time format, display settings and elements, and with color mapping. An old Basic file, which has no grid, becomes a new Advanced Draft with its Inklets where they were | Files will also carry styles ([starter dashboards](LAYOUT_BACKLOG.md#make-inklets-work-together)) |
 | Importing a file | From the gallery, a file makes a new Draft with its own name and display. In the editor, a file replaces the content of the open dashboard if both are Basic or both Advanced. In Basic the grid and Inklets change together. It is one undo step | As today |
 | Checking a file | Before importing, Studio names missing Inklets and fonts and says when an old file has lost its grid. It lists web addresses. The editor also asks about missing colors. Then the same dialog asks for entities | As today |
 | Entities in a file | Before importing, Studio lists each entity of the file once, with the Inklets, plots, images and templates that use it, and a picker with what fits all of them. Missing ones come first, and skipping keeps those of the file. What Studio cannot change is named, to be checked by hand: a template that may use a home in another way than by whole ids, an Inklet with a device, an area or the like, one that is not installed, and an entity with a filter Studio does not know. A file with more than 200 entities or 512 KB of templates keeps all of them, and the dialog says so. A file can also have named slots, which are asked for once and fill several Inklets | Starter dashboards use the same step (R 16.12) |
@@ -50,7 +50,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | **Text and style** | | |
 | Text | One font and size per element; colors can change within the text | Mixed sizes, fonts and colors on one baseline, with line height and line limits (B25) |
 | Text that fits | A Text element has a fixed size; only text inside Inklets can shrink | A Text element can shrink its text to fit a box (R 19.8) |
-| Numbers | A sensor value with a set number of decimals always gets a point: 21.5 | Written the local way, such as 21,5 in German and Polish (R 16.5) |
+| Numbers | Inklets write decimals as 21.5 in English and 21,5 in German and Polish | Keep |
 | Fonts | Bundled and uploaded TTF or OTF files, picked by file | Family, weight and style, with fallback for missing characters (B26, B27) |
 | Borders and dividers | Same border on all sides of a container or card | Single-side borders and dividers between children (B30, B31) |
 | Shared look | Colors, frame, corners and font are set on each Inklet | Dashboard presets: colors separate from density and type, with overrides per Inklet (B11, B32, B34) |
@@ -97,7 +97,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Inklets from other integrations | Not possible | Another Home Assistant integration can supply Inklets. They appear in the library by themselves, equal to the built-in ones, and are updated with that integration (V3 in the [vision](VISION.md), R 20.4) |
 | Updates | The version is stored, but old options are not converted | Packages convert old options themselves (R 8.3.4) |
 | Studio version an Inklet needs | Only a fixed format number is checked | An Inklet can name the Studio version it needs, and Studio says so when it is too old (R 20.2) |
-| Options of an Inklet | All options always show | An option can appear only when it matters, such as chart settings only when the chart is on (R 18.1) |
+| Options of an Inklet | The dashboard clock hides individual time switches | An option can appear only when it matters, such as chart settings only when the chart is on (R 18.1) |
 | Development tools | Local preview with simulated states, and golden-image tests | Add generated YAML and layout warnings to the preview, and a VS Code setup (R 10.3) |
 | Checking an Inklet | One command checks an Inklet at every size for errors, cut-off text, drawing outside the frame and missing translations | Keep |
 | **Reliability** | | |
@@ -155,8 +155,8 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Narrow screens | Below 900 px the library and properties panels are hidden | Side panels fold away and properties open from the bottom (R 7.2) |
 | Code view | Read-only ODL YAML with absolute coordinates | Keep read-only. Clipping needs a decision on nested output (B10, B24) |
 | Dashboard YAML | Dashboard files can be exported and imported as YAML (R 19.10). No editable dashboard YAML in the panel | Edit the complete dashboard in the YAML tab. Apply validates and updates Design in one undo step. Cancel discards the draft (R 19.11). |
-| Languages | Panel in English, German and Polish. The language of a dashboard is set when it is created and cannot be changed | Panel: keep. The language of a dashboard can be changed at any time (R 16.5) |
-| Time format | Several Inklets have their own 24-hour switch; Weather always uses 24 hours | 12 or 24 hours is chosen once per dashboard, for all Inklets (R 16.5) |
+| Languages | Panel in English, German and Polish. Dashboard settings let you change the language of the Inklets at any time | Keep |
+| Time format | Choose 12 or 24 hours once for all Inklets. A new dashboard follows the Home Assistant profile. An older one keeps its individual switches until you choose | Keep |
 | Languages of Inklets | English, German and Polish | More languages (R 20.5) |
 
 ## Studio refresh and pause

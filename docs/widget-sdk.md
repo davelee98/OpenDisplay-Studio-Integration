@@ -214,8 +214,16 @@ calendar's label and colour. Use the SDK instead of measuring by hand:
 | `ALIGN_JUSTIFY[choice]` | The `justify` of a row for the choices `left`, `center` and `right` of an alignment option. |
 | `rows`, `columns`, `grid`, `inset` | Split the box into numbers, to size things before they are laid out. |
 | `format_time`, `format_relative_day`, `weekday_name` | Localized times and days. |
-| `format_temperature(value, unit, decimals)` | A temperature with its unit, or `—` when there is none. |
+| `format_value(state, display_state, decimals, language="en")` | A sensor reading with the chosen decimal sign. |
+| `number_text(text, language)` | Write a numeric string with the decimal sign of the dashboard language. |
+| `format_temperature(value, unit, decimals, language="en")` | A temperature with its unit, or `—` when there is none. |
 | `condition_icon`, `entity_icon` | Icons for weather conditions and entity kinds. |
+
+Use `context.language` for numbers and temperatures. The decimal sign changes only the
+displayed text. Keep the raw reading for comparisons. For times, pass
+`use_24h=context.options.get("use24h", True)` to `format_time`. A dashboard with
+`timeFormat` set supplies `use24h` to every renderer and hides that option in the inspector.
+Without it the widget keeps its own setting.
 
 The user may pick a font for a widget (the `font` option in the appearance section, a file
 name). You do not pass it on: every `fit_text`, `text_width` and `line_height` call measures

@@ -1625,7 +1625,7 @@ Legacy layout payloads still produce identical ODL.
   file, without a device. A name that is in use gets "copy", as Duplicate does. Replacing content
   (11.3) stays a second choice in the editor.
 - [x] **16.2 A file is complete and checked.** File version 2 adds mode, language, time format
-  (when set in 16.5) and the entire Basic layout, including empty regions. Keep `schemaVersion`
+  (when set) and the entire Basic layout, including empty regions. Keep `schemaVersion`
   at 1. Name missing Inklets and fonts before import.
   - Version 1 omitted mode and layout. Read files without region references as Advanced, including
     empty files whose mode is unknowable. For Inklets with region references, explain that the
@@ -1905,10 +1905,12 @@ send for the guided start, then connect it to the shared delivery action in 14.2
 A beginner gets from an installed Studio to a filled dashboard on the wall in a few clicks, without
 writing anything (`VISION.md`, V2).
 
-- [ ] **16.5 Language, time and numbers.** The language of a dashboard can be changed at any time,
+- [x] **16.5 Language, time and numbers.** The language of a dashboard can be changed at any time,
   and 12 or 24 hours is chosen once for all its Inklets. The switches of single Inklets go away
   through 8.3.4, or keep working until then. Numbers are written the way of that language, such as
-  21,5 in German and Polish.
+  21,5 in German and Polish. New dashboards use the Home Assistant profile clock. Older
+  dashboards keep their individual switches until someone chooses a time format in Dashboard
+  settings. The dashboard choice hides the switches and leaves the stored options intact.
 - [ ] **16.6 Example data.** An Inklet without a source shows example data in the editor, clearly
   marked. It comes from its `states.yml`. A display and the Media Source never get example data, but
   the message as today.

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Choose the language and a 12- or 24-hour clock for all widgets in Dashboard settings.
+  New dashboards start with the clock in your Home Assistant profile. German and Polish
+  dashboards use a comma for decimals.
+
 - Add Device card. Pick one device to see its state, temperature, humidity, power and battery
   level when available. The card adds other readings as space allows.
 - Compare up to four entities in History chart. Temperature and humidity can share the same

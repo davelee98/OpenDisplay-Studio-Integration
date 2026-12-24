@@ -386,7 +386,7 @@ test.describe("a layout that does not fit the display", () => {
     await page.getByRole("button", { name: "Dashboards", exact: true }).click();
     const menu = await openDashboardMenu(page, "Basic board");
     await menu
-      .getByRole("menuitem", { name: "Display Settings", exact: true })
+      .getByRole("menuitem", { name: "Dashboard settings", exact: true })
       .click();
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("spinbutton", { name: /width/i }).fill("200");

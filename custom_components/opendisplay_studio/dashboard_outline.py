@@ -17,7 +17,7 @@ from typing import Any, Final
 from homeassistant.generated.languages import LANGUAGES
 
 from .basic_layout import MAX_LINES
-from .dashboards import MODES
+from .dashboards import MODES, TIME_FORMATS
 from .fonts import BUNDLED_FONTS
 from .items import CONTAINER_KIND, ITEM_EXPRESSIONS, MAX_DEPTH
 from .layout_rules import LAYOUT_PROPERTIES, LAYOUT_RULES, accepts_layout_value
@@ -39,7 +39,7 @@ SHARE: Final = re.compile(r"([0-9.]+)(%|fr)")
 DASHBOARD_KEYS: Final = frozenset(
     {
         *("id", "schemaVersion", "name", "mode", "layout", "status", "language"),
-        *("display", "items", "createdAt", "updatedAt"),
+        *("timeFormat", "display", "items", "createdAt", "updatedAt"),
     }
 )
 DISPLAY_KEYS: Final = frozenset(
@@ -136,6 +136,9 @@ class DashboardOutliner:
             **_present(dashboard, ("status",), lambda value: choice(value, STATUSES)),
             **_present(
                 dashboard, ("language",), lambda value: choice(value, LANGUAGES)
+            ),
+            **_present(
+                dashboard, ("timeFormat",), lambda value: choice(value, TIME_FORMATS)
             ),
             "display": self._display(_object(dashboard.get("display"))),
         }
