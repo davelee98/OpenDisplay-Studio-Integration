@@ -17,6 +17,7 @@ from custom_components.opendisplay_studio.sdk import (
     largest_size,
     line_height,
     line_width,
+    show_old_data,
     widest_digits,
 )
 from custom_components.opendisplay_studio.widgets.sun_and_moon.picture import (
@@ -505,6 +506,7 @@ def _content(
     return "row", [table.scaled(scale).node(look)] if table else []
 
 
+@show_old_data
 def render(context: WidgetContext) -> list[dict[str, Any]]:
     """
     Draw the times of the sun and the moon of this render in the middle of the frame.

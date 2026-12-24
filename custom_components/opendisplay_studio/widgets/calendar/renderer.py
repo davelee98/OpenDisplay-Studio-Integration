@@ -4,7 +4,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from custom_components.opendisplay_studio.sdk import Look, WidgetContext, compose
+from custom_components.opendisplay_studio.sdk import (
+    Look,
+    WidgetContext,
+    compose,
+    show_old_data,
+)
 from custom_components.opendisplay_studio.widgets.calendar import (
     agenda,
     hours,
@@ -22,6 +27,7 @@ def _render_hours(context: WidgetContext, look: Look) -> list[dict[str, Any]]:
     return agenda.render(context, look, collect(context, look, hide_past=True))
 
 
+@show_old_data
 def render(context: WidgetContext) -> list[dict[str, Any]]:
     """Draw the view the options ask for, or say that no calendar is picked."""
     look = Look.of(context)

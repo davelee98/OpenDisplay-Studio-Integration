@@ -703,8 +703,10 @@ async def test_an_inklet_that_a_user_put_among_the_built_in_ones_is_numbered(
 @pytest.mark.parametrize(
     "file", [f"{MARKER}.py", f"widgets/{MARKER}/renderer.py", f"sdk/{MARKER}.py"]
 )
-def test_a_file_that_a_user_added_to_the_integration_is_not_named(file: str) -> None:
-    error = raise_in(safe_values.PACKAGE_FOLDER / file)
+def test_a_file_that_a_user_added_to_the_integration_is_not_named(
+    file: str, own_folder: Path
+) -> None:
+    error = raise_in(own_folder / file)
 
     assert error == {"kind": "ValueError", "raisedAt": []}
 
@@ -820,8 +822,10 @@ async def test_an_inklet_cannot_choose_the_field_of_its_error(
     assert (error["kind"], error["field"]) == ("ManifestError", "unknown")
 
 
-def test_an_edited_file_of_a_shipped_inklet_shows_only_the_line() -> None:
-    path = safe_values.PACKAGE_FOLDER / "widgets" / "battery" / "renderer.py"
+def test_an_edited_file_of_a_shipped_inklet_shows_only_the_line(
+    own_folder: Path,
+) -> None:
+    path = own_folder / "widgets" / "battery" / "renderer.py"
 
     assert raise_in(path)["raisedAt"] == ["widgets/battery/renderer.py:2"]
 

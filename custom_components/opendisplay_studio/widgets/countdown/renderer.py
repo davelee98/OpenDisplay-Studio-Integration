@@ -15,6 +15,7 @@ from custom_components.opendisplay_studio.sdk import (
     day_heading,
     fit_text,
     line_height,
+    show_old_data,
     text_width,
 )
 from custom_components.opendisplay_studio.sdk.fitting import widest_digits
@@ -188,6 +189,7 @@ def _card(context: WidgetContext, look: Look, target: Target) -> dict[str, Any]:
     }
 
 
+@show_old_data
 def render(context: WidgetContext) -> list[dict[str, Any]]:
     """Draw the days that are left, or say why there is nothing to count."""
     look = Look.of(context)

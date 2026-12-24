@@ -18,6 +18,7 @@ from custom_components.opendisplay_studio.sdk import (
     inset,
     line_height,
     rows,
+    show_old_data,
     text_width,
     weekday_name,
 )
@@ -291,6 +292,7 @@ def _card(
     }
 
 
+@show_old_data
 def render(context: WidgetContext) -> list[dict[str, Any]]:
     """Draw the current conditions and lay the forecast out along the free side."""
     look = Look.of(context)

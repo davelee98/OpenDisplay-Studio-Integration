@@ -11,7 +11,11 @@ import yaml
 from aiohttp.test_utils import TestClient, TestServer
 from PIL import Image
 
-from custom_components.opendisplay_studio.widgets import BUILTIN_WIDGET_DIRECTORY
+from custom_components.opendisplay_studio import measure
+from custom_components.opendisplay_studio.widgets import (
+    BUILTIN_WIDGET_DIRECTORY,
+    DEFAULT_REGISTRY,
+)
 from scripts.widget_devkit.__main__ import main
 from scripts.widget_devkit.scenario import (
     context_for,
@@ -19,6 +23,7 @@ from scripts.widget_devkit.scenario import (
     load_registry,
     load_states,
     png_bytes,
+    with_options,
 )
 from scripts.widget_devkit.server import create_app
 
@@ -140,3 +145,18 @@ def test_render_writes_every_state_at_every_size(tmp_path: Path) -> None:
     written = {path.name for path in (tmp_path / "agenda").glob("*.png")}
     assert "ten-events-full.png" in written
     assert "empty-half-horizontal.png" in written
+
+
+async def test_the_devkit_finds_its_fonts_again_after_the_search_path_changes() -> None:
+    font = "IBMPlexMono-Medium.ttf"
+    day = load_states(BUILTIN_WIDGET_DIRECTORY / "calendar")["day"]
+    state = with_options(day, {"font": font})
+    previous = measure.font_directories_in_use()
+    try:
+        context_for(DEFAULT_REGISTRY, "calendar", state, (400, 240))
+        measure.use_font_directories([])
+        context = context_for(DEFAULT_REGISTRY, "calendar", state, (400, 240))
+        _, elements = await draw(context, DEFAULT_REGISTRY.renderer("calendar"))
+        assert any(element.get("font") == font for element in elements)
+    finally:
+        measure.use_font_directories(previous)

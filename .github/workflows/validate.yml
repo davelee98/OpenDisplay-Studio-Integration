@@ -35,9 +35,9 @@ jobs:
       - run: mypy custom_components/opendisplay_studio scripts
       - run: pytest
 
-  frontend:
+  frontend-install:
     runs-on: ubuntu-latest
-    defaults:
+    defaults: &frontend-defaults
       run:
         working-directory: frontend-src
     steps:
@@ -48,19 +48,63 @@ jobs:
           cache: npm
           cache-dependency-path: frontend-src/package-lock.json
       - run: npm ci
-      - run: npm run lint
+      # Keep executable bits and the symlinks in node_modules/.bin across runners.
+      - run: tar -cf ../dependencies.tar node_modules
+      - uses: actions/upload-artifact@v7
+        with:
+          name: frontend-dependencies
+          path: dependencies.tar
+          retention-days: 1
+          compression-level: 1
+          overwrite: true
+
+  frontend:
+    needs: frontend-install
+    runs-on: ubuntu-latest
+    defaults: *frontend-defaults
+    steps:
+      - uses: actions/checkout@v7
+      - &node
+        uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - &dependencies
+        uses: actions/download-artifact@v8
+        with:
+          name: frontend-dependencies
+      - &extract
+        run: tar -xf ../dependencies.tar
+      # The build already runs the TypeScript check.
+      - run: npm run lint:eslint
+      - run: npm run lint:prettier
       - run: npm test
       - run: npm run build
       - name: Verify committed panel bundle
         working-directory: .
         run: git diff --exit-code -- custom_components/opendisplay_studio/frontend/opendisplay-studio.js
 
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+  editor-e2e:
+    name: browser (${{ matrix.shard }}/${{ strategy.job-total }})
+    needs: frontend-install
+    runs-on: ubuntu-latest
+    defaults: *frontend-defaults
+    # Separate runners give each single-worker shard its own clipboard.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - *node
+      - *dependencies
+      - *extract
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: editor-e2e-report
+          name: editor-e2e-report-${{ matrix.shard }}-${{ github.run_attempt }}
           path: |
             frontend-src/playwright-report/
             frontend-src/test-results/

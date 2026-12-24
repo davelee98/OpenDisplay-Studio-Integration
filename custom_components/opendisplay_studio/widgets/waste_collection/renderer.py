@@ -13,6 +13,7 @@ from custom_components.opendisplay_studio.sdk import (
     compose,
     fit_text,
     line_height,
+    show_old_data,
 )
 
 MIN_TEXT: Final = 10
@@ -140,6 +141,7 @@ def _cell(
     look: Look,
     bin_: Bin | None,
     sizes: tuple[int, int],
+    padding: int,
 ) -> dict[str, Any]:
     """One cell: the name over the date, filled with the highlight when due soon."""
     name_size, due_size = sizes
@@ -149,7 +151,7 @@ def _cell(
         "type": "column",
         "justify": "center",
         "gap": LINE_GAP,
-        "padding": PADDING,
+        "padding": padding,
         "background": bin_.color if soon and bin_ else look.paper,
         "children": [],
     }
@@ -189,6 +191,7 @@ def _bin_icon(look: Look, color: str, side: int) -> list[dict[str, Any]]:
     ]
 
 
+@show_old_data
 def render(context: WidgetContext) -> list[dict[str, Any]]:
     """Draw the bins as cells of a grid, or say that no calendar is picked."""
     look = Look.of(context)
@@ -208,8 +211,13 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
     with_icon = context.options["showIcon"] and (columns, rows) == (2, 2)
     icon_side = _icon_side(cell_size) if with_icon else 0
     sizes = _text_sizes(context, bins, cell_size, round(icon_side * ICON_CLEARANCE))
+    # The warning strip can leave less than two padded lines at minimum size.
+    padding = PADDING
+    if context.old_data_from("bins"):
+        spare = cell_size[1] - sum(line_height(size) for size in sizes) - LINE_GAP
+        padding = clamp(spare // 2, 0, PADDING)
     cells = [
-        _cell(context, look, bin_, sizes)
+        _cell(context, look, bin_, sizes, padding)
         for bin_ in [*bins, *[None] * (columns * rows - len(bins))]
     ]
     # Cells of whole pixels: what is left over stays outside the grid, so the color of
