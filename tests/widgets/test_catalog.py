@@ -22,28 +22,24 @@ from custom_components.opendisplay_studio.widgets import (
     BUILTIN_WIDGET_DIRECTORY,
     DEFAULT_REGISTRY,
 )
-from scripts.widget_devkit.scenario import context_for, draw, load_states
+from scripts.widget_devkit import scenario
+from scripts.widget_devkit.scenario import (
+    catalog_sizes,
+    context_for,
+    draw,
+    load_states,
+)
 
 HERE = Path(__file__).parent
 GOLDEN = HERE / "golden"
-LARGE_LIMIT = (800, 480)
 
 
 def sizes(widget_id: str) -> dict[str, tuple[int, int]]:
-    layout = DEFAULT_REGISTRY.definition(widget_id)["layout"]
-    default = layout["defaultSize"]
-    return {
-        "min": (layout["minSize"]["width"], layout["minSize"]["height"]),
-        "default": (default["width"], default["height"]),
-        "large": (
-            min(default["width"] * 2, LARGE_LIMIT[0]),
-            min(default["height"] * 2, LARGE_LIMIT[1]),
-        ),
-    }
+    return catalog_sizes(DEFAULT_REGISTRY, widget_id)
 
 
 def widget_folder(widget_id: str) -> Path:
-    return BUILTIN_WIDGET_DIRECTORY / widget_id.replace("-", "_")
+    return scenario.widget_folder(BUILTIN_WIDGET_DIRECTORY, widget_id)
 
 
 def cases() -> list[Any]:

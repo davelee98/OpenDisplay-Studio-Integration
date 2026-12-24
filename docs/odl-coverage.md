@@ -2,8 +2,8 @@
 
 Which ODL draw types the editor offers, and where the editor deliberately
 differs from `odl-renderer`. Studio's manifest allows `>=0.5.13`. The test requirements
-pin 0.5.13. The [baseline review](../ROADMAP.md#milestone-0--lean-taffy) compares that
-version with 0.5.19 before accepting changes to legacy pixels. The
+pin 0.5.13. The [baseline review](../ROADMAP.md#milestone-0--lean-taffy) compared that
+version with 0.5.19: only icons differ, and the maintainer approved the changes. The
 renderer is the truth: when its behaviour and the ODL documentation disagree,
 this file records the difference.
 

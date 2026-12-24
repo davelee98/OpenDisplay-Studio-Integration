@@ -161,8 +161,9 @@ Test each change as it lands.
 - [ ] Record cold and warm baseline results. Verify text metrics in L1 and the full
       [layout memory budget](#resource-limits) with the completed binding and cache in L6.
 - [ ] Freeze inputs for the three [acceptance dashboards](#acceptance-dashboards).
-      Follow L0.2a to compare renderer 0.5.13 with candidate 0.5.19 and approve the
-      Linux and Windows baselines before integration CI. Test new layouts separately in L3.
+      Test new layouts separately in L3.
+- [x] Compare renderer 0.5.13 with 0.5.19 on Linux and Windows and approve the baseline
+      before integration CI (L0.2a).
 
 ### Step 1: text
 

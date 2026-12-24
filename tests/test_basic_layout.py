@@ -59,7 +59,9 @@ def in_region(region_id: str, **overrides: Any) -> dict[str, Any]:
     return {**item, "region": region_id, **overrides}
 
 
-def basic(items: list[dict[str, Any]], layout: dict[str, Any] | None = None) -> dict:
+def basic(
+    items: list[dict[str, Any]], layout: dict[str, Any] | None = None
+) -> dict[str, Any]:
     return {
         **dashboard(items),
         "mode": "basic",
