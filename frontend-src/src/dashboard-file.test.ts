@@ -255,6 +255,22 @@ describe("an Inklet's saved fallback size", () => {
     );
   });
 
+  it.each([
+    [{ name: " Meter ", id: "a" }, "Meter"],
+    [{ name: "  ", id: "a" }, "a"],
+    [{ name: "x".repeat(101), id: "a" }, "a"],
+    [{ name: 5, id: "" }, "items[0].children[1]"],
+  ])("calls the widget %j what the backend calls it", async (names, label) => {
+    const widget = { type: "gone", fallbackSize: null };
+    const children = [{ kind: "text" }, { kind: "widget", ...names, widget }];
+    const items = [{ kind: "container", children }];
+    const content = JSON.stringify({ dashboard: { items } });
+
+    await expect(
+      readDashboardFile(new File([content], "test.json"))
+    ).rejects.toThrow(strings.app.invalidFallbackSize(label));
+  });
+
   it("accepts both limits", async () => {
     await expect(
       readDashboardFile(file({ width: 1, height: 4096 }))

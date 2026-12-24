@@ -417,6 +417,85 @@ test.describe("in an Advanced dashboard", () => {
     }
   });
 
+  test("the link that is gone is told in the list too", async ({ page }) => {
+    await openYaml(page);
+    await edit(page, "width: 800", "width: 400");
+    await button(page, "Dashboards").click();
+    await leaveDialog(page)
+      .getByRole("button", { name: "Apply", exact: true })
+      .click();
+
+    await expect(page.locator("ods-gallery")).toHaveCount(1);
+    await expect(page.locator("ha-alert.notice")).toContainText(
+      "no longer linked to its display"
+    );
+  });
+
+  test.describe("the view of the canvas", () => {
+    const view = (page: Page) =>
+      page.locator(".canvas-viewport").evaluate(
+        (element) =>
+          element.style.transform
+            .match(/-?[\d.]+/g)
+            ?.map((value) => Number(value).toFixed(3))
+            .join(" ") ?? ""
+      );
+    /** What the view is when the whole display is in it. */
+    const fitted = async (page: Page) => {
+      await button(page, "Reset").click();
+      await button(page, "Fit").click();
+      return view(page);
+    };
+
+    test("fits another size that was applied on the way to ODL", async ({
+      page,
+    }) => {
+      await openYaml(page);
+      await edit(page, "width: 800", "width: 200");
+      await tab(page, "ODL").click();
+      await leaveDialog(page)
+        .getByRole("button", { name: "Apply", exact: true })
+        .click();
+      await expect(page.locator("ods-code-view")).toHaveCount(1);
+      await tab(page, "Design").click();
+      await page.waitForTimeout(200);
+
+      const shown = await view(page);
+      expect(shown).toBe(await fitted(page));
+    });
+
+    test("is not moved by a picture that comes late", async ({ page }) => {
+      await openYaml(page);
+      await edit(page, "width: 800", "width: 200");
+      await onCommand(page, PREVIEW, "wait");
+      await apply(page);
+      await button(page, "Undo").click();
+      await page.waitForTimeout(200);
+      const atUndo = await view(page);
+      await button(page, "Zoom in").click();
+      const zoomed = await view(page);
+      expect(zoomed).not.toBe(atUndo);
+      await finishCommands(page);
+      await page.waitForTimeout(200);
+
+      expect(await view(page)).toBe(zoomed);
+    });
+
+    test("stays when the size does", async ({ page }) => {
+      await button(page, "Zoom in").click();
+      const zoomed = await view(page);
+      await openYaml(page);
+      await edit(page, "name: Kitchen display", "name: Hall");
+      await apply(page);
+      await page.waitForTimeout(200);
+      expect(await view(page)).toBe(zoomed);
+
+      await button(page, "Undo").click();
+      await page.waitForTimeout(300);
+      expect(await view(page)).toBe(zoomed);
+    });
+  });
+
   test("a name typed in the header while the text is applied stays", async ({
     page,
   }) => {
@@ -526,6 +605,27 @@ test.describe("in an Advanced dashboard", () => {
       (window as unknown as { putBack: () => void }).putBack()
     );
     await expect.poll(asks).toBe(true);
+  });
+
+  test("a refusal after the panel is gone does not guard the page", async ({
+    page,
+  }) => {
+    await openYaml(page);
+    await edit(page, "name: Kitchen display", "name: Hall");
+    await onCommand(page, READ, "refuse");
+    await onCommand(page, READ, "wait");
+    await button(page, "Apply").click();
+    await page.waitForTimeout(50);
+
+    const asks = await page.evaluate(async () => {
+      const panel = document.querySelector("ods-app");
+      panel?.remove();
+      window.dispatchEvent(new Event("finish-commands"));
+      await new Promise((resolve) => window.setTimeout(resolve, 200));
+      const leave = new Event("beforeunload", { cancelable: true });
+      return !window.dispatchEvent(leave);
+    });
+    expect(asks).toBe(false);
   });
 
   test("the browser warns before a reload loses the text", async ({ page }) => {

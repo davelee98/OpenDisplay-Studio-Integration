@@ -115,7 +115,7 @@ export const webAddresses = (items: StudioItem[]): WebAddress[] => {
   const found = new Map<string, WebAddress>();
   for (const item of allItems(items)) {
     for (const { use, ...described } of usesOf(item)) {
-      const { address } = described;
+      const { address, template, servers, serverUnknown } = described;
       const entry = found.get(address) ?? {
         ...described,
         uses: [],
@@ -126,6 +126,9 @@ export const webAddresses = (items: StudioItem[]): WebAddress[] => {
       const users = item.kind === "widget" ? entry.widgets : entry.images;
       if (!users.includes(item.name)) users.push(item.name);
       if (!entry.uses.includes(use)) entry.uses.push(use);
+      entry.template ||= template;
+      entry.servers = [...new Set([...entry.servers, ...servers])];
+      entry.serverUnknown ||= serverUnknown;
       found.set(address, entry);
     }
   }

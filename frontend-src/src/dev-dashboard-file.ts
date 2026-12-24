@@ -161,9 +161,11 @@ const itemsWithout = (
     installed
   );
   const kept = found.filter(({ id }) => !leaveOut.includes(id));
-  if (
-    !webAddresses(left).every(({ id }) => kept.some((entry) => entry.id === id))
-  ) {
+  const isReviewed = ({ id, uses }: WebAddress): boolean =>
+    uses.every((use) =>
+      kept.some((entry) => entry.id === id && entry.uses.includes(use))
+    );
+  if (!webAddresses(left).every(isReviewed)) {
     throw refusal("address_stays", "A widget uses a web address by default");
   }
   return left;

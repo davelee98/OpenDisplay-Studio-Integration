@@ -37,6 +37,7 @@ from custom_components.opendisplay_studio.unknown_settings import (
 )
 from custom_components.opendisplay_studio.validation import fail, string
 from custom_components.opendisplay_studio.web_addresses import (
+    address_uses,
     addresses_by_id,
     without_web_addresses,
 )
@@ -185,11 +186,12 @@ def _without_left_out(
             "The file does not have a web address that was left out; import it again",
         )
     left_out = {found[choice] for choice in leave_out}
+    reviewed = {use for use in address_uses(design["items"]) if use[0] not in left_out}
     items = without_web_addresses(design["items"], left_out)
     design = _validated({**design, "items": items}, installation)
     # An option that is left out takes its default. That can be an address too: the same
-    # one, or one the user was not asked about.
-    if not addresses_by_id(design["items"]).keys() <= found.keys() - leave_out:
+    # one, or one the user was not asked about, at least not for this use.
+    if not address_uses(design["items"]) <= reviewed:
         raise DashboardFileError(
             "address_stays",
             "A widget uses a web address by default, so it cannot be left out",

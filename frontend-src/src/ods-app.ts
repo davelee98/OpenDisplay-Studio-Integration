@@ -560,6 +560,8 @@ export class OdsApp extends LitElement {
   private stateTimer?: number;
   private clockTimer?: number;
   private previewRequest = 0;
+  /** The display that the view of the canvas was made for, by its size. */
+  private viewedDisplay?: Dashboard["display"];
   private layoutRequest = 0;
   private layoutKey = "";
   private bootstrapStarted = false;
@@ -593,6 +595,7 @@ export class OdsApp extends LitElement {
       this.refreshOnStateChange(changed.get("hass"));
     }
     this.guardYamlDraft();
+    this.fitNewCanvas();
     void this.refreshLayoutFrames();
   }
   disconnectedCallback(): void {
@@ -707,6 +710,7 @@ export class OdsApp extends LitElement {
       );
       this.dashboards = [...this.dashboards, created];
       this.current = structuredClone(created);
+      this.viewedDisplay = undefined;
       this.clearSelection();
       this.dirty = false;
       this.newDashboardOpen = false;
@@ -721,8 +725,6 @@ export class OdsApp extends LitElement {
     }
     // It can be changed and saved while its first preview is drawn.
     await this.composePreview();
-    await this.updateComplete;
-    this.showWholeCanvas();
   }
   private async saveDashboard(): Promise<void> {
     if (!this.current) return;
@@ -1112,7 +1114,8 @@ export class OdsApp extends LitElement {
     this.basicStep = widgetsOf(dashboard).length > 0 ? "widgets" : "layout";
     this.dirty = false;
     this.clearHistory();
-    void this.composePreview().then(() => this.showWholeCanvas());
+    this.viewedDisplay = undefined;
+    void this.composePreview();
   }
   /**
    * Before other items take their place: a drag ends and puts back what it moved, and an open
@@ -1985,13 +1988,18 @@ export class OdsApp extends LitElement {
       chain.includes(entered) || ancestorIds(dashboard, entered).includes(id)
     );
   }
-  /** The old picture and view do not fit a display of another size. */
+  /** The old picture does not fit a display of another size. */
   private showNewCanvas(): void {
     this.preview = undefined;
-    void this.composePreview().then(() => this.showWholeCanvas());
+    void this.composePreview();
   }
-  private showWholeCanvas(): void {
-    this.canvas?.resetView();
+  /** Shows the whole display once its canvas is there, when the view is for another size. */
+  private fitNewCanvas(): void {
+    const { canvas, current, viewedDisplay: viewed } = this;
+    if (!canvas || !current) return;
+    if (viewed && hasSameCanvas(viewed, current.display)) return;
+    this.viewedDisplay = current.display;
+    canvas.resetView();
     requestAnimationFrame(() => this.canvas?.fitView());
   }
 
@@ -2018,7 +2026,8 @@ export class OdsApp extends LitElement {
 
   /** Lets the browser ask before a reload loses the edited YAML, and only then. */
   private guardYamlDraft(): void {
-    if (this.yamlDraft) {
+    // An answer can still come after the panel is gone.
+    if (this.yamlDraft && this.isConnected) {
       window.addEventListener("beforeunload", this.onBeforeUnload);
     } else {
       window.removeEventListener("beforeunload", this.onBeforeUnload);
@@ -3077,7 +3086,7 @@ export class OdsApp extends LitElement {
 
   private renderGallery(): TemplateResult {
     return html`
-      ${this.renderVersionLost()}
+      ${this.renderVersionLost()} ${this.renderNotice()}
       <ods-gallery
         .dashboardLanguages=${this.dashboardLanguages}
         .dashboards=${this.dashboards}

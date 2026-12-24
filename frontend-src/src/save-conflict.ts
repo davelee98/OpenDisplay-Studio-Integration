@@ -1,3 +1,4 @@
+import { leavesWorkingArea } from "./dashboards";
 import { codeFrom, messageFrom } from "./error-message";
 import { strings } from "./strings";
 import * as api from "./studio-api";
@@ -120,6 +121,20 @@ const changedDisplay = (
   ]);
 };
 
+/** The open display with what was changed, and with a padding that the new size has room for. */
+const withDisplayChanged = (
+  open: Dashboard["display"],
+  before: Dashboard["display"],
+  saved: Dashboard["display"]
+): Dashboard["display"] => {
+  const merged = { ...open, ...changedDisplay(before, saved) };
+  // The size is that of the open or of the saved display, so the padding of one of them fits.
+  const padding = [merged, open, saved]
+    .map((display) => display.padding)
+    .find((value) => leavesWorkingArea(merged, value));
+  return { ...merged, padding: padding ?? 0 };
+};
+
 /**
  * The open dashboard, with unsaved changes, after its name or display was saved from the
  * gallery: what was changed there is taken over and everything else stays as it is.
@@ -135,10 +150,7 @@ export const withSettingsSaved = (
   ...(saved.timeFormat === before.timeFormat
     ? {}
     : { timeFormat: saved.timeFormat }),
-  display: {
-    ...open.display,
-    ...changedDisplay(before.display, saved.display),
-  },
+  display: withDisplayChanged(open.display, before.display, saved.display),
 });
 
 /**

@@ -220,6 +220,22 @@ describe("withSettingsSaved", () => {
       padding: 12,
     });
   });
+
+  it("takes a padding only if it leaves a working area", () => {
+    const sized = (width: number, height: number, padding: number) => ({
+      ...before,
+      display: { ...display, width, height, padding },
+    });
+    const paddingOf = (open: Dashboard, stored: Dashboard, saved: Dashboard) =>
+      withSettingsSaved(open, stored, saved).display.padding;
+    const stored = sized(800, 480, 0);
+
+    expect(paddingOf(sized(100, 100, 7), stored, sized(800, 480, 60))).toBe(7);
+    expect(paddingOf(sized(100, 100, 7), stored, sized(800, 480, 50))).toBe(7);
+    expect(paddingOf(sized(100, 100, 7), stored, sized(800, 480, 49))).toBe(49);
+    // The size comes from the gallery and the padding from the editor.
+    expect(paddingOf(sized(800, 480, 60), stored, sized(100, 100, 0))).toBe(0);
+  });
 });
 
 describe("saveFailure", () => {

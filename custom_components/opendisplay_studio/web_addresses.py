@@ -171,6 +171,15 @@ def addresses_by_id(items: list[dict[str, Any]]) -> dict[str, str]:
     return {address_id(address): address for address in _uses_by_address(items)}
 
 
+def address_uses(items: list[dict[str, Any]]) -> set[tuple[str, str]]:
+    """Return each address of validated elements with each purpose it is used for."""
+    return {
+        (address, purpose)
+        for address, uses in _uses_by_address(items).items()
+        for purpose in uses.purposes
+    }
+
+
 def web_addresses(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """
     Return each address of validated elements once, in the order of the elements.

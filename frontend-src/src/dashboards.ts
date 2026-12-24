@@ -238,6 +238,11 @@ export const dashboardFromForm = (
   return next;
 };
 
+export const leavesWorkingArea = (
+  { width, height }: { width: number; height: number },
+  padding: number
+): boolean => padding * 2 < Math.min(width, height);
+
 export const dashboardIsValid = (dashboard: Dashboard): boolean => {
   const { width, height, padding, snapSize } = dashboard.display;
   return (
@@ -247,7 +252,7 @@ export const dashboardIsValid = (dashboard: Dashboard): boolean => {
     height >= 64 &&
     height <= 4096 &&
     padding >= 0 &&
-    padding * 2 < Math.min(width, height) &&
+    leavesWorkingArea(dashboard.display, padding) &&
     snapSize >= 1 &&
     snapSize <= 256
   );
@@ -277,7 +282,7 @@ export const listDashboards = <
 };
 
 /** The most characters the backend takes in the name of a dashboard. */
-const MAX_NAME_LENGTH = 100;
+export const MAX_NAME_LENGTH = 100;
 
 type Named = Pick<Dashboard, "name">;
 
