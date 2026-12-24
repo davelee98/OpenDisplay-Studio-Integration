@@ -4,6 +4,8 @@
 
 - Add the Status list: doors, windows, lights, locks and more, one line each with an icon that
   follows the state, the name and the state in words. It can show only what is active.
+- Add the Battery overview: all your batteries in one list with a small bar and the percentage,
+  the lowest first, and a warning for those that are low.
 
 ## 0.3.0
 

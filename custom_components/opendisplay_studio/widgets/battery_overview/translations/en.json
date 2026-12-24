@@ -1,0 +1,12 @@
+{
+  "name": "Battery overview",
+  "description": "All your batteries in one list, the ones to charge or replace first.",
+  "sources.entities": "Batteries",
+  "options.sortLowest": "Lowest first",
+  "options.maxRows": "Maximum rows",
+  "options.warnBelow": "Warn below (%)",
+  "options.alertColor": "Low battery color",
+  "runtime.choose_batteries": "Choose batteries",
+  "runtime.more_low": "{count} low",
+  "runtime.more_to_check": "{count} to check"
+}

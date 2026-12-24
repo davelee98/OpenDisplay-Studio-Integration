@@ -8,8 +8,6 @@
   "options.orientation.vertical": "Vertical",
   "options.lowLevel": "Low battery at or below",
   "options.alertColor": "Low battery color",
-  "runtime.low": "Low",
-  "runtime.ok": "OK",
   "options.percentagePlacement": "Percentage",
   "options.percentagePlacement.beside": "Beside the battery",
   "options.percentagePlacement.inside": "Inside the battery",

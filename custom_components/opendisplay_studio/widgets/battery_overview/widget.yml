@@ -1,0 +1,82 @@
+api: 1
+id: battery-overview
+name: Battery overview
+version: 1.0.0
+description: All your batteries in one list, the ones to charge or replace first.
+icon: mdi:battery-heart-variant
+category: Sensors
+author: OpenDisplay Studio
+
+layout:
+  defaultSize: { width: 280, height: 200 }
+  minSize: { width: 160, height: 80 }
+
+sources:
+  - key: entities
+    label: Batteries
+    selector:
+      entity:
+        filter:
+          domain: [sensor, binary_sensor]
+          device_class: battery
+        multiple: true
+    required: true
+    # A home has many batteries, and the widget shows those that matter most.
+    max: 100
+    data: entity_state
+    perSource:
+      - key: label
+        label: Label
+        selector: { text: {} }
+
+options:
+  - section: content
+    fields:
+      - key: sortLowest
+        label: Lowest first
+        default: true
+        selector: { boolean: {} }
+      - key: maxRows
+        label: Maximum rows
+        optional: true
+        selector: { number: { min: 1, max: 50, mode: box } }
+      - key: showDividers
+        label: Show dividers
+        default: true
+        selector: { boolean: {} }
+  - section: thresholds
+    fields:
+      - key: warnBelow
+        label: Warn below (%)
+        default: 20
+        selector: { number: { min: 0, max: 100, mode: slider } }
+      - key: alertColor
+        label: Low battery color
+        default: accent
+        selector: { opendisplay_color: {} }
+  - section: appearance
+    fields:
+      - key: showFrame
+        label: Show frame
+        default: true
+        selector: { boolean: {} }
+      - key: cornerRadius
+        label: Corner radius
+        default: 6
+        selector: { number: { min: 0, max: 24, mode: box } }
+      - key: color
+        label: Color
+        default: black
+        selector: { opendisplay_color: {} }
+      - key: background
+        label: Background
+        default: white
+        selector: { opendisplay_color: {} }
+      - key: font
+        label: Font
+        default: ppb.ttf
+        selector: { opendisplay_font: {} }
+      - key: textSize
+        label: Text size
+        optional: true
+        selector: { number: { min: 10, max: 128, mode: box } }

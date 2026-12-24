@@ -259,7 +259,7 @@ or add them, so each manifest declares them.
 | `color` | `opendisplay_color` | `black` | `Look`, as the ink |
 | `background` | `opendisplay_color` | `white` | `Look`, as the paper |
 | `font` | `opendisplay_font` | `ppb.ttf` | The compiler and `compose` |
-| `textSize` | `number`, 10 to 128, `optional` | none | `size_limit`. Only Agenda, Calendar, Sensor list and Status list have it |
+| `textSize` | `number`, 10 to 128, `optional` | none | `size_limit`. Only Agenda, Battery overview, Calendar, Sensor list and Status list have it |
 
 All built-ins have the first five. The key `font` has special meaning in the backend: the compiler,
 [`font_usage.py`][font-usage] and `compose` look for exactly that key.
@@ -548,7 +548,8 @@ Coordinates and sizes are integers in pixels.
 | `Look.of(context)` | Reads the shared appearance options into `ink`, `paper`, `framed` and `radius` |
 
 Methods of `Look`: `visible(color)` returns a picked color, or the ink when none is picked or it equals
-the background. `frame()` returns the container fields for the frame and background, or `{}` when
+the background. `highlight(color, display)` does the same for a color that calls attention, with
+`accent` as the accent color of the display. `frame()` returns the container fields for the frame and background, or `{}` when
 it is off. `text(value, **fields)`, `icon(name, **fields)`, `divider(**fields)` and
 `vertical_divider(height, **fields)` return nodes in the ink color. `message(box, message)` returns
 a framed column with one centered line, for a missing source. These return nodes for `compose`, not
@@ -608,6 +609,20 @@ sensor Inklets.
 | `number_of(value)` | The number in a text, or `None` |
 | `limit_of(options, key)` | The number in a text option, or `None` |
 | `is_alert(state, options)` | Whether the state is below `alertBelow` or above `alertAbove` |
+
+**Lists** ([`sdk/lists.py`][lists]). For one line per entry, with a name and a value, and a last line
+that counts what has no place. Status list and Battery overview use them.
+
+| Export | What it does |
+|---|---|
+| `list_rows(height, needed, most=None)` | `ListRows(count, height, has_counter)`: the rows that fit and how high each is, with room kept for the counter when some do not |
+| `most_important(entries, places, importance)` | The entries that get a place, lowest `importance` first, and those that do not. Both stay in order |
+| `list_text_size(options, row_height, fits)` | The largest text size at which `fits(size)` is true, but not so small that nobody can read it |
+| `text_room(value, size)` | The width a box needs to keep a text on one line |
+| `value_width(name, value, size, room)` | The width of the value: whole, unless a long name needs some of it |
+| `list_counter(look, value, width, color)` | The node of the last line |
+| `fits_counter(value, width)` | Whether a text fits in the last line at its usual size |
+| `LIST_GAP` | The space between the parts of a line and at its ends |
 
 **Dials and ranges** ([`sdk/dial.py`][dial], [`sdk/ranges.py`][ranges])
 
@@ -847,6 +862,7 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 |---|---|---|---|---|---|
 | [`agenda`][w-agenda] | `calendars`, 10 | 360 × 240 | 180 × 90 | `calendar_events` | `maxEvents`, `days`, `groupByDay`, `emptyText` |
 | [`battery`][w-battery] | `entities`, 1 | 200 × 100 | 24 × 24 | `entity_state` | `style`, `percentagePlacement`, `orientation`, `lowLevel` |
+| [`battery-overview`][w-battery-overview] | `entities`, 100 | 280 × 200 | 160 × 80 | `entity_state` | `sortLowest`, `maxRows`, `warnBelow`, `alertColor` |
 | [`calendar`][w-calendar] | `calendars`, 10 | 800 × 480 | 240 × 140 | `calendar:events` | `view` (`upcoming`, `agenda`, `weeks`), `monthMode`, `ignore` |
 | [`gauge`][w-gauge] | `entities`, 1 | 240 × 160 | 96 × 64 | `entity_state` | `style` (`needle`, `arc`), `min`, `max`, `ranges` |
 | [`school-timetable`][w-school] | `calendars`, 1 | 800 × 480 | 360 × 200 | `calendar_events` | `days`, `weekend`, `aliases`, `stripText`, `highlightColor` |
@@ -903,14 +919,14 @@ Line numbers of `ROADMAP.md` are those of the working copy on 23 December 2026.
 | [`ROADMAP.md` 560][roadmap-560] | `preview.png` is a Library thumbnail | Shown only in Settings ([`ods-settings-widgets.ts` 130][settings-130]) |
 | [`ROADMAP.md` 645][roadmap-645] | `entity_state` returns `attributes` | It does not. It also returns `missing` and `available` ([`entity_state.py` 41][es-41]) |
 | [`ROADMAP.md` 652][roadmap-652] | `display_state` uses Home Assistant's translations | It uses ten words from Studio's own locale files; only `entity_status` uses Home Assistant's ([`entity_state.py` 18][es-18]) |
-| [`ROADMAP.md` 664][roadmap-664] | `from opendisplay_studio.sdk import WidgetContext, odl` | The SDK does not export `odl` ([`sdk/__init__.py` 51][sdk-51]). `format_datetime` (line 663) does not exist either |
+| [`ROADMAP.md` 664][roadmap-664] | `from opendisplay_studio.sdk import WidgetContext, odl` | The SDK does not export `odl` ([`sdk/__init__.py` 63][sdk-63]). `format_datetime` (line 663) does not exist either |
 | [`ROADMAP.md` 679][roadmap-679] | `data` always has a list per source | Only for sources with a `data` key ([`compiler.py` 128][compiler-128]) |
 | [`ROADMAP.md` 692][roadmap-692] | A renderer may return warnings | It can return only elements ([`compiler.py` 204][compiler-204]) |
 | [`ROADMAP.md` 730][roadmap-730], [comment in `ods-inspector.ts` 1120][inspector-1120] | Data sources first, `Layout` last | `Layout` comes first ([line 1122][inspector-1122]), as `CLAUDE.md` says |
 | [`ROADMAP.md` 767][roadmap-767] | Sensor card takes several entities and has list and grid layouts | One entity, no such option ([`widget.yml`][w-card-yml]). Sensor list is a package of its own |
 | [`ROADMAP.md` 889][roadmap-889] | Every devkit request sees the current code | Not for helper modules of a built-in, such as `calendar/events.py`, which Python caches ([import][calendar-import]) |
 | [`ROADMAP.md` 895][roadmap-895] | Default sizes include a small one | There are four, without a small one ([`scenario.py` 38][scenario-38]) |
-| [`widget-sdk.md` 60][sdkdoc-60] | `Look` carries two options, draws a white background, and draws in black or white | Four options, and any color the user picks ([`look.py` 33][look-33]) |
+| [`widget-sdk.md` 60][sdkdoc-60] | `Look` carries two options, draws a white background, and draws in black or white | Four options, and any color the user picks ([`look.py` 39][look-39]) |
 
 ---
 
@@ -1067,9 +1083,10 @@ _To be written._
 [library]: ../frontend-src/src/ods-library.ts
 [loader-131]: ../custom_components/opendisplay_studio/widgets/__init__.py#L131
 [loader-91]: ../custom_components/opendisplay_studio/widgets/__init__.py#L91
+[lists]: ../custom_components/opendisplay_studio/sdk/lists.py
 [locale]: ../custom_components/opendisplay_studio/sdk/locale.py
 [look]: ../custom_components/opendisplay_studio/sdk/look.py
-[look-33]: ../custom_components/opendisplay_studio/sdk/look.py#L33
+[look-39]: ../custom_components/opendisplay_studio/sdk/look.py#L39
 [manifest]: ../custom_components/opendisplay_studio/widgets/manifest.py
 [media-source]: ../custom_components/opendisplay_studio/media_source.py
 [odl]: ../custom_components/opendisplay_studio/odl.py
@@ -1097,7 +1114,7 @@ _To be written._
 [roadmap-895]: ../ROADMAP.md#L895
 [scenario-38]: ../scripts/widget_devkit/scenario.py#L38
 [sdk]: ../custom_components/opendisplay_studio/sdk/__init__.py
-[sdk-51]: ../custom_components/opendisplay_studio/sdk/__init__.py#L51
+[sdk-63]: ../custom_components/opendisplay_studio/sdk/__init__.py#L63
 [sdk-layout]: ../custom_components/opendisplay_studio/sdk/layout.py
 [sdkdoc-60]: widget-sdk.md#L60
 [settings-130]: ../frontend-src/src/ods-settings-widgets.ts#L130
@@ -1106,6 +1123,7 @@ _To be written._
 [validation]: ../custom_components/opendisplay_studio/validation.py
 [w-agenda]: ../custom_components/opendisplay_studio/widgets/agenda
 [w-battery]: ../custom_components/opendisplay_studio/widgets/battery
+[w-battery-overview]: ../custom_components/opendisplay_studio/widgets/battery_overview
 [w-calendar]: ../custom_components/opendisplay_studio/widgets/calendar
 [w-card]: ../custom_components/opendisplay_studio/widgets/sensor_card
 [w-card-yml]: ../custom_components/opendisplay_studio/widgets/sensor_card/widget.yml

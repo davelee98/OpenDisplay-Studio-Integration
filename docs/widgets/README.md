@@ -27,6 +27,7 @@ a display with red and yellow you can have yellow on red. A few widgets also hav
 |---|---|---|
 | <a href="#agenda"><img src="images/agenda-1.png" width="150" alt="Agenda"></a> | [**Agenda**](#agenda) | Upcoming events from one or more calendars on one list. |
 | <a href="#battery"><img src="images/battery-1.png" width="150" alt="Battery"></a> | [**Battery**](#battery) | The charge of a battery as a battery that fills up, with its percentage. |
+| <a href="#battery-overview"><img src="images/battery-overview-1.png" width="150" alt="Battery overview"></a> | [**Battery overview**](#battery-overview) | All your batteries in one list, the ones to charge or replace first. |
 | <a href="#calendar"><img src="images/calendar-1.png" width="150" alt="Calendar"></a> | [**Calendar**](#calendar) | Events of one or more calendars as upcoming days, an agenda or a grid of weeks. |
 | <a href="#gauge"><img src="images/gauge-1.png" width="150" alt="Gauge"></a> | [**Gauge**](#gauge) | The value of a sensor on a half dial, with a marker or a filled arc. |
 | <a href="#school-timetable"><img src="images/school-timetable-1.png" width="150" alt="School timetable"></a> | [**School timetable**](#school-timetable) | A school week of one calendar as a table of days and lesson slots. |
@@ -163,6 +164,83 @@ follow the charge, rounded to the nearest, and at least one while there is any c
 <tr><td align="center" valign="top"><img src="images/battery-14.png" alt="White on black, without the name" width="200"><br><sub>White on black, without the name</sub></td><td align="center" valign="top"><img src="images/battery-15.png" alt="Nothing chosen yet" width="200"><br><sub>Nothing chosen yet</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/battery-16.png" alt="A low battery in red on a Spectra 6 display" width="200"><br><sub>A low battery in red on a Spectra 6 display</sub></td><td align="center" valign="top"><img src="images/battery-17.png" alt="In Barlow Condensed" width="200"><br><sub>In Barlow Condensed</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/battery-18.png" alt="Standing, in Inter" width="100"><br><sub>Standing, in Inter</sub></td><td align="center" valign="top"><img src="images/battery-19.png" alt="A half full battery in IBM Plex Mono" width="296"><br><sub>A half full battery in IBM Plex Mono</sub></td></tr>
+</table>
+
+---
+
+## Battery overview
+
+*All your batteries in one list, the ones to charge or replace first.*
+
+| Default size | Smallest | Id |
+|---|---|---|
+| 280 × 200 px | 160 × 80 px | `battery-overview` |
+
+<p align="center"><img src="images/battery-overview-1.png" alt="Lowest first on a Spectra 6 display" width="380"><br><sub>Lowest first on a Spectra 6 display</sub></p>
+
+Shows the charge of all the batteries you pick in one list: the name, a small bar and the
+percentage. The lowest comes first, so you see at once what to charge or replace.
+
+The picker offers every battery that Home Assistant knows, with the device it belongs to. That
+includes yes/no sensors (`binary_sensor`), which only say whether a battery is low. They have
+no bar, and say "Low" or "OK" instead of a percentage. Type a label where the name of
+an entity is too long.
+
+A battery **below** the percentage of **Warn below** is drawn in **Low battery color**. A warning
+sign beside the bar says the same on a display without colors. A yes/no sensor that says "low"
+always gets the warning, whatever the percentage is.
+
+A battery that cannot be read never looks empty or full: it has no bar and says "Unavailable" or
+"Unknown". That also goes for a value that is not a percentage from 0 to 100, because some devices
+report -1 or 255 when they do not know their charge.
+
+With **Lowest first** the low batteries are at the top, then those that cannot be read, then the
+rest. Turn it off to keep the order in which you picked them.
+
+**Maximum rows** limits how many batteries are shown; empty means as many as fit. When not all are
+shown, the low ones get a place first, then those that cannot be read, also in the order you
+picked. The last line counts the others and says when some of them are low or unavailable, such
+as "+9 more, 1 low, 2 unavailable". Where that is too long it says "+9 more, 3 to check".
+
+A widget narrower than 120 pixels leaves out the bars and the warning signs. One lower than 40
+pixels has room for the most urgent battery only, and not for the line that counts the others.
+
+### Sources
+
+| Source | What to pick | Per pick |
+|---|---|---|
+| Batteries | one or more sensor or binary_sensor entity | Label |
+
+### Options
+
+**Content**
+
+| Option | Key | Values | Default |
+|---|---|---|---|
+| Lowest first | `sortLowest` | on / off | on |
+| Maximum rows | `maxRows` | number 1 to 50 | automatic |
+| Show dividers | `showDividers` | on / off | on |
+
+**Thresholds**
+
+| Option | Key | Values | Default |
+|---|---|---|---|
+| Warn below (%) | `warnBelow` | number 0 to 100 | `20` |
+| Low battery color | `alertColor` | color | `accent` |
+
+**Appearance**
+
+| Option | Key | Values | Default |
+|---|---|---|---|
+| Text size | `textSize` | number 10 to 128 | automatic |
+
+### Examples
+
+<table>
+<tr><td align="center" valign="top"><img src="images/battery-overview-2.png" alt="The same in black and white" width="380"><br><sub>The same in black and white</sub></td><td align="center" valign="top"><img src="images/battery-overview-3.png" alt="More batteries than fit, in German" width="296"><br><sub>More batteries than fit, in German</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/battery-overview-4.png" alt="At most four rows, in Polish" width="380"><br><sub>At most four rows, in Polish</sub></td><td align="center" valign="top"><img src="images/battery-overview-5.png" alt="In the order you picked, some cannot be read" width="380"><br><sub>In the order you picked, some cannot be read</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/battery-overview-6.png" alt="White on black without dividers" width="380"><br><sub>White on black without dividers</sub></td><td align="center" valign="top"><img src="images/battery-overview-7.png" alt="Without a frame" width="296"><br><sub>Without a frame</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/battery-overview-8.png" alt="Nothing chosen yet" width="296"><br><sub>Nothing chosen yet</sub></td></tr>
 </table>
 
 ---

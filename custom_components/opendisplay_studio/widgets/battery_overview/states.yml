@@ -1,0 +1,117 @@
+# Simulated states of this widget. The preview tool and the tests draw each one.
+
+mixed:
+  name: Sensors, a remote and a smoke detector
+  language: en
+  now: "2026-10-31T11:30:00+01:00"
+  options: {}
+  sources:
+    entities:
+      - {id: sensor.front_door, label: Front door}
+      - {id: sensor.thermostat, label: Living room thermostat}
+      - {id: sensor.motion, label: Hall motion}
+      - {id: binary_sensor.smoke, label: Smoke detector}
+      - {id: sensor.remote, label: Remote control}
+      - {id: sensor.window, label: Kitchen window}
+  data:
+    entities:
+      - {id: sensor.front_door, missing: false, name: Front door, state: "64", display_state: "64", unit: "%", icon: battery, device_class: battery, available: true, last_changed: ""}
+      - {id: sensor.thermostat, missing: false, name: Living room thermostat, state: "12", display_state: "12", unit: "%", icon: battery, device_class: battery, available: true, last_changed: ""}
+      - {id: sensor.motion, missing: false, name: Hall motion, state: "100", display_state: "100", unit: "%", icon: battery, device_class: battery, available: true, last_changed: ""}
+      - {id: binary_sensor.smoke, missing: false, name: Smoke detector, state: "off", display_state: "off", unit: "", icon: battery, device_class: battery, available: true, last_changed: ""}
+      - {id: sensor.remote, missing: false, name: Remote control, state: "18", display_state: "18", unit: "%", icon: battery, device_class: battery, available: true, last_changed: ""}
+      - {id: sensor.window, missing: false, name: Kitchen window, state: "41", display_state: "41", unit: "%", icon: battery, device_class: battery, available: true, last_changed: ""}
+
+unreadable:
+  name: Batteries that cannot be read, in the order they were picked
+  language: en
+  now: "2026-10-31T11:30:00+01:00"
+  options:
+    sortLowest: false
+  sources:
+    entities:
+      - {id: sensor.front_door, label: Front door}
+      - {id: sensor.garage, label: Garage}
+      - {id: sensor.garden, label: Garden sensor}
+      - {id: sensor.cellar, label: Cellar window}
+      - {id: sensor.valve, label: Water valve}
+      - {id: binary_sensor.smoke, label: Smoke detector}
+  data:
+    entities:
+      - {id: sensor.front_door, missing: false, name: Front door, state: "87", display_state: "87", unit: "%", icon: battery, device_class: battery, available: true, last_changed: ""}
+      - {id: sensor.garage, missing: false, name: Garage, state: "unavailable", display_state: "unavailable", unit: "%", icon: battery, device_class: battery, available: false, last_changed: ""}
+      - {id: sensor.garden, missing: false, name: Garden sensor, state: "unknown", display_state: "unknown", unit: "%", icon: battery, device_class: battery, available: false, last_changed: ""}
+      - {id: sensor.cellar, missing: true, name: sensor.cellar, state: "unavailable", display_state: "—", unit: "", icon: battery, device_class: null, available: false, last_changed: ""}
+      - {id: sensor.valve, missing: false, name: Water valve, state: "255", display_state: "255", unit: "%", icon: battery, device_class: battery, available: true, last_changed: ""}
+      - {id: binary_sensor.smoke, missing: false, name: Smoke detector, state: "on", display_state: "on", unit: "", icon: battery, device_class: battery, available: true, last_changed: ""}
+
+many-german:
+  name: More batteries than fit, with long names, in German
+  language: de
+  now: "2026-10-31T11:30:00+01:00"
+  options: {}
+  sources:
+    entities:
+      - {id: sensor.b0, label: Haustür}
+      - {id: sensor.b1, label: Terrassentür im Wohnzimmer}
+      - {id: sensor.b2, label: Fenster im Arbeitszimmer unter dem Dach}
+      - {id: sensor.b3, label: Badezimmerfenster}
+      - {id: sensor.b4, label: Gartenhaus}
+      - {id: sensor.b5, label: Nebeneingang}
+      - {id: sensor.b6, label: Küche}
+      - {id: sensor.b7, label: Flur}
+      - {id: sensor.b8, label: Garagentor}
+      - {id: sensor.b9, label: Keller}
+      - {id: sensor.b10, label: Treppenhaus}
+      - {id: sensor.b11, label: Dachfenster}
+      - {id: sensor.b12, label: Wassermelder}
+      - {id: sensor.b13, label: Briefkasten}
+  data:
+    entities:
+      - {id: sensor.b0, missing: false, name: Haustür, state: "71", display_state: "71", unit: "%", icon: battery, device_class: battery, available: true, last_changed: ""}
+      - {id: sensor.b1, missing: false, name: Terrassentür im Wohnzimmer, state: "9", display_state: "9", unit: "%", icon: battery, device_class: battery, available: true, last_changed: ""}
+      - {id: sensor.b2, missing: false, name: Fenster im Arbeitszimmer unter dem Dach, state: "55", display_state: "55", unit: "%", icon: battery, device_class: battery, available: true, last_changed: ""}
+      - {id: sensor.b3, missing: false, name: Badezimmerfenster, state: "14", display_state: "14", unit: "%", icon: battery, device_class: battery, available: true, last_changed: ""}
+      - {id: sensor.b4, missing: false, name: Gartenhaus, state: "unavailable", display_state: "unavailable", unit: "%", icon: battery, device_class: battery, available: false, last_changed: ""}
+      - {id: sensor.b5, missing: false, name: Nebeneingang, state: "88", display_state: "88", unit: "%", icon: battery, device_class: battery, available: true, last_changed: ""}
+      - {id: sensor.b6, missing: false, name: Küche, state: "3", display_state: "3", unit: "%", icon: battery, device_class: battery, available: true, last_changed: ""}
+      - {id: sensor.b7, missing: false, name: Flur, state: "100", display_state: "100", unit: "%", icon: battery, device_class: battery, available: true, last_changed: ""}
+      - {id: sensor.b8, missing: false, name: Garagentor, state: "17", display_state: "17", unit: "%", icon: battery, device_class: battery, available: true, last_changed: ""}
+      - {id: sensor.b9, missing: false, name: Keller, state: "unknown", display_state: "unknown", unit: "%", icon: battery, device_class: battery, available: false, last_changed: ""}
+      - {id: sensor.b10, missing: false, name: Treppenhaus, state: "62", display_state: "62", unit: "%", icon: battery, device_class: battery, available: true, last_changed: ""}
+      - {id: sensor.b11, missing: false, name: Dachfenster, state: "19", display_state: "19", unit: "%", icon: battery, device_class: battery, available: true, last_changed: ""}
+      - {id: sensor.b12, missing: false, name: Wassermelder, state: "47", display_state: "47", unit: "%", icon: battery, device_class: battery, available: true, last_changed: ""}
+      - {id: sensor.b13, missing: false, name: Briefkasten, state: "2", display_state: "2", unit: "%", icon: battery, device_class: battery, available: true, last_changed: ""}
+
+polish:
+  name: Batteries that only say low or OK, in Polish
+  language: pl
+  now: "2026-10-31T11:30:00+01:00"
+  options:
+    maxRows: 4
+  sources:
+    entities:
+      - {id: sensor.a, label: Drzwi wejściowe}
+      - {id: binary_sensor.b, label: Czujnik dymu}
+      - {id: sensor.c, label: Termostat w salonie}
+      - {id: binary_sensor.d, label: Czujnik zalania}
+      - {id: sensor.e, label: Pilot}
+      - {id: sensor.f, label: Okno w kuchni}
+  data:
+    entities:
+      - {id: sensor.a, missing: false, name: Drzwi wejściowe, state: "76", display_state: "76", unit: "%", icon: battery, device_class: battery, available: true, last_changed: ""}
+      - {id: binary_sensor.b, missing: false, name: Czujnik dymu, state: "on", display_state: "on", unit: "", icon: battery, device_class: battery, available: true, last_changed: ""}
+      - {id: sensor.c, missing: false, name: Termostat w salonie, state: "8", display_state: "8", unit: "%", icon: battery, device_class: battery, available: true, last_changed: ""}
+      - {id: binary_sensor.d, missing: false, name: Czujnik zalania, state: "off", display_state: "off", unit: "", icon: battery, device_class: battery, available: true, last_changed: ""}
+      - {id: sensor.e, missing: false, name: Pilot, state: "33", display_state: "33", unit: "%", icon: battery, device_class: battery, available: true, last_changed: ""}
+      - {id: sensor.f, missing: false, name: Okno w kuchni, state: "unavailable", display_state: "unavailable", unit: "%", icon: battery, device_class: battery, available: false, last_changed: ""}
+
+missing-sources:
+  name: No battery chosen yet
+  language: en
+  now: "2026-10-31T11:30:00+01:00"
+  options: {}
+  sources:
+    entities: []
+  data:
+    entities: []

@@ -9,8 +9,6 @@
   "options.orientation.vertical": "Pionowo",
   "options.lowLevel": "Słaba bateria przy poziomie do",
   "options.alertColor": "Kolor słabej baterii",
-  "runtime.low": "Słaba",
-  "runtime.ok": "OK",
   "options.percentagePlacement": "Procenty",
   "options.percentagePlacement.beside": "Obok baterii",
   "options.percentagePlacement.inside": "Wewnątrz baterii",
