@@ -279,14 +279,23 @@ an automation if you prefer to drive a display yourself.
 ## Move a design between dashboards
 
 **Export** saves the open dashboard as a JSON file. **Import** in the list of
-dashboards makes a new dashboard from such a file, as a draft with the name and
-display settings of the file.
+dashboards makes a new dashboard from such a file, as a draft with the name,
+display settings and, for a Basic dashboard, the grid of the file.
 
 **Import** in an open dashboard replaces its elements with those of the file,
-keeping its name, id and display settings. If the file was made for a display
-with more colours than yours, the import lists the colours your palette lacks
-and lets you pick a colour of your own for each; colours both displays have are
-kept. This import is one undo step and is not saved until you save.
+keeping its name, status and display settings. A Basic dashboard takes only a
+Basic file, and its grid is replaced too; an Advanced one takes only an Advanced
+file. If the file was made for a display with more colours than yours, the import
+lists the colours your palette lacks and lets you pick a colour of your own for
+each; colours both displays have are kept. This import is one undo step and is not
+saved until you save.
+
+Studio tells you before the import when the file uses widgets or fonts that you do
+not have. You can import it anyway and install them later.
+
+Files from older versions still work. They do not have the grid of a Basic
+dashboard, so such a file becomes a new Advanced dashboard with every widget where
+it was.
 
 ## Working with the canvas
 

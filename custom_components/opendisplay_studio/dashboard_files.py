@@ -1,21 +1,36 @@
 """
 The file a dashboard is exported to and imported from.
 
-One JSON object holds the design of a dashboard: its name, display and elements. It
-carries nothing of the installation it came from (no store id, no timestamps, no
-device), so it can be imported into any dashboard of any installation.
+One JSON object holds the whole design of a dashboard: its name, mode, language,
+display, elements and, for a basic one, its layout. It carries nothing of the
+installation it came from (no store id, no status, no timestamps, no device), so any
+installation can import it.
 """
 
 from __future__ import annotations
 
 from copy import deepcopy
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Final
 
 from custom_components.opendisplay_studio.validation import check_nesting
 
 FILE_FORMAT: Final = "opendisplay-studio-dashboard"
-FILE_VERSION: Final = 1
+FILE_VERSION: Final = 2
+# What a file carries of a dashboard, as far as the dashboard has it. `timeFormat` is
+# for ROADMAP 16.5; until then no dashboard has one.
+DESIGN_KEYS: Final = (
+    "name",
+    "mode",
+    "language",
+    "timeFormat",
+    "display",
+    "layout",
+    "items",
+)
+# Version 1 left out the mode and the layout, so what it says of them means nothing.
+VERSION_1_KEYS: Final = ("name", "display", "items")
 # What belongs to an installation, not to a design.
 INSTALLATION_DISPLAY_KEYS: Final = frozenset({"deviceId"})
 
@@ -27,6 +42,14 @@ class DashboardFileError(ValueError):
         """Keep the stable `code` the panel shows a message for."""
         super().__init__(message)
         self.code = code
+
+
+@dataclass(frozen=True, slots=True)
+class DashboardFile:
+    """What was read of a file; its `design` is not validated yet."""
+
+    version: int
+    design: dict[str, Any]
 
 
 def portable_display(display: dict[str, Any]) -> dict[str, Any]:
@@ -44,16 +67,24 @@ def export_file(dashboard: dict[str, Any]) -> dict[str, Any]:
         "format": FILE_FORMAT,
         "version": FILE_VERSION,
         "exportedAt": datetime.now(UTC).isoformat(),
-        "dashboard": {
-            "name": dashboard["name"],
-            "display": portable_display(dashboard["display"]),
-            "items": deepcopy(dashboard["items"]),
-        },
+        "dashboard": _design(dashboard, DESIGN_KEYS),
     }
 
 
-def read_file(raw: object) -> dict[str, Any]:
-    """Return the `dashboard` of a file, or refuse the file with a reason."""
+def _design(dashboard: dict[str, Any], keys: tuple[str, ...]) -> dict[str, Any]:
+    """Return a copy of what a file carries of a dashboard."""
+    design = {key: deepcopy(dashboard[key]) for key in keys if key in dashboard}
+    design["display"] = portable_display(design["display"])
+    return design
+
+
+def read_file(raw: object) -> DashboardFile:
+    """
+    Return the design of a file, or refuse the file with a reason.
+
+    A file of version 1 does not say its mode. It is read as an advanced one, also when
+    it is empty; whoever imports it has to look for the regions of a basic one.
+    """
     if not isinstance(raw, dict) or raw.get("format") != FILE_FORMAT:
         raise DashboardFileError(
             "not_a_dashboard_file", "This is not an OpenDisplay Studio dashboard file"
@@ -73,4 +104,9 @@ def read_file(raw: object) -> dict[str, Any]:
     if not isinstance(dashboard.get("display"), dict):
         raise DashboardFileError("not_a_dashboard_file", "The file has no display")
     check_nesting(dashboard)
-    return deepcopy(dashboard)
+    if version == 1:
+        design = _design(dashboard, VERSION_1_KEYS)
+        return DashboardFile(version, {**design, "mode": "advanced"})
+    if "mode" not in dashboard:
+        raise DashboardFileError("not_a_dashboard_file", "The file has no mode")
+    return DashboardFile(version, _design(dashboard, DESIGN_KEYS))

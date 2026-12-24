@@ -3,6 +3,7 @@ import {
   lastCall,
   libraryItem,
   openKitchen,
+  storedDashboardFile,
   withoutRandomUuid,
 } from "./helpers";
 
@@ -13,6 +14,8 @@ interface DashboardFile {
   version: number;
   dashboard: {
     name: string;
+    mode: string;
+    language: string;
     display: Record<string, unknown>;
     items: Array<{ primitive?: Record<string, unknown> }>;
   };
@@ -61,7 +64,8 @@ test("export downloads the design as a JSON file without what belongs to the dev
   const file = await exportFile(page);
 
   expect(file.format).toBe("opendisplay-studio-dashboard");
-  expect(file.version).toBe(1);
+  expect(file.version).toBe(2);
+  expect(file.dashboard).toMatchObject({ mode: "advanced", language: "en" });
   expect(file.dashboard.name).toBe("Kitchen display");
   expect(file.dashboard.display).not.toHaveProperty("deviceId");
   expect(file.dashboard.items.length).toBeGreaterThan(0);
@@ -135,4 +139,106 @@ test("colors the dashboard's palette lacks are mapped, and the rest are kept", a
   await expect
     .poll(async () => (await sentItems(page)).at(-1)?.primitive?.fill)
     .toBe("black");
+});
+
+/** Makes the basic dashboard "Hall", three columns by two rows, and leaves it open. */
+const openHall = async (page: Page) => {
+  await page.getByRole("button", { name: "Dashboards", exact: true }).click();
+  await importFile(page, storedDashboardFile("version-2-basic"));
+  await expect(page.locator("ods-region-layer .slot")).toHaveCount(4);
+};
+
+const errorText = (page: Page) => page.locator("ha-alert[alert-type=error]");
+
+test("a basic file replaces the grid with its widgets in one undo step", async ({
+  page,
+}) => {
+  await openHall(page);
+  const file = JSON.parse(storedDashboardFile("version-2-basic"));
+  file.dashboard.name = "Other";
+  file.dashboard.language = "de";
+  file.dashboard.layout = {
+    columns: 1,
+    rows: 2,
+    gap: 0,
+    regions: ["top", "bottom"].map((id, row) => ({
+      id,
+      row,
+      column: 0,
+      rowSpan: 1,
+      columnSpan: 1,
+    })),
+  };
+  file.dashboard.items = [{ ...file.dashboard.items[0], region: "bottom" }];
+  const sentDashboard = async () => {
+    const call = await lastCall(page, "opendisplay_studio/compose_preview");
+    return (call as { dashboard: Record<string, unknown> }).dashboard;
+  };
+
+  await importFile(page, JSON.stringify(file));
+  await expect(dialog(page)).toContainText("replaces the grid and all widgets");
+  await dialog(page).getByRole("button", { name: "Import" }).click();
+
+  await expect(page.locator("ods-region-layer .slot")).toHaveCount(2);
+  await expect(
+    page.getByRole("textbox", { name: "Dashboard name" })
+  ).toHaveValue("Hall");
+  await expect
+    .poll(sentDashboard)
+    .toMatchObject({ mode: "basic", language: "de", display: { width: 640 } });
+  const [widget] = (await sentDashboard()).items as Array<{ frame: object }>;
+  expect(widget.frame).toMatchObject({
+    x: 10,
+    y: 192,
+    width: 620,
+    height: 182,
+  });
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator("ods-region-layer .slot")).toHaveCount(4);
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+  await expect
+    .poll(sentDashboard)
+    .toMatchObject({ language: "pl", layout: { columns: 3 } });
+});
+
+test("a file of the other editor is refused in both directions", async ({
+  page,
+}) => {
+  const layers = page.locator(".layer-row");
+  const before = await layers.count();
+  await importFile(page, storedDashboardFile("version-2-basic"));
+  await expect(errorText(page)).toContainText("holds a Basic dashboard");
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(layers).toHaveCount(before);
+
+  await importFile(page, storedDashboardFile("version-1-basic"));
+  await expect(errorText(page)).toContainText("did not save the grid");
+  await expect(dialog(page)).toHaveCount(0);
+
+  await openHall(page);
+  await importFile(page, storedDashboardFile("version-2-advanced"));
+  await expect(errorText(page)).toContainText("holds an Advanced dashboard");
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(page.locator("ods-region-layer .slot")).toHaveCount(4);
+});
+
+test("while the dialog is open, keys do not reach the dashboard behind it", async ({
+  page,
+}) => {
+  await importFile(page, storedDashboardFile("version-1-advanced"));
+  await expect(dialog(page).getByRole("dialog")).toBeFocused();
+  const before = await page.locator(".layer-row").count();
+
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Delete");
+  await expect(page.locator(".layer-row")).toHaveCount(before);
+  await expect(dialog(page)).toHaveCount(1);
+
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Import", exact: true })
+  ).toBeFocused();
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
 });

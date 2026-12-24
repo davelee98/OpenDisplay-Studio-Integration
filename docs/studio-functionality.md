@@ -149,7 +149,7 @@ See [compiler](../custom_components/opendisplay_studio/compiler.py),
 | Send to device | Current design, including unsaved edits or a Draft, sent to the linked display |
 | Save as Ready | Browsable image rendered from saved content and live data on each request |
 | Code | Read-only ODL YAML with absolute coordinates, primitive templates and expanded widgets |
-| Export | Version 1 JSON with name, display settings (device ID omitted) and item tree |
+| Export | Version 2 JSON with name, mode, language, display settings (device ID omitted), item tree and, in Basic, the whole grid |
 
 For periodic delivery, use an HA automation to request the Ready Media Source at
 `media-source://opendisplay_studio/<dashboard-id>`. Preview refresh
@@ -162,23 +162,28 @@ The PNG cache holds up to 32 entries for up to
 300 seconds. Anyone with a valid temporary image URL can read it until expiry or eviction.
 Keep the stable Media Source identifier in automations.
 
-**Import in the gallery makes a new Draft.** It takes the name, display settings and items of the
-file and opens the new dashboard. The display is the one the file was made for, so nothing is
-fitted or recolored, and no device is linked. A name that is in use gets "copy". A file that is
-not valid creates nothing.
+**Import in the gallery makes a new Draft.** It takes the whole design of the file, Basic or
+Advanced, and opens the new dashboard. The display is the one the file was made for, so nothing
+is fitted or recolored, and no device is linked. A name that is in use gets "copy". A file that
+is not valid creates nothing.
 
-**Import in the editor replaces items only.** The backend checks the JSON version, adjusts
-geometry to the target's permitted ranges and offers mappings for missing palette colors. This
-can leave items off-screen. Confirmation replaces the tree in one undo step. The target keeps
-its identity, name and display. Save separately. Fonts, widget packages and HA entities must be
-available on the destination. Generated YAML cannot restore the editable design.
+**Import in the editor replaces the content.** The file must be of the same mode as the open
+dashboard. The backend adjusts geometry to the target's permitted ranges and offers mappings for
+missing palette colors. This can leave items off-screen. In Basic the grid and the widgets are
+replaced together, and the target display decides their frames. The language comes from the file
+when it has one. Confirmation is one undo step. The target keeps its identity, name, status and
+display. Save separately.
 
-**Basic layout portability is incomplete.** The shared header exposes file actions in both
-modes. JSON omits mode and grid layout while retaining widget region IDs. Import preparation
-checks items against the target display. Full validation later rejects absent region IDs in
-Basic and region assignments in Advanced. The gallery refuses a Basic file with widgets and
-reads one with only empty regions as an empty Advanced dashboard. For a complete Basic copy
-within one installation, use Duplicate in the gallery.
+**A dialog says what is missing.** Before either import, Studio lists the widgets and fonts that
+are not installed. The widgets keep their settings and draw a placeholder; the text is drawn in
+another font. The gallery asks only when there is something to tell. HA entities must be
+available on the destination and are not checked. Generated YAML cannot restore the editable
+design.
+
+**Files of version 1 are still read.** They have no mode, language or grid. Without region
+references they are Advanced, also when they are empty. A file with widgets in regions has lost
+its grid: the gallery makes a new Advanced Draft from it after asking, with the widgets where
+they were saved, and the editor refuses it.
 
 See [rendering](../custom_components/opendisplay_studio/delivery.py),
 [Media Source](../custom_components/opendisplay_studio/media_source.py),

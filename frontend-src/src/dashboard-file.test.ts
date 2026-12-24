@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   exportFileName,
+  importFailure,
   MAX_DASHBOARD_BYTES,
   MAX_FILE_BYTES,
   parseJson,
   readDashboardFile,
   suggestedMapping,
 } from "./dashboard-file";
+import { strings } from "./strings";
 
 describe("exportFileName", () => {
   it("turns the name of a dashboard into a safe file name", () => {
@@ -24,6 +26,21 @@ describe("exportFileName", () => {
   it("falls back to a name when nothing is left", () => {
     expect(exportFileName("")).toBe("dashboard.json");
     expect(exportFileName("???")).toBe("dashboard.json");
+  });
+});
+
+describe("importFailure", () => {
+  const { app } = strings;
+
+  it("explains the refusals the user can do something about", () => {
+    const failure = (code: string) =>
+      importFailure({ code, message: "from the backend" });
+
+    expect(failure("file_is_basic")).toBe(app.fileIsBasic);
+    expect(failure("file_is_advanced")).toBe(app.fileIsAdvanced);
+    expect(failure("grid_lost")).toBe(app.fileLostGrid);
+    expect(failure("invalid_dashboard")).toBe("from the backend");
+    expect(importFailure({})).toBe(app.importFailed);
   });
 });
 

@@ -95,6 +95,7 @@ import { chooseFile, downloadFile, isMacPlatform, isTypingTarget } from "./dom";
 import {
   DASHBOARD_FILE_ACCEPT,
   exportFileName,
+  importFailure,
   readDashboardFile,
 } from "./dashboard-file";
 import { codeFrom, messageFrom } from "./error-message";
@@ -133,6 +134,7 @@ import {
   type DistributeAxis,
   type Move,
 } from "./align-selection";
+import { importNotes } from "./import-notes";
 import * as api from "./studio-api";
 import { clamp } from "./math";
 import { baseStyles, chromeStyles } from "./studio-styles";
@@ -141,9 +143,11 @@ import type {
   PreviewState,
   BrokenDashboard,
   Dashboard,
+  DashboardDesign,
   DisplayDevice,
   HomeAssistant,
   ImportPlan,
+  ImportReport,
   LayoutFrames,
   LayoutLimits,
   PrimitiveDefinition,
@@ -228,6 +232,22 @@ const nudgeVector = (
 
 const PREVIEW_DELAY_MS = 220;
 const NOTICE_MS = 5000;
+/** A dashboard file for a new dashboard, whose report the user has to see first. */
+interface NewImport {
+  into: "new";
+  design: DashboardDesign;
+  report: ImportReport;
+}
+
+/** A dashboard file that replaces the content of the open dashboard. */
+interface ReplacingImport {
+  into: "open";
+  file: unknown;
+  plan: ImportPlan;
+}
+
+type PendingImport = NewImport | ReplacingImport;
+
 /**
  * The panel shell. It owns the dashboards, the open dashboard, the selection and the history;
  * every child element reports intent through events and this element applies it.
@@ -329,7 +349,7 @@ export class OdsApp extends LitElement {
   @state() private notice = "";
   @state() private sending = false;
   /** A dashboard file waiting for the user to confirm its import. */
-  @state() private importing?: { file: unknown; plan: ImportPlan };
+  @state() private importing?: PendingImport;
   /** Counts the files imported in the gallery; a file chooser opened before is void. */
   private importRound = 0;
   private noticeTimer?: number;
@@ -604,8 +624,9 @@ export class OdsApp extends LitElement {
   }
 
   /**
-   * Makes a new draft from a dashboard file and opens it; any failure makes nothing. More
-   * than one file chooser can be open, and one may never answer: the first file chosen counts.
+   * Makes a new draft from a dashboard file, after asking when there is something the user
+   * has to know. More than one file chooser can be open, and one may never answer: the first
+   * file chosen counts.
    */
   private async importNewDashboard(): Promise<void> {
     if (!this.hass || this.saving) return;
@@ -617,68 +638,106 @@ export class OdsApp extends LitElement {
     this.clearErrors();
     try {
       const file = await readDashboardFile(chosen);
-      const design = await api.readDashboardFile(this.hass, file);
-      const created = await api.createDashboard(
-        this.hass,
-        dashboardFromFile(design, this.dashboards, this.language)
-      );
-      this.dashboards = [...this.dashboards, created];
-      this.openDashboard(created);
+      const { design, report } = await api.readDashboardFile(this.hass, file);
+      if (importNotes(report).length > 0) {
+        this.importing = { into: "new", design, report };
+      } else {
+        await this.createImported(this.hass, design);
+      }
     } catch (error) {
-      this.galleryFailure = {
-        message: messageFrom(error, strings.app.importFailed),
-      };
+      this.galleryFailure = { message: importFailure(error) };
     } finally {
+      this.saving = false;
+    }
+  }
+
+  private async createImported(
+    hass: HomeAssistant,
+    design: DashboardDesign
+  ): Promise<void> {
+    const created = await api.createDashboard(
+      hass,
+      dashboardFromFile(design, this.dashboards, this.language)
+    );
+    this.dashboards = [...this.dashboards, created];
+    this.openDashboard(created);
+  }
+
+  /** Makes the dashboard of a file whose report the user has seen; a failure makes nothing. */
+  private async confirmNewImport(design: DashboardDesign): Promise<void> {
+    if (!this.hass || this.saving) return;
+    this.saving = true;
+    try {
+      await this.createImported(this.hass, design);
+    } catch (error) {
+      this.galleryFailure = { message: importFailure(error) };
+    } finally {
+      this.importing = undefined;
       this.saving = false;
     }
   }
 
   /** Reads a dashboard file and, if the backend accepts it, asks the user to confirm. */
   private async chooseImport(): Promise<void> {
-    if (!this.hass || !this.current) return;
+    const open = this.current;
+    if (!this.hass || !open) return;
     const chosen = await chooseFile(DASHBOARD_FILE_ACCEPT);
-    if (!chosen) return;
+    // The user may have changed the display settings or left while the file was chosen.
+    const { current } = this;
+    if (!chosen || !current || !this.isBeingEdited(open.id)) return;
     this.clearErrors();
     try {
       const file = await readDashboardFile(chosen);
-      const plan = await api.prepareImport(
-        this.hass,
-        file,
-        this.current.display
-      );
-      this.importing = { file, plan };
+      const plan = await api.prepareImport(this.hass, file, current);
+      if (!this.isBeingEdited(open.id)) return;
+      this.importing = { into: "open", file, plan };
     } catch (error) {
-      this.error = messageFrom(error, strings.app.importFailed);
+      this.error = importFailure(error);
     }
+  }
+
+  private isBeingEdited(dashboardId: string): boolean {
+    return this.view !== "dashboards" && this.current?.id === dashboardId;
   }
 
   private cancelImport(): void {
+    // The new dashboard is already being made.
+    if (this.importing?.into === "new" && this.saving) return;
     this.importing = undefined;
   }
 
-  /** Replaces the elements with those of the file: one undo step, nothing saved. */
-  private async confirmImport(
-    event: OdsEvent<"import-confirm">
+  private onImportConfirm(event: OdsEvent<"import-confirm">): void {
+    const { importing } = this;
+    if (importing?.into === "new") void this.confirmNewImport(importing.design);
+    if (importing?.into === "open") {
+      void this.replaceContent(importing, event.detail.colorMap);
+    }
+  }
+
+  /** Replaces the content with that of the file: one undo step, nothing saved. */
+  private async replaceContent(
+    importing: ReplacingImport,
+    colorMap: Record<string, string>
   ): Promise<void> {
-    const { importing, hass, current } = this;
-    if (!importing || !hass || !current) return;
+    const { hass, current } = this;
+    if (!hass || !current) return;
     try {
-      const { items } = await api.prepareImport(
+      const { content } = await api.prepareImport(
         hass,
         importing.file,
-        current.display,
-        event.detail.colorMap
+        current,
+        colorMap
       );
-      this.mutate((next) => {
-        next.items = items;
-      });
+      // It was cancelled, or confirmed twice.
+      if (this.importing !== importing) return;
+      this.mutate((next) => Object.assign(next, content));
       this.clearSelection();
-      this.importing = undefined;
-      this.showNotice(strings.app.imported(items.length));
+      this.showNotice(strings.app.imported(content.items.length));
     } catch (error) {
-      this.importing = undefined;
-      this.error = messageFrom(error, strings.app.importFailed);
+      if (this.importing !== importing) return;
+      this.error = importFailure(error);
     }
+    this.importing = undefined;
   }
 
   private async sendToDevice(): Promise<void> {
@@ -703,6 +762,8 @@ export class OdsApp extends LitElement {
     if (this.dirty && !window.confirm(strings.app.discardChanges)) return;
     this.current = structuredClone(dashboard);
     this.clearSelection();
+    // A file waiting to replace the content was meant for the dashboard before this one.
+    this.importing = undefined;
     this.selectedRegionId = "";
     this.basicStep = widgetsOf(dashboard).length > 0 ? "widgets" : "layout";
     this.dirty = false;
@@ -975,6 +1036,10 @@ export class OdsApp extends LitElement {
 
   private onKeyDown = (event: KeyboardEvent): void => {
     if (event.defaultPrevented) return;
+    if (this.importing) {
+      if (event.key === "Escape") this.cancelImport();
+      return;
+    }
     if (this.menu && event.key === "Escape") {
       event.preventDefault();
       this.closeMenu();
@@ -1961,15 +2026,29 @@ export class OdsApp extends LitElement {
 
   private renderImportDialog(): TemplateResult | typeof nothing {
     const { importing, current } = this;
-    if (!importing || !current) return nothing;
+    if (!importing) return nothing;
+    if (importing.into === "new" || !current) {
+      return html`
+        <ods-import-dialog
+          .report=${importing.into === "new" ? importing.report : undefined}
+          .busy=${this.saving}
+          @import-confirm=${this.onImportConfirm}
+          @import-cancel=${this.cancelImport}
+        ></ods-import-dialog>
+      `;
+    }
+    const { colorsToMap, adjusted, report } = importing.plan;
+    // A basic dashboard always has a grid to replace.
+    const replaces = current.mode === "basic" || current.items.length > 0;
     return html`
       <ods-import-dialog
         .hass=${this.hass}
         .display=${current.display}
-        .colors=${importing.plan.colorsToMap}
-        .adjusted=${importing.plan.adjusted}
-        .replaces=${current.items.length > 0}
-        @import-confirm=${this.confirmImport}
+        .report=${report}
+        .colors=${colorsToMap}
+        .adjusted=${adjusted}
+        .replaces=${replaces ? current.mode : undefined}
+        @import-confirm=${this.onImportConfirm}
         @import-cancel=${this.cancelImport}
       ></ods-import-dialog>
     `;
@@ -2026,7 +2105,7 @@ export class OdsApp extends LitElement {
         @broken-dashboard-export=${this.exportBroken}
         @broken-dashboard-delete=${this.onBrokenDelete}
       ></ods-gallery>
-      ${this.renderNewDashboardDialog()}
+      ${this.renderNewDashboardDialog()} ${this.renderImportDialog()}
     `;
   }
 

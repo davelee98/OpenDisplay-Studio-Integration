@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { expect, type Page } from "@playwright/test";
 
 /** Helpers shared by the specs that open the editor on the Kitchen dashboard. */
@@ -75,3 +77,14 @@ export const chooseAnchor = async (page: Page, anchor: string) => {
     .getByRole("button", { name: ANCHOR_NAMES[anchor], exact: true })
     .click();
 };
+
+/** The text of a dashboard file that the tests of the backend use too. */
+export const storedDashboardFile = (name: string): string =>
+  readFileSync(
+    path.join(
+      import.meta.dirname,
+      "../../tests/fixtures/dashboard_files",
+      `${name}.json`
+    ),
+    "utf-8"
+  );

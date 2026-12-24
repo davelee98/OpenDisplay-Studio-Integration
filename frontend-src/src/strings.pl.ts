@@ -90,6 +90,12 @@ export const polish: StringsOverride = {
       `Plik zawiera za dużo danych. Dashboard w pliku może mieć najwyżej ${size}.`,
     fileTooDeep: "Plik jest zbyt głęboko zagnieżdżony, aby był dashboardem",
     notAJsonFile: "To nie jest plik JSON",
+    fileIsBasic:
+      "Plik zawiera dashboard podstawowy, a ten jest zaawansowany. Użyj przycisku Importuj na liście dashboardów, aby utworzyć z niego nowy dashboard.",
+    fileIsAdvanced:
+      "Plik zawiera dashboard zaawansowany, a ten jest podstawowy. Użyj przycisku Importuj na liście dashboardów, aby utworzyć z niego nowy dashboard.",
+    fileLostGrid:
+      "Plik pochodzi ze starszej wersji Studio, która nie zapisywała siatki dashboardu podstawowego. Użyj przycisku Importuj na liście dashboardów, aby utworzyć z niego nowy dashboard zaawansowany.",
     imported: (count: number): string => `Zaimportowano elementy: ${count}`,
     loading: "Ładowanie OpenDisplay Studio…",
     loadFailed: "Nie udało się załadować OpenDisplay Studio",
@@ -587,7 +593,21 @@ export const polish: StringsOverride = {
     eyebrow: "Import",
     heading: "Importuj dashboard",
     replaces:
-      "Import zastępuje elementy tego dashboardu. Jego nazwa, id i ustawienia wyświetlacza zostają.",
+      "Import zastępuje elementy tego dashboardu. Przejmuje też język, jeśli plik go podaje. Nazwa, status i ustawienia wyświetlacza zostają.",
+    replacesBasic:
+      "Import zastępuje siatkę i wszystkie widżety tego dashboardu. Przejmuje też język, jeśli plik go podaje. Nazwa, status i ustawienia wyświetlacza zostają.",
+    gridLost: {
+      title: "Siatki nie da się odtworzyć",
+      help: "Plik pochodzi ze starszej wersji Studio, która nie zapisywała siatki dashboardu podstawowego. Import utworzy dashboard zaawansowany, w którym każdy widżet jest na swoim miejscu.",
+    },
+    missingWidgets: {
+      title: "Niezainstalowane widżety",
+      help: "Zostają w dashboardzie i pokazują symbol zastępczy, dopóki ich nie zainstalujesz.",
+    },
+    missingFonts: {
+      title: "Niezainstalowane czcionki",
+      help: "Tekst w tych czcionkach jest rysowany inną czcionką, dopóki nie dodasz ich w ustawieniach.",
+    },
     adjusted:
       "Plik powstał dla większego wyświetlacza, więc część elementów zmniejszono lub przysunięto. Po imporcie przesuń je, gdzie chcesz.",
     colorsTitle: "Plik powstał dla innego zestawu kolorów",

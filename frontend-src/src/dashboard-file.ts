@@ -1,5 +1,6 @@
 /** The file a dashboard is exported to and imported from: the parts the panel handles. */
 
+import { codeFrom, messageFrom } from "./error-message";
 import { fileSizeLabel } from "./font-file";
 import { strings } from "./strings";
 
@@ -87,4 +88,18 @@ export const readDashboardFile = async (file: Blob): Promise<unknown> => {
   }
   if (HALF_CHARACTER.test(sent)) throw new Error(strings.app.notAJsonFile);
   return content;
+};
+
+/** What to tell the user when the backend refuses a file, or it cannot be read at all. */
+export const importFailure = (error: unknown): string => {
+  switch (codeFrom(error)) {
+    case "file_is_basic":
+      return strings.app.fileIsBasic;
+    case "file_is_advanced":
+      return strings.app.fileIsAdvanced;
+    case "grid_lost":
+      return strings.app.fileLostGrid;
+    default:
+      return messageFrom(error, strings.app.importFailed);
+  }
 };

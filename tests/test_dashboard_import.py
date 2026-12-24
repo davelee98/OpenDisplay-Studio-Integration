@@ -15,15 +15,16 @@ from custom_components.opendisplay_studio.dashboard_files import (
     read_file,
 )
 from custom_components.opendisplay_studio.dashboard_import import (
+    Installation,
     prepare_import,
-    read_design,
+    prepare_new,
 )
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
+from custom_components.opendisplay_studio.fonts import BUNDLED_FONTS
 from custom_components.opendisplay_studio.primitives import DEFAULT_PRIMITIVES
 from custom_components.opendisplay_studio.validation import DashboardValidationError
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
 
-from .test_basic_layout import basic, in_region
 from .test_broken_dashboards import nested
 from .test_widgets import widget_item
 
@@ -37,6 +38,7 @@ if TYPE_CHECKING:
 
 
 # Widgets take their colors from options and sources, which are checked by themselves.
+EMPTY = {"mode": "advanced", "display": {}, "items": []}
 ODD_COLOR = [
     widget_item("sensor-card", options={"color": []}),
     widget_item(
@@ -44,6 +46,9 @@ ODD_COLOR = [
         options={"ranges": [{"from": None, "color": {}}]},
     ),
 ]
+
+
+HERE = Installation(DEFAULT_REGISTRY, DEFAULT_PRIMITIVES, BUNDLED_FONTS)
 
 
 def display(palette: str) -> dict[str, Any]:
@@ -128,16 +133,25 @@ SIX_COLORS = dashboard(
 )
 
 
+def import_file(
+    file: object,
+    into: dict[str, Any],
+    color_map: dict[str, str] | None = None,
+    mode: str = "advanced",
+) -> dict[str, Any]:
+    return prepare_import(
+        file,
+        mode,
+        into,
+        color_map or {},
+        HERE,
+    )
+
+
 def import_into(
     palette: str, color_map: dict[str, str] | None = None
 ) -> dict[str, Any]:
-    return prepare_import(
-        export_file(SIX_COLORS),
-        display(palette),
-        color_map or {},
-        DEFAULT_REGISTRY,
-        DEFAULT_PRIMITIVES,
-    )
+    return import_file(export_file(SIX_COLORS), display(palette), color_map)
 
 
 class TestFile:
@@ -145,14 +159,14 @@ class TestFile:
         file = export_file(SIX_COLORS)
 
         assert file["format"] == FILE_FORMAT
-        assert file["version"] == 1
+        assert file["version"] == 2
         assert "deviceId" not in file["dashboard"]["display"]
         assert "id" not in file["dashboard"]
         assert file["dashboard"]["name"] == "Hall"
         assert file["dashboard"]["items"] == SIX_COLORS["items"]
 
     def test_a_file_is_read_back(self) -> None:
-        assert read_file(export_file(SIX_COLORS))["items"] == SIX_COLORS["items"]
+        assert read_file(export_file(SIX_COLORS)).design["items"] == SIX_COLORS["items"]
 
     @pytest.mark.parametrize(
         ("raw", "code"),
@@ -181,7 +195,7 @@ class TestImport:
         result = import_into("spectra6")
 
         assert result["colorsToMap"] == []
-        assert result["items"] == SIX_COLORS["items"]
+        assert result["content"]["items"] == SIX_COLORS["items"]
         assert result["sourcePalette"] == "spectra6"
 
     def test_colors_the_palette_lacks_are_listed_once_with_a_suggestion(self) -> None:
@@ -197,13 +211,7 @@ class TestImport:
     def test_only_colors_really_used_are_listed(self) -> None:
         only_black = dashboard("spectra6", [rectangle("r", fill="black")])
 
-        result = prepare_import(
-            export_file(only_black),
-            display("bw"),
-            {},
-            DEFAULT_REGISTRY,
-            DEFAULT_PRIMITIVES,
-        )
+        result = import_file(export_file(only_black), display("bw"))
 
         assert result["colorsToMap"] == []
 
@@ -214,7 +222,7 @@ class TestImport:
 
         result = import_into("bw", mapping)
 
-        items = {item["id"]: item for item in result["items"]}
+        items = {item["id"]: item for item in result["content"]["items"]}
         assert result["colorsToMap"] == []
         assert items["r"]["primitive"]["fill"] == "black"
         assert items["r"]["primitive"]["outline"] == "white"
@@ -241,9 +249,7 @@ class TestImport:
         file["dashboard"]["items"][0]["primitive"]["type"] = "nonsense"
 
         with pytest.raises(DashboardValidationError, match="nonsense"):
-            prepare_import(
-                file, display("spectra6"), {}, DEFAULT_REGISTRY, DEFAULT_PRIMITIVES
-            )
+            import_file(file, display("spectra6"))
 
 
 class TestOtherDisplaySize:
@@ -269,9 +275,9 @@ class TestOtherDisplaySize:
         )
         smaller = {**display("spectra6"), "width": 480, "height": 480}
 
-        result = prepare_import(file, smaller, {}, DEFAULT_REGISTRY, DEFAULT_PRIMITIVES)
+        result = import_file(file, smaller)
 
-        items = {item["id"]: item for item in result["items"]}
+        items = {item["id"]: item for item in result["content"]["items"]}
         assert result["adjusted"] is True
         assert items["r"]["primitive"]["x_end"] == 960
         assert items["photo"]["primitive"]["ysize"] == 960
@@ -287,9 +293,9 @@ class TestOtherDisplaySize:
         items["box"].update(y=-9000, height=9000)
         smaller = {**display("spectra6"), "width": 400, "height": 400}
 
-        result = prepare_import(file, smaller, {}, DEFAULT_REGISTRY, DEFAULT_PRIMITIVES)
+        result = import_file(file, smaller)
 
-        fitted = {item["id"]: item for item in result["items"]}
+        fitted = {item["id"]: item for item in result["content"]["items"]}
         assert fitted["agenda"]["frame"]["x"] == 800
         assert fitted["agenda"]["frame"]["width"] == 800
         assert fitted["box"]["y"] == -400
@@ -298,13 +304,17 @@ class TestOtherDisplaySize:
 
 class TestNewDashboard:
     def read(self, file: object) -> dict[str, Any]:
-        return read_design(file, DEFAULT_REGISTRY, DEFAULT_PRIMITIVES)
+        result = prepare_new(file, HERE)
+        design: dict[str, Any] = result["design"]
+        return design
 
     def test_the_name_display_and_elements_come_from_the_file(self) -> None:
         design = self.read(export_file(SIX_COLORS))
 
         assert design == {
             "name": "Hall",
+            "mode": "advanced",
+            "language": "en",
             "display": {**SIX_COLORS["display"], "deviceId": None},
             "items": SIX_COLORS["items"],
         }
@@ -336,7 +346,7 @@ class TestNewDashboard:
 
         design = self.read(file)
 
-        assert set(design) == {"name", "display", "items"}
+        assert set(design) == {"name", "mode", "language", "display", "items"}
         assert design["display"]["deviceId"] is None
 
     @pytest.mark.parametrize(
@@ -373,12 +383,6 @@ class TestNewDashboard:
         with pytest.raises(DashboardValidationError, match=message):
             self.read(file)
 
-    def test_a_file_of_a_basic_dashboard_with_widgets_is_refused(self) -> None:
-        original = validate_dashboard(basic([in_region("a")]), DEFAULT_REGISTRY)
-
-        with pytest.raises(DashboardValidationError, match="basic dashboard"):
-            self.read(export_file(original))
-
 
 @pytest.mark.usefixtures("studio")
 class TestReadFileCommand:
@@ -401,7 +405,8 @@ class TestReadFileCommand:
         [
             ({"format": "other"}, "not_a_dashboard_file"),
             ({"version": 99}, "file_too_new"),
-            ({"dashboard": {"display": {}, "items": []}}, "invalid_dashboard"),
+            ({"dashboard": EMPTY}, "invalid_dashboard"),
+            ({"dashboard": {"display": {}, "items": []}}, "not_a_dashboard_file"),
             (
                 {"dashboard": {"display": {}, "items": [nested(600)]}},
                 "invalid_dashboard",
@@ -450,6 +455,8 @@ class TestReadFileCommand:
         [{"kind": []}],
         [rectangle("r", type=[])],
         [rectangle("r", type="polygon", points=[1, [2], [3, 4, 5]])],
+        [{**widget_item("ghost"), "widget": {"type": "ghost", "options": []}}],
+        [{**widget_item("ghost"), "widget": {"type": "ghost", "sources": "x"}}],
         [widget_item("not-installed", options=nested(300))],
         [widget_item("not-installed", options=nested(600))],
         *([item] for item in ODD_COLOR),
@@ -464,6 +471,7 @@ async def test_elements_of_any_shape_are_refused_with_a_stable_code(
         if command == "create_dashboard"
         else {
             "file": {"format": FILE_FORMAT, "version": 1, "dashboard": raw},
+            "mode": "advanced",
             "display": display("bw"),
         }
     )

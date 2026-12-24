@@ -1,22 +1,27 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { customElement, property, query, state } from "lit/decorators.js";
 import { suggestedMapping, type ColorToMap } from "./dashboard-file";
+import { focusedElement } from "./dom";
 import { emit, type OdsEvent } from "./events";
+import { importNotes, type ImportNote } from "./import-notes";
 import { sourceColorHex } from "./palettes";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles } from "./studio-styles";
 import type {
   Dashboard,
+  DashboardMode,
   HomeAssistant,
+  ImportReport,
   PaletteId,
   PrimitiveField,
 } from "./types";
 import "./ods-value-field";
 
 /**
- * The dialog that confirms an import. It says what is replaced and, when the file uses colors
- * the dashboard's palette does not have, lists each of them with a picker for the color of the
- * palette it becomes. It reports the choice with `import-confirm`.
+ * The dialog that confirms an import, of a new dashboard or into the open one. It says what
+ * is replaced and what the user has to know first. When the file uses colors the dashboard's
+ * palette does not have, it lists each of them with a picker for the color of the palette it
+ * becomes. It reports the choice with `import-confirm`.
  */
 @customElement("ods-import-dialog")
 export class OdsImportDialog extends LitElement {
@@ -66,6 +71,11 @@ export class OdsImportDialog extends LitElement {
         margin: 0;
         color: var(--studio-muted);
       }
+      .body ul {
+        margin: 4px 0 0;
+        padding-inline-start: 20px;
+        overflow-wrap: anywhere;
+      }
       .mapping {
         display: grid;
         gap: 8px;
@@ -106,24 +116,45 @@ export class OdsImportDialog extends LitElement {
   ];
 
   @property({ attribute: false }) public hass?: HomeAssistant;
+  /** What the user has to know before the import. */
+  @property({ attribute: false }) public report?: ImportReport;
   /** The colors of the file the palette lacks. */
   @property({ attribute: false }) public colors: ColorToMap[] = [];
-  /** Whether the open dashboard has elements that the import replaces. */
-  @property({ type: Boolean }) public replaces = false;
+  /** The editor of the open dashboard when the import replaces what is in it. */
+  @property({ attribute: false }) public replaces?: DashboardMode;
   @property({ type: Boolean }) public busy = false;
   /** Elements were made smaller or moved nearer so that they fit this display. */
   @property({ type: Boolean }) public adjusted = false;
-  @property({ attribute: false }) public display!: Dashboard["display"];
+  /** The display of the open dashboard; a new one brings its own and maps no colors. */
+  @property({ attribute: false }) public display?: Dashboard["display"];
 
   /** The color of the palette chosen for each color of the file. */
   @state() private mapping: Record<string, string> = {};
+
+  @query(".dialog") private dialog!: HTMLElement;
+  /** What had the focus before the dialog, which gets it back. */
+  private focusedBefore?: HTMLElement;
+
+  public connectedCallback(): void {
+    super.connectedCallback();
+    this.focusedBefore = focusedElement();
+  }
+
+  public disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.focusedBefore?.focus();
+  }
+
+  protected firstUpdated(): void {
+    this.dialog.focus();
+  }
 
   protected willUpdate(changed: Map<string, unknown>): void {
     if (changed.has("colors")) this.mapping = suggestedMapping(this.colors);
   }
 
-  private get palette(): PaletteId {
-    return this.display.palette;
+  private get palette(): PaletteId | undefined {
+    return this.display?.palette;
   }
 
   private cancel(): void {
@@ -193,9 +224,38 @@ export class OdsImportDialog extends LitElement {
 
   private renderReplaceNotice(): TemplateResult | typeof nothing {
     if (!this.replaces) return nothing;
+    const text = strings.importDialog;
     return html`
-      <p>${strings.importDialog.replaces}</p>
+      <p>${this.replaces === "basic" ? text.replacesBasic : text.replaces}</p>
     `;
+  }
+
+  private renderNote(note: ImportNote): TemplateResult {
+    return html`
+      <ha-alert alert-type="info">
+        <strong>${note.title}</strong>
+        <br />
+        ${note.help}
+        ${
+          note.names.length > 0
+            ? html`
+                <ul>
+                  ${note.names.map(
+                    (name) => html`
+                      <li>${name}</li>
+                    `
+                  )}
+                </ul>
+              `
+            : nothing
+        }
+      </ha-alert>
+    `;
+  }
+
+  private renderNotes(): TemplateResult[] {
+    if (!this.report) return [];
+    return importNotes(this.report).map((note) => this.renderNote(note));
   }
 
   private renderAdjusted(): TemplateResult | typeof nothing {
@@ -213,6 +273,7 @@ export class OdsImportDialog extends LitElement {
           role="dialog"
           aria-modal="true"
           aria-labelledby="import-title"
+          tabindex="-1"
         >
           <header>
             <div>
@@ -228,8 +289,8 @@ export class OdsImportDialog extends LitElement {
             </button>
           </header>
           <div class="body">
-            ${this.renderReplaceNotice()} ${this.renderAdjusted()}
-            ${this.renderMapping()}
+            ${this.renderReplaceNotice()} ${this.renderNotes()}
+            ${this.renderAdjusted()} ${this.renderMapping()}
           </div>
           <footer>
             <ha-button appearance="plain" @click=${this.cancel}>

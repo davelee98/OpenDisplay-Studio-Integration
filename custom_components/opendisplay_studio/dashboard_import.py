@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Collection
+from dataclasses import dataclass
+from typing import Any, Final
 
 from custom_components.opendisplay_studio.color_mapping import (
     EVERY_PALETTE,
@@ -12,39 +14,109 @@ from custom_components.opendisplay_studio.color_mapping import (
 )
 from custom_components.opendisplay_studio.const import SCHEMA_VERSION
 from custom_components.opendisplay_studio.dashboard_files import (
-    portable_display,
+    DashboardFileError,
     read_file,
 )
-from custom_components.opendisplay_studio.dashboards import validate_dashboard
+from custom_components.opendisplay_studio.dashboards import (
+    MODES,
+    validate_dashboard,
+)
+from custom_components.opendisplay_studio.import_report import import_report
 from custom_components.opendisplay_studio.item_fit import fit_items
-from custom_components.opendisplay_studio.items import validate_items
 from custom_components.opendisplay_studio.palette import PALETTE_COLORS
 from custom_components.opendisplay_studio.primitives import PrimitiveRegistry
-from custom_components.opendisplay_studio.validation import fail
+from custom_components.opendisplay_studio.validation import fail, string
 from custom_components.opendisplay_studio.widgets import WidgetRegistry
 
+# What an import into the open dashboard replaces, as far as the file has it.
+REPLACED_KEYS: Final = ("language", "timeFormat", "layout", "items")
+# Validation needs a name, and the panel does not send that of the open dashboard.
+ANY_NAME: Final = "Import"
 
-def read_design(
-    raw_file: object, registry: WidgetRegistry, primitives: PrimitiveRegistry
-) -> dict[str, Any]:
-    """
-    Return the name, display and elements of a file, checked for a new dashboard.
 
-    The elements stay on the display they were made for, so nothing is fitted or
-    recolored, and whatever else the file holds is left out.
-    """
-    imported = read_file(raw_file)
+@dataclass(frozen=True, slots=True)
+class Installation:
+    """What is installed here, which decides what a file may hold and what it misses."""
+
+    widgets: WidgetRegistry
+    primitives: PrimitiveRegistry
+    fonts: Collection[str]
+
+
+def _validated(design: dict[str, Any], installation: Installation) -> dict[str, Any]:
+    """Validate a design as a whole and return only what the file said."""
     dashboard = validate_dashboard(
-        {
-            "schemaVersion": SCHEMA_VERSION,
-            "name": imported.get("name"),
-            "display": portable_display(imported["display"]),
-            "items": imported["items"],
-        },
-        registry,
-        primitives,
+        {**design, "schemaVersion": SCHEMA_VERSION},
+        installation.widgets,
+        installation.primitives,
     )
-    return {key: dashboard[key] for key in ("name", "display", "items")}
+    return {key: dashboard[key] for key in design if key in dashboard}
+
+
+def _has_region(items: object) -> bool:
+    """Return whether an element, at any depth, refers to a region of a layout."""
+    return isinstance(items, list) and any(
+        isinstance(item, dict)
+        and ("region" in item or _has_region(item.get("children")))
+        for item in items
+    )
+
+
+def _without_regions(items: list[Any]) -> list[dict[str, Any]]:
+    """
+    Take the widgets of a basic dashboard out of a grid the file does not have.
+
+    A basic dashboard holds only widgets, each in a region, so anything else in the file
+    means that it was not made by Studio.
+    """
+    freed = []
+    for item in items:
+        if (
+            not isinstance(item, dict)
+            or item.get("kind") != "widget"
+            or "region" not in item
+        ):
+            fail("a file with regions may hold only widgets, each in a region")
+        string(item["region"], "item.region", 64)
+        freed.append({key: value for key, value in item.items() if key != "region"})
+    return freed
+
+
+def _read_design(raw_file: object) -> tuple[dict[str, Any], bool]:
+    """Return the design of a file, and whether it lost the grid its widgets were in."""
+    file = read_file(raw_file)
+    design = file.design
+    if design["mode"] != "advanced" or not _has_region(design["items"]):
+        return design, False
+    if file.version > 1:
+        fail("region belongs to a basic dashboard")
+    return design, True
+
+
+def _report(
+    items: list[dict[str, Any]], installation: Installation, *, grid_lost: bool
+) -> dict[str, Any]:
+    return import_report(
+        items, installation.widgets, installation.fonts, grid_lost=grid_lost
+    )
+
+
+def prepare_new(raw_file: object, installation: Installation) -> dict[str, Any]:
+    """
+    Check a file for a new dashboard.
+
+    Returns its design and what the user has to know first. The elements stay on the
+    display they were made for, so nothing is fitted or recolored. The widgets of a grid
+    that is lost keep the frames they were saved with.
+    """
+    design, grid_lost = _read_design(raw_file)
+    if grid_lost:
+        design["items"] = _without_regions(design["items"])
+    design = _validated(design, installation)
+    return {
+        "design": design,
+        "report": _report(design["items"], installation, grid_lost=grid_lost),
+    }
 
 
 def _checked_mapping(mapping: dict[str, str], palette: str) -> dict[str, str]:
@@ -56,37 +128,57 @@ def _checked_mapping(mapping: dict[str, str], palette: str) -> dict[str, str]:
     return mapping
 
 
+def _check_mode(file_mode: object, open_mode: str) -> None:
+    """Refuse a file made in the other editor; there is no way from one to the other."""
+    if file_mode == open_mode or file_mode not in tuple(MODES):
+        return  # validation refuses a mode that does not exist
+    message = f"The file is a {file_mode} dashboard, and the open one is {open_mode}"
+    code = f"file_is_{file_mode}"
+    raise DashboardFileError(code, message)
+
+
 def prepare_import(
     raw_file: object,
+    mode: str,
     display: dict[str, Any],
     color_map: dict[str, str],
-    registry: WidgetRegistry,
-    primitives: PrimitiveRegistry,
+    installation: Installation,
 ) -> dict[str, Any]:
     """
     Validate a file against the open dashboard's display and bring its colors over.
 
-    Returns the elements ready to replace the dashboard's, and the colors the palette
-    lacks that the user still has to map (those not yet in `color_map`).
+    Returns the `content` ready to replace that of the dashboard, the colors the palette
+    lacks that the user still has to map (those not yet in `color_map`), and what the
+    user has to know first. In a basic dashboard the layout comes with the widgets, and
+    the display of the open dashboard decides their frames.
     """
-    imported = read_file(raw_file)
-    width, height, palette = display["width"], display["height"], display["palette"]
-    fitted = fit_items(imported["items"], width, height, primitives)
-    items = validate_items(fitted, registry, primitives, width, height)
-    to_map = colors_to_map(used_colors(items, registry, primitives), palette)
+    design, grid_lost = _read_design(raw_file)
+    if grid_lost:
+        raise DashboardFileError(
+            "grid_lost",
+            "The file does not have the grid its widgets were in; import it in the "
+            "list of dashboards",
+        )
+    _check_mode(design["mode"], mode)
+    registry, primitives = installation.widgets, installation.primitives
+    source_palette = design["display"].get("palette")
+    palette = display["palette"]
+    fitted = fit_items(design["items"], display["width"], display["height"], primitives)
+    # True when elements had to be made smaller or moved nearer to fit. The frames of a
+    # basic dashboard always follow from its layout.
+    adjusted = mode == "advanced" and fitted != design["items"]
+    design = _validated(
+        {**design, "name": ANY_NAME, "display": display, "items": fitted}, installation
+    )
+    to_map = colors_to_map(used_colors(design["items"], registry, primitives), palette)
     mapping = _checked_mapping(color_map, palette)
     if mapping:
-        items = validate_items(
-            recolored(items, mapping, registry, primitives),
-            registry,
-            primitives,
-            width,
-            height,
-        )
+        recolored_items = recolored(design["items"], mapping, registry, primitives)
+        design = _validated({**design, "items": recolored_items}, installation)
     return {
-        "items": items,
+        "content": {key: design[key] for key in REPLACED_KEYS if key in design},
         "colorsToMap": [row for row in to_map if row["source"] not in mapping],
-        "sourcePalette": imported["display"].get("palette"),
-        # True when elements had to be made smaller or moved nearer to fit.
-        "adjusted": fitted != imported["items"],
+        "sourcePalette": source_palette,
+        "adjusted": adjusted,
+        "report": _report(design["items"], installation, grid_lost=False),
     }

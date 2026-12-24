@@ -1,5 +1,5 @@
 import { expect, test, type FileChooser, type Page } from "@playwright/test";
-import { lastCall, withoutRandomUuid } from "./helpers";
+import { lastCall, storedDashboardFile, withoutRandomUuid } from "./helpers";
 
 /** Importing a dashboard file in the gallery, which makes a new dashboard from it. */
 
@@ -251,6 +251,76 @@ test("unsaved changes of the open dashboard are kept unless the user discards th
     .getByRole("button", { name: "Open dashboard Kitchen display" })
     .click();
   await expect(editorName(page)).toHaveValue("Kitchen draft");
+});
+
+const dialog = (page: Page) => page.locator("ods-import-dialog");
+
+const createdDashboard = async (page: Page) => {
+  const call = await lastCall(page, "opendisplay_studio/create_dashboard");
+  return (call as { dashboard: Record<string, unknown> }).dashboard;
+};
+
+test("a basic file becomes a basic dashboard with its grid and language", async ({
+  page,
+}) => {
+  const file = storedDashboardFile("version-2-basic");
+  await importFile(page, file);
+
+  await expect(page.locator("ods-region-layer .slot")).toHaveCount(4);
+  await expect(dialog(page)).toHaveCount(0);
+  const { layout, items } = JSON.parse(file).dashboard;
+  expect(await createdDashboard(page)).toMatchObject({
+    mode: "basic",
+    language: "pl",
+    layout,
+    items,
+  });
+});
+
+test("a file that lost its grid becomes an advanced dashboard after asking", async ({
+  page,
+}) => {
+  const file = storedDashboardFile("version-1-basic");
+  await importFile(page, file);
+  await expect(dialog(page)).toContainText("The grid cannot be restored");
+  await dialog(page).getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expectNothingCreated(page);
+
+  await importFile(page, file);
+  await dialog(page).getByRole("button", { name: "Import" }).click();
+
+  await expect(editorName(page)).toHaveValue("Hall");
+  await expect(page.locator(".layer-row")).toHaveCount(2);
+  const { mode, items } = await createdDashboard(page);
+  expect(mode).toBe("advanced");
+  const saved = JSON.parse(file).dashboard.items as Array<{ frame: object }>;
+  expect(items).toMatchObject(saved.map(({ frame }) => ({ frame })));
+  expect(JSON.stringify(items)).not.toContain('"region"');
+});
+
+test("widgets and fonts that are not installed are listed before the import", async ({
+  page,
+}) => {
+  const file = storedDashboardFile("version-2-basic")
+    .replace('"sensor-card"', '"wind-rose"')
+    .replace('"ppb.ttf"', '"Garden Sans.ttf"');
+  await importFile(page, file);
+
+  await expect(dialog(page).getByRole("listitem")).toHaveText([
+    "wind-rose",
+    "Garden Sans.ttf",
+  ]);
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toHaveCount(0);
+  await expectNothingCreated(page);
+
+  await onCreate(page, "refuse");
+  await importFile(page, file);
+  await dialog(page).getByRole("button", { name: "Import" }).click();
+  await expect(page.getByText("dashboard limit reached")).toBeVisible();
+  await expect(dialog(page)).toHaveCount(0);
+  await expectNothingCreated(page);
 });
 
 test("the actions of the gallery stay on a narrow page", async ({ page }) => {
