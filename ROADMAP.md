@@ -1233,6 +1233,11 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
     cross-repository write access.
   - [x] Skip automatic runs for [documentation-only changes](README.md#checks-of-studio_v2).
     Keep generated widget docs under test and share one frontend install across checks.
+  - [x] Parallelize pull request checks to reduce elapsed CI time. Split Playwright across
+    four jobs and run the full suite with four workers per Home Assistant version. Keep
+    all checks and failure artifacts. Run Ruff and the TypeScript compiler once each.
+  - [ ] Verify at least a 39% reduction in elapsed time on comparable full pull request
+    runs. Record the before and after times from workflow start to the last required check.
   - Update the golden images on Linux and Windows in the same change that switches the
     checks on `studio_v2` to the development libraries. L6.1 changes only the production
     pins. Until those change, `requirements_test.txt` keeps 0.5.13, so run the golden
