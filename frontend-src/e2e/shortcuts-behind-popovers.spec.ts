@@ -383,20 +383,120 @@ test.describe("a question that a save or a change asks", () => {
   });
 });
 
-test("the menu of a dashboard in the list takes the focus and gives it back", async ({
+test.describe("Space and drag moves the view, not the element", () => {
+  const dragWithSpace = async (page: Page) => {
+    const box = await item(page, "reading").boundingBox();
+    if (!box) throw new Error("The element is not visible");
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.keyboard.down("Space");
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 60, y + 40, { steps: 5 });
+    await page.mouse.up();
+    await page.keyboard.up("Space");
+  };
+
+  const expectViewMoves = async (page: Page) => {
+    const position = await attributes(item(page, "reading"), "style");
+    const view = page.locator(".canvas-viewport");
+    const before = await attributes(view, "style");
+
+    await dragWithSpace(page);
+
+    expect(await attributes(view, "style")).not.toEqual(before);
+    expect(await attributes(item(page, "reading"), "style")).toEqual(position);
+  };
+
+  test.beforeEach(async ({ page }) => {
+    await page.getByRole("button", { name: "Code", exact: true }).click();
+    await page.getByRole("button", { name: "Design", exact: true }).click();
+  });
+
+  for (const keys of [
+    ["Escape"],
+    ["ArrowDown", "Escape"],
+    ["ArrowDown", "Enter"],
+  ]) {
+    test(`after ${keys.join(" and ")} in a context menu`, async ({ page }) => {
+      await openMenu(item(page, "reading"));
+      for (const key of keys) await page.keyboard.press(key);
+      await expect(menu(page)).toHaveCount(0);
+
+      await expectViewMoves(page);
+    });
+  }
+
+  test("after Tab and Escape in a popover", async ({ page }) => {
+    await item(page, "reading").click();
+    await field(page, "Anchor").click();
+    for (const key of ["Tab", "Tab", "Escape"]) await page.keyboard.press(key);
+    await expect(popover(page)).toHaveCount(0);
+
+    await expectViewMoves(page);
+  });
+
+  test("after Escape in a dialog", async ({ page }) => {
+    await item(page, "reading").click();
+    for (const key of ["Delete", "Tab", "Escape"]) {
+      await page.keyboard.press(key);
+    }
+    await expect(page.locator("ods-confirm-dialog")).toHaveCount(0);
+
+    await expectViewMoves(page);
+  });
+});
+
+test("Space still presses a button that was reached with the keyboard, after a menu", async ({
   page,
 }) => {
-  await openGallery(page);
-  await openDashboardMenu(page, "Hallway overview");
-  await openDashboardMenu(page, "Kitchen display");
+  const snap = page.getByRole("button", { name: /^Snap/ });
+  const pressed = await snap.getAttribute("aria-pressed");
+  await snap.focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(snap).toBeFocused();
+  await item(page, "reading").dispatchEvent("contextmenu");
+  await page.keyboard.press("Escape");
+  await expect(snap).toBeFocused();
+
+  await page.keyboard.press("Space");
+
+  expect(await snap.getAttribute("aria-pressed")).not.toBe(pressed);
+});
+
+test("Escape closes only the part that was opened last", async ({ page }) => {
+  await row(page, "reading").click();
+  await field(page, "Anchor").click();
+  await row(page, "reading").dispatchEvent("contextmenu");
   await expect(menu(page)).toBeFocused();
 
-  await page.keyboard.press("ArrowDown");
-  await expect(page.getByRole("menuitem").first()).toBeFocused();
   await page.keyboard.press("Escape");
-
   await expect(menu(page)).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { name: "Dashboard actions for Kitchen display" })
-  ).toBeFocused();
+  await expect(popover(page)).toHaveCount(1);
+
+  await page.keyboard.press("Escape");
+  await expect(popover(page)).toHaveCount(0);
 });
+
+for (const [first, second] of [
+  ["Hallway overview", "Kitchen display"],
+  ["Kitchen display", "Hallway overview"],
+] as const) {
+  test(`the menu of ${second} gives the focus to its button, after ${first}`, async ({
+    page,
+  }) => {
+    await openGallery(page);
+    await openDashboardMenu(page, first);
+    await openDashboardMenu(page, second);
+    await expect(menu(page)).toBeFocused();
+
+    await page.keyboard.press("ArrowDown");
+    await expect(page.getByRole("menuitem").first()).toBeFocused();
+    await page.keyboard.press("Escape");
+
+    await expect(menu(page)).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: `Dashboard actions for ${second}` })
+    ).toBeFocused();
+  });
+}

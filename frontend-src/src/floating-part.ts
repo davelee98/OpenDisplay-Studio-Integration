@@ -1,15 +1,25 @@
 import type { LitElement, ReactiveController } from "lit";
 import { commandForKey } from "./commands";
 import { focusedElement, isTypingTarget } from "./dom";
+import { rememberFocus } from "./focus-source";
+
+/** The parts on the page, in the order in which they were opened. */
+const openParts: FloatingPart[] = [];
+
+const hasNoFocus = (): boolean => {
+  const focused = focusedElement();
+  return focused === undefined || focused === document.body;
+};
 
 /**
  * A part that floats over the page, such as a popover or a menu, owns the keyboard for as
  * long as it is on the page: no shortcut acts on the dashboard behind it, wherever the focus
- * is. Escape calls `onEscape`. Every other key does what it does in the element that has the
- * focus. When the part goes away, the focus returns to where it was.
+ * is. Escape calls `onEscape` of the part that was opened last. Every other key does what it
+ * does in the element that has the focus. When the part goes away, the focus returns to where
+ * it was.
  */
 export class FloatingPart implements ReactiveController {
-  private focusedBefore?: HTMLElement;
+  private giveFocusBack?: () => void;
   private readonly onEscape: () => void;
 
   public constructor(host: LitElement, onEscape: () => void) {
@@ -18,7 +28,8 @@ export class FloatingPart implements ReactiveController {
   }
 
   public hostConnected(): void {
-    this.focusedBefore = focusedElement();
+    this.giveFocusBack = rememberFocus();
+    openParts.push(this);
     window.addEventListener("keydown", this.onWindowKeyDown, true);
     document.addEventListener("keydown", this.onDocumentKeyDown);
   }
@@ -26,22 +37,24 @@ export class FloatingPart implements ReactiveController {
   public hostDisconnected(): void {
     window.removeEventListener("keydown", this.onWindowKeyDown, true);
     document.removeEventListener("keydown", this.onDocumentKeyDown);
-    this.returnFocus();
+    openParts.splice(openParts.indexOf(this), 1);
+    // The focus is gone with the part, unless the user already moved it to something else.
+    if (hasNoFocus()) this.returnFocus();
   }
 
   /** Gives the focus back now, for an action that moves it itself. */
   public returnFocus(): void {
-    this.focusedBefore?.focus({ preventScroll: true });
+    this.giveFocusBack?.();
     this.keepFocus();
   }
 
   /** The focus stays where it is or goes, as after a click outside the part. */
   public keepFocus(): void {
-    this.focusedBefore = undefined;
+    this.giveFocusBack = undefined;
   }
 
   private readonly onWindowKeyDown = (event: KeyboardEvent): void => {
-    if (event.key !== "Escape") return;
+    if (event.key !== "Escape" || openParts.at(-1) !== this) return;
     event.stopPropagation();
     // A dialog around the part would close as well.
     event.preventDefault();
