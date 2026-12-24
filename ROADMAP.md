@@ -1210,8 +1210,9 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
     `15a6d46`, Taffy `c99ac12` and renderer `b045241`.
   - **Step 16.5.** The maintainer approved decimal commas in 29 legacy fixtures.
     Seven each changed for Gauge, Sensor chart and Thermometer, and eight for Weather.
-    The baseline `ee75baa` applies the drawing changes to `936fa59` with released libraries.
-    On Linux with Home Assistant 2026.10.4 all 665 fixtures matched Studio `208c673`
+    Baseline `76e9089` applies the changes to `936fa59` with released libraries, including
+    the approved adjustment to keep the Polish Weather comma above the next line.
+    On Linux with Home Assistant 2026.10.4 all 665 fixtures matched Studio `566d811`
     exactly with layout `15a6d46`, Taffy `c99ac12` and renderer `b045241`.
   - Thereafter require exact legacy geometry, ODL element lists, image dimensions and
     decoded pixels per platform. Ignore PNG compression and metadata. Require review
