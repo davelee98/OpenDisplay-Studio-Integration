@@ -410,7 +410,6 @@ var e = "partial-panel-resolver", t = "lovelace", n = async (n, r) => {
 			height: (e, t) => `${e}: the text needs ${t} px more height`
 		},
 		withDroppedParts: (e) => `${e}. Some parts are not drawn.`,
-		textAnchorUnsupported: (e, t) => `${e}: text with several lines is not drawn at anchor ${t} yet. Choose a middle anchor.`,
 		elementsDropped: (e) => `${e}: parts outside the frame are not drawn`,
 		frameEmpty: {
 			width: (e) => `${e}: its width is 0 px, so it is not drawn`,
@@ -1127,7 +1126,6 @@ var e = "partial-panel-resolver", t = "lovelace", n = async (n, r) => {
 			height: (e, t) => `${e}: Der Text braucht ${t} px mehr Höhe`
 		},
 		withDroppedParts: (e) => `${e}. Einige Teile werden nicht gezeichnet.`,
-		textAnchorUnsupported: (e, t) => `${e}: Mehrzeiliger Text wird am Anker ${t} noch nicht gezeichnet. Wähle einen mittleren Anker.`,
 		elementsDropped: (e) => `${e}: Teile außerhalb des Rahmens werden nicht gezeichnet`,
 		frameEmpty: {
 			width: (e) => `${e}: Die Breite ist 0 px, deshalb wird nichts gezeichnet`,
@@ -1856,7 +1854,6 @@ var e = "partial-panel-resolver", t = "lovelace", n = async (n, r) => {
 			height: (e, t) => `${e}: tekst potrzebuje o ${t} px więcej wysokości`
 		},
 		withDroppedParts: (e) => `${e}. Niektóre części nie są rysowane.`,
-		textAnchorUnsupported: (e, t) => `${e}: tekst w kilku wierszach nie jest jeszcze rysowany przy kotwicy ${t}. Wybierz kotwicę środkową.`,
 		elementsDropped: (e) => `${e}: części poza ramką nie są rysowane`,
 		frameEmpty: {
 			width: (e) => `${e}: szerokość wynosi 0 px, więc nic nie jest rysowane`,
@@ -9670,7 +9667,6 @@ var Dl = {
 		case "content_overflow":
 		case "below_minimum_size":
 		case "text_overflow": return e.partsDropped ? t.withDroppedParts($p(e)) : $p(e);
-		case "text_anchor_unsupported": return t.textAnchorUnsupported(e.itemName, e.anchor);
 		case "elements_dropped": return t.elementsDropped(e.itemName);
 		case "frame_empty": return t.frameEmpty[e.axis]?.(e.itemName) ?? Qp(e);
 		case "widget_not_installed": return t.widgetNotInstalled(e.itemName, e.widget);

@@ -475,9 +475,6 @@ export const polish: StringsOverride = {
     },
     withDroppedParts: (text: string): string =>
       `${text}. Niektóre części nie są rysowane.`,
-    textAnchorUnsupported: (name: string, anchor: string): string =>
-      `${name}: tekst w kilku wierszach nie jest jeszcze rysowany przy kotwicy ${anchor}. ` +
-      "Wybierz kotwicę środkową.",
     elementsDropped: (name: string): string =>
       `${name}: części poza ramką nie są rysowane`,
     frameEmpty: {
