@@ -224,5 +224,4 @@ A pasted SVG drawing comes from outside, so these limits always apply:
 
 ## To decide
 
-1. Which Inklets come next? Recommended: the history chart and the device card (R 9.10, 9.11),
-   because they do not need the new layout engine.
+1. Which Inklet comes next? The device card (R 9.11) can proceed without the new layout engine.
