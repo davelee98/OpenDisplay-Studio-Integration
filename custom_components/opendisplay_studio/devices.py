@@ -21,7 +21,7 @@ def _palette(color_scheme: Any) -> str:
     return PALETTE_BY_COLOR_SCHEME.get(str(name), "bw")
 
 
-def _display_device(entry: Any, registry: dr.DeviceRegistry) -> dict[str, Any] | None:
+def display_device(entry: Any, registry: dr.DeviceRegistry) -> dict[str, Any] | None:
     """Describe the display of a loaded entry, or return `None` if it is not loaded."""
     runtime = getattr(entry, "runtime_data", None)
     if runtime is None:
@@ -46,7 +46,7 @@ def list_display_devices(hass: HomeAssistant) -> list[dict[str, Any]]:
     """Return every OpenDisplay device that is set up, with its size and colours."""
     registry = dr.async_get(hass)
     described = (
-        _display_device(entry, registry)
+        display_device(entry, registry)
         for entry in hass.config_entries.async_entries(OPENDISPLAY_DOMAIN)
     )
     return sorted(

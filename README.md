@@ -460,6 +460,29 @@ Assistant does not use `odl-renderer`.) Until the HACS OpenDisplay is released w
 be installed together, and the log says so. Update OpenDisplay to such a version, then
 restart Home Assistant. A restart is always needed after a package changes.
 
+### Report a problem
+
+Download a report and attach it to your
+[issue](https://github.com/Misiu/OpenDisplay-Studio-Integration/issues): open **Settings →
+Devices & services → OpenDisplay Studio**, and choose **Download diagnostics** in the menu
+with the three dots. Studio does not send it anywhere.
+
+It contains, under `data`:
+
+- the versions of Studio, Home Assistant, Python and the libraries that draw text
+- the widgets (Inklets), and which of them could not be loaded
+- the size and colors of each display
+- the structure of each dashboard: its size, the kinds of elements, where they are, and
+  which fields have a template. For a broken dashboard, also the check that it fails.
+
+It does not contain names, texts, templates, entity ids, web addresses, file names or the
+settings of a widget. Displays, and widgets you installed yourself, get a number instead of
+their name. Studio lists only what is known to be safe, and writes `unknown` for the rest.
+
+Home Assistant adds a part of its own around `data`. It has your time zone, the kind of
+installation, the custom integrations you use with their versions, and the id of the Studio
+entry, which is also in the name of the file. Remove what you do not want to share.
+
 ## Development
 
 On `studio_v2`, replace the first line with the

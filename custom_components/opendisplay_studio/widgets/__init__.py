@@ -20,6 +20,10 @@ from custom_components.opendisplay_studio.data_providers import (
     built_in_providers,
 )
 from custom_components.opendisplay_studio.odl import WidgetContext
+from custom_components.opendisplay_studio.safe_values import (
+    SafeError,
+    describe_error,
+)
 
 from .manifest import ManifestError, parse_manifest
 from .options import option_defaults
@@ -58,6 +62,9 @@ class LoadError:
 
     folder: str
     message: str
+    builtin: bool = False
+    # The same without names and paths, for the problem report.
+    reason: SafeError | None = None
 
     def as_dict(self) -> dict[str, str]:
         """Return the transport representation."""
@@ -221,7 +228,7 @@ class WidgetRegistry:
             package = _load_package(directory, builtin=builtin)
             self._check_providers(package)
         except Exception as err:  # noqa: BLE001 - one broken package must not stop the rest
-            self._report(directory.name, err)
+            self._report(directory.name, err, builtin=builtin)
             return
         widget_id = package.manifest["id"]
         if widget_id in self._packages:
@@ -229,13 +236,14 @@ class WidgetRegistry:
                 f"id {widget_id} is already installed; "
                 "copy a package under a new id to customise it"
             )
-            self._report(directory.name, duplicate)
+            self._report(directory.name, duplicate, builtin=builtin)
             return
         self._packages[widget_id] = package
         self.providers.update(package.providers)
 
-    def _report(self, folder: str, error: Exception) -> None:
-        self.errors.append(LoadError(folder, str(error) or type(error).__name__))
+    def _report(self, folder: str, error: Exception, *, builtin: bool) -> None:
+        message = str(error) or type(error).__name__
+        self.errors.append(LoadError(folder, message, builtin, describe_error(error)))
 
     def _check_providers(self, package: WidgetPackage) -> None:
         """Reject a package that reads data through a provider nobody offers."""

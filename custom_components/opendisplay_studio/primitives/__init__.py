@@ -232,6 +232,11 @@ class PrimitiveRegistry:
         """Every definition in library order, as JSON-serializable copies."""
         return deepcopy(list(self._definitions.values()))
 
+    @property
+    def types(self) -> frozenset[str]:
+        """Return the name of every primitive type."""
+        return frozenset(self._definitions)
+
     def definition(self, primitive_type: str) -> dict[str, Any]:
         """One definition; raises `KeyError` for an unknown type."""
         return deepcopy(self._definitions[primitive_type])
