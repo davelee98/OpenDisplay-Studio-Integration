@@ -235,10 +235,11 @@ call it.
   a failure, the action ends with an error that names each such display and why. An upload that
   stops because OpenDisplay is unloaded or reloaded counts as failed.
 - The optional response has a `status` for each device ID under `results`. `unconfirmed` means
-  that OpenDisplay took the picture without confirming that the display shows it. A newer picture
-  may have replaced it. New statuses can come, so do not treat an unknown one as a failure.
-- Errors that OpenDisplay translates are passed on. The details of others are only in the HA log,
-  without the address of the picture.
+  that OpenDisplay accepted the request without confirming that the display shows the picture. A
+  newer picture may have replaced it. New statuses can come, so do not treat an unknown one as a failure.
+- The error of a failed upload names the display, also when only one was chosen. For the action and
+  for **Send to device** alike it repeats what OpenDisplay says if that is translated and holds no
+  web address. The details of any other error are only in the HA log, without addresses.
 
 While an automation is open, its form shows raw data for up to five seconds after a change to the
 list of Ready dashboards, until HA has fetched the new list.

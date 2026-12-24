@@ -5,13 +5,14 @@ from __future__ import annotations
 import asyncio
 import re
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Final
+from traceback import format_exception
+from typing import TYPE_CHECKING, Any, Final, NamedTuple
 
 from homeassistant.exceptions import HomeAssistantError
 
 from .const import DOMAIN, LOGGER
 from .delivery import RenderedDashboard, async_render_dashboard
-from .devices import OPENDISPLAY_DOMAIN, async_send_to_device, loaded_display
+from .devices import async_send_to_device, display_name, loaded_display
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -19,7 +20,14 @@ if TYPE_CHECKING:
     from homeassistant.core import Context, HomeAssistant
 
 # A web address, or the signed path of a picture without its server.
-ADDRESS: Final = re.compile(rf"\S*(?:://|/api/{DOMAIN}/|authSig=)\S*")
+ADDRESS: Final = re.compile(rf"\S*(?:://|/api/{DOMAIN}/|authSig)\S*")
+
+
+class UploadFailure(NamedTuple):
+    """Why an upload failed: the key of a text, and what OpenDisplay said about it."""
+
+    translation_key: str
+    reason: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,7 +36,8 @@ class SentDashboard:
 
     rendered: RenderedDashboard
     # The error of each display's upload by device ID; None for an accepted picture.
-    errors: dict[str, BaseException | None]
+    # Each one names its display and is safe to show.
+    errors: dict[str, HomeAssistantError | None]
 
     def raise_error_of(self, device_id: str) -> None:
         """Raise the error of one display, if its upload failed."""
@@ -60,7 +69,7 @@ async def async_send_dashboard(
 
 async def _async_upload(
     hass: HomeAssistant, device_id: str, png: bytes, context: Context | None
-) -> BaseException | None:
+) -> HomeAssistantError | None:
     """
     Upload the picture in a task of its own and return its error, if any.
 
@@ -71,22 +80,31 @@ async def _async_upload(
     automation, and the next displays would still get the picture.
     """
     task = hass.async_create_task(
-        _async_upload_unless_stopped(hass, device_id, png, context),
+        _async_upload_outcome(hass, device_id, png, context),
         f"Send an OpenDisplay Studio dashboard to {device_id}",
     )
     await asyncio.wait([task])
-    if task.cancelled():
-        # A newer picture for the same display took over. That is no failure.
+    failure = None if task.cancelled() else task.result()
+    if failure is None:
         return None
-    error = task.exception()
-    return None if error is None else _without_address(error, device_id)
+    placeholders = {"display": display_name(hass, device_id) or device_id}
+    if failure.reason:
+        placeholders["reason"] = failure.reason
+    return HomeAssistantError(
+        translation_domain=DOMAIN,
+        translation_key=failure.translation_key,
+        translation_placeholders=placeholders,
+    )
 
 
-async def _async_upload_unless_stopped(
+async def _async_upload_outcome(
     hass: HomeAssistant, device_id: str, png: bytes, context: Context | None
-) -> None:
+) -> UploadFailure | None:
     """
-    Upload the picture, and raise an error if an unload of the display stopped it.
+    Upload the picture and return why it failed, or None.
+
+    This never raises. OpenDisplay waits for this task when it unloads, and an error
+    would make that unload fail. After a stop of the automation nobody would read it.
 
     OpenDisplay cancels an upload for a newer one, but also when its entry is unloaded
     or loaded again, and answers both alike. This looks before the task ends, because
@@ -95,44 +113,35 @@ async def _async_upload_unless_stopped(
     """
     task = asyncio.current_task()
     before = loaded_display(hass, device_id)
+    failure: UploadFailure | None = None
     try:
         await async_send_to_device(hass, device_id, png, context=context)
     except asyncio.CancelledError:
-        if loaded_display(hass, device_id) is before:
-            raise
-    if (
-        task is not None
-        and task.cancelling()
-        and loaded_display(hass, device_id) is not before
-    ):
-        raise HomeAssistantError(
-            translation_domain=DOMAIN, translation_key="upload_stopped"
-        )
+        # A newer picture for the same display took over, or the check below applies.
+        pass
+    except Exception as error:  # noqa: BLE001
+        failure = _failure(error, display_name(hass, device_id) or device_id)
+    is_cancelled = task is not None and task.cancelling() > 0
+    if is_cancelled and loaded_display(hass, device_id) is not before:
+        return UploadFailure("upload_stopped")
+    return failure
 
 
-def _without_address(error: BaseException, device_id: str) -> BaseException:
+def _failure(error: Exception, display: str) -> UploadFailure:
     """
-    Return the error, or one of Studio's own if it repeats the picture's address.
+    Return what the user is told about the error of an upload.
 
-    OpenDisplay adds the text of a failed download, which can hold the signed address
-    of the picture. Whoever has it can read the picture until it expires.
+    Only a translated error is meant for the user, and OpenDisplay may put the signed
+    address of the picture in one. Whoever has it can read the picture until it expires.
+    The details of any other error go to the log, without addresses.
     """
-    if not (
-        isinstance(error, HomeAssistantError)
-        and error.translation_domain == OPENDISPLAY_DOMAIN
-        and error.translation_key == "media_download_error"
-    ):
-        return error
+    key = error.translation_key if isinstance(error, HomeAssistantError) else None
+    is_download = key == "media_download_error"
+    if key and not is_download and not ADDRESS.search(str(error)):
+        return UploadFailure("display_failed", str(error))
     LOGGER.error(
-        "OpenDisplay could not read the picture for %s: %s",
-        device_id,
-        hide_addresses(str(error)),
+        "Could not send to %s:\n%s",
+        display,
+        ADDRESS.sub("<address>", "".join(format_exception(error))),
     )
-    return HomeAssistantError(
-        translation_domain=DOMAIN, translation_key="picture_not_read"
-    )
-
-
-def hide_addresses(text: str) -> str:
-    """Return a text for the log without the addresses in it."""
-    return ADDRESS.sub("<address>", text)
+    return UploadFailure("picture_not_read" if is_download else "upload_failed")

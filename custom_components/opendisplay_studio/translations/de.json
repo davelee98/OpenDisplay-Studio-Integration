@@ -40,16 +40,19 @@
       "message": "Das Display „{display}“ braucht ein Bild mit {display_size} Pixeln, aber das Dashboard „{dashboard}“ ergibt eines mit {picture_size}."
     },
     "upload_failed": {
-      "message": "Das Bild konnte nicht gesendet werden. Der Grund steht im Protokoll von Home Assistant."
+      "message": "Das Bild konnte nicht an das Display „{display}“ gesendet werden. Der Grund steht im Protokoll von Home Assistant."
     },
     "displays_failed": {
       "message": "Das Dashboard konnte nicht an diese Displays gesendet werden:\n{reasons}"
     },
     "picture_not_read": {
-      "message": "OpenDisplay konnte das Bild nicht von Home Assistant abrufen. Der Grund steht im Protokoll von Home Assistant."
+      "message": "OpenDisplay konnte das Bild für das Display „{display}“ nicht von Home Assistant abrufen. Der Grund steht im Protokoll von Home Assistant."
     },
     "upload_stopped": {
-      "message": "OpenDisplay wurde entladen oder neu geladen, während es das Bild gesendet hat. Sende das Dashboard noch einmal."
+      "message": "OpenDisplay wurde entladen oder neu geladen, während es das Bild an das Display „{display}“ gesendet hat. Sende das Dashboard noch einmal."
+    },
+    "display_failed": {
+      "message": "Das Senden an das Display „{display}“ ist fehlgeschlagen: {reason}"
     }
   },
   "services": {

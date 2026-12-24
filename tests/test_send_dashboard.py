@@ -4,17 +4,18 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import gc
 import json
 from copy import deepcopy
 from io import BytesIO
 from traceback import format_exception
 from types import SimpleNamespace
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, override
 
 import pytest
 import voluptuous as vol
 from homeassistant.components.media_source import MediaSourceItem
-from homeassistant.config_entries import ConfigFlow
+from homeassistant.config_entries import ConfigEntryState, ConfigFlow
 from homeassistant.core import Context
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
@@ -60,6 +61,18 @@ LANDSCAPE = (800, 480)
 PORTRAIT = (480, 800)
 SMALL = (296, 128)
 UNCONFIRMED = {"status": "unconfirmed"}
+# What the display "Bad" is said to have done, and what aiohttp says about a download.
+FAILED = 'Sending to the display "Bad" failed:'
+SEE_LOG = "The log of Home Assistant says why"
+NOT_SENT = f'The picture could not be sent to the display "Bad". {SEE_LOG}'
+NOT_READ = (
+    'OpenDisplay could not read the picture for the display "Bad" from Home '
+    f"Assistant. {SEE_LOG}"
+)
+DOWNLOAD = (
+    "401, message='Unauthorized', url='http://homeassistant.local:8123"
+    "/api/opendisplay_studio/render/t0ken.png?authSig=t0ken'"
+)
 
 
 class Uploads:
@@ -446,89 +459,63 @@ class TestADisplayWithAProblem:
         assert uploads.displays == [hall, kitchen]
         assert "Kitchen" not in str(caught.value)
 
-    async def test_an_upload_that_fails(
+    async def test_an_upload_that_fails_stops_no_other(
         self, hass: HomeAssistant, studio: OpenDisplayStudioData, uploads: Uploads
     ) -> None:
         hall, bad, kitchen = (
             add_display(hass, name) for name in ("Hall", "Bad", "Kitchen")
         )
-        error = upload_error()
-        uploads.errors[bad] = error
+        uploads.errors[bad] = upload_error()
         dashboard = await save(studio)
 
-        with pytest.raises(HomeAssistantError) as alone:
-            await send(hass, dashboard["id"], bad)
-        with pytest.raises(
-            HomeAssistantError, match="Bad: Failed to upload image"
-        ) as several:
+        with pytest.raises(HomeAssistantError, match='display "Bad"') as caught:
             await send(hass, dashboard["id"], hall, bad, kitchen)
 
-        # Home Assistant shows the original error in the language of the user.
-        assert alone.value is error
-        assert "Hall" not in str(several.value)
+        assert "Hall" not in str(caught.value)
         assert set(uploads.pictures) == {hall, kitchen}
 
-    async def test_an_error_that_nobody_expects(
-        self,
-        hass: HomeAssistant,
-        studio: OpenDisplayStudioData,
-        uploads: Uploads,
-        caplog: pytest.LogCaptureFixture,
-    ) -> None:
-        bad, kitchen = add_display(hass, "Bad"), add_display(hass, "Kitchen")
-        uploads.errors[bad] = ValueError("odd")
-        dashboard = await save(studio)
-
-        with pytest.raises(HomeAssistantError, match="could not be sent") as alone:
-            await send(hass, dashboard["id"], bad)
-        with pytest.raises(HomeAssistantError, match="Bad: The picture") as several:
-            await send(hass, dashboard["id"], bad, kitchen)
-
-        assert "odd" not in everything_said(alone.value, several.value)
-        assert set(uploads.pictures) == {kitchen}
-        assert "ValueError: odd" in caplog.text
-        assert "Traceback" in caplog.text
-
-    @pytest.mark.parametrize("translated", [True, False])
-    async def test_the_address_of_the_picture_stays_secret(
-        self,
-        hass: HomeAssistant,
-        studio: OpenDisplayStudioData,
-        uploads: Uploads,
-        caplog: pytest.LogCaptureFixture,
-        *,
-        translated: bool,
-    ) -> None:
-        bad, kitchen = add_display(hass, "Bad"), add_display(hass, "Kitchen")
-        uploads.errors[bad] = download_error() if translated else OSError(DOWNLOAD)
-        dashboard = await save(studio)
-
-        with pytest.raises(HomeAssistantError, match="could not") as alone:
-            await send(hass, dashboard["id"], bad)
-        with pytest.raises(HomeAssistantError, match="Bad: ") as several:
-            await send(hass, dashboard["id"], bad, kitchen)
-
-        assert "t0ken" not in everything_said(alone.value, several.value)
-        assert "t0ken" not in caplog.text
-        # What helps to find the cause is in the log.
-        assert "401, message='Unauthorized'" in caplog.text
-
-    async def test_the_editor_does_not_tell_the_address_either(
+    @pytest.mark.parametrize(
+        "case",
+        [
+            ("core", f"{FAILED} Failed to upload image to the display", None),
+            ("hacs", f"{FAILED} Failed to upload to the display: BLE timeout", None),
+            ("hacs with address", NOT_SENT, "401, message='Unauthorized'"),
+            ("download", NOT_READ, "401, message='Unauthorized'"),
+            ("not translated", NOT_SENT, "odd reason"),
+            ("not translated, with address", NOT_SENT, "401, message='Unauthorized'"),
+            ("unexpected", NOT_SENT, "ValueError: odd reason"),
+        ],
+    )
+    async def test_action_and_editor_say_the_same_about_an_upload_error(
         self,
         hass: HomeAssistant,
         uploads: Uploads,
         call: Call,
         caplog: pytest.LogCaptureFixture,
+        case: tuple[str, str, str | None],
     ) -> None:
-        bad = add_display(hass, "Bad")
-        uploads.errors[bad] = download_error()
+        error, said, logged = case
+        bad, kitchen = add_display(hass, "Bad"), add_display(hass, "Kitchen")
+        uploads.errors[bad] = upload_errors()[error]
+        dashboard = await save(hass.data[DOMAIN], deviceId=bad)
 
-        response = await call("send_to_device", dashboard=design(deviceId=bad))
+        with pytest.raises(HomeAssistantError) as alone:
+            await send(hass, dashboard["id"])
+        with pytest.raises(HomeAssistantError) as several:
+            await send(hass, dashboard["id"], bad, kitchen)
+        response = await call("send_to_device", dashboard=dashboard)
 
+        assert str(alone.value) == said
+        assert str(several.value).splitlines()[1:] == [said]
         assert response["error"]["code"] == "send_failed"
-        assert "could not read the picture" in response["error"]["message"]
+        assert response["error"]["message"] == said
+        assert set(uploads.pictures) == {kitchen}
+        assert "t0ken" not in everything_said(alone.value, several.value)
         assert "t0ken" not in str(response)
         assert "t0ken" not in caplog.text
+        if logged is not None:
+            assert logged in caplog.text
+            assert logged not in everything_said(alone.value, several.value)
 
     async def test_a_display_is_named_even_if_its_name_is_in_the_error(
         self, hass: HomeAssistant, studio: OpenDisplayStudioData, uploads: Uploads
@@ -542,8 +529,8 @@ class TestADisplayWithAProblem:
             await send(hass, dashboard["id"], failed, display)
 
         assert str(caught.value).splitlines()[1:] == [
-            "Failed: Failed to upload image to the display",
-            "display: Failed to upload image to the display",
+            FAILED.replace("Bad", name) + " Failed to upload image to the display"
+            for name in ("Failed", "display")
         ]
 
     async def test_every_failed_display_is_named_in_the_order_of_the_call(
@@ -558,7 +545,7 @@ class TestADisplayWithAProblem:
 
         reasons = str(caught.value).splitlines()[1:]
         assert reasons == [
-            "Bad: Failed to upload image to the display",
+            f"{FAILED} Failed to upload image to the display",
             (
                 'The display "Small" needs a picture of 296 x 128 pixels, but the '
                 'dashboard "Hall view" gives one of 800 x 480'
@@ -585,12 +572,6 @@ class TestADisplayWithAProblem:
         assert not uploads.calls
 
 
-DOWNLOAD = (
-    "401, message='Unauthorized', url='http://homeassistant.local:8123"
-    "/api/opendisplay_studio/render/t0ken.png?authSig=t0ken'"
-)
-
-
 def upload_error() -> HomeAssistantError:
     """Return an error that OpenDisplay translates itself."""
     return HomeAssistantError(
@@ -607,6 +588,34 @@ def download_error() -> HomeAssistantError:
     )
     error.__cause__ = OSError(DOWNLOAD)
     return error
+
+
+class HacsUploadError(HomeAssistantError):
+    """The error of OpenDisplay from HACS, whose English text has a detail."""
+
+    def __init__(self, detail: str) -> None:
+        super().__init__(
+            translation_domain="opendisplay",
+            translation_key="upload_error",
+            translation_placeholders={"error": detail},
+        )
+        self._detail = detail
+
+    @override
+    def __str__(self) -> str:
+        return f"Failed to upload to the display: {self._detail}"
+
+
+def upload_errors() -> dict[str, Exception]:
+    return {
+        "core": upload_error(),
+        "hacs": HacsUploadError("BLE timeout"),
+        "hacs with address": HacsUploadError(DOWNLOAD),
+        "download": download_error(),
+        "not translated": HomeAssistantError("odd reason"),
+        "not translated, with address": HomeAssistantError(DOWNLOAD),
+        "unexpected": ValueError("odd reason"),
+    }
 
 
 def everything_said(*errors: HomeAssistantError) -> str:
@@ -678,6 +687,8 @@ class LatestWins:
         self._swallows = swallows
         # Lets an upload end by itself while its entry is unloaded.
         self.unload_waits = False
+        # Raised by an upload at its end.
+        self.error: Exception | None = None
         self.started: list[str] = []
         self._starts: asyncio.Queue[str] = asyncio.Queue()
         self.arrived: list[str] = []
@@ -743,6 +754,8 @@ class LatestWins:
             if self._swallows:
                 return
             raise
+        if self.error is not None:
+            raise self.error
         self.arrived.append(device_id)
 
 
@@ -792,9 +805,17 @@ async def test_an_upload_that_an_unload_stops_has_failed(
     sender = hass.async_create_task(send(hass, dashboard["id"], hall, kitchen))
     assert await displays.next_start() == hall
 
-    await getattr(hass.config_entries, change)(entry_of(hass, hall).entry_id)
+    entry = entry_of(hass, hall)
+    before = entry.runtime_data
 
-    with pytest.raises(HomeAssistantError, match=r"Hall: .*reloaded") as caught:
+    assert await getattr(hass.config_entries, change)(entry.entry_id)
+
+    if change == "async_reload":
+        assert entry.state is ConfigEntryState.LOADED
+        assert entry.runtime_data is not before
+    else:
+        assert entry.state is ConfigEntryState.NOT_LOADED
+    with pytest.raises(HomeAssistantError, match=r'reloaded.*display "Hall"') as caught:
         await sender
     assert "Kitchen" not in str(caught.value)
     assert displays.arrived == [kitchen]
@@ -812,8 +833,12 @@ async def test_the_editor_hears_of_a_stopped_upload_too(
     )
     assert await displays.next_start() == hall
 
-    await hass.config_entries.async_reload(entry_of(hass, hall).entry_id)
+    entry = entry_of(hass, hall)
+    before = entry.runtime_data
+    assert await hass.config_entries.async_reload(entry.entry_id)
 
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.runtime_data is not before
     response = await sender
     assert response["error"]["code"] == "send_failed"
     assert "reloaded" in response["error"]["message"]
@@ -831,7 +856,7 @@ async def test_an_upload_that_ends_by_itself_during_an_unload_has_not_failed(
     sender = hass.async_create_task(send(hass, dashboard["id"], hall))
     assert await displays.next_start() == hall
 
-    await hass.config_entries.async_reload(entry_of(hass, hall).entry_id)
+    assert await hass.config_entries.async_reload(entry_of(hass, hall).entry_id)
 
     assert await sender == {"results": {hall: UNCONFIRMED}}
     assert displays.arrived == [hall]
@@ -856,6 +881,32 @@ async def test_a_stopped_automation_starts_no_further_display(
 
     assert displays.started == [hall]
     assert displays.arrived == [hall]
+
+
+@pytest.mark.usefixtures("action")
+async def test_an_upload_that_fails_after_the_stop_keeps_the_address_secret(
+    hass: HomeAssistant,
+    studio: OpenDisplayStudioData,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    dashboard = await save(studio, deviceId=add_display(hass, "Hall"))
+    displays = LatestWins(hass)
+    displays.error = download_error()
+    sender = hass.async_create_task(send(hass, dashboard["id"]))
+    hall = await displays.next_start()
+
+    sender.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await sender
+    displays.finish(hall)
+    await hass.async_block_till_done()
+    # Python reports the error of a task that nobody asked for when the task is gone.
+    del sender
+    gc.collect()
+
+    assert "never retrieved" not in caplog.text
+    assert "t0ken" not in caplog.text
+    assert "401, message='Unauthorized'" in caplog.text
 
 
 @pytest.mark.usefixtures("action")

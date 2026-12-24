@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from pathlib import Path
-from traceback import format_exception
 from typing import TYPE_CHECKING, Any, Final, cast
 
 import voluptuous as vol
@@ -17,7 +16,7 @@ from .compiler import DashboardCompileError
 from .const import DOMAIN, LOGGER
 from .devices import display_name, list_display_devices, sent_picture_size
 from .rendering import OdlRenderError
-from .sending import async_send_dashboard, hide_addresses
+from .sending import async_send_dashboard
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse
@@ -32,7 +31,7 @@ SEND_DASHBOARD_SCHEMA: Final = vol.Schema(
         vol.Optional("device_id"): vol.All(cv.ensure_list, [cv.string]),
     }
 )
-# OpenDisplay accepted the picture. Whether it arrived is not known.
+# OpenDisplay accepted the request. Whether the display shows the picture is not known.
 STATUS_UNCONFIRMED: Final = "unconfirmed"
 
 
@@ -117,36 +116,18 @@ async def _async_failed_uploads(
             translation_domain=DOMAIN, translation_key="render_failed"
         ) from err
     return {
-        device_id: _upload_error(display_name(hass, device_id) or device_id, error)
+        device_id: error
         for device_id, error in sent.errors.items()
         if error is not None
     }
 
 
-def _upload_error(display: str, error: BaseException) -> HomeAssistantError:
-    """
-    Return the error of an upload as one that Home Assistant can show.
-
-    Only a translated error is meant for the user. The text of others goes to the log.
-    """
-    if isinstance(error, HomeAssistantError) and error.translation_key:
-        return error
-    LOGGER.error(
-        "Unexpected error while sending to %s:\n%s",
-        display,
-        hide_addresses("".join(format_exception(error))),
-    )
-    return HomeAssistantError(
-        translation_domain=DOMAIN, translation_key="upload_failed"
-    )
-
-
-def _combined_error(reasons: list[str]) -> HomeAssistantError:
+def _combined_error(errors: list[HomeAssistantError]) -> HomeAssistantError:
     """Return one error that says what is wrong with each display that failed."""
     return HomeAssistantError(
         translation_domain=DOMAIN,
         translation_key="displays_failed",
-        translation_placeholders={"reasons": "\n".join(reasons)},
+        translation_placeholders={"reasons": "\n".join(map(str, errors))},
     )
 
 
@@ -159,20 +140,14 @@ async def _async_send(call: ServiceCall) -> ServiceResponse:
     hass = call.hass
     dashboard = _ready_dashboard(_store(hass), call.data["dashboard_id"])
     device_ids = _chosen_displays(call, dashboard)
-    unfit = _unfit_displays(hass, dashboard, device_ids)
-    fitting = [device_id for device_id in device_ids if device_id not in unfit]
-    failed: dict[str, HomeAssistantError] = {}
+    failed = _unfit_displays(hass, dashboard, device_ids)
+    fitting = [device_id for device_id in device_ids if device_id not in failed]
     if fitting:
-        failed = await _async_failed_uploads(hass, dashboard, fitting, call)
-    if len(device_ids) == 1 and (unfit or failed):
-        raise (unfit | failed)[device_ids[0]]
-    if unfit or failed:
-        # Studio names the display in its own checks. The error of an upload does not.
-        reasons = {device_id: str(error) for device_id, error in unfit.items()} | {
-            device_id: f"{display_name(hass, device_id) or device_id}: {error}"
-            for device_id, error in failed.items()
-        }
-        raise _combined_error([reasons[key] for key in device_ids if key in reasons])
+        failed |= await _async_failed_uploads(hass, dashboard, fitting, call)
+    if failed:
+        # Each error names its display.
+        errors = [failed[device_id] for device_id in device_ids if device_id in failed]
+        raise errors[0] if len(device_ids) == 1 else _combined_error(errors)
     results: dict[str, Any] = {
         device_id: {"status": STATUS_UNCONFIRMED} for device_id in device_ids
     }

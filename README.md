@@ -468,9 +468,11 @@ actions:
         - 7d1c9a2e8f3547c1b0a2d4e6f8a1c222
 ```
 
-If sending to a display fails, Studio still tries the others. The action then fails and names each
-display whose failure was reported. Otherwise the response says `unconfirmed` for each display:
-OpenDisplay took the picture, but has not confirmed that the display shows it. Add `continue_on_error: true` to let the automation go on.
+If sending to a display fails, Studio still tries the others. The action then fails and
+names each display whose failure was reported. Otherwise the response says `unconfirmed`
+for each display: OpenDisplay accepted the request, but has not confirmed that the
+display shows the picture. Add `continue_on_error: true` to let the automation go on
+after a failure.
 
 ## Working with the canvas
 
