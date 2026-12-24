@@ -119,11 +119,13 @@ include frame visibility, corner radius, foreground, background and font.
 | Agenda | Merge calendars into upcoming events with optional grouping, time and location |
 | Calendar | Show calendar events by day, as an agenda, by the hour or in a week grid |
 | Clock and date | Show the time of the last refresh, the date or both, in the dashboard's language |
+| Room status | Show whether a room or person is free or busy, until when, and what is next, from one calendar |
 | Countdown | Count the days until a date or the next event of a calendar |
 | School timetable | Arrange one calendar by weekday and lesson slot, highlighting active lessons |
 | Waste collection | Highlight upcoming collections from up to four calendars |
 | Weather | Show current conditions and a daily or hourly forecast |
 | Hero weather | Show the temperature as one large number, with the condition and today's lowest and highest |
+| Hourly weather chart | Show the temperature of the next hours as a curve, with the amount or the chance of rain as bars |
 | Sun and moon | Show sunrise, sunset, day length and the phase of the moon for the home |
 | Sensor card | Fit one entity reading to a tile |
 | Sensor list | Show several entity readings in rows |

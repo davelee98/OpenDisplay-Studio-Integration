@@ -33,6 +33,8 @@ a display with red and yellow you can have yellow on red. A few widgets also hav
 | <a href="#countdown"><img src="images/countdown-1.png" width="150" alt="Countdown"></a> | [**Countdown**](#countdown) | Days until a date, or until the next event of a calendar. The number is the one of the last refresh of the display. |
 | <a href="#gauge"><img src="images/gauge-1.png" width="150" alt="Gauge"></a> | [**Gauge**](#gauge) | The value of a sensor on a half dial, with a marker or a filled arc. |
 | <a href="#hero-weather"><img src="images/hero-weather-1.png" width="150" alt="Hero weather"></a> | [**Hero weather**](#hero-weather) | The temperature of a weather entity as one large number, with the condition and today's lowest and highest. |
+| <a href="#hourly-weather-chart"><img src="images/hourly-weather-chart-1.png" width="150" alt="Hourly weather chart"></a> | [**Hourly weather chart**](#hourly-weather-chart) | The temperature of the next hours as a curve, with the rain as bars below it. |
+| <a href="#room-status"><img src="images/room-status-1.png" width="150" alt="Room status"></a> | [**Room status**](#room-status) | Whether a room or a person is free or busy, until when, and what is next, from a calendar. It is the status of the last refresh of the display. |
 | <a href="#school-timetable"><img src="images/school-timetable-1.png" width="150" alt="School timetable"></a> | [**School timetable**](#school-timetable) | A school week of one calendar as a table of days and lesson slots. |
 | <a href="#sensor-card"><img src="images/sensor-card-1.png" width="150" alt="Sensor card"></a> | [**Sensor card**](#sensor-card) | The value of one entity as a tile that follows the shape of its frame. |
 | <a href="#sensor-chart"><img src="images/sensor-chart-1.png" width="150" alt="Sensor chart"></a> | [**Sensor chart**](#sensor-chart) | The value of one entity with its history as a line chart. |
@@ -622,6 +624,141 @@ makes the number larger.
 <tr><td align="center" valign="top"><img src="images/hero-weather-6.png" alt="On a strip everything is in one row" width="380"><br><sub>On a strip everything is in one row</sub></td><td align="center" valign="top"><img src="images/hero-weather-7.png" alt="In a tall frame the icon is above the temperature" width="160"><br><sub>In a tall frame the icon is above the temperature</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/hero-weather-8.png" alt="Without a forecast for today" width="320"><br><sub>Without a forecast for today</sub></td><td align="center" valign="top"><img src="images/hero-weather-9.png" alt="In the smallest size" width="160"><br><sub>In the smallest size</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/hero-weather-10.png" alt="Nothing chosen yet" width="296"><br><sub>Nothing chosen yet</sub></td></tr>
+</table>
+
+---
+
+## Hourly weather chart
+
+*The temperature of the next hours as a curve, with the rain as bars below it.*
+
+| Default size | Smallest | Id |
+|---|---|---|
+| 400 × 200 px | 200 × 100 px | `hourly-weather-chart` |
+
+<p align="center"><img src="images/hourly-weather-chart-1.png" alt="In the colors of a Spectra 6 display" width="380"><br><sub>In the colors of a Spectra 6 display</sub></p>
+
+Shows how warm the next hours are and when it rains. The curve is the temperature, the bars below
+it are the rain, and both have the same hours below each other. The first hour is the one of the
+last refresh of the display, and the first hour of a new day has the name of that day.
+
+**Rain** set to Automatic shows the amount, and the chance of rain if the forecast has no amount,
+or only amounts of 0 although it may rain. The label beside the bars tells which one it is: `mm`
+or `in` for the amount, in the unit of the weather entity, and `%` for the chance. The amount is
+what falls during the hour of the bar, with snow counted as water. Few drops give a low bar,
+because the scale is never shorter than 1 mm or 0.05 in.
+
+The line below the bars is solid where the forecast knows about rain and dotted where it does not,
+so an hour without data does not look dry. **Stays dry** appears only when the forecast knows
+about every hour. The curve has a gap where hours are missing. When the forecast has fewer hours
+than **Hours to show**, the chart ends with the forecast.
+
+The weather entity needs an hourly forecast. **No hourly forecast** means that it has none: pick
+another one, or use **Weather** with the daily forecast. Some services forecast every third hour
+only, and then each bar is three hours wide.
+
+The hours are in the time zone of Home Assistant. When the clocks change, one of them is missing
+or there twice, as on a clock.
+
+### Sources
+
+| Source | What to pick | Per pick |
+|---|---|---|
+| Weather entity | one weather entity | — |
+
+### Options
+
+**Chart**
+
+| Option | Key | Values | Default |
+|---|---|---|---|
+| Hours to show | `hours` | number 6 to 48 | `24` |
+| Rain | `rain` | one of `auto`, `amount`, `chance`, `none` | `auto` |
+| 24 h clock | `use24h` | on / off | on |
+
+**Appearance**
+
+| Option | Key | Values | Default |
+|---|---|---|---|
+| Rain color | `accentColor` | color | `accent` |
+
+### Examples
+
+<table>
+<tr><td align="center" valign="top"><img src="images/hourly-weather-chart-2.png" alt="In black and white" width="380"><br><sub>In black and white</sub></td><td align="center" valign="top"><img src="images/hourly-weather-chart-3.png" alt="The chance of rain" width="380"><br><sub>The chance of rain</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/hourly-weather-chart-4.png" alt="White on black, with hours that the forecast leaves out" width="380"><br><sub>White on black, with hours that the forecast leaves out</sub></td><td align="center" valign="top"><img src="images/hourly-weather-chart-5.png" alt="Two days without frame and background" width="380"><br><sub>Two days without frame and background</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/hourly-weather-chart-6.png" alt="A dry day, forecast for every third hour" width="296"><br><sub>A dry day, forecast for every third hour</sub></td><td align="center" valign="top"><img src="images/hourly-weather-chart-7.png" alt="A few hours without rain data" width="296"><br><sub>A few hours without rain data</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/hourly-weather-chart-8.png" alt="The temperature only" width="296"><br><sub>The temperature only</sub></td><td align="center" valign="top"><img src="images/hourly-weather-chart-9.png" alt="In the smallest size" width="200"><br><sub>In the smallest size</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/hourly-weather-chart-10.png" alt="Nothing chosen yet" width="296"><br><sub>Nothing chosen yet</sub></td></tr>
+</table>
+
+---
+
+## Room status
+
+*Whether a room or a person is free or busy, until when, and what is next, from a calendar. It is the status of the last refresh of the display.*
+
+| Default size | Smallest | Id |
+|---|---|---|
+| 240 × 160 px | 160 × 80 px | `room-status` |
+
+<p align="center"><img src="images/room-status-1.png" alt="A busy room on a Spectra 6 display" width="380"><br><sub>A busy room on a Spectra 6 display</sub></p>
+
+A sign for the door of a meeting room or a home office. "Busy" is filled and "Free" is only an
+outline, so you can tell them apart from afar, also on a black and white display. Below it, or
+beside it in a wide frame, stand until when that is so and when the next event is.
+
+**The titles of events are hidden**, because everybody who passes by can read the display. Turn on
+**Show titles of events** to show the title of the current and of the next event. The place and the
+description of an event are never shown.
+
+Every event in the calendar means busy, and so does an event of the whole day, as in the state of
+the calendar in Home Assistant. Events that overlap or follow each other without a gap count as one
+busy time. **Hide events containing** leaves out events by their title or description, such as
+birthdays. The widget looks at today and the 13 days after it. "Nothing planned" means that there
+is no event in this time. When a busy time lasts longer, nothing is said about what is next.
+
+When Home Assistant cannot read the calendar, the widget says so and never "Free".
+
+A display shows what was true at its last refresh. The time after "until" tells how long that
+holds, unless somebody changes the calendar in the meantime. Refresh the display often during the
+day, so that it changes soon after an event begins or ends.
+
+A small frame leaves out the title of the current event first, then the next event, then the name
+of the room or person. A time is never cut off.
+
+### Sources
+
+| Source | What to pick | Per pick |
+|---|---|---|
+| Calendar | one calendar entity | — |
+
+### Options
+
+**Content**
+
+| Option | Key | Values | Default |
+|---|---|---|---|
+| Name of the room or person | `title` | text | empty |
+| Show titles of events | `showTitles` | on / off | off |
+| 24 h clock | `use24h` | on / off | on |
+| Color when busy | `busyColor` | color | `accent` |
+
+**Events of the calendar**
+
+| Option | Key | Values | Default |
+|---|---|---|---|
+| Hide events containing (one per line) | `ignore` | text | empty |
+
+### Examples
+
+<table>
+<tr><td align="center" valign="top"><img src="images/room-status-2.png" alt="Busy in black and white" width="380"><br><sub>Busy in black and white</sub></td><td align="center" valign="top"><img src="images/room-status-3.png" alt="Free until the next event" width="380"><br><sub>Free until the next event</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/room-status-4.png" alt="With the name of the room and the titles of events" width="380"><br><sub>With the name of the room and the titles of events</sub></td><td align="center" valign="top"><img src="images/room-status-5.png" alt="The door of a home office, in German" width="380"><br><sub>The door of a home office, in German</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/room-status-6.png" alt="An event of the whole day, in Polish" width="380"><br><sub>An event of the whole day, in Polish</sub></td><td align="center" valign="top"><img src="images/room-status-7.png" alt="A wide frame has the status on the left" width="380"><br><sub>A wide frame has the status on the left</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/room-status-8.png" alt="A small display" width="296"><br><sub>A small display</sub></td><td align="center" valign="top"><img src="images/room-status-9.png" alt="A tall frame with a 12 h clock" width="160"><br><sub>A tall frame with a 12 h clock</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/room-status-10.png" alt="White on black, in Barlow Condensed" width="296"><br><sub>White on black, in Barlow Condensed</sub></td><td align="center" valign="top"><img src="images/room-status-11.png" alt="Nothing planned" width="296"><br><sub>Nothing planned</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/room-status-12.png" alt="The calendar cannot be read" width="296"><br><sub>The calendar cannot be read</sub></td><td align="center" valign="top"><img src="images/room-status-13.png" alt="No calendar picked yet" width="296"><br><sub>No calendar picked yet</sub></td></tr>
 </table>
 
 ---

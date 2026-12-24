@@ -1,0 +1,13 @@
+{
+  "name": "Stündliches Wetterdiagramm",
+  "description": "Die Temperatur der nächsten Stunden als Kurve, darunter der Regen als Balken.",
+  "options.rain": "Regen",
+  "options.rain.auto": "Automatisch",
+  "options.rain.amount": "Menge",
+  "options.rain.chance": "Wahrscheinlichkeit",
+  "options.rain.none": "Nicht zeigen",
+  "options.accentColor": "Farbe des Regens",
+  "runtime.stays_dry": "Bleibt trocken",
+  "runtime.no_rain_data": "Keine Regendaten",
+  "runtime.no_hourly_forecast": "Keine Stundenvorhersage"
+}

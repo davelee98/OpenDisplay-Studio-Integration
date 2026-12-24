@@ -136,6 +136,8 @@ class TestBuiltInCatalog:
             "battery-overview",
             "sun-and-moon",
             "hero-weather",
+            "hourly-weather-chart",
+            "room-status",
         }
 
     def test_labels_come_in_the_dashboard_language(self) -> None:
@@ -173,8 +175,10 @@ class TestBuiltInCatalog:
             "status-list",
             "sun-and-moon",
             "hero-weather",
+            "hourly-weather-chart",
             "clock",
             "battery-overview",
+            "room-status",
         ],
     )
     def test_every_language_translates_everything_english_does(
@@ -199,8 +203,10 @@ class TestBuiltInCatalog:
             "status-list",
             "sun-and-moon",
             "hero-weather",
+            "hourly-weather-chart",
             "clock",
             "battery-overview",
+            "room-status",
         ],
     )
     def test_every_label_the_panel_shows_is_translated(self, widget_id: str) -> None:
