@@ -194,11 +194,19 @@ def _exact_texts(primitives: dict[str, PreparedPrimitive]) -> set[str]:
     }
 
 
+@dataclass(frozen=True, slots=True)
+class _WidgetSettings:
+    """Dashboard choices applied to each Inklet's own options."""
+
+    fonts: InstalledFonts
+    time_format: str | None
+
+
 def _plan_widget(
     placed: Placed,
     package: WidgetPackage,
     resolver: DataResolver,
-    installed: InstalledFonts,
+    settings: _WidgetSettings,
     warnings: list[RenderWarning],
 ) -> _WidgetJob:
     """Register the data one widget needs."""
@@ -207,7 +215,10 @@ def _plan_widget(
     manifest = package.manifest
     options = {**option_defaults(manifest), **widget.get("options", {})}
     if "font" in options:
-        options["font"] = installed.resolve(options["font"], item, warnings)
+        options["font"] = settings.fonts.resolve(options["font"], item, warnings)
+    # A provider can read @options.use24h too, so override it before making requests.
+    if settings.time_format is not None:
+        options["use24h"] = settings.time_format == "24"
     job = _WidgetJob(placed, package, options, widget.get("sources", {}))
     for source in manifest["sources"]:
         provider_name = source.get("data")
@@ -228,7 +239,7 @@ def _plan_widgets(
     placed_items: list[Placed],
     registry: WidgetRegistry,
     resolver: DataResolver,
-    installed: InstalledFonts,
+    settings: _WidgetSettings,
     failures: ItemFailures,
 ) -> dict[str, _WidgetJob]:
     """Return a job for every visible, installed widget whose needs can be registered."""
@@ -248,19 +259,12 @@ def _plan_widgets(
             )
             continue
         try:
-            job = _plan_widget(placed, package, resolver, installed, failures.warnings)
+            job = _plan_widget(placed, package, resolver, settings, failures.warnings)
         except Exception as err:  # noqa: BLE001 - its manifest and options can be anything
             failures.report(item, err)
             continue
         jobs[item["id"]] = job
     return jobs
-
-
-def _apply_time_format(jobs: dict[str, _WidgetJob], dashboard: dict[str, Any]) -> None:
-    """Override rendering options without changing the stored switches."""
-    if "timeFormat" in dashboard:
-        for job in jobs.values():
-            job.options["use24h"] = dashboard["timeFormat"] == "24"
 
 
 def _run_widget(
@@ -472,8 +476,13 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
         registry.providers, registry.last_data, registry.failure_log
     )
     failures = ItemFailures(registry.failure_log, dashboard.get("id"), warnings)
-    jobs = _plan_widgets(flatten_items(items), registry, resolver, installed, failures)
-    _apply_time_format(jobs, dashboard)
+    jobs = _plan_widgets(
+        flatten_items(items),
+        registry,
+        resolver,
+        _WidgetSettings(installed, dashboard.get("timeFormat")),
+        failures,
+    )
     await resolver.async_resolve(hass, dashboard["language"])
     warnings.extend(resolver.warnings)
     resolution.entities |= resolver.source_ids

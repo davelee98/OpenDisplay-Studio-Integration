@@ -9,10 +9,11 @@ from custom_components.opendisplay_studio.dashboards import validate_dashboard
 from custom_components.opendisplay_studio.data_providers.resolver import HOME
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
 from scripts.widget_devkit.scenario import with_datetimes
+from tests.test_failing_sources import MANIFEST, PROVIDER, READ_BOOK
 from tests.test_items import dashboard
 from tests.test_output_matches_preview import same_picture
-from tests.test_reliability import preview, saved_picture, sent_picture
-from tests.test_widgets import texts, widget_item
+from tests.test_reliability import install, preview, saved_picture, sent_picture
+from tests.test_widgets import package, texts, widget_item
 
 from .test_catalog import STATES, sizes
 
@@ -87,3 +88,69 @@ async def test_editor_examples_use_the_dashboard_clock(hass, clock, shown):
     editor = await async_compile_dashboard(hass, value, DEFAULT_REGISTRY, examples=True)
     assert shown in texts(editor)
     assert shown not in editor.yaml
+
+
+PROVIDER_CLOCK = """
+from opendisplay_studio.sdk import text
+
+
+def render(context):
+    source = context.data["books"][0]
+    clock = "24" if context.options["use24h"] else "12"
+    return [text(source["clock"] + "/" + clock, x=context.box.x, y=context.box.y)]
+
+
+RENDERER = render
+"""
+
+
+@pytest.fixture
+def clock_registry(studio, hass, tmp_path):
+    manifest = (
+        MANIFEST.partition("options:")[0]
+        + """
+options:
+  - section: clock
+    fields:
+      - key: use24h
+        label: Clock
+        default: true
+        selector: { boolean: {} }
+data:
+  "shelf:books":
+    use24h: "@options.use24h"
+"""
+    )
+    directory = package(tmp_path, "shelf", manifest, PROVIDER_CLOCK)
+    (directory / "provider.py").write_text(PROVIDER, encoding="utf-8")
+    install(studio, tmp_path)
+
+    async def clock_for(_source, params, _language):
+        return {"clock": "24" if params["use24h"] else "12"}
+
+    hass.data[READ_BOOK] = clock_for
+    return studio.widgets
+
+
+@pytest.mark.parametrize(
+    ("clock", "stored", "expected"),
+    [
+        ("12", True, "12/12"),
+        ("24", False, "24/24"),
+        (None, True, "24/24"),
+        (None, False, "12/12"),
+    ],
+)
+async def test_provider_and_renderer_share_the_clock(
+    clock_registry, hass, clock, stored, expected
+):
+    item = widget_item(
+        "shelf", sources={"books": [{"id": "dune"}]}, options={"use24h": stored}
+    )
+    value = dashboard([item])
+    if clock:
+        value["timeFormat"] = clock
+    checked = validate_dashboard(value, clock_registry)
+    rendered = await async_compile_dashboard(hass, checked, clock_registry)
+    assert texts(rendered) == [expected]
+    assert checked["items"][0]["widget"]["options"]["use24h"] is stored
