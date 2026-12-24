@@ -205,17 +205,22 @@ def _lesson_cell(
     text_size: int,
 ) -> dict[str, Any]:
     width, height = size
+    vertical_padding = CELL_PADDING
+    if context.old_data_from("calendars"):
+        # Keep the horizontal margins while making room for a full lesson line.
+        spare = height - line_height(text_size)
+        vertical_padding = clamp(spare // 2, 0, CELL_PADDING)
     cell: dict[str, Any] = {
         "type": "column",
         "w": width,
         "h": height,
-        "padding": CELL_PADDING,
+        "padding": [vertical_padding, CELL_PADDING],
         "justify": "center",
         "children": [],
     }
     if not found:
         return cell
-    lines = max(1, (height - 2 * CELL_PADDING) // line_height(text_size))
+    lines = max(1, (height - 2 * vertical_padding) // line_height(text_size))
     ink = look.ink
     if any(lesson.start <= context.now < lesson.end for lesson in found):
         highlight = context.options["highlightColor"]

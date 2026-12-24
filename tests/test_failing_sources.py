@@ -848,8 +848,7 @@ class TestAForecast:
     ) -> None:
         frame = {"x": 410, "y": 20, "width": 240, "height": 160}
         neighbor = widget_item("clock", frame=frame, item_id="clock")
-        value = dashboard([HERO, neighbor])
-        value["display"]["padding"] = 6
+        value = dashboard([{**HERO, "layout": {"padding": 6}}, neighbor])
         checked = validate_dashboard(value, studio.widgets)
         missing = await async_render_dashboard(hass, checked, for_device=True)
         assert "Some data is old" not in texts(missing.compiled)
@@ -876,8 +875,9 @@ class TestAForecast:
         )
         weather = crop(old, HERO["frame"])
         strip = weather.crop(
-            (5, weather.height - 22, weather.width - 5, weather.height - 2)
+            (6, weather.height - 30, weather.width - 6, weather.height - 6)
         )
+        assert weather.getpixel((6, weather.height - 6)) == (255, 255, 255)
         assert len(strip.getcolors()) == 2
         assert strip.getpixel((0, 0)) == (0, 0, 0)
 
@@ -915,6 +915,28 @@ class TestAForecast:
 
         assert lines == ["Weather unavailable"]
         assert len(warnings) == 1
+
+
+async def test_fresh_battery_keeps_the_gap_inside_a_padded_frame(
+    hass: HomeAssistant, studio: OpenDisplayStudioData
+) -> None:
+    hass.states.async_set("sensor.battery", "87")
+    frame = {"x": 20, "y": 20, "width": 24, "height": 24}
+    battery = widget_item(
+        "battery",
+        frame=frame,
+        sources={"entities": [{"id": "sensor.battery"}]},
+        options={"showName": False, "showPercentage": False},
+    )
+    battery["layout"] = {"padding": 6}
+    checked = validate_dashboard(dashboard([battery]), studio.widgets)
+
+    fresh = await async_render_dashboard(hass, checked, for_device=True)
+
+    image = crop(fresh, frame)
+    # Six pixels of item padding, then the usual three-pixel gap within the frame.
+    assert image.getpixel((9, 8)) == (255, 255, 255)
+    assert image.getpixel((9, 9)) == (0, 0, 0)
 
 
 class TestAnEntity:

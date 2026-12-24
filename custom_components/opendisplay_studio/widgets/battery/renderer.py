@@ -329,7 +329,8 @@ def _draw(
     if bare:
         padding = FRAME_GAP if look.framed else 0
         # Leave room for the fill above the clock even in a 24 px square.
-        padding = min(padding, context.box.height // 5)
+        if context.old_data_from("entities"):
+            padding = min(padding, context.box.height // 5)
     inner_w = context.box.width - 2 * padding
     inner_h = context.box.height - 2 * padding
     direction = _orientation(options, context.box.width, context.box.height)

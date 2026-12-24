@@ -7,6 +7,9 @@ from typing import Any
 
 import pytest
 
+from custom_components.opendisplay_studio.sdk.layout_overflow import (
+    render_with_overflows,
+)
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
 from scripts.widget_devkit.scenario import context_for, draw, load_states, with_options
 
@@ -111,3 +114,17 @@ async def test_a_charged_battery_still_has_fill_above_the_clock() -> None:
         image, _ = await draw(old, DEFAULT_REGISTRY.renderer(widget_id))
         pictures.append(image)
     assert pictures[0] != pictures[1]
+
+
+def test_every_lesson_fits_above_the_warning_at_minimum_size() -> None:
+    widget_id = "school-timetable"
+    state = load_states(widget_folder(widget_id))["school-week"]
+    context = context_for(DEFAULT_REGISTRY, widget_id, state, sizes(widget_id)["min"])
+    old = replace(context, old_data={"calendars": [context.now]})
+
+    elements, overflows = render_with_overflows(
+        DEFAULT_REGISTRY.renderer(widget_id), old
+    )
+
+    assert any(element.get("value") == "Biologia" for element in elements)
+    assert overflows == []
