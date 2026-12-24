@@ -1025,8 +1025,12 @@ export class OdsApp extends LitElement {
     this.sending = true;
     this.error = "";
     try {
-      await api.sendToDevice(this.hass, this.current);
-      this.showNotice(strings.app.sentToDevice);
+      const names = await api.sendToDevice(this.hass, this.current);
+      this.showNotice(
+        names.length
+          ? strings.app.sentWithPrompts(names.join(", "))
+          : strings.app.sentToDevice
+      );
     } catch (error) {
       this.error = messageFrom(error, strings.app.sendFailed);
     } finally {
@@ -1060,6 +1064,8 @@ export class OdsApp extends LitElement {
    * question and the selection go, because they are about the items that are there now.
    */
   private leaveCurrentItems(): void {
+    this.previewRequest++;
+    this.preview = undefined;
     this.canvas?.cancelDrag();
     this.inspector?.cancelDrag();
     this.pendingLayout = undefined;

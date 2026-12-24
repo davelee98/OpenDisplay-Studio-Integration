@@ -717,6 +717,7 @@ export interface ComposePreviewResponse {
   /** Pixels the picture shows beyond each edge of the display, where elements hang out. */
   margin?: number;
   yaml: string;
+  exampleItems: string[];
   itemBounds: Record<string, ItemBounds>;
   /** Where the renderer turns each rotated primitive; one not listed turns about its middle. */
   itemPivots?: Record<string, { x: number; y: number }>;

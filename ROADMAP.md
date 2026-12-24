@@ -1909,9 +1909,11 @@ writing anything (`VISION.md`, V2).
   and 12 or 24 hours is chosen once for all its Inklets. The switches of single Inklets go away
   through 8.3.4, or keep working until then. Numbers are written the way of that language, such as
   21,5 in German and Polish.
-- [ ] **16.6 Example data.** An Inklet without a source shows example data in the editor, clearly
+- [x] **16.6 Example data.** An Inklet without a source shows example data in the editor, clearly
   marked. It comes from its `states.yml`. A display and the Media Source never get example data, but
-  the message as today.
+  the message as today. The editors overlay an Example data label. Sending needs no extra
+  confirmation and names Inklets that still need sources. Example names and events prefer
+  English. The dashboard language controls the Inklet's own words, dates and numbers.
 - [ ] **16.7 Changing the display.** The display of a dashboard can be chosen or changed at any
   time. Colors that the new one lacks go through the color step of the import. In a Basic dashboard
   the regions adapt. In an Advanced one, elements keep their place and Studio names those outside.

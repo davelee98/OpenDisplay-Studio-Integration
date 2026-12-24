@@ -55,7 +55,7 @@ Sources: [`widgets/__init__.py`][registry], [`widget_reload.py`][reload],
 | `translations/<language>.json` | No | Loader | Other languages |
 | `provider.py` | Only when the manifest names it with `provider` | Loader | Exports `PROVIDER`, an instance of `DataProvider` |
 | `preview.png` | No | Loader | Picture in Settings: a PNG of at most 400 × 240 px and 200 KB (200 × 1024 bytes) |
-| `states.yml` | No; a test requires it for built-ins | Devkit, tests, docs | Simulated states |
+| `states.yml` | No; a test requires it for built-ins | Editor, devkit, tests, docs | Simulated states |
 | `preview.yml` | No | Devkit, docs | Sizes, palette and documentation pictures |
 | `about.md` | No | Docs generator | Extra text on the generated catalog page |
 | `__init__.py` | No; every built-in has one | Python | Makes a built-in a regular Python package |
@@ -976,6 +976,20 @@ Sources: [`compiler.py`][compiler], [`preview-refresh.ts`][preview-refresh].
 Sources: [`scripts/widget_devkit/`][devkit], [`scripts/widget_docs.py`][docs-generator],
 [`tests/widgets/`][golden-tests]. The guide is [`widget-sdk.md`](widget-sdk.md). The devkit needs
 the integration's Python packages, but no running Home Assistant.
+
+**Examples in the dashboard editor.** A visible Inklet with a required source and no picks
+can show a labeled example. The first preview that needs it reads the package's `states.yml`
+off the event loop. Reloading packages clears the cached states. Each candidate needs picks
+for all required sources and corresponding provider data in the same order. Studio prefers
+matching provider parameters, then English, then file order. The state supplies picks,
+data and time. The dashboard supplies the language, options, palette and frame.
+
+Only the picture in the editor uses the example. Its item ID appears in `exampleItems`.
+The Code view, warnings, dependencies and delivered pictures use the actual configuration.
+Only an image prepared for upload resolves as sent media. The send response lists the names
+of visible Inklets that drew a missing-source prompt in `sourcePrompts`.
+An unusable example falls back to the normal drawing. Simulated picks never request live
+images or recorder history. Choosing any source ends the example, even if that source fails.
 
 **`states.yml`** maps each state ID to a scenario. Include at least one state.
 

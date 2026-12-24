@@ -31,7 +31,7 @@ import { loadPrimitiveDefinitions } from "./primitive-definitions";
 import { primitiveBounds } from "./primitive-shape";
 import { createPrimitive } from "./primitives";
 import { allItems, isAutomatic } from "./tree";
-import { optionDefaults } from "./widget-fields";
+import { optionDefaults, widgetsAwaitingSources } from "./widget-fields";
 import { loadWidgetDefinitions } from "./widget-definitions";
 import type {
   BrokenDashboard,
@@ -1412,7 +1412,12 @@ const hass: HomeAssistant = {
       } as T;
     }
     if (message.type === "opendisplay_studio/send_to_device") {
-      return {} as T;
+      const dashboard = message.dashboard as Dashboard;
+      const prompts = widgetsAwaitingSources(
+        dashboard.items,
+        installedWidgets(hass.language)
+      );
+      return { sourcePrompts: prompts.map((item) => item.name) } as T;
     }
     if (message.type === "opendisplay_studio/export_dashboard") {
       const file = exportedFile(message.dashboard as Dashboard, now);
@@ -1469,6 +1474,10 @@ const hass: HomeAssistant = {
         imageUrl: preview(dashboard),
         margin: promo?.margin ?? 0,
         yaml: promo?.yamls?.[dashboard.id] ?? yaml,
+        exampleItems: widgetsAwaitingSources(
+          dashboard.items,
+          installedWidgets(hass.language)
+        ).map((item) => item.id),
         itemBounds: promo?.bounds ?? itemBounds(dashboard),
         itemPivots: promo?.pivots,
         warnings: renderWarnings,

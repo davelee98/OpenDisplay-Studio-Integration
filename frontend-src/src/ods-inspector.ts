@@ -912,6 +912,13 @@ export class OdsInspector extends LitElement {
   ): TemplateResult | typeof nothing {
     if (definition.sources.length === 0) return nothing;
     return html`
+      ${
+        this.preview?.exampleItems.includes(item.id)
+          ? html`
+              <p>${strings.inspector.exampleHint}</p>
+            `
+          : nothing
+      }
       <details class="inspector-section" open>
         <summary>${strings.inspector.dataSources}</summary>
         <div class="section-body">

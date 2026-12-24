@@ -60,6 +60,8 @@ class ContainedDrawing:
             placed.item["id"]: placed.item
             for placed in flatten_items(dashboard["items"])
         }
+        self.source_prompts = compiled.source_prompts.copy()
+        self.example_messages = compiled.example_messages.copy()
         self._bounds = compiled.item_bounds
         self._registry = registry
         self._margin = margin
@@ -99,7 +101,10 @@ class ContainedDrawing:
     async def _async_contain(self, item_id: str, error: BaseException) -> None:
         item = self._items[item_id]
         placeholder: list[dict[str, Any]] = []
-        if item_id not in self._replaced:
+        if item_id in self.example_messages:
+            placeholder = self.example_messages.pop(item_id)
+        elif item_id not in self._replaced:
+            self.source_prompts.pop(item_id, None)
             self._replaced.add(item_id)
             self.warnings[:] = [
                 warning

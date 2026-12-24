@@ -109,6 +109,8 @@ export const german: StringsOverride = {
     loading: "OpenDisplay Studio wird geladen…",
     loadFailed: "OpenDisplay Studio konnte nicht geladen werden",
     createFailed: "Das Dashboard konnte nicht erstellt werden",
+    sentWithPrompts: (names: string) =>
+      `Gesendet. Das Display bittet um Quellen für: ${names}`,
     sentToDevice: "An das Gerät gesendet",
     sendFailed: "Das Dashboard konnte nicht an das Gerät gesendet werden",
     saveUnconfirmed:
@@ -429,6 +431,9 @@ export const german: StringsOverride = {
       "Dieses Element ist ausgeblendet oder hat keinen Rahmen. Es lässt sich auf der Arbeitsfläche weder verschieben noch skalieren.",
     layout: "Layout",
     widgetSettings: "Widget-Einstellungen",
+    exampleData: "Beispieldaten",
+    exampleHint:
+      "Beispieldaten. Wähle eigene Quellen aus. Bis dahin zeigt das Display einen Hinweis.",
     dataSources: "Datenquellen",
     widgetMissing: (type: string): string =>
       `Das Widget ${type} ist nicht installiert. ` +

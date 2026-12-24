@@ -39,10 +39,12 @@ from custom_components.opendisplay_studio.sdk.typeface import render_in_font
 from custom_components.opendisplay_studio.widget_fit import fit_warnings
 from custom_components.opendisplay_studio.widgets import WidgetRegistry, WidgetRenderer
 from custom_components.opendisplay_studio.widgets.options import option_defaults
+from custom_components.opendisplay_studio.widgets.states import (
+    load_states,
+    with_datetimes,
+)
 
-STATES_FILE = "states.yml"
 PREVIEW_FILE = "preview.yml"
-DATETIME_KEYS = {"now", "start", "end", "datetime", "due"}
 DEFAULT_PALETTE = "bw"
 CATALOG_LIMIT = (800, 480)
 DEFAULT_SIZES = (
@@ -122,32 +124,9 @@ def load_preview(folder: Path) -> Preview:
     )
 
 
-def load_states(folder: Path) -> dict[str, dict[str, Any]]:
-    """Read `states.yml`: state id → state, timestamps still as text."""
-    path = folder / STATES_FILE
-    if not path.is_file():
-        return {}
-    states: dict[str, dict[str, Any]] = yaml.safe_load(path.read_text(encoding="utf-8"))
-    return states or {}
-
-
 def with_options(state: dict[str, Any], options: dict[str, Any]) -> dict[str, Any]:
     """Return `state` with `options` set over its own, as the option form does."""
     return {**state, "options": {**state.get("options", {}), **options}}
-
-
-def with_datetimes(value: Any) -> Any:
-    """Turn the ISO timestamps of a state into the datetimes providers return."""
-    if isinstance(value, dict):
-        return {
-            key: datetime.fromisoformat(item)
-            if key in DATETIME_KEYS and isinstance(item, str)
-            else with_datetimes(item)
-            for key, item in value.items()
-        }
-    if isinstance(value, list):
-        return [with_datetimes(item) for item in value]
-    return value
 
 
 def context_for(

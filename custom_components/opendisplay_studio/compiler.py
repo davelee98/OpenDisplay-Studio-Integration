@@ -41,6 +41,7 @@ from .render_warnings import RenderWarning, WarningCode, item_warning
 from .sdk.layout_overflow import render_with_overflows
 from .widget_fit import fit_warnings, inside
 from .widgets import WidgetPackage, WidgetPackageError, WidgetRegistry
+from .widgets.examples import example_elements
 from .widgets.options import option_defaults
 
 if TYPE_CHECKING:
@@ -76,6 +77,8 @@ class CompiledDashboard:
     yaml: str
     data_ms: float
     compile_ms: float
+    example_messages: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+    source_prompts: dict[str, str] = field(default_factory=dict)
     history: RecordedHistory | None = None
     # Turned primitives as drawn upright, by item id, to find what they turn about.
     turned: dict[str, dict[str, Any]] = field(default_factory=dict)
@@ -89,7 +92,16 @@ class _WidgetJob:
     package: WidgetPackage
     options: dict[str, Any]
     picks: dict[str, list[dict[str, Any]]]
+    show_example: bool = False
+    example: list[dict[str, Any]] = field(default_factory=list)
     requests: dict[str, list[RequestKey]] = field(default_factory=dict)
+
+    @property
+    def awaiting_source(self) -> bool:
+        """The normal drawing prompts for a first source."""
+        return not any(self.picks.values()) and any(
+            source["required"] for source in self.package.manifest["sources"]
+        )
 
 
 def _bounds(placed: Placed, primitives: dict[str, PreparedPrimitive]) -> Box:
@@ -100,6 +112,16 @@ def _bounds(placed: Placed, primitives: dict[str, PreparedPrimitive]) -> Box:
     frame = item if item["kind"] == "container" else item["frame"]
     box = Box(frame["x"], frame["y"], frame["width"], frame["height"])
     return box.moved(placed.x, placed.y)
+
+
+def _on_display(bounds: Box, display: DisplayContext) -> bool:
+    """Whether a nonempty absolute frame survives the device crop."""
+    return (
+        bounds.x < display.width
+        and bounds.right > 0
+        and bounds.y < display.height
+        and bounds.bottom > 0
+    )
 
 
 def _own_elements(
@@ -324,6 +346,8 @@ def _render_widget(
         warnings.append(item_warning(item, WarningCode.WIDGET_SLOW, budget=budget_ms))
     minimum = job.package.manifest["layout"]["minSize"]
     warnings.extend(fit_warnings(item, minimum, box, elements, overflows))
+    if job.show_example and job.awaiting_source:
+        job.example = example_elements(job.package, context, registry)
     return [element for element in elements if inside(box, element)], warnings
 
 
@@ -399,23 +423,10 @@ def _skip_drawing(
     return placed.hidden or (item["kind"] == "widget" and bounds.is_empty)
 
 
-async def async_compile_dashboard(
-    hass: HomeAssistant,
-    dashboard: dict[str, Any],
-    registry: WidgetRegistry,
-    *,
-    with_code: bool = True,
-    run_job: RunJob = asyncio.to_thread,
-) -> CompiledDashboard:
-    """
-    Resolve declared data once, then compile every item in z-order.
-
-    Without `with_code` the text of the Code view is left out. Writing it can take a
-    quarter of the time of a picture, and only the editor shows it. `run_job` runs the
-    calculation of automatic layouts, which can take as long as a picture.
-    """
-    started = monotonic()
-    warnings: list[RenderWarning] = []
+async def _async_inputs(
+    hass: HomeAssistant, dashboard: dict[str, Any], warnings: list[RenderWarning]
+) -> tuple[Resolution, InstalledFonts, list[dict[str, Any]]]:
+    """Resolve expressions and fonts before collecting requests for real data."""
     display_value = dashboard["display"]
     resolution = Resolution(items=dashboard["items"])
     if has_expressions(dashboard["items"]):
@@ -428,6 +439,28 @@ async def async_compile_dashboard(
     warnings.extend(resolution.warnings)
     installed = await InstalledFonts.for_items(hass, resolution.items)
     items = with_installed_fonts(resolution.items, installed, warnings)
+    return resolution, installed, items
+
+
+async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
+    hass: HomeAssistant,
+    dashboard: dict[str, Any],
+    registry: WidgetRegistry,
+    *,
+    with_code: bool = True,
+    examples: bool = False,
+    run_job: RunJob = asyncio.to_thread,
+) -> CompiledDashboard:
+    """
+    Resolve declared data once, then compile every item in z-order.
+
+    Without `with_code` the text of the Code view is left out. Writing it can take a
+    quarter of the time of a picture, and only the editor shows it. `run_job` runs the
+    calculation of automatic layouts, which can take as long as a picture.
+    """
+    started = monotonic()
+    warnings: list[RenderWarning] = []
+    resolution, installed, items = await _async_inputs(hass, dashboard, warnings)
     resolver = DataResolver(
         registry.providers, registry.last_data, registry.failure_log
     )
@@ -439,13 +472,14 @@ async def async_compile_dashboard(
     data_done = monotonic()
     # Only widgets lay text out by font name; most dashboards never need the folder.
     font_dirs = font_directories(hass) if jobs else ()
-    display = _display_context(display_value, font_dirs)
+    display = _display_context(dashboard["display"], font_dirs)
     arrangement = await _async_arrange(items, registry, display, run_job)
     warnings.extend(arrangement.warnings)
     placed_items = _place_items(items, arrangement, jobs)
     primitives = await _async_primitives(placed_items, arrangement, display)
     elements: list[dict[str, Any]] = []
     widget_elements: dict[str, list[dict[str, Any]]] = {}
+    example_messages: dict[str, list[dict[str, Any]]] = {}
     item_bounds: dict[str, dict[str, int]] = {}
     now = dt_util.now()
     for placed in placed_items:
@@ -459,8 +493,11 @@ async def async_compile_dashboard(
                 drawn = _own_elements(placed, primitives, warnings)
                 elements.extend(_marked(item, drawn))
                 continue
+            job = jobs.get(item["id"])
+            if job is not None:
+                job.show_example = examples
             rendered = await _async_widget_elements(
-                jobs.get(item["id"]),
+                job,
                 resolver,
                 (bounds, display, dashboard["language"], now),
                 registry,
@@ -472,6 +509,9 @@ async def async_compile_dashboard(
                 )
             else:
                 widget_elements[item["id"]] = rendered
+                if job is not None and job.example:
+                    example_messages[item["id"]] = rendered
+                    rendered = job.example
             elements.extend(_marked(item, rendered))
         except (KeyError, TypeError, ValueError) as err:
             raise DashboardCompileError(f"Item {item['id']}: {err}") from err
@@ -484,6 +524,14 @@ async def async_compile_dashboard(
     return CompiledDashboard(
         elements=elements,
         element_items=element_items,
+        example_messages=example_messages,
+        source_prompts={
+            item_id: jobs[item_id].placed.item["name"]
+            for item_id, drawn in widget_elements.items()
+            if drawn
+            and jobs[item_id].awaiting_source
+            and _on_display(Box(**item_bounds[item_id]), display)
+        },
         item_bounds=item_bounds,
         warnings=warnings,
         dependencies=resolution,

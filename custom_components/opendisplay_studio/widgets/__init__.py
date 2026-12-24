@@ -33,6 +33,7 @@ from custom_components.opendisplay_studio.safe_values import (
 from .manifest import MANIFEST_KEYS, ManifestError, parse_manifest
 from .options import option_defaults
 from .preview import read_preview
+from .states import ExampleStates
 
 BUILTIN_WIDGET_DIRECTORY: Final = Path(__file__).parent
 # Words every widget shares (Appearance, Show frame ...); a package may override them.
@@ -57,6 +58,7 @@ class WidgetPackage:
     translations: dict[str, dict[str, str]]
     builtin: bool
     folder: str
+    examples: ExampleStates
     # `preview.png` of the folder as a data URL; None when it has none.
     preview: str | None = None
 
@@ -180,6 +182,7 @@ def _load_package(
         translations=_load_translations(directory),
         builtin=builtin,
         folder=directory.name,
+        examples=ExampleStates(directory, manifest),
         preview=read_preview(directory),
     )
 

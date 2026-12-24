@@ -2,6 +2,7 @@ import { type DesignPolicy } from "./design-policy";
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
+import { keyed } from "lit/directives/keyed.js";
 import { styleMap } from "lit/directives/style-map.js";
 import type { AlignTarget } from "./align-selection";
 import {
@@ -89,6 +90,7 @@ import {
 } from "./viewport";
 import type { OdsRegionLayer } from "./ods-region-layer";
 import "./ods-region-layer";
+import "./ods-example-badge";
 import "./ods-zoom-bar";
 
 const GESTURE_THRESHOLD = 3;
@@ -2030,14 +2032,30 @@ export class OdsCanvas extends LitElement {
         <div class="canvas-placeholder">${strings.canvas.rendering}</div>
       `;
     }
-    const margin = this.preview.margin ?? 0;
+    const preview = this.preview;
+    const margin = preview.margin ?? 0;
+    // A reused img can show the old pixels while the next URL loads. Replace the
+    // image with its own labels, positioned by the same preview even during edits.
     return html`
-      <img
-        draggable="false"
-        src=${this.preview.imageUrl}
-        alt=${strings.canvas.previewAlt}
-        style=${styleMap(this.pictureBox(margin))}
-      />
+      ${keyed(
+        preview.imageUrl,
+        html`
+          <img
+            draggable="false"
+            src=${preview.imageUrl}
+            alt=${strings.canvas.previewAlt}
+            style=${styleMap(this.pictureBox(margin))}
+          />
+        `
+      )}
+      ${preview.exampleItems.map((id) => {
+        const box = preview.itemBounds[id];
+        if (!box) return nothing;
+        const position = { left: `${box.x}px`, top: `${box.y + box.height}px` };
+        return html`
+          <ods-example-badge style=${styleMap(position)}></ods-example-badge>
+        `;
+      })}
       ${this.renderClipFrame(margin)}
     `;
   }
