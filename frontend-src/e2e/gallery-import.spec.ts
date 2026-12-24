@@ -342,6 +342,23 @@ test("web addresses are shown as text before anything is made or loaded", async 
   await expectNothingCreated(page);
 });
 
+test("an unconfirmed import keeps the choices open for a retry", async ({
+  page,
+}) => {
+  await importFile(page, fileWithAddresses());
+  const choice = dialog(page).getByRole("checkbox", {
+    name: "Leave out: spy.example",
+  });
+  await choice.check();
+  const confirm = dialog(page).getByRole("button", { name: "Import" });
+  await onCommand(page, CREATE, "unconfirmed");
+  await confirm.click();
+  await expect(dialog(page)).toContainText("Couldn’t confirm the save.");
+  await expect(choice).toBeChecked();
+  await confirm.click();
+  await expect(page.locator(".layer-row")).toHaveCount(2);
+});
+
 test("only what the user leaves out is missing in the new dashboard", async ({
   page,
 }) => {

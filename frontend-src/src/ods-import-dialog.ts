@@ -439,6 +439,7 @@ export class OdsImportDialog extends LitElement {
           <div class="body">
             ${this.step === "report" ? this.renderReport() : this.renderEntities()}
           </div>
+          <slot></slot>
           <footer>
             <ha-button appearance="plain" @click=${this.cancel}>
               ${strings.common.cancel}

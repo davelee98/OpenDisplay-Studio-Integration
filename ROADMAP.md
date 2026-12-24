@@ -1377,8 +1377,8 @@ validation failures. Prototype wheels load on all required Linux targets.
     in all three languages, and a test checks sizes in between. A hint appears only where
     something is really cut off or overlaps, all below the default size: battery,
     calendar, sensor-card, sensor-chart, sensor-list and weather. Repairing those changes
-    their pictures, so step 9.14 does it. `KNOWN_DEFECTS` in `tests/test_render_warnings.py`
-    lists each case.
+    their pictures, so step 9.14 does it. `KNOWN_DEFECTS` in
+    `scripts/widget_devkit/known_defects.py` lists each case.
   - Needs the `odl-layout` that lists `frame_overflows`. It reports what is drawn, on both
     axes, also for a single text or icon. All fixtures of the render comparison are
     identical to `b33462d`.
@@ -1821,10 +1821,12 @@ without a picture. A failure stays in the Inklet it happens in, and the rest is 
 - [x] **13.7 Two people, one dashboard.** Saving sends the `updatedAt` the editor opened. If the
   stored dashboard is newer, nothing is saved, and the editor offers to open the newer one, to save
   this one as a copy, or to overwrite.
-- [ ] **13.8 Earlier versions.** Studio keeps the last 10 saved versions of each dashboard in a
+- [x] **13.8 Earlier versions.** Studio keeps the last 10 saved versions of each dashboard in a
   store of their own, which is read only when someone asks for it. The list of dashboards shows them
-  with their time and picture. Going back makes a new version, so nothing is lost by it. Deleting a
-  dashboard deletes its versions.
+  with their time and picture. Going back makes a new version, so nothing is lost by it. When the
+  version before cannot be stored, a save goes on and says so, but overwriting and going back stop.
+  Studio reads each dashboard save back before reporting success. If it cannot confirm the save,
+  the edits stay open for another try. Deleting a dashboard deletes its versions.
 - [x] **13.9 Problem report.** Home Assistant's diagnostics for Studio: versions, installed Inklets
   with their load errors, displays, and the structure of the dashboards. Names, texts, templates,
   entity ids and addresses are left out. The report is built from a list of what is known to be
@@ -2333,8 +2335,13 @@ make Inklets, and every package uses the same contract (`VISION.md`, V3). Finish
     a valid upload and check that it becomes available through the normal loader.
 - [ ] **20.2 The Studio version an Inklet needs.** `widget.yml` can name the oldest one. If Studio
   is older, the package is reported and skipped, with the version it needs.
-- [ ] **20.3 One command to check an Inklet.** `widget_devkit check` draws every state at every size
+- [x] **20.3 One command to check an Inklet.** `widget_devkit check` draws every state at every size
   and reports errors, cut-off text, drawing outside the frame and missing translations.
+  *Done.* The command checks all 16 sizes from minimum to default, the large size and every
+  size in `preview.yml`. Each problem names the affected states, sizes and languages.
+  The built-in tests sample nine grid sizes as in milestone 0 and keep all extra sizes.
+  They check the full grid for states in `scripts/widget_devkit/known_defects.py` and states
+  with identical inputs. Step 9.14 repairs those defects.
 - [ ] **20.4 Inklets from other integrations.** An integration can offer a folder of packages
   through Home Assistant's integration platforms. They have the same format and loader, appear in
   the library by themselves, are updated with that integration, and go away with it; their items

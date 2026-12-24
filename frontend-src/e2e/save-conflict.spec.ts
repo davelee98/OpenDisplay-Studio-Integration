@@ -5,6 +5,7 @@ import {
   finishCommands,
   holdRowOverRoot,
   lastCall,
+  loseVersions,
   letGoOverRoot,
   onCommand,
   openDashboard,
@@ -286,6 +287,101 @@ for (const [choice, command] of [
     await expect(saveButton(page)).toBeEnabled();
   });
 }
+
+test("an unconfirmed save leaves the edit open for a retry", async ({
+  page,
+}) => {
+  await openKitchen(page);
+  await rename(page, "Mine");
+  await onCommand(page, UPDATE, "unconfirmed");
+  await save(page);
+  await expect(
+    page.getByText(
+      "Couldn’t confirm the save. Your edits are still here. Try again."
+    )
+  ).toBeVisible();
+  await expect(page.locator("ha-alert.version-lost")).toHaveCount(0);
+  await expect(nameField(page)).toHaveValue("Mine");
+  await expect(saveButton(page)).toBeEnabled();
+  await save(page);
+  await expect(saveButton(page)).toBeDisabled();
+  expect(await storedName(page)).toBe("Mine");
+});
+
+test("an unconfirmed creation keeps the name in the dialog", async ({
+  page,
+}) => {
+  await openGallery(page);
+  await page
+    .getByRole("button", { name: "New dashboard", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "New dashboard" });
+  await dialog
+    .getByRole("combobox", { name: "Device" })
+    .selectOption("kitchen");
+  const name = dialog.getByRole("textbox", { name: "Dashboard name" });
+  await name.fill("Mine");
+  const create = dialog.getByRole("button", { name: "Create dashboard" });
+  await onCommand(page, CREATE, "unconfirmed");
+  await create.click();
+  await expect(
+    page
+      .locator("ods-new-dashboard-dialog")
+      .getByText("Couldn’t confirm the save.")
+  ).toBeVisible();
+  await expect(name).toHaveValue("Mine");
+  await create.click();
+  await expect(dialog).toHaveCount(0);
+});
+
+test("an overwrite stops when the newer version cannot be kept", async ({
+  page,
+}) => {
+  await meetConflict(page);
+  await loseVersions(page, true);
+
+  await choose(page, "Overwrite");
+
+  await expect(newer(page).getByRole("alert")).toContainText(
+    "could not be kept as an earlier version, so nothing was changed"
+  );
+  expect(await storedName(page)).toBe("Theirs");
+  await choose(page, "Keep editing");
+  await expect(nameField(page)).toHaveValue("Mine");
+  await expect(saveButton(page)).toBeEnabled();
+
+  await loseVersions(page, false);
+  await save(page);
+  await choose(page, "Overwrite");
+  await expectLaterSavesWork(page);
+});
+
+test("an ordinary save goes on and says that the version before is lost", async ({
+  page,
+}) => {
+  await openKitchen(page);
+  await loseVersions(page, true);
+  await rename(page, "Mine");
+  await save(page);
+
+  const warning = page.locator("ha-alert.version-lost");
+  await expect(warning).toContainText(
+    "Saved, but the version before could not be kept: “Mine”."
+  );
+  await expect(saveButton(page)).toBeDisabled();
+  expect(await storedName(page)).toBe("Mine");
+
+  // Later saves do not bring the lost version back, so only the user closes it.
+  await loseVersions(page, false);
+  await rename(page, "Later");
+  await save(page);
+  await expect(saveButton(page)).toBeDisabled();
+  await expect(warning).toBeVisible();
+  await warning.getByRole("button", { name: "Dismiss" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(warning).toHaveCount(0);
+  await expect(page.locator("ods-app .shell")).toBeFocused();
+});
 
 test("a lost overwrite and a later save do not replace what somebody saved", async ({
   page,

@@ -150,8 +150,10 @@ test("lets the user close a hint on a phone until it comes back", async ({
   await openDashboard(page, "Kitchen display");
   const anyHint = page.locator(".narrow-warning");
 
-  await anyHint.getByRole("button", { name: "Dismiss alert" }).click();
+  await anyHint.getByRole("button", { name: "Dismiss alert" }).focus();
+  await page.keyboard.press("Enter");
   await expect(anyHint).toHaveCount(0);
+  await expect(page.locator("ods-app .shell")).toBeFocused();
 
   // Resizing changes only the pixels.
   await warnAboutHeight(page, 60);
