@@ -127,6 +127,8 @@ export const polish: StringsOverride = {
     deleteFailed: "Nie udało się usunąć dashboardu",
     renameFailed: "Nie udało się zmienić nazwy dashboardu",
     duplicateFailed: "Nie udało się zduplikować dashboardu",
+    copyAsAdvancedFailed:
+      "Nie udało się skopiować dashboardu jako zaawansowanego",
     settingsFailed: "Nie udało się zaktualizować ustawień dashboardu",
     previewFailed: "Nie udało się wyrenderować podglądu",
     renameEmpty: "Nazwa dashboardu nie może być pusta",
@@ -222,6 +224,7 @@ export const polish: StringsOverride = {
     menu: {
       rename: "Zmień nazwę",
       duplicate: "Duplikuj",
+      copyAsAdvanced: "Kopiuj jako zaawansowany",
       settings: "Ustawienia wyświetlacza",
       versions: "Wcześniejsze wersje",
       delete: "Usuń",

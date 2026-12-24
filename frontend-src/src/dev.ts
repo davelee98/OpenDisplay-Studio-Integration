@@ -18,7 +18,7 @@ import {
   type MockInstallation,
 } from "./dev-dashboard-file";
 import "./dev-entity-picker";
-import { mockLayoutFrames, withRegionFrames } from "./dev-layout";
+import { asAdvanced, mockLayoutFrames, withRegionFrames } from "./dev-layout";
 import { createId } from "./ids";
 import { loadPrimitiveDefinitions } from "./primitive-definitions";
 import { primitiveBounds } from "./primitive-shape";
@@ -1448,8 +1448,9 @@ const hass: HomeAssistant = {
       } as T;
     }
     if (message.type === "opendisplay_studio/create_dashboard") {
+      const sent = message.dashboard as Dashboard;
       const dashboard = {
-        ...(message.dashboard as Dashboard),
+        ...(message.as_advanced ? asAdvanced(sent) : withRegionFrames(sent)),
         id: createId(),
         createdAt: now,
         updatedAt: now,

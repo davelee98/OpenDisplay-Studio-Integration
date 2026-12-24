@@ -26,8 +26,12 @@ A physical display is optional for design and Media Source use.
   startup and after each reload of the widgets, so the dashboard returns by itself with its
   Draft or Ready status. Saving a valid edit from an editor that was already open also repairs
   it.
-- Choose Advanced (default) or Basic on creation. The editor offers no mode conversion.
+- Choose Advanced (default) or Basic on creation. A dashboard keeps its mode.
   Older documents without a mode open in Advanced.
+- Copy as Advanced, in the menu of a Basic dashboard, makes a new Advanced Draft with the same
+  picture. As with Duplicate, it copies the saved dashboard, also its display settings and linked
+  device, and leaves out unsaved changes and earlier versions. The panel sends `as_advanced` with
+  `create_dashboard`; the backend sets the frames from the regions, then drops the grid.
 - Start from a loaded OpenDisplay device, a predefined profile or custom dimensions. Device
   discovery takes the first display of each loaded OpenDisplay entry. It supplies size and
   palette and associates a device ID for sending. Check the orientation in the display preview.

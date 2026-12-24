@@ -29,6 +29,21 @@ describe("studio API", () => {
     ]);
   });
 
+  it("asks for an advanced copy of a basic dashboard", async () => {
+    const stored = dashboardWith([]);
+    const { hass, messages } = fakeHass({ dashboard: stored });
+    const draft = { ...stored, id: "" };
+
+    expect(await api.createAsAdvanced(hass, draft)).toBe(stored);
+    expect(messages).toEqual([
+      {
+        type: "opendisplay_studio/create_dashboard",
+        dashboard: draft,
+        as_advanced: true,
+      },
+    ]);
+  });
+
   it("reloads the widgets in the language of the panel", async () => {
     const reply = { widgets: [], widgetErrors: [] };
     const { hass, messages } = fakeHass(reply);

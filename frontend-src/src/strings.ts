@@ -113,6 +113,7 @@ export const strings = {
     deleteFailed: "Could not delete the dashboard",
     renameFailed: "Could not rename the dashboard",
     duplicateFailed: "Could not duplicate the dashboard",
+    copyAsAdvancedFailed: "Could not copy the dashboard as Advanced",
     settingsFailed: "Could not update dashboard settings",
     previewFailed: "Could not render the preview",
     renameEmpty: "Dashboard name cannot be empty",
@@ -211,6 +212,7 @@ export const strings = {
     menu: {
       rename: "Rename",
       duplicate: "Duplicate",
+      copyAsAdvanced: "Copy as Advanced",
       settings: "Display Settings",
       versions: "Earlier versions",
       delete: "Delete",

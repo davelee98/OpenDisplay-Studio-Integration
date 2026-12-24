@@ -112,6 +112,8 @@ export const german: StringsOverride = {
     deleteFailed: "Das Dashboard konnte nicht gelöscht werden",
     renameFailed: "Das Dashboard konnte nicht umbenannt werden",
     duplicateFailed: "Das Dashboard konnte nicht dupliziert werden",
+    copyAsAdvancedFailed:
+      "Das Dashboard konnte nicht als „Erweitert“ kopiert werden",
     settingsFailed:
       "Die Dashboard-Einstellungen konnten nicht aktualisiert werden",
     previewFailed: "Die Vorschau konnte nicht gerendert werden",
@@ -213,6 +215,7 @@ export const german: StringsOverride = {
     menu: {
       rename: "Umbenennen",
       duplicate: "Duplizieren",
+      copyAsAdvanced: "Als „Erweitert“ kopieren",
       settings: "Display-Einstellungen",
       versions: "Frühere Versionen",
       delete: "Löschen",

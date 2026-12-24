@@ -14,6 +14,8 @@
   the lowest first, and a warning for those that are low.
 - Add Hero weather: the temperature as one large number with the icon and name of the condition,
   and today's lowest and highest, to read from across the room.
+- Copy a Basic dashboard as an Advanced one that looks exactly the same, to go on without the
+  grid. "Copy as Advanced" is in the menu of the dashboard in the list; the Basic one stays.
 
 ## 0.3.0
 

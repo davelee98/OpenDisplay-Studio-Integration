@@ -6,6 +6,7 @@ from collections.abc import Collection
 from dataclasses import dataclass, field
 from typing import Any, Final
 
+from custom_components.opendisplay_studio.basic_layout import without_region
 from custom_components.opendisplay_studio.color_mapping import (
     EVERY_PALETTE,
     colors_to_map,
@@ -105,7 +106,7 @@ def _without_regions(items: list[Any]) -> list[dict[str, Any]]:
         ):
             fail("a file with regions may hold only widgets, each in a region")
         string(item["region"], "item.region", 64)
-        freed.append({key: value for key, value in item.items() if key != "region"})
+        freed.append(without_region(item))
     return freed
 
 
