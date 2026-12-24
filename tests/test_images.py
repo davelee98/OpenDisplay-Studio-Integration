@@ -12,6 +12,7 @@ from homeassistant.components.media_source import PlayMedia, Unresolvable
 from PIL import Image
 
 from custom_components.opendisplay_studio.images import async_load_images
+from custom_components.opendisplay_studio.render_warnings import RenderWarning
 
 from .test_measure import ink_box, render
 
@@ -40,8 +41,10 @@ def image_element(url: str) -> dict[str, Any]:
     }
 
 
-async def load(hass: HomeAssistant, url: str) -> tuple[list[dict[str, Any]], list[str]]:
-    warnings: list[str] = []
+async def load(
+    hass: HomeAssistant, url: str
+) -> tuple[list[dict[str, Any]], list[RenderWarning]]:
+    warnings: list[RenderWarning] = []
     loaded = await async_load_images(hass, [image_element(url)], warnings)
     return loaded, warnings
 
@@ -90,7 +93,7 @@ async def test_a_media_source_without_a_file_is_reported_not_drawn(
         loaded, warnings = await load(hass, "media-source://radio/live")
 
     assert loaded == []
-    assert "gives no file" in warnings[0]
+    assert "gives no file" in str(warnings[0].details["message"])
 
 
 async def test_an_unknown_media_source_is_reported_not_drawn(
@@ -103,7 +106,7 @@ async def test_an_unknown_media_source_is_reported_not_drawn(
         loaded, warnings = await load(hass, "media-source://image_upload/missing")
 
     assert loaded == []
-    assert "no such item" in warnings[0]
+    assert "no such item" in str(warnings[0].details["message"])
 
 
 async def test_a_camera_entity_is_drawn_from_its_current_picture(
@@ -142,7 +145,8 @@ async def test_sources_outside_the_served_folders_are_reported_not_drawn(
 
     assert loaded == []
     assert len(warnings) == 1
-    assert url in warnings[0]
+    assert warnings[0].code == "image_failed"
+    assert warnings[0].details["url"] == url
 
 
 async def test_web_addresses_are_left_for_the_renderer_to_fetch(

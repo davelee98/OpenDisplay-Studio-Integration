@@ -150,7 +150,7 @@ async def _draw_dashboard(
         picture=picture,
         elements=compiled.elements,
         item_bounds=compiled.item_bounds,
-        warnings=compiled.warnings,
+        warnings=[warning.as_dict() for warning in compiled.warnings],
         areas=element_areas(
             compiled.elements,
             (display["width"], display["height"]),

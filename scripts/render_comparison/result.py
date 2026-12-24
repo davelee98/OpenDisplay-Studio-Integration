@@ -45,7 +45,8 @@ class RenderedFixture:
     picture: Image.Image
     elements: list[dict[str, Any]]
     item_bounds: dict[str, dict[str, int]]
-    warnings: list[str]
+    # For reading only: what the editor says is not part of what a display shows.
+    warnings: list[Any]
     areas: list[Area]
     # The same fixture drawn without its icons; None when it has none.
     without_icons: Image.Image | None = None

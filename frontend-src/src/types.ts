@@ -667,6 +667,43 @@ export interface ImportPlan {
   entities: EntityQuestions;
 }
 
+interface AboutItem {
+  itemId: string;
+  itemName: string;
+}
+
+export type LayoutAxis = "width" | "height";
+
+/** Something of an item needs more pixels than it has. */
+export interface SizeWarning extends AboutItem {
+  code: "content_overflow" | "below_minimum_size" | "text_overflow";
+  axis: LayoutAxis;
+  available: number;
+  required: number;
+  excess: number;
+  /** Elements are missing in the picture because of it. */
+  partsDropped?: boolean;
+}
+
+/** What the backend tells about a render; `render_warnings.py` lists the same codes. */
+export type RenderWarning =
+  | SizeWarning
+  | (AboutItem & { code: "text_anchor_unsupported"; anchor: string })
+  | (AboutItem & { code: "elements_dropped" })
+  | (AboutItem & { code: "frame_empty"; axis: LayoutAxis })
+  | (AboutItem & { code: "widget_not_installed"; widget: string })
+  | (AboutItem & { code: "widget_slow"; budget: number })
+  | (AboutItem & {
+      code: "font_not_installed";
+      font: string;
+      replacement: string;
+    })
+  | (AboutItem & { code: "expression_failed"; field: string; message: string })
+  | { code: "source_failed"; source: string; message: string }
+  | { code: "image_failed"; url: string; message: string }
+  | { code: "recorder_not_running" }
+  | { code: "history_empty"; entities: string };
+
 export interface ComposePreviewResponse {
   imageUrl: string;
   /** Pixels the picture shows beyond each edge of the display, where elements hang out. */
@@ -675,7 +712,7 @@ export interface ComposePreviewResponse {
   itemBounds: Record<string, ItemBounds>;
   /** Where the renderer turns each rotated primitive; one not listed turns about its middle. */
   itemPivots?: Record<string, { x: number; y: number }>;
-  warnings: string[];
+  warnings: RenderWarning[];
   /** What the preview's expressions read; a change in any of it makes the preview stale. */
   dependencies: PreviewDependencies;
   timings: {

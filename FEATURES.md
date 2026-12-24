@@ -46,7 +46,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Changing a Basic layout | Inklets are kept. Those whose region goes away move to the free regions in reading order. Studio names the ones that will not fit before it changes anything | As today |
 | Different display sizes | One dashboard fits one size | Variants by screen size and orientation (B12) |
 | Clipping | None; content can stick out of a container or Inklet | Keep overhang visible in Lean Taffy. Later add per-axis Hidden and Clip with nested and rounded clips (B10, B23, B24) |
-| Overflow warnings | Only when an element's anchor point is outside its Inklet | Name the overflowing item (L 2). Later add ink measurements and interactive guides (B47, B48) |
+| Overflow warnings | A hint in the editor names an Inklet whose content does not fit or that is smaller than its minimum, with the axis and the missing pixels, in English, German and Polish. Elements placed over an edge on purpose give none | The same for automatic containers (L 3). Later add ink measurements and interactive guides (B47, B48) |
 | **Text and style** | | |
 | Text | One font and size per element; colors can change within the text | Mixed sizes, fonts and colors on one baseline, with line height and line limits (B25) |
 | Text that fits | A Text element has a fixed size; only text inside Inklets can shrink | A Text element can shrink its text to fit a box (R 19.8) |

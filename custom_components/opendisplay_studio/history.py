@@ -13,6 +13,8 @@ from typing import TYPE_CHECKING, Any, Final
 
 from homeassistant.util import dt as dt_util
 
+from .render_warnings import RenderWarning, WarningCode
+
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
@@ -72,7 +74,7 @@ def _series_entities(plot: dict[str, Any]) -> list[str]:
 
 
 async def async_prefetch_history(
-    hass: HomeAssistant, elements: list[dict[str, Any]], warnings: list[str]
+    hass: HomeAssistant, elements: list[dict[str, Any]], warnings: list[RenderWarning]
 ) -> tuple[list[dict[str, Any]], RecordedHistory | None]:
     """
     Return `elements` without the plots that have nothing to draw, and the history.
@@ -89,12 +91,14 @@ async def async_prefetch_history(
         if element.get("type") != "plot":
             kept.append(element)
         elif records is None:
-            warnings.append("History plot: the recorder is not running")
+            warnings.append(RenderWarning(WarningCode.RECORDER_NOT_RUNNING))
         elif any(_has_numbers(records.get(e, [])) for e in _series_entities(element)):
             kept.append(element)
         else:
             entities = ", ".join(_series_entities(element))
-            warnings.append(f"History plot: no numeric history for {entities}")
+            warnings.append(
+                RenderWarning(WarningCode.HISTORY_EMPTY, details={"entities": entities})
+            )
     return kept, RecordedHistory(records or {})
 
 

@@ -43,6 +43,7 @@ import type {
   StudioItem,
   WidgetItem,
   GridLayout,
+  RenderWarning,
 } from "./types";
 
 const primitiveDefinitions = loadPrimitiveDefinitions();
@@ -239,6 +240,19 @@ if (!customElements.get("ha-alert")) {
       connectedCallback(): void {
         this.style.cssText =
           "display:block;margin:8px;padding:10px;border-radius:8px;background:#fff3cd;color:#5d4800";
+        if (this.hasAttribute("dismissable")) {
+          this.append(this.closeButton());
+        }
+      }
+
+      private closeButton(): HTMLButtonElement {
+        const button = document.createElement("button");
+        button.textContent = "×";
+        button.setAttribute("aria-label", "Dismiss alert");
+        button.addEventListener("click", () =>
+          this.dispatchEvent(new CustomEvent("alert-dismissed-clicked"))
+        );
+        return button;
       }
     }
   );
@@ -1429,7 +1443,7 @@ const hass: HomeAssistant = {
         yaml: promo?.yamls?.[dashboard.id] ?? yaml,
         itemBounds: promo?.bounds ?? itemBounds(dashboard),
         itemPivots: promo?.pivots,
-        warnings: [],
+        warnings: renderWarnings,
         dependencies: {
           entities: expressionEntities(dashboard),
           domains: [],
@@ -1511,6 +1525,7 @@ const panel = document.querySelector("ods-app") as HTMLElement & {
 };
 
 const cloneData = <T>(value: T): T => structuredClone(value);
+let renderWarnings: RenderWarning[] = [];
 let hassRevision = 0;
 const assignFreshHass = (): void => {
   hassRevision += 1;
@@ -1538,6 +1553,8 @@ declare global {
       releaseLayoutFrames: () => void;
       /** Deletes a dashboard behind the panel's back, as another window does. */
       deleteElsewhere: (dashboardId: string) => void;
+      /** What the next previews tell; the mock draws nothing, so it finds none itself. */
+      setWarnings: (warnings: RenderWarning[]) => void;
       /** Saves a dashboard with some changes behind the panel's back. */
       saveElsewhere: (dashboardId: string, changes: Partial<Dashboard>) => void;
       hassRevision: () => number;
@@ -1572,6 +1589,9 @@ window.__ODS_E2E__ = {
   setState: (entityId, state) => {
     hass.states = { ...hass.states, [entityId]: { state } };
     assignFreshHass();
+  },
+  setWarnings: (warnings) => {
+    renderWarnings = warnings;
   },
   hassRevision: () => hassRevision,
 };

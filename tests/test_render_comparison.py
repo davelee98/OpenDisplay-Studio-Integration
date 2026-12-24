@@ -99,7 +99,9 @@ def compared(tmp_path: Path) -> Any:
 
 
 def test_a_fixture_is_read_as_it_was_written(tmp_path: Path) -> None:
-    written = fixture(picture((3, 4)), warnings=["Home: °C"])
+    written = fixture(
+        picture((3, 4)), warnings=[{"code": "source_failed", "message": "°C"}]
+    )
 
     save_fixture(tmp_path, NAME, written)
     read = load_fixture(tmp_path, NAME)
@@ -202,7 +204,6 @@ def test_pictures_of_another_size_are_a_difference(compared: Any) -> None:
     [
         ("elements", [], "ODL elements"),
         ("item_bounds", {}, "item bounds"),
-        ("warnings", ["late"], "warnings"),
     ],
 )
 def test_other_output_is_compared_even_when_the_pixels_are_equal(
@@ -212,6 +213,12 @@ def test_other_output_is_compared_even_when_the_pixels_are_equal(
 
     assert result.differences[0].changed_pixels == 0
     assert result.differences[0].changed_output == [expected]
+
+
+def test_what_the_editor_says_is_not_compared(compared: Any) -> None:
+    result = compared(fixture(), fixture(warnings=[{"code": "elements_dropped"}]))
+
+    assert result.identical
 
 
 def test_a_fixture_in_one_folder_only_is_reported(tmp_path: Path) -> None:
@@ -549,7 +556,8 @@ async def test_every_picture_shows_something(freezer: Any) -> None:
     async for name, drawn in draw_dashboards(legacy_dashboards()):
         darkest, lightest = drawn.picture.convert("L").getextrema()
         assert darkest < lightest, f"{name} is one plain color"
-        assert not any("History plot" in warning for warning in drawn.warnings), name
+        codes = {warning["code"] for warning in drawn.warnings}
+        assert not codes & {"recorder_not_running", "history_empty"}, name
 
 
 async def test_fixtures_are_drawn_the_same_every_time(freezer: Any) -> None:
