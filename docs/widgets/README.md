@@ -28,6 +28,7 @@ a display with red and yellow you can have yellow on red. A few widgets also hav
 | <a href="#agenda"><img src="images/agenda-1.png" width="150" alt="Agenda"></a> | [**Agenda**](#agenda) | Upcoming events from one or more calendars on one list. |
 | <a href="#battery"><img src="images/battery-1.png" width="150" alt="Battery"></a> | [**Battery**](#battery) | The charge of a battery as a battery that fills up, with its percentage. |
 | <a href="#calendar"><img src="images/calendar-1.png" width="150" alt="Calendar"></a> | [**Calendar**](#calendar) | Events of one or more calendars as upcoming days, an agenda or a grid of weeks. |
+| <a href="#clock-and-date"><img src="images/clock-1.png" width="150" alt="Clock and date"></a> | [**Clock and date**](#clock-and-date) | The time and date when the display was last refreshed. |
 | <a href="#countdown"><img src="images/countdown-1.png" width="150" alt="Countdown"></a> | [**Countdown**](#countdown) | Days until a date, or until the next event of a calendar. The number is the one of the last refresh of the display. |
 | <a href="#gauge"><img src="images/gauge-1.png" width="150" alt="Gauge"></a> | [**Gauge**](#gauge) | The value of a sensor on a half dial, with a marker or a filled arc. |
 | <a href="#school-timetable"><img src="images/school-timetable-1.png" width="150" alt="School timetable"></a> | [**School timetable**](#school-timetable) | A school week of one calendar as a table of days and lesson slots. |
@@ -273,6 +274,50 @@ for declined invitations, and the color is that of the calendar.
 <tr><td align="center" valign="top"><img src="images/calendar-14.png" alt="White on black" width="380"><br><sub>White on black</sub></td><td align="center" valign="top"><img src="images/calendar-15.png" alt="Nothing planned" width="296"><br><sub>Nothing planned</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/calendar-16.png" alt="Upcoming events in Inter" width="380"><br><sub>Upcoming events in Inter</sub></td><td align="center" valign="top"><img src="images/calendar-17.png" alt="A smaller text size fits more of the agenda" width="380"><br><sub>A smaller text size fits more of the agenda</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/calendar-18.png" alt="Weeks in Carlito, the look of Calibri" width="380"><br><sub>Weeks in Carlito, the look of Calibri</sub></td><td align="center" valign="top"><img src="images/calendar-19.png" alt="Upcoming events in IBM Plex Mono" width="380"><br><sub>Upcoming events in IBM Plex Mono</sub></td></tr>
+</table>
+
+---
+
+## Clock and date
+
+*The time and date when the display was last refreshed.*
+
+| Default size | Smallest | Id |
+|---|---|---|
+| 280 × 140 px | 120 × 64 px | `clock` |
+
+<p align="center"><img src="images/clock-1.png" alt="Time and date in the colors of a Spectra 6 display" width="380"><br><sub>Time and date in the colors of a Spectra 6 display</sub></p>
+
+The widget shows the time at which the picture was made, in the time zone of Home Assistant.
+A display keeps that picture until its next refresh, so the time stands still in between.
+Show only the date on a display that is refreshed once a day.
+
+The text is never cut off, because a time that is cut off could be read as another one. A frame
+that is too small for the date shows only the time, and one far below the smallest size stays empty.
+
+### Sources
+
+None. There is nothing to pick for this widget.
+
+### Options
+
+**Shows the last refresh, not live time**
+
+| Option | Key | Values | Default |
+|---|---|---|---|
+| Show | `format` | one of `both`, `time`, `date` | `both` |
+| 24 h clock | `use24h` | on / off | on |
+| Show weekday | `showWeekday` | on / off | on |
+| Size | `size` | one of `auto`, `small`, `medium` | `auto` |
+
+### Examples
+
+<table>
+<tr><td align="center" valign="top"><img src="images/clock-2.png" alt="Time and date" width="280"><br><sub>Time and date</sub></td><td align="center" valign="top"><img src="images/clock-3.png" alt="12 hours, without the weekday" width="280"><br><sub>12 hours, without the weekday</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/clock-4.png" alt="German" width="380"><br><sub>German</sub></td><td align="center" valign="top"><img src="images/clock-5.png" alt="Polish" width="380"><br><sub>Polish</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/clock-6.png" alt="On a strip the date stands beside the time" width="380"><br><sub>On a strip the date stands beside the time</sub></td><td align="center" valign="top"><img src="images/clock-7.png" alt="Only the time, white on black" width="280"><br><sub>Only the time, white on black</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/clock-8.png" alt="Only the date" width="280"><br><sub>Only the date</sub></td><td align="center" valign="top"><img src="images/clock-9.png" alt="A tall frame, without frame and background" width="160"><br><sub>A tall frame, without frame and background</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/clock-10.png" alt="Size set to medium, in Barlow Condensed" width="296"><br><sub>Size set to medium, in Barlow Condensed</sub></td><td align="center" valign="top"><img src="images/clock-11.png" alt="A small frame uses the short names" width="120"><br><sub>A small frame uses the short names</sub></td></tr>
 </table>
 
 ---
