@@ -276,9 +276,11 @@ export class OdsRegionLayer extends LitElement {
     );
   }
 
-  private joinIsValid(layout: GridLayout): boolean {
+  /** With the pointer still on the first corner no second one is chosen yet. */
+  private joinIsInvalid(layout: GridLayout): boolean {
     const join = this.joining;
-    return join !== undefined && canMerge(layout, join);
+    if (!join || !this.hover || this.isCorner(this.hover)) return false;
+    return !canMerge(layout, join);
   }
 
   private onCellClick(cell: CellPosition, layout: GridLayout): void {
@@ -328,7 +330,7 @@ export class OdsRegionLayer extends LitElement {
       this.isCorner(cell) ? "corner" : "",
       inJoin ? "in-rectangle" : "",
       this.isInJoinedRegion(cell, layout) ? "joined" : "",
-      inJoin && !this.joinIsValid(layout) ? "invalid" : "",
+      inJoin && this.joinIsInvalid(layout) ? "invalid" : "",
     ].join(" ");
     return html`
       <button
@@ -385,7 +387,7 @@ export class OdsRegionLayer extends LitElement {
   /** What to do next while a region is being drawn. */
   private statusMessage(layout: GridLayout): string | undefined {
     if (this.corner) {
-      const invalid = this.joining !== undefined && !this.joinIsValid(layout);
+      const invalid = this.joinIsInvalid(layout);
       return invalid ? strings.basic.joinInvalid : strings.basic.joinStarted;
     }
     return undefined;

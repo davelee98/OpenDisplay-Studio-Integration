@@ -10137,9 +10137,9 @@ var Am = (e) => ({
 		let n = If(t, e);
 		return n !== void 0 && (n.rowSpan > 1 || n.columnSpan > 1);
 	}
-	joinIsValid(e) {
+	joinIsInvalid(e) {
 		let t = this.joining;
-		return t !== void 0 && Gf(e, t);
+		return !t || !this.hover || this.isCorner(this.hover) ? !1 : !Gf(e, t);
 	}
 	onCellClick(e, t) {
 		if (!this.framesMatchLayout()) return;
@@ -10173,7 +10173,7 @@ var Am = (e) => ({
 			this.isCorner(r) ? "corner" : "",
 			a ? "in-rectangle" : "",
 			this.isInJoinedRegion(r, n) ? "joined" : "",
-			a && !this.joinIsValid(n) ? "invalid" : ""
+			a && this.joinIsInvalid(n) ? "invalid" : ""
 		].join(" ")}
         style=${H(Am(e))}
         aria-label=${i.basic.cell(r.row + 1, r.column + 1)}
@@ -10205,7 +10205,7 @@ var Am = (e) => ({
     `;
 	}
 	statusMessage(e) {
-		if (this.corner) return this.joining !== void 0 && !this.joinIsValid(e) ? i.basic.joinInvalid : i.basic.joinStarted;
+		if (this.corner) return this.joinIsInvalid(e) ? i.basic.joinInvalid : i.basic.joinStarted;
 	}
 	renderStatus(e) {
 		let t = this.statusMessage(e);
