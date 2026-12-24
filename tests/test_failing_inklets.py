@@ -10,7 +10,6 @@ from unittest.mock import AsyncMock
 import pytest
 import yaml  # type: ignore[import-untyped]
 from homeassistant.components.media_source import MediaSourceItem
-from homeassistant.util import dt as dt_util
 from PIL import Image, ImageChops
 
 from custom_components.opendisplay_studio import rendering
@@ -21,7 +20,11 @@ from custom_components.opendisplay_studio.delivery import (
     RenderedDashboard,
     async_render_dashboard,
 )
-from custom_components.opendisplay_studio.item_failures import error_text
+from custom_components.opendisplay_studio.item_failures import (
+    MAX_KINDS,
+    FailureLog,
+    error_text,
+)
 from custom_components.opendisplay_studio.media_source import async_get_media_source
 from custom_components.opendisplay_studio.odl import Box, rectangle
 from custom_components.opendisplay_studio.placeholders import (
@@ -61,6 +64,7 @@ GOOD = "return [rectangle(context.box, fill='black')]"
 
 RENDERER = """
 import sys
+from datetime import date, datetime, time
 from enum import StrEnum
 
 from opendisplay_studio.sdk import rectangle, text
@@ -269,15 +273,23 @@ class TestFailuresWhileCompiling:
             pixels = frame["width"] * frame["height"]
             assert crop(delivered, frame).getcolors() == [(pixels, (0, 0, 0))]
 
-    async def test_a_date_is_drawn_as_its_text(
-        self, hass: HomeAssistant, install: Install
+    @pytest.mark.parametrize(
+        ("body", "shown"),
+        [
+            ("date(2026, 12, 24)", "2026-12-24"),
+            ("time(8, 5)", "08:05:00"),
+            ("datetime(2026, 12, 24, 8, 5)", "2026-12-24 08:05:00"),
+        ],
+    )
+    async def test_a_date_or_time_is_drawn_as_its_text(
+        self, hass: HomeAssistant, install: Install, body: str, shown: str
     ) -> None:
-        install("bad", "return draw(type='text', value=context.now.date())")
+        install("bad", f"return draw(type='text', value={body})")
 
         rendered = await draw(hass, dashboard([inklet("bad", FRAME)]))
 
         assert sent(rendered) == []
-        assert rendered.compiled.elements[0]["value"] == str(dt_util.now().date())
+        assert rendered.compiled.elements[0]["value"] == shown
 
     async def test_an_option_that_is_no_parameter_for_a_provider_is_contained(
         self, hass: HomeAssistant, install: Install, monkeypatch: pytest.MonkeyPatch
@@ -612,6 +624,14 @@ class TestPlaceholder:
         assert line.endswith("…")
 
 
+def logged_errors(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]:
+    return [
+        record
+        for record in caplog.records
+        if record.levelno == logging.ERROR and "Could not draw" in record.message
+    ]
+
+
 class TestLog:
     async def test_the_traceback_is_logged_once(
         self, hass: HomeAssistant, install: Install, caplog: pytest.LogCaptureFixture
@@ -634,13 +654,63 @@ class TestLog:
     async def test_a_message_that_changes_is_not_logged_again(
         self, hass: HomeAssistant, install: Install, caplog: pytest.LogCaptureFixture
     ) -> None:
-        install("bad", "raise type(f'E{id(context)}', (Exception,), {})(id(context))")
+        install("bad", "raise ValueError(str(object()))")
 
-        for _ in range(3):
+        for _ in range(5):
             await draw(hass, dashboard([inklet("bad", FRAME)]))
 
-        errors = [r for r in caplog.records if r.levelno == logging.ERROR]
-        assert len(errors) == 1
+        assert len(logged_errors(caplog)) == 1
+
+    async def test_another_failure_of_the_item_is_logged(
+        self, hass: HomeAssistant, install: Install, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        install(
+            "bad",
+            "if context.language == 'en': raise ValueError('here')\n"
+            "    if context.language == 'de': raise ValueError('there')\n"
+            "    raise KeyError",
+        )
+        value = validate_dashboard(
+            dashboard([inklet("bad", FRAME)]), hass.data[DOMAIN].widgets
+        )
+
+        for language in ("en", "de", "pl", "en", "de", "pl"):
+            await async_render_dashboard(
+                hass, {**value, "language": language}, for_device=True
+            )
+
+        assert len(logged_errors(caplog)) == 3
+
+    def test_made_up_types_of_errors_do_not_fill_the_log(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        log = FailureLog()
+
+        for number in range(100):
+            error = type(f"Error{number}", (Exception,), {})()
+            log.write("hall", inklet("bad", FRAME), "", error)
+
+        assert len(logged_errors(caplog)) == MAX_KINDS
+
+    @pytest.mark.parametrize("body", ["return [][1]", REJECTED[0][0]])
+    async def test_a_copy_of_the_dashboard_is_logged_too(
+        self,
+        hass: HomeAssistant,
+        install: Install,
+        caplog: pytest.LogCaptureFixture,
+        body: str,
+    ) -> None:
+        install("bad", body)
+        value = validate_dashboard(
+            dashboard([inklet("bad", FRAME)]), hass.data[DOMAIN].widgets
+        )
+
+        for dashboard_id in ("hall", "kitchen", "hall"):
+            await async_render_dashboard(
+                hass, {**value, "id": dashboard_id}, for_device=True
+            )
+
+        assert len(logged_errors(caplog)) == 2
 
     async def test_an_error_that_counts_as_false_has_its_traceback(
         self, hass: HomeAssistant, install: Install, caplog: pytest.LogCaptureFixture

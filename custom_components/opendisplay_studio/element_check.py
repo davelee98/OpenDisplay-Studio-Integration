@@ -7,7 +7,7 @@ the ODL renderer, see `contained_drawing.py`.
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Any, Final
 
 from homeassistant.util import dt as dt_util
@@ -87,7 +87,7 @@ class _PlainCopier:
         if kind is int and abs(value) > MAX_NUMBER:
             message = f"{place} is too large a number"
             raise InvalidElementsError(message)
-        if kind in (date, datetime):
+        if kind in (date, datetime, time):
             return str(value)
         if kind not in PLAIN_TYPES:
             message = f"{place} has a value of the type {_kind(value)}"

@@ -763,7 +763,8 @@ Sources: [`widgets/__init__.py`][registry], [`compiler.py`][compiler], [`resolve
 
 **The placeholder** is a frame with "<name> could not be drawn" in the language of the dashboard, cut
 to fit ([`placeholders.py`][placeholders]). The error itself is only in the warning and the log. The
-traceback is logged once per item until the Inklets are reloaded, and at the debug level after that.
+traceback is logged once per item and kind of failure, which is the type of the error and the line that
+raised it. Until the Inklets are reloaded, the same failure is then only logged at the debug level.
 All other items are drawn as without the failure, for the preview, the Media Source and sending.
 
 **Plain values.** Studio copies what a renderer returns, so changing it later has no effect. Allowed are

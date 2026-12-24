@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any, Final, Protocol
 
 from .debug_grid import expand_debug_grids
 from .flatten import flatten_items, translate_elements
-from .item_failures import report_failure
+from .item_failures import ItemFailures
 from .odl import Box
 from .placeholders import failed_widget_elements
 from .render_warnings import RenderWarning, WarningCode
@@ -72,6 +72,9 @@ class ContainedDrawing:
             for part in self._parts_of(item_id, [element])
         ]
         self.warnings: list[RenderWarning] = list(compiled.warnings)
+        self._failures = ItemFailures(
+            registry.failure_log, dashboard.get("id"), self.warnings
+        )
 
     async def async_draw(self, draw: Draw) -> OdlRenderResult:
         """Draw until nothing fails; every failure replaces or removes one item."""
@@ -98,13 +101,13 @@ class ContainedDrawing:
         placeholder: list[dict[str, Any]] = []
         if item_id not in self._replaced:
             self._replaced.add(item_id)
-            self.warnings = [
+            self.warnings[:] = [
                 warning
                 for warning in self.warnings
                 if warning.item_id != item_id
                 or warning.code not in WARNINGS_ABOUT_CONTENT
             ]
-            report_failure(item, error, self._registry.failure_log, self.warnings)
+            self._failures.report(item, error)
             placeholder = await self._async_placeholder(item)
         position = next(
             index for index, (owner, _) in enumerate(self._parts) if owner == item_id

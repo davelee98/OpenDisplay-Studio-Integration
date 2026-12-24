@@ -29,7 +29,7 @@ from .font_fallback import InstalledFonts, with_installed_fonts
 from .fonts import font_directories
 from .history import RecordedHistory, async_prefetch_history
 from .images import async_load_images
-from .item_failures import report_failure
+from .item_failures import ItemFailures
 from .odl import Box, DisplayContext, WidgetContext
 from .palette import accent_color_for_palette
 from .placeholders import failed_widget_elements, missing_widget_elements
@@ -202,7 +202,7 @@ def _plan_widgets(
     registry: WidgetRegistry,
     resolver: DataResolver,
     installed: InstalledFonts,
-    warnings: list[RenderWarning],
+    failures: ItemFailures,
 ) -> dict[str, _WidgetJob]:
     """Return a job for every visible, installed widget whose needs can be registered."""
     jobs: dict[str, _WidgetJob] = {}
@@ -214,16 +214,16 @@ def _plan_widgets(
         try:
             package = registry.package(widget["type"])
         except WidgetPackageError:
-            warnings.append(
+            failures.warnings.append(
                 item_warning(
                     item, WarningCode.WIDGET_NOT_INSTALLED, widget=widget["type"]
                 )
             )
             continue
         try:
-            job = _plan_widget(placed, package, resolver, installed, warnings)
+            job = _plan_widget(placed, package, resolver, installed, failures.warnings)
         except Exception as err:  # noqa: BLE001 - its manifest and options can be anything
-            report_failure(item, err, registry.failure_log, warnings)
+            failures.report(item, err)
             continue
         jobs[item["id"]] = job
     return jobs
@@ -252,7 +252,7 @@ async def _async_widget_elements(
     resolver: DataResolver,
     context_parts: tuple[Box, DisplayContext, str, datetime],
     registry: WidgetRegistry,
-    warnings: list[RenderWarning],
+    failures: ItemFailures,
 ) -> list[dict[str, Any]] | None:
     """Return what a widget draws, or None when it has no job or fails with a warning."""
     if job is None:
@@ -264,9 +264,9 @@ async def _async_widget_elements(
         )
     except _WidgetRunError as err:
         error = err if err.__cause__ is None else err.__cause__
-        report_failure(job.placed.item, error, registry.failure_log, warnings)
+        failures.report(job.placed.item, error)
         return None
-    warnings.extend(found)
+    failures.warnings.extend(found)
     return rendered
 
 
@@ -363,7 +363,8 @@ async def async_compile_dashboard(
         flatten_items(resolution.items), installed, warnings
     )
     resolver = DataResolver(registry.providers)
-    jobs = _plan_widgets(placed_items, registry, resolver, installed, warnings)
+    failures = ItemFailures(registry.failure_log, dashboard.get("id"), warnings)
+    jobs = _plan_widgets(placed_items, registry, resolver, installed, failures)
     await resolver.async_resolve(hass, dashboard["language"])
     warnings.extend(resolver.warnings)
     resolution.entities |= resolver.source_ids
@@ -394,7 +395,7 @@ async def async_compile_dashboard(
                 resolver,
                 (bounds, display, dashboard["language"], now),
                 registry,
-                warnings,
+                failures,
             )
             if rendered is None:
                 rendered = await asyncio.to_thread(
