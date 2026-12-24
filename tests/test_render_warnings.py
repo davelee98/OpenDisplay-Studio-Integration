@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import threading
 from copy import deepcopy
 from dataclasses import dataclass
@@ -579,7 +580,9 @@ def unexplained(
 STEPS = 3
 
 
-def sizes_between_minimum_and_default(widget_id: str) -> list[tuple[int, int]]:
+def sizes_between_minimum_and_default(
+    widget_id: str, *, full_grid: bool
+) -> list[tuple[int, int]]:
     layout = DEFAULT_REGISTRY.definition(widget_id)["layout"]
     smallest, usual = layout["minSize"], layout["defaultSize"]
     widths, heights = (
@@ -589,7 +592,24 @@ def sizes_between_minimum_and_default(widget_id: str) -> list[tuple[int, int]]:
         ]
         for side in ("width", "height")
     )
-    return [(width, height) for width in widths for height in heights]
+    if full_grid:
+        return [(width, height) for width in widths for height in heights]
+    corners = [
+        (x, y) for x in (widths[0], widths[-1]) for y in (heights[0], heights[-1])
+    ]
+    inner = [(x, y) for x in widths[1:-1] for y in heights[1:-1]]
+    # A short frame just wider than the minimum can switch to a row before
+    # there is room for any details beside the status.
+    return corners + inner + [(widths[1], heights[0])]
+
+
+def equivalent_states(widget_id: str) -> list[list[str]]:
+    """The renderer never sees the scenario name and we supply each language."""
+    groups: dict[str, list[str]] = {}
+    for name, state in STATES[widget_id].items():
+        inputs = {**state, "name": "", "language": ""}
+        groups.setdefault(json.dumps(inputs), []).append(name)
+    return list(groups.values())
 
 
 @pytest.mark.parametrize("language", ["en", "de", "pl"])
@@ -598,12 +618,14 @@ def test_built_in_widgets_give_no_hint_when_nothing_is_lost(
     widget_id: str, language: str
 ) -> None:
     found = {}
-    sizes = sizes_between_minimum_and_default(widget_id)
-    for state in STATES[widget_id]:
-        for size in sizes:
-            given = hints(widget_id, state, size, language)
-            if left := unexplained(widget_id, state, size, given):
-                found[state, size] = left
+    defects = KNOWN_DEFECTS.get(widget_id, [])
+    for states in equivalent_states(widget_id):
+        full_grid = any(not known.states.isdisjoint(states) for known in defects)
+        for size in sizes_between_minimum_and_default(widget_id, full_grid=full_grid):
+            given = hints(widget_id, states[0], size, language)
+            for state in states:
+                if left := unexplained(widget_id, state, size, given):
+                    found[state, size] = left
 
     assert found == {}
 

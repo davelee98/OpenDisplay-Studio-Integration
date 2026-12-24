@@ -1236,6 +1236,13 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
   - [x] Parallelize pull request checks to reduce elapsed CI time. Split Playwright across
     four jobs and run the full suite with four workers per Home Assistant version. Keep
     all checks and failure artifacts. Run Ruff and the TypeScript compiler once each.
+  - [x] Sample layout warnings at nine of the 16 frame sizes for each built-in state
+    in English, German and Polish. Keep the four corners, the four inner points and
+    the first intermediate width at minimum height, where Room status can lose its
+    details. Keep all 16 sizes for states with known defects and all eight explicit
+    warning cases. Draw identical inputs once and check each state's expected warnings.
+    This reduced the size and language matrix from 6,720 to 4,071 renders with the
+    same line and branch coverage in the warning tests.
   - [x] Measure from the first workflow's creation to the last workflow's completion.
     PR #58 at `2f4b657` took 479 seconds (19:18:10–19:26:09 UTC, Validate 51651432911
     and Integration 51651432903). That cut elapsed time by 39.06% against PR #44
