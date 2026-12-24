@@ -1,6 +1,7 @@
-The text is drawn exactly as you type it, always on one line. It is plain text: a template such as
-`{{ states('sensor.name') }}` is shown as it stands. Without a text the widget shows the word
-"Title" in the language of the dashboard, so a new one is never an empty frame.
+The text is always on one line: line breaks and several spaces become one space. It is plain text, so
+a template such as `{{ states('sensor.name') }}` is shown as it stands. A character that the font does
+not have, such as an emoji, becomes an empty box. Without a text the widget shows the word "Title" in
+the language of the dashboard, so a new one is never an empty frame.
 
 The text is as high as the frame allows. Titles in frames of the same height have the same size, as
 long as they fit. A longer one gets smaller, down to 12 pixels, and is then cut with "…".

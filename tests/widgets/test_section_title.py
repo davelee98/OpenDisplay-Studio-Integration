@@ -12,7 +12,9 @@ from custom_components.opendisplay_studio import measure
 from custom_components.opendisplay_studio.measure import primitive_box, text_lines
 from custom_components.opendisplay_studio.odl import Box
 from custom_components.opendisplay_studio.sdk.typeface import render_in_font
+from custom_components.opendisplay_studio.validation import DashboardValidationError
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
+from custom_components.opendisplay_studio.widgets.options import normalize_options
 from scripts.widget_devkit.scenario import catalog_sizes, context_for, draw
 from tests.test_widgets import compile_widget, widget_item
 
@@ -192,6 +194,14 @@ def test_the_icon_is_in_front_of_the_text() -> None:
     assert icon.right < text.x
 
 
+@pytest.mark.parametrize("icon", [["mdi:tree"], [], None, 3, "x" * 257])
+def test_an_icon_that_is_no_name_is_rejected_when_it_is_stored(icon: object) -> None:
+    manifest = DEFAULT_REGISTRY.package(WIDGET).manifest
+
+    with pytest.raises(DashboardValidationError, match=r"widget\.options\.icon"):
+        normalize_options(manifest, {"icon": icon})
+
+
 @pytest.mark.parametrize("name", ["mdi:no-such-icon", "phu:eggs", "mdi:", " "])
 async def test_an_icon_that_cannot_be_drawn_is_left_out(name: str) -> None:
     _, elements = await draw(context_of("Garden", icon=name), RENDERER)
@@ -292,6 +302,30 @@ def test_a_small_frame_loses_the_line_then_the_icon_and_the_text_last() -> None:
     assert shown(80, 19) == {"icon", "text"}
     assert shown(24, 24) == {"text", "line"}
     assert shown(80, 8) == set()
+
+
+@pytest.mark.parametrize("font", FONTS)
+@pytest.mark.parametrize("title", ["Święty Ąg", LONG, WORD, "Bad"])
+@pytest.mark.parametrize("height", [14, 24, 40, 80])
+def test_the_icon_stays_from_the_smallest_size_on(
+    height: int, title: str, font: str
+) -> None:
+    for frame in ((80, max(24, height)), (80, 480)):
+        for text in (title, "WWWW WWWW"):
+            assert "icon" in elements_of(text, frame, icon="mdi:sofa", font=font)
+
+
+@pytest.mark.parametrize("font", FONTS)
+@pytest.mark.parametrize("title", ["Święty Ąg", LONG, WORD, "Bad"])
+@pytest.mark.parametrize("height", [14, 24, 40, 80])
+def test_an_icon_never_leaves_less_than_three_letters_of_the_title(
+    height: int, title: str, font: str
+) -> None:
+    for width in range(8, 100):
+        elements = elements_of(title, (width, height), icon="mdi:sofa", font=font)
+        if "icon" in elements:
+            shown = elements["text"]["value"]
+            assert shown == title or len(shown) >= len("abc…")
 
 
 @pytest.mark.parametrize("text", ["Living room", "W" * 4096])

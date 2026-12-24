@@ -23,6 +23,8 @@ from custom_components.opendisplay_studio.sdk.fitting import ELLIPSIS, MIN_TEXT
 
 # A long title is cut rather than drawn smaller than this.
 READABLE_TEXT: Final = 12
+# The icon gives way when it would leave fewer letters of a title than this.
+FEWEST_LETTERS: Final = 3
 # These follow the size of the text.
 ICON_SHARE: Final = 1.1
 ICON_GAP_SHARE: Final = 0.25
@@ -50,9 +52,10 @@ class Heading:
         """Return the width that the icon and the whole title need."""
         return self.icon_room(size) + line_width(self.title, size)
 
-    def smallest_width(self) -> int:
-        """Return the width below which nothing of the title is left."""
-        return self.icon_room(MIN_TEXT) + line_width(ELLIPSIS, MIN_TEXT)
+    def shortest_width(self, size: int) -> int:
+        """Return the width that the icon and the first letters of the title need."""
+        beginning = self.title[:FEWEST_LETTERS] + ELLIPSIS
+        return min(self.width(size), self.icon_room(size) + line_width(beginning, size))
 
     def height(self, size: int) -> int:
         """Return the height that the text and the line under it need."""
@@ -76,49 +79,60 @@ def _heading(context: WidgetContext) -> Heading:
     )
 
 
-def _reduced(heading: Heading, width: int, height: int) -> Heading | None:
+def _text_sizes(heading: Heading, height: int, scale: float) -> tuple[int, int]:
     """
-    Return the heading without what has no room at the smallest size.
+    Return the smallest and the largest size of the text that the height allows.
 
-    The line and the icon give way to the text. None is returned if the text has no
-    room either.
-    """
-    if heading.height(MIN_TEXT) > height:
-        heading = replace(heading, has_line=False)
-    if heading.smallest_width() > width:
-        heading = replace(heading, icon="")
-    if heading.height(MIN_TEXT) > height or heading.smallest_width() > width:
-        return None
-    return heading
-
-
-def _text_size(heading: Heading, width: int, height: int, scale: float) -> int:
-    """
-    Return the size of the text: as the height allows, smaller for a long title.
-
-    The chosen scale counts before the width does, so titles of different lengths in
-    frames of the same height have the same size as long as they fit.
+    The chosen scale counts here, before the width does, so titles of different lengths
+    in frames of the same height have the same size as long as they fit.
     """
     tallest = largest_size(
         height, lambda size: heading.height(size) <= height, MIN_TEXT
     )
     largest = max(min(tallest, READABLE_TEXT), round(tallest * scale))
-    smallest = min(largest, READABLE_TEXT)
+    return min(largest, READABLE_TEXT), largest
+
+
+def _fitted_size(heading: Heading, width: int, smallest: int, largest: int) -> int:
+    """Return the largest size at which the title fits the width, or the smallest."""
     # Measuring a very long title is slow, so it is not tried at larger sizes.
     if heading.width(smallest) > width:
         return smallest
     return largest_size(largest, lambda size: heading.width(size) <= width, smallest)
 
 
+def _fitted(
+    context: WidgetContext, width: int, height: int
+) -> tuple[Heading, int] | None:
+    """
+    Return the heading without what has no room, and the size of its text.
+
+    The line gives way to the text first, then the icon does. None is returned if the
+    text has no room either.
+    """
+    heading = _heading(context)
+    if heading.height(MIN_TEXT) > height:
+        heading = replace(heading, has_line=False)
+    if heading.height(MIN_TEXT) > height:
+        return None
+    scale = SIZE_SCALE[context.options["size"]]
+    smallest, largest = _text_sizes(heading, height, scale)
+    if heading.shortest_width(smallest) > width:
+        heading = replace(heading, icon="")
+    if line_width(ELLIPSIS, smallest) > width:
+        return None
+    return heading, _fitted_size(heading, width, smallest, largest)
+
+
 def _nodes(
     context: WidgetContext, look: Look, width: int, height: int
 ) -> list[dict[str, Any]]:
     """Return the title with its icon, and the line, one above the other."""
-    heading = _reduced(_heading(context), width, height)
-    if heading is None:
+    fitted = _fitted(context, width, height)
+    if fitted is None:
         return []
-    options = context.options
-    size = _text_size(heading, width, height, SIZE_SCALE[options["size"]])
+    heading, size = fitted
+    align = context.options["align"]
     # What the layout needs beside the text to keep it on one line.
     spare = line_width(heading.title, size) - text_width(heading.title, size)
     room = width - heading.icon_room(size) - spare
@@ -126,7 +140,7 @@ def _nodes(
     text = look.text(
         title,
         size=size,
-        align=options["align"],
+        align=align,
         w=line_width(title, size),
         h=line_height(size),
     )
@@ -137,7 +151,7 @@ def _nodes(
         "type": "row",
         "h": line_height(size),
         "gap": _share(size, ICON_GAP_SHARE),
-        "justify": ALIGN_JUSTIFY[options["align"]],
+        "justify": ALIGN_JUSTIFY[align],
         "align": "center",
         "children": children,
     }
@@ -152,7 +166,8 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
     """Draw the heading in the middle of the height, at the chosen side."""
     look = Look.of(context)
     box = context.box
-    above, beside = clamp(box.height // 12, 2, 16), clamp(box.height // 6, 4, 16)
+    above = clamp(box.height // 12, 2, 16)
+    beside = clamp(min(box.height // 6, box.width // 16), 4, 16)
     # Close to the frame, the line under the title would look like a second frame.
     below = 2 * above if context.options["showLine"] and look.framed else above
     width, height = max(1, box.width - 2 * beside), max(1, box.height - above - below)

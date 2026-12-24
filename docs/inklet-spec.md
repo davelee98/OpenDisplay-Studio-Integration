@@ -220,6 +220,7 @@ starts with its declared default, or else the neutral one below.
 | `opendisplay_color` | A color of any palette, `accent` or `transparent` | `black` |
 | `opendisplay_font` | A file name matching `^[A-Za-z0-9][A-Za-z0-9 _.\-]{0,127}$`. It need not be installed | `ppb.ttf` |
 | `opendisplay_ranges` | A list of colored ranges, at most `max` (12 if not given) | `[]` |
+| `icon` | Text of at most 256 characters. No icon needs to have that name, see `drawable_icon` | `""` |
 | Any other, such as `entity` | Text of at most 256 characters, or a list of at most 100 such texts | `""` |
 
 Values are checked, never converted. `"5"` is not a number. A `select` always works with text, so a
