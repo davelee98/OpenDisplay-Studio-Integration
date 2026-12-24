@@ -16,6 +16,7 @@ from .measure import (
     text_lines,
 )
 from .odl import Box
+from .render_warnings import RenderWarning, WarningCode, item_warning
 
 
 @dataclass(frozen=True, slots=True)
@@ -24,7 +25,7 @@ class PreparedPrimitive:
 
     element: dict[str, Any] | None
     box: Box
-    warnings: list[str]
+    warnings: list[RenderWarning]
 
 
 def _needs_exact_text(element: dict[str, Any]) -> bool:
@@ -43,7 +44,7 @@ def _needs_exact_text(element: dict[str, Any]) -> bool:
 
 
 def _prepare(
-    name: str,
+    item: dict[str, Any],
     element: dict[str, Any],
     display: tuple[int, int],
     fitter: TextFitter | None,
@@ -51,13 +52,16 @@ def _prepare(
     if not _needs_exact_text(element):
         return PreparedPrimitive(element, primitive_box(element, display), [])
     if fitter is None:
-        warning = (
-            f"{name}: text with more than one line cannot be drawn at anchor "
-            f"{element['anchor']} yet, so it is left out; choose anchor lm, mm or rm"
+        warning = item_warning(
+            item, WarningCode.TEXT_ANCHOR_UNSUPPORTED, anchor=element["anchor"]
         )
         return PreparedPrimitive(None, primitive_box(element, display), [warning])
     fitted = fitter.fit(element)
-    return PreparedPrimitive(fitted.element, fitted.box, fitted.warnings(name))
+    warnings = [
+        item_warning(item, WarningCode.TEXT_OVERFLOW, shortage)
+        for shortage in fitted.shortages
+    ]
+    return PreparedPrimitive(fitted.element, fitted.box, warnings)
 
 
 def prepare_primitives(
@@ -73,7 +77,7 @@ def prepare_primitives(
     fitter = TextFitter(font_directories_in_use()) if supports_exact_text() else None
     return {
         placed.item["id"]: _prepare(
-            placed.item["name"],
+            placed.item,
             shift_primitive(placed.item["primitive"], placed.x, placed.y),
             display,
             fitter,
