@@ -103,6 +103,55 @@ The renderer receives the picks in `context.sources["calendars"]` (each with its
 `label`, `color`) and what the provider returned in `context.data["calendars"]`, one
 entry per pick in the same order.
 
+When a source fails or takes longer than 10 seconds, `context.data` holds what it returned
+last, up to 24 hours old. `context.old_data_from("calendars")` tells you since when: it
+returns the time the oldest of that data was read, or `None` when all of it is new. Show it
+if old data could mislead:
+
+```python
+since = context.old_data_from("calendars")
+if since is not None:
+    children.append(
+        {"type": "text", "value": context.t("as_of", time=f"{since:%H:%M}")}
+    )
+```
+
+`context.old_data["calendars"]` has the time of each pick. Without earlier data you get the
+placeholder of the provider, with `missing` set. For a weather entity, a history or a
+provider of a package, only a part of a pick may be old while the rest is new. The mark is
+for the whole pick, so do not write the time next to a current value.
+
+### When only a part of a source fails
+
+If you write a provider and it can read some of a source without waiting, such as a state,
+do not lose that when the rest fails. Return an `IncompleteData`:
+
+```python
+import asyncio
+
+from homeassistant.exceptions import HomeAssistantError
+from opendisplay_studio.data_providers import DataProvider, IncompleteData
+
+
+class Departures(DataProvider):
+    name = "departures"
+
+    async def async_fetch(self, hass, source_id, params, language):
+        stop = {"name": source_id, "missing": False, "departures": []}
+        try:
+            async with asyncio.timeout(8):
+                stop["departures"] = await read_departures(hass, source_id)
+        except TimeoutError, OSError:
+            error = HomeAssistantError("no answer")
+            return IncompleteData(stop, "departures", error)
+        return stop
+```
+
+The name is then new, and the departures are the last ones that could be read, or the empty
+list. The limit of 8 seconds is yours: after 10 seconds Studio stops the whole provider, and
+everything it had is lost. The editor shows the text of a `HomeAssistantError`. Studio takes
+most other errors for a mistake in the code and writes them to the log with a traceback.
+
 A widget can also show something about the home itself, for which there is nothing to pick.
 **Sun and moon** needs the location of the home, and asks its own provider for what it can
 be used for:
@@ -235,6 +284,8 @@ the real `odl-renderer`. Save `renderer.py`, `widget.yml`, a translation, `state
 or `preview.yml` and the page refreshes by itself. In the page you can switch the
 state, change any option, switch the palette and edit the state's data as JSON to
 try another situation; a mistake in the renderer is shown as the error it raised.
+On a dashboard, a renderer that raises an error or returns an element that cannot be
+drawn is replaced by a placeholder; the editor and the log show the error.
 Leave out `--root` to preview the built-in widgets.
 
 `python -m scripts.widget_devkit render --out pictures` writes a PNG per state and

@@ -67,5 +67,5 @@ options:
 data:
   weather_forecast:
     type: hourly
-    # An entity without an hourly forecast is told apart from one that cannot be read.
+    # An entity without an hourly forecast gets a message of its own.
     optional: true
