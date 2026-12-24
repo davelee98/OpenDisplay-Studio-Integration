@@ -20,6 +20,7 @@ from .dial import Dial, Stroke
 from .events import last_day_of, lines_of, mentions_any
 from .fitting import (
     SIZE_SCALE,
+    fit_exact_text,
     fit_height,
     fit_text,
     largest_size,
@@ -96,6 +97,7 @@ __all__ = [
     "dial",
     "drawable_icon",
     "entity_icon",
+    "fit_exact_text",
     "fit_height",
     "fit_text",
     "fits_counter",

@@ -55,6 +55,7 @@ PAIRS = [
     "version-2-basic",
     "version-2-texts",
     "automatic-layouts",
+    "missing-inklet",
 ]
 LARGER_DISPLAY = {"width": 1000, "height": 800, "palette": "bwr", "padding": 20}
 
@@ -212,7 +213,12 @@ class TestYaml:
 
         assert new(stored_yaml(name)) == new(stored_file(name))
         assert from_yaml == from_json
-        assert export_file(from_yaml)["dashboard"] == stored_file(name)["dashboard"]
+        expected = stored_file(name)["dashboard"]
+        if name == "automatic-layouts":
+            # This older file predates fallbackSize. Its gauge is installed.
+            widget = expected["items"][0]["children"][1]["widget"]
+            widget["fallbackSize"] = {"width": 240, "height": 160}
+        assert export_file(from_yaml)["dashboard"] == expected
         assert await pixels(hass, from_yaml) == await pixels(hass, from_json)
 
     @pytest.mark.parametrize("name", PAIRS)

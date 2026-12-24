@@ -201,6 +201,25 @@ name). You do not pass it on: every `fit_text`, `text_width` and `line_height` c
 with it while your renderer runs, and `compose` puts it on the text it lays out. A font
 that is no longer installed is replaced by the default one before your renderer is called.
 
+To place text yourself, give `sdk.fit_exact_text` an element from `sdk.text`. With no
+limits it measures the original. With `width` it can wrap, and with `min_size` it can
+shrink to fit the available width and height. Return the measured element so the renderer
+uses the same layout.
+
+```python
+from opendisplay_studio import sdk
+
+
+def render(context):
+    box = context.box
+    label = sdk.text("Living room", x=box.x, y=box.y, size=28)
+    fitted = sdk.fit_exact_text(label, width=box.width, height=box.height, min_size=10)
+    return [fitted.element]
+```
+
+`fitted.box` includes the font's ascent and descent. `fitted.shortages` reports any
+space still missing at the chosen size. A font on the element overrides the Inklet font.
+
 You do not have to report content that does not fit. `compose` finds it, and the editor
 shows a hint such as "Weather: the content needs 40 px more height". This also happens when
 a user makes the widget smaller than its `minSize`.

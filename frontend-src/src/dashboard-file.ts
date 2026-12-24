@@ -4,6 +4,7 @@ import { readYaml, writeYaml } from "./dashboard-yaml";
 import { codeFrom, messageFrom } from "./error-message";
 import { fileSizeLabel } from "./font-file";
 import { strings } from "./strings";
+import { isRecord } from "./widget-fields";
 
 const FALLBACK_FILE_NAME = "dashboard";
 
@@ -111,6 +112,39 @@ const hasInfiniteNumber = (value: unknown): boolean => {
   );
 };
 
+const isDimension = (value: unknown): boolean =>
+  typeof value === "number" &&
+  Number.isInteger(value) &&
+  value >= 1 &&
+  value <= 4096;
+
+const isSize = (value: unknown): boolean =>
+  isRecord(value) &&
+  Object.keys(value).length === 2 &&
+  isDimension(value.width) &&
+  isDimension(value.height);
+
+/** Check only widget bodies. A package can use the same key in its own options. */
+const checkFallbackSizes = (items: unknown): void => {
+  if (!Array.isArray(items)) return;
+  for (const item of items) {
+    if (!isRecord(item)) continue;
+    if (item.kind === "container") checkFallbackSizes(item.children);
+    if (item.kind !== "widget") continue;
+    const { widget } = item;
+    if (
+      isRecord(widget) &&
+      "fallbackSize" in widget &&
+      !isSize(widget.fallbackSize)
+    ) {
+      const name = item.name ?? item.id;
+      const label =
+        typeof name === "string" ? name : strings.inspector.kindWidget;
+      throw new Error(strings.app.invalidFallbackSize(label));
+    }
+  }
+};
+
 const isYamlFile = ({ name = "", type }: ChosenFile): boolean =>
   YAML_EXTENSION.test(name) || YAML_TYPES.includes(type);
 
@@ -139,6 +173,9 @@ export const readDashboardFile = async (file: ChosenFile): Promise<unknown> => {
   if (isNestedTooDeeply(content)) throw new Error(strings.app.fileTooDeep);
   if (hasInfiniteNumber(content)) {
     throw new Error(strings.app.numberNotFinite);
+  }
+  if (isRecord(content) && isRecord(content.dashboard)) {
+    checkFallbackSizes(content.dashboard.items);
   }
   const sent = JSON.stringify(content);
   if (new TextEncoder().encode(sent).length > MAX_DASHBOARD_BYTES) {

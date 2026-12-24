@@ -23,8 +23,8 @@ from custom_components.opendisplay_studio.widget_reload import (
     async_reload_widgets,
 )
 
+from .test_items import container, text
 from .test_items import dashboard as dashboard_with
-from .test_items import text
 from .test_widgets import HELLO_MANIFEST, HELLO_RENDERER, package, widget_item
 
 if TYPE_CHECKING:
@@ -118,6 +118,22 @@ async def media_names(hass: HomeAssistant) -> list[str]:
     root = await source.async_browse_media(MediaSourceItem(hass, DOMAIN, "", None))
     assert root.children is not None
     return [child.title for child in root.children]
+
+
+async def test_only_saving_adds_a_missing_fallback_to_storage(
+    hass: HomeAssistant, call: Call, storage: dict[str, Any]
+) -> None:
+    row = container("row", [widget_item("gauge")], layoutRules={"display": "flex"})
+    original = stored("hall", [row])
+    store_records(storage, deepcopy(original))
+    await restart(hass)
+
+    await call("create_dashboard", dashboard=dashboard_with([]))
+    assert stored_records(storage)[0] == original
+    saved = await call("update_dashboard", dashboard_id="hall", dashboard=original)
+    assert saved["success"]
+    widget = stored_records(storage)[0]["items"][0]["children"][0]["widget"]
+    assert widget["fallbackSize"] == {"width": 240, "height": 160}
 
 
 async def test_a_removed_option_keeps_the_dashboard_until_the_option_returns(

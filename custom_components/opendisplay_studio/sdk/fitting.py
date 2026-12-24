@@ -6,7 +6,11 @@ from collections.abc import Callable
 from math import ceil
 from typing import Any, Final
 
-from custom_components.opendisplay_studio.measure import text_size
+from custom_components.opendisplay_studio.exact_text import FittedText, TextFitter
+from custom_components.opendisplay_studio.measure import (
+    font_directories_in_use,
+    text_size,
+)
 
 from .typeface import current_font
 
@@ -18,6 +22,23 @@ MIN_TEXT: Final = 10
 SPARE_WIDTH: Final = 0.15
 # How large a widget draws what it is about, for the choices of its size option.
 SIZE_SCALE: Final = {"auto": 1.0, "small": 0.55, "medium": 0.8, "large": 1.0}
+
+
+def fit_exact_text(
+    element: dict[str, Any],
+    *,
+    width: int | None = None,
+    height: int | None = None,
+    min_size: int | None = None,
+) -> FittedText:
+    """Measure an SDK text in the widget font and return the exact element to draw."""
+    fitter = TextFitter(font_directories_in_use())
+    return fitter.fit(
+        {"font": current_font(), **element},
+        width=width,
+        height=height,
+        min_size=min_size,
+    )
 
 
 def text_width(value: str, size: int) -> int:

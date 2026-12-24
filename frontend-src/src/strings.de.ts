@@ -79,6 +79,8 @@ export const german: StringsOverride = {
       `Die Datei ist zu groß. Eine Dashboard-Datei darf höchstens ${size} groß sein.`,
     contentTooLarge: (size: string): string =>
       `Die Datei enthält zu viel. Das Dashboard darin darf höchstens ${size} groß sein.`,
+    invalidFallbackSize: (name: string) =>
+      `${name}.widget.fallbackSize: Breite und Höhe müssen ganze Zahlen von 1 bis 4096 sein`,
     fileTooDeep: "Die Datei ist zu tief verschachtelt für ein Dashboard",
     notAJsonFile: "Die Datei ist keine JSON-Datei",
     notAYamlFile: "Die Datei ist keine YAML-Datei",

@@ -50,6 +50,7 @@ export interface WidgetItem extends ItemState {
   widget: {
     type: string;
     version: string;
+    fallbackSize?: WidgetDefinition["layout"]["defaultSize"];
     sources: WidgetSources;
     options: WidgetOptions;
   };

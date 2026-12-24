@@ -28,7 +28,7 @@ export const formSelector = (
   return { select: { options: [...PALETTE_COLORS[palette], ACCENT] } };
 };
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
 
 /** The options of a `select` selector: plain values, or `{ value, label }` pairs. */
