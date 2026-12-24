@@ -78,13 +78,28 @@ export const chooseAnchor = async (page: Page, anchor: string) => {
     .click();
 };
 
+/** Exports the open dashboard; gives the name and the text of the file. */
+export const exportAs = async (page: Page, format: "JSON" | "YAML") => {
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  await page.getByRole("button", { name: `${format} file` }).click();
+  const saved = await download;
+  return {
+    name: saved.suggestedFilename(),
+    text: readFileSync(await saved.path(), "utf-8"),
+  };
+};
+
 /** The text of a dashboard file that the tests of the backend use too. */
-export const storedDashboardFile = (name: string): string =>
+export const storedDashboardFile = (
+  name: string,
+  format: "json" | "yaml" = "json"
+): string =>
   readFileSync(
     path.join(
       import.meta.dirname,
       "../../tests/fixtures/dashboard_files",
-      `${name}.json`
+      `${name}.${format}`
     ),
     "utf-8"
   );

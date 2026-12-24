@@ -95,9 +95,11 @@ import {
 import { chooseFile, downloadFile, isMacPlatform, isTypingTarget } from "./dom";
 import {
   DASHBOARD_FILE_ACCEPT,
+  dashboardFile,
   exportFileName,
   importFailure,
   readDashboardFile,
+  type DashboardFileFormat,
 } from "./dashboard-file";
 import { codeFrom, messageFrom } from "./error-message";
 import { rememberFonts } from "./font-catalog";
@@ -580,22 +582,26 @@ export class OdsApp extends LitElement {
     );
   }
   /** Tries the design as it is, saved or not, on the device the dashboard is made for. */
-  private async exportDashboard(): Promise<void> {
+  private async exportDashboard(
+    event: OdsEvent<"dashboard-export">
+  ): Promise<void> {
     if (!this.hass || !this.current) return;
     this.error = "";
     try {
       const file = await api.exportDashboard(this.hass, this.current);
-      this.downloadJson(this.current.name, file);
+      this.download(this.current.name, file, event.detail.format);
     } catch (error) {
       this.error = messageFrom(error, strings.app.exportFailed);
     }
   }
 
-  private downloadJson(dashboardName: string, content: unknown): void {
-    downloadFile(
-      exportFileName(dashboardName),
-      JSON.stringify(content, null, 2)
-    );
+  private download(
+    dashboardName: string,
+    content: unknown,
+    format: DashboardFileFormat
+  ): void {
+    const { text, type } = dashboardFile(content, format);
+    downloadFile(exportFileName(dashboardName, format), text, type);
   }
 
   /** Says why an action on a stored dashboard failed; the dashboard may be gone by now. */
@@ -625,7 +631,8 @@ export class OdsApp extends LitElement {
     const { id, name } = event.detail.dashboard;
     this.clearErrors();
     try {
-      this.downloadJson(name, await api.exportBrokenDashboard(this.hass, id));
+      const record = await api.exportBrokenDashboard(this.hass, id);
+      this.download(name, record, "json");
     } catch (error) {
       this.failInGallery(id, error, strings.app.exportFailed);
     }

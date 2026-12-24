@@ -1,0 +1,144 @@
+/**
+ * A dashboard file as YAML. It holds the same values as the JSON file, so what YAML has
+ * beyond JSON is refused: tags, references, several documents and keys that are not text.
+ */
+
+import {
+  Document,
+  isAlias,
+  isMap,
+  isNode,
+  isScalar,
+  isSeq,
+  LineCounter,
+  parseDocument,
+  Scalar,
+  visit,
+  type Node,
+  type YAMLMap,
+} from "yaml";
+import { strings } from "./strings";
+
+/** The only version read: in YAML 1.1, `on` and `no` are not text. */
+const YAML_VERSION = "1.2";
+
+/**
+ * Texts that any reader gives back exactly from a block of lines: more than one line, of
+ * which none ends in a space and only later ones are indented, with spaces.
+ */
+const PLAIN_LINES = /^\S(?:.*\S)?(?:\n+ *\S(?:.*\S)?)+\n?$/;
+
+/** Characters that cannot be seen, or that some readers take for the end of a line. */
+const HIDDEN_CHARACTERS = /[\u007f-\u009f\u2028\u2029\ufeff\ufffe\uffff]/g;
+
+/**
+ * Texts that YAML 1.2 takes for text, but YAML 1.1 for a yes or no, a number, a date or
+ * something of its own. `y` and `n` are not here: every reader in use takes them for text,
+ * and `y` is the name of half of all coordinates.
+ */
+const OLD_VALUES = [
+  /^(?:on|off|yes|no|=|<<)$/i,
+  /^[-+]?\.?\d[\d_.:]*(?:e[-+]?\d+)?$/i,
+  /^[-+]?0[bx][\da-f_]+$/i,
+  /^\d{4}-\d/,
+];
+
+const escaped = (character: string): string => {
+  const code = character.charCodeAt(0).toString(16);
+  return code.length > 2
+    ? `\\u${code.padStart(4, "0")}`
+    : `\\x${code.padStart(2, "0")}`;
+};
+
+/**
+ * How a text has to be written so that it is read as the same text; most need nothing. Some
+ * readers stop at a tab that has no quotes around it.
+ */
+const styleOf = (text: string): Scalar.Type | undefined => {
+  if (PLAIN_LINES.test(text) && text.search(HIDDEN_CHARACTERS) < 0) {
+    return Scalar.BLOCK_LITERAL;
+  }
+  const needsQuotes =
+    /[\t\n\r]/.test(text) ||
+    text.search(HIDDEN_CHARACTERS) >= 0 ||
+    OLD_VALUES.some((value) => value.test(text));
+  return needsQuotes ? Scalar.QUOTE_DOUBLE : undefined;
+};
+
+/** The YAML text of a value that JSON can hold. */
+export const writeYaml = (content: unknown): string => {
+  const document = new Document(content, {
+    aliasDuplicateObjects: false,
+    version: YAML_VERSION,
+  });
+  visit(document, {
+    Scalar: (_, node) => {
+      if (typeof node.value === "string") node.type = styleOf(node.value);
+    },
+  });
+  const text = document.toString({
+    doubleQuotedMinMultiLineLength: Infinity,
+    lineWidth: 0,
+  });
+  // Such a character is always in double quotes, where an escape means the same.
+  return text.replace(HIDDEN_CHARACTERS, escaped);
+};
+
+type Refuse = (message: (line: number) => string, node: Node) => never;
+
+const mapValue = (map: YAMLMap, refuse: Refuse): Record<string, unknown> => {
+  const entries = new Map<string, unknown>();
+  for (const { key, value } of map.items) {
+    const name = jsonValue(key, refuse);
+    const place = isScalar(key) ? key : map;
+    if (typeof name !== "string") {
+      return refuse(strings.yamlFile.keyIsNotText, place);
+    }
+    if (entries.has(name)) refuse(strings.yamlFile.repeatedKey, place);
+    entries.set(name, jsonValue(value, refuse));
+  }
+  return Object.fromEntries(entries);
+};
+
+/** The parsed YAML as the values JSON has. */
+const jsonValue = (node: unknown, refuse: Refuse): unknown => {
+  if (isAlias(node)) return refuse(strings.yamlFile.reference, node);
+  if (isNode(node) && node.tag) return refuse(strings.yamlFile.tag, node);
+  if (isMap(node)) return mapValue(node, refuse);
+  if (isSeq(node)) return node.items.map((item) => jsonValue(item, refuse));
+  return isScalar(node) ? node.value : null;
+};
+
+const syntaxMessage = (code: string, line: number): string => {
+  switch (code) {
+    case "MULTIPLE_DOCS":
+      return strings.yamlFile.severalDocuments;
+    case "RESOURCE_EXHAUSTION":
+      return strings.app.fileTooDeep;
+    default:
+      return strings.yamlFile.invalid(line);
+  }
+};
+
+/** The value in a YAML text; a text that is no use raises a message for the user. */
+export const readYaml = (text: string): unknown => {
+  const lineCounter = new LineCounter();
+  const document = parseDocument(text, {
+    lineCounter,
+    schema: "core",
+    // The reader finds repeated keys itself: the library compares each key with all others.
+    uniqueKeys: false,
+    version: YAML_VERSION,
+  });
+  const lineAt = (offset: number): number => lineCounter.linePos(offset).line;
+  const [problem] = document.errors;
+  if (problem) {
+    throw new Error(syntaxMessage(problem.code, lineAt(problem.pos[0])));
+  }
+  if (document.directives.yaml.version !== YAML_VERSION) {
+    throw new Error(strings.yamlFile.otherVersion);
+  }
+  return jsonValue(document.contents, (message, node) => {
+    throw new Error(message(lineAt(node.range?.[0] ?? 0)));
+  });
+};

@@ -31,7 +31,7 @@ export const isAdditiveClick = (
 export const downloadFile = (
   fileName: string,
   text: string,
-  type = "application/json"
+  type: string
 ): void => {
   const address = URL.createObjectURL(new Blob([text], { type }));
   const link = document.createElement("a");

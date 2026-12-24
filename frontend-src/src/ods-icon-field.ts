@@ -7,10 +7,9 @@ import { strings } from "./strings";
 import { baseStyles, fieldStyles } from "./studio-styles";
 import type { HomeAssistant, PrimitiveField } from "./types";
 import "./ods-icon-picker";
-import "./ods-popover";
+import { REOPEN_GUARD_MS } from "./ods-popover";
 
 const MDI = "mdi:";
-const REOPEN_GUARD_MS = 250;
 const NEW_ICON = -1;
 
 /**
