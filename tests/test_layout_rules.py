@@ -459,6 +459,31 @@ class TestDirectPlacement:
         ):
             tree([container([item], **rules)])
 
+    @pytest.mark.parametrize("rules", [{}, {"layoutRules": FLEX}])
+    @pytest.mark.parametrize("kind", ["primitive", "widget", "container"])
+    def test_visibility_in_a_container_is_a_single_expression(
+        self, kind: str, rules: dict[str, Any]
+    ) -> None:
+        items = {
+            "primitive": primitive_item(),
+            "widget": {
+                "id": "clock",
+                "name": "Label",
+                "kind": "widget",
+                "widget": {"type": "not-installed"},
+                "frame": {"x": 1, "y": 2, "width": 30, "height": 40},
+            },
+            "container": container([], id="inner", name="Label"),
+        }
+        template = {"visible": "{% if true %}true{% endif %}"}
+        item = {**items[kind], "expressions": template}
+
+        with pytest.raises(
+            DashboardValidationError,
+            match=r"^Label\.expressions\.visible must be a single",
+        ):
+            tree([container([item], **rules)])
+
     def test_other_templates_and_an_upright_rotation_are_allowed(self) -> None:
         item = primitive_item(
             "line",

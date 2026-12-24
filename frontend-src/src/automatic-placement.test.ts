@@ -72,4 +72,18 @@ describe("directPlacementBlocker", () => {
 
     expect(blocker(placed)).toEqual({ field: "x", wrapperHelps: false });
   });
+
+  it.each([textItem(), widgetItem(), containerItem()])(
+    "says that no container helps a $kind whose visibility is not a single expression",
+    (item) => {
+      const statement = { visible: "{% if true %}true{% endif %}" };
+      const single = { visible: "{{ true }}" };
+
+      expect(blocker({ ...item, expressions: statement })).toEqual({
+        field: "visible",
+        wrapperHelps: false,
+      });
+      expect(blocker({ ...item, expressions: single })).toBeUndefined();
+    }
+  );
 });
