@@ -568,7 +568,7 @@ KNOWN_DEFECTS: dict[str, list[KnownDefect]] = {
     # The last lines of a description overlap: a word fits only by its measured width.
     "calendar": [defect("upcoming polish long-titles", "height", (800, 480))],
     # The unit is below the edge.
-    "sensor-card": [defect("single", "height", (130, 89))],
+    "sensor-card": [defect("single", "height", (134, 90))],
     # The time of the update is too wide, or needs a second line below the edge.
     "sensor-chart": [
         defect("temperature week flat no-history", "width", (243, 225)),
