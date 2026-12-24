@@ -386,41 +386,6 @@ def _name_items(items: list[dict[str, Any]], walk: _Walk) -> None:
         stack.extend(reversed(item.get("children", [])))
 
 
-def validate_item_tree(
-    raw_items: object,
-    registry: WidgetRegistry,
-    primitives: PrimitiveRegistry,
-    width: int,
-    height: int,
-) -> list[dict[str, Any]]:
-    """Validate and normalize an item tree, automatic containers included."""
-    if not isinstance(raw_items, list):
-        fail("items must be a list")
-    walk = _Walk(registry, primitives, width, height)
-    items = [
-        _validate_item(raw, walk, relative=False, parent_mode=None, depth=1)
-        for raw in raw_items
-    ]
-    _name_items(items, walk)
-    return items
-
-
-def _refuse_automatic_containers(items: list[dict[str, Any]]) -> None:
-    """
-    Refuse a tree with an automatic container, because nothing can draw one yet.
-
-    ROADMAP L3.3b adds the compiler for them. Remove this function and its call then,
-    and let `validate_items` be `validate_item_tree`.
-    """
-    for item in items:
-        if layout_mode(item) is not None:
-            fail(
-                f"{item['name']}.{LAYOUT_RULES}: automatic layouts cannot be drawn "
-                "yet; use an absolute container"
-            )
-        _refuse_automatic_containers(item.get("children", []))
-
-
 def validate_items(
     raw_items: object,
     registry: WidgetRegistry,
@@ -429,6 +394,12 @@ def validate_items(
     height: int,
 ) -> list[dict[str, Any]]:
     """Validate and normalize the whole item tree of a dashboard."""
-    items = validate_item_tree(raw_items, registry, primitives, width, height)
-    _refuse_automatic_containers(items)
+    if not isinstance(raw_items, list):
+        fail("items must be a list")
+    walk = _Walk(registry, primitives, width, height)
+    items = [
+        _validate_item(raw, walk, relative=False, parent_mode=None, depth=1)
+        for raw in raw_items
+    ]
+    _name_items(items, walk)
     return items

@@ -373,6 +373,10 @@ palette lacks and lets you pick a colour of your own for each; colours both
 displays have are kept. This import is one undo step and is not saved until you
 save.
 
+A file can have containers that arrange their elements themselves, in a row, a column, a
+grid or a masonry. Studio draws and sends them, but the editor has no controls for them
+yet, so change such a container in the file.
+
 Studio tells you before the import when the file uses widgets or fonts that you do
 not have. You can import it anyway and install them later.
 
