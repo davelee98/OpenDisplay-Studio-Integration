@@ -92,7 +92,7 @@ dashboard ─▶ validate ─▶ expressions ─▶ widget data ─▶ absolute 
   broken until it validates again, or the user deletes it or saves a valid edit.
 - A dashboard is `advanced` (the default) or `basic`, for good. A basic one is a grid of regions
   with one widget in each, and the backend sets the frames. It may be copied as an advanced one
-  (ROADMAP 12.7, not built yet), never the other way.
+  (ROADMAP 12.7), never the other way.
 - `items` is a tree of `primitive`, `widget` and `container`. The last sibling is drawn on top. A
   group is a container with `grouped: true` and no background.
 - Children store coordinates relative to their container; the compiler makes them absolute.
