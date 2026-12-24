@@ -6,6 +6,7 @@ from dataclasses import dataclass, replace
 from typing import Any, Final
 
 from custom_components.opendisplay_studio.sdk import (
+    REACH,
     Box,
     Look,
     WidgetContext,
@@ -86,7 +87,7 @@ def _charge(context: WidgetContext, data: dict[str, Any]) -> Charge:
         return Charge(LOW_LEVEL_SHOWN if low else FULL, context.t(BINARY_STATES[state]))
     try:
         level = round(clamp(round(float(state)), 0, FULL))
-    except ValueError:
+    except OverflowError, ValueError:
         return Charge(None, NO_VALUE)
     return Charge(level, f"{level}%")
 
@@ -299,6 +300,18 @@ def _inside_caption(
     )
 
 
+def _name_gap(direction: str, room: int) -> int:
+    """
+    Return the space between the name and a battery with `room` below the name.
+
+    A lying battery that is too high for it gets the missing pixels from the space.
+    """
+    missing = MIN_BODY - room
+    if direction == HORIZONTAL and REACH < missing < GAP:
+        return GAP - missing
+    return GAP
+
+
 def _name_size(width: int, height: int) -> int:
     """Return the size of the name: small, and never wider than the frame allows."""
     return clamp(min(height // 6, width // 6), MIN_TEXT, 24)
@@ -309,6 +322,11 @@ def _name(look: Look, name: str, size: int) -> dict[str, Any]:
     return look.text(
         name, size=size, align="center", truncate=True, h=line_height(size)
     )
+
+
+def _padding(box: Box) -> int:
+    """Return the space around the battery and its texts."""
+    return clamp(min(box.width, box.height) // 12, 4, 16)
 
 
 def _draw(
@@ -324,7 +342,7 @@ def _draw(
     beside = options["showPercentage"] and not inside
     # With no name and nothing beside it the battery is all there is: it fills it.
     bare = not options["showName"] and not beside
-    padding = clamp(min(context.box.width, context.box.height) // 12, 4, 16)
+    padding = _padding(context.box)
     if bare:
         padding = FRAME_GAP if look.framed else 0
     inner_w = context.box.width - 2 * padding
@@ -333,9 +351,12 @@ def _draw(
 
     children: list[dict[str, Any]] = []
     name_room = 0
+    name_gap = GAP
     if options["showName"]:
         name_size = _name_size(inner_w, inner_h)
-        name_room = line_height(name_size) + GAP
+        name_height = line_height(name_size)
+        name_gap = _name_gap(direction, inner_h - name_height - GAP)
+        name_room = name_height + name_gap
         children.append(_name(look, pick.get("label") or data["name"], name_size))
     room_h = inner_h - name_room
     caption_size = MIN_TEXT
@@ -382,7 +403,7 @@ def _draw(
         {
             "type": "column",
             "padding": padding,
-            "gap": GAP,
+            "gap": name_gap,
             **look.frame(),
             "children": children,
         },
@@ -400,17 +421,27 @@ def _is_unfit(element: dict[str, Any], box: Box) -> bool:
     )
 
 
-def render(context: WidgetContext) -> list[dict[str, Any]]:
-    """
-    Draw the battery of the picked entity, or say that none is picked.
+def _is_caption_cut(context: WidgetContext, options: dict[str, Any]) -> bool:
+    """Return whether the caption under a standing battery is wider than the frame."""
+    if not options["showPercentage"] or options["percentagePlacement"] == "inside":
+        return False
+    box = context.box
+    if _orientation(options, box.width, box.height) == HORIZONTAL:
+        return False
+    caption = _charge(context, context.data["entities"][0]).caption
+    room = box.width - 2 * _padding(box)
+    return text_width(caption, MIN_TEXT) > room + REACH
 
-    A frame too small for the name and the percentage as well is drawn with less: first
-    without the name, then as the battery alone, then lying down however it was told to
-    stand. The last fits any frame the editor allows.
+
+def _draw_what_fits(
+    context: WidgetContext, look: Look, options: dict[str, Any]
+) -> list[dict[str, Any]]:
     """
-    look = Look.of(context)
-    if not context.sources["entities"]:
-        return compose(context, look.message(context.box, context.t("choose_entity")))
+    Draw the battery, with less where the frame is too small for all of it.
+
+    First without the name, then as the battery alone, then lying down however it was
+    told to stand. The last fits any frame the editor allows.
+    """
     attempts: tuple[dict[str, Any], ...] = (
         {},
         {"showName": False},
@@ -418,12 +449,24 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
         {"showName": False, "showPercentage": False, "orientation": "auto"},
     )
     for fewer in attempts:
-        elements = _draw(context, look, {**context.options, **fewer})
-        if not any(_is_unfit(element, context.box) for element in elements):
-            return elements
+        tried = {**options, **fewer}
+        elements = _draw(context, look, tried)
+        if any(_is_unfit(element, context.box) for element in elements):
+            continue
+        if _is_caption_cut(context, tried):
+            return _draw_what_fits(context, look, {**options, "showPercentage": False})
+        return elements
     # What is left over is a part too small to see, such as the fill of a nearly empty
     # battery in a very small frame.
     return [element for element in elements if not _is_unfit(element, context.box)]
+
+
+def render(context: WidgetContext) -> list[dict[str, Any]]:
+    """Draw the battery of the picked entity, or say that none is picked."""
+    look = Look.of(context)
+    if not context.sources["entities"]:
+        return compose(context, look.message(context.box, context.t("choose_entity")))
+    return _draw_what_fits(context, look, context.options)
 
 
 RENDERER = render

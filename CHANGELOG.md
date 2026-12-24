@@ -14,6 +14,12 @@
   the lowest first, and a warning for those that are low.
 - Add Hero weather: the temperature as one large number with the icon and name of the condition,
   and today's lowest and highest, to read from across the room.
+- Show everything in small frames: Battery, Calendar, Sensor card, Sensor chart, Sensor list,
+  Waste collection and Weather no longer cut off or cover a text below their usual size.
+- Write a message such as "Choose a weather entity" smaller before cutting it off.
+- Draw an event of the Agenda on one line when its title or location has line breaks.
+- Draw a Battery whose sensor reports "inf" instead of failing the whole dashboard.
+- Leave out the words of an unknown weather condition, and write 0° instead of -0°.
 
 ## 0.3.0
 

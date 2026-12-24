@@ -7,12 +7,14 @@ from datetime import datetime
 from typing import Any, Final
 
 from custom_components.opendisplay_studio.sdk import (
+    REACH,
     Look,
     WidgetContext,
     clamp,
     compose,
     fit_text,
     line_height,
+    text_width,
 )
 
 MIN_TEXT: Final = 10
@@ -126,12 +128,13 @@ def _text_sizes(
     room = max(MIN_TEXT, width - 2 * PADDING - reserved)
     ceiling = _tallest_pair(height - 2 * PADDING)
     name_size = min(fit_text(bin_.name, room, ceiling, MIN_TEXT) for bin_ in bins)
-    widest = max(
-        (_due_text(context, days) for days in (0, 1, WIDEST_DAYS)),
-        key=len,
-    )
-    due_size = fit_text(widest, room, ceiling, MIN_TEXT, steady_digits=True)
+    due_texts = [_due_text(context, days) for days in (0, 1, WIDEST_DAYS)]
+    longest = max(due_texts, key=len)
+    due_size = fit_text(longest, room, ceiling, MIN_TEXT, steady_digits=True)
     size = min(name_size, due_size)
+    # The text with the most letters is not always the widest one.
+    if any(text_width(text, size) > width - 2 * PADDING + REACH for text in due_texts):
+        size = min(fit_text(text, room, size, MIN_TEXT) for text in due_texts)
     return size, size
 
 

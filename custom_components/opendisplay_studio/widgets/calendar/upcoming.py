@@ -8,6 +8,7 @@ from typing import Any, Final
 
 from custom_components.opendisplay_studio.odl import Box
 from custom_components.opendisplay_studio.sdk import (
+    REACH,
     Look,
     WidgetContext,
     clamp,
@@ -146,7 +147,11 @@ def _item(
         rows.append(
             (one_line(time_range(context, event), room, sizes.small), sizes.small)
         )
-    texts = [look.text(line, size=size, h=line_height(size)) for line, size in rows]
+    # The layout needs a little more width than a line was cut to, and would break it.
+    texts = [
+        look.text(line, size=size, w=room + REACH, h=line_height(size))
+        for line, size in rows
+    ]
     height = max(sum(line_height(size) for _, size in rows), marker)
     children: list[dict[str, Any]] = []
     if style.show_index:

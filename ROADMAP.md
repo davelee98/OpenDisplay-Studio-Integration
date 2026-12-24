@@ -886,6 +886,19 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
   - *Acceptance:* the main dashboard of mockup 02 is rebuilt at 800 × 480 from
     catalog widgets, groups and one background, with no widget created just for it.
 
+- [x] **9.14 Small sizes.** Battery, Calendar, Sensor card, Sensor chart, Sensor list,
+  Waste collection and Weather lose nothing between their minimum and default size. Only
+  pictures that lost something change. Agenda draws a title with line breaks on one line.
+  - Battery leaves out a percentage or word that is wider than the frame and keeps the name.
+    A state such as `inf` shows "--", as every state that is not a number.
+  - Sensor card lies down when its lines are too high for the frame. Sensor chart leaves out
+    the entity id when only the time of the update fits. Sensor list writes a row smaller,
+    and only that row, when its value leaves no room for the name.
+  - Calendar, view `weeks`: a week too low for bars counts all its events beside the day,
+    and times wider than a day are left out.
+  - The message of an Inklet without a source is written smaller before it is cut.
+  - Weather writes nothing for a condition without words, and no temperature is "-0°".
+
 **Accepted when:** every catalog widget renders correctly at its minimum,
 default, and a large size with fixture data, in `bw` and `spectra6` palettes,
 and the Temperature → Sensor card migration is covered by a stored-dashboard
@@ -1343,9 +1356,8 @@ validation failures. Prototype wheels load on all required Linux targets.
   - All built-in Inklets were drawn at their minimum and default size, in every state and
     in all three languages, and a test checks sizes in between. A hint appears only where
     something is really cut off or overlaps, all below the default size: battery,
-    calendar, sensor-card, sensor-chart, sensor-list and weather. Repairing those changes
-    their pictures, so step 9.14 does it. `KNOWN_DEFECTS` in `tests/test_render_warnings.py`
-    lists each case.
+    calendar, sensor-card, sensor-chart, sensor-list and weather. Repairing those changed
+    their pictures, so step 9.14 did it.
   - Needs the `odl-layout` that lists `frame_overflows`. It reports what is drawn, on both
     axes, also for a single text or icon. With the pinned 0.1.1, only the warnings about
     content are missing. All fixtures of the render comparison are identical to `b33462d`.

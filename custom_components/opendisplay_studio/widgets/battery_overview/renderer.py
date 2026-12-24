@@ -19,6 +19,7 @@ from custom_components.opendisplay_studio.sdk import (
     list_text_size,
     most_important,
     number_of,
+    on_one_line,
     state_word,
     text_room,
     value_width,
@@ -77,8 +78,7 @@ def _level(state: str) -> int | None:
 
 def _name(pick: dict[str, Any], data: dict[str, Any]) -> str:
     """Return the label or else the name of the entity, on a single line."""
-    label = " ".join(pick.get("label", "").split())
-    return label or " ".join(data["name"].split())
+    return on_one_line(pick.get("label", "")) or on_one_line(data["name"])
 
 
 def _battery(

@@ -27,6 +27,7 @@ from custom_components.opendisplay_studio.widgets.calendar.text import (
 from scripts.widget_devkit.scenario import context_for, load_states, with_options
 from tests.test_widgets import compile_widget, serve_calendars, widget_item
 from tests.widgets.test_catalog import widget_folder
+from tests.widgets.text_boxes import outside, overlapping
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -939,3 +940,31 @@ def test_a_text_size_the_user_chose_is_the_size_of_the_text_in_every_view(
 @pytest.mark.parametrize("state_id", ["upcoming", "agenda", "weeks"])
 def test_the_text_size_left_automatic_changes_nothing(state_id: str) -> None:
     assert _elements(state_id, textSize=None) == _elements(state_id)
+
+
+@pytest.mark.parametrize(
+    ("state_id", "size"),
+    [("long-titles", (800, 310)), ("polish", (560, 470)), ("upcoming", (589, 457))],
+)
+def test_no_line_of_an_event_lies_over_the_next(
+    state_id: str, size: tuple[int, int]
+) -> None:
+    elements = _elements(state_id, size)
+
+    assert not any("\n" in e["value"] for e in elements if e["type"] == "text")
+    assert overlapping(elements) == []
+
+
+@pytest.mark.parametrize("width", [426, 800])
+def test_a_low_week_counts_its_events_beside_the_day(width: int) -> None:
+    elements = _elements("weeks", (width, 140))
+
+    assert not [e for e in _rectangles(elements) if e.get("radius") == 3]
+    assert "+8" in _texts(elements)
+    assert overlapping(elements) == []
+    assert outside(elements, (width, 140)) == []
+
+
+def test_times_wider_than_a_day_are_left_out_of_the_cells() -> None:
+    assert not any(":" in text for text in _texts(_elements("weeks", (240, 480))))
+    assert any(":" in text for text in _texts(_elements("weeks", (426, 480))))

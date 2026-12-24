@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import random
 import threading
-from dataclasses import dataclass
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
@@ -528,87 +528,14 @@ def hints(
     }
 
 
-@dataclass(frozen=True)
-class KnownDefect:
-    """What a built-in really loses in small frames, so that a hint is right."""
-
-    states: frozenset[str]
-    axis: str
-    up_to: tuple[int, int]
-    """The largest width and height with it. The default size never has it."""
-
-    def explains(self, state: str, size: tuple[int, int], axis: str) -> bool:
-        return (
-            state in self.states
-            and axis == self.axis
-            and size[0] <= self.up_to[0]
-            and size[1] <= self.up_to[1]
-        )
-
-
-def defect(states: str, axis: str, up_to: tuple[int, int]) -> KnownDefect:
-    return KnownDefect(frozenset(states.split()), axis, up_to)
-
-
-# ROADMAP 9.14 repairs these. Delete an entry together with its defect. The sizes hold
-# with and without FriBidi, which changes the width of a text by some pixels.
-KNOWN_DEFECTS: dict[str, list[KnownDefect]] = {
-    "battery": [
-        # The percentage is wider than the frame.
-        defect("charged low half-polish", "width", (29, 100)),
-        # So is the state in words, in German the longest: "Schwach".
-        defect("binary-low", "width", (57, 100)),
-        # The lower outline of the symbol is on the edge, at a height of 40 and 41 px.
-        defect(
-            "charged low half-polish binary-low binary-ok unavailable empty",
-            "height",
-            (200, 41),
-        ),
-    ],
-    # The last lines of a description overlap: a word fits only by its measured width.
-    "calendar": [defect("upcoming polish long-titles", "height", (800, 480))],
-    # The unit is below the edge.
-    "sensor-card": [defect("single", "height", (134, 90))],
-    # The time of the update is too wide, or needs a second line below the edge.
-    "sensor-chart": [
-        defect("temperature week flat no-history", "width", (243, 225)),
-        defect("temperature week flat no-history", "height", (223, 225)),
-    ],
-    # The value covers the name or is cut off.
-    "sensor-list": [
-        defect("alert-list", "width", (171, 200)),
-        defect("polish-list", "width", (267, 200)),
-    ],
-    # Only without FriBidi: the name of a bin is 4 px too wide.
-    "waste-collection": [defect("three-bins", "width", (275, 128))],
-    # The temperatures of a day reach the edge or are cut off.
-    "weather": [
-        defect("daily", "width", (175, 200)),
-        defect("hourly-details", "width", (171, 131)),
-    ],
-}
-
-
-def unexplained(
-    widget_id: str, state: str, size: tuple[int, int], given: set[tuple[str, str]]
-) -> set[tuple[str, str]]:
-    """Return the hints that no known defect explains. At the default size none does."""
-    usual = DEFAULT_REGISTRY.definition(widget_id)["layout"]["defaultSize"]
-    if size == (usual["width"], usual["height"]):
-        return given
-    defects = KNOWN_DEFECTS.get(widget_id, [])
-    return {
-        (code, axis)
-        for code, axis in given
-        if code != "content_overflow"
-        or not any(known.explains(state, size, axis) for known in defects)
-    }
-
-
 STEPS = 3
 
 
+RANDOM_SIZES = 4
+
+
 def sizes_between_minimum_and_default(widget_id: str) -> list[tuple[int, int]]:
+    """Return a grid of sizes and some at random, which are the same in every run."""
     layout = DEFAULT_REGISTRY.definition(widget_id)["layout"]
     smallest, usual = layout["minSize"], layout["defaultSize"]
     widths, heights = (
@@ -618,7 +545,12 @@ def sizes_between_minimum_and_default(widget_id: str) -> list[tuple[int, int]]:
         ]
         for side in ("width", "height")
     )
-    return [(width, height) for width in widths for height in heights]
+    grid = [(width, height) for width in widths for height in heights]
+    chance = random.Random(widget_id)  # noqa: S311 - only picks sizes
+    return grid + [
+        (chance.randint(widths[0], widths[-1]), chance.randint(heights[0], heights[-1]))
+        for _ in range(RANDOM_SIZES)
+    ]
 
 
 @needs_overflow_report
@@ -630,22 +562,45 @@ def test_built_in_widgets_give_no_hint_when_nothing_is_lost(
     found = {}
     for state in load_states(widget_folder(BUILTIN_WIDGET_DIRECTORY, widget_id)):
         for size in sizes_between_minimum_and_default(widget_id):
-            given = hints(widget_id, state, size, language)
-            if left := unexplained(widget_id, state, size, given):
-                found[state, size] = left
+            if given := hints(widget_id, state, size, language):
+                found[state, size] = given
 
     assert found == {}
 
 
 @needs_overflow_report
 @pytest.mark.parametrize(
+    ("widget_id", "state", "language", "size"),
+    [
+        ("battery", "binary-low", "de", (35, 60)),
+        ("battery", "binary-low", "de", (51, 95)),
+        ("battery", "charged", "en", (24, 60)),
+        ("battery", "charged", "en", (113, 40)),
+        ("battery", "charged", "en", (117, 41)),
+        ("battery", "charged", "en", (120, 40)),
+        ("calendar", "long-titles", "en", (800, 310)),
+        ("calendar", "polish", "pl", (560, 470)),
+        ("sensor-card", "single", "en", (120, 82)),
+        ("sensor-card", "single", "en", (120, 90)),
+        ("sensor-chart", "temperature", "pl", (200, 225)),
+        ("sensor-chart", "temperature", "pl", (250, 437)),
+        ("sensor-list", "alert-list", "en", (166, 170)),
+        ("sensor-list", "polish-list", "pl", (180, 200)),
+        ("waste-collection", "three-bins", "en", (274, 110)),
+        ("weather", "daily", "en", (160, 175)),
+        ("weather", "hourly-details", "en", (162, 110)),
+    ],
+)
+def test_sizes_that_once_lost_something_give_no_hint(
+    widget_id: str, state: str, language: str, size: tuple[int, int]
+) -> None:
+    assert hints(widget_id, state, size, language) == set()
+
+
+@needs_overflow_report
+@pytest.mark.parametrize(
     ("widget_id", "state", "size", "options", "axis"),
     [
-        ("battery", "charged", (24, 60), {}, "width"),
-        ("battery", "charged", (120, 40), {}, "height"),
-        ("sensor-card", "single", (120, 82), {}, "height"),
-        ("sensor-list", "polish-list", (160, 200), {}, "width"),
-        ("weather", "daily", (160, 175), {}, "width"),
         # Rows without lines between them overlap.
         (
             "school-timetable",

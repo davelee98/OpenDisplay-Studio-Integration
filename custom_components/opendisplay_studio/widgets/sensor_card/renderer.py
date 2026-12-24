@@ -6,6 +6,7 @@ from typing import Any, Final
 
 from custom_components.opendisplay_studio.odl import Box
 from custom_components.opendisplay_studio.sdk import (
+    REACH,
     SIZE_SCALE,
     Look,
     Reading,
@@ -207,6 +208,27 @@ def _strip(
     return children
 
 
+def _strip_tile(
+    context: WidgetContext, look: Look, reading: Reading, area: Box, padding: int
+) -> dict[str, Any]:
+    """Return a tile with everything side by side, the lowest it can be."""
+    return {
+        "type": "row",
+        "padding": padding,
+        "gap": STRIP_GAP,
+        "align": "center",
+        **look.frame(),
+        "children": _strip(context, look, reading, area),
+    }
+
+
+def _height(children: list[dict[str, Any]]) -> int:
+    """Return how high the children of a stacked tile are with the gaps between them."""
+    # Only the divider has no height of its own: it is a line of one pixel.
+    heights = [int(child.get("h", 1)) for child in children]
+    return sum(heights) + GAP * (len(heights) - 1)
+
+
 def _tile(
     context: WidgetContext, look: Look, reading: Reading, cell: tuple[int, int]
 ) -> dict[str, Any]:
@@ -218,21 +240,18 @@ def _tile(
     area = Box(0, 0, max(1, width - 2 * padding), max(1, height - 2 * padding))
     shape = _shape(width, height)
     if shape == WIDE:
-        return {
-            "type": "row",
-            "padding": padding,
-            "gap": STRIP_GAP,
-            "align": "center",
-            **look.frame(),
-            "children": _strip(context, look, reading, area),
-        }
+        return _strip_tile(context, look, reading, area, padding)
+    children = _stacked(context, look, reading, area, shape)
+    # The children are centered: what is too much reaches out at both ends.
+    if _height(children) > area.height + 2 * REACH:
+        return _strip_tile(context, look, reading, area, padding)
     return {
         "type": "column",
         "padding": padding,
         "gap": GAP,
         "justify": "center",
         **look.frame(),
-        "children": _stacked(context, look, reading, area, shape),
+        "children": children,
     }
 
 

@@ -9,6 +9,7 @@ from typing import Any, Final
 from custom_components.opendisplay_studio.flatten import translate_elements
 from custom_components.opendisplay_studio.odl import Box
 from custom_components.opendisplay_studio.sdk import (
+    REACH,
     Look,
     WidgetContext,
     clamp,
@@ -56,6 +57,13 @@ class Grid:
     def row_count(self) -> int:
         """Return how many weeks the grid has."""
         return len(self.rows) - 1
+
+    @property
+    def is_low(self) -> bool:
+        """Return whether a day has room for one line only: its number and a count."""
+        bar = line_height(self.small) + 4
+        height = (self.rows[-1] - self.rows[0]) // self.row_count
+        return self.number_height + bar > height + REACH
 
     def cell(self, row: int, column: int) -> Box:
         """Return the box of one day."""
@@ -370,6 +378,7 @@ class Day:
     events: list[Event]
     top: int
     hidden: int
+    with_time: bool
 
 
 def _fitting_lines(
@@ -388,7 +397,7 @@ def _items(context: WidgetContext, look: Look, grid: Grid, day: Day) -> list[Ele
     cell = grid.cell(day.row, day.column)
     bottom = cell.y + cell.height - CELL_PADDING
     room = cell.width - 2 * CELL_PADDING - MARK_WIDTH - 3
-    with_time = context.options["includeTime"]
+    with_time = day.with_time
     elements: list[Element] = []
     y = day.top
     left_out = day.hidden
@@ -423,7 +432,10 @@ def _items(context: WidgetContext, look: Look, grid: Grid, day: Day) -> list[Ele
             clock_text = clock(context, event.start)
             elements.append(_text(look, clock_text, point, grid.small - 1))
         y += height
-    if left_out:
+    if left_out and grid.is_low:
+        point = (cell.x + CELL_PADDING, cell.y + 3)
+        elements.append(_text(look, f"+{left_out}", point, grid.small))
+    elif left_out:
         label = context.t("more", count=left_out)
         if text_width(label, grid.small) > cell.width - 2 * CELL_PADDING:
             label = f"+{left_out}"
@@ -432,17 +444,33 @@ def _items(context: WidgetContext, look: Look, grid: Grid, day: Day) -> list[Ele
     return elements
 
 
+def _shows_times(context: WidgetContext, grid: Grid, events: list[Event]) -> bool:
+    """Return whether the times are shown: all of them, or none if one is too wide."""
+    if not context.options["includeTime"]:
+        return False
+    cell = grid.cell(0, 0)
+    room = cell.width - CELL_PADDING - MARK_WIDTH - 3 + REACH
+    return all(
+        text_width(clock(context, event.start), grid.small - 1) <= room
+        for event in events
+        if not event.is_bar
+    )
+
+
 def _cells(
     context: WidgetContext, look: Look, grid: Grid, events: list[Event]
 ) -> list[Element]:
     """Draw the bars of every row and the events inside every day."""
     elements: list[Element] = []
+    with_time = _shows_times(context, grid, events)
     for row in range(grid.row_count):
         segments = _segments(grid, row, events)
         lane_height = line_height(grid.small) + 4
         cell_height = grid.rows[row + 1] - grid.rows[row]
         capacity = max(1, int(cell_height * LANE_SHARE) // lane_height)
         lanes = min(capacity, max((s.lane + 1 for s in segments), default=0))
+        if grid.is_low:
+            lanes = 0
         elements += _bars(look, grid, row, segments, lanes)
         top = grid.rows[row] + grid.number_height + lanes * lane_height + 1
         for column in range(WEEK_LENGTH):
@@ -453,7 +481,7 @@ def _cells(
             items = [
                 event for event in events if not event.is_bar and event.first_day == day
             ]
-            day_cell = Day(row, column, items, top, hidden)
+            day_cell = Day(row, column, items, top, hidden, with_time)
             elements += _items(context, look, grid, day_cell)
     return elements
 

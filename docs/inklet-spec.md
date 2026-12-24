@@ -612,6 +612,9 @@ user chose.
 | `largest_size(maximum, fits, minimum)` | Largest size for which `fits(size)` is true, by halving the range |
 | `widest_digits(value, size)` | `value` with every digit replaced by the widest one |
 | `truncate(value, width, size)` | Cuts text with an ellipsis |
+| `on_one_line(value)` | `value` without its line breaks |
+| `CUT_MARK` | The dots that a text with `truncate` ends with when the layout cuts it |
+| `REACH` | How many pixels too much still look right and give no hint |
 | `size_limit(options, default)` | The option `textSize`, or `default` when it is unset |
 | `SIZE_SCALE` | The share of the automatic size for the choices `auto`, `small`, `medium` and `large` of a size option |
 
@@ -649,7 +652,7 @@ sensor Inklets.
 | `Reading(name, icon, value, unit, color)` | What one entity shows. `text` joins value and unit |
 | `readings_of(context, ink)` | A `Reading` per pick. Needs a source `entities` and the options `decimals`, `showUnit` and, with alerts, `alertColor` |
 | `format_value(state, display_state, decimals)` | A number with `decimals` places, or as reported for `"auto"`. Other states give `display_state` |
-| `format_temperature(value, unit, decimals)` | A number with its unit, `°` when that is empty, or `—` for anything but a number |
+| `format_temperature(value, unit, decimals)` | A number with its unit, `°` when that is empty, or `—` for anything but a number. Never "-0" |
 | `number_of(value)` | The number in a text, or `None` |
 | `limit_of(options, key)` | The number in a text option, or `None` |
 | `is_alert(state, options)` | Whether the state is below `alertBelow` or above `alertAbove` |
@@ -996,7 +999,7 @@ Line numbers of `ROADMAP.md` are those of the working copy on 23 December 2026.
 | [`ROADMAP.md` 560][roadmap-560] | `preview.png` is a Library thumbnail | Shown only in Settings ([`ods-settings-widgets.ts` 130][settings-130]) |
 | [`ROADMAP.md` 645][roadmap-645] | `entity_state` returns `attributes` | It does not. It also returns `missing` and `available` ([`entity_state.py` 41][es-41]) |
 | [`ROADMAP.md` 652][roadmap-652] | `display_state` uses Home Assistant's translations | It uses ten words from Studio's own locale files; only `entity_status` uses Home Assistant's ([`entity_state.py` 18][es-18]) |
-| [`ROADMAP.md` 664][roadmap-664] | `from opendisplay_studio.sdk import WidgetContext, odl` | The SDK does not export `odl` ([`sdk/__init__.py` 76][sdk-76]). `format_datetime` (line 663) does not exist either |
+| [`ROADMAP.md` 664][roadmap-664] | `from opendisplay_studio.sdk import WidgetContext, odl` | The SDK does not export `odl` ([`sdk/__init__.py` 79][sdk-79]). `format_datetime` (line 663) does not exist either |
 | [`ROADMAP.md` 679][roadmap-679] | `data` always has a list per source | Only for sources with a `data` key (`_plan_widgets` in [`compiler.py`][compiler]) |
 | [`ROADMAP.md` 692][roadmap-692] | A renderer may return warnings | It can return only elements (`_render_widget` in [`compiler.py`][compiler]) |
 | [`ROADMAP.md` 730][roadmap-730], comment above the sections of an item in [`ods-inspector.ts`][inspector] | Data sources first, `Layout` last | `Layout` comes first in the code below it, as `CLAUDE.md` says |
@@ -1190,7 +1193,7 @@ _To be written._
 [roadmap-895]: ../ROADMAP.md#L895
 [scenario-38]: ../scripts/widget_devkit/scenario.py#L38
 [sdk]: ../custom_components/opendisplay_studio/sdk/__init__.py
-[sdk-76]: ../custom_components/opendisplay_studio/sdk/__init__.py#L76
+[sdk-79]: ../custom_components/opendisplay_studio/sdk/__init__.py#L79
 [sdk-layout]: ../custom_components/opendisplay_studio/sdk/layout.py
 [sdkdoc-60]: widget-sdk.md#L60
 [settings-130]: ../frontend-src/src/ods-settings-widgets.ts#L130

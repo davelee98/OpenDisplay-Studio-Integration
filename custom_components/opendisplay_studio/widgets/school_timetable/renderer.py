@@ -17,6 +17,7 @@ from custom_components.opendisplay_studio.sdk import (
     format_long_date,
     format_time,
     line_height,
+    on_one_line,
     text_width,
     week_start,
     weekday_name,
@@ -78,7 +79,7 @@ def _title(summary: str, markers: list[str], aliases: dict[str, str]) -> str:
     """Return a lesson's title without the markers, under its short name if any."""
     for marker in markers:
         summary = summary.replace(marker, "")
-    cleaned = " ".join(summary.split())
+    cleaned = on_one_line(summary)
     return aliases.get(cleaned, cleaned)
 
 

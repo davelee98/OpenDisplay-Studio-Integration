@@ -11,6 +11,7 @@ from custom_components.opendisplay_studio.sdk import (
     last_day_of,
     lines_of,
     mentions_any,
+    on_one_line,
 )
 
 FEBRUARY: Final = 2
@@ -47,11 +48,6 @@ def next_anniversary(day: date, today: date) -> date:
     return this_year if this_year >= today else _in_year(day, today.year + 1)
 
 
-def _on_one_line(text: str) -> str:
-    """Return a title without line breaks, which would be drawn over the number."""
-    return " ".join(text.split())
-
-
 def _entered(context: WidgetContext) -> Target | NoTarget:
     options = context.options
     if not options["date"]:
@@ -62,7 +58,7 @@ def _entered(context: WidgetContext) -> Target | NoTarget:
         return NoTarget("invalid_date")
     if options["yearly"]:
         day = next_anniversary(day, context.now.date())
-    return Target(day, _on_one_line(options["title"]))
+    return Target(day, on_one_line(options["title"]))
 
 
 def _next_event(context: WidgetContext) -> Target | NoTarget:
@@ -97,8 +93,8 @@ def _next_event(context: WidgetContext) -> Target | NoTarget:
         )
 
     event = min(ahead, key=order)
-    own_title = _on_one_line(context.options["title"])
-    title = own_title or _on_one_line(event["summary"])
+    own_title = on_one_line(context.options["title"])
+    title = own_title or on_one_line(event["summary"])
     return Target(max(event["start"].date(), today), title)
 
 

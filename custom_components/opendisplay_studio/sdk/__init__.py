@@ -19,12 +19,15 @@ from .compose import compose
 from .dial import Dial, Stroke
 from .events import last_day_of, lines_of, mentions_any
 from .fitting import (
+    CUT_MARK,
+    REACH,
     SIZE_SCALE,
     fit_height,
     fit_text,
     largest_size,
     line_height,
     line_width,
+    on_one_line,
     size_limit,
     text_width,
     truncate,
@@ -74,7 +77,9 @@ from .readings import (
 )
 
 __all__ = [
+    "CUT_MARK",
     "LIST_GAP",
+    "REACH",
     "SIZE_SCALE",
     "Box",
     "Dial",
@@ -122,6 +127,7 @@ __all__ = [
     "month_year",
     "most_important",
     "number_of",
+    "on_one_line",
     "progress_bar",
     "readings_of",
     "rectangle",

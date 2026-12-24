@@ -48,10 +48,17 @@ def format_value(state: str, display_state: str, decimals: str) -> str:
 
 
 def format_temperature(value: object, unit: str, decimals: str) -> str:
-    """Return a temperature with its unit as `format_value` does, "—" without one."""
+    """
+    Return a temperature with its unit as `format_value` does, "—" without one.
+
+    One that rounds to zero has no minus sign.
+    """
     if not isinstance(value, int | float):
         return "—"
-    return f"{format_value(str(value), '', decimals)}{unit or '°'}"
+    number = format_value(str(value), "", decimals)
+    if number_of(number) == 0:
+        number = number.removeprefix("-")
+    return f"{number}{unit or '°'}"
 
 
 def limit_of(options: dict[str, Any], key: str) -> float | None:

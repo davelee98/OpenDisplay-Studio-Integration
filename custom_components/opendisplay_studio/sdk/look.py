@@ -12,10 +12,13 @@ from custom_components.opendisplay_studio.odl import (
     clamp,
 )
 
+from .fitting import fit_text, text_width
+
 ACCENT: Final = "accent"
 BLACK: Final = "black"
 WHITE: Final = "white"
 DEFAULT_RADIUS: Final = 6
+MESSAGE_PADDING: Final = 4
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,11 +76,15 @@ class Look:
     def message(self, box: Box, message: str) -> dict[str, Any]:
         """Return the frame of a widget with one centered line, for a missing source."""
         size = clamp(min(box.height // 5, box.width // 14), 10, 22)
+        room = box.width - 2 * MESSAGE_PADDING + 2
+        size = fit_text(message, room, size)
+        # The layout needs a little more width than the text, or it cuts the end.
+        fits = text_width(message, size) <= room
         text = self.text(message, size=size, align="center", truncate=True)
         return {
             "type": "column",
             "justify": "center",
-            "padding": 4,
+            "padding": [MESSAGE_PADDING, 1 if fits else MESSAGE_PADDING],
             **self.frame(),
             "children": [text],
         }

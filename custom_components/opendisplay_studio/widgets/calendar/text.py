@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Final
 
-from custom_components.opendisplay_studio.sdk import text_width
+from custom_components.opendisplay_studio.sdk import on_one_line, text_width
 
 ELLIPSIS: Final = "..."
 NEWLINE: Final = chr(10)
@@ -19,7 +19,7 @@ def shorten(word: str, width: int, size: int) -> str:
 
 def one_line(text: str, width: int, size: int) -> str:
     """Return `text` on a single line: whole if it fits, else cut with three dots."""
-    text = " ".join(text.split())
+    text = on_one_line(text)
     if text_width(text, size) <= width:
         return text
     return shorten(text.removesuffix(ELLIPSIS), width, size)
