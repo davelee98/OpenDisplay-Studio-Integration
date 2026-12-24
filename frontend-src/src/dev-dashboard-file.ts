@@ -27,6 +27,7 @@ import type {
   WebAddress,
   WidgetOptions,
 } from "./types";
+import { dashboardContent } from "./yaml-draft";
 
 /**
  * The harness's stand-in for how the backend writes and reads dashboard files. A test runs it
@@ -34,7 +35,6 @@ import type {
  */
 
 const FILE_FORMAT = "opendisplay-studio-dashboard";
-const FILE_VERSION = 2;
 
 /** What is installed in the harness, by widget type and by the file name of a font. */
 export interface MockInstallation {
@@ -56,17 +56,10 @@ interface FileContent {
 }
 
 /** The file of a dashboard, as the backend writes it. */
-export const exportedFile = (dashboard: Dashboard, exportedAt: string) => {
-  const { name, mode, language, timeFormat, layout, items } = dashboard;
-  // The device belongs to an installation; JSON leaves an undefined value out.
-  const display = { ...dashboard.display, deviceId: undefined };
-  return {
-    format: FILE_FORMAT,
-    version: FILE_VERSION,
-    exportedAt,
-    dashboard: { name, mode, language, timeFormat, display, layout, items },
-  };
-};
+export const exportedFile = (dashboard: Dashboard, exportedAt: string) => ({
+  ...dashboardContent(dashboard),
+  exportedAt,
+});
 
 const COLOR_KEYS = ["fill", "outline", "color"];
 const EVERY_COLOR = new Set(
@@ -206,12 +199,25 @@ const readFile = (
   return { design, gridLost, slots: [] };
 };
 
-/** What the backend makes of a file for a new dashboard. */
+/** Refuses a file that cannot take the place of what the open dashboard has. */
+const checkForOpen = (file: unknown, openMode: Dashboard["mode"]): void => {
+  const { design, gridLost } = readFile(file);
+  if (gridLost) throw refusal("grid_lost", "The file does not have its grid");
+  if (design.mode === openMode) return;
+  if ((file as FileContent).version === 1) {
+    throw refusal("mode_unknown", "The file does not say its editor");
+  }
+  throw refusal(`file_is_${design.mode}`, "The file is for the other editor");
+};
+
+/** What the backend makes of a file for a new dashboard, or of the YAML of the open one. */
 export const readNewDashboard = (
   file: unknown,
   installed: MockInstallation,
-  choices: Partial<ImportChoices> = {}
+  choices: Partial<ImportChoices> = {},
+  openMode?: Dashboard["mode"]
 ): DashboardImport => {
+  if (openMode) checkForOpen(file, openMode);
   const { design, gridLost, slots } = readFile(file);
   const { items, entities } = importedItems(
     structuredClone(design.items),
@@ -238,14 +244,8 @@ export const preparedImport = (
   installed: MockInstallation
 ): ImportPlan => {
   const { colorMap = {} } = choices;
-  const { design, gridLost, slots } = readFile(file);
-  if (gridLost) throw refusal("grid_lost", "The file does not have its grid");
-  if (design.mode !== open.mode && (file as FileContent).version === 1) {
-    throw refusal("mode_unknown", "The file does not say its editor");
-  }
-  if (design.mode !== open.mode) {
-    throw refusal(`file_is_${design.mode}`, "The file is for the other editor");
-  }
+  checkForOpen(file, open.mode);
+  const { design, slots } = readFile(file);
   const { language, timeFormat, layout } = design;
   const placed = withRegionFrames({ ...design, display: open.display });
   const imported = importedItems(placed.items, slots, choices, installed);

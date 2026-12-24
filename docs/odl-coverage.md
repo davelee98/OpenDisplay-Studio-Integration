@@ -108,12 +108,12 @@ renderer's own code paths:
 - **Text with several lines at a top or bottom anchor** (`lt`, `mt`, `rt`, `lb`, `mb` or
   `rb`), typed or wrapped and without color markup. The renderer fails on these unless
   the element has `exact_layout: true`, so the backend adds it (`exact_text.py`) and the
-  Code view shows it. Typed line breaks then stay when the text also wraps. The box is
+  ODL tab shows it. Typed line breaks then stay when the text also wraps. The box is
   the one the renderer places the text by: as wide as the widest line, spacing after its
   last glyph included. Studio does not start with an `odl-renderer` that has no `exact_layout`,
   such as the pinned 0.5.13 (`compat.py`).
 
-  The Code view shows `exact_layout` when the text has several lines at that moment. If a
+  The ODL tab shows `exact_layout` when the text has several lines at that moment. If a
   template sets `value`, `size` or `max_width`, a text with one line now is shown without
   it. ODL copied from there fails in the renderer once the text gets a second line. Add
   `exact_layout: true` to such a copy, or use the anchor `lm`, `mm` or `rm`. Studio itself

@@ -610,6 +610,8 @@ async def websocket_prepare_import(
     {
         vol.Required("type"): "opendisplay_studio/read_dashboard_file",
         vol.Required("file"): object,
+        # The editor of the open dashboard, when the file is its own edited YAML.
+        vol.Optional("mode"): vol.In(sorted(MODES)),
         vol.Optional("choices", default=dict): FILE_CHOICES,
     }
 )
@@ -620,10 +622,15 @@ async def websocket_read_dashboard_file(
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
-    """Return what a dashboard file holds for a new dashboard; nothing is saved."""
+    """Return the whole design of a file, new or of the open one; nothing is saved."""
     installation = await _async_installation(hass)
     try:
-        result = prepare_new(msg["file"], installation, _choices(msg["choices"]))
+        result = prepare_new(
+            msg["file"],
+            installation,
+            _choices(msg["choices"]),
+            open_mode=msg.get("mode"),
+        )
     except (DashboardFileError, DashboardValidationError) as err:
         _error(connection, msg, err)
         return

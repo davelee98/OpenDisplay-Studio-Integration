@@ -255,15 +255,15 @@ data is configured inside the selected widget's Properties section:
 This keeps data configuration next to the element that consumes it and avoids
 exposing the entire Home Assistant state machine as an editor-wide data model.
 
-## 8. Code view
+## 8. ODL and YAML tabs
 
-`Code` is an alternate view of the currently open dashboard, not a separate
+`ODL` is an alternate view of the currently open dashboard, not a separate
 dashboard or storage model.
 
 - Show the generated ODL YAML for the saved design and current stacking order.
 - Provide a clearly visible `Copy` action.
-- Keep generated code read-only at this stage; direct code editing, importing,
-  and conflict resolution are not implied by the mockup.
+- Keep generated ODL read-only. `YAML` edits the dashboard itself and applies the text
+  explicitly; see [the tab behaviour](../../LAYOUT.md#dashboard-yaml-and-rendered-odl).
 - Returning to `Design` restores the canvas viewport and selection.
 
 ## 9. Shared patterns and reference differences
@@ -276,7 +276,7 @@ dashboard or storage model.
 | Navigation | Collection first, then a named editor context | Replace the reference brand with OpenDisplay Studio and `Dashboards / name` |
 | Editor | Library, dominant canvas, structure plus properties | Retain only current OpenDisplay Studio actions and supported primitives/widgets |
 | Preview | Immediate visual representation of the design | Keep editor overlays separate from generated Media Source output |
-| Code | Design/Code switch for the same dashboard | Read-only generated ODL with Copy; no new import workflow |
+| ODL | Tabs for the same dashboard | Read-only generated ODL with Copy; the YAML tab edits the dashboard |
 
 The first reference is a full-page collection, the second and third are two
 states of the same creation modal, and the fourth is the editing workspace.

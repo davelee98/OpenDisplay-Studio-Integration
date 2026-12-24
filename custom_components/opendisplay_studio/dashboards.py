@@ -161,7 +161,7 @@ def validate_dashboard(
     }
     if "timeFormat" in value:
         if value["timeFormat"] not in TIME_FORMATS:
-            raise DashboardValidationError("timeFormat must be 12 or 24")
+            raise DashboardValidationError('timeFormat must be "12" or "24"')
         normalized["timeFormat"] = value["timeFormat"]
     _apply_mode(normalized, value)
     for key in ("id", "createdAt", "updatedAt"):

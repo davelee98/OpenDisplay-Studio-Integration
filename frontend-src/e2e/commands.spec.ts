@@ -165,7 +165,7 @@ test.describe("delete", () => {
 
   test("is not available in the code view", async ({ page }) => {
     await kitchenWidget(page).click();
-    await page.getByRole("button", { name: "Code", exact: true }).click();
+    await page.getByRole("button", { name: "ODL", exact: true }).click();
 
     await page.keyboard.press("Delete");
     await page.getByRole("button", { name: "Design", exact: true }).click();

@@ -944,7 +944,7 @@ test("requires confirmation before deleting a layer and supports undo", async ({
 test("copies generated ODL YAML to the clipboard", async ({ page }) => {
   await page
     .getByRole("navigation", { name: "Dashboard view" })
-    .getByRole("button", { name: "Code" })
+    .getByRole("button", { name: "ODL" })
     .click();
   const code = page.getByRole("textbox", { name: "Generated ODL YAML" });
   await expect(code).toHaveJSProperty("readOnly", true);

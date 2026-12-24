@@ -186,16 +186,23 @@ def _without_left_out(
 
 
 def prepare_new(
-    raw_file: object, installation: Installation, choices: Choices = NO_CHOICES
+    raw_file: object,
+    installation: Installation,
+    choices: Choices = NO_CHOICES,
+    *,
+    open_mode: str | None = None,
 ) -> dict[str, Any]:
     """
-    Check a file for a new dashboard.
+    Check a file for a new dashboard, or the edited YAML of one open in `open_mode`.
 
     Returns its design, what the user has to know first and the entities to ask for. The
     elements stay on the display they were made for, so nothing is fitted or recolored.
     The widgets of a grid that is lost keep the frames they were saved with.
     """
-    file, grid_lost = _read(raw_file)
+    if open_mode is None:
+        file, grid_lost = _read(raw_file)
+    else:
+        file, grid_lost = _read_for_open(raw_file, open_mode), False
     design = file.design
     if grid_lost:
         design["items"] = _without_regions(design["items"])
@@ -233,6 +240,19 @@ def _check_mode(file: DashboardFile, open_mode: str) -> None:
     raise DashboardFileError(code, message)
 
 
+def _read_for_open(raw_file: object, open_mode: str) -> DashboardFile:
+    """Return what a file holds when it can take the place of the open dashboard's."""
+    file, grid_lost = _read(raw_file)
+    if grid_lost:
+        raise DashboardFileError(
+            "grid_lost",
+            "The file does not have the grid its widgets were in; import it in the "
+            "list of dashboards",
+        )
+    _check_mode(file, open_mode)
+    return file
+
+
 def prepare_import(
     raw_file: object,
     mode: str,
@@ -248,15 +268,8 @@ def prepare_import(
     to know first and the entities to ask for. In a basic dashboard the layout comes
     with the widgets, and the display of the open dashboard decides their frames.
     """
-    file, grid_lost = _read(raw_file)
+    file = _read_for_open(raw_file, mode)
     design = file.design
-    if grid_lost:
-        raise DashboardFileError(
-            "grid_lost",
-            "The file does not have the grid its widgets were in; import it in the "
-            "list of dashboards",
-        )
-    _check_mode(file, mode)
     registry, primitives = installation.widgets, installation.primitives
     source_palette = design["display"].get("palette")
     palette = display["palette"]
