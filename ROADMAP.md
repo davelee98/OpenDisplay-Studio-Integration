@@ -1119,8 +1119,9 @@ checkboxes below. Two questions remain open.
     `scripts/render_comparison` and `--exact`. The golden images in `tests/widgets/`
     still show 0.5.13. They are updated in L0.3, not here.
   - The `solid` grid of a history plot was missing in both versions, because Studio
-    passed on a name the renderer does not know. A separate fix draws it, so the
-    fixture `fields/plots` changes on purpose once that fix merges.
+    passed on a name the renderer does not know. This is fixed: Studio now passes on
+    `lines`, so the fixture `fields/plots` changed on purpose. The approved baseline is
+    still what the released 0.5.19 draws.
   - Thereafter require exact legacy geometry, ODL element lists, image dimensions and
     decoded pixels per platform. Ignore PNG compression and metadata. Require review
     and approval for later intentional changes. Keep new Taffy fixtures separate.
@@ -1252,6 +1253,12 @@ validation failures. Prototype wheels load on all required Linux targets.
   - Test defaults, units, allowed modes and invalid combinations across both repositories.
     Reject unknown properties with item and field errors. Check that supported YAML-only
     settings survive unrelated visual edits in L5 and file round trips in 19.10.
+  - *Done:* the schema in the wheel, the generated files and their check, the validation of
+    rules and direct placement, and the [mapping](LAYOUT.md#layout-rules-in-the-dashboard).
+    The dashboard validator refuses automatic containers until L3.3b.
+    *Still open:* run the check and the agreement tests in L0.3 CI with the branch wheel and
+    make sure they are not skipped there. Apply the placement rules in YAML Apply (19.11) and
+    in Design (L3.5, L5). Check the YAML-only settings in 19.10 and L5.
 - [ ] **L3.2 Geometry API (G05, option A).** Add `resolve_layout()` in `odl-layout`
   with the completed private native binding. Automate standalone tests and clean
   wheel installation and import checks across the L0.2 matrix on native changes.

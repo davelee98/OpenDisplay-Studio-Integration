@@ -206,6 +206,64 @@ Test each change as it lands.
       Use the allocated frame for Inklets. Keep unsupported primitives in absolute mode.
       Preserve Basic grid rounding and the existing algorithms for legacy dashboards.
 
+### Layout rules in the dashboard
+
+An item keeps its authored rules in one optional object, `layoutRules`. Every property in
+it has the name, values and default of the [engine property][engine] and is passed on
+unchanged. The document stores the rules as written, without adding defaults, and never
+stores a frame the engine calculated. The YAML below shows the same document that Studio
+stores as JSON.
+
+```yaml
+- kind: container
+  name: Sensors
+  x: 0
+  y: 0
+  width: 400
+  height: 200
+  layoutRules: { display: grid, columns: 3, gap: 8 }
+  children:
+    - kind: container
+      name: Outside
+      layoutRules: { display: flex, direction: column, span: 2 }
+      # position, size and children as in any container
+```
+
+| Studio item | `layoutRules` | Engine |
+|---|---|---|
+| Container that arranges its children | `display` and the container properties | `box` |
+| Any item directly inside one | The child properties of that container's `display` | Child of the `box` |
+| Automatic container inside another | Both together | Nested `box` |
+| Absolute container inside an automatic one | Child properties, no `display` | Child. Its contents keep their coordinates relative to it |
+| Any item of an absolute layout | None, and rules without a `display` are an error | Not passed on |
+
+- `x`, `y`, `width` and `height` of the outermost automatic container place it on the display.
+  Its `width` and `height` are the size passed to `resolve_layout()`.
+- The stored position and size of an item inside an automatic container (`frame`, `x`,
+  `x_start` and so on) are kept, but place nothing. Set a size with `w` and `h`.
+- `widget.layout.padding` stays the space inside an Inklet's frame. `layoutRules.padding` is
+  only for containers that arrange. The `layout` of a Basic dashboard is unrelated.
+- Rules hold literal values. Templates in them are rejected.
+- A group (`grouped: true`) cannot have a `display`. It is the bounding box of its members, so
+  it has no space to arrange them in. Like any item, it can be placed in an automatic container.
+
+An error names the item and field, such as `Sensors.layoutRules.columns is required with
+display: grid`. The checks are in [`layout_rules.py`][rules].
+
+**Generated files.** `python -m scripts.layout_schema` reads the schema of the installed
+`odl-layout`. It writes `layout_schema.json` for the Python validation and
+`frontend-src/src/layout-schema.ts` with the types, both with the layout schema version.
+Studio needs only these files at runtime. With `--check` the command writes nothing and fails
+on stale files, another schema version or a schema change it does not support. A test runs
+the check when the installed library has the schema and is skipped otherwise. The released
+0.1.1 has none.
+
+**Not drawn yet.** Until the compiler of L3.3b, the dashboard validator refuses every
+automatic container (`_refuse_automatic_containers` in `items.py`), so none can be saved,
+imported or applied.
+
+[rules]: custom_components/opendisplay_studio/layout_rules.py
+
 ### Automatic primitive placement
 
 Flexbox, Grid and Masonry accept these 14 direct primitive types (G29). Inklets
@@ -224,6 +282,11 @@ and nested containers remain supported. Use the resolved frame for placement.
 
 Keep `rectangle_pattern`, `debug_grid`, individually rotated primitives and items with
 coordinate expressions that conflict with automatic placement in absolute containers.
+Each `primitives/<type>.yml` says with `automaticPlacement` whether its type is accepted, and
+an error names the item and the field that needs the absolute container. Some
+templates are refused in every container, so there an absolute container does not help: one for
+the `points` of a polygon, and one for a coordinate or for `visible` that is not a single
+`{{ … }}` expression. The rule for `visible` also covers Inklets and containers.
 Preserve their authored fields. For Studio lines, preserve diagonal endpoints when
 compiling absolute ODL. The existing library line adapter draws horizontal or vertical
 dividers. Keep that legacy behavior unchanged.

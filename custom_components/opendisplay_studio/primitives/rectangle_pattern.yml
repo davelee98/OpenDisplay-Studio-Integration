@@ -5,6 +5,7 @@ description: A grid of repeated rectangles
 icon: mdi:view-grid-outline
 category: shapes
 geometry: pattern
+automaticPlacement: false
 fields:
   - key: x_start
     label: Left

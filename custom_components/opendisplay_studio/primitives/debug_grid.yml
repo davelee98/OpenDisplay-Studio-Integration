@@ -5,6 +5,7 @@ description: A labelled grid over the whole display, for checking positions
 icon: mdi:grid
 category: debug
 geometry: canvas
+automaticPlacement: false
 fields:
   - key: spacing
     label: Spacing
