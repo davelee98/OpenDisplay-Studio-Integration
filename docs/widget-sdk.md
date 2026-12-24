@@ -124,7 +124,7 @@ for the whole pick, so do not write the time next to a current value.
 To preview cached data, add `old_data` to a state in `states.yml`. Each source key holds
 one ISO timestamp or `null` per pick, in source order. See the History chart’s `old-data`
 state. It asks `entity_history` for `runs: true` so it can leave gaps between runs and
-stop a cached curve at its last record. The [provider contract](inklet-spec.md)
+stop a cached curve at the last successful read. The [provider contract](inklet-spec.md)
 describes the point format. The shared `sdk.charts` module supplies `decimal_scale` for round
 numeric ticks, `full_hours` for local clock marks and `hour_label` for their labels.
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from itertools import combinations
 from threading import current_thread, main_thread
@@ -163,18 +164,6 @@ def test_four_patterns_in_black_and_white():
     }
 
 
-def test_a_third_unit_is_named_without_a_curve():
-    state = STATES["temperature-and-humidity"]
-    context = context_for(DEFAULT_REGISTRY, WIDGET, state, (800, 400), "spectra6")
-    context.sources["entities"].append({"id": "sensor.power", "color": "green"})
-    context.data["entities"].append(
-        {**context.data["entities"][0], "unit": "W", "name": "Power"}
-    )
-    drawn = DEFAULT_REGISTRY.renderer(WIDGET)(context)
-    assert any(e.get("value") == "Power 21.5 W" for e in drawn)
-    assert "green" not in {e["fill"] for e in curves(drawn) if e["y_start"] > 100}
-
-
 @pytest.mark.parametrize(
     ("low", "high"),
     [(0.02, 0.03), (-100000, 100000), (-2, -2), (50, 10), (float("nan"), float("inf"))],
@@ -255,3 +244,67 @@ def test_constant_readings_fit_the_scale(value):
     ticks = [float(e["value"]) for e in drawn if e.get("anchor") == "rm"]
     assert min(ticks) < value < max(ticks)
     assert ticks == sorted(set(ticks))
+
+
+@pytest.mark.parametrize("closed", [False, True])
+def test_cached_flat_interval_stops_at_the_read_or_outage(*, closed):
+    context = context_for(DEFAULT_REGISTRY, WIDGET, STATES["flat"], (400, 200))
+    read = context.now
+    shifted = replace(
+        context, now=read + timedelta(hours=1), old_data={"entities": [read]}
+    )
+    if closed:
+        runs = shifted.data["entities"][0]["runs"]
+        runs[0].append({"datetime": read - timedelta(hours=6), "value": 8})
+        runs.append([])
+    drawn = DEFAULT_REGISTRY.renderer(WIDGET)(shifted)
+    [curve] = curves(drawn)
+    assert curve["x_start"] < 60
+    if closed:
+        assert 260 < curve["x_end"] < 310
+    else:
+        assert 350 < curve["x_end"] < 380
+
+
+@pytest.mark.parametrize("first_has_history", [True, False])
+def test_only_the_first_two_units_have_axes_and_curves(*, first_has_history):
+    context = context_for(
+        DEFAULT_REGISTRY,
+        WIDGET,
+        STATES["temperature-and-humidity"],
+        (800, 400),
+        "spectra6",
+    )
+    entities = context.data["entities"]
+    context.sources["entities"].append({"id": "sensor.power", "color": "green"})
+    entities.append({**entities[0], "unit": "W", "name": "Power"})
+    if not first_has_history:
+        entities[0]["runs"] = []
+    drawn = DEFAULT_REGISTRY.renderer(WIDGET)(context)
+    assert any(e.get("value") == "Power 21.5 W" for e in drawn)
+    expected = {"red", "blue"} if first_has_history else {"blue"}
+    assert {e["fill"] for e in curves(drawn) if e["y_start"] > 100} == expected
+    labels = [e for e in drawn if e.get("value", "").endswith("%") and e["y"] > 100]
+    assert labels
+    assert all(e["anchor"] == "lm" for e in labels)
+
+
+@pytest.mark.parametrize("values", [(1e16,), (1e308,), (-1e308, 1e308)])
+def test_extreme_finite_values_do_not_lose_either_curve(values):
+    context = context_for(
+        DEFAULT_REGISTRY,
+        WIDGET,
+        STATES["temperature-and-humidity"],
+        (400, 200),
+        "spectra6",
+    )
+    data = context.data["entities"][0]
+    data["runs"] = [
+        [
+            dict(point, value=value)
+            for point, value in zip(data["runs"][0][: len(values)], values, strict=True)
+        ]
+    ]
+    drawn = DEFAULT_REGISTRY.renderer(WIDGET)(context)
+    assert_inside(drawn, (400, 200))
+    assert {e["fill"] for e in curves(drawn)} == {"red", "blue"}

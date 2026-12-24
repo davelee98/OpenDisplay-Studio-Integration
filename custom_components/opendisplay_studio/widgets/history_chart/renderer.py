@@ -46,7 +46,12 @@ class Chart:
 
     def y(self, value: float, ticks: list[float]) -> int:
         """Return the row for this value on its unit's scale."""
-        share = (value - ticks[0]) / (ticks[-1] - ticks[0])
+        span = ticks[-1] - ticks[0]
+        if isfinite(span):
+            share = (value - ticks[0]) / span
+        else:
+            # Large values of opposite signs can overflow only when subtracted.
+            share = (value / 2 - ticks[0] / 2) / (ticks[-1] / 2 - ticks[0] / 2)
         return self.area.bottom - 1 - round((self.area.height - 1) * share)
 
 
@@ -68,7 +73,8 @@ def _label(value: float, unit: str, size: int, room: int) -> str:
         return label
     if text_width(number, size) <= room:
         return number
-    return ""
+    compact = f"{value:g}"
+    return compact if text_width(compact, size) <= room else ""
 
 
 def _legend(
@@ -138,7 +144,10 @@ def _draw(
     width: int,
 ) -> Iterator[dict[str, Any]]:
     area, size = chart.area, chart.size
+    draw_grid = True
     for side, (unit, ticks) in enumerate(scales.items()):
+        if not ticks:
+            continue
         x = area.right + size // 2 if side else area.x - size // 2
         shown = (
             ticks
@@ -147,7 +156,7 @@ def _draw(
         )
         for value in shown:
             y = chart.y(value, ticks)
-            if not side:
+            if draw_grid:
                 yield {
                     **line((area.x, y), (area.right - 1, y), color=look.ink),
                     "dashed": True,
@@ -159,6 +168,7 @@ def _draw(
                 yield look.text(
                     label, size=size, x=x, y=y, anchor="lm" if side else "rm"
                 )
+        draw_grid = False
     for item in series:
         if item.unit not in scales:
             continue
@@ -183,11 +193,11 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
     series = series_of(context, look, start)
     groups: dict[str, list[float]] = {}
     for item in series:
-        if item.runs and (item.unit in groups or len(groups) < 2):
+        if (item.runs or not item.missing) and (item.unit in groups or len(groups) < 2):
             groups.setdefault(item.unit, []).extend(
                 value for run in item.runs for _, value in run
             )
-    if not groups:
+    if not any(groups.values()):
         return compose(context, look.message(box, context.t("no_history")))
     frame = compose(context, {"type": "column", **look.frame(), "children": []})
     inner = box.inset(clamp(min(box.width, box.height) // 18, 4, 18))
@@ -203,11 +213,18 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
     height = inner.bottom - top - 2 * line_height(size)
     steps = clamp((height - 1) // (line_height(size) + 3), 2, 6)
     scales = {
-        unit: _ticks(values, context.options, steps) for unit, values in groups.items()
+        unit: _ticks(values, context.options, steps) if values else []
+        for unit, values in groups.items()
     }
     label_width = (inner.width - 7 * size) // len(scales)
     margins = [
-        max(text_width(_label(value, unit, size, label_width), size) for value in ticks)
+        max(
+            (
+                text_width(_label(value, unit, size, label_width), size)
+                for value in ticks
+            ),
+            default=0,
+        )
         + size // 2
         for unit, ticks in scales.items()
     ]

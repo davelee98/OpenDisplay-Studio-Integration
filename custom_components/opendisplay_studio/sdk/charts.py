@@ -6,7 +6,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime, tzinfo
 from itertools import count
-from math import ceil, floor
+from math import ceil, floor, ulp
 from typing import Final
 
 from custom_components.opendisplay_studio.sdk import (
@@ -40,6 +40,10 @@ def round_scale(
 
 def decimal_scale(lowest: float, highest: float, most_steps: int) -> list[float]:
     """Include tenths in the series of round steps for numeric sensors."""
+    # Once tenths cannot be distinguished, use the range to zero. Multiplying
+    # by ten could overflow or collapse adjacent ticks to the same float.
+    if ulp(max(abs(lowest), abs(highest))) >= 0.1:
+        return [min(lowest, 0.0), max(highest, 0.0)]
     return [tick / 10 for tick in round_scale(lowest * 10, highest * 10, most_steps)]
 
 

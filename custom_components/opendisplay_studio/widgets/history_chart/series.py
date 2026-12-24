@@ -21,6 +21,7 @@ class Series:
     reading: str
     color: str
     unit: str
+    missing: bool
     runs: list[Run]
 
     def strokes(self, points: list[Point], width: int) -> Iterator[dict[str, Any]]:
@@ -71,7 +72,7 @@ class Series:
 
 
 def _runs(data: dict[str, Any], start: float, end: float, *, extend: bool) -> list[Run]:
-    """Clip to the visible window, holding only a fresh last value until now."""
+    """Clip to the visible window, holding a value until the last successful read."""
     result = []
     runs = data.get("runs", [])
     for index, run in enumerate(runs):
@@ -109,17 +110,29 @@ def series_of(context: WidgetContext, look: Look, start: float) -> list[Series]:
     ):
         unit = data.get("unit", "")
         available = data.get("available", False)
+        read = old[index]
+        end = context.now.timestamp()
+        if read is not None:
+            end = min(end, read.timestamp())
         runs = _runs(
             data,
             start,
-            context.now.timestamp(),
-            extend=available and old[index] is None,
+            end,
+            extend=available or read is not None,
         )
         reading = context.t("unavailable")
         if available and runs:
             reading = f"{runs[-1][-1][1]:g} {unit}".strip()
         color = look.highlight(pick.get("color") or look.ink, context.display)
         result.append(
-            Series(index, pick.get("label") or data["name"], reading, color, unit, runs)
+            Series(
+                index,
+                pick.get("label") or data["name"],
+                reading,
+                color,
+                unit,
+                data.get("missing", False),
+                runs,
+            )
         )
     return result
