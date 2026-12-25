@@ -886,7 +886,7 @@ Sources: [`widgets/__init__.py`][registry], [`compiler.py`][compiler], [`resolve
 
 | What goes wrong | Result |
 |---|---|
-| A package fails to load, for any reason | It is skipped, listed in `widgetErrors` and logged. Others load |
+| A package fails to load, for any reason, also when its code raises `SystemExit` or `CancelledError` | It is skipped, listed in `widgetErrors` and logged. Others load |
 | The package is not installed | The item is kept and drawn as a hatched frame with its type. Warning `widget_not_installed` |
 | A provider raises anything, `SystemExit` included, or a wrong `IncompleteData` | The pick gets its last data, at most 24 hours old, or else the provider's placeholder. Warning `source_failed` with the source, the error and the `age` of the data in seconds. Without `age` there was none. An error other than `HomeAssistantError`, `KeyError` or `ValueError` is logged with its traceback, once like that of a renderer; the others are in the log at the debug level |
 | A provider hangs | The same after 10 s, with the message "no answer within 10 s" |
@@ -903,7 +903,7 @@ Sources: [`widgets/__init__.py`][registry], [`compiler.py`][compiler], [`resolve
 | Elements start outside the frame | They are dropped. One warning `elements_dropped` per Inklet, unless a `content_overflow` on the same axis explains it |
 | Content does not fit, or the Inklet is below `minSize` | It is drawn. Warning `content_overflow` or `below_minimum_size` with the axis and the pixels |
 | Nothing is picked | No error. `context.sources[key]` and `context.data[key]` are `[]`, and the renderer has to draw a message |
-| `migrations.py` does not run, has no dictionary `MIGRATIONS`, or a key in it is no version or newer than the package, or a value is no function | The package fails to load, as above |
+| `migrations.py` does not run, has no dictionary `MIGRATIONS`, or a key in it is no version, longer than 64 characters or newer than the package, or a value is no function | The package fails to load, as above |
 | A migration raises anything, `SystemExit` included, or returns something that is no `config` | Like invalid options. The error names the item, the Inklet, both versions and the migration. The traceback is logged once |
 | Migrated sources or options are invalid | Like invalid options. The error names the item, the Inklet and both versions |
 | An item from a newer version than the installed one | It is used if its sources and options fit. Otherwise like invalid options, and the error names the newer version |

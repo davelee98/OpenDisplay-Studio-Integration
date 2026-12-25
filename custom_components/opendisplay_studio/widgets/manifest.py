@@ -52,7 +52,8 @@ def _pattern(pattern: re.Pattern[str], message: str) -> Callable[[object], str]:
     return check
 
 
-def _version(value: object) -> str:
+def package_version(value: object) -> str:
+    """Return a version that a package and a dashboard can have, or raise `Invalid`."""
     if not isinstance(value, str) or VERSION_PATTERN.fullmatch(value) is None:
         message = "must be a semantic version"
         raise vol.Invalid(message)
@@ -123,7 +124,7 @@ MANIFEST_SCHEMA: Final = vol.Schema(
         vol.Required("api"): _api,
         vol.Required("id"): _pattern(WIDGET_ID_PATTERN, "must be kebab-case"),
         vol.Required("name"): vol.All(str, vol.Length(min=1)),
-        vol.Required("version"): _version,
+        vol.Required("version"): package_version,
         vol.Required("description"): vol.All(str, vol.Length(min=1)),
         vol.Required("icon"): vol.All(str, vol.Length(min=1)),
         vol.Optional("category", default=DEFAULT_CATEGORY): vol.All(

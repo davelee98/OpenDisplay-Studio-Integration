@@ -138,7 +138,7 @@ def describe_error(
     """
     try:
         return _describe(error, inklet_files or {}, known_fields)
-    except Exception:  # noqa: BLE001 - see above
+    except BaseException:  # noqa: BLE001 - see above
         return SafeError("Exception")
 
 

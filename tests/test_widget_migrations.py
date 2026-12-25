@@ -570,8 +570,12 @@ class TestLoading:
         [
             ("OTHER = {}", "must export MIGRATIONS"),
             ("MIGRATIONS = [1]", "must export MIGRATIONS"),
-            ('MIGRATIONS = {"1.x": len}', "'1.x' is not a version"),
-            ("MIGRATIONS = {2: len}", "2 is not a version"),
+            ('MIGRATIONS = {"1.x": len}', "'1.x' must be a semantic version"),
+            ("MIGRATIONS = {2: len}", "2 must be a semantic version"),
+            (
+                'MIGRATIONS = {"1.0.0-" + "a" * 59: len}',
+                "must have at most 64 characters",
+            ),
             ('MIGRATIONS = {"2.0.0": "x"}', "2.0.0 must be a function"),
             (
                 'MIGRATIONS = {"2.0.1": len}',

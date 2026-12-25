@@ -12,12 +12,13 @@ from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any, Final
 
+import voluptuous as vol
 from homeassistant.helpers.json import json_bytes
 from homeassistant.util.json import json_loads
 
 from custom_components.opendisplay_studio.item_failures import error_text
 
-from .manifest import VERSION_PATTERN
+from .manifest import VERSION_PATTERN, package_version
 
 MIGRATIONS_FILE: Final = "migrations.py"
 MIGRATIONS_NAME: Final = "MIGRATIONS"
@@ -84,9 +85,11 @@ def read_migrations(exported: object, installed: str) -> tuple[Migration, ...]:
 
 def _check_migration(version: object, convert: object, installed: str) -> None:
     where = f"{MIGRATIONS_FILE}: {MIGRATIONS_NAME}"
-    if not isinstance(version, str) or VERSION_PATTERN.fullmatch(version) is None:
-        message = f"{where}: {version!r} is not a version such as 2.0.0"
-        raise MigrationsError(message)
+    try:
+        version = package_version(version)
+    except vol.Invalid as err:
+        message = f"{where}: {version!r} {err}"
+        raise MigrationsError(message) from err
     if not callable(convert):
         message = f"{where}: {version} must be a function"
         raise MigrationsError(message)
