@@ -17,6 +17,7 @@ from custom_components.opendisplay_studio.sdk import (
     dial,
     fit_text,
     line_height,
+    needs_number,
     number_of,
     number_text,
     readings_of,
@@ -252,6 +253,11 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
     look = Look.of(context)
     if not context.sources["entities"]:
         return compose(context, look.message(context.box, context.t("choose_entity")))
+    entity = context.data["entities"][0]
+    if needs_number(entity):
+        return compose(
+            context, look.message(context.box, context.t("choose_attribute"))
+        )
     options = context.options
     reading = readings_of(context, look.ink)[0]
     plan = _plan(context, reading)
@@ -276,7 +282,7 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
     elements += _ticks(plan, scale, step, look.ink)
     if options["showLabels"]:
         elements += _labels(plan, scale, step, look.ink, context.language)
-    number = number_of(context.data["entities"][0]["state"])
+    number = number_of(entity["state"])
     if number is not None:
         elements += _needle(plan, scale, number, options["needleColor"], look.ink)
     if options["showValue"]:

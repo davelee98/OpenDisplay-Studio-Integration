@@ -12,7 +12,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import TrackStates, async_track_state_change_filtered
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN
+from .const import DOMAIN, HIDDEN_ATTRIBUTES
 from .devices import OPENDISPLAY_DOMAIN
 
 if TYPE_CHECKING:
@@ -37,8 +37,6 @@ UNAVAILABLE_TIME: Final = timedelta(minutes=5)
 # the other. A list of those would miss the next one, and a display that refreshes
 # itself without end empties its battery.
 INDEPENDENT_KEYS: Final = re.compile(r"-(?:sht40|button|touch)_\w+$")
-# They change by themselves, and no picture shows them.
-HIDDEN_ATTRIBUTES: Final = frozenset({"access_token", "entity_picture"})
 # Their attributes say nothing about the picture. A new one is a new state of an image.
 PICTURE_DOMAINS: Final = frozenset({"camera", "image"})
 

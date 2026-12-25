@@ -142,6 +142,7 @@ def _id_or_ids(value: object, name: str) -> str | list[str]:
 # Kinds that are checked the same way whatever their selector configures.
 _WITHOUT_CONFIG: Final[dict[str, Callable[[object, str], str]]] = {
     FONT_SELECTOR: _font,
+    "attribute": _text,
     "date": _date,
     "icon": _text,
 }

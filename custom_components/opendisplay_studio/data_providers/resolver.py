@@ -34,21 +34,35 @@ if TYPE_CHECKING:
 type RequestKey = tuple[str, str, ParamsKey]
 
 OPTION_REFERENCE_PREFIX = "@options."
+PICK_REFERENCE_PREFIX = "@pick."
 # The source id of data about the home itself, which is not an entity.
 HOME = ""
 
 
 def provider_params(
-    manifest: dict[str, Any], provider_name: str, options: dict[str, Any]
+    manifest: dict[str, Any],
+    provider_name: str,
+    options: dict[str, Any],
+    pick: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Return a provider's parameters, with `@options.<key>` replaced by the option."""
+    """
+    Return a provider's parameters, with the references replaced by what they name.
+
+    `@options.<key>` is an option, and `@pick.<key>` a field of the pick that is read,
+    None when the pick does not have it.
+    """
+
+    def resolved(value: Any) -> Any:
+        if not isinstance(value, str):
+            return value
+        if value.startswith(OPTION_REFERENCE_PREFIX):
+            return options[value.removeprefix(OPTION_REFERENCE_PREFIX)]
+        if value.startswith(PICK_REFERENCE_PREFIX):
+            return (pick or {}).get(value.removeprefix(PICK_REFERENCE_PREFIX))
+        return value
+
     params = manifest["data"].get(provider_name, {})
-    return {
-        name: options[value.removeprefix(OPTION_REFERENCE_PREFIX)]
-        if isinstance(value, str) and value.startswith(OPTION_REFERENCE_PREFIX)
-        else value
-        for name, value in params.items()
-    }
+    return {name: resolved(value) for name, value in params.items()}
 
 
 @dataclass(frozen=True, slots=True)

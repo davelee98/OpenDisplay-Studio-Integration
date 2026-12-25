@@ -1,7 +1,7 @@
 api: 1
 id: sensor-list
 name: Sensor list
-version: 1.1.0
+version: 1.2.0
 description: The values of several entities, one line each.
 icon: mdi:format-list-bulleted
 category: Sensors
@@ -26,6 +26,9 @@ sources:
       - key: icon
         label: Icon
         selector: { text: {} }
+      - key: attribute
+        label: Attribute
+        selector: { attribute: {} }
 
 options:
   - section: content
@@ -94,3 +97,6 @@ options:
         label: Text size
         optional: true
         selector: { number: { min: 10, max: 128, mode: box } }
+
+data:
+  entity_state: { attribute: "@pick.attribute" }

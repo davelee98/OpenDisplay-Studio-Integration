@@ -8,6 +8,7 @@ import {
   type TemplateResult,
 } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
+import { keyed } from "lit/directives/keyed.js";
 import { emit, type OdsEvent } from "./events";
 import { strings } from "./strings";
 import {
@@ -51,6 +52,7 @@ import {
   formSelector,
   shownOptions,
   idsFromPicks,
+  choosesAttribute,
   picksFromIds,
   withPickFields,
   widgetFieldAsPrimitive,
@@ -845,10 +847,11 @@ export class OdsInspector extends LitElement {
   private renderWidgetField(
     field: WidgetFieldDefinition,
     value: unknown,
-    change: (key: string, value: unknown) => void
+    change: (key: string, value: unknown) => void,
+    pickId?: string
   ): TemplateResult {
     const spec = widgetFieldAsPrimitive(field);
-    if (!spec) return this.renderFormField(field, value, change);
+    if (!spec) return this.renderFormField(field, value, change, pickId);
     const wide = spec.shape === "number" ? "value-field" : "value-field wide";
     return html`
       <div class=${wide}>
@@ -874,22 +877,36 @@ export class OdsInspector extends LitElement {
     change(event.detail.key, event.detail.value);
   }
 
-  /** A field that needs one of Home Assistant's pickers keeps its own form. */
+  /**
+   * A field that needs one of Home Assistant's pickers keeps its own form. The list of
+   * attributes is told of which entity they are.
+   */
   private renderFormField(
     field: WidgetFieldDefinition,
     value: unknown,
-    change: (key: string, value: unknown) => void
+    change: (key: string, value: unknown) => void,
+    pickId?: string
   ): TemplateResult {
+    const entityId = choosesAttribute(field) ? pickId : undefined;
+    const schema = this.formSchema(field);
+    if (entityId) schema.context = { filter_entity: "id" };
+    // A list that is given another entity drops a value that this one lacks. With a new
+    // list for each entity, selecting another widget changes nothing.
     return html`
       <div class="value-field wide">
-        <ha-form
-          .hass=${this.hass}
-          .data=${{ [field.key]: value }}
-          .schema=${[this.formSchema(field)]}
-          .computeLabel=${formFieldLabel}
-          @value-changed=${(event: OdsEvent<"widget-options-change">) =>
-            change(field.key, event.detail.value[field.key])}
-        ></ha-form>
+        ${keyed(
+          entityId,
+          html`
+            <ha-form
+              .hass=${this.hass}
+              .data=${{ id: entityId, [field.key]: value }}
+              .schema=${[schema]}
+              .computeLabel=${formFieldLabel}
+              @value-changed=${(event: OdsEvent<"widget-options-change">) =>
+                change(field.key, event.detail.value[field.key])}
+            ></ha-form>
+          `
+        )}
       </div>
     `;
   }
@@ -924,8 +941,12 @@ export class OdsInspector extends LitElement {
         <summary>${label}</summary>
         <div class="value-fields">
           ${source.perSource.map((field) =>
-            this.renderWidgetField(field, pick[field.key], (key, value) =>
-              this.setPickField(item, source, pick.id, key, value)
+            this.renderWidgetField(
+              field,
+              pick[field.key],
+              (key, value) =>
+                this.setPickField(item, source, pick.id, key, value),
+              pick.id
             )
           )}
         </div>

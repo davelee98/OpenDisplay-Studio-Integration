@@ -72,6 +72,13 @@ def _unit_size(value_height: int, scale: float = UNIT_SCALE) -> int:
     return clamp(round(value_height * scale), MIN_TEXT, 40)
 
 
+def _value(look: Look, reading: Reading, size: int, **fields: Any) -> dict[str, Any]:
+    """Return the value in its color; an attribute that is too long is cut."""
+    if reading.is_attribute:
+        fields["truncate"] = True
+    return look.text(reading.value, size=size, color=reading.color, **fields)
+
+
 def _icon_row(
     look: Look, reading: Reading, size: int, align: str, height: int
 ) -> dict[str, Any]:
@@ -116,13 +123,7 @@ def _stacked(
         children.append(name)
     if separated:
         children.append(look.divider())
-    value = look.text(
-        reading.value,
-        size=value_size,
-        color=reading.color,
-        align=align,
-        h=line_height(value_size),
-    )
+    value = _value(look, reading, value_size, align=align, h=line_height(value_size))
     children.append(value)
     if reading.unit:
         unit = look.text(
@@ -159,9 +160,7 @@ def _strip(
     value_size = _value_size(
         options, reading.value, area.width - lead - unit_room - 4, value_height
     )
-    value_row_children = [
-        look.text(reading.value, size=value_size, color=reading.color)
-    ]
+    value_row_children = [_value(look, reading, value_size)]
     if reading.unit:
         unit = look.text(reading.unit, size=unit_size, color=reading.color)
         value_row_children.append(unit)

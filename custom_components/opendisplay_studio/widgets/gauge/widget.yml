@@ -1,7 +1,7 @@
 api: 1
 id: gauge
 name: Gauge
-version: 1.1.0
+version: 1.2.0
 description: The value of a sensor on a half dial, with a marker or a filled arc.
 icon: mdi:gauge
 category: Sensors
@@ -15,7 +15,9 @@ sources:
   - key: entities
     label: Entity
     selector:
-      entity: { filter: { domain: [sensor, input_number, number] } }
+      entity:
+        filter:
+          domain: [sensor, input_number, number, climate, water_heater, humidifier, weather]
     required: true
     max: 1
     data: entity_state
@@ -23,6 +25,9 @@ sources:
       - key: label
         label: Label
         selector: { text: {} }
+      - key: attribute
+        label: Attribute
+        selector: { attribute: {} }
 
 options:
   - section: content
@@ -101,3 +106,6 @@ options:
         label: Font
         default: ppb.ttf
         selector: { opendisplay_font: {} }
+
+data:
+  entity_state: { attribute: "@pick.attribute" }

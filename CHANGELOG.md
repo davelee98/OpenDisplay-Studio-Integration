@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Show an attribute of an entity, such as the target temperature of a thermostat. Sensor card, Sensor
+  list, Gauge and Thermometer have the new field "Attribute" for each entity, with Home Assistant's
+  own list. The value has its unit and Home Assistant's word for it. Gauge and Thermometer now also
+  accept thermostats, water heaters, humidifiers and the weather.
 - See only the options that matter. An Inklet hides an option while it changes nothing: Calendar
   shows the settings of the view you chose, and History chart asks for hours only when it shows
   hours. A hidden option keeps its value and comes back with it. Your own widgets can do the same

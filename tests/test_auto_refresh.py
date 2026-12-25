@@ -221,6 +221,28 @@ class TestWhenItIsDrawn:
         assert kept.drawn == ["Days", "Days"]
         await kept.hass.config.async_set_time_zone(zone)
 
+    async def test_when_the_attribute_that_it_shows_changes(
+        self, kept: Kept, uploads: Uploads
+    ) -> None:
+        def heat(target: float, current: float) -> None:
+            values = {"temperature": target, "current_temperature": current}
+            kept.hass.states.async_set("climate.hall", "heat", values)
+
+        heat(20, 18)
+        value = design("Target", deviceId=kept.home.hall)
+        picks = [{"id": "climate.hall", "attribute": "temperature"}]
+        value["items"] = [widget_item("sensor-card", sources={"entities": picks})]
+        await kept.show(await kept.studio.dashboards.async_create(value))
+        assert len(uploads.displays) == 1
+
+        heat(20, 19)
+        await kept.until(5)
+        assert len(uploads.displays) == 1
+
+        heat(21.5, 19)
+        await kept.until(10)
+        assert len(uploads.displays) == 2
+
     async def test_a_busy_sensor_that_changes_no_pixel(
         self, kept: Kept, uploads: Uploads
     ) -> None:

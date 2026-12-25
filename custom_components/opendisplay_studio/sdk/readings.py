@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Final
 
 from custom_components.opendisplay_studio.odl import WidgetContext
 from custom_components.opendisplay_studio.sdk.locale import DEFAULT_LANGUAGE, locale
+
+# Entities whose state is always a word, and that have numbers as attributes.
+WORD_DOMAINS: Final = frozenset({"climate", "humidifier", "water_heater", "weather"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -18,6 +21,8 @@ class Reading:
     value: str
     unit: str
     color: str
+    # An attribute can be a long list or text, unlike what a sensor measures.
+    is_attribute: bool = False
 
     @property
     def text(self) -> str:
@@ -31,6 +36,20 @@ def number_of(value: str) -> float | None:
         return float(value)
     except ValueError:
         return None
+
+
+def needs_number(data: dict[str, Any]) -> bool:
+    """
+    Return whether a dial has a word where another attribute would be a number.
+
+    That is so for a thermostat without an attribute, whose state is a word, and for an
+    attribute that is one. A sensor without a number has no other choice.
+    """
+    if data["missing"] or number_of(data["state"]) is not None:
+        return False
+    if data.get("attribute"):
+        return bool(data["available"])
+    return data["id"].partition(".")[0] in WORD_DOMAINS
 
 
 def number_text(text: str, language: str) -> str:
@@ -112,6 +131,7 @@ def readings_of(context: WidgetContext, ink: str) -> list[Reading]:
                 ),
                 unit=data["unit"] if options["showUnit"] else "",
                 color=options["alertColor"] if alert else ink,
+                is_attribute=bool(data.get("attribute")),
             )
         )
     return found

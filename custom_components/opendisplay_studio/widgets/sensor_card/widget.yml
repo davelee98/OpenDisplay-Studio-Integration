@@ -1,7 +1,7 @@
 api: 1
 id: sensor-card
 name: Sensor card
-version: 2.1.0
+version: 2.2.0
 description: The value of one entity as a tile that follows the shape of its frame.
 icon: mdi:gauge
 category: Sensors
@@ -26,6 +26,9 @@ sources:
       - key: icon
         label: Icon
         selector: { text: {} }
+      - key: attribute
+        label: Attribute
+        selector: { attribute: {} }
 
 options:
   - section: content
@@ -102,3 +105,6 @@ options:
         label: Font
         default: ppb.ttf
         selector: { opendisplay_font: {} }
+
+data:
+  entity_state: { attribute: "@pick.attribute" }
