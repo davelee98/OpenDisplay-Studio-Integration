@@ -304,6 +304,30 @@ export const german: StringsOverride = {
       `Der äußere Abstand lässt auf diesem Display keinen Platz. Wähle höchstens ${largest} Pixel.`,
   },
 
+  displayReview: {
+    title: "Auf dem neuen Display",
+    subtitle:
+      "Noch ist nichts geändert. Sieh dir das an und wähle dann Übernehmen oder Zurück.",
+    colors: {
+      title: "Das neue Display hat andere Farben",
+      help: "Wähle für jede Farbe, die ihm fehlt, eine seiner Farben. Farben in Vorlagen bleiben.",
+    },
+    outside: {
+      title: "Diese Elemente sind abgeschnitten oder nicht mehr zu sehen",
+      help: "Studio skaliert und verschiebt sie nicht. Das kannst du nach dem Übernehmen tun.",
+    },
+    cannotTell: {
+      title:
+        "Studio weiß nicht, welche Elemente abgeschnitten oder nicht mehr zu sehen sind",
+      help: "Die Vorschau konnte nicht gezeichnet werden. Prüfe nach dem Übernehmen die Ränder.",
+    },
+    moved: {
+      title: "Diese Elemente können Position oder Größe nicht behalten",
+      help: "Sie liegen zu weit außerhalb oder sind zu groß und werden näher gerückt oder kleiner.",
+    },
+    back: "Zurück",
+  },
+
   displayPicker: {
     missingDevice: "Das jetzige Display, nicht verfügbar",
     otherSize: (device: string): string =>

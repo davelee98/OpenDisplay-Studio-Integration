@@ -409,7 +409,10 @@ it and choose its colours. **Apply** changes the dashboard in one step you can u
 **Save** stores it.
 
 A Basic dashboard adapts its regions to the new display. In an Advanced one, elements keep
-their place, so check what is outside a smaller display.
+their place. Before anything changes, Studio lists the colours the new display lacks, and you
+pick one of its own for each. In an Advanced dashboard it also names the elements that the new
+display cuts or no longer shows. Select **Back** to choose again, or **Apply** to go on. One undo
+brings back the display, the elements and their colours.
 
 If someone turned the display or changed its size, the open dashboard says that it no longer
 fits. Select **Change display**, then the button with the new size.

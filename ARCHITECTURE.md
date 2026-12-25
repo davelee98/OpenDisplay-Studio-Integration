@@ -11,7 +11,9 @@ parallel HTML/CSS implementation.
 
 Another display for the open dashboard and an imported file go through the same
 steps in `display_change.py`: fit the elements, validate, find and map colors.
-The answer is content for the editor, and nothing is stored.
+The answer is content for the editor, and nothing is stored. For another display,
+`display-review.ts` finds what the user has to know first, from that answer and the
+item bounds of the current preview.
 
 For both preview and Media Source resolution, the backend performs the same
 steps:

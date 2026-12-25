@@ -7,12 +7,7 @@ import {
   questionsWithout,
 } from "./entity-questions";
 import { emit, type OdsEvent } from "./events";
-import {
-  hasSomethingToTell,
-  importNotes,
-  type ImportNote,
-} from "./import-notes";
-import { sourceColorHex } from "./palettes";
+import { hasSomethingToTell, importNotes } from "./import-notes";
 import { dialogStyles, ModalDialog, modalStyles } from "./modal-dialog";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles } from "./studio-styles";
@@ -23,12 +18,11 @@ import type {
   HomeAssistant,
   ImportChoices,
   ImportReport,
-  PaletteId,
-  PrimitiveField,
 } from "./types";
+import "./ods-color-mapping";
 import "./ods-import-addresses";
 import "./ods-import-entities";
-import "./ods-value-field";
+import "./ods-note";
 
 /** First what the user has to know, then the entities. */
 type Step = "report" | "entities";
@@ -65,40 +59,6 @@ export class OdsImportDialog extends LitElement {
       .body p {
         margin: 0;
         color: var(--studio-muted);
-      }
-      .body ul {
-        margin: 4px 0 0;
-        padding-inline-start: 20px;
-        overflow-wrap: anywhere;
-      }
-      .mapping {
-        display: grid;
-        gap: 8px;
-      }
-      .mapping-row {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1.4fr);
-        align-items: center;
-        gap: 8px;
-      }
-      .source {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        min-width: 0;
-        font-family: var(--code-font-family, monospace);
-        font-size: 12px;
-      }
-      .swatch {
-        flex: none;
-        width: 18px;
-        height: 18px;
-        border: 1px solid var(--studio-border);
-        border-radius: 5px;
-      }
-      .arrow {
-        color: var(--studio-muted);
-        text-align: center;
       }
     `,
   ];
@@ -174,10 +134,6 @@ export class OdsImportDialog extends LitElement {
     return this.questions !== undefined && hasEntityChoices(this.questions);
   }
 
-  private get palette(): PaletteId | undefined {
-    return this.display?.palette;
-  }
-
   protected readonly modal = new ModalDialog(this, () => this.cancel());
 
   private cancel(): void {
@@ -241,56 +197,24 @@ export class OdsImportDialog extends LitElement {
     this.leftOut = leftOut;
   }
 
-  private onTargetChange(event: OdsEvent<"primitive-field-change">): void {
+  private onColorPick(event: OdsEvent<"color-mapping-change">): void {
     event.stopPropagation();
-    const { key, value } = event.detail;
-    if (typeof value === "string") {
-      this.mapping = { ...this.mapping, [key]: value };
-    }
-  }
-
-  private targetField(row: ColorToMap): PrimitiveField {
-    return {
-      key: row.source,
-      label: "",
-      shape: "color",
-      section: "appearance",
-      default: row.suggestion,
-    };
-  }
-
-  private renderRow(row: ColorToMap): TemplateResult {
-    const swatch = sourceColorHex(row.source) ?? "transparent";
-    return html`
-      <div class="mapping-row" data-source-color=${row.source}>
-        <span class="source">
-          <span class="swatch" style=${`background: ${swatch}`}></span>
-          ${row.source}
-        </span>
-        <span class="arrow" aria-hidden="true">→</span>
-        <ods-value-field
-          .hass=${this.hass}
-          .field=${this.targetField(row)}
-          .value=${this.mapping[row.source] ?? row.suggestion}
-          .palette=${this.palette}
-          .display=${this.display}
-          @primitive-field-change=${this.onTargetChange}
-        ></ods-value-field>
-      </div>
-    `;
+    const { source, color } = event.detail;
+    this.mapping = { ...this.mapping, [source]: color };
   }
 
   private renderMapping(): TemplateResult | typeof nothing {
     if (this.colors.length === 0) return nothing;
     return html`
-      <ha-alert alert-type="warning">
-        <strong>${strings.importDialog.colorsTitle}</strong>
-        <br />
-        ${strings.importDialog.colorsHelp}
-      </ha-alert>
-      <div class="mapping">
-        ${this.colors.map((row) => this.renderRow(row))}
-      </div>
+      <ods-color-mapping
+        .hass=${this.hass}
+        .colors=${this.colors}
+        .mapping=${this.mapping}
+        .display=${this.display}
+        .heading=${strings.importDialog.colorsTitle}
+        .help=${strings.importDialog.colorsHelp}
+        @color-mapping-change=${this.onColorPick}
+      ></ods-color-mapping>
     `;
   }
 
@@ -302,32 +226,13 @@ export class OdsImportDialog extends LitElement {
     `;
   }
 
-  private renderNote(note: ImportNote): TemplateResult {
-    return html`
-      <ha-alert alert-type="info">
-        <strong>${note.title}</strong>
-        <br />
-        ${note.help}
-        ${
-          note.names.length > 0
-            ? html`
-                <ul>
-                  ${note.names.map(
-                    (name) => html`
-                      <li>${name}</li>
-                    `
-                  )}
-                </ul>
-              `
-            : nothing
-        }
-      </ha-alert>
-    `;
-  }
-
   private renderNotes(): TemplateResult[] {
     if (!this.report) return [];
-    return importNotes(this.report).map((note) => this.renderNote(note));
+    return importNotes(this.report).map(
+      (note) => html`
+        <ods-note .note=${note}></ods-note>
+      `
+    );
   }
 
   private renderAddresses(): TemplateResult | typeof nothing {

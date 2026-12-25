@@ -3,6 +3,7 @@ import {
   callCount,
   finishCommands,
   lastCall,
+  libraryItem,
   onCommand,
   openDashboard,
   openDashboardMenu,
@@ -48,6 +49,21 @@ const apply = async (page: Page) => {
     .getByRole("button", { name: "Apply", exact: true })
     .click();
   await expect(settings(page)).toHaveCount(0);
+};
+
+/** The second step of the dialog, with what the new display does not show or take. */
+const review = (page: Page) =>
+  page.getByRole("dialog", { name: "On the new display", exact: true });
+
+/** Applies settings that the dialog asks about first. */
+const applyReviewed = async (page: Page) => {
+  await settings(page)
+    .getByRole("button", { name: "Apply", exact: true })
+    .click();
+  await review(page)
+    .getByRole("button", { name: "Apply", exact: true })
+    .click();
+  await expect(review(page)).toHaveCount(0);
 };
 
 const cancel = async (page: Page) => {
@@ -112,7 +128,7 @@ test("links an older dashboard to a device, and sends it there", async ({
   await expect(dialog.getByRole("combobox", { name: "Palette" })).toHaveValue(
     "bw"
   );
-  await apply(page);
+  await applyReviewed(page);
 
   await expect(canvasSize(page)).toContainText("296 × 128 px");
   await expect(settingsButton(page)).toContainText(
@@ -144,7 +160,7 @@ test("moves to a predefined display, with its colors and those it has now", asyn
     "Black / white / red",
   ]);
   await palette.selectOption("bwr");
-  await apply(page);
+  await applyReviewed(page);
 
   await expect(canvasSize(page)).toContainText("360 × 184 px");
   await expect(settingsButton(page)).toContainText("360 × 184");
@@ -201,7 +217,7 @@ test("one undo takes everything back, redo brings it again, and the view fits", 
     .getByRole("combobox", { name: "Device" })
     .selectOption("kitchen");
   await dialog.getByRole("button", { name: "Turn 90° to the right" }).click();
-  await apply(page);
+  await applyReviewed(page);
 
   await expect(canvasSize(page)).toContainText("128 × 296 px");
   await expect.poll(() => view(page)).not.toBe(viewBefore);
@@ -229,7 +245,7 @@ test("is stored with Save, not by the dialog", async ({ page }) => {
   await dialog
     .getByRole("combobox", { name: "Device" })
     .selectOption("kitchen");
-  await apply(page);
+  await applyReviewed(page);
   expect(await callCount(page, UPDATE)).toBe(0);
 
   await saveButton(page).click();
@@ -398,7 +414,7 @@ test.describe("in the text tabs", () => {
     await settings(page)
       .getByRole("combobox", { name: "Device" })
       .selectOption("kitchen");
-    await apply(page);
+    await applyReviewed(page);
 
     await expect(text).toHaveValue(/width: 296/);
     await page.keyboard.press("Escape");
@@ -416,7 +432,7 @@ test.describe("in the text tabs", () => {
     await dialog
       .getByRole("combobox", { name: "Device" })
       .selectOption("kitchen");
-    await apply(page);
+    await applyReviewed(page);
 
     await expect(tab(page, "ODL")).toHaveAttribute("aria-pressed", "true");
     await expect
@@ -851,4 +867,310 @@ test("the accent color stays the background when the display is turned", async (
   await expect
     .poll(async () => (await previewed(page)).display)
     .toMatchObject({ rotation: 90, background: "accent" });
+});
+
+test.describe("what the new display lacks", () => {
+  const button = (dialog: Locator, name: string) =>
+    dialog.getByRole("button", { name, exact: true });
+
+  /** A red rectangle that the display of the kitchen cuts, beside the Inklet it cuts. */
+  const withRedRectangle = async (page: Page) => {
+    await openKitchen(page);
+    await page.evaluate(() => {
+      const panel = document.querySelector("ods-app") as unknown as {
+        current: { items: object[] };
+      };
+      const primitive = {
+        type: "rectangle",
+        x_start: 200,
+        y_start: 20,
+        x_end: 399,
+        y_end: 60,
+        fill: "red",
+        outline: "black",
+        width: 1,
+      };
+      const kept = { ...primitive, x_start: 10, x_end: 30, outline: "red" };
+      const item = { kind: "primitive", locked: false, hidden: false };
+      panel.current = {
+        ...panel.current,
+        items: [
+          ...panel.current.items,
+          { ...item, id: "bar", name: "Bar", primitive },
+          { ...item, id: "kept", name: "Kept", primitive: kept },
+        ],
+      };
+    });
+  };
+
+  const chooseKitchen = async (page: Page) => {
+    const dialog = await openSettings(page);
+    await dialog
+      .getByRole("combobox", { name: "Device" })
+      .selectOption("kitchen");
+    await button(dialog, "Apply").click();
+  };
+
+  const openReview = async (page: Page) => {
+    await withRedRectangle(page);
+    await chooseKitchen(page);
+    await expect(review(page)).toBeVisible();
+    return review(page);
+  };
+
+  const pickWhite = async (dialog: Locator) => {
+    const row = dialog.locator("[data-source-color='red']");
+    await row.getByRole("button").first().click();
+    await dialog
+      .locator("ods-color-picker")
+      .getByRole("button", { name: "White" })
+      .click();
+    await expect(row).toContainText("White");
+  };
+
+  const fillOfBar = async (page: Page) => {
+    const { items } = await previewed(page);
+    const bar = items.find(({ id }) => id === "bar");
+    return (bar?.primitive as { fill: string } | undefined)?.fill;
+  };
+
+  const expectUnchanged = async (page: Page) => {
+    await expect(canvasSize(page)).toContainText("800 × 480 px");
+    await expect(page.locator(".layer-row")).toHaveCount(3);
+    await expect(
+      page.getByRole("button", { name: "Undo", exact: true })
+    ).toBeDisabled();
+  };
+
+  test("is told first, and one undo brings the colors back too", async ({
+    page,
+  }) => {
+    const dialog = await openReview(page);
+    await expect(dialog.locator("[data-source-color]")).toHaveCount(1);
+    await expect(dialog.locator("li")).toHaveText(["Kitchen", "Bar"]);
+    await expectUnchanged(page);
+
+    await pickWhite(dialog);
+    await button(dialog, "Apply").click();
+    await expect(dialog).toHaveCount(0);
+    await expect(canvasSize(page)).toContainText("296 × 128 px");
+    await expect.poll(() => fillOfBar(page)).toBe("white");
+    expect((await previewed(page)).items).toHaveLength(3);
+
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await expect.poll(() => fillOfBar(page)).toBe("red");
+    await expectUnchanged(page);
+  });
+
+  test("Cancel and Escape in it change nothing", async ({ page }) => {
+    await withRedRectangle(page);
+    for (const leave of [
+      () => button(review(page), "Cancel").click(),
+      () => page.keyboard.press("Escape"),
+    ]) {
+      await chooseKitchen(page);
+      await expect(review(page)).toBeVisible();
+      await leave();
+      await expect(review(page)).toHaveCount(0);
+      await expect(settingsButton(page)).toBeFocused();
+      await expectUnchanged(page);
+    }
+  });
+
+  test("Back keeps the settings and the colors that were picked", async ({
+    page,
+  }) => {
+    const dialog = await openReview(page);
+    await pickWhite(dialog);
+    await button(dialog, "Back").click();
+
+    const device = settings(page).getByRole("combobox", { name: "Device" });
+    await expect(device).toHaveValue("kitchen");
+    await expectUnchanged(page);
+    await button(settings(page), "Apply").click();
+    await expect(
+      review(page).locator("[data-source-color='red']")
+    ).toContainText("White");
+
+    await button(review(page), "Back").click();
+    await device.selectOption("hallway");
+    await apply(page);
+    await expectUnchanged(page);
+  });
+
+  test("Escape closes a picker in it and not the dialog", async ({ page }) => {
+    const dialog = await openReview(page);
+    await dialog
+      .locator("[data-source-color]")
+      .getByRole("button")
+      .first()
+      .click();
+    await expect(dialog.locator("ods-popover")).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(dialog.locator("ods-popover")).toHaveCount(0);
+    await expect(dialog).toBeVisible();
+  });
+
+  test("the editor behind it takes no keys", async ({ page }) => {
+    await openKitchen(page);
+    await page.getByRole("button", { name: "Set Ready" }).click();
+    await chooseKitchen(page);
+    await expect(review(page)).toBeVisible();
+    await expect(review(page).locator(".content")).toBeFocused();
+    await review(page)
+      .locator(".content")
+      .evaluate((content: HTMLElement) => content.blur());
+
+    await page.keyboard.press("Control+z");
+    await page.keyboard.press("Control+s");
+    await expect(
+      page.getByRole("button", { name: "Set Draft" })
+    ).toBeAttached();
+    expect(await callCount(page, UPDATE)).toBe(0);
+    await expect(review(page)).toBeVisible();
+  });
+
+  test("an answer that comes after Cancel changes nothing", async ({
+    page,
+  }) => {
+    const dialog = await openReview(page);
+    await onCommand(page, CHANGE, "wait");
+    await button(dialog, "Apply").click();
+    await expect(dialog.locator(".content")).toHaveAttribute("inert");
+    await button(dialog, "Cancel").click();
+    await finishCommands(page);
+
+    await expect.poll(() => callCount(page, CHANGE)).toBe(2);
+    await nextFrame(page);
+    await expectUnchanged(page);
+  });
+
+  test("a refusal is told in it, and it can be applied again", async ({
+    page,
+  }) => {
+    const dialog = await openReview(page);
+    await pickWhite(dialog);
+    await onCommand(page, CHANGE, "drop");
+    await button(dialog, "Apply").click();
+    await expect(dialog.getByText("Connection lost")).toBeVisible();
+    await expectUnchanged(page);
+
+    await button(dialog, "Apply").click();
+    await expect.poll(() => fillOfBar(page)).toBe("white");
+  });
+
+  test("a copy made after a conflict does not get the settings", async ({
+    page,
+  }) => {
+    await openKitchen(page);
+    await page.getByRole("button", { name: "Set Ready" }).click();
+    await page.evaluate(() =>
+      window.__ODS_E2E__.saveElsewhere("demo", { name: "Theirs" })
+    );
+    await onCommand(page, UPDATE, "wait");
+    await saveButton(page).click();
+    await chooseKitchen(page);
+    await expect(review(page)).toBeVisible();
+    await finishCommands(page, UPDATE);
+    await page
+      .locator("ods-conflict-dialog")
+      .getByRole("button", { name: /^Save mine as a copy/ })
+      .click();
+
+    await expect(page.locator("ods-conflict-dialog")).toHaveCount(0);
+    await expect(review(page)).toHaveCount(0);
+    await expect(canvasSize(page)).toContainText("800 × 480 px");
+  });
+
+  test("elements that changed meanwhile are told again", async ({ page }) => {
+    const dialog = await openReview(page);
+    await page.evaluate(() => {
+      const panel = document.querySelector("ods-app") as unknown as {
+        current: { items: object[] };
+      };
+      const items = panel.current.items.slice(1);
+      panel.current = { ...panel.current, items };
+    });
+    await button(dialog, "Apply").click();
+    await expect(dialog.locator("li")).toHaveText(["Bar"]);
+    await expect(canvasSize(page)).toContainText("800 × 480 px");
+
+    await button(dialog, "Apply").click();
+    await expect(canvasSize(page)).toContainText("296 × 128 px");
+  });
+
+  test("waits for a picture of the elements as they are now", async ({
+    page,
+  }) => {
+    await openKitchen(page);
+    await onCommand(page, PREVIEW, "wait");
+    await libraryItem(page, "Rectangle").click();
+    await chooseKitchen(page);
+    await expect(settings(page).locator(".content")).toHaveAttribute("inert");
+
+    await expect(async () => {
+      await finishCommands(page);
+      await expect(review(page)).toBeVisible({ timeout: 200 });
+    }).toPass();
+    await expect(review(page).locator("li").first()).toHaveText("Kitchen");
+  });
+
+  test("Studio says that it cannot tell without a picture", async ({
+    page,
+  }) => {
+    await openKitchen(page);
+    await onCommand(page, PREVIEW, "refuse");
+    await libraryItem(page, "Rectangle").click();
+    await chooseKitchen(page);
+
+    await expect(review(page)).toContainText("Studio cannot tell");
+    await expect(review(page).locator("li")).toHaveCount(0);
+    await button(review(page), "Apply").click();
+    await expect(canvasSize(page)).toContainText("296 × 128 px");
+  });
+
+  test("names what cannot keep its place", async ({ page }) => {
+    await openKitchen(page);
+    await page.evaluate(() => {
+      const panel = document.querySelector("ods-app") as unknown as {
+        current: { items: { frame: object }[] };
+      };
+      const [item] = panel.current.items;
+      const frame = { x: 780, y: 40, width: 700, height: 180 };
+      panel.current = { ...panel.current, items: [{ ...item, frame }] };
+    });
+    await chooseKitchen(page);
+
+    await expect(review(page)).toContainText("cannot keep their place or size");
+    // Partly on the display before and gone now, and nearer than it was.
+    await expect(review(page).locator("li")).toHaveText(["Kitchen", "Kitchen"]);
+  });
+
+  test("fits a phone in German", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await openGallery(page);
+    await page.evaluate(() => {
+      const panel = document.querySelector("ods-app") as HTMLElement & {
+        hass: { language: string };
+      };
+      panel.hass = { ...panel.hass, language: "de" };
+    });
+    await page.getByRole("button", { name: /Kitchen display.*öffnen/ }).click();
+    await page
+      .locator("ods-header")
+      .getByRole("button", { name: /^Dashboard-Einstellungen/ })
+      .click();
+    const dialog = page.getByRole("dialog");
+    await dialog
+      .getByRole("combobox", { name: "Gerät" })
+      .selectOption("kitchen");
+    await button(dialog, "Übernehmen").click();
+
+    await expect(button(dialog, "Zurück")).toBeInViewport({ ratio: 1 });
+    await expect(button(dialog, "Übernehmen")).toBeInViewport({ ratio: 1 });
+    const overflow = await dialog.evaluate(
+      (element) => element.scrollWidth - element.clientWidth
+    );
+    expect(overflow).toBe(0);
+  });
 });
