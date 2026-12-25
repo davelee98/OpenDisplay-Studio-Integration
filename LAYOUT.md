@@ -274,24 +274,33 @@ the check when the installed library has the schema and is skipped otherwise. Th
 0.1.1 has none.
 
 **In the editor.** The properties panel changes how an automatic container arranges its
-elements (L5.1a), and the place and size of the outermost one. The other settings of an
-automatic layout still need dashboard YAML: the size and order of the elements, and making a
-container automatic or absolute. The canvas, the tree and the commands protect the entire
-selection if an edit would change an automatic layout, including by moving a container
-around it or dropping an element into it. The panel can move such a container, but not resize
-a group with an automatic layout in it, because that would scale the elements. Inklet
-settings, visibility and names stay editable. An element without a
-frame can still be selected, copied and deleted in the tree. A zero-sized placement
-has a frame and keeps the same protections as any other placed element.
+elements (L5.1a), the place and size of the outermost one, and the size of the elements
+(L5.1b). The other settings of an automatic layout still need dashboard YAML: the order of the
+elements, and making a container automatic or absolute. The canvas, the tree and the commands
+protect the entire selection if an edit would change an automatic layout, including by moving a
+container around it or dropping an element into it. The panel can move such a container, but
+not resize a group with an automatic layout in it, because that would scale the elements.
+Inklet settings, visibility and names stay editable. An element without a frame can still be
+selected, copied and deleted in the tree. A zero-sized placement has a frame and keeps the same
+protections as any other placed element.
 
 The panel sets one rule at a time and leaves the others as they were written. Choosing the
 value that applies anyway, or emptying a field, removes the rule. Only Columns, which a Grid
-and a Masonry need, goes back to 2 instead. Two things are named as
-custom: a value that a control cannot show, such as `columns: [2fr, 1fr]` or a `padding` per
-side, and a rule without a control, such as `rows` or `aspect_ratio`. A button beside each
+and a Masonry need, goes back to 2 instead. Two things are named as custom: a value that a
+control cannot show, such as `columns: [2fr, 1fr]` or a `padding` per side, and a rule without
+a control, such as `rows`, `aspect_ratio` or a `grow` other than 1. A button beside each
 replaces or removes it. Another layout keeps the gaps, the padding and the sizes, and asks
 first if it would drop a custom setting of the container or of an element in it
 (`layout-controls.ts`).
+
+An element directly in an automatic container shows its place inside it, which cannot be typed.
+Its width, height and their limits are Auto, pixels or a percentage. Auto shows the size of the
+last preview, and there is a button back to it. Another unit starts from about the size the
+element has. An Inklet and an image can get at most twice the display in pixels; a larger size
+from YAML stays until it is edited. The switch "Fill the rest" is `grow: 1`. The panel keeps
+the fields that still matter, such as a font size, an anchor or the inner padding of an Inklet,
+and hides coordinates, points and `rotation`. Elements in an absolute container inside an
+automatic one are read-only except for their looks (`size-rules.ts`).
 
 The L3.5 editor tests use the Studio preview harness. They check that JSON import,
 editing an Inklet, undo, redo, saving and reopening preserve the layout rules and
@@ -431,8 +440,8 @@ The table defines the visual subset for new Advanced containers. Track and
 area designers, drag-to-span and interactive gap resizing are outside this scope.
 
 Follow [L5.1 and L5.2](ROADMAP.md#milestone-0--lean-taffy) for inspector and canvas
-behavior. The controls for a container that is already automatic are there (L5.1a); those for
-its elements (L5.1b) and for making a container automatic (L5.1c) follow. In automatic
+behavior. The controls for a container that is already automatic (L5.1a) and for its elements
+(L5.1b) are there; those for making a container automatic (L5.1c) follow. In automatic
 containers, edit child order and supported sizing rules.
 Use the backend's resolved positions for the overlay. An insertion marker previews
 the order during a drag. The backend computes the new frames on drop.
@@ -442,12 +451,12 @@ the order during a drag. The backend computes the new frames on drop.
 | Layout | Absolute, Row, Column, Grid or Masonry |
 | Size | Auto, pixels or percentage, with minimum and maximum sizes |
 | Spacing | Padding and row and column gaps |
-| Arrangement | Common alignment and distribution, child order and normal wrapping |
+| Arrangement | Common alignment and distribution, child order, normal wrapping, "Fill the rest" (`grow: 1`) |
 | Grid | Equal column count and numeric row and column spans |
 | Masonry | Column count |
 | Inklet | Library selection, frame, sources and package options |
 
-- [ ] Keep fractional track lists, aspect ratio and precise grow and shrink values in
+- [ ] Keep fractional track lists, aspect ratio, shrink and grow values other than 1 in
       dashboard YAML. Show the resolved preview for supported file settings. When a
       simple control cannot represent a value, identify it as custom. Preserve it on
       unrelated edits. Require explicit replacement before discarding a custom rule.

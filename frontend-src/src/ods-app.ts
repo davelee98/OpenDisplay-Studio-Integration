@@ -1,6 +1,7 @@
 import {
   designPolicy,
   fieldEdit,
+  ruleEdit,
   layerDestination,
   type DesignPolicy,
 } from "./design-policy";
@@ -2932,14 +2933,15 @@ export class OdsApp extends LitElement {
   private canEditFields(keys: string[]): boolean {
     const item = this.selectedItem;
     if (!item) return false;
-    if (this.policy.allows("fields", this.selection)) return true;
     const appearance =
       item.kind === "primitive"
         ? primitiveFields(item, this.primitives, "appearance")
         : [];
     return keys.every(
       (key) =>
-        key === VISIBLE_KEY || appearance.some((field) => field.key === key)
+        key === VISIBLE_KEY ||
+        this.policy.allows(fieldEdit(key), this.selection) ||
+        appearance.some((field) => field.key === key)
     );
   }
 
@@ -2952,8 +2954,8 @@ export class OdsApp extends LitElement {
   }
 
   private onLayoutRuleChange(event: OdsEvent<"layout-rule-change">): void {
-    if (!this.policy.allows("rules", this.selection)) return;
     const { key, value } = event.detail;
+    if (!this.policy.allows(ruleEdit(key), this.selection)) return;
     this.mutate((next) =>
       changeLayoutRule(next, this.selectedItemId, key, value)
     );

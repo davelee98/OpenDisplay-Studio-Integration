@@ -442,7 +442,13 @@ A file can have containers that arrange their elements themselves, in a row, a c
 grid or a masonry. Select one to change its layout, gaps, padding, alignment and columns in
 the properties. A setting that only YAML can write, such as columns of unequal width, is
 shown as custom and stays until you replace or remove it. If another layout has no use for
-one, Studio asks first. Change the size and order of the elements in it in the YAML tab.
+one, Studio asks first.
+
+Select an element in such a container to change its size. **Auto** lets the content and the
+container decide, and shows the size that comes out. Type a number for a fixed size, or
+choose **%** for a share of the container. In a grid, an element can cover several columns
+and rows. In a row or a column, **Fill the rest** gives it the space that the others leave.
+Change the order of the elements in the YAML tab.
 
 Studio tells you before the import when the file uses widgets or fonts that you do
 not have. You can import it anyway and install them later.

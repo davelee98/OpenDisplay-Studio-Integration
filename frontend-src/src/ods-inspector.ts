@@ -16,6 +16,7 @@ import {
   primitiveFields,
   type LayoutField,
 } from "./item-fields";
+import { layoutChoiceOf } from "./layout-controls";
 import { VISIBLE_KEY } from "./expressions";
 import type { FocusSource } from "./focus-source";
 import { itemIcon } from "./item-labels";
@@ -23,7 +24,8 @@ import { changedFields, defaultValues } from "./section-defaults";
 import { itemLocks } from "./locks";
 import { backgroundFields, backgroundFormData } from "./container-fields";
 import { selectionBox } from "./selection-gesture";
-import { findItem, isAutomatic } from "./tree";
+import { sizeContext } from "./size-rules";
+import { findItem, isAutomatic, locate } from "./tree";
 import { clamp } from "./math";
 import { trackPointerGesture } from "./pointer-gesture";
 import { baseStyles, chromeStyles, settingsStyles } from "./studio-styles";
@@ -56,6 +58,7 @@ import {
 import { warningText } from "./warning-text";
 import "./ods-expression-field";
 import "./ods-anchor-picker";
+import "./ods-child-rules";
 import "./ods-layout-rules";
 import "./ods-property-field";
 import "./ods-value-field";
@@ -228,6 +231,9 @@ export class OdsInspector extends LitElement {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 6px;
+      }
+      ods-child-rules + .field-grid {
+        margin-top: 10px;
       }
       .disclosure > ods-anchor-picker {
         margin-top: 6px;
@@ -708,8 +714,48 @@ export class OdsInspector extends LitElement {
     `;
   }
 
+  /** The size an element asks of its automatic container, and its other layout fields. */
+  private renderArranged(
+    item: StudioItem,
+    parent: ContainerItem
+  ): TemplateResult {
+    const isEditable = ({ key }: { key: string }): boolean =>
+      this.policy.allows(fieldEdit(key), [item.id]);
+    const { grid, extra } = layoutFields(item, this.dashboard, this.primitives);
+    const numbers = [...grid, ...extra].filter(isEditable);
+    // A hidden element has no frame before the next picture is there.
+    const bounds = this.policy.withoutFrame(item.id)
+      ? undefined
+      : this.preview?.itemBounds;
+    const context = sizeContext(
+      item,
+      parent,
+      layoutChoiceOf(parent.layoutRules ?? {}),
+      this.dashboard.display,
+      bounds
+    );
+    return html`
+      ${this.renderUnplacedNotice([item.id])}
+      <ods-child-rules .item=${item} .context=${context}></ods-child-rules>
+      ${
+        numbers.length > 0
+          ? html`
+              <div class="field-grid">
+                ${numbers.map((field) => this.renderLayoutField(field, item))}
+              </div>
+            `
+          : nothing
+      }
+      ${item.kind === "primitive" ? this.renderValueFields(item, "layout", isEditable) : nothing}
+    `;
+  }
+
   /** The place and size an element has itself, unless an automatic layout gives it both. */
   private renderPlacement(item: StudioItem): TemplateResult {
+    const parent = locate(this.dashboard.items, item.id)?.parent;
+    if (parent && this.policy.allows("request", [item.id])) {
+      return this.renderArranged(item, parent);
+    }
     if (!this.policy.allows("place", [item.id])) {
       return this.renderLayoutNotice(strings.inspector.automaticLayout, [
         item.id,
@@ -1038,10 +1084,10 @@ export class OdsInspector extends LitElement {
   private renderValueFields(
     item: PrimitiveItem,
     section: PrimitiveField["section"],
-    advanced = false
+    isShown: (field: PrimitiveField) => boolean = (field) => !field.advanced
   ): TemplateResult {
     const fields = primitiveFields(item, this.primitives, section).filter(
-      (field) => Boolean(field.advanced) === advanced
+      isShown
     );
     return html`
       <div class="value-fields">
@@ -1068,7 +1114,7 @@ export class OdsInspector extends LitElement {
     return html`
       <details class="disclosure" ?open=${changed.length > 0}>
         <summary>${strings.inspector.advanced}</summary>
-        ${this.renderValueFields(item, "appearance", true)}
+        ${this.renderValueFields(item, "appearance", ({ advanced }) => Boolean(advanced))}
       </details>
     `;
   }

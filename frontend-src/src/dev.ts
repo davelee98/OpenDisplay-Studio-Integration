@@ -178,6 +178,7 @@ if (!customElements.get("ha-icon")) {
               "mdi:content-copy": "⧉",
               "mdi:check": "✓",
               "mdi:alert-circle-outline": "!",
+              "mdi:restore": "↺",
               "mdi:close": "×",
               "mdi:magnet": "∩",
               "mdi:lock": "●",

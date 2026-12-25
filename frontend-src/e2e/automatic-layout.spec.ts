@@ -175,12 +175,75 @@ const sensors: Dashboard = {
   ],
 };
 
+/** A row with a text, an Inklet, a Grid and an absolute container in it. */
+const labels: Dashboard = {
+  ...dashboard,
+  id: "labels",
+  name: "Label row",
+  items: [
+    {
+      ...box("line", "Line", { display: "flex", gap: 10 }),
+      x: 40,
+      y: 50,
+      width: 300,
+      height: 100,
+      children: [
+        {
+          id: "label",
+          name: "Label",
+          kind: "primitive",
+          locked: false,
+          hidden: false,
+          layoutRules: { w: 60 },
+          primitive: {
+            type: "text",
+            value: "Kitchen",
+            x: 10,
+            y: 10,
+            size: 20,
+            font: "ppb.ttf",
+            color: "black",
+            anchor: "lt",
+          },
+        },
+        {
+          id: "value",
+          name: "Value",
+          kind: "widget",
+          locked: false,
+          hidden: false,
+          widget: {
+            type: "section-title",
+            version: "1.0.0",
+            sources: {},
+            options: { text: "21 °C" },
+            fallbackSize: { width: 280, height: 48 },
+          },
+          layout: { padding: 0 },
+          frame: { x: 0, y: 0, width: 80, height: 24 },
+        },
+        box("inner", "Inner", {
+          display: "grid",
+          columns: 2,
+          shrink: 0,
+          rows: 2,
+        }),
+        {
+          ...box("fixed", "Fixed", { grow: 2 }),
+          layoutRules: { grow: 2 },
+          children: [box("deep", "Deep", undefined)],
+        },
+      ],
+    },
+  ],
+};
+
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(
     (stored) => {
       window.__ODS_PROMO__ = { dashboards: stored };
     },
-    [dashboard, sensors]
+    [dashboard, sensors, labels]
   );
   await openGallery(page);
   await openDashboard(page, dashboard.name);
@@ -265,16 +328,13 @@ test("an element that gets a size back can be clicked again", async ({
   await expect(page.locator(".selection-size")).toHaveText("200 × 60");
 });
 
-test("arranged elements stay read-only across the tree, keyboard and canvas", async ({
+test("arranged elements keep their place across the tree, keyboard and canvas", async ({
   page,
 }) => {
   const wide = outline(page, "wide");
   await wide.click();
   const before = await callCount(page, PREVIEW);
-  await expect(page.getByText(NOTICE)).toBeVisible();
-  await expect(
-    page.locator(".resize-handle, .properties input[data-field=x]")
-  ).toHaveCount(0);
+  await expect(page.locator(".resize-handle")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Delete Wide" })).toHaveCount(
     0
   );
@@ -667,10 +727,215 @@ test.describe("the layout of a container", () => {
     await expect(button(page, "Use 2 equal columns")).toBeDisabled();
     await expect(button(page, "Remove Rows")).toBeDisabled();
   });
+});
 
-  test("an arranged element has no layout to change yet", async ({ page }) => {
-    await row(page, "cell").click();
+test.describe("the size of an element in a container", () => {
+  const properties = (page: Page) => page.locator(".properties");
+  const number = (page: Page, name: string) =>
+    properties(page).getByRole("spinbutton", { name, exact: true });
+  const unit = (page: Page, name: string) =>
+    properties(page).getByRole("combobox", { name: `Unit of ${name}` });
+  const button = (page: Page, name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const commit = async (input: Locator, value: string) => {
+    await input.fill(value);
+    await input.press("Enter");
+  };
+  const storedRules = async (page: Page, id: string) => {
+    const { dashboard: stored } = parse((await exportAs(page, "YAML")).text);
+    const children: ContainerItem[] = stored.items[0].children;
+    return children.find((child) => child.id === id)?.layoutRules;
+  };
+  const open = async (page: Page, name: string, id: string) => {
+    await button(page, "Dashboards").click();
+    await openDashboard(page, name);
+    await row(page, id).click();
+  };
+
+  test("shows the place in the container and lets nobody type it", async ({
+    page,
+  }) => {
+    await open(page, labels.name, "value");
+    const x = number(page, "X");
+    await expect(x).toHaveValue("70");
+    await expect(number(page, "Y")).toHaveValue("0");
+    await expect(x).not.toBeEditable();
+    await x.focus();
+    await expect(x).toBeFocused();
+    await expect(properties(page).getByText(NOTICE)).toHaveCount(0);
+    await expect(
+      properties(page).getByText(/container decides the place/)
+    ).toBeVisible();
+    // A new width of the element before it moves it, once the picture is there.
+    await row(page, "label").click();
+    await commit(number(page, "Width"), "100");
+    await row(page, "value").click();
+    await expect(x).toHaveValue("110");
+  });
+
+  test("a size is set, changed to a percentage and reset, one step at a time", async ({
+    page,
+  }) => {
+    await open(page, labels.name, "value");
+    const width = number(page, "Width");
+    await expect(width).toHaveValue("");
+    await expect(width).toHaveAttribute("placeholder", "80");
+    await expect(unit(page, "width")).toHaveValue("auto");
+    await expect(button(page, "Reset width to Auto")).toHaveCount(0);
+
+    await commit(width, "120.5");
+    await expect(width).toBeFocused();
+    await expect(unit(page, "width")).toHaveValue("px");
+    await expect.poll(async () => (await frameOf(page, "value"))[2]).toBe(121);
+    expect(await storedRules(page, "value")).toEqual({ w: 120.5 });
+
+    await unit(page, "width").focus();
+    await unit(page, "width").selectOption("%");
+    await expect(width).toHaveValue("40");
+    await expect(unit(page, "width")).toBeFocused();
+    await commit(width, "12.5");
+    expect(await storedRules(page, "value")).toEqual({ w: "12.5%" });
+
+    await button(page, "Reset width to Auto").click();
+    await expect(width).toHaveValue("");
+    await expect(width).toBeFocused();
+    expect(await storedRules(page, "value")).toBeUndefined();
+
+    for (const value of ["12.5", "40", "120.5", ""]) {
+      await button(page, "Undo").click();
+      await expect(width).toHaveValue(value);
+    }
+    await expect(button(page, "Undo")).toBeDisabled();
+  });
+
+  test("the step buttons and arrow keys start from the size it has", async ({
+    page,
+  }) => {
+    await open(page, labels.name, "value");
+    await number(page, "Width").focus();
+    await page.keyboard.press("ArrowUp");
+    await expect(number(page, "Width")).toHaveValue("81");
+    const height = number(page, "Height");
+    await height.hover();
+    await properties(page)
+      .locator("ods-property-field")
+      .filter({ has: page.locator('input[data-field="h"]') })
+      .getByRole("button", { name: "Decrease" })
+      .click();
+    await expect(height).toHaveValue("99");
+    expect(await storedRules(page, "value")).toEqual({ w: 81, h: 99 });
+    // An Inklet is no larger than Studio draws it.
+    await commit(number(page, "Width"), "5000");
+    await expect(number(page, "Width")).toHaveValue("800");
+  });
+
+  test("limits are closed until one is set", async ({ page }) => {
+    await open(page, labels.name, "value");
+    const smallest = number(page, "Smallest width");
+    await expect(smallest).toBeHidden();
+    await properties(page).getByText("Smallest and largest size").click();
+    await expect(unit(page, "smallest width")).toHaveValue("auto");
+    await commit(smallest, "30");
+    await unit(page, "largest height").selectOption("%");
+    expect(await storedRules(page, "value")).toEqual({
+      min_w: 30,
+      max_h: "100%",
+    });
+    await row(page, "line").click();
+    await row(page, "value").click();
+    await expect(smallest).toHaveValue("30");
+    await button(page, "Remove smallest width").click();
+    await expect(smallest).toHaveValue("");
+    expect(await storedRules(page, "value")).toEqual({ max_h: "100%" });
+  });
+
+  test("an element can cover several columns and rows of a grid", async ({
+    page,
+  }) => {
+    await open(page, sensors.name, "title");
+    const columns = number(page, "Columns wide");
+    await expect(columns).toHaveValue("2");
+    await commit(columns, "1");
+    await commit(number(page, "Rows high"), "3");
+    await expect(
+      properties(page).getByRole("switch", { name: "Fill the rest" })
+    ).toHaveCount(0);
+    expect(await storedRules(page, "title")).toEqual({ row_span: 3 });
+    // The space inside the frame of an Inklet stays its own setting.
+    await commit(number(page, "Inner padding"), "5");
+    await expect(number(page, "Inner padding")).toHaveValue("5");
+  });
+
+  test("an element can take what the others leave", async ({ page }) => {
+    await open(page, labels.name, "fixed");
+    const fill = properties(page).getByRole("switch", {
+      name: "Fill the rest",
+    });
+    // A share of 2 is from YAML, and the switch cannot show it.
+    await expect(fill).toHaveCount(0);
+    await button(page, "Remove Grow").click();
+    await expect(fill).not.toBeChecked();
+    await expect(fill).toBeFocused();
+    await fill.check();
+    expect(await storedRules(page, "fixed")).toEqual({ grow: 1 });
+    await expect(number(page, "Columns wide")).toHaveCount(0);
+    await fill.uncheck();
+    expect(await storedRules(page, "fixed")).toBeUndefined();
+  });
+
+  test("a text keeps its font size and anchor, not its coordinates", async ({
+    page,
+  }) => {
+    await open(page, labels.name, "label");
+    await commit(number(page, "Size"), "28");
+    await expect(number(page, "Size")).toHaveValue("28");
+    await expect(
+      properties(page).getByRole("button", { name: "Anchor", exact: true })
+    ).toBeVisible();
+    await expect(number(page, "Rotation")).toHaveCount(0);
+    await expect(properties(page).getByLabel("Expression for X")).toHaveCount(
+      0
+    );
+    await expect(properties(page).getByText("Align in Parent")).toHaveCount(0);
+  });
+
+  test("a nested container has its own size and its own arrangement", async ({
+    page,
+  }) => {
+    await open(page, labels.name, "inner");
+    await commit(number(page, "Width"), "90");
+    await commit(number(page, "Gap"), "6");
+    await button(page, "Remove Shrink").click();
+    expect(await storedRules(page, "inner")).toEqual({
+      display: "grid",
+      columns: 2,
+      rows: 2,
+      w: 90,
+      gap: 6,
+    });
+    await expect(button(page, "Remove Rows")).toBeVisible();
+    await expect(number(page, "Columns wide")).toHaveCount(0);
+  });
+
+  test("a hidden or locked element, and one in an absolute container", async ({
+    page,
+  }) => {
+    await open(page, labels.name, "value");
+    await button(page, "Hide Value").click();
+    await expect(number(page, "X")).toHaveValue("");
+    await expect(number(page, "X")).toHaveAttribute("placeholder", "—");
+    await expect(number(page, "Width")).toHaveAttribute("placeholder", "");
+    await unit(page, "width").selectOption("px");
+    await expect(number(page, "Width")).toHaveValue("100");
+
+    await button(page, "Lock Value").click();
+    await expect(number(page, "Width")).toBeDisabled();
+    await expect(unit(page, "width")).toBeDisabled();
+    await expect(button(page, "Reset width to Auto")).toBeDisabled();
+    await expect(number(page, "Inner padding")).toBeDisabled();
+
+    await row(page, "deep").click();
     await expect(page.getByText(NOTICE)).toBeVisible();
-    await expect(rules(page)).toHaveCount(0);
+    await expect(number(page, "Width")).toHaveCount(0);
   });
 });

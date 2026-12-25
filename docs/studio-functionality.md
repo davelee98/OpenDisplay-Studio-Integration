@@ -512,7 +512,7 @@ See [rendering](../custom_components/opendisplay_studio/delivery.py),
 - Schema version 1 has no migrations. Records that fail validation are kept as
   [broken dashboards](#setup-and-dashboard-management). Keep HA backups before upgrades.
   Gallery cards depict the display housing. Rendered dashboard thumbnails, multiple screens per
-  dashboard and visual controls for the size and order of elements in automatic layouts remain
+  dashboard and visual controls for the order of elements in automatic layouts remain
   outside this implementation.
 
 The [widget SDK](widget-sdk.md) covers manifests, translations, optional providers and pure

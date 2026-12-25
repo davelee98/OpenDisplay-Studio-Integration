@@ -782,9 +782,9 @@ test.describe("Checkpoint 3", () => {
       }
       await expect(layers(page)).toHaveCount(11);
 
-      // Design protects the automatic geometry (L3.5).
+      // Design protects the automatic geometry on the canvas (L3.5).
       await page.locator('.layer-row[data-item-id="rest"]').click();
-      await expect(page.getByText(/is in an automatic layout/)).toBeVisible();
+      await expect(page.getByText(/container decides the place/)).toBeVisible();
       await expect(page.locator(".resize-handle")).toHaveCount(0);
       await page.keyboard.press("ArrowRight");
       await page.keyboard.press("Delete");

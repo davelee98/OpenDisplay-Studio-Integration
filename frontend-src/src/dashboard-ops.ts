@@ -332,7 +332,8 @@ export const setWidgetPicks = (
 
 /**
  * Set one field of a primitive to a stored value. A new anchor keeps the element where it
- * is drawn, unless its position is an expression, which would put it back.
+ * is drawn, unless its position is an expression, which would put it back, or the container
+ * decides where it is.
  */
 export const setPrimitiveField = (
   dashboard: Dashboard,
@@ -345,7 +346,13 @@ export const setPrimitiveField = (
   if (found?.item.kind !== "primitive" || found.item.locked) return;
   const item = found.item;
   const positionDriven = ["x", "y"].some((name) => item.expressions?.[name]);
-  if (key === "anchor" && typeof value === "string" && !positionDriven) {
+  const isArranged = found.parent !== undefined && isAutomatic(found.parent);
+  if (
+    key === "anchor" &&
+    typeof value === "string" &&
+    !positionDriven &&
+    !isArranged
+  ) {
     reanchored(item.primitive, value, measured);
     return;
   }
@@ -502,15 +509,15 @@ const unlockedContainer = (
   return item && isContainer(item) && !item.locked ? item : undefined;
 };
 
-/** Changes one rule of how a container arranges its elements; `null` takes it out. */
+/** Changes one layout rule of an item that is not locked; `null` takes it out. */
 export const changeLayoutRule = (
   dashboard: Dashboard,
   itemId: string,
   key: keyof LayoutRuleValues,
   value: unknown
 ): void => {
-  const container = unlockedContainer(dashboard, itemId);
-  if (container) setLayoutRule(container, key, value);
+  const item = findItem(dashboard.items, itemId);
+  if (item && !item.locked) setLayoutRule(item, key, value);
 };
 
 export const changeLayout = (

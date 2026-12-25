@@ -519,6 +519,22 @@ export const strings = {
     stretch: "Stretch",
     wrap: "Wrap",
     columns: "Columns",
+    fill: "Fill the rest",
+    span: "Columns wide",
+    rowSpan: "Rows high",
+    placedByContainer:
+      "The container decides the place. Change the order in the YAML tab.",
+    limits: "Smallest and largest size",
+    minWidth: "Smallest width",
+    maxWidth: "Largest width",
+    minHeight: "Smallest height",
+    maxHeight: "Largest height",
+    auto: "Auto",
+    noLimit: "No limit",
+    unitOf: (field: string): string => `Unit of ${field.toLowerCase()}`,
+    resetSize: (field: string): string =>
+      `Reset ${field.toLowerCase()} to Auto`,
+    removeLimit: (field: string): string => `Remove ${field.toLowerCase()}`,
     custom: (value: string): string => `Custom: ${value}`,
     replaceColumns: (count: number): string =>
       count === 1 ? "Use 1 column" : `Use ${count} equal columns`,
