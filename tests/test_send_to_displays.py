@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any, override
 import pytest
 from homeassistant.core import Context
 from homeassistant.util import dt as dt_util
+from PIL import ImageChops
 
 from custom_components.opendisplay_studio.rendering import OdlRenderError
 from custom_components.opendisplay_studio.sending import (
@@ -16,7 +17,8 @@ from custom_components.opendisplay_studio.sending import (
     async_send_dashboard,
 )
 
-from .test_display_margins import hide
+from .test_display_margins import black_dashboard, hide
+from .test_preview_sending import as_picture
 from .test_send_dashboard import SMALL, Uploads, add_display, design, save, send
 from .test_send_dashboard import upload_error as upload_failed
 from .test_widgets import widget_item
@@ -222,15 +224,30 @@ async def test_every_display_has_its_own_result(
     assert uploads.displays.count(taken) == 1
 
 
-async def test_a_margin_gives_a_display_a_picture_of_its_own(
-    hass: HomeAssistant, studio: OpenDisplayStudioData, uploads: Uploads, call: Call
+@pytest.mark.parametrize("rotation", [0, 90])
+async def test_each_display_gets_the_picture_beside_its_own_frame(
+    hass: HomeAssistant,
+    studio: OpenDisplayStudioData,
+    uploads: Uploads,
+    call: Call,
+    rotation: int,
 ) -> None:
-    hall, framed = add_display(hass, "Hall"), add_display(hass, "Framed")
-    await hide(studio, framed)
+    linked, plain, framed = (
+        add_display(hass, name) for name in ("Hall", "Plain", "Framed")
+    )
+    await hide(studio, linked, top=60)
+    await hide(studio, framed, left=80)
+    dashboard = black_dashboard(rotation, deviceId=linked)
 
-    await call("send_to_displays", dashboard=design(), device_ids=[hall, framed])
+    await call("send_to_displays", dashboard=dashboard, device_ids=[plain, framed])
 
-    assert uploads.pictures[hall] != uploads.pictures[framed]
+    def black_part(device_id: str) -> tuple[int, int, int, int] | None:
+        return ImageChops.invert(as_picture(uploads.pictures[device_id])).getbbox()
+
+    assert uploads.displays == [plain, framed]
+    assert black_part(plain) == (0, 0, 800, 480)
+    # The free 720 pixels of the width hold it 432 pixels high, in the middle.
+    assert black_part(framed) == (80, 24, 800, 456)
 
 
 @pytest.mark.usefixtures("action")
