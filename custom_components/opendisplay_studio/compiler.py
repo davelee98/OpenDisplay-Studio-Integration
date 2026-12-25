@@ -22,6 +22,7 @@ from .converted_widget import (
     ConversionError,
     DrawnWidget,
     UndrawableElementsError,
+    check_template,
     converted_widget,
 )
 from .data_providers.resolver import HOME, DataResolver, RequestKey, provider_params
@@ -570,6 +571,7 @@ async def async_convert_widget(  # noqa: PLR0913
     Raises `ConversionError` when it cannot look the same, and `DashboardCompileError`
     when it cannot be drawn.
     """
+    check_template(item)
     warnings: list[RenderWarning] = []
     _, installed, items = await _async_inputs(hass, dashboard, warnings)
     failures = ItemFailures(registry.failure_log, dashboard.get("id"), warnings)
@@ -588,6 +590,10 @@ async def async_convert_widget(  # noqa: PLR0913
     if job is not None and job.awaiting_source:
         raise ConversionError(NO_SOURCES, "it has no sources yet", item)
     await resolver.async_resolve(hass, dashboard["language"])
+    if job is not None and (gone := _sources_gone(hass, job, resolver)):
+        names = ", ".join(gone)
+        message = f"Home Assistant does not have {names}"
+        raise ConversionError(NO_SOURCES, message, item, sources=names)
     bounds = _bounds(placed, {})
     drawn = await _async_widget_elements(
         run_limited,
@@ -609,6 +615,20 @@ async def async_convert_widget(  # noqa: PLR0913
     except (LayoutError, UndrawableElementsError) as err:
         raise DashboardCompileError(f"{item['name']}: {err}") from err
     return group
+
+
+def _sources_gone(
+    hass: HomeAssistant, job: _WidgetJob, resolver: DataResolver
+) -> list[str]:
+    """Return the chosen sources of an Inklet that do not exist, each one once."""
+    gone: dict[str, None] = {}
+    for source in job.package.manifest["sources"]:
+        picks = [pick["id"] for pick in job.picks.get(source["key"], [])]
+        if "entity" in source["selector"]:
+            gone |= dict.fromkeys(pick for pick in picks if not hass.states.get(pick))
+        requests = job.requests.get(source["key"], [])
+        gone |= dict.fromkeys(key[1] for key in requests if resolver.is_missing(key))
+    return list(gone)
 
 
 def _shown_widget(

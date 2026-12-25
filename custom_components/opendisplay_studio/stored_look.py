@@ -12,8 +12,9 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Collection
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from hashlib import sha256
+from math import ceil
 from typing import Any, Final
 
 from odl_layout import TextMeasurer  # type: ignore[import-untyped]
@@ -66,6 +67,8 @@ class _Ink:
     # Tells pictures apart. It is None when there is nothing to see, and then the box is
     # the one that was measured.
     look: object
+    # The renderer failed on the element, so there is nothing to see either.
+    is_failed: bool = False
 
 
 class LookFinder:
@@ -85,7 +88,7 @@ class LookFinder:
         self._fitter = TextFitter(self._fonts)
         self._texts = TextMeasurer(self._fonts)
         self._known_lines: dict[tuple[object, ...], tuple[str, ...]] = {}
-        self._known_ink: dict[str, _Ink | None] = {}
+        self._known_ink: dict[str, _Ink] = {}
         self._searches_left = MOST_SEARCHED_WIDTHS
 
     def prepared(self, stored: _Element) -> _Element:
@@ -95,6 +98,10 @@ class LookFinder:
     def is_drawable(self, element: _Element) -> bool:
         """Return whether a prepared element shows anything: the renderer may fail."""
         return self._ink(element).look is not None
+
+    def is_failing(self, element: _Element) -> bool:
+        """Return whether the renderer fails on a prepared element."""
+        return self._ink(element).is_failed
 
     def looks_same(self, before: _Element | None, after: _Element | None) -> bool:
         """
@@ -245,7 +252,7 @@ class LookFinder:
         measured = primitive_box(element, self._display)
         # Also for what hangs out a little, such as the smooth edges of letters.
         letters = 2 * (element.get("size", 0) + element.get("stroke_width", 0))
-        margin = letters + element.get("width", 1) + 2
+        margin = ceil(letters + element.get("width", 1)) + 2
         # The renderer moves each part of a colored text by its own anchor. So a part
         # can be drawn as far as the whole width beside the text.
         beside = margin + (measured.width if element.get("parse_colors") else 0)
@@ -260,23 +267,24 @@ class LookFinder:
         if key not in self._known_ink:
             self._known_ink[key] = self._drawn_ink(moved, size)
         ink = self._known_ink[key]
-        if ink is None:
-            return _Ink(measured, None)
-        return _Ink(ink.box.moved(-dx, -dy), ink.look)
+        if ink.look is None:
+            return replace(ink, box=measured)
+        return replace(ink, box=ink.box.moved(-dx, -dy))
 
-    def _drawn_ink(self, element: _Element, size: tuple[int, int]) -> _Ink | None:
-        """Draw an element on a picture; None when nothing can be seen."""
+    def _drawn_ink(self, element: _Element, size: tuple[int, int]) -> _Ink:
+        """Draw an element on a picture, and find its pixels."""
+        nowhere = Box(0, 0, 0, 0)
         try:
             pictures = asyncio.run(self._async_pictures([element], size))
         except TypeError, ValueError, OSError:
-            return None
+            return _Ink(nowhere, None, is_failed=True)
         boxes = [
             box
             for picture, background in zip(pictures, _BACKGROUNDS, strict=True)
             if (box := _ink_box(picture, background)) is not None
         ]
         if not boxes:
-            return None
+            return _Ink(nowhere, None)
         lefts, tops, rights, bottoms = zip(*boxes, strict=True)
         left, top, right, bottom = min(lefts), min(tops), max(rights), max(bottoms)
         look = sha256()

@@ -69,6 +69,19 @@ async def test_a_number_from_a_template_is_rounded_to_a_pixel(
     assert compiled.elements[0]["x"] == 41
 
 
+async def test_a_template_gives_an_arc_a_part_of_a_degree(
+    hass: HomeAssistant,
+) -> None:
+    arc = {**text(), "primitive": {"type": "arc", "x": 50, "y": 50}}
+
+    compiled = await compile_items(
+        hass, [expressed(arc, start_angle="{{ 22.5 }}", radius="{{ 30.6 }}")]
+    )
+
+    [element] = compiled.elements
+    assert (element["start_angle"], element["radius"]) == (22.5, 31)
+
+
 async def test_an_expression_inside_a_container_is_relative_to_it(
     hass: HomeAssistant,
 ) -> None:

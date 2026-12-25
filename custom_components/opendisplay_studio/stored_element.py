@@ -21,12 +21,7 @@ from odl_renderer.coordinates import coerce_bool  # type: ignore[import-untyped]
 from .items import MAX_ITEMS
 from .palette import SUPPORTED_COLORS
 from .primitives import DEFAULT_PRIMITIVES, resolve_limit
-from .renderer_defaults import (
-    CORNER_RADIUS,
-    PLOT_PART_DEFAULTS,
-    RENDERER_DEFAULTS,
-    SERIES_DEFAULTS,
-)
+from .renderer_defaults import CORNER_RADIUS, RENDERER_DEFAULTS
 from .stored_look import ANCHORED_TYPES, WITH_DATA, LookFinder
 from .validation import DashboardValidationError, reach
 
@@ -89,6 +84,10 @@ class StoredElements:
                 continue
             if stored is not None:
                 return stored
+        if self._is_failing(element):
+            kind = element["type"]
+            message = f"{kind}: it cannot be drawn alone"
+            raise NotStorableError(message, reason="cannot_be_drawn", element=kind)
         if not self._is_visible(element):
             return None
         raise refusal or _looks_different(element)
@@ -100,13 +99,14 @@ class StoredElements:
         if kind not in DEFAULT_PRIMITIVES.types:
             message = f"Studio has no element of the type {kind}"
             raise NotStorableError(message, reason="unknown_type", element=kind)
+        if kind == "plot":
+            message = "a history plot would go on with its data"
+            raise NotStorableError(message, reason="live_data", element=kind)
         plain = {key: value for key, value in element.items() if key != "visible"}
         if kind in _ICONS and (color := plain.pop("color", None)):
             plain["fill"] = color
         fields = DEFAULT_PRIMITIVES.definition(kind)["fields"]
         whole = RENDERER_DEFAULTS[kind] | _without_empty(fields, plain)
-        if kind == "plot":
-            whole = _whole_plot(whole)
         if kind == "line" and "y_start" in whole:
             whole.setdefault("y_end", whole["y_start"])
         if kind in {"rectangle", PATTERN}:
@@ -127,10 +127,6 @@ class StoredElements:
         if shape == "number":
             # Only pixels are cut to whole ones: half a degree is another angle.
             return _whole(value) if field.get("unit") == "px" else _number(value)
-        if shape == "object":
-            return self._plain_values(field["nested"], value)
-        if shape == "objects":
-            return [self._plain_values(field["nested"], entry) for entry in value]
         read = {
             "boolean": bool,
             "color": self._color,
@@ -212,14 +208,24 @@ class StoredElements:
     def _looks_same(self, element: _Element, stored: _Element) -> bool:
         drawn = DEFAULT_PRIMITIVES.element(stored)
         try:
-            return self.finder.looks_same(element, self.finder.prepared(drawn))
+            return not self._is_failing(element) and self.finder.looks_same(
+                element, self.finder.prepared(drawn)
+            )
         except ArithmeticError, LookupError, TypeError, ValueError:
             # The element has a value that Studio cannot measure.
             return False
 
+    def _is_failing(self, element: _Element) -> bool:
+        if element["type"] in WITH_DATA:
+            return False  # It is not drawn here.
+        try:
+            return self.finder.is_failing(element)
+        except ArithmeticError, LookupError, TypeError, ValueError:
+            return False  # It has a value that is told by the name of its field.
+
     def _is_visible(self, element: _Element) -> bool:
         if element["type"] in WITH_DATA:
-            return True  # Without its data nobody knows.
+            return True  # Without its picture nobody knows.
         try:
             return self.finder.is_drawable(element)
         except ArithmeticError, LookupError, TypeError, ValueError:
@@ -242,15 +248,6 @@ def _without_empty(fields: list[_Field], element: _Element) -> _Element:
         for key, value in element.items()
         if value is not None or key in colors
     }
-
-
-def _whole_plot(plot: _Element) -> _Element:
-    whole = {**plot, "data": [SERIES_DEFAULTS | series for series in plot["data"]]}
-    for part, defaults in PLOT_PART_DEFAULTS.items():
-        settings = whole.pop(part, None)
-        if settings:
-            whole[part] = defaults | settings
-    return whole
 
 
 def _with_radius(element: _Element) -> _Element:
@@ -359,10 +356,35 @@ def _stripes(line: _Element) -> Iterator[_Element]:
     yield line
 
 
+def _boxes(bar: _Element) -> Iterator[_Element]:
+    """Yield a progress bar through which one can see as the boxes it is made of."""
+    is_opaque = bar["background"] is not None and bar["fill"] is not None
+    if is_opaque or bar["show_percentage"]:
+        yield bar
+        return
+    left, top, right, bottom = (bar[key] for key in _CORNERS)
+    share = min(100, max(0, bar["progress"])) / 100
+    across, down = int((right - left) * share), int((bottom - top) * share)
+    filled = {
+        "right": (left, top, left + across, bottom),
+        "left": (right - across, top, right, bottom),
+        "up": (left, bottom - down, right, bottom),
+        "down": (left, top, right, top + down),
+    }
+    box = {"type": "rectangle", "radius": 0, "fill": None, "width": bar["width"]}
+    whole = {key: bar[key] for key in _CORNERS}
+    if bar["background"] is not None:
+        yield {**box, **whole, "fill": bar["background"], "outline": None}
+    corners = zip(_CORNERS, filled[bar["direction"]], strict=True)
+    yield {**box, **dict(corners), "fill": bar["fill"], "outline": None}
+    yield {**box, **whole, "outline": bar["outline"]}
+
+
 _SPLITS: Final[dict[str, Callable[[_Element], Iterator[_Element]]]] = {
     "arc": _rings,
     "line": _stripes,
     PATTERN: _tiles,
+    "progress_bar": _boxes,
 }
 
 
@@ -392,7 +414,8 @@ def _thin(element: _Element) -> Iterator[_Element]:
     # The renderer adds a pixel below both ends of an outline that is one pixel high.
     ends = [[left, top + 1], [left, top], [right, top], [right, top + 1]]
     colors = (element.get(key) for key in ("outline", "fill", "background"))
-    for color in dict.fromkeys(color for color in colors if color is not None):
+    # Without any color it is drawn in white.
+    for color in dict.fromkeys(filter(None, colors)) or ["white"]:
         if is_point:
             yield _path([[left, top]] * 3, color)
             yield {**line, "y_end": bottom + 1, "fill": color}

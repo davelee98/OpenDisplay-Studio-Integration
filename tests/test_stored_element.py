@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 
+from custom_components.opendisplay_studio import stored_look
 from custom_components.opendisplay_studio.fonts import STUDIO_FOLDER
 from custom_components.opendisplay_studio.measure import use_font_directories
 from custom_components.opendisplay_studio.primitives import DEFAULT_PRIMITIVES
@@ -296,6 +297,34 @@ def test_an_arc_keeps_the_decimals_of_its_angles(storing: Storing) -> None:
     assert angles.items() <= primitive.items()
 
 
+@pytest.mark.parametrize("direction", ["right", "left", "up", "down"])
+@pytest.mark.parametrize("progress", [0, 33.3, "40", 100, 120])
+@pytest.mark.parametrize(
+    "colors",
+    [
+        {"background": None},
+        {"background": None, "width": 3},
+        {"background": None, "outline": None},
+        # The renderer frames a part without a color in white.
+        {"background": "red", "fill": None},
+    ],
+)
+def test_a_bar_that_shows_what_is_behind_it_becomes_boxes(
+    storing: Storing, direction: str, progress: float, colors: Element
+) -> None:
+    bar = {"type": "progress_bar", **BOX, "progress": progress, "direction": direction}
+
+    storing.same({"type": "circle", **CIRCLE, "fill": "yellow"}, {**bar, **colors})
+
+
+def test_a_bar_without_a_background_cannot_have_a_percentage(storing: Storing) -> None:
+    bar = {"type": "progress_bar", **BOX, "progress": 60, "background": None}
+
+    refused = storing.refused({**bar, "show_percentage": True})
+
+    assert (refused["element"], refused["field"]) == ("progress_bar", "background")
+
+
 @pytest.mark.parametrize(
     "element",
     [
@@ -308,6 +337,28 @@ def test_an_arc_keeps_the_decimals_of_its_angles(storing: Storing) -> None:
 )
 def test_what_draws_nothing_is_left_out(storing: Storing, element: Element) -> None:
     assert storing.stored(element) == []
+
+
+def test_a_field_with_a_fraction_and_no_effect_does_not_matter(
+    storing: Storing,
+) -> None:
+    triangle = {"type": "polygon", "points": [[5, 5], [90, 20], [40, 80]]}
+
+    storing.same({**triangle, "width": 1.5})
+
+
+def test_an_element_that_cannot_be_drawn_alone_is_not_left_out(
+    storing: Storing, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def fail(*_args: object, **_fields: object) -> None:
+        raise ValueError("no luck")
+
+    monkeypatch.setattr(stored_look, "generate_image", fail)
+
+    assert storing.refused({"type": "ellipse", **BOX}) == {
+        "reason": "cannot_be_drawn",
+        "element": "ellipse",
+    }
 
 
 @pytest.mark.parametrize(
@@ -337,6 +388,8 @@ def test_a_number_that_is_not_allowed_is_told_with_its_limits(
     ("element", "details"),
     [
         ({"type": "diagram", "x": 1, "height": 9}, {"reason": "unknown_type"}),
+        # It would go on with the history, and the group has fixed values.
+        ({"type": "plot", "data": []}, {"reason": "live_data"}),
         ({"type": "rectangle", **BOX, "pattern": "hatch"}, {"field": "pattern"}),
         ({**TEXT, "rotation": 45, "mirror": "h"}, {"field": "mirror"}),
         ({**TEXT, "rotation": 22.5}, {"reason": "invalid_field"}),

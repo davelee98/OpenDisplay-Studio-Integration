@@ -12,6 +12,7 @@ from collections import Counter
 from collections.abc import Mapping
 from copy import deepcopy
 from dataclasses import dataclass
+from time import monotonic
 from typing import Any, Final
 from uuid import uuid4
 
@@ -27,6 +28,7 @@ from .odl import Box, DisplayContext
 from .primitives import DEFAULT_PRIMITIVES
 from .stored_element import NotStorableError, StoredElements
 from .stored_look import LookFinder
+from .validation import single_expression_body
 from .widgets import WidgetRegistry
 
 type _Item = dict[str, Any]
@@ -36,6 +38,9 @@ TOO_MANY: Final = "too_many_elements"
 NOT_STORABLE: Final = "cannot_be_stored"
 NOTHING: Final = "nothing_to_convert"
 NO_SOURCES: Final = "sources_missing"
+TOO_SLOW: Final = "too_slow"
+# A conversion holds one of the few places for pictures, so it may not take for ever.
+MOST_SECONDS = 20
 
 
 class ConversionError(Exception):
@@ -124,6 +129,16 @@ def _path_to(items: list[_Item], item_id: str) -> list[_Item]:
     return []
 
 
+def check_template(item: _Item) -> None:
+    """Refuse an Inklet with a template that only something outside a group can have."""
+    template = item.get("expressions", {}).get("visible")
+    if template is not None and single_expression_body(template) is None:
+        message = "its `visible` must be a single {{ ... }} expression"
+        raise ConversionError(
+            NOT_STORABLE, message, item, reason="template", field="visible"
+        )
+
+
 # -- the elements -----------------------------------------------------------
 
 
@@ -134,6 +149,7 @@ def _children(
     type_names: Mapping[str, str],
 ) -> list[_Item]:
     """Return the primitives that look like the Inklet, or refuse it."""
+    end = monotonic() + MOST_SECONDS
     size = (display.width, display.height)
     finder = LookFinder(size, display.accent_color)
     storing = StoredElements(finder, size, display.accent_color)
@@ -148,11 +164,13 @@ def _children(
             TOO_MANY, message, widget.item, count=len(elements), room=room
         )
     x, y = widget.on_display.x, widget.on_display.y
-    primitives = [
-        primitive
-        for element in translate_elements(elements, -x, -y)
-        if (primitive := storing.primitive(element)) is not None
-    ]
+    primitives = []
+    for element in translate_elements(elements, -x, -y):
+        if monotonic() >= end:
+            message = f"it takes more than {MOST_SECONDS} seconds"
+            raise ConversionError(TOO_SLOW, message, widget.item, seconds=MOST_SECONDS)
+        if (primitive := storing.primitive(element)) is not None:
+            primitives.append(primitive)
     if not primitives:
         raise ConversionError(NOTHING, "it draws nothing now", widget.item)
     drawn = translate_elements(

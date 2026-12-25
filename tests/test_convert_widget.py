@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
+from custom_components.opendisplay_studio import converted_widget
 from custom_components.opendisplay_studio.widgets import (
     BUILTIN_WIDGET_DIRECTORY,
     DEFAULT_REGISTRY,
@@ -243,16 +244,18 @@ async def test_an_inklet_that_a_container_arranges_keeps_its_place(
     assert group["layoutRules"].keys() >= own.keys()
 
 
+SENSOR_CARD = widget_item(
+    "sensor-card", sources={"entities": [{"id": "sensor.bath"}]}, frame=FRAME
+)
+
+
 async def test_real_data_becomes_fixed_values(
     call: Call, draw: Studio, hass: HomeAssistant
 ) -> None:
     attributes = {"unit_of_measurement": "°C", "friendly_name": "Bath"}
     hass.states.async_set("sensor.bath", "21.4", attributes)
-    card = widget_item(
-        "sensor-card", sources={"entities": [{"id": "sensor.bath"}]}, frame=FRAME
-    )
 
-    group = await assert_same(call, draw, [card])
+    group = await assert_same(call, draw, [SENSOR_CARD])
     hass.states.async_set("sensor.bath", "35.0", attributes)
 
     assert any("21.4" in child["name"] for child in group["children"])
@@ -272,35 +275,89 @@ async def test_a_picture_stays_a_picture(call: Call) -> None:
     assert picture["primitive"]["xsize"] == 40
 
 
-async def test_a_plot_stays_a_plot_with_the_look_it_had(call: Call) -> None:
-    kind = (
-        '{"type": "plot", "x_start": 110, "y_start": 70, "x_end": 200, "y_end": 150,'
-        ' "data": [{"entity": "sensor.bath"}], "yaxis": {"grid": false}, "xaxis": {}}'
-    )
+async def test_a_source_that_is_unavailable_is_converted_as_it_is_drawn(
+    call: Call, draw: Studio, hass: HomeAssistant
+) -> None:
+    hass.states.async_set("sensor.bath", "unavailable", {"friendly_name": "Bath"})
 
-    group = await converted(call, [inklet(kind)])
-
-    plot = group["children"][1]["primitive"]
-    [series] = plot["data"]
-    assert (series["width"], plot["yaxis"]["grid"], plot["xaxis"]) == (1, False, None)
+    await assert_same(call, draw, [SENSOR_CARD])
 
 
 # -- refusals ---------------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    "widget_id",
-    sorted(
-        widget_id
-        for widget_id in DEFAULT_REGISTRY.widget_types
-        if is_awaiting_source(DEFAULT_REGISTRY.definition(widget_id), {})
-    ),
+NEEDS_SOURCES = sorted(
+    widget_id
+    for widget_id in DEFAULT_REGISTRY.widget_types
+    if is_awaiting_source(DEFAULT_REGISTRY.definition(widget_id), {})
 )
+
+
+@pytest.mark.parametrize("widget_id", NEEDS_SOURCES)
 async def test_example_data_is_never_converted(call: Call, widget_id: str) -> None:
     error = await refused(call, [widget_item(widget_id, frame=FRAME)])
 
     assert error["code"] == "sources_missing"
     assert error["translation_placeholders"].keys() == {"name"}
+
+
+def picks_of(widget_id: str) -> dict[str, list[Item]]:
+    """Return a choice for each source that Home Assistant does not know."""
+    return {
+        source["key"]: [{"id": f"sensor.gone_{source['key']}"}]
+        for source in DEFAULT_REGISTRY.definition(widget_id)["sources"]
+    }
+
+
+@pytest.mark.parametrize(
+    "widget_id",
+    [widget_id for widget_id in NEEDS_SOURCES if picks_of(widget_id)],
+)
+async def test_a_source_that_is_gone_is_named(call: Call, widget_id: str) -> None:
+    picks = picks_of(widget_id)
+    error = await refused(
+        call, [{**widget_item(widget_id, frame=FRAME, sources=picks), "name": "Bath"}]
+    )
+
+    assert error["code"] == "sources_missing"
+    names = ", ".join(pick["id"] for [pick] in picks.values())
+    assert error["translation_placeholders"] == {"name": "Bath", "sources": names}
+
+
+async def test_only_what_is_gone_is_named(call: Call, hass: HomeAssistant) -> None:
+    hass.states.async_set("sensor.bath", "21.4")
+    picks = {"entities": [{"id": "sensor.bath"}, {"id": "sensor.gone"}]}
+    item = widget_item("sensor-list", sources=picks, frame=FRAME)
+
+    error = await refused(call, [item])
+
+    assert error["translation_placeholders"]["sources"] == "sensor.gone"
+
+
+async def test_a_template_that_a_group_cannot_have(call: Call) -> None:
+    template = "{% if 1 == 1 %}{{ true }}{% endif %}"
+    # It would fail, so the template is looked at before anything is drawn.
+    error = await refused(call, [inklet("fails", expressions={"visible": template})])
+
+    assert error["code"] == "cannot_be_stored"
+    assert error["translation_placeholders"] == {
+        "name": "Living room",
+        "reason": "template",
+        "field": "visible",
+    }
+    assert error["message"].count("Living room") == 1
+
+
+async def test_a_conversion_that_takes_too_long_ends(
+    call: Call, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(converted_widget, "MOST_SECONDS", 0)
+
+    error = await refused(call, [inklet()])
+
+    assert error["code"] == "too_slow"
+    details = {"name": "Living room", "seconds": 0}
+    assert error["translation_placeholders"] == details
 
 
 @pytest.mark.parametrize(
@@ -366,6 +423,10 @@ async def test_an_element_that_is_too_large_is_named(call: Call) -> None:
     ("kind", "details"),
     [
         ('{"type": "diagram", "height": 50}', {"reason": "unknown_type"}),
+        (
+            '{"type": "plot", "x_start": 110, "data": [{"entity": "sensor.bath"}]}',
+            {"reason": "live_data", "element": "plot"},
+        ),
         (
             '{"type": "circle", "radius": 9, "pattern": "dots"}',
             {"reason": "looks_different", "field": "pattern"},

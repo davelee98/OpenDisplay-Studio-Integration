@@ -213,6 +213,10 @@ class DataResolver:
         """Return what was fetched for a registered request."""
         return self._readings[key].value
 
+    def is_missing(self, key: RequestKey) -> bool:
+        """Return whether the provider found no source for a request."""
+        return _is_missing(self._readings[key].value)
+
     def old_since(self, key: RequestKey) -> datetime | None:
         """Return when the value of a request was read, or None when it is fresh."""
         return self._readings[key].old_since
