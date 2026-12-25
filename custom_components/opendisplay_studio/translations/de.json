@@ -30,6 +30,9 @@
     "switch": {
       "automatic_refreshing": {
         "name": "Automatisch aktualisieren"
+      },
+      "paused": {
+        "name": "Studio-Updates pausieren"
       }
     }
   },
@@ -126,7 +129,7 @@
     },
     "send_dashboard": {
       "name": "Dashboard senden",
-      "description": "Zeichnet ein Dashboard im Status Ready mit aktuellen Daten und sendet es an sein eigenes Display oder an die ausgewählten Displays. Eine Automation kann ein Display alle 15 Minuten aktualisieren, bei USB-Versorgung jede Minute. Kommt sie früher, wird das Dashboard gesendet, sobald diese Zeit vorbei ist. Ein Bild, das eine Person aus Studio gesendet hat, ersetzt sie nie, solange es auf ein schlafendes Display wartet.",
+      "description": "Zeichnet ein Dashboard im Status Ready mit aktuellen Daten und sendet es an sein eigenes Display oder an die ausgewählten Displays. Eine Automation kann ein Display alle 15 Minuten aktualisieren, bei USB-Versorgung jede Minute. Kommt sie früher, wird das Dashboard gesendet, sobald diese Zeit vorbei ist. Solange das Display pausiert ist, wird nichts gesendet. Ein Bild, das eine Person aus Studio gesendet hat, ersetzt sie nie, solange es auf ein schlafendes Display wartet.",
       "fields": {
         "dashboard_id": {
           "name": "Dashboard",

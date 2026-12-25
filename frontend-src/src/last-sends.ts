@@ -72,6 +72,8 @@ const sentenceOf = (send: LastSend, why?: string): string => {
       return reason === "home_assistant_stopped"
         ? text.stoppedBy(text.failures.home_assistant_stopped)
         : text.stopped;
+    case "paused":
+      return text.notSent(text.paused);
     default:
       return text.unknownResult;
   }

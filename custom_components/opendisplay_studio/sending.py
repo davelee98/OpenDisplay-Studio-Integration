@@ -29,6 +29,7 @@ from .send_history import REASONS, Cause
 from .send_rules import (
     SENDING_LIMIT,
     DisplayState,
+    Paused,
     Send,
     Wait,
     decide,
@@ -129,7 +130,7 @@ class Postponed:
 
 # What was known about the picture when OpenDisplay answered, or why none was sent.
 type Outcome = (
-    Delivery | Literal["unchanged"] | Replaced | Postponed | HomeAssistantError
+    Delivery | Literal["unchanged"] | Replaced | Postponed | Paused | HomeAssistantError
 )
 
 
@@ -190,7 +191,7 @@ def _delivery_of(outcome: Outcome) -> Delivery | None:
         if outcome.error is not None:
             raise outcome.error
         return outcome.newest
-    if isinstance(outcome, Postponed) or outcome == UNCHANGED:
+    if isinstance(outcome, (Postponed, Paused)) or outcome == UNCHANGED:
         return None
     return outcome
 
@@ -203,7 +204,9 @@ def _sent_pictures(hass: HomeAssistant) -> SentPictures:
     return _studio(hass).sent_pictures
 
 
-def decision_for(hass: HomeAssistant, device_id: str, origin: Origin) -> Send | Wait:
+def decision_for(
+    hass: HomeAssistant, device_id: str, origin: Origin
+) -> Send | Wait | Paused:
     """Decide with what Studio knows about a display now, its schedule included."""
     studio = _studio(hass)
     sent_pictures = studio.sent_pictures
@@ -226,6 +229,7 @@ def decision_for(hass: HomeAssistant, device_id: str, origin: Origin) -> Send | 
         minimum_interval=studio.schedules.minimum_interval(device_id),
         sending_since=since,
         queued_picture_until=sent_pictures.queued_picture_until(device_id, origin),
+        pause=studio.pauses.current(device_id),
     )
     if origin == "refresh":
         waiting = studio.pending_sends.get(device_id)
@@ -252,7 +256,7 @@ def is_overridden(
 def _postpone(
     hass: HomeAssistant, device_id: str, dashboard_id: str, request: SendRequest
 ) -> Outcome:
-    """Keep the send of an automation until its display may be updated."""
+    """Keep the send of an automation until its display may be updated, if at all."""
     pending_sends = _studio(hass).pending_sends
     if pending_sends.is_closed:
         return _error(
@@ -261,6 +265,8 @@ def _postpone(
             HOME_ASSISTANT_STOPPED if hass.is_stopping else UploadFailure("not_loaded"),
         )
     send_at = pending_sends.remember(device_id, dashboard_id, request)
+    if isinstance(send_at, Paused):
+        return send_at
     if send_at is None:
         return Replaced(_sent_pictures(hass).latest(device_id), None)
     return Postponed(send_at)
@@ -269,10 +275,12 @@ def _postpone(
 def _postponed_now(
     hass: HomeAssistant, device_id: str, dashboard_id: str, request: SendRequest
 ) -> Outcome | None:
-    """Return how a send ends that has to wait now, or None if it may go."""
+    """Return how a send ends that may not go now, or None if it may."""
     decision = decision_for(hass, device_id, request.origin)
-    if not isinstance(decision, Wait):
+    if isinstance(decision, Send):
         return None
+    if isinstance(decision, Paused):
+        return decision
     if request.origin == "refresh":
         # Nobody has to keep it: the display stays due, and is drawn anew then.
         return Postponed(decision.until)
@@ -285,7 +293,7 @@ def _postponed(
     dashboard_id: str,
     request: SendRequest,
 ) -> dict[str, Outcome]:
-    """Return the displays that have to wait, before anything is drawn for them."""
+    """Return the displays that get nothing now, before anything is drawn for them."""
     pending_sends = _studio(hass).pending_sends
     outcomes = {
         # What waits already may be due in this moment. The two become one send.
@@ -315,6 +323,12 @@ def _log_end(hass: HomeAssistant, send: LoggedSend, outcome: Outcome) -> None:
     log = _studio(hass).send_log
     if isinstance(outcome, Postponed):
         log.withdraw(send)
+    elif isinstance(outcome, Paused):
+        if send.cause.kind == "automation":
+            log.end(send, "paused")
+        else:
+            # The display stays due, and that is its state and no entry.
+            log.withdraw(send)
     elif isinstance(outcome, Replaced):
         log.end(send, "replaced")
     elif isinstance(outcome, HomeAssistantError):
@@ -331,7 +345,7 @@ def _log_end(hass: HomeAssistant, send: LoggedSend, outcome: Outcome) -> None:
 def log_refused(
     hass: HomeAssistant,
     device_id: str,
-    error: HomeAssistantError,
+    reason: HomeAssistantError | Paused,
     dashboard: dict[str, Any],
     cause: Cause | None = None,
 ) -> None:
@@ -342,7 +356,7 @@ def log_refused(
     cause = cause or Cause("automation")
     # One that was never saved has no ID, see `_async_send`.
     send = log.begin(device_id, cause, dashboard.get("id", ""), dashboard["name"])
-    _log_end(hass, send, error)
+    _log_end(hass, send, reason)
 
 
 @contextmanager
@@ -412,7 +426,8 @@ async def async_send_dashboard(
 
     It is drawn once for each different frame of the displays, with the same data.
 
-    A display that may not be updated yet gets the dashboard later, see `send_rules.py`.
+    A display that may not be updated yet gets the dashboard later, see `send_rules.py`,
+    and one that is paused does not get it.
     One that already shows exactly this picture is skipped, unless `force` is set. It is
     compared after drawing, because only the pixels tell what a display shows.
 
@@ -441,7 +456,9 @@ async def _async_send(
     name = dashboard["name"]
     outcomes = _postponed(hass, device_ids, dashboard_id, request)
     for device_id, outcome in outcomes.items():
-        if isinstance(outcome, HomeAssistantError):
+        if request.origin == "automation" and isinstance(
+            outcome, (HomeAssistantError, Paused)
+        ):
             log_refused(hass, device_id, outcome, dashboard)
     due = [device_id for device_id in device_ids if device_id not in outcomes]
     if not due:
@@ -510,7 +527,7 @@ async def _async_send_due(
 
 def _is_on_its_way(outcome: Outcome) -> bool:
     """Return whether a send did what it was asked for, as far as anybody knows."""
-    return not isinstance(outcome, (HomeAssistantError, Replaced, Postponed))
+    return not isinstance(outcome, (HomeAssistantError, Replaced, Postponed, Paused))
 
 
 def _note_served(

@@ -258,6 +258,8 @@ export const strings = {
       "Home Assistant does not tell Studio about the displays right now. Studio asks again by itself.",
     unreadable:
       "Studio cannot read its file with the settings of the displays, so it keeps none of them up to date and nothing can be changed here. The file is left as it is. Restore opendisplay_studio.schedules from a backup and restart Home Assistant.",
+    pausesUnreadable:
+      "Studio cannot read its file with the pauses of the displays, so none is paused, and none can be paused or resumed. The file is left as it is. Restore opendisplay_studio.pauses from a backup and restart Home Assistant.",
     damaged:
       "The stored settings of this display cannot be used, so Studio does not keep it up to date. Choose them again.",
     unreachable: "Not reachable now",
@@ -312,6 +314,7 @@ export const strings = {
         "The display is asleep, and a picture that was sent before waits for it. That one goes first.",
       automation: "A picture that an automation asked for goes first.",
       quiet_hours: "The display has quiet hours now.",
+      paused: "The display is paused.",
       other_display: "Studio is updating another display first.",
       retry: "The last try did not work. Studio tries again.",
       starting:
@@ -360,6 +363,7 @@ export const strings = {
       notSent: (why: string): string => `Not sent: ${why}`,
       samePicture: "the picture is the same",
       alreadyWaiting: "the same picture was already waiting for the display",
+      paused: "the display is paused",
       dropped: (why: string): string => `Did not reach the display: ${why}`,
       failed: (why: string): string => `Failed: ${why}`,
       stopped: "Stopped before it was sent",
