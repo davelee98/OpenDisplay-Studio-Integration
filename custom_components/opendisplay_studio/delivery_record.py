@@ -66,6 +66,8 @@ class Delivery:
     origin: Origin = "automation"
     # The number of the request to send it, see `SentPictures.number_request`.
     request: int = 0
+    # The number that an automation came in with, before it had to wait.
+    asked: int = 0
     # What OpenDisplay kept for the display at the start, see `loaded_display`. It is
     # needed only until the status is final.
     loaded: object | None = None

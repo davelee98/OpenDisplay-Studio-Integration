@@ -11,7 +11,11 @@ from unittest.mock import patch
 import pytest
 from homeassistant.exceptions import HomeAssistantError
 
-from custom_components.opendisplay_studio import sending, websocket_orientation
+from custom_components.opendisplay_studio import (
+    send_rules,
+    sending,
+    websocket_orientation,
+)
 from custom_components.opendisplay_studio.cache import RenderCache
 from custom_components.opendisplay_studio.rendering import OdlRenderError
 from custom_components.opendisplay_studio.sent_pictures import (
@@ -338,8 +342,14 @@ class TestADrawingTakesLong:
         assert home.shown[home.hall] == await media_picture(hass, x)
 
     async def test_a_dashboard_does_not_replace_a_later_card(
-        self, hass: HomeAssistant, home: Home, call: Call
+        self,
+        hass: HomeAssistant,
+        home: Home,
+        call: Call,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
+        # It goes out after the interval, so this test needs one.
+        monkeypatch.setattr(sending, "decide", send_rules.decide)
         x = await home.save("X")
         drawn = home.hold("X")
         home.displays.finish(home.hall)
@@ -348,7 +358,7 @@ class TestADrawingTakesLong:
         assert (await call(SEND_CARD, device_id=home.hall))["success"]
         drawn.set()
 
-        assert await older == {home.hall: REPLACED}
+        assert (await older)[home.hall]["status"] == "waiting"
         assert home.displays.started == [home.hall]
 
     async def test_a_later_picture_that_was_there_already_stays(

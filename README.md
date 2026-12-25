@@ -634,7 +634,7 @@ the response has a `status` for each display:
 | `queued` | The display is asleep. OpenDisplay keeps the picture until the display wakes up, or until `expires_at` |
 | `waiting` | The display was updated a short time ago, is being updated, or is asleep and has yet to get a picture that you sent from the editor. Studio sends the dashboard later, about at `send_at`. Another update can move that time. If a picture that you sent waits for the sleeping display, `send_at` is when OpenDisplay gives that up. The dashboard mostly goes out earlier, or up to 15 minutes later if your picture arrives at the last moment |
 | `unchanged` | The display already shows this picture, so it was skipped |
-| `replaced` | A later send from Studio had already begun for this display, so this older picture was not sent |
+| `replaced` | A later send from Studio had already begun for this display, so this older picture was not sent. If you sent another dashboard from the editor meanwhile, or your picture of the same one has not arrived, the answer is mostly `waiting` instead |
 | `unconfirmed` | Nobody can tell. Home Assistant's own OpenDisplay integration never confirms a picture, and a newer one may have replaced it |
 
 The action does not wait for a display that is asleep, and says what was known when OpenDisplay

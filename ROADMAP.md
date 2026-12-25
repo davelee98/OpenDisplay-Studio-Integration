@@ -2084,6 +2084,18 @@ that display can be chosen. Studio uses Home Assistant's own triggers.
   restart the linked Ready dashboard is still selected and a changed entity updates the display
   without further setup. Studio refreshes when an entity it uses changes, at `next_change_at`
   (14.4), and after a longest interval. Quiet hours hold only automatic content refresh.
+  - *(done in the backend)* The schedule of each display and the refreshing itself, with two
+    commands for the panel. Still open: the switch and the settings in the panel, the connection
+    with 16.13, and the trial of the intervals on hardware. Until then nobody can turn it on.
+  - The longest interval is one hour, or 5 minutes to 7 days as the user chooses per display. There
+    are no quiet hours until the user sets them. The normal dashboard returns after another one at
+    the next refresh: after the minimum interval if something changed, at the latest after the
+    longest one.
+  - Entities of OpenDisplay and Studio that a send itself can change never cause a refresh. Of
+    OpenDisplay only its SHT40 sensors, buttons and touch do. Battery and chip temperature are shown
+    at the next refresh. This does not cover a template sensor or another integration that follows
+    the battery or "Last seen". Such an entity can cause refreshes at the pace of the minimum
+    interval.
   - **Minimum refresh interval.** Set it per physical display, even within groups. Trial
     defaults are 15 minutes on battery or unknown power and one minute on external power.
     Validate them on hardware. Warn about frequent battery refreshes. Explain that both
