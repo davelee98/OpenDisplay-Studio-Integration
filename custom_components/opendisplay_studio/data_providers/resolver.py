@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
@@ -15,6 +15,8 @@ from custom_components.opendisplay_studio.contained_reading import (
     async_read,
     read_error,
 )
+from custom_components.opendisplay_studio.item_failures import error_text
+from custom_components.opendisplay_studio.next_change import ask_next_change
 from custom_components.opendisplay_studio.render_warnings import (
     RenderWarning,
     WarningCode,
@@ -57,6 +59,8 @@ class _Reading:
     # When the data was read, if it is not from this render.
     old_since: datetime | None = None
     warning: RenderWarning | None = None
+    # Whether `value` only stands in for data that could not be read.
+    is_placeholder: bool = False
 
 
 def _placeholder(provider: DataProvider, source_id: str) -> Any:
@@ -97,6 +101,9 @@ class DataResolver:
         self._log = log
         self._keys: set[RequestKey] = set()
         self._readings: dict[RequestKey, _Reading] = {}
+        # When the reading of the sources began.
+        self.started_at = dt_util.utcnow()
+        self._next_changes: dict[RequestKey, datetime | None] = {}
 
     def request(
         self, provider_name: str, source_id: str, params: dict[str, Any]
@@ -108,11 +115,37 @@ class DataResolver:
 
     async def async_resolve(self, hass: HomeAssistant, language: str) -> None:
         """Fetch every distinct request once, concurrently."""
+        self.started_at = dt_util.utcnow()
         keys = sorted(self._keys, key=repr)
         readings = await asyncio.gather(
             *(self._read(hass, key, language) for key in keys)
         )
         self._readings = dict(zip(keys, readings, strict=True))
+        # Asked now, because an Inklet can change the value that it is given.
+        self._next_changes = {key: self._ask_next_change(key) for key in keys}
+
+    def _ask_next_change(self, key: RequestKey) -> datetime | None:
+        """Ask the provider when the value of a request goes out of date."""
+        provider_name, source_id, _ = key
+        reading = self._readings[key]
+
+        def ask() -> Any:
+            # The value can be anything, so it is only looked at in here.
+            if reading.is_placeholder or _is_missing(reading.value):
+                return None
+            provider = self._providers[provider_name]
+            return provider.next_change(source_id, reading.value)
+
+        def log_error(error: BaseException) -> None:
+            self._log.write_once(
+                ("next_change", provider_name, source_id),
+                f"get the next change of {source_id or 'the home'}"
+                f" from {provider_name}",
+                error_text(error),
+                error,
+            )
+
+        return ask_next_change(ask, log_error)
 
     async def _read(
         self, hass: HomeAssistant, key: RequestKey, language: str
@@ -123,9 +156,8 @@ class DataResolver:
         except ReadError as err:
             old = self._old_data(hass, (*key, language))
             if old is None:
-                shown = _placeholder(self._providers[key[0]], key[1])
-                return self._failed(key, err, shown, None)
-            return self._failed(key, err, old.value, old)
+                return self._failed(key, err)
+            return self._with_warning(key, err, old.value, old)
 
     async def _fetch(
         self, hass: HomeAssistant, key: RequestKey, language: str
@@ -137,11 +169,11 @@ class DataResolver:
         if isinstance(value, IncompleteData):
             old = self._old_data(hass, (*key, language))
             part = _part_of(old, value.missing_keys)
-            shown = {**value.value, **part}
-            if value.is_required and not part:
-                shown = _placeholder(provider, source_id)
             error = read_error(value.error)
-            return self._failed(key, error, shown, old if part else None)
+            if value.is_required and not part:
+                return self._failed(key, error)
+            shown = {**value.value, **part}
+            return self._with_warning(key, error, shown, old if part else None)
         if not _is_missing(value):
             is_entity = hass.states.get(source_id) is not None
             self._last_data.keep((*key, language), value, is_entity=is_entity)
@@ -154,8 +186,13 @@ class DataResolver:
             return None
         return old
 
-    def _failed(
-        self, key: RequestKey, error: ReadError, value: Any, old: OldData | None
+    def _failed(self, key: RequestKey, error: ReadError) -> _Reading:
+        """Return the placeholder of a source without last data, with a warning."""
+        shown = _placeholder(self._providers[key[0]], key[1])
+        return replace(self._with_warning(key, error, shown), is_placeholder=True)
+
+    def _with_warning(
+        self, key: RequestKey, error: ReadError, value: Any, old: OldData | None = None
     ) -> _Reading:
         """Return `value` with a warning that says how old it is."""
         provider_name, source_id, _ = key
@@ -179,6 +216,10 @@ class DataResolver:
     def old_since(self, key: RequestKey) -> datetime | None:
         """Return when the value of a request was read, or None when it is fresh."""
         return self._readings[key].old_since
+
+    def next_change(self, key: RequestKey) -> datetime | None:
+        """Return when the value of a request goes out of date, or None if unknown."""
+        return self._next_changes[key]
 
     @property
     def source_ids(self) -> set[str]:

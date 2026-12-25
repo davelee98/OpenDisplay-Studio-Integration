@@ -503,20 +503,30 @@ def _blocks(
     return elements
 
 
+def _largest_plan(context: WidgetContext, content: Content) -> Plan | None:
+    """Return the plan with the largest text, or None when the frame is too small."""
+    zoom = 1.25 if context.options["zoom"] else 1
+    automatic = clamp(round(context.box.height / 40 * zoom), MIN_TEXT, MAX_TEXT)
+    size = largest_size(
+        size_limit(context.options, automatic),
+        lambda tried: _plan(context, content, tried) is not None,
+        MIN_TEXT,
+    )
+    return _plan(context, content, size)
+
+
+def has_room(context: WidgetContext, events: list[Event]) -> bool:
+    """Tell whether the frame is large enough for the day or the week."""
+    return _largest_plan(context, _content(context, events)) is not None
+
+
 def render(
     context: WidgetContext, look: Look, events: list[Event]
 ) -> list[dict[str, Any]] | None:
     """Draw the day or the week, or return None when the frame is too small for it."""
     box = context.box
     content = _content(context, events)
-    zoom = 1.25 if context.options["zoom"] else 1
-    automatic = clamp(round(box.height / 40 * zoom), MIN_TEXT, MAX_TEXT)
-    size = largest_size(
-        size_limit(context.options, automatic),
-        lambda tried: _plan(context, content, tried) is not None,
-        MIN_TEXT,
-    )
-    plan = _plan(context, content, size)
+    plan = _largest_plan(context, content)
     if plan is None:
         return None
     frame = compose(context, {"type": "column", **look.frame(), "children": []})

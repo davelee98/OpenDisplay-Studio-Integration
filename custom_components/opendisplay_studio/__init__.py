@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from homeassistant.config_entries import ConfigEntry
@@ -27,6 +27,7 @@ from .measure import use_font_directories
 from .panel import async_register_panel
 from .rendering import OdlRenderService
 from .send_action import async_register_send_action
+from .sent_pictures import SentPictures, async_watch_other_senders
 from .websocket import async_register_commands
 from .widget_reload import async_load_registry, async_register_reload_service
 from .widgets import WidgetRegistry
@@ -41,6 +42,7 @@ class OpenDisplayStudioData:
     fonts: FontLibrary
     renderer: OdlRenderService
     widgets: WidgetRegistry
+    sent_pictures: SentPictures = field(default_factory=SentPictures)
 
 
 type OpenDisplayStudioConfigEntry = ConfigEntry[None]
@@ -76,6 +78,7 @@ async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
     hass.http.register_view(IconFontView(hass))
     async_register_commands(hass)
     async_register_reload_service(hass)
+    async_watch_other_senders(hass)
     await async_register_send_action(hass)
     await async_register_panel(hass)
     return True

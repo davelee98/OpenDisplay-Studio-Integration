@@ -62,6 +62,7 @@ class ContainedDrawing:
         }
         self.source_prompts = compiled.source_prompts.copy()
         self.example_messages = compiled.example_messages.copy()
+        self.next_changes = compiled.next_changes.copy()
         self._bounds = compiled.item_bounds
         self._registry = registry
         self._margin = margin
@@ -105,6 +106,7 @@ class ContainedDrawing:
             placeholder = self.example_messages.pop(item_id)
         elif item_id not in self._replaced:
             self.source_prompts.pop(item_id, None)
+            self.next_changes.pop(item_id, None)
             self._replaced.add(item_id)
             self.warnings[:] = [
                 warning

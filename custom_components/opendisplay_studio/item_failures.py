@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from traceback import walk_tb
+from traceback import format_exception, walk_tb
+from types import TracebackType
 from typing import Any, Final
 
 from .const import LOGGER
@@ -18,6 +19,21 @@ MAX_KINDS: Final = 20
 type FailureKind = tuple[str, str, int]
 # What failed: an item of a dashboard, or a source.
 type FailureKey = tuple[str | None, ...]
+type ErrorInfo = tuple[type[BaseException], BaseException, TracebackType | None]
+
+
+def _type_name(error: BaseException) -> str:
+    """Return the name of the type of an error, also of a class that hides it."""
+    name: str = type.__dict__["__name__"].__get__(type(error))
+    return name
+
+
+def _traceback_of(error: BaseException) -> TracebackType | None:
+    """Return the traceback of an error, also of one whose class hides or fakes it."""
+    traceback: TracebackType | None = vars(BaseException)["__traceback__"].__get__(
+        error
+    )
+    return traceback
 
 
 def message_of(error: BaseException) -> str:
@@ -33,7 +49,7 @@ def message_of(error: BaseException) -> str:
 
 def error_text(error: BaseException) -> str:
     """Return the type and message of an error, even of one that cannot be read."""
-    kind = type(error).__name__
+    kind = _type_name(error)
     message = message_of(error)
     return f"{kind}: {message}" if message else kind
 
@@ -41,9 +57,24 @@ def error_text(error: BaseException) -> str:
 def _kind_of(error: BaseException) -> FailureKind:
     """Return the type of an error and where it was raised, but not its message."""
     file, line = "", 0
-    for frame, number in walk_tb(error.__traceback__):
+    for frame, number in walk_tb(_traceback_of(error)):
         file, line = frame.f_code.co_filename, number
-    return type(error).__name__, file, line
+    return _type_name(error), file, line
+
+
+def _loggable(error: BaseException) -> ErrorInfo | None:
+    """
+    Return what the log needs to write an error with its traceback, or None.
+
+    Writing it reads the causes and notes of the error, and an Inklet can define one
+    that raises then, even a `SystemExit`. So this tries it before the log does.
+    """
+    info = (type(error), error, _traceback_of(error))
+    try:
+        format_exception(*info)
+    except BaseException:  # noqa: BLE001
+        return None
+    return info
 
 
 class FailureLog:
@@ -65,11 +96,14 @@ class FailureLog:
         item: dict[str, Any],
         message: str,
         error: BaseException,
+        *,
+        action: str = "draw",
     ) -> None:
         """Log that `item` failed with `error`; copied dashboards share item ids."""
         kind = item["widget"]["type"] if item["kind"] == "widget" else item["kind"]
         what = (
-            f"draw {kind} (item {item['id']} of dashboard {dashboard_id or 'unsaved'})"
+            f"{action} {kind} "
+            f"(item {item['id']} of dashboard {dashboard_id or 'unsaved'})"
         )
         self.write_once((dashboard_id, item["id"]), what, message, error)
 
@@ -83,7 +117,7 @@ class FailureLog:
             what,
             message,
             # An error can count as false; alone it would have no traceback here.
-            exc_info=(type(error), error, error.__traceback__),
+            exc_info=_loggable(error),
         )
 
     def _is_new(self, key: FailureKey, error: BaseException) -> bool:
@@ -117,3 +151,13 @@ class ItemFailures:
             else WarningCode.ELEMENT_FAILED
         )
         self.warnings.append(item_warning(item, code, message=message))
+
+    def log_next_change(self, item: dict[str, Any], error: BaseException) -> None:
+        """Log that an Inklet could not tell when it changes; its picture is right."""
+        self.log.write(
+            self.dashboard_id,
+            item,
+            error_text(error),
+            error,
+            action="get the next change of",
+        )

@@ -3,22 +3,25 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from typing import Any, Final
 
 from custom_components.opendisplay_studio.sdk import (
     Look,
     WidgetContext,
     compose,
+    earliest,
     format_date,
     format_relative_day,
     format_time,
     line_height,
+    next_midnight,
     show_old_data,
     size_limit,
     text_width,
     without_line_breaks,
 )
+from custom_components.opendisplay_studio.sdk.changes import is_any_read
 
 MAX_SIZE: Final = 22
 MIN_SIZE: Final = 10
@@ -56,6 +59,9 @@ class Row:
 
 def _entries(context: WidgetContext, look: Look) -> list[Entry]:
     """Merge all calendars, drop finished events, sort, keep the first N."""
+    # The clock shows an hour twice when summer time ends, so it cannot tell which
+    # of two times is the earlier one.
+    now = context.now.timestamp()
     entries: list[Entry] = []
     for pick, data in zip(
         context.sources["calendars"], context.data["calendars"], strict=True
@@ -68,13 +74,13 @@ def _entries(context: WidgetContext, look: Look) -> list[Entry]:
                 pick.get("icon") or data.get("icon") or DEFAULT_ICON,
             )
             for event in data["events"]
-            if event["end"] > context.now
+            if event["end"].timestamp() > now
         )
     entries.sort(
         key=lambda entry: (
             entry.day,
             not entry.event["all_day"],
-            entry.event["start"],
+            entry.event["start"].timestamp(),
         )
     )
     return entries[: context.options["maxEvents"]]
@@ -240,4 +246,17 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
     return compose(context, _list(context, look, rows, size))
 
 
+def next_change(context: WidgetContext) -> datetime | None:
+    """
+    Return the end of the first event to end, but at the latest midnight.
+
+    By midnight "tomorrow" has another meaning, and one more day is read.
+    """
+    if not is_any_read(context, "calendars"):
+        return None
+    ends = [entry.event["end"] for entry in _entries(context, Look.of(context))]
+    return earliest(context, [*ends, next_midnight(context)])
+
+
 RENDERER = render
+NEXT_CHANGE = next_change

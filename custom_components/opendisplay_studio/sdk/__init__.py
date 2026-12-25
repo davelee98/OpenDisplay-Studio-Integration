@@ -15,6 +15,7 @@ from custom_components.opendisplay_studio.odl import (
 )
 
 from . import dial
+from .changes import earliest, next_hour, next_midnight
 from .compose import compose
 from .dial import Dial, Stroke
 from .events import last_day_of, lines_of, mentions_any
@@ -103,6 +104,7 @@ __all__ = [
     "day_heading",
     "dial",
     "drawable_icon",
+    "earliest",
     "entity_icon",
     "fit_exact_text",
     "fit_height",
@@ -133,6 +135,8 @@ __all__ = [
     "month_name",
     "month_year",
     "most_important",
+    "next_hour",
+    "next_midnight",
     "number_of",
     "number_text",
     "one_line",

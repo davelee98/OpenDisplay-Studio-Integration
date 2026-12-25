@@ -30,6 +30,17 @@ editor calls it with its working copy, and the action `opendisplay_studio.send_d
 (`send_action.py`) with a saved Ready dashboard. Each upload has a task of its own,
 because OpenDisplay cancels the task of an older upload when a newer one arrives.
 
+`sent_pictures.py` remembers, in memory only, a digest of the last picture each display
+accepted, so that the action can skip a repeat. `async_upload` in `devices.py` keeps it up to
+date for every sender in Studio. A listener for calls of OpenDisplay's own actions notices what
+other senders draw. A picture is remembered only if nothing else can still arrive after it.
+
+A compiled dashboard also knows when its content goes out of date (`next_change_at`).
+After the sources are read, each provider is asked about its value, and after an Inklet is
+drawn, its package is asked in the same thread. `next_change.py` contains whatever they
+raise or return. The earliest time of the Inklets on the display is in the answer of the
+action. What a template shows does not count.
+
 The command `opendisplay_studio/preview_sending` shows that picture before it is sent. It
 takes a dashboard, saved or not, stores and sends nothing, and answers `imageUrl` and the
 names of the Inklets without a source as `sourcePrompts`. It draws in the same way as a

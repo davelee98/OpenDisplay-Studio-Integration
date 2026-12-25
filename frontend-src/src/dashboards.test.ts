@@ -129,6 +129,32 @@ describe("dashboard form", () => {
     expect(next.display).toMatchObject({ palette: "bw", background: "white" });
   });
 
+  it.each(["accent", "yellow"])(
+    "keeps the background %s through an edit of something else",
+    (background) => {
+      const dashboard = dashboardWith([], { palette: "bwr", background });
+      const form = dashboardFormData(dashboard);
+
+      for (const edit of [
+        { name: "Other" },
+        { language: "de" },
+        { padding: 4 },
+      ]) {
+        const next = dashboardFromForm(dashboard, { ...form, ...edit });
+        expect(next.display.background).toBe(background);
+      }
+    }
+  );
+
+  it("keeps the accent color as the background with other colors", () => {
+    const dashboard = dashboardWith([], {
+      palette: "bwr",
+      background: "accent",
+    });
+    const next = dashboardFromForm(dashboard, { palette: "bwy" });
+    expect(next.display.background).toBe("accent");
+  });
+
   it("validates name, size, padding and snap size", () => {
     expect(dashboardIsValid(dashboardWith())).toBe(true);
     expect(dashboardIsValid({ ...dashboardWith(), name: "  " })).toBe(false);

@@ -115,6 +115,7 @@ async def async_render_dashboard(
         warnings=drawing.warnings,
         example_messages=drawing.example_messages,
         source_prompts=drawing.source_prompts,
+        next_changes=drawing.next_changes,
     )
     pipeline_ms = round((monotonic() - started) * 1000, 2)
     LOGGER.info(
