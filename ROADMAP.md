@@ -1220,6 +1220,13 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
     the approved adjustment to keep the Polish Weather comma above the next line.
     On Linux with Home Assistant 2026.10.4 all 665 fixtures matched Studio `566d811`
     exactly with layout `15a6d46`, Taffy `c99ac12` and renderer `b045241`.
+  - **Step 9.13a (PR #112).** The maintainer approved changes to 23 legacy fixtures on
+    2026-12-25, all of Agenda and all because it now counts the events it leaves out:
+    documentation 1 to 7 and 10 to 13, and `ten-events` and `two-children` at three sizes
+    in both palettes. Documentation 10 also shows another example, with up to ten events.
+    Baseline `f0c69bf` applies the count and that example to `76e9089` with released
+    libraries. On Linux with Home Assistant 2026.12.3 all 665 fixtures matched Studio
+    `157fdc4` exactly with layout `619cd17`, Taffy `01e4f08` and renderer `b045241`.
   - Thereafter require exact legacy geometry, ODL element lists, image dimensions and
     decoded pixels per platform. Ignore PNG compression and metadata. Require review
     and approval for later intentional changes. Keep new Taffy fixtures separate.
