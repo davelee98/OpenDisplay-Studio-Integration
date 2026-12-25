@@ -1,12 +1,21 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { slots, undo, widgetsInRegions } from "./basic-helpers";
+import {
+  divider,
+  exportedLayout,
+  hold,
+  middleLine,
+  openGrid,
+  sizes,
+  slots,
+  undo,
+  widgetsInRegions,
+  zoomOf,
+} from "./basic-helpers";
 import {
   callCount,
-  exportAs,
   importFile,
   lastCall,
   openGallery,
-  openWithWidgets,
   showStep,
   skipEntities,
   storedDashboardFile,
@@ -17,14 +26,6 @@ import {
 const LAYOUT_FRAMES = "opendisplay_studio/layout_frames";
 const PREVIEW = "opendisplay_studio/compose_preview";
 
-const divider = (page: Page, name: string) =>
-  page.getByRole("separator", { name });
-const middleLine = (page: Page) =>
-  divider(page, "Line between columns 1 and 2");
-
-const sizes = (page: Page) =>
-  page.locator("ods-region-layer .outline .size").allInnerTexts();
-
 const reason = (page: Page) =>
   page.locator("ods-divider-layer").getByRole("status");
 
@@ -33,49 +34,8 @@ const stop = (page: Page) => page.locator("ods-divider-layer .stop");
 const position = async (page: Page): Promise<number> =>
   Number(await middleLine(page).getAttribute("aria-valuenow"));
 
-/** The layout that is stored in an exported file. */
-const exportedLayout = async (page: Page) => {
-  const { text } = await exportAs(page, "JSON");
-  return JSON.parse(text).dashboard.layout;
-};
-
-/** How many screen pixels a pixel of the display has. */
-const zoomOf = (page: Page): Promise<number> =>
-  page
-    .locator("ods-region-layer")
-    .evaluate(
-      (layer) =>
-        layer.getBoundingClientRect().width / (layer as HTMLElement).offsetWidth
-    );
-
-/** Takes a line and moves the pointer by display pixels, without letting go. */
-const hold = async (page: Page, name: string, dx: number, dy = 0) => {
-  const box = await divider(page, name).locator(".piece").first().boundingBox();
-  if (!box) throw new Error(`${name} is not visible`);
-  // Not in the middle, where another line can cross it.
-  const x = box.x + box.width / (dy === 0 ? 2 : 4);
-  const y = box.y + box.height / (dy === 0 ? 4 : 2);
-  const zoom = await zoomOf(page);
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  await page.mouse.move(x + dx * zoom, y + dy * zoom, { steps: 8 });
-};
-
 const holdMiddleLine = (page: Page, dx: number) =>
   hold(page, "Line between columns 1 and 2", dx);
-
-/** Two by two regions on 800 x 480 pixels, with nothing around them. */
-const openGrid = async (page: Page, letters = "") => {
-  await openWithWidgets(page, letters);
-  const padding = page
-    .locator("ods-layout-panel")
-    .getByRole("spinbutton", { name: "padding" });
-  await padding.fill("0");
-  await padding.press("Enter");
-  await expect(middleLine(page)).toHaveAttribute("aria-valuenow", "396");
-  // The picture is drawn a moment later, which is not to count for what a test does.
-  await page.waitForTimeout(500);
-};
 
 test("a line is dragged with all regions beside it, in one undo step", async ({
   page,

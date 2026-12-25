@@ -45,6 +45,7 @@ const actions = (): CommandActions => ({
   zoom: vi.fn(),
   nudge: vi.fn(),
   showShortcuts: vi.fn(),
+  split: vi.fn(),
 });
 
 const key = (
@@ -447,5 +448,30 @@ describe("trying another display", () => {
       command.run(context, effects);
     }
     expect(effects.tryDisplay).toHaveBeenCalledTimes(contexts.length);
+  });
+});
+
+describe("splitting a region", () => {
+  const layoutTab: CommandContext = { ...idle, basic: true };
+  const small = { reason: "small" as const, pixels: 50, needed: 56 };
+
+  it("needs a selected region with room in that direction", () => {
+    const context = {
+      ...layoutTab,
+      splitting: { letter: "B", refusals: { columns: small } },
+    };
+
+    expect(commandById("split-columns").isEnabled(layoutTab)).toBe(false);
+    expect(commandById("split-columns").isEnabled(context)).toBe(false);
+    expect(commandById("split-rows").isEnabled(context)).toBe(true);
+  });
+
+  it("runs in its direction", () => {
+    const effects = actions();
+    const context = { ...layoutTab, splitting: { letter: "B", refusals: {} } };
+
+    commandById("split-columns").run(context, effects);
+
+    expect(effects.split).toHaveBeenCalledWith("columns");
   });
 });

@@ -81,6 +81,10 @@ export const strings = {
       up: "Nudge up",
       down: "Nudge down",
     },
+    split: {
+      columns: "Side by side",
+      rows: "One above the other",
+    },
     moveToRegion: {
       left: "Move to the region on the left",
       right: "Move to the region on the right",
@@ -1453,6 +1457,18 @@ export const strings = {
     grayscale16: "Grayscale · 16 levels",
   },
 
+  /** Splitting a region of a basic dashboard in two. */
+  split: {
+    selectFirst: "Select a region to split it into two.",
+    title: (letter: string): string => `Split region ${letter} into two`,
+    tooNarrow: (letter: string, pixels: number, needed: number): string =>
+      `Region ${letter} is ${pixels} px wide. Side by side needs ${needed} px.`,
+    tooLow: (letter: string, pixels: number, needed: number): string =>
+      `Region ${letter} is ${pixels} px high. One above the other needs ${needed} px.`,
+    gridTooLarge:
+      "The grid is larger than the display. To split a region, use fewer columns or rows, or a smaller Gap or Outer padding.",
+    tooManySplits: "There are as many split regions as Studio can keep.",
+  },
   basic: {
     modeTitle: "Editor",
     basic: "Basic",
@@ -1493,8 +1509,9 @@ export const strings = {
     gap: "Gap",
     regionsHeading: "Regions",
     regionsHint:
-      "Click one cell, then another, to join the cells between them into a region. Double-click a region to remove it. Drag a line between regions to change their size.",
-    joinStarted: "Click a second cell to finish the region.",
+      "Click a region to choose it. Click another region to join it with this one, or press Escape to choose a different one. Double-click a joined or split region to undo that. Drag a line between regions to change their size.",
+    joinStarted: (letter: string): string =>
+      `Click another region to join it with ${letter}.`,
     joinInvalid: "That would cut a region in two.",
     cancelJoin: "Cancel",
     regionCount: (count: number): string =>

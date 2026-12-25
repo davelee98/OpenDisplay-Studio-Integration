@@ -62,6 +62,10 @@ A physical display is optional for design and Media Source use.
   setup failed. HA cannot send to these. Ignored and disabled entries are in neither list. The
   [guide](#the-guide) shows these names. As `uploadSettings` it answers the values of `ditherMode` and
   `refreshMode` that the installed OpenDisplay offers.
+- `list_devices` also answers the `margins` of each device: how many pixels its frame hides at the
+  top, right, bottom and left. They belong to the display and not to a dashboard. Every dashboard
+  gets smaller there, without stretching, so that all of it can be seen. The previews, the pictures
+  of the list, the Media Source and sending all do this. There is no field for them in the panel yet.
 - Display settings include background, padding, rotation, snap size and Media Source orientation.
   The eight palette choices span monochrome, red and/or yellow, Spectra 6, seven colors and
   4- or 16-level grayscale. A new dashboard takes the colors of its device, and a profile offers
@@ -185,8 +189,21 @@ right move a line between columns, up and down one between rows.
   Escape puts it back. A key that is held down is one undo step.
 - There are no lines to drag when the grid is larger than the display.
 
-**The sizes in the YAML, and split regions.** The YAML gives columns and rows different sizes. It can
-also split a region in two, which the editor shows but cannot do yet.
+**Splitting a region.** In Layout, select a region, even a single cell, and choose *Side by side* or
+*One above the other* on the left. It becomes two equal parts with the usual gap between them.
+
+- The left or top part keeps the letter, the widget and the selection. The other part is empty and
+  gets the next letter. No other region changes.
+- Each part needs 24 px. Otherwise the button is off and the reason is below it, such as "Region B
+  is 50 px wide. Side by side needs 56 px." A grid larger than the display cannot be split.
+- A widget may need more room than its part has. Then it shows the usual warning.
+- A part can be split again, and its line can be moved like the others.
+- To join, a click on a part stands for its whole region. Clicking two parts of one region makes it
+  whole again. After the first click a hint says that the next one joins. Escape or *Cancel* stops
+  that, so that the next click chooses another region.
+
+**Sizes and splits in the YAML.** The YAML gives columns and rows different sizes and lists the
+splits:
 
 ```yaml
 layout:
@@ -212,10 +229,10 @@ layout:
 - Studio stores and exports these settings as they were written. A layout that has them must leave
   every column, row and part at least one pixel, also where no widget is. Otherwise it is refused
   as one that does not fit the display.
-- Joining takes a split region as a whole. Opposite corners of one join its parts again. Joining
-  keeps the other splits and all sizes.
-- Double-clicking a split region takes back the last split of its first part, with later splits of
-  the two halves. The region keeps the first widget in them.
+- Joining takes a split region as a whole and keeps the other splits and all sizes.
+- Double-clicking a part takes back the last split it came from, with later splits of the two
+  halves. The region keeps the first widget in them. Another one moves to a free
+  region, and Studio asks first when there is none.
 - Another number of columns or rows makes these equal again. The regions that stay keep their
   splits. A ready-made layout drops sizes and splits.
 
@@ -243,6 +260,7 @@ anything changes. The change is one undo step.
 See [region operations](../frontend-src/src/grid-layout.ts),
 [split regions](../frontend-src/src/region-splits.ts),
 [moving a line](../frontend-src/src/divider-move.ts),
+[room for a split](../frontend-src/src/split-room.ts),
 [ready-made layouts](../frontend-src/src/ready-made-layouts.ts),
 [widget placement](../frontend-src/src/basic-ops.ts),
 [layout validation](../custom_components/opendisplay_studio/basic_layout.py) and
@@ -441,7 +459,7 @@ See the [steps](../frontend-src/src/guide.ts) and what is
 | Action `opendisplay_studio.send_dashboard` | Saved Ready dashboard with live data, sent to its linked display or to the displays chosen in the action |
 | Save as Ready | Browsable image rendered from saved content and live data on each request |
 | YAML | The dashboard as an editable text, without identity, status and device. Apply puts it in the open dashboard as one undo step |
-| ODL | Read-only ODL YAML with absolute coordinates, primitive templates and expanded widgets |
+| ODL | Read-only ODL YAML with absolute coordinates, primitive templates and expanded widgets, always in the full size of the display: what its frame hides belongs to the display |
 | Export | Version 2 file, as JSON or YAML, with name, mode, language, optional time format, display settings (device ID omitted), item tree and, in Basic, the whole grid |
 
 The backend can also show what a send would give, before anything is sent. The command
@@ -466,8 +484,9 @@ It takes the ID of a Ready dashboard as `dashboard_id`; the automation editor li
 Optional `device_id` names one or more displays to use instead of the linked one. Any HA user can
 call it.
 
-- The dashboard is drawn once. Each display in turn gets that same picture, as **Send to device**
-  would send it.
+- The dashboard is drawn once for each different frame, always with the same data. Displays whose
+  frames hide the same pixels, or nothing, get the same picture. It goes to one display after the
+  other, as **Send to device** would send it.
 - A Draft, a broken or unknown dashboard, an empty list of displays, or no display at all is
   refused and nothing is sent.
 - An automation updates a display at most once in its minimum interval: 15 minutes on battery, solar
@@ -631,7 +650,8 @@ list of Ready dashboards, until HA has fetched the new list.
 
 Preview refresh and reading the Media Source
 `media-source://opendisplay_studio/<dashboard-id>` alone never update hardware. Media Source output normally follows device rotation, with an
-option to keep the design orientation. Direct send applies device rotation once
+option to keep the design orientation. In both it leaves free what the frame of the display hides
+that the dashboard is linked to. A dashboard without a display fills the picture. Direct send applies device rotation once
 and calls `opendisplay.upload_image` with the cropped image.
 The [renderer](../custom_components/opendisplay_studio/rendering.py) limits drawing and PNG
 encoding to two concurrent jobs. Earlier layout work runs outside that limit.

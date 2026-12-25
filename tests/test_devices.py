@@ -180,6 +180,7 @@ class TestDisplaysThatCannotBeReached:
                 "height": 480,
                 "palette": "bwr",
                 "colors": ["black", "white", "red"],
+                "margins": {"top": 0, "right": 0, "bottom": 0, "left": 0},
             }
         ]
 

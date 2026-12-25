@@ -5,8 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, cast
 
 from .const import DOMAIN
-from .devices import display_name
-from .send_checks import check_choice, ready_dashboard, refusal
+from .send_checks import check_choice, known_name, ready_dashboard
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -24,9 +23,7 @@ async def async_change_schedule(
     and what `ScheduleStore.async_change` raises.
     """
     studio = cast("OpenDisplayStudioData", hass.data[DOMAIN])
-    name = display_name(hass, device_id)
-    if name is None:
-        raise refusal("display_unknown", device_id=device_id)
+    name = known_name(hass, device_id)
     dashboard_id = changes.get("dashboardId")
     if isinstance(dashboard_id, str):
         check_choice(hass, ready_dashboard(studio.dashboards, dashboard_id), device_id)

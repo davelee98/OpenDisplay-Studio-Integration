@@ -5,11 +5,13 @@ import {
   evenLayout,
   mergeRegions,
   resizeGrid,
+  splitRegion,
   type CellRectangle,
   type GridCut,
 } from "./grid-layout";
 import { inReadingOrder, regionIdsOf } from "./region-splits";
 import type {
+  CutDirection,
   Dashboard,
   GridLayout,
   ItemFrame,
@@ -156,6 +158,16 @@ export const breakUpRegionIn = (
   const occupied = occupiedRegionIds(dashboard);
   const next = breakUpRegion(layout, regionId, occupied);
   return changeLayout(dashboard, layout, next);
+};
+
+/** Splits a region in two. Its widget stays in the first part, and the other one is empty. */
+export const splitRegionIn = (
+  dashboard: Dashboard,
+  regionId: string,
+  direction: CutDirection
+): void => {
+  if (!dashboard.layout) return;
+  dashboard.layout = splitRegion(dashboard.layout, regionId, direction);
 };
 
 /** Gives the grid another size; returns the widgets that no region is left for. */

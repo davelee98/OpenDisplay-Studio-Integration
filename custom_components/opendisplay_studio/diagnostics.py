@@ -23,6 +23,7 @@ from .const import DOMAIN, INTEGRATION_VERSION, LOGGER
 from .dashboard_outline import Allowance, DashboardOutliner, Outline
 from .dashboards import DashboardStore, validate_dashboard
 from .devices import OPENDISPLAY_DOMAIN, display_device, known_palette
+from .margins import NO_MARGINS
 from .primitives import DEFAULT_PRIMITIVES
 from .safe_values import (
     SHIPPED_INKLETS,
@@ -210,7 +211,11 @@ class _DisplayReport:
             for device in dr.async_entries_for_config_entry(registry, entry.entry_id):
                 self.numbers[device.id] = number
         described = [
-            {"display": number, **_contained(partial(_display, entry, registry))}
+            {
+                "display": number,
+                **_contained(partial(_display, entry, registry)),
+                **_contained(partial(_margins, hass, entry, registry)),
+            }
             for number, entry in enumerate(entries[:MAX_DISPLAYS], 1)
         ]
         return _limited(described, MAX_DISPLAYS, len(entries))
@@ -228,6 +233,23 @@ def _display(entry: ConfigEntry, registry: dr.DeviceRegistry) -> dict[str, Any]:
         # Studio draws in black and white for a color scheme that it does not know.
         "palette": known_palette(scheme) or UNKNOWN,
     }
+
+
+def _margins(
+    hass: HomeAssistant, entry: ConfigEntry, registry: dr.DeviceRegistry
+) -> dict[str, Any]:
+    """Return what the frame of a display hides, which makes its pictures smaller."""
+    device = display_device(entry, registry)
+    if device is None:
+        return {}
+    settings = hass.data[DOMAIN].display_settings
+    if settings.error(device["id"]):
+        return {"margins": UNKNOWN}
+    margins = settings.margins(device["id"])
+    if margins == NO_MARGINS:
+        return {}
+    hidden = margins._asdict().items()
+    return {"margins": {edge: whole_number(pixels) for edge, pixels in hidden}}
 
 
 def _sends(log: SendLog) -> list[dict[str, Any]]:

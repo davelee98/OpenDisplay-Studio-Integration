@@ -91,6 +91,8 @@
     "src/region-splits.ts",
     "src/divider-move.ts",
     "src/ods-divider-layer.ts",
+    "src/split-room.ts",
+    "src/ods-split-tools.ts",
     "src/focus-source.ts",
     "src/floating-part.ts",
     "src/menu-step.ts",

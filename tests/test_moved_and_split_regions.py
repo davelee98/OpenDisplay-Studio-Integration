@@ -16,6 +16,8 @@ from custom_components.opendisplay_studio.basic_layout import (
     region_frames,
     validate_layout,
 )
+from custom_components.opendisplay_studio.delivery import async_render_dashboard
+from custom_components.opendisplay_studio.render_warnings import WarningCode
 from custom_components.opendisplay_studio.validation import (
     DashboardValidationError,
     LayoutDoesNotFitError,
@@ -27,6 +29,7 @@ from .test_change_display import changed, items_of
 from .test_dashboard_file_versions import stored_yaml
 from .test_dashboard_yaml import refusal
 from .test_output_matches_preview import same_picture, shown_in_the_editor
+from .test_widgets import widget_item
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine
@@ -231,6 +234,25 @@ async def test_equal_sizes_and_no_splits_give_the_same_picture(
     assert same_picture(
         await shown_in_the_editor(hass, written), await shown_in_the_editor(hass, plain)
     )
+
+
+@pytest.mark.usefixtures("studio")
+async def test_a_widget_in_a_half_that_is_too_small_has_the_usual_warning(
+    hass: HomeAssistant,
+) -> None:
+    calendar = widget_item("calendar", item_id="calendar")
+    item = {**calendar, "region": "a"}
+    layout = two_by_two(splits=[split("a", "e")])
+
+    async def codes(value: dict[str, Any]) -> list[WarningCode]:
+        rendered = await async_render_dashboard(hass, value, for_device=False)
+        return [warning.code for warning in rendered.compiled.warnings]
+
+    whole = await codes(validated(basic([item])))
+    half = await codes(validated(basic([item], layout)))
+
+    assert WarningCode.BELOW_MINIMUM_SIZE not in whole
+    assert WarningCode.BELOW_MINIMUM_SIZE in half
 
 
 class TestValidation:

@@ -1109,8 +1109,8 @@ display is still ODL drawn by `odl-renderer`.
   It makes a new Advanced dashboard, as a Draft with its own id and address, and leaves the Basic
   one as it is. Each Inklet keeps its content, options and the frame its region had; the grid and
   the regions are gone. The copy must give exactly the same picture as the original, and a test
-  compares them. There is no way from Advanced to Basic: overlapping, turned and freely placed
-  items do not fit a grid.
+  compares them, also for moved lines and split regions (16.15, 16.16). There is no way from
+  Advanced to Basic: overlapping, turned and freely placed items do not fit a grid.
 
 ---
 
@@ -2195,6 +2195,8 @@ Inklets, editing tools, package support, touch and optional AI assistance.
   without stretching it or changing its saved positions, padding or the size of the output PNG.
   Test unequal margins at all four rotations. Preview, Media Source and send must agree for the
   same display. With zero margins the pixels stay exactly as before.
+  - [x] **16.14a** Keep the margins of each display, and fit every picture beside them.
+  - [ ] **16.14b** Set and show them in the panel.
 - [x] **16.15 Adjustable boundaries in Basic.** In `Layout`, drag the divider between regions
   or focus it and use the arrow keys. Show the resulting sizes and offer easy stops at quarters,
   thirds and halfway. Only regions along the moved divider change size. Keep them rectangular,
@@ -2208,13 +2210,17 @@ Inklets, editing tools, package support, touch and optional AI assistance.
   - An arrow key moves the line by 1 px, and with Shift to the next stop, or after the last one to
     the limit. The place in an equal grid is a stop too. The picture is drawn again when the line is
     let go.
-- [ ] **16.16 Split any Basic region.** In `Layout`, select a region, even a single cell,
+- [x] **16.16 Split any Basic region.** In `Layout`, select a region, even a single cell,
   and choose `Side by side` or `One above the other`. Start with two equal parts separated by
   the usual gap. The left or top part keeps the original region's id and Inklet. The other starts
   empty. Its divider can be moved as in 16.15 without cutting through neighbouring regions.
   Keep the existing way to break a merged region back into cells. If there is too little space
   for a split, explain why and leave the layout alone. One undo restores the original region.
   Test both directions on single and merged regions, including a filled one.
+  - Each part needs 24 px beside the gap. An Inklet may get less room than it needs. It then has
+    the usual warning, and its line or Undo gives it more.
+  - Clicking a part stands for its whole region: two parts of one region join it again. A double
+    click takes back the last split of a part.
 - [x] **16.17 Preview on another display.** In either editor, choose a display or a profile
   to preview the current dashboard, including unsaved edits. Show which display is being tried.
   Use its size, colors and margins (16.14) and let the user try each orientation. Apply the
@@ -2226,7 +2232,7 @@ Inklets, editing tools, package support, touch and optional AI assistance.
     as the display would get it. Colors the display lacks become the nearest ones without a
     question. To keep a display, the user chooses it in Dashboard settings.
 
-Finish **12.7** (copy as Advanced) with the new region shapes.
+**12.7** (copy as Advanced) covers moved lines and split regions too.
 
 **Accepted when:** split one region, move its divider and check that the other regions stay put.
 Saving and reopening, exporting and importing, and copying as Advanced preserve the picture on

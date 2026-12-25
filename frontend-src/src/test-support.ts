@@ -1,3 +1,8 @@
+import {
+  rectangleAround,
+  type CellPosition,
+  type CellRectangle,
+} from "./grid-layout";
 import { loadPrimitiveDefinitions } from "./primitive-definitions";
 import { createPrimitive } from "./primitives";
 import { loadWidgetDefinitions } from "./widget-definitions";
@@ -124,3 +129,13 @@ export const containerItem = (
   children,
   ...overrides,
 });
+
+/** The rectangle of cells between two corners, whichever way they are given. */
+export const rectangleBetween = (
+  from: CellPosition,
+  to: CellPosition
+): CellRectangle =>
+  rectangleAround(
+    { ...from, rowSpan: 1, columnSpan: 1 },
+    { ...to, rowSpan: 1, columnSpan: 1 }
+  );
