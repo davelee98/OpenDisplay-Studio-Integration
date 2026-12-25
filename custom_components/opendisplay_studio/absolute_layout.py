@@ -35,8 +35,6 @@ _PLACE_FIELDS: Final = frozenset(
     }
 )
 _CORNERS: Final = (("x_start", "x_end"), ("y_start", "y_end"))
-# Parts that the renderer fails on without room for them, and then draws nothing at all.
-_FAILING_PARTS: Final = ("show_percentage", "debug")
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,12 +65,16 @@ def free_container(
     finder = LookFinder((display.width, display.height), display.accent_color)
     freed = _with_places(container, items, arrangement, finder)
     [freed] = fit_items([freed], display.width, display.height, DEFAULT_PRIMITIVES)
-    absolute = _with_absolute(items, container, freed)
-    changed = _changed_items(
-        _Picture(items, arrangement),
-        _Picture(absolute, arrange(absolute, registry, display)),
-        finder,
-    )
+
+    def picture_after() -> _Picture:
+        absolute = _with_absolute(items, container, freed)
+        return _Picture(absolute, arrange(absolute, registry, display), finder)
+
+    after = picture_after()
+    if _leave_out_percentages(freed, after, finder):
+        after = picture_after()
+    before = _Picture(items, arrangement, finder)
+    changed = _changed_items(before, after, finder)
     return FreedContainer(freed, _without_nested(changed, freed))
 
 
@@ -131,10 +133,6 @@ def _stored_fields(
         # A stored shape needs two different corners, also in a frame of one pixel.
         if start in fields and element["type"] != "line":
             fields[end] = max(fields[end], fields[start] + 1)
-    failing = {key: False for key in _FAILING_PARTS if element.get(key)}
-    stored = {**element, **fields}
-    if failing and stored != arranged.element and not finder.is_drawable(stored):
-        fields |= failing
     return fields
 
 
@@ -155,6 +153,30 @@ def _store(primitive: _Item, fields: _Item, offset: tuple[int, int]) -> None:
             primitive[key] = value
 
 
+def _leave_out_percentages(freed: _Item, after: _Picture, finder: LookFinder) -> bool:
+    """
+    Turn off each percentage without room for it, and return whether there was one.
+
+    The renderer fails on it, and then nothing of the bar is drawn. Only what is stored
+    in the end says how much room there is.
+    """
+    failing = []
+    for child in freed["children"]:
+        if child["kind"] != "primitive" or child.get("hidden", False):
+            continue
+        element = after.element(child["id"])
+        if (
+            element is not None
+            and element.get("show_percentage")
+            and "show_percentage" not in child.get("expressions", {})
+            and not finder.is_drawable(element)
+        ):
+            failing.append(child)
+    for child in failing:
+        child["primitive"]["show_percentage"] = False
+    return bool(failing)
+
+
 # -- what looks different ---------------------------------------------------
 
 
@@ -171,7 +193,8 @@ def _with_absolute(items: list[_Item], container: _Item, freed: _Item) -> list[_
             pairs = zip(container["children"], freed["children"], strict=True)
             stored = {before["id"]: (before, after) for before, after in pairs}
             children = [
-                _as_stored(child, *stored[child["id"]]) for child in item["children"]
+                _with_rules(_as_stored(child, *stored[child["id"]]), of_child=False)
+                for child in item["children"]
             ]
             absolute = {**_as_stored(item, container, freed), "children": children}
             replaced.append(_with_rules(absolute, of_child=True))
@@ -179,12 +202,12 @@ def _with_absolute(items: list[_Item], container: _Item, freed: _Item) -> list[_
 
 
 def _as_stored(item: _Item, before: _Item, after: _Item) -> _Item:
-    """Return `item`, whose templates are replaced, with its new place and no rules."""
+    """Return `item`, whose templates are replaced, with its new place."""
     if item["kind"] == "container":
         frame = {key: after[key] for key in ("x", "y", "width", "height")}
-        return _with_rules({**item, **frame}, of_child=False)
+        return {**item, **frame}
     if item["kind"] == "widget":
-        return _with_rules({**item, "frame": after["frame"]}, of_child=False)
+        return {**item, "frame": after["frame"]}
     old, new = before["primitive"], after["primitive"]
     primitive = {
         key: value
@@ -192,7 +215,7 @@ def _as_stored(item: _Item, before: _Item, after: _Item) -> _Item:
         if key in new or key not in old
     }
     primitive |= {key: value for key, value in new.items() if old.get(key) != value}
-    return _with_rules({**item, "primitive": primitive}, of_child=False)
+    return {**item, "primitive": primitive}
 
 
 def _with_rules(item: _Item, *, of_child: bool) -> _Item:
@@ -208,17 +231,22 @@ def _with_rules(item: _Item, *, of_child: bool) -> _Item:
 class _Picture:
     """Where everything in a dashboard is, each element relative to its container."""
 
-    def __init__(self, items: list[_Item], arrangement: Arrangement) -> None:
+    def __init__(
+        self, items: list[_Item], arrangement: Arrangement, finder: LookFinder
+    ) -> None:
         placed_items = flatten_items(arrangement.place(items))
         self.placed = {placed.item["id"]: placed for placed in placed_items}
-        self.arrangement = arrangement
+        self._arranged = arrangement.primitives
+        self._finder = finder
 
     def element(self, item_id: str) -> _Item | None:
         """Return what a primitive is drawn as; None when it cannot be drawn."""
         placed = self.placed[item_id]
-        arranged = self.arrangement.primitives.get(item_id)
+        arranged = self._arranged.get(item_id)
         if arranged is None:
-            return shift_primitive(placed.item["primitive"], 0, 0)
+            return self._finder.prepared(
+                shift_primitive(placed.item["primitive"], 0, 0)
+            )
         if arranged.element is None:
             return None
         return translate_elements([arranged.element], -placed.x, -placed.y)[0]
@@ -243,10 +271,7 @@ def _is_same(
     if item["kind"] == "container":
         keys = ("x", "y", "width", "height", "background")
         return all(item[key] == now[key] for key in keys)
-    element = after.element(item_id)
-    if element is None:
-        return before.element(item_id) is None
-    return finder.looks_same(before.element(item_id), element)
+    return finder.looks_same(before.element(item_id), after.element(item_id))
 
 
 def _without_nested(changed: list[str], container: _Item) -> list[str]:

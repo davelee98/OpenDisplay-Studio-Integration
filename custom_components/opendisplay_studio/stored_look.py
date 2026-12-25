@@ -10,9 +10,9 @@ stored place is moved until the pixels lie on each other.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Collection, Iterator
+from collections.abc import Collection
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from hashlib import sha256
 from typing import Any, Final
 
 from odl_layout import TextMeasurer  # type: ignore[import-untyped]
@@ -25,7 +25,6 @@ from PIL import Image, ImageChops
 from .exact_text import TextFitter
 from .flatten import translate_elements
 from .frame_primitives import TEXT_TYPES
-from .history import RecordedHistory
 from .measure import font_directories_in_use, primitive_box, text_lines
 from .odl import Box
 from .prepared_primitives import needs_exact_text, prepare_element
@@ -35,50 +34,46 @@ type _Element = dict[str, Any]
 ANCHORED_TYPES: Final = TEXT_TYPES | {"icon", "icon_sequence"}
 # How far from the width of its frame another wrap width is looked for, in pixels.
 WIDTH_SEARCH: Final = 40
+# How many of these are measured for one request, so that it does not hold up pictures.
+MOST_SEARCHED_WIDTHS: Final = 500
+# Their picture depends on a file, the web or a history, which are not loaded for this.
+_WITH_DATA: Final = frozenset({"dlimg", "plot"})
+# What decides the lines of a text, beside the exact layout that some anchors need.
+_LINE_FIELDS: Final = (
+    *("value", "font", "size", "max_width", "truncate", "parse_colors"),
+    *("spacing", "stroke_width"),
+)
 # No picture for a comparison is larger than that of the largest display.
 _MOST_PIXELS: Final = 4096 * 4096
 # Ink of one background color can only be seen on the other.
 _BACKGROUNDS: Final = ("white", "black")
-# The history is not loaded here, so a plot gets these values to be drawn at all.
-_SAMPLE_VALUES: Final = ("0", "1000")
 
 
 @dataclass(frozen=True, slots=True)
-class StoredLook:
+class _StoredLook:
     """What a primitive must store, on the display."""
 
     fields: _Element
-    is_same: bool = False
+    is_same: bool
 
 
 @dataclass(frozen=True, slots=True)
 class _Ink:
-    """The pixels that an element draws, and where they are."""
+    """The pixels that an element draws, and where they are on the display."""
 
-    box: tuple[int, int, int, int]
-    pixels: tuple[bytes, ...]
-
-
-@dataclass(frozen=True, slots=True)
-class _Canvas:
-    """A picture for one element, and how far the element is moved to be on it."""
-
-    width: int
-    height: int
-    dx: int
-    dy: int
-
-    @property
-    def is_too_large(self) -> bool:
-        return self.width * self.height > _MOST_PIXELS
+    box: Box
+    # Tells pictures apart. It is None when there is nothing to see, and then the box is
+    # the one that was measured.
+    look: object
 
 
 class LookFinder:
     """
     Finds stored looks for one dashboard. It reads fonts and draws, so use it in a job.
 
-    The number of tries is limited: at most three anchors, and for each of them
-    `2 * WIDTH_SEARCH + 3` wrap widths, of which only one is drawn.
+    The number of tries is limited: at most three anchors are drawn for an element, and
+    `MOST_SEARCHED_WIDTHS` wrap widths are measured for all of them together. After that
+    a text only tries its own width, none and that of its frame.
     """
 
     def __init__(self, display: tuple[int, int], accent_color: str) -> None:
@@ -88,38 +83,34 @@ class LookFinder:
         self._fonts = font_directories_in_use()
         self._fitter = TextFitter(self._fonts)
         self._texts = TextMeasurer(self._fonts)
+        self._known_lines: dict[tuple[object, ...], tuple[str, ...]] = {}
+        self._known_ink: dict[str, _Ink | None] = {}
+        self._searches_left = MOST_SEARCHED_WIDTHS
 
-    def is_drawable(self, stored: _Element) -> bool:
-        """Return whether the renderer can draw a stored element, which may fail."""
-        element = prepare_element(stored, self._fitter)
-        canvas = self._canvas_of(element)
-        if canvas.is_too_large:
-            return True
-        try:
-            self._pictures(element, canvas)
-        except TypeError, ValueError, OSError:
-            return False
-        return True
+    def prepared(self, stored: _Element) -> _Element:
+        """Return the element that is drawn for a stored one."""
+        return prepare_element(stored, self._fitter)
 
-    def looks_same(self, arranged: _Element | None, stored: _Element) -> bool:
+    def is_drawable(self, element: _Element) -> bool:
+        """Return whether a prepared element shows anything: the renderer may fail."""
+        return self._ink(element).look is not None
+
+    def looks_same(self, before: _Element | None, after: _Element | None) -> bool:
         """
-        Return whether a stored element is drawn as it was in its container.
+        Return whether two prepared elements are drawn alike; None is not drawn at all.
 
-        `arranged` is None when nothing was drawn. A picture from a file or the web is
-        not loaded for this, so it only looks the same when nothing about it is new.
+        Without its data, a picture or a plot only looks the same when nothing about it
+        is new.
         """
-        after = prepare_element(stored, self._fitter)
-        if arranged == after:
+        if before == after:
             return True
-        if after["type"] == "dlimg":
+        if after is None or after["type"] in _WITH_DATA:
             return False
-        # Both are drawn, so the picture has room for the larger one.
-        shown = [after] if arranged is None else [arranged, after]
-        canvas = self._canvas_of(*shown)
-        if canvas.is_too_large:
-            return False
-        before = None if arranged is None else self._ink(arranged, canvas)
-        return before == self._ink(after, canvas)
+        ink = None if before is None else self._ink(before)
+        now = self._ink(after)
+        if now.look is None:
+            return ink is None or ink.look is None
+        return ink == now
 
     def find(
         self, stored: _Element, arranged: _Element, driven: Collection[str]
@@ -135,29 +126,23 @@ class LookFinder:
 
     def _find(
         self, stored: _Element, arranged: _Element, driven: Collection[str]
-    ) -> StoredLook:
-        canvas = self._canvas(arranged)
-        if "max_width" in driven:
-            # Its lines can be much longer or more than those in the frame.
-            started = prepare_element(self._started(stored, arranged), self._fitter)
-            canvas = self._canvas_of(arranged, started)
-        wanted = self._ink(arranged, canvas)
+    ) -> _StoredLook:
         lines = self._exact_lines(arranged)
-        closest: StoredLook | None = None
+        closest: _StoredLook | None = None
         anchors = [{}] if "anchor" in driven else _anchors(stored)
         frame = None if "max_width" in driven else arranged.get("max_width")
         for anchor in anchors:
             candidate = self._wrapped({**stored, **anchor}, frame, lines)
             if candidate is None:
                 continue
-            look = self._placed(stored, candidate, arranged, canvas, wanted)
+            look = self._placed(stored, candidate, arranged)
             if look.is_same:
                 return look
             closest = closest or look
         if closest is None:
             widened = {} if frame is None else {"max_width": self._limited(frame)}
             candidate = {**stored, **widened}
-            closest = self._placed(stored, candidate, arranged, canvas, wanted)
+            closest = self._placed(stored, candidate, arranged)
         return closest
 
     # -- line breaks --------------------------------------------------------
@@ -167,7 +152,7 @@ class LookFinder:
             return ()
         return tuple(self._texts.fit(element).metrics.lines)
 
-    def _drawn_lines(self, element: _Element) -> tuple[str, ...]:
+    def _measured_lines(self, element: _Element) -> tuple[str, ...]:
         """Return the lines of a stored text as Studio has them drawn."""
         if needs_exact_text(element):
             return self._exact_lines(element)
@@ -179,17 +164,30 @@ class LookFinder:
     def _limited(self, width: int) -> int:
         return max(1, min(self._display[0], width))
 
-    def _wrap_widths(self, own: int | None, frame: int | None) -> Iterator[int | None]:
+    def _wrap_widths(self, own: int | None, frame: int | None) -> list[int | None]:
         """Return the wrap widths to try: the user's own, none, and around the frame."""
-        yield own
         if frame is None:
-            return
-        if own is not None:
-            yield None
-        yield self._limited(frame)
-        for distance in range(1, WIDTH_SEARCH + 1):
-            yield self._limited(frame + distance)
-            yield self._limited(frame - distance)
+            return [own]
+        around = (
+            self._limited(frame + side * distance)
+            for distance in range(1, WIDTH_SEARCH + 1)
+            for side in (1, -1)
+        )
+        return list(dict.fromkeys([own, None, self._limited(frame), *around]))
+
+    def _drawn_lines(
+        self, element: _Element, *, is_searched: bool
+    ) -> tuple[str, ...] | None:
+        """Return the lines of a stored text; None when too many were searched."""
+        # By the top or the bottom, lines are broken by the exact layout.
+        is_middle = (element.get("anchor") or "la")[1] not in "tb"
+        key = (is_middle, *(element.get(field) for field in _LINE_FIELDS))
+        if key not in self._known_lines:
+            if is_searched and not self._searches_left:
+                return None
+            self._searches_left -= is_searched
+            self._known_lines[key] = self._measured_lines(element)
+        return self._known_lines[key]
 
     def _wrapped(
         self, element: _Element, frame: int | None, lines: tuple[str, ...]
@@ -198,103 +196,58 @@ class LookFinder:
         if element["type"] != "text":
             return element
         own = element.get("max_width")
+        always = {own, None, None if frame is None else self._limited(frame)}
         for width in self._wrap_widths(own, frame):
             candidate = {**element, "max_width": width}
             if width is None:
                 del candidate["max_width"]
-            if self._drawn_lines(candidate) == lines:
+            if self._drawn_lines(candidate, is_searched=width not in always) == lines:
                 return candidate
         return None
 
     # -- place --------------------------------------------------------------
 
     def _placed(
-        self,
-        stored: _Element,
-        candidate: _Element,
-        arranged: _Element,
-        canvas: _Canvas,
-        wanted: _Ink | None,
-    ) -> StoredLook:
+        self, stored: _Element, candidate: _Element, arranged: _Element
+    ) -> _StoredLook:
         """Move `candidate` onto the pixels of `arranged`, and compare them."""
-        started = self._started(candidate, arranged)
-        x, y = started["x"], started["y"]
-        drawn = self._ink(prepare_element(started, self._fitter), canvas)
-        if wanted is not None and drawn is not None:
-            x += wanted.box[0] - drawn.box[0]
-            y += wanted.box[1] - drawn.box[1]
-        fields: _Element = {"x": x, "y": y}
+        wanted, drawn = self._ink(arranged), self._ink(self.prepared(candidate))
+        fields: _Element = {
+            "x": candidate["x"] + wanted.box.x - drawn.box.x,
+            "y": candidate["y"] + wanted.box.y - drawn.box.y,
+        }
         for key in ("anchor", "max_width"):
             if candidate.get(key) != stored.get(key):
                 fields[key] = candidate.get(key)
-        if canvas.is_too_large:
-            return StoredLook(fields)
-        if wanted is None or drawn is None:
-            # Without a letter there is nothing to see, so any place is the right one.
-            return StoredLook(fields, is_same=wanted is drawn)
-        return StoredLook(fields, is_same=wanted.pixels == drawn.pixels)
-
-    def _started(self, candidate: _Element, arranged: _Element) -> _Element:
-        """Return `candidate` about where `arranged` is, before pixels are compared."""
-        y = arranged["y"] + self._drop(candidate, arranged)
-        return {**candidate, "x": arranged["x"], "y": y}
-
-    def _drop(self, candidate: _Element, arranged: _Element) -> int:
-        """Return about how far below the top of its box an element has its place."""
-        vertical = (candidate.get("anchor") or "la")[1]
-        # The place of other types is that of their first line or icon.
-        height: int = candidate["size"]
-        if candidate["type"] == "text":
-            height = self._texts.fit(arranged).metrics.height
-        return {"m": height // 2, "b": height}.get(vertical, 0)
+        return _StoredLook(fields, is_same=wanted.look == drawn.look)
 
     # -- pixels -------------------------------------------------------------
 
-    def _canvas(self, arranged: _Element) -> _Canvas:
-        """Return a picture for an element, with room for another anchor."""
-        box = primitive_box(arranged, (0, 0))
-        if arranged["type"] in TEXT_TYPES:
-            metrics = self._texts.fit(arranged).metrics
-            across = {"l": 0, "m": metrics.width // 2, "r": metrics.width}
-            left = arranged["x"] - across[arranged["anchor"][0]]
-            box = Box(left, arranged["y"], metrics.width, metrics.height)
-        margin = 2 * (arranged["size"] + arranged.get("stroke_width", 0))
-        return _Canvas(
-            box.width + 2 * margin,
-            box.height + 2 * margin,
-            margin - box.x,
-            margin - box.y,
-        )
+    def _ink(self, element: _Element) -> _Ink:
+        """Return what an element draws, on a picture that is only as large as it."""
+        measured = primitive_box(element, self._display)
+        # Also for what hangs out a little, such as the smooth edges of letters.
+        letters = 2 * (element.get("size", 0) + element.get("stroke_width", 0))
+        margin = letters + element.get("width", 1) + 2
+        size = (measured.width + 2 * margin, measured.height + 2 * margin)
+        if size[0] * size[1] > _MOST_PIXELS:
+            # Nobody knows how it looks, so it is not like any other.
+            return _Ink(measured, object())
+        dx, dy = margin - measured.x, margin - measured.y
+        [moved] = translate_elements([element], dx, dy)
+        # The same element is often looked at again, also in another place.
+        key = repr(sorted(moved.items()))
+        if key not in self._known_ink:
+            self._known_ink[key] = self._drawn_ink(moved, size)
+        ink = self._known_ink[key]
+        if ink is None:
+            return _Ink(measured, None)
+        return _Ink(ink.box.moved(-dx, -dy), ink.look)
 
-    def _canvas_of(self, *elements: _Element) -> _Canvas:
-        """Return a picture with room for elements, also for what hangs out a little."""
-        boxes = [primitive_box(element, self._display) for element in elements]
-        margin = max(
-            2 * element.get("size", 0) + element.get("width", 1) + 2
-            for element in elements
-        )
-        left, top = min(box.x for box in boxes), min(box.y for box in boxes)
-        return _Canvas(
-            max(box.right for box in boxes) - left + 2 * margin,
-            max(box.bottom for box in boxes) - top + 2 * margin,
-            margin - left,
-            margin - top,
-        )
-
-    def _pictures(self, element: _Element, canvas: _Canvas) -> list[Image.Image]:
-        """Draw an element on a picture of its own, once on each background."""
-        [moved] = translate_elements([element], canvas.dx, canvas.dy)
-        return [
-            asyncio.run(self._async_picture(moved, canvas, background))
-            for background in _BACKGROUNDS
-        ]
-
-    def _ink(self, element: _Element, canvas: _Canvas) -> _Ink | None:
-        """Return what an element draws; None when nothing can be seen."""
-        if canvas.is_too_large:
-            return None
+    def _drawn_ink(self, element: _Element, size: tuple[int, int]) -> _Ink | None:
+        """Draw an element on a picture; None when nothing can be seen."""
         try:
-            pictures = self._pictures(element, canvas)
+            pictures = asyncio.run(self._async_pictures(element, size))
         except TypeError, ValueError, OSError:
             return None
         boxes = [
@@ -305,34 +258,27 @@ class LookFinder:
         if not boxes:
             return None
         lefts, tops, rights, bottoms = zip(*boxes, strict=True)
-        box = (min(lefts), min(tops), max(rights), max(bottoms))
-        return _Ink(box, tuple(picture.crop(box).tobytes() for picture in pictures))
+        left, top, right, bottom = min(lefts), min(tops), max(rights), max(bottoms)
+        look = sha256()
+        for picture in pictures:
+            look.update(picture.crop((left, top, right, bottom)).tobytes())
+        return _Ink(Box(left, top, right - left, bottom - top), look.digest())
 
-    async def _async_picture(
-        self, element: _Element, canvas: _Canvas, background: str
-    ) -> Image.Image:
-        image: Image.Image = await generate_image(
-            canvas.width,
-            canvas.height,
-            [element],
-            background=background,
-            accent_color=self._accent_color,
-            font_dirs=self._fonts,
-            data_provider=_sample_history(element),
-        )
-        return image.convert("RGB")
-
-
-def _sample_history(element: _Element) -> RecordedHistory | None:
-    if element["type"] != "plot":
-        return None
-    now = datetime.now(UTC).timestamp()
-    times = (now - element["duration"], now)
-    records = [
-        {"state": value, "last_changed": datetime.fromtimestamp(time, UTC).isoformat()}
-        for value, time in zip(_SAMPLE_VALUES, times, strict=True)
-    ]
-    return RecordedHistory({series["entity"]: records for series in element["data"]})
+    async def _async_pictures(
+        self, element: _Element, size: tuple[int, int]
+    ) -> list[Image.Image]:
+        """Draw an element once on each background."""
+        pictures = [
+            await generate_image(
+                *size,
+                [element],
+                background=background,
+                accent_color=self._accent_color,
+                font_dirs=self._fonts,
+            )
+            for background in _BACKGROUNDS
+        ]
+        return [picture.convert("RGB") for picture in pictures]
 
 
 def _anchors(stored: _Element) -> list[_Element]:

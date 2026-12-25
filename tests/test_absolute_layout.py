@@ -238,20 +238,35 @@ async def test_a_text_that_cannot_look_the_same_is_named_and_still_placed(
     assert abs(placed["y"]) < 10
 
 
-async def test_the_search_for_a_wrap_width_ends(call: Call) -> None:
+async def test_the_search_for_wrap_widths_ends(call: Call) -> None:
     """No width gives these lines, because each try is answered with others."""
-    box = automatic("auto", FLEX, [text(LONG, rules={"w": 97})])
-    other = ("other lines",)
 
-    with (
-        patch.object(stored_look, "text_lines", return_value=other) as lines,
-        patch.object(stored_look, "needs_exact_text", return_value=False),
-    ):
-        result = await freed(call, [box])
+    async def tries(values: list[str]) -> tuple[int, Any]:
+        texts = [
+            text(value, f"text-{index}", rules={"w": 97, "shrink": 0})
+            for index, value in enumerate(values)
+        ]
+        other = ("other lines",)
+        with (
+            patch.object(stored_look, "text_lines", return_value=other) as lines,
+            patch.object(stored_look, "needs_exact_text", return_value=False),
+        ):
+            result = await freed(call, [automatic("auto", FLEX, texts)])
+        return lines.call_count, result
 
-    # Three anchors with the own width, that of the frame and 80 around it.
-    assert lines.call_count <= 3 * 82
+    count, result = await tries([LONG])
+    # Without a width, that of the frame and 40 on each side of it. Some anchors need
+    # the exact layout, which may break the lines in another way.
+    assert count == 2 * 82
     assert result["container"]["children"][0]["primitive"]["max_width"] == 97
+
+    # Equal texts are measured once.
+    assert (await tries([LONG] * 5))[0] == 2 * 82
+
+    # One limit for all texts. After it, two widths are still tried for each.
+    values = [f"{LONG} {index}" for index in range(30)]
+    count, _ = await tries(values)
+    assert count == stored_look.MOST_SEARCHED_WIDTHS + 2 * 2 * len(values)
 
 
 async def test_an_inklet_takes_its_frame_and_a_hidden_element_keeps_its_place(
@@ -305,21 +320,25 @@ async def test_an_element_is_named_exactly_when_it_looks_different(
     assert changed == ([] if is_same else ["item"])
 
 
-@pytest.mark.parametrize("parts", [{}, {"debug": True}], ids=["labels", "borders"])
-async def test_a_plot_is_still_drawn_without_room_for_its_parts(
-    call: Call, draw: Studio, recorded: None, parts: Item
+async def test_the_settings_of_a_plot_stay_and_it_is_named_without_drawing(
+    call: Call,
 ) -> None:
-    plot = primitive("plot", "plot", layoutRules={"w": 14, "h": 40})
-    plot["primitive"] |= {"ylegend": {"size": 10}, **parts}
-    [stored] = (await freed(call, [automatic("auto", FLEX, [plot])]))["container"][
-        "children"
-    ]
+    """Its history decides how it looks, and that is not loaded for this."""
+    small, roomy = (
+        primitive(name, "plot", layoutRules={"w": width, "h": 40, "shrink": 0})
+        for name, width in (("small", 14), ("roomy", 200))
+    )
+    for plot in (small, roomy):
+        plot["primitive"] |= {"ylegend": {"size": 10}, "debug": True}
 
-    alone = {key: value for key, value in stored.items() if key != "layoutRules"}
-    empty = await draw.picture([])
-    assert not same(empty, await draw.picture([container("box", [alone])]))
-    # The labels come back once the plot is larger.
-    assert stored["primitive"]["ylegend"]["size"] == 10
+    with patch.object(stored_look, "generate_image") as drawn:
+        result = await freed(call, [automatic("auto", FLEX, [small, roomy])])
+
+    assert result["changed"] == ["small"]
+    drawn.assert_not_called()
+    for child in result["container"]["children"]:
+        assert child["primitive"]["debug"] is True
+        assert child["primitive"]["ylegend"]["size"] == 10
 
 
 async def test_a_percentage_without_room_does_not_take_the_bar_with_it(
@@ -341,6 +360,25 @@ async def test_a_percentage_without_room_does_not_take_the_bar_with_it(
     result = await freed(call, [automatic("auto", FLEX, [driven])])
     assert result["changed"] == ["bar"]
     assert result["container"]["children"][0]["primitive"]["show_percentage"] is True
+
+
+async def test_a_percentage_is_checked_in_the_bar_that_is_stored(
+    call: Call, draw: Studio
+) -> None:
+    """The bar is cut where a display ends, which leaves 4 pixels of it."""
+    bar = primitive("bar", "progress_bar")
+    bar["layoutRules"] = {"w": 80, "h": 40, "shrink": 0}
+    bar["primitive"]["show_percentage"] = True
+    spacer = inklet("spacer", layoutRules={"w": 1596, "h": 40, "shrink": 0})
+    box = automatic("auto", FLEX, [spacer, bar], x=-800, width=1600)
+    outer = container("outer", [box], x=-400, width=1600)
+
+    result = await freed(call, [outer])
+
+    stored = result["container"]["children"][1]["primitive"]
+    assert (stored["x_start"], stored["x_end"]) == (1596, 1600)
+    assert stored["show_percentage"] is False
+    assert result["changed"] == ["bar"]
 
 
 @pytest.mark.parametrize(
@@ -439,6 +477,38 @@ async def test_a_nested_container_that_shares_its_room_otherwise_is_named(
     kept = result["container"]["children"][1]
     assert kept["layoutRules"] == nested["layoutRules"]
     assert kept["children"] == nested["children"]
+
+
+@pytest.mark.parametrize(
+    ("around", "rules"),
+    [
+        ({"display": "grid", "columns": 3, "gap": 4}, {"span": 2, "h": 20}),
+        ({**FLEX, "align": "start"}, {"align_self": "end", "w": 90, "h": 20}),
+    ],
+    ids=["grid", "row"],
+)
+async def test_the_place_of_the_container_in_its_own_parent_stays(
+    call: Call, around: Item, rules: Item
+) -> None:
+    box = automatic("auto", {**FLEX, **rules}, [inklet("in", layoutRules={"w": 9})])
+    others = [inklet(key, layoutRules={"w": 40, "h": 50}) for key in ("a", "b")]
+    outer = automatic("outer", around, [box, *others], width=300, height=200)
+
+    assert (await freed(call, [outer]))["changed"] == []
+
+
+async def test_what_is_the_same_is_neither_named_nor_drawn(call: Call) -> None:
+    lines = text("One\nTwo", "lines", anchor="lt")
+    shapes = [primitive(name, name) for name in PRIMITIVES]
+    group = container("group", [text("One\nTwo", "nested", anchor="rb")], x=9)
+    other = automatic("other", COLUMN, [text("One\nTwo", "arranged", anchor="lt")])
+    box = automatic("auto", FLEX, [inklet("card")])
+
+    with patch.object(stored_look, "generate_image") as drawn:
+        result = await freed(call, [box, lines, *shapes, group, other])
+
+    assert result["changed"] == []
+    drawn.assert_not_called()
 
 
 async def test_an_element_without_room_leaves_the_offset_of_its_container(
