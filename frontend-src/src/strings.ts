@@ -4,6 +4,8 @@ import type {
   RefreshMode,
   ScheduledDisplay,
   ScheduleErrorCode,
+  SendCause,
+  SendFailure,
   WaitingReason,
 } from "./types";
 
@@ -13,6 +15,9 @@ import type {
  */
 
 const size = (width: number, height: number): string => `${width} × ${height}`;
+
+/** The switch of a display. Other texts name it. */
+const keepUpToDate = "Keep up to date";
 
 export const strings = {
   common: {
@@ -271,7 +276,7 @@ export const strings = {
     broken: (name: string): string => `${name} (broken)`,
     otherSize: (name: string): string => `${name} (other size)`,
     deleted: "A deleted dashboard",
-    automatic: "Keep up to date",
+    automatic: keepUpToDate,
     lastUpdate: "Last update",
     never: "None from Studio yet",
     next: "Next update",
@@ -336,6 +341,71 @@ export const strings = {
       save_unconfirmed:
         "Studio could not check that this was saved. Reload the page to see what is stored.",
     } satisfies Record<ScheduleErrorCode, string>,
+    /** The list of the last sends in the card. */
+    sends: {
+      title: "Last sends",
+      loading: "Loading the last sends…",
+      none: "Studio has sent nothing to this display yet",
+      loadFailed:
+        "Home Assistant does not tell Studio about the last sends right now. Studio asks again by itself.",
+      showAll: (count: number): string => `Show all ${count}`,
+      showFewer: "Show fewer",
+      card: "The card with the numbers",
+      because: (text: string, why: string): string => `${text} because ${why}`,
+      sending: "Being sent",
+      updated: "Updated",
+      sent: "Sent",
+      asleep: "The display is asleep and gets it when it wakes up",
+      unconfirmed: "OpenDisplay does not report whether it arrived",
+      notSent: (why: string): string => `Not sent: ${why}`,
+      samePicture: "the picture is the same",
+      alreadyWaiting: "the same picture was already waiting for the display",
+      dropped: (why: string): string => `Did not reach the display: ${why}`,
+      failed: (why: string): string => `Failed: ${why}`,
+      stopped: "Stopped before it was sent",
+      stoppedBy: (why: string): string => `Stopped before it was sent: ${why}`,
+      unknownResult: "Studio does not know what became of it",
+      unknownReason: "Studio does not know why",
+      saidWords: (words: string): string => `OpenDisplay says “${words}”`,
+      tried: "Tried",
+      waited: (since: string): string => `Waited since ${since}`,
+      often: (count: number, since: string): string =>
+        `${count} times since ${since}`,
+      lastBecause: (often: string, why: string): string =>
+        `${often}, last because ${why}`,
+      entityChanged: (name: string): string => `${name} changed`,
+      anEntityChanged: "an entity changed",
+      causes: {
+        person: "somebody asked for it",
+        orientation_card:
+          "somebody wanted to know which way up the display hangs",
+        automation: "an automation asked for it",
+        content_time: "something in it depends on the time",
+        longest_interval: "the longest interval was over",
+        saved: "the dashboard was saved",
+        reloaded: "the widgets were loaded again",
+        start: "Studio had just started or found the display",
+        chosen: `this dashboard was chosen or “${keepUpToDate}” was turned on`,
+        returned: "the display showed another picture before",
+        retry: "the last try did not work",
+        margins: "the margins of the display were changed",
+      } satisfies Record<Exclude<SendCause, "entity">, string>,
+      failures: {
+        dashboard_broken: "the dashboard is broken",
+        dashboard_draft: "the dashboard is a draft",
+        dashboard_unknown: "the dashboard was deleted",
+        display_failed: "OpenDisplay could not send the picture",
+        display_size: "the dashboard has another size than the display",
+        display_unavailable: "Home Assistant could not reach the display",
+        home_assistant_stopped: "Home Assistant was stopped",
+        not_loaded: "Studio was turned off",
+        picture_not_read: "OpenDisplay could not read the picture",
+        render_failed: "Studio could not draw the dashboard",
+        upload_failed:
+          "the picture could not be sent. The log of Home Assistant says why",
+        upload_stopped: "OpenDisplay was turned off or loaded again meanwhile",
+      } satisfies Record<SendFailure, string>,
+    },
     changeFailed: "Could not change the settings of the display",
     noAnswer:
       "No answer came, so Studio does not know whether this was saved. Once Home Assistant is back, what is stored shows in the settings, under Displays.",
