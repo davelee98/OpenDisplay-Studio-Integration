@@ -63,6 +63,9 @@ interface Move {
   isDrag: boolean;
 }
 
+/** What a move goes by. */
+type MoveBasis = Pick<Dashboard, "layout" | "items" | "display">;
+
 const isSame = (first: unknown, second: unknown): boolean =>
   first === second || JSON.stringify(first) === JSON.stringify(second);
 
@@ -156,23 +159,28 @@ export class OdsDividerLayer extends LitElement {
         outline: calc(2px * var(--ui, 1)) solid var(--studio-text);
         outline-offset: calc(1px * var(--ui, 1));
       }
-      .status {
-        position: absolute;
-      }
       .stop,
       .status {
         padding: calc(4px * var(--ui, 1)) calc(10px * var(--ui, 1));
-        border-radius: 999px;
+        border-radius: calc(12px * var(--ui, 1));
         font-size: calc(12px * var(--ui, 1));
-        white-space: nowrap;
       }
       .stop {
         background: var(--studio-accent);
         color: var(--studio-on-accent, #fff);
+        white-space: nowrap;
       }
+      /* At the top, because the zoom bar can cover the bottom of the display. */
       .status {
-        bottom: calc(8px * var(--ui, 1));
+        position: absolute;
+        z-index: 3;
+        top: calc(8px * var(--ui, 1));
         left: 50%;
+        box-sizing: border-box;
+        width: max-content;
+        max-width: calc(100% - 16px * var(--ui, 1));
+        overflow-wrap: anywhere;
+        text-align: center;
         background: var(--studio-text);
         color: var(--studio-surface);
         transform: translateX(-50%);
@@ -199,6 +207,8 @@ export class OdsDividerLayer extends LitElement {
   @state() private focusedKey = "";
   private plans = new Map<string, DividerPlan>();
   private stopGesture?: () => void;
+  /** The dashboard that the pointer went down on, until it is let go. */
+  private pressedOn?: Dashboard;
   private wasActive = false;
 
   connectedCallback(): void {
@@ -240,20 +250,22 @@ export class OdsDividerLayer extends LitElement {
     return this.move?.isDrag ? this.move.key : this.focusedKey;
   }
 
-  /** What was planned for another layout, or what undo changed under a drag, is over. */
-  private endOutdatedMove(): void {
-    const { move, dashboard } = this;
-    if (!move) return;
-    const layout = move.isDrag ? move.from.layout : move.layout;
-    if (
+  private isStillOf({ layout, items, display }: MoveBasis): boolean {
+    const { dashboard } = this;
+    return (
       isSame(layout, dashboard.layout) &&
-      isSame(move.from.items, dashboard.items) &&
-      isSame(move.from.display, dashboard.display)
-    ) {
-      return;
-    }
-    this.cancelDrag();
-    this.move = undefined;
+      isSame(items, dashboard.items) &&
+      isSame(display, dashboard.display)
+    );
+  }
+
+  /** What was planned for another layout, or what undo changed under the pointer, is over. */
+  private endOutdatedMove(): void {
+    if (this.pressedOn && !this.isStillOf(this.pressedOn)) this.cancelDrag();
+    const { move } = this;
+    if (!move || move.isDrag) return;
+    const moved = { ...move.from, layout: move.layout };
+    if (!this.isStillOf(moved)) this.move = undefined;
   }
 
   private needOf = (regionId: string): WidgetNeed | undefined => {
@@ -320,6 +332,7 @@ export class OdsDividerLayer extends LitElement {
       event.currentTarget.setPointerCapture(event.pointerId);
     }
     this.stopGesture?.();
+    this.pressedOn = this.dashboard;
     this.stopGesture = trackPointerGesture({
       origin: event,
       threshold: DRAG_THRESHOLD,
@@ -336,6 +349,7 @@ export class OdsDividerLayer extends LitElement {
         this.dragTo(dragTarget(plan, wanted, !isFree));
       },
       onEnd: (_, activated) => {
+        this.pressedOn = undefined;
         if (activated) this.drop();
       },
       onCancel: () => this.cancelDrag(),
@@ -381,6 +395,7 @@ export class OdsDividerLayer extends LitElement {
   public cancelDrag(): void {
     this.stopGesture?.();
     this.stopGesture = undefined;
+    this.pressedOn = undefined;
     if (!this.move?.isDrag) return;
     this.move = undefined;
     emit(this, "divider-drag", {});

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { slots, undo, widgetsInRegions } from "./basic-helpers";
 import {
   callCount,
@@ -187,11 +187,7 @@ test("the pieces beside a merged region are one line, which leaves it alone", as
   page,
 }) => {
   await openGrid(page);
-  const rows = page
-    .locator("ods-layout-panel")
-    .getByRole("spinbutton", { name: "Rows" });
-  await rows.fill("3");
-  await rows.press("Enter");
+  await setRows(page, 3);
   for (const column of [1, 2]) {
     await page
       .getByRole("button", { name: `Cell in row 2 and column ${column}` })
@@ -410,4 +406,208 @@ test("there are no lines while a second cell is chosen, or in Widgets", async ({
 
   await showStep(page, "Widgets");
   await expect(page.locator("ods-divider-layer")).toHaveCount(0);
+});
+
+const setRows = async (page: Page, count: number) => {
+  const rows = page
+    .locator("ods-layout-panel")
+    .getByRole("spinbutton", { name: "Rows" });
+  await rows.fill(String(count));
+  await rows.press("Enter");
+};
+
+test("undo ends a press that is not a drag yet", async ({ page }) => {
+  await openGrid(page, "ABCD");
+  const before = await exportedLayout(page);
+  await setRows(page, 1);
+  await page.getByRole("button", { name: "Change layout" }).click();
+  await expect.poll(() => sizes(page)).toHaveLength(2);
+
+  await holdMiddleLine(page, 0);
+  await page.keyboard.press("Control+z");
+  await expect.poll(() => sizes(page)).toHaveLength(4);
+  await holdStillAt(page, -100);
+  await page.mouse.up();
+
+  await expect(middleLine(page)).toHaveAttribute("aria-valuenow", "396");
+  expect(await exportedLayout(page)).toEqual(before);
+  expect(await widgetsInRegions(page)).toEqual([
+    "sensor-card_1",
+    "sensor-card_2",
+    "sensor-card_3",
+    "sensor-card_4",
+  ]);
+  await holdMiddleLine(page, -100);
+  await page.mouse.up();
+  await expect(middleLine(page)).toHaveAttribute("aria-valuenow", "296");
+});
+
+test("choosing a cell with the keyboard ends a drag", async ({ page }) => {
+  await openGrid(page);
+  const before = await exportedLayout(page);
+  await holdMiddleLine(page, -100);
+  await expect.poll(() => sizes(page)).toContain("296×236 px");
+
+  await page
+    .getByRole("button", { name: "Cell in row 1 and column 1" })
+    .press("Enter");
+  await expect(page.locator("ods-divider-layer")).toHaveCount(0);
+  await expect.poll(() => sizes(page)).toContain("1×1 region");
+  await page.mouse.up();
+  await page.keyboard.press("Escape");
+
+  await expect(middleLine(page)).toHaveAttribute("aria-valuenow", "396");
+  expect(await exportedLayout(page)).toEqual(before);
+  await middleLine(page).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => sizes(page)).toContain("397×236 px");
+});
+
+test("regions of a drag that nobody ended go back with the press", async ({
+  page,
+}) => {
+  await openGrid(page);
+  const layout = { ...(await exportedLayout(page)), columnSizes: [1, 3] };
+  await middleLine(page).evaluate((line, dragged) => {
+    line.dispatchEvent(
+      new CustomEvent("divider-drag", {
+        detail: { layout: dragged },
+        bubbles: true,
+        composed: true,
+      })
+    );
+  }, layout);
+  await expect(middleLine(page)).toHaveAttribute("aria-valuenow", "198");
+
+  await page.mouse.move(5, 5);
+  await page.mouse.down();
+  await page.mouse.up();
+
+  await expect(middleLine(page)).toHaveAttribute("aria-valuenow", "396");
+});
+
+test("a drag that ends in the code view leaves nothing behind", async ({
+  page,
+}) => {
+  await openGrid(page);
+  await holdMiddleLine(page, -100);
+  await expect.poll(() => sizes(page)).toContain("296×236 px");
+  await page.getByRole("button", { name: "ODL", exact: true }).press("Enter");
+  await expect(page.locator("ods-region-layer")).toHaveCount(0);
+  await page.mouse.up();
+
+  await page.getByRole("button", { name: "Design", exact: true }).click();
+  await showStep(page, "Layout");
+  await expect(middleLine(page)).toHaveAttribute("aria-valuenow", "396");
+  await middleLine(page).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => sizes(page)).toContain("397×236 px");
+});
+
+test("sizes in pixels go away with the last line", async ({ page }) => {
+  await openGrid(page);
+  await page.getByRole("radio", { name: "One region" }).check();
+  await expect.poll(() => sizes(page)).toEqual(["1×1 region"]);
+  await undo(page).click();
+  await middleLine(page).focus();
+  await expect.poll(() => sizes(page)).toContain("396×236 px");
+  await page.keyboard.press("Control+Shift+z");
+
+  await expect.poll(() => sizes(page)).toEqual(["1×1 region"]);
+});
+
+const boxOf = async (locator: Locator) => {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error("It is not visible");
+  return {
+    left: box.x,
+    top: box.y,
+    right: box.x + box.width,
+    bottom: box.y + box.height,
+  };
+};
+
+type Edges = Awaited<ReturnType<typeof boxOf>>;
+
+const overlap = (first: Edges, second: Edges): boolean =>
+  first.left < second.right &&
+  second.left < first.right &&
+  first.top < second.bottom &&
+  second.top < first.bottom;
+
+const contains = (outer: Edges, inner: Edges): boolean =>
+  inner.left >= outer.left &&
+  inner.right <= outer.right &&
+  inner.top >= outer.top &&
+  inner.bottom <= outer.bottom;
+
+for (const [language, importName, skipName, step] of [
+  ["de", "Importieren", "Überspringen", "Layout"],
+  ["pl", "Importuj", "Pomiń", "Układ"],
+] as const) {
+  test(`on a phone nothing covers why a line stops: ${language}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto(`/?lang=${language}`);
+    const chooser = page.waitForEvent("filechooser");
+    await page.getByRole("button", { name: importName, exact: true }).click();
+    await (
+      await chooser
+    ).setFiles({
+      name: "dashboard.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(storedDashboardFile("version-2-basic")),
+    });
+    await page
+      .locator("ods-import-dialog")
+      .getByRole("button", { name: skipName, exact: true })
+      .click();
+    await page
+      .locator("ods-basic-steps")
+      .getByRole("button", { name: step })
+      .click();
+    const line = page.locator("ods-divider-layer .divider.columns").first();
+    const piece = await boxOf(line.locator(".piece").first());
+    const x = (piece.left + piece.right) / 2;
+    const y = piece.top + (piece.bottom - piece.top) / 8;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(5, y, { steps: 5 });
+
+    await expect(reason(page)).toContainText("px");
+    const message = await boxOf(reason(page));
+    expect(contains(await boxOf(page.locator(".canvas-stage")), message)).toBe(
+      true
+    );
+    const covers = [
+      page.locator("ods-zoom-bar .zoom-controls"),
+      ...(await page.locator("ods-example-badge").all()),
+    ];
+    expect(covers.length).toBeGreaterThan(1);
+    for (const cover of covers) {
+      expect(overlap(message, await boxOf(cover))).toBe(false);
+    }
+    await page.mouse.up();
+  });
+}
+
+test("the size of the smallest region stays inside it, on one line", async ({
+  page,
+}) => {
+  await openGrid(page);
+  const outline = page.locator("ods-region-layer .outline").first();
+  const size = outline.locator(".size");
+
+  await holdMiddleLine(page, -390);
+  await expect(size).toHaveText("24×236 px");
+  expect(contains(await boxOf(outline), await boxOf(size))).toBe(true);
+  await page.mouse.up();
+  await undo(page).click();
+  await expect(middleLine(page)).toHaveAttribute("aria-valuenow", "396");
+
+  await hold(page, "Line between rows 1 and 2", 0, -230);
+  await expect(size).toHaveText("396×24 px");
+  expect(contains(await boxOf(outline), await boxOf(size))).toBe(true);
+  await page.mouse.up();
 });

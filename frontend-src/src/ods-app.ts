@@ -3084,12 +3084,29 @@ export class OdsApp extends LitElement {
     const { layoutDraft: before, current } = this;
     if (layout && current) {
       const placed = before ? before.placed : this.layoutFrames;
+      if (!before) this.endDraftWithPress();
       this.layoutDraft = { layout, of: current, placed };
       return;
     }
-    if (!before) return;
+    this.dropLayoutDraft();
+  }
+
+  private dropLayoutDraft(): void {
+    if (!this.layoutDraft) return;
+    this.layoutFrames = this.layoutDraft.placed;
     this.layoutDraft = undefined;
-    this.layoutFrames = before.placed;
+  }
+
+  /** Also when the dividers left the page during the drag, so that nobody hears them. */
+  private endDraftWithPress(): void {
+    const press = new AbortController();
+    const end = (): void => {
+      press.abort();
+      this.dropLayoutDraft();
+    };
+    for (const type of ["pointerup", "pointercancel"]) {
+      window.addEventListener(type, end, { signal: press.signal });
+    }
   }
 
   /** The regions stay as the last draft had them until the backend has placed the new layout. */

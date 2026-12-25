@@ -685,7 +685,7 @@ picture was made.
 | <kbd>Shift</kbd> or <kbd>Ctrl</kbd> / <kbd>⌘</kbd> + click | Add to the selection; click an element again to take it out |
 | Arrow keys, <kbd>Shift</kbd> + arrow | Nudge by 1 px, or by the grid size |
 | Arrow keys in Basic, on the *Widgets* tab | Move the widget to the next region, or swap the two |
-| Arrow keys on a line between regions, on the *Layout* tab in Basic | Move the line by 1 px, or with <kbd>Shift</kbd> to the next easy part |
+| Arrow keys on a line between regions, on the *Layout* tab in Basic | Move the line by 1 px, or with <kbd>Shift</kbd> to the next easy part or the end |
 | Arrow keys on an element in a container that arranges its elements | Move it earlier or later in the order |
 | <kbd>Ctrl</kbd> + <kbd>G</kbd> | Group the selection |
 | <kbd>Ctrl</kbd> + <kbd>D</kbd>, <kbd>Ctrl</kbd> + <kbd>C</kbd> / <kbd>V</kbd> | Duplicate, copy and paste |

@@ -320,7 +320,7 @@ describe("where a divider stops", () => {
     });
   });
 
-  it("goes to the next one with Shift, and stays when there is none", () => {
+  it("goes to the next one with Shift, and after the last one to the limit", () => {
     const line = plan(twoByTwo, "columns 1");
 
     expect(keyTarget(line, 396, 1, true)).toEqual({
@@ -328,7 +328,11 @@ describe("where a divider stops", () => {
       need: undefined,
     });
     expect(keyTarget(line, 397, -1, true).position).toBe(396);
-    expect(keyTarget(line, 700, 1, true).position).toBe(700);
+    expect(keyTarget(line, 700, 1, true)).toEqual({
+      position: 792 - SMALLEST_SIDE,
+      need: { pixels: SMALLEST_SIDE, name: undefined },
+    });
+    expect(keyTarget(line, 100, -1, true).position).toBe(SMALLEST_SIDE);
   });
 
   it("is where a widget has just enough room, and says so", () => {

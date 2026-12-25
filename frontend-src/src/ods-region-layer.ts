@@ -42,6 +42,10 @@ import type {
 
 const DRAG_THRESHOLD = 4;
 
+/** The room on the screen that a size in pixels needs across, and below its letter. */
+const SIZE_WIDTH = 64;
+const LETTER_AND_SIZE_HEIGHT = 56;
+
 /** A widget on its way to another region. */
 interface WidgetDrag {
   itemId: string;
@@ -129,6 +133,17 @@ export class OdsRegionLayer extends LitElement {
       .size {
         color: var(--studio-muted);
         font: calc(10px * var(--ui, 1)) var(--code-font-family, monospace);
+        white-space: nowrap;
+      }
+      /* In a small region the size that changes counts more than the letter. */
+      .cramped .letter {
+        display: none;
+      }
+      .cramped .size {
+        line-height: 1;
+      }
+      .upright .size {
+        writing-mode: vertical-rl;
       }
       .outline.selected {
         background: var(--studio-accent-soft);
@@ -234,6 +249,8 @@ export class OdsRegionLayer extends LitElement {
   @property({ attribute: false }) public limits?: LayoutLimits;
   @property({ attribute: false }) public widgets: WidgetDefinition[] = [];
   @property() public step: BasicStep = "layout";
+  /** How many screen pixels a pixel of the display has. */
+  @property({ type: Number }) public zoom = 1;
   @property() public selectedRegionId = "";
 
   /** Where the widget moved last went, for a screen reader. */
@@ -280,8 +297,8 @@ export class OdsRegionLayer extends LitElement {
     }
     if (changed.has("step")) {
       this.cancelDrag();
-      this.showsPixels = false;
     }
+    if (!this.showsDividers) this.showsPixels = false;
     if (this.framesMatchLayout()) this.placed = this.dashboard;
   }
 
@@ -386,6 +403,8 @@ export class OdsRegionLayer extends LitElement {
     if (!this.framesMatchLayout()) return;
     const region = regionAt(layout, cell);
     if (!this.corner) {
+      // The lines go away now, and could not end their drag any more.
+      this.dividers?.cancelDrag();
       this.corner = cell;
       if (region) emit(this, "region-select", { regionId: region.id });
       return;
@@ -527,6 +546,15 @@ export class OdsRegionLayer extends LitElement {
     `;
   }
 
+  /** How the size in pixels fits into a small region: alone, and upright in a narrow one. */
+  private pixelsClass({ width, height }: ItemFrame): string {
+    if (!this.showsPixels) return "";
+    const isNarrow = width * this.zoom < SIZE_WIDTH;
+    const isShort = height * this.zoom < LETTER_AND_SIZE_HEIGHT;
+    if (isNarrow && height > width) return "cramped upright";
+    return isNarrow || isShort ? "cramped" : "";
+  }
+
   /**
    * How many cells wide and high a region is; the parts of a split one have no cells. While a
    * divider is moved it is the size in pixels.
@@ -561,10 +589,10 @@ export class OdsRegionLayer extends LitElement {
   ): TemplateResult | typeof nothing {
     const frame = frames.regions.find(({ id }) => id === regionId);
     if (!frame) return nothing;
-    const selected = regionId === this.selectedRegionId;
+    const selected = regionId === this.selectedRegionId ? "selected" : "";
     return html`
       <div
-        class="outline ${selected ? "selected" : ""}"
+        class="outline ${selected} ${this.pixelsClass(frame)}"
         style=${styleMap(boxStyle(frame))}
       >
         <span class="letter">${regionLetter(index)}</span>
@@ -577,12 +605,17 @@ export class OdsRegionLayer extends LitElement {
     this.showsPixels = event.detail.active;
   }
 
-  /** The dividers between the regions, but not while a second cell is being chosen. */
+  /** There are no dividers to move while a second cell is being chosen. */
+  private get showsDividers(): boolean {
+    const { frames, dashboard } = this;
+    if (this.step !== "layout" || this.corner || !frames) return false;
+    return hasMovableDividers(frames, dashboard.display);
+  }
+
   private renderDividers(
     placed: PlacedLayout
   ): TemplateResult | typeof nothing {
-    const { display } = this.dashboard;
-    if (this.corner || !hasMovableDividers(placed, display)) return nothing;
+    if (!this.showsDividers) return nothing;
     return html`
       <ods-divider-layer
         .dashboard=${this.dashboard}

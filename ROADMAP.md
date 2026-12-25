@@ -2164,8 +2164,8 @@ Inklets, editing tools, package support, touch and optional AI assistance.
     its size. A region that was split (16.16) has a line of its own.
   - Dragging stops at the smallest size of an Inklet, or at 24 px, and says why. What is smaller
     already can grow, but not shrink.
-  - An arrow key moves the line by 1 px, and with Shift to the next stop. The place in an equal grid
-    is a stop too. The picture is drawn again when the line is let go.
+  - An arrow key moves the line by 1 px, and with Shift to the next stop, or after the last one to
+    the limit. The place in an equal grid is a stop too. The picture is drawn again when the line is let go.
 - [ ] **16.16 Split any Basic region.** In `Layout`, select a region, even a single cell,
   and choose `Side by side` or `One above the other`. Start with two equal parts separated by
   the usual gap. The left or top part keeps the original region's id and Inklet. The other starts

@@ -313,7 +313,7 @@ export const dragTarget = (
   return withinLimits(plan, snaps && nearest ? nearest.position : rounded);
 };
 
-/** Where an arrow key takes a divider: one pixel on, or to the next stop. */
+/** Where an arrow key takes a divider: one pixel on, or to the next stop or else the limit. */
 export const keyTarget = (
   plan: DividerPlan,
   position: number,
@@ -325,7 +325,7 @@ export const keyTarget = (
     (stop) => (stop.position - position) * step > 0
   );
   const next = step > 0 ? ahead[0] : ahead.at(-1);
-  return withinLimits(plan, next?.position ?? position);
+  return withinLimits(plan, next?.position ?? step * Infinity);
 };
 
 /** The stop that a divider is on. */

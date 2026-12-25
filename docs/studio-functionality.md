@@ -161,8 +161,8 @@ Every cell belongs to exactly one region. Double-clicking a merged region splits
 cells. The backend computes pixel frames for the preview and saved dashboard.
 
 **Moving the lines between regions.** In Layout, drag a line, or focus it with Tab and use the arrow
-keys: 1 px, or with Shift the next stop. Left and right move a line between columns, up and down one
-between rows.
+keys: 1 px, or with Shift the next stop, and after the last stop as far as the line goes. Left and
+right move a line between columns, up and down one between rows.
 
 - A line of the grid moves as a whole, and all regions beside it change. Where a merged region
   covers it there is no line, and that region keeps its size. The line of a split region moves only

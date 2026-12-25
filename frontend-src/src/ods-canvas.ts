@@ -2101,6 +2101,7 @@ export class OdsCanvas extends LitElement {
         .limits=${this.layoutLimits}
         .widgets=${this.widgets}
         .step=${this.basicStep}
+        .zoom=${this.viewport.zoom}
         .selectedRegionId=${this.selectedRegionId}
         .moveMessage=${this.moveMessage}
         .focusSource=${this.focusSource}
