@@ -41,6 +41,7 @@ from .send_action import async_register_send_action
 from .send_log import SendLog
 from .sent_pictures import SentPictures, async_watch_other_senders
 from .thumbnails import Thumbnails
+from .update_problems import UpdateProblems
 from .websocket import async_register_commands
 from .widget_reload import async_load_registry, async_register_reload_service
 from .widgets import WidgetRegistry
@@ -60,6 +61,7 @@ class OpenDisplayStudioData:
     schedules: ScheduleStore
     display_settings: DisplaySettingsStore
     auto_refresh: AutoRefresh
+    update_problems: UpdateProblems
     # The last size of each display by its device ID, also while it is not loaded.
     display_sizes: dict[str, tuple[int, int]] = field(default_factory=dict)
     sent_pictures: SentPictures = field(default_factory=SentPictures)
@@ -108,6 +110,7 @@ async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
         schedules=schedules,
         display_settings=display_settings,
         auto_refresh=AutoRefresh(hass),
+        update_problems=UpdateProblems(hass),
     )
     hass.http.register_view(RenderedImageView(hass))
     hass.http.register_view(FontFileView(hass))
