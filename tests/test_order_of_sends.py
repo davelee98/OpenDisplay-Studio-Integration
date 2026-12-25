@@ -274,6 +274,33 @@ class TestADrawingTakesLong:
         assert home.displays.started == [hall]
         assert home.shown[hall] == await media_picture(hass, y)
 
+    async def test_the_editor_can_tell_two_sends_of_its_dashboard_apart(
+        self, hass: HomeAssistant, home: Home, call: Call
+    ) -> None:
+        """The older one hears of an upload that is not its own, and still runs."""
+        stored = await home.studio.dashboards.async_create(
+            design("X", deviceId=home.hall)
+        )
+        value = {key: stored[key] for key in (*design("X"), "id")}
+        drawn = home.hold("X")
+        older = hass.async_create_task(call("send_to_device", dashboard=value))
+        assert await home.drawings.get() == "X"
+        del home.held["X"]
+        newer = hass.async_create_task(home.send(stored["id"], home.hall))
+        await home.displays.next_start()
+        drawn.set()
+        replaced = (await older)["result"]
+        home.displays.finish(home.hall)
+        await newer
+        own = (await call("send_to_device", dashboard=value))["result"]
+
+        assert replaced["isReplaced"] is True
+        assert replaced["delivery"]["status"] == "sending"
+        assert own["isReplaced"] is False
+        assert own["delivery"]["status"] in {"unconfirmed", "delivered"}
+        for answer in (replaced, own):
+            assert answer["delivery"]["dashboardId"] == stored["id"]
+
     async def test_a_picture_that_the_display_has_is_unchanged(
         self, hass: HomeAssistant, home: Home
     ) -> None:

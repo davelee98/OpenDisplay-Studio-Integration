@@ -63,8 +63,8 @@ the entity end with the wait. The command `opendisplay_studio/subscribe_delivery
 (`websocket_delivery.py`) tells the panel the newest picture for a display and the waiting ones, now
 and at each change. `ended` has one whose wait ended just now. The command `send_to_device` answers
 the state of its own picture as `delivery`, or that of the newest one if a later request replaced
-it. Nothing of this is stored: OpenDisplay forgets its queue
-in a restart too.
+it. `isReplaced` is always there and tells which, because both can be of the same dashboard. Nothing
+of this is stored: OpenDisplay forgets its queue in a restart too.
 
 A compiled dashboard also knows when its content goes out of date (`next_change_at`).
 After the sources are read, each provider is asked about its value, and after an Inklet is

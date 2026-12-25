@@ -531,6 +531,8 @@ async def websocket_send_to_device(
         {
             "sourcePrompts": [] if is_replaced else _source_prompts(sent.rendered),
             "delivery": delivery and describe_delivery(delivery),
+            # Then `delivery` is that newer picture, perhaps of the same dashboard.
+            "isReplaced": is_replaced,
         },
     )
 
