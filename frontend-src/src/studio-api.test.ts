@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as api from "./studio-api";
-import { dashboardWith } from "./test-support";
+import { dashboardWith, widgetItem } from "./test-support";
 import type { HomeAssistant } from "./types";
 
 /** A Home Assistant stand-in that records every message and answers with `reply`. */
@@ -51,6 +51,17 @@ describe("studio API", () => {
     expect(await api.reloadWidgets(hass)).toBe(reply);
     expect(messages).toEqual([
       { type: "opendisplay_studio/reload_widgets", language: "en" },
+    ]);
+  });
+
+  it("converts widgets and returns the answers in the same order", async () => {
+    const { widget } = widgetItem();
+    const answers = [{ widget: { ...widget, version: "2.0.0" } }];
+    const { hass, messages } = fakeHass({ widgets: answers });
+
+    expect(await api.migrateWidgets(hass, [widget])).toBe(answers);
+    expect(messages).toEqual([
+      { type: "opendisplay_studio/migrate_widgets", widgets: [widget] },
     ]);
   });
 

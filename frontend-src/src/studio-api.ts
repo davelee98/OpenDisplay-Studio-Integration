@@ -16,8 +16,10 @@ import type {
   ImportPlan,
   LayoutFrames,
   OfferedSettings,
+  MigratedWidget,
   ReloadWidgetsResponse,
   StoredDashboard,
+  WidgetConfig,
 } from "./types";
 
 /** The `opendisplay_studio/*` WebSocket commands, one function each. */
@@ -50,6 +52,21 @@ export const reloadWidgets = (
     type: "opendisplay_studio/reload_widgets",
     language: hass.language,
   });
+
+/**
+ * What items store for their widgets, in the form of the versions installed now and in the
+ * same order. Nothing is stored.
+ */
+export const migrateWidgets = async (
+  hass: HomeAssistant,
+  widgets: WidgetConfig[]
+): Promise<MigratedWidget[]> => {
+  const result = await hass.callWS<{ widgets: MigratedWidget[] }>({
+    type: "opendisplay_studio/migrate_widgets",
+    widgets,
+  });
+  return result.widgets;
+};
 
 export const createDashboard = async (
   hass: HomeAssistant,

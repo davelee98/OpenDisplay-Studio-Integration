@@ -456,6 +456,8 @@ export const german: StringsOverride = {
         ? `Widgets neu geladen — ${loaded} geladen`
         : `Widgets neu geladen — ${loaded} geladen, ${failed} fehlgeschlagen`,
     reloadFailed: "Die Widgets konnten nicht neu geladen werden",
+    conversionFailed:
+      "Die Widgets konnten nicht auf ihre neue Version gebracht werden. Nichts ist verloren: Lade die Widgets neu, um es noch einmal zu versuchen.",
     noMatches: "Keine passenden Elemente",
     entryHint: (description: string): string =>
       `${description} Zum Hinzufügen klicken oder ziehen.`,
@@ -525,6 +527,9 @@ export const german: StringsOverride = {
     exampleHint:
       "Beispieldaten. Wähle eigene Quellen aus. Bis dahin zeigt das Display einen Hinweis.",
     dataSources: "Datenquellen",
+    widgetNotConverted: (type: string): string =>
+      `Das Widget ${type} hat eine neue Version. ` +
+      "Du kannst seine Einstellungen ändern, sobald es umgestellt ist.",
     widgetMissing: (type: string): string =>
       `Das Widget ${type} ist nicht installiert. ` +
       "Es behält seine Einstellungen und wird wieder gezeichnet, sobald das Paket zurückkehrt.",
