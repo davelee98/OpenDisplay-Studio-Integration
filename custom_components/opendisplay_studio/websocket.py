@@ -34,7 +34,7 @@ from .palette import PALETTE_COLORS
 from .primitives import DEFAULT_PRIMITIVES
 from .rendering import OdlRenderError, OdlRenderService
 from .sdk.locale import dashboard_languages
-from .sending import async_send_dashboard, without_addresses
+from .sending import SendRequest, async_send_dashboard, without_addresses
 from .source_slots import MAX_SLOTS
 from .upload_settings import async_offered_choices
 from .versions import VersionNotFoundError, VersionNotKeptError, VersionsUnreadableError
@@ -512,7 +512,10 @@ async def websocket_send_to_device(
             )
             return
         sent = await async_send_dashboard(
-            hass, dashboard, [device_id], connection.context(msg), force=True
+            hass,
+            dashboard,
+            [device_id],
+            SendRequest("person", force=True, context=connection.context(msg)),
         )
         delivery = sent.delivery_to(device_id)
     except DashboardValidationError as err:
@@ -527,10 +530,11 @@ async def websocket_send_to_device(
         return
     # A display that got a newer picture does not ask for the sources of this one.
     is_replaced = sent.is_replaced(device_id)
+    rendered = None if is_replaced else sent.rendered
     connection.send_result(
         msg["id"],
         {
-            "sourcePrompts": [] if is_replaced else _source_prompts(sent.rendered),
+            "sourcePrompts": _source_prompts(rendered) if rendered else [],
             "delivery": delivery and describe_delivery(delivery),
             # Then `delivery` is that newer picture, perhaps of the same dashboard.
             "isReplaced": is_replaced,

@@ -44,6 +44,9 @@ if TYPE_CHECKING:
 
     type Call = Callable[..., Coroutine[Any, Any, dict[str, Any]]]
 
+# Which picture goes out is tested here, and not when.
+pytestmark = pytest.mark.usefixtures("unpaced")
+
 UNCHANGED = {"status": "unchanged"}
 SENSOR = "sensor.hall"
 

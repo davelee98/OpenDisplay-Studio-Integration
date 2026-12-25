@@ -1024,7 +1024,7 @@ class TestTheAction:
     ) -> None:
         assert await self.answer(hass, studio, text()) == {"next_change_at": None}
 
-    @pytest.mark.usefixtures("clock", "uploads")
+    @pytest.mark.usefixtures("clock", "uploads", "unpaced")
     async def test_the_time_is_there_for_skipped_displays_too(
         self, hass: HomeAssistant, studio: OpenDisplayStudioData
     ) -> None:

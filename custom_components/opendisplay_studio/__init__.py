@@ -21,11 +21,13 @@ from .const import (
 )
 from .dashboards import DashboardStore
 from .delivery_news import async_watch_deliveries
+from .delivery_times import DeliveryTimes
 from .fonts import FONT_FOLDER, FontLibrary
 from .http import RenderedImageView
 from .http_fonts import FontFileView, IconFontView
 from .measure import use_font_directories
 from .panel import async_register_panel
+from .pending_sends import PendingSends, async_pace_sends
 from .rendering import OdlRenderService
 from .send_action import async_register_send_action
 from .sent_pictures import SentPictures, async_watch_other_senders
@@ -44,6 +46,8 @@ class OpenDisplayStudioData:
     fonts: FontLibrary
     renderer: OdlRenderService
     widgets: WidgetRegistry
+    delivery_times: DeliveryTimes
+    pending_sends: PendingSends
     sent_pictures: SentPictures = field(default_factory=SentPictures)
     thumbnails: Thumbnails = field(default_factory=Thumbnails)
 
@@ -75,6 +79,8 @@ async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
         fonts=fonts,
         renderer=renderer,
         widgets=widgets,
+        delivery_times=DeliveryTimes(hass),
+        pending_sends=PendingSends(hass),
     )
     hass.http.register_view(RenderedImageView(hass))
     hass.http.register_view(FontFileView(hass))
@@ -83,20 +89,23 @@ async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
     async_register_reload_service(hass)
     async_watch_other_senders(hass)
     async_watch_deliveries(hass)
+    await async_pace_sends(hass)
     await async_register_send_action(hass)
     await async_register_panel(hass)
     return True
 
 
 async def async_setup_entry(
-    _hass: HomeAssistant, _entry: OpenDisplayStudioConfigEntry
+    hass: HomeAssistant, _entry: OpenDisplayStudioConfigEntry
 ) -> bool:
     """Set up the local integration config entry."""
+    hass.data[DOMAIN].pending_sends.open()
     return True
 
 
 async def async_unload_entry(
-    _hass: HomeAssistant, _entry: OpenDisplayStudioConfigEntry
+    hass: HomeAssistant, _entry: OpenDisplayStudioConfigEntry
 ) -> bool:
-    """Unload the stateless config entry."""
+    """Forget the sends that wait. Nothing else belongs to the config entry."""
+    hass.data[DOMAIN].pending_sends.close()
     return True

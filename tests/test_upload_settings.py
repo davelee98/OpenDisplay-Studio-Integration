@@ -548,6 +548,7 @@ class TestTheChoicesInTheEditor:
 
 
 @pytest.mark.usefixtures("action", "watched")
+@pytest.mark.usefixtures("unpaced")
 class TestSkippingAPicture:
     @pytest.fixture
     def watched(self, hass: HomeAssistant) -> None:

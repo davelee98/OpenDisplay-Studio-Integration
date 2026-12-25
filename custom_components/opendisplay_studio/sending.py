@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import asyncio
 import re
+from contextlib import ExitStack, contextmanager
+from copy import copy
 from dataclasses import dataclass
 from traceback import format_exception
-from typing import TYPE_CHECKING, Any, Final, Literal, cast
+from typing import TYPE_CHECKING, Any, Final, Literal, NamedTuple, cast
 
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, LOGGER
 from .delivery import RenderedDashboard, async_render_dashboard
@@ -20,15 +23,28 @@ from .devices import (
     image_states,
     picture_key,
     png_digest,
+    power_source,
+)
+from .send_rules import (
+    MINIMUM_INTERVALS,
+    SENDING_LIMIT,
+    DisplayState,
+    Send,
+    Wait,
+    decide,
+    is_stuck,
 )
 from .upload_settings import async_accepted_settings
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable, Iterable
+    from collections.abc import Awaitable, Callable, Iterable, Iterator
+    from datetime import datetime
 
     from homeassistant.core import Context, HomeAssistant
 
+    from . import OpenDisplayStudioData
     from .delivery_record import Delivery
+    from .send_rules import Origin
     from .sent_pictures import SentPictures, Upload
 
 # A web address, or the signed path of a picture without its server.
@@ -97,25 +113,48 @@ class Replaced:
     """A picture that was not sent, because a later request was faster."""
 
     # What the display was sent instead, by the time this was found out.
-    newest: Delivery
+    newest: Delivery | None
     # Why that one failed, if it did.
     error: HomeAssistantError | None
 
 
+@dataclass(frozen=True, slots=True)
+class Postponed:
+    """A send that waits, because the display was updated a short time ago."""
+
+    # The earliest time as far as it is known. Another delivery can move it.
+    send_at: datetime
+
+
 # What was known about the picture when OpenDisplay answered, or why none was sent.
-type Outcome = Delivery | Literal["unchanged"] | Replaced | HomeAssistantError
+type Outcome = (
+    Delivery | Literal["unchanged"] | Replaced | Postponed | HomeAssistantError
+)
+
+
+class SendRequest(NamedTuple):
+    """Who asked for a send, and how."""
+
+    origin: Origin
+    # Whether a display gets the picture even if it shows it already.
+    force: bool
+    context: Context | None
+    # The number of the request of an automation, to find the latest of those that wait.
+    # The order of the pictures has another number, taken once a send really begins.
+    asked: int = 0
 
 
 @dataclass(frozen=True, slots=True)
 class SentDashboard:
     """A picture that was handed to OpenDisplay, and what each display said to it."""
 
-    rendered: RenderedDashboard
+    # None if every display has to wait: then nothing is drawn.
+    rendered: RenderedDashboard | None
     # By device ID. Each error names its display and is safe to show.
     outcomes: dict[str, Outcome]
 
     def delivery_to(self, device_id: str) -> Delivery | None:
-        """Return what a display was sent, None if it needed nothing, or raise."""
+        """Return what a display was sent, None if nothing went out, or raise."""
         return _delivery_of(self.outcomes[device_id])
 
     def is_replaced(self, device_id: str) -> bool:
@@ -125,7 +164,7 @@ class SentDashboard:
 
 def _delivery_of(outcome: Outcome) -> Delivery | None:
     """
-    Return what a display was sent, None if it needed nothing, or raise.
+    Return what a display was sent, None if nothing went out, or raise.
 
     If the picture was replaced before it was sent, that is the newer one, or its error.
     """
@@ -135,26 +174,109 @@ def _delivery_of(outcome: Outcome) -> Delivery | None:
         if outcome.error is not None:
             raise outcome.error
         return outcome.newest
-    return None if outcome == UNCHANGED else outcome
+    if isinstance(outcome, Postponed) or outcome == UNCHANGED:
+        return None
+    return outcome
+
+
+def _studio(hass: HomeAssistant) -> OpenDisplayStudioData:
+    return cast("OpenDisplayStudioData", hass.data[DOMAIN])
 
 
 def _sent_pictures(hass: HomeAssistant) -> SentPictures:
-    return cast("SentPictures", hass.data[DOMAIN].sent_pictures)
+    return _studio(hass).sent_pictures
+
+
+def decision_for(hass: HomeAssistant, device_id: str, origin: Origin) -> Send | Wait:
+    """Decide with what Studio knows about a display now, its power source included."""
+    studio = _studio(hass)
+    sent_pictures = studio.sent_pictures
+    now = dt_util.utcnow()
+    since = sent_pictures.sending_since(device_id)
+    if (
+        since is not None
+        and is_stuck(now, since)
+        and sent_pictures.is_new_that_stuck(device_id, since)
+    ):
+        LOGGER.warning(
+            'Sending to the display "%s" did not end within %d minutes. Automations '
+            "no longer wait for it",
+            display_name(hass, device_id) or device_id,
+            SENDING_LIMIT.total_seconds() / 60,
+        )
+    state = DisplayState(
+        last_delivered_at=studio.delivery_times.last(device_id),
+        minimum_interval=MINIMUM_INTERVALS[power_source(hass, device_id)],
+        sending_since=since,
+        person_picture_until=sent_pictures.person_picture_until(device_id),
+    )
+    return decide(now, origin, state)
+
+
+def _postpone(
+    hass: HomeAssistant, device_id: str, dashboard_id: str, request: SendRequest
+) -> Outcome:
+    """Keep the send of an automation until its display may be updated."""
+    pending_sends = _studio(hass).pending_sends
+    if pending_sends.is_closed:
+        return _error(
+            hass,
+            device_id,
+            HOME_ASSISTANT_STOPPED if hass.is_stopping else UploadFailure("not_loaded"),
+        )
+    send_at = pending_sends.remember(device_id, dashboard_id, request)
+    if send_at is None:
+        return Replaced(_sent_pictures(hass).latest(device_id), None)
+    return Postponed(send_at)
+
+
+def _postponed(
+    hass: HomeAssistant,
+    device_ids: Iterable[str],
+    dashboard_id: str,
+    request: SendRequest,
+) -> dict[str, Outcome]:
+    """Return the displays that have to wait, before anything is drawn for them."""
+    if request.origin == "person":
+        return {}
+    pending_sends = _studio(hass).pending_sends
+    return {
+        device_id: _postpone(hass, device_id, dashboard_id, request)
+        for device_id in device_ids
+        # What waits already may be due in this moment. The two become one send.
+        if pending_sends.get(device_id) is not None
+        or isinstance(decision_for(hass, device_id, request.origin), Wait)
+    }
+
+
+@contextmanager
+def _person_sending(hass: HomeAssistant, device_ids: Iterable[str]) -> Iterator[None]:
+    """
+    Keep automations away from displays to which a person sends.
+
+    They have to wait from the first moment on. Else one that begins while the picture
+    is drawn would come later, and the picture of the person would never be sent.
+    """
+    sent_pictures = _sent_pictures(hass)
+    with ExitStack() as noted:
+        for device_id in device_ids:
+            noted.callback(_studio(hass).pending_sends.look_again, device_id)
+            noted.enter_context(sent_pictures.person_sending(device_id))
+        yield
 
 
 async def async_send_dashboard(
     hass: HomeAssistant,
     dashboard: dict[str, Any],
     device_ids: Iterable[str],
-    context: Context | None = None,
-    *,
-    force: bool,
+    request: SendRequest,
 ) -> SentDashboard:
     """
     Draw a validated dashboard once and upload that picture to each display in turn.
 
-    A display that already shows exactly this picture is skipped, unless `force` is set.
-    It is compared after drawing, because only the pixels tell what a display shows.
+    A display that may not be updated yet gets the dashboard later, see `send_rules.py`.
+    One that already shows exactly this picture is skipped, unless `force` is set. It is
+    compared after drawing, because only the pixels tell what a display shows.
 
     One display that fails never stops the others. They wait for each other because a
     Bluetooth adapter has few connections. An error while drawing is raised, and then
@@ -164,28 +286,72 @@ async def async_send_dashboard(
     The dashboard says how OpenDisplay dithers the picture and refreshes the display, as
     far as the installed one offers that.
     """
-    request = _sent_pictures(hass).number_request()
+    device_ids = list(device_ids)
+    if request.origin == "person":
+        with _person_sending(hass, device_ids):
+            return await _async_send(hass, dashboard, device_ids, request)
+    return await _async_send(hass, dashboard, device_ids, request)
+
+
+async def _async_send(
+    hass: HomeAssistant,
+    dashboard: dict[str, Any],
+    device_ids: list[str],
+    request: SendRequest,
+) -> SentDashboard:
+    """Draw and upload the dashboard for the displays that may be updated now."""
+    # One that was never saved has no ID yet.
+    dashboard_id = dashboard.get("id", "")
+    outcomes = _postponed(hass, device_ids, dashboard_id, request)
+    due = [device_id for device_id in device_ids if device_id not in outcomes]
+    if not due:
+        return SentDashboard(None, outcomes)
+    number = _sent_pictures(hass).number_request()
     shutdown = Shutdown(hass)
     settings = await async_accepted_settings(hass, dashboard)
     rendered = await async_render_dashboard(hass, dashboard, for_device=True)
     png = rendered.picture.png
-    # One that was never saved has no ID yet.
-    dashboard_id = dashboard.get("id", "")
     drawing = Drawing(
-        png, png_digest(png), settings, dashboard_id, dashboard["name"], request
+        png,
+        png_digest(png),
+        settings,
+        dashboard_id,
+        dashboard["name"],
+        number,
+        request.origin,
     )
-    outcomes: dict[str, Outcome] = {}
-    for device_id in device_ids:
+    for device_id in due:
         try:
-            settled = None if force else await _async_settled(hass, device_id, drawing)
-            outcomes[device_id] = settled or await _async_upload(
-                hass, device_id, drawing, context, shutdown
+            settled = (
+                None
+                if request.force
+                else await _async_settled(hass, device_id, drawing)
             )
+            if settled is None:
+                outcomes[device_id] = await _async_upload(
+                    hass, device_id, drawing, request, shutdown
+                )
+            else:
+                outcomes[device_id] = settled
+                _note_served(hass, device_id, request, settled)
         except Exception as error:  # noqa: BLE001
             # Something in Studio itself failed. The next displays still get it.
             name = display_name(hass, device_id) or device_id
             outcomes[device_id] = _error(hass, device_id, _failure(error, name))
     return SentDashboard(rendered, outcomes)
+
+
+def _is_on_its_way(outcome: Outcome) -> bool:
+    """Return whether a send did what it was asked for, as far as anybody knows."""
+    return not isinstance(outcome, (HomeAssistantError, Replaced, Postponed))
+
+
+def _note_served(
+    hass: HomeAssistant, device_id: str, request: SendRequest, outcome: Outcome
+) -> None:
+    """Drop what waits for a display if this automation has made it superfluous."""
+    if request.origin == "automation" and _is_on_its_way(outcome):
+        _studio(hass).pending_sends.note_served(device_id, request.asked)
 
 
 async def async_send_picture(
@@ -195,15 +361,22 @@ async def async_send_picture(
     context: Context,
 ) -> None:
     """
-    Draw and upload a picture that is not of a dashboard, or raise what went wrong.
+    Draw and upload a picture that a person asked for, or raise what went wrong.
 
-    It replaces what the display shows, so the next send of a dashboard always goes out.
+    It is not of a dashboard. It replaces what the display shows, so the next send of a
+    dashboard always goes out.
     A picture that was asked for later is never replaced.
     """
-    request = _sent_pictures(hass).number_request()
-    png = await draw()
-    drawing = Drawing(png, png_digest(png), {}, request=request)
-    _delivery_of(await _async_upload(hass, device_id, drawing, context, Shutdown(hass)))
+    request = SendRequest("person", force=True, context=context)
+    with _person_sending(hass, [device_id]):
+        number = _sent_pictures(hass).number_request()
+        png = await draw()
+        drawing = Drawing(
+            png, png_digest(png), {}, request=number, origin=request.origin
+        )
+        _delivery_of(
+            await _async_upload(hass, device_id, drawing, request, Shutdown(hass))
+        )
 
 
 async def _async_settled(
@@ -220,6 +393,8 @@ async def _async_settled(
     Both a picture that is there and one on its way count as sent by this request, so
     that no earlier one replaces it. If the upload fails, only the latest request that
     still waited sends again.
+
+    A picture that OpenDisplay keeps for a sleeping display is not handed over again.
     """
     sent_pictures = _sent_pictures(hass)
     picture = picture_key(hass, device_id, drawing)
@@ -228,6 +403,11 @@ async def _async_settled(
         if sent_pictures.is_shown(device_id, picture, image_states(hass, device_id)):
             sent_pictures.note_request(drawing.request, device_id)
             return UNCHANGED
+        queued = sent_pictures.queued(device_id, picture)
+        if queued is not None:
+            sent_pictures.note_request(drawing.request, device_id)
+            # What becomes of it later is not part of this answer.
+            return copy(queued)
         upload = sent_pictures.running(device_id, picture)
         if upload is None:
             break
@@ -245,7 +425,7 @@ async def _async_upload(
     hass: HomeAssistant,
     device_id: str,
     drawing: Drawing,
-    context: Context | None,
+    request: SendRequest,
     shutdown: Shutdown,
 ) -> Outcome:
     """
@@ -260,7 +440,7 @@ async def _async_upload(
     if shutdown.has_begun:
         return _error(hass, device_id, HOME_ASSISTANT_STOPPED)
     task = hass.async_create_task(
-        _async_upload_outcome(hass, device_id, drawing, context, shutdown),
+        _async_upload_outcome(hass, device_id, drawing, request, shutdown),
         f"Send an OpenDisplay Studio dashboard to {device_id}",
     )
     await asyncio.wait([task])
@@ -286,13 +466,13 @@ async def _async_upload_outcome(
     hass: HomeAssistant,
     device_id: str,
     drawing: Drawing,
-    context: Context | None,
+    request: SendRequest,
     shutdown: Shutdown,
 ) -> Outcome:
     """
-    Upload the picture and return what the caller gets, unless a newer one was sent.
+    Upload the picture and return what the caller gets, unless it has to wait now.
 
-    Nothing is awaited between that check and the start of the upload.
+    Nothing is awaited between the checks and the start of the upload.
     This never raises. OpenDisplay waits for this task when it unloads, and an error
     would make that unload fail. After a stop of the automation nobody would read it.
     """
@@ -300,9 +480,20 @@ async def _async_upload_outcome(
     if newest is not None:
         failure = newest.failure
         return Replaced(newest, failure and _error(hass, device_id, failure))
-    upload = await async_upload(hass, device_id, drawing, context=context)
+    # An older request that had to wait began again, and so has a higher number.
+    if request.origin == "automation" and _studio(hass).pending_sends.is_outdated(
+        device_id, request.asked
+    ):
+        return Replaced(_sent_pictures(hass).latest(device_id), None)
+    # Something may have been sent there while this picture was drawn.
+    if isinstance(decision_for(hass, device_id, request.origin), Wait):
+        return _postpone(hass, device_id, drawing.dashboard_id, request)
+    upload = await async_upload(hass, device_id, drawing, context=request.context)
     upload.delivery.failure = _failure_of(hass, upload, shutdown)
-    return _outcome_of(hass, upload)
+    outcome = _outcome_of(hass, upload)
+    # At once, so that no older request gets there before the caller goes on.
+    _note_served(hass, device_id, request, outcome)
+    return outcome
 
 
 def _outcome_of(hass: HomeAssistant, upload: Upload) -> Outcome:

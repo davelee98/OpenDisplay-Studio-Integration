@@ -7,7 +7,6 @@ from collections import defaultdict
 from contextlib import contextmanager
 from copy import copy
 from dataclasses import dataclass, field
-from datetime import timedelta
 from math import inf
 from time import monotonic
 from typing import TYPE_CHECKING, Any, Final, NamedTuple
@@ -28,6 +27,7 @@ from .const import DOMAIN
 from .delivery_record import Delivery, as_moment
 from .devices import OPENDISPLAY_DOMAIN
 from .listeners import Listeners
+from .send_rules import LATE_NEWS_TIME, is_stuck
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Mapping
@@ -49,7 +49,7 @@ DRAWING_ACTIONS: Final = frozenset(["upload_image", "drawcustom"])
 OTHER_SENDER_SECONDS: Final = 300
 # How far the end of a wait may be from the time that OpenDisplay told. Its timer and
 # the clock of the system do not go exactly alike.
-EXPIRY_MARGIN: Final = timedelta(minutes=1)
+EXPIRY_MARGIN: Final = LATE_NEWS_TIME
 
 
 @dataclass(eq=False, slots=True)
@@ -90,10 +90,17 @@ class Upload:
             delivery.expires_at = expires_at
         elif told == "delivered" and not self.is_cancelled:
             delivery.settle("delivered", now)
+            delivery.counts_from = now
         else:
             # Nobody can tell. That includes a queue without an end: Studio would not
             # know when to stop waiting for news.
             delivery.settle("unconfirmed", now)
+            is_done = not self.is_cancelled and self.error is None
+            # That queue still keeps the picture of a person for a while: as long as if
+            # OpenDisplay had accepted it without saying more.
+            is_kept = told == "queued" and delivery.origin == "person"
+            if is_done and (is_kept or told not in ("queued", "superseded")):
+                delivery.counts_from = now
 
 
 class News(NamedTuple):
@@ -124,6 +131,10 @@ class _Display:
     latest_request: int = 0
     # The numbers of those that wait for an upload of their picture by another request.
     joined_requests: set[int] = field(default_factory=set)
+    # When persons began to send to it who have not ended. That includes the drawing.
+    persons: list[datetime] = field(default_factory=list)
+    # The beginning of a send that never ended, once the log has told.
+    told_stuck_since: datetime | None = None
     waiting: list[Delivery] = field(default_factory=list)
     delivered_at: datetime | None = None
     # Events that no waiting picture explains, while an upload has no answer yet.
@@ -228,6 +239,53 @@ class SentPictures:
         display = self._displays.get(device_id)
         return bool(display and display.open_uploads)
 
+    @contextmanager
+    def person_sending(self, device_id: str) -> Iterator[None]:
+        """Note that a person sends to a display, from the request to its end."""
+        display = self._displays[device_id]
+        begun_at = dt_util.utcnow()
+        display.persons.append(begun_at)
+        try:
+            yield
+        finally:
+            display.persons.remove(begun_at)
+
+    def sending_since(self, device_id: str) -> datetime | None:
+        """Return when the newest send began that is not over, or None without one."""
+        display = self._displays.get(device_id)
+        if display is None:
+            return None
+        uploads = (upload.delivery.started_at for upload in display.open_uploads)
+        return max([*uploads, *display.persons], default=None)
+
+    def person_picture_until(self, device_id: str) -> datetime | None:
+        """
+        Return by when the wait of a person's picture for a display ends, or None.
+
+        It ends earlier once anything tells of it. The time is over already if the clock
+        jumped ahead, because OpenDisplay and Studio end the wait with timers.
+        """
+        ends = (
+            delivery.expires_at + EXPIRY_MARGIN
+            for delivery in self.waiting(device_id)
+            if delivery.origin == "person" and delivery.expires_at is not None
+        )
+        return max(ends, default=None)
+
+    def is_new_that_stuck(self, device_id: str, since: datetime) -> bool:
+        """Return true once for each send that never ends."""
+        display = self._displays[device_id]
+        is_new = display.told_stuck_since != since
+        display.told_stuck_since = since
+        return is_new
+
+    def queued(self, device_id: str, picture: str) -> Delivery | None:
+        """Return this picture if it waits for a display and nothing came after it."""
+        for delivery in self.waiting(device_id):
+            if delivery.picture == picture and self.is_newest(delivery):
+                return delivery
+        return None
+
     def is_shown(
         self, device_id: str, picture: str, image_states: tuple[str, ...]
     ) -> bool:
@@ -240,10 +298,15 @@ class SentPictures:
         return display.generation == delivery.generation
 
     def running(self, device_id: str, picture: str) -> Upload | None:
-        """Return the upload of this picture, if it runs and is the newest."""
+        """Return the upload of this picture, if it is the newest and can still end."""
+        now = dt_util.utcnow()
         for upload in self._displays[device_id].open_uploads:
             delivery = upload.delivery
-            if delivery.picture == picture and self.is_newest(delivery):
+            if (
+                delivery.picture == picture
+                and self.is_newest(delivery)
+                and not is_stuck(now, delivery.started_at)
+            ):
                 return upload
         return None
 
@@ -271,6 +334,8 @@ class SentPictures:
             display.generation,
             dashboard_id=drawing.dashboard_id,
             dashboard_name=drawing.dashboard_name,
+            origin=drawing.origin,
+            request=drawing.request,
             loaded=loaded,
         )
         upload = Upload(delivery)
@@ -346,7 +411,7 @@ class SentPictures:
         display.waiting.remove(delivery)
         delivery.settle(status, at or dt_util.utcnow(), reason)
         if status == "delivered":
-            display.delivered_at = delivery.settled_at
+            display.delivered_at = delivery.counts_from = delivery.settled_at
         self._tell(delivery, has_ended_waiting=True)
 
     def note_news(self, device_id: str, news: News) -> None:
