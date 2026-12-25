@@ -867,7 +867,7 @@ Sources: [`widgets/__init__.py`][registry], [`compiler.py`][compiler], [`resolve
 | An entity does not exist | The shared state, history and weather providers return a placeholder without a warning |
 | A renderer raises anything, `SystemExit` included | A placeholder in its frame. Warning `widget_failed` with the error |
 | A renderer returns something that is not a list or other iterable of ODL elements, or one with a position that is no number, a value that is not plain, or without what Studio reads itself, such as the `url` of a picture ([`element_check.py`][element-check]) | The same |
-| `odl-renderer` rejects one of its elements, such as an unknown icon | The same, for the whole Inklet. The rejected elements stay visible in the Code view |
+| `odl-renderer` rejects one of its elements, such as an unknown icon | The same, for the whole Inklet. The rejected elements stay visible in the ODL tab |
 | A picture of a `dlimg` element cannot be loaded or decoded | Only that picture is left out. Warning `image_failed` with the address and the reason |
 | The data it needs cannot be asked for, because a parameter is not hashable | The same |
 | A renderer never returns | The render waits. A thread cannot be stopped |
@@ -1020,7 +1020,7 @@ parameter that the manifest names earlier counts more. The state supplies picks,
 data and time. The dashboard supplies the language, options, palette and frame.
 
 Only the picture in the editor uses the example. Its item ID appears in `exampleItems`.
-The Code view, warnings, dependencies and delivered pictures use the actual configuration.
+The ODL tab, warnings, dependencies and delivered pictures use the actual configuration.
 Only an image prepared for upload resolves as sent media. The send response lists the names
 of visible Inklets that drew a missing-source prompt in `sourcePrompts`.
 An unusable example falls back to the normal drawing. Simulated picks never request live

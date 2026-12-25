@@ -42,7 +42,7 @@ export const polish: StringsOverride = {
     duplicate: "Duplikuj",
     rename: "Zmień nazwę",
     save: "Zapisz dashboard",
-    toggleCode: "Przełącz między projektem a kodem",
+    toggleCode: "Przełącz między projektem a ODL",
     zoomIn: "Powiększ",
     zoomOut: "Pomniejsz",
     zoomReset: "Resetuj powiększenie",
@@ -308,7 +308,7 @@ export const polish: StringsOverride = {
 
   yamlFile: {
     invalid: (line: number): string =>
-      `Plik nie jest poprawnym plikiem YAML. Sprawdź wiersz ${line}.`,
+      `To nie jest poprawny YAML. Sprawdź wiersz ${line}.`,
     otherVersion:
       "Plik nie jest przeznaczony dla YAML 1.2, czyli wersji, którą odczytuje Studio",
     severalDocuments:
@@ -338,7 +338,8 @@ export const polish: StringsOverride = {
     name: "Nazwa dashboardu",
     view: "Widok dashboardu",
     design: "Projekt",
-    code: "Kod",
+    yaml: "YAML",
+    code: "ODL",
     setDraft: "Ustaw jako szkic",
     setReady: "Ustaw jako gotowy",
     sendToDevice: "Wyślij na urządzenie",
@@ -602,6 +603,27 @@ export const polish: StringsOverride = {
       copied: "YAML skopiowany do schowka",
       failed: "Brak dostępu do schowka",
     },
+    automaticLayout:
+      "Pozycje odpowiadają bieżącemu układowi. Aby układ nadal dopasowywał się automatycznie, użyj YAML dashboardu lub źródła multimediów.",
+  },
+
+  yaml: {
+    eyebrow: "Wszystkie ustawienia",
+    title: "YAML dashboardu",
+    description:
+      "Zmień dowolne ustawienie tego dashboardu. „Zastosuj” aktualizuje projekt w jednym kroku, który możesz cofnąć. Zapis pozostaje osobną czynnością. Komentarze nie są zachowywane.",
+    text: "YAML dashboardu",
+    apply: "Zastosuj",
+    applying: "Stosowanie…",
+    pending: "Twoje zmiany nie są jeszcze zastosowane.",
+    leaveTitle: "Zastosować zmiany w YAML?",
+    leaveBody: "Dashboard nie zawiera jeszcze zmian wprowadzonych w jego YAML.",
+    discard: "Odrzuć zmiany",
+    reviewTitle: "Sprawdź nowe adresy internetowe",
+    displayUnlinked:
+      "Ten dashboard nie jest już połączony ze swoim wyświetlaczem, ponieważ zmienił się rozmiar.",
+    addressStays:
+      "Widżet sam z siebie używa adresu internetowego, więc nie można go pominąć. Zastosuj zmiany jeszcze raz i zostaw ten adres albo zmień widżet.",
   },
 
   fields: {
@@ -848,7 +870,7 @@ export const polish: StringsOverride = {
     },
     webAddresses: {
       title: "Obrazy z internetu",
-      help: "Dashboard może wczytywać te adresy za każdym razem, gdy jest rysowany. Ich serwery to widzą, razem z adresem internetowym Twojego domu. Przy każdym jest jego serwer, który może skierować Studio do innego. Pomiń każdy adres, któremu nie ufasz. Przed importem nic nie jest wczytywane.",
+      help: "Dashboard może wczytywać te adresy za każdym razem, gdy jest rysowany. Ich serwery to widzą, razem z adresem internetowym Twojego domu. Przy każdym jest jego serwer, który może skierować Studio do innego. Pomiń każdy adres, któremu nie ufasz. Dopóki nie potwierdzisz, nic nie jest wczytywane.",
       usedBy: (names: string): string => `Używają go: ${names}`,
       template:
         "To jest szablon. Może wysłać wartości z Twojego Home Assistanta do serwera.",

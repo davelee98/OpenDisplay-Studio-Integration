@@ -105,7 +105,7 @@ test("the format is chosen with the keyboard, and Escape goes back", async ({
 for (const key of ["Space", "Enter"]) {
   test(`${key} opens the list of formats and chooses one`, async ({ page }) => {
     const button = page.getByRole("button", { name: "Export", exact: true });
-    await page.getByRole("button", { name: "Code", exact: true }).focus();
+    await page.getByRole("button", { name: "ODL", exact: true }).focus();
     await page.keyboard.press("Tab");
     await expect(button).toBeFocused();
 

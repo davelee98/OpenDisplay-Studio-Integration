@@ -287,7 +287,7 @@ class PrimitiveRegistry:
             not isinstance(primitive_type, str)
             or primitive_type not in self._definitions
         ):
-            fail(f"Unsupported primitive type: {primitive_type}")
+            fail(f"primitive.type: Unsupported primitive type: {primitive_type}")
         definition = self._definitions[primitive_type]
         normalized: dict[str, Any] = {"type": primitive_type}
         for field in definition["fields"]:
@@ -299,7 +299,10 @@ class PrimitiveRegistry:
                 err.field = field["key"]
                 raise
         if not expressed & self.coordinate_keys(primitive_type):
-            self.check_geometry(normalized)
+            try:
+                self.check_geometry(normalized)
+            except DashboardValidationError as err:
+                fail(f"primitive: {err}")
         return normalized
 
     def normalize_field(

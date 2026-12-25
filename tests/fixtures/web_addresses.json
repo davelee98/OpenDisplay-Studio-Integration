@@ -405,6 +405,116 @@
       ]
     },
     {
+      "name": "what an address means to an Image and a widget is put together, the Image first",
+      "items": [
+        {
+          "id": "i",
+          "name": "image-i",
+          "kind": "primitive",
+          "primitive": {
+            "type": "dlimg",
+            "url": "https://a.example/?next=https://b.example/{{ x }}",
+            "x": 1,
+            "y": 1,
+            "xsize": 9,
+            "ysize": 9
+          }
+        },
+        {
+          "id": "w",
+          "name": "widget-w",
+          "kind": "widget",
+          "frame": {
+            "x": 0,
+            "y": 0,
+            "width": 200,
+            "height": 100
+          },
+          "widget": {
+            "type": "photo-frame",
+            "options": {
+              "address": "https://a.example/?next=https://b.example/{{ x }}",
+              "caption": ""
+            },
+            "sources": {}
+          }
+        }
+      ],
+      "leaveOut": [],
+      "found": [
+        {
+          "address": "https://a.example/?next=https://b.example/{{ x }}",
+          "servers": [
+            "a.example",
+            "b.example"
+          ],
+          "serverUnknown": true,
+          "template": true,
+          "images": [
+            "image-i"
+          ],
+          "widgets": [
+            "widget-w"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "what an address means to an Image and a widget is put together, the widget first",
+      "items": [
+        {
+          "id": "w",
+          "name": "widget-w",
+          "kind": "widget",
+          "frame": {
+            "x": 0,
+            "y": 0,
+            "width": 200,
+            "height": 100
+          },
+          "widget": {
+            "type": "photo-frame",
+            "options": {
+              "address": "https://a.example/?next=https://b.example/{{ x }}",
+              "caption": ""
+            },
+            "sources": {}
+          }
+        },
+        {
+          "id": "i",
+          "name": "image-i",
+          "kind": "primitive",
+          "primitive": {
+            "type": "dlimg",
+            "url": "https://a.example/?next=https://b.example/{{ x }}",
+            "x": 1,
+            "y": 1,
+            "xsize": 9,
+            "ysize": 9
+          }
+        }
+      ],
+      "leaveOut": [],
+      "found": [
+        {
+          "address": "https://a.example/?next=https://b.example/{{ x }}",
+          "servers": [
+            "a.example",
+            "b.example"
+          ],
+          "serverUnknown": true,
+          "template": true,
+          "images": [
+            "image-i"
+          ],
+          "widgets": [
+            "widget-w"
+          ]
+        }
+      ]
+    },
+    {
       "name": "only the first servers of a text with very many",
       "items": [
         {
@@ -713,6 +823,94 @@
         "https://photos.example/garden.png"
       ],
       "error": "address_stays"
+    },
+    {
+      "name": "nor one whose default is known only from another setting",
+      "items": [
+        {
+          "id": "w",
+          "name": "widget-w",
+          "kind": "widget",
+          "frame": {
+            "x": 0,
+            "y": 0,
+            "width": 200,
+            "height": 100
+          },
+          "widget": {
+            "type": "photo-frame",
+            "options": {
+              "address": "https://default.example/a.png",
+              "caption": "https://photos.example/garden.png"
+            },
+            "sources": {}
+          }
+        }
+      ],
+      "leaveOut": [
+        "https://photos.example/garden.png"
+      ],
+      "error": "address_stays"
+    },
+    {
+      "name": "a default that is known from the same setting of another widget",
+      "items": [
+        {
+          "id": "w",
+          "name": "widget-w",
+          "kind": "widget",
+          "frame": {
+            "x": 0,
+            "y": 0,
+            "width": 200,
+            "height": 100
+          },
+          "widget": {
+            "type": "photo-frame",
+            "options": {
+              "address": "",
+              "caption": "https://photos.example/garden.png"
+            },
+            "sources": {}
+          }
+        },
+        {
+          "id": "v",
+          "name": "widget-v",
+          "kind": "widget",
+          "frame": {
+            "x": 0,
+            "y": 0,
+            "width": 200,
+            "height": 100
+          },
+          "widget": {
+            "type": "photo-frame",
+            "options": {
+              "address": ""
+            },
+            "sources": {}
+          }
+        }
+      ],
+      "leaveOut": [
+        "https://photos.example/garden.png"
+      ],
+      "found": [
+        {
+          "address": "https://default.example/a.png",
+          "servers": [
+            "default.example"
+          ],
+          "serverUnknown": false,
+          "template": false,
+          "images": [],
+          "widgets": [
+            "widget-w",
+            "widget-v"
+          ]
+        }
+      ]
     },
     {
       "name": "a choice that is not in the file",

@@ -59,7 +59,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | **Primitives and data** | | |
 | ODL primitives | All 16 types | Keep |
 | Value of an entity in a text | The user writes a template | Pick the entity, its decimals and its unit in a Text element (R 19.3) |
-| Pictures inside a dashboard | Pictures come from Home Assistant or a web address. A picture written into the address field itself must fit in 2,048 characters | A bitmap can be embedded in an Image element. It is stored with the dashboard, travels in its file and appears as text in the YAML of the Code view. Studio shrinks it to the size it is shown at, and there is a cap on the total (R 17.9) |
+| Pictures inside a dashboard | Pictures come from Home Assistant or a web address. A picture written into the address field itself must fit in 2,048 characters | A bitmap can be embedded in an Image element. It is stored with the dashboard, travels in its file and appears as text in the ODL tab. Studio shrinks it to the size it is shown at, and there is a cap on the total (R 17.9) |
 | Cropping a photo | A photo cropped to fill its frame gives no choice of which part stays | The user chooses which part of the photo stays (R 17.7) |
 | Adjusting a photo | Not possible | Brightness, contrast and color strength, set for each picture (R 17.8) |
 | Uploading a photo | The photo must already be in Home Assistant, or have a web address | Upload it from Studio. It is saved in Home Assistant's media folder (R 17.6) |
@@ -153,8 +153,8 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Selecting and sizing | Shift or Ctrl and click, or a selection box | Also select all, and make widths or heights equal (R 19.1) |
 | Editing several elements at once | Only their position and size | Also the settings they share, such as color or font (R 19.2) |
 | Narrow screens | Below 900 px the library and properties panels are hidden | Side panels fold away and properties open from the bottom (R 7.2) |
-| Code view | Read-only ODL YAML with absolute coordinates | Keep read-only. Clipping needs a decision on nested output (B10, B24) |
-| Dashboard YAML | Dashboard files can be exported and imported as YAML (R 19.10). No editable dashboard YAML in the panel | Edit the complete dashboard in the YAML tab. Apply validates and updates Design in one undo step. Cancel discards the draft (R 19.11). |
+| ODL tab | Read-only ODL YAML with absolute coordinates. With an automatic layout, a notice says that the positions reflect the current layout | Keep read-only. Clipping needs a decision on nested output (B10, B24) |
+| Dashboard YAML | Dashboard files can be exported and imported as YAML. The YAML tab edits the complete dashboard, unsaved changes included. Apply validates it, asks about new web addresses and updates Design in one undo step. Cancel discards the draft, and leaving with changes asks first. Reloading the page asks too, but the Home Assistant sidebar does not. A mistake is shown with its line, or its element and field, and an unknown setting is refused | Keep. Preserve settings the inspector does not show in visual layout editing (L 5) |
 | Languages | Panel in English, German and Polish. Dashboard settings let you change the language of the Inklets at any time | Keep |
 | Time format | Choose 12 or 24 hours once for all Inklets. A new dashboard follows the Home Assistant profile. An older one keeps its individual switches until you choose | Keep |
 | Languages of Inklets | English, German and Polish | More languages (R 20.5) |

@@ -3,7 +3,7 @@
 A widget is a package folder. It lets the user pick *what* to show (entities,
 calendars, a weather entity …) and a few options, and decides *how* to lay that out
 inside its frame. It compiles to ordinary ODL elements, so preview, Media Source and
-Code view treat it like any primitive. How to write one: [`docs/widget-sdk.md`](docs/widget-sdk.md).
+ODL tab treat it like any primitive. How to write one: [`docs/widget-sdk.md`](docs/widget-sdk.md).
 
 ```text
 <widget_id>/                # folder name = id with "-" replaced by "_"

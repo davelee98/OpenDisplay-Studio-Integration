@@ -113,6 +113,8 @@ export class OdsImportDialog extends LitElement {
   /** The editor of the open dashboard when the import replaces what is in it. */
   @property({ attribute: false }) public replaces?: DashboardMode;
   @property({ type: Boolean }) public busy = false;
+  /** It asks about the edited YAML of the open dashboard, not about a file. */
+  @property({ type: Boolean }) public reviewsYaml = false;
   /** Elements were made smaller or moved nearer so that they fit this display. */
   @property({ type: Boolean }) public adjusted = false;
   /** The display of the open dashboard; a new one brings its own and maps no colors. */
@@ -392,9 +394,8 @@ export class OdsImportDialog extends LitElement {
         this.showStep("entities")
       );
     }
-    const confirm = this.renderButton(text.confirm, "filled", () =>
-      this.confirm()
-    );
+    const label = this.reviewsYaml ? strings.yaml.apply : text.confirm;
+    const confirm = this.renderButton(label, "filled", () => this.confirm());
     if (this.step === "report") return confirm;
     return html`
       ${
@@ -415,6 +416,7 @@ export class OdsImportDialog extends LitElement {
 
   private get heading(): string {
     const { heading, entities } = strings.importDialog;
+    if (this.reviewsYaml) return strings.yaml.reviewTitle;
     if (this.step === "report") return heading;
     return this.offersEntities ? entities.heading : entities.nothingToChoose;
   }
@@ -425,7 +427,13 @@ export class OdsImportDialog extends LitElement {
         <section class="dialog">
           <header>
             <div>
-              <span class="eyebrow">${strings.importDialog.eyebrow}</span>
+              <span class="eyebrow">
+                ${
+                  this.reviewsYaml
+                    ? strings.yaml.title
+                    : strings.importDialog.eyebrow
+                }
+              </span>
               <h2 id="import-title" tabindex="-1">${this.heading}</h2>
             </div>
             <button

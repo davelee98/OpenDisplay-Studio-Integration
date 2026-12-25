@@ -148,6 +148,7 @@ describe("the web addresses of the harness", () => {
     const withoutIds = report.webAddresses.map((entry) => ({
       ...entry,
       id: undefined,
+      uses: undefined,
     }));
     expect(withoutIds).toEqual(found);
     if (kept) expect(settingsById(design.items)).toEqual(kept);

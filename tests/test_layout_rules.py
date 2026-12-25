@@ -157,7 +157,6 @@ DEFAULTS = [
 def rules_of(rules: object, parent_mode: str | None) -> dict[str, Any]:
     return validate_layout_rules(
         rules,
-        "Sensors",
         is_container=isinstance(rules, dict) and "display" in rules,
         parent_mode=parent_mode,
     )
@@ -226,7 +225,7 @@ class TestRules:
     def test_an_error_names_the_item_the_field_and_the_reason(
         self, rules: dict[str, Any], parent_mode: str | None, message: str
     ) -> None:
-        expected = f"^{re.escape(f'Sensors.layoutRules.{message}')}"
+        expected = f"^{re.escape(f'layoutRules.{message}')}"
         with pytest.raises(DashboardValidationError, match=expected):
             rules_of(rules, parent_mode)
 
@@ -257,7 +256,7 @@ class TestRules:
     ) -> None:
         rules = {**CONTAINERS[mode], name: 1}
         message = (
-            f"^Sensors.layoutRules.{name} applies only inside an automatic container; "
+            f"^layoutRules.{name} applies only inside an automatic container; "
             "this one has the size of its width and height$"
         )
 

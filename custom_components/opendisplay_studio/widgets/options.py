@@ -83,8 +83,11 @@ def _ranges(value: object, config: dict[str, Any], name: str) -> list[dict[str, 
     ranges = []
     for index, entry in enumerate(value):
         where = f"{name}[{index}]"
-        if not isinstance(entry, dict) or set(entry) - {"from", "color"}:
+        if not isinstance(entry, dict):
             fail(f"{where} must have a start (from) and a color")
+        for key in entry:
+            if key not in ("from", "color"):
+                fail(f"{where}.{key} is not a setting of a range")
         start = entry.get("from")
         if start is not None:
             start = _number(start, {}, f"{where}.from")

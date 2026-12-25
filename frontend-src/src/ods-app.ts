@@ -36,6 +36,7 @@ import {
   replaceItem,
   containerAt,
   findItem,
+  isAutomatic,
   isContainer,
   isGroup,
   locate,
@@ -100,6 +101,7 @@ import {
   dashboardIsValid,
   freshDashboard,
   profileTimeFormat,
+  hasSameCanvas,
   hasSameContent,
   type DashboardSource,
   versionTime,
@@ -126,6 +128,7 @@ import {
   type BasicStep,
   type DashboardDialog,
   type DashboardReference,
+  type EditorTab,
   type EditorView,
   type GalleryFailure,
   type OdsEvent,
@@ -198,6 +201,7 @@ import type {
   EntityQuestions,
   ImportPlan,
   ImportReport,
+  WebAddress,
   GridLayout,
   ItemBounds,
   LayoutFrames,
@@ -209,10 +213,23 @@ import type {
   WidgetDefinition,
   WidgetItem,
 } from "./types";
+import {
+  applyDesign,
+  changesNothing,
+  dashboardContent,
+  dashboardYaml,
+  onlyAddresses,
+  unknownAddresses,
+  yamlFile,
+  yamlProblem,
+  type YamlDraft,
+  type YamlProblem,
+} from "./yaml-draft";
 import type { OdsCanvas } from "./ods-canvas";
 import type { OdsGallery } from "./ods-gallery";
 import "./ods-canvas";
 import "./ods-code-view";
+import "./ods-yaml-view";
 import "./ods-confirm-dialog";
 import "./ods-conflict-dialog";
 import "./ods-versions-dialog";
@@ -309,7 +326,15 @@ interface ReplacingImport {
   plan: ImportPlan;
 }
 
-type PendingImport = NewImport | ReplacingImport;
+/** An edited YAML with web addresses the user has to see before anything loads them. */
+interface YamlReview {
+  into: "yaml";
+  report: ImportReport;
+  /** What to do once it is applied. */
+  next: () => void;
+}
+
+type PendingImport = NewImport | ReplacingImport | YamlReview;
 
 /** A change of the layout of a basic dashboard, which returns the widgets it leaves out. */
 interface LayoutChange {
@@ -452,7 +477,16 @@ export class OdsApp extends LitElement {
   @state() private sending = false;
   /** A dashboard file waiting for the user to confirm its import. */
   @state() private importing?: PendingImport;
-  /** Counts the files imported in the gallery; a file chooser opened before is void. */
+  /** The edited YAML of the open dashboard, until it is applied or discarded. */
+  @state() private yamlDraft?: YamlDraft;
+  @state() private yamlProblem?: YamlProblem;
+  @state() private applyingYaml = false;
+  /** Where the user wants to go, while asked what to do with the edited YAML. */
+  @state() private leavingYaml?: () => void;
+  /** Counts the attempts to apply; the answer to one that was given up is void. */
+  private yamlRound = 0;
+  private yamlCache?: { dashboard: Dashboard; text: string };
+  /** Counts the files chosen in the gallery and the views; an import from before is void. */
   private importRound = 0;
   private noticeTimer?: number;
   @state() private primitives: PrimitiveDefinition[] = [];
@@ -526,6 +560,8 @@ export class OdsApp extends LitElement {
   private stateTimer?: number;
   private clockTimer?: number;
   private previewRequest = 0;
+  /** The display that the view of the canvas was made for, by its size. */
+  private viewedDisplay?: Dashboard["display"];
   private layoutRequest = 0;
   private layoutKey = "";
   private bootstrapStarted = false;
@@ -542,6 +578,7 @@ export class OdsApp extends LitElement {
   connectedCallback(): void {
     super.connectedCallback();
     window.addEventListener("keydown", this.onKeyDown);
+    this.guardYamlDraft();
   }
   protected firstUpdated(): void {
     this.ensureBootstrap();
@@ -557,6 +594,8 @@ export class OdsApp extends LitElement {
       this.ensureBootstrap();
       this.refreshOnStateChange(changed.get("hass"));
     }
+    this.guardYamlDraft();
+    this.fitNewCanvas();
     void this.refreshLayoutFrames();
   }
   disconnectedCallback(): void {
@@ -566,6 +605,7 @@ export class OdsApp extends LitElement {
     if (this.clockTimer) window.clearTimeout(this.clockTimer);
     if (this.noticeTimer) window.clearTimeout(this.noticeTimer);
     window.removeEventListener("keydown", this.onKeyDown);
+    window.removeEventListener("beforeunload", this.onBeforeUnload);
   }
 
   // --- loading -------------------------------------------------------------------------------
@@ -670,6 +710,7 @@ export class OdsApp extends LitElement {
       );
       this.dashboards = [...this.dashboards, created];
       this.current = structuredClone(created);
+      this.viewedDisplay = undefined;
       this.clearSelection();
       this.dirty = false;
       this.newDashboardOpen = false;
@@ -684,8 +725,6 @@ export class OdsApp extends LitElement {
     }
     // It can be changed and saved while its first preview is drawn.
     await this.composePreview();
-    await this.updateComplete;
-    this.showWholeCanvas();
   }
   private async saveDashboard(): Promise<void> {
     if (!this.current) return;
@@ -963,23 +1002,26 @@ export class OdsApp extends LitElement {
   private async chooseImport(): Promise<void> {
     const open = this.current;
     if (!this.hass || !open) return;
+    const round = this.importRound;
+    // In another view the answer would come over what the user does there.
+    const isWanted = (): boolean =>
+      round === this.importRound && this.isBeingEdited(open.id);
     const chosen = await chooseFile(DASHBOARD_FILE_ACCEPT);
     // The user may have changed the display settings or left while the file was chosen.
     const { current } = this;
-    if (!chosen || !current || !this.isBeingEdited(open.id)) return;
+    if (!chosen || !current || !isWanted()) return;
     this.clearErrors();
     try {
       const file = await readDashboardFile(chosen);
       const plan = await api.prepareImport(this.hass, file, current);
-      if (!this.isBeingEdited(open.id)) return;
-      this.importing = { into: "open", file, plan };
+      if (isWanted()) this.importing = { into: "open", file, plan };
     } catch (error) {
-      this.error = importFailure(error);
+      if (isWanted()) this.error = importFailure(error);
     }
   }
 
   private isBeingEdited(dashboardId: string): boolean {
-    const inEditor = this.view === "design" || this.view === "code";
+    const inEditor = this.view !== "dashboards" && this.view !== "settings";
     return inEditor && this.current?.id === dashboardId;
   }
 
@@ -1000,6 +1042,10 @@ export class OdsApp extends LitElement {
     }
     if (importing?.into === "open") {
       void this.replaceContent(importing, choices);
+    }
+    if (importing?.into === "yaml") {
+      this.importing = undefined;
+      void this.applyYaml(importing.next, choices);
     }
   }
 
@@ -1068,7 +1114,8 @@ export class OdsApp extends LitElement {
     this.basicStep = widgetsOf(dashboard).length > 0 ? "widgets" : "layout";
     this.dirty = false;
     this.clearHistory();
-    void this.composePreview().then(() => this.showWholeCanvas());
+    this.viewedDisplay = undefined;
+    void this.composePreview();
   }
   /**
    * Before other items take their place: a drag ends and puts back what it moved, and an open
@@ -1392,12 +1439,14 @@ export class OdsApp extends LitElement {
   }
   private restore(snapshot: Dashboard | undefined): void {
     if (!snapshot || !this.current) return;
+    const before = this.current.display;
     // Undo takes back what the user did, not that the dashboard was saved since then.
     this.current = asVersion(snapshot, this.current);
     this.dirty = true;
     this.keepExistingSelection(snapshot);
     this.syncHistory();
-    this.schedulePreview();
+    if (hasSameCanvas(before, snapshot.display)) this.schedulePreview();
+    else this.showNewCanvas();
   }
   private undo = (): void => {
     if (this.current) this.restore(this.history.undo(this.current));
@@ -1434,8 +1483,7 @@ export class OdsApp extends LitElement {
       this.renameRequestId = itemId;
     },
     save: () => void this.saveDashboard(),
-    toggleCode: () =>
-      this.setEditorView(this.view === "code" ? "design" : "code"),
+    toggleCode: () => this.changeTab(this.view === "code" ? "design" : "code"),
     zoom: (how) => this.zoom(how),
     nudge: (itemIds, direction, snapped) =>
       this.nudge(itemIds, direction, snapped),
@@ -1557,7 +1605,7 @@ export class OdsApp extends LitElement {
       return;
     }
     const command = commandForKey(event, this.commandContext());
-    if (!command || (this.view === "code" && !command.anywhere)) return;
+    if (!command || (this.view !== "design" && !command.anywhere)) return;
     event.preventDefault();
     if (event.repeat && command.ignoresRepeat?.(this.commandContext())) return;
     this.runCommand(command.id);
@@ -1886,7 +1934,11 @@ export class OdsApp extends LitElement {
       this.error = messageFrom(error, strings.app.previewFailed);
     }
   }
-  private setEditorView(view: "design" | "code"): void {
+  private changeTab(tab: EditorTab): void {
+    if (tab === this.view) return;
+    this.leaveYaml(() => this.setEditorView(tab));
+  }
+  private setEditorView(view: EditorTab): void {
     this.show(view);
     if (view === "code" && !this.preview) void this.composePreview();
   }
@@ -1936,9 +1988,202 @@ export class OdsApp extends LitElement {
       chain.includes(entered) || ancestorIds(dashboard, entered).includes(id)
     );
   }
-  private showWholeCanvas(): void {
-    this.canvas?.resetView();
+  /** The old picture does not fit a display of another size. */
+  private showNewCanvas(): void {
+    this.preview = undefined;
+    void this.composePreview();
+  }
+  /** Shows the whole display once its canvas is there, when the view is for another size. */
+  private fitNewCanvas(): void {
+    const { canvas, current, viewedDisplay: viewed } = this;
+    if (!canvas || !current) return;
+    if (viewed && hasSameCanvas(viewed, current.display)) return;
+    this.viewedDisplay = current.display;
+    canvas.resetView();
     requestAnimationFrame(() => this.canvas?.fitView());
+  }
+
+  // --- the YAML tab ----------------------------------------------------------
+
+  /** The YAML of the dashboard as it is now, which a big one takes a moment to write. */
+  private get appliedYaml(): string {
+    const { current } = this;
+    if (!current) return "";
+    if (this.yamlCache?.dashboard !== current) {
+      this.yamlCache = { dashboard: current, text: dashboardYaml(current) };
+    }
+    return this.yamlCache.text;
+  }
+
+  private onYamlChange(event: OdsEvent<"yaml-change">): void {
+    const { text } = event.detail;
+    if (!this.current) return;
+    const name = this.yamlDraft?.name ?? this.current.name;
+    const isChanged = text !== this.appliedYaml;
+    this.yamlProblem = undefined;
+    this.yamlDraft = isChanged ? { text, name } : undefined;
+  }
+
+  /** Lets the browser ask before a reload loses the edited YAML, and only then. */
+  private guardYamlDraft(): void {
+    // An answer can still come after the panel is gone.
+    if (this.yamlDraft && this.isConnected) {
+      window.addEventListener("beforeunload", this.onBeforeUnload);
+    } else {
+      window.removeEventListener("beforeunload", this.onBeforeUnload);
+    }
+  }
+
+  private onBeforeUnload = (event: BeforeUnloadEvent): void => {
+    event.preventDefault();
+  };
+
+  /** Forgets the edited YAML, and an attempt to apply it that is on its way. */
+  private closeYaml(): void {
+    this.yamlRound += 1;
+    this.yamlDraft = undefined;
+    this.yamlProblem = undefined;
+    this.applyingYaml = false;
+    this.leavingYaml = undefined;
+  }
+
+  /** Goes on with `next`, after asking what to do with YAML that is not applied yet. */
+  private leaveYaml(next: () => void): void {
+    if (this.applyingYaml) return;
+    if (this.yamlDraft) this.leavingYaml = next;
+    else next();
+  }
+
+  private stayInYaml(): void {
+    this.leavingYaml = undefined;
+  }
+
+  private leaveWithoutYaml(): void {
+    const next = this.leavingYaml;
+    this.closeYaml();
+    next?.();
+  }
+
+  private leaveWithYaml(): void {
+    const next = this.leavingYaml;
+    this.leavingYaml = undefined;
+    if (next) void this.applyYaml(next);
+  }
+
+  private showDesign(): void {
+    this.setEditorView("design");
+    void this.focusPage();
+  }
+
+  private onYamlApply(): void {
+    void this.applyYaml(() => this.showDesign());
+  }
+
+  /** Checks the edited YAML and puts it in the dashboard; a failure changes nothing. */
+  private async applyYaml(
+    next: () => void,
+    choices?: ImportChoices
+  ): Promise<void> {
+    const { hass, current, yamlDraft: draft } = this;
+    if (!hass || !current || !draft || this.applyingYaml) return;
+    this.yamlRound += 1;
+    const round = this.yamlRound;
+    const isWanted = (): boolean => round === this.yamlRound;
+    this.applyingYaml = true;
+    this.yamlProblem = undefined;
+    try {
+      const file = await readDashboardFile(yamlFile(draft.text));
+      const { design, report } = await api.readDashboardFile(
+        hass,
+        file,
+        choices,
+        current.mode
+      );
+      const addresses = choices
+        ? []
+        : await this.addressesToReview(hass, current, report.webAddresses);
+      if (!isWanted()) return;
+      if (addresses.length > 0) {
+        this.importing = {
+          into: "yaml",
+          report: onlyAddresses(addresses),
+          next,
+        };
+      } else {
+        this.closeYaml();
+        if (!changesNothing(file, current, draft.name)) {
+          this.takeYaml(design, draft);
+        }
+        next();
+      }
+    } catch (error) {
+      if (isWanted()) this.yamlProblem = yamlProblem(error);
+    } finally {
+      if (isWanted()) this.applyingYaml = false;
+    }
+  }
+
+  /** The user knows the addresses the dashboard has: its picture loads them already. */
+  private async addressesToReview(
+    hass: HomeAssistant,
+    current: Dashboard,
+    addresses: WebAddress[]
+  ): Promise<WebAddress[]> {
+    if (addresses.length === 0) return [];
+    try {
+      const content = dashboardContent(current);
+      const { report } = await api.readDashboardFile(hass, content);
+      return unknownAddresses(addresses, report.webAddresses);
+    } catch {
+      return addresses;
+    }
+  }
+
+  /** One undo step, like any other change; nothing is saved. */
+  private takeYaml(design: DashboardDesign, draft: YamlDraft): void {
+    const before = this.current?.display;
+    this.mutate((next) => applyDesign(next, design, draft.name), false);
+    const { current } = this;
+    if (!before || !current) return;
+    this.keepExistingSelection(current);
+    if (before.deviceId && !current.display.deviceId) {
+      this.showNotice(strings.yaml.displayUnlinked);
+    }
+    if (hasSameCanvas(before, current.display)) void this.composePreview();
+    else this.showNewCanvas();
+  }
+
+  private renderLeaveYamlDialog(): TemplateResult | typeof nothing {
+    if (!this.leavingYaml) return nothing;
+    const text = strings.yaml;
+    return html`
+      <ods-confirm-dialog
+        eyebrow=${text.title}
+        heading=${text.leaveTitle}
+        body=${text.leaveBody}
+        cancelLabel=${strings.conflict.keepEditing}
+        discardLabel=${text.discard}
+        confirmLabel=${text.apply}
+        @confirm-accept=${this.leaveWithYaml}
+        @confirm-discard=${this.leaveWithoutYaml}
+        @confirm-cancel=${this.stayInYaml}
+      ></ods-confirm-dialog>
+    `;
+  }
+
+  private renderYaml(): TemplateResult {
+    return html`
+      <ods-yaml-view
+        .text=${this.yamlDraft?.text ?? this.appliedYaml}
+        .pending=${this.yamlDraft !== undefined}
+        .busy=${this.applyingYaml}
+        .problem=${this.yamlProblem}
+        @yaml-change=${this.onYamlChange}
+        @yaml-apply=${this.onYamlApply}
+        @yaml-cancel=${this.showDesign}
+      ></ods-yaml-view>
+      ${this.renderLeaveYamlDialog()}
+    `;
   }
 
   // --- adding elements -------------------------------------------------------
@@ -2372,12 +2617,16 @@ export class OdsApp extends LitElement {
   /** Shows a view. An import that waits for an answer was meant for the one before it. */
   private show(view: EditorView): void {
     this.importing = undefined;
+    this.importRound += 1;
+    this.closeYaml();
     this.view = view;
   }
 
   private showGallery(): void {
-    this.galleryFailure = undefined;
-    this.show("dashboards");
+    this.leaveYaml(() => {
+      this.galleryFailure = undefined;
+      this.show("dashboards");
+    });
   }
 
   private openSettings(): void {
@@ -2391,7 +2640,15 @@ export class OdsApp extends LitElement {
   }
 
   private onViewChange(event: OdsEvent<"view-change">): void {
-    this.setEditorView(event.detail.view);
+    this.changeTab(event.detail.view);
+  }
+
+  /** A file replaces what Design shows, so an edited YAML has to be settled first. */
+  private onImport(): void {
+    this.leaveYaml(() => {
+      if (this.view === "yaml") this.setEditorView("design");
+      void this.chooseImport();
+    });
   }
 
   private toggleReady(): void {
@@ -2741,6 +2998,17 @@ export class OdsApp extends LitElement {
         </ods-import-dialog>
       `;
     }
+    if (importing.into === "yaml") {
+      return html`
+        <ods-import-dialog
+          .hass=${this.hass}
+          .report=${importing.report}
+          .reviewsYaml=${true}
+          @import-confirm=${this.onImportConfirm}
+          @import-cancel=${this.cancelImport}
+        ></ods-import-dialog>
+      `;
+    }
     const { colorsToMap, adjusted, report, entities } = importing.plan;
     // A basic dashboard always has a grid to replace.
     const replaces = current.mode === "basic" || current.items.length > 0;
@@ -2818,7 +3086,7 @@ export class OdsApp extends LitElement {
 
   private renderGallery(): TemplateResult {
     return html`
-      ${this.renderVersionLost()}
+      ${this.renderVersionLost()} ${this.renderNotice()}
       <ods-gallery
         .dashboardLanguages=${this.dashboardLanguages}
         .dashboards=${this.dashboards}
@@ -2965,9 +3233,8 @@ export class OdsApp extends LitElement {
 
   private renderDialogs(): TemplateResult {
     return html`
-      ${this.renderDeleteDialog()} ${this.renderImportDialog()}
-      ${this.renderLayoutDialog()} ${this.renderMenu()}
-      ${this.renderShortcutsDialog()}
+      ${this.renderDeleteDialog()} ${this.renderLayoutDialog()}
+      ${this.renderMenu()}
     `;
   }
 
@@ -3138,6 +3405,21 @@ export class OdsApp extends LitElement {
       : this.renderDesign(dashboard);
   }
 
+  private renderTab(dashboard: Dashboard): TemplateResult {
+    if (this.view === "yaml") return this.renderYaml();
+    if (this.view === "code") {
+      return html`
+        <ods-code-view
+          .preview=${this.preview}
+          .automatic=${allItems(dashboard.items).some(isAutomatic)}
+        ></ods-code-view>
+      `;
+    }
+    return html`
+      ${this.renderNarrowWarning()} ${this.renderEditorBody(dashboard)}
+    `;
+  }
+
   private renderEditor(dashboard: Dashboard): TemplateResult {
     return html`
       <div class="shell">
@@ -3154,22 +3436,14 @@ export class OdsApp extends LitElement {
           @dashboard-save=${this.saveDashboard}
           @send-to-device=${this.sendToDevice}
           @dashboard-export=${this.exportDashboard}
-          @dashboard-import=${this.chooseImport}
+          @dashboard-import=${this.onImport}
           @help-open=${() => {
             this.shortcutsOpen = true;
           }}
         ></ods-header>
         ${this.renderError()} ${this.renderVersionLost()} ${this.renderNotice()}
-        ${
-          this.view === "code"
-            ? html`
-                <ods-code-view .preview=${this.preview}></ods-code-view>
-              `
-            : html`
-                ${this.renderNarrowWarning()}
-                ${this.renderEditorBody(dashboard)}
-              `
-        }
+        ${this.renderTab(dashboard)} ${this.renderImportDialog()}
+        ${this.renderShortcutsDialog()}
       </div>
     `;
   }
