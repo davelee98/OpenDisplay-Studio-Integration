@@ -36,10 +36,14 @@ export type DropPlace =
   /** The last picture does not show where a layout has its elements now. */
   | { kind: "unknown"; containerId?: string };
 
-/** What the canvas shows, and what counts there. */
-export interface CanvasScene {
+/** The dashboard as it is now, and the last picture of it. */
+interface Pictured {
   dashboard: Dashboard;
   preview?: PreviewState;
+}
+
+/** What the canvas shows, and what counts there. */
+export interface CanvasScene extends Pictured {
   definitions: PrimitiveDefinition[];
   enteredGroupId?: string;
   measure: MeasuredBounds;
@@ -57,8 +61,8 @@ const layoutAround = (
   );
 
 /** Whether the picture still shows where a layout has put everything in it. */
-const isPictured = (
-  { dashboard, preview }: CanvasScene,
+export const isPictured = (
+  { dashboard, preview }: Pictured,
   id: string | undefined
 ): boolean => {
   const layout = id && layoutAround(dashboard.items, id);

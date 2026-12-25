@@ -1,6 +1,7 @@
 import { isBoxPrimitive } from "./primitive-shape";
 import { clamp } from "./math";
 import { resolveLimit } from "./primitives";
+import { isAutomatic } from "./tree";
 import type {
   ContainerItem,
   PrimitiveDefinition,
@@ -112,6 +113,8 @@ const scaleOne = (item: StudioItem, context: ScaleContext): void => {
     return;
   }
   scaleBox(item, context);
+  // Its layout arranges what is in it again, with the rules as they are.
+  if (isAutomatic(item)) return;
   for (const child of item.children) scaleOne(child, context);
 };
 

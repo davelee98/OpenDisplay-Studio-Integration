@@ -518,6 +518,19 @@ of the element in a grid, and of its column in a masonry, where a height is a sh
 container. In a grid, an element can cover several columns and rows. In a row or a column,
 **Fill the rest** gives it the space that the others leave.
 
+A width in pixels that you type or drag in a row, and a height in a column, hold exactly, also when
+there is too little space. The others make room, and if none of them can, the elements run past the
+edge. A size that an element brought along, for example when you drag it into the row or make the
+container a row, can still shrink until you set it there. Typing or dragging such a size replaces a
+`shrink` from YAML, and a change to another direction drops it again.
+
+You can also drag the handle on its right or lower side, which sets a fixed size for that side. The
+layout is arranged again once you let go. In a grid the columns keep their width, so a wider element
+runs under its neighbor. A handle is missing where the layout decides: the width in a masonry, and
+the direction in which an element fills the rest. A text, an icon, a QR code, a line and a polygon
+have none, because a handle would not make them larger or smaller: a text wraps in a narrow space,
+and the others keep their size.
+
 Drag an element on the canvas to give it another place, or to take it into or out of such a
 container. A line shows where it goes; the others make room once you let go. Without a line in a
 container that arranges its elements, the element stays where it is. <kbd>Esc</kbd> ends the drag.

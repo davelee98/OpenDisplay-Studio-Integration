@@ -129,6 +129,10 @@
 - Drag the elements of such a container on the canvas: to another place in it, into it, out of it or
   into another one, also from the library. A line shows where the element goes, and everything else
   stays as it is until you let go. The container itself can be dragged and nudged too.
+- Resize an element in such a container with a handle on its right or lower side, where the layout
+  leaves the size to it. The container itself has all handles, and so has a group around it.
+- A size in pixels that you set by hand along a row or a column holds exactly, also when there is too
+  little space. The other elements make room.
 - Move any layer in the tree with `Alt` and an up or down arrow.
 - For authors of Inklets: `python -m scripts.widget_devkit check` says what is wrong with an
   Inklet: errors, text that is cut off, drawing outside the frame and missing translations, each

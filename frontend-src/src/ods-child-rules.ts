@@ -161,7 +161,8 @@ export class OdsChildRules extends LitElement {
   protected render(): TemplateResult {
     const labels = strings.fields;
     const fields = childFields(this.context.layout, this.item);
-    const fromYaml = customRules(this.item).filter(({ key }) =>
+    const { layout } = this.context;
+    const fromYaml = customRules(this.item, layout).filter(({ key }) =>
       isChildRule(key)
     );
     return html`

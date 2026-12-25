@@ -1780,7 +1780,7 @@ YAML-only rules protected across all editing paths.
   - [x] **L5.1b** The size and spans of its elements, and the switch "Fill the rest" (`grow: 1`).
   - [x] **L5.1c** Making an absolute container automatic, and back. The elements keep the order,
     the sizes and then the places they have on the display.
-- [ ] **L5.2 Layout-aware canvas and tree.** Keep existing Absolute and Basic behavior.
+- [x] **L5.2 Layout-aware canvas and tree.** Keep existing Absolute and Basic behavior.
   Use backend `itemBounds` for selection, insertion targets and resolved frames.
   - In Flexbox, Grid and Masonry, drag to reorder siblings or insert new children in
     document order. Show an insertion marker without snap guides or continuous layout
@@ -1805,10 +1805,19 @@ YAML-only rules protected across all editing paths.
     between automatic containers, and from the library. Until the drop only the outline follows
     the pointer. The marker is at the nearest place that the element can get, and there is none
     where it would stay. The outermost automatic container moves like any other element.
-  - [ ] **L5.2c** Handles on the axes that can be controlled.
+  - [x] **L5.2c** Handles on the axes that can be controlled: on the right and at the bottom, in
+    Masonry only at the bottom, and none on a side that `grow` fills or for an element that a
+    handle would not make larger or smaller, such as a text, which wraps. A drag writes one side
+    in whole pixels when it ends. Along a row or a column, pixels set by hand hold exactly
+    (`shrink: 0`), with the handle and in the properties, and the others make room. The
+    outermost automatic container, and what is around it, is resized like any other. A group
+    scales the box of a layout in it, and its rules stay as they are.
 
 **Checkpoint 4** — In Design, create and edit all three automatic layouts with Inklets.
 Verify backend previews, selection bounds and undo without requiring hand-written YAML.
+*Checked* in Playwright, from an empty dashboard for a Row, a Grid and a Masonry
+(`resizing-in-layouts.spec.ts`), with a stand-in for the backend. *Still open:* once by hand in
+a real Home Assistant.
 
 ### Stage 5 — Release verification
 

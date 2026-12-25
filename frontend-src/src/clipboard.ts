@@ -1,4 +1,5 @@
 import {
+  arrivalFrom,
   insertAt,
   isInLayout,
   itemOnDisplay,
@@ -204,9 +205,7 @@ export const pasteIntoLayout = (
   const arrivals = items.map((original) => {
     const item = structuredClone(original);
     renew(item, pool);
-    const hasSize =
-      source !== undefined && isInLayout(source.items, original.id);
-    return { item, hasSize };
+    return arrivalFrom(source?.items ?? [], original.id, item);
   });
   const index = indexFor(listOf(dashboard, target.parentId), target);
   const refusal = insertAt(

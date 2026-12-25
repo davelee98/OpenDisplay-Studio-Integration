@@ -308,7 +308,8 @@ outlines and drop targets on the backend image using measured item bounds.
   in a row, a column, a grid or a masonry, and become absolute again with every element where it
   is. In such a container the first child is on top of the tree. The commands, the arrow keys and
   the tree change the order of its children and move them in and out, and an element that cannot
-  be arranged is refused with the reason. Groups omit the background, select as a unit and scale their contents when resized. Enter
+  be arranged is refused with the reason. Its children have a handle for the width and one for the
+  height, where the layout leaves them to the child. Groups omit the background, select as a unit and scale their contents when resized. Enter
   or double-click to edit members.
 - The 16 primitive definitions cover text (`text`, `multiline`), symbols (`icon`,
   `icon_sequence`, `qrcode`), images (`dlimg`), drawing (`line`, `rectangle`,

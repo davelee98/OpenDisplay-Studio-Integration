@@ -334,6 +334,24 @@ describe("copies in an automatic container", () => {
     expect(textAt(row[1])).toEqual({ x: 10, y: 10 });
   });
 
+  it("let a size that holds go where it is not along the direction", () => {
+    const layoutRules = { w: 40, h: 20, shrink: 0 };
+    const dashboard = dashboardWith([
+      containerItem("row", [{ ...textItem("a"), layoutRules }], {
+        layoutRules: FLEX,
+      }),
+      containerItem("column", [], {
+        layoutRules: { ...FLEX, direction: "column" },
+      }),
+    ]);
+    const rulesIn = (target: string) => {
+      const [id] = pasted(dashboard, ["a"], target);
+      return locate(dashboard.items, id)?.item.layoutRules;
+    };
+    expect(rulesIn("row")).toEqual(layoutRules);
+    expect(rulesIn("column")).toEqual({ w: 40, h: 20 });
+  });
+
   it("go after the selected element, or last into the selected container", () => {
     const dashboard = layouts();
     const [first] = pasted(dashboard, ["a"], "hidden");
