@@ -510,15 +510,19 @@ of the element in a grid, and of its column in a masonry, where a height is a sh
 container. In a grid, an element can cover several columns and rows. In a row or a column,
 **Fill the rest** gives it the space that the others leave.
 
-The elements follow the order of the tree, where the first one is on top. Select one and press
-<kbd>←</kbd> or <kbd>↑</kbd> to move it earlier, <kbd>→</kbd> or <kbd>↓</kbd> to move it later, or
-drag its row in the tree. An element from the library or the clipboard goes after the selected one,
-or to the end if the container itself is selected. If the container cannot arrange an element,
-Studio says why and changes nothing. Drag a row out of the container to place the element yourself:
-it starts where it was on the display. The others close the gap, so if you put it into an absolute
-container that is in the same row, it moves along with that container. Studio asks before a move or
-a paste loses a setting that only YAML can write. Elements in such a container cannot be dragged on
-the canvas yet.
+Drag an element on the canvas to give it another place, or to take it into or out of such a
+container. A line shows where it goes; the others make room once you let go. Without a line in a
+container that arranges its elements, the element stays where it is. <kbd>Esc</kbd> ends the drag.
+
+The elements follow the order of the tree, where the first one is on top. Instead of dragging, you
+can select one and press <kbd>←</kbd> or <kbd>↑</kbd> to move it earlier, <kbd>→</kbd> or
+<kbd>↓</kbd> to move it later, or drag its row in the tree. An element that you click in the
+library or paste goes after the selected one, or to the end if the container itself is selected. If
+the container cannot arrange an element, Studio says why and changes nothing. Drag the element or
+its row out of the container to place it yourself. From the tree it starts where it was on the
+display. The others close the gap, so if you put it into an absolute container that is in the same
+row, it moves along with that container. Studio asks before a move or a paste loses a setting that
+only YAML can write.
 
 Studio tells you before the import when the file uses widgets or fonts that you do
 not have. You can import it anyway and install them later.
@@ -723,6 +727,7 @@ picture was made.
 | Arrow keys, <kbd>Shift</kbd> + arrow | Nudge by 1 px, or by the grid size |
 | Arrow keys in Basic, on the *Widgets* tab | Move the widget to the next region, or swap the two |
 | Arrow keys on an element in a container that arranges its elements | Move it earlier or later in the order |
+| Drag an element in, into or out of such a container | Move it to where the line is, or to where you let go outside |
 | <kbd>Ctrl</kbd> + <kbd>G</kbd> | Group the selection |
 | <kbd>Ctrl</kbd> + <kbd>D</kbd>, <kbd>Ctrl</kbd> + <kbd>C</kbd> / <kbd>V</kbd> | Duplicate, copy and paste |
 | <kbd>Ctrl</kbd> + <kbd>Z</kbd> / <kbd>Y</kbd> | Undo and redo |

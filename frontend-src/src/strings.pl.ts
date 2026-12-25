@@ -731,6 +731,9 @@ export const polish: StringsOverride = {
     pasteBody:
       "Pochodzą z YAML i nie mają znaczenia w nowym miejscu. Wklejone elementy nie będą ich miały.",
     moveFailed: "Nie udało się przenieść elementu",
+    pictureLate: "Obraz jest jeszcze rysowany. Spróbuj ponownie za chwilę.",
+    pictureMissing:
+      "Położenie elementów będzie znane dopiero, gdy obraz da się znowu narysować.",
     pasteFailed: "Nie udało się wkleić elementów",
     root: (count: number): string =>
       `Główny poziom (${count} ${plural(count, "widget", "widgety", "widgetów")})`,
@@ -782,7 +785,7 @@ export const polish: StringsOverride = {
     workingAreaHelp:
       "Margines wyznacza bezpieczny obszar edycji. Przyciąganie wyrównuje ruch i zmianę rozmiaru do pełnych pikseli.",
     automaticLayout:
-      "Ten element jest w automatycznym układzie. Miejsce i rozmiar zmienisz w karcie YAML.",
+      "Ten element jest w automatycznym układzie. Przeciągnij go na obszarze roboczym, żeby go przenieść. Rozmiar zmienisz w karcie YAML.",
     automaticSelection:
       "Zaznaczono automatyczny układ. Zaznacz jeden element, żeby zmienić jego układ, albo użyj karty YAML.",
     automaticInGroup:
@@ -838,6 +841,7 @@ export const polish: StringsOverride = {
     },
     refused: (name: string, layout: string): string => {
       const names: Record<string, string> = {
+        absolute: "kontenerze",
         row: "wierszu",
         column: "kolumnie",
         grid: "siatce",
@@ -853,6 +857,8 @@ export const polish: StringsOverride = {
       }
       return `Wyrażenie ustala wartość pola ${label}.`;
     },
+    notSingle: (label: string): string =>
+      `Wartość pola ${label} nie jest pojedynczym wyrażeniem.`,
     groupFirst: "Najpierw go zgrupuj.",
     groupOutside: "Dodaj go poza kontenerem i tam najpierw go zgrupuj.",
     lockedContainer: (name: string): string =>
@@ -883,7 +889,7 @@ export const polish: StringsOverride = {
     span: "Szerokość w kolumnach",
     rowSpan: "Wysokość w wierszach",
     placedByContainer:
-      "O miejscu decyduje kontener. Żeby zmienić kolejność, przeciągnij element w strukturze albo zaznacz go na obszarze roboczym i naciśnij klawisz strzałki.",
+      "O miejscu decyduje kontener. Żeby zmienić kolejność, przeciągnij element na obszarze roboczym lub w strukturze albo zaznacz go na obszarze roboczym i naciśnij klawisz strzałki.",
     limits: "Rozmiar minimalny i maksymalny",
     minWidth: "Szerokość minimalna",
     maxWidth: "Szerokość maksymalna",

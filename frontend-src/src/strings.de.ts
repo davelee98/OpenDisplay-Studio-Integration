@@ -737,6 +737,10 @@ export const german: StringsOverride = {
     pasteBody:
       "Sie stammen aus YAML und haben am neuen Platz keine Bedeutung. Die eingefügten Elemente haben sie nicht.",
     moveFailed: "Das Element konnte nicht verschoben werden",
+    pictureLate:
+      "Das Bild wird noch gezeichnet. Versuche es gleich noch einmal.",
+    pictureMissing:
+      "Wo die Elemente liegen, ist erst wieder bekannt, wenn das Bild gezeichnet werden kann.",
     pasteFailed: "Die Elemente konnten nicht eingefügt werden",
     root: (count: number): string =>
       `Stammebene (${count} ${count === 1 ? "Widget" : "Widgets"})`,
@@ -788,7 +792,7 @@ export const german: StringsOverride = {
     workingAreaHelp:
       "Der Rand legt den sicheren Bearbeitungsbereich fest. Das Einrasten richtet Bewegen und Skalieren an ganzen Pixeln aus.",
     automaticLayout:
-      "Dieses Element ist in einer automatischen Anordnung. Platz und Größe änderst du im Tab YAML.",
+      "Dieses Element ist in einer automatischen Anordnung. Zieh es auf der Arbeitsfläche, um es zu verschieben. Die Größe änderst du im Tab YAML.",
     automaticSelection:
       "Eine automatische Anordnung ist ausgewählt. Wähle ein einzelnes Element, um seine Anordnung zu ändern, oder nutze den Tab YAML.",
     automaticInGroup:
@@ -844,6 +848,7 @@ export const german: StringsOverride = {
     },
     refused: (name: string, layout: string): string => {
       const names: Record<string, string> = {
+        absolute: "einem Container",
         row: "einer Zeile",
         column: "einer Spalte",
         grid: "einem Raster",
@@ -859,6 +864,8 @@ export const german: StringsOverride = {
       }
       return `Ein Ausdruck bestimmt den Wert von ${label}.`;
     },
+    notSingle: (label: string): string =>
+      `Der Wert von ${label} ist kein einzelner Ausdruck.`,
     groupFirst: "Gruppiere es zuerst.",
     groupOutside:
       "Füge es außerhalb des Containers hinzu und gruppiere es dort zuerst.",
@@ -891,7 +898,7 @@ export const german: StringsOverride = {
     span: "Spalten breit",
     rowSpan: "Zeilen hoch",
     placedByContainer:
-      "Der Container bestimmt den Platz. Um die Reihenfolge zu ändern, zieh das Element in der Struktur, oder wähle es auf der Arbeitsfläche aus und drücke eine Pfeiltaste.",
+      "Der Container bestimmt den Platz. Um die Reihenfolge zu ändern, zieh das Element auf der Arbeitsfläche oder in der Struktur, oder wähle es auf der Arbeitsfläche aus und drücke eine Pfeiltaste.",
     limits: "Kleinste und größte Größe",
     minWidth: "Kleinste Breite",
     maxWidth: "Größte Breite",

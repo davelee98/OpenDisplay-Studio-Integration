@@ -3,6 +3,7 @@ import type { CommandId } from "./commands";
 import type { DashboardFileFormat } from "./dashboard-file";
 import type { DashboardFormData, DashboardSettings } from "./dashboards";
 import type { AgreedReview } from "./display-review";
+import type { DropPlace } from "./drop-place";
 import type { CellRectangle } from "./grid-layout";
 import type { GuideAction } from "./guide";
 import type { ContainerLayout } from "./layout-controls";
@@ -22,6 +23,7 @@ import type {
   StudioItem,
   WidgetPick,
 } from "./types";
+import type { Offset } from "./tree";
 import type { Viewport } from "./viewport";
 
 /** The tabs of the editor: visual, the whole dashboard as text, and its generated ODL. */
@@ -147,7 +149,10 @@ export interface OdsEventMap {
   // library
   "library-collapse": { collapsed: boolean };
   "catalog-add": { value: string };
-  "catalog-drag": { active: boolean };
+  /** An element of the library follows the pointer, or does not any more. */
+  "catalog-drag":
+    | { active: false }
+    | { active: true; value: string; clientX: number; clientY: number };
   "catalog-drop": { value: string; clientX: number; clientY: number };
   // canvas
   /** `additive` (Shift) adds the item to the selection, or takes it out again. */
@@ -156,12 +161,14 @@ export interface OdsEventMap {
   "selection-change": { itemIds: string[] };
   "group-enter": { groupId: string };
   "items-transform": { items: StudioItem[] };
-  /** `drop` is set when one element was moved: where the pointer ended, on the display. */
   "gesture-cancel": { before: Dashboard };
+  /** `drop` is set when one element was moved: what letting go of it there does. */
   "item-transform-end": {
     before: Dashboard;
-    drop?: { itemId: string; x: number; y: number };
+    drop?: { itemId: string; place: DropPlace };
   };
+  /** An element of a layout was let go, `by` pixels of the display from its place. */
+  "item-drop": { itemId: string; place: DropPlace; by: Offset };
   "item-rename": { itemId: string; name: string };
   /** A right click: on an element of the canvas, on a row of the tree, or on empty canvas. */
   "context-menu": {
