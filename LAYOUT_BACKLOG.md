@@ -761,7 +761,7 @@ overrides pause without ending it. The [SVG limits](FEATURES.md#svg-limits) appl
 | Native colors of the display | R17.2 | Shared | Retain original colours across palettes. |
 | Who dithers | R17.2 | Shared | Studio converts once or reports full-colour fallback. |
 | Home Assistant Green | [Advisory](FEATURES.md#home-assistant-green) | Shared | Check compatibility at the end if hardware is available. |
-| Display output | R14.6 | Shared | Skip preview margins only with proven pixel parity. |
+| Display output | — | Keep | Draw with the preview margin, then cut it off. |
 
 ### Delivery
 

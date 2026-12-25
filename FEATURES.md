@@ -116,7 +116,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Native colors of the display | Studio knows them and its color picker offers only those. Photos keep their full color, and saving accepts a color that only another display has | An option for each dashboard to use only native colors, on by default. Any other color, such as one from an SVG drawing, a template or another display, then snaps to the nearest native one. A part with dithering turned on is made of dots in native colors instead. With the option off, any color can be picked, and it is dithered ([color spec](docs/color-spec.md), R 17.2) |
 | Who dithers | The OpenDisplay integration | Studio, with the same library, so the preview and the display have the same pixels. Needs OpenDisplay from HACS; without it Studio sends full color as today ([color spec](docs/color-spec.md), R 17.2) |
 | Home Assistant Green | Compatibility untested | Aim to support Green and [check compatibility](#home-assistant-green) at the end of the roadmap when hardware is available. |
-| Display output | Draws the preview margin, then cuts it off | No margin when nothing hangs out or is turned, if that saves enough time (R 14.6) |
+| Display output | Draws the preview margin, then cuts it off | Keep |
 | **Delivery** | | |
 | Media Source | Fixed address, rendered on every request | Keep |
 | Send to device | From the editor, also a Draft or unsaved edits. Automations send saved Ready dashboards with the action `opendisplay_studio.send_dashboard` and pick them by name. Dithering and refresh mode are those of the dashboard, or the defaults of OpenDisplay | A send from the editor never changes the schedule (phase 15) |

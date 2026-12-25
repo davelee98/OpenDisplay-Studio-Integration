@@ -2165,11 +2165,19 @@ the same display.
 
 ### Phase 14 continued — Display output and multiple destinations
 
-- [ ] **14.6 No margin where it is not needed.** A picture for a display is drawn with the
-  editor's margin and then cut, because an element that hangs out of the display or is turned
-  would otherwise be drawn differently. When no element does either, draw it at the size of
-  the display. Measure the gain first and drop this step if it is small. The test that
-  compares preview and output at every rotation must keep passing.
+- **14.6** was drawing a picture without the editor's margin when nothing hangs out of the display
+  or is turned. *Dropped after measuring:* it saves at most 2 ms of a drawing, 0 to 4 %. The check
+  whether the margin is needed would cost time too, and a wrong answer would give the display
+  another picture than the preview. The number is not used again. Medians of 200 drawings of each
+  dashboard on a PC with 20 threads, for a dashboard with a photo, calendar, weather, chart, list
+  and cards, and for the one with the largest gain:
+
+  | Dashboard | With the margin | Without it | Gain |
+  |---|---|---|---|
+  | 800x480, full | 56.4 ms | 55.9 ms | 0.5 ms (1 %) |
+  | 1600x1200, full | 94.6 ms | 93.1 ms | 1.6 ms (2 %) |
+  | 1600x1200, climate | 44.9 ms | 43.1 ms | 1.8 ms (4 %) |
+
 - [ ] **14.8 Choosing where to send.** The button in the editor sends to the dashboard's own
   display, and its menu to any others of the same size, one or several. It reports the result for
   each.
