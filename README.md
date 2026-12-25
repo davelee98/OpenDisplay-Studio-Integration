@@ -671,6 +671,18 @@ School timetable, To-do list, Waste collection, the weather widgets, Sun and moo
 in Clock and date report a time. The time in Clock and date does not count: it says when the
 picture was made.
 
+### When a display is not updated
+
+If a display could not be updated for 24 hours, a message appears under **Settings → Repairs** in
+Home Assistant. It names the display, since when nothing got there, and the last reason, such as
+what OpenDisplay said, a display that never wakes up, or a dashboard that is broken or deleted. It
+also says what you can check. A single picture that you send by hand and that fails is no reason for
+a message, and neither is a Draft or a restart of Home Assistant.
+
+The message goes away by itself once a picture gets there. It also goes away, and the 24 hours begin
+again, when you choose another dashboard for the display or turn its automatic refreshing off. You
+can ignore it like any other message there.
+
 ## Working with the canvas
 
 | Do this | To get this |
@@ -848,7 +860,8 @@ Home Assistant adds a part of its own around `data`:
 
 - your time zone and the kind of installation
 - the operating system and its version, and the type of processor
-- what Studio's `manifest.json` says, how long Studio took to start, and its open repair issues
+- what Studio's `manifest.json` says, how long Studio took to start, and its open repair issues.
+  An issue about a display has the internal ID of that display, but not its name
 - every custom integration you use, with its version, requirements and a link to its
   documentation. **The link of a private integration can show who you are.**
 - the id of the Studio entry, which is also in the name of the file

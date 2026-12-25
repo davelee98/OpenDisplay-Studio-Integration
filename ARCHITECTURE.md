@@ -167,6 +167,22 @@ the list is empty. Each has:
 - `words`: what OpenDisplay said, only with `display_failed`, without addresses and at most 200
   characters.
 
+### A display that cannot be updated
+
+`update_problems.py` (`UpdateProblems`) has a repair issue `cannot_update_<device ID>` for each
+display that could not be updated for 24 hours. It hears the final result of each send from the log,
+and from `DisplayRefresher` what is due but held back, and changes no send. It has no timer: each
+failure is an occasion to look at the time. `send_failures.py` is pure. It has the reasons that count
+as a failure with the text for each (`KINDS`), the begin of the failures, and the first of the
+pictures that replaced each other while a display was asleep. None of those ever expires, so the end
+of the first one counts for them all, unless another sender took its place.
+
+That is stored as `failing` and `waiting` beside the last sends of the display. At the start the
+issues are made again from it, because Home Assistant keeps none that is not persistent. A failure
+that began before the last delivery is no failure. What ends one is a delivery that counts for the
+interval, or a picture that the display shows already. A picture that was `lost` in a restart counts
+on only for a display that is refreshed, since only there a new one follows soon.
+
 ### Deliveries
 
 `sent_pictures.py` also keeps the newest picture sent to each display and the one that OpenDisplay
