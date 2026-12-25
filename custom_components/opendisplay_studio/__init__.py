@@ -20,6 +20,7 @@ from .const import (
     RENDER_CONCURRENCY,
 )
 from .dashboards import DashboardStore
+from .delivery_news import async_watch_deliveries
 from .fonts import FONT_FOLDER, FontLibrary
 from .http import RenderedImageView
 from .http_fonts import FontFileView, IconFontView
@@ -79,6 +80,7 @@ async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
     async_register_commands(hass)
     async_register_reload_service(hass)
     async_watch_other_senders(hass)
+    async_watch_deliveries(hass)
     await async_register_send_action(hass)
     await async_register_panel(hass)
     return True

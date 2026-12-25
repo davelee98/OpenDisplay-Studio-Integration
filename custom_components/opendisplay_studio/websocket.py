@@ -43,6 +43,7 @@ from .source_slots import MAX_SLOTS
 from .versions import VersionNotFoundError, VersionNotKeptError, VersionsUnreadableError
 from .web_addresses import MAX_WEB_ADDRESSES
 from .websocket_basic import async_register_basic_commands
+from .websocket_delivery import async_register_delivery_commands, describe_upload
 from .websocket_fonts import async_describe_fonts, async_register_font_commands
 from .websocket_starters import async_register_starter_commands
 from .widget_reload import async_reload_widgets
@@ -517,7 +518,7 @@ async def websocket_send_to_device(
         sent = await async_send_dashboard(
             hass, dashboard, [device_id], connection.context(msg), force=True
         )
-        sent.raise_error_of(device_id)
+        upload = sent.upload_to(device_id)
     except DashboardValidationError as err:
         _error(connection, msg, err)
         return
@@ -528,7 +529,13 @@ async def websocket_send_to_device(
         LOGGER.warning("Could not send the dashboard to the device: %s", err)
         connection.send_error(msg["id"], "send_failed", str(err))
         return
-    connection.send_result(msg["id"], {"sourcePrompts": _source_prompts(sent.rendered)})
+    connection.send_result(
+        msg["id"],
+        {
+            "sourcePrompts": _source_prompts(sent.rendered),
+            "delivery": upload and describe_upload(upload),
+        },
+    )
 
 
 @websocket_api.websocket_command(
@@ -731,6 +738,7 @@ async def websocket_read_dashboard_file(
 def async_register_commands(hass: HomeAssistant) -> None:
     async_register_font_commands(hass)
     async_register_basic_commands(hass)
+    async_register_delivery_commands(hass)
     async_register_starter_commands(hass)
     websocket_api.async_register_command(hass, websocket_export_dashboard)
     websocket_api.async_register_command(hass, websocket_export_broken_dashboard)

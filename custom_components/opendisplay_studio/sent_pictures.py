@@ -1,13 +1,13 @@
-"""What Studio knows about the picture on each display, so it sends none twice."""
+"""What Studio knows about the picture on each display and those on their way to it."""
 
 from __future__ import annotations
 
-import asyncio
 from collections import defaultdict
 from dataclasses import dataclass, field
+from datetime import timedelta
 from math import inf
 from time import monotonic
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, Final, NamedTuple
 
 from homeassistant.const import (
     ATTR_AREA_ID,
@@ -19,34 +19,42 @@ from homeassistant.const import (
     EVENT_CALL_SERVICE,
 )
 from homeassistant.core import callback
+from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN
+from .const import DOMAIN, LOGGER
 from .devices import OPENDISPLAY_DOMAIN
+from .upload_record import Upload
 
 if TYPE_CHECKING:
-    from homeassistant.core import Event, HomeAssistant
+    from collections.abc import Callable
+    from datetime import datetime
+
+    from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant
+
+    from .devices import Drawing
+    from .upload_record import DropReason, Status
+
+    type Listener = Callable[[Upload], None]
 
 # The actions of OpenDisplay that put another picture on a display.
 DRAWING_ACTIONS: Final = frozenset(["upload_image", "drawcustom"])
 # How long the call of another sender may take until its picture is on the display, with
 # Home Assistant's own OpenDisplay integration. Nothing tells when such a call ends.
 OTHER_SENDER_SECONDS: Final = 300
+# How far the end of a wait may be from the time that OpenDisplay told. Its timer and
+# the clock of the system do not go exactly alike.
+EXPIRY_MARGIN: Final = timedelta(minutes=1)
 
 
-@dataclass(eq=False, slots=True)
-class Upload:
-    """An upload of Studio, and how it ended."""
+class News(NamedTuple):
+    """What an event of OpenDisplay says about a picture that waited for a display."""
 
-    device_id: str
-    # The key of the picture, see `picture_key`.
-    picture: str
-    # The number of the change to the display that this upload is.
-    generation: int
-    ended: asyncio.Event = field(default_factory=asyncio.Event)
-    is_cancelled: bool = False
-    # Whether OpenDisplay unloaded the display meanwhile, or loaded it again.
-    is_unloaded: bool = False
-    error: BaseException | None = None
+    queued_at: datetime | None
+    # When the event came.
+    at: datetime
+    has_arrived: bool
+    # What the image entities of the display said at that moment.
+    image_states: tuple[str, ...]
 
 
 @dataclass(slots=True)
@@ -60,13 +68,20 @@ class _Display:
     # The picture it accepted last, and what its image entities said then.
     accepted: tuple[str, tuple[str, ...]] | None = None
     called_by_others_at: float = -inf
+    # The newest upload, and those that OpenDisplay keeps until the display wakes up.
+    latest: Upload | None = None
+    waiting: list[Upload] = field(default_factory=list)
+    delivered_at: datetime | None = None
+    # Events that no waiting upload explains, while another has no answer yet.
+    early_news: list[News] = field(default_factory=list)
 
 
 class SentPictures:
     """
-    Remembers the last picture that each display accepted from Studio.
+    Remembers the last picture that each display accepted, and what still waits.
 
-    This is lost on a restart on purpose: nobody saw what other senders did meanwhile.
+    This is lost on a restart on purpose: nobody saw what other senders did meanwhile,
+    and OpenDisplay forgets then what it queued.
     A picture that is sent once too often is better than a wrong one that stays. So a
     picture is remembered only if nothing else can still arrive after it.
     """
@@ -76,6 +91,46 @@ class SentPictures:
         self._displays: defaultdict[str, _Display] = defaultdict(_Display)
         self._all_called_by_others_at = -inf
         self._own_address: str | None = None
+        self._listeners: list[Listener] = []
+
+    @callback
+    def async_listen(self, listener: Listener) -> CALLBACK_TYPE:
+        """
+        Call `listener` with each upload that begins, ends or gets another status.
+
+        A finished one has a `settled_at`. Returns what stops this.
+        """
+        self._listeners.append(listener)
+
+        def stop() -> None:
+            self._listeners.remove(listener)
+
+        return stop
+
+    def latest(self, device_id: str) -> Upload | None:
+        """Return the newest upload to a display."""
+        display = self._displays.get(device_id)
+        return display.latest if display else None
+
+    def waiting(self, device_id: str) -> list[Upload]:
+        """Return the uploads that OpenDisplay may still bring to a display."""
+        display = self._displays.get(device_id)
+        return list(display.waiting) if display else []
+
+    def all_waiting(self) -> list[Upload]:
+        """Return the uploads that wait for any display."""
+        displays = self._displays.values()
+        return [upload for display in displays for upload in display.waiting]
+
+    def delivered_at(self, device_id: str) -> datetime | None:
+        """Return when a picture of Studio last arrived, as far as anybody told."""
+        display = self._displays.get(device_id)
+        return display.delivered_at if display else None
+
+    def is_sending(self, device_id: str) -> bool:
+        """Return whether an upload to this display has no answer yet."""
+        display = self._displays.get(device_id)
+        return bool(display and display.open_uploads)
 
     def is_shown(
         self, device_id: str, picture: str, image_states: tuple[str, ...]
@@ -94,18 +149,35 @@ class SentPictures:
                 return upload
         return None
 
-    def start(self, device_id: str, picture: str, address: str) -> Upload:
+    def start(
+        self,
+        device_id: str,
+        picture: str,
+        address: str,
+        drawing: Drawing,
+        loaded: object | None,
+    ) -> Upload:
         """
         Note that an upload begins, right before OpenDisplay is called.
 
         What was there before is forgotten now and not at the end, because an upload
         that fails halfway may leave anything on the display. `address` is that of the
-        picture. The next call that has it is this upload.
+        picture. The next call that has it is this upload. `loaded` is what OpenDisplay
+        keeps for the display now, see `loaded_display`.
         """
         self._own_address = address
         display = self._change(device_id)
-        upload = Upload(device_id, picture, display.generation)
+        upload = Upload(
+            device_id,
+            picture,
+            display.generation,
+            dashboard_id=drawing.dashboard_id,
+            dashboard_name=drawing.dashboard_name,
+            loaded=loaded,
+        )
         display.open_uploads.append(upload)
+        display.latest = upload
+        self._tell(upload)
         return upload
 
     def finish(
@@ -126,6 +198,93 @@ class SentPictures:
         if has_arrived and self.is_newest(upload) and not may_be_followed:
             display.accepted = (upload.picture, image_states)
         upload.ended.set()
+        upload.note_answer()
+        if upload.status == "delivered":
+            display.delivered_at = upload.settled_at
+        elif upload.status == "queued":
+            # OpenDisplay keeps one picture for each display. An upload that ended in
+            # any other way leaves the older one there.
+            replaced = self.waiting(upload.device_id)
+            display.waiting.append(upload)
+            for older in replaced:
+                self.settle(older, "dropped", reason="replaced")
+        self._tell(upload)
+
+    def settle(
+        self,
+        upload: Upload,
+        status: Status,
+        at: datetime | None = None,
+        reason: DropReason | None = None,
+    ) -> None:
+        """Note what became of a picture that waited, unless that is known already."""
+        display = self._displays[upload.device_id]
+        if upload not in display.waiting:
+            return
+        display.waiting.remove(upload)
+        upload.settle(status, at or dt_util.utcnow(), reason)
+        if status == "delivered":
+            display.delivered_at = upload.settled_at
+        self._tell(upload)
+
+    def note_news(self, device_id: str, news: News) -> None:
+        """
+        Take in what OpenDisplay said about a picture that it had queued.
+
+        That may be the picture of an upload whose answer has not come yet, so such news
+        is kept until then.
+        """
+        display = self._displays.get(device_id)
+        if display is None:
+            return
+        for upload in display.waiting:
+            if news.queued_at is not None and upload.was_queued_at(news.queued_at):
+                self._end_waiting(display, upload, news)
+                return
+        if display.open_uploads:
+            display.early_news.append(news)
+        elif news.has_arrived:
+            # The picture of another sender, or one that Studio had given up.
+            display.accepted = None
+
+    def replay_news(self, device_id: str) -> None:
+        """Look again at the news that came before an answer."""
+        display = self._displays[device_id]
+        early, display.early_news = display.early_news, []
+        for news in early:
+            self.note_news(device_id, news)
+
+    def _end_waiting(self, display: _Display, upload: Upload, news: News) -> None:
+        """
+        Note how the wait of a picture ended.
+
+        One that arrived counts as shown only if nothing was sent after it, and if an
+        image entity will tell of the next change. That entity also keeps `is_shown`
+        from being true while any picture waits, see `image_states`.
+        """
+        if news.has_arrived:
+            is_last = self.is_newest(upload)
+            display.accepted = (
+                (upload.picture, news.image_states)
+                if is_last and news.image_states
+                else None
+            )
+            self.settle(upload, "delivered", news.at)
+            return
+        has_expired = (
+            upload.expires_at is not None
+            and news.at >= upload.expires_at - EXPIRY_MARGIN
+        )
+        reason: DropReason = "expired" if has_expired else "not_delivered"
+        self.settle(upload, "dropped", news.at, reason)
+
+    def _tell(self, upload: Upload) -> None:
+        """Tell the listeners. One that fails must not disturb a send."""
+        for listener in list(self._listeners):
+            try:
+                listener(upload)
+            except Exception:  # noqa: BLE001
+                LOGGER.exception("Could not tell of an upload")
 
     def is_own_call(self, address: object) -> bool:
         """Return whether a call is the upload that just began. It is so only once."""

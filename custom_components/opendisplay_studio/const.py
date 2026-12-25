@@ -51,3 +51,8 @@ LOGGER = logging.getLogger(__package__)
 
 # Media Source identifiers of the form `sent-<token>` name a picture the editor sent.
 SENT_PREFIX = "sent-"
+
+# Events of OpenDisplay from HACS about a picture that waited for a sleeping display.
+# The second also comes when OpenDisplay gives up before the time is over.
+EVENT_CONTENT_DELIVERED: Final = "opendisplay_content_delivered"
+EVENT_CONTENT_EXPIRED: Final = "opendisplay_content_expired"
