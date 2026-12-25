@@ -9,6 +9,7 @@ import {
   onCommand,
   openDashboard,
   openGallery,
+  widgetVersion,
 } from "./helpers";
 import type { ContainerItem, Dashboard, StudioItem } from "../src/types";
 
@@ -125,7 +126,7 @@ const dashboard: Dashboard = {
               hidden: false,
               widget: {
                 type: "section-title",
-                version: "1.0.0",
+                version: widgetVersion("section-title"),
                 sources: {},
                 options: { text: "First" },
                 fallbackSize: { width: 280, height: 48 },
@@ -174,7 +175,7 @@ const sensors: Dashboard = {
           layoutRules: { span: 2 },
           widget: {
             type: "section-title",
-            version: "1.0.0",
+            version: widgetVersion("section-title"),
             sources: {},
             options: { text: "Climate" },
             fallbackSize: { width: 280, height: 48 },
@@ -227,7 +228,7 @@ const labels: Dashboard = {
           hidden: false,
           widget: {
             type: "section-title",
-            version: "1.0.0",
+            version: widgetVersion("section-title"),
             sources: {},
             options: { text: "21 °C" },
             fallbackSize: { width: 280, height: 48 },
@@ -279,7 +280,7 @@ const inklet = (
   hidden: false,
   widget: {
     type: "section-title",
-    version: "1.0.0",
+    version: widgetVersion("section-title"),
     sources: {},
     options: { text: name },
     fallbackSize: { width: 280, height: 48 },
