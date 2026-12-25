@@ -227,6 +227,8 @@ export class OdsHeader extends LitElement {
         .editor-actions {
           flex-wrap: wrap;
         }
+      }
+      @container (max-width: 600px) {
         ods-export-button {
           display: none;
         }
