@@ -28,6 +28,9 @@ MINIMUM_INTERVALS: Final[dict[Power, timedelta]] = {
 # keep automations from its display for good.
 SENDING_LIMIT: Final = timedelta(minutes=15)
 
+# How long after the end of a wait OpenDisplay may still tell of it.
+LATE_NEWS_TIME: Final = timedelta(minutes=1)
+
 
 def is_stuck(now: datetime, since: datetime) -> bool:
     """Return whether something that began then should have ended long ago."""
@@ -43,7 +46,8 @@ class DisplayState(NamedTuple):
     minimum_interval: timedelta
     # Since when Studio uploads to it, or a person is about to.
     sending_since: datetime | None
-    # Until when a picture that a person sent can wait there for the display to wake up.
+    # Set while a picture that a person sent waits for the display to wake up: the time
+    # by which that ends, as far as the clock goes right.
     person_picture_until: datetime | None
 
 
@@ -71,8 +75,10 @@ def decide(now: datetime, origin: Origin, display: DisplayState) -> Send | Wait:
     last = display.last_delivered_at
     allowed_at = now if last is None else last + display.minimum_interval
     kept_until = display.person_picture_until
-    if kept_until is not None and kept_until > now:
+    if kept_until is not None:
         # OpenDisplay keeps one picture only, so another one would replace it. Its
-        # arrival, or whatever else ends its wait, is the time to ask again.
-        return Wait(max(kept_until, allowed_at), "person_picture")
+        # arrival, or whatever else ends its wait, is the time to ask again. Timers end
+        # it, so a clock that jumps ahead does not.
+        until = max(kept_until, allowed_at, now + LATE_NEWS_TIME)
+        return Wait(until, "person_picture")
     return Wait(allowed_at, "minimum_interval") if allowed_at > now else Send()

@@ -7,7 +7,6 @@ from collections import defaultdict
 from contextlib import contextmanager
 from copy import copy
 from dataclasses import dataclass, field
-from datetime import timedelta
 from math import inf
 from time import monotonic
 from typing import TYPE_CHECKING, Any, Final, NamedTuple
@@ -28,7 +27,7 @@ from .const import DOMAIN
 from .delivery_record import Delivery, as_moment
 from .devices import OPENDISPLAY_DOMAIN
 from .listeners import Listeners
-from .send_rules import is_stuck
+from .send_rules import LATE_NEWS_TIME, is_stuck
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Mapping
@@ -50,7 +49,7 @@ DRAWING_ACTIONS: Final = frozenset(["upload_image", "drawcustom"])
 OTHER_SENDER_SECONDS: Final = 300
 # How far the end of a wait may be from the time that OpenDisplay told. Its timer and
 # the clock of the system do not go exactly alike.
-EXPIRY_MARGIN: Final = timedelta(minutes=1)
+EXPIRY_MARGIN: Final = LATE_NEWS_TIME
 
 
 @dataclass(eq=False, slots=True)
@@ -261,9 +260,10 @@ class SentPictures:
 
     def person_picture_until(self, device_id: str) -> datetime | None:
         """
-        Return until when the picture of a person can wait for a display, or None.
+        Return by when the wait of a person's picture for a display ends, or None.
 
-        Its wait ends earlier once anything tells of it. After this time nothing would.
+        It ends earlier once anything tells of it. The time is over already if the clock
+        jumped ahead, because OpenDisplay and Studio end the wait with timers.
         """
         ends = (
             delivery.expires_at + EXPIRY_MARGIN
@@ -335,6 +335,7 @@ class SentPictures:
             dashboard_id=drawing.dashboard_id,
             dashboard_name=drawing.dashboard_name,
             origin=drawing.origin,
+            request=drawing.request,
             loaded=loaded,
         )
         upload = Upload(delivery)

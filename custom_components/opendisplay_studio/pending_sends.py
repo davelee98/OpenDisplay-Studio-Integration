@@ -71,6 +71,8 @@ class PendingSends:
         self._hass = hass
         self._pending: dict[str, PendingSend] = {}
         self._timers: dict[str, CALLBACK_TYPE] = {}
+        # What ends the time that OpenDisplay gets to load a display again.
+        self._reloads: dict[str, CALLBACK_TYPE] = {}
         self._running: dict[str, _Run] = {}
         # The number of the latest request that each display got, or had already.
         self._served: dict[str, int] = {}
@@ -87,9 +89,10 @@ class PendingSends:
         """Forget what waits, and stop what is being drawn. An upload goes on."""
         self.is_closed = True
         self._pending.clear()
-        for cancel_timer in self._timers.values():
-            cancel_timer()
-        self._timers.clear()
+        for timers in (self._timers, self._reloads):
+            for cancel_timer in timers.values():
+                cancel_timer()
+            timers.clear()
         for run in self._running.values():
             run.task.cancel()
 
@@ -119,15 +122,6 @@ class PendingSends:
         return pending.send_at
 
     @callback
-    def note_sent_by_person(
-        self, device_id: str, dashboard_id: str, number: int
-    ) -> None:
-        """Drop what waits if a person has sent the same dashboard since."""
-        waiting = self._pending.get(device_id)
-        if waiting is not None and waiting.dashboard_id == dashboard_id:
-            self._forget_older(device_id, number)
-
-    @callback
     def note_served(self, device_id: str, asked: int) -> None:
         """Drop what waits if it is older than this request, and refuse it from now."""
         self._served[device_id] = max(self._served.get(device_id, 0), asked)
@@ -147,15 +141,42 @@ class PendingSends:
     def note_change(self, delivery: Delivery, _has_ended_waiting: bool) -> None:  # noqa: FBT001
         """Decide again about a display when something happened to its picture."""
         device_id = delivery.device_id
+        self._forget_what_a_person_sent(delivery)
         if (
             delivery.reason == "lost"
             and device_id in self._pending
             and loaded_display(self._hass, device_id) is None
         ):
-            # OpenDisplay is perhaps only loaded again. A send that begins now fails.
-            self._look_again_at(device_id, dt_util.utcnow() + RELOAD_TIME)
-            return
+            self._allow_reload(device_id)
         self.look_again(device_id)
+
+    def _forget_what_a_person_sent(self, delivery: Delivery) -> None:
+        """
+        Drop what waits if a person has sent the same dashboard since.
+
+        That counts once the picture is there, or was accepted and nobody can say more.
+        One that waits for its display may never arrive.
+        """
+        waiting = self._pending.get(delivery.device_id)
+        if (
+            waiting is not None
+            and delivery.origin == "person"
+            and delivery.counts_from is not None
+            and delivery.dashboard_id == waiting.dashboard_id
+        ):
+            self._forget_older(delivery.device_id, delivery.request)
+
+    def _allow_reload(self, device_id: str) -> None:
+        """Send nothing for a while: OpenDisplay is perhaps only loaded again."""
+
+        @callback
+        def is_over(_now: datetime) -> None:
+            del self._reloads[device_id]
+            self.look_again(device_id)
+
+        if cancel_timer := self._reloads.pop(device_id, None):
+            cancel_timer()
+        self._reloads[device_id] = async_call_later(self._hass, RELOAD_TIME, is_over)
 
     @callback
     def look_again(self, device_id: str) -> None:
@@ -163,6 +184,9 @@ class PendingSends:
         self._stop_timer(device_id)
         pending = self._pending.get(device_id)
         if pending is None:
+            return
+        if device_id in self._reloads:
+            pending.send_at = dt_util.utcnow() + RELOAD_TIME
             return
         decision = decision_for(self._hass, device_id, "automation")
         if isinstance(decision, Wait):

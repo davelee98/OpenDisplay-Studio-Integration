@@ -64,6 +64,8 @@ class Delivery:
     dashboard_name: str = ""
     # Who sent it. Automations leave the picture of a person alone while it waits.
     origin: Origin = "automation"
+    # The number of the request to send it, see `SentPictures.number_request`.
+    request: int = 0
     # What OpenDisplay kept for the display at the start, see `loaded_display`. It is
     # needed only until the status is final.
     loaded: object | None = None

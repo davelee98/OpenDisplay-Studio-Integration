@@ -596,6 +596,64 @@ class TestAPersonsPictureForASleepingDisplay:
         assert answer["results"][kitchen] == {"status": "delivered"}
         assert displays.uploads == [home.hall, kitchen]
 
+    @pytest.mark.parametrize("end", ["arrives", "expired", "silent", "replaced"])
+    async def test_an_earlier_request_for_the_same_dashboard(
+        self, home: Home, call: Call, displays: SleepingDisplays, end: str
+    ) -> None:
+        """It is superfluous only once the picture of the person got there."""
+        displays.asleep.clear()
+        await home.ask(await home.save("W"))
+        x = await home.save("X")
+        await home.until(1)
+        await home.ask(x)
+        await home.until(2)
+        displays.asleep.add(home.hall)
+        assert (await by_hand(call, x))["delivery"]["status"] == "queued"
+        drawn = ["W", "X"]
+        if end == "replaced":
+            displays.asleep.clear()
+            await by_hand(call, await home.save("Y"))
+            displays.waiting.clear()
+            displays.tell_waiting(home.hall)
+            drawn.append("Y")
+        elif end != "silent":
+            await home.until(100)
+            assert home.drawn == drawn
+            (displays.wake if end == "arrives" else displays.drop)(home.hall)
+        await home.until(self.END + 60)
+
+        assert home.drawn == (drawn if end == "arrives" else [*drawn, "X"])
+
+    async def test_a_request_after_that_of_the_person_stays(
+        self, home: Home, call: Call, displays: SleepingDisplays
+    ) -> None:
+        x = await self.queue(home, call)
+        await home.ask(x, force=True)
+        await home.until(10)
+        displays.wake(home.hall)
+        await home.until(25)
+
+        assert displays.uploads == [home.hall] * 2
+
+    @pytest.mark.parametrize("days", [2, -365])
+    async def test_a_jump_of_the_clock_ends_no_wait(
+        self, home: Home, call: Call, displays: SleepingDisplays, days: int
+    ) -> None:
+        """The timers of OpenDisplay do not follow the clock."""
+        await self.queue(home, call)
+        await home.ask(await home.save("Y"))
+        moment = at(0) + timedelta(days=days)
+        home.clock.move_to(moment)
+
+        answer = await home.ask(await home.save("Z"))
+
+        await home.settle()
+        assert is_waiting(answer, home.hall) >= moment + timedelta(minutes=1)
+        assert displays.uploads == [home.hall]
+        displays.drop(home.hall)
+        await home.settle()
+        assert home.drawn == ["X", "Z"]
+
     async def test_a_reload_of_studio_forgets_only_the_request(
         self, hass: HomeAssistant, home: Home, call: Call, displays: SleepingDisplays
     ) -> None:
@@ -632,6 +690,32 @@ class TestAPersonsPictureForASleepingDisplay:
 
         assert home.drawn == ["X", "Y"]
         assert displays.uploads == [home.hall] * 2
+
+    async def test_nothing_shortens_the_time_for_that_reload(
+        self, hass: HomeAssistant, home: Home, call: Call, displays: SleepingDisplays
+    ) -> None:
+        kitchen = add_display(hass, "Kitchen")
+        with mock_config_flow("opendisplay", NoFlow):
+            await displays.load(home.hall, kitchen)
+            y, z = await home.save("Y"), await home.save("Z")
+            await home.ask(z, kitchen)
+            await home.ask(y, kitchen)
+            await self.queue(home, call)
+            await home.ask(z)
+            await home.until(14.5)
+            entry = entry_of(hass, home.hall)
+            await hass.config_entries.async_unload(entry.entry_id)
+            # The end of this send to the kitchen is a reason to look at the hall again.
+            await home.until(15)
+            assert displays.uploads == [kitchen, home.hall, kitchen]
+            await hass.config_entries.async_setup(entry.entry_id)
+            await home.until(15.4)
+            assert displays.uploads == [kitchen, home.hall, kitchen]
+
+            await home.until(15.5)
+
+        assert displays.uploads == [kitchen, home.hall, kitchen, home.hall]
+        assert home.drawn[-1] == "Z"
 
 
 class TestTheOneThatWaits:

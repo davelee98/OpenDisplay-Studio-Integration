@@ -62,11 +62,14 @@ def test_when_a_send_may_go(
     ("minute", "origin", "last", "since", "decision"),
     [
         (30, "automation", None, None, Wait(at(60), "person_picture")),
-        (59.9, "automation", TEN, None, Wait(at(60), "person_picture")),
-        (60, "automation", TEN, None, Send()),
+        (59, "automation", TEN, None, Wait(at(60), "person_picture")),
+        # The clock can be ahead of the timers that end the wait.
+        (60, "automation", TEN, None, Wait(at(61), "person_picture")),
+        (59.5, "automation", TEN, None, Wait(at(60.5), "person_picture")),
+        (9999, "automation", TEN, None, Wait(at(10000), "person_picture")),
         # The interval of a delivery meanwhile can be longer.
         (55, "automation", at(50), None, Wait(at(65), "person_picture")),
-        (60, "automation", at(50), None, Wait(at(65), "minimum_interval")),
+        (60, "automation", at(50), None, Wait(at(65), "person_picture")),
         (30, "automation", None, at(29), Wait(at(44), "uploading")),
         (30, "person", TEN, None, Send()),
     ],

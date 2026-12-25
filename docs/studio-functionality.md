@@ -375,8 +375,10 @@ call it.
   After a restart of HA nobody knows, but OpenDisplay forgets its queue then too. If OpenDisplay
   itself is loaded again, its picture is lost, and the call that waits goes a minute later, so that
   the display is back.
-- A send of the same dashboard by a person drops the call that waits, unless it fails. A send of
-  another dashboard leaves it, and the call goes after the interval that this send began.
+- A send of the same dashboard by a person drops an earlier call that waits, but only once its
+  picture is on the display, or was accepted and nobody can tell more. While that picture waits for a
+  sleeping display, the call stays, and goes out if the picture never arrives. A send of another
+  dashboard leaves the call too, and it goes after the interval that this send began.
 - What waits is lost when HA restarts or the Studio entry is unloaded. The time of the last update
   of each display is stored in `opendisplay_studio.deliveries`, so a restart does not shorten the
   interval. If it cannot be read, the display may be updated at once.

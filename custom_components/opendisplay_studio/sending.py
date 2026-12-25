@@ -333,7 +333,7 @@ async def _async_send(
                 )
             else:
                 outcomes[device_id] = settled
-                _forget_older(hass, device_id, drawing, request, settled)
+                _note_served(hass, device_id, request, settled)
         except Exception as error:  # noqa: BLE001
             # Something in Studio itself failed. The next displays still get it.
             name = display_name(hass, device_id) or device_id
@@ -346,22 +346,12 @@ def _is_on_its_way(outcome: Outcome) -> bool:
     return not isinstance(outcome, (HomeAssistantError, Replaced, Postponed))
 
 
-def _forget_older(
-    hass: HomeAssistant,
-    device_id: str,
-    drawing: Drawing,
-    request: SendRequest,
-    outcome: Outcome,
+def _note_served(
+    hass: HomeAssistant, device_id: str, request: SendRequest, outcome: Outcome
 ) -> None:
-    """Drop what waits for a display if this send has made it superfluous."""
-    if not _is_on_its_way(outcome):
-        return
-    pending_sends = _studio(hass).pending_sends
-    if request.origin == "person":
-        dashboard_id = drawing.dashboard_id
-        pending_sends.note_sent_by_person(device_id, dashboard_id, drawing.request)
-    else:
-        pending_sends.note_served(device_id, request.asked)
+    """Drop what waits for a display if this automation has made it superfluous."""
+    if request.origin == "automation" and _is_on_its_way(outcome):
+        _studio(hass).pending_sends.note_served(device_id, request.asked)
 
 
 async def async_send_picture(
@@ -502,7 +492,7 @@ async def _async_upload_outcome(
     upload.delivery.failure = _failure_of(hass, upload, shutdown)
     outcome = _outcome_of(hass, upload)
     # At once, so that no older request gets there before the caller goes on.
-    _forget_older(hass, device_id, drawing, request, outcome)
+    _note_served(hass, device_id, request, outcome)
     return outcome
 
 

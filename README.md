@@ -596,9 +596,10 @@ Home Assistant sends to the display, repeats can go out for five more minutes, b
 may arrive after the one of Studio.
 
 With OpenDisplay from HACS, skipping needs the image entity that it has for each display. It is
-enabled unless you disabled it. While a picture waits for a display that is asleep, the same one is
-not sent again, and the answer is `queued`. A different one takes
-its place, unless a person sent the one that waits.
+enabled unless you disabled it. While a picture that an automation sent waits for a display that is
+asleep, the same one is not sent again, and the answer is `queued`. A different one takes its place.
+While a picture that you sent from the editor waits, every call answers `waiting`, also one for the
+same dashboard.
 
 If sending to a display fails, Studio still tries the others. The action then fails and
 names each display whose failure was reported. Add `continue_on_error: true` to let the automation
