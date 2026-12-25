@@ -20,6 +20,7 @@ from .sending import async_send_dashboard
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse
+    from homeassistant.helpers.typing import VolSchemaType
 
     from .dashboards import Dashboard, DashboardStore
 
@@ -190,7 +191,9 @@ async def async_register_send_action(hass: HomeAssistant) -> None:
             DOMAIN,
             SERVICE_SEND_DASHBOARD,
             _async_send,
-            schema=SEND_DASHBOARD_SCHEMA,
+            # Home Assistant 2026.10 replaces voluptuous when it starts. Type checkers
+            # do not see that, so name the type that this version expects.
+            schema=cast("VolSchemaType", SEND_DASHBOARD_SCHEMA),
             supports_response=SupportsResponse.OPTIONAL,
         )
         async_set_service_schema(
