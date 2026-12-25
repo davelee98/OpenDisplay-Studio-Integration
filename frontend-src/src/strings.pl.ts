@@ -470,6 +470,9 @@ export const polish: StringsOverride = {
     exampleHint:
       "Dane przykładowe. Wybierz własne źródła. Do tego czasu wyświetlacz pokazuje komunikat.",
     dataSources: "Źródła danych",
+    widgetNotConverted: (type: string): string =>
+      `Widżet ${type} ma nową wersję. ` +
+      "Możesz zmienić jego ustawienia, gdy zostanie do niej dostosowany.",
     widgetMissing: (type: string): string =>
       `Widżet ${type} nie jest zainstalowany. ` +
       "Zachowuje ustawienia i zostanie narysowany, gdy pakiet wróci.",

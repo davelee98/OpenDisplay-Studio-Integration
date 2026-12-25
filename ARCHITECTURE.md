@@ -14,9 +14,10 @@ steps in `display_change.py`: fit the elements, validate, find and map colors.
 The answer is content for the editor, and nothing is stored.
 
 Only the backend converts Inklets to a new version, in `items.py`. When the packages are
-reloaded, the editor sends those of the open dashboard, its undo steps and the clipboard
-to `opendisplay_studio/migrate_widgets`. `widget-versions.ts` puts the answers in place
-by content, so a late one never changes something that was edited meanwhile.
+reloaded, the editor sends those of the open dashboard and its undo and redo steps to
+`opendisplay_studio/migrate_widgets`, and those on the clipboard when they are pasted.
+`widget-versions.ts` puts the answers in place by content, so a late one never changes
+something that was edited meanwhile.
 
 For both preview and Media Source resolution, the backend performs the same
 steps:

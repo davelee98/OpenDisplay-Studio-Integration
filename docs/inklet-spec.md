@@ -1070,8 +1070,9 @@ version are [converted](#migrations) in memory. A reload never writes a dashboar
 
 **The open editor** gets the new form right after a reload that was started in the same panel. The
 panel sends the items of another version than the catalog to
-`opendisplay_studio/migrate_widgets`, those of the undo steps too. The command runs the same check
-as for a stored dashboard and stores nothing.
+`opendisplay_studio/migrate_widgets`, and puts the answers into the open dashboard and all its undo
+and redo steps when they arrive. The command runs the same check as for a stored dashboard and
+stores nothing.
 
 | Command | Access | Result |
 |---|---|---|
@@ -1079,12 +1080,16 @@ as for a stored dashboard and stores nothing.
 
 - The conversion is no undo step and no unsaved change.
 - Until the answer is there, the inspector shows the fields of the item's own version. An edit made
-  meanwhile keeps the old form, and the panel asks for it again.
+  meanwhile keeps the old form, and the panel asks for it again. If the panel never loaded that
+  version, for example because the package was missing before, its options and sources cannot be
+  edited until it is converted. The inspector says so.
 - An answer is only used for an item with exactly the content that was sent.
-- The clipboard is converted when it is pasted. If that fails, nothing is pasted and the editor says
-  why.
-- If the command gets no answer, the item keeps its form and the editor says so. A save, or the next
-  reload, converts it.
+- The clipboard is converted when it is pasted. Unless all of it gets the installed versions, nothing
+  is pasted and the editor says why. A paste that waits ends when the user opens another view or
+  dashboard or the settings, or replaces the elements with those of a file.
+- More than 256 different items go in several requests. If one gets no answer, its items keep their
+  form and the editor says so. The other answers are used. A save, or the next reload, converts the
+  rest.
 - An edited text in the YAML tab stays as it is. **Apply** converts it.
 
 ### What the panel receives and shows

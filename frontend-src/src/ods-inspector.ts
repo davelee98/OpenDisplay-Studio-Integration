@@ -323,6 +323,9 @@ export class OdsInspector extends LitElement {
   @property({ attribute: false }) public hass?: HomeAssistant;
   @property({ attribute: false }) public dashboard!: Dashboard;
   @property({ attribute: false }) public widgets: WidgetDefinition[] = [];
+  /** What describes the settings of the selected widget; there may be nothing that does. */
+  @property({ attribute: false })
+  public widgetDefinition?: WidgetDefinition;
   @property({ attribute: false }) public primitives: PrimitiveDefinition[] = [];
   @property({ attribute: false }) public preview?: ComposePreviewResponse;
   @property() public selectedItemId = "";
@@ -975,14 +978,17 @@ export class OdsInspector extends LitElement {
     `;
   }
 
-  private renderMissingWidget(item: WidgetItem): TemplateResult {
+  /** Nothing tells what the settings of the widget mean, so none can be edited. */
+  private renderUnknownSettings({ widget }: WidgetItem): TemplateResult {
+    const isInstalled = this.widgets.some(({ id }) => id === widget.type);
+    const reason = isInstalled
+      ? strings.inspector.widgetNotConverted(widget.type)
+      : strings.inspector.widgetMissing(widget.type);
     return html`
       <details class="inspector-section" open>
         <summary>${strings.inspector.widgetSettings}</summary>
         <div class="section-body">
-          <ha-alert alert-type="warning">
-            ${strings.inspector.widgetMissing(item.widget.type)}
-          </ha-alert>
+          <ha-alert alert-type="warning">${reason}</ha-alert>
           <button
             type="button"
             class="text-button"
@@ -996,10 +1002,8 @@ export class OdsInspector extends LitElement {
   }
 
   private renderWidgetSettings(item: WidgetItem): TemplateResult {
-    const definition = this.widgets.find(
-      (widget) => widget.id === item.widget.type
-    );
-    if (!definition) return this.renderMissingWidget(item);
+    const { widgetDefinition: definition } = this;
+    if (!definition) return this.renderUnknownSettings(item);
     return html`
       ${this.renderSources(item, definition)}
       ${visibleOptions(definition.options, this.dashboard.timeFormat).map(

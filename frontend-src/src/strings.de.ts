@@ -461,6 +461,9 @@ export const german: StringsOverride = {
     exampleHint:
       "Beispieldaten. Wähle eigene Quellen aus. Bis dahin zeigt das Display einen Hinweis.",
     dataSources: "Datenquellen",
+    widgetNotConverted: (type: string): string =>
+      `Das Widget ${type} hat eine neue Version. ` +
+      "Du kannst seine Einstellungen ändern, sobald es umgestellt ist.",
     widgetMissing: (type: string): string =>
       `Das Widget ${type} ist nicht installiert. ` +
       "Es behält seine Einstellungen und wird wieder gezeichnet, sobald das Paket zurückkehrt.",

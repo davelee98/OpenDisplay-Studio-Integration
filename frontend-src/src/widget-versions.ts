@@ -59,17 +59,14 @@ export class WidgetVersions {
   }
 
   /**
-   * The catalog that describes an item. Until the item is converted, its options have the
-   * names of its own version, and an edit with those of another one would mix the two.
+   * The definition of the version whose form a widget has. Until it is converted, its
+   * options have the names of that version, and an edit with those of another one would mix
+   * the two. There is none for a widget that is not installed, or when the panel never saw
+   * its version.
    */
-  catalogFor(item: StudioItem | undefined): WidgetDefinition[] {
-    if (item?.kind !== "widget" || !this.isOutdated(item.widget)) {
-      return this.catalog;
-    }
-    const { type, version } = item.widget;
-    const own = this.seen.get(versionKey(type, version));
-    if (!own) return this.catalog;
-    return this.catalog.map((entry) => (entry.id === type ? own : entry));
+  definitionOf({ type, version }: WidgetConfig): WidgetDefinition | undefined {
+    const installed = this.catalog.find(({ id }) => id === type);
+    return installed && this.seen.get(versionKey(type, version));
   }
 
   /** The different widgets of another version than the installed one, without an answer. */
@@ -92,16 +89,23 @@ export class WidgetVersions {
     );
   }
 
-  /** Asks the backend; a failed request is not repeated until the widget is edited. */
-  async ask(widgets: WidgetConfig[], migrate: Migrate): Promise<void> {
+  /**
+   * Asks the backend, and says whether every part was answered. The answers that arrive are
+   * used in any case. A failed part is not repeated until its widgets are edited.
+   */
+  async ask(widgets: WidgetConfig[], migrate: Migrate): Promise<boolean> {
     const { answers } = this;
     for (const widget of widgets) answers.set(keyOf(widget), undefined);
-    for (const part of inParts(widgets, MAX_WIDGETS_PER_REQUEST)) {
-      const converted = await migrate(part);
-      part.forEach((widget, index) =>
-        answers.set(keyOf(widget), converted[index])
-      );
-    }
+    const parts = inParts(widgets, MAX_WIDGETS_PER_REQUEST);
+    const results = await Promise.allSettled(
+      parts.map(async (part) => {
+        const converted = await migrate(part);
+        part.forEach((widget, index) =>
+          answers.set(keyOf(widget), converted[index])
+        );
+      })
+    );
+    return results.every(({ status }) => status === "fulfilled");
   }
 
   /** The same place with every answer put in, or the very same object without one. */

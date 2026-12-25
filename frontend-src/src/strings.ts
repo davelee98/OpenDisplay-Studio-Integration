@@ -472,6 +472,9 @@ export const strings = {
     exampleHint:
       "Example data. Choose your own sources. Until then, the display shows a message.",
     dataSources: "Data sources",
+    widgetNotConverted: (type: string): string =>
+      `The widget ${type} has a new version. ` +
+      "You can change its settings once it is converted.",
     widgetMissing: (type: string): string =>
       `The widget ${type} is not installed. ` +
       "It keeps its settings and draws again once the package returns.",

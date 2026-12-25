@@ -196,14 +196,46 @@ describe("WidgetVersions", () => {
     const open = dashboardWith([notice("a")]);
     const lost = () => Promise.reject(new Error("Connection lost"));
 
-    await expect(versions.ask(versions.unasked([open]), lost)).rejects.toThrow(
-      "Connection lost"
-    );
+    expect(await versions.ask(versions.unasked([open]), lost)).toBe(false);
 
     expect(versions.convert(open)).toBe(open);
     expect(versions.unasked([open])).toEqual([]);
     expect(versions.unasked([dashboardWith([notice("b")])])).toHaveLength(1);
   });
+
+  it.each([0, 1, 2])(
+    "uses the answers that arrived when part %i fails",
+    async (failing) => {
+      const versions = reloaded();
+      const { asked, migrate } = backend();
+      const names = Array.from(
+        { length: 2 * MAX_WIDGETS_PER_REQUEST + 1 },
+        (_, index) => `n${index}`
+      );
+      const open = dashboardWith(names.map((name) => notice(name)));
+      const failingOnce = (widgets: WidgetConfig[]) => {
+        const answer = migrate(widgets);
+        return asked.length - 1 === failing
+          ? Promise.reject(new Error("Connection lost"))
+          : answer;
+      };
+
+      const isAnswered = await versions.ask(
+        versions.unasked([open]),
+        failingOnce
+      );
+
+      expect(isAnswered).toBe(false);
+      expect(asked).toHaveLength(3);
+      const isLost = (index: number) =>
+        Math.floor(index / MAX_WIDGETS_PER_REQUEST) === failing;
+      expect(configs(versions.convert(open))).toEqual(
+        names.map((name, index) =>
+          isLost(index) ? notice(name).widget : headline(name)
+        )
+      );
+    }
+  );
 
   it("asks in parts that the backend accepts", async () => {
     const versions = reloaded();
@@ -238,16 +270,20 @@ describe("WidgetVersions", () => {
   it("describes a widget by the version whose form it has", () => {
     const versions = new WidgetVersions();
     const first = definition("1.0.0");
-    const other = definition("1.0.0", "other");
     const second = definition("2.0.0");
-    versions.useCatalog([first, other]);
-    versions.useCatalog([second, other]);
+    versions.useCatalog([first]);
+    versions.useCatalog([second]);
 
-    expect(versions.catalogFor(notice("a"))).toEqual([first, other]);
-    expect(versions.catalogFor(notice("a", "2.0.0"))).toBe(versions.catalog);
-    expect(versions.catalogFor(notice("a", "0.9.0"))).toBe(versions.catalog);
-    expect(versions.catalogFor(undefined)).toBe(versions.catalog);
-    versions.useCatalog([other]);
-    expect(versions.catalogFor(notice("a"))).toEqual([other]);
+    expect(versions.definitionOf(notice("a").widget)).toBe(first);
+    expect(versions.definitionOf(notice("a", "2.0.0").widget)).toBe(second);
+    versions.useCatalog([]);
+    expect(versions.definitionOf(notice("a").widget)).toBeUndefined();
+  });
+
+  it("does not describe a widget of a version that it never saw", () => {
+    const versions = new WidgetVersions();
+    versions.useCatalog([definition("2.0.0")]);
+
+    expect(versions.definitionOf(notice("a").widget)).toBeUndefined();
   });
 });

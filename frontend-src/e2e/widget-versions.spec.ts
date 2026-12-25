@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   callCount,
   finishCommands,
+  importFile,
   lastCall,
   onCommand,
   openDashboard,
@@ -33,6 +34,15 @@ const yaml = (page: Page) =>
 const row = (page: Page, name: string) =>
   page.locator(".layer-row").filter({ hasText: name });
 
+const notConverted = (page: Page) =>
+  page.getByText("You can change its settings once it is converted.");
+
+const uninstall = (page: Page) =>
+  page.evaluate(() => {
+    window.__ODS_E2E__.uninstallPackage("notice");
+    window.__ODS_E2E__.uninstallPackage("notice-2");
+  });
+
 const install = (page: Page, name: "notice" | "notice-2") =>
   page.evaluate(
     (packageName) => window.__ODS_E2E__.installPackage(packageName),
@@ -42,7 +52,8 @@ const install = (page: Page, name: "notice" | "notice-2") =>
 const reload = async (page: Page) => {
   const type = "opendisplay_studio/reload_widgets";
   const before = await callCount(page, type);
-  await button(page, "Reload widgets").click();
+  // An Inklet that is not installed offers it too.
+  await button(page, "Reload widgets").first().click();
   await expect.poll(() => callCount(page, type)).toBe(before + 1);
 };
 
@@ -60,9 +71,7 @@ const update = async (page: Page) => {
 };
 
 /** Stores a notice of version 1.0.0 in a container of the kitchen, and opens it. */
-const openWithNotice = async (page: Page, text = "Door open") => {
-  await openGallery(page);
-  await install(page, "notice");
+const openStored = async (page: Page, text: string) => {
   await page.evaluate((stored) => {
     const state = { locked: false, hidden: false };
     window.__ODS_E2E__.saveElsewhere("demo", {
@@ -101,6 +110,12 @@ const openWithNotice = async (page: Page, text = "Door open") => {
   await reloadFromSettings(page);
   await openDashboard(page, "Kitchen display");
   await row(page, "Hall notice").click();
+};
+
+const openWithNotice = async (page: Page, text = "Door open") => {
+  await openGallery(page);
+  await install(page, "notice");
+  await openStored(page, text);
   await expect(message(page)).toHaveValue(text);
 };
 
@@ -442,6 +457,69 @@ test.describe("a stored clipboard of an older version", () => {
     });
   }
 
+  test("is not pasted once its dashboard was left and opened again", async ({
+    page,
+  }) => {
+    await openLater(page, "Door open");
+    await onCommand(page, MIGRATE, "late");
+    await page.keyboard.press("ControlOrMeta+v");
+    await expect.poll(() => callCount(page, MIGRATE)).toBe(1);
+    await button(page, "Dashboards").click();
+    await openDashboard(page, "Kitchen display");
+
+    await finishCommands(page);
+    await page.waitForTimeout(100);
+
+    await expect(page.locator(".layer-row")).toHaveCount(1);
+    await expect(save(page)).toBeDisabled();
+  });
+
+  test("is not pasted once a file replaced the elements", async ({ page }) => {
+    await openLater(page, "Door open");
+    const file = JSON.stringify({
+      format: "opendisplay-studio-dashboard",
+      version: 2,
+      dashboard: await page.evaluate(() => {
+        const [kitchen] = window.__ODS_E2E__.dashboards();
+        return { ...kitchen, items: [] };
+      }),
+    });
+    await onCommand(page, MIGRATE, "late");
+    await page.keyboard.press("ControlOrMeta+v");
+    await expect.poll(() => callCount(page, MIGRATE)).toBe(1);
+    await importFile(page, file);
+    await page
+      .locator("ods-import-dialog")
+      .getByRole("button", { name: "Import", exact: true })
+      .click();
+    await expect(page.locator(".layer-row")).toHaveCount(0);
+
+    await finishCommands(page);
+    await page.waitForTimeout(100);
+
+    await expect(page.locator(".layer-row")).toHaveCount(0);
+  });
+
+  test("is not pasted in its old form after a second reload", async ({
+    page,
+  }) => {
+    await openLater(page, "Door open");
+    await onCommand(page, MIGRATE, "late");
+    await page.keyboard.press("ControlOrMeta+v");
+    await expect.poll(() => callCount(page, MIGRATE)).toBe(1);
+    await reload(page);
+
+    await finishCommands(page);
+
+    await expect(
+      page.getByText("Could not bring the widgets to their new version.")
+    ).toBeVisible();
+    await expect(page.locator(".layer-row")).toHaveCount(1);
+    await expect(save(page)).toBeDisabled();
+    await page.keyboard.press("ControlOrMeta+v");
+    await expect(headline(page)).toHaveValue("Door open");
+  });
+
   test("says why when it cannot be converted, and pastes nothing", async ({
     page,
   }) => {
@@ -475,4 +553,122 @@ test("a widget that got no answer keeps its fields until the next reload", async
   await expect(message(page)).toHaveValue("Door open");
   await reload(page);
   await expect(headline(page)).toHaveValue("Door open");
+});
+
+test("what arrived is used when a part of a big conversion fails", async ({
+  page,
+}) => {
+  await openGallery(page);
+  await install(page, "notice");
+  await page.evaluate(() => {
+    const items = Array.from({ length: 257 }, (_, index) => ({
+      id: `n${index}`,
+      name: `Notice ${index}`,
+      kind: "widget" as const,
+      locked: false,
+      hidden: false,
+      widget: {
+        type: "notice",
+        version: "1.0.0",
+        sources: {},
+        options: { message: `Text ${index}` },
+      },
+      frame: { x: 0, y: 0, width: 100, height: 50 },
+      layout: { padding: 0 },
+    }));
+    window.__ODS_E2E__.saveElsewhere("demo", { items });
+  });
+  await reloadFromSettings(page);
+  await openDashboard(page, "Kitchen display");
+  await onCommand(page, MIGRATE, "drop");
+
+  await update(page);
+  await expect(
+    page.getByText("Could not bring the widgets to their new version.")
+  ).toBeVisible();
+
+  await tab(page, "YAML").click();
+  await expect(yaml(page)).toHaveValue(/message: Text 0\n/);
+  await expect(yaml(page)).toHaveValue(/headline: Text 256\n/);
+});
+
+test.describe("a widget whose own version the panel never saw", () => {
+  const openUnknown = async (page: Page, text: string) => {
+    await openGallery(page);
+    await openStored(page, text);
+    await expect(page.getByText("is not installed")).toBeVisible();
+  };
+
+  test("can be edited once it is converted", async ({ page }) => {
+    await openUnknown(page, "Door open");
+    await onCommand(page, MIGRATE, "late");
+    await update(page);
+    await expect.poll(() => callCount(page, MIGRATE)).toBe(1);
+
+    await expect(notConverted(page)).toBeVisible();
+    await expect(headline(page)).toHaveCount(0);
+    await finishCommands(page);
+
+    await expect(headline(page)).toHaveValue("Door open");
+    await expect(notConverted(page)).toHaveCount(0);
+  });
+
+  test("cannot be edited when its conversion fails", async ({ page }) => {
+    await openUnknown(page, "cannot be converted");
+    await update(page);
+    await expect.poll(() => callCount(page, MIGRATE)).toBe(1);
+
+    await expect(notConverted(page)).toBeVisible();
+    await expect(headline(page)).toHaveCount(0);
+  });
+});
+
+test.describe("undo after the package is gone again", () => {
+  const remove = async (page: Page) => {
+    await uninstall(page);
+    await reload(page);
+    await expect(page.getByText("is not installed")).toBeVisible();
+  };
+  const expectNewForm = async (page: Page) => {
+    await tab(page, "YAML").click();
+    await expect(yaml(page)).toHaveValue(/headline: Door open/);
+    await expect(yaml(page)).not.toHaveValue(/message:/);
+  };
+
+  test("gives the converted form of a step", async ({ page }) => {
+    await openWithNotice(page);
+    await message(page).fill("Window open");
+    await message(page).blur();
+    await update(page);
+    await expect(headline(page)).toHaveValue("Window open");
+    await remove(page);
+
+    await undo(page).click();
+
+    await expectNewForm(page);
+  });
+
+  test("gives it also after a drag that began before the conversion", async ({
+    page,
+  }) => {
+    await openWithNotice(page);
+    await onCommand(page, MIGRATE, "late");
+    await update(page);
+    await expect.poll(() => callCount(page, MIGRATE)).toBe(1);
+    const box = await page
+      .locator('.selection[data-item-id="notice"]')
+      .boundingBox();
+    if (!box) throw new Error("The widget is not on the canvas");
+    await page.mouse.move(box.x + 40, box.y + 40);
+    await page.mouse.down();
+    await finishCommands(page);
+    await expect(headline(page)).toHaveValue("Door open");
+    await page.mouse.move(box.x + 80, box.y + 80, { steps: 4 });
+    await page.mouse.up();
+    await remove(page);
+
+    await undo(page).click();
+
+    await expectNewForm(page);
+  });
 });

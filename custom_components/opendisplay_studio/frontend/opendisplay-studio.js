@@ -4473,6 +4473,7 @@ var ii = 60, ai = 3600, oi = (e, t) => {
 		exampleData: "Example data",
 		exampleHint: "Example data. Choose your own sources. Until then, the display shows a message.",
 		dataSources: "Data sources",
+		widgetNotConverted: (e) => `The widget ${e} has a new version. You can change its settings once it is converted.`,
 		widgetMissing: (e) => `The widget ${e} is not installed. It keeps its settings and draws again once the package returns.`,
 		appearance: "Appearance",
 		diagnostics: "Render diagnostics",
@@ -5801,6 +5802,7 @@ var ii = 60, ai = 3600, oi = (e, t) => {
 		exampleData: "Beispieldaten",
 		exampleHint: "Beispieldaten. Wähle eigene Quellen aus. Bis dahin zeigt das Display einen Hinweis.",
 		dataSources: "Datenquellen",
+		widgetNotConverted: (e) => `Das Widget ${e} hat eine neue Version. Du kannst seine Einstellungen ändern, sobald es umgestellt ist.`,
 		widgetMissing: (e) => `Das Widget ${e} ist nicht installiert. Es behält seine Einstellungen und wird wieder gezeichnet, sobald das Paket zurückkehrt.`,
 		appearance: "Darstellung",
 		diagnostics: "Render-Diagnose",
@@ -6660,6 +6662,7 @@ var ii = 60, ai = 3600, oi = (e, t) => {
 		exampleData: "Dane przykładowe",
 		exampleHint: "Dane przykładowe. Wybierz własne źródła. Do tego czasu wyświetlacz pokazuje komunikat.",
 		dataSources: "Źródła danych",
+		widgetNotConverted: (e) => `Widżet ${e} ma nową wersję. Możesz zmienić jego ustawienia, gdy zostanie do niej dostosowany.`,
 		widgetMissing: (e) => `Widżet ${e} nie jest zainstalowany. Zachowuje ustawienia i zostanie narysowany, gdy pakiet wróci.`,
 		appearance: "Wygląd",
 		diagnostics: "Diagnostyka renderowania",
@@ -11061,10 +11064,8 @@ var Ul = {
 		this.catalog = e, this.answers = /* @__PURE__ */ new Map();
 		for (let t of e) this.seen.set(wg(t.id, t.version), t);
 	}
-	catalogFor(e) {
-		if (e?.kind !== "widget" || !this.isOutdated(e.widget)) return this.catalog;
-		let { type: t, version: n } = e.widget, r = this.seen.get(wg(t, n));
-		return r ? this.catalog.map((e) => e.id === t ? r : e) : this.catalog;
+	definitionOf({ type: e, version: t }) {
+		return this.catalog.find(({ id: t }) => t === e) && this.seen.get(wg(e, t));
 	}
 	outdated(e) {
 		let t = /* @__PURE__ */ new Map();
@@ -11081,10 +11082,11 @@ var Ul = {
 	async ask(e, t) {
 		let { answers: n } = this;
 		for (let t of e) n.set(Cg(t), void 0);
-		for (let r of Tg(e, 256)) {
-			let e = await t(r);
-			r.forEach((t, r) => n.set(Cg(t), e[r]));
-		}
+		let r = Tg(e, 256);
+		return (await Promise.allSettled(r.map(async (e) => {
+			let r = await t(e);
+			e.forEach((e, t) => n.set(Cg(e), r[t]));
+		}))).every(({ status: e }) => e === "fulfilled");
 	}
 	convert(e) {
 		let t = this.convertItems(e.items);
@@ -22448,14 +22450,13 @@ var sx = 340, cx = 560, lx = () => ({
       </details>
     `;
 	}
-	renderMissingWidget(e) {
+	renderUnknownSettings({ widget: e }) {
+		let t = this.widgets.some(({ id: t }) => t === e.type) ? O.inspector.widgetNotConverted(e.type) : O.inspector.widgetMissing(e.type);
 		return P`
       <details class="inspector-section" open>
         <summary>${O.inspector.widgetSettings}</summary>
         <div class="section-body">
-          <ha-alert alert-type="warning">
-            ${O.inspector.widgetMissing(e.widget.type)}
-          </ha-alert>
+          <ha-alert alert-type="warning">${t}</ha-alert>
           <button
             type="button"
             class="text-button"
@@ -22468,11 +22469,11 @@ var sx = 340, cx = 560, lx = () => ({
     `;
 	}
 	renderWidgetSettings(e) {
-		let t = this.widgets.find((t) => t.id === e.widget.type);
+		let { widgetDefinition: t } = this;
 		return t ? P`
       ${this.renderSources(e, t)}
       ${wc(t.options, this.dashboard.timeFormat).map((t, n) => this.renderOptionSection(e, t, n === 0))}
-    ` : this.renderMissingWidget(e);
+    ` : this.renderUnknownSettings(e);
 	}
 	fieldSpan(e) {
 		return e.shape === "number" ? "" : "wide";
@@ -22688,7 +22689,7 @@ var sx = 340, cx = 560, lx = () => ({
     `;
 	}
 };
-q([R({ attribute: !1 })], Q.prototype, "policy", void 0), q([R({ attribute: !1 })], Q.prototype, "hass", void 0), q([R({ attribute: !1 })], Q.prototype, "dashboard", void 0), q([R({ attribute: !1 })], Q.prototype, "widgets", void 0), q([R({ attribute: !1 })], Q.prototype, "primitives", void 0), q([R({ attribute: !1 })], Q.prototype, "preview", void 0), q([R()], Q.prototype, "selectedItemId", void 0), q([R({ attribute: !1 })], Q.prototype, "selectedItemIds", void 0), q([R()], Q.prototype, "enteredGroupId", void 0), q([R({ attribute: !1 })], Q.prototype, "focusSource", void 0), q([R()], Q.prototype, "renameRequestId", void 0), q([R({ type: Boolean })], Q.prototype, "collapsed", void 0), q([R({ type: Number })], Q.prototype, "width", void 0), q([z()], Q.prototype, "showCorners", void 0), q([B(".properties")], Q.prototype, "propertiesPanel", void 0), q([B("ods-structure")], Q.prototype, "structure", void 0), Q = q([L("ods-inspector")], Q);
+q([R({ attribute: !1 })], Q.prototype, "policy", void 0), q([R({ attribute: !1 })], Q.prototype, "hass", void 0), q([R({ attribute: !1 })], Q.prototype, "dashboard", void 0), q([R({ attribute: !1 })], Q.prototype, "widgets", void 0), q([R({ attribute: !1 })], Q.prototype, "widgetDefinition", void 0), q([R({ attribute: !1 })], Q.prototype, "primitives", void 0), q([R({ attribute: !1 })], Q.prototype, "preview", void 0), q([R()], Q.prototype, "selectedItemId", void 0), q([R({ attribute: !1 })], Q.prototype, "selectedItemIds", void 0), q([R()], Q.prototype, "enteredGroupId", void 0), q([R({ attribute: !1 })], Q.prototype, "focusSource", void 0), q([R()], Q.prototype, "renameRequestId", void 0), q([R({ type: Boolean })], Q.prototype, "collapsed", void 0), q([R({ type: Number })], Q.prototype, "width", void 0), q([z()], Q.prototype, "showCorners", void 0), q([B(".properties")], Q.prototype, "propertiesPanel", void 0), q([B("ods-structure")], Q.prototype, "structure", void 0), Q = q([L("ods-inspector")], Q);
 //#endregion
 //#region src/catalog.ts
 var px = (e, t) => {
@@ -24100,7 +24101,7 @@ var Sx = (e, t) => l(e.items, t).map((e) => e.id), Cx = "opendisplay_studio.clip
 		!t || !n || n === t || (this.keepExistingSelection(n), Jd(t.display, n.display) ? this.composePreview() : this.showNewCanvas());
 	}
 	recordHistory(e) {
-		this.history.record(e), this.syncHistory();
+		this.history.record(this.widgetVersions.convert(e)), this.syncHistory();
 	}
 	clearHistory() {
 		this.history.clear(), this.syncHistory();
@@ -24165,6 +24166,10 @@ var Sx = (e, t) => l(e.items, t).map((e) => e.id), Cx = "opendisplay_studio.clip
 	get selectedItem() {
 		return this.selectedItems.at(-1);
 	}
+	get selectedDefinition() {
+		let e = this.selectedItem;
+		return e?.kind === "widget" ? this.widgetVersions.definitionOf(e.widget) : void 0;
+	}
 	runCommand(e, t) {
 		let n = Md(e), r = this.commandContext(t);
 		n.isEnabled(r) && n.run(r, this.commandActions);
@@ -24198,7 +24203,7 @@ var Sx = (e, t) => l(e.items, t).map((e) => e.id), Cx = "opendisplay_studio.clip
 		let i = t ?? gs(n, this.selection);
 		if (this.policy.allows("insert", [], i.parentId)) {
 			if (this.widgetVersions.outdated([r]).length > 0) {
-				this.pasteConverted(n.id, r, i, e());
+				this.pasteConverted(r, i, e());
 				return;
 			}
 			this.insert(this.widgetVersions.convert(r), i, e());
@@ -24210,11 +24215,15 @@ var Sx = (e, t) => l(e.items, t).map((e) => e.id), Cx = "opendisplay_studio.clip
 			r = ys(i, e, t, n);
 		}), r.length > 0 && this.setSelection(r);
 	}
-	async pasteConverted(e, t, n, r) {
-		let i = this.widgetVersions;
-		if (!await this.askToConvert(i.outdated([t])) || !(this.current?.id === e && this.view === "design" && !this.settingsDialog) || !this.policy.allows("insert", [], n.parentId)) return;
-		let a = i.failure(t);
-		a === void 0 ? this.insert(i.convert(t), n, r) : this.error = a;
+	async pasteConverted(e, t, n) {
+		let { openingRound: r, widgetVersions: i } = this;
+		if (await this.askToConvert(i.outdated([e])), r === this.openingRound) {
+			if (i.outdated([e]).length > 0) {
+				this.error = i.failure(e) ?? O.library.conversionFailed;
+				return;
+			}
+			this.policy.allows("insert", [], t.parentId) && this.insert(i.convert(e), t, n);
+		}
 	}
 	duplicate(e) {
 		let t = [];
@@ -24921,7 +24930,7 @@ var Sx = (e, t) => l(e.items, t).map((e) => e.id), Cx = "opendisplay_studio.clip
 	onWidgetOptionsChange(e) {
 		let t = this.selectedItem;
 		if (t?.kind !== "widget") return;
-		let n = this.widgetVersions.catalogFor(t).find((e) => e.id === t.widget.type);
+		let n = this.widgetVersions.definitionOf(t.widget);
 		if (!n) return;
 		let r = yc(e.detail.value, n);
 		this.mutate((e) => Bu(e, t.id, r));
@@ -24942,20 +24951,17 @@ var Sx = (e, t) => l(e.items, t).map((e) => e.id), Cx = "opendisplay_studio.clip
 		this.widgetVersions.useCatalog(e), this.widgets = e;
 	}
 	async askToConvert(e) {
-		let { hass: t } = this;
-		if (!t) return !1;
-		try {
-			return await this.widgetVersions.ask(e, (e) => sm(t, e)), !0;
-		} catch {
-			return this.error = O.library.conversionFailed, !1;
-		}
+		let { hass: t, widgetVersions: n } = this;
+		if (!t) return;
+		let r = await n.ask(e, (e) => sm(t, e));
+		this.history.update((e) => n.convert(e)), r || (this.error = O.library.conversionFailed);
 	}
 	async convertWidgets() {
-		let { current: e, widgetVersions: t } = this;
-		if (!e) return;
-		this.current = t.convert(e), this.beingSaved === e && (this.beingSaved = this.current);
-		let n = t.unasked([this.current, ...this.history.steps]);
-		n.length !== 0 && await this.askToConvert(n) && await this.convertWidgets();
+		let { hass: e, current: t, widgetVersions: n } = this;
+		if (!e || !t) return;
+		this.current = n.convert(t), this.beingSaved === t && (this.beingSaved = this.current);
+		let r = n.unasked([this.current, ...this.history.steps]);
+		r.length !== 0 && (await this.askToConvert(r), await this.convertWidgets());
 	}
 	showNotice(e) {
 		this.notice = e, this.noticeTimer && window.clearTimeout(this.noticeTimer), this.noticeTimer = window.setTimeout(() => {
@@ -25228,7 +25234,8 @@ var Sx = (e, t) => l(e.items, t).map((e) => e.id), Cx = "opendisplay_studio.clip
       <ods-inspector
         .hass=${this.hass}
         .dashboard=${e}
-        .widgets=${this.widgetVersions.catalogFor(this.selectedItem)}
+        .widgets=${this.widgets}
+        .widgetDefinition=${this.selectedDefinition}
         .primitives=${this.primitives}
         .preview=${this.preview}
         .policy=${this.policy}
