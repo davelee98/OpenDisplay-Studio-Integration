@@ -306,10 +306,12 @@ at the bottom. There is none along a row or column for an element with `grow`. A
 code, a line and a polygon have none, because another frame does not make them larger or smaller:
 a text wraps in it, and the others are drawn as before. During the drag only the outline and the
 size on it change, without snapping, and no farther than the `min_*` and `max_*` of the element
-allow. Then the size is written in whole pixels, also in place of a percentage. It starts from the
-frame of the last picture. While a new picture is on its way, the outline waits for it; an element
-that is let go before that keeps its size, and Studio says why, as after a drop. The edge does not
-stay under the pointer after the drag if the layout centers the element or puts it at the end.
+allow. Only a percentage for the height in a Grid does not stop the drag, because nobody knows there
+what it is a share of. Then the size is written in whole pixels, also in place of a percentage. It
+starts from the frame of the last picture. While a new picture is on its way, the outline waits for
+it; an element that is let go before that keeps its size, and Studio says why, as after a drop. The
+edge does not stay under the pointer after the drag if the layout centers the element or puts it at
+the end.
 
 A size in pixels that is set by hand along a row or a column, with the handle or in the properties,
 holds in one that is too full. For that, `shrink: 0` is written beside it, which YAML and an export

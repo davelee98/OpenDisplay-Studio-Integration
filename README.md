@@ -509,8 +509,11 @@ of the element in a grid, and of its column in a masonry, where a height is a sh
 container. In a grid, an element can cover several columns and rows. In a row or a column,
 **Fill the rest** gives it the space that the others leave.
 
-A width in pixels in a row and a height in pixels in a column hold exactly, also when there is too
-little space. The others make room, and if none of them can, the elements run past the edge.
+A width in pixels that you type or drag in a row, and a height in a column, hold exactly, also when
+there is too little space. The others make room, and if none of them can, the elements run past the
+edge. A size that an element brought along, for example when you drag it into the row or make the
+container a row, can still shrink until you set it there. Typing or dragging such a size replaces a
+`shrink` from YAML, and a change to another direction drops it again.
 
 You can also drag the handle on its right or lower side, which sets a fixed size for that side. The
 layout is arranged again once you let go. In a grid the columns keep their width, so a wider element

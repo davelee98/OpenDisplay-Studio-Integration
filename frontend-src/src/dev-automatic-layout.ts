@@ -13,8 +13,9 @@ import type {
  * The harness's stand-in for the layout engine: enough to give the editor frames that
  * differ from the stored places and that change when a child is hidden. It knows sizes in
  * pixels and percent, `gap`, `direction`, `grow`, `shrink` and smallest sizes. A row and a
- * column have the lengths of the engine (`tests/test_full_lines.py`); Grid and Masonry are rows
- * of equal columns.
+ * column have the lengths of the engine (`tests/test_full_lines.py`), except that a container
+ * with a layout in one that is too full shrinks further than its content, where the engine
+ * stops. Grid and Masonry are rows of equal columns.
  */
 
 type Size = { width: number; height: number };
