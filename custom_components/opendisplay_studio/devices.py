@@ -22,8 +22,8 @@ if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import Context, HomeAssistant
 
-    from .sent_pictures import SentPictures
-    from .upload_record import Upload
+    from .delivery_record import Delivery
+    from .sent_pictures import SentPictures, Upload
 
 OPENDISPLAY_DOMAIN: Final = "opendisplay"
 UPLOAD_ACTION: Final = "upload_image"
@@ -251,11 +251,11 @@ async def async_send_to_device(
     *,
     settings: Mapping[str, str] | None = None,
     context: Context | None = None,
-) -> Upload:
+) -> Delivery:
     """
     Upload a picture to an OpenDisplay device, and raise the error if that fails.
 
-    The upload that this returns knows what became of the picture, also later.
+    What this returns knows what became of the picture, also later.
 
     `settings` is data for the action that its caller knows to be offered. Without it
     the defaults of OpenDisplay apply.
@@ -268,7 +268,7 @@ async def async_send_to_device(
     )
     if upload.error is not None:
         raise upload.error
-    return upload
+    return upload.delivery
 
 
 async def async_upload(

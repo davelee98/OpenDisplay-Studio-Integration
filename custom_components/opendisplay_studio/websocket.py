@@ -43,7 +43,7 @@ from .source_slots import MAX_SLOTS
 from .versions import VersionNotFoundError, VersionNotKeptError, VersionsUnreadableError
 from .web_addresses import MAX_WEB_ADDRESSES
 from .websocket_basic import async_register_basic_commands
-from .websocket_delivery import async_register_delivery_commands, describe_upload
+from .websocket_delivery import async_register_delivery_commands, describe_delivery
 from .websocket_fonts import async_describe_fonts, async_register_font_commands
 from .websocket_starters import async_register_starter_commands
 from .widget_reload import async_reload_widgets
@@ -518,7 +518,7 @@ async def websocket_send_to_device(
         sent = await async_send_dashboard(
             hass, dashboard, [device_id], connection.context(msg), force=True
         )
-        upload = sent.upload_to(device_id)
+        delivery = sent.delivery_to(device_id)
     except DashboardValidationError as err:
         _error(connection, msg, err)
         return
@@ -533,7 +533,7 @@ async def websocket_send_to_device(
         msg["id"],
         {
             "sourcePrompts": _source_prompts(sent.rendered),
-            "delivery": upload and describe_upload(upload),
+            "delivery": delivery and describe_delivery(delivery),
         },
     )
 

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import gc
+import weakref
 from contextlib import suppress
 from copy import deepcopy
 from dataclasses import dataclass
@@ -78,7 +80,8 @@ class SleepingDisplays:
         self.shown: dict[str, bytes | str] = {}
         self.uploads: list[str] = []
         self.error: Exception | None = None
-        self.has_sensor = True
+        # Whether the image entity says something about the picture that waits.
+        self.image_tells = True
         # Answers of another version.
         self.answer: ServiceResponse = None
         # An upload lasts until this is set.
@@ -133,9 +136,7 @@ class SleepingDisplays:
 
     def add_entities(self, device_id: str) -> None:
         """Add the entities of a display, with the states that they have at first."""
-        names = {"image": "display_content"}
-        if self.has_sensor:
-            names["binary_sensor"] = "update_pending"
+        names = {"image": "display_content", "binary_sensor": "update_pending"}
         for kind, name in names.items():
             er.async_get(self.hass).async_get_or_create(
                 kind,
@@ -159,18 +160,24 @@ class SleepingDisplays:
             "expires_at": iso(slot.expires_at if slot else None),
         }
         states = self.hass.states
-        image = states.get(self.entity(device_id, "image"))
-        assert image is not None
-        states.async_set(image.entity_id, image.state, {"pending": bool(slot)})
+        if image := states.get(self.entity(device_id, "image")):
+            told = {"pending": bool(slot), "queued_at": times["queued_at"]}
+            told = told if self.image_tells else {}
+            states.async_set(image.entity_id, image.state, told)
         if sensor := self.entity(device_id, "binary_sensor"):
             states.async_set(sensor, "on" if slot else "off", times)
 
     def _tell_picture(self, device_id: str) -> None:
         """Update the time of the picture. What else the entity says stays."""
-        image = self.hass.states.get(self.entity(device_id, "image"))
-        assert image is not None
-        now = dt_util.utcnow().isoformat()
-        self.hass.states.async_set(image.entity_id, now, image.attributes)
+        if image := self.hass.states.get(self.entity(device_id, "image")):
+            now = dt_util.utcnow().isoformat()
+            self.hass.states.async_set(image.entity_id, now, image.attributes)
+
+    def remove_entity(self, device_id: str, kind: str) -> None:
+        """Take away an entity, as if the user had disabled it."""
+        entity_id = self.entity(device_id, kind)
+        er.async_get(self.hass).async_remove(entity_id)
+        self.hass.states.async_remove(entity_id)
 
     def queue(self, device_id: str, picture: bytes | str) -> Waiting:
         now = dt_util.utcnow().timestamp()
@@ -180,10 +187,17 @@ class SleepingDisplays:
         self.tell_waiting(device_id)
         return slot
 
-    def wake(self, device_id: str) -> None:
-        """Let a display wake up and get what waits for it."""
+    def wake(self, device_id: str, sent: Waiting | None = None) -> None:
+        """
+        Let a display wake up and get what waits for it.
+
+        `sent` was on its way when a newer picture was queued. OpenDisplay 4.3 throws
+        that newer one away.
+        """
         self.asleep.discard(device_id)
-        slot = self.waiting.pop(device_id)
+        waiting = self.waiting.pop(device_id, None)
+        slot = sent or waiting
+        assert slot is not None
         self.shown[device_id] = slot.picture
         self._tell_picture(device_id)
         self.fire(DELIVERED, device_id, slot)
@@ -372,6 +386,25 @@ class TestWhatTheActionAnswers:
             office: {"status": "unchanged"},
         }
 
+    async def test_it_says_what_was_known_when_each_display_answered(
+        self, hass: HomeAssistant, displays: SleepingDisplays, hall: str
+    ) -> None:
+        kitchen = add_display(hass, "Kitchen")
+        await displays.load(kitchen)
+        displays.asleep.add(hall)
+        dashboard = await save(hass, "X", hall)
+        sender = hass.async_create_task(send(hass, dashboard, hall, kitchen))
+        assert await displays.started.get() == hall
+        displays.gate = asyncio.Event()
+        assert await displays.started.get() == kitchen
+        displays.wake(hall)
+        displays.gate.set()
+
+        response = await sender
+
+        assert response["results"][hall]["status"] == "queued"
+        assert response["results"][kitchen] == {"status": "delivered"}
+
     @pytest.mark.parametrize(
         "answer",
         [
@@ -420,6 +453,21 @@ class TestWhatTheActionAnswers:
 
         assert await panel.latest(hall) == ("failed", None)
 
+    async def test_the_picture_of_a_failed_upload_is_not_kept(
+        self, hass: HomeAssistant, displays: SleepingDisplays, hall: str
+    ) -> None:
+        """The traceback of an error holds everything that was in use."""
+        displays.error = upload_failed()
+        kept = weakref.ref(displays.error)
+        with pytest.raises(HomeAssistantError):
+            await send(hass, await save(hass, "X", hall))
+        displays.error = None
+        await hass.async_block_till_done()
+        gc.collect()
+
+        assert hass.data[DOMAIN].sent_pictures.latest(hall).status == "failed"
+        assert kept() is None
+
 
 class TestAPictureThatWaits:
     @pytest.fixture
@@ -444,7 +492,11 @@ class TestAPictureThatWaits:
             "status": "queued",
             "expiresAt": expires_at,
         }
-        assert await panel.state(hall) == {"latest": upload, "waiting": [upload]}
+        assert await panel.state(hall) == {
+            "latest": upload,
+            "waiting": [upload],
+            "ended": None,
+        }
 
         later = NOW + timedelta(hours=3)
         displays.clock.move_to(later)
@@ -457,6 +509,7 @@ class TestAPictureThatWaits:
                 "settledAt": later.isoformat(),
             },
             "waiting": [],
+            "ended": None,
         }
         assert hass.data[DOMAIN].sent_pictures.delivered_at(hall) == later
         assert await status(hass, x) == "unchanged"
@@ -515,18 +568,11 @@ class TestAPictureThatWaits:
         displays.queue(hall, "of another sender")
         assert await panel.latest(hall) == ("dropped", "replaced")
 
-    async def test_without_the_sensor_the_time_of_the_call_tells(
-        self,
-        hass: HomeAssistant,
-        displays: SleepingDisplays,
-        hall: str,
-        panel: Panel,
+    async def test_without_the_entities_the_time_of_the_call_tells(
+        self, hass: HomeAssistant, displays: SleepingDisplays, hall: str, panel: Panel
     ) -> None:
-        sensor = displays.entity(hall, "binary_sensor")
-        er.async_get(hass).async_update_entity(
-            sensor, disabled_by=er.RegistryEntryDisabler.USER
-        )
-        hass.states.async_remove(sensor)
+        for kind in ("binary_sensor", "image"):
+            displays.remove_entity(hall, kind)
         displays.asleep.add(hall)
         displays.gate = asyncio.Event()
         dashboard = await save(hass, "X", hall)
@@ -543,14 +589,16 @@ class TestAPictureThatWaits:
         displays.wake(hall)
         assert await panel.latest(hall) == ("delivered", None)
 
-    async def test_with_the_sensor_its_time_tells(
-        self,
-        hass: HomeAssistant,
-        displays: SleepingDisplays,
-        hall: str,
-        panel: Panel,
+    @pytest.mark.parametrize("tells", ["sensor", "image", "nothing"])
+    async def test_a_picture_of_another_sender_queued_during_the_call(
+        self, displays: SleepingDisplays, hall: str, panel: Panel, tells: str
     ) -> None:
-        """The picture of another sender may be queued during the call of Studio."""
+        """If only the time of the call tells, its picture may be taken for Studio's."""
+        hass = displays.hass
+        if tells != "sensor":
+            displays.remove_entity(hall, "binary_sensor")
+        displays.image_tells = tells != "nothing"
+        displays.tell_waiting(hall)
         displays.asleep.add(hall)
         displays.gate = asyncio.Event()
         dashboard = await save(hass, "X", hall)
@@ -563,6 +611,49 @@ class TestAPictureThatWaits:
         await sender
 
         displays.fire(DELIVERED, hall, other)
+
+        believed = "delivered" if tells == "nothing" else "queued"
+        assert await panel.latest(hall) == (believed, None)
+        # Whatever Studio believes, it must not skip the picture.
+        displays.gate = None
+        assert await status(hass, dashboard) == "queued"
+
+    async def test_the_sensor_shows_another_picture_than_the_answer(
+        self, hass: HomeAssistant, displays: SleepingDisplays, hall: str
+    ) -> None:
+        dashboard = await save(hass, "X", hall)
+        displays.queue(hall, "other")
+        later = (NOW + A_DAY + timedelta(seconds=1)).isoformat()
+        displays.answer = {"status": "queued", "expires_at": later}
+        await send(hass, dashboard)
+
+        displays.wake(hall)
+
+        displays.answer = None
+        assert await status(hass, dashboard) == "delivered"
+
+    async def test_without_an_image_entity_its_arrival_skips_nothing(
+        self, hass: HomeAssistant, displays: SleepingDisplays, hall: str, panel: Panel
+    ) -> None:
+        """Nothing would tell of the next picture of another sender."""
+        displays.remove_entity(hall, "image")
+        displays.asleep.add(hall)
+        dashboard = await save(hass, "X", hall)
+        await send(hass, dashboard)
+
+        displays.wake(hall)
+
+        assert await panel.latest(hall) == ("delivered", None)
+        assert await status(hass, dashboard) == "delivered"
+
+    async def test_two_pictures_queued_within_a_millisecond(
+        self, hass: HomeAssistant, displays: SleepingDisplays, hall: str, panel: Panel
+    ) -> None:
+        displays.asleep.add(hall)
+        await send(hass, await save(hass, "X", hall))
+        moment = displays.waiting[hall].queued_at - 0.0005
+
+        displays.fire(DELIVERED, hall, Waiting("other", moment, 0))
 
         assert await panel.latest(hall) == ("queued", None)
 
@@ -624,6 +715,18 @@ class TestAPictureThatWaits:
         displays.wake(hall)
         assert await panel.latest(hall) == ("unconfirmed", None)
 
+    async def test_a_transfer_that_runs_as_the_time_is_over_can_still_arrive(
+        self, displays: SleepingDisplays, hall: str, x: str, panel: Panel
+    ) -> None:
+        slot = displays.waiting[hall]
+        displays.clock.move_to(NOW + A_DAY)
+        displays.drop(hall)
+        displays.clock.tick(30)
+        displays.wake(hall, slot)
+
+        assert await panel.latest(hall) == ("dropped", "expired")
+        assert await status(displays.hass, x) == "delivered"
+
     async def test_a_failure_in_looking_after_it_disturbs_no_send(
         self,
         hass: HomeAssistant,
@@ -631,13 +734,13 @@ class TestAPictureThatWaits:
         hall: str,
         caplog: pytest.LogCaptureFixture,
     ) -> None:
-        def fail(_upload: Any) -> None:
+        def fail(*_arguments: Any) -> None:
             raise ValueError("odd")
 
         hass.data[DOMAIN].sent_pictures.async_listen(fail)
 
         assert await status(hass, await save(hass, "X", hall)) == "delivered"
-        assert "Could not tell of an upload" in caplog.text
+        assert "Could not tell of a sent picture" in caplog.text
         assert displays.uploads == [hall]
 
 
@@ -651,18 +754,19 @@ class TestSeveralPictures:
         await send(hass, x)
         return x, y
 
-    @pytest.mark.parametrize("has_sensor", [True, False])
+    @pytest.mark.parametrize("tells", [True, False])
     async def test_a_newer_one_that_is_queued_takes_the_place(
-        self, displays: SleepingDisplays, hall: str, panel: Panel, *, has_sensor: bool
+        self, displays: SleepingDisplays, hall: str, panel: Panel, *, tells: bool
     ) -> None:
         hass = displays.hass
         ended = []
         hass.data[DOMAIN].sent_pictures.async_listen(
-            lambda upload: ended.append((upload.dashboard_name, upload.reason))
+            lambda picture, _: ended.append((picture.dashboard_name, picture.reason))
         )
-        if not has_sensor:
-            sensor = displays.entity(hall, "binary_sensor")
-            er.async_get(hass).async_remove(sensor)
+        if not tells:
+            displays.remove_entity(hall, "binary_sensor")
+            displays.image_tells = False
+            displays.tell_waiting(hall)
         _x, y = await self.pair(hass, displays, hall)
         older = displays.waiting[hall]
         displays.clock.tick(60)
@@ -677,7 +781,8 @@ class TestSeveralPictures:
         assert await panel.latest(hall) == ("queued", None)
         displays.wake(hall)
         assert await panel.latest(hall) == ("delivered", None)
-        assert await status(hass, y) == "unchanged"
+        # If no entity tells, the picture was found by the time of the call only.
+        assert await status(hass, y) == ("unchanged" if tells else "delivered")
 
     async def test_a_newer_one_that_gets_through_leaves_it_waiting(
         self,
@@ -731,6 +836,56 @@ class TestSeveralPictures:
         displays.error = displays.answer = None
         displays.wake(hall)
         assert await status(hass, x) == "delivered"
+
+    @pytest.mark.parametrize("end", ["arrived", "expired", "replaced", "lost"])
+    async def test_the_page_hears_how_the_older_one_ended(
+        self, displays: SleepingDisplays, hall: str, panel: Panel, end: str
+    ) -> None:
+        """The newest picture is another one by then, so `latest` cannot say it."""
+        hass = displays.hass
+        x, y = await self.pair(hass, displays, hall)
+        displays.asleep.clear()
+        displays.clock.tick(60)
+        await send(hass, y)
+        await panel.subscribe(hall)
+        assert (await panel.next())["ended"] is None
+
+        if end == "arrived":
+            displays.wake(hall)
+        elif end == "expired":
+            displays.clock.move_to(NOW + A_DAY)
+            displays.drop(hall)
+        elif end == "replaced":
+            displays.queue(hall, "of another sender")
+        else:
+            entry = entry_of(hass, hall)
+            await hass.config_entries.async_unload(entry.entry_id)
+
+        [message] = await panel.heard()
+        ended = message["ended"]
+        assert (ended["dashboardId"], ended["status"], ended.get("reason")) == (
+            (x, "delivered", None) if end == "arrived" else (x, "dropped", end)
+        )
+        assert message["latest"]["dashboardId"] == y
+        assert message["waiting"] == []
+
+    async def test_one_of_two_uploads_at_once_is_queued_and_arrives_first(
+        self, hass: HomeAssistant, displays: SleepingDisplays, hall: str
+    ) -> None:
+        """The other can still fail halfway, and leave anything on the display."""
+        x = await save(hass, "X", hall)
+        sent_pictures = hass.data[DOMAIN].sent_pictures
+        other = sent_pictures.start(hall, "other", "", devices.Drawing(b"", "", {}), 0)
+        displays.asleep.add(hall)
+        await send(hass, x)
+
+        displays.wake(hall)
+        assert await status(hass, x) == "delivered"
+        other.error = upload_failed()
+        sent_pictures.finish(other, ("some time",), has_arrived=False)
+
+        assert await status(hass, x) == "delivered"
+        assert await status(hass, x) == "unchanged"
 
     async def test_the_picture_before_it_goes_out_again(
         self,
@@ -846,6 +1001,34 @@ class TestAnotherSender:
         assert await status(hass, x) == "delivered"
         assert await status(hass, x) == "unchanged"
 
+    @pytest.mark.parametrize("has_sensor", [True, False])
+    @pytest.mark.parametrize("studio_first", [True, False])
+    async def test_a_picture_queued_while_another_is_on_its_way(
+        self,
+        displays: SleepingDisplays,
+        hall: str,
+        panel: Panel,
+        *,
+        studio_first: bool,
+        has_sensor: bool,
+    ) -> None:
+        """OpenDisplay 4.3 throws the newer one away without a word."""
+        hass = displays.hass
+        if not has_sensor:
+            displays.remove_entity(hall, "binary_sensor")
+        displays.asleep.add(hall)
+        x = await save(hass, "X", hall)
+        await (send(hass, x) if studio_first else outside(hass, hall))
+        on_its_way = displays.waiting[hall]
+        displays.clock.tick(5)
+        await (outside(hass, hall) if studio_first else send(hass, x))
+
+        displays.wake(hall, on_its_way)
+
+        reason = "replaced" if studio_first else "lost"
+        assert await panel.latest(hall) == ("dropped", reason)
+        assert await status(hass, x) == "delivered"
+
     async def test_an_unknown_picture_that_arrives_makes_the_display_uncertain(
         self, hass: HomeAssistant, displays: SleepingDisplays, hall: str
     ) -> None:
@@ -883,7 +1066,7 @@ class TestOpenDisplayForgets:
         await send(hass, await save(hass, "X", hall))
 
     @pytest.mark.parametrize("change", ["async_unload", "async_reload", "async_remove"])
-    @pytest.mark.parametrize("has_sensor", [True, False])
+    @pytest.mark.parametrize("has_entities", [True, False])
     async def test_the_display_is_unloaded(
         self,
         displays: SleepingDisplays,
@@ -891,14 +1074,12 @@ class TestOpenDisplayForgets:
         panel: Panel,
         change: str,
         *,
-        has_sensor: bool,
+        has_entities: bool,
     ) -> None:
         hass = displays.hass
-        if not has_sensor:
-            registry = er.async_get(hass)
-            registry.async_remove(displays.entity(hall, "binary_sensor"))
-            displays.has_sensor = False
-            await devices.async_send_to_device(hass, hall, b"card")
+        if not has_entities:
+            displays.remove_entity(hall, "binary_sensor")
+            displays.remove_entity(hall, "image")
 
         await getattr(hass.config_entries, change)(entry_of(hass, hall).entry_id)
 
@@ -918,13 +1099,12 @@ class TestOpenDisplayForgets:
 
         assert await panel.latest(hall) == ("dropped", "lost")
 
+    @pytest.mark.usefixtures("displays")
     async def test_the_device_alone_is_removed(
-        self, hass: HomeAssistant, displays: SleepingDisplays, hall: str, panel: Panel
+        self, hass: HomeAssistant, hall: str, panel: Panel
     ) -> None:
-        sensor = displays.entity(hall, "binary_sensor")
+        """Nothing of OpenDisplay tells, and here no entity changes either."""
         dr.async_get(hass).async_remove_device(hall)
-        await hass.async_block_till_done()
-        hass.states.async_remove(sensor)
 
         assert await panel.latest(hall) == ("dropped", "lost")
 
@@ -968,7 +1148,7 @@ async def test_a_new_start_knows_nothing_and_no_file_is_written(
 
     hass.data[DOMAIN].sent_pictures = SentPictures()
 
-    assert await panel.state(hall) == {"latest": None, "waiting": []}
+    assert await panel.state(hall) == {"latest": None, "waiting": [], "ended": None}
 
 
 async def test_nothing_is_left_once_a_picture_has_arrived(
@@ -997,7 +1177,7 @@ async def test_nothing_is_left_once_a_picture_has_arrived(
     assert stopped == ["cancel_timer", "stop_tracking"]
     assert upload.loaded is None
 
-    hass.data[DOMAIN].sent_pictures.async_listen(heard.append)
+    hass.data[DOMAIN].sent_pictures.async_listen(lambda *told: heard.append(told))
     hass.states.async_set(displays.entity(hall, "binary_sensor"), "unavailable")
     await move(displays, NOW + 2 * A_DAY)
 
@@ -1049,7 +1229,8 @@ class TestThePanel:
         await displays.load(kitchen)
         x, y = await save(hass, "X", hall), await save(hass, "Y", hall)
         await panel.subscribe(hall)
-        assert await panel.next() == {"latest": None, "waiting": []}
+        nothing = {"latest": None, "waiting": [], "ended": None}
+        assert await panel.next() == nothing
         # Nothing about another display comes here.
         await devices.async_send_to_device(hass, kitchen, b"card")
 
@@ -1063,13 +1244,14 @@ class TestThePanel:
         for state in await panel.heard():
             latest = state["latest"]
             waiting = [upload["dashboardName"] for upload in state["waiting"]]
-            heard.append((latest["dashboardName"], latest["status"], waiting))
+            ended = state["ended"] and state["ended"]["dashboardName"]
+            heard.append((latest["dashboardName"], latest["status"], waiting, ended))
         assert heard == [
-            ("X", "sending", []),
-            ("X", "queued", ["X"]),
-            ("Y", "sending", ["X"]),
-            ("Y", "queued", ["Y"]),
-            ("Y", "delivered", []),
+            ("X", "sending", [], None),
+            ("X", "queued", ["X"], None),
+            ("Y", "sending", ["X"], None),
+            ("Y", "queued", ["Y"], "X"),
+            ("Y", "delivered", [], "Y"),
         ]
 
     async def test_a_page_that_is_closed_hears_nothing_more(

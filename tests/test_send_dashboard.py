@@ -541,6 +541,35 @@ class TestADisplayWithAProblem:
             assert logged in caplog.text
             assert logged not in everything_said(alone.value, several.value)
 
+    async def test_the_bluetooth_address_of_a_display_stays_private(
+        self,
+        hass: HomeAssistant,
+        uploads: Uploads,
+        call: Call,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        bad = add_display(hass, "Bad")
+        uploads.errors[bad] = HomeAssistantError(
+            translation_domain="opendisplay",
+            translation_key="device_not_found",
+            translation_placeholders={
+                "address": "C4:DE:E2:01:02:aF",
+                "reason": "/org/bluez/hci0/dev_C4_DE_E2_01_02_AF is out of range",
+            },
+        )
+        dashboard = await save(hass.data[DOMAIN], deviceId=bad)
+
+        with pytest.raises(HomeAssistantError, match="is out of range") as caught:
+            await send(hass, dashboard["id"])
+        response = await call("send_to_device", dashboard=dashboard)
+        uploads.errors[bad] = ValueError("no C4:DE:E2:01:02:AF")
+        await call("send_to_device", dashboard=dashboard)
+
+        assert "no <address>" in caplog.text
+        said = f"{caught.value} {response} {caplog.text}"
+        assert "01:02" not in said
+        assert "01_02" not in said
+
     async def test_a_display_is_named_even_if_its_name_is_in_the_error(
         self, hass: HomeAssistant, studio: OpenDisplayStudioData, uploads: Uploads
     ) -> None:

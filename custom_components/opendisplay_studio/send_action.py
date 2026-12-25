@@ -26,8 +26,8 @@ if TYPE_CHECKING:
     from homeassistant.helpers.typing import VolSchemaType
 
     from .dashboards import Dashboard, DashboardStore
+    from .delivery_record import Delivery
     from .sending import Outcome, SentDashboard
-    from .upload_record import Upload
 
 SERVICE_SEND_DASHBOARD: Final = "send_dashboard"
 SERVICES_FILE: Final = Path(__file__).with_name("services.yaml")
@@ -124,7 +124,7 @@ async def _async_uploads(
         ) from err
 
 
-def _result(outcome: Upload | Literal["unchanged"]) -> dict[str, str]:
+def _result(outcome: Delivery | Literal["unchanged"]) -> dict[str, str]:
     """Return what the response says about a display whose upload did not fail."""
     if outcome == UNCHANGED:
         return {"status": outcome}

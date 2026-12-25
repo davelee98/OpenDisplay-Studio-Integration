@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+from copy import copy
 from dataclasses import dataclass
 from traceback import format_exception
 from typing import TYPE_CHECKING, Any, Final, Literal, NamedTuple
@@ -27,21 +28,29 @@ if TYPE_CHECKING:
 
     from homeassistant.core import Context, HomeAssistant
 
-    from .sent_pictures import SentPictures
-    from .upload_record import Upload
+    from .delivery_record import Delivery
+    from .sent_pictures import SentPictures, Upload
 
 # A web address, or the signed path of a picture without its server.
 ADDRESS: Final = re.compile(rf"\S*(?:://|/api/{DOMAIN}/|authSig)\S*")
+# The Bluetooth address of a display, also as a part of a longer name.
+BLUETOOTH_ADDRESS: Final = re.compile(
+    r"(?:[0-9A-F]{2}[:_-]){5}[0-9A-F]{2}", re.IGNORECASE
+)
+
+
+def _hide_addresses(text: str) -> str:
+    return BLUETOOTH_ADDRESS.sub("<address>", ADDRESS.sub("<address>", text))
 
 
 def without_addresses(error: Exception) -> str:
-    """Return the text of an error without addresses: a signed one is secret."""
-    return ADDRESS.sub("<address>", str(error))
+    """Return the text of an error without web addresses and Bluetooth addresses."""
+    return _hide_addresses(str(error))
 
 
 def traceback_without_addresses(error: Exception) -> str:
     """Return the details of an error for the log, without addresses."""
-    return ADDRESS.sub("<address>", "".join(format_exception(error)))
+    return _hide_addresses("".join(format_exception(error)))
 
 
 class Shutdown:
@@ -77,8 +86,8 @@ HOME_ASSISTANT_STOPPED: Final = UploadFailure("home_assistant_stopped")
 # The display has this picture already, so nothing was uploaded.
 UNCHANGED: Final = "unchanged"
 
-# An upload that did not fail knows what OpenDisplay said about it.
-type Outcome = Upload | Literal["unchanged"] | HomeAssistantError
+# What was known about the picture when OpenDisplay answered, or why none was sent.
+type Outcome = Delivery | Literal["unchanged"] | HomeAssistantError
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,8 +98,8 @@ class SentDashboard:
     # By device ID. Each error names its display and is safe to show.
     outcomes: dict[str, Outcome]
 
-    def upload_to(self, device_id: str) -> Upload | None:
-        """Return the upload to one display, if it needed one, or raise its error."""
+    def delivery_to(self, device_id: str) -> Delivery | None:
+        """Return what a display was sent, None if it needed nothing, or raise."""
         outcome = self.outcomes[device_id]
         if isinstance(outcome, HomeAssistantError):
             raise outcome
@@ -165,7 +174,7 @@ async def _async_settled(
             break
         await upload.ended.wait()
         waited_for = upload
-    if waited_for is None or sent_pictures.is_newest(waited_for):
+    if waited_for is None or sent_pictures.is_newest(waited_for.delivery):
         return None
     return _outcome_of(hass, waited_for, shutdown)
 
@@ -229,9 +238,16 @@ async def _async_upload_outcome(
 
 
 def _outcome_of(hass: HomeAssistant, upload: Upload, shutdown: Shutdown) -> Outcome:
-    """Return what the caller gets for an upload that ended."""
+    """
+    Return what the caller gets for an upload that ended.
+
+    That is a copy: the picture may arrive or be dropped while the caller still sends to
+    other displays.
+    """
     failure = _failure_of(hass, upload, shutdown)
-    return upload if failure is None else _error(hass, upload.device_id, failure)
+    if failure is None:
+        return copy(upload.delivery)
+    return _error(hass, upload.delivery.device_id, failure)
 
 
 def _failure_of(
@@ -250,7 +266,8 @@ def _failure_of(
     if upload.is_stopped:
         return UploadFailure("upload_stopped")
     if isinstance(upload.error, Exception):
-        name = display_name(hass, upload.device_id) or upload.device_id
+        device_id = upload.delivery.device_id
+        name = display_name(hass, device_id) or device_id
         return _failure(upload.error, name)
     return None
 
@@ -266,7 +283,7 @@ def _failure(error: Exception, display: str) -> UploadFailure:
     key = error.translation_key if isinstance(error, HomeAssistantError) else None
     is_download = key == "media_download_error"
     if key and not is_download and not ADDRESS.search(str(error)):
-        return UploadFailure("display_failed", str(error))
+        return UploadFailure("display_failed", without_addresses(error))
     LOGGER.error(
         "Could not send to %s:\n%s", display, traceback_without_addresses(error)
     )

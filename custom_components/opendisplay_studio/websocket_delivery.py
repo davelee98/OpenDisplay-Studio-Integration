@@ -11,20 +11,20 @@ from homeassistant.core import HomeAssistant, callback
 from .const import DOMAIN
 
 if TYPE_CHECKING:
+    from .delivery_record import Delivery
     from .sent_pictures import SentPictures
-    from .upload_record import Upload
 
 
-def describe_upload(upload: Upload) -> dict[str, Any]:
-    """Return what the panel is told about an upload, without what is not known."""
+def describe_delivery(delivery: Delivery) -> dict[str, Any]:
+    """Return what the panel is told about a sent picture, as far as it is known."""
     known = {
-        "uploadId": upload.generation,
-        "dashboardId": upload.dashboard_id,
-        "dashboardName": upload.dashboard_name,
-        "status": upload.status,
-        "reason": upload.reason,
-        "expiresAt": upload.expires_at and upload.expires_at.isoformat(),
-        "settledAt": upload.settled_at and upload.settled_at.isoformat(),
+        "uploadId": delivery.generation,
+        "dashboardId": delivery.dashboard_id,
+        "dashboardName": delivery.dashboard_name,
+        "status": delivery.status,
+        "reason": delivery.reason,
+        "expiresAt": delivery.expires_at and delivery.expires_at.isoformat(),
+        "settledAt": delivery.settled_at and delivery.settled_at.isoformat(),
     }
     return {key: value for key, value in known.items() if value is not None}
 
@@ -45,31 +45,34 @@ def websocket_subscribe_delivery(
     """
     Tell what is known about the pictures sent to a display, now and at each change.
 
-    `latest` is the newest upload. `waiting` has those that OpenDisplay may still bring
-    to the display once it wakes up, also when a newer one got through before.
+    `latest` is the newest one. `waiting` has those that OpenDisplay may still bring to
+    the display once it wakes up, also when a newer one got through before. `ended` is
+    one that waited until now, and is told only once.
     """
     sent_pictures: SentPictures = hass.data[DOMAIN].sent_pictures
     device_id = msg["device_id"]
     told: dict[str, Any] | None = None
 
     @callback
-    def tell() -> None:
+    def tell(ended: Delivery | None = None) -> None:
         nonlocal told
         latest = sent_pictures.latest(device_id)
         waiting = sent_pictures.waiting(device_id)
         state = {
-            "latest": latest and describe_upload(latest),
-            "waiting": [describe_upload(upload) for upload in waiting],
+            "latest": latest and describe_delivery(latest),
+            "waiting": [describe_delivery(delivery) for delivery in waiting],
         }
-        # One step can end several uploads, and each of them is reported.
-        if state != told:
-            told = state
-            connection.send_message(websocket_api.event_message(msg["id"], state))
+        # One step can change several pictures, and each of them is reported.
+        if ended is None and state == told:
+            return
+        told = state
+        message = {**state, "ended": ended and describe_delivery(ended)}
+        connection.send_message(websocket_api.event_message(msg["id"], message))
 
     @callback
-    def note_change(upload: Upload) -> None:
-        if upload.device_id == device_id:
-            tell()
+    def note_change(delivery: Delivery, has_ended_waiting: bool) -> None:  # noqa: FBT001
+        if delivery.device_id == device_id:
+            tell(delivery if has_ended_waiting else None)
 
     connection.subscriptions[msg["id"]] = sent_pictures.async_listen(note_change)
     connection.send_result(msg["id"])
