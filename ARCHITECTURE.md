@@ -79,11 +79,12 @@ with Home Assistant, or when the config entry of Studio is unloaded for more tha
 
 The frame around a display can hide some pixels at its edges. `display_settings.py` keeps how many,
 for each display, in `opendisplay_studio.displays`. `display_entries.py` has what this file shares
-with that of the schedules: a damaged entry is kept and does nothing, and a file that cannot be read
-is never written over. An entry has `margins` (`top`, `right`, `bottom` and `left`) and
-`configuredRotation`. The edges are those of the picture that the display was sent when they were
-saved. OpenDisplay may turn pictures by another rotation later. The hidden pixels stay at the same
-place of the glass, so the margins turn with it. No dashboard, version, export or YAML has them.
+with that of the schedules: a damaged entry is kept and does nothing until the user changes
+something for the display, which starts from nothing. A file that cannot be read is never written
+over. An entry has `margins` (`top`, `right`, `bottom` and `left`) and `configuredRotation`. The
+edges are those of the picture that the display was sent when they were saved. OpenDisplay may turn
+pictures by another rotation later. The hidden pixels stay at the same place of the glass, so the
+margins turn with it. No dashboard, version, export or YAML has them.
 
 `margins.py` is pure. It turns margins to the edges of a dashboard and returns a `Fit`: the largest
 place with the proportions of the dashboard, in the middle of what can be seen. `fit_on` decides
@@ -116,9 +117,10 @@ whole pixels of a picture as it is sent now. It is for administrators only. Left
 can hide at most half of the display, and so can top and bottom. Four zeros remove the entry. The
 answer is `{margins: {...}}`. The errors are `display_unknown`, `display_unavailable` (its size is
 not known), `invalid_margins` and `save_unconfirmed`. `subscribe_displays` and `list_devices` have
-the `margins` of each display, and `marginsError` if they do not count. `compose_preview` answers `hidden`, the margins at the edges of the
-dashboard, and `fit` with `scale`, `x`, `y`, `width` and `height`, both only if there is a `Fit`.
-Changed margins make a display due that Studio keeps up to date.
+the `margins` of each display, and `marginsError` if they do not count. `compose_preview` answers
+`hidden`, the margins at the edges of the dashboard, and `fit` with `scale`, `x`, `y`, `width` and
+`height`, both only if there is a `Fit`. Changed margins make a display due that Studio keeps up to
+date.
 
 ### Automatic refreshing
 
@@ -158,18 +160,30 @@ not, so the picture of another sender stays until the next refresh.
 The panel gets all of this with two commands, both for administrators only:
 
 - `opendisplay_studio/subscribe_displays` sends `{displays: [...]}` now and at each change. Each has
-  `deviceId`, `name`, `isLoaded`, `width` and `height` (null while not loaded), `power`
-  (`external`, `battery` or `unknown`), `schedule` or null, `defaults` with `minimumMinutes` and
-  `longestMinutes`, `margins`, and `pending` or null. `error` says why a stored schedule cannot be
-  used, `marginsError` the same of stored margins, and `lastDeliveredAt` when a picture last
-  arrived. `pending` has a `reason`, the `dashboardId`, and
-  `sendAt` if a time is known. The request of an automation goes before a refresh.
+  `deviceId`, `name`, `isLoaded`, `width` and `height` (null while not loaded), `power` (`external`,
+  `battery` or `unknown`), `schedule` or null, `defaults` with `minimumMinutes` and
+  `longestMinutes`, `limits` with what can be chosen, `margins`, and `pending` or null. `error` says
+  why a stored schedule cannot be used, `marginsError` why stored margins do not count, and
+  `lastDeliveredAt` when a picture last arrived.
+  `lastDashboardId` says whose picture was sent last, if it got there. `dashboard` has the `id`,
+  `name` and `state` of the normal dashboard: `ready`, `draft`, `broken`, `other_size` or `deleted`.
+  The panel relies on it, because another browser may have made or renamed the dashboard. `pending`
+  has a `reason`, the `dashboardId`, and `sendAt` if a time is known. The request of an automation
+  goes before a refresh. The message has the `error` `schedules_unreadable` if the file with the
+  schedules could not be read. No display has a schedule then, and none can be changed.
 - `opendisplay_studio/set_display_schedule` takes `device_id` and any of `dashboardId`, `automatic`,
   `minimumMinutes` (1 to 1440), `longestMinutes` (5 to 10080) and `quietHours` (`from` and `to` as
-  `HH:MM`). What is left out stays, and null means the default. The first `dashboardId` turns
-  `automatic` on unless the call says otherwise. The answer is `{schedule: {...}}`. The errors are
-  `display_unknown`, `display_unavailable`, `display_size`, `dashboard_unknown`, `dashboard_draft`,
-  `dashboard_broken`, `invalid_schedule` and `save_unconfirmed`.
+  `HH:MM`). What is left out stays, and null means the default. If what is stored cannot be used, a
+  change starts from the defaults. The first `dashboardId` turns `automatic` on unless the call says
+  otherwise. The answer is `{schedule: {...}}`. The errors are `display_unknown`,
+  `display_unavailable`, `display_size`, `dashboard_unknown`, `dashboard_draft`, `dashboard_broken`,
+  `invalid_schedule` and `save_unconfirmed`.
+
+In the panel, `display-watch.ts` follows the first command for every element that needs it, and
+`display-schedules.ts` is pure and says what a card offers and which change is stored.
+`schedule-changes.ts` shows a change before its answer. If one fails after its place in the panel is
+gone, the page says so. The elements are `ods-settings-displays` with
+`ods-display-card`, `ods-update-offer` after a send and `ods-guide-updates` in the guide.
 
 The `reason` is one of `minimum_interval`, `uploading`, `queued_picture`, `automation`,
 `quiet_hours`, `other_display`, `retry`, `starting`, `display_unavailable`, `display_size`,
@@ -228,8 +242,8 @@ the list is empty. Each has:
   four numbers, the ID for a dashboard that was never saved, the name for one that was deleted
   while it waited.
 - `cause`: `person`, `orientation_card`, `automation`, or for a refresh `entity`, `content_time`,
-  `longest_interval`, `saved`, `margins`, `reloaded` (the Inklets), `start`, `chosen`, `returned` (after
-  another picture of Studio) or `retry`. `detail` is the entity ID for `entity`, else null.
+  `longest_interval`, `saved`, `margins`, `reloaded` (the Inklets), `start`, `chosen`, `returned`
+  (after another picture of Studio) or `retry`. `detail` is the entity ID for `entity`, else null.
 - `result`: `sending` and `queued` are not final. The others are `delivered`, `unconfirmed`,
   `unchanged`, `replaced`, `dropped`, `failed` and `cancelled`.
 - `reason`, or null. For `unchanged`: `already_waiting`. For `dropped`: `expired`, `not_delivered`,
@@ -275,11 +289,11 @@ The command `opendisplay_studio/dashboard_picture` gives a card of the list its 
 `width`, `height` and `rotation` it was drawn for, and `isCurrent`. The panel ignores a picture for
 another display than the one it knows. With `draw` it first draws the saved dashboard through
 `async_render_dashboard`, unless the picture is current: of the saved version, drawn with the
-loaded widgets and the margins of now, less than five minutes ago. `thumbnails.py` keeps the pictures in memory only, at
-most 8 MB, and apart from the `RenderCache`, where a long list would drop the pictures that
-displays are about to fetch. It draws one at a time, so at least one of the two render places stays
-free for editors and displays. In the panel, `dashboard-pictures.ts` asks for the cards on the
-screen and stops when the list is left.
+loaded widgets and the margins of now, less than five minutes ago. `thumbnails.py` keeps the
+pictures in memory only, at most 8 MB, and apart from the `RenderCache`, where a long list would
+drop the pictures that displays are about to fetch. It draws one at a time, so at least one of the
+two render places stays free for editors and displays. In the panel, `dashboard-pictures.ts` asks
+for the cards on the screen and stops when the list is left.
 
 Starter dashboards are ordinary dashboard files in `starters/`, in English, with named
 slots instead of entities. `starters/index.json` has their order, icons and descriptions

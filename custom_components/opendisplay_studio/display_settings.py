@@ -161,8 +161,8 @@ def fit_on(
     Return how a dashboard is made smaller for a display, None if it stays as it is.
 
     That is so without a display, for one that was removed, and if the margins leave too
-    little room. A picture that has not
-    the size of the display is shrunk by OpenDisplay, and nobody can tell where it is.
+    little room. A picture that has not the size of the display is shrunk by
+    OpenDisplay, and nobody can tell where it is.
     """
     if device_id is None or display_name(hass, device_id) is None:
         return None

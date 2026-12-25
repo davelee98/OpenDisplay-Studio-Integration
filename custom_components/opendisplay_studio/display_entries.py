@@ -44,8 +44,9 @@ class DisplayEntries[Entry]:
     """
     Keeps one entry for each display.
 
-    An entry that cannot be used is kept as it is and does nothing until the user saves
-    a valid one. A file that cannot be read is never written over.
+    An entry that cannot be used is kept as it is and does nothing until the user
+    changes something for the display. That starts from nothing. A file that cannot be
+    read is never written over.
     """
 
     def __init__(self, hass: HomeAssistant, kind: EntryKind[Entry]) -> None:
@@ -65,6 +66,11 @@ class DisplayEntries[Entry]:
     def async_listen(self, listener: Callable[[str], None]) -> CALLBACK_TYPE:
         """Call `listener` with the display after a change, and return what stops it."""
         return self._listeners.add(listener)
+
+    @property
+    def is_readable(self) -> bool:
+        """Whether the file could be read. If not, no entry can be changed."""
+        return self._is_readable
 
     async def async_load(self) -> None:
         """Read what was stored."""
@@ -107,15 +113,17 @@ class DisplayEntries[Entry]:
         """
         Store what `change` makes of an entry, or raise what is wrong with it.
 
-        `change` gets what is stored and returns what takes its place, None for nothing.
-        `name` is that of the display, for the error.
+        `change` gets what is stored, None if nothing is or if that cannot be used. It
+        returns what takes its place, None for nothing. `name` is that of the display,
+        for the error.
         """
         async with self._lock:
             if not self._is_readable:
                 message = f"the {self._kind.name} file could not be read"
                 raise SaveUnconfirmedError(message)
             displays = dict(self._data["displays"])
-            changed = change(displays.get(device_id))
+            stored = None if device_id in self._errors else displays.get(device_id)
+            changed = change(stored)
             entry = None if changed is None else self._kind.parse(name, changed)
             _put(displays, device_id, changed)
             data = {**self._data, "displays": displays}

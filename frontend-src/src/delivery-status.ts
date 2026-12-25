@@ -1,4 +1,4 @@
-import { profileTimeFormat, profileTimeZone } from "./dashboards";
+import { clockOf, momentText, type Clock } from "./moment-text";
 import { strings } from "./strings";
 import type {
   Delivery,
@@ -33,27 +33,16 @@ export interface DeliveryMessage {
   text: string;
 }
 
-interface MessageContext {
+interface MessageContext extends Clock {
   /** The open dashboard. */
   dashboardId: string;
-  language: string;
-  locale: HomeAssistant["locale"];
-  /** That of the browser, if there is none. */
-  timeZone?: string;
-  now: Date;
 }
 
 /** The user's language and clock, for the open dashboard. */
 export const messageContext = (
   hass: HomeAssistant,
   dashboardId: string
-): MessageContext => ({
-  dashboardId,
-  language: hass.language,
-  locale: hass.locale,
-  timeZone: profileTimeZone(hass),
-  now: new Date(),
-});
+): MessageContext => ({ dashboardId, ...clockOf(hass) });
 
 /** The numbers start again when Home Assistant does, but no two waits end at the same time. */
 const isSameUpload = (
@@ -169,39 +158,6 @@ export const afterClose = (state: DeliveryState): DeliveryState => {
   return state.answer
     ? { ...state, answer: undefined, closed }
     : { ...state, ended: undefined, closed };
-};
-
-/** Counts the days, as they are in a time zone. */
-const dayNumber = (moment: Date, timeZone?: string): number => {
-  const parts = new Intl.DateTimeFormat("en", {
-    timeZone,
-    year: "numeric",
-    month: "numeric",
-    day: "numeric",
-  }).formatToParts(moment);
-  const part = (name: string): number =>
-    Number(parts.find(({ type }) => type === name)?.value);
-  const day = Date.UTC(part("year"), part("month") - 1, part("day"));
-  return day / (24 * 60 * 60 * 1000);
-};
-
-/** The time alone for today, else with the day of the week, or the date if that is far. */
-const momentText = (
-  moment: string | undefined,
-  { language, locale, timeZone, now }: MessageContext
-): string => {
-  const date = new Date(moment ?? "");
-  if (Number.isNaN(date.getTime())) return "";
-  const days = Math.abs(dayNumber(date, timeZone) - dayNumber(now, timeZone));
-  const isFar = days > 6;
-  return new Intl.DateTimeFormat(language, {
-    timeZone,
-    ...(days > 0 && { weekday: "short" }),
-    ...(isFar && { day: "numeric", month: "short" }),
-    hour: "numeric",
-    minute: "2-digit",
-    hourCycle: profileTimeFormat(locale) === "12" ? "h12" : "h23",
-  }).format(date);
 };
 
 const textsFor = (delivery: Delivery, dashboardId: string) => {

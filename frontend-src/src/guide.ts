@@ -57,6 +57,10 @@ export interface Guide {
   error: string;
   /** Once it is stored there is no way back, and no second dashboard. */
   stored?: Dashboard;
+  /** Whether the display is kept up to date with the stored dashboard. */
+  isKept?: boolean;
+  /** Why it is not. The picture is sent all the same. */
+  keepError?: string;
   /** What became of the picture. */
   result?: DeliveryMessage;
   /** No answer came to the send, so the result is that nobody knows. */
@@ -195,6 +199,10 @@ export const canChooseSources = (guide: Guide): boolean =>
   !isConfirming(guide) &&
   offersSources(guide);
 
+/** Whether the picture still has to be sent, as far as anybody knows. */
+export const isSendMissing = ({ result, isSendUnsure }: Guide): boolean =>
+  !result || isSendUnsure === true;
+
 const displayButtons = ({ draft }: Guide): GuideButton[] => {
   const { display } = draft;
   const isDisabled = !displayIsValid(display);
@@ -204,15 +212,16 @@ const displayButtons = ({ draft }: Guide): GuideButton[] => {
 };
 
 const sendButtons = (guide: Guide): GuideButton[] => {
-  const { draft, stored, result, picture, isSendUnsure } = guide;
+  const { draft, stored, result, picture } = guide;
+  const isBusy = isConfirming(guide);
   if (result) {
+    const tryAgain: GuideButton = { action: "try-again", isDisabled: isBusy };
     return [
-      ...(isSendUnsure ? [{ action: "try-again" } satisfies GuideButton] : []),
+      ...(isSendMissing(guide) || guide.keepError ? [tryAgain] : []),
       { action: "open" },
       { action: "done", isMain: true },
     ];
   }
-  const isBusy = isConfirming(guide);
   if (stored && !isBusy) {
     return [{ action: "open" }, { action: "try-again", isMain: true }];
   }

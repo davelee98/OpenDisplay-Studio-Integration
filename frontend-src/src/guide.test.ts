@@ -246,6 +246,20 @@ describe("the last step", () => {
     expect(buttonsOf(unsure)).toEqual(["try-again", "open", "done!"]);
   });
 
+  it("offers another try when the display is not kept up to date", () => {
+    const notKept = guideWith({
+      ...send,
+      stored: DRAFT,
+      result: RESULT,
+      keepError: "No answer came",
+    });
+
+    expect(buttonsOf(notKept)).toEqual(["try-again", "open", "done!"]);
+    expect(buttonsOf({ ...notKept, work: "storing" })[0]).toBe(
+      "try-again (off)"
+    );
+  });
+
   it("leads to the sources if there is one to choose", () => {
     const sources = (questions: Guide["questions"]) =>
       canChooseSources(guideWith({ ...send, questions }));

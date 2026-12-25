@@ -387,7 +387,7 @@ class TestWhatIsStored:
         [
             7,
             {"margins": {"top": -1}},
-            {"margins": MARGINS, "configuredRotation": 45},
+            {"margins": MARGINS, "configuredRotation": 45, "later": 1},
         ],
     )
     async def test_a_damaged_entry_is_kept_and_hides_nothing(
@@ -417,6 +417,9 @@ class TestWhatIsStored:
         answer = await call("set_display_margins", device_id=hall, margins=MARGINS)
         assert answer["result"] == {"margins": MARGINS}
         assert studio.display_settings.error(hall) is None
+        # What the user changes for a damaged entry starts from nothing.
+        displays = hass_storage[SETTINGS_KEY]["data"]["displays"]
+        assert displays[hall] == {"margins": MARGINS, "configuredRotation": 0}
 
     async def test_an_unreadable_file_is_never_written_over(
         self,

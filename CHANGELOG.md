@@ -5,15 +5,20 @@
 - Studio can keep how many pixels the frame of a display hides at each edge. Every dashboard then
   gets smaller on that display, so that nothing is behind the frame. Text stays as sharp as before.
   The fields to enter the numbers follow in the panel.
+- Let Studio keep your displays up to date. Choose the usual dashboard of a display in the new tab
+  Displays of the settings, and Studio sends it again when something in it changes. You need no
+  automation. The tab shows the last update and what waits and why. You can set the shortest and the
+  longest interval and quiet hours. After you send a saved Ready dashboard, the editor offers the
+  same with one button.
 - Give the regions of a Basic dashboard the sizes you want. On the Layout tab, drag the line between
   two regions, or select it with the Tab key and use the arrow keys. The regions show their size in
   pixels. The line is pulled to easy parts, such as a third or a half, and stops where a widget
   would become too small. On another display the proportions stay the same.
 - Get to your first dashboard in three steps. When you have none yet, a guide lets you pick your
   display, what it shows and your own calendars and sensors, and shows the picture with your data
-  before you send it. One press saves the dashboard and sends it. You can skip any step or keep a
-  draft. When no display is found, the guide helps you to add one and names those that Home Assistant
-  cannot reach. "Guide me" in New dashboard opens it again.
+  before you send it. One press saves the dashboard, sends it and keeps the display up to date with
+  it. You can skip any step or keep a draft. When no display is found, the guide helps you to add
+  one and names those that Home Assistant cannot reach. "Guide me" in New dashboard opens it again.
 - Begin with a ready-made dashboard. New dashboard offers those that fit your display, such as My
   day, Weather, Family board or Home overview, each with a picture of example data. Pick one, choose
   your own calendars, sensors and lists, and it opens as a draft. You can leave any of them empty.
