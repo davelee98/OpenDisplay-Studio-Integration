@@ -71,3 +71,15 @@ def check_display(hass: HomeAssistant, dashboard: Dashboard, device_id: str) -> 
     """Raise why the dashboard cannot be sent to one display, if it cannot."""
     for error in unfit_displays(hass, dashboard, [device_id]).values():
         raise error
+
+
+def check_choice(hass: HomeAssistant, dashboard: Dashboard, device_id: str) -> None:
+    """
+    Raise why a display cannot be kept up to date with a dashboard.
+
+    One that is not loaded now has no size to compare. Its own dashboard fits anyway.
+    """
+    is_own = device_id == dashboard["display"]["deviceId"]
+    if is_own and display_name(hass, device_id) is not None:
+        return
+    check_display(hass, dashboard, device_id)

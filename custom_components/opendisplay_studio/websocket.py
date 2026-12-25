@@ -42,6 +42,7 @@ from .web_addresses import MAX_WEB_ADDRESSES
 from .websocket_automatic import async_register_automatic_commands
 from .websocket_basic import async_register_basic_commands
 from .websocket_delivery import async_register_delivery_commands, describe_delivery
+from .websocket_displays import async_register_display_commands
 from .websocket_failures import report_failed_drawing
 from .websocket_fonts import async_describe_fonts, async_register_font_commands
 from .websocket_orientation import async_register_orientation_commands
@@ -746,6 +747,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
     async_register_automatic_commands(hass)
     async_register_basic_commands(hass)
     async_register_delivery_commands(hass)
+    async_register_display_commands(hass)
     async_register_starter_commands(hass)
     async_register_orientation_commands(hass)
     async_register_thumbnail_commands(hass)

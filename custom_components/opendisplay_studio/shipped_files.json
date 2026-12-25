@@ -119,6 +119,7 @@
   "websocket_automatic.py",
   "websocket_basic.py",
   "websocket_delivery.py",
+  "websocket_displays.py",
   "websocket_failures.py",
   "websocket_fonts.py",
   "websocket_orientation.py",
