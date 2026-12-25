@@ -65,11 +65,14 @@ inside its frame, not the element.
 A turned element is drawn clipped by the display like any other, so one that is turned
 partly out of the picture shows only what is in view.
 
-### Not in the editor (yet)
+### Not in the editor
 
 - `diagram`, `mirror` and `pivot`: out of scope (ROADMAP phase 4).
-- Percentage coordinates (`"50%"`): every element is created with pixel
-  coordinates, and the validator rejects percentages.
+- Percentage coordinates (`"50%"`): positions and sizes of an element are whole pixels, and the
+  validator rejects percentages, also from a template or an Inklet. The ODL tab always shows pixels.
+  For shares of the display, put the elements in a Row, Column or Grid as large as the display and
+  give them a size in percent. ROADMAP 16.18 plans containers that follow the display by themselves.
+  In the renderer `100%` is one pixel past the last one.
 - Expressions inside a plot's series and axes: they are edited as literals. A
   template can drive any top-level field.
 - The `points` of a polygon cannot be an expression inside a container: the
