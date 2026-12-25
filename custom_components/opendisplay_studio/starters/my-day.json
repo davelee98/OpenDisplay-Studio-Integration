@@ -1,0 +1,96 @@
+{
+  "format": "opendisplay-studio-dashboard",
+  "version": 2,
+  "dashboard": {
+    "name": "My day",
+    "mode": "basic",
+    "language": "en",
+    "display": {
+      "width": 800,
+      "height": 480,
+      "palette": "bw"
+    },
+    "layout": {
+      "columns": 2,
+      "rows": 3,
+      "gap": 8,
+      "regions": [
+        {
+          "id": "main",
+          "row": 0,
+          "column": 0,
+          "rowSpan": 2,
+          "columnSpan": 2
+        },
+        {
+          "id": "left",
+          "row": 2,
+          "column": 0,
+          "rowSpan": 1,
+          "columnSpan": 1
+        },
+        {
+          "id": "right",
+          "row": 2,
+          "column": 1,
+          "rowSpan": 1,
+          "columnSpan": 1
+        }
+      ]
+    },
+    "items": [
+      {
+        "id": "agenda",
+        "kind": "widget",
+        "name": "Agenda",
+        "region": "main",
+        "widget": {
+          "type": "agenda"
+        }
+      },
+      {
+        "id": "weather",
+        "kind": "widget",
+        "name": "Weather today",
+        "region": "left",
+        "widget": {
+          "type": "hero-weather"
+        }
+      },
+      {
+        "id": "date",
+        "kind": "widget",
+        "name": "Date",
+        "region": "right",
+        "widget": {
+          "type": "clock",
+          "options": {
+            "format": "date"
+          }
+        }
+      }
+    ]
+  },
+  "slots": [
+    {
+      "id": "calendars",
+      "label": "Your calendars",
+      "fills": [
+        {
+          "item": "agenda",
+          "source": "calendars"
+        }
+      ]
+    },
+    {
+      "id": "weather",
+      "label": "Weather",
+      "fills": [
+        {
+          "item": "weather",
+          "source": "weather"
+        }
+      ]
+    }
+  ]
+}

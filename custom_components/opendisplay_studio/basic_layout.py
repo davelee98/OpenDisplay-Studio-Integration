@@ -111,7 +111,7 @@ def validate_layout(value: object) -> Layout:
     return {"columns": columns, "rows": rows, "gap": gap, "regions": regions}
 
 
-def _frames(layout: Layout, display: dict[str, int]) -> dict[str, dict[str, int]]:
+def region_frames(layout: Layout, display: dict[str, int]) -> dict[str, dict[str, int]]:
     """Return the frame of each region by its id."""
     columns = layout["columns"]
     area = working_area(display["width"], display["height"], display["padding"])
@@ -132,7 +132,7 @@ def in_regions(items: object, layout: Layout, display: dict[str, int]) -> object
     """
     if not isinstance(items, list):
         return items
-    frames = _frames(layout, display)
+    frames = region_frames(layout, display)
     placed: list[object] = []
     for item in items:
         region_id = item.get("region") if isinstance(item, dict) else None
@@ -174,7 +174,7 @@ def apply_layout(
     client sent is replaced: the layout is the one place that says where a widget is.
     `labels` are what an error calls the items.
     """
-    frames = _frames(layout, display)
+    frames = region_frames(layout, display)
     taken: set[str] = set()
     for item, label in zip(items, labels, strict=True):
         if item["kind"] != "widget":
