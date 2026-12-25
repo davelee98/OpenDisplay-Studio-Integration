@@ -720,8 +720,10 @@ validate them; `odl-renderer` is the first to reject a wrong field. In particula
   already replaced by `ppb.ttf`, with a warning. This check covers only the option, not a font the
   renderer names in an element.
 - A `text` with several lines at a top or bottom anchor gets `exact_layout: true`, because
-  `odl-renderer` cannot draw it without. The ODL tab shows it. An older Studio does not add it and
-  draws the placeholder of a failed Inklet, but `api` stays 1.
+  `odl-renderer` cannot draw it without. The ODL tab shows it. This needs a `y`, and `size` and
+  `max_width` in pixels. Without a `y`, or with a percentage, such a text still fails, and the
+  Inklet is replaced by its placeholder. A text with color markup (`parse_colors`) is drawn without
+  `exact_layout`. An older Studio never adds it, but `api` stays 1.
 
 **Outside the frame.** The compiler looks at one point of each element: `x`, `y` or `x_start`,
 `y_start`. If both are integers and the point is outside the box, the element is dropped with a
@@ -851,7 +853,7 @@ finished ODL.
 
 | Export | What it does |
 |---|---|
-| `text(value, *, x, y, size=20, color="black", anchor="lt", max_width=None, truncate=False)` | A `text` element. `truncate` has an effect only with `max_width`. Line breaks and a `max_width` without `truncate` give several lines, and `anchor` places them as one block. A text that fits `max_width` as a whole is drawn on one line, with spaces for its line breaks |
+| `text(value, *, x, y, size=20, color="black", anchor="lt", max_width=None, truncate=False)` | A `text` element. `truncate` has an effect only with `max_width`. Line breaks and a `max_width` without `truncate` give several lines, and `anchor` places them [as one block](widget-sdk.md#3-draw-inside-the-box). A text that fits `max_width` as a whole is drawn on one line, with spaces for its line breaks |
 | `icon(name, *, x, y, size, color="black", anchor="lt")` | An `icon` element |
 | `rectangle(box, *, fill=None, outline="black", width=1, radius=0)` | A `rectangle` covering `box` |
 | `line(start, end, *, color="black", width=1)` | A `line` between two `(x, y)` points |

@@ -269,9 +269,11 @@ continues on the next line. Line breaks in the text do the same.
 note = sdk.text(state["name"], x=box.x, y=box.y, max_width=box.width)
 ```
 
-All lines are one block, which `anchor` places at `x` and `y`: with `anchor="lb"` the last
-line ends at `y`. A text that fits `max_width` as a whole is drawn on one line, with spaces
-for its line breaks. Studio does not limit the number of lines. Use `sdk.clip` for that.
+All lines are one block, which `anchor` places at `x` and `y`. With several lines, `y` is the edge
+of the box around the lines and not of the letters. So the text starts a little lower than a
+single line would, and with a bottom anchor it ends a little above `y`. A text that fits
+`max_width` as a whole is drawn on one line, with spaces for its line breaks. Studio does not
+limit the number of lines. Use `sdk.clip` for that.
 
 To draw the history of an entity, use the provider `entity_history` and not the ODL element
 `plot`. The devkit and the example data in the editor cannot show a `plot`. The
