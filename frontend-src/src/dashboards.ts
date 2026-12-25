@@ -12,6 +12,7 @@ import {
   withSendingSettings,
   type SendingFormData,
 } from "./sending-settings";
+import { isNameTooLong, MAX_NAME_LENGTH, shortName } from "./stored-limits";
 import { strings } from "./strings";
 import type {
   BrokenDashboard,
@@ -298,7 +299,14 @@ export const advancedIsWrong = (display: Display): boolean =>
 
 export const dashboardIsValid = (
   settings: Pick<Dashboard, "name" | "display">
-): boolean => Boolean(settings.name.trim()) && displayIsValid(settings.display);
+): boolean =>
+  Boolean(settings.name.trim()) &&
+  !isNameTooLong(settings.name) &&
+  displayIsValid(settings.display);
+
+/** What to say about a name that cannot be saved, and nothing about any other. */
+export const nameProblem = (name: string): string =>
+  isNameTooLong(name) ? strings.common.nameTooLong(MAX_NAME_LENGTH) : "";
 
 /** The gallery list: filtered by name, then sorted; the input array is left alone. */
 export const listDashboards = <
@@ -323,9 +331,6 @@ export const listDashboards = <
     );
 };
 
-/** The most characters the backend takes in the name of a dashboard. */
-export const MAX_NAME_LENGTH = 100;
-
 type Named = Pick<Dashboard, "name">;
 
 const namesInUse = (all: Named[], language: string): Set<string> =>
@@ -333,9 +338,7 @@ const namesInUse = (all: Named[], language: string): Set<string> =>
 
 /** The name with the suffix; a long name is shortened so that both fit, whole letters only. */
 const nameWithSuffix = (name: string, suffix: string): string => {
-  const shortened = Array.from(name)
-    .slice(0, MAX_NAME_LENGTH - suffix.length)
-    .join("");
+  const shortened = shortName(name, MAX_NAME_LENGTH - suffix.length);
   return `${shortened.trimEnd()}${suffix}`;
 };
 

@@ -163,7 +163,7 @@ describe("insertOnDisplay", () => {
   it("adds an item to the top level as it is", () => {
     const dashboard = dashboardWith();
 
-    insertOnDisplay(dashboard, textItem("a"), undefined);
+    insertOnDisplay(dashboard, textItem("a"), undefined, primitiveDefinitions);
 
     expect(textPosition(dashboard.items[0])).toEqual({ x: 10, y: 10 });
   });
@@ -171,7 +171,7 @@ describe("insertOnDisplay", () => {
   it("adds an item to a container, converting its position to the container's", () => {
     const dashboard = nested();
 
-    insertOnDisplay(dashboard, textItem("new"), "inner");
+    insertOnDisplay(dashboard, textItem("new"), "inner", primitiveDefinitions);
 
     const found = locate(dashboard.items, "new");
     expect(found?.parent?.id).toBe("inner");

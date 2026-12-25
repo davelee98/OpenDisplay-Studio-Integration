@@ -27,6 +27,8 @@ export const strings = {
     close: "Close",
     apply: "Apply",
     applying: "Applying…",
+    nameTooLong: (most: number): string =>
+      `The name is too long. It can have at most ${most} characters.`,
     auto: "Auto",
     size,
     sizeInPixels: (width: number, height: number): string =>
@@ -1036,6 +1038,15 @@ export const strings = {
       `${name} is locked. Unlock it to put something into it.`,
     tooDeep: (name: string, levels: number): string =>
       `${name} cannot go there. Containers can be nested at most ${levels} levels deep.`,
+    groupTooDeep: (levels: number): string =>
+      `These elements cannot be grouped. Containers can be nested at most ${levels} levels deep.`,
+    groupTooLarge:
+      "These elements lie too far apart. A group can be at most twice as wide and twice as high as the display.",
+    groupTooFar:
+      "The group would begin too far outside of the display. Move its elements closer first.",
+    ungroupedTooFar: (name: string): string =>
+      `${name} would be too far outside of the display. ` +
+      "Move the group closer to the display, then ungroup it.",
     changeFailed: "The layout could not be changed",
     looksDifferent: (names: string): string =>
       `These elements can look different now: ${names}`,

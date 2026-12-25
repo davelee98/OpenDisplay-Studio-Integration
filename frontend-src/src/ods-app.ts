@@ -8,6 +8,7 @@ import {
   askForPlaces,
   insertAt,
   groupRefusal,
+  ungroupRefusal,
   insertionRefusal,
   isInLayout,
   moveInTree,
@@ -2462,7 +2463,7 @@ export class OdsApp extends LitElement {
   /** One undo step for the moves, unless there is nothing to move. */
   private applyArrangement(moves: Move[]): void {
     if (moves.length === 0) return;
-    this.mutate((next) => applyMoves(next, moves));
+    this.mutate((next) => applyMoves(next, moves, this.primitives));
   }
 
   private align(itemIds: string[], edge: AlignEdge): void {
@@ -2530,7 +2531,8 @@ export class OdsApp extends LitElement {
         dx,
         dy,
         workingArea(next),
-        (item) => itemLocks(item, this.primitives).position.length === 0
+        (item) => itemLocks(item, this.primitives).position.length === 0,
+        this.primitives
       );
     });
   }
@@ -3031,7 +3033,9 @@ export class OdsApp extends LitElement {
     if (!added) return;
     const { itemBounds: pictured = {} } = this.preview ?? {};
     const bounds = canvasFrames(dashboard.items, pictured);
-    this.mutate((next) => insertOnDisplay(next, added, parentId, bounds));
+    this.mutate((next) =>
+      insertOnDisplay(next, added, parentId, this.primitives, bounds)
+    );
     this.selectItem(added.id);
     this.announcePlace(added.id);
     // The new element has no measured size yet; ask for it now, not after the usual delay,
@@ -3441,7 +3445,12 @@ export class OdsApp extends LitElement {
 
   private groupSelection(itemIds: string[]): void {
     if (!this.current) return;
-    const refusal = groupRefusal(this.current, itemIds, this.primitives);
+    const refusal = groupRefusal(
+      this.current,
+      itemIds,
+      this.primitives,
+      this.measured
+    );
     if (this.refuse(refusal)) return;
     let groupId: string | undefined;
     this.mutate((next) => {
@@ -3451,6 +3460,9 @@ export class OdsApp extends LitElement {
   }
 
   private ungroup(itemId: string): void {
+    if (!this.current) return;
+    const refusal = ungroupRefusal(this.current, itemId, this.primitives);
+    if (this.refuse(refusal)) return;
     let freed: string[] = [];
     this.mutate((next) => {
       freed = ungroupItem(next, itemId);
@@ -4109,7 +4121,7 @@ export class OdsApp extends LitElement {
     event: OdsEvent<"display-number-change">
   ): void {
     const { key, value } = event.detail;
-    this.mutate((next) => setDisplayNumber(next, key, value));
+    this.mutate((next) => setDisplayNumber(next, key, value, this.primitives));
   }
 
   private onDisplayBackgroundChange(
@@ -4226,7 +4238,7 @@ export class OdsApp extends LitElement {
     const id = this.selectedItemId;
     const measured = this.preview?.itemBounds[id];
     this.mutate((next) =>
-      alignInParent(next, id, event.detail.place, measured)
+      alignInParent(next, id, event.detail.place, this.primitives, measured)
     );
   }
 
@@ -4237,7 +4249,9 @@ export class OdsApp extends LitElement {
     const { key, value } = event.detail;
     const id = this.selectedItemId;
     const measured = this.preview?.itemBounds[id];
-    this.mutate((next) => setPrimitiveField(next, id, key, value, measured));
+    this.mutate((next) =>
+      setPrimitiveField(next, id, key, value, this.primitives, measured)
+    );
   }
 
   private onPrimitiveFieldsReset(

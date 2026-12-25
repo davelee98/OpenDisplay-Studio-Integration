@@ -4,7 +4,6 @@ import {
   insertAt,
   groupRefusal,
   insertionRefusal,
-  MAX_DEPTH,
   moveInTree,
   moveNeedsPlaces,
   moveRefusal,
@@ -14,6 +13,7 @@ import {
   type Places,
   type TreeMove,
 } from "./automatic-children";
+import { MAX_DEPTH } from "./stored-limits";
 import type { LayoutRules } from "./layout-controls";
 import { removeMisplacedRules } from "./misplaced-rules";
 import {

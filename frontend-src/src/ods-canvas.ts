@@ -24,12 +24,7 @@ import { isAdditiveClick, isMacPlatform, leaveTree, usesSpace } from "./dom";
 import { dropPlaceAt, isPictured, type DropPlace } from "./drop-place";
 import { emit, type BasicStep, type OdsEvent } from "./events";
 import type { FocusSource } from "./focus-source";
-import {
-  outwardRange,
-  resizeConstraints,
-  snapToGrid,
-  workingArea,
-} from "./geometry";
+import { outwardRange, resizeConstraints, workingArea } from "./geometry";
 import type { Marker } from "./insertion-slot";
 import { layoutChoiceOf } from "./layout-controls";
 import {
@@ -41,6 +36,7 @@ import {
 import {
   boxBetween,
   marqueeSelection,
+  dragPoint,
   moveSelection,
   movedGuides,
   movedSpacing,
@@ -69,9 +65,7 @@ import {
   editablePoints,
   insertPoint,
   midpoint,
-  movePoint,
   removePoint,
-  withEditablePoints,
   type Point,
 } from "./polygon-points";
 import { displayBox, shownArea } from "./framed-picture";
@@ -1200,7 +1194,12 @@ export class OdsCanvas extends LitElement {
     };
     const stopWatching = this.watchEscape(clear, before);
     const sticky: StickyState = {};
-    const targets = moveTargets(this.dashboard, moving, this.measure);
+    const targets = moveTargets(
+      this.dashboard,
+      moving,
+      this.measure,
+      this.primitives
+    );
     const snap = snapTargetsFor(
       this.dashboard,
       moving,
@@ -2026,8 +2025,7 @@ export class OdsCanvas extends LitElement {
     item: PrimitiveItem,
     index: number
   ): void {
-    const original = editablePoints(item.primitive);
-    if (!original) return;
+    if (!editablePoints(item.primitive)) return;
     this.stopGesture?.();
     const before = structuredClone(this.dashboard);
     const stopWatching = this.watchEscape(() => undefined, before);
@@ -2035,31 +2033,18 @@ export class OdsCanvas extends LitElement {
       x: 0,
       y: 0,
     };
-    const { width, height } = this.dashboard.display;
     const stopTracking = trackPointerGesture({
       origin: event,
       threshold: GESTURE_THRESHOLD,
       onMove: (move) => {
         const { dx, dy } = this.displayDelta(event, move);
         const snapping = this.snapEnabled && !move.ctrlKey && !move.metaKey;
-        const place = (value: number, shift: number, extent: number): number =>
-          clamp(
-            snapToGrid(value + shift, this.dashboard, snapping) - shift,
-            -extent,
-            2 * extent
-          );
-        const target: Point = [
-          place(original[index][0] + dx, offset.x, width),
-          place(original[index][1] + dy, offset.y, height),
-        ];
-        const moved: PrimitiveItem = {
-          ...item,
-          primitive: withEditablePoints(
-            item.primitive,
-            movePoint(original, index, target)
-          ),
-        };
-        emit(this, "items-transform", { items: [moved] });
+        const moved = dragPoint(item, index, { x: dx, y: dy }, this.dashboard, {
+          offset,
+          snapEnabled: snapping,
+          definitions: this.primitives,
+        });
+        if (moved) emit(this, "items-transform", { items: [moved] });
       },
       onEnd: (_end, activated) => {
         stopWatching();

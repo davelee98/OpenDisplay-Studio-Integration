@@ -146,6 +146,10 @@
   stays as it is until you let go. The container itself can be dragged and nudged too.
 - Resize an element in such a container with a handle on its right or lower side, where the layout
   leaves the size to it. The container itself has all handles, and so has a group around it.
+- Places, sizes and names no longer make Save fail. Moving, resizing, aligning and number fields
+  stop at the farthest place that can be saved, also in containers and groups. When elements lie too
+  far out or too far apart for a group, or containers would be nested too deep, the editor says so
+  and changes nothing. A name can have at most 100 characters in every field.
 - A size in pixels that you set by hand along a row or a column holds exactly, also when there is too
   little space. The other elements make room.
 - Move any layer in the tree with `Alt` and an up or down arrow.
