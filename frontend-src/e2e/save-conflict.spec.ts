@@ -152,6 +152,29 @@ test.describe("a newer version", () => {
     ).toBeVisible();
   });
 
+  test("met after a look at the list is still about the dashboard that was saved", async ({
+    page,
+  }) => {
+    page.on("dialog", (question) => question.accept());
+    await openKitchen(page);
+    await rename(page, "Mine");
+    await saveElsewhere(page, { name: "Theirs" });
+    await onCommand(page, UPDATE, "wait");
+    await save(page);
+    await page.getByRole("button", { name: "Dashboards", exact: true }).click();
+    const menu = await openDashboardMenu(page, "Office status");
+    await menu
+      .getByRole("menuitem", { name: "Dashboard settings", exact: true })
+      .click();
+    await finishCommands(page);
+    await choose(page, "Save mine as a copy");
+
+    await expect.poll(() => callCount(page, CREATE)).toBe(1);
+    expect(await lastCall(page, CREATE)).toMatchObject({
+      dashboard: { name: "Mine" },
+    });
+  });
+
   test("with the same name gives the copy another one", async ({ page }) => {
     await openKitchen(page);
     await page.getByRole("button", { name: "Set Ready" }).click();

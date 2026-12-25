@@ -308,7 +308,8 @@ export const polish: StringsOverride = {
   dashboardSettings: {
     title: "Ustawienia dashboardu",
     subtitle:
-      "Zastosuj zmienia dashboard w jednym kroku, który możesz cofnąć. Zapisz go zachowuje.",
+      "„Zastosuj” wprowadza wszystkie zmiany w jednym kroku, który możesz cofnąć. " +
+      "Aby zachować zmiany, wybierz „Zapisz”.",
     display: "Wyświetlacz",
     paddingTooLarge: (largest: number): string =>
       `Za duży margines zewnętrzny dla tego wyświetlacza. Wybierz najwyżej ${largest} px.`,

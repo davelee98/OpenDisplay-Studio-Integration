@@ -53,6 +53,7 @@ export class OdsNewDashboardDialog extends LitElement {
       }
       .new-dashboard-content {
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
         gap: 16px;
         padding: 18px 22px 22px;
       }

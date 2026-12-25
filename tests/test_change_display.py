@@ -306,6 +306,17 @@ class TestCommand:
 
         assert answer["error"]["code"] == "invalid_dashboard"
 
+    @pytest.mark.parametrize("version", [2, None])
+    async def test_a_dashboard_of_another_version_is_refused(
+        self, call: Call, version: int | None
+    ) -> None:
+        value = {**advanced([]), "schemaVersion": version}
+
+        answer = await call("change_display", dashboard=value, display=value["display"])
+
+        assert answer["error"]["code"] == "invalid_dashboard"
+        assert "schemaVersion" in answer["error"]["message"]
+
     async def test_only_an_administrator_may_ask(
         self,
         hass_ws_client: Callable[..., Coroutine[Any, Any, Any]],

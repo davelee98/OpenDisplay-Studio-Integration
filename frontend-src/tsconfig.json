@@ -65,6 +65,7 @@
     "src/focus-source.ts",
     "src/floating-part.ts",
     "src/menu-step.ts",
+    "src/arrow-focus.ts",
     "src/ready-made-layouts.ts",
     "src/ods-layout-picker.ts",
     "src/dev-layout.ts",

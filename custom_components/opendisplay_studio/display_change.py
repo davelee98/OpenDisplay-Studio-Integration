@@ -36,9 +36,13 @@ class Installation:
 def validated_design(
     design: dict[str, Any], installation: Installation
 ) -> dict[str, Any]:
-    """Validate a design as a whole and return only the settings it came with."""
+    """
+    Validate a design as a whole and return only the settings it came with.
+
+    A design out of a file has no `schemaVersion`; that of a dashboard counts.
+    """
     dashboard = validate_dashboard(
-        {**design, "schemaVersion": SCHEMA_VERSION},
+        {"schemaVersion": SCHEMA_VERSION, **design},
         installation.widgets,
         installation.primitives,
     )

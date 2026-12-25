@@ -25,6 +25,7 @@ import {
   freshDashboard,
   listDashboards,
 } from "./dashboards";
+import { applyLanguage } from "./i18n";
 import { dashboardWith, textItem } from "./test-support";
 import type { Dashboard, StudioFormSchema } from "./types";
 
@@ -334,6 +335,21 @@ describe("the forms of the settings", () => {
       "Section"
     );
   });
+
+  it.each([
+    ["en", ["White", "Black", "Red"]],
+    ["pl", ["Biały", "Czarny", "Czerwony"]],
+  ])(
+    "name the background colors in the language of the user: %s",
+    (language, names) => {
+      applyLanguage(language);
+      const { display } = dashboardWith([], { palette: "bwr" });
+      const fields = JSON.stringify(drawingFields(display));
+      applyLanguage("en");
+
+      for (const name of names) expect(fields).toContain(`"label":"${name}"`);
+    }
+  );
 
   it("show the padding at once when the display has no room for it", () => {
     const isShown = (padding: number): boolean =>

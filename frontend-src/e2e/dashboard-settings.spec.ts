@@ -17,6 +17,7 @@ import {
 
 const CHANGE = "opendisplay_studio/change_display";
 const UPDATE = "opendisplay_studio/update_dashboard";
+const DEVICES = "opendisplay_studio/list_devices";
 const SEND = "opendisplay_studio/send_to_device";
 const PREVIEW = "opendisplay_studio/compose_preview";
 
@@ -480,4 +481,215 @@ test("the button keeps its name on a narrow page", async ({ page }) => {
   await expect(settingsButton(page)).toBeInViewport({ ratio: 1 });
   await openSettings(page);
   await apply(page);
+});
+
+test.describe("while the elements are fitted", () => {
+  const applyAndWait = async (page: Page): Promise<Locator> => {
+    await openKitchen(page);
+    const dialog = await openSettings(page);
+    await dialog
+      .getByRole("combobox", { name: "Device" })
+      .selectOption("kitchen");
+    await onCommand(page, CHANGE, "wait");
+    await dialog.getByRole("button", { name: "Apply" }).click();
+    return dialog;
+  };
+
+  test("nothing can be edited, and Cancel is still there", async ({ page }) => {
+    const dialog = await applyAndWait(page);
+
+    await expect(dialog.locator(".content")).toHaveAttribute("inert");
+    await cancel(page);
+    await finishCommands(page);
+    await openSettings(page);
+    await expect(settings(page).locator(".content")).not.toHaveAttribute(
+      "inert"
+    );
+  });
+
+  test("elements that changed meanwhile are fitted again", async ({ page }) => {
+    await applyAndWait(page);
+    // As when a save that was on its way brings back what the backend made of the elements.
+    const ids = await page.evaluate(() => {
+      const panel = document.querySelector("ods-app") as unknown as {
+        current: { items: { id: string }[] };
+      };
+      const items = panel.current.items.slice(1);
+      panel.current = { ...panel.current, items };
+      return items.map(({ id }) => id);
+    });
+    await finishCommands(page);
+    await expect(async () => {
+      await finishCommands(page);
+      await expect(settings(page)).toHaveCount(0, { timeout: 200 });
+    }).toPass();
+
+    expect(await callCount(page, CHANGE)).toBe(2);
+    await expect
+      .poll(async () => (await previewed(page)).items.map(({ id }) => id))
+      .toEqual(ids);
+  });
+});
+
+test("the size of the device leaves the colors that the user chose", async ({
+  page,
+}) => {
+  await openGallery(page);
+  await setDevices(page, { hallway: [480, 800] });
+  await openDashboard(page, "Kitchen display");
+  const dialog = await openSettings(page);
+  const palette = dialog.getByRole("combobox", { name: "Palette" });
+  await palette.selectOption("bwry");
+  const background = dialog.getByRole("combobox", { name: "Background" });
+  await background.selectOption("yellow");
+  await dialog
+    .getByRole("button", { name: "Use 480 × 800", exact: true })
+    .click();
+
+  await expect(palette).toHaveValue("bwry");
+  await expect(background).toHaveValue("yellow");
+  await apply(page);
+  await expect
+    .poll(async () => (await previewed(page)).display)
+    .toMatchObject({
+      deviceId: "hallway",
+      width: 480,
+      height: 800,
+      palette: "bwry",
+      background: "yellow",
+    });
+});
+
+test.describe("a background that another display lacks", () => {
+  const withRedBackground = async (page: Page) => {
+    await openKitchen(page);
+    const dialog = await openSettings(page);
+    const background = dialog.getByRole("combobox", { name: "Background" });
+    await background.selectOption("red");
+    const device = dialog.getByRole("combobox", { name: "Device" });
+    await device.selectOption("kitchen");
+    await expect(background).toHaveValue("white");
+    return { background, device };
+  };
+
+  test("comes back with the display before", async ({ page }) => {
+    const { background, device } = await withRedBackground(page);
+    await device.selectOption("hallway");
+    await expect(background).toHaveValue("red");
+  });
+
+  test("does not take the place of one that was picked since", async ({
+    page,
+  }) => {
+    const { background, device } = await withRedBackground(page);
+    await background.selectOption("black");
+    await background.selectOption("white");
+    await device.selectOption("hallway");
+    await expect(background).toHaveValue("white");
+  });
+});
+
+for (const how of ["late", "late-refusal"] as const) {
+  test(`an older answer about the devices does not win: ${how}`, async ({
+    page,
+  }) => {
+    await openGallery(page);
+    await onCommand(page, DEVICES, how);
+    await openDashboard(page, "Kitchen display");
+    await setDevices(page, { hallway: [480, 800] });
+    const dialog = await openSettings(page);
+    const useSize = dialog.getByRole("button", { name: "Use 480 × 800" });
+    await expect(useSize).toBeVisible();
+
+    await finishCommands(page);
+    await page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => setTimeout(resolve))
+        )
+    );
+    await expect(useSize).toBeVisible();
+  });
+}
+
+test("the ways to choose a display are one tab stop with arrow keys", async ({
+  page,
+}) => {
+  await openKitchen(page);
+  const dialog = await openSettings(page);
+  const tiles = dialog.locator("ods-choice-tiles");
+  const tile = (name: RegExp) => tiles.getByRole("radio", { name });
+  await expect(tiles.locator("[tabindex='0']")).toHaveCount(1);
+  await tile(/From device/).focus();
+
+  for (const [key, name] of [
+    ["ArrowRight", /Predefined display/],
+    ["ArrowDown", /Custom size/],
+    ["ArrowRight", /From device/],
+    ["ArrowLeft", /Custom size/],
+    ["Home", /From device/],
+    ["End", /Custom size/],
+    ["ArrowUp", /Predefined display/],
+  ] as const) {
+    await page.keyboard.press(key);
+    await expect(tile(name)).toBeChecked();
+    await expect(tile(name)).toBeFocused();
+    await expect(tile(name)).toHaveAttribute("tabindex", "0");
+    await expect(tiles.locator("[tabindex='0']")).toHaveCount(1);
+  }
+});
+
+test("fits a phone in German, with the colors in German", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await openGallery(page);
+  await setDevices(page, { hallway: [480, 800], kitchen: [296, 128] });
+  await page.evaluate(() => {
+    const panel = document.querySelector("ods-app") as HTMLElement & {
+      hass: { language: string };
+    };
+    panel.hass = { ...panel.hass, language: "de" };
+  });
+  await page
+    .getByRole("button", {
+      name: /(Open|öffnen).*Kitchen display|Kitchen display.*öffnen/,
+    })
+    .click();
+  const hangingOut = () =>
+    page.evaluate(() => {
+      const found: string[] = [];
+      const look = (root: Document | ShadowRoot, isInside: boolean): void => {
+        for (const element of root.querySelectorAll("*")) {
+          const { left, right, width } = element.getBoundingClientRect();
+          const isPart = isInside || element.closest("ha-dialog") !== null;
+          if (isPart && width > 1 && (left < 0 || right > innerWidth)) {
+            found.push(element.tagName);
+          }
+          const isScrolled = element.scrollWidth > element.clientWidth;
+          if (element.matches("ha-dialog") && isScrolled) {
+            found.push("dialog");
+          }
+          if (element.shadowRoot) look(element.shadowRoot, isPart);
+        }
+      };
+      look(document, false);
+      if (document.documentElement.scrollWidth > innerWidth) found.push("page");
+      return found;
+    });
+  const open = page
+    .locator("ods-header")
+    .getByRole("button", { name: /^Dashboard-Einstellungen/ });
+  await expect(open).toBeVisible();
+  expect(await hangingOut()).toEqual([]);
+
+  await open.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await expect(
+    dialog.getByRole("combobox", { name: "Hintergrund" }).locator("option")
+  ).toHaveText(["Schwarz", "Weiß", "Rot"]);
+  for (const tile of await dialog.getByRole("radio").all()) {
+    await tile.click();
+    await expect(tile).toBeChecked();
+    expect(await hangingOut()).toEqual([]);
+  }
 });

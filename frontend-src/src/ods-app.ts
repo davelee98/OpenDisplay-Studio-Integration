@@ -101,6 +101,7 @@ import {
   hasSameCanvas,
   hasSameContent,
   versionTime,
+  type DashboardSettings,
 } from "./dashboards";
 import {
   displayFromDevice,
@@ -544,6 +545,9 @@ export class OdsApp extends LitElement {
   /** Counts the times the settings were asked for or closed; an opening from before is void. */
   private settingsRound = 0;
   @state() private displayDevices: DisplayDevice[] = [];
+  /** How often the devices were asked for, and which of the answers is shown. */
+  private devicesAsked = 0;
+  private devicesShown = 0;
   @state() private dashboardDialog?: DashboardDialog;
   @state() private dashboardDraft?: Dashboard;
   @state() private deleting?: DashboardReference;
@@ -678,14 +682,20 @@ export class OdsApp extends LitElement {
       : displayFromProfile(display, PRESET_PROFILES[0]);
   }
 
+  /** Only an answer that is newer than the one shown counts; they can arrive in any order. */
   private async loadDisplayDevices(): Promise<void> {
     if (!this.hass) return;
+    this.devicesAsked += 1;
+    const round = this.devicesAsked;
+    let devices: DisplayDevice[] = [];
     try {
-      this.displayDevices = await api.listDevices(this.hass);
+      devices = await api.listDevices(this.hass);
     } catch {
       // Without the OpenDisplay integration there are the other ways to choose a display.
-      this.displayDevices = [];
     }
+    if (round < this.devicesShown) return;
+    this.devicesShown = round;
+    this.displayDevices = devices;
   }
 
   private async createDashboard(): Promise<void> {
@@ -961,7 +971,7 @@ export class OdsApp extends LitElement {
       dashboardFromFile(design, this.dashboards, this.language)
     );
     this.dashboards = [...this.dashboards, created];
-    this.openDashboard(created);
+    this.editDashboard(created);
   }
 
   /** Makes the dashboard of a file whose report the user has seen; a failure makes nothing. */
@@ -1083,8 +1093,13 @@ export class OdsApp extends LitElement {
       this.sending = false;
     }
   }
-  /** Says whether the dashboard is open now; the user may keep the one with changes. */
+  /** Says whether the dashboard is open now; the one that is open may have to stay. */
   private openDashboard(dashboard: Dashboard): boolean {
+    // A save that is on its way may still need the open dashboard, if it fails.
+    return !this.saving && this.editDashboard(dashboard);
+  }
+  /** Shows a dashboard in the editor, unless the user keeps the one with changes. */
+  private editDashboard(dashboard: Dashboard): boolean {
     const { current } = this;
     const isOpen = current?.id === dashboard.id;
     // The list has a newer version once a rename met somebody else's save.
@@ -1416,21 +1431,41 @@ export class OdsApp extends LitElement {
     this.header?.focusSettings();
   }
 
+  /**
+   * What the display of the settings makes of the elements. A save that ends meanwhile may
+   * bring back other elements, which have to be asked about again. Gives `undefined` once
+   * nobody wants the answer.
+   */
+  private async contentFor(
+    hass: HomeAssistant,
+    settings: DashboardSettings,
+    isWanted: () => boolean
+  ): Promise<Partial<Dashboard> | undefined> {
+    const { current } = this;
+    if (!current || !isWanted()) return undefined;
+    if (!needsNewItems(current.display, settings.display)) return {};
+    const { content } = await api.changeDisplay(hass, {
+      ...current,
+      ...settings,
+    });
+    const { current: now } = this;
+    if (now && isWanted() && hasSameContent(current, now)) return content;
+    return this.contentFor(hass, settings, isWanted);
+  }
+
   /** Changes the dashboard as it is now, in one undo step; a refusal changes nothing. */
   private async applySettings(
     event: OdsEvent<"dashboard-settings-apply">
   ): Promise<void> {
     const { settings } = event.detail;
-    const { hass, current } = this;
-    if (!hass || !current || !this.settingsDialog) return;
-    if (this.settingsDialog.busy) return;
+    const { hass } = this;
+    if (!hass || !this.settingsDialog || this.settingsDialog.busy) return;
     const dialog: SettingsDialog = { busy: true, error: "" };
     this.settingsDialog = dialog;
     try {
-      const content = needsNewItems(current.display, settings.display)
-        ? (await api.changeDisplay(hass, { ...current, ...settings })).content
-        : {};
-      if (this.settingsDialog !== dialog) return;
+      const isWanted = (): boolean => this.settingsDialog === dialog;
+      const content = await this.contentFor(hass, settings, isWanted);
+      if (!content) return;
       this.changeDocument((next) => Object.assign(next, settings, content));
       void this.closeDashboardSettings();
     } catch (error) {
@@ -2585,8 +2620,6 @@ export class OdsApp extends LitElement {
   // --- events from the elements ---------------------------------------------
 
   private onDashboardOpen(event: OdsEvent<"dashboard-open">): void {
-    // A save that is on its way may still need the open dashboard, if it fails.
-    if (this.saving) return;
     this.openDashboard(event.detail.dashboard);
   }
 

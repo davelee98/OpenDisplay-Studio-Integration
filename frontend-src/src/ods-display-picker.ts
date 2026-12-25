@@ -8,6 +8,7 @@ import {
 } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
+  backgroundIn,
   dashboardAccent,
   dashboardFormLabel,
   displayFormData,
@@ -28,6 +29,7 @@ import {
   offeredPalettes,
   presetProfile,
   sourceOf,
+  withDeviceSize,
 } from "./display-choice";
 import { PALETTE_COLORS, PALETTE_LABELS } from "./display-profiles";
 import type { Size } from "./display-shape";
@@ -208,15 +210,27 @@ export class OdsDisplayPicker extends LitElement {
   @state() private source: DashboardSource = "custom";
   /** The device chosen last, for when the user comes back to the devices. */
   private deviceId = "";
+  /** The background the user wants, also while the colors of the display lack it. */
+  private wantedBackground = "";
+  /** The background this picker reported last; with another one the user picked it. */
+  private reportedBackground = "";
 
   protected willUpdate(changed: PropertyValues<this>): void {
-    if (this.hasUpdated || !changed.has("display")) return;
+    if (!changed.has("display")) return;
+    if (this.display.background !== this.reportedBackground) {
+      this.wantedBackground = this.display.background;
+      this.reportedBackground = this.display.background;
+    }
+    if (this.hasUpdated) return;
     this.source = sourceOf(this.display);
     this.deviceId = this.display.deviceId ?? "";
   }
 
+  /** Reports a display, with the wanted background as soon as it has that color again. */
   private change(display: Display): void {
-    emit(this, "display-change", { display });
+    const background = backgroundIn(display.palette, this.wantedBackground);
+    this.reportedBackground = background;
+    emit(this, "display-change", { display: { ...display, background } });
   }
 
   private changeFields(value: Partial<DisplayFormData>): void {
@@ -387,7 +401,7 @@ export class OdsDisplayPicker extends LitElement {
   private renderMisfit(): TemplateResult | typeof nothing {
     const device = misfitDevice(this.display, this.devices);
     if (!device) return nothing;
-    const { width, height } = displayFromDevice(this.display, device);
+    const resized = withDeviceSize(this.display, device);
     const text = strings.displayPicker;
     return html`
       <ha-alert alert-type="warning">
@@ -395,9 +409,9 @@ export class OdsDisplayPicker extends LitElement {
         <ha-button
           slot="action"
           appearance="plain"
-          @click=${() => this.change(displayFromDevice(this.display, device))}
+          @click=${() => this.change(resized)}
         >
-          ${text.useSize(width, height)}
+          ${text.useSize(resized.width, resized.height)}
         </ha-button>
       </ha-alert>
     `;

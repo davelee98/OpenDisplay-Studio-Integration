@@ -46,6 +46,17 @@ export const displayFromDevice = (
     palette: device.palette,
   });
 
+/** The size the device has now; the colors stay those of the dashboard. */
+export const withDeviceSize = (
+  display: Display,
+  device: DisplayDevice
+): Display => ({
+  ...display,
+  ...CUSTOM_LINK,
+  deviceId: device.id,
+  ...canvasSize(device, display.rotation),
+});
+
 /** A predefined display, in one of the colors it offers. */
 export const displayFromProfile = (
   display: Display,

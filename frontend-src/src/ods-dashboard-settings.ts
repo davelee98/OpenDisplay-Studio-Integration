@@ -35,7 +35,8 @@ import "./ods-display-picker";
 
 /**
  * The settings of the open dashboard. What the user changes stays in the dialog until Apply;
- * the owner then changes the dashboard and closes the dialog, or says why it cannot.
+ * the owner then changes the dashboard and closes the dialog, or says why it cannot. Nothing
+ * can be edited while it is `busy` with that, because the edit would not be part of it.
  */
 @customElement("ods-dashboard-settings")
 export class OdsDashboardSettings extends LitElement {
@@ -48,8 +49,12 @@ export class OdsDashboardSettings extends LitElement {
       }
       .content {
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
         gap: 16px;
         padding: 18px 22px 22px;
+      }
+      .content[inert] {
+        opacity: 0.6;
       }
       .form-label {
         color: var(--studio-muted);
@@ -181,7 +186,7 @@ export class OdsDashboardSettings extends LitElement {
         header-subtitle=${text.subtitle}
         @closed=${this.close}
       >
-        <div class="content">
+        <div class="content" ?inert=${this.busy}>
           ${this.renderError(this.error)}
           ${this.renderForm(generalFields(this.languages, language), true)}
           <span class="form-label">${text.display}</span>

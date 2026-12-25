@@ -5,6 +5,7 @@ import {
   PALETTE_LABELS,
   profileById,
 } from "./display-profiles";
+import { colorLabel } from "./palettes";
 import { strings } from "./strings";
 import type {
   BrokenDashboard,
@@ -423,7 +424,7 @@ const backgroundFields = (colors: string[]): StudioFormSchema[] => [
         mode: "dropdown",
         options: colors.map((color) => ({
           value: color,
-          label: `${color[0].toUpperCase()}${color.slice(1)}`,
+          label: colorLabel(color),
         })),
       },
     },

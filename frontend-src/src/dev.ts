@@ -423,7 +423,7 @@ const defineForm = (): void => {
         const fieldLabel = field.label ?? this.labelFor?.(field) ?? name;
         const label = document.createElement("label");
         label.style.cssText =
-          "display:grid;gap:5px;margin:0 0 12px;font:500 12px Roboto,sans-serif";
+          "display:grid;grid-template-columns:minmax(0,1fr);gap:5px;margin:0 0 12px;font:500 12px Roboto,sans-serif";
         label.append(fieldLabel);
         const selectConfig = selector.select as
           | {
@@ -521,7 +521,7 @@ const defineForm = (): void => {
       ): HTMLSelectElement {
         const name = field.name!;
         const select = document.createElement("select");
-        select.style.cssText = `${config.multiple ? "" : "height:38px;"}padding:0 9px;border:1px solid #aab2b8;border-radius:8px`;
+        select.style.cssText = `${config.multiple ? "" : "height:38px;"}min-width:0;padding:0 9px;border:1px solid #aab2b8;border-radius:8px`;
         select.setAttribute("aria-label", fieldLabel);
         select.disabled = Boolean(field.disabled);
         select.multiple = Boolean(config.multiple);

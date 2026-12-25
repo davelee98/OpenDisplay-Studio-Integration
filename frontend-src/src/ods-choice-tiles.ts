@@ -1,5 +1,6 @@
 import { css, html, LitElement, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
+import { moveFocus } from "./arrow-focus";
 import { emit } from "./events";
 import { baseStyles, chromeStyles } from "./studio-styles";
 
@@ -10,7 +11,7 @@ export interface ChoiceTile {
   hint: string;
 }
 
-/** A few choices as tiles beside each other, of which one is chosen. */
+/** A few choices as tiles beside each other, of which one is chosen, also with arrow keys. */
 @customElement("ods-choice-tiles")
 export class OdsChoiceTiles extends LitElement {
   static styles = [
@@ -75,6 +76,24 @@ export class OdsChoiceTiles extends LitElement {
   /** What is chosen here, for a screen reader. */
   @property() public label = "";
 
+  /** The one tile Tab stops at. */
+  private get tabStop(): string {
+    const chosen = this.tiles.find(({ value }) => value === this.value);
+    return (chosen ?? this.tiles[0])?.value ?? "";
+  }
+
+  private choose(value: string): void {
+    emit(this, "tile-choose", { value });
+  }
+
+  /** As in any radio group, the tile that gets the focus is chosen. */
+  private onKeyDown(event: KeyboardEvent): void {
+    const { currentTarget: list } = event;
+    if (!(list instanceof Element)) return;
+    const value = moveFocus(event, list)?.dataset.value;
+    if (value !== undefined && value !== this.value) this.choose(value);
+  }
+
   private renderTile({ value, icon, title, hint }: ChoiceTile): TemplateResult {
     const isSelected = this.value === value;
     return html`
@@ -82,8 +101,10 @@ export class OdsChoiceTiles extends LitElement {
         class=${isSelected ? "tile selected" : "tile"}
         type="button"
         role="radio"
+        data-value=${value}
         aria-checked=${isSelected ? "true" : "false"}
-        @click=${() => emit(this, "tile-choose", { value })}
+        tabindex=${value === this.tabStop ? "0" : "-1"}
+        @click=${() => this.choose(value)}
       >
         <ha-icon icon=${icon}></ha-icon>
         <span>
@@ -96,7 +117,12 @@ export class OdsChoiceTiles extends LitElement {
 
   protected render(): TemplateResult {
     return html`
-      <div class="tiles" role="radiogroup" aria-label=${this.label}>
+      <div
+        class="tiles"
+        role="radiogroup"
+        aria-label=${this.label}
+        @keydown=${this.onKeyDown}
+      >
         ${this.tiles.map((tile) => this.renderTile(tile))}
       </div>
     `;
