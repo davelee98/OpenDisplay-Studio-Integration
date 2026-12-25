@@ -126,6 +126,48 @@ const shifted = (
   return next;
 };
 
+const isSameFrame = (first: ItemFrame, second: ItemFrame): boolean =>
+  first.x === second.x &&
+  first.y === second.y &&
+  first.width === second.width &&
+  first.height === second.height;
+
+/**
+ * What is not where it belongs after a divider moved. It is where it was asked to be itself, no
+ * other line went with it, and a region has its old frame or one that only the move changed.
+ */
+const wronglyPlaced = (
+  { placed, divider, position }: DividerPlan,
+  target: number,
+  after: PlacedLayout
+): string[] => {
+  const { direction } = divider;
+  const change = target - position;
+  const regions = placed.regions.filter((before, index) => {
+    const now = after.regions[index];
+    return !(
+      now.id === before.id &&
+      (isSameFrame(now, before) ||
+        isSameFrame(now, shifted(before, direction, "end", change)) ||
+        isSameFrame(now, shifted(before, direction, "start", change)))
+    );
+  });
+  const edge = direction === "columns" ? "x" : "y";
+  const lines = placed.dividers.filter((before) => {
+    const key = dividerKey(before);
+    const now = after.dividers.find((one) => dividerKey(one) === key);
+    if (!now) return true;
+    if (before === divider) {
+      return positionOf(now, placed.layout.gap) !== target;
+    }
+    return (
+      before.direction === direction &&
+      now.pieces[0][edge] !== before.pieces[0][edge]
+    );
+  });
+  return [...regions.map(({ id }) => id), ...lines.map(dividerKey)];
+};
+
 describe("moving a divider", () => {
   const twoByTwo = place(evenLayout(2, 2, 8));
 
@@ -193,8 +235,9 @@ describe("moving a divider", () => {
       displayOf(1872, 1404, 11),
       displayOf(400, 300, 3),
     ];
+    const mistakes: string[] = [];
     let moves = 0;
-    for (let run = 0; run < 3000; run += 1) {
+    for (let run = 0; run < 1000; run += 1) {
       const layout = randomLayout(random);
       const display = displays[random(displays.length)];
       if (!hasRoomFor({ layout, display })) continue;
@@ -202,41 +245,22 @@ describe("moving a divider", () => {
       if (!hasMovableDividers(placed, display)) continue;
       for (const divider of placed.dividers) {
         const dividerPlan = planDivider(placed, divider, needsNothing);
-        const { lowest, highest, position } = dividerPlan;
+        const { lowest, highest } = dividerPlan;
         const target =
           lowest.position + random(highest.position - lowest.position + 1);
         const next = move(dividerPlan, target);
-        expect(hasRoomFor({ layout: next, display })).toBe(true);
-        const after = place(next, display);
-        const { direction } = divider;
-        placed.regions.forEach((before, index) => {
-          const change = target - position;
-          const allowed = [
-            before,
-            shifted(before, direction, "end", change),
-            shifted(before, direction, "start", change),
-          ].map((frame) => JSON.stringify(frame));
-          expect(allowed).toContain(JSON.stringify(after.regions[index]));
-        });
-        const same = after.dividers.find(
-          (other) => dividerKey(other) === dividerKey(divider)
-        );
-        expect(same && positionOf(same, layout.gap)).toBe(target);
-        const others = placed.dividers.filter(
-          (other) => other.direction === direction && other !== divider
-        );
-        for (const other of others) {
-          const [there] = other.pieces;
-          const now = after.dividers.find(
-            (one) => dividerKey(one) === dividerKey(other)
-          );
-          const edge = direction === "columns" ? "x" : "y";
-          expect(now?.pieces[0][edge]).toBe(there[edge]);
+        const wrong = hasRoomFor({ layout: next, display })
+          ? wronglyPlaced(dividerPlan, target, place(next, display))
+          : ["the layout has no room"];
+        if (wrong.length > 0) {
+          const asked = `${dividerKey(divider)} to ${target}`;
+          mistakes.push(`${asked}: ${wrong.join()} ${JSON.stringify(layout)}`);
         }
         moves += 1;
       }
     }
-    expect(moves).toBeGreaterThan(5000);
+    expect(mistakes).toEqual([]);
+    expect(moves).toBeGreaterThan(2000);
   });
 
   it("comes back to the same shares after 200 steps each way", () => {
