@@ -50,6 +50,7 @@
     "src/moment-text.ts",
     "src/display-schedules.ts",
     "src/display-watch.ts",
+    "src/live-watch.ts",
     "src/schedule-changes.ts",
     "src/integrations-page.ts",
     "src/ods-display-card.ts",
