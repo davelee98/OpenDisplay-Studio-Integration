@@ -11,6 +11,8 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Final, Literal, NamedTuple
 
+from .send_history import Cause
+
 # A scene changes many entities, one after the other. They become one picture.
 SETTLE_TIME: Final = timedelta(seconds=5)
 # A picture that is not sent does not begin the minimum interval again. So a busy sensor
@@ -18,6 +20,9 @@ SETTLE_TIME: Final = timedelta(seconds=5)
 DRAWING_INTERVAL: Final = timedelta(minutes=1)
 # How long after a failure it is tried again, for the first ones. The last time stays.
 RETRY_TIMES: Final = tuple(timedelta(minutes=minutes) for minutes in (1, 5, 15, 30, 60))
+START: Final = Cause("start")
+# With these the first drawing begins, whatever else is due by then.
+BEGINNINGS: Final = frozenset({"start", "chosen"})
 
 
 class Due(NamedTuple):
@@ -35,6 +40,9 @@ class RefreshState:
     # The first change that the picture does not show, and the last one.
     changed_at: datetime | None = None
     last_change_at: datetime | None = None
+    # What these two were, for the log.
+    cause: Cause = START
+    last_cause: Cause = START
     # When an Inklet in the picture is known to go out of date.
     next_change_at: datetime | None = None
     # When Studio last began to draw it for this display.
@@ -43,14 +51,17 @@ class RefreshState:
     failures: int = 0
     failed_at: datetime | None = None
 
-    def note_change(self, now: datetime) -> None:
+    def note_change(self, now: datetime, cause: Cause) -> None:
         """Note that the picture may be out of date."""
-        self.changed_at = self.changed_at or now
+        if self.changed_at is None:
+            self.changed_at = now
+            self.cause = cause
         self.last_change_at = now
+        self.last_cause = cause
 
     def note_failure(self, now: datetime) -> None:
         """Note that the display did not get the picture."""
-        self.note_change(now)
+        self.note_change(now, Cause("retry"))
         self.failures += 1
         self.failed_at = now
 
@@ -72,17 +83,12 @@ class RefreshState:
             self.changed_at = self.last_change_at = None
         else:
             self.changed_at = self.last_change_at
+            self.cause = self.last_cause
 
     def due(self, now: datetime, longest: timedelta) -> Due:
         """Return when the display is drawn next, now if it is due already."""
         self._pull_back(now)
-        checks = []
-        if self.changed_at is not None:
-            checks.append(self.changed_at + SETTLE_TIME)
-        if self.next_change_at is not None:
-            checks.append(self.next_change_at)
-        if self.drawn_at is not None:
-            checks.append(self.drawn_at + longest)
+        checks = [moment for moment, _ in self._checks(longest)]
         due_at = max(min(checks, default=now), now)
         if self.drawn_at is not None:
             due_at = max(due_at, self.drawn_at + DRAWING_INTERVAL)
@@ -92,6 +98,26 @@ class RefreshState:
             if retry_at > now and retry_at >= due_at:
                 return Due(retry_at, "retry")
         return Due(due_at)
+
+    def why(self, longest: timedelta) -> Cause:
+        """Return what makes the display due first."""
+        if self.failures:
+            return Cause("retry")
+        checks = self._checks(longest)
+        if not checks or (self.changed_at and self.cause.kind in BEGINNINGS):
+            return self.cause
+        return min(checks, key=lambda check: check[0])[1]
+
+    def _checks(self, longest: timedelta) -> list[tuple[datetime, Cause]]:
+        """Return when the display is worth a look, and why."""
+        checks = []
+        if self.changed_at is not None:
+            checks.append((self.changed_at + SETTLE_TIME, self.cause))
+        if self.next_change_at is not None:
+            checks.append((self.next_change_at, Cause("content_time")))
+        if self.drawn_at is not None:
+            checks.append((self.drawn_at + longest, Cause("longest_interval")))
+        return checks
 
     def _pull_back(self, now: datetime) -> None:
         """

@@ -23,6 +23,7 @@ from .sending import (
     Replaced,
     SendRequest,
     async_send_dashboard,
+    log_refused,
     without_addresses,
 )
 
@@ -125,7 +126,10 @@ async def _async_send(call: ServiceCall) -> ServiceResponse:
     hass = call.hass
     dashboard = ready_dashboard(_store(hass), call.data["dashboard_id"])
     device_ids = _chosen_displays(call, dashboard)
-    outcomes: dict[str, Outcome] = {**unfit_displays(hass, dashboard, device_ids)}
+    unfit = unfit_displays(hass, dashboard, device_ids)
+    for device_id, error in unfit.items():
+        log_refused(hass, device_id, error, dashboard["id"], dashboard["name"])
+    outcomes: dict[str, Outcome] = {**unfit}
     fitting = [device_id for device_id in device_ids if device_id not in outcomes]
     next_change_at: str | None = None
     if fitting:

@@ -101,6 +101,8 @@
   "sdk/wrapping.py",
   "send_action.py",
   "send_checks.py",
+  "send_history.py",
+  "send_log.py",
   "send_rules.py",
   "sending.py",
   "sent_pictures.py",

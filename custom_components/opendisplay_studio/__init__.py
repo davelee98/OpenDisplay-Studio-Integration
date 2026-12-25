@@ -35,6 +35,7 @@ from .pending_sends import PendingSends, async_pace_sends
 from .rendering import OdlRenderService
 from .schedule_store import ScheduleStore
 from .send_action import async_register_send_action
+from .send_log import SendLog
 from .sent_pictures import SentPictures, async_watch_other_senders
 from .thumbnails import Thumbnails
 from .websocket import async_register_commands
@@ -57,6 +58,11 @@ class OpenDisplayStudioData:
     auto_refresh: AutoRefresh
     sent_pictures: SentPictures = field(default_factory=SentPictures)
     thumbnails: Thumbnails = field(default_factory=Thumbnails)
+
+    @property
+    def send_log(self) -> SendLog:
+        """The last sends to each display, in the same file as those times."""
+        return self.delivery_times.send_log
 
 
 type OpenDisplayStudioConfigEntry = ConfigEntry[None]

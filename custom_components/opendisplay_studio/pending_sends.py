@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Final, Literal, cast
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 
@@ -23,6 +24,7 @@ from .sending import (
     SendRequest,
     async_send_dashboard,
     decision_for,
+    log_refused,
     traceback_without_addresses,
     without_addresses,
 )
@@ -35,6 +37,7 @@ if TYPE_CHECKING:
     from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant
 
     from . import OpenDisplayStudioData
+    from .dashboards import Dashboard
     from .delivery_record import Delivery
     from .send_rules import WaitReason
 
@@ -251,11 +254,9 @@ class PendingSends:
 
         The automation has ended long ago, so what goes wrong is only in the log.
         """
-        studio = cast("OpenDisplayStudioData", self._hass.data[DOMAIN])
         name = display_name(self._hass, device_id) or device_id
         try:
-            dashboard = ready_dashboard(studio.dashboards, pending.dashboard_id)
-            check_display(self._hass, dashboard, device_id)
+            dashboard = self._checked_dashboard(device_id, pending.dashboard_id)
             sent = await async_send_dashboard(
                 self._hass, dashboard, [device_id], pending.request
             )
@@ -275,19 +276,38 @@ class PendingSends:
                 traceback_without_addresses(err),
             )
 
+    def _checked_dashboard(self, device_id: str, dashboard_id: str) -> Dashboard:
+        """Return the dashboard as it is saved now, or raise why it cannot be sent."""
+        dashboards = cast("OpenDisplayStudioData", self._hass.data[DOMAIN]).dashboards
+        try:
+            dashboard = ready_dashboard(dashboards, dashboard_id)
+            check_display(self._hass, dashboard, device_id)
+        except HomeAssistantError as err:
+            saved = dashboards.get(dashboard_id) or {}
+            log_refused(self._hass, device_id, err, dashboard_id, saved.get("name", ""))
+            raise
+        return dashboard
+
 
 async def async_pace_sends(hass: HomeAssistant) -> None:
     """Let deliveries decide when automations may send, from the stored ones on."""
     studio = cast("OpenDisplayStudioData", hass.data[DOMAIN])
     await studio.delivery_times.async_load()
-    # The time of a delivery has to be known before anything decides about it.
+    # What was sent, and when it arrived, has to be known before anything decides.
+    studio.sent_pictures.async_listen(studio.send_log.note_change)
     studio.sent_pictures.async_listen(studio.delivery_times.note)
     studio.sent_pictures.async_listen(studio.pending_sends.note_change)
     studio.schedules.async_listen(studio.pending_sends.look_at_all)
+
+    @callback
+    def note_device(event: Event[dr.EventDeviceRegistryUpdatedData]) -> None:
+        if event.data["action"] == "remove":
+            studio.send_log.forget(event.data["device_id"])
 
     @callback
     def stop(_event: Event) -> None:
         studio.auto_refresh.stop()
         studio.pending_sends.close()
 
+    hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, note_device)
     hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, stop)

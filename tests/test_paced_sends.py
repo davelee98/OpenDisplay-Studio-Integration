@@ -1182,7 +1182,8 @@ class TestAfterARestart:
         await home.until(0.5)
 
         stored = hass_storage[DELIVERIES_KEY]["data"]
-        assert stored == {"displays": {home.hall: {"lastDeliveredAt": TEN.isoformat()}}}
+        [hall] = stored["displays"].values()
+        assert hall["lastDeliveredAt"] == TEN.isoformat()
         assert (await self.times(hass)).last(home.hall) == TEN
 
     async def test_a_display_that_was_removed_is_forgotten(
