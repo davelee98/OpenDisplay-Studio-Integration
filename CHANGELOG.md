@@ -10,16 +10,16 @@
   the right. Before, a display turned a quarter that way showed the dashboard upside down. The light
   and the button in the drawing are now where they are on the display. Dashboards you already have
   and their rotation do not change.
-- Agenda says how many events it leaves out, with "+3 more" as its last line. It counts the events
-  that have no room and those after "Number of events", within the days that Agenda looks ahead. An
-  Agenda that already leaves out events gets this line too, so its text can become smaller, or the
-  last event gives way to it. When there is room for only one event, that event stays. The display
-  also refreshes when an event ends that is only counted, so that the number stays right.
 - Send the open dashboard to several displays at once. When other displays have the same size, a
   small arrow beside "Send to device" opens a list of them. Tick those you want, and Studio tells the
   result for each. A dashboard without a display can be sent this way too.
 - The buttons at the top of the editor no longer cover the tabs in a window of medium width. Export
   and Import are icons now, and on a phone every button is on the screen.
+- Agenda says how many events it leaves out, with "+3 more" as its last line. It counts the events
+  that have no room and those after "Number of events", within the days that Agenda looks ahead. An
+  Agenda that already leaves out events gets this line too, so its text can become smaller, or the
+  last event gives way to it. When there is room for only one event, that event stays. The display
+  also refreshes when an event ends that is only counted, so that the number stays right.
 - See only the options that matter. An Inklet hides an option while it changes nothing: Calendar
   shows the settings of the view you chose, and History chart asks for hours only when it shows
   hours. A hidden option keeps its value and comes back with it. Your own widgets can do the same
