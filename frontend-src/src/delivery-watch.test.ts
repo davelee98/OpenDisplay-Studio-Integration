@@ -32,6 +32,8 @@ interface Subscription {
 
 let subscriptions: Subscription[];
 let isRefused: boolean;
+/** A subscription that is asked for without a connection, until there is one. */
+let connected: Promise<void> | undefined;
 let changes: number;
 let listeners: Map<string, () => void>;
 let hass: HomeAssistant;
@@ -42,6 +44,14 @@ const dashboardOn = (deviceId: string | null, id = "hall"): Dashboard => {
   return { ...dashboard, display: { ...dashboard.display, deviceId } };
 };
 const text = (): string => watch.message(hass)?.text ?? "";
+/** Holds subscriptions back until what is returned is called. */
+const waitForConnection = (): (() => void) => {
+  let connect = (): void => undefined;
+  connected = new Promise((resolve) => {
+    connect = resolve;
+  });
+  return () => connect();
+};
 const settle = () => vi.advanceTimersByTimeAsync(0);
 const answer = (delivery: Delivery) => ({ delivery, sourcePrompts: [] });
 
@@ -49,6 +59,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   subscriptions = [];
   isRefused = false;
+  connected = undefined;
   listeners = new Map();
   changes = 0;
   const connection: HomeAssistant["connection"] = {
@@ -61,6 +72,7 @@ beforeEach(() => {
         isEnded: false,
       };
       subscriptions.push(subscription);
+      await connected;
       if (isRefused) throw { code: "unknown_command", message: "unknown" };
       return async () => {
         subscription.isEnded = true;
@@ -185,6 +197,7 @@ describe("a lost connection", () => {
 
   it("is followed by a subscription of our own, and no old one is ended", async () => {
     watch.follow(hass, dashboardOn("hallway"));
+    await settle();
     subscriptions[0].tell(WAITS);
     listeners.get("disconnected")?.();
     expect(text()).toBe("");
@@ -218,6 +231,59 @@ describe("a lost connection", () => {
     isRefused = false;
     watch.beginSend();
     subscriptions[1].tell(WAITS);
+
+    expect(text()).toContain("The display is asleep");
+  });
+
+  it.each([
+    ["a dashboard is opened", false],
+    ["something is sent", true],
+  ])("leaves one subscription when %s meanwhile", async (_name, isSend) => {
+    if (isSend) watch.follow(hass, dashboardOn("hallway"));
+    await settle();
+    listeners.get("disconnected")?.();
+    const connect = waitForConnection();
+    if (isSend) watch.beginSend();
+    else watch.follow(hass, dashboardOn("hallway"));
+    const [early] = subscriptions.slice(-1);
+
+    connect();
+    listeners.get("ready")?.();
+    await settle();
+    const [renewed] = subscriptions.slice(-1);
+    expect(early.isEnded).toBe(true);
+    expect(renewed.isEnded).toBe(false);
+
+    watch.follow(hass, dashboardOn("kitchen", "other"));
+    await settle();
+    early.tell(WAITS);
+    renewed.tell(WAITS);
+    expect(renewed.isEnded).toBe(true);
+    expect(text()).toBe("");
+  });
+
+  it("ends a subscription that is granted only after the next loss", async () => {
+    const connect = waitForConnection();
+    watch.follow(hass, dashboardOn("hallway"));
+    listeners.get("disconnected")?.();
+    connect();
+    await settle();
+    subscriptions[0].tell(WAITS);
+
+    expect(subscriptions[0].isEnded).toBe(true);
+    expect(text()).toBe("");
+  });
+
+  it("keeps the new subscription when an earlier one is refused late", async () => {
+    const connect = waitForConnection();
+    watch.follow(hass, dashboardOn("hallway"));
+    connected = undefined;
+    listeners.get("ready")?.();
+    await settle();
+    subscriptions[1].tell(WAITS);
+    isRefused = true;
+    connect();
+    await settle();
 
     expect(text()).toContain("The display is asleep");
   });
@@ -258,6 +324,25 @@ describe("a send from this page", () => {
     watch.beginSend().answer(answer(QUEUED));
 
     expect(text()).toContain("The display is asleep");
+  });
+
+  it("answers when the user is back from another dashboard", () => {
+    watch.follow(hass, dashboardOn("hallway"));
+    const send = watch.beginSend();
+    watch.follow(hass, dashboardOn("hallway", "other"));
+    watch.follow(hass, dashboardOn("hallway"));
+    expect(send.isWanted()).toBe(true);
+    send.answer(answer(picture(1, "delivered")));
+
+    expect(text()).toBe("The picture is on the display");
+  });
+
+  it("does not answer when the dashboard has another display now", () => {
+    watch.follow(hass, dashboardOn("hallway"));
+    const send = watch.beginSend();
+    watch.follow(hass, dashboardOn("kitchen"));
+
+    expect(send.isWanted()).toBe(false);
   });
 
   it("does not answer in another dashboard", () => {

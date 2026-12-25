@@ -181,10 +181,6 @@ export const strings = {
   delivery: {
     delivered: "The picture is on the display",
     unconfirmed: "Sent. OpenDisplay does not report whether it arrived",
-    newerSent: (name: string): string => {
-      const sentence = "A newer picture was sent to this display meanwhile";
-      return name ? `${sentence}: “${name}”` : sentence;
-    },
     asksForSources: (names: string): string =>
       `The display asks for sources for: ${names}`,
     replacesNewer: "It then replaces the newer picture on the display",
@@ -195,6 +191,8 @@ export const strings = {
       lost: "OpenDisplay no longer has it, for example after a reload",
     },
     own: {
+      replaced:
+        "Not sent: a newer send of this dashboard has replaced this one",
       waiting: (until: string): string =>
         "The display is asleep. " +
         `The picture is waiting and goes out when it wakes up, by ${until} at the latest`,
@@ -205,6 +203,7 @@ export const strings = {
       unknown: "OpenDisplay did not report whether the waiting picture arrived",
     },
     other: (name: string) => ({
+      replaced: `A newer picture was sent to this display meanwhile: “${name}”`,
       waiting: (until: string): string =>
         `“${name}” is waiting for this display. ` +
         `It goes out when the display wakes up, by ${until} at the latest`,
@@ -215,6 +214,7 @@ export const strings = {
       unknown: `OpenDisplay did not report whether “${name}” arrived on this display`,
     }),
     card: {
+      replaced: "A newer picture was sent to this display meanwhile",
       waiting: (until: string): string =>
         "The card with the numbers is waiting for this display. " +
         `It goes out when the display wakes up, by ${until} at the latest`,

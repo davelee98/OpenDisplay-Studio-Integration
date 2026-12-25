@@ -58,8 +58,9 @@ and at each change. `ended` has one whose wait ended just now. The command `send
 the state of its own picture as `delivery`. Nothing of this is stored: OpenDisplay forgets its queue
 in a restart too.
 
-In the panel, `delivery-watch.ts` subscribes for the display of the open dashboard, and pauses while
-the panel is off the page. `delivery-status.ts` decides with pure functions what to say: the answer
+In the panel, `delivery-watch.ts` subscribes for the display of the open dashboard. It pauses while
+the panel is off the page, in the list of dashboards and in the settings, and subscribes anew after
+a lost connection. `delivery-status.ts` decides with pure functions what to say: the answer
 to a send first, then what waits, then how the last wait ended. `ods-delivery-status.ts` shows it.
 
 A compiled dashboard also knows when its content goes out of date (`next_change_at`).

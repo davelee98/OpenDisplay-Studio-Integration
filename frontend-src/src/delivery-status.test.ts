@@ -101,7 +101,7 @@ describe("the answer to a send", () => {
   it("is shown for a queued picture when there is no news", () => {
     const state = afterAnswer({}, { delivery: queued(1), sourcePrompts: [] });
 
-    expect(state.answer).toEqual(queued(1));
+    expect(state.answer?.delivery).toEqual(queued(1));
     expect(text(state)).toBe(WAITING);
   });
 
@@ -126,6 +126,17 @@ describe("the answer to a send", () => {
     );
   });
 
+  it("does not bring back the closed end of its wait", () => {
+    const state = afterAnswer(
+      told(news(queued(1), [queued(1)]), news(arrived(1), [], arrived(1))),
+      { delivery: queued(1), sourcePrompts: [] }
+    );
+
+    expect(
+      shown(afterNews(afterClose(state), news(arrived(1))))
+    ).toBeUndefined();
+  });
+
   it("comes before an older picture that still waits", () => {
     const older = queued(1);
     const state = afterAnswer(told(news(delivery(2, "delivered"), [older])), {
@@ -140,37 +151,100 @@ describe("the answer to a send", () => {
   });
 });
 
-describe("an answer about a newer picture, which was sent instead of this one", () => {
-  const unnamed = { ...delivery(2, "delivered", card), dashboardId: undefined };
-
-  it.each([
-    ["delivered", delivery(2, "delivered", kitchen), ": “Kitchen”"],
-    ["unconfirmed", delivery(2, "unconfirmed", kitchen), ": “Kitchen”"],
-    ["a delivered card", delivery(2, "delivered", card), ""],
-    ["without a dashboard", unnamed as unknown as Delivery, ""],
-  ])("does not claim that this one arrived: %s", (_name, newer, ending) => {
-    const state = afterAnswer(told(news(newer)), {
+describe("a send that a newer one replaced", () => {
+  const REPLACED = "A newer picture was sent to this display meanwhile";
+  const OWN = "Not sent: a newer send of this dashboard has replaced this one";
+  const replacedBy = (newer: Delivery, state: DeliveryState = {}) =>
+    afterAnswer(state, {
       delivery: newer,
       sourcePrompts: [],
+      isReplaced: true,
     });
 
-    expect(shown(state)).toEqual({
-      type: "info",
-      text: `A newer picture was sent to this display meanwhile${ending}`,
-    });
+  it.each([
+    ["delivered", kitchen, `${REPLACED}: “Kitchen”`],
+    ["unconfirmed", kitchen, `${REPLACED}: “Kitchen”`],
+    ["sending", kitchen, `${REPLACED}: “Kitchen”`],
+    ["queued", kitchen, `${REPLACED}: “Kitchen”`],
+    ["delivered", card, REPLACED],
+    ["sending", card, REPLACED],
+    ["delivered", {}, OWN],
+    ["unconfirmed", {}, OWN],
+    ["sending", {}, OWN],
+    ["queued", {}, OWN],
+  ] as const)(
+    "is told when the newer one is %s: %o",
+    (status, of, expected) => {
+      const newer = delivery(2, status, of);
+      const waiting = status === "queued" ? [newer] : [];
+
+      for (const before of [{}, told(news(newer, waiting))]) {
+        expect(shown(replacedBy(newer, before))).toEqual({
+          type: "info",
+          text: expected,
+        });
+      }
+    }
+  );
+
+  it("is told although the newer one is that whose wait ended last", () => {
+    const newer = arrived(2, kitchen);
+    const state = replacedBy(newer, told(news(newer, [], newer)));
+
+    expect(text(state)).toBe(`${REPLACED}: “Kitchen”`);
   });
 
-  it("names the one that waits", () => {
-    const state = afterAnswer(
-      {},
-      { delivery: queued(2, kitchen), sourcePrompts: [] }
+  it("goes on being told when the newer one arrives", () => {
+    const sending = delivery(2, "sending");
+    const state = afterNews(
+      replacedBy(sending, told(news(sending))),
+      news(delivery(2, "delivered"))
     );
 
-    expect(text(state)).toContain("“Kitchen” is waiting for this display");
+    expect(text(state)).toBe(OWN);
+  });
+
+  it("says nothing yet of what the newer one replaces when it arrives", () => {
+    const newer = queued(2, kitchen);
+    const state = replacedBy(
+      newer,
+      told(news(delivery(3, "delivered"), [newer]))
+    );
+
+    expect(text(state)).toBe(`${REPLACED}: “Kitchen”`);
+  });
+
+  it("does not hide the wait of the newer one when its hint is closed", () => {
+    const newer = queued(2, kitchen);
+    const state = replacedBy(newer, told(news(newer, [newer])));
+
+    expect(text(afterClose(state))).toContain(
+      "“Kitchen” is waiting for this display"
+    );
+  });
+});
+
+describe("the answer to a send that OpenDisplay still works on", () => {
+  it("does not claim that OpenDisplay keeps quiet", () => {
+    const state = afterAnswer(
+      {},
+      { delivery: delivery(1, "sending"), sourcePrompts: [] }
+    );
+
+    expect(shown(state)).toBeUndefined();
   });
 });
 
 describe("an answer and the news about the same upload", () => {
+  it("do not contradict each other when its own wait ended", () => {
+    const state = afterAnswer(told(news(arrived(1), [], arrived(1))), {
+      delivery: arrived(1),
+      sourcePrompts: [],
+    });
+
+    expect(text(state)).toBe("The picture is on the display");
+  });
+
   it("does not bring back a closed hint when the answer to a newer one is closed", () => {
     const closed = afterClose(told(news(queued(1), [queued(1)])));
     const answered = afterAnswer(

@@ -191,10 +191,6 @@ export const polish: StringsOverride = {
   delivery: {
     delivered: "Obraz jest na wyświetlaczu",
     unconfirmed: "Wysłano. OpenDisplay nie zgłasza, czy obraz dotarł",
-    newerSent: (name: string): string => {
-      const sentence = "W międzyczasie wysłano na ten wyświetlacz nowszy obraz";
-      return name ? `${sentence}: dashboard „${name}”` : sentence;
-    },
     asksForSources: (names: string): string =>
       `Wyświetlacz prosi o źródła dla: ${names}`,
     replacesNewer: "Zastąpi wtedy nowszy obraz na wyświetlaczu",
@@ -205,6 +201,7 @@ export const polish: StringsOverride = {
       lost: "nie ma go już w OpenDisplay, na przykład po ponownym załadowaniu",
     },
     own: {
+      replaced: "Nie wysłano: nowsza wysyłka tego dashboardu zastąpiła tę",
       waiting: (until: string): string =>
         "Wyświetlacz śpi. " +
         `Obraz czeka i zostanie przesłany, gdy wyświetlacz się obudzi, najpóźniej ${until}`,
@@ -215,6 +212,7 @@ export const polish: StringsOverride = {
       unknown: "OpenDisplay nie zgłosił, czy oczekujący obraz dotarł",
     },
     other: (name: string) => ({
+      replaced: `W międzyczasie wysłano na ten wyświetlacz nowszy obraz: dashboard „${name}”`,
       waiting: (until: string): string =>
         `Dashboard „${name}” czeka na ten wyświetlacz. ` +
         `Zostanie przesłany, gdy wyświetlacz się obudzi, najpóźniej ${until}`,
@@ -225,6 +223,7 @@ export const polish: StringsOverride = {
       unknown: `OpenDisplay nie zgłosił, czy dashboard „${name}” dotarł na ten wyświetlacz`,
     }),
     card: {
+      replaced: "W międzyczasie wysłano na ten wyświetlacz nowszy obraz",
       waiting: (until: string): string =>
         "Karta z cyframi czeka na ten wyświetlacz. " +
         `Zostanie przesłana, gdy wyświetlacz się obudzi, najpóźniej ${until}`,

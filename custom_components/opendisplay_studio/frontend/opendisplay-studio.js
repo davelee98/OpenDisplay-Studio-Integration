@@ -4265,10 +4265,6 @@ var mi = 60, hi = 3600, gi = (e, t) => {
 	delivery: {
 		delivered: "The picture is on the display",
 		unconfirmed: "Sent. OpenDisplay does not report whether it arrived",
-		newerSent: (e) => {
-			let t = "A newer picture was sent to this display meanwhile";
-			return e ? `${t}: “${e}”` : t;
-		},
 		asksForSources: (e) => `The display asks for sources for: ${e}`,
 		replacesNewer: "It then replaces the newer picture on the display",
 		reasons: {
@@ -4278,18 +4274,21 @@ var mi = 60, hi = 3600, gi = (e, t) => {
 			lost: "OpenDisplay no longer has it, for example after a reload"
 		},
 		own: {
+			replaced: "Not sent: a newer send of this dashboard has replaced this one",
 			waiting: (e) => `The display is asleep. The picture is waiting and goes out when it wakes up, by ${e} at the latest`,
 			arrived: (e) => `The waiting picture arrived at ${e}`,
 			dropped: (e) => `The waiting picture did not reach the display: ${e}`,
 			unknown: "OpenDisplay did not report whether the waiting picture arrived"
 		},
 		other: (e) => ({
+			replaced: `A newer picture was sent to this display meanwhile: “${e}”`,
 			waiting: (t) => `“${e}” is waiting for this display. It goes out when the display wakes up, by ${t} at the latest`,
 			arrived: (t) => `“${e}” arrived on this display at ${t}`,
 			dropped: (t) => `“${e}” did not reach this display: ${t}`,
 			unknown: `OpenDisplay did not report whether “${e}” arrived on this display`
 		}),
 		card: {
+			replaced: "A newer picture was sent to this display meanwhile",
 			waiting: (e) => `The card with the numbers is waiting for this display. It goes out when the display wakes up, by ${e} at the latest`,
 			arrived: (e) => `The card with the numbers arrived at ${e}`,
 			dropped: (e) => `The card with the numbers did not reach the display: ${e}`,
@@ -5727,10 +5726,6 @@ var mi = 60, hi = 3600, gi = (e, t) => {
 	delivery: {
 		delivered: "Das Bild ist auf dem Display",
 		unconfirmed: "Gesendet. OpenDisplay meldet nicht, ob es angekommen ist",
-		newerSent: (e) => {
-			let t = "Inzwischen wurde ein neueres Bild an dieses Display gesendet";
-			return e ? `${t}: Dashboard „${e}“` : t;
-		},
 		asksForSources: (e) => `Das Display bittet um Quellen für: ${e}`,
 		replacesNewer: "Danach ersetzt es das neuere Bild auf dem Display",
 		reasons: {
@@ -5740,18 +5735,21 @@ var mi = 60, hi = 3600, gi = (e, t) => {
 			lost: "OpenDisplay hat es nicht mehr, zum Beispiel nach einem Neuladen"
 		},
 		own: {
+			replaced: "Nicht gesendet: Ein neuerer Sendevorgang dieses Dashboards hat diesen ersetzt",
 			waiting: (e) => `Das Display schläft. Das Bild wartet und wird übertragen, sobald das Display aufwacht, spätestens ${e}`,
 			arrived: (e) => `Das wartende Bild ist angekommen (${e})`,
 			dropped: (e) => `Das wartende Bild hat das Display nicht erreicht: ${e}`,
 			unknown: "OpenDisplay hat nicht gemeldet, ob das wartende Bild angekommen ist"
 		},
 		other: (e) => ({
+			replaced: `Inzwischen wurde ein neueres Bild an dieses Display gesendet: Dashboard „${e}“`,
 			waiting: (t) => `Das Dashboard „${e}“ wartet auf dieses Display. Es wird übertragen, sobald das Display aufwacht, spätestens ${t}`,
 			arrived: (t) => `Das Dashboard „${e}“ ist auf diesem Display angekommen (${t})`,
 			dropped: (t) => `Das Dashboard „${e}“ hat dieses Display nicht erreicht: ${t}`,
 			unknown: `OpenDisplay hat nicht gemeldet, ob das Dashboard „${e}“ auf diesem Display angekommen ist`
 		}),
 		card: {
+			replaced: "Inzwischen wurde ein neueres Bild an dieses Display gesendet",
 			waiting: (e) => `Die Karte mit den Zahlen wartet auf dieses Display. Sie wird übertragen, sobald das Display aufwacht, spätestens ${e}`,
 			arrived: (e) => `Die Karte mit den Zahlen ist angekommen (${e})`,
 			dropped: (e) => `Die Karte mit den Zahlen hat das Display nicht erreicht: ${e}`,
@@ -6705,10 +6703,6 @@ var mi = 60, hi = 3600, gi = (e, t) => {
 	delivery: {
 		delivered: "Obraz jest na wyświetlaczu",
 		unconfirmed: "Wysłano. OpenDisplay nie zgłasza, czy obraz dotarł",
-		newerSent: (e) => {
-			let t = "W międzyczasie wysłano na ten wyświetlacz nowszy obraz";
-			return e ? `${t}: dashboard „${e}”` : t;
-		},
 		asksForSources: (e) => `Wyświetlacz prosi o źródła dla: ${e}`,
 		replacesNewer: "Zastąpi wtedy nowszy obraz na wyświetlaczu",
 		reasons: {
@@ -6718,18 +6712,21 @@ var mi = 60, hi = 3600, gi = (e, t) => {
 			lost: "nie ma go już w OpenDisplay, na przykład po ponownym załadowaniu"
 		},
 		own: {
+			replaced: "Nie wysłano: nowsza wysyłka tego dashboardu zastąpiła tę",
 			waiting: (e) => `Wyświetlacz śpi. Obraz czeka i zostanie przesłany, gdy wyświetlacz się obudzi, najpóźniej ${e}`,
 			arrived: (e) => `Oczekujący obraz dotarł na wyświetlacz (${e})`,
 			dropped: (e) => `Oczekujący obraz nie dotarł na wyświetlacz: ${e}`,
 			unknown: "OpenDisplay nie zgłosił, czy oczekujący obraz dotarł"
 		},
 		other: (e) => ({
+			replaced: `W międzyczasie wysłano na ten wyświetlacz nowszy obraz: dashboard „${e}”`,
 			waiting: (t) => `Dashboard „${e}” czeka na ten wyświetlacz. Zostanie przesłany, gdy wyświetlacz się obudzi, najpóźniej ${t}`,
 			arrived: (t) => `Dashboard „${e}” dotarł na ten wyświetlacz (${t})`,
 			dropped: (t) => `Dashboard „${e}” nie dotarł na ten wyświetlacz: ${t}`,
 			unknown: `OpenDisplay nie zgłosił, czy dashboard „${e}” dotarł na ten wyświetlacz`
 		}),
 		card: {
+			replaced: "W międzyczasie wysłano na ten wyświetlacz nowszy obraz",
 			waiting: (e) => `Karta z cyframi czeka na ten wyświetlacz. Zostanie przesłana, gdy wyświetlacz się obudzi, najpóźniej ${e}`,
 			arrived: (e) => `Karta z cyframi dotarła na wyświetlacz (${e})`,
 			dropped: (e) => `Karta z cyframi nie dotarła na wyświetlacz: ${e}`,
@@ -11053,12 +11050,7 @@ var ru = {
 			shape: i
 		}), this.onChange());
 	}
-}, Sg = (e, t) => !!(e && t) && e?.uploadId === t?.uploadId && e?.expiresAt === t?.expiresAt, Cg = ({ news: e, isListening: t }) => t ? e : void 0, wg = (e, t) => {
-	if (!t) return !0;
-	if (e.status === "queued") return !1;
-	let { latest: n, ended: r } = t;
-	return !(n?.status === "delivered" && !Sg(n, e)) && r?.status !== "delivered";
-}, Tg = (e) => {
+}, Sg = (e, t) => !!(e && t) && e?.uploadId === t?.uploadId && e?.expiresAt === t?.expiresAt, Cg = ({ news: e, isListening: t }) => t ? e : void 0, wg = ({ delivery: e, isReplaced: t }, n) => t ? !0 : e.status === "sending" ? !1 : !n || e.status !== "queued" && ![n.latest, n.ended].some((t) => t?.status === "delivered" && !Sg(t, e)), Tg = (e) => {
 	let { answer: t } = e;
 	return t && !wg(t, Cg(e)) ? {
 		...e,
@@ -11084,20 +11076,20 @@ var ru = {
 	answer: void 0,
 	ended: void 0,
 	closed: void 0
-}), Ag = (e, { delivery: t, sourcePrompts: n }) => Tg({
-	...e,
-	answer: t,
-	seenWaiting: t.status === "queued" && !Cg(e) ? [t] : e.seenWaiting,
-	sent: {
-		delivery: t,
-		prompts: n
-	}
-}), jg = (e) => {
-	if (e.answer) return e.answer;
+}), Ag = (e, t) => {
+	let { delivery: n } = t, r = n.status === "queued" && !Cg(e);
+	return Tg({
+		...e,
+		answer: t,
+		seenWaiting: r ? [n] : e.seenWaiting,
+		sent: t
+	});
+}, jg = (e) => {
+	if (e.answer) return e.answer.delivery;
 	let [t] = (Cg(e)?.waiting ?? []).toSorted((e, t) => t.uploadId - e.uploadId);
 	return Sg(t, e.closed) ? void 0 : t ?? e.ended;
 }, Mg = (e) => {
-	let t = jg(e), n = t?.status === "queued" ? t : e.closed;
+	let t = jg(e), n = t?.status === "queued" && !e.answer?.isReplaced ? t : e.closed;
 	return e.answer ? {
 		...e,
 		answer: void 0,
@@ -11157,6 +11149,13 @@ var ru = {
 	}
 }, Lg = (e, t, n) => {
 	let r = O.delivery;
+	if (t.answer?.isReplaced) {
+		let { replaced: t } = Fg(e, n.dashboardId);
+		return {
+			type: "info",
+			text: t
+		};
+	}
 	if (e.status === "queued") {
 		let t = Pg(e.expiresAt, n), { waiting: r } = Fg(e, n.dashboardId);
 		return {
@@ -11164,53 +11163,52 @@ var ru = {
 			text: r(t)
 		};
 	}
-	return e === t.answer ? e.dashboardId === n.dashboardId ? e.status === "delivered" ? {
+	return t.answer ? e.status === "delivered" ? {
 		type: "success",
 		text: r.delivered
 	} : {
 		type: "info",
 		text: r.unconfirmed
-	} : {
-		type: "info",
-		text: r.newerSent(e.dashboardName)
 	} : Ig(e, n);
 }, Rg = (e, t) => {
 	let n = jg(e);
 	if (!n) return;
-	let { type: r, text: i } = Lg(n, e, t), a = Cg(e)?.latest, o = Sg(e.sent?.delivery, n) ? e.sent?.prompts ?? [] : [], s = [i];
-	return n.status === "queued" && a?.status === "delivered" && s.push(O.delivery.replacesNewer), o.length > 0 && n.status !== "dropped" && s.push(O.delivery.asksForSources(o.join(", "))), {
+	let { type: r, text: i } = Lg(n, e, t), a = Cg(e)?.latest, o = Sg(e.sent?.delivery, n) ? e.sent?.sourcePrompts ?? [] : [], s = [i];
+	return n.status === "queued" && !e.answer?.isReplaced && a?.status === "delivered" && s.push(O.delivery.replacesNewer), o.length > 0 && n.status !== "dropped" && s.push(O.delivery.asksForSources(o.join(", "))), {
 		type: r,
 		text: s.join(". ")
 	};
 }, zg = 5e3, Bg = class {
 	constructor(e) {
-		this.state = {}, this.onDisconnected = () => this.stopListening(), this.subscribe = () => {
+		this.state = {}, this.forgetSubscription = () => {
+			this.subscription && (this.subscription.isWanted = !1), this.subscription = void 0, this.change(Og(this.state));
+		}, this.subscribe = () => {
 			if (!this.connection || !this.subject) return;
-			let e = !0, t = () => {
-				e = !1, n.then((e) => e()).catch(() => void 0);
-			};
-			this.unsubscribe = t;
-			let n = eh(this.connection, this.subject.deviceId, (t) => {
-				e && this.change(Dg(this.state, t));
-			});
-			n.catch(() => {
-				this.unsubscribe === t && this.stopListening();
+			this.stopListening();
+			let e = { isWanted: !0 };
+			this.subscription = e, eh(this.connection, this.subject.deviceId, (t) => {
+				e.isWanted && this.change(Dg(this.state, t));
+			}).then((t) => {
+				let n = () => void t().catch(() => void 0);
+				e.isWanted ? e.end = n : n();
+			}).catch(() => {
+				e.isWanted && this.forgetSubscription();
 			});
 		}, this.onChange = e;
 	}
 	follow(e, t) {
-		let n = t?.display.deviceId;
-		(this.subject?.dashboardId !== t?.id || this.subject?.deviceId !== (n ?? void 0)) && this.leave(), !(!e || !t || !n || this.connection) && (this.subject ??= {
+		let n = t?.display.deviceId, r = t && n ? {
 			dashboardId: t.id,
 			deviceId: n
-		}, this.connection = e.connection, this.connection.addEventListener("disconnected", this.onDisconnected), this.connection.addEventListener("ready", this.subscribe), this.subscribe());
+		} : void 0;
+		this.isAbout(r) || this.leave(), !(!e || !r || this.connection) && (this.subject = r, this.connection = e.connection, this.connection.addEventListener("disconnected", this.forgetSubscription), this.connection.addEventListener("ready", this.subscribe), this.subscribe());
 	}
 	pause() {
-		this.connection && (this.connection.removeEventListener("disconnected", this.onDisconnected), this.connection.removeEventListener("ready", this.subscribe), this.connection = void 0, this.unsubscribe?.(), this.stopListening(), this.hideAnswer());
+		this.connection && (this.connection.removeEventListener("disconnected", this.forgetSubscription), this.connection.removeEventListener("ready", this.subscribe), this.connection = void 0, this.stopListening(), this.hideAnswer());
 	}
 	beginSend() {
-		let { subject: e } = this, t = () => this.subject === e;
-		return this.unsubscribe || this.subscribe(), this.change(kg(this.state)), {
+		let { subject: e } = this, t = () => this.isAbout(e);
+		return this.subscription || this.subscribe(), this.change(kg(this.state)), {
 			isWanted: t,
 			answer: (e) => {
 				t() && this.showAnswer(e);
@@ -11229,11 +11227,15 @@ var ru = {
 			now: /* @__PURE__ */ new Date()
 		});
 	}
+	isAbout(e) {
+		return this.subject?.dashboardId === e?.dashboardId && this.subject?.deviceId === e?.deviceId;
+	}
 	leave() {
 		this.pause(), this.subject = void 0, this.state = {};
 	}
 	stopListening() {
-		this.unsubscribe = void 0, this.change(Og(this.state));
+		let { subscription: e } = this;
+		this.forgetSubscription(), e?.end?.();
 	}
 	showAnswer(e) {
 		this.hideAnswer(), this.change(Ag(this.state, e)), this.answerTimer = setTimeout(() => this.hideAnswer(), zg);

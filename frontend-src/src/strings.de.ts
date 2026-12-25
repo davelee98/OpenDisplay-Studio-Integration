@@ -180,11 +180,6 @@ export const german: StringsOverride = {
   delivery: {
     delivered: "Das Bild ist auf dem Display",
     unconfirmed: "Gesendet. OpenDisplay meldet nicht, ob es angekommen ist",
-    newerSent: (name: string): string => {
-      const sentence =
-        "Inzwischen wurde ein neueres Bild an dieses Display gesendet";
-      return name ? `${sentence}: Dashboard „${name}“` : sentence;
-    },
     asksForSources: (names: string): string =>
       `Das Display bittet um Quellen für: ${names}`,
     replacesNewer: "Danach ersetzt es das neuere Bild auf dem Display",
@@ -195,6 +190,8 @@ export const german: StringsOverride = {
       lost: "OpenDisplay hat es nicht mehr, zum Beispiel nach einem Neuladen",
     },
     own: {
+      replaced:
+        "Nicht gesendet: Ein neuerer Sendevorgang dieses Dashboards hat diesen ersetzt",
       waiting: (until: string): string =>
         "Das Display schläft. " +
         `Das Bild wartet und wird übertragen, sobald das Display aufwacht, spätestens ${until}`,
@@ -206,6 +203,7 @@ export const german: StringsOverride = {
         "OpenDisplay hat nicht gemeldet, ob das wartende Bild angekommen ist",
     },
     other: (name: string) => ({
+      replaced: `Inzwischen wurde ein neueres Bild an dieses Display gesendet: Dashboard „${name}“`,
       waiting: (until: string): string =>
         `Das Dashboard „${name}“ wartet auf dieses Display. ` +
         `Es wird übertragen, sobald das Display aufwacht, spätestens ${until}`,
@@ -218,6 +216,7 @@ export const german: StringsOverride = {
         "auf diesem Display angekommen ist",
     }),
     card: {
+      replaced: "Inzwischen wurde ein neueres Bild an dieses Display gesendet",
       waiting: (until: string): string =>
         "Die Karte mit den Zahlen wartet auf dieses Display. " +
         `Sie wird übertragen, sobald das Display aufwacht, spätestens ${until}`,

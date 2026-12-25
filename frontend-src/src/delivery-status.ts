@@ -19,13 +19,13 @@ export interface DeliveryState {
   /** The pictures that this page last saw waiting, by the news or by an answer. */
   seenWaiting?: Delivery[];
   /** The answer to the last send from this page, which is shown for a few seconds. */
-  answer?: Delivery;
+  answer?: SentDashboard;
   /** The picture that waited while this page looked, once its wait ended. */
   ended?: Delivery;
   /** The waiting picture whose hint the user closed. */
   closed?: Delivery;
   /** The last picture sent from this page, and its widgets that ask for sources. */
-  sent?: { delivery: Delivery; prompts: string[] };
+  sent?: SentDashboard;
 }
 
 export interface DeliveryMessage {
@@ -58,16 +58,21 @@ const liveNews = ({
 }: DeliveryState): DeliveryNews | undefined => (isListening ? news : undefined);
 
 /**
- * Whether the answer to a send still says how things are. The news know more about a wait,
- * and a picture is on the display only until another one gets there.
+ * Whether the answer to a send still says how things are. That it was replaced stays true.
+ * The news know more about a wait, and a picture is on the display only until another one
+ * gets there.
  */
-const isAnswerValid = (answer: Delivery, news?: DeliveryNews): boolean => {
+const isAnswerValid = (
+  { delivery, isReplaced }: SentDashboard,
+  news?: DeliveryNews
+): boolean => {
+  if (isReplaced) return true;
+  if (delivery.status === "sending") return false;
   if (!news) return true;
-  if (answer.status === "queued") return false;
-  const { latest, ended } = news;
-  const isNewerShown =
-    latest?.status === "delivered" && !isSameUpload(latest, answer);
-  return !isNewerShown && ended?.status !== "delivered";
+  if (delivery.status === "queued") return false;
+  return ![news.latest, news.ended].some(
+    (other) => other?.status === "delivered" && !isSameUpload(other, delivery)
+  );
 };
 
 const withValidAnswer = (state: DeliveryState): DeliveryState => {
@@ -120,21 +125,21 @@ export const afterSendBegan = (state: DeliveryState): DeliveryState => ({
 
 export const afterAnswer = (
   state: DeliveryState,
-  { delivery, sourcePrompts }: SentDashboard
-): DeliveryState =>
-  withValidAnswer({
+  answer: SentDashboard
+): DeliveryState => {
+  const { delivery } = answer;
+  const isFirstToTell = delivery.status === "queued" && !liveNews(state);
+  return withValidAnswer({
     ...state,
-    answer: delivery,
-    seenWaiting:
-      delivery.status === "queued" && !liveNews(state)
-        ? [delivery]
-        : state.seenWaiting,
-    sent: { delivery, prompts: sourcePrompts },
+    answer,
+    seenWaiting: isFirstToTell ? [delivery] : state.seenWaiting,
+    sent: answer,
   });
+};
 
 /** The answer goes first, then the newest that waits, then how the last wait ended. */
 const shownDelivery = (state: DeliveryState): Delivery | undefined => {
-  if (state.answer) return state.answer;
+  if (state.answer) return state.answer.delivery;
   const [waiting] = (liveNews(state)?.waiting ?? []).toSorted(
     (one, other) => other.uploadId - one.uploadId
   );
@@ -146,7 +151,9 @@ const shownDelivery = (state: DeliveryState): Delivery | undefined => {
 /** The user closed the hint that is shown. */
 export const afterClose = (state: DeliveryState): DeliveryState => {
   const shown = shownDelivery(state);
-  const closed = shown?.status === "queued" ? shown : state.closed;
+  // The user has not yet read that the newer picture waits.
+  const isWait = shown?.status === "queued" && !state.answer?.isReplaced;
+  const closed = isWait ? shown : state.closed;
   return state.answer
     ? { ...state, answer: undefined, closed }
     : { ...state, ended: undefined, closed };
@@ -219,16 +226,16 @@ const baseMessage = (
   context: MessageContext
 ): DeliveryMessage => {
   const text = strings.delivery;
+  if (state.answer?.isReplaced) {
+    const { replaced } = textsFor(delivery, context.dashboardId);
+    return { type: "info", text: replaced };
+  }
   if (delivery.status === "queued") {
     const until = momentText(delivery.expiresAt, context);
     const { waiting } = textsFor(delivery, context.dashboardId);
     return { type: "info", text: waiting(until) };
   }
-  if (delivery !== state.answer) return endMessage(delivery, context);
-  // Another send had already begun, so this dashboard was not sent any more.
-  if (delivery.dashboardId !== context.dashboardId) {
-    return { type: "info", text: text.newerSent(delivery.dashboardName) };
-  }
+  if (!state.answer) return endMessage(delivery, context);
   return delivery.status === "delivered"
     ? { type: "success", text: text.delivered }
     : { type: "info", text: text.unconfirmed };
@@ -244,10 +251,11 @@ export const deliveryMessage = (
   const { type, text } = baseMessage(delivery, state, context);
   const latest = liveNews(state)?.latest;
   const prompts = isSameUpload(state.sent?.delivery, delivery)
-    ? (state.sent?.prompts ?? [])
+    ? (state.sent?.sourcePrompts ?? [])
     : [];
   const sentences = [text];
-  if (delivery.status === "queued" && latest?.status === "delivered") {
+  const isWaitTold = delivery.status === "queued" && !state.answer?.isReplaced;
+  if (isWaitTold && latest?.status === "delivered") {
     sentences.push(strings.delivery.replacesNewer);
   }
   if (prompts.length > 0 && delivery.status !== "dropped") {
