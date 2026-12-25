@@ -42,12 +42,12 @@ from .test_failing_inklets import draw as draw_dashboard
 from .test_items import container, dashboard, text
 from .test_send_dashboard import (
     UNCONFIRMED,
-    action,
     add_display,
     design,
     send,
     uploads,
 )
+from .test_unchanged_pictures import UNCHANGED
 from .test_widgets import (
     HELLO_MANIFEST,
     package,
@@ -68,8 +68,8 @@ if TYPE_CHECKING:
 
     type Install = Callable[..., None]
 
-# The fixtures of the action, which this file uses too.
-__all__ = ["action", "uploads"]
+# A fixture of the action, which this file uses too.
+__all__ = ["uploads"]
 
 START = datetime.fromisoformat("2026-05-04T10:00:00+00:00")
 IN_ONE_HOUR = START + timedelta(hours=1)
@@ -989,3 +989,25 @@ class TestTheAction:
         self, hass: HomeAssistant, studio: OpenDisplayStudioData
     ) -> None:
         assert await self.answer(hass, studio, text()) == {"next_change_at": None}
+
+    @pytest.mark.usefixtures("clock", "uploads")
+    async def test_the_time_is_there_for_skipped_displays_too(
+        self, hass: HomeAssistant, studio: OpenDisplayStudioData
+    ) -> None:
+        hall, kitchen = (add_display(hass, name) for name in ("Hall", "Kitchen"))
+        value = {**design(), "items": [widget_item("sun-and-moon")]}
+        dashboard_id = (await studio.dashboards.async_create(value))["id"]
+
+        first = await send(hass, dashboard_id, hall)
+        one_skipped = await send(hass, dashboard_id, hall, kitchen)
+        all_skipped = await send(hass, dashboard_id, hall, kitchen)
+
+        assert first["next_change_at"] is not None
+        assert one_skipped == {
+            "results": {hall: UNCHANGED, kitchen: UNCONFIRMED},
+            "next_change_at": first["next_change_at"],
+        }
+        assert all_skipped == {
+            "results": {hall: UNCHANGED, kitchen: UNCHANGED},
+            "next_change_at": first["next_change_at"],
+        }

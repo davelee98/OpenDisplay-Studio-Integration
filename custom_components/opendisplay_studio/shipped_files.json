@@ -84,6 +84,7 @@
   "sdk/wrapping.py",
   "send_action.py",
   "sending.py",
+  "sent_pictures.py",
   "source_slots.py",
   "starters.py",
   "template_entities.py",

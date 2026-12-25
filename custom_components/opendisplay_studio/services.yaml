@@ -12,3 +12,7 @@ send_dashboard:
         device:
           integration: opendisplay
           multiple: true
+    force:
+      default: false
+      selector:
+        boolean:

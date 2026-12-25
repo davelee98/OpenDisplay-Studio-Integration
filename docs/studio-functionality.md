@@ -267,17 +267,39 @@ call it.
   refused and nothing is sent.
 - Other displays need the size of the turned picture. The linked display is exempt. Colors may
   differ.
+- A display that already shows exactly this picture is skipped. Studio still draws the dashboard,
+  because it compares the pixels, together with how the picture is uploaded and the display's size,
+  colors and rotation. `force: true` sends it anyway, as **Send to device** always does.
+- Only a picture whose upload ended without an error counts, and only if nothing newer replaced it.
+- OpenDisplay from HACS must also answer `delivered`. A picture it queues for a sleeping display does
+  not count, so such a display gets every send. The image entity that it has for each display must be
+  enabled and available: only that one tells when a queued picture, or that of another sender, lands
+  later. Without it, or while a queued picture still waits, every send goes out.
+- Another `opendisplay.upload_image` or `opendisplay.drawcustom` ends the comparison for the displays
+  it names, or for all of them if it names an area or a label. So does a new picture on the image
+  entity of OpenDisplay from HACS. With the OpenDisplay integration of Home Assistant itself nothing
+  tells when the picture of such a call lands, which can be after a later one of Studio. Studio then
+  sends repeats too, until the call is five minutes old. Studio sends nothing because of that; the next
+  send goes out. Studio cannot see an upload from a phone or another Home Assistant, or a display that
+  shows its start screen after a battery change. `force` helps there.
+- Studio keeps this in memory only. After a restart of HA each display gets its next picture once.
+- If the same picture is already on its way to a display, a second send waits for it instead of
+  starting over. If that upload fails, the second one sends. If something newer was sent to the
+  display meanwhile, the second one sends nothing and ends like the upload it waited for: with its
+  error, or as `unconfirmed`. Another picture, or `force`, replaces an upload at once.
 - Every display is tried. If one is unknown, unavailable or of another size, or its upload reports
   a failure, the action ends with an error that names each such display and why. An upload that
   stops because OpenDisplay is unloaded or reloaded counts as failed.
 - The optional response has a `status` for each device ID under `results`. `unconfirmed` means
   that OpenDisplay accepted the request without confirming that the display shows the picture. A
-  newer picture may have replaced it. New statuses can come, so do not treat an unknown one as a failure.
+  newer picture may have replaced it. `unchanged` means that the display was skipped. New statuses can
+  come, so do not treat an unknown one as a failure.
 - The response also has `next_change_at`, one time for the whole dashboard: the earliest one at
   which an Inklet on the display is known to look different, as ISO 8601 text with the offset of
   Home Assistant's time zone, or `null`. States, templates, weather and new events can change the
-  picture earlier. Room status, Countdown and Sun and moon report a time. When the action fails
-  there is no answer, and so no time.
+  picture earlier. Room status, Countdown and Sun and moon report a time. It is there for skipped
+  displays too, also when every display was skipped. When the action fails there is no answer, and
+  so no time.
 - The error of a failed upload names the display, also when only one was chosen. For the action and
   for **Send to device** alike it repeats what OpenDisplay says if that is translated and holds no
   web address. If OpenDisplay could not download the picture, Studio always uses its own text. The
