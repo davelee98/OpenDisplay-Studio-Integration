@@ -648,7 +648,7 @@ export class OdsApp extends LitElement {
   private layoutRound = 0;
   /** Counts undo and redo, which end a paste that still waits. */
   private restoreRound = 0;
-  /** What pastes that wait were asked about. One that lands does not end the others. */
+  /** What pastes that wait or ask are about. One that lands does not end the others. */
   private pasteAsked?: AskedAbout;
   /** The picture that was shown when the widgets were loaded again, drawn by the old ones. */
   private previewBeforeReload?: ComposePreviewResponse;
@@ -2101,7 +2101,7 @@ export class OdsApp extends LitElement {
       confirmLabel: strings.commands.paste,
       discarded: rulesLostIn(data.items, parent),
       failure: text.pasteFailed,
-      asked: { dashboard, round: this.layoutRound },
+      asked: this.askAboutPaste(dashboard),
       goOn: () => this.pasteAt(dashboard, data, target, placement),
     });
   }
@@ -2129,15 +2129,18 @@ export class OdsApp extends LitElement {
     placement: PastePlacement,
     bounds?: Record<string, ItemBounds>
   ): string[] {
-    if (this.isRefused(data.items, target.parentId)) return [];
+    if (!this.current || this.isRefused(data.items, target.parentId)) return [];
+    const waiting = this.askAboutPaste(this.current);
     let created: string[] = [];
     this.mutate((next) => {
       const parent = findItem(next.items, target.parentId ?? "");
       created =
         parent && isAutomatic(parent)
           ? pasteIntoLayout(next, data, target, this.primitives)
-          : pasteItems(next, data, target, placement, bounds);
+          : pasteItems(next, data, target, placement, this.primitives, bounds);
     });
+    waiting.dashboard = this.current;
+    waiting.round = this.layoutRound;
     if (created.length > 0) this.setSelection(created);
     return created;
   }
@@ -2226,14 +2229,12 @@ export class OdsApp extends LitElement {
       placement,
       placed.bounds
     );
-    if (this.current) asked.dashboard = this.current;
-    asked.round = this.layoutRound;
     this.noteDifferent(
       created.filter((_id, index) => placed.changed.has(data.items[index].id))
     );
   }
 
-  /** What a paste is asked about: the same as those that wait, unless something else changed. */
+  /** What a paste is about: the same as those that wait or ask, unless something else changed. */
   private askAboutPaste(dashboard: Dashboard): AskedAbout {
     const { pasteAsked: before } = this;
     if (before && this.isStillAsked(before.dashboard, before.round)) {
@@ -2289,7 +2290,7 @@ export class OdsApp extends LitElement {
     }
     let created: string[] = [];
     this.mutate((next) => {
-      created = duplicateItems(next, itemIds);
+      created = duplicateItems(next, itemIds, this.primitives);
     });
     if (created.length > 0) this.setSelection(created);
   }

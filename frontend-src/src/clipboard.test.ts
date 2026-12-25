@@ -9,6 +9,7 @@ import {
   pasteTarget,
   withPlaces,
 } from "./clipboard";
+import { itemBounds } from "./geometry";
 import { nudgeItems } from "./nudge";
 import {
   circleItem,
@@ -44,8 +45,18 @@ describe("copyItems", () => {
     const dashboard = dashboardWith([item]);
 
     const data = copyItems(dashboard, [item.id]);
-    const pasted = pasteItems(dashboard, data, {}, { delta: { x: 1, y: 1 } });
-    const duplicate = duplicateItems(dashboard, [item.id]);
+    const pasted = pasteItems(
+      dashboard,
+      data,
+      {},
+      { delta: { x: 1, y: 1 } },
+      primitiveDefinitions
+    );
+    const duplicate = duplicateItems(
+      dashboard,
+      [item.id],
+      primitiveDefinitions
+    );
 
     expect([...pasted, ...duplicate]).toHaveLength(2);
     for (const id of [...pasted, ...duplicate]) {
@@ -129,7 +140,8 @@ describe("pasteItems", () => {
       {},
       {
         delta: { x: COPY_OFFSET, y: COPY_OFFSET },
-      }
+      },
+      primitiveDefinitions
     );
 
     const pasted = locate(dashboard.items, id ?? "")?.item;
@@ -143,7 +155,13 @@ describe("pasteItems", () => {
     const dashboard = sample();
     const data = copyItems(dashboard, ["a"]);
 
-    pasteItems(dashboard, data, { afterId: "a" }, { delta: { x: 8, y: 8 } });
+    pasteItems(
+      dashboard,
+      data,
+      { afterId: "a" },
+      { delta: { x: 8, y: 8 } },
+      primitiveDefinitions
+    );
 
     expect(dashboard.items.map((item) => item.name)).toEqual([
       "a",
@@ -163,7 +181,8 @@ describe("pasteItems", () => {
       { parentId: "panel" },
       {
         delta: { x: 0, y: 0 },
-      }
+      },
+      primitiveDefinitions
     );
 
     const found = locate(dashboard.items, id ?? "");
@@ -175,7 +194,13 @@ describe("pasteItems", () => {
     const dashboard = sample();
     const data = copyItems(dashboard, ["panel"]);
 
-    const [id] = pasteItems(dashboard, data, {}, { delta: { x: 8, y: 8 } });
+    const [id] = pasteItems(
+      dashboard,
+      data,
+      {},
+      { delta: { x: 8, y: 8 } },
+      primitiveDefinitions
+    );
 
     const known = allItems(dashboard.items).map((item) => item.id);
     expect(new Set(known).size).toBe(known.length);
@@ -193,7 +218,8 @@ describe("pasteItems", () => {
       {},
       {
         anchor: { x: 300, y: 200 },
-      }
+      },
+      primitiveDefinitions
     );
 
     expect(textAt(locate(dashboard.items, pasted[0] ?? "")?.item)).toEqual({
@@ -207,7 +233,13 @@ describe("pasteItems", () => {
     const target = dashboardWith([circleItem("c")]);
     const data = copyItems(source, ["a"]);
 
-    pasteItems(target, data, {}, { delta: { x: 8, y: 8 } });
+    pasteItems(
+      target,
+      data,
+      {},
+      { delta: { x: 8, y: 8 } },
+      primitiveDefinitions
+    );
 
     expect(target.items).toHaveLength(2);
     expect(target.items[1]?.name).toBe("text_1");
@@ -215,7 +247,13 @@ describe("pasteItems", () => {
 
   it("pastes nothing from an empty clipboard", () => {
     expect(
-      pasteItems(sample(), { items: [] }, {}, { delta: { x: 0, y: 0 } })
+      pasteItems(
+        sample(),
+        { items: [] },
+        {},
+        { delta: { x: 0, y: 0 } },
+        primitiveDefinitions
+      )
     ).toEqual([]);
   });
 });
@@ -224,7 +262,7 @@ describe("duplicateItems", () => {
   it("puts a copy directly above the original, offset, and returns its id", () => {
     const dashboard = sample();
 
-    const [id] = duplicateItems(dashboard, ["a"]);
+    const [id] = duplicateItems(dashboard, ["a"], primitiveDefinitions);
 
     expect(dashboard.items.map((item) => item.name)).toEqual([
       "a",
@@ -241,7 +279,7 @@ describe("duplicateItems", () => {
   it("keeps a copy in the container of its original, in the same coordinates", () => {
     const dashboard = sample();
 
-    const [id] = duplicateItems(dashboard, ["inside"]);
+    const [id] = duplicateItems(dashboard, ["inside"], primitiveDefinitions);
 
     const found = locate(dashboard.items, id ?? "");
     expect(found?.parent?.id).toBe("panel");
@@ -251,7 +289,7 @@ describe("duplicateItems", () => {
   it("copies every selected element, each next to its own original", () => {
     const dashboard = sample();
 
-    const copies = duplicateItems(dashboard, ["a", "b"]);
+    const copies = duplicateItems(dashboard, ["a", "b"], primitiveDefinitions);
 
     expect(copies).toHaveLength(2);
     expect(dashboard.items).toHaveLength(5);
@@ -289,7 +327,7 @@ describe("copies in an automatic container", () => {
 
   it("go after the original without an offset, and keep its rules", () => {
     const dashboard = layouts();
-    const [id] = duplicateItems(dashboard, ["a"]);
+    const [id] = duplicateItems(dashboard, ["a"], primitiveDefinitions);
     const row = listed(dashboard, "row");
     expect(ids(row)).toEqual(["a", id, "hidden", "b"]);
     expect(row[1]).toMatchObject({ layoutRules: { w: 40, grow: 2 } });
@@ -349,7 +387,13 @@ describe("copies in an automatic container", () => {
     expect(placed.items[1]).toMatchObject({ frame: { x: 10, y: 10 } });
     expect(placed.source).toBeUndefined();
     const delta = { x: COPY_OFFSET, y: COPY_OFFSET };
-    const [id] = pasteItems(dashboard, placed, plain, { delta });
+    const [id] = pasteItems(
+      dashboard,
+      placed,
+      plain,
+      { delta },
+      primitiveDefinitions
+    );
     expect(textAt(locate(dashboard.items, id)?.item)).toEqual({ x: 98, y: 38 });
   });
 
@@ -364,7 +408,14 @@ describe("copies in an automatic container", () => {
     expect(pasteNeedsPlaces(dashboard, data, target)).toBe(true);
     const bounds = { inside: { x: 200, y: 60, width: 20, height: 20 } };
     const delta = { x: 0, y: 0 };
-    const [id] = pasteItems(dashboard, data, target, { delta }, bounds);
+    const [id] = pasteItems(
+      dashboard,
+      data,
+      target,
+      { delta },
+      primitiveDefinitions,
+      bounds
+    );
     expect(textAt(locate(dashboard.items, id)?.item)).toEqual({
       x: 10 - 200,
       y: 10 - 60,
@@ -383,9 +434,15 @@ describe("copies in an automatic container", () => {
     const data = { items: [far, label, widgetItem("near")] };
     for (const parentId of [undefined, "plain"]) {
       const target = { parentId };
-      const pastedIds = pasteItems(dashboard, data, target, {
-        delta: { x: 0, y: 0 },
-      });
+      const pastedIds = pasteItems(
+        dashboard,
+        data,
+        target,
+        {
+          delta: { x: 0, y: 0 },
+        },
+        primitiveDefinitions
+      );
       const [box, text, near] = pastedIds.map(
         (id) => locate(dashboard.items, id)?.item
       );
@@ -402,11 +459,56 @@ describe("copies in an automatic container", () => {
     }
   });
 
+  it("keep their offset when a long text leaves the display", () => {
+    const long = textItem("long");
+    const value = "The garbage is collected on Tuesday. ".repeat(20);
+    long.primitive = { ...long.primitive, value };
+    const dashboard = dashboardWith([long]);
+    expect(itemBounds(long).width).toBeGreaterThan(dashboard.display.width * 3);
+    const delta = { x: COPY_OFFSET, y: COPY_OFFSET };
+    const copies = [
+      ...duplicateItems(dashboard, ["long"], primitiveDefinitions),
+      ...pasteItems(
+        dashboard,
+        copyItems(dashboard, ["long"]),
+        {},
+        { delta },
+        primitiveDefinitions
+      ),
+    ];
+    for (const id of copies) {
+      const copy = locate(dashboard.items, id)?.item;
+      expect(textAt(copy)).toEqual({ x: 18, y: 18 });
+    }
+  });
+
+  it("store a place that the backend accepts in a layout too", () => {
+    const dashboard = layouts();
+    const { width } = dashboard.display;
+    const inklet = widgetItem("inklet");
+    if (inklet.kind === "widget") inklet.frame.x = width / 2;
+    const group = containerItem("group", [textItem("member")], {
+      x: width / 2,
+      grouped: true,
+    });
+    dashboard.items.push(
+      containerItem("far", [inklet, group], { x: width * 2, y: 0 })
+    );
+    const [first, second] = pasted(dashboard, ["inklet", "group"], "row");
+    expect(locate(dashboard.items, first)?.item).toMatchObject({
+      frame: { x: width * 2 },
+    });
+    expect(locate(dashboard.items, second)?.item).toMatchObject({
+      x: width * 2,
+      children: [{ primitive: { x: 10, y: 10 } }],
+    });
+  });
+
   it("do not leave what the backend accepts when one is duplicated", () => {
     const start = dashboardWith([]);
     const x = start.display.width * 2;
     start.items.push(containerItem("edge", [], { x, y: 0 }));
-    const [id] = duplicateItems(start, ["edge"]);
+    const [id] = duplicateItems(start, ["edge"], primitiveDefinitions);
     expect(locate(start.items, id)?.item).toMatchObject({ x, y: COPY_OFFSET });
   });
 

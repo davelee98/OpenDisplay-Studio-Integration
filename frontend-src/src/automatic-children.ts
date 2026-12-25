@@ -5,15 +5,15 @@ import {
 } from "./becoming-automatic";
 import { moveLayer } from "./dashboard-ops";
 import { layerDestination } from "./design-policy";
-import { itemBounds, limitStoredPlace, translateItem } from "./geometry";
+import { translateItem } from "./geometry";
 import {
   containerLayoutOf,
   customRules,
   type ContainerLayout,
   type LayoutPlan,
 } from "./layout-controls";
-import { clamp } from "./math";
 import { isMisplacedRule, modeOf } from "./misplaced-rules";
+import { pointsOf } from "./polygon-points";
 import { positionRange } from "./primitives";
 import { strings } from "./strings";
 import {
@@ -150,6 +150,8 @@ export const insertAt = (
   const layout = containerLayoutOf(container.layoutRules ?? {});
   for (const { item, hasSize } of arrivals) {
     if (!hasSize) keepDrawnSize(item, layout, definitions, dashboard.display);
+    // The place is stored too, though the layout decides where the element is.
+    keepInReach(item, dashboard.display, definitions);
   }
   container.children.splice(index ?? container.children.length, 0, ...arriving);
   return undefined;
@@ -245,22 +247,46 @@ export const itemOnDisplay = (
   return item;
 };
 
+/** The coordinates that an element stores along one side. Only these have a limit. */
+const storedCoordinates = (
+  item: StudioItem,
+  axis: "x" | "y",
+  definitions: PrimitiveDefinition[]
+): number[] => {
+  if (item.kind === "widget") return [item.frame[axis]];
+  if (item.kind === "container") return [item[axis]];
+  const { primitive } = item;
+  const values: Record<string, unknown> = { ...primitive };
+  const { fields = [] } =
+    definitions.find(({ type }) => type === primitive.type) ?? {};
+  return fields.flatMap((field) => {
+    const value = values[field.key];
+    if (field.shape === "points") {
+      return pointsOf(value).map(([x, y]) => (axis === "x" ? x : y));
+    }
+    const isOnAxis = field.shape === "coordinate" && field.axis === axis;
+    return isOnAxis && typeof value === "number" ? [value] : [];
+  });
+};
+
+/** How far to move coordinates so that the backend accepts all of them, and no farther. */
+const wayBack = (stored: number[], extent: number): number => {
+  const [first, last] = positionRange(extent);
+  const before = Math.max(0, first - Math.min(...stored));
+  return before || Math.min(0, last - Math.max(...stored));
+};
+
 /** Moves an element back to where the backend accepts it. A layout can place it anywhere. */
 export const keepInReach = (
   item: StudioItem,
-  display: Dashboard["display"]
-): void => {
-  limitStoredPlace(item, display);
-  if (item.kind !== "primitive") return;
-  const { x, y, width, height } = itemBounds(item);
-  const [left, right] = positionRange(display.width);
-  const [top, bottom] = positionRange(display.height);
+  { width, height }: Dashboard["display"],
+  definitions: PrimitiveDefinition[]
+): void =>
   translateItem(
     item,
-    clamp(x, left, Math.max(left, right - width)) - x,
-    clamp(y, top, Math.max(top, bottom - height)) - y
+    wayBack(storedCoordinates(item, "x", definitions), width),
+    wayBack(storedCoordinates(item, "y", definitions), height)
   );
-};
 
 // --- moving in the tree ------------------------------------------------------------------
 
@@ -356,14 +382,15 @@ const moveToPlace = (
   dashboard: Dashboard,
   move: TreeMove,
   containerId: string | undefined,
-  places: Places
+  places: Places,
+  definitions: PrimitiveDefinition[]
 ): void => {
   const { items } = dashboard;
   const item = itemOnDisplay(items, move.itemId, places);
   if (!item) return;
   const origin = displayOrigin(items, containerId, places.bounds);
   translateItem(item, -origin.x, -origin.y);
-  keepInReach(item, dashboard.display);
+  keepInReach(item, dashboard.display, definitions);
   removeFromTree(dashboard, item.id);
   insertItem(dashboard, item, containerId, indexFor(items, move));
 };
@@ -384,8 +411,10 @@ export const moveInTree = (
   if (change?.to && isAutomatic(change.to)) {
     moveIntoLayout(dashboard, move, change.to.id, definitions);
   } else if (change && places) {
-    moveToPlace(dashboard, move, change.to?.id, places);
+    moveToPlace(dashboard, move, change.to?.id, places, definitions);
   } else {
     moveLayer(dashboard, move.itemId, move.targetId, move.edge);
+    const item = change && locate(items, move.itemId)?.item;
+    if (item) keepInReach(item, dashboard.display, definitions);
   }
 };

@@ -279,17 +279,17 @@ elements (L5.1a), the place and size of the outermost one, and the size of the e
 and the tree change which elements an automatic container has, and their order (L5.2a,
 `automatic-children.ts`). The first element is on top in the tree there, because the order is
 the place. An element that comes in keeps its rules if it was in an automatic container, except
-those that the new layout does not have. Otherwise it gets the size it was drawn with, and a new
-Inklet the size of its package. An element that goes out to an absolute parent keeps the frame
-that the backend gave it, as far as a stored place may be from the display. That frame is relative
-to the new parent, which can shift itself if it is in the same layout and the gap closes. A move
-and a paste ask first if they would drop a rule that only YAML can write. Dragging on the canvas still protects the entire selection if it would
-change an automatic layout, including by moving a container around it or dropping an element into
-it. The panel can move such a container, but
-not resize a group with an automatic layout in it, because that would scale the elements.
-Inklet settings, visibility and names stay editable. An element without a frame can still be
-selected, moved, copied and deleted in the tree. A zero-sized placement has a frame and keeps the
-same protections as any other placed element.
+those that the new layout does not have. Otherwise it gets the size it was drawn with, and a
+new Inklet the size of its package. An element that goes out to an absolute parent keeps the
+frame that the backend gave it, as far as a stored place may be from the display. That frame is
+relative to the new parent, which can shift itself if it is in the same layout and the gap
+closes. A move and a paste ask first if they would drop a rule that only YAML can write.
+Dragging on the canvas still protects the entire selection if it would change an automatic
+layout, including by moving a container around it or dropping an element into it. The panel can
+move such a container, but not resize a group with an automatic layout in it, because that
+would scale the elements. Inklet settings, visibility and names stay editable. An element
+without a frame can still be selected, moved, copied and deleted in the tree. A zero-sized
+placement has a frame and keeps the same protections as any other placed element.
 
 The panel sets one rule at a time and leaves the others as they were written. Choosing the
 value that applies anyway, or emptying a field, removes the rule. Only Columns, which a Grid

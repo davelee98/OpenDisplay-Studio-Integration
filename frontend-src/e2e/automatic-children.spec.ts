@@ -672,6 +672,48 @@ test("two pastes that wait both land", async ({ page }) => {
   await expect(notPasted(page)).toHaveCount(0);
 });
 
+test("a paste that asks is not lost when another one lands meanwhile", async ({
+  page,
+}) => {
+  await openDashboard(page, "Mixed");
+  await outline(page, "clock").click();
+  await page.keyboard.press("Control+c");
+  await page.keyboard.press("Escape");
+  await onCommand(page, FREE, "wait");
+  await page.keyboard.press("Control+v");
+  await outline(page, "date").click();
+  await page.keyboard.press("Control+c");
+  await row(page, "grid").click();
+  await page.keyboard.press("Control+v");
+  const dialog = page.locator("ods-confirm-dialog");
+  await expect(dialog.getByRole("listitem")).toHaveText(["Date: Grow 2"]);
+  await finishCommands(page, FREE);
+  await expect(page.locator(".layer-row")).toHaveCount(9);
+  await dialog.getByRole("button", { name: "Paste", exact: true }).click();
+  await expect(page.locator(".layer-row")).toHaveCount(10);
+  await expect(notPasted(page)).toHaveCount(0);
+  expect(await childrenOf(page, "grid")).toHaveLength(2);
+});
+
+test("a paste that asks ends when a move lands meanwhile, and says so", async ({
+  page,
+}) => {
+  await openDashboard(page, "Mixed");
+  await onCommand(page, FREE, "wait");
+  await dropRow(page, "clock", page.locator(".root-row"), "middle");
+  await outline(page, "date").click();
+  await page.keyboard.press("Control+c");
+  await row(page, "grid").click();
+  await page.keyboard.press("Control+v");
+  const dialog = page.locator("ods-confirm-dialog");
+  await expect(dialog.getByRole("listitem")).toHaveText(["Date: Grow 2"]);
+  await finishCommands(page, FREE);
+  await expect(row(page, "clock")).toHaveAttribute("data-depth", "0");
+  await dialog.getByRole("button", { name: "Paste", exact: true }).click();
+  await expect(notPasted(page)).toBeVisible();
+  expect(await childrenOf(page, "grid")).toHaveLength(1);
+});
+
 test("a debug grid goes to the top level, whatever is selected", async ({
   page,
 }) => {

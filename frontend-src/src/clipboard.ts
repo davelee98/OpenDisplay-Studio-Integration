@@ -164,6 +164,7 @@ export const pasteItems = (
   data: ClipboardData,
   target: PasteTarget,
   placement: PastePlacement,
+  definitions: PrimitiveDefinition[],
   bounds: Record<string, ItemBounds> = {}
 ): string[] => {
   const box = clipboardBox(data);
@@ -178,7 +179,7 @@ export const pasteItems = (
     const copy = structuredClone(source);
     translateItem(copy, delta.x - origin.x, delta.y - origin.y);
     // Each on its own, as in the tree: one that a layout has pushed far out moves alone.
-    keepInReach(copy, dashboard.display);
+    keepInReach(copy, dashboard.display, definitions);
     renew(copy, pool);
     return copy;
   });
@@ -225,7 +226,8 @@ export const pasteIntoLayout = (
  */
 export const duplicateItems = (
   dashboard: Dashboard,
-  ids: string[]
+  ids: string[],
+  definitions: PrimitiveDefinition[]
 ): string[] => {
   const pool = allItems(dashboard.items);
   return topmost(dashboard, ids).flatMap((id) => {
@@ -234,7 +236,7 @@ export const duplicateItems = (
     const copy = structuredClone(found.item);
     if (!isInLayout(dashboard.items, id)) {
       translateItem(copy, COPY_OFFSET, COPY_OFFSET);
-      keepInReach(copy, dashboard.display);
+      keepInReach(copy, dashboard.display, definitions);
     }
     renew(copy, pool);
     found.siblings.splice(found.siblings.indexOf(found.item) + 1, 0, copy);

@@ -330,6 +330,19 @@ describe("taking an element out of an automatic container", () => {
     });
   });
 
+  it("keeps the place of a text that is much longer than the display", () => {
+    const label = textItem("label");
+    const value = "The garbage is collected on Tuesday. ".repeat(20);
+    label.primitive = { ...label.primitive, value };
+    const dashboard = dashboardWith([layout("row", [label])]);
+    const toTop: TreeMove = { itemId: "label", targetId: "", edge: "inside" };
+    move(dashboard, toTop, freedRow([label]));
+    // 10, 10 in a row that begins at 100, 50.
+    expect(findItem(dashboard.items, "label")).toMatchObject({
+      primitive: { x: 110, y: 60 },
+    });
+  });
+
   it("knows where a container is that a layout has placed", () => {
     const into = start();
     const toFixed: TreeMove = {
@@ -392,6 +405,37 @@ describe("taking an element out of an automatic container", () => {
     expect(places?.bounds).toBe(bounds);
     const nothing = async () => undefined;
     expect(await askForPlaces(dashboard, ids, nothing, free)).toBeUndefined();
+  });
+
+  it("stores a place that the backend accepts, also of what is given by corners or points", () => {
+    const line = primitiveItem("line", "line");
+    line.primitive = { ...line.primitive, x_start: 790, x_end: 20 };
+    const polygon = primitiveItem("polygon", "polygon");
+    const points = [
+      [-390, 0],
+      [10, 0],
+      [10, 590],
+    ];
+    polygon.primitive = { ...polygon.primitive, points };
+    const dashboard = dashboardWith([
+      containerItem("out", [line, polygon], { x: 30, y: 30 }),
+      containerItem("in", [], { x: 50, y: 0 }),
+    ]);
+    expect(dashboard.display).toMatchObject({ width: 400, height: 300 });
+    move(dashboard, { itemId: "line", targetId: "", edge: "inside" });
+    move(dashboard, { itemId: "polygon", targetId: "in", edge: "inside" });
+    expect(findItem(dashboard.items, "line")).toMatchObject({
+      primitive: { x_start: 800, x_end: 30 },
+    });
+    expect(findItem(dashboard.items, "polygon")).toMatchObject({
+      primitive: {
+        points: [
+          [-400, 10],
+          [0, 10],
+          [0, 600],
+        ],
+      },
+    });
   });
 
   it("moves as before between absolute containers", () => {
