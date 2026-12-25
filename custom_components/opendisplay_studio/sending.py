@@ -344,6 +344,7 @@ async def _async_send(
         dashboard["name"],
         number,
         request.origin,
+        request.asked,
     )
     for device_id in due:
         try:
@@ -494,15 +495,16 @@ def _may_follow(request: SendRequest, drawing: Drawing, newest: Delivery) -> boo
     """
     Return whether a dashboard may still go out some time after a later picture.
 
-    What an automation asked for while a person was faster with another dashboard waits
-    then, like a request that came before. Else an even older one that waits already
-    would go out instead of it.
+    What an automation asked for waits then, if a person was faster with another
+    dashboard or failed. Else an even older request that waits already would go out
+    instead of it. That one may also have been sent meanwhile, with a higher number.
     """
-    return (
-        request.origin == "automation"
-        and newest.origin == "person"
-        and newest.dashboard_id != drawing.dashboard_id
-    )
+    if request.origin != "automation":
+        return False
+    if newest.origin == "person":
+        has_failed = newest.status == "failed"
+        return has_failed or newest.dashboard_id != drawing.dashboard_id
+    return newest.request > drawing.request and newest.asked < request.asked
 
 
 async def _async_upload_outcome(
@@ -526,13 +528,10 @@ async def _async_upload_outcome(
         return Replaced(_sent_pictures(hass).latest(device_id), None)
     newest = _sent_pictures(hass).newer_than(drawing.request, device_id)
     if newest is not None:
+        if _may_follow(request, drawing, newest):
+            return _postpone(hass, device_id, drawing.dashboard_id, request)
         failure = newest.failure
-        replaced = Replaced(newest, failure and _error(hass, device_id, failure))
-        if not _may_follow(request, drawing, newest):
-            return replaced
-        return _postponed_now(hass, device_id, drawing.dashboard_id, request) or (
-            replaced
-        )
+        return Replaced(newest, failure and _error(hass, device_id, failure))
     # Something may have been sent there while this picture was drawn.
     postponed = _postponed_now(hass, device_id, drawing.dashboard_id, request)
     if postponed is not None:

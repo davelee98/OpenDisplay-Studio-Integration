@@ -355,6 +355,7 @@ class SentPictures:
             dashboard_name=drawing.dashboard_name,
             origin=drawing.origin,
             request=drawing.request,
+            asked=drawing.asked,
             loaded=loaded,
         )
         upload = Upload(delivery)

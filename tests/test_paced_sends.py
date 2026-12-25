@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import UTC, datetime, timedelta
+from time import sleep
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
@@ -96,6 +97,14 @@ class Home:
 
     async def settle(self) -> None:
         await self.hass.async_block_till_done(wait_background_tasks=True)
+
+    async def wait_for(self, is_so: Callable[[], object]) -> None:
+        """Wait beside a send that hangs. The clock of the loop stands still."""
+        for _ in range(300):
+            if is_so():
+                return
+            await self.hass.async_add_executor_job(sleep, 0.01)
+        pytest.fail("It never happened")
 
     async def save(self, name: str, **display: Any) -> dict[str, Any]:
         value = design(name, **{"deviceId": self.hall, **display})
@@ -1362,6 +1371,78 @@ async def test_a_newer_one_that_a_person_overtakes_goes_instead_of_an_older_one(
 
     assert home.drawn[3:] == ["Newer"]
     assert len(uploads.displays) == 2
+
+
+@pytest.mark.parametrize("older_is_there", [False, True])
+async def test_the_newer_one_wins_after_a_person_who_failed(
+    hass: HomeAssistant, home: Home, call: Call, *, older_is_there: bool
+) -> None:
+    """The older one waits for the person, and is drawn again at once."""
+    uploads = Uploads(hass)
+    names = ("Older", "Newer", "Person")
+    older, newer, person = [await home.save(name) for name in names]
+    home.held = {name: asyncio.Event() for name in names}
+    first = hass.async_create_task(home.ask(older))
+    second = hass.async_create_task(home.ask(newer))
+    third = hass.async_create_task(call("send_to_device", dashboard=person))
+    assert {await home.begun.get() for _ in names} == set(names)
+    home.held["Older"].set()
+    is_waiting(await first, home.hall)
+
+    again = home.held["Older"] = asyncio.Event()
+    uploads.errors[home.hall] = upload_error()
+    home.held["Person"].set()
+    assert not (await third)["success"]
+    uploads.errors.clear()
+    await home.wait_for(lambda: home.drawn[3:] == ["Older"])
+    if older_is_there:
+        again.set()
+        latest = home.studio.sent_pictures.latest
+        await home.wait_for(lambda: latest(home.hall).dashboard_id == older["id"])
+    home.held["Newer"].set()
+    is_waiting(await second, home.hall)
+    again.set()
+    for minute in (1, 16, 32):
+        await home.until(minute)
+        await home.settle()
+
+    assert shows(uploads, home) == await media_picture(hass, newer["id"])
+
+
+async def test_a_person_who_sent_the_same_dashboard_answers_for_an_automation(
+    hass: HomeAssistant, home: Home, call: Call
+) -> None:
+    uploads = Uploads(hass)
+    x = await home.save("X")
+    held = home.held["X"] = asyncio.Event()
+    asked = hass.async_create_task(home.ask(x, force=True))
+    await home.begun.get()
+    del home.held["X"]
+    await by_hand(call, x)
+    held.set()
+
+    assert (await asked)["results"] == {home.hall: {"status": "replaced"}}
+    await home.until(20)
+    assert len(uploads.displays) == 1
+
+
+async def test_the_same_dashboard_goes_out_after_a_person_who_failed(
+    hass: HomeAssistant, home: Home, call: Call
+) -> None:
+    uploads = Uploads(hass)
+    x = await home.save("X")
+    held = home.held["X"] = asyncio.Event()
+    asked = hass.async_create_task(home.ask(x))
+    await home.begun.get()
+    del home.held["X"]
+    uploads.errors[home.hall] = upload_error()
+    assert not (await call("send_to_device", dashboard=x))["success"]
+    uploads.errors.clear()
+    held.set()
+
+    is_waiting(await asked, home.hall)
+    await home.until(20)
+    assert shows(uploads, home) == await media_picture(hass, x["id"])
 
 
 class TestASendThatNeverEnds:

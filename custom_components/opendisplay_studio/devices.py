@@ -49,6 +49,8 @@ class Drawing(NamedTuple):
     request: int = 0
     # Who sends it, as the caller says.
     origin: Origin = "automation"
+    # The number that it came in with. One that had to wait has a higher `request`.
+    asked: int = 0
 
 
 def _palette(color_scheme: Any) -> str:
