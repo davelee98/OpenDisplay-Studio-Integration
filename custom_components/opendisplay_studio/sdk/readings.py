@@ -119,19 +119,22 @@ def readings_of(context: WidgetContext, ink: str) -> list[Reading]:
         context.sources["entities"], context.data["entities"], strict=True
     ):
         alert = is_alert(data["state"], options)
+        is_attribute = bool(data.get("attribute"))
+        is_rounded = is_attribute and options["decimals"] == "auto"
         found.append(
             Reading(
                 name=pick.get("label") or data["name"],
                 icon=pick.get("icon") or data["icon"],
                 value=format_value(
-                    data["state"],
+                    # An attribute is a number with all its digits, unlike a state.
+                    data["display_state"] if is_rounded else data["state"],
                     data["display_state"],
                     options["decimals"],
                     context.language,
                 ),
                 unit=data["unit"] if options["showUnit"] else "",
                 color=options["alertColor"] if alert else ink,
-                is_attribute=bool(data.get("attribute")),
+                is_attribute=is_attribute,
             )
         )
     return found

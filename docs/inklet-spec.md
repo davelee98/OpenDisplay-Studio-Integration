@@ -568,7 +568,7 @@ The others stay those of the entity.
 | Key | Value | When the attribute is missing |
 |---|---|---|
 | `attribute` | Its name | same |
-| `state` | The value as text; `true` or `false`; an ISO 8601 text for a date or time | `"unavailable"` |
+| `state` | The value as text, a number with all its digits; `true` or `false`; an ISO 8601 text for a date or time | `"unavailable"` |
 | `display_state` | The value as it is shown, see below | `"—"` |
 | `unit` | The unit of a number, or `""` | `""` |
 | `device_class` | `None` | `None` |
@@ -578,10 +578,15 @@ The others stay those of the entity.
   `Yes` or `No` and a text stays as it is. When the words cannot be read, there is a warning.
 - A list has its entries with commas. A date or time object is written in the dashboard's language,
   in Home Assistant's time zone and with a 24 hour clock. A text that looks like a time stays a text.
-- The unit is the one that Home Assistant shows. `brightness` of a light and `volume_level` of a
-  media player become percent. An attribute with an unknown unit has none.
-- Missing are also: `None`, an empty text or list, a table, a number that is not finite, and
-  `access_token`, `entity_picture` and `entity_picture_local`, which hold a secret.
+- `display_state` of a number has at most two decimals, as in Home Assistant.
+- An attribute does not say its unit. A number has the usual one, where Studio knows it: degrees for
+  temperatures, `%` for humidity, battery levels and the like, and the weather's own units.
+  `brightness` of a light and `volume_level` of a media player become percent. Others have no unit.
+- Missing are also: `None`, an empty text or list, a table and a number that is not finite.
+- Web addresses and secrets are not shown, so they are missing too: `access_token`, `entity_picture`
+  and `entity_picture_local`, and under any name a text with `://`, `/api/`, `token=` or `authSig=`,
+  or a list with such a text. Many addresses hold a secret, and Studio cannot tell which, so this
+  also hides harmless ones.
 - Texts have at most 255 characters, like a state.
 - An entity that is missing has the values of the table above, without `attribute`.
 

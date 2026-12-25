@@ -12,8 +12,9 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import TrackStates, async_track_state_change_filtered
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN, HIDDEN_ATTRIBUTES
+from .const import DOMAIN
 from .devices import OPENDISPLAY_DOMAIN
+from .private_attributes import HIDDEN_ATTRIBUTES, without_addresses
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
@@ -38,6 +39,7 @@ UNAVAILABLE_TIME: Final = timedelta(minutes=5)
 # itself without end empties its battery.
 INDEPENDENT_KEYS: Final = re.compile(r"-(?:sht40|button|touch)_\w+$")
 # Their attributes say nothing about the picture. A new one is a new state of an image.
+# They can also have addresses that are new every few minutes.
 PICTURE_DOMAINS: Final = frozenset({"camera", "image"})
 
 
@@ -60,8 +62,9 @@ def may_follow_from_a_send(hass: HomeAssistant, entity_id: str) -> bool:
 
 
 def _shown_attributes(state: State) -> dict[str, object]:
+    is_picture = state.domain in PICTURE_DOMAINS
     return {
-        key: value
+        key: without_addresses(value) if is_picture else value
         for key, value in state.attributes.items()
         if key not in HIDDEN_ATTRIBUTES
     }
@@ -73,8 +76,6 @@ def looks_different(old: State | None, new: State | None) -> bool:
         return old is not new
     if old.state != new.state:
         return True
-    if new.domain in PICTURE_DOMAINS:
-        return False
     return _shown_attributes(old) != _shown_attributes(new)
 
 
@@ -165,7 +166,8 @@ class ShownEntities:
         if _is_away(state):
             self._away_since.setdefault(state.entity_id, state.last_updated)
             return False
-        # Of an image or a camera only the state counts, see `looks_different`.
+        # The attributes of before are not known here, and those of an image or a camera
+        # can change by themselves. So only its state counts.
         is_picture = state.domain in PICTURE_DOMAINS
         return not is_picture or state.last_changed >= begun_at
 

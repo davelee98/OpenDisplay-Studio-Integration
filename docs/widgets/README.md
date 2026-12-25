@@ -1115,8 +1115,9 @@ None. There is nothing to pick for this widget.
 <p align="center"><img src="images/sensor-card-1.png" alt="A tile in the colors of a Spectra 6 display" width="380"><br><sub>A tile in the colors of a Spectra 6 display</sub></p>
 
 **Attribute** shows an attribute of the entity instead of its state, such as the target temperature
-of a thermostat or the brightness of a lamp. Leave it empty for the state. The value has the unit and
-the word that Home Assistant shows for it. The name stays that of the entity, so give it a **Label**
+of a thermostat or the brightness of a lamp. Leave it empty for the state. The value has
+Home Assistant's word for it, or the usual unit, where Studio knows it. Web addresses and secrets
+are not shown. The name stays that of the entity, so give it a **Label**
 such as "Target".
 
 ### Sources
@@ -1228,7 +1229,8 @@ such as "Target".
 <p align="center"><img src="images/sensor-list-1.png" alt="A list in the colors of a Spectra 6 display" width="380"><br><sub>A list in the colors of a Spectra 6 display</sub></p>
 
 **Attribute** shows an attribute of an entity instead of its state, such as the target temperature of
-a thermostat. Each entity has its own; leave it empty for the state. An entity can be in the list
+a thermostat. Each entity has its own; leave it empty for the state. Web addresses and secrets are not
+shown. An entity can be in the list
 only once. For two attributes of the same one, such as the current and the target temperature, use
 two Sensor cards.
 

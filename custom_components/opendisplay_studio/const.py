@@ -18,11 +18,6 @@ RENDER_HTTP_PATH = "/api/opendisplay_studio/render/{token}.png"
 RENDER_CONCURRENCY = 2
 # How long one source of a picture may take before it counts as failed.
 DATA_TIMEOUT_SECONDS: Final = 10
-# Attributes with a secret that opens a picture. They change by themselves, and Studio
-# never shows them: a dashboard can be exported, and a picture can be seen by anybody.
-HIDDEN_ATTRIBUTES: Final = frozenset(
-    {"access_token", "entity_picture", "entity_picture_local"}
-)
 # The clock can jump, and Home Assistant sets its timers only once. So nothing waits for
 # longer than this without a look at the clock.
 LONGEST_TIMER: Final = timedelta(minutes=15)

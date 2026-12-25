@@ -9,10 +9,13 @@ from typing import TYPE_CHECKING, Any, Final
 from homeassistant.const import PERCENTAGE, STATE_UNAVAILABLE, UnitOfTemperature
 from homeassistant.util import dt as dt_util
 
-from custom_components.opendisplay_studio.const import HIDDEN_ATTRIBUTES
 from custom_components.opendisplay_studio.contained_reading import (
     ReadError,
     async_read_part,
+)
+from custom_components.opendisplay_studio.private_attributes import (
+    HIDDEN_ATTRIBUTES,
+    is_address,
 )
 from custom_components.opendisplay_studio.sdk.formatting import format_time
 from custom_components.opendisplay_studio.sdk.locale import locale, short_date
@@ -29,31 +32,32 @@ MAX_LENGTH: Final = 255
 # More entries than this never fit into that length.
 MAX_ENTRIES: Final = MAX_LENGTH // 3
 
-_THERMOSTAT_TEMPERATURES: Final = (
-    "temperature",
-    "current_temperature",
-    "target_temp_high",
-    "target_temp_low",
-    "target_temp_step",
-    "min_temp",
-    "max_temp",
+# Home Assistant shows these with the degrees that it is set to, for every entity.
+_TEMPERATURES: Final = frozenset(
+    {
+        "temperature",
+        "current_temperature",
+        "target_temperature",
+        "target_temp_high",
+        "target_temp_low",
+        "target_temp_step",
+        "min_temp",
+        "max_temp",
+    }
 )
 _HUMIDITIES: Final = (
     "humidity",
     "current_humidity",
+    "target_humidity_low",
+    "target_humidity_high",
     "target_humidity_step",
     "min_humidity",
     "max_humidity",
 )
-# Stands for the degrees that Home Assistant is set to, which it converts these to.
-_DEGREES: Final = "degrees"
 # The units that Home Assistant shows, by the kind of entity. An attribute does not say
 # its unit, so one that is not here has none.
 _UNITS: Final[dict[str, dict[str, str]]] = {
-    "climate": {
-        **dict.fromkeys(_THERMOSTAT_TEMPERATURES, _DEGREES),
-        **dict.fromkeys(_HUMIDITIES, PERCENTAGE),
-    },
+    "climate": dict.fromkeys(_HUMIDITIES, PERCENTAGE),
     "cover": {"current_position": PERCENTAGE, "current_tilt_position": PERCENTAGE},
     "fan": {"percentage": PERCENTAGE},
     "humidifier": dict.fromkeys(_HUMIDITIES, PERCENTAGE),
@@ -66,7 +70,6 @@ _UNITS: Final[dict[str, dict[str, str]]] = {
     "media_player": {"volume_level": PERCENTAGE},
     "sun": {"azimuth": "°", "elevation": "°"},
     "valve": {"current_position": PERCENTAGE},
-    "water_heater": dict.fromkeys(_THERMOSTAT_TEMPERATURES, _DEGREES),
     "weather": {"humidity": PERCENTAGE, "cloud_coverage": PERCENTAGE},
 }
 _BATTERY_LEVEL: Final = "battery_level"
@@ -88,18 +91,30 @@ _SHARES: Final = {
 
 
 def _unit(hass: HomeAssistant, state: State, attribute: str) -> str:
-    """Return the unit of a number that an entity has as an attribute."""
+    """Return the usual unit of a number in an attribute, or "" for an unknown one."""
     if state.domain == "weather" and attribute in _WEATHER_UNITS:
-        return str(state.attributes.get(_WEATHER_UNITS[attribute]) or "")
+        own = state.attributes.get(_WEATHER_UNITS[attribute])
+        if own:
+            return str(own)
+    if attribute in _TEMPERATURES or (
+        state.domain == "weather"
+        and _WEATHER_UNITS.get(attribute) == "temperature_unit"
+    ):
+        return str(hass.config.units.temperature_unit)
     if attribute == _BATTERY_LEVEL:
         return PERCENTAGE
-    unit = _UNITS.get(state.domain, {}).get(attribute, "")
-    return str(hass.config.units.temperature_unit if unit == _DEGREES else unit)
+    return _UNITS.get(state.domain, {}).get(attribute, "")
 
 
-def _number(state: State, attribute: str, value: float) -> str:
+def _number(state: State, attribute: str, value: float) -> tuple[str, str]:
+    """Return a number as it is and as Home Assistant shows it: with two decimals."""
     whole = _SHARES.get((state.domain, attribute))
-    return str(value if whole is None else round(value / whole * 100))
+    if whole is not None:
+        value = round(value / whole * 100)
+    if isinstance(value, int):
+        return str(value), str(value)
+    shown = f"{value:.2f}".rstrip("0").rstrip(".")
+    return str(value), "0" if shown == "-0" else shown
 
 
 def _moment(value: date | time, language: str) -> str:
@@ -153,9 +168,8 @@ class _AttributeReader:
         if isinstance(value, int | float):
             if not isfinite(value):
                 return None
-            number = _number(self._state, self._attribute, value)
-            return number, number
-        if not isinstance(value, str) or not value.strip():
+            return _number(self._state, self._attribute, value)
+        if not isinstance(value, str) or not value.strip() or is_address(value):
             return None
         raw = " ".join(value.split())
         return raw, await self._word(raw) or raw

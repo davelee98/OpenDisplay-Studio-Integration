@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -22,6 +23,7 @@ from custom_components.opendisplay_studio.data_providers import IncompleteData
 from custom_components.opendisplay_studio.data_providers.entity_state import (
     EntityStateProvider,
 )
+from custom_components.opendisplay_studio.private_attributes import HIDDEN_ATTRIBUTES
 from custom_components.opendisplay_studio.sdk import CUT_MARK
 from custom_components.opendisplay_studio.widgets import (
     BUILTIN_WIDGET_DIRECTORY,
@@ -145,13 +147,13 @@ class TestTheValue:
         ("value", "text"),
         [
             (7, "7"),
-            (21.0, "21.0"),
             (-0.5, "-0.5"),
             ("plain", "plain"),
             ("  two\nlines ", "two lines"),
             ("2026-05-04T10:00:00+00:00", "2026-05-04T10:00:00+00:00"),
             (["a", "b", 3], "a, b, 3"),
             ((255, 0, 10), "255, 0, 10"),
+            ("tokens and a/b: c", "tokens and a/b: c"),
             (["one"], "one"),
         ],
     )
@@ -187,6 +189,32 @@ class TestTheValue:
         assert shown(data) == NOTHING
         assert data["missing"] is False
         assert data["state"] == "unavailable"
+
+    @pytest.mark.parametrize(
+        ("value", "text"),
+        [
+            (21.0, "21"),
+            (0.1 + 0.2, "0.3"),
+            (21.299999999999997, "21.3"),
+            (52.12345, "52.12"),
+            (-0.001, "0"),
+            (1e-7, "0"),
+            (1e16, "10000000000000000"),
+        ],
+    )
+    async def test_a_fraction_is_rounded_as_in_home_assistant(
+        self, hass: HomeAssistant, value: float, text: str
+    ) -> None:
+        data = await attribute_of(hass, value)
+
+        assert (data["state"], data["display_state"]) == (str(value), text)
+
+    async def test_fractions_in_a_list_have_the_sign_of_the_language(
+        self, hass: HomeAssistant
+    ) -> None:
+        data = await attribute_of(hass, [0.1 + 0.2, 1], language="de")
+
+        assert data["display_state"] == "0,3, 1"
 
     async def test_has_a_limit_like_a_state(self, hass: HomeAssistant) -> None:
         text = await attribute_of(hass, "x" * 5000)
@@ -228,6 +256,37 @@ class TestTheValue:
 
         assert shown(data) == NOTHING
         assert PRIVATE not in str(data)
+
+    @pytest.mark.parametrize(
+        "address",
+        [
+            f"http://192.168.1.10:8123/api/hls/{PRIVATE}/master_playlist.m3u8",
+            f"/api/hls/{PRIVATE}/master_playlist.m3u8",
+            f"/media/local/a.mp3?authSig={PRIVATE}",
+            f"/local/door.jpg?TOKEN={PRIVATE}",
+            f"rtsp://user:{PRIVATE}@camera/live",
+            f"https://prodvpn-eu-1.netatmo.net/{PRIVATE}/a/b,,",
+            f"https://ring.example/video.mp4?X-Amz-Signature={PRIVATE}",
+        ],
+    )
+    @pytest.mark.parametrize(
+        "attribute", ["media_content_id", "vpn_url", "local_url", "video_url"]
+    )
+    async def test_an_address_is_missing(
+        self, hass: HomeAssistant, address: str, attribute: str
+    ) -> None:
+        for value in (address, ["harmless", address], [[address]], {"a": address}):
+            data = await attribute_of(hass, value, attribute, "camera.door")
+
+            assert shown(data) == NOTHING
+            assert PRIVATE not in str(data)
+
+    def test_the_panel_offers_none_that_is_never_shown(self) -> None:
+        source = Path(__file__).parents[1] / "frontend-src/src/widget-fields.ts"
+        text = source.read_text(encoding="utf-8")
+        names = text.split("const HIDDEN_ATTRIBUTES = [", 1)[1].split("]", 1)[0]
+
+        assert set(re.findall(r'"(\w+)"', names)) >= HIDDEN_ATTRIBUTES
 
 
 class TestTheWords:
@@ -361,6 +420,8 @@ class TestUnits:
             ("climate.hall.current_temperature", 19, "19 °C"),
             ("climate.hall.target_temp_high", 24, "24 °C"),
             ("climate.hall.current_humidity", 45, "45 %"),
+            ("climate.hall.target_humidity_low", 40, "40 %"),
+            ("climate.hall.target_humidity_high", 60, "60 %"),
             ("climate.hall.hvac_action", "own", "own"),
             ("water_heater.tank.current_temperature", 48, "48 °C"),
             ("humidifier.bedroom.humidity", 50, "50 %"),
@@ -376,11 +437,13 @@ class TestUnits:
             ("vacuum.robot.battery_level", 80, "80 %"),
             ("device_tracker.phone.battery_level", 80, "80 %"),
             ("weather.home.humidity", 70, "70 %"),
-            ("sensor.one.temperature", 21.5, "21.5"),
+            ("sensor.one.temperature", 21.5, "21.5 °C"),
+            ("fan.purifier.current_temperature", 21, "21 °C"),
+            ("media_player.den.media_duration", 3725, "3725"),
             ("sensor.one.voltage", 3, "3"),
         ],
     )
-    async def test_are_those_of_home_assistant(
+    async def test_are_the_usual_ones(
         self, hass: HomeAssistant, place: str, value: object, shown_as: str
     ) -> None:
         entity_id, attribute = place.rsplit(".", 1)
@@ -425,7 +488,8 @@ class TestUnits:
         without = await attribute_of(hass, 8, attribute, "weather.home")
 
         assert shown(data) == ("8", unit, True)
-        assert shown(without) == ("8", "", True)
+        usual = "°C" if names == "temperature_unit" else ""
+        assert shown(without) == ("8", usual, True)
 
     async def test_a_word_has_no_unit(self, hass: HomeAssistant) -> None:
         data = await attribute_of(hass, "auto", "temperature", THERMOSTAT)
@@ -499,6 +563,34 @@ class TestInTheInklets:
         assert "\n" not in value
         assert any(text.startswith("Lamp") for text in texts(result))
         assert result.warnings == []
+
+    @pytest.mark.parametrize("widget", SHOW_ONE)
+    @pytest.mark.parametrize(
+        ("decimals", "text"), [("auto", "0,3"), ("0", "0"), ("3", "0,300")]
+    )
+    async def test_a_fraction_has_no_long_tail(
+        self, hass: HomeAssistant, widget: str, decimals: str, text: str
+    ) -> None:
+        hass.states.async_set("sensor.one", "1", {"share": 0.1 + 0.2})
+        item = widget_item(
+            widget,
+            sources=pick("sensor.one", attribute="share"),
+            options={"decimals": decimals},
+        )
+
+        assert text in texts(await compile_widget(hass, item, "de"))
+
+    @pytest.mark.parametrize("widget", ["sensor-card", "sensor-list"])
+    async def test_a_state_keeps_all_of_its_digits(
+        self, hass: HomeAssistant, widget: str
+    ) -> None:
+        hass.states.async_set("sensor.one", "0.30000004")
+
+        result = await compile_widget(
+            hass, widget_item(widget, sources=pick("sensor.one"))
+        )
+
+        assert "0.30000004" in texts(result)
 
     async def test_a_limit_applies_to_what_is_shown(self, hass: HomeAssistant) -> None:
         item = widget_item(

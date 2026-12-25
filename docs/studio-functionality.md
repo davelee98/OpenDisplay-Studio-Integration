@@ -388,9 +388,9 @@ include frame visibility, corner radius, foreground, background and font.
 | Thermometer | Place a temperature needle on a round dial |
 
 Sensor card, Sensor list, Gauge and Thermometer can show an attribute of an entity instead of its
-state. Each pick has the field "Attribute" with Home Assistant's own list. The value has the unit and
-the word that Home Assistant shows for it. An attribute that is missing, or that holds a secret, is
-"—". A dial whose entity or attribute has only words asks for an attribute with a number.
+state. Each pick has the field "Attribute" with Home Assistant's own list. The value has
+Home Assistant's word for it, or the usual unit, where Studio knows it. An attribute that is missing
+is "—". Web addresses and secrets are not shown, so they are "—" too, even a harmless address. A dial whose entity or attribute has only words asks for an attribute with a number.
 
 The compiler resolves HA Jinja expressions, flattens the tree and requests data for visible
 widgets. Shared providers cover entity state, history and long-term statistics, device readings, calendar events, to-do items,

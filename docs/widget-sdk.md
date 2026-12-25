@@ -420,8 +420,8 @@ data:
 
 `state`, `display_state`, `unit` and `available` are then those of the attribute, so your renderer
 needs no change. The panel offers the attributes of the picked entity. A pick without the field shows
-its state. `sdk.needs_number(data)` tells a dial that the user has to choose an attribute with a
-number.
+its state. Web addresses and secrets are not shown: they count as missing. `sdk.needs_number(data)`
+tells a dial that the user has to choose an attribute with a number.
 
 `"@pick.<key>"` works for every provider and every `perSource` field. It needs a Studio newer than
 0.3.0. An older one passes the text on as it is, so name the version as described
