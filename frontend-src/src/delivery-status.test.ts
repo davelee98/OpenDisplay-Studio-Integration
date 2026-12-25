@@ -140,6 +140,36 @@ describe("the answer to a send", () => {
   });
 });
 
+describe("an answer about a newer picture, which was sent instead of this one", () => {
+  const unnamed = { ...delivery(2, "delivered", card), dashboardId: undefined };
+
+  it.each([
+    ["delivered", delivery(2, "delivered", kitchen), ": “Kitchen”"],
+    ["unconfirmed", delivery(2, "unconfirmed", kitchen), ": “Kitchen”"],
+    ["a delivered card", delivery(2, "delivered", card), ""],
+    ["without a dashboard", unnamed as unknown as Delivery, ""],
+  ])("does not claim that this one arrived: %s", (_name, newer, ending) => {
+    const state = afterAnswer(told(news(newer)), {
+      delivery: newer,
+      sourcePrompts: [],
+    });
+
+    expect(shown(state)).toEqual({
+      type: "info",
+      text: `A newer picture was sent to this display meanwhile${ending}`,
+    });
+  });
+
+  it("names the one that waits", () => {
+    const state = afterAnswer(
+      {},
+      { delivery: queued(2, kitchen), sourcePrompts: [] }
+    );
+
+    expect(text(state)).toContain("“Kitchen” is waiting for this display");
+  });
+});
+
 describe("an answer and the news about the same upload", () => {
   it("does not bring back a closed hint when the answer to a newer one is closed", () => {
     const closed = afterClose(told(news(queued(1), [queued(1)])));

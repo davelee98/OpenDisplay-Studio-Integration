@@ -177,6 +177,10 @@ export const strings = {
   delivery: {
     delivered: "The picture is on the display",
     unconfirmed: "Sent. OpenDisplay does not report whether it arrived",
+    newerSent: (name: string): string => {
+      const sentence = "A newer picture was sent to this display meanwhile";
+      return name ? `${sentence}: “${name}”` : sentence;
+    },
     asksForSources: (names: string): string =>
       `The display asks for sources for: ${names}`,
     replacesNewer: "It then replaces the newer picture on the display",

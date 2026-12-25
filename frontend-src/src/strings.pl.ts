@@ -187,6 +187,10 @@ export const polish: StringsOverride = {
   delivery: {
     delivered: "Obraz jest na wyświetlaczu",
     unconfirmed: "Wysłano. OpenDisplay nie zgłasza, czy obraz dotarł",
+    newerSent: (name: string): string => {
+      const sentence = "W międzyczasie wysłano na ten wyświetlacz nowszy obraz";
+      return name ? `${sentence}: dashboard „${name}”` : sentence;
+    },
     asksForSources: (names: string): string =>
       `Wyświetlacz prosi o źródła dla: ${names}`,
     replacesNewer: "Zastąpi wtedy nowszy obraz na wyświetlaczu",

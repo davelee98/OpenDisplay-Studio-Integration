@@ -176,6 +176,11 @@ export const german: StringsOverride = {
   delivery: {
     delivered: "Das Bild ist auf dem Display",
     unconfirmed: "Gesendet. OpenDisplay meldet nicht, ob es angekommen ist",
+    newerSent: (name: string): string => {
+      const sentence =
+        "Inzwischen wurde ein neueres Bild an dieses Display gesendet";
+      return name ? `${sentence}: Dashboard „${name}“` : sentence;
+    },
     asksForSources: (names: string): string =>
       `Das Display bittet um Quellen für: ${names}`,
     replacesNewer: "Danach ersetzt es das neuere Bild auf dem Display",

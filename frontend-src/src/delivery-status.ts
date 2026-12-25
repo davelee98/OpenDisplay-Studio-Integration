@@ -225,6 +225,10 @@ const baseMessage = (
     return { type: "info", text: waiting(until) };
   }
   if (delivery !== state.answer) return endMessage(delivery, context);
+  // Another send had already begun, so this dashboard was not sent any more.
+  if (delivery.dashboardId !== context.dashboardId) {
+    return { type: "info", text: text.newerSent(delivery.dashboardName) };
+  }
   return delivery.status === "delivered"
     ? { type: "success", text: text.delivered }
     : { type: "info", text: text.unconfirmed };
