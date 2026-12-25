@@ -20,6 +20,7 @@ from custom_components.opendisplay_studio import devices, upload_settings
 from custom_components.opendisplay_studio.const import (
     DITHER_MODES,
     DOMAIN,
+    LOGGER,
     REFRESH_MODES,
 )
 from custom_components.opendisplay_studio.dashboard_files import export_file
@@ -355,8 +356,22 @@ class TestSending:
                 {"more": {"fields": {"dither_mode": {"selector": {"text": None}}}}},
                 {"dither_mode": "atkinson"},
             ),
+            # What cannot be read says nothing, and the other field still counts.
+            *(
+                (
+                    {
+                        "dither_mode": {"selector": {"select": {"options": options}}},
+                        "refresh_mode": select(["full"]),
+                    },
+                    {"dither_mode": "atkinson"},
+                )
+                for options in (None, 5, "burkes", [{"label": "Burkes"}], [None])
+            ),
         ],
-        ids=["nothing", "others", "plain", "top", "labels", "text"],
+        ids=[
+            *("nothing", "others", "plain", "top", "labels", "text"),
+            *("null", "number", "word", "no-value", "null-option"),
+        ],
     )
     async def test_other_descriptions_of_the_action(  # noqa: PLR0913, PLR0917
         self,
@@ -402,6 +417,37 @@ class TestSending:
 
         assert "Kitchen" not in str(caught.value)
         assert core.displays == [hall, kitchen]
+
+    async def test_a_broken_description_elsewhere_stops_no_send(  # noqa: PLR0913, PLR0917
+        self,
+        hass: HomeAssistant,
+        studio: OpenDisplayStudioData,
+        core: Uploads,
+        hall: str,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """Home Assistant reads those of all integrations at once."""
+
+        async def fail(_hass: HomeAssistant) -> None:
+            raise AttributeError("'list' object has no attribute 'get'")
+
+        monkeypatch.setattr(upload_settings, "async_get_all_descriptions", fail)
+        kitchen = add_display(hass, "Kitchen")
+        dashboard = await save(studio, **BOTH)
+        caplog.clear()
+
+        response = await send(hass, dashboard["id"], hall, kitchen)
+
+        assert response["results"] == {hall: UNCONFIRMED, kitchen: UNCONFIRMED}
+        assert passed_on(core) == [{"rotation": 0, **as_action_data(BOTH)}] * 2
+        [line] = [
+            record
+            for record in caplog.records
+            if record.levelno >= logging.WARNING and record.name == LOGGER.name
+        ]
+        assert "what OpenDisplay offers" in line.message
+        assert line.exc_info is None
 
     async def test_another_sender_in_studio_can_pass_them(
         self, hass: HomeAssistant, core: Uploads, hall: str
@@ -452,15 +498,17 @@ class TestSkippingAPicture:
             {"refreshMode": "fast"},
             {},
         ]
+        pictures = []
         for settings in choices:
             dashboard = await save(studio, **settings)
             first = await send(hass, dashboard["id"], hall)
+            pictures.append(core.pictures.pop(hall))
             second = await send(hass, dashboard["id"], hall)
             assert first["results"] == {hall: UNCONFIRMED}, settings
             assert second["results"] == {hall: UNCHANGED}, settings
 
         assert len(core.calls) == len(choices)
-        assert len(set(core.pictures.values())) == 1
+        assert len(set(pictures)) == 1
 
     async def test_a_setting_that_was_left_out_does_not_count(
         self,

@@ -41,9 +41,18 @@ async def async_offered_settings(hass: HomeAssistant) -> dict[str, tuple[str, ..
     Return the values that the installed action offers for each of its fields.
 
     They come from the description that Home Assistant shows in its automation editor.
-    An action without one counts as offering everything.
+    An action without one counts as offering everything, and so does a field that cannot
+    be read.
     """
-    descriptions = await async_get_all_descriptions(hass)
+    try:
+        descriptions = await async_get_all_descriptions(hass)
+    except Exception as error:  # noqa: BLE001
+        # Home Assistant reads those of all integrations at once. Any one can be broken.
+        LOGGER.warning(
+            "Could not read what OpenDisplay offers, so it gets every setting: %r",
+            error,
+        )
+        return dict(EVERYTHING)
     action = descriptions.get(OPENDISPLAY_DOMAIN, {}).get(UPLOAD_ACTION, {})
     described = dict(_every_field(action.get("fields")))
     if not described:
@@ -87,12 +96,15 @@ def _every_field(fields: object) -> Iterator[tuple[str, object]]:
 
 
 def _options(field: object, everything: tuple[str, ...]) -> tuple[str, ...]:
-    """Return the values of a drop-down, or everything for a field of another kind."""
+    """Return the values of a drop-down, or everything if they cannot be read."""
     selector = field.get("selector") if isinstance(field, dict) else None
     select = selector.get("select") if isinstance(selector, dict) else None
-    if not isinstance(select, dict):
+    options = select.get("options") if isinstance(select, dict) else None
+    if not isinstance(options, list):
         return everything
-    return tuple(
-        option["value"] if isinstance(option, dict) else option
-        for option in select.get("options", ())
-    )
+    values = [
+        option.get("value") if isinstance(option, dict) else option
+        for option in options
+    ]
+    words = tuple(value for value in values if isinstance(value, str))
+    return words if len(words) == len(values) else everything

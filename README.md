@@ -517,8 +517,9 @@ actions:
 
 You can call the action as often as you like, for example every few minutes. A display that
 already shows exactly this picture is skipped, which saves its battery, and the response says
-`unchanged` for it. After a change of the dithering or refresh mode it is sent once more. Studio cannot see everything that changes a display, such as an upload from
-a phone. Add `force: true` to send the picture anyway:
+`unchanged` for it. When the settings that OpenDisplay gets change, it is sent once more. Studio
+cannot see everything that changes a display, such as an upload from a phone. Add `force: true`
+to send the picture anyway:
 
 ```yaml
 actions:
