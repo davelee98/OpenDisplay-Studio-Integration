@@ -383,6 +383,12 @@ export const polish: StringsOverride = {
     keep: "Zapisz",
     saved: "Twój dashboard jest zapisany",
     notSent: "Zapisano, ale nie wysłano",
+    maybeSent: "Zapisano i być może wysłano",
+    maybeSentHint:
+      "Dashboard jest zapisany, ale po wysłaniu nie było odpowiedzi. Obraz może już być w drodze. Sprawdź wyświetlacz, zanim wyślesz go ponownie.",
+    maybeStored: (name: string): string =>
+      `Podczas zapisywania dashboardu „${name}” nie było odpowiedzi i nic nie zostało wysłane. ` +
+      "Poszukaj go na liście dashboardów. Jeśli tam jest, otwórz go i kontynuuj. Jeśli go nie ma, zacznij od nowa.",
     noDisplay:
       "Studio nie znalazło wyświetlacza. Dodaj swój w Home Assistant, gdzie wyświetlacze w pobliżu pojawiają się same. Potem poszukaj ponownie.",
     unavailable: (names: string): string =>
@@ -392,7 +398,8 @@ export const polish: StringsOverride = {
     openIntegrations: "Otwórz integracje",
     lookAgain: "Szukaj ponownie",
     looking: "Szukanie…",
-    nothingNew: "Nic się nie zmieniło.",
+    nothingNew: "Nie znaleziono nowego wyświetlacza.",
+    found: (names: string): string => `Znaleziono: ${names}`,
     sizeHint:
       "Możesz też kontynuować bez wyświetlacza. Wybierz rozmiar, a wyświetlacz później.",
     contentFor: (display: string): string => `Dla: ${display}`,

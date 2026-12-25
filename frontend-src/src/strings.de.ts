@@ -379,6 +379,12 @@ export const german: StringsOverride = {
     keep: "Speichere es",
     saved: "Dein Dashboard ist gespeichert",
     notSent: "Gespeichert, aber nicht gesendet",
+    maybeSent: "Gespeichert und vielleicht gesendet",
+    maybeSentHint:
+      "Das Dashboard ist gespeichert, aber nach dem Senden kam keine Antwort. Das Bild ist vielleicht schon unterwegs. Sieh auf dem Display nach, bevor du es erneut sendest.",
+    maybeStored: (name: string): string =>
+      `Beim Speichern von „${name}“ kam keine Antwort, und es wurde nichts gesendet. ` +
+      "Sieh in der Liste der Dashboards nach. Wenn es dort ist, öffne es und mach dort weiter. Wenn nicht, beginne neu.",
     noDisplay:
       "Studio hat kein Display gefunden. Füge deins in Home Assistant hinzu. Displays in der Nähe erscheinen dort von selbst. Suche danach erneut.",
     unavailable: (names: string): string =>
@@ -388,7 +394,8 @@ export const german: StringsOverride = {
     openIntegrations: "Integrationen öffnen",
     lookAgain: "Erneut suchen",
     looking: "Wird gesucht…",
-    nothingNew: "Es hat sich nichts geändert.",
+    nothingNew: "Kein neues Display gefunden.",
+    found: (names: string): string => `Gefunden: ${names}`,
     sizeHint:
       "Du kannst auch ohne Display weitermachen. Wähle eine Größe und später dein Display.",
     contentFor: (display: string): string => `Für ${display}`,
@@ -397,7 +404,7 @@ export const german: StringsOverride = {
     goesTo: (device: string): string =>
       `Geht an ${device}. Es ersetzt, was jetzt auf dem Display ist.`,
     noDestination:
-      "Es wird als Entwurf gespeichert. Sobald du ein Display hast, öffne das Dashboard, wähle das Display in den Dashboard-Einstellungen und drücke „An Gerät senden“.",
+      "Es wird dann als Entwurf gespeichert. Sobald du ein Display hast, öffne das Dashboard, wähle das Display in den Dashboard-Einstellungen und drücke „An Gerät senden“.",
     withoutSource: (names: string): string =>
       `Ohne Quelle, daher bitten sie auf dem Display darum: ${names}`,
     refreshing:

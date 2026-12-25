@@ -235,6 +235,17 @@ describe("the last step", () => {
     expect(canChooseSources(stored)).toBe(false);
   });
 
+  it("does not ask for another send first when nobody knows of this one", () => {
+    const unsure = guideWith({
+      ...send,
+      stored: DRAFT,
+      result: { type: "warning", text: "No answer came" },
+      isSendUnsure: true,
+    });
+
+    expect(buttonsOf(unsure)).toEqual(["try-again", "open", "done!"]);
+  });
+
   it("leads to the sources if there is one to choose", () => {
     const sources = (questions: Guide["questions"]) =>
       canChooseSources(guideWith({ ...send, questions }));

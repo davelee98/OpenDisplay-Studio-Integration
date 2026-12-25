@@ -41,8 +41,8 @@ export interface Guide {
   draft: Dashboard;
   /** Counts the times the guide chose the display itself, not the user. */
   displayRound: number;
-  /** The user looked for displays again, and nothing had changed. */
-  foundNothingNew: boolean;
+  /** The names of the new displays, after the user looked for them again. */
+  found?: string[];
   starter?: Starter;
   /** What there is to ask about the sources of the starter. */
   questions?: Pick<DashboardImport, "report" | "entities">;
@@ -59,6 +59,8 @@ export interface Guide {
   stored?: Dashboard;
   /** What became of the picture. */
   result?: DeliveryMessage;
+  /** No answer came to the send, so the result is that nobody knows. */
+  isSendUnsure?: boolean;
 }
 
 /** The buttons at the bottom of the guide. */
@@ -97,7 +99,6 @@ export const beginGuide = (
   step: "display",
   draft: { ...draft, display },
   displayRound: 0,
-  foundNothingNew: false,
   choices: NO_CHOICES,
   choicesFor: "",
   error: "",
@@ -203,8 +204,14 @@ const displayButtons = ({ draft }: Guide): GuideButton[] => {
 };
 
 const sendButtons = (guide: Guide): GuideButton[] => {
-  const { draft, stored, result, picture } = guide;
-  if (result) return [{ action: "open" }, { action: "done", isMain: true }];
+  const { draft, stored, result, picture, isSendUnsure } = guide;
+  if (result) {
+    return [
+      ...(isSendUnsure ? [{ action: "try-again" } satisfies GuideButton] : []),
+      { action: "open" },
+      { action: "done", isMain: true },
+    ];
+  }
   const isBusy = isConfirming(guide);
   if (stored && !isBusy) {
     return [{ action: "open" }, { action: "try-again", isMain: true }];

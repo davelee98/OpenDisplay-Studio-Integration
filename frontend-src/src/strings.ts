@@ -362,7 +362,7 @@ export const strings = {
       "An entity you chose is no longer in Home Assistant. Choose another one.",
   },
 
-  /** The settings of the open dashboard, from its header or from its card. */
+  /** The guided start, and the list while there is no dashboard. */
   guide: {
     emptyTitle: "No dashboards yet",
     emptyHint: "Pick your display, pick what it shows, and send it.",
@@ -375,6 +375,12 @@ export const strings = {
     keep: "Save it",
     saved: "Your dashboard is saved",
     notSent: "Saved, but not sent",
+    maybeSent: "Saved, and maybe sent",
+    maybeSentHint:
+      "The dashboard is saved, but no answer came after it was sent. The picture may already be on its way. Look at the display before you send it again.",
+    maybeStored: (name: string): string =>
+      `No answer came when “${name}” was saved, and nothing was sent. ` +
+      "Look for it in the list of dashboards. If it is there, open it to go on. If not, start again.",
     noDisplay:
       "Studio found no display. Add yours in Home Assistant, where displays nearby show up by themselves. Then look again.",
     unavailable: (names: string): string =>
@@ -384,7 +390,8 @@ export const strings = {
     openIntegrations: "Open integrations",
     lookAgain: "Look again",
     looking: "Looking…",
-    nothingNew: "Nothing has changed.",
+    nothingNew: "No new display was found.",
+    found: (names: string): string => `Found: ${names}`,
     sizeHint:
       "You can also go on without a display. Pick a size, and choose your display later.",
     contentFor: (display: string): string => `For ${display}`,
@@ -393,7 +400,7 @@ export const strings = {
     goesTo: (device: string): string =>
       `Goes to ${device}. It replaces what is on the display now.`,
     noDestination:
-      "It is saved as a draft. When you have a display, open the dashboard, choose the display in Dashboard settings and press “Send to device”.",
+      "It will be saved as a draft. When you have a display, open the dashboard, choose the display in Dashboard settings and press “Send to device”.",
     withoutSource: (names: string): string =>
       `These have no source yet and ask for one on the display: ${names}`,
     refreshing:
@@ -416,6 +423,8 @@ export const strings = {
       done: "Done",
     },
   },
+
+  /** The settings of the open dashboard, from its header or from its card. */
   dashboardSettings: {
     title: "Dashboard settings",
     subtitle:

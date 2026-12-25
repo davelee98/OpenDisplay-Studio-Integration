@@ -132,6 +132,7 @@ import {
   codeFrom,
   isSaveUnconfirmed,
   isUnanswered,
+  MaybeStoredError,
   messageFrom,
 } from "./error-message";
 import { rememberFonts } from "./font-catalog";
@@ -624,6 +625,8 @@ export class OdsApp extends LitElement {
   @state() private unavailableDisplays: string[] = [];
   /** What the installed OpenDisplay offers for sending; `undefined` if it is not known. */
   @state() private uploadSettings?: OfferedSettings;
+  /** What became of dashboards whose guide is closed. It stays until the user has read it. */
+  @state() private guideNews: GuideNews[] = [];
   /** How often the devices were asked for, and which of the answers is shown. */
   private devicesAsked = 0;
   private devicesShown = 0;
@@ -681,7 +684,10 @@ export class OdsApp extends LitElement {
     store: (dashboard) => this.addNew(dashboard),
     edit: (dashboard) => this.openDashboard(dashboard),
     startEmpty: (display) => void this.openNewDashboard(display),
-    tell: (news) => this.tellOfGuide(news),
+    tell: (news) => {
+      this.guideNews = [...this.guideNews, news];
+    },
+    closed: () => void this.keepFocus(),
     changed: () => this.requestUpdate(),
   });
 
@@ -825,17 +831,14 @@ export class OdsApp extends LitElement {
     this.guide.open(chosen);
   }
 
-  /** The focus goes back to where it was, or to the list if that is gone. */
-  private async closeGuide(): Promise<void> {
+  private closeGuide(): void {
     this.guide.close();
-    await this.updateComplete;
-    if (focusedElement() === document.body) this.gallery?.focus();
   }
 
-  /** What became of a dashboard whose guide is closed, wherever the user is now. */
-  private tellOfGuide({ type, text }: GuideNews): void {
-    if (type === "error") this.error = text;
-    else this.showNotice(text);
+  /** The focus goes back to where it was before the guide, or to the list if that is gone. */
+  private async keepFocus(): Promise<void> {
+    await this.updateComplete;
+    if (focusedElement() === document.body) this.gallery?.focus();
   }
 
   /** Reads the devices for a dialog. Says whether it is still the one to open after that. */
@@ -1242,9 +1245,9 @@ export class OdsApp extends LitElement {
       this.showLists(await api.bootstrap(hass));
       this.gallery?.clearSearch();
     } catch {
-      throw new Error(strings.app.mayBeCreatedListOld);
+      throw new MaybeStoredError(true);
     }
-    throw new Error(strings.app.mayBeCreated);
+    throw new MaybeStoredError(false);
   }
 
   /** Makes the dashboard of a file whose report the user has seen; a failure makes nothing. */
@@ -3067,9 +3070,7 @@ export class OdsApp extends LitElement {
   }
 
   private onGuideAction(event: OdsEvent<"guide-action">): void {
-    const { action } = event.detail;
-    if (action === "done") void this.closeGuide();
-    else this.guide.act(action);
+    this.guide.act(event.detail.action);
   }
 
   private onGuideDisplay(event: OdsEvent<"display-change">): void {
@@ -3795,6 +3796,7 @@ export class OdsApp extends LitElement {
   private renderGallery(): TemplateResult {
     return html`
       ${this.renderVersionLost()} ${this.renderNotice()}
+      ${this.renderGuideNews()}
       <ods-gallery
         .dashboards=${this.dashboards}
         .brokenDashboards=${this.brokenDashboards}
@@ -4033,6 +4035,26 @@ export class OdsApp extends LitElement {
     `;
   }
 
+  private closeGuideNews(closed: GuideNews): void {
+    this.guideNews = this.guideNews.filter((news) => news !== closed);
+    void this.focusPage();
+  }
+
+  private renderGuideNews(): TemplateResult[] {
+    return this.guideNews.map(
+      (news) => html`
+        <ha-alert
+          class="guide-news"
+          alert-type=${news.type}
+          dismissable
+          @alert-dismissed-clicked=${() => this.closeGuideNews(news)}
+        >
+          ${news.text}
+        </ha-alert>
+      `
+    );
+  }
+
   private closeDeliveryStatus(): void {
     this.deliveries.close();
     void this.focusPage();
@@ -4197,9 +4219,10 @@ export class OdsApp extends LitElement {
           }}
         ></ods-header>
         ${this.renderError()} ${this.renderVersionLost()} ${this.renderNotice()}
-        ${this.renderMisfit(dashboard)} ${this.renderTab(dashboard)}
-        ${this.renderHints()} ${this.renderImportDialog()}
-        ${this.renderShortcutsDialog()} ${this.renderSettingsDialog()}
+        ${this.renderGuideNews()} ${this.renderMisfit(dashboard)}
+        ${this.renderTab(dashboard)} ${this.renderHints()}
+        ${this.renderImportDialog()} ${this.renderShortcutsDialog()}
+        ${this.renderSettingsDialog()}
       </div>
     `;
   }

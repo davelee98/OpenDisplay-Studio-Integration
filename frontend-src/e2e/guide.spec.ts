@@ -60,7 +60,7 @@ const press = (page: Page, name: string) => button(page, name).click();
 const starter = (page: Page, name: string) =>
   guide(page).getByRole("radio", { name, exact: true });
 
-const status = (page: Page) => guide(page).getByRole("status");
+const status = (page: Page) => guide(page).locator(".status");
 
 const emptyList = (page: Page) =>
   page.getByRole("button", { name: "Set up your display", exact: true });
@@ -127,6 +127,29 @@ const stored = (page: Page) =>
   page.evaluate(() => window.__ODS_E2E__.dashboards()) as unknown as Promise<
     StoredDashboard[]
   >;
+
+/** What became of a dashboard whose guide is closed. */
+const news = (page: Page) => page.locator("ods-app .guide-news");
+
+/** The part of the page that has the focus while no dialog is open. */
+const focusedElement = (page: Page) =>
+  page.evaluate(
+    () => document.activeElement?.shadowRoot?.activeElement?.localName ?? "none"
+  );
+
+const openNew = async (page: Page) => {
+  await page
+    .getByRole("button", { name: "New dashboard", exact: true })
+    .click();
+  return page.getByRole("dialog", { name: "New dashboard", exact: true });
+};
+
+/** Opens the guide where there is a dashboard already. */
+const openGuideFromNew = async (page: Page) => {
+  const dialog = await openNew(page);
+  await dialog.getByRole("button", { name: "Guide me" }).click();
+  await expect(dialog).toHaveCount(0);
+};
 
 const sourcesOf = ({ items }: StoredDashboard) =>
   Object.fromEntries(items.map(({ id, widget }) => [id, widget.sources]));
@@ -235,7 +258,7 @@ test.describe("a skip", () => {
     await press(page, "Next");
     await press(page, "Skip");
     await expectStep(page, 3, "Save it");
-    await expect(guide(page)).toContainText("It is saved as a draft.");
+    await expect(guide(page)).toContainText("It will be saved as a draft.");
     await expect(button(page, "Keep as draft")).toHaveCount(1);
     await expect(
       guide(page).getByRole("button", { name: /^Send/ })
@@ -338,11 +361,13 @@ test.describe("without a display", () => {
     ).toHaveAttribute("href", "/config/integrations/dashboard");
     await expect(button(page, "Next")).toHaveCount(0);
     await press(page, "Look again");
-    await expect(status(page)).toHaveText("Nothing has changed.");
+    await expect(status(page)).toHaveText("No new display was found.");
 
     await page.evaluate(() => window.__ODS_E2E__.setDevices(["kitchen"], []));
     await press(page, "Look again");
     await expect(guide(page)).not.toContainText("Studio found no display.");
+    await expectStep(page, 1, "Pick your display");
+    await expect(status(page)).toHaveText("Found: Kitchen e-paper");
     await expect(
       guide(page).getByRole("combobox", { name: "Device" })
     ).toHaveValue("kitchen");
@@ -393,6 +418,8 @@ test.describe("without a display", () => {
     await press(page, "Look again");
 
     await expect(guide(page)).not.toContainText("Garage");
+    await expectStep(page, 1, "Pick your display");
+    await expect(status(page)).toHaveText("Found: Kitchen e-paper");
     await expect(
       guide(page).getByRole("combobox", { name: "Device" })
     ).toHaveValue("hallway");
@@ -409,6 +436,90 @@ test.describe("without a display", () => {
     await expect(guide(page)).toContainText("Studio found no display.");
     await expect(button(page, "Continue without a display")).toBeEnabled();
     await expect(button(page, "Next")).toHaveCount(0);
+  });
+});
+
+test.describe("when no answer comes", () => {
+  for (const name of ["Send to Hallway display", "Keep as draft"]) {
+    test(`to the save of ${name}, the guide ends at the list`, async ({
+      page,
+    }) => {
+      await start(page);
+      await showSending(page);
+      await onCommand(page, CREATE, "lose");
+      await press(page, name);
+
+      await expect(guide(page)).toHaveCount(0);
+      await expect(news(page)).toContainText(
+        "No answer came when “My day” was saved, and nothing was sent."
+      );
+      await expect(
+        page.getByRole("button", { name: "Open dashboard My day" })
+      ).toBeVisible();
+      expect(await stored(page)).toHaveLength(1);
+      expect(await callCount(page, SEND)).toBe(0);
+      await expect.poll(() => focusedElement(page)).toBe("ods-gallery");
+    });
+  }
+
+  test("to a save after the guide was closed, the next one starts from the beginning", async ({
+    page,
+  }) => {
+    await start(page);
+    await showSending(page);
+    await onCommand(page, CREATE, "drop");
+    await onCommand(page, CREATE, "wait");
+    await press(page, "Send to Hallway display");
+    await expect(status(page)).toHaveText("Saving…");
+    await page.keyboard.press("Escape");
+    await expect(guide(page)).toHaveCount(0);
+    await finishCommands(page);
+
+    await expect(news(page)).toContainText("No answer came when “My day”");
+    await emptyList(page).click();
+    await expectStep(page, 1, "Pick your display");
+  });
+
+  test("to the send, it does not claim that nothing was sent", async ({
+    page,
+  }) => {
+    await start(page);
+    await showSending(page);
+    await onCommand(page, SEND, "lose");
+    await press(page, "Send to Hallway display");
+
+    await expectStep(page, 3, "Saved, and maybe sent");
+    await expect(guide(page).getByRole("alert")).toHaveText(
+      "The dashboard is saved, but no answer came after it was sent. " +
+        "The picture may already be on its way. Look at the display before you send it again."
+    );
+    await expect(guide(page)).not.toContainText("Connection lost");
+    await expect(button(page, "Done")).toHaveAttribute("appearance", "filled");
+    await expect(button(page, "Try again")).toHaveAttribute(
+      "appearance",
+      "plain"
+    );
+    await press(page, "Try again");
+    await expectStep(page, 3, "Your dashboard is saved");
+    expect(await stored(page)).toHaveLength(1);
+  });
+
+  test("to the send after the guide was closed, the page says the same", async ({
+    page,
+  }) => {
+    await start(page);
+    await showSending(page);
+    await onCommand(page, SEND, "late-refusal");
+    await press(page, "Send to Hallway display");
+    await expect(status(page)).toContainText("Sending");
+    await page.keyboard.press("Escape");
+    await expect.poll(() => callCount(page, SEND)).toBe(1);
+    await finishCommands(page);
+
+    await expect(news(page)).toContainText(
+      "“My day”: The dashboard is saved, but no answer came"
+    );
+    await expect(news(page)).not.toContainText("Connection lost");
   });
 });
 
@@ -521,14 +632,14 @@ test.describe("a press too many", () => {
     expect(await callCount(page, READ)).toBe(1);
   });
 
-  test("on Next does not send, although Send takes its place", async ({
+  test("on Next or Skip does not send or save, although such a button takes its place", async ({
     page,
   }) => {
     await start(page);
     await showSending(page);
-    await button(page, "Send to Hallway display").dispatchEvent("click", {
-      detail: 2,
-    });
+    for (const name of ["Send to Hallway display", "Keep as draft"]) {
+      await button(page, name).dispatchEvent("click", { detail: 2 });
+    }
     await button(page, "Back").click();
 
     await expectStep(page, 2, "Choose your sources");
@@ -569,9 +680,156 @@ test.describe("closing it", () => {
     await page.keyboard.press("Escape");
     await finishCommands(page);
 
-    await expect(page.getByRole("alert")).toContainText(
+    await expect(news(page)).toHaveAttribute("alert-type", "error");
+    await expect(news(page)).toContainText(
       "“My day” is saved, but was not sent: The display refused it"
     );
+  });
+
+  test("while it sends to a sleeping display leaves its outcome to be read", async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await start(page, { address: "/?asleep" });
+    await showSending(page);
+    await onCommand(page, SEND, "wait");
+    await press(page, "Send to Hallway display");
+    await expect(status(page)).toContainText("Sending");
+    await page.keyboard.press("Escape");
+    await expect(guide(page)).toHaveCount(0);
+    await finishCommands(page);
+
+    await expect(news(page)).toContainText("“My day”: The display is asleep");
+    await expect(news(page)).not.toHaveAttribute("alert-type", "success");
+    await page.clock.runFor(6000);
+    await expect(news(page)).toBeVisible();
+    await news(page).getByRole("button", { name: "Dismiss alert" }).click();
+    await expect(news(page)).toHaveCount(0);
+  });
+
+  test("and going to the settings does not hide how it ended", async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await start(page);
+    await showSending(page);
+    await onCommand(page, SEND, "wait");
+    await press(page, "Send to Hallway display");
+    await expect(status(page)).toContainText("Sending");
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Open settings" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Settings", exact: true })
+    ).toBeVisible();
+    await finishCommands(page);
+    await expect.poll(() => callCount(page, SEND)).toBe(1);
+    await page.clock.runFor(6000);
+    await page.getByRole("button", { name: "Back to dashboards" }).click();
+
+    await expect(news(page)).toHaveText(
+      /“My day”: The picture is on the display/
+    );
+  });
+
+  test("while it saves goes on, and it opens again at the same place", async ({
+    page,
+  }) => {
+    await start(page);
+    await showSending(page);
+    await onCommand(page, CREATE, "wait");
+    await press(page, "Send to Hallway display");
+    await expect(status(page)).toHaveText("Saving…");
+    await page.keyboard.press("Escape");
+    await expect(guide(page)).toHaveCount(0);
+    // Another display does not lead back to the first step while it is saved for this one.
+    await page.evaluate(() => window.__ODS_E2E__.setDevices(["kitchen"], []));
+    await emptyList(page).click();
+    await expect(status(page)).toHaveText("Saving…");
+    await expect(heading(page)).toContainText("Send it");
+    expect(await callCount(page, DRAW)).toBe(1);
+    await finishCommands(page);
+
+    await expectStep(page, 3, "Your dashboard is saved");
+    expect(await stored(page)).toHaveLength(1);
+    expect(await callCount(page, SEND)).toBe(1);
+  });
+
+  test("while it saves and staying away leaves a new guide for later", async ({
+    page,
+  }) => {
+    await start(page);
+    await showSending(page);
+    await onCommand(page, CREATE, "wait");
+    await press(page, "Send to Hallway display");
+    await expect(status(page)).toHaveText("Saving…");
+    await page.keyboard.press("Escape");
+    await finishCommands(page);
+    await expect(news(page)).toContainText("“My day”:");
+    // The empty list goes on with a guide that was closed; this one is over.
+    const menu = await openDashboardMenu(page, "My day");
+    await menu.getByRole("menuitem", { name: /Delete/ }).click();
+    await page
+      .getByRole("dialog", { name: "Delete dashboard?", exact: true })
+      .getByRole("button", { name: "Delete dashboard", exact: true })
+      .click();
+    await emptyList(page).click();
+
+    await expectStep(page, 1, "Pick your display");
+  });
+
+  test("while it saves does not mix it up with the next guide", async ({
+    page,
+  }) => {
+    await start(page);
+    await showSending(page);
+    await onCommand(page, CREATE, "wait");
+    await press(page, "Send to Hallway display");
+    await expect(status(page)).toHaveText("Saving…");
+    await page.keyboard.press("Escape");
+    await openGuideFromNew(page);
+    await showStarters(page);
+    await finishCommands(page);
+
+    await expect(news(page)).toContainText(
+      "“My day”: The picture is on the display"
+    );
+    expect(await stored(page)).toHaveLength(1);
+    await press(page, "Next");
+    await press(page, "Skip");
+    await expect(button(page, "Send to Hallway display")).toBeEnabled();
+  });
+
+  test("while it saves does not hide that this failed", async ({ page }) => {
+    await start(page);
+    await showSending(page);
+    await onCommand(page, CREATE, "refuse");
+    await onCommand(page, CREATE, "wait");
+    await press(page, "Send to Hallway display");
+    await expect(status(page)).toHaveText("Saving…");
+    await page.keyboard.press("Escape");
+    await expect(guide(page)).toHaveCount(0);
+    await finishCommands(page);
+
+    await expect(news(page)).toContainText("dashboard limit reached");
+    await emptyList(page).click();
+    await expectStep(page, 3, "Send it");
+    await expect(button(page, "Send to Hallway display")).toBeEnabled();
+    expect(await callCount(page, SEND)).toBe(0);
+  });
+
+  test("at the last step draws it anew when it is opened again", async ({
+    page,
+  }) => {
+    await start(page);
+    await showSending(page);
+    await page.keyboard.press("Escape");
+    await expect(guide(page)).toHaveCount(0);
+    expect(await callCount(page, DRAW)).toBe(1);
+    await emptyList(page).click();
+
+    await expectStep(page, 3, "Send it");
+    await expect.poll(() => callCount(page, DRAW)).toBe(2);
+    await expect(button(page, "Send to Hallway display")).toBeEnabled();
   });
 
   test("keeps the choices until it is opened again", async ({ page }) => {
@@ -690,13 +948,6 @@ test.describe("it does not open by itself", () => {
 });
 
 test.describe("from the list with dashboards", () => {
-  const openNew = async (page: Page) => {
-    await page
-      .getByRole("button", { name: "New dashboard", exact: true })
-      .click();
-    return page.getByRole("dialog", { name: "New dashboard", exact: true });
-  };
-
   test("New dashboard hands over its display, and offers it again later", async ({
     page,
   }) => {
@@ -812,6 +1063,31 @@ test.describe("going back", () => {
       .toBe(true);
   });
 
+  test("a press on Next counts, also when the starters come after it", async ({
+    page,
+  }) => {
+    await start(page);
+    await showSources(page);
+    await onCommand(page, STARTERS, "wait");
+    await onCommand(page, READ, "wait");
+    await press(page, "Back");
+    await press(page, "Next");
+    await expect
+      .poll(async () => {
+        await finishCommands(page, STARTERS);
+        return starter(page, "My day").count();
+      })
+      .toBe(1);
+
+    await expect
+      .poll(async () => {
+        await finishCommands(page, READ);
+        return heading(page).textContent();
+      })
+      .toContain("Choose your sources");
+    expect(await callCount(page, READ)).toBe(2);
+  });
+
   test("a display that no starter fits leaves an empty dashboard", async ({
     page,
   }) => {
@@ -889,12 +1165,7 @@ test.describe("reaching everything", () => {
     await page.keyboard.press("Escape");
 
     await expect(guide(page)).toHaveCount(0);
-    expect(
-      await page.evaluate(
-        () =>
-          document.activeElement?.shadowRoot?.activeElement?.localName ?? "none"
-      )
-    ).toBe("ods-gallery");
+    await expect.poll(() => focusedElement(page)).toBe("ods-gallery");
   });
 
   test("the page behind stays out of reach after the panel was put back", async ({

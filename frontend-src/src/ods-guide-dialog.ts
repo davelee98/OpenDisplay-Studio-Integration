@@ -1,11 +1,4 @@
-import {
-  css,
-  html,
-  LitElement,
-  nothing,
-  type PropertyValues,
-  type TemplateResult,
-} from "lit";
+import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import type { Size } from "./display-shape";
@@ -169,10 +162,14 @@ export class OdsGuideDialog extends LitElement {
   /** What is to be read from its start; the button that led there is gone or disabled. */
   private shownPart = "";
 
-  protected updated(changed: PropertyValues<this>): void {
-    if (!changed.has("guide")) return;
-    const { step, stored } = this.guide;
-    const part = [step, isConfirming(this.guide), stored?.id].join();
+  protected updated(): void {
+    const { step, stored, displayRound } = this.guide;
+    const part = [
+      step,
+      isConfirming(this.guide),
+      stored?.id,
+      step === "display" && [displayRound, this.missesDisplays],
+    ].join();
     if (part === this.shownPart) return;
     this.shownPart = part;
     this.focusHeading();
@@ -187,8 +184,9 @@ export class OdsGuideDialog extends LitElement {
   }
 
   private press(event: MouseEvent, action: GuideAction): void {
-    // The second click of two on Next, once Send has taken its place, is not meant for it.
-    if (action === "send" && event.detail > 1) return;
+    // The second click of two on Next or Skip is not meant for the button in its place.
+    const isConfirmation = action === "send" || action === "keep";
+    if (isConfirmation && event.detail > 1) return;
     emit(this, "guide-action", { action });
     // That button goes away while the picture is drawn.
     if (action === "redraw") this.focusHeading();
@@ -196,10 +194,11 @@ export class OdsGuideDialog extends LitElement {
 
   private get heading(): string {
     const text = strings.guide;
-    const { step, draft, stored, result } = this.guide;
+    const { step, draft, stored, result, isSendUnsure } = this.guide;
     if (step === "display") return text.pickDisplay;
     if (step === "starter") return text.pickContent;
     if (step === "sources") return strings.starters.chooseSources;
+    if (isSendUnsure) return text.maybeSent;
     if (result) return text.saved;
     if (stored && !isConfirming(this.guide)) return text.notSent;
     return draft.display.deviceId ? text.send : text.keep;
@@ -220,18 +219,23 @@ export class OdsGuideDialog extends LitElement {
   /** What the guide does now, for as long as it takes. */
   private get status(): string {
     const text = strings.guide;
-    const { work, foundNothingNew } = this.guide;
+    const { work, found } = this.guide;
     if (work === "looking") return text.looking;
     if (work === "drawing") return text.drawing;
     if (work === "storing") return text.storing;
     if (work === "sending") return text.sending(this.deviceName);
-    return foundNothingNew ? text.nothingNew : "";
+    if (!found) return "";
+    return found.length > 0 ? text.found(found.join(", ")) : text.nothingNew;
+  }
+
+  private get missesDisplays(): boolean {
+    return this.devices.length === 0 || this.unavailable.length > 0;
   }
 
   /** No display, or one out of reach. Sleep is not the only reason for that. */
   private renderMissingDisplays(): TemplateResult | typeof nothing {
     const { unavailable, devices } = this;
-    if (devices.length > 0 && unavailable.length === 0) return nothing;
+    if (!this.missesDisplays) return nothing;
     const text = strings.guide;
     const reason =
       unavailable.length > 0
@@ -320,9 +324,10 @@ export class OdsGuideDialog extends LitElement {
 
   /** The widgets that ask for a source, until the answer to the send names them. */
   private renderPrompts(): TemplateResult | typeof nothing {
-    const { picture, result } = this.guide;
+    const { picture, result, isSendUnsure } = this.guide;
     const names = picture?.sourcePrompts ?? [];
-    if (names.length === 0 || result) return nothing;
+    const isAnswered = result !== undefined && !isSendUnsure;
+    if (names.length === 0 || isAnswered) return nothing;
     const text = strings.guide;
     return html`
       <p>${text.withoutSource(names.join(", "))}</p>

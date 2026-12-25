@@ -342,8 +342,10 @@ which hands over its display.
 |---|---|
 | The guide is closed before the last step is confirmed | Nothing is stored. The choices stay until the page is loaded again |
 | The dashboard cannot be saved | Nothing is sent. The step stays with the reason |
+| No answer comes to the save | The guide ends, and nothing is sent. Studio loads the list again and asks the user to look there first, because a second try could store it twice |
+| No answer comes to the send | The guide says that the dashboard is saved and that the picture may be on its way. **Try again** only sends |
 | The dashboard is saved and cannot be sent | It stays, as Ready. **Try again** only sends |
-| The guide is closed while it saves or sends | Both go on. The page then says how it ended |
+| The guide is closed while it saves or sends | Both go on. The page then says how it ended, until the user closes the message |
 | The picture cannot be drawn | Nothing can be sent. The dashboard can be kept as a Draft |
 
 Going back keeps what was chosen. Another starter asks for its own sources again. When the display

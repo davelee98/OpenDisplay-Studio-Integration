@@ -5,7 +5,7 @@ import {
   withEntityChosen,
   withSlotChosen,
 } from "./entity-questions";
-import { messageFrom } from "./error-message";
+import { isUnanswered, MaybeStoredError, messageFrom } from "./error-message";
 import {
   beginGuide,
   hasStarter,
@@ -39,7 +39,26 @@ export interface GuideNews {
 }
 
 /** How a send ended. */
-type Outcome = Pick<Guide, "result" | "error">;
+type Outcome = Pick<Guide, "result" | "error" | "isSendUnsure">;
+
+/** After a failed send, or one that nobody answered: the picture can still have got through. */
+const outcomeOf = (reason: unknown): Outcome =>
+  isUnanswered(reason)
+    ? {
+        result: { type: "warning", text: strings.guide.maybeSentHint },
+        error: "",
+        isSendUnsure: true,
+      }
+    : { error: messageFrom(reason, strings.app.sendFailed) };
+
+/** Where to look for a dashboard that may be stored. */
+const newsAboutUnsure = (
+  { name }: Dashboard,
+  { isListOld, message }: MaybeStoredError
+): GuideNews => ({
+  type: "warning",
+  text: isListOld ? message : strings.guide.maybeStored(name),
+});
 
 const newsAbout = (
   { name }: Dashboard,
@@ -66,6 +85,7 @@ export interface GuideOwner {
   startEmpty: (display: Display) => void;
   /** Says in the page what became of a dashboard after the guide was closed. */
   tell: (news: GuideNews) => void;
+  closed: () => void;
   changed: () => void;
 }
 
@@ -136,6 +156,7 @@ export class GuideSession {
     if (guide?.stored) this.guide = undefined;
     else if (guide && !isConfirming(guide)) this.go({});
     this.owner.changed();
+    this.owner.closed();
   }
 
   public act(action: GuideAction): void {
@@ -191,8 +212,13 @@ export class GuideSession {
   }
 
   public useStarter(starter?: Starter): void {
-    if (this.guide) this.guide = withStarter(this.guide, starter);
-    this.go({});
+    const { guide } = this;
+    if (!guide) return;
+    this.guide = withStarter(guide, starter);
+    // The one that is there already can be offered again, after a press on Next.
+    const isSame = hasStarter(guide) && starter?.id === guide.starter?.id;
+    if (isSame) this.owner.changed();
+    else this.go({});
   }
 
   public chooseEntity(choice: { id: string; chosen?: string }): void {
@@ -219,7 +245,7 @@ export class GuideSession {
     this.change({
       work: undefined,
       error: "",
-      foundNothingNew: false,
+      found: undefined,
       ...changes,
     });
   }
@@ -253,7 +279,7 @@ export class GuideSession {
   }
 
   private async lookAgain(): Promise<void> {
-    const before = JSON.stringify(this.owner.devices());
+    const known = new Set(this.owner.devices().map(({ id }) => id));
     await this.ask(
       "looking",
       () => this.owner.loadDevices(),
@@ -264,7 +290,8 @@ export class GuideSession {
     const devices = this.owner.devices();
     this.guide = withDevices(guide, devices, this.hadDevices);
     this.hadDevices = devices.length > 0;
-    this.change({ foundNothingNew: JSON.stringify(devices) === before });
+    const found = devices.filter(({ id }) => !known.has(id));
+    this.change({ found: found.map(({ name }) => name) });
   }
 
   private async goOn(guide: Guide): Promise<void> {
@@ -369,6 +396,11 @@ export class GuideSession {
       }
       return stored;
     } catch (reason) {
+      if (reason instanceof MaybeStoredError) {
+        this.endUnsure(id);
+        this.owner.tell(newsAboutUnsure(prepared, reason));
+        return undefined;
+      }
       const error = messageFrom(reason, strings.app.createFailed);
       if (this.guide?.id === id) this.change({ work: undefined, error });
       if (!this.isShown(id)) this.owner.tell({ type: "error", text: error });
@@ -376,17 +408,24 @@ export class GuideSession {
     }
   }
 
+  /** A second try could store the dashboard twice, so the user looks in the list first. */
+  private endUnsure(id: number): void {
+    if (this.isShown(id)) this.end();
+    else if (this.guide?.id === id) this.guide = undefined;
+  }
+
   private async send(id: number, stored: Dashboard): Promise<void> {
     const hass = this.owner.hass();
     if (!hass) return;
-    if (this.isShown(id)) this.change({ work: "sending", error: "" });
+    const isFresh = { result: undefined, isSendUnsure: false, error: "" };
+    if (this.isShown(id)) this.change({ work: "sending", ...isFresh });
     let outcome: Outcome;
     try {
       const answer = await api.sendToDevice(hass, stored);
       const result = answerMessage(hass, stored.id, answer);
       outcome = { result, error: "" };
     } catch (reason) {
-      outcome = { error: messageFrom(reason, strings.app.sendFailed) };
+      outcome = outcomeOf(reason);
     }
     if (this.isShown(id)) this.change({ work: undefined, ...outcome });
     else this.owner.tell(newsAbout(stored, outcome));
