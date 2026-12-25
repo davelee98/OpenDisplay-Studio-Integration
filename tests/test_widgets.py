@@ -64,7 +64,8 @@ def widget_item(
             "sources": sources or {},
             "options": options or {},
         },
-        "frame": frame or FRAME,
+        # A copy: a test may move its widget, but not those of the other tests.
+        "frame": dict(frame or FRAME),
     }
 
 
