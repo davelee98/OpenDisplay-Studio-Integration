@@ -25,6 +25,7 @@ from .dashboards import DashboardStore, validate_dashboard
 from .devices import OPENDISPLAY_DOMAIN, display_device, known_palette
 from .margins import NO_MARGINS
 from .primitives import DEFAULT_PRIMITIVES
+from .rules import Rule
 from .safe_values import (
     SHIPPED_INKLETS,
     UNKNOWN,
@@ -51,6 +52,27 @@ PRIMITIVE_FIELDS: Final = frozenset(
     field
     for primitive_type in DEFAULT_PRIMITIVES.types
     for field in DEFAULT_PRIMITIVES.field_keys(primitive_type)
+)
+# The triggers of Home Assistant that a report names. Others may be from an integration
+# that the user made.
+TRIGGER_TYPES: Final = frozenset(
+    {
+        "calendar",
+        "device",
+        "event",
+        "event.received",
+        "homeassistant",
+        "mqtt",
+        "numeric_state",
+        "state",
+        "sun",
+        "tag",
+        "template",
+        "time",
+        "time_pattern",
+        "webhook",
+        "zone",
+    }
 )
 # What the report lists at most, so that it stays small enough for an issue. The broken
 # dashboards have limits of their own, so that neither kind can push out the other.
@@ -215,6 +237,7 @@ class _DisplayReport:
                 "display": number,
                 **_contained(partial(_display, entry, registry)),
                 **_contained(partial(_margins, hass, entry, registry)),
+                **_contained(partial(_rules, hass, entry, registry)),
             }
             for number, entry in enumerate(entries[:MAX_DISPLAYS], 1)
         ]
@@ -250,6 +273,34 @@ def _margins(
         return {}
     hidden = margins._asdict().items()
     return {"margins": {edge: whole_number(pixels) for edge, pixels in hidden}}
+
+
+def _rules(
+    hass: HomeAssistant, entry: ConfigEntry, registry: dr.DeviceRegistry
+) -> dict[str, Any]:
+    """Count the rules of a display and what starts them, without any detail."""
+    schedules = hass.data[DOMAIN].schedules
+    rules = [
+        rule
+        for device in dr.async_entries_for_config_entry(registry, entry.entry_id)
+        if (schedule := schedules.get(device.id)) is not None
+        for rule in schedule.rules
+    ]
+    if not rules:
+        return {}
+    usable = [rule for rule in rules if isinstance(rule, Rule)]
+    types = Counter(
+        choice(trigger.get("trigger", trigger.get("platform")), TRIGGER_TYPES)
+        for rule in usable
+        for trigger in rule.triggers
+    )
+    return {
+        "rules": {
+            "count": len(rules),
+            "damaged": len(rules) - len(usable),
+            "triggers": dict(types),
+        }
+    }
 
 
 def _sends(log: SendLog) -> list[dict[str, Any]]:

@@ -2291,6 +2291,11 @@ the same display.
   Assistant automation that uses 14.2. Timed rules start and end when due, even within the
   shortest interval of 15.1. Untimed rules respect it unless marked urgent. Buttons and touch
   are always urgent. Quiet hours hold only automatic refreshing. Pause (15.9) takes precedence.
+  - [x] **15.2a** The rules of each display are stored and checked, with two commands for the panel.
+    One that is damaged is kept and does nothing, and the others work. The problem report says how
+    many rules there are and what kinds of triggers they have. No rule starts anything yet.
+  - [ ] **15.2b** Home Assistant's triggers start the rules, after 15.3.
+  - [ ] **15.2c** Rules on the tab `Displays`.
 - [ ] **15.3 Overlaps and restarts.** The newest rule wins. When a timed one ends, the display
   goes back to its normal dashboard, or to an earlier rule that still runs. After a restart of
   Home Assistant the display shows what it should show at that moment. Count duration from the

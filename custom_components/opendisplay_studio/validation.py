@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import math
+import re
+from datetime import time
 from typing import NoReturn
 
 from custom_components.opendisplay_studio.palette import SUPPORTED_COLORS
@@ -12,6 +14,8 @@ MAX_EXPRESSION_LENGTH = 2048
 # Home Assistant cannot store or send JSON nested more than 254 levels deep, and one
 # such dashboard would keep all the others from being stored.
 MAX_NESTING = 200
+MAX_ID_LENGTH = 64
+CLOCK_TIME = re.compile(r"(?:[01]\d|2[0-3]):[0-5]\d")
 COLORS = SUPPORTED_COLORS | {"accent", "transparent"}
 
 
@@ -48,8 +52,8 @@ def fail(message: str) -> NoReturn:
     raise DashboardValidationError(message)
 
 
-def check_nesting(value: object) -> None:
-    """Refuse a dashboard nested too deeply, before anything walks it recursively."""
+def check_nesting(value: object, name: str = "a dashboard") -> None:
+    """Refuse a value nested too deeply, before anything walks it recursively."""
     level = [value]
     for _ in range(MAX_NESTING):
         children: list[object] = []
@@ -61,7 +65,7 @@ def check_nesting(value: object) -> None:
         if not children:
             return
         level = children
-    fail(f"a dashboard can be nested at most {MAX_NESTING} levels")
+    fail(f"{name} can be nested at most {MAX_NESTING} levels")
 
 
 def reach(extent: int) -> tuple[int, int]:
@@ -148,6 +152,13 @@ def boolean(value: object, name: str) -> bool:
     if not isinstance(value, bool):
         fail(f"{name} must be a boolean")
     return value
+
+
+def clock_time(value: object, name: str) -> time:
+    """Return a time of the day, given as `HH:MM`."""
+    if not isinstance(value, str) or CLOCK_TIME.fullmatch(value) is None:
+        fail(f"{name} must be a time such as 22:00")
+    return time.fromisoformat(value)
 
 
 def color(value: object, name: str, *, allow_none: bool = False) -> str | None:
