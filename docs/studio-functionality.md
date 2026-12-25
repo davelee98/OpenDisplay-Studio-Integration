@@ -319,29 +319,47 @@ call it.
   because it compares the pixels, together with how the picture is uploaded and the display's size,
   colors and rotation. `force: true` sends it anyway, as **Send to device** always does.
 - Only a picture whose upload ended without an error counts, and only if nothing newer replaced it.
-- OpenDisplay from HACS must also answer `delivered`. A picture it queues for a sleeping display does
-  not count, so such a display gets every send. The image entity that it has for each display must be
+- OpenDisplay from HACS must also answer `delivered`. A picture it queues for a sleeping display
+  counts once it has arrived, if nothing else was sent to the display since. The image entity that it has for each display must be
   enabled and available: only that one tells when a queued picture, or that of another sender, lands
   later. Without it, or while a queued picture still waits, every send goes out.
 - Another `opendisplay.upload_image` or `opendisplay.drawcustom` ends the comparison for the displays
   it names, or for all of them if it names an area or a label. So does a new picture on the image
-  entity of OpenDisplay from HACS. With the OpenDisplay integration of Home Assistant itself nothing
-  tells when the picture of such a call lands, which can be after a later one of Studio. Studio then
-  sends repeats too, until the call is five minutes old. Studio sends nothing because of that; the next
+  entity of OpenDisplay from HACS. The picture of such a call can land after a later one of Studio,
+  and nothing tells that for sure: the image entity never hears of it if the call is stopped just
+  before its end. So Studio sends repeats too, until the call is five minutes old, with either
+  OpenDisplay integration. Studio sends nothing because of that; the next
   send goes out. Studio cannot see an upload from a phone or another Home Assistant, or a display that
   shows its start screen after a battery change. `force` helps there.
 - Studio keeps this in memory only. After a restart of HA each display gets its next picture once.
 - If the same picture is already on its way to a display, a second send waits for it instead of
   starting over. If that upload fails, the second one sends. If something newer was sent to the
   display meanwhile, the second one sends nothing and ends like the upload it waited for: with its
-  error, or as `unconfirmed`. Another picture, or `force`, replaces an upload at once.
+  error, or with its status. Another picture, or `force`, replaces an upload at once.
 - Every display is tried. If one is unknown, unavailable or of another size, or its upload reports
   a failure, the action ends with an error that names each such display and why. An upload that
   stops because OpenDisplay is unloaded or reloaded counts as failed.
-- The optional response has a `status` for each device ID under `results`. `unconfirmed` means
-  that OpenDisplay accepted the request without confirming that the display shows the picture. A
-  newer picture may have replaced it. `unchanged` means that the display was skipped. New statuses can
-  come, so do not treat an unknown one as a failure.
+- The optional response has a `status` for each device ID under `results`. New statuses can come, so
+  do not treat an unknown one as a failure.
+  - `delivered`: OpenDisplay reported that the whole picture was sent.
+  - `queued`: the display is asleep and OpenDisplay keeps the picture until it wakes up. `expires_at`
+    says when that ends, as ISO 8601 text. A transfer that has begun by then can still arrive. The
+    action does not wait, and says what was known when OpenDisplay answered for each display.
+  - `unconfirmed`: OpenDisplay accepted the request without saying more. A newer picture may have
+    replaced it. The OpenDisplay integration of Home Assistant itself never says more.
+  - `unchanged`: the display was skipped.
+- Studio follows a queued picture until it arrives or is dropped, with the events
+  `opendisplay_content_delivered` and `opendisplay_content_expired` and the binary sensor **Update
+  pending** of OpenDisplay from HACS, or its image entity if the sensor is disabled. If neither
+  tells when the picture was queued, its arrival never makes Studio skip a repeat. A picture
+  is dropped when its time is over, when OpenDisplay gives up, when a newer picture takes its place,
+  when OpenDisplay is loaded again, or when the display is removed. One that still arrives after its
+  time stays dropped, and the next send goes out. If there is no news a minute after its time is
+  over, nobody can tell what became of it. So far only the panel's connection offers this; the editor does not
+  show it yet.
+- OpenDisplay from HACS 4.3 keeps a waiting picture when a newer one gets through directly. The old
+  one then replaces the newer when the display wakes up again. Studio notices that and does not skip
+  the next send, but cannot prevent it.
 - The response also has `next_change_at`, one time for the whole dashboard: the earliest one at
   which an Inklet on the display is known to look different, as ISO 8601 text with the offset of
   Home Assistant's time zone, or `null`. States, templates, weather and new events can change the
@@ -352,7 +370,7 @@ call it.
   time.
 - The error of a failed upload names the display, also when only one was chosen. For the action and
   for **Send to device** alike it repeats what OpenDisplay says if that is translated and holds no
-  web address. If OpenDisplay could not download the picture, Studio always uses its own text. The
+  web address. Bluetooth addresses are taken out, also in the log. If OpenDisplay could not download the picture, Studio always uses its own text. The
   details of errors it does not repeat are only in the HA log, without addresses.
 - Once HA is stopping, no further upload starts, and the displays left count as failed.
 
