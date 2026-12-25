@@ -553,8 +553,15 @@ actions:
         - 7d1c9a2e8f3547c1b0a2d4e6f8a1c222
 ```
 
-You can call the action as often as you like, for example every few minutes. A display that
-already shows exactly this picture is skipped, which saves its battery, and the response says
+Studio spares the battery of the display. After a picture got there, an automation can update it
+again only after 15 minutes, or after 1 minute if the display has a cable (USB). When you call the
+action earlier, Studio remembers it, answers `waiting`, and sends the dashboard with the data of
+that moment as soon as the time is over. Only the latest call for each display is kept. Every
+call of the action counts as an automation, also with `force` or from **Developer tools**. What
+you send from the editor goes out at once, and the time begins again after it. A send that waits
+is forgotten when Home Assistant restarts, and if it fails later, only the log says so.
+
+A display that already shows exactly this picture is skipped, and the response says
 `unchanged` for it. When the settings that OpenDisplay gets change, it is sent once more. Studio
 cannot see everything that changes a display, such as an upload from a phone. Add `force: true`
 to send the picture anyway:
@@ -572,8 +579,8 @@ Home Assistant sends to the display, repeats can go out for five more minutes, b
 may arrive after the one of Studio.
 
 With OpenDisplay from HACS, skipping needs the image entity that it has for each display. It is
-enabled unless you disabled it. While a picture waits for a display that is asleep, every send goes
-out. Once it has arrived, repeats are skipped again.
+enabled unless you disabled it. While a picture waits for a display that is asleep, the same one is
+not sent again, and the answer is `queued`. A different one takes its place.
 
 If sending to a display fails, Studio still tries the others. The action then fails and
 names each display whose failure was reported. Add `continue_on_error: true` to let the automation
@@ -583,6 +590,7 @@ go on after a failure. Otherwise the response has a `status` for each display:
 |---|---|
 | `delivered` | OpenDisplay reported that the whole picture was sent |
 | `queued` | The display is asleep. OpenDisplay keeps the picture until the display wakes up, or until `expires_at` |
+| `waiting` | The display was updated a short time ago, or is being updated. Studio sends the dashboard later, about at `send_at`. Another update can move that time |
 | `unchanged` | The display already shows this picture, so it was skipped |
 | `replaced` | A later send from Studio had already begun for this display, so this older picture was not sent |
 | `unconfirmed` | Nobody can tell. Home Assistant's own OpenDisplay integration never confirms a picture, and a newer one may have replaced it |
@@ -598,45 +606,20 @@ actions:
       dashboard_id: 6f1c2a54-0d0e-4f0b-9a53-1c7f0f6f2a11
     response_variable: answer
   - variables:
-      waiting: >
+      asleep: >
         {{ answer.results.values() | selectattr("status", "eq", "queued") | list }}
-  - if: "{{ waiting | count > 0 }}"
+  - if: "{{ asleep | count > 0 }}"
     then:
       - action: persistent_notification.create
         data:
           message: >
             The display is asleep. The picture waits until
-            {{ waiting[0].expires_at | as_datetime | as_local }}.
+            {{ asleep[0].expires_at | as_datetime | as_local }}.
 ```
 
 The response also has `next_change_at`: the earliest time at which a widget knows that it
 will look different, such as the end of a meeting on the Room status. It is there for skipped
-displays too. This automation sends the dashboard again at that time:
-
-```yaml
-mode: restart
-triggers:
-  - trigger: homeassistant
-    event: start
-  - trigger: time_pattern
-    hours: "/6"            # the longest interval: every 6 hours in any case
-actions:
-  - variables:
-      answer: null
-  - repeat:
-      while: "{{ repeat.first or answer.next_change_at is not none }}"
-      sequence:
-        - action: opendisplay_studio.send_dashboard
-          data:
-            dashboard_id: 6f1c2a54-0d0e-4f0b-9a53-1c7f0f6f2a11
-          response_variable: answer
-        - if: "{{ answer.next_change_at is not none }}"
-          then:
-            - delay:
-                # At least 5 minutes, to save the battery of the display.
-                seconds: >
-                  {{ [as_timestamp(answer.next_change_at) - as_timestamp(now()), 300] | max }}
-```
+displays too, but it is `null` when every display has to wait, because nothing is drawn then.
 
 `next_change_at` is a time with its time zone, such as `2026-12-24T15:00:00+01:00`, or `null`
 when no widget knows one. It is no promise that nothing changes before: a sensor, a template,

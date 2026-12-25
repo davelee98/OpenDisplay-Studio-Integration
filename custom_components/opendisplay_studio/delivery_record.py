@@ -76,6 +76,9 @@ class Delivery:
     expires_at: datetime | None = None
     # When the status became final. A picture that waits has none yet.
     settled_at: datetime | None = None
+    # The time from which the minimum interval of the display counts, if this picture
+    # got there or at least OpenDisplay took it without saying more.
+    counts_from: datetime | None = None
     # What has to stop once the picture no longer waits.
     cancel_timer: CALLBACK_TYPE | None = None
     stop_tracking: CALLBACK_TYPE | None = None

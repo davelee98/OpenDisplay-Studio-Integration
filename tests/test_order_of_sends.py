@@ -47,6 +47,9 @@ if TYPE_CHECKING:
 
     type Call = Callable[..., Coroutine[Any, Any, dict[str, Any]]]
 
+# Which picture goes out is tested here, and not when.
+pytestmark = pytest.mark.usefixtures("unpaced")
+
 AGENDA_FRAME = {"x": 20, "y": 20, "width": 300, "height": 200}
 REPLACED = {"status": "replaced"}
 SENT = {"status": "unconfirmed"}

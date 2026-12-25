@@ -344,6 +344,24 @@ call it.
   would send it.
 - A Draft, a broken or unknown dashboard, an empty list of displays, or no display at all is
   refused and nothing is sent.
+- An automation updates a display at most once in its minimum interval: 15 minutes on battery, solar
+  or an unknown power source, 1 minute on USB. Every call of the action is an automation, also with
+  `force` and whoever makes it. **Send to device** and the card with the four numbers are sends by a
+  person. They go at once. The interval begins with each picture of Studio that got there, whatever
+  dashboard it shows: at its delivery, for a picture that waited when it arrived, or, if OpenDisplay
+  does not tell, when it accepted the picture. A skipped, failed, dropped, replaced or waiting
+  picture does not count, and neither does another sender.
+- A call that comes too early, or while Studio or a person is sending to that display, is
+  remembered. Its answer is `waiting`, and nothing is drawn yet. Each display keeps the latest call
+  only; if one for the same dashboard had `force`, that stays. When the time comes, Studio reads the
+  saved dashboard again, checks it as for a new call, and draws it with the data of then. If it is a
+  Draft, deleted, too large or too small by then, or the display is not available, nothing is sent,
+  and the reason is in the log only. It is not tried again.
+- A send of the same dashboard by a person drops the call that waits, unless it fails. A send of
+  another dashboard leaves it, and the call goes after the interval that this send began.
+- What waits is lost when HA restarts or the Studio entry is unloaded. The time of the last update
+  of each display is stored in `opendisplay_studio.deliveries`, so a restart does not shorten the
+  interval. If it cannot be read, the display may be updated at once.
 - Other displays need the size of the turned picture. The linked display is exempt. Colors may
   differ.
 - The upload has the `ditherMode` and `refreshMode` of the dashboard, for every display alike and for
@@ -356,9 +374,11 @@ call it.
   colors and rotation. `force: true` sends it anyway, as **Send to device** always does.
 - Only a picture whose upload ended without an error counts, and only if nothing newer replaced it.
 - OpenDisplay from HACS must also answer `delivered`. A picture it queues for a sleeping display
-  counts once it has arrived, if nothing else was sent to the display since. The image entity that it has for each display must be
-  enabled and available: only that one tells when a queued picture, or that of another sender, lands
-  later. Without it, or while a queued picture still waits, every send goes out.
+  counts once it has arrived, if nothing else was sent to the display since. The image entity that
+  it has for each display must be enabled and available: only that one tells when a queued picture,
+  or that of another sender, lands later. Without it every send goes out. While a queued picture
+  waits, another picture goes out. The same one is not handed over again: the answer is `queued`
+  with its `expires_at`. `force` sends it anyway.
 - Another `opendisplay.upload_image` or `opendisplay.drawcustom` ends the comparison for the displays
   it names, or for all of them if it names an area or a label. So does a new picture on the image
   entity of OpenDisplay from HACS. The picture of such a call can land after a later one of Studio,
@@ -392,7 +412,11 @@ call it.
   - `unconfirmed`: OpenDisplay accepted the request without saying more. A newer picture may have
     replaced it. The OpenDisplay integration of Home Assistant itself never says more.
   - `unchanged`: the display was skipped.
-  - `replaced`: the picture was not sent, because a later send from Studio had already begun.
+  - `replaced`: the picture was not sent, because a later send from Studio had already begun, or a
+    later call already waits.
+  - `waiting`: the dashboard is sent later. `send_at` says when, as ISO 8601 text, as far as it is
+    known now. During an upload that is the interval from now on. Another delivery moves the time,
+    and if the upload fails, the dashboard goes at once.
 - Studio follows a queued picture until it arrives or is dropped, with the events
   `opendisplay_content_delivered` and `opendisplay_content_expired` and the binary sensor **Update
   pending** of OpenDisplay from HACS, or its image entity if the sensor is disabled. If neither
@@ -411,8 +435,8 @@ call it.
   picture earlier. Agenda, Calendar, School timetable, Room status, Countdown, To-do list, Waste
   collection, Weather, Hourly weather chart, Hero weather, Sun and moon and the date in Clock and
   date report a time. The others change only with a state. The time is there for skipped displays
-  too, also when every display was skipped. When the action fails there is no answer, and so no
-  time.
+  too, also when every display was skipped. It is `null` when every display has to wait. When the
+  action fails there is no answer, and so no time.
 - The error of a failed upload names the display, also when only one was chosen. For the action and
   for **Send to device** alike it repeats what OpenDisplay says if that is translated and holds no
   web address. Bluetooth addresses are taken out, also in the log. If OpenDisplay could not download the picture, Studio always uses its own text. The

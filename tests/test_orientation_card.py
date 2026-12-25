@@ -207,6 +207,7 @@ class TestTheAnswer:
         assert (await number_corners(hass, card))[corner] == number
 
 
+@pytest.mark.usefixtures("unpaced")
 class TestSending:
     @pytest.mark.parametrize("turned_by", [0, 90, 180, 270])
     async def test_the_display_gets_a_card_of_its_own_size(

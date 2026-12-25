@@ -1,0 +1,809 @@
+"""An automation never updates a display more often than its minimum interval."""
+
+from __future__ import annotations
+
+import asyncio
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+from typing import TYPE_CHECKING, Any
+
+import pytest
+from homeassistant.exceptions import HomeAssistantError
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
+
+from custom_components.opendisplay_studio import sending
+from custom_components.opendisplay_studio.const import DOMAIN
+from custom_components.opendisplay_studio.delivery_news import async_watch_deliveries
+from custom_components.opendisplay_studio.delivery_record import Delivery
+from custom_components.opendisplay_studio.delivery_times import (
+    DELIVERIES_KEY,
+    DeliveryTimes,
+)
+from custom_components.opendisplay_studio.rendering import OdlRenderError
+from custom_components.opendisplay_studio.sent_pictures import async_watch_other_senders
+
+from .test_delivery_status import SleepingDisplays
+from .test_items import text
+from .test_orientation_card import SEND_CARD
+from .test_send_dashboard import (
+    SMALL,
+    LatestWins,
+    Uploads,
+    add_display,
+    design,
+    entry_of,
+    media_picture,
+    send,
+    upload_error,
+)
+from .test_unchanged_pictures import HacsLatestWins, media, outside
+
+if TYPE_CHECKING:
+    from collections.abc import AsyncIterator, Callable, Coroutine
+
+    from freezegun.api import FrozenDateTimeFactory
+    from homeassistant.core import HomeAssistant
+
+    from custom_components.opendisplay_studio import OpenDisplayStudioData
+
+    type Call = Callable[..., Coroutine[Any, Any, dict[str, Any]]]
+
+TEN = datetime(2026, 12, 24, 10, tzinfo=UTC)
+LOST = "could not be sent after the wait"
+
+
+def at(minute: float) -> datetime:
+    return TEN + timedelta(minutes=minute)
+
+
+def is_waiting(answer: dict[str, Any], device_id: str) -> datetime:
+    """Return until when a display waits, as the action says."""
+    result = answer["results"][device_id]
+    assert result.keys() == {"status", "send_at"}
+    assert result["status"] == "waiting"
+    return datetime.fromisoformat(result["send_at"])
+
+
+class Home:
+    """A home at ten o'clock, whose dashboards show their own names."""
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        studio: OpenDisplayStudioData,
+        clock: FrozenDateTimeFactory,
+    ) -> None:
+        self.hass = hass
+        self.studio = studio
+        self.clock = clock
+        self.hall = add_display(hass, "Hall")
+        # The names of the dashboards that were drawn to be sent.
+        self.drawn: list[str] = []
+        self.held: dict[str, asyncio.Event] = {}
+        self.begun: asyncio.Queue[str] = asyncio.Queue()
+
+    async def until(self, minute: float) -> None:
+        """Let the timers run until a time after ten."""
+        self.clock.move_to(at(minute))
+        async_fire_time_changed(self.hass, at(minute))
+        await self.settle()
+
+    async def settle(self) -> None:
+        await self.hass.async_block_till_done(wait_background_tasks=True)
+
+    async def save(self, name: str, **display: Any) -> dict[str, Any]:
+        value = design(name, **{"deviceId": self.hall, **display})
+        value["items"].append(text(value=name))
+        return await self.studio.dashboards.async_create(value)
+
+    async def ask(
+        self, dashboard: dict[str, Any], *device_ids: str, force: bool = False
+    ) -> dict[str, Any]:
+        """Send a dashboard as an automation does."""
+        return await send(self.hass, dashboard["id"], *device_ids, force=force)
+
+    async def drawing(self, name: str) -> None:
+        self.drawn.append(name)
+        self.begun.put_nowait(name)
+        if name in self.held:
+            await self.held[name].wait()
+
+
+@pytest.fixture
+async def home(
+    hass: HomeAssistant,
+    studio: OpenDisplayStudioData,
+    action: None,
+    freezer: FrozenDateTimeFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> AsyncIterator[Home]:
+    freezer.move_to(TEN)
+    value = Home(hass, studio, freezer)
+    draw = sending.async_render_dashboard
+
+    async def noted(hass: HomeAssistant, stored: Any, **options: Any) -> Any:
+        await value.drawing(stored["name"])
+        return await draw(hass, stored, **options)
+
+    monkeypatch.setattr(sending, "async_render_dashboard", noted)
+    yield value
+    for held in value.held.values():
+        held.set()
+
+
+@pytest.fixture
+def call(
+    studio: OpenDisplayStudioData,
+    hass_ws_client: Callable[..., Coroutine[Any, Any, Any]],
+) -> Call:
+    """Connect anew each time: Home Assistant ends a connection when the time jumps."""
+
+    async def send(command: str, **fields: Any) -> dict[str, Any]:
+        client = await hass_ws_client()
+        await client.send_json_auto_id(
+            {"type": f"opendisplay_studio/{command}", **fields}
+        )
+        return dict(await client.receive_json())
+
+    return send
+
+
+def shows(uploads: Uploads, home: Home) -> bytes:
+    return uploads.pictures[home.hall]
+
+
+async def by_hand(call: Call, dashboard: dict[str, Any]) -> dict[str, Any]:
+    """Send as the button in the editor does."""
+    answer = await call("send_to_device", dashboard=dashboard)
+    assert answer["success"], answer
+    result: dict[str, Any] = answer["result"]
+    return result
+
+
+class TestTheMinimumInterval:
+    async def test_a_request_that_comes_too_early_goes_when_it_is_over(
+        self, hass: HomeAssistant, home: Home
+    ) -> None:
+        uploads = Uploads(hass)
+        x, y = await home.save("X"), await home.save("Y")
+        await home.ask(x)
+        await home.until(5)
+        cat = media("local/cat.png")
+        await outside(hass, "upload_image", device_id=home.hall, image=cat)
+        await home.until(6)
+
+        answer = await home.ask(y)
+
+        assert is_waiting(answer, home.hall) == at(15)
+        assert answer["next_change_at"] is None
+        assert home.drawn == ["X"]
+        await home.until(14.9)
+        assert home.drawn == ["X"]
+        await home.until(15)
+        assert home.drawn == ["X", "Y"]
+        assert shows(uploads, home) == await media_picture(hass, y["id"])
+
+    async def test_a_delivery_by_hand_moves_it_and_only_the_last_one_is_sent(
+        self, hass: HomeAssistant, home: Home, call: Call
+    ) -> None:
+        uploads = Uploads(hass)
+        x, y, z = [await home.save(name) for name in "XYZ"]
+        await home.ask(x)
+        await home.until(6)
+        assert is_waiting(await home.ask(x), home.hall) == at(15)
+        await home.until(10)
+        await by_hand(call, y)
+        await home.until(12)
+        assert is_waiting(await home.ask(x), home.hall) == at(25)
+        assert is_waiting(await home.ask(z, force=True), home.hall) == at(25)
+
+        await home.until(24.9)
+        assert home.drawn == ["X", "Y"]
+        await home.until(25)
+
+        assert home.drawn == ["X", "Y", "Z"]
+        assert shows(uploads, home) == await media_picture(hass, z["id"])
+        await home.until(60)
+        assert home.drawn == ["X", "Y", "Z"]
+
+    @pytest.mark.parametrize(
+        ("power", "minutes"),
+        [("USB", 1), ("BATTERY", 15), ("SOLAR", 15), (None, 15), ("no enum", 15)],
+    )
+    async def test_it_depends_on_the_power_source_at_that_moment(
+        self, hass: HomeAssistant, home: Home, power: str | None, minutes: int
+    ) -> None:
+        Uploads(hass)
+        x = await home.save("X")
+        await home.ask(x)
+        config = entry_of(hass, home.hall).runtime_data.device_config
+        mode = 7 if power == "no enum" else SimpleNamespace(name=power)
+        config.power = SimpleNamespace(power_mode_enum=mode)
+
+        assert is_waiting(await home.ask(x), home.hall) == at(minutes)
+
+    async def test_each_display_waits_for_its_own_time_in_one_call(
+        self, hass: HomeAssistant, home: Home
+    ) -> None:
+        uploads = Uploads(hass)
+        kitchen, office = add_display(hass, "Kitchen"), add_display(hass, "Office")
+        config = entry_of(hass, kitchen).runtime_data.device_config
+        config.power = SimpleNamespace(power_mode_enum=SimpleNamespace(name="USB"))
+        x, y = await home.save("X"), await home.save("Y")
+        await home.ask(x, home.hall, kitchen)
+
+        answer = await home.ask(y, home.hall, kitchen, office)
+
+        assert is_waiting(answer, home.hall) == at(15)
+        assert is_waiting(answer, kitchen) == at(1)
+        assert answer["results"][office] == {"status": "unconfirmed"}
+        assert home.drawn == ["X", "Y"]
+        await home.until(1)
+        assert uploads.displays == [home.hall, kitchen, office, kitchen]
+        await home.until(15)
+        assert uploads.displays[4:] == [home.hall]
+
+    async def test_a_display_that_fails_hides_nothing_that_waits(
+        self, hass: HomeAssistant, home: Home
+    ) -> None:
+        uploads = Uploads(hass)
+        small = add_display(hass, "Small", SMALL)
+        x, y = await home.save("X"), await home.save("Y")
+        await home.ask(x)
+
+        with pytest.raises(HomeAssistantError, match="Small"):
+            await home.ask(y, home.hall, small)
+        await home.until(15)
+
+        assert shows(uploads, home) == await media_picture(hass, y["id"])
+
+
+class TestWhatStartsTheInterval:
+    """Only a picture that got there, or that OpenDisplay took without a word."""
+
+    @pytest.mark.parametrize(
+        ("status", "counts"),
+        [
+            (None, True),
+            ("delivered", True),
+            ("something new", True),
+            ("queued", False),
+            ("superseded", False),
+        ],
+    )
+    async def test_an_answer_of_the_upload(
+        self, hass: HomeAssistant, home: Home, status: str | None, *, counts: bool
+    ) -> None:
+        Uploads(hass, status)
+        x = await home.save("X")
+        await home.ask(x)
+
+        answer = await home.ask(await home.save("Y"))
+
+        assert (answer["results"][home.hall]["status"] == "waiting") is counts
+
+    async def test_a_failure_does_not(self, hass: HomeAssistant, home: Home) -> None:
+        uploads = Uploads(hass)
+        uploads.errors[home.hall] = upload_error()
+        x = await home.save("X")
+        with pytest.raises(HomeAssistantError):
+            await home.ask(x)
+        uploads.errors.clear()
+
+        assert (await home.ask(x))["results"][home.hall]["status"] == "unconfirmed"
+
+    async def test_a_skipped_picture_does_not(
+        self, hass: HomeAssistant, home: Home
+    ) -> None:
+        Uploads(hass)
+        x = await home.save("X")
+        await home.ask(x)
+        await home.until(20)
+
+        assert (await home.ask(x))["results"] == {home.hall: {"status": "unchanged"}}
+        answer = await home.ask(await home.save("Y"))
+
+        assert answer["results"][home.hall]["status"] == "unconfirmed"
+
+    async def test_the_card_of_the_editor_does(
+        self, hass: HomeAssistant, home: Home, call: Call
+    ) -> None:
+        Uploads(hass)
+        assert (await call(SEND_CARD, device_id=home.hall))["success"]
+
+        assert is_waiting(await home.ask(await home.save("X")), home.hall) == at(15)
+
+    @pytest.mark.parametrize("stand_in", [LatestWins, HacsLatestWins])
+    async def test_an_upload_that_was_replaced_does_not(
+        self, hass: HomeAssistant, home: Home, call: Call, stand_in: type[LatestWins]
+    ) -> None:
+        displays = stand_in(hass)
+        x, y = await home.save("X"), await home.save("Y")
+        first = hass.async_create_task(home.ask(x))
+        await displays.next_start()
+        second = hass.async_create_task(by_hand(call, y))
+        await displays.next_start()
+        await first
+        assert home.studio.delivery_times.last(home.hall) is None
+        displays.finish(home.hall)
+        await second
+
+        assert home.studio.delivery_times.last(home.hall) == TEN
+
+
+class TestASleepingDisplay:
+    @pytest.fixture
+    async def displays(self, hass: HomeAssistant, home: Home) -> SleepingDisplays:
+        stand_in = SleepingDisplays(hass, home.clock)
+        stand_in.add_entities(home.hall)
+        stand_in.asleep.add(home.hall)
+        async_watch_other_senders(hass)
+        async_watch_deliveries(hass)
+        return stand_in
+
+    async def test_its_interval_begins_when_the_picture_arrives(
+        self, home: Home, displays: SleepingDisplays
+    ) -> None:
+        x, y = await home.save("X"), await home.save("Y")
+        await home.ask(x)
+        await home.until(30)
+        displays.wake(home.hall)
+        await home.until(32)
+
+        assert is_waiting(await home.ask(y), home.hall) == at(45)
+
+    async def test_a_picture_that_was_dropped_starts_none(
+        self, home: Home, displays: SleepingDisplays
+    ) -> None:
+        await home.ask(await home.save("X"))
+        displays.drop(home.hall)
+
+        answer = await home.ask(await home.save("Y"))
+
+        assert answer["results"][home.hall]["status"] == "queued"
+
+    async def test_the_same_picture_is_handed_over_once(
+        self, home: Home, displays: SleepingDisplays
+    ) -> None:
+        x, y = await home.save("X"), await home.save("Y")
+        first = await home.ask(x)
+        await home.until(5)
+
+        again = await home.ask(x)
+
+        assert first["results"][home.hall]["status"] == "queued"
+        assert again["results"] == first["results"]
+        assert displays.uploads == [home.hall]
+        # `force` still sends, and so does another picture.
+        await home.ask(x, force=True)
+        await home.ask(y)
+        assert displays.uploads == [home.hall] * 3
+
+    async def test_a_picture_of_another_sender_brings_it_back(
+        self, hass: HomeAssistant, home: Home, displays: SleepingDisplays
+    ) -> None:
+        x = await home.save("X")
+        await home.ask(x)
+        cat = media("local/cat.png")
+        await outside(hass, "upload_image", device_id=home.hall, image=cat)
+
+        await home.ask(x)
+
+        assert displays.uploads == [home.hall] * 3
+
+
+class TestTheOneThatWaits:
+    async def test_force_stays_for_the_same_dashboard(
+        self, hass: HomeAssistant, home: Home
+    ) -> None:
+        uploads = Uploads(hass)
+        x = await home.save("X")
+        await home.ask(x)
+        await home.ask(x, force=True)
+        await home.ask(x)
+
+        await home.until(15)
+
+        assert uploads.displays == [home.hall] * 2
+
+    async def test_force_is_not_passed_on_to_another_dashboard(
+        self, hass: HomeAssistant, home: Home
+    ) -> None:
+        uploads = Uploads(hass)
+        x, y = await home.save("X"), await home.save("Y")
+        await home.ask(x)
+        await home.ask(y, force=True)
+        await home.ask(x)
+
+        await home.until(15)
+
+        assert home.drawn == ["X", "X"]
+        assert uploads.displays == [home.hall]
+
+    async def test_it_is_drawn_as_it_is_saved_then(
+        self, hass: HomeAssistant, home: Home
+    ) -> None:
+        uploads = Uploads(hass)
+        x = await home.save("X")
+        await home.ask(x)
+        await home.ask(x)
+        changed = {**x, "name": "Renamed", "items": [text(value="New")]}
+        await home.studio.dashboards.async_update(x["id"], changed)
+
+        await home.until(15)
+
+        assert home.drawn == ["X", "Renamed"]
+        assert shows(uploads, home) == await media_picture(hass, x["id"])
+
+    @pytest.mark.parametrize(
+        ("change", "reason"),
+        [
+            ("draft", "is a Draft"),
+            ("deleted", "There is no dashboard"),
+            ("size", "needs a picture of 800 x 480"),
+            ("unloaded", "is not available"),
+            ("undrawable", "no picture"),
+        ],
+    )
+    async def test_one_that_cannot_be_sent_any_more_is_in_the_log(  # noqa: PLR0913, PLR0917
+        self,
+        hass: HomeAssistant,
+        home: Home,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+        change: str,
+        reason: str,
+    ) -> None:
+        uploads = Uploads(hass)
+        x = await home.save("X", deviceId=None)
+        await home.ask(x, home.hall)
+        await home.ask(x, home.hall)
+        dashboards = home.studio.dashboards
+        if change == "deleted":
+            await dashboards.async_delete(x["id"])
+        elif change == "draft":
+            await dashboards.async_update(x["id"], {**x, "status": "draft"})
+        elif change == "size":
+            display = {**x["display"], "width": 640, "height": 400}
+            await dashboards.async_update(x["id"], {**x, "display": display})
+        elif change == "unloaded":
+            entry = entry_of(hass, home.hall)
+            await hass.config_entries.async_unload(entry.entry_id)
+        else:
+
+            async def fail(*_arguments: Any, **_options: Any) -> Any:
+                raise OdlRenderError("no picture")
+
+            monkeypatch.setattr(sending, "async_render_dashboard", fail)
+
+        await home.until(15)
+
+        assert uploads.displays == [home.hall]
+        [told] = [r.getMessage() for r in caplog.records if LOST in r.getMessage()]
+        assert reason in told
+        # It is not tried again.
+        await home.until(60)
+        assert caplog.text.count(LOST) == 1
+
+    async def test_a_newer_request_is_not_replaced_by_an_older_one(
+        self, hass: HomeAssistant, home: Home
+    ) -> None:
+        """The older one finds out late that it has to wait, after a slow upload."""
+        kitchen = add_display(hass, "Kitchen")
+        displays = LatestWins(hass)
+        x, y = await home.save("X"), await home.save("Y")
+        older = hass.async_create_task(home.ask(x, kitchen, home.hall))
+        assert await displays.next_start() == kitchen
+        # A picture that had waited for the display arrives.
+        arrived = Delivery(home.hall, "picture", 0, counts_from=TEN)
+        home.studio.delivery_times.note(arrived, *[True])
+        assert is_waiting(await home.ask(y), home.hall) == at(15)
+        displays.finish(kitchen)
+
+        answer = await older
+        displays.finish(home.hall)
+        await home.until(15)
+
+        assert answer["results"][home.hall] == {"status": "replaced"}
+        assert home.drawn == ["X", "Y"]
+
+
+class TestAPerson:
+    async def test_a_send_goes_at_once_and_drops_the_same_dashboard(
+        self, hass: HomeAssistant, home: Home, call: Call
+    ) -> None:
+        uploads = Uploads(hass)
+        x = await home.save("X")
+        await home.ask(x)
+        await home.until(5)
+        await home.ask(x, force=True)
+        await home.until(6)
+
+        await by_hand(call, x)
+        assert uploads.displays == [home.hall] * 2
+        await home.until(60)
+
+        assert uploads.displays == [home.hall] * 2
+
+    async def test_another_dashboard_leaves_what_waits(
+        self, hass: HomeAssistant, home: Home, call: Call
+    ) -> None:
+        """It was asked for before the picture that it replaces, and still goes."""
+        uploads = Uploads(hass)
+        x, y = await home.save("X"), await home.save("Y")
+        await home.ask(x)
+        await home.until(6)
+        await home.ask(x)
+        await home.until(10)
+        await by_hand(call, y)
+
+        await home.until(25)
+
+        assert uploads.displays == [home.hall] * 3
+        assert shows(uploads, home) == await media_picture(hass, x["id"])
+
+    async def test_a_send_that_fails_leaves_what_waits(
+        self, hass: HomeAssistant, home: Home, call: Call
+    ) -> None:
+        uploads = Uploads(hass)
+        x = await home.save("X")
+        await home.ask(x)
+        await home.ask(x, force=True)
+        uploads.errors[home.hall] = upload_error()
+        assert not (await call("send_to_device", dashboard=x))["success"]
+        uploads.errors.clear()
+
+        await home.until(15)
+
+        assert uploads.displays == [home.hall] * 3
+
+    @pytest.mark.parametrize("stand_in", [LatestWins, HacsLatestWins])
+    async def test_an_automation_does_not_overtake_a_slow_drawing(
+        self, hass: HomeAssistant, home: Home, call: Call, stand_in: type[LatestWins]
+    ) -> None:
+        """What waits begins after the person, and its picture must not win for that."""
+        displays = stand_in(hass)
+        displays.finish(home.hall)
+        x, y = await home.save("X"), await home.save("Y")
+        await home.ask(x)
+        await home.ask(x, force=True)
+        home.held["Y"] = asyncio.Event()
+        await home.until(14)
+        person = hass.async_create_task(by_hand(call, y))
+        while await home.begun.get() != "Y":
+            pass
+        # A new request, and the end of the interval.
+        await home.ask(x, force=True)
+        home.clock.move_to(at(15))
+        async_fire_time_changed(hass, at(15))
+        home.held["Y"].set()
+
+        answer = await person
+        assert not answer["isReplaced"]
+        assert displays.arrived == [home.hall] * 2
+        await home.until(29.9)
+        assert displays.arrived == [home.hall] * 2
+        await home.until(30)
+        assert home.drawn == ["X", "Y", "X"]
+
+    async def test_a_drawing_that_fails_lets_the_automation_go(
+        self, hass: HomeAssistant, home: Home, call: Call
+    ) -> None:
+        uploads = Uploads(hass)
+        x = await home.save("X")
+        home.held["Y"] = asyncio.Event()
+        draw = home.drawing
+
+        async def drawing(name: str) -> None:
+            await draw(name)
+            if name == "Y":
+                raise OdlRenderError("no picture")
+
+        home.drawing = drawing  # type: ignore[method-assign]
+        y = await home.save("Y")
+        person = hass.async_create_task(call("send_to_device", dashboard=y))
+        assert await home.begun.get() == "Y"
+        assert is_waiting(await home.ask(x), home.hall) == at(15)
+        home.held["Y"].set()
+
+        assert not (await person)["success"]
+        await home.settle()
+        assert shows(uploads, home) == await media_picture(hass, x["id"])
+
+
+class TestDuringAnUpload:
+    async def test_an_automation_waits_for_its_end_and_the_interval(
+        self, hass: HomeAssistant, home: Home
+    ) -> None:
+        displays = LatestWins(hass)
+        x, y = await home.save("X"), await home.save("Y")
+        first = hass.async_create_task(home.ask(x))
+        await displays.next_start()
+
+        assert is_waiting(await home.ask(y), home.hall) == at(15)
+        home.clock.move_to(at(2))
+        displays.finish(home.hall)
+        await first
+        await home.until(16.9)
+        assert home.drawn == ["X"]
+        await home.until(17)
+
+        assert home.drawn == ["X", "Y"]
+        assert displays.arrived == [home.hall] * 2
+
+    async def test_if_it_fails_the_next_one_goes_at_once(
+        self, hass: HomeAssistant, home: Home
+    ) -> None:
+        displays = LatestWins(hass)
+        x, y = await home.save("X"), await home.save("Y")
+        first = hass.async_create_task(home.ask(x))
+        await displays.next_start()
+        await home.ask(y)
+        displays.error = upload_error()
+        displays.finish(home.hall)
+        with pytest.raises(HomeAssistantError):
+            await first
+        await home.settle()
+
+        assert home.drawn == ["X", "Y"]
+        assert displays.arrived == [home.hall]
+
+    async def test_the_decision_is_made_again_after_drawing(
+        self, hass: HomeAssistant, home: Home
+    ) -> None:
+        """Both began while nothing was sent. The one that is ready first goes."""
+        uploads = Uploads(hass)
+        x, y = await home.save("X"), await home.save("Y")
+        home.held["Y"] = asyncio.Event()
+        newer_begins = hass.async_create_task(home.ask(x))
+        home.held["X"] = asyncio.Event()
+        assert await home.begun.get() == "X"
+        slow = hass.async_create_task(home.ask(y))
+        assert await home.begun.get() == "Y"
+        await newer_begins
+        home.held["Y"].set()
+
+        assert is_waiting(await slow, home.hall) == at(15)
+        assert uploads.displays == [home.hall]
+        await home.until(15)
+        assert shows(uploads, home) == await media_picture(hass, y["id"])
+
+
+class TestTheEnd:
+    """A send that waits ends with Studio, and leaves no timer."""
+
+    @pytest.fixture
+    async def entry(self, hass: HomeAssistant, home: Home) -> MockConfigEntry:
+        entry = MockConfigEntry(domain=DOMAIN, version=2)
+        entry.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        assert not home.studio.pending_sends.is_closed
+        return entry
+
+    async def test_with_the_entry_and_again_after_a_reload(
+        self, hass: HomeAssistant, home: Home, entry: MockConfigEntry
+    ) -> None:
+        uploads = Uploads(hass)
+        x, y = await home.save("X"), await home.save("Y")
+        await home.ask(x)
+        await home.ask(y)
+
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        await home.until(5)
+        with pytest.raises(HomeAssistantError, match="Studio is not loaded"):
+            await home.ask(y)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await home.until(15)
+
+        assert uploads.displays == [home.hall]
+        await home.ask(y)
+        assert is_waiting(await home.ask(x), home.hall) == at(30)
+
+    async def test_while_it_is_drawn(
+        self, hass: HomeAssistant, home: Home, entry: MockConfigEntry
+    ) -> None:
+        uploads = Uploads(hass)
+        x, y = await home.save("X"), await home.save("Y")
+        await home.ask(x)
+        await home.ask(y)
+        home.held["Y"] = asyncio.Event()
+        home.clock.move_to(at(15))
+        async_fire_time_changed(hass, at(15))
+        while await home.begun.get() != "Y":
+            pass
+
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        await home.settle()
+        home.held["Y"].set()
+        await home.until(60)
+
+        assert uploads.displays == [home.hall]
+
+    async def test_with_home_assistant(self, hass: HomeAssistant, home: Home) -> None:
+        """The test itself fails if a timer is left."""
+        uploads = Uploads(hass)
+        await home.ask(await home.save("X"))
+        await home.ask(await home.save("Y"))
+
+        await hass.async_stop(force=True)
+
+        assert uploads.displays == [home.hall]
+
+
+class TestAfterARestart:
+    async def times(self, hass: HomeAssistant) -> DeliveryTimes:
+        times = DeliveryTimes(hass)
+        await times.async_load()
+        return times
+
+    async def test_the_interval_goes_on(
+        self, hass: HomeAssistant, home: Home, hass_storage: dict[str, Any]
+    ) -> None:
+        Uploads(hass)
+        await home.ask(await home.save("X"))
+        await home.until(0.5)
+
+        stored = hass_storage[DELIVERIES_KEY]["data"]
+        assert stored == {"displays": {home.hall: {"lastDeliveredAt": TEN.isoformat()}}}
+        assert (await self.times(hass)).last(home.hall) == TEN
+
+    @pytest.mark.parametrize(
+        "data",
+        [
+            [],
+            {},
+            {"displays": 1},
+            {"displays": {"hall": 1}},
+            {"displays": {"hall": {}}},
+            {"displays": {"hall": {"lastDeliveredAt": "soon"}}},
+            {"displays": {"hall": {"lastDeliveredAt": "2026-13-45T10:00:00+00:00"}}},
+            {"displays": {"hall": {"lastDeliveredAt": "2026-12-24T10:00:00"}}},
+        ],
+    )
+    async def test_what_cannot_be_read_was_never_delivered(
+        self,
+        hass: HomeAssistant,
+        hass_storage: dict[str, Any],
+        caplog: pytest.LogCaptureFixture,
+        data: Any,
+    ) -> None:
+        good = {"kitchen": {"lastDeliveredAt": TEN.isoformat()}}
+        if isinstance(data, dict) and isinstance(data.get("displays"), dict):
+            data = {"displays": {**data["displays"], **good}}
+        hass_storage[DELIVERIES_KEY] = {"version": 1, "data": data}
+
+        times = await self.times(hass)
+
+        assert times.last("hall") is None
+        assert (times.last("kitchen") == TEN) is ("kitchen" in str(data))
+        assert caplog.text.count("was last updated could be read") == 1
+
+    async def test_a_file_of_a_later_version(
+        self,
+        hass: HomeAssistant,
+        hass_storage: dict[str, Any],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        hass_storage[DELIVERIES_KEY] = {"version": 9, "data": {}}
+
+        assert (await self.times(hass)).last("hall") is None
+        assert "Could not read when displays were last updated" in caplog.text
+
+    async def test_a_clock_that_went_back_a_year_costs_one_interval(
+        self, hass: HomeAssistant, home: Home
+    ) -> None:
+        uploads = Uploads(hass)
+        await home.ask(await home.save("X"))
+        a_year_ago = TEN - timedelta(days=365)
+        home.clock.move_to(a_year_ago)
+
+        answer = await home.ask(await home.save("Y"))
+
+        assert is_waiting(answer, home.hall) == a_year_ago + timedelta(minutes=15)
+        home.clock.move_to(a_year_ago + timedelta(minutes=15))
+        async_fire_time_changed(hass, a_year_ago + timedelta(minutes=15))
+        await home.settle()
+        assert uploads.displays == [home.hall] * 2

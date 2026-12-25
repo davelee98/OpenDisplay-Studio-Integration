@@ -3,7 +3,8 @@
 The dashboard document is the only persisted source of truth. It contains display
 settings, a pixel-based working area, semantic widgets, and raw ODL primitives.
 The ordered item array is also the rendering layer order. Items may overlap and
-carry persistent visibility and position-lock flags.
+carry persistent visibility and position-lock flags. Beside the dashboards only the
+time of the last update of each display is stored.
 
 The frontend edits that document through Home Assistant WebSocket commands. It
 does not persist dashboards in `localStorage` and does not render widgets with a
@@ -54,12 +55,24 @@ replace a newer one. A later request that finds its picture on the display, or w
 of the same one, counts as well. A later request that cannot be drawn does not count, and other
 senders have no number.
 
-The same class keeps the newest picture sent to each display and the one that OpenDisplay from HACS
-still holds for a sleeping display, each as a `Delivery` (`delivery_record.py`) with its status.
-`delivery_news.py` follows a waiting one: it matches the events of OpenDisplay by the time at which
-the picture was queued, and compares the "Update pending" sensor, or the image entity, and the
-loaded entry to notice what comes without an event. It only listens. Its timer and its listener for
-the entity end with the wait. The command `opendisplay_studio/subscribe_delivery`
+`send_rules.py` has the one decision whether a send may go now. It is a pure function of the time,
+the origin and what is known of the display. `sending.py` asks it before drawing and again right
+before an upload. The origin is an argument of every send: `person` for the editor and the card,
+else `automation`. `pending_sends.py` keeps the latest request of an automation for each display
+that may not be updated yet, with one timer. It decides again when a delivery changes or a send by a
+person ends. A request gets its place among those that wait when it comes in, but the number that
+orders the pictures only when it is taken up, so a picture sent in between does not make it an older
+one. While a person sends to a display, from the request on, automations wait: else one that begins
+during the drawing would have the higher number. `delivery_times.py` stores when a picture last got
+to each display, in a file of its own that is written 10 seconds later and at a normal stop. What
+waits ends with the config entry of Studio or with Home Assistant.
+
+`sent_pictures.py` also keeps the newest picture sent to each display and the one that OpenDisplay
+from HACS still holds for a sleeping display, each as a `Delivery` (`delivery_record.py`) with its
+status. `delivery_news.py` follows a waiting one: it matches the events of OpenDisplay by the time
+at which the picture was queued, and compares the "Update pending" sensor, or the image entity, and
+the loaded entry to notice what comes without an event. It only listens. Its timer and its listener
+for the entity end with the wait. The command `opendisplay_studio/subscribe_delivery`
 (`websocket_delivery.py`) tells the panel the newest picture for a display and the waiting ones, now
 and at each change. `ended` has one whose wait ended just now. The command `send_to_device` answers
 the state of its own picture as `delivery`, or that of the newest one if a later request replaced

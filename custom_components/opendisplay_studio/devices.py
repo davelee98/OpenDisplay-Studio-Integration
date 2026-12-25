@@ -23,6 +23,7 @@ if TYPE_CHECKING:
     from homeassistant.core import Context, HomeAssistant
 
     from .delivery_record import Delivery
+    from .send_rules import Power
     from .sent_pictures import SentPictures, Upload
 
 OPENDISPLAY_DOMAIN: Final = "opendisplay"
@@ -194,6 +195,20 @@ def loaded_display(hass: HomeAssistant, device_id: str) -> object | None:
     """
     loaded = map(_loaded_data, _display_entries(hass, device_id))
     return next((data for data in loaded if data is not None), None)
+
+
+def power_source(hass: HomeAssistant, device_id: str) -> Power:
+    """Return what feeds a display, as far as its configuration tells."""
+    runtime = loaded_display(hass, device_id)
+    power = getattr(getattr(runtime, "device_config", None), "power", None)
+    name = getattr(getattr(power, "power_mode_enum", None), "name", None)
+    # A solar panel charges a battery.
+    sources: dict[object, Power] = {
+        "USB": "external",
+        "BATTERY": "battery",
+        "SOLAR": "battery",
+    }
+    return sources.get(name, "unknown")
 
 
 def png_digest(png: bytes) -> str:

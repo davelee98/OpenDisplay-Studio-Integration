@@ -90,10 +90,14 @@ class Upload:
             delivery.expires_at = expires_at
         elif told == "delivered" and not self.is_cancelled:
             delivery.settle("delivered", now)
+            delivery.counts_from = now
         else:
             # Nobody can tell. That includes a queue without an end: Studio would not
             # know when to stop waiting for news.
             delivery.settle("unconfirmed", now)
+            is_done = not self.is_cancelled and self.error is None
+            if is_done and told not in ("queued", "superseded"):
+                delivery.counts_from = now
 
 
 class News(NamedTuple):
@@ -124,6 +128,8 @@ class _Display:
     latest_request: int = 0
     # The numbers of those that wait for an upload of their picture by another request.
     joined_requests: set[int] = field(default_factory=set)
+    # How many persons are sending to it, also while their picture is still drawn.
+    persons: int = 0
     waiting: list[Delivery] = field(default_factory=list)
     delivered_at: datetime | None = None
     # Events that no waiting picture explains, while an upload has no answer yet.
@@ -227,6 +233,28 @@ class SentPictures:
         """Return whether an upload to this display has no answer yet."""
         display = self._displays.get(device_id)
         return bool(display and display.open_uploads)
+
+    @contextmanager
+    def person_sending(self, device_id: str) -> Iterator[None]:
+        """Note that a person sends to a display, from the request to its end."""
+        display = self._displays[device_id]
+        display.persons += 1
+        try:
+            yield
+        finally:
+            display.persons -= 1
+
+    def is_person_sending(self, device_id: str) -> bool:
+        """Return whether a person sends to a display, or has a picture drawn for it."""
+        display = self._displays.get(device_id)
+        return bool(display and display.persons)
+
+    def queued(self, device_id: str, picture: str) -> Delivery | None:
+        """Return this picture if it waits for a display and nothing came after it."""
+        for delivery in self.waiting(device_id):
+            if delivery.picture == picture and self.is_newest(delivery):
+                return delivery
+        return None
 
     def is_shown(
         self, device_id: str, picture: str, image_states: tuple[str, ...]
@@ -346,7 +374,7 @@ class SentPictures:
         display.waiting.remove(delivery)
         delivery.settle(status, at or dt_util.utcnow(), reason)
         if status == "delivered":
-            display.delivered_at = delivery.settled_at
+            display.delivered_at = delivery.counts_from = delivery.settled_at
         self._tell(delivery, has_ended_waiting=True)
 
     def note_news(self, device_id: str, news: News) -> None:

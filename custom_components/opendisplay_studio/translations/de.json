@@ -56,6 +56,9 @@
     },
     "home_assistant_stopped": {
       "message": "Home Assistant wurde beendet, bevor das Bild an das Display „{display}“ gesendet war."
+    },
+    "not_loaded": {
+      "message": "Das Display „{display}“ wurde vor Kurzem aktualisiert. OpenDisplay Studio ist nicht geladen und kann das Dashboard deshalb auch nicht später senden. Aktiviere OpenDisplay Studio wieder unter Geräte & Dienste."
     }
   },
   "services": {
@@ -65,7 +68,7 @@
     },
     "send_dashboard": {
       "name": "Dashboard senden",
-      "description": "Zeichnet ein Dashboard im Status Ready mit aktuellen Daten und sendet es an sein eigenes Display oder an die ausgewählten Displays.",
+      "description": "Zeichnet ein Dashboard im Status Ready mit aktuellen Daten und sendet es an sein eigenes Display oder an die ausgewählten Displays. Eine Automation kann ein Display alle 15 Minuten aktualisieren, bei USB-Versorgung jede Minute. Kommt sie früher, wird das Dashboard gesendet, sobald diese Zeit vorbei ist.",
       "fields": {
         "dashboard_id": {
           "name": "Dashboard",
