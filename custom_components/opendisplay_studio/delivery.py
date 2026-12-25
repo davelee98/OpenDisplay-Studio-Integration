@@ -10,12 +10,17 @@ from typing import TYPE_CHECKING, Any, Final
 from .compiler import CompiledDashboard, async_compile_dashboard
 from .const import DOMAIN, LOGGER
 from .contained_drawing import ContainedDrawing
+from .display_settings import fit_on
 from .palette import accent_color_for_palette
 from .pivots import async_find_pivots
 from .rendering import OdlRenderResult
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+
     from homeassistant.core import HomeAssistant
+
+    from .margins import Fit
 
 PREVIEW_MARGIN_LIMIT: Final = 256
 
@@ -31,6 +36,8 @@ class RenderedDashboard:
     margin: int = 0
     # Where the renderer turns each rotated primitive about; only the preview needs it.
     item_pivots: dict[str, dict[str, float]] = field(default_factory=dict)
+    # How it was made smaller for the frame of the display, None if it was not.
+    fit: Fit | None = None
 
 
 def preview_margin(display: dict[str, Any]) -> int:
@@ -55,7 +62,7 @@ async def async_render_dashboard(
     examples: bool = False,
 ) -> RenderedDashboard:
     """
-    Compile and render a validated dashboard.
+    Compile and render a validated dashboard for the display that it is linked to.
 
     The editor shows the canvas as it is designed. A picture meant for a display,
     from the Media Source or sent to a device, is turned by the dashboard's rotation
@@ -69,23 +76,81 @@ async def async_render_dashboard(
     turned after it is drawn, so drawing the display on its own would give another
     picture than the editor shows. Only the editor requests marked examples in place
     of the messages that ask the user to pick a source.
+
+    If the frame of the display hides some pixels, the dashboard is made smaller.
     """
     started = monotonic()
-    data = hass.data[DOMAIN]
-    registry = data.widgets
-    run_job = data.renderer.async_run_job
-    compiled = await async_compile_dashboard(
+    fit = fit_on(hass, dashboard, dashboard["display"].get("deviceId"))
+    compiled = await _async_compile(
+        hass, dashboard, with_code=with_margin, examples=examples and not for_device
+    )
+    return await _async_draw(
         hass,
         dashboard,
-        registry,
-        with_code=with_margin,
-        examples=examples and not for_device,
-        run_job=run_job,
+        compiled,
+        fit,
+        started,
+        for_device=for_device,
+        with_margin=with_margin,
+    )
+
+
+async def async_render_for_displays(
+    hass: HomeAssistant, dashboard: dict[str, Any], *, device_ids: Iterable[str]
+) -> dict[str, RenderedDashboard]:
+    """
+    Compile a validated dashboard once and return its picture for each display.
+
+    It is drawn once for all displays whose frames hide the same.
+    """
+    started = monotonic()
+    fits = {device_id: fit_on(hass, dashboard, device_id) for device_id in device_ids}
+    compiled = await _async_compile(hass, dashboard)
+    rendered: dict[Fit | None, RenderedDashboard] = {}
+    for fit in fits.values():
+        if fit not in rendered:
+            rendered[fit] = await _async_draw(
+                hass, dashboard, compiled, fit, started, for_device=True
+            )
+    return {device_id: rendered[fit] for device_id, fit in fits.items()}
+
+
+async def _async_compile(
+    hass: HomeAssistant,
+    dashboard: dict[str, Any],
+    *,
+    with_code: bool = False,
+    examples: bool = False,
+) -> CompiledDashboard:
+    data = hass.data[DOMAIN]
+    return await async_compile_dashboard(
+        hass,
+        dashboard,
+        data.widgets,
+        with_code=with_code,
+        examples=examples,
+        run_job=data.renderer.async_run_job,
         run_limited=data.renderer.async_run_limited,
     )
+
+
+async def _async_draw(  # noqa: PLR0913
+    hass: HomeAssistant,
+    dashboard: dict[str, Any],
+    compiled: CompiledDashboard,
+    fit: Fit | None,
+    started: float,
+    *,
+    for_device: bool,
+    with_margin: bool = False,
+) -> RenderedDashboard:
+    """Draw a compiled dashboard, see `async_render_dashboard`."""
+    data = hass.data[DOMAIN]
     display = dashboard["display"]
     margin = preview_margin(display)
-    drawing = ContainedDrawing(dashboard, compiled, registry, margin, run_job)
+    drawing = ContainedDrawing(
+        dashboard, compiled, data.widgets, margin, data.renderer.async_run_job, fit=fit
+    )
     accent_color = accent_color_for_palette(display["palette"])
     pivots = (
         await async_find_pivots(
@@ -110,6 +175,7 @@ async def async_render_dashboard(
             rotation=display["rotation"] if for_device else 0,
             margin=margin,
             show_margin=with_margin,
+            window=fit and fit.window,
         )
     )
     compiled = replace(
@@ -136,4 +202,4 @@ async def async_render_dashboard(
         len(picture.png),
     )
     shown_margin = margin if with_margin else 0
-    return RenderedDashboard(compiled, picture, pipeline_ms, shown_margin, pivots)
+    return RenderedDashboard(compiled, picture, pipeline_ms, shown_margin, pivots, fit)

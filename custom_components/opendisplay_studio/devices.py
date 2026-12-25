@@ -15,6 +15,7 @@ from homeassistant.helpers import entity_registry as er
 
 from .const import DOMAIN, LOGGER, SENT_PREFIX
 from .palette import PALETTE_BY_COLOR_SCHEME, PALETTE_COLORS
+from .validation import ROTATIONS
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping
@@ -229,6 +230,28 @@ def loaded_display(hass: HomeAssistant, device_id: str) -> object | None:
     return next((data for data in loaded if data is not None), None)
 
 
+def _own_display(hass: HomeAssistant, device_id: str) -> Any:
+    """Return the configuration of a display's panel, None while it is not loaded."""
+    runtime = cast("Any", loaded_display(hass, device_id))
+    return None if runtime is None else runtime.device_config.displays[0]
+
+
+def loaded_size(hass: HomeAssistant, device_id: str) -> tuple[int, int] | None:
+    """Return the size of the picture that fills a display, None if it is not loaded."""
+    display = _own_display(hass, device_id)
+    return None if display is None else _size(display)
+
+
+def configured_rotation(hass: HomeAssistant, device_id: str) -> int | None:
+    """Return how far OpenDisplay turns each picture, None if it is not loaded."""
+    display = _own_display(hass, device_id)
+    if display is None:
+        return None
+    rotation = getattr(display, "rotation_enum", None)
+    # The library does not turn a picture by a value that it does not know.
+    return int(rotation) if rotation in ROTATIONS else 0
+
+
 def power_source(hass: HomeAssistant, device_id: str) -> Power:
     """Return what feeds a display, as far as its configuration tells."""
     runtime = loaded_display(hass, device_id)
@@ -256,10 +279,9 @@ def picture_key(hass: HomeAssistant, device_id: str, drawing: Drawing) -> str:
     rotation: after its configuration turns it round, the same picture has to be sent
     again.
     """
-    runtime = cast("Any", loaded_display(hass, device_id))
+    display = _own_display(hass, device_id)
     traits: list[Any] = []
-    if runtime is not None:
-        display = runtime.device_config.displays[0]
+    if display is not None:
         rotation = getattr(display, "rotation_enum", None)
         traits = [*_size(display), _palette(display.color_scheme_enum), rotation]
     settings = {**UPLOAD_SETTINGS, **drawing.settings}

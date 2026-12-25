@@ -7,6 +7,7 @@ import re
 from contextlib import ExitStack, contextmanager
 from copy import copy
 from dataclasses import dataclass
+from functools import cache
 from traceback import format_exception
 from typing import TYPE_CHECKING, Any, Final, Literal, NamedTuple, cast
 
@@ -14,7 +15,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, LOGGER
-from .delivery import RenderedDashboard, async_render_dashboard
+from .delivery import RenderedDashboard, async_render_for_displays
 from .delivery_record import UploadFailure
 from .devices import (
     Drawing,
@@ -157,7 +158,8 @@ class SendRequest(NamedTuple):
 class SentDashboard:
     """A picture that was handed to OpenDisplay, and what each display said to it."""
 
-    # None if every display has to wait: then nothing is drawn.
+    # That of the first display. For another frame it can have another size, but it is
+    # made of the same data. None if every display has to wait: then nothing is drawn.
     rendered: RenderedDashboard | None
     # By device ID. Each error names its display and is safe to show.
     outcomes: dict[str, Outcome]
@@ -438,19 +440,23 @@ async def _async_send_due(
     number = _sent_pictures(hass).number_request()
     shutdown = Shutdown(hass)
     settings = await async_accepted_settings(hass, dashboard)
-    rendered = await async_render_dashboard(hass, dashboard, for_device=True)
-    png = rendered.picture.png
-    drawing = Drawing(
-        png,
-        png_digest(png),
-        settings,
-        dashboard.get("id", ""),
-        dashboard["name"],
-        number,
-        request.origin,
-        request.asked,
-    )
+    rendered = await async_render_for_displays(hass, dashboard, device_ids=sends)
+
+    @cache
+    def drawing_of(png: bytes) -> Drawing:
+        return Drawing(
+            png,
+            png_digest(png),
+            settings,
+            dashboard.get("id", ""),
+            dashboard["name"],
+            number,
+            request.origin,
+            request.asked,
+        )
+
     for device_id, send in sends.items():
+        drawing = drawing_of(rendered[device_id].picture.png)
         try:
             settled = (
                 None
@@ -470,9 +476,13 @@ async def _async_send_due(
             outcomes[device_id] = _error(hass, device_id, _failure(error, name))
         _log_end(hass, send, outcomes[device_id])
         _studio(hass).auto_refresh.note_sent(
-            device_id, dashboard, rendered.compiled, begun_at, outcomes[device_id]
+            device_id,
+            dashboard,
+            rendered[device_id].compiled,
+            begun_at,
+            outcomes[device_id],
         )
-    return rendered
+    return next(iter(rendered.values()))
 
 
 def _is_on_its_way(outcome: Outcome) -> bool:

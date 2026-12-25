@@ -29,6 +29,7 @@ from .entity_choices import MAX_ENTITIES
 from .entity_places import entity_configs
 from .home_entities import HomeEntities, checked_config
 from .icons import ICON_CODEPOINTS, SORTED_ICON_NAMES
+from .margins import Fit
 from .palette import PALETTE_COLORS
 from .primitives import DEFAULT_PRIMITIVES
 from .rendering import OdlRenderError, OdlRenderService
@@ -412,6 +413,13 @@ async def websocket_restore_version(
     connection.send_result(msg["id"], {"dashboard": dashboard})
 
 
+def _describe_fit(fit: Fit | None) -> dict[str, Any]:
+    """Return where the dashboard is in the picture, if a frame hides some of it."""
+    if fit is None:
+        return {}
+    return {"fit": fit.as_dict(), "hidden": fit.hidden._asdict()}
+
+
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "opendisplay_studio/compose_preview",
@@ -439,6 +447,7 @@ async def websocket_compose_preview(
         {
             "imageUrl": _picture_url(hass, rendered),
             "margin": rendered.margin,
+            **_describe_fit(rendered.fit),
             "yaml": compiled.yaml,
             "itemBounds": compiled.item_bounds,
             "exampleItems": list(compiled.example_messages),
@@ -569,6 +578,14 @@ async def websocket_reload_widgets(
     )
 
 
+def _devices_with_margins(hass: HomeAssistant) -> list[dict[str, Any]]:
+    settings = hass.data[DOMAIN].display_settings
+    return [
+        {**device, "margins": settings.margins(device["id"])._asdict()}
+        for device in list_display_devices(hass)
+    ]
+
+
 @websocket_api.websocket_command(
     {vol.Required("type"): "opendisplay_studio/list_devices"}
 )
@@ -583,7 +600,7 @@ async def websocket_list_devices(
     connection.send_result(
         msg["id"],
         {
-            "devices": list_display_devices(hass),
+            "devices": _devices_with_margins(hass),
             "unavailable": list_unavailable_displays(hass),
             "uploadSettings": await async_offered_choices(hass),
         },

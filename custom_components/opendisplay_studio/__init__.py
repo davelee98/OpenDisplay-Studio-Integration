@@ -26,6 +26,7 @@ from .const import (
 from .dashboards import DashboardStore
 from .delivery_news import async_watch_deliveries
 from .delivery_times import DeliveryTimes
+from .display_settings import DisplaySettingsStore
 from .fonts import FONT_FOLDER, FontLibrary
 from .http import RenderedImageView
 from .http_fonts import FontFileView, IconFontView
@@ -55,6 +56,7 @@ class OpenDisplayStudioData:
     delivery_times: DeliveryTimes
     pending_sends: PendingSends
     schedules: ScheduleStore
+    display_settings: DisplaySettingsStore
     auto_refresh: AutoRefresh
     sent_pictures: SentPictures = field(default_factory=SentPictures)
     thumbnails: Thumbnails = field(default_factory=Thumbnails)
@@ -85,6 +87,8 @@ async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
     )
     schedules = ScheduleStore(hass)
     await schedules.async_load()
+    display_settings = DisplaySettingsStore(hass)
+    await display_settings.async_load()
     hass.data[DOMAIN] = OpenDisplayStudioData(
         cache=RenderCache(
             ttl_seconds=RENDER_CACHE_TTL_SECONDS,
@@ -97,6 +101,7 @@ async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
         delivery_times=DeliveryTimes(hass),
         pending_sends=PendingSends(hass),
         schedules=schedules,
+        display_settings=display_settings,
         auto_refresh=AutoRefresh(hass),
     )
     hass.http.register_view(RenderedImageView(hass))

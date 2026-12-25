@@ -15,6 +15,7 @@ from homeassistant.setup import async_setup_component
 
 from custom_components.opendisplay_studio import devices, sending, sent_pictures
 from custom_components.opendisplay_studio.const import DOMAIN
+from custom_components.opendisplay_studio.delivery import async_render_dashboard
 from custom_components.opendisplay_studio.sent_pictures import (
     SentPictures,
     async_watch_other_senders,
@@ -77,14 +78,14 @@ def drawn(monkeypatch: pytest.MonkeyPatch) -> asyncio.Queue[None]:
     send does that in the same step.
     """
     queue: asyncio.Queue[None] = asyncio.Queue()
-    draw = sending.async_render_dashboard
+    draw = sending.async_render_for_displays
 
     async def tell(*arguments: Any, **options: Any) -> Any:
         rendered = await draw(*arguments, **options)
         queue.put_nowait(None)
         return rendered
 
-    monkeypatch.setattr(sending, "async_render_dashboard", tell)
+    monkeypatch.setattr(sending, "async_render_for_displays", tell)
     return queue
 
 
@@ -1026,7 +1027,7 @@ class TestAtTheSameTime:
         )
         await displays.next_start()
         # The end of the oldest upload takes one more step, and both begin before it.
-        render = await sending.async_render_dashboard(hass, dashboard, for_device=True)
+        render = await async_render_dashboard(hass, dashboard, for_device=True)
         older, newest = (
             hass.async_create_task(devices.async_send_to_device(hass, hall, png))
             for png in (b"older", render.picture.png)

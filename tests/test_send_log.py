@@ -395,7 +395,7 @@ class TestTheResult:
         async def fail(*_arguments: Any, **_options: Any) -> Any:
             raise OdlRenderError("no picture of the private garden")
 
-        monkeypatch.setattr(sending, "async_render_dashboard", fail)
+        monkeypatch.setattr(sending, "async_render_for_displays", fail)
         with pytest.raises(HomeAssistantError):
             await home.ask(x, home.hall, kitchen)
 
