@@ -9,9 +9,16 @@ color is visited by one walk, so finding the colors and replacing them cannot di
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from copy import deepcopy
 from typing import Any, Final, TypeGuard
+
+from odl_renderer.colors import (  # type: ignore[import-untyped]
+    ACCENT_ALIASES,
+    COLOR_TOKEN_PATTERN,
+    ColorResolver,
+)
 
 from custom_components.opendisplay_studio.palette import HEX_BY_COLOR, PALETTE_COLORS
 from custom_components.opendisplay_studio.primitives import PrimitiveRegistry
@@ -21,6 +28,13 @@ from custom_components.opendisplay_studio.widgets import WidgetRegistry
 EVERY_PALETTE: Final = frozenset({"accent", "transparent"})
 COLOR_SELECTOR: Final = "opendisplay_color"
 RANGES_SELECTOR: Final = "opendisplay_ranges"
+
+# `[red]Hot[/red]`, as `parse_colored_text` of the renderer reads it.
+_MARKUP: Final = re.compile(
+    rf"\[({COLOR_TOKEN_PATTERN})\](.*?)\[/\1\]",
+    re.DOTALL,
+)
+_VALUE_BY_HEX: Final = {hex_: value for value, hex_ in HEX_BY_COLOR.items()}
 
 type Recolor = Callable[[str], str]
 
@@ -75,6 +89,49 @@ def _walk_widget(
             _walk_color_selectors(source["perSource"], pick, recolor)
 
 
+def _markup_color(name: str) -> str | None:
+    """
+    Return the palette color that a name in the markup of a text stands for.
+
+    The markup knows more names than a palette, such as `r` and `#f00`. The accent fits
+    every display. Tones that no palette has are mixed from dots on each display.
+    """
+    if name in ACCENT_ALIASES:
+        return None
+    red, green, blue, opacity = ColorResolver().resolve(name)
+    if opacity != 255:
+        return None
+    return _VALUE_BY_HEX.get(f"#{red:02x}{green:02x}{blue:02x}")
+
+
+def _recolored_markup(text: str, recolor: Recolor) -> str:
+    """Recolor the colors written in a text; one that stays keeps its spelling."""
+
+    def replaced(match: re.Match[str]) -> str:
+        color = _markup_color(match[1])
+        if color is None:
+            return match[0]
+        target = recolor(color)
+        return match[0] if target == color else f"[{target}]{match[2]}[/{target}]"
+
+    return _MARKUP.sub(replaced, text)
+
+
+def _walk_text(item: dict[str, Any], recolor: Recolor) -> None:
+    """Recolor the markup of a text element, unless a template gives its text."""
+    values = item["primitive"]
+    text = values.get("value")
+    if not values.get("parse_colors") or not isinstance(text, str):
+        return
+    if "value" in item.get("expressions", {}):
+        return
+    # The renderer looks for markup in each line of a multiline text by itself.
+    delimiter = values.get("delimiter")
+    lines = text.split(delimiter) if delimiter else [text]
+    changed = [_recolored_markup(line, recolor) for line in lines]
+    values["value"] = (delimiter or "").join(changed)
+
+
 def _walk_background(background: object, recolor: Recolor) -> None:
     if not isinstance(background, dict):
         return
@@ -93,6 +150,7 @@ def _walk_items(
         if item["kind"] == "primitive":
             definition = primitives.definition(item["primitive"]["type"])
             _walk_primitive_fields(definition["fields"], item["primitive"], recolor)
+            _walk_text(item, recolor)
         elif item["kind"] == "widget":
             _walk_widget(item["widget"], registry, recolor)
         else:
