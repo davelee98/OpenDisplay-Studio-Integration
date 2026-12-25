@@ -508,14 +508,17 @@ call it.
   this yet.
 - When a display could not be updated for 24 hours, a repair issue in HA names it, the time and the
   last reason. The time counts from the first send that failed since a picture last got there, and
-  the same file has it, so a restart does not begin it again. An issue comes only with a failure:
-  an upload that fails or never ends, a picture that expires, or a refresh that is due while the
-  display is not loaded or its dashboard is broken, deleted or of another size. Studio looks at a
-  display that is held back like that every 15 minutes. Without refreshing it takes more than one
-  failure. For a display that sleeps, the time at which the first of several waiting pictures would
-  have expired counts for them all. The issue goes away when a picture gets there, when the display
-  shows the right picture already, or when it is removed, ignored or disabled. Another dashboard, or
-  an end of the refreshing, removes it too.
+  the same file has it, so a short restart does not begin it again. It does begin again if the next
+  attempt comes more than 24 hours after the last failure, or 7 days without refreshing. After HA
+  was off for more than an hour, waiting pictures no longer count, and the first failure makes no
+  issue. An issue comes only with a failure: an upload that fails or never ends, a picture that
+  expires, or a refresh that is due while the display is not loaded or its dashboard is broken,
+  deleted or of another size. Studio looks at a display that is held back like that every 15
+  minutes. Without refreshing it takes more than one failure. For a display that sleeps, the time
+  at which the first of several waiting pictures would have expired counts for them all. The issue
+  goes away when a picture gets there, when the display shows the right picture already, or when it
+  is removed, ignored or disabled. Another dashboard, or turning the refreshing on or off, removes
+  it too. It stays while the dashboard is a Draft.
 - Other displays need the size of the turned picture. The linked display is exempt. Colors may
   differ.
 - The upload has the `ditherMode` and `refreshMode` of the dashboard, for every display alike and for

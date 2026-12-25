@@ -19,11 +19,11 @@ from homeassistant.util import dt as dt_util
 from .const import DOMAIN
 from .devices import OPENDISPLAY_DOMAIN, display_name, list_known_displays
 from .schedules import Schedule
-from .send_failures import KINDS, DisplayFailures, Failing
+from .send_failures import KINDS, DisplayFailures, Failing, longest_pause
 from .send_log import harmless
 
 if TYPE_CHECKING:
-    from datetime import datetime
+    from datetime import datetime, timedelta
 
     from homeassistant.config_entries import ConfigEntry, ConfigEntryChange
     from homeassistant.core import Event, HomeAssistant
@@ -73,12 +73,23 @@ class UpdateProblems:
         )
         now = dt_util.utcnow()
         for device_id, failures in list(self._failures.items()):
-            first = failures.first_waiting
-            if first is not None and now >= first.until:
-                # Nobody tried to replace it while Home Assistant was off.
-                failures.first_waiting = None
+            failures.note_start(now, studio.delivery_times.stored_at)
             self._forget_lost(device_id)
-            self._show(device_id)
+            is_old = not self._is_automatic(device_id) and failures.is_over(
+                now, self._pause(device_id)
+            )
+            if is_old:
+                # Nobody asks for pictures any more, so nothing would ever end it.
+                self._forget(device_id)
+            else:
+                # The display may have been removed meanwhile.
+                self._look_again(device_id)
+
+    def _is_automatic(self, device_id: str) -> bool:
+        return device_id in self._studio.schedules.automatic()
+
+    def _pause(self, device_id: str) -> timedelta:
+        return longest_pause(is_automatic=self._is_automatic(device_id))
 
     @callback
     @harmless
@@ -101,19 +112,21 @@ class UpdateProblems:
             # Something newer got there meanwhile.
             return
         failures = self._failures.setdefault(device_id, DisplayFailures())
-        failures.note_failure(begun_at, reason, words)
+        failures.note_failure(
+            dt_util.utcnow(), begun_at, self._pause(device_id), reason, words
+        )
         self._report(device_id, failures)
 
     def _report(self, device_id: str, failures: DisplayFailures) -> None:
         """Tell the user if it is time, and store what is new."""
-        schedule = self._studio.schedules.get(device_id)
-        is_automatic = schedule is not None and schedule.is_automatic
+        now = dt_util.utcnow()
         is_reported = failures.is_worth_telling(
-            dt_util.utcnow(), is_automatic=is_automatic
+            now, is_automatic=self._is_automatic(device_id)
         )
         if failures.failing is not None and is_reported:
             failures.failing = failures.failing._replace(is_reported=True)
-        self._studio.delivery_times.plan_save()
+        if failures.needs_storing(now):
+            self._studio.delivery_times.plan_save()
         self._show(device_id)
 
     @callback
@@ -138,7 +151,10 @@ class UpdateProblems:
         elif delivery.status == "queued" and delivery.expires_at is not None:
             failures = self._failures.setdefault(device_id, DisplayFailures())
             if failures.note_waiting(
-                dt_util.utcnow(), delivery.started_at, delivery.expires_at
+                dt_util.utcnow(),
+                delivery.started_at,
+                self._pause(device_id),
+                delivery.expires_at,
             ):
                 self._report(device_id, failures)
 
@@ -155,13 +171,13 @@ class UpdateProblems:
 
     @callback
     def _note_choice(self) -> None:
-        """Begin again for a display that is meant to show something else now."""
+        """Begin again for another dashboard, or with the refreshing or its end."""
         before, self._schedules = self._schedules, self._studio.schedules.all()
         for device_id in list(self._failures):
             old = before.get(device_id, Schedule())
             new = self._schedules.get(device_id, Schedule())
-            was_turned_off = old.is_automatic and not new.is_automatic
-            if was_turned_off or old.dashboard_id != new.dashboard_id:
+            was_switched = old.is_automatic != new.is_automatic
+            if was_switched or old.dashboard_id != new.dashboard_id:
                 self._forget(device_id)
 
     @callback
@@ -191,11 +207,11 @@ class UpdateProblems:
         """
         Do not count on a picture that OpenDisplay forgot when it was loaded again.
 
-        Only the refreshing sends another one soon, and then the wait goes on.
+        The refreshing always sends another one soon, and then the wait goes on.
         """
         failures = self._failures.get(device_id)
-        if failures is not None and device_id not in self._studio.schedules.automatic():
-            failures.first_waiting = None
+        if failures is not None and not self._is_automatic(device_id):
+            failures.note_lost()
 
     def _forget(self, device_id: str) -> None:
         """Begin again: the display was updated, or that is no longer wanted."""

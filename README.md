@@ -802,8 +802,14 @@ also says what you can check. A single picture that you send by hand and that fa
 a message, and neither is a Draft or a restart of Home Assistant.
 
 The message goes away by itself once a picture gets there. It also goes away, and the 24 hours begin
-again, when you choose another usual dashboard for the display or turn **Automatic refreshing** off.
-You can ignore it like any other message there.
+again, when you choose another usual dashboard for the display or turn **Automatic refreshing** on or
+off. It stays while the dashboard is a Draft, because nothing is sent then. You can ignore it like
+any other message there.
+
+A short restart of Home Assistant does not begin the 24 hours again. They do begin again, and a
+message goes away until then, if no attempt was made for more than a day, for example because Home
+Assistant was off. Without automatic refreshing that takes 7 days. Pictures that waited for a
+sleeping display no longer count once Home Assistant was off for more than an hour.
 
 ## Working with the canvas
 

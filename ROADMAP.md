@@ -2146,13 +2146,17 @@ that display can be chosen. Studio uses Home Assistant's own triggers.
 - [x] **15.10 A display that cannot be updated.** When sends to a display have failed for 24 hours,
   a repair issue in Home Assistant names the display and the reason. It goes away after the next
   send that works. Test both transitions with simulated time.
-  - The 24 hours begin with the first send that failed since a picture last got there. A restart does
-    not begin them again. The issue comes with a failure after that time, never with a timer.
+  - The 24 hours begin with the first send that failed since a picture last got there. A short
+    restart does not begin them again. The issue comes with a failure after that time, never with a timer.
   - A failure is also a picture that a sleeping display never came for, an upload that never ends,
     and a picture that is due while the display is not loaded or its dashboard is broken, deleted or
     of another size. A Draft, quiet hours, waiting and a stop of Home Assistant are none.
   - A single send that fails on a display without refreshing never makes an issue.
-  - Another dashboard or an end of the refreshing removes it and begins the count again.
+  - A failure counts on only if the next attempt begins within 24 hours after it, or within 7 days
+    without refreshing. Later the count begins again. Pictures that waited no longer count after
+    Home Assistant was off for more than an hour, and the first failure after that never makes an
+    issue.
+  - Another dashboard, or turning the refreshing on or off, removes it and begins the count again.
 
 **Milestone complete when** a first-time user can send a starter with their own data and
 see whether delivery is confirmed, queued or unconfirmed. With simulated time, check that a

@@ -38,6 +38,12 @@ def _stored_time(entry: object) -> datetime | None:
     return as_moment(text) if isinstance(text, str) else None
 
 
+def _stored_at(data: object) -> datetime | None:
+    """Return when the file was written, or None if it does not say so."""
+    text = data.get("storedAt") if isinstance(data, dict) else None
+    return as_moment(text) if isinstance(text, str) else None
+
+
 def _stored_sends(entry: object) -> list[Any]:
     """Return the last sends in a stored entry. Before 15.5 there were none."""
     sends = entry.get("sends", []) if isinstance(entry, dict) else []
@@ -64,6 +70,9 @@ class DeliveryTimes:
         self._is_save_planned = False
         self._saved_at: datetime | None = None
         self.send_log = SendLog(self.plan_save)
+        # When the file was written that was read at the start. Home Assistant ran
+        # until then at least.
+        self.stored_at: datetime | None = None
         # Kept by `UpdateProblems`.
         self.failures: dict[str, DisplayFailures] = {}
 
@@ -80,6 +89,7 @@ class DeliveryTimes:
             return
         if data is None:
             return
+        self.stored_at = _stored_at(data)
         displays = data.get("displays") if isinstance(data, dict) else None
         entries = displays if isinstance(displays, dict) else {}
         times = {device_id: _stored_time(entry) for device_id, entry in entries.items()}
@@ -186,17 +196,18 @@ class DeliveryTimes:
     def _data(self) -> dict[str, Any]:
         """Return what is written now, without displays that were removed."""
         self._is_save_planned = False
-        self._saved_at = dt_util.utcnow()
+        now = self._saved_at = dt_util.utcnow()
         devices = dr.async_get(self._hass)
         device_ids = dict.fromkeys(
             [*self._times, *self.send_log.displays(), *self.failures]
         )
         return {
+            "storedAt": now.isoformat(),
             "displays": {
                 device_id: self._entry(device_id)
                 for device_id in device_ids
                 if devices.async_get(device_id) is not None
-            }
+            },
         }
 
     def _entry(self, device_id: str) -> dict[str, Any]:

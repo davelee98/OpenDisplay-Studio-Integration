@@ -218,7 +218,14 @@ That is stored as `failing` and `waiting` beside the last sends of the display. 
 issues are made again from it, because Home Assistant keeps none that is not persistent. A failure
 that began before the last delivery is no failure. What ends one is a delivery that counts for the
 interval, or a picture that the display shows already. A picture that was `lost` in a restart counts
-on only for a display that is refreshed, since only there a new one follows soon.
+on if the display is refreshed, or if it had taken the place of another one, since then a new one
+follows soon.
+
+A failure says nothing about the time after it. `failing` has the time of the last one, and if the
+next attempt begins more than 24 hours after it (7 days without refreshing), the count begins again.
+`storedAt` in the file tells how long Home Assistant was off. After more than an hour `waiting` is
+dropped, and the first failure makes no issue. While a display is held back, the file is written once
+an hour, or when more than the time of the last failure is new.
 
 ### Deliveries
 
