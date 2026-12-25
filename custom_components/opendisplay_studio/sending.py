@@ -5,9 +5,8 @@ from __future__ import annotations
 import asyncio
 import re
 from dataclasses import dataclass
-from enum import Enum, auto
 from traceback import format_exception
-from typing import TYPE_CHECKING, Any, Final, NamedTuple
+from typing import TYPE_CHECKING, Any, Final, Literal, NamedTuple
 
 from homeassistant.exceptions import HomeAssistantError
 
@@ -28,20 +27,41 @@ if TYPE_CHECKING:
 
     from homeassistant.core import Context, HomeAssistant
 
+    from .delivery_record import Delivery
     from .sent_pictures import SentPictures, Upload
 
 # A web address, or the signed path of a picture without its server.
 ADDRESS: Final = re.compile(rf"\S*(?:://|/api/{DOMAIN}/|authSig)\S*")
+# The Bluetooth address of a display, also as a part of a longer name such as
+# `dev_C4_DE_E2_01_02_AF`. A longer row of hexadecimal numbers, such as a digest or a
+# time, is found as a whole, so that no part of it is taken for an address.
+BLUETOOTH_ADDRESS: Final = re.compile(
+    r"""
+    (?<![0-9A-F])
+    (?P<address> [0-9A-F]{2} ([:_-]) (?:[0-9A-F]{2}\2){4} [0-9A-F]{2} )
+    (?! [0-9A-F] | \2[0-9A-F]+(?![^\W_]) )
+    |
+    (?<![^\W_]) [0-9A-F]+ ([:_-]) (?:[0-9A-F]+\3){4,} [0-9A-F]+
+    """,
+    re.IGNORECASE | re.VERBOSE,
+)
+
+
+def _hide_addresses(text: str) -> str:
+    return BLUETOOTH_ADDRESS.sub(
+        lambda found: "<address>" if found["address"] else found[0],
+        ADDRESS.sub("<address>", text),
+    )
 
 
 def without_addresses(error: Exception) -> str:
-    """Return the text of an error without addresses: a signed one is secret."""
-    return ADDRESS.sub("<address>", str(error))
+    """Return the text of an error without web addresses and Bluetooth addresses."""
+    return _hide_addresses(str(error))
 
 
 def traceback_without_addresses(error: Exception) -> str:
     """Return the details of an error for the log, without addresses."""
-    return ADDRESS.sub("<address>", "".join(format_exception(error)))
+    return _hide_addresses("".join(format_exception(error)))
 
 
 class Shutdown:
@@ -74,16 +94,11 @@ class UploadFailure(NamedTuple):
 HOME_ASSISTANT_STOPPED: Final = UploadFailure("home_assistant_stopped")
 
 
-class Success(Enum):
-    """How a send to a display ended when nothing went wrong."""
+# The display has this picture already, so nothing was uploaded.
+UNCHANGED: Final = "unchanged"
 
-    # OpenDisplay took the picture, or a newer one replaced it.
-    SENT = auto()
-    # The display has this picture already, so nothing was uploaded.
-    UNCHANGED = auto()
-
-
-type Outcome = Success | HomeAssistantError
+# What was known about the picture when OpenDisplay answered, or why none was sent.
+type Outcome = Delivery | Literal["unchanged"] | HomeAssistantError
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,11 +109,12 @@ class SentDashboard:
     # By device ID. Each error names its display and is safe to show.
     outcomes: dict[str, Outcome]
 
-    def raise_error_of(self, device_id: str) -> None:
-        """Raise the error of one display, if its upload failed."""
+    def delivery_to(self, device_id: str) -> Delivery | None:
+        """Return what a display was sent, None if it needed nothing, or raise."""
         outcome = self.outcomes[device_id]
         if isinstance(outcome, HomeAssistantError):
             raise outcome
+        return None if outcome == UNCHANGED else outcome
 
 
 async def async_send_dashboard(
@@ -126,7 +142,9 @@ async def async_send_dashboard(
     settings = await async_accepted_settings(hass, dashboard)
     rendered = await async_render_dashboard(hass, dashboard, for_device=True)
     png = rendered.picture.png
-    drawing = Drawing(png, png_digest(png), settings)
+    # One that was never saved has no ID yet.
+    dashboard_id = dashboard.get("id", "")
+    drawing = Drawing(png, png_digest(png), settings, dashboard_id, dashboard["name"])
     outcomes: dict[str, Outcome] = {}
     for device_id in device_ids:
         try:
@@ -141,7 +159,7 @@ async def async_send_dashboard(
         except Exception as error:  # noqa: BLE001
             # Something in Studio itself failed. The next displays still get it.
             name = display_name(hass, device_id) or device_id
-            outcomes[device_id] = _outcome(hass, device_id, _failure(error, name))
+            outcomes[device_id] = _error(hass, device_id, _failure(error, name))
     return SentDashboard(rendered, outcomes)
 
 
@@ -175,15 +193,15 @@ async def _async_settled(
     waited_for: Upload | None = None
     while True:
         if sent_pictures.is_shown(device_id, picture, image_states(hass, device_id)):
-            return Success.UNCHANGED
+            return UNCHANGED
         upload = sent_pictures.running(device_id, picture)
         if upload is None:
             break
         await upload.ended.wait()
         waited_for = upload
-    if waited_for is None or sent_pictures.is_newest(waited_for):
+    if waited_for is None or sent_pictures.is_newest(waited_for.delivery):
         return None
-    return _outcome(hass, device_id, _failure_of(hass, waited_for, shutdown))
+    return _outcome_of(hass, waited_for, shutdown)
 
 
 async def _async_upload(
@@ -203,22 +221,20 @@ async def _async_upload(
     automation, and the next displays would still get the picture.
     """
     if shutdown.has_begun:
-        return _outcome(hass, device_id, HOME_ASSISTANT_STOPPED)
+        return _error(hass, device_id, HOME_ASSISTANT_STOPPED)
     task = hass.async_create_task(
-        _async_upload_failure(hass, device_id, drawing, context, shutdown),
+        _async_upload_outcome(hass, device_id, drawing, context, shutdown),
         f"Send an OpenDisplay Studio dashboard to {device_id}",
     )
     await asyncio.wait([task])
-    failure = None if task.cancelled() else task.result()
-    return _outcome(hass, device_id, failure)
+    # `async_upload` catches a cancellation, so this task always has a result.
+    return task.result()
 
 
-def _outcome(
-    hass: HomeAssistant, device_id: str, failure: UploadFailure | None
-) -> Outcome:
-    """Return what the caller gets. The error for the user names the display."""
-    if failure is None:
-        return Success.SENT
+def _error(
+    hass: HomeAssistant, device_id: str, failure: UploadFailure
+) -> HomeAssistantError:
+    """Return the error for the user, which names the display."""
     placeholders = {"display": display_name(hass, device_id) or device_id}
     if failure.reason:
         placeholders["reason"] = failure.reason
@@ -229,21 +245,29 @@ def _outcome(
     )
 
 
-async def _async_upload_failure(
+async def _async_upload_outcome(
     hass: HomeAssistant,
     device_id: str,
     drawing: Drawing,
     context: Context | None,
     shutdown: Shutdown,
-) -> UploadFailure | None:
+) -> Outcome:
     """
-    Upload the picture and return why it failed, or None.
+    Upload the picture and return what the caller gets.
 
     This never raises. OpenDisplay waits for this task when it unloads, and an error
     would make that unload fail. After a stop of the automation nobody would read it.
     """
     upload = await async_upload(hass, device_id, drawing, context=context)
-    return _failure_of(hass, upload, shutdown)
+    return _outcome_of(hass, upload, shutdown)
+
+
+def _outcome_of(hass: HomeAssistant, upload: Upload, shutdown: Shutdown) -> Outcome:
+    """Return what the caller gets for an upload that ended."""
+    failure = _failure_of(hass, upload, shutdown)
+    if failure is None:
+        return upload.outcome
+    return _error(hass, upload.delivery.device_id, failure)
 
 
 def _failure_of(
@@ -259,10 +283,11 @@ def _failure_of(
     """
     if upload.is_cancelled and shutdown.has_begun:
         return HOME_ASSISTANT_STOPPED
-    if upload.is_cancelled and upload.is_unloaded:
+    if upload.is_stopped:
         return UploadFailure("upload_stopped")
     if isinstance(upload.error, Exception):
-        name = display_name(hass, upload.device_id) or upload.device_id
+        device_id = upload.delivery.device_id
+        name = display_name(hass, device_id) or device_id
         return _failure(upload.error, name)
     return None
 
@@ -278,7 +303,7 @@ def _failure(error: Exception, display: str) -> UploadFailure:
     key = error.translation_key if isinstance(error, HomeAssistantError) else None
     is_download = key == "media_download_error"
     if key and not is_download and not ADDRESS.search(str(error)):
-        return UploadFailure("display_failed", str(error))
+        return UploadFailure("display_failed", without_addresses(error))
     LOGGER.error(
         "Could not send to %s:\n%s", display, traceback_without_addresses(error)
     )
