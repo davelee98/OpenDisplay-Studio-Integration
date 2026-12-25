@@ -114,7 +114,10 @@ def websocket_subscribe_displays(
         if displays == told:
             return
         told = displays
-        message = websocket_api.event_message(msg["id"], {"displays": displays})
+        event: dict[str, Any] = {"displays": displays}
+        if not studio.schedules.is_readable:
+            event["error"] = "schedules_unreadable"
+        message = websocket_api.event_message(msg["id"], event)
         connection.send_message(message)
 
     stops = [

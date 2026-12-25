@@ -115,7 +115,9 @@ The panel gets all of this with two commands, both for administrators only:
   (`external`, `battery` or `unknown`), `schedule` or null, `defaults` with `minimumMinutes` and
   `longestMinutes`, and `pending` or null. `error` says why a stored schedule cannot be used, and
   `lastDeliveredAt` when a picture last arrived. `pending` has a `reason`, the `dashboardId`, and
-  `sendAt` if a time is known. The request of an automation goes before a refresh.
+  `sendAt` if a time is known. The request of an automation goes before a refresh. The message has
+  the `error` `schedules_unreadable` if the file with the schedules could not be read. No display has
+  a schedule then, and none can be changed.
 - `opendisplay_studio/set_display_schedule` takes `device_id` and any of `dashboardId`, `automatic`,
   `minimumMinutes` (1 to 1440), `longestMinutes` (5 to 10080) and `quietHours` (`from` and `to` as
   `HH:MM`). What is left out stays, and null means the default. The first `dashboardId` turns

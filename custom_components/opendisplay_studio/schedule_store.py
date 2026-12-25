@@ -92,6 +92,11 @@ class ScheduleStore:
             self._errors[device_id] = str(err)
             LOGGER.warning("A schedule cannot be used and is kept unchanged: %s", err)
 
+    @property
+    def is_readable(self) -> bool:
+        """Whether the file could be read. If not, no schedule can be changed."""
+        return self._is_readable
+
     def get(self, device_id: str) -> Schedule | None:
         """Return the schedule of a display; None without one that can be used."""
         return self._schedules.get(device_id)

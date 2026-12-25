@@ -114,6 +114,21 @@ async def test_every_display_and_each_change(
     home.studio.auto_refresh.stop()
 
 
+async def test_a_file_that_cannot_be_read_is_told_apart_from_no_schedule(
+    home: Home, panel: Panel, hass_storage: dict[str, Any]
+) -> None:
+    hass_storage[SCHEDULES_KEY] = {"version": 1, "data": {"displays": 1}}
+    await home.studio.schedules.async_load()
+    client = panel.client
+
+    await client.send_json_auto_id({"type": "opendisplay_studio/subscribe_displays"})
+    assert (await client.receive_json())["success"]
+    event = (await client.receive_json())["event"]
+
+    assert event["error"] == "schedules_unreadable"
+    assert [display["schedule"] for display in event["displays"]] == [None]
+
+
 async def test_nothing_is_told_after_the_panel_was_closed(
     hass: HomeAssistant, home: Home, panel: Panel, call: Call
 ) -> None:
