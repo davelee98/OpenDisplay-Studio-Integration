@@ -9,6 +9,7 @@ import types
 from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import dataclass
+from datetime import datetime
 from hashlib import sha256
 from pathlib import Path
 from typing import Any, Final, cast
@@ -49,6 +50,8 @@ DEFAULT_LANGUAGE: Final = "en"
 SDK_ALIAS: Final = "opendisplay_studio"
 
 type WidgetRenderer = Callable[[WidgetContext], list[dict[str, Any]]]
+# Tells when the picture of the renderer goes out of date, or None when it is unknown.
+type NextChange = Callable[[WidgetContext], datetime | None]
 
 
 class WidgetPackageError(ValueError):
@@ -70,6 +73,7 @@ class WidgetPackage:
     preview: str | None = None
     # What converts the options and sources of older versions, the oldest first.
     migrations: tuple[Migration, ...] = ()
+    next_change: NextChange | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -185,13 +189,14 @@ def _load_package(
     directory: Path, manifest: dict[str, Any], *, builtin: bool
 ) -> WidgetPackage:
     _expose_sdk()
-    renderer = getattr(
-        _load_module(directory, manifest["renderer"], builtin=builtin),
-        "RENDERER",
-        None,
-    )
+    module = _load_module(directory, manifest["renderer"], builtin=builtin)
+    renderer = getattr(module, "RENDERER", None)
     if not callable(renderer):
         message = f"{manifest['renderer']} must export RENDERER"
+        raise WidgetPackageError(message)
+    next_change = getattr(module, "NEXT_CHANGE", None)
+    if next_change is not None and not callable(next_change):
+        message = f"{manifest['renderer']}: NEXT_CHANGE must be a function"
         raise WidgetPackageError(message)
     return WidgetPackage(
         manifest=manifest,
@@ -203,6 +208,7 @@ def _load_package(
         examples=ExampleStates(directory, manifest),
         preview=read_preview(directory),
         migrations=_load_migrations(directory, manifest, builtin=builtin),
+        next_change=cast("NextChange | None", next_change),
     )
 
 

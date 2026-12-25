@@ -65,11 +65,14 @@ class FailureLog:
         item: dict[str, Any],
         message: str,
         error: BaseException,
+        *,
+        action: str = "draw",
     ) -> None:
         """Log that `item` failed with `error`; copied dashboards share item ids."""
         kind = item["widget"]["type"] if item["kind"] == "widget" else item["kind"]
         what = (
-            f"draw {kind} (item {item['id']} of dashboard {dashboard_id or 'unsaved'})"
+            f"{action} {kind} "
+            f"(item {item['id']} of dashboard {dashboard_id or 'unsaved'})"
         )
         self.write_once((dashboard_id, item["id"]), what, message, error)
 
@@ -117,3 +120,13 @@ class ItemFailures:
             else WarningCode.ELEMENT_FAILED
         )
         self.warnings.append(item_warning(item, code, message=message))
+
+    def log_next_change(self, item: dict[str, Any], error: BaseException) -> None:
+        """Log that an Inklet could not tell when it changes; its picture is right."""
+        self.log.write(
+            self.dashboard_id,
+            item,
+            error_text(error),
+            error,
+            action="get the next change of",
+        )
