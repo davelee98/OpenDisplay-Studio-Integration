@@ -1165,7 +1165,10 @@ Sources: [`compiler.py`][compiler], [`preview-refresh.ts`][preview-refresh].
   cannot ask for that. Times such as "in 2 days", a lesson in progress or the clock stay as drawn
   until something else causes a render.
 - The entities of a `plot` and the camera or image entity of a `dlimg` are dependencies too, also if
-  the renderer names them by itself, and if the element was left out because it has no data yet.
+  the renderer names them by itself, if the element was left out because it has no data yet, and if
+  the Inklet lies outside the display. Those of an element that starts outside the frame of its
+  Inklet are not: the renderer decides where it goes, so a new state of them never brings it back.
+  If an Inklet fails, its sources still count.
 - The Media Source renders on every request, so nothing there depends on this.
 - The preview does not use [`next_change_at`](#when-it-changes).
 

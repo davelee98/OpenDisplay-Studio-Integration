@@ -16,7 +16,7 @@ from custom_components.opendisplay_studio.widgets import (
 
 from .test_history import FETCH, plot_element, record
 from .test_images import image_element, png, primitive_item
-from .test_items import container, dashboard
+from .test_items import WIDTH, container, dashboard
 from .test_widgets import HELLO_MANIFEST, package, widget_item
 
 if TYPE_CHECKING:
@@ -29,22 +29,25 @@ if TYPE_CHECKING:
 
 CAMERA = "homeassistant.components.camera.async_get_image"
 IMAGE = "homeassistant.components.image.async_get_image"
+# Not the one of `widget_item`: other tests move that.
+FRAME = {"x": 40, "y": 30, "width": 200, "height": 100}
 DRAWS_BOTH = """
 def render(context):
+    x, y = context.box.x, context.box.y
     return [
         {
             "type": "plot",
-            "x_start": 20,
-            "y_start": 20,
-            "x_end": 90,
-            "y_end": 60,
+            "x_start": x,
+            "y_start": y,
+            "x_end": x + 70,
+            "y_end": y + 40,
             "data": [{"entity": "sensor.inside"}],
         },
         {
             "type": "dlimg",
             "url": "image.map",
-            "x": 20,
-            "y": 20,
+            "x": x,
+            "y": y,
             "xsize": 30,
             "ysize": 30,
         },
@@ -52,6 +55,20 @@ def render(context):
 
 
 RENDERER = render
+"""
+FAILS = """
+def render(context):
+    raise ValueError("broken")
+
+
+RENDERER = render
+"""
+READINGS = """
+sources:
+  - key: readings
+    label: Readings
+    selector: {entity: {}}
+    data: entity_state
 """
 
 
@@ -115,15 +132,52 @@ async def test_the_entity_of_a_picture(
     assert found == ([entity_id], {"image_failed"} if fails else set())
 
 
-async def test_the_entities_that_an_inklet_draws_by_itself(
-    call: Call, studio: OpenDisplayStudioData, tmp_path: Path
-) -> None:
-    package(tmp_path, "both", HELLO_MANIFEST.format(widget_id="both"), DRAWS_BOTH)
-    studio.widgets = WidgetRegistry.from_directories(BUILTIN_WIDGET_DIRECTORY, tmp_path)
+def inklet(widget_type: str, **options: Any) -> dict[str, Any]:
+    """Return an Inklet with a frame that no other test can change."""
+    return widget_item(widget_type, **{"frame": dict(FRAME), **options})
 
-    entities, _ = await preview(call, widget_item("both"))
+
+def install(
+    studio: OpenDisplayStudioData, folder: Path, renderer: str, sources: str = ""
+) -> None:
+    """Install an Inklet with the type `own`."""
+    package(folder, "own", HELLO_MANIFEST.format(widget_id="own") + sources, renderer)
+    studio.widgets = WidgetRegistry.from_directories(BUILTIN_WIDGET_DIRECTORY, folder)
+    assert studio.widgets.errors == []
+
+
+@pytest.mark.parametrize("x", [FRAME["x"], WIDTH + 50], ids=["inside", "outside"])
+async def test_the_entities_that_an_inklet_draws_by_itself(
+    call: Call, studio: OpenDisplayStudioData, tmp_path: Path, x: int
+) -> None:
+    """They count wherever the Inklet lies, also outside the display."""
+    install(studio, tmp_path, DRAWS_BOTH)
+
+    entities, _ = await preview(call, inklet("own", frame={**FRAME, "x": x}))
 
     assert entities == ["image.map", "sensor.inside"]
+
+
+async def test_what_an_inklet_draws_outside_its_frame_does_not_count(
+    call: Call, studio: OpenDisplayStudioData, tmp_path: Path
+) -> None:
+    """No state of these entities can bring such an element back."""
+    outside = DRAWS_BOTH.replace("= context.box.x,", "= context.box.x - 30,")
+    install(studio, tmp_path, outside)
+
+    assert await preview(call, inklet("own")) == ([], {"elements_dropped"})
+
+
+async def test_the_sources_of_an_inklet_that_fails(
+    call: Call, studio: OpenDisplayStudioData, tmp_path: Path
+) -> None:
+    """Their next state may be one that it can draw."""
+    install(studio, tmp_path, FAILS, READINGS)
+    sources = {"readings": [{"id": "sensor.door"}]}
+
+    found = await preview(call, inklet("own", sources=sources))
+
+    assert found == (["sensor.door"], {"widget_failed"})
 
 
 async def test_what_is_hidden_or_not_an_entity_does_not_count(call: Call) -> None:
