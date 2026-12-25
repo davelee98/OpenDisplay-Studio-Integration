@@ -91,7 +91,7 @@ test("after the first region the hint says what the next click does", async ({
   await cell(page, 1, 1).click();
 
   await expect(hint(page)).toHaveText(
-    "Click another region to join it with this one, or press Escape to choose a different one. To split this one, use the buttons under Regions."
+    "Click another region to join it with A."
   );
 });
 

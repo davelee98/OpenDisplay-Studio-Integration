@@ -35,6 +35,10 @@ export const regionLetter = (index: number): string => {
     : regionLetter(Math.floor(index / LETTERS) - 1) + letter;
 };
 
+/** The letter a region has on the canvas. */
+export const letterOfRegion = (layout: GridLayout, regionId?: string): string =>
+  regionLetter(regionIdsOf(layout).indexOf(regionId ?? ""));
+
 const REGION_PREFIX = "region-";
 
 const unusedRegionId = (used: Set<string>): string => {

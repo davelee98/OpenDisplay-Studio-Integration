@@ -1330,8 +1330,8 @@ export const polish: StringsOverride = {
     regionsHeading: "Regiony",
     regionsHint:
       "Kliknij region, aby go wybrać. Kliknij inny region, aby połączyć go z tym, albo naciśnij Escape, aby wybrać inny. Kliknij dwukrotnie połączony lub podzielony region, aby to cofnąć. Przeciągnij linię między regionami, aby zmienić ich rozmiar.",
-    joinStarted:
-      "Kliknij inny region, aby połączyć go z tym, albo naciśnij Escape, aby wybrać inny. Ten region podzielisz przyciskami w sekcji „Regiony”.",
+    joinStarted: (letter: string): string =>
+      `Kliknij inny region, aby połączyć go z ${letter}.`,
     joinInvalid: "To przecięłoby region na pół.",
     cancelJoin: "Anuluj",
     regionCount: (count: number): string =>

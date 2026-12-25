@@ -1346,8 +1346,8 @@ export const strings = {
     regionsHeading: "Regions",
     regionsHint:
       "Click a region to choose it. Click another region to join it with this one, or press Escape to choose a different one. Double-click a joined or split region to undo that. Drag a line between regions to change their size.",
-    joinStarted:
-      "Click another region to join it with this one, or press Escape to choose a different one. To split this one, use the buttons under Regions.",
+    joinStarted: (letter: string): string =>
+      `Click another region to join it with ${letter}.`,
     joinInvalid: "That would cut a region in two.",
     cancelJoin: "Cancel",
     regionCount: (count: number): string =>

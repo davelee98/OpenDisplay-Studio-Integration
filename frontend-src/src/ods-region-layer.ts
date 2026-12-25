@@ -19,6 +19,7 @@ import {
   canBreakUp,
   canMerge,
   isInside,
+  letterOfRegion,
   rectangleAround,
   regionLetter,
   regionAt,
@@ -773,8 +774,9 @@ export class OdsRegionLayer extends LitElement {
   /** What to do next while a region is being drawn. */
   private statusMessage(layout: GridLayout): string | undefined {
     if (this.corner) {
-      const invalid = this.joinIsInvalid(layout);
-      return invalid ? strings.basic.joinInvalid : strings.basic.joinStarted;
+      if (this.joinIsInvalid(layout)) return strings.basic.joinInvalid;
+      const regionId = this.regionIdAt(this.corner, layout);
+      return strings.basic.joinStarted(letterOfRegion(layout, regionId));
     }
     return undefined;
   }

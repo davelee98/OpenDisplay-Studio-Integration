@@ -181,7 +181,7 @@ import {
   widgetsOf,
   withMode,
 } from "./basic-ops";
-import { regionAt, regionIdAtPoint, regionLetter } from "./grid-layout";
+import { regionAt, regionIdAtPoint, letterOfRegion } from "./grid-layout";
 import {
   neighbourOf,
   regionIdsOf,
@@ -363,10 +363,6 @@ const writeClipboard = (data: ClipboardData): void => {
 
 const NUDGE_BURST_MS = 300;
 const DEBUG_GRID_TYPE = "debug_grid";
-
-/** The letter a region has on the canvas. */
-const letterOfRegion = (layout: GridLayout, regionId?: string): string =>
-  regionLetter(regionIdsOf(layout).indexOf(regionId ?? ""));
 
 /** The move a nudge makes: `step` pixels in a direction. */
 const nudgeVector = (

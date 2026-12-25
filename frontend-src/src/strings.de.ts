@@ -1341,8 +1341,8 @@ export const german: StringsOverride = {
     regionsHeading: "Bereiche",
     regionsHint:
       "Klicke einen Bereich an, um ihn auszuwählen. Klicke einen anderen Bereich an, um ihn mit diesem zu verbinden, oder drücke Escape, um einen anderen auszuwählen. Klicke einen verbundenen oder geteilten Bereich doppelt an, um das rückgängig zu machen. Ziehe eine Linie zwischen Bereichen, um ihre Größe zu ändern.",
-    joinStarted:
-      "Klicke einen anderen Bereich an, um ihn mit diesem zu verbinden, oder drücke Escape, um einen anderen auszuwählen. Teilen kannst du diesen mit den Knöpfen unter „Bereiche“.",
+    joinStarted: (letter: string): string =>
+      `Klicke einen anderen Bereich an, um ihn mit ${letter} zu verbinden.`,
     joinInvalid: "Das würde einen Bereich zerschneiden.",
     cancelJoin: "Abbrechen",
     regionCount: (count: number): string =>

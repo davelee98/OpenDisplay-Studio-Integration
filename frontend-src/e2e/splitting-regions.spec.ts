@@ -37,6 +37,7 @@ const part = (page: Page, letter: string) =>
 const reasons = (page: Page) =>
   panel(page).locator("ods-split-tools").getByRole("status");
 
+/** What the panel says about it. */
 const JOIN_HINT =
   "Click another region to join it with this one, or press Escape to choose a different one.";
 
@@ -360,6 +361,7 @@ test("the keyboard splits a region and keeps its place", async ({ page }) => {
 });
 
 for (const [language, names, letter] of [
+  ["en", ["Side by side", "One above the other"], "Region A"],
   ["de", ["Nebeneinander", "Übereinander"], "Bereich A"],
   ["pl", ["Obok siebie", "Jeden nad drugim"], "Region A"],
 ] as const) {
@@ -370,7 +372,7 @@ for (const [language, names, letter] of [
     await page.goto(`/?lang=${language}`);
     const chooser = page.waitForEvent("filechooser");
     await page
-      .getByRole("button", { name: /^(Importieren|Importuj)$/ })
+      .getByRole("button", { name: /^(Import|Importieren|Importuj)$/ })
       .click();
     await (
       await chooser
@@ -381,6 +383,17 @@ for (const [language, names, letter] of [
     });
     await page.locator("ods-basic-steps").getByRole("button").first().click();
     await page.locator("ods-region-layer .cell").first().click();
+    // The hint leaves the regions below it to be seen: two lines and its padding.
+    const status = page.locator("ods-region-layer .status");
+    const lines = await status.evaluate((one) => {
+      const { height, paddingTop, paddingBottom, lineHeight, fontSize } =
+        getComputedStyle(one);
+      const text =
+        parseFloat(height) - parseFloat(paddingTop) - parseFloat(paddingBottom);
+      return text / (parseFloat(lineHeight) || parseFloat(fontSize) * 1.2);
+    });
+    expect(lines).toBeGreaterThan(0.5);
+    expect(lines).toBeLessThan(2.5);
     for (const name of names) {
       const button = panel(page).getByRole("button", { name, exact: true });
       await button.scrollIntoViewIfNeeded();
@@ -446,7 +459,9 @@ test("a chosen region says that the next click joins, and how to choose another"
   await expect(cancelJoin(page)).toHaveCount(0);
 
   await cell(page, 1, 1).click();
-  await expect(hint(page)).toContainText(JOIN_HINT);
+  await expect(hint(page)).toHaveText(
+    "Click another region to join it with A."
+  );
   await cancelJoin(page).click();
   await expect(hint(page)).toHaveText("");
   await expect(panel(page)).toContainText("Split region A");
