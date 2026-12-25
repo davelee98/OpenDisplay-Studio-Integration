@@ -105,9 +105,7 @@ class DisplayFailures:
         if failing is None:
             return False
         is_attempted_often = failing.is_repeated or is_automatic
-        return failing.is_reported or (
-            is_attempted_often and now - failing.since >= LASTING
-        )
+        return is_attempted_often and now - failing.since >= LASTING
 
     def as_dict(self) -> dict[str, Any]:
         """Return what is stored."""

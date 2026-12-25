@@ -14,6 +14,7 @@ from homeassistant.config_entries import (
     ConfigEntryDisabler,
     ConfigEntryState,
 )
+from homeassistant.core import CoreState
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
@@ -34,6 +35,10 @@ from custom_components.opendisplay_studio.pending_sends import (
     async_pace_sends,
 )
 from custom_components.opendisplay_studio.rendering import OdlRenderError
+from custom_components.opendisplay_studio.sending import (
+    SendRequest,
+    async_send_dashboard,
+)
 from custom_components.opendisplay_studio.sent_pictures import SentPictures
 
 from . import test_auto_refresh as refreshing
@@ -99,6 +104,18 @@ class Problems:
             await self.kept.until(self.kept.minute + 15)
             each()
         await self.kept.until(minute)
+
+    async def go_to(self, minute: float) -> None:
+        """Let a time come beside an upload that hangs."""
+        self.kept.home.clock.move_to(at(minute))
+        async_fire_time_changed(self.hass, at(minute))
+        for _ in range(5):
+            await self.hass.async_add_executor_job(lambda: None)
+            await asyncio.sleep(0)
+
+    def note_failure(self, minute: float, reason: str) -> None:
+        problems = self.kept.studio.update_problems
+        problems.note_failure(self.hall, at(minute), reason)
 
     async def ask_each_hour(self, dashboard: dict[str, Any], hours: range) -> None:
         for hour in hours:
@@ -239,20 +256,13 @@ class TestADisplayThatIsKeptUpToDate:
             problems.hall, "Hall", {"dashboardId": dashboard["id"]}
         )
 
-        async def go_to(minute: float) -> None:
-            kept.home.clock.move_to(at(minute))
-            async_fire_time_changed(hass, at(minute))
-            for _ in range(5):
-                await hass.async_add_executor_job(lambda: None)
-                await asyncio.sleep(0)
-
-        await go_to(0.2)
+        await problems.go_to(0.2)
         await displays.next_start()
         for quarter in range(1, 4 * 24):
-            await go_to(quarter * 15 + 0.2)
+            await problems.go_to(quarter * 15 + 0.2)
         assert problems.issue() is None
         for quarter in range(4 * 24, 4 * 27):
-            await go_to(quarter * 15 + 0.2)
+            await problems.go_to(quarter * 15 + 0.2)
 
         assert problems.kind == "cannot_update_unknown"
         displays.finish(problems.hall)
@@ -460,6 +470,22 @@ class TestASleepingDisplay:
         assert len(sleeping.uploads) == 3
         assert problems.issue() is None
 
+    async def test_the_same_picture_in_vain_again_and_again(
+        self, problems: Problems, sleeping: SleepingDisplays
+    ) -> None:
+        """It is awake now and then, but five attempts fail each time."""
+        await problems.kept.show(await problems.kept.save())
+        for hour in (5, 23.5):
+            await problems.until(hour * HOUR)
+            sleeping.drop(problems.hall)
+            await problems.kept.home.settle()
+        assert problems.issue() is None
+        await problems.until(A_DAY + 5)
+        sleeping.drop(problems.hall)
+        await problems.kept.home.settle()
+
+        assert problems.kind == "cannot_update_not_reached"
+
 
 class TestWithoutRefreshing:
     async def test_one_failure_by_hand(
@@ -476,10 +502,42 @@ class TestWithoutRefreshing:
         self, problems: Problems, sleeping: SleepingDisplays, call: Call
     ) -> None:
         await by_hand(call, await problems.kept.save())
-        await problems.until(A_DAY + 1)
+        await problems.until(A_DAY + 0.2)
         sleeping.drop(problems.hall)
         await problems.until(A_DAY + 5)
 
+        assert problems.hall in problems.kept.studio.delivery_times.failures
+        assert problems.issue() is None
+
+    async def test_a_picture_by_hand_that_was_lost(
+        self, hass: HomeAssistant, problems: Problems, sleeping: SleepingDisplays
+    ) -> None:
+        person = SendRequest("person", force=True, context=None)
+        dashboard = await problems.kept.save()
+        await async_send_dashboard(hass, dashboard, [problems.hall], person)
+        sleeping.waiting.clear()
+        sleeping.tell_waiting(problems.hall)
+        await problems.until(3 * A_DAY)
+
+        await async_send_dashboard(hass, dashboard, [problems.hall], person)
+
+        assert len(sleeping.uploads) == 2
+        assert problems.issue() is None
+
+    async def test_the_uploads_of_an_automation_that_never_end(
+        self, hass: HomeAssistant, problems: Problems
+    ) -> None:
+        displays = LatestWins(hass)
+        dashboard = await problems.kept.save()
+        asked = []
+        for quarter in range(4 * 25):
+            await problems.go_to(quarter * 15 + 0.2)
+            asked.append(hass.async_create_task(problems.kept.home.ask(dashboard)))
+        assert problems.kind == "cannot_update_unknown"
+
+        displays.finish(problems.hall)
+        await asyncio.gather(*asked)
+        await problems.kept.home.settle()
         assert problems.issue() is None
 
     async def test_an_automation(self, problems: Problems, uploads: Uploads) -> None:
@@ -517,9 +575,7 @@ class TestWithoutRefreshing:
         await problems.kept.home.ask(await problems.kept.save())
         for hour in (1, 30):
             await problems.until(hour * HOUR)
-            problems.kept.studio.update_problems.note_failure(
-                problems.hall, at(-1), "upload_failed"
-            )
+            problems.note_failure(-1, "upload_failed")
 
         assert problems.issue() is None
 
@@ -608,6 +664,26 @@ async def test_the_page_after_a_day(
     after = problems.issue()
     assert after is not None
     assert after.dismissed_version == before.dismissed_version is not None
+
+
+async def test_a_failure_without_a_word(problems: Problems) -> None:
+    problems.note_failure(0, "display_failed")
+    await problems.until(A_DAY + 1)
+    problems.note_failure(A_DAY, "display_failed")
+
+    assert problems.kind == "cannot_update_unknown"
+
+
+async def test_a_stop_of_home_assistant_is_no_failure(
+    hass: HomeAssistant, problems: Problems
+) -> None:
+    problems.note_failure(0, "upload_stopped")
+    await problems.until(A_DAY + 1)
+    hass.set_state(CoreState.stopping)
+    problems.note_failure(A_DAY, "upload_stopped")
+    hass.set_state(CoreState.running)
+
+    assert problems.issue() is None
 
 
 async def test_an_error_here_changes_no_send(
