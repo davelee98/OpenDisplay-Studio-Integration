@@ -22,6 +22,20 @@ MAX_RANGES: Final = 12
 # The only spelling the date picker of Home Assistant can show.
 DATE_PATTERN: Final = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
+# The kinds whose value is one text, number or switch, so that it can be compared.
+SIMPLE_SELECTORS: Final = frozenset(
+    {
+        "boolean",
+        "date",
+        "icon",
+        "number",
+        "select",
+        "text",
+        "opendisplay_color",
+        FONT_SELECTOR,
+    }
+)
+
 
 def _selector_kind(selector: dict[str, Any]) -> tuple[str, dict[str, Any]]:
     kind, config = next(iter(selector.items()))

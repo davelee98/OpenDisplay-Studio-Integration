@@ -1,7 +1,7 @@
 api: 1
 id: waste-collection
 name: Waste collection
-version: 1.0.0
+version: 1.1.0
 description: When each bin is collected, from up to four calendars, with the nearest dates highlighted.
 icon: mdi:trash-can-outline
 category: Calendar
@@ -57,6 +57,7 @@ options:
         label: Corner radius
         default: 6
         selector: { number: { min: 0, max: 24, mode: box } }
+        showWhen: { showFrame: true }
       - key: color
         label: Color
         default: black
