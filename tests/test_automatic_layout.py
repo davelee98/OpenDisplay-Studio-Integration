@@ -892,15 +892,19 @@ class TestPlaces:
 
         assert all(same(image, pictures[0]) for image in pictures)
 
-    async def test_a_dashboard_without_automatic_containers_never_waits(
+    async def test_a_dashboard_without_automatic_containers_has_no_layout_job(
         self, draw: Studio
     ) -> None:
-        async def refuse(*_args: Any) -> None:
-            pytest.fail("there is no layout to calculate")
+        jobs = []
 
-        compiled = await draw.compiled([container("c", [text()])], run_job=refuse)
+        async def run_job(job: Callable[..., Any], *args: Any) -> Any:
+            jobs.append(job.__name__)
+            return job(*args)
+
+        compiled = await draw.compiled([container("c", [text()])], run_job=run_job)
 
         assert set(compiled.item_bounds) == {"c", "t"}
+        assert jobs == ["prepare_primitives"]
 
 
 class TestErrors:

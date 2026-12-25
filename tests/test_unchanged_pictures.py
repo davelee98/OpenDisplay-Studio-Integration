@@ -906,7 +906,7 @@ class TestAtTheSameTime:
         assert await second == "unchanged"
         assert displays.started == [hall, hall]
 
-    async def test_if_the_first_fails_only_one_of_the_others_sends(
+    async def test_if_the_first_fails_only_the_latest_of_the_others_sends(
         self,
         hass: HomeAssistant,
         studio: OpenDisplayStudioData,
@@ -926,7 +926,7 @@ class TestAtTheSameTime:
         await displays.next_start()
         displays.finish_one(1)
 
-        assert await asyncio.gather(second, third) == ["unconfirmed", "unchanged"]
+        assert await asyncio.gather(second, third) == ["replaced", "unconfirmed"]
         assert len(displays.started) == 2
 
     @pytest.mark.parametrize("fails", [False, True])
