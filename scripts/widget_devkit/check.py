@@ -15,7 +15,9 @@ import traceback
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
+from datetime import datetime
 from enum import Enum, auto
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +25,7 @@ from odl_renderer import colors  # type: ignore[import-untyped]
 from odl_renderer.elements import patterns  # type: ignore[import-untyped]
 from PIL import Image, ImageChops
 
+from custom_components.opendisplay_studio.data_providers.resolver import HOME
 from custom_components.opendisplay_studio.odl import Box, WidgetContext
 from custom_components.opendisplay_studio.palette import PALETTE_COLORS
 from custom_components.opendisplay_studio.render_warnings import (
@@ -30,6 +33,7 @@ from custom_components.opendisplay_studio.render_warnings import (
     RenderWarning,
     WarningCode,
 )
+from custom_components.opendisplay_studio.sdk.changes import in_utc
 from custom_components.opendisplay_studio.validation import DashboardValidationError
 from custom_components.opendisplay_studio.widget_fit import inside
 from custom_components.opendisplay_studio.widgets import (
@@ -44,6 +48,7 @@ from custom_components.opendisplay_studio.widgets import (
 from custom_components.opendisplay_studio.widgets.manifest import (
     DEFAULT_CATEGORY,
     ManifestError,
+    is_awaiting_source,
 )
 from custom_components.opendisplay_studio.widgets.options import normalize_options
 from scripts.widget_devkit.known_defects import KNOWN_DEFECTS, is_known
@@ -212,6 +217,7 @@ async def check_widget(
         return Report([*findings, Finding(Trouble.PACKAGE, problem)])
     definition = packages.registry.definition(widget_id)
     findings += _wrong_options(definition, states)
+    findings += _wrong_changes(packages, widget_id, states)
     for places in drawings:
         first = places[0]
         scenario = {**states[first.state], "language": first.language}
@@ -243,6 +249,75 @@ def _wrong_options(
             text = f"states.yml, {state_id}: {problem}"
             findings.append(Finding(Trouble.PACKAGE, text))
     return findings
+
+
+def _wrong_changes(
+    packages: Packages, widget_id: str, states: dict[str, dict[str, Any]]
+) -> list[Finding]:
+    """Return what is wrong with the times that the package reports as next changes."""
+    folder = packages.folder(widget_id)
+    usual = packages.registry.definition(widget_id)["layout"]["defaultSize"]
+    size = (usual["width"], usual["height"])
+    findings = []
+    for state_id, state in states.items():
+        try:
+            context = context_for(packages.registry, widget_id, state, size)
+            hooks = list(_next_change_hooks(packages.registry, widget_id, context))
+        except Exception:  # noqa: BLE001, S112 - drawing the state reports it
+            continue
+        for name, ask in hooks:
+            try:
+                problem = _wrong_change(ask(), context.now)
+            except (Exception, SystemExit) as error:  # noqa: BLE001 - the author reads it
+                problem = _words(error, folder)
+            if problem:
+                text = f"{name}, state {state_id}: {problem}"
+                findings.append(Finding(Trouble.PACKAGE, text))
+    return findings
+
+
+def _next_change_hooks(
+    registry: WidgetRegistry, widget_id: str, context: WidgetContext
+) -> Iterator[tuple[str, Callable[[], object]]]:
+    """Yield the name of each function that Studio asks in this state, and the call."""
+    package = registry.package(widget_id)
+    manifest = package.manifest
+    wanted = {
+        source["key"]: source["data"]
+        for source in manifest["sources"]
+        if "data" in source
+    } | manifest["homeData"]
+    for key, provider_name in wanted.items():
+        provider = package.providers.get(provider_name)
+        if provider is None:
+            continue
+        # Data about the home has no pick.
+        picks = context.sources.get(key) or [{"id": HOME}]
+        times = context.old_data.get(key) or [None] * len(picks)
+        for pick, value, old in zip(
+            picks, context.data.get(key, []), times, strict=False
+        ):
+            is_missing = isinstance(value, dict) and value.get("missing") is True
+            # What a source returned earlier may be out of date by now.
+            if not is_missing and old is None:
+                yield (
+                    f"{manifest['provider']}: next_change",
+                    partial(provider.next_change, pick["id"], value),
+                )
+    if package.next_change is not None and not is_awaiting_source(
+        manifest, context.sources
+    ):
+        yield (
+            f"{manifest['renderer']}: NEXT_CHANGE",
+            partial(package.next_change, context),
+        )
+
+
+def _wrong_change(moment: Any, now: datetime) -> str | None:
+    """Return why Studio cannot use a reported time, or None when it can."""
+    if moment is None or in_utc(moment) > in_utc(now):
+        return None
+    return f"{moment} is not later than now in this state"
 
 
 def own_languages(folder: Path) -> list[str]:
