@@ -28,6 +28,10 @@ const cell = (page: Page, row: number, column: number) =>
     name: `Cell in row ${row} and column ${column}`,
   });
 
+/** What to do next while a region is being drawn. */
+const hint = (page: Page) =>
+  page.locator("ods-region-layer").getByRole("status");
+
 test.beforeEach(async ({ page }) => {
   await openGallery(page);
 });
@@ -79,15 +83,15 @@ test("two clicks join the cells between them into one region, and a double click
   await expect(page.locator("ods-region-layer .outline")).toHaveCount(4);
 });
 
-test("after the first cell of a region the hint asks for the second", async ({
+test("after the first region the hint says what the next click does", async ({
   page,
 }) => {
   await createBasicDashboard(page, "Basic board");
 
   await cell(page, 1, 1).click();
 
-  await expect(page.getByRole("status")).toHaveText(
-    "Click a second cell to finish the region."
+  await expect(hint(page)).toHaveText(
+    "Click another region to join it with A."
   );
 });
 
@@ -101,7 +105,7 @@ test("a joined region cannot be cut by another one", async ({ page }) => {
 
   await cell(page, 1, 2).click();
   await cell(page, 1, 3).hover();
-  await expect(page.getByRole("status")).toContainText("cut a region in two");
+  await expect(hint(page)).toContainText("cut a region in two");
   await cell(page, 1, 3).click();
 
   await expect(regions).toHaveCount(before);

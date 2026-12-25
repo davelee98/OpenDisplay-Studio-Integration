@@ -12,10 +12,10 @@ import {
 } from "./grid-layout";
 import { matchingLayout, readyMadeById } from "./ready-made-layouts";
 import {
-  blockOf,
   inReadingOrder,
   neighbourOf,
   regionIdsOf,
+  regionInPlaceOf,
   type Direction,
 } from "./region-splits";
 import type { CutDirection, GridLayout, RegionSplit } from "./types";
@@ -59,12 +59,6 @@ describe("the regions of a layout with splits", () => {
       "new",
       "newer",
     ]);
-  });
-
-  it("belong to the region of the grid they were split off from", () => {
-    expect(blockOf(layout, "newer")?.id).toBe("region-2");
-    expect(blockOf(layout, "region-3")?.id).toBe("region-3");
-    expect(blockOf(layout, "nowhere")).toBeUndefined();
   });
 
   it("are read from top to bottom and from left to right", () => {
@@ -448,5 +442,20 @@ describe("matchingLayout", () => {
     expect(matchingLayout({ ...plain, rowSizes: [1, 3] })).toBeUndefined();
     const splits = [split("region-1", "new")];
     expect(matchingLayout({ ...plain, splits })).toBeUndefined();
+  });
+});
+
+describe("regionInPlaceOf", () => {
+  const layout = grid(split("region-1", "right"), split("right", "last"));
+
+  it("is the same region while it is there", () => {
+    expect(regionInPlaceOf(layout, grid(), "region-1")).toBe("region-1");
+  });
+
+  it("is the one that takes in a part that is gone", () => {
+    const whole = breakUpRegion(layout, "last", NOBODY);
+
+    expect(regionInPlaceOf(layout, whole, "last")).toBe("right");
+    expect(regionInPlaceOf(layout, grid(), "last")).toBe("region-1");
   });
 });

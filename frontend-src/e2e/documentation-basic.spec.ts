@@ -252,6 +252,13 @@ test("the basic editor, step by step", async ({ page }) => {
   await picture(page, "basic-divider");
   await page.keyboard.press("Escape");
   await page.mouse.up();
+  await cell(page, 1, 3).click();
+  await page.getByRole("button", { name: "One above the other" }).click();
+  await expect(page.locator("ods-region-layer .outline")).toHaveCount(5);
+  await page.mouse.move(5, 5);
+  await picture(page, "basic-split");
+  await page.keyboard.press("Control+z");
+  await expect(page.locator("ods-region-layer .outline")).toHaveCount(4);
 
   await page.getByRole("button", { name: "Widgets", exact: true }).click();
   await picture(page, "basic-widgets-empty");

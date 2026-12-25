@@ -4,7 +4,7 @@ import {
   cellsOf,
   evenLayout,
   mergeRegions,
-  rectangleBetween,
+  rectangleAround,
   regionAt,
   regionIdAtPoint,
   regionLetter,
@@ -12,6 +12,7 @@ import {
   resizeGrid,
   breakUpRegion,
 } from "./grid-layout";
+import { rectangleBetween } from "./test-support";
 
 const ids = (regions: { id: string }[]): string[] =>
   regions.map((region) => region.id);
@@ -33,19 +34,14 @@ describe("evenLayout", () => {
   });
 });
 
-describe("rectangleBetween", () => {
+describe("rectangleAround", () => {
   it("is the same whichever corner is given first", () => {
-    const forwards = rectangleBetween(
-      { row: 0, column: 1 },
-      { row: 1, column: 2 }
-    );
-    const backwards = rectangleBetween(
-      { row: 1, column: 2 },
-      { row: 0, column: 1 }
-    );
+    const upper = { row: 0, column: 1, rowSpan: 1, columnSpan: 1 };
+    const lower = { row: 1, column: 2, rowSpan: 1, columnSpan: 2 };
+    const around = { row: 0, column: 1, rowSpan: 2, columnSpan: 3 };
 
-    expect(forwards).toEqual({ row: 0, column: 1, rowSpan: 2, columnSpan: 2 });
-    expect(backwards).toEqual(forwards);
+    expect(rectangleAround(upper, lower)).toEqual(around);
+    expect(rectangleAround(lower, upper)).toEqual(around);
   });
 });
 

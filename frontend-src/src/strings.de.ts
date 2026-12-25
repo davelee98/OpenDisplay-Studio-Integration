@@ -39,6 +39,10 @@ export const german: StringsOverride = {
       up: "Nach oben schieben",
       down: "Nach unten schieben",
     },
+    split: {
+      columns: "Nebeneinander",
+      rows: "Übereinander",
+    },
     moveToRegion: {
       left: "In den Bereich links verschieben",
       right: "In den Bereich rechts verschieben",
@@ -1418,6 +1422,19 @@ export const german: StringsOverride = {
     grayscale16: "Graustufen · 16 Stufen",
   },
 
+  /** Splitting a region of a basic dashboard in two. */
+  split: {
+    selectFirst: "Wähle einen Bereich aus, um ihn in zwei zu teilen.",
+    title: (letter: string): string => `Bereich ${letter} in zwei teilen`,
+    tooNarrow: (letter: string, pixels: number, needed: number): string =>
+      `Bereich ${letter} ist ${pixels} px breit. Nebeneinander braucht ${needed} px.`,
+    tooLow: (letter: string, pixels: number, needed: number): string =>
+      `Bereich ${letter} ist ${pixels} px hoch. Übereinander braucht ${needed} px.`,
+    gridTooLarge:
+      "Das Raster ist größer als das Display. Um einen Bereich zu teilen, verwende weniger Spalten oder Zeilen oder einen kleineren Abstand oder äußeren Rand.",
+    tooManySplits:
+      "Es gibt so viele geteilte Bereiche, wie Studio speichern kann.",
+  },
   basic: {
     modeTitle: "Editor",
     basic: "Einfach",
@@ -1458,8 +1475,9 @@ export const german: StringsOverride = {
     gap: "Abstand",
     regionsHeading: "Bereiche",
     regionsHint:
-      "Klicke eine Zelle und dann eine zweite, um die Zellen dazwischen zu einem Bereich zu verbinden. Klicke einen Bereich doppelt an, um ihn zu entfernen. Ziehe eine Linie zwischen Bereichen, um ihre Größe zu ändern.",
-    joinStarted: "Klicke eine zweite Zelle, um den Bereich abzuschließen.",
+      "Klicke einen Bereich an, um ihn auszuwählen. Klicke einen anderen Bereich an, um ihn mit diesem zu verbinden, oder drücke Escape, um einen anderen auszuwählen. Klicke einen verbundenen oder geteilten Bereich doppelt an, um das rückgängig zu machen. Ziehe eine Linie zwischen Bereichen, um ihre Größe zu ändern.",
+    joinStarted: (letter: string): string =>
+      `Klicke einen anderen Bereich an, um ihn mit ${letter} zu verbinden.`,
     joinInvalid: "Das würde einen Bereich zerschneiden.",
     cancelJoin: "Abbrechen",
     regionCount: (count: number): string =>
