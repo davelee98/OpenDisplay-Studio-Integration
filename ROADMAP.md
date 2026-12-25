@@ -2123,6 +2123,11 @@ that display can be chosen. Studio uses Home Assistant's own triggers.
   changes the normal dashboard.
 - [ ] **15.5 Why it changed.** For each display Studio shows the last sends: when, which
   dashboard, what caused it, and whether it was sent, skipped or failed, with the reason.
+  - *(done in the backend)* The last 20 sends of each display, which survive a restart, a command
+    for the panel, and their numbers in the problem report. Still open: the list in the panel.
+  - One entry for each send of Studio, from the drawing on, whoever asked for it. Waiting is no
+    entry but the state of the display (15.1). Sends in a row that changed nothing, for the same
+    reason, are one entry with a count. Other senders are not in the list.
 - [ ] **15.10 A display that cannot be updated.** When sends to a display have failed for 24 hours,
   a repair issue in Home Assistant names the display and the reason. It goes away after the next
   send that works. Test both transitions with simulated time.
