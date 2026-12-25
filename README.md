@@ -426,8 +426,10 @@ displays have are kept. This import is one undo step and is not saved until you
 save.
 
 A file can have containers that arrange their elements themselves, in a row, a column, a
-grid or a masonry. Studio draws and sends them, but the editor has no controls for them
-yet, so change such a container in the YAML tab.
+grid or a masonry. Select one to change its layout, gaps, padding, alignment and columns in
+the properties. A setting that only YAML can write, such as columns of unequal width, is
+shown as custom and stays until you replace or remove it. If another layout has no use for
+one, Studio asks first. Change the size and order of the elements in it in the YAML tab.
 
 Studio tells you before the import when the file uses widgets or fonts that you do
 not have. You can import it anyway and install them later.

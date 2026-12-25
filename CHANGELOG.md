@@ -15,9 +15,11 @@
 - Compare up to four entities in History chart. Temperature and humidity can share the same
   hours with a scale on each side. Different line styles work on black and white displays.
 - Draw containers that arrange their elements themselves, in a row, a column, a grid or a
-  masonry. For now they come from the YAML tab or a dashboard file that you import; there are no
-  controls for them in the editor yet. A hidden element makes room for the others, and a hint
-  names what does not fit.
+  masonry. For now you make them in the YAML tab or import them in a dashboard file. A hidden
+  element makes room for the others, and a hint names what does not fit.
+- Change the layout, gaps, padding, alignment and columns of such a container in its
+  properties. Settings that only YAML can write are shown as custom and stay until you replace
+  them, and Studio asks before another layout drops one.
 - For authors of Inklets: `python -m scripts.widget_devkit check` says what is wrong with an
   Inklet: errors, text that is cut off, drawing outside the frame and missing translations, each
   with the state, size and language.
