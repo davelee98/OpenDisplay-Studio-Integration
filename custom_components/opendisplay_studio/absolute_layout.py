@@ -162,7 +162,9 @@ def _leave_out_percentages(freed: _Item, after: _Picture, finder: LookFinder) ->
     """
     failing = []
     for child in freed["children"]:
-        if child["kind"] != "primitive" or child.get("hidden", False):
+        # A template can hide it too, and a hidden container may have nothing placed.
+        placed = after.placed.get(child["id"])
+        if child["kind"] != "primitive" or placed is None or placed.hidden:
             continue
         element = after.element(child["id"])
         if (

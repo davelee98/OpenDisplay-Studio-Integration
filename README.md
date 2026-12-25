@@ -471,10 +471,11 @@ or **Masonry** as its **Layout** in the properties. The elements go in the order
 lie on the display. They start with the size they have, but shrink in a row or column that is too
 small for them, and in a grid or masonry they are as wide as their column. If one of them needs a
 fixed place, such as a rotated text, Studio names it and changes nothing; put it in a group first.
-**Absolute** ends the layout, and every element stays where it is. Some elements can look
-different then, such as a text with several colors, a multiline text, an element in a very small
-space or one whose size comes from an expression. Studio names each of them until you close the
-message, change a layout again, undo this change or leave the dashboard.
+**Absolute** ends the layout, and the elements stay where they are and look the same where that is
+possible. Some can look different or move a little, such as a text with several colors, a multiline
+text, an element in a very small space or one whose size comes from an expression. Studio names
+each of them until you close the message, change a layout again, undo this change or leave the
+dashboard.
 
 The gaps, padding, alignment and columns of such a container are in its properties too. A setting that only YAML can write, such as columns of unequal width, is
 shown as custom and stays until you replace or remove it. If another layout has no use for

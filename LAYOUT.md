@@ -314,13 +314,14 @@ come from a picture of the dashboard as it is, which is drawn first if needed. I
 cannot be arranged, nothing changes and the panel names it and the reason.
 
 Back to Absolute, the command `free_container` returns the container with its elements stored
-where they are (`absolute_layout.py`). It never saves. A text gets a `max_width` only if its
-frame wraps or cuts it. The backend finds that width, the position and if needed another anchor
-by drawing the text and comparing the pixels (`stored_look.py`). It looks up to 40 pixels around
-the width of the frame, for all texts together at most 500 times. After that it only tries the
-text's own width, none and that of the frame. The value beside an expression stays as it is,
-because the expression still decides. A percentage in a progress bar is turned off if the renderer
-would fail on it in the bar that is stored. The settings of a plot always stay.
+where they are, as far as that is possible (`absolute_layout.py`). It never saves. A text gets a
+`max_width` only if its frame wraps or cuts it. The backend finds that width, the position and if
+needed another anchor by drawing the text and comparing the pixels (`stored_look.py`). It looks
+up to 40 pixels around the width of the frame, for all texts together at most 500 times. After
+that it only tries the text's own width, none and that of the frame. The value beside an
+expression stays as it is, because the expression still decides. A percentage in a progress bar
+is turned off if the renderer would fail on it in the bar that is stored. The settings of a plot
+always stay.
 
 At the end the whole dashboard is arranged again with the stored result. Every element whose
 frame, content or pixels are not the same is named in a note, which stays until the user closes

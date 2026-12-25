@@ -62,8 +62,8 @@
 - Draw containers that arrange their elements themselves, in a row, a column, a grid or a
   masonry. A hidden element makes room for the others, and a hint names what does not fit.
 - Choose the layout of a container in its properties. The elements go in the order in which they
-  lie on the display and start with the size they have. Back to Absolute, every element stays where it is, and
-  Studio names each one that cannot look exactly the same.
+  lie on the display and start with the size they have. Back to Absolute, they stay
+  where they are and look the same where that is possible, and Studio names the others.
 - Change the gaps, padding, alignment and columns of such a container in its
   properties. Settings that only YAML can write are shown as custom and stay until you replace
   them, and Studio asks before another layout drops one.

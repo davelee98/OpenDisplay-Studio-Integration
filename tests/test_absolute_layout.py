@@ -381,6 +381,44 @@ async def test_a_percentage_is_checked_in_the_bar_that_is_stored(
     assert result["changed"] == ["bar"]
 
 
+@pytest.mark.parametrize("around", ["shown", "hidden"])
+async def test_a_hidden_container_in_another_layout_becomes_absolute(
+    call: Call, around: str
+) -> None:
+    """Nobody knows where its elements would be, so they keep their places."""
+    bar = primitive("bar", "progress_bar", layoutRules={"w": 5, "h": 40})
+    bar["primitive"]["show_percentage"] = True
+    children = [text("Hi", x=3, y=4), bar]
+    nested = {**automatic("nested", FLEX, children), "hidden": around == "shown"}
+    outer = {**automatic("outer", COLUMN, [nested]), "hidden": around == "hidden"}
+
+    result = await freed(call, [outer], "nested")
+
+    assert result["changed"] == []
+    assert [child["primitive"] for child in result["container"]["children"]] == [
+        child["primitive"] for child in children
+    ]
+
+
+@pytest.mark.parametrize(
+    "hidden", [{"hidden": True}, {"expressions": {"visible": "{{ false }}"}}]
+)
+async def test_a_hidden_bar_keeps_its_percentage(call: Call, hidden: Item) -> None:
+    bar = primitive("bar", "progress_bar") | hidden
+    bar["primitive"] |= {
+        "show_percentage": True,
+        "x_start": 0,
+        "x_end": 2,
+        "y_start": 0,
+        "y_end": 40,
+    }
+
+    result = await freed(call, [automatic("auto", FLEX, [bar])])
+
+    assert result["container"]["children"] == [bar]
+    assert result["changed"] == []
+
+
 @pytest.mark.parametrize(
     ("item", "key", "template"),
     [
