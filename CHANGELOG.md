@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Get to your first dashboard in three steps. When you have none yet, a guide lets you pick your
+  display, what it shows and your own calendars and sensors, and shows the picture with your data
+  before you send it. One press saves the dashboard and sends it. You can skip any step or keep a
+  draft. When no display is found, the guide helps you to add one and names those that Home Assistant
+  cannot reach. "Guide me" in New dashboard opens it again.
 - Begin with a ready-made dashboard. New dashboard offers those that fit your display, such as My
   day, Weather, Family board or Home overview, each with a picture of example data. Pick one, choose
   your own calendars, sensors and lists, and it opens as a draft. You can leave any of them empty.

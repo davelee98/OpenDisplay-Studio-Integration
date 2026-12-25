@@ -12,6 +12,7 @@ from scripts.basic_pictures import (
     SAMPLES,
     convert,
     dashboard_pictures,
+    guide_picture,
     widget_pictures,
 )
 
@@ -42,16 +43,26 @@ async def test_each_dashboard_of_the_list_is_drawn_in_its_size() -> None:
             assert image.size == SAMPLES[name].size
 
 
-def test_only_the_pictures_of_the_basic_editor_and_the_list_become_webp(
+async def test_the_guide_shows_the_first_starter_in_full() -> None:
+    [(name, url)] = (await guide_picture()).items()
+
+    assert name == "My day"
+    encoded = url.removeprefix("data:image/png;base64,")
+    with Image.open(io.BytesIO(base64.b64decode(encoded))) as image:
+        assert image.size == (800, 480)
+
+
+def test_only_the_pictures_of_the_browser_test_become_webp(
     tmp_path: Path,
 ) -> None:
-    for name in ("basic-grid", "gallery", "rotation"):
+    for name in ("basic-grid", "gallery", "guide", "rotation"):
         Image.new("RGB", (20, 10), "white").save(tmp_path / f"{name}.png")
 
     assert convert(tmp_path) == [
         tmp_path / "basic-grid.webp",
         tmp_path / "gallery.webp",
+        tmp_path / "guide.webp",
     ]
 
     names = sorted(path.name for path in tmp_path.iterdir())
-    assert names == ["basic-grid.webp", "gallery.webp", "rotation.png"]
+    assert names == ["basic-grid.webp", "gallery.webp", "guide.webp", "rotation.png"]

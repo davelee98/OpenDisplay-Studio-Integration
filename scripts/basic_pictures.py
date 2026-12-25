@@ -1,5 +1,5 @@
 """
-Make the README's pictures of the Basic editor and of the list of dashboards again.
+Make the README's pictures of the Basic editor, the list and the guide again.
 
 The pictures are screenshots of the panel with widgets as the real renderer draws them.
 From the repository root, with a new folder for the pictures of the widgets:
@@ -31,7 +31,9 @@ from custom_components.opendisplay_studio.basic_layout import (
     region_frame,
     working_area,
 )
+from custom_components.opendisplay_studio.starters import shipped_starters
 from custom_components.opendisplay_studio.widgets import BUILTIN_WIDGET_DIRECTORY
+from scripts.starter_pictures import draw_in_full
 from scripts.widget_devkit.scenario import (
     context_for,
     draw,
@@ -42,6 +44,8 @@ from scripts.widget_devkit.scenario import (
 )
 
 IMAGES = Path("docs/images")
+# Those that the browser test takes, besides the ones of the Basic editor.
+OTHER_PICTURES = ("gallery", "guide", "new-dashboard")
 DISPLAY = (800, 480)
 PALETTE = "spectra6"
 COLUMNS = 3
@@ -164,17 +168,26 @@ async def dashboard_pictures() -> dict[str, str]:
     return pictures
 
 
+async def guide_picture() -> dict[str, str]:
+    """Draw the starter that the guide shows before it is sent: name to data URL."""
+    registry = load_registry(BUILTIN_WIDGET_DIRECTORY)
+    starter = shipped_starters(registry)[0]
+    return {"My day": _data_url(await draw_in_full(starter, registry))}
+
+
 async def _all_pictures() -> dict[str, dict[str, str]]:
     return {
         "pictures": await widget_pictures(),
-        "dashboards": await dashboard_pictures(),
+        "dashboards": {**await dashboard_pictures(), **await guide_picture()},
     }
 
 
 def convert(folder: Path = IMAGES) -> list[Path]:
     """Replace the PNG files that the browser wrote to `folder` with WebP files."""
     written = []
-    for png in sorted([*folder.glob("basic-*.png"), *folder.glob("gallery.png")]):
+    others = [folder / f"{name}.png" for name in OTHER_PICTURES]
+    taken = [*folder.glob("basic-*.png"), *filter(Path.is_file, others)]
+    for png in sorted(taken):
         target = png.with_suffix(".webp")
         with Image.open(png) as image:
             image.convert("RGB").save(target, format="WEBP", quality=90, method=6)
