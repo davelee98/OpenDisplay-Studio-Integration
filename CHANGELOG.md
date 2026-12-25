@@ -46,6 +46,9 @@
   `delivered` or is `queued` for a display that is asleep, and until when it waits. This needs
   OpenDisplay from HACS; otherwise the answer stays `unconfirmed`. Once a queued picture has
   arrived, repeats of it are skipped too.
+- See in the editor whether a picture you sent is on the display. When the display is asleep, the
+  editor says until when the picture waits, and later that it arrived or why it did not. This needs
+  OpenDisplay from HACS; Home Assistant's own integration does not report it, and the editor says so.
 - An older picture never replaces a newer one. When a dashboard goes to several displays, or takes
   long to draw, a display that got something newer from Studio meanwhile keeps it. The answer of
   `opendisplay_studio.send_dashboard` then says `replaced`.

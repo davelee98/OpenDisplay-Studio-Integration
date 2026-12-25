@@ -138,6 +138,7 @@ import {
   isInPopup,
   isMacPlatform,
   isTypingTarget,
+  usesEnter,
 } from "./dom";
 import {
   DASHBOARD_FILE_ACCEPT,
@@ -188,6 +189,7 @@ import { matchingLayout, withFittingLayout } from "./ready-made-layouts";
 import { snapToGrid, workingArea } from "./geometry";
 import { dashboardFromStarter, isMadeFor, starterFailure } from "./starters";
 import { DashboardPictures } from "./dashboard-pictures";
+import { DeliveryWatch, NOTICE_MS } from "./delivery-watch";
 import {
   planLayoutChange,
   type ContainerLayout,
@@ -226,7 +228,7 @@ import {
 } from "./save-conflict";
 import * as api from "./studio-api";
 import { clamp } from "./math";
-import { baseStyles, chromeStyles } from "./studio-styles";
+import { baseStyles, chromeStyles, hintStyles } from "./studio-styles";
 import { DEFAULT_VIEWPORT, type Viewport } from "./viewport";
 import type {
   PreviewState,
@@ -278,6 +280,7 @@ import "./ods-code-view";
 import "./ods-yaml-view";
 import "./ods-confirm-dialog";
 import "./ods-dashboard-settings";
+import "./ods-delivery-status";
 import "./ods-conflict-dialog";
 import "./ods-versions-dialog";
 import "./ods-import-dialog";
@@ -360,7 +363,6 @@ const nudgeVector = (
 const CONVERSION_TRIGGERS: PropertyKey[] = ["current", "widgets"];
 
 const PREVIEW_DELAY_MS = 220;
-const NOTICE_MS = 5000;
 /** A dashboard file for a new dashboard, whose report the user has to see first. */
 interface NewImport {
   into: "new";
@@ -437,6 +439,7 @@ export class OdsApp extends LitElement {
   static styles = [
     baseStyles,
     chromeStyles,
+    hintStyles,
     css`
       :host {
         --studio-accent: var(--primary-color, #03a9f4);
@@ -482,11 +485,6 @@ export class OdsApp extends LitElement {
         overflow-anchor: none;
         outline-offset: -2px;
       }
-      .layout-note-names {
-        max-height: 4.5em;
-        overflow-y: auto;
-        overflow-wrap: anywhere;
-      }
       .layout {
         flex: 1;
         min-height: 0;
@@ -517,20 +515,28 @@ export class OdsApp extends LitElement {
           var(--primary-background-color, #f5f7f8);
       }
       /* Over the canvas, so that a hint that comes or goes does not move it. */
-      .narrow-warning {
-        display: none;
+      .hints {
         position: absolute;
         z-index: 30;
-        right: 8px;
+        inset-inline: calc(var(--toolbox-width) + 8px)
+          calc(var(--inspector-width) + 8px);
         bottom: 56px;
-        left: 8px;
-        border-radius: 8px;
-        background: var(--studio-surface);
-        box-shadow: 0 8px 24px rgba(28, 38, 48, 0.14);
+        display: grid;
+        gap: 8px;
+        pointer-events: none;
+      }
+      .hints > ha-alert {
+        justify-self: center;
+      }
+      .narrow-warning {
+        display: none;
       }
       @media (max-width: 900px) {
         .layout {
           grid-template-columns: minmax(0, 1fr) !important;
+        }
+        .hints {
+          inset-inline: 8px;
         }
         .narrow-warning {
           display: block;
@@ -687,6 +693,7 @@ export class OdsApp extends LitElement {
     (dashboardId, draw) => this.askForPicture(dashboardId, draw),
     () => this.requestUpdate()
   );
+  private readonly deliveries = new DeliveryWatch(() => this.requestUpdate());
 
   private get selectedItemId(): string {
     return this.selection.at(-1) ?? "";
@@ -700,6 +707,8 @@ export class OdsApp extends LitElement {
     super.connectedCallback();
     window.addEventListener("keydown", this.onKeyDown);
     this.guardYamlDraft();
+    // Home Assistant puts the same panel back after a while; it then listens again.
+    this.requestUpdate();
   }
   protected firstUpdated(): void {
     this.ensureBootstrap();
@@ -713,6 +722,16 @@ export class OdsApp extends LitElement {
       void this.convertWidgets();
     }
     this.pictures.update(this.dashboards);
+    this.followDeliveries();
+  }
+  /** Nobody sees the news in the list of dashboards or in the settings. */
+  private followDeliveries(): void {
+    const isEditor = this.view !== "dashboards" && this.view !== "settings";
+    if (this.isConnected && isEditor) {
+      this.deliveries.follow(this.hass, this.current);
+    } else {
+      this.deliveries.pause();
+    }
   }
   protected updated(changed: PropertyValues<this>): void {
     if (changed.has("hass")) {
@@ -732,6 +751,7 @@ export class OdsApp extends LitElement {
     window.removeEventListener("keydown", this.onKeyDown);
     window.removeEventListener("beforeunload", this.onBeforeUnload);
     this.pictures.leave();
+    this.deliveries.pause();
   }
 
   // --- loading -------------------------------------------------------------------------------
@@ -1323,14 +1343,11 @@ export class OdsApp extends LitElement {
     if (!this.hass || !this.current) return;
     this.sending = true;
     this.error = "";
+    const send = this.deliveries.beginSend();
     try {
-      const names = await api.sendToDevice(this.hass, this.current);
-      this.showNotice(
-        names.length
-          ? strings.app.sentWithPrompts(names.join(", "))
-          : strings.app.sentToDevice
-      );
+      send.answer(await api.sendToDevice(this.hass, this.current));
     } catch (error) {
+      if (!send.isWanted()) return;
       this.error = messageFrom(error, strings.app.sendFailed);
     } finally {
       this.sending = false;
@@ -1991,6 +2008,7 @@ export class OdsApp extends LitElement {
       this.settingsDialog ||
       isTypingTarget(event) ||
       isInPopup(event) ||
+      usesEnter(event, this.focusSource.isPointer) ||
       this.view === "dashboards" ||
       this.view === "settings"
     ) {
@@ -4163,10 +4181,22 @@ export class OdsApp extends LitElement {
     `;
   }
 
+  private closeRefusal(): void {
+    this.refusal = "";
+    void this.focusPage();
+  }
+
   private renderRefusal(): TemplateResult | typeof nothing {
     if (!this.refusal) return nothing;
     return html`
-      <ha-alert alert-type="warning">${this.refusal}</ha-alert>
+      <ha-alert
+        alert-type="warning"
+        class="hint"
+        dismissable
+        @alert-dismissed-clicked=${this.closeRefusal}
+      >
+        ${this.refusal}
+      </ha-alert>
     `;
   }
 
@@ -4177,6 +4207,11 @@ export class OdsApp extends LitElement {
     return html`
       <ha-alert alert-type="success" class="notice">${this.notice}</ha-alert>
     `;
+  }
+
+  private closeDeliveryStatus(): void {
+    this.deliveries.close();
+    void this.focusPage();
   }
 
   private closeLayoutNote(): void {
@@ -4191,8 +4226,8 @@ export class OdsApp extends LitElement {
       return nothing;
     }
     return html`
-      <ha-alert alert-type="info" class="layout-note">
-        <div class="layout-note-names" role="group" tabindex="0">
+      <ha-alert alert-type="info" class="hint layout-note">
+        <div class="hint-text" role="group" tabindex="0">
           ${strings.layoutRules.looksDifferent(note.names.join(", "))}
         </div>
         <ha-button slot="action" @click=${this.closeLayoutNote}>
@@ -4255,6 +4290,7 @@ export class OdsApp extends LitElement {
 
   /** On a narrow screen there is no properties panel to show the warnings. */
   private renderNarrowWarning(): TemplateResult | typeof nothing {
+    if (this.view !== "design") return nothing;
     const warnings = (this.preview?.warnings ?? []).filter(
       (warning) => !this.closedWarnings.includes(warningKey(warning))
     );
@@ -4263,18 +4299,34 @@ export class OdsApp extends LitElement {
       return nothing;
     }
     return html`
-      <div class="narrow-warning">
+      <div class="hint narrow-warning">
         <ha-alert
           alert-type="warning"
           dismissable
           @alert-dismissed-clicked=${this.closeWarnings}
         >
-          ${
-            warnings.length === 1
-              ? warningText(first)
-              : strings.warnings.several(warnings.length)
-          }
+          <div class="hint-text" role="group" tabindex="0">
+            ${
+              warnings.length === 1
+                ? warningText(first)
+                : strings.warnings.several(warnings.length)
+            }
+          </div>
         </ha-alert>
+      </div>
+    `;
+  }
+
+  /** What lies over every tab of the editor, one below the other. */
+  private renderHints(): TemplateResult {
+    return html`
+      <div class="hints" style=${this.layoutStyle()}>
+        <ods-delivery-status
+          .message=${this.deliveries.message(this.hass)}
+          @delivery-status-close=${this.closeDeliveryStatus}
+        ></ods-delivery-status>
+        ${this.renderRefusal()} ${this.renderLayoutNote()}
+        ${this.renderNarrowWarning()}
       </div>
     `;
   }
@@ -4295,9 +4347,7 @@ export class OdsApp extends LitElement {
         ></ods-code-view>
       `;
     }
-    return html`
-      ${this.renderNarrowWarning()} ${this.renderEditorBody(dashboard)}
-    `;
+    return this.renderEditorBody(dashboard);
   }
 
   private renderEditor(dashboard: Dashboard): TemplateResult {
@@ -4324,10 +4374,9 @@ export class OdsApp extends LitElement {
           }}
         ></ods-header>
         ${this.renderError()} ${this.renderVersionLost()} ${this.renderNotice()}
-        ${this.renderRefusal()} ${this.renderLayoutNote()}
         ${this.renderMisfit(dashboard)} ${this.renderTab(dashboard)}
-        ${this.renderImportDialog()} ${this.renderShortcutsDialog()}
-        ${this.renderSettingsDialog()}
+        ${this.renderHints()} ${this.renderImportDialog()}
+        ${this.renderShortcutsDialog()} ${this.renderSettingsDialog()}
       </div>
     `;
   }

@@ -621,7 +621,7 @@ test.describe("the display settings of a dashboard", () => {
 
     await page.getByRole("button", { name: "Send to device" }).click();
 
-    await expect(page.getByText("Sent to the device")).toBeVisible();
+    await expect(page.getByText("The picture is on the display")).toBeVisible();
     expect(
       await lastCall(page, "opendisplay_studio/send_to_device")
     ).toMatchObject({

@@ -94,6 +94,24 @@ export const chromeStyles = css`
   }
 `;
 
+/** A hint over the editor. A long text scrolls, and Close stays in sight. */
+export const hintStyles = css`
+  .hint {
+    pointer-events: auto;
+    border-radius: 8px;
+    background: var(--studio-surface);
+    box-shadow: 0 8px 24px rgba(28, 38, 48, 0.14);
+  }
+  ha-alert.hint {
+    max-width: 560px;
+  }
+  .hint-text {
+    max-height: 4.5em;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+  }
+`;
+
 /** The look shared by a dashboard card and the "add dashboard" tile next to it. */
 export const tileStyles = css`
   .dashboard-card,

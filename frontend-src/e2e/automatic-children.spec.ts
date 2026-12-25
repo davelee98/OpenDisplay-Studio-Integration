@@ -386,11 +386,14 @@ test("an element that a row cannot arrange is named, and nothing changes", async
   page,
 }) => {
   await openDashboard(page, "Mixed");
+  const canvas = await outline(page, "clock").boundingBox();
   await dropRow(page, "turned", row(page, "clock"), "top");
   const refusal = page.getByText(
     "Turned cannot be in a row. It is rotated. Group it first."
   );
   await expect(refusal).toBeVisible();
+  // It lies over the canvas and does not move it.
+  expect(await outline(page, "clock").boundingBox()).toEqual(canvas);
   await expect(button(page, "Undo")).toBeDisabled();
   await row(page, "turned").click();
   await expect(refusal).toHaveCount(0);
@@ -398,6 +401,12 @@ test("an element that a row cannot arrange is named, and nothing changes", async
   await row(page, "clock").click();
   await page.keyboard.press("Control+v");
   await expect(refusal).toBeVisible();
+  await page
+    .getByRole("alert")
+    .filter({ has: refusal })
+    .getByRole("button")
+    .click();
+  await expect(refusal).toHaveCount(0);
   await row(page, "turned").click();
   await page.keyboard.press("Control+g");
   await dropRow(page, String((await rows(page))[0]), row(page, "clock"), "top");

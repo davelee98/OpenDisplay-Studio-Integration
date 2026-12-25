@@ -134,9 +134,6 @@ export const polish: StringsOverride = {
       "Nie było odpowiedzi, więc dashboard może już być na liście. Zamknij to okno i sprawdź listę, zanim spróbujesz ponownie.",
     mayBeCreatedListOld:
       "Nie było odpowiedzi, więc dashboard może już być zapisany, a listy nie udało się wczytać. Odśwież stronę i sprawdź listę, zanim spróbujesz ponownie.",
-    sentWithPrompts: (names: string) =>
-      `Wysłano. Wyświetlacz prosi o źródła dla: ${names}`,
-    sentToDevice: "Wysłano na urządzenie",
     sendFailed: "Nie udało się wysłać dashboardu na urządzenie",
     saveUnconfirmed:
       "Nie udało się potwierdzić zapisu. Twoje zmiany nadal są tutaj. Spróbuj ponownie.",
@@ -193,6 +190,53 @@ export const polish: StringsOverride = {
     changedAgain:
       "Dashboard znów zapisano w innym miejscu, więc niczego nie zastąpiono.",
     savedAsCopy: (name: string): string => `Zapisano jako „${name}”`,
+  },
+
+  delivery: {
+    delivered: "Obraz jest na wyświetlaczu",
+    unconfirmed: "Wysłano. OpenDisplay nie zgłasza, czy obraz dotarł",
+    asksForSources: (names: string): string =>
+      `Wyświetlacz prosi o źródła dla: ${names}`,
+    replacesNewer: "Zastąpi wtedy nowszy obraz na wyświetlaczu",
+    reasons: {
+      expired: "wyświetlacz nie obudził się na czas",
+      not_delivered: "dostarczenie przez OpenDisplay nie powiodło się",
+      replaced: "jego miejsce zajął nowszy obraz",
+      lost: "nie ma go już w OpenDisplay, na przykład po ponownym załadowaniu",
+    },
+    own: {
+      replaced: "Nie wysłano: nowsza wysyłka tego dashboardu zastąpiła tę",
+      waiting: (until: string): string =>
+        "Wyświetlacz śpi. " +
+        `Obraz czeka i zostanie przesłany, gdy wyświetlacz się obudzi, najpóźniej ${until}`,
+      arrived: (time: string): string =>
+        `Oczekujący obraz dotarł na wyświetlacz (${time})`,
+      dropped: (why: string): string =>
+        `Oczekujący obraz nie dotarł na wyświetlacz: ${why}`,
+      unknown: "OpenDisplay nie zgłosił, czy oczekujący obraz dotarł",
+    },
+    other: (name: string) => ({
+      replaced: `W międzyczasie wysłano na ten wyświetlacz nowszy obraz: dashboard „${name}”`,
+      waiting: (until: string): string =>
+        `Dashboard „${name}” czeka na ten wyświetlacz. ` +
+        `Zostanie przesłany, gdy wyświetlacz się obudzi, najpóźniej ${until}`,
+      arrived: (time: string): string =>
+        `Dashboard „${name}” dotarł na ten wyświetlacz (${time})`,
+      dropped: (why: string): string =>
+        `Dashboard „${name}” nie dotarł na ten wyświetlacz: ${why}`,
+      unknown: `OpenDisplay nie zgłosił, czy dashboard „${name}” dotarł na ten wyświetlacz`,
+    }),
+    card: {
+      replaced: "W międzyczasie wysłano na ten wyświetlacz nowszy obraz",
+      waiting: (until: string): string =>
+        "Karta z cyframi czeka na ten wyświetlacz. " +
+        `Zostanie przesłana, gdy wyświetlacz się obudzi, najpóźniej ${until}`,
+      arrived: (time: string): string =>
+        `Karta z cyframi dotarła na wyświetlacz (${time})`,
+      dropped: (why: string): string =>
+        `Karta z cyframi nie dotarła na wyświetlacz: ${why}`,
+      unknown: "OpenDisplay nie zgłosił, czy karta z cyframi dotarła",
+    },
   },
 
   versions: {

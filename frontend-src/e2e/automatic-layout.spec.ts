@@ -307,6 +307,14 @@ const crowded: Dashboard = {
   })),
 };
 
+/** The same for a display that a picture can be sent to. */
+const sendable: Dashboard = {
+  ...crowded,
+  id: "sendable",
+  name: "Sendable row",
+  display: { ...crowded.display, deviceId: "hallway" },
+};
+
 /** Absolute containers: an empty one, one drawn from right to left, one with a pattern. */
 const placed: Dashboard = {
   ...dashboard,
@@ -363,7 +371,7 @@ test.beforeEach(async ({ page }) => {
     (stored) => {
       window.__ODS_PROMO__ = { dashboards: stored };
     },
-    [dashboard, sensors, labels, crowded, placed]
+    [dashboard, sensors, labels, crowded, sendable, placed]
   );
   await openGallery(page);
   await openDashboard(page, dashboard.name);
@@ -1481,6 +1489,55 @@ test.describe("a container that starts or stops arranging its elements", () => {
     await expect
       .poll(() => hint.getByRole("group").evaluate((names) => names.scrollTop))
       .toBeGreaterThan(100);
+  });
+
+  test("the hint, that of a sent picture and that of a warning hide no other", async ({
+    page,
+  }) => {
+    await page.goto("/?asleep");
+    await page.evaluate(
+      (itemName) =>
+        window.__ODS_E2E__.setWarnings([
+          { code: "elements_dropped", itemId: "text-1", itemName },
+        ]),
+      "The temperature in the living room ".repeat(10)
+    );
+    await openDashboard(page, sendable.name);
+    await row(page, "line").click();
+    const canvas = page.locator("ods-canvas img").first();
+    const before = await canvas.boundingBox();
+    await layout(page).selectOption("Absolute");
+    const names = page.locator(".layout-note");
+    await expect(names).toContainText("number 59");
+    await button(page, "Send to device").click();
+    const sent = page.locator("ods-delivery-status ha-alert");
+    await expect(sent).toContainText("The display is asleep");
+    // They lie over the canvas, which stays where it was.
+    expect(await canvas.boundingBox()).toEqual(before);
+
+    await page.setViewportSize({ width: 360, height: 740 });
+    const warning = page.locator(".narrow-warning");
+    await expect(warning).toContainText("The temperature");
+    let bottom = 0;
+    for (const hint of [sent, names, warning]) {
+      const box = (await hint.boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(bottom);
+      bottom = box.y + box.height;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(360);
+      const close = hint.getByRole("button");
+      await expect(close).toBeInViewport({ ratio: 1 });
+      // Nothing lies over it.
+      await close.click({ trial: true });
+    }
+
+    await names.getByRole("button").click();
+    await expect(names).toHaveCount(0);
+    await expect(sent).toBeVisible();
+    await warning.getByRole("button").click();
+    await expect(warning).toHaveCount(0);
+    await sent.getByRole("button").click();
+    await expect(sent).toHaveCount(0);
   });
 
   test("the hint goes with another layout and with the dashboard", async ({
