@@ -203,6 +203,64 @@ class TestNow:
 
         assert now == {"solar": None, "grid": 100, "home": None}
 
+    @pytest.mark.parametrize(
+        ("state", "grid", "used"), [("-300", -300, 700), ("unavailable", None, None)]
+    )
+    @pytest.mark.usefixtures("home")
+    async def test_a_grid_with_two_tariffs_has_one_power(
+        self,
+        hass: HomeAssistant,
+        hass_storage: dict[str, Any],
+        state: str,
+        grid: float | None,
+        used: float | None,
+    ) -> None:
+        """Home Assistant makes it two sources, and only the first has a sensor."""
+        two_tariffs = {
+            "type": "grid",
+            "flow_from": [
+                {"stat_energy_from": "sensor.used_by_day"},
+                {"stat_energy_from": "sensor.used_at_night"},
+            ],
+            "flow_to": [
+                {"stat_energy_to": "sensor.returned_by_day"},
+                {"stat_energy_to": "sensor.returned_at_night"},
+            ],
+            "power": [{"stat_rate": "sensor.grid_power"}],
+            "cost_adjustment_day": 0.0,
+        }
+        hass_storage["energy"] = {
+            "key": "energy",
+            "version": 1,
+            "minor_version": 2,
+            "data": {"energy_sources": [SOLAR, two_tariffs], "device_consumption": []},
+        }
+        set_power(hass, "sensor.solar_power", 1000)
+        set_power(hass, "sensor.grid_power", state)
+
+        now = (await fetch(hass))["now"]
+
+        manager = await async_get_manager(hass)
+        assert manager.data is not None
+        assert len(manager.data["energy_sources"]) == 3
+        assert now == {"solar": 1000, "grid": grid, "home": used}
+
+    @pytest.mark.parametrize(
+        ("source", "kind"), [(SOLAR, "solar"), (BATTERY, "battery")]
+    )
+    @pytest.mark.usefixtures("home")
+    async def test_a_roof_or_battery_without_a_sensor_is_missing_in_the_sum(
+        self, hass: HomeAssistant, source: dict[str, Any], kind: str
+    ) -> None:
+        second = {**source, "stat_rate": None}
+        await set_sources(hass, source, second, GRID)
+        set_power(hass, source["stat_rate"], 500)
+        set_power(hass, "sensor.grid_power", 100)
+
+        now = (await fetch(hass))["now"]
+
+        assert now == {kind: None, "grid": 100, "home": None}
+
     @pytest.mark.parametrize("unit", ["kWh", "°C", None])
     @pytest.mark.usefixtures("home")
     async def test_a_sensor_without_a_unit_of_power_is_not_a_power(

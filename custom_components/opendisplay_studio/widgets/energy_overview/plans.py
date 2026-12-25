@@ -80,6 +80,13 @@ class Content:
         """Return the same with only the power of now."""
         return replace(self, fields=[replace(one, today=()) for one in self.fields])
 
+    def with_most_important(self, count: int) -> Content:
+        """Return the same with only `count` of its fields."""
+        fields, _ = most_important(
+            [*self.fields], count, lambda shown: IMPORTANCE.index(shown.kind)
+        )
+        return replace(self, fields=fields)
+
     def icon_size(self, size: int) -> int:
         """Return the size of an icon beside a text, 0 without icons."""
         return round(size * ICON_SHARE) if self.has_icons else 0
@@ -102,7 +109,6 @@ class Content:
 class Row:
     """One line of a list."""
 
-    kind: str
     icon: str
     name: str
     value: str
@@ -392,27 +398,18 @@ def _rows(content: Content) -> list[Row]:
     for shown in content.fields:
         if shown.now:
             name = content.with_level(shown.now.name, shown)
-            rows.append(Row(shown.kind, shown.icon, name, shown.now.value))
+            rows.append(Row(shown.icon, name, shown.now.value))
             continue
         # The charge is that of now, so it is no part of what was charged today.
         if shown.level and content.has_level:
-            rows.append(Row(shown.kind, shown.icon, shown.name, shown.level))
-        rows += [
-            Row(shown.kind, shown.icon, amount.name, amount.value)
-            for amount in shown.today
-        ]
+            rows.append(Row(shown.icon, shown.name, shown.level))
+        rows += [Row(shown.icon, amount.name, amount.value) for amount in shown.today]
     return rows
 
 
-def in_list(content: Content, *, most: int | None = None) -> Plan | None:
-    """
-    Put each number on a line of its own, for a frame without room for more.
-
-    `most` limits the lines, for a frame that is too low for all.
-    """
+def in_list(content: Content) -> Plan | None:
+    """Put each number on a line of its own, for a frame without room for more."""
     rows = _rows(content)
-    if most is not None:
-        rows, _ = most_important(rows, most, lambda row: IMPORTANCE.index(row.kind))
 
     def heading_height(size: int) -> int:
         return 0 if content.has_now else line_height(size)
@@ -498,6 +495,8 @@ def best_plan(content: Content) -> Plan | None:
             return plan
         return best_plan(content.without_today())
     bare = replace(content, has_icons=False, has_level=False)
-    counts = range(len(_rows(bare)), 0, -1)
-    lists = (in_list(bare, most=count) for count in counts)
+    # A field goes with all its numbers: "From grid" alone would look as if nothing
+    # had gone back.
+    counts = range(len(bare.fields), 0, -1)
+    lists = (in_list(bare.with_most_important(count)) for count in counts)
     return next((plan for plan in lists if plan), None)

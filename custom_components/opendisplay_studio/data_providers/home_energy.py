@@ -145,6 +145,10 @@ def _power_now(hass: HomeAssistant, sources: list[Source]) -> dict[str, float | 
         sensors = [
             source.get("stat_rate") for source in sources if source["type"] == kind
         ]
+        if kind == GRID:
+            # One sensor often measures all tariffs, and Home Assistant gives it to the
+            # first of them. A roof or battery without a sensor would be missing.
+            sensors = [sensor for sensor in sensors if sensor]
         if any(sensors):
             power[kind] = _sum(_source_power(hass, kind, sensor) for sensor in sensors)
     if power and power.keys() == set(kinds):

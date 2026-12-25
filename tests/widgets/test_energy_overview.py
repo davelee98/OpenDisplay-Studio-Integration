@@ -218,6 +218,18 @@ def test_a_frame_that_is_too_low_keeps_the_home_and_solar() -> None:
     assert texts("sunny", (160, 48)) == ["Solar", "2.4 kW", "Home", "1.0 kW"]
 
 
+@pytest.mark.parametrize("height", range(24, 128, 4))
+@pytest.mark.parametrize("hidden", [{}, {"showHome": False, "showSolar": False}])
+def test_what_goes_both_ways_is_shown_whole_or_not_at_all(
+    hidden: dict[str, bool], height: int
+) -> None:
+    """Only one of the two would look as if nothing had gone the other way."""
+    shown = texts("no-power-sensors", (160, height), **hidden)
+
+    assert ("From grid" in shown) == ("To grid" in shown)
+    assert ("Charged" in shown) == ("Discharged" in shown)
+
+
 @pytest.mark.parametrize("language", ["en", "de", "pl"])
 @pytest.mark.parametrize("font", ["ppb.ttf", "rbm.ttf"])
 @pytest.mark.parametrize("state", ["polish", "large-numbers", "no-power-sensors"])

@@ -660,14 +660,17 @@ pick. It never returns the names or ids of the meters:
 | `today` | `date` (ISO date) and the energy since midnight in kWh: `solar`, `used` and `returned` (grid), `charged` and `discharged` (battery), and `home`. `None` when nothing is known. A flow that nobody measures has no key. `None` as a whole when there are no meters or no recorder |
 
 - Only whole sums are given: when one of two solar roofs is not known, `solar` is `None`, and so is
-  `home`. Below the horizon of the home, solar that does not answer is 0.
+  `home`. A roof or battery without a power sensor makes `now` `None` for its kind when another one
+  has a sensor. The grid needs only one: Home Assistant splits a meter with two tariffs into two
+  sources and gives the first the sensor. Below the horizon of the home, solar that does not
+  answer is 0.
 - `home` is solar, plus the grid, plus the battery, and never below 0, as in the energy dashboard.
 - `today` is that of the statistics of full hours. Until the first one is written, at about 1:06, all
   its values are `None`. A meter without any for today gives `None` and a warning.
 - When the recorder fails or takes longer than 8 s, only `today` is old. Compare its `date` with
   `context.now`, because it can be that of yesterday.
 - Its [next change](#when-it-changes) is 6 minutes after the next full hour. A power that changes
-  before that does not refresh a display.
+  before that does not refresh a display, and not an open preview.
 
 #### Package providers
 
