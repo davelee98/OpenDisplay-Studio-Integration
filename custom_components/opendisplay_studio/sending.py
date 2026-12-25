@@ -23,6 +23,16 @@ if TYPE_CHECKING:
 ADDRESS: Final = re.compile(rf"\S*(?:://|/api/{DOMAIN}/|authSig)\S*")
 
 
+def without_addresses(error: Exception) -> str:
+    """Return the text of an error without addresses: a signed one is secret."""
+    return ADDRESS.sub("<address>", str(error))
+
+
+def traceback_without_addresses(error: Exception) -> str:
+    """Return the details of an error for the log, without addresses."""
+    return ADDRESS.sub("<address>", "".join(format_exception(error)))
+
+
 class Shutdown:
     """
     Tells whether Home Assistant began to stop.
@@ -184,8 +194,6 @@ def _failure(error: Exception, display: str) -> UploadFailure:
     if key and not is_download and not ADDRESS.search(str(error)):
         return UploadFailure("display_failed", str(error))
     LOGGER.error(
-        "Could not send to %s:\n%s",
-        display,
-        ADDRESS.sub("<address>", "".join(format_exception(error))),
+        "Could not send to %s:\n%s", display, traceback_without_addresses(error)
     )
     return UploadFailure("picture_not_read" if is_download else "upload_failed")

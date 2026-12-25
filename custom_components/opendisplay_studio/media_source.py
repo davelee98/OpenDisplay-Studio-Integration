@@ -18,6 +18,7 @@ from .compiler import DashboardCompileError
 from .const import DOMAIN, LOGGER, RENDER_HTTP_PATH, SENT_PREFIX
 from .delivery import async_render_dashboard
 from .rendering import OdlRenderError
+from .sending import without_addresses
 
 
 async def async_get_media_source(hass: HomeAssistant) -> OpenDisplayStudioMediaSource:
@@ -54,7 +55,9 @@ class OpenDisplayStudioMediaSource(MediaSource):
                 for_device=not dashboard["display"].get("mediaAsDesigned", False),
             )
         except (DashboardCompileError, OdlRenderError) as err:
-            LOGGER.error("Could not render %s: %s", item.identifier, err)
+            LOGGER.error(
+                "Could not render %s: %s", item.identifier, without_addresses(err)
+            )
             raise Unresolvable(
                 translation_domain=DOMAIN, translation_key="render_failed"
             ) from err

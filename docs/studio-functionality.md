@@ -228,6 +228,7 @@ The backend can also show what a send would give, before anything is sent. The c
 `preview_sending` draws an open or saved dashboard with live data and the source prompts, without
 examples and without a margin. The picture is upright; turned by the dashboard's rotation, it is
 the one the display gets if the data has not changed. The panel does not use the command yet.
+Web addresses are taken out of the reason when any picture cannot be drawn, also in the HA log.
 
 For periodic delivery, call the action `opendisplay_studio.send_dashboard` in an HA automation.
 It takes the ID of a Ready dashboard as `dashboard_id`; the automation editor lists them by name.

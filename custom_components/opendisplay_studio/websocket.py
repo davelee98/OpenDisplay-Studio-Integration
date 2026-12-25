@@ -38,7 +38,11 @@ from .palette import PALETTE_COLORS
 from .primitives import DEFAULT_PRIMITIVES
 from .rendering import OdlRenderError, OdlRenderService
 from .sdk.locale import dashboard_languages
-from .sending import async_send_dashboard
+from .sending import (
+    async_send_dashboard,
+    traceback_without_addresses,
+    without_addresses,
+)
 from .source_slots import MAX_SLOTS
 from .versions import VersionNotFoundError, VersionNotKeptError, VersionsUnreadableError
 from .web_addresses import MAX_WEB_ADDRESSES
@@ -297,11 +301,14 @@ async def _async_draw(
             examples=editor,
         )
     except (DashboardCompileError, OdlRenderError) as err:
-        LOGGER.warning("Live preview render failed: %s", err)
-        connection.send_error(msg["id"], "preview_failed", str(err))
+        message = without_addresses(err)
+        LOGGER.warning("Live preview render failed: %s", message)
+        connection.send_error(msg["id"], "preview_failed", message)
     except Exception as err:  # noqa: BLE001
-        LOGGER.exception("Unexpected live preview failure")
-        connection.send_error(msg["id"], "preview_failed", str(err))
+        LOGGER.error(
+            "Unexpected live preview failure:\n%s", traceback_without_addresses(err)
+        )
+        connection.send_error(msg["id"], "preview_failed", without_addresses(err))
     return None
 
 
@@ -506,7 +513,7 @@ async def websocket_send_to_device(
         _error(connection, msg, err)
         return
     except (DashboardCompileError, OdlRenderError) as err:
-        connection.send_error(msg["id"], "render_failed", str(err))
+        connection.send_error(msg["id"], "render_failed", without_addresses(err))
         return
     except (HomeAssistantError, ServiceNotFound) as err:
         LOGGER.warning("Could not send the dashboard to the device: %s", err)
