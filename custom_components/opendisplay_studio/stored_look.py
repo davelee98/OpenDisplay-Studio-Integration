@@ -229,8 +229,8 @@ class LookFinder:
         # Also for what hangs out a little, such as the smooth edges of letters.
         letters = 2 * (element.get("size", 0) + element.get("stroke_width", 0))
         margin = letters + element.get("width", 1) + 2
-        # The renderer moves each part of a colored text by its own anchor. So a part can
-        # be drawn as far as the whole width beside the text.
+        # The renderer moves each part of a colored text by its own anchor. So a part
+        # can be drawn as far as the whole width beside the text.
         beside = margin + (measured.width if element.get("parse_colors") else 0)
         size = (measured.width + 2 * beside, measured.height + 2 * margin)
         if size[0] * size[1] > _MOST_PIXELS:
