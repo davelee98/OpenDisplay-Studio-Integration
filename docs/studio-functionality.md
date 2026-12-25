@@ -504,8 +504,8 @@ call it.
   refused because the display is not available or has another size, or because a dashboard that
   waited can no longer be sent. A call that only waits, or that a later call replaced before it was
   drawn, is none. What had not ended when HA stopped counts as lost or stopped afterwards. After a
-  crash it is not in the list, because nobody can tell whether it got there. The panel does not show
-  this yet.
+  crash it is not in the list, because nobody can tell whether it got there. The
+  [card of the display](#keeping-displays-up-to-date) shows them.
 - Other displays need the size of the turned picture. The linked display is exempt. Colors may
   differ.
 - The upload has the `ditherMode` and `refreshMode` of the dashboard, for every display alike and for
@@ -825,6 +825,7 @@ why. The cards follow every change, whoever makes it.
 | **Keep up to date** | Turned on when a dashboard is chosen for the first time. Off, the dashboard stays chosen |
 | **Last update** | When a picture of Studio last arrived |
 | **Next update** | When the next one goes out and what it waits for. If nothing waits: when something in the dashboard changes, with the longest interval |
+| **Last sends** | The last sends of Studio to the display, the newest first: five, and up to 20 after **Show all**. See below |
 | **Shortest interval** (More) | 1 minute to 1 day. The default is 15 minutes, or 1 minute with a cable. Below 15 minutes on battery or unknown power the card warns. One above the longest interval raises that too |
 | **Longest interval** (More) | 5 minutes to 7 days, at first 1 hour. After it Studio checks the dashboard and sends it if the display shows anything else, also over the picture of another sender |
 | **Quiet hours** (More) | None at first. They hold only the updates that Studio makes by itself |
@@ -834,6 +835,21 @@ button. It is there only while the open dashboard is Ready, saved and exactly wh
 display is kept up to date with another dashboard, the editor says that this one returns at the next
 update, also after a send of a Draft, until it is back. Otherwise it names the usual dashboard that the
 button replaces.
+
+Each of the **Last sends** has the name of the dashboard as it was then, the time at which it ended
+and a sentence that says why the display was updated, or why not:
+
+- An update names its cause, such as the entity that changed. One without a name, or that is gone, is
+  shown with its ID.
+- A send that changed nothing says why: the picture is the same, a newer one took its place, the
+  display did not wake up in time, or it failed. Below that it says why it was tried. What
+  OpenDisplay says about a failure is shown in its own words, in English.
+- Such sends in a row are one row, with their number and since when.
+- A picture for a sleeping display keeps its row until it arrives. The row then says since when it
+  waited.
+
+What waits for an interval or for quiet hours is under **Next update** and not in this list. Pictures
+of other senders are not in it either.
 
 If the stored settings of a display cannot be used, its card says so, and the first change starts
 from the defaults. If the whole file cannot be read, the tab says so instead of showing displays without settings,

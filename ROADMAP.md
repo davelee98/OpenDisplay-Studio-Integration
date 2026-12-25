@@ -2136,10 +2136,12 @@ that display can be chosen. Studio uses Home Assistant's own triggers.
     A dashboard has the same name on every display, with a number if another one has that name.
   - They never make a display due themselves, but an entity that follows them can, see 15.1. A
     Device card leaves them out.
-- [ ] **15.5 Why it changed.** For each display Studio shows the last sends: when, which
+- [x] **15.5 Why it changed.** For each display Studio shows the last sends: when, which
   dashboard, what caused it, and whether it was sent, skipped or failed, with the reason.
-  - *(done in the backend)* The last 20 sends of each display, which survive a restart, a command
-    for the panel, and their numbers in the problem report. Still open: the list in the panel.
+  - The last 20 sends of each display, which survive a restart, a command for the panel, and their
+    numbers in the problem report.
+  - The card of the display lists five, and all on request, each with one sentence. An entity has its
+    name, or its ID if it is gone.
   - One entry for each send of Studio, from the drawing on, whoever asked for it. Waiting is no
     entry but the state of the display (15.1). Sends in a row that changed nothing, for the same
     reason, are one entry with a count. Other senders are not in the list.

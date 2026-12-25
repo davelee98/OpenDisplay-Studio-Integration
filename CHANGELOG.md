@@ -4,9 +4,10 @@
 
 - Let Studio keep your displays up to date. Choose the usual dashboard of a display in the new tab
   Displays of the settings, and Studio sends it again when something in it changes. You need no
-  automation. The tab shows the last update and what waits and why. You can set the shortest and the
-  longest interval and quiet hours. After you send a saved Ready dashboard, the editor offers the
-  same with one button.
+  automation. The tab shows the last update, what waits and why, and the last sends to each display,
+  with what caused them and why one did not go out. You can set the shortest and the longest interval
+  and quiet hours. After you send a saved Ready dashboard, the editor offers the same with one
+  button.
 - Give the regions of a Basic dashboard the sizes you want. On the Layout tab, drag the line between
   two regions, or select it with the Tab key and use the arrow keys. The regions show their size in
   pixels. The line is pulled to easy parts, such as a third or a half, and stops where a widget
