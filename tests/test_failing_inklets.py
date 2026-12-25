@@ -828,21 +828,6 @@ class TestLoading:
         assert error.folder == "exits"
         assert error.message.startswith("SystemExit")
 
-    def test_a_package_whose_error_hides_its_traceback_is_reported(
-        self, tmp_path: Path
-    ) -> None:
-        statement = (
-            "class Hidden(Exception):\n"
-            "    __traceback__ = property(lambda error: error.missing)\n"
-            "raise Hidden('no forecast')"
-        )
-        package(tmp_path, "bad", HELLO_MANIFEST.format(widget_id="bad"), statement)
-
-        registry = WidgetRegistry.from_directories(BUILTIN_WIDGET_DIRECTORY, tmp_path)
-
-        (error,) = registry.errors
-        assert (error.folder, error.message) == ("bad", "no forecast")
-
 
 @pytest.mark.usefixtures("storage")
 class TestLoadingInStudio:

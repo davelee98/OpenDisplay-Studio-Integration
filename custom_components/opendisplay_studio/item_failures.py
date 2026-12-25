@@ -10,7 +10,6 @@ from typing import Any, Final
 
 from .const import LOGGER
 from .render_warnings import RenderWarning, WarningCode, item_warning
-from .safe_values import traceback_of
 
 MAX_MESSAGE_LENGTH: Final = 300
 MAX_ITEMS: Final = 1024
@@ -27,6 +26,14 @@ def _type_name(error: BaseException) -> str:
     """Return the name of the type of an error, also of a class that hides it."""
     name: str = type.__dict__["__name__"].__get__(type(error))
     return name
+
+
+def _traceback_of(error: BaseException) -> TracebackType | None:
+    """Return the traceback of an error, also of one whose class hides or fakes it."""
+    traceback: TracebackType | None = vars(BaseException)["__traceback__"].__get__(
+        error
+    )
+    return traceback
 
 
 def message_of(error: BaseException) -> str:
@@ -50,7 +57,7 @@ def error_text(error: BaseException) -> str:
 def _kind_of(error: BaseException) -> FailureKind:
     """Return the type of an error and where it was raised, but not its message."""
     file, line = "", 0
-    for frame, number in walk_tb(traceback_of(error)):
+    for frame, number in walk_tb(_traceback_of(error)):
         file, line = frame.f_code.co_filename, number
     return _type_name(error), file, line
 
@@ -62,7 +69,7 @@ def _loggable(error: BaseException) -> ErrorInfo | None:
     Writing it reads the causes and notes of the error, and an Inklet can define one
     that raises then, even a `SystemExit`. So this tries it before the log does.
     """
-    info = (type(error), error, traceback_of(error))
+    info = (type(error), error, _traceback_of(error))
     try:
         format_exception(*info)
     except BaseException:  # noqa: BLE001

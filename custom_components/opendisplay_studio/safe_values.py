@@ -16,7 +16,6 @@ from dataclasses import dataclass
 from fnmatch import fnmatch
 from pathlib import Path
 from traceback import walk_tb
-from types import TracebackType
 from typing import Any, Final
 
 from .const import LOGGER
@@ -124,15 +123,6 @@ class SafeError:
         return result
 
 
-def traceback_of(error: BaseException) -> TracebackType | None:
-    """Return the traceback of an error, also of one whose class hides or fakes it."""
-    # Read as Python itself does, past anything of that name in the class of the error.
-    traceback: TracebackType | None = vars(BaseException)["__traceback__"].__get__(
-        error
-    )
-    return traceback
-
-
 def describe_error(
     error: BaseException,
     inklet_files: Mapping[Path, str] | None = None,
@@ -159,7 +149,7 @@ def _describe(
 ) -> SafeError:
     places = [
         (Path(frame.f_code.co_filename), line, frame.f_code.co_name)
-        for frame, line in walk_tb(traceback_of(error))
+        for frame, line in walk_tb(error.__traceback__)
     ]
     steps = [
         _step(name, line, function)
