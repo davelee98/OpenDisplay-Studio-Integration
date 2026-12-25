@@ -315,6 +315,8 @@ export const german: StringsOverride = {
     outside: {
       title: "Diese Elemente sind abgeschnitten oder nicht mehr zu sehen",
       help: "Studio skaliert und verschiebt sie nicht. Das kannst du nach dem Übernehmen tun.",
+      helpWithMoved:
+        "Studio ändert nur die Elemente der nächsten Liste. Den Rest kannst du danach anpassen.",
     },
     cannotTell: {
       title:
@@ -1007,6 +1009,7 @@ export const german: StringsOverride = {
     none: "Keine",
     accent: "Akzent",
     gray: (level: number): string => `Grau ${level}`,
+    replacementFor: (color: string): string => `Ersatz für ${color}`,
     names: {
       black: "Schwarz",
       white: "Weiß",

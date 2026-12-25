@@ -93,6 +93,12 @@ def rectangle(item_id: str, **fields: Any) -> dict[str, Any]:
     }
 
 
+def markup_text(value: str, **fields: Any) -> dict[str, Any]:
+    """Make a text whose colors are written in it."""
+    primitive = {"type": "text", "x": 10, "y": 10, "value": value, "parse_colors": True}
+    return {"id": "t", "kind": "primitive", "primitive": {**primitive, **fields}}
+
+
 SIX_COLORS = dashboard(
     "spectra6",
     [
@@ -255,6 +261,63 @@ class TestImport:
             "yellow",
             "green",
         ]
+
+    @pytest.mark.parametrize("name", ["red", "r", "#f00", "#FF0000", "#ff0000ff"])
+    def test_colors_written_in_a_text_are_mapped(self, name: str) -> None:
+        value = f"[{name}]Hot[/{name}] and [black]cold[/black]"
+        file = export_file(dashboard("bwr", [markup_text(value)]))
+
+        assert import_file(file, display("bw"))["colorsToMap"] == [
+            {"source": "red", "suggestion": "black"}
+        ]
+        result = import_file(file, display("bw"), {"red": "white"})
+        assert result["colorsToMap"] == []
+        [item] = result["content"]["items"]
+        text = item["primitive"]["value"]
+        assert text == "[white]Hot[/white] and [black]cold[/black]"
+
+    @pytest.mark.parametrize(
+        ("value", "changes"),
+        [
+            ("[red]Hot[/red]", {"parse_colors": False}),
+            ("[red]Hot[/blue] [red]", {}),
+            ("[accent]Hot[/accent] [gray]Warm[/gray]", {}),
+            ("[red]One|Two[/red]", {"type": "multiline", "offset_y": 40}),
+        ],
+    )
+    def test_what_is_not_drawn_in_a_color_of_a_palette_stays(
+        self, value: str, changes: dict[str, Any]
+    ) -> None:
+        file = export_file(dashboard("bwr", [markup_text(value, **changes)]))
+
+        result = import_file(file, display("bw"), {"red": "white"})
+
+        [item] = result["content"]["items"]
+        assert import_file(file, display("bw"))["colorsToMap"] == []
+        assert item["primitive"]["value"] == value
+
+    def test_each_line_of_a_multiline_text_is_mapped(self) -> None:
+        value = "[red]One[/red]|[red]Two[/red]"
+        item = markup_text(value, type="multiline", offset_y=40)
+        file = export_file(dashboard("bwr", [item]))
+
+        result = import_file(file, display("bw"), {"red": "white"})
+
+        [item] = result["content"]["items"]
+        assert item["primitive"]["value"] == "[white]One[/white]|[white]Two[/white]"
+
+    def test_a_text_with_a_template_stays(self) -> None:
+        template = "{{ '[red]Hot[/red]' }}"
+        item = markup_text("[red]Hot[/red]")
+        item["expressions"] = {"value": template}
+        file = export_file(dashboard("bwr", [item]))
+
+        result = import_file(file, display("bw"), {"red": "white"})
+
+        [item] = result["content"]["items"]
+        assert import_file(file, display("bw"))["colorsToMap"] == []
+        assert item["expressions"]["value"] == template
+        assert item["primitive"]["value"] == "[red]Hot[/red]"
 
     def test_a_mapping_onto_a_color_the_palette_lacks_is_refused(self) -> None:
         with pytest.raises(DashboardValidationError, match=r"colorMap\.red"):

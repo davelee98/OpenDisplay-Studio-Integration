@@ -242,6 +242,7 @@ export class OdsDashboardSettings extends LitElement {
         .hass=${this.hass}
         .colors=${review.colors}
         .mapping=${this.colorMapFor(review)}
+        .sourcePalette=${review.of.display.palette}
         .display=${this.draft.display}
         .heading=${title}
         .help=${help}

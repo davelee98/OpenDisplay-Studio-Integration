@@ -50,16 +50,19 @@ export const paletteSchemes = (palette: PaletteId): string[] =>
 
 export const ACCENT = "accent";
 
+/** A stored value, looked for in the palette it comes from and then in every other. */
+const sourceColor = (
+  value: string,
+  palette?: string | null
+): PaletteColor | undefined =>
+  [...PALETTE_IDS]
+    .sort((a, b) => Number(b === palette) - Number(a === palette))
+    .flatMap((id) => data[id].colors)
+    .find((color) => color.value === value || color.id === value);
+
 /** The color to draw for a stored value, whichever palette has it, or `undefined`. */
-export const sourceColorHex = (value: string): string | undefined => {
-  for (const id of PALETTE_IDS) {
-    const found = data[id].colors.find(
-      (color) => color.value === value || color.id === value
-    );
-    if (found) return found.hex;
-  }
-  return value.startsWith("#") ? value : undefined;
-};
+export const sourceColorHex = (value: string): string | undefined =>
+  sourceColor(value)?.hex ?? (value.startsWith("#") ? value : undefined);
 
 /** The color to draw for a stored value on a display, or `undefined` if it is not one. */
 export const colorHex = (
@@ -79,3 +82,12 @@ export const colorLabel = (id: string): string => {
   if (gray) return strings.colors.gray(Number(gray[1]));
   return strings.colors.names[id as keyof typeof strings.colors.names] ?? id;
 };
+
+/**
+ * What to call a stored value; the same gray has another level in another palette, so
+ * `palette` is the one it comes from.
+ */
+export const sourceColorLabel = (
+  value: string,
+  palette?: string | null
+): string => colorLabel(sourceColor(value, palette)?.id ?? value);

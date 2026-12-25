@@ -70,6 +70,8 @@ export class OdsImportDialog extends LitElement {
   @property({ attribute: false }) public entities?: EntityQuestions;
   /** The colors of the file the palette lacks. */
   @property({ attribute: false }) public colors: ColorToMap[] = [];
+  /** The palette the file was made for. */
+  @property({ attribute: false }) public sourcePalette?: string | null;
   /** The editor of the open dashboard when the import replaces what is in it. */
   @property({ attribute: false }) public replaces?: DashboardMode;
   @property({ type: Boolean }) public busy = false;
@@ -210,6 +212,7 @@ export class OdsImportDialog extends LitElement {
         .hass=${this.hass}
         .colors=${this.colors}
         .mapping=${this.mapping}
+        .sourcePalette=${this.sourcePalette}
         .display=${this.display}
         .heading=${strings.importDialog.colorsTitle}
         .help=${strings.importDialog.colorsHelp}

@@ -92,14 +92,15 @@ const turnedBox = (
   return { x, y, width: right - x, height: bottom - y };
 };
 
-/** Where an element is on the picture; `undefined` when it was not drawn. */
+/** Where an element is on the picture; `undefined` when nothing of it was drawn. */
 const drawnBox = (
   item: StudioItem,
   drawn: DrawnDashboard
 ): ItemBounds | undefined => {
   const box = drawn.itemBounds[item.id];
+  if (!box || box.width <= 0 || box.height <= 0) return undefined;
   const degrees = rotationOf(item);
-  if (!box || degrees === 0) return box;
+  if (degrees === 0) return box;
   const pivot = drawn.itemPivots?.[item.id];
   return turnedBox(box, pivotOf(box, pivot && { pivot, box }), degrees);
 };
@@ -120,7 +121,7 @@ const isArrangedAnew = (
 /**
  * The names of the elements that a new display cuts or does not show, although the display
  * before showed all of them, or that it no longer shows any of. `fitted` are the elements as
- * the new display takes them. Of a container that is gone, only the container is named.
+ * the new display takes them. Of a container that is named as gone, nothing else is named.
  */
 export const leftOutside = (
   before: Dashboard,
@@ -137,10 +138,11 @@ export const leftOutside = (
     items.flatMap((item, index) => {
       if (coversDisplay(item)) return [];
       const box = drawnBox(item, drawn);
-      const names = box && isLost(box) ? [item.name.trim() || item.id] : [];
+      const isNamed = box !== undefined && isLost(box);
+      const names = isNamed ? [item.name.trim() || item.id] : [];
       const next = after[index];
       if (!isContainer(item) || isArrangedAnew(item, next)) return names;
-      if (box && isGoneFrom(box, canvas)) return names;
+      if (isNamed && isGoneFrom(box, canvas)) return names;
       const children = next?.kind === "container" ? next.children : [];
       return [...names, ...namesIn(item.children, children)];
     });
@@ -166,7 +168,14 @@ export const reviewNotes = ({ outside, moved }: DisplayReview): Note[] => {
   const text = strings.displayReview;
   const notes: Note[] = [];
   if (!outside) notes.push({ ...text.cannotTell, names: [] });
-  else if (outside.length > 0) notes.push({ ...text.outside, names: outside });
+  else if (outside.length > 0) {
+    const { title, help, helpWithMoved } = text.outside;
+    notes.push({
+      title,
+      help: moved.length > 0 ? helpWithMoved : help,
+      names: outside,
+    });
+  }
   if (moved.length > 0) notes.push({ ...text.moved, names: moved });
   return notes;
 };

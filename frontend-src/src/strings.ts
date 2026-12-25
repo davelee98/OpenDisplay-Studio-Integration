@@ -313,6 +313,8 @@ export const strings = {
     outside: {
       title: "These elements are cut or no longer visible",
       help: "Studio does not scale or move them. You can do so after you apply.",
+      helpWithMoved:
+        "Studio scales and moves only the elements in the next list. You can adjust the rest later.",
     },
     cannotTell: {
       title: "Studio cannot tell which elements are cut or no longer visible",
@@ -997,6 +999,7 @@ export const strings = {
     none: "None",
     accent: "Accent",
     gray: (level: number): string => `Gray ${level}`,
+    replacementFor: (color: string): string => `Replacement for ${color}`,
     names: {
       black: "Black",
       white: "White",

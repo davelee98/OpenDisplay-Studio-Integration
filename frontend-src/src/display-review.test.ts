@@ -111,6 +111,26 @@ describe("what a smaller display leaves outside", () => {
     ).toEqual(["box"]);
   });
 
+  it("names what is lost in a container that was outside already", () => {
+    const items = [containerItem("box", [textItem("a")])];
+
+    expect(
+      outside(items, { box: box(410, 0, 100, 100), a: box(300, 0, 20, 20) })
+    ).toEqual(["a"]);
+  });
+
+  it("does not name what drew nothing, but looks into it", () => {
+    const items = [containerItem("box", [textItem("a")]), textItem("empty")];
+
+    expect(
+      outside(items, {
+        box: box(300, 0, 0, 0),
+        a: box(300, 0, 20, 20),
+        empty: box(300, 0, 0, 20),
+      })
+    ).toEqual(["a"]);
+  });
+
   it("names a container that is cut, and what is cut in it", () => {
     const items = [containerItem("box", [textItem("a"), textItem("b")])];
 
@@ -142,6 +162,20 @@ describe("what a smaller display leaves outside", () => {
         fitted
       )
     ).toEqual(["auto"]);
+  });
+});
+
+describe("the notes of a review", () => {
+  const outsideHelp = (moved: string[]): string => {
+    const review = { of: dashboardWith(), colors: [], outside: ["a"], moved };
+    return reviewNotes(review)[0].help;
+  };
+
+  it("say that nothing is moved, except when something is", () => {
+    const text = strings.displayReview.outside;
+
+    expect(outsideHelp([])).toBe(text.help);
+    expect(outsideHelp(["b"])).toBe(text.helpWithMoved);
   });
 });
 

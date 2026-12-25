@@ -326,6 +326,8 @@ export const polish: StringsOverride = {
     outside: {
       title: "Te elementy są ucięte lub już niewidoczne",
       help: "Studio ich nie skaluje ani nie przesuwa. Możesz to zrobić po zastosowaniu zmian.",
+      helpWithMoved:
+        "Studio zmienia tylko elementy z następnej listy. Pozostałe możesz potem dostosować.",
     },
     cannotTell: {
       title: "Studio nie wie, które elementy są ucięte lub już niewidoczne",
@@ -1007,6 +1009,7 @@ export const polish: StringsOverride = {
     none: "Brak",
     accent: "Akcent",
     gray: (level: number): string => `Szary ${level}`,
+    replacementFor: (color: string): string => `Zamiennik dla: ${color}`,
     names: {
       black: "Czarny",
       white: "Biały",

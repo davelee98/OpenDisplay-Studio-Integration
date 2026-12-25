@@ -2,7 +2,8 @@ import { css, html, LitElement, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import type { ColorToMap } from "./dashboard-file";
 import { emit, type OdsEvent } from "./events";
-import { colorLabel, sourceColorHex } from "./palettes";
+import { sourceColorHex, sourceColorLabel } from "./palettes";
+import { strings } from "./strings";
 import { baseStyles } from "./studio-styles";
 import type { Display, HomeAssistant, PrimitiveField } from "./types";
 import "./ods-value-field";
@@ -56,6 +57,8 @@ export class OdsColorMapping extends LitElement {
   @property({ attribute: false }) public colors: ColorToMap[] = [];
   /** The color chosen for each of them. */
   @property({ attribute: false }) public mapping: Record<string, string> = {};
+  /** The palette the colors come from, which names its grays. */
+  @property({ attribute: false }) public sourcePalette?: string | null;
   /** The display that gets the elements. */
   @property({ attribute: false }) public display?: Display;
   /** Why the user is asked. */
@@ -69,10 +72,14 @@ export class OdsColorMapping extends LitElement {
     emit(this, "color-mapping-change", { source: key, color: value });
   }
 
+  private sourceLabel({ source }: ColorToMap): string {
+    return sourceColorLabel(source, this.sourcePalette);
+  }
+
   private targetField(row: ColorToMap): PrimitiveField {
     return {
       key: row.source,
-      label: "",
+      label: strings.colors.replacementFor(this.sourceLabel(row)),
       shape: "color",
       section: "appearance",
       default: row.suggestion,
@@ -85,7 +92,7 @@ export class OdsColorMapping extends LitElement {
       <div class="mapping-row" data-source-color=${row.source}>
         <span class="source">
           <span class="swatch" style=${`background: ${swatch}`}></span>
-          ${colorLabel(row.source)}
+          ${this.sourceLabel(row)}
         </span>
         <span class="arrow" aria-hidden="true">→</span>
         <ods-value-field

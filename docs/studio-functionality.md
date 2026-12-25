@@ -59,12 +59,13 @@ A physical display is optional for design and Media Source use.
 - Apply shows a second step when the change has something to tell, with Back, Cancel and Apply.
   Without anything to tell, the change is made at once. The second step has:
   - each color the elements use and the new palette lacks, with the nearest color to begin with, as
-    in the import. Only another palette asks. Colors in templates and those of an Inklet that is
+    in the import. Only another palette asks. Colors written in a text, as in `[red]Hot[/red]`, count when
+    the text has Color markup. Colors in templates and those of an Inklet that is
     not installed stay;
   - in Advanced, the elements that were wholly on the display and are now cut or gone, and those
     that were partly on it and are now gone. Hidden elements count too. Of a container that is gone,
     only the container is named. Studio goes by the current preview and waits for it. If that cannot
-    be drawn, it says that it cannot tell;
+    be drawn, it says that it cannot tell. It does not know a rotation that a template gives;
   - in Advanced, the elements whose place or size a dashboard for the new display cannot store.
 - The chosen colors are part of the same undo step. If the elements change while the second step is
   open, for example when a save ends, Studio shows it again for the elements as they are then.

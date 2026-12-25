@@ -962,7 +962,7 @@ test.describe("what the new display lacks", () => {
 
   const pickWhite = async (dialog: Locator) => {
     const row = dialog.locator("[data-source-color='red']");
-    await row.getByRole("button").first().click();
+    await row.getByRole("button", { name: "Replacement for Red" }).click();
     await dialog
       .locator("ods-color-picker")
       .getByRole("button", { name: "White" })

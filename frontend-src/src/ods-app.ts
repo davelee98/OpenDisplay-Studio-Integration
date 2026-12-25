@@ -3210,7 +3210,8 @@ export class OdsApp extends LitElement {
         ></ods-import-dialog>
       `;
     }
-    const { colorsToMap, adjusted, report, entities } = importing.plan;
+    const { colorsToMap, sourcePalette, adjusted, report, entities } =
+      importing.plan;
     // A basic dashboard always has a grid to replace.
     const replaces = current.mode === "basic" || current.items.length > 0;
     return html`
@@ -3220,6 +3221,7 @@ export class OdsApp extends LitElement {
         .report=${report}
         .entities=${entities}
         .colors=${colorsToMap}
+        .sourcePalette=${sourcePalette}
         .adjusted=${adjusted}
         .replaces=${replaces ? current.mode : undefined}
         @import-confirm=${this.onImportConfirm}
