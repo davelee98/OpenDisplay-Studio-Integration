@@ -21,6 +21,7 @@ import {
 import { MockPictures } from "./dev-dashboard-pictures";
 import "./dev-entity-picker";
 import { mockAutomaticFrames } from "./dev-automatic-layout";
+import { offeredStarters } from "./dev-starters";
 import {
   asAdvanced,
   layoutFits,
@@ -54,6 +55,7 @@ import type {
   GridLayout,
   RenderWarning,
   SavedDashboard,
+  StarterRequest,
 } from "./types";
 
 const primitiveDefinitions = loadPrimitiveDefinitions();
@@ -1467,6 +1469,12 @@ const hass: HomeAssistant = {
         (message.choices ?? {}) as Partial<ImportChoices>,
         message.mode as Dashboard["mode"] | undefined
       ) as T;
+    }
+    if (message.type === "opendisplay_studio/list_starters") {
+      const { width, height, padding, palette, language } =
+        message as unknown as StarterRequest;
+      const request = { width, height, padding, palette, language };
+      return { starters: offeredStarters(request) } as T;
     }
     if (message.type === "opendisplay_studio/list_devices") {
       return { devices: displayDevices } as T;

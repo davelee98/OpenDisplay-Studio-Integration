@@ -52,8 +52,13 @@ display in the preview and the canvas turns with it, so a portrait display just 
 **Find out which way up** sends it a card with a number in each corner. Say which number is
 at the top left, and Studio sets the rotation. The card stays until you send a dashboard.
 
+Then pick what is on it: an empty dashboard, or a ready-made one such as *My day*, *Weather*,
+*Family board* or *Home overview*. Studio offers those that suit the size of your display, each with
+a picture of example data. It then asks once for each thing the dashboard needs from your home, such
+as your calendars. You can leave any of them empty and choose it later in the editor.
+
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/new-dashboard.webp" alt="The new dashboard dialog: a device, a name and a preview of the display that the arrows turn" width="560">
+  <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/new-dashboard.webp" alt="The new dashboard dialog: a device, a name, a preview of the display that the arrows turn, and the ready-made dashboards that fit it" width="560">
 </p>
 
 All your dashboards live in one list, each with a picture of what is on it, its size,
@@ -66,7 +71,8 @@ device with one click, or [from an automation](#send-a-dashboard-from-an-automat
 
 ## Two editors: Basic and Advanced
 
-You choose the editor when you create a dashboard, and the dashboard keeps it.
+You choose the editor when you create an empty dashboard, and the dashboard keeps it. A ready-made
+one is made for one of the two, and says for which.
 **Advanced** is the full editor described below: place and arrange every element
 freely. **Basic** cuts the screen into regions and puts one widget in each; there is
 nothing to align, so a screen is made in a few clicks. Advanced is the default, and

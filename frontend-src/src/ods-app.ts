@@ -162,6 +162,7 @@ import {
 } from "./grid-layout";
 import { matchingLayout, withFittingLayout } from "./ready-made-layouts";
 import { snapToGrid, workingArea } from "./geometry";
+import { dashboardFromStarter, starterFailure } from "./starters";
 import { DashboardPictures } from "./dashboard-pictures";
 import { planLayoutChange, type LayoutChoice } from "./layout-controls";
 import { FocusSource } from "./focus-source";
@@ -219,6 +220,7 @@ import type {
   LayoutLimits,
   PrimitiveDefinition,
   RenderWarning,
+  Starter,
   StudioItem,
   WidgetLoadError,
   WidgetDefinition,
@@ -347,7 +349,15 @@ interface YamlReview {
   next: () => void;
 }
 
-type PendingImport = NewImport | ReplacingImport | YamlReview;
+/** A starter whose sources are asked for, over the dialog of the new dashboard. */
+interface StarterImport {
+  into: "starter";
+  starter: Starter;
+  report: ImportReport;
+  entities: EntityQuestions;
+}
+
+type PendingImport = StarterImport | NewImport | ReplacingImport | YamlReview;
 
 /** The dialog with the settings of the open dashboard; another object after every answer. */
 interface SettingsDialog {
@@ -556,6 +566,10 @@ export class OdsApp extends LitElement {
   private readonly focusSource = new FocusSource(this);
   @state() private newDashboardOpen = false;
   @state() private newDashboard = freshDashboard("en");
+  /** What the new dashboard begins with; without one it is empty. */
+  @state() private newStarter?: Starter;
+  /** The starter whose file the backend is reading, so that a second press asks nothing. */
+  private starterRead?: Starter;
   /** The layout of the new dashboard, kept while the user looks at the advanced editor. */
   private newDashboardLayout?: GridLayout;
   @state() private settingsDialog?: SettingsDialog;
@@ -712,6 +726,7 @@ export class OdsApp extends LitElement {
     if (!(await this.readyToOpen())) return;
     this.newDashboard = this.dashboardFromProfileSettings();
     this.newDashboardLayout = undefined;
+    this.newStarter = undefined;
     this.clearErrors();
     this.newDashboardOpen = true;
     const { display } = this.newDashboard;
@@ -743,6 +758,62 @@ export class OdsApp extends LitElement {
     if (round < this.devicesShown) return;
     this.devicesShown = round;
     this.displayDevices = devices;
+  }
+
+  private onDashboardCreate(): void {
+    if (this.newStarter) void this.askForSources(this.newStarter);
+    else void this.createDashboard();
+  }
+
+  /**
+   * Asks which entities a starter shows; its file has none of its own. The button stays as it
+   * is until the answer, so that it gets the focus back when the user returns to it.
+   */
+  private async askForSources(starter: Starter): Promise<void> {
+    if (!this.hass || this.saving || this.starterRead === starter) return;
+    const isWanted = (): boolean =>
+      this.newDashboardOpen && this.newStarter === starter;
+    this.starterRead = starter;
+    this.error = "";
+    try {
+      const { report, entities } = await api.readDashboardFile(
+        this.hass,
+        starter.file
+      );
+      if (!isWanted()) return;
+      this.importing = { into: "starter", starter, report, entities };
+    } catch (error) {
+      if (isWanted()) this.error = starterFailure(error);
+    } finally {
+      this.starterRead = undefined;
+    }
+  }
+
+  /** Stores a starter with its sources as a draft; a failure keeps the dialog as it is. */
+  private async createFromStarter(
+    starter: Starter,
+    choices: ImportChoices
+  ): Promise<void> {
+    if (!this.hass || this.saving) return;
+    this.saving = true;
+    this.error = "";
+    try {
+      const dashboard = await dashboardFromStarter(
+        this.hass,
+        starter,
+        choices,
+        this.newDashboard,
+        this.dashboards
+      );
+      await this.createAndEdit(this.hass, dashboard);
+    } catch (error) {
+      this.error = starterFailure(error);
+      return;
+    } finally {
+      this.saving = false;
+    }
+    this.importing = undefined;
+    this.closeNewDashboard();
   }
 
   private async createDashboard(): Promise<void> {
@@ -1015,10 +1086,17 @@ export class OdsApp extends LitElement {
     hass: HomeAssistant,
     design: DashboardDesign
   ): Promise<void> {
-    const created = await api.createDashboard(
+    await this.createAndEdit(
       hass,
       dashboardFromFile(design, this.dashboards, this.language)
     );
+  }
+
+  private async createAndEdit(
+    hass: HomeAssistant,
+    dashboard: Dashboard
+  ): Promise<void> {
+    const created = await api.createDashboard(hass, dashboard);
     this.dashboards = [...this.dashboards, created];
     this.editDashboard(created);
   }
@@ -1074,8 +1152,9 @@ export class OdsApp extends LitElement {
   }
 
   private cancelImport(): void {
+    const into = this.importing?.into;
     // The new dashboard is already being made.
-    if (this.importing?.into === "new") {
+    if (into === "new" || into === "starter") {
       if (this.saving) return;
       this.error = "";
     }
@@ -1085,6 +1164,9 @@ export class OdsApp extends LitElement {
   private onImportConfirm(event: OdsEvent<"import-confirm">): void {
     const { importing } = this;
     const { choices } = event.detail;
+    if (importing?.into === "starter") {
+      void this.createFromStarter(importing.starter, choices);
+    }
     if (importing?.into === "new") {
       void this.confirmNewImport(importing.file, choices);
     }
@@ -2767,8 +2849,13 @@ export class OdsApp extends LitElement {
     };
   }
 
+  private onStarterPick(event: OdsEvent<"starter-pick">): void {
+    this.newStarter = event.detail.starter;
+  }
+
   private closeNewDashboard(): void {
     this.newDashboardOpen = false;
+    this.newStarter = undefined;
     this.error = "";
   }
 
@@ -3213,12 +3300,14 @@ export class OdsApp extends LitElement {
   private renderImportDialog(): TemplateResult | typeof nothing {
     const { importing, current } = this;
     if (!importing) return nothing;
-    if (importing.into === "new" || !current) {
+    const isStarter = importing.into === "starter";
+    if (isStarter || importing.into === "new") {
       return html`
         <ods-import-dialog
           .hass=${this.hass}
-          .report=${importing.into === "new" ? importing.report : undefined}
-          .entities=${importing.into === "new" ? importing.entities : undefined}
+          .report=${importing.report}
+          .entities=${importing.entities}
+          .forStarter=${isStarter}
           .busy=${this.saving}
           @import-confirm=${this.onImportConfirm}
           @import-cancel=${this.cancelImport}
@@ -3227,6 +3316,8 @@ export class OdsApp extends LitElement {
         </ods-import-dialog>
       `;
     }
+    // Both others are about the dashboard that is open.
+    if (!current) return nothing;
     if (importing.into === "yaml") {
       return html`
         <ods-import-dialog
@@ -3298,15 +3389,17 @@ export class OdsApp extends LitElement {
         .hass=${this.hass}
         .dashboard=${withFittingLayout(this.newDashboard)}
         .devices=${this.displayDevices}
+        .starter=${this.newStarter}
         .saving=${this.saving}
         @new-dashboard-change=${this.onNewDashboardChange}
         @display-change=${this.onNewDashboardDisplay}
         @new-dashboard-mode=${this.onNewDashboardMode}
         @ready-made-pick=${this.onNewDashboardLayout}
         @new-dashboard-close=${this.closeNewDashboard}
-        @dashboard-create=${this.createDashboard}
+        @starter-pick=${this.onStarterPick}
+        @dashboard-create=${this.onDashboardCreate}
       >
-        ${this.renderError()}
+        ${this.importing ? nothing : this.renderError()}
       </ods-new-dashboard-dialog>
     `;
   }

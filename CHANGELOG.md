@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Begin with a ready-made dashboard. New dashboard offers those that fit your display, such as My
+  day, Weather, Family board or Home overview, each with a picture of example data. Pick one, choose
+  your own calendars, sensors and lists, and it opens as a draft. You can leave any of them empty.
+  An empty dashboard is still the first choice.
+- A new dashboard is no longer linked to a device after you switch from the device to a custom size.
 - See what is on each dashboard in the list of dashboards. Every card shows the picture of its saved
   dashboard, drawn with the data of now. The pictures appear one after another, only for the cards
   on the screen. Nothing new is stored.

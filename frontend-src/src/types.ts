@@ -683,6 +683,32 @@ export interface DashboardImport {
   entities: EntityQuestions;
 }
 
+/** What the starters are asked for: the display and language of the new dashboard. */
+export type StarterRequest = Pick<
+  Display,
+  "width" | "height" | "padding" | "palette"
+> &
+  Pick<Dashboard, "language">;
+
+/** A ready-made dashboard to begin with, for the display it was asked for. */
+export interface Starter {
+  id: string;
+  icon: string;
+  name: string;
+  /** What it shows, and for some where it belongs. */
+  description: string;
+  mode: DashboardMode;
+  /** The address of its picture with example data. */
+  picture: string | null;
+  /** A dashboard file, of which the panel reads only what it was made for. */
+  file: {
+    dashboard: {
+      language: string;
+      display: Omit<StarterRequest, "language">;
+    };
+  };
+}
+
 /** What the backend makes of a dashboard file for the dashboard that is open. */
 export interface ImportPlan {
   /** What replaces the same parts of the open dashboard, all at once. */

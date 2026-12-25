@@ -266,7 +266,7 @@ export class OdsDisplayPicker extends LitElement {
       this.useDevice(this.deviceId || this.devices[0]?.id);
     } else if (this.source === "preset") {
       this.useProfile(this.display.profileId ?? "");
-    } else if (this.now) {
+    } else if (this.now || this.display.deviceId) {
       this.change(asCustom(this.display));
     }
   }
@@ -508,13 +508,10 @@ export class OdsDisplayPicker extends LitElement {
     `;
   }
 
-  /**
-   * Only a display that Home Assistant knows can show which way up it hangs. The user may
-   * have left it for a size of their own, which keeps its id until something is changed.
-   */
+  /** Only a display that Home Assistant knows can show which way up it hangs. */
   private renderOrientation(): TemplateResult | typeof nothing {
     const { deviceId } = this.display;
-    if (this.source !== "device" || !deviceId) return nothing;
+    if (!deviceId) return nothing;
     return html`
       <ods-orientation
         .hass=${this.hass}

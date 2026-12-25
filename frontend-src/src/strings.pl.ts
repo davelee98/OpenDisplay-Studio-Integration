@@ -305,6 +305,23 @@ export const polish: StringsOverride = {
     creating: "Tworzenie…",
   },
 
+  starters: {
+    title: "Zawartość",
+    empty: "Pusty dashboard",
+    emptyHint: "Dodaj wszystko samodzielnie.",
+    nothingFits: "Żaden gotowy dashboard nie pasuje do tego wyświetlacza.",
+    failed:
+      "Nie udało się wczytać gotowych dashboardów. Możesz zacząć od pustego.",
+    gone: (name: string): string =>
+      `„${name}” nie pasuje do tego wyświetlacza.`,
+    nameHint: (name: string): string =>
+      `Bez własnej nazwy będzie się nazywać „${name}”.`,
+    chooseSources: "Wybierz swoje źródła",
+    sourceDoesNotFit:
+      "Wybrana encja nie pasuje do wszystkiego, co jej używa. Wybierz inną.",
+    sourceNotHere: "Wybranej encji nie ma już w Home Assistant. Wybierz inną.",
+  },
+
   dashboardSettings: {
     title: "Ustawienia dashboardu",
     subtitle:

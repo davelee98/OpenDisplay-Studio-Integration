@@ -295,6 +295,23 @@ export const german: StringsOverride = {
     creating: "Wird erstellt…",
   },
 
+  starters: {
+    title: "Inhalt",
+    empty: "Leeres Dashboard",
+    emptyHint: "Füge alles selbst hinzu.",
+    nothingFits: "Für dieses Display gibt es kein fertiges Dashboard.",
+    failed:
+      "Die fertigen Dashboards konnten nicht geladen werden. Du kannst mit einem leeren beginnen.",
+    gone: (name: string): string => `„${name}“ passt nicht auf dieses Display.`,
+    nameHint: (name: string): string =>
+      `Ohne eigenen Namen heißt es „${name}“.`,
+    chooseSources: "Wähle deine Quellen",
+    sourceDoesNotFit:
+      "Eine gewählte Entität passt nicht zu allem, was sie verwendet. Wähle eine andere.",
+    sourceNotHere:
+      "Eine gewählte Entität gibt es nicht mehr in Home Assistant. Wähle eine andere.",
+  },
+
   dashboardSettings: {
     title: "Dashboard-Einstellungen",
     subtitle:
