@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from custom_components.opendisplay_studio.const import INTEGRATION_VERSION
+from custom_components.opendisplay_studio.widgets.manifest import package_version
 from scripts.validate_release import ReleaseValidationError, validate_release
 
 
@@ -24,6 +25,11 @@ def test_release_rejects_mismatch(tmp_path) -> None:
 
 def test_panel_build_version_matches_release() -> None:
     assert INTEGRATION_VERSION == "0.3.0"
+
+
+def test_inklets_can_compare_the_version_of_studio() -> None:
+    """Any other version would be older than each one that an Inklet needs."""
+    assert package_version(INTEGRATION_VERSION) == INTEGRATION_VERSION
 
 
 def test_panel_does_not_bundle_home_assistant_component_implementations() -> None:
