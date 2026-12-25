@@ -57,6 +57,8 @@ class OpenDisplayStudioData:
     pending_sends: PendingSends
     schedules: ScheduleStore
     auto_refresh: AutoRefresh
+    # The last size of each display by its device ID, also while it is not loaded.
+    display_sizes: dict[str, tuple[int, int]] = field(default_factory=dict)
     sent_pictures: SentPictures = field(default_factory=SentPictures)
     thumbnails: Thumbnails = field(default_factory=Thumbnails)
 
@@ -129,5 +131,5 @@ async def async_unload_entry(
         return False
     studio: OpenDisplayStudioData = hass.data[DOMAIN]
     studio.auto_refresh.stop()
-    studio.pending_sends.close()
+    studio.pending_sends.pause()
     return True

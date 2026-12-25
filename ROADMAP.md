@@ -2092,8 +2092,8 @@ that display can be chosen. Studio uses Home Assistant's own triggers.
   - Entities of OpenDisplay and Studio that a send itself can change never cause a refresh. Of
     OpenDisplay only its SHT40 sensors, buttons and touch do. Battery and chip temperature are shown
     at the next refresh. This does not cover a template sensor or another integration that follows
-    the battery or "Last seen". Such an entity can cause refreshes at the pace of the minimum
-    interval.
+    the battery, "Last seen" or "Last update". Such an entity can cause refreshes at the pace of the
+    minimum interval.
   - **Minimum refresh interval.** Set it per physical display, even within groups. Trial
     defaults are 15 minutes on battery or unknown power and one minute on external power.
     Validate them on hardware. Warn about frequent battery refreshes. Explain that both
@@ -2124,10 +2124,12 @@ that display can be chosen. Studio uses Home Assistant's own triggers.
   changes the normal dashboard.
   - It sends that dashboard too. A person sends at once and an automation waits for its interval.
     An action with a user and without a parent context is by a person. Programs with their own
-    token and scripts that a person started count as a person.
+    token and scripts that a person started count as a person, and a voice satellite, which has no
+    user, as an automation. A request that waits is dropped when another dashboard is chosen.
   - They are on the device of OpenDisplay, also while that is not loaded, and go with the display.
     A dashboard has the same name on every display, with a number if another one has that name.
-  - They never make a display due, and a Device card leaves them out.
+  - They never make a display due themselves, but an entity that follows them can, see 15.1. A
+    Device card leaves them out.
 - [ ] **15.5 Why it changed.** For each display Studio shows the last sends: when, which
   dashboard, what caused it, and whether it was sent, skipped or failed, with the reason.
 - [ ] **15.10 A display that cannot be updated.** When sends to a display have failed for 24 hours,

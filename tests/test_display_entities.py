@@ -24,7 +24,10 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.storage import Store
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
 
 from custom_components.opendisplay_studio.const import DOMAIN, STORAGE_KEY
 from custom_components.opendisplay_studio.dashboard_names import (
@@ -33,6 +36,7 @@ from custom_components.opendisplay_studio.dashboard_names import (
 )
 from custom_components.opendisplay_studio.delivery_news import async_watch_deliveries
 from custom_components.opendisplay_studio.delivery_times import DELIVERIES_KEY
+from custom_components.opendisplay_studio.schedule_changes import async_change_schedule
 from custom_components.opendisplay_studio.schedule_store import SCHEDULES_KEY
 from custom_components.opendisplay_studio.send_action import SERVICES_FILE
 from custom_components.opendisplay_studio.sent_pictures import async_watch_other_senders
@@ -55,7 +59,7 @@ from .test_widgets import compile_widget, texts, widget_item
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
 
-    from homeassistant.core import Event, HomeAssistant, State
+    from homeassistant.core import Event, HomeAssistant, ServiceCall, State
 
     from .test_paced_sends import Home
 
@@ -543,16 +547,20 @@ class TestChoosingAndPressing:
     async def test_a_person_and_an_automation_choose_at_the_same_time(
         self, controls: Controls, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        for name in "XYZ":
+        for name in "XY":
             await controls.home.save(name)
+        z = await controls.home.save("Z")
         await controls.choose("X")
         schedules = controls.studio.schedules
         store = schedules.async_change
         both = asyncio.Barrier(2)
 
-        async def store_together(*change: Any) -> None:
+        async def store_together(device_id: str, name: str, changes: Any) -> None:
             await both.wait()
-            await store(*change)
+            if changes["dashboardId"] == z["id"]:
+                # The automation comes a moment later.
+                await asyncio.sleep(0)
+            await store(device_id, name, changes)
 
         monkeypatch.setattr(schedules, "async_change", store_together)
 
@@ -632,6 +640,35 @@ class TestChoosingAndPressing:
         assert controls.state("dashboard", attic) == "X"
         assert controls.state("automatic_refreshing", attic) == "on"
 
+    @pytest.mark.parametrize("entity_is", ["there", "loaded again"])
+    async def test_one_of_its_last_size_while_it_is_not_loaded(
+        self,
+        hass: HomeAssistant,
+        controls: Controls,
+        uploads: Uploads,
+        entity_is: str,
+    ) -> None:
+        """What the list offers can be chosen."""
+        controls.let_time_pass()
+        home = controls.home
+        await home.save("X", deviceId=None)
+        display = entry_of(hass, home.hall)
+        display.mock_state(hass, ConfigEntryState.SETUP_RETRY)
+        await hass.async_block_till_done()
+        if entity_is == "loaded again":
+            assert await hass.config_entries.async_reload(controls.entry.entry_id)
+            await hass.async_block_till_done()
+        assert controls.options() == ["X"]
+
+        with pytest.raises(HomeAssistantError, match='"Hall" is not available'):
+            await controls.choose("X")
+
+        assert controls.state("dashboard") == "X"
+        assert controls.state("automatic_refreshing") == "on"
+        display.mock_state(hass, ConfigEntryState.LOADED)
+        await home.until(20)
+        assert uploads.displays == [home.hall]
+
     @pytest.mark.parametrize("who", [PERSON, AUTOMATION])
     async def test_a_script_acts_for_whoever_started_it(
         self, hass: HomeAssistant, controls: Controls, uploads: Uploads, who: str
@@ -670,6 +707,252 @@ class TestChoosingAndPressing:
 
         assert controls.state("dashboard") == "Y"
         assert controls.home.drawn == ["X"]
+
+
+class TestARequestThatWaitsForTheUsualDashboard:
+    """It means the dashboard of the display, so another choice makes it void."""
+
+    @pytest.fixture
+    async def names(self, controls: Controls) -> dict[str, str]:
+        Uploads(controls.hass)
+        controls.let_time_pass()
+        names = {n: (await controls.home.save(n))["id"] for n in "XYZ"}
+        await controls.choose("X")
+        controls.home.clock.move_to(at(2))
+        return names
+
+    async def change_in_the_panel(self, controls: Controls, dashboard_id: str) -> None:
+        """Do what the command `set_display_schedule` does."""
+        await async_change_schedule(
+            controls.hass, controls.home.hall, {"dashboardId": dashboard_id}
+        )
+
+    @pytest.mark.usefixtures("names")
+    @pytest.mark.parametrize("refreshing", ["on", "off"])
+    @pytest.mark.parametrize("act", ["choose", "press"])
+    async def test_a_person_chooses_another_one(
+        self, controls: Controls, refreshing: str, act: str
+    ) -> None:
+        home = controls.home
+        await controls.switch(refreshing)
+        if act == "choose":
+            await controls.choose("Y", AUTOMATION)
+        else:
+            await controls.press(AUTOMATION)
+        assert controls.studio.pending_sends.get(home.hall) is not None
+        home.clock.move_to(at(5))
+
+        await controls.choose("Z")
+
+        assert controls.studio.pending_sends.get(home.hall) is None
+        for minute in (15, 20, 21, 36, 50):
+            await home.until(minute)
+        assert home.drawn == ["X", "Z"]
+        assert controls.state("dashboard") == "Z"
+
+    @pytest.mark.parametrize(
+        ("refreshing", "drawn"), [("on", ["X", "Z"]), ("off", ["X"])]
+    )
+    @pytest.mark.parametrize("act", ["choose", "press"])
+    async def test_the_panel_chooses_another_one(
+        self,
+        controls: Controls,
+        names: dict[str, str],
+        refreshing: str,
+        drawn: list[str],
+        act: str,
+    ) -> None:
+        home = controls.home
+        await controls.switch(refreshing)
+        if act == "choose":
+            await controls.choose("Y", AUTOMATION)
+        else:
+            await controls.press(AUTOMATION)
+        home.clock.move_to(at(5))
+
+        await self.change_in_the_panel(controls, names["Z"])
+
+        assert controls.studio.pending_sends.get(home.hall) is None
+        for minute in (15, 16, 31, 50):
+            await home.until(minute)
+        assert home.drawn == drawn
+
+    async def test_the_panel_chooses_while_it_is_drawn(
+        self, controls: Controls, names: dict[str, str]
+    ) -> None:
+        home = controls.home
+        await controls.switch("off")
+        await controls.choose("Y", AUTOMATION)
+        home.held["Y"] = asyncio.Event()
+        home.clock.move_to(at(16))
+        async_fire_time_changed(controls.hass, at(16))
+        while await home.begun.get() != "Y":
+            pass
+
+        await self.change_in_the_panel(controls, names["Z"])
+        home.held["Y"].set()
+        await home.settle()
+
+        assert (
+            controls.studio.sent_pictures.latest(home.hall).dashboard_id == names["X"]
+        )
+        assert controls.studio.pending_sends.get(home.hall) is None
+
+    async def test_the_choice_changes_before_the_request_is_made(
+        self, controls: Controls, names: dict[str, str], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        schedules = controls.studio.schedules
+        store = schedules.async_change
+
+        async def store_and_lose(*change: Any) -> None:
+            await store(*change)
+            await store(controls.home.hall, "Hall", {"dashboardId": names["Z"]})
+
+        await controls.switch("off")
+        await controls.home.ask({"id": names["X"]}, force=True)
+        monkeypatch.setattr(schedules, "async_change", store_and_lose)
+
+        await controls.choose("Y", AUTOMATION)
+
+        # It does not take the place of what waits already.
+        waiting = controls.studio.pending_sends.get(controls.home.hall)
+        assert waiting is not None
+        assert waiting.dashboard_id == names["X"]
+        await controls.home.until(20)
+        assert controls.home.drawn == ["X", "X"]
+
+    @pytest.mark.parametrize("is_also_chosen", ["no", "before", "after"])
+    async def test_the_action_names_a_dashboard_and_keeps_it(
+        self, controls: Controls, names: dict[str, str], is_also_chosen: str
+    ) -> None:
+        home = controls.home
+        await controls.switch("off")
+        if is_also_chosen == "before":
+            await controls.choose("Y", AUTOMATION)
+        await home.ask({"id": names["Y"]})
+        if is_also_chosen == "after":
+            await controls.choose("Y", AUTOMATION)
+        home.clock.move_to(at(5))
+
+        await controls.choose("Z")
+        await home.until(21)
+
+        assert home.drawn == ["X", "Z", "Y"]
+
+
+class TestAReloadOfStudio:
+    """Home Assistant does that by itself, such as after an entity was enabled."""
+
+    @pytest.fixture(name="uploads", autouse=True)
+    async def waiting(self, controls: Controls) -> Uploads:
+        uploads = Uploads(controls.hass)
+        for name in "XY":
+            await controls.home.save(name)
+        await controls.choose("X")
+        await controls.switch("off")
+        await controls.choose("Y", AUTOMATION)
+        return uploads
+
+    async def test_what_waits_goes_out_after_an_entity_was_enabled(
+        self, hass: HomeAssistant, controls: Controls
+    ) -> None:
+        registry = er.async_get(hass)
+        entity_id = controls.entity_id("last_update") or ""
+        off = er.RegistryEntryDisabler.USER
+        registry.async_update_entity(entity_id, disabled_by=off)
+        await hass.async_block_till_done()
+        registry.async_update_entity(entity_id, disabled_by=None)
+        loaded: list[str] = []
+        controls.entry.async_on_unload(lambda: loaded.append("again"))
+
+        await controls.home.until(1)
+
+        assert loaded == ["again"]
+        assert controls.entry.state is ConfigEntryState.LOADED
+        await controls.home.until(14.9)
+        assert controls.home.drawn == ["X"]
+        await controls.home.until(15)
+        assert controls.home.drawn == ["X", "Y"]
+
+    async def test_not_if_another_dashboard_was_chosen(
+        self, hass: HomeAssistant, controls: Controls
+    ) -> None:
+        await controls.stop()
+        await controls.choose_quietly("X")
+        await hass.config_entries.async_setup(controls.entry.entry_id)
+        await controls.home.until(20)
+
+        assert controls.home.drawn == ["X"]
+
+    @pytest.mark.parametrize(("minutes", "is_sent"), [(0.5, True), (2, False)])
+    async def test_not_if_studio_was_away_for_longer(
+        self, hass: HomeAssistant, controls: Controls, minutes: float, *, is_sent: bool
+    ) -> None:
+        await controls.stop()
+        assert controls.studio.pending_sends.get(controls.home.hall) is None
+        await controls.home.until(minutes)
+        await hass.config_entries.async_setup(controls.entry.entry_id)
+        await controls.home.until(20)
+
+        assert controls.home.drawn == ["X", "Y"][: 1 + is_sent]
+
+    async def test_a_drawing_that_it_stops_begins_again(
+        self, hass: HomeAssistant, controls: Controls, uploads: Uploads
+    ) -> None:
+        home = controls.home
+        home.held["Y"] = asyncio.Event()
+        home.clock.move_to(at(15))
+        async_fire_time_changed(hass, at(15))
+        while await home.begun.get() != "Y":
+            pass
+
+        assert await hass.config_entries.async_reload(controls.entry.entry_id)
+        home.held["Y"].set()
+        await home.wait_for(lambda: len(uploads.displays) == 2)
+        await home.settle()
+
+        assert controls.studio.pending_sends.get(home.hall) is None
+
+    async def test_an_upload_that_goes_on_is_not_repeated(
+        self, hass: HomeAssistant, controls: Controls, uploads: Uploads
+    ) -> None:
+        home = controls.home
+        await controls.press(AUTOMATION)
+        begun, end = asyncio.Event(), asyncio.Event()
+
+        async def take_long(call: ServiceCall) -> None:
+            uploads.calls.append(call)
+            begun.set()
+            await end.wait()
+
+        hass.services.async_register("opendisplay", "upload_image", take_long)
+        home.clock.move_to(at(15))
+        async_fire_time_changed(hass, at(15))
+        await begun.wait()
+
+        assert await hass.config_entries.async_reload(controls.entry.entry_id)
+        end.set()
+        await home.settle()
+        await home.until(60)
+
+        assert len(uploads.displays) == 2
+
+    async def test_a_display_that_is_not_loaded_yet_gets_time(
+        self, hass: HomeAssistant, controls: Controls
+    ) -> None:
+        home = controls.home
+        display = entry_of(hass, home.hall)
+        home.clock.move_to(at(14.8))
+        await controls.stop()
+        display.mock_state(hass, ConfigEntryState.SETUP_IN_PROGRESS)
+        home.clock.move_to(at(15.1))
+        await hass.config_entries.async_setup(controls.entry.entry_id)
+        await home.settle()
+        display.mock_state(hass, ConfigEntryState.LOADED)
+
+        await home.until(17)
+
+        assert home.drawn == ["X", "Y"]
 
 
 class TestTheSwitch:

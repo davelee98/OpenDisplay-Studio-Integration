@@ -140,6 +140,9 @@ class SendRequest(NamedTuple):
     # The number of the request of an automation, to find the latest of those that wait.
     # The order of the pictures has another number, taken once a send really begins.
     asked: int = 0
+    # Whether it means the normal dashboard of the display, whichever that is. Then the
+    # request of an automation is void once another one is chosen.
+    is_for_usual: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -218,6 +221,16 @@ def decision_for(hass: HomeAssistant, device_id: str, origin: Origin) -> Send | 
             zone=dt_util.get_default_time_zone(),
         )
     return decide(now, origin, state)
+
+
+def is_overridden(
+    hass: HomeAssistant, device_id: str, dashboard_id: str, request: SendRequest
+) -> bool:
+    """Return whether an automation asked for a choice that does not count any more."""
+    if request.origin != "automation" or not request.is_for_usual:
+        return False
+    schedule = _studio(hass).schedules.get(device_id)
+    return schedule is None or schedule.dashboard_id != dashboard_id
 
 
 def _postpone(
@@ -524,9 +537,10 @@ async def _async_upload_outcome(
     would make that unload fail. After a stop of the automation nobody would read it.
     """
     # An older request that had to wait began again, and so has a higher number.
-    if request.origin == "automation" and _studio(hass).pending_sends.is_outdated(
-        device_id, request.asked
-    ):
+    is_outdated = request.origin == "automation" and _studio(
+        hass
+    ).pending_sends.is_outdated(device_id, request.asked)
+    if is_outdated or is_overridden(hass, device_id, drawing.dashboard_id, request):
         return Replaced(_sent_pictures(hass).latest(device_id), None)
     newest = _sent_pictures(hass).newer_than(drawing.request, device_id)
     if newest is not None:

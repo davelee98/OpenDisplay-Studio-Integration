@@ -7,7 +7,12 @@ from typing import TYPE_CHECKING
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
 from .const import DOMAIN
-from .devices import display_name, list_display_devices, sent_picture_size
+from .devices import (
+    display_name,
+    display_size,
+    list_display_devices,
+    sent_picture_size,
+)
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -45,6 +50,19 @@ def fits(
     """Return whether a display of this size can show a dashboard."""
     # The editor sends to the dashboard's own display whatever its size is.
     return device_id == own_display or size == picture_size
+
+
+def last_display_size(hass: HomeAssistant, device_id: str) -> tuple[int, int] | None:
+    """
+    Return the size of a display, or the last one seen while it is not loaded.
+
+    What may be chosen for a display depends on it, for its list and for the check.
+    """
+    sizes: dict[str, tuple[int, int]] = hass.data[DOMAIN].display_sizes
+    size = display_size(hass, device_id)
+    if size is not None:
+        sizes[device_id] = size
+    return sizes.get(device_id)
 
 
 def unfit_displays(
@@ -87,9 +105,15 @@ def check_choice(hass: HomeAssistant, dashboard: Dashboard, device_id: str) -> N
     """
     Raise why a display cannot be kept up to date with a dashboard.
 
-    One that is not loaded now has no size to compare. Its own dashboard fits anyway.
+    One that is not loaded now can get what fits its last size. Its own dashboard fits
+    anyway.
     """
-    is_own = device_id == dashboard["display"]["deviceId"]
-    if is_own and display_name(hass, device_id) is not None:
+    is_fitting = fits(
+        device_id,
+        last_display_size(hass, device_id),
+        dashboard["display"]["deviceId"],
+        sent_picture_size(dashboard),
+    )
+    if is_fitting and display_name(hass, device_id) is not None:
         return
     check_display(hass, dashboard, device_id)

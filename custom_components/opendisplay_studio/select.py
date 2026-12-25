@@ -7,9 +7,8 @@ from typing import TYPE_CHECKING, Final, NamedTuple, override
 from homeassistant.components.select import SelectEntity
 
 from .dashboard_names import unique_names
-from .devices import display_size
 from .display_entities import DisplayEntity, async_add_to_displays
-from .send_checks import fits
+from .send_checks import fits, last_display_size
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -46,13 +45,11 @@ class DashboardSelect(DisplayEntity[Offer], SelectEntity):
 
     def __init__(self, hass: HomeAssistant, device_id: str) -> None:
         """Offer what fits the display."""
-        # The last one known. While the display is not loaded, nobody tells it.
-        self._size: tuple[int, int] | None = None
         super().__init__(hass, device_id, "dashboard")
 
     @override
     def _read(self) -> Offer:
-        self._size = display_size(self.hass, self._device_id) or self._size
+        size = last_display_size(self.hass, self._device_id)
         dashboards = self._studio.dashboards.summaries()
         names = unique_names(dashboards)
         schedule = self._studio.schedules.get(self._device_id)
@@ -67,7 +64,7 @@ class DashboardSelect(DisplayEntity[Offer], SelectEntity):
                     dashboard.status == "ready"
                     and fits(
                         self._device_id,
-                        self._size,
+                        size,
                         dashboard.own_display,
                         dashboard.picture_size,
                     )

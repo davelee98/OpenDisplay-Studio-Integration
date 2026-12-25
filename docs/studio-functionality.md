@@ -470,9 +470,11 @@ call it.
   picture is on the display, or was accepted and nobody can tell more. While that picture waits for a
   sleeping display, the call stays, and goes out if the picture never arrives. A send of another
   dashboard leaves the call too, and it goes after the interval that this send began.
-- What waits is lost when HA restarts or the Studio entry is unloaded. The time of the last update
-  of each display is stored in `opendisplay_studio.deliveries`, so a restart does not shorten the
-  interval. If it cannot be read, the display may be updated at once.
+- What waits is lost when HA restarts. It outlives a reload of the Studio entry, which HA also does
+  by itself half a minute after one of the entities was enabled. If the entry is unloaded for more
+  than a minute, it is lost too. The time of the last update of each display is stored in
+  `opendisplay_studio.deliveries`, so a restart does not shorten the interval. If it cannot be read,
+  the display may be updated at once.
 - Other displays need the size of the turned picture. The linked display is exempt. Colors may
   differ.
 - The upload has the `ditherMode` and `refreshMode` of the dashboard, for every display alike and for
@@ -674,13 +676,17 @@ Each display that OpenDisplay has set up gets four entities of Studio on its dev
 not loaded. Ignored and disabled displays have none, and those of a removed display are removed.
 
 - The `select` **Dashboard** offers the Ready dashboards made for the display or for its size. While
-  the display is not loaded, that is the last size known since the start of HA. A chosen dashboard
+  the display is not loaded, that is the last size known since the start of HA, for the list and for
+  the check of a choice alike. So whatever the list offers can be stored. A chosen dashboard
   that is a Draft, broken or of another size now stays in the list, and choosing it gives the reason.
   A deleted one is `unknown`. Choosing stores the normal dashboard first and then sends it. If the
-  send fails, the choice stays and the call fails with the reason.
+  send fails, or the display is not loaded, the choice stays and the call fails with the reason.
+- What an automation asks of **Dashboard** and **Send now** means the normal dashboard. If it waits,
+  or is being drawn, and another dashboard is chosen meanwhile, here or in the panel, it is dropped.
+  A call of the action names its dashboard and stays.
 - Of dashboards with the same name all but the oldest have a number, such as "Weather (2)". All stored
-  dashboards count, so an option means the same one on each display. A rename or a deletion changes
-  the options.
+  dashboards count, so an option means the same one on each display. A rename, a deletion or a
+  new one of the same name changes the options, so another dashboard can get the same number.
 - The `button` **Send now** sends the normal dashboard, even if the display shows that picture. It is
   unavailable while the display is not loaded or has no dashboard.
 - The `switch` **Automatic refreshing** is the `automatic` of the schedule. The first choice of a
@@ -689,8 +695,13 @@ not loaded. Ignored and disabled displays have none, and those of a removed disp
 - HA decides who may use them, so any user who may control entities can. A person is a call with a
   user that nothing else caused. The sends of a person go at once. Those of an automation wait as
   calls of the action do. A program with its own token and a script that a person started count as a
-  person.
-- They never cause a refresh, also not of a dashboard that shows them. Device card leaves them out.
+  person. A voice satellite has no user, so it counts as an automation. Assist in the app or the
+  browser has one.
+- HA exposes none of them to voice assistants by itself. Its sentences can turn the switch on and off
+  and ask for the sensor. There is none for a `select` or a `button`; a script does that.
+- They never cause a refresh themselves, also not of a dashboard that shows them. Another entity that
+  follows them can, such as a template sensor of **Last update**: the display is then due after each
+  send, at the pace of the minimum interval. Device card leaves them out.
 
 ### The dashboard file
 

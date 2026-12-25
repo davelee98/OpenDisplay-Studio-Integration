@@ -206,6 +206,7 @@ class DisplayEntity[Shown](Entity):
             force,
             context,
             asked=self._studio.sent_pictures.number_request(),
+            is_for_usual=True,
         )
         sent = await async_send_or_raise(
             self.hass, dashboard, [self._device_id], request

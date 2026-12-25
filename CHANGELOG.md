@@ -46,7 +46,8 @@
   goes at once, and no automation replaces it while it waits for a sleeping display.
 - Control each display from Home Assistant. Its device has four new entities: choose its dashboard,
   send it now, turn automatic refreshing on or off, and see when it was last updated. Use them on
-  Home Assistant dashboards, in automations and by voice. What you choose goes out at once.
+  Home Assistant dashboards and in automations. What you choose there goes out at once. By voice you
+  can switch the refreshing, and use scripts for the rest. A voice satellite waits like an automation.
 - A display with automatic refreshing on stays up to date by itself: Studio sends its dashboard
   again when something in it changed, and checks it at least every hour.
 - A display that already shows exactly this picture is skipped by that action. Set `force` to send

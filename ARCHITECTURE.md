@@ -99,9 +99,9 @@ Studio that a send itself changes may make a display due**, or it would refresh 
 its battery. So of the entities of OpenDisplay only the SHT40 sensors, buttons and touch count, and
 none of Studio. The others, such as "Last seen", battery, chip temperature and the image, are shown
 at the next refresh. This is a list of what counts, so that a new entity is safe. Studio cannot know
-what other entities follow: a template sensor or another integration that shows the battery or "Last
-seen" can make the display due after each send, at the pace of the shortest interval. An entity that
-is `unavailable` counts after five minutes.
+what other entities follow: a template sensor or another integration that shows the battery, "Last
+seen" or "Last update" can make the display due after each send, at the pace of the shortest
+interval. An entity that is `unavailable` counts after five minutes.
 
 A refresh that has not ended after 15 minutes counts as a failure. The longer and longer waits after
 failures leave the turns to the other displays when one display hangs each time. A picture for a
@@ -141,9 +141,15 @@ entities of a removed display, so `async_remove_lost_entities` removes them, als
 looks one step after the change: Home Assistant itself has not told the entities yet before.
 
 `origin_of` in `send_rules.py` says whether a person or an automation uses an entity. The send then
-goes the same way as that of the action. `schedule_changes.py` checks and stores a choice for the
-entities and for the panel. `dashboard_names.py` numbers equal names by the age of all stored
-dashboards, so that an option means the same dashboard on each display.
+goes the same way as that of the action. Its request has `is_for_usual`: `is_overridden` drops it
+when the display has another normal dashboard by then. `schedule_changes.py` checks and stores a
+choice for the entities and for the panel. `dashboard_names.py` numbers equal names by the age of
+all stored dashboards, so that an option means the same dashboard on each display.
+`last_display_size` has the size for both the options and the check, also while a display is not
+loaded.
+
+An unload of the entry only pauses `PendingSends`, because Home Assistant loads Studio again by
+itself after an entity was enabled. What waited goes on if the entry is back within a minute.
 
 ### Deliveries
 
