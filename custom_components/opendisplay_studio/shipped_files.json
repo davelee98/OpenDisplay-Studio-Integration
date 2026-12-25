@@ -49,6 +49,7 @@
   "item_fit.py",
   "items.py",
   "layout_rules.py",
+  "long_term_statistics.py",
   "measure.py",
   "media_source.py",
   "odl.py",

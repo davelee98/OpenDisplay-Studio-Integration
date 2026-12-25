@@ -12,6 +12,7 @@ from custom_components.opendisplay_studio.sdk import (
     line,
     number_text,
 )
+from custom_components.opendisplay_studio.sdk.charts import HOURS
 
 type Point = tuple[int, int]
 type Run = list[tuple[float, float]]
@@ -27,6 +28,8 @@ class Series:
     color: str
     unit: str
     missing: bool
+    # Whether the history could not be read and there is no older one.
+    failed: bool
     runs: list[Run]
 
     def strokes(self, points: list[Point], width: int) -> Iterator[dict[str, Any]]:
@@ -105,6 +108,21 @@ def _runs(data: dict[str, Any], start: float, end: float, *, extend: bool) -> li
     return result
 
 
+def _reading(context: WidgetContext, data: dict[str, Any], runs: list[Run]) -> str:
+    """Return what the legend says after the name."""
+    is_long = context.options["span"] != HOURS
+    if not data.get("available", False) or "runs" not in data:
+        return context.t("unavailable")
+    if not runs and not is_long:
+        return context.t("unavailable")
+    if not runs:
+        return context.t("no_statistics")
+    # The end of a long curve is the value of a whole day, week or month, not of now.
+    value = data["state"] if is_long else f"{runs[-1][-1][1]:g}"
+    unit = data.get("state_unit", data.get("unit", ""))
+    return f"{number_text(value, context.language)} {unit}".strip()
+
+
 def series_of(context: WidgetContext, look: Look, start: float) -> list[Series]:
     """Match each source to its own reading, color and history."""
     result = []
@@ -125,19 +143,16 @@ def series_of(context: WidgetContext, look: Look, start: float) -> list[Series]:
             end,
             extend=available or read is not None,
         )
-        reading = context.t("unavailable")
-        if available and runs:
-            number = number_text(f"{runs[-1][-1][1]:g}", context.language)
-            reading = f"{number} {unit}".strip()
         color = look.highlight(pick.get("color") or look.ink, context.display)
         result.append(
             Series(
                 index,
                 pick.get("label") or data["name"],
-                reading,
+                _reading(context, data, runs),
                 color,
                 unit,
                 data.get("missing", False),
+                "runs" not in data,
                 runs,
             )
         )

@@ -397,7 +397,7 @@ could read a source except for a part returns an `IncompleteData`:
 | Field | Meaning |
 |---|---|
 | `value` | The data, a dictionary, with an empty value for the part. It is fresh |
-| `missing_key` | The key of the part. It comes from the last data if there is any. `None` uses nothing old |
+| `missing_key` | The key of the part, or a tuple of keys that belong together. They come from the last data if it has all of them. `None` uses nothing old |
 | `error` | The exception. The warning is the same as for a source that failed |
 | `is_required` | `True` gives the placeholder when there is no last data for the key. Default `False` |
 
@@ -435,7 +435,7 @@ provider. The panel shows nothing for `homeData`.
 | `entity_state` | none | The state object |
 | `device_entities` | none | The device, area and entity registries and current states |
 | `entity_status` | none | The state object, and Home Assistant's translations and icons |
-| `entity_history` | `hours`, default 24, `runs`, default false | The state object and the recorder |
+| `entity_history` | `hours`, default 24; `runs`, default `false`; `span`, default `hours` | The state object, and the recorder's states or long-term statistics |
 | `calendar_events` | `days`, default 14; `week`: empty, `current` or `next` | The action `calendar.get_events` |
 | `todo_items` | `completed`, default `false` | The state object and the action `todo.get_items` |
 | `weather_forecast` | `type`, default `daily`; `optional`, default `false` | The state object and the action `weather.get_forecasts` |
@@ -485,6 +485,33 @@ empty final run marks an outage that has not ended. For more than 480 points, ea
 120 equal time intervals keeps its first, lowest, highest and last sample in time order.
 The recorder job does this reduction before returning. Without a recorder, `runs` is
 empty. On a read failure only `runs` can be old in this mode, and `points` is empty.
+
+A longer `span` reads Home Assistant's long-term statistics instead of states. `hours` and `runs`
+are then ignored. The spans are in `LONG_SPANS` of [`sdk/charts.py`][sdk-charts], and `span_start`
+gives the local midnight at which one begins:
+
+| `span` | Days before today | One value per |
+|---|---|---|
+| `4-weeks` | 28 | day |
+| `3-months` | 91 | day |
+| `12-months` | 365 | week, from Monday |
+| `5-years` | 1826 | month |
+
+- `runs` has the form above: a point at the start of each period and one at the end of a run, never
+  later than now. The first period can begin before the span does. A missing period starts a new
+  run. An empty last run means that the last period ended over 2 hours ago.
+- A value is the mean of the period. An entity without a mean, such as a meter, has its last reading
+  in the period.
+- `unit` is the unit of the values, and `state_unit` the one of the state. They differ only when Home
+  Assistant cannot convert what it stored.
+- `points` is `[]`. So is `runs` without a recorder and for an entity without statistics: Home
+  Assistant has them only for sensors with a state class.
+- On a read failure `runs` and `unit` can be old. Without older data `runs` is left out, so an empty
+  list always means that there are no statistics. Another `span` raises `ValueError`.
+
+The statistics are kept for 5 minutes ([`long_term_statistics.py`][long-term-statistics]). Home
+Assistant adds to them once an hour and works out the periods from every hour at each read. Requests
+for the same statistics share one read, also when the one that started it has given up waiting.
 
 **`calendar_events`** ([source][calendar-events]) returns `id`, `missing`, `icon` (the entity's own,
 or `None`) and `events`. The range starts at today's midnight. With `week: current` it starts on
@@ -988,7 +1015,8 @@ the integration's Python packages, but no running Home Assistant.
 can show a labeled example. The first preview that needs it reads the package's `states.yml`
 off the event loop. Reloading packages clears the cached states. Each candidate needs picks
 for all required sources and corresponding provider data in the same order. Studio prefers
-matching provider parameters, then English, then file order. The state supplies picks,
+the most matching provider parameters, then English, then file order. Among as many matches, a
+parameter that the manifest names earlier counts more. The state supplies picks,
 data and time. The dashboard supplies the language, options, palette and frame.
 
 Only the picture in the editor uses the example. Its item ID appears in `exampleItems`.
@@ -1103,7 +1131,7 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`device-card`][w-device] | `device`, 1 | 240 × 160 | 160 × 80 | `device_entities` | `title`, `showArea`, `maxRows`, `decimals`, `showIcon`, `showDividers` |
 | [`gauge`][w-gauge] | `entities`, 1 | 240 × 160 | 96 × 64 | `entity_state` | `style` (`needle`, `arc`), `min`, `max`, `ranges` |
 | [`hero-weather`][w-hero] | `weather`, 1 | 320 × 200 | 160 × 80 | `weather_forecast` | `decimals`, `accentColor` |
-| [`history-chart`][w-history] | `entities`, 1–4 | 400 × 200 | 200 × 100 | `entity_history` | `hours`, `low`, `high`, `showLegend`, `use24h` |
+| [`history-chart`][w-history] | `entities`, 1–4 | 400 × 200 | 200 × 100 | `entity_history` | `span` (`hours`, `4-weeks`, `3-months`, `12-months`, `5-years`), `hours`, `low`, `high`, `showLegend`, `use24h` |
 | [`hourly-weather-chart`][w-hourly] | `weather`, 1 | 400 × 200 | 200 × 100 | `weather_forecast` | `hours`, `rain`, `use24h`, `accentColor` |
 | [`room-status`][w-room] | `calendar`, 1 | 240 × 160 | 160 × 80 | `calendar_events` | `title`, `showTitles`, `busyColor`, `ignore` |
 | [`school-timetable`][w-school] | `calendars`, 1 | 800 × 480 | 360 × 200 | `calendar_events` | `days`, `weekend`, `aliases`, `stripText`, `highlightColor` |
@@ -1119,7 +1147,7 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`weather`][w-weather] | `weather`, 1 | 360 × 200 | 160 × 100 | `weather_forecast` | `forecastType`, `forecastItems`, `showWind` |
 
 Clock and date, Section title and Sun and moon have no source. Each other one has one, marked `required` except in
-Countdown, which can use a typed date instead. All are version 1.0.0 except Sensor card, which is 2.0.0.
+Countdown, which can use a typed date instead. All are version 1.0.0 except Sensor card, which is 2.0.0, and History chart, which is 1.1.0.
 All have English, German and Polish translations.
 
 ### Limits and known gaps
@@ -1132,7 +1160,8 @@ All have English, German and Polish translations.
 | Text option | 4096 characters |
 | Entries of a list option | 100, or 12 ranges by default |
 | Renderer time before a warning | 200 ms |
-| Points of history | 240 averaged, optionally 480 in runs |
+| Points of history | 240 averaged, optionally 480 in runs. For a long span one per day, week or month |
+| Long-term statistics | The latest 64 answers, for 5 minutes |
 | Time for one source | 10 s |
 | Last data | 256 requests, shown for at most 24 hours |
 
@@ -1335,6 +1364,7 @@ _To be written._
 [loader-91]: ../custom_components/opendisplay_studio/widgets/__init__.py#L91
 [lists]: ../custom_components/opendisplay_studio/sdk/lists.py
 [locale]: ../custom_components/opendisplay_studio/sdk/locale.py
+[long-term-statistics]: ../custom_components/opendisplay_studio/long_term_statistics.py
 [look]: ../custom_components/opendisplay_studio/sdk/look.py
 [look-39]: ../custom_components/opendisplay_studio/sdk/look.py#L39
 [manifest]: ../custom_components/opendisplay_studio/widgets/manifest.py
@@ -1365,6 +1395,7 @@ _To be written._
 [scenario-38]: ../scripts/widget_devkit/scenario.py#L38
 [sdk]: ../custom_components/opendisplay_studio/sdk/__init__.py
 [sdk-80]: ../custom_components/opendisplay_studio/sdk/__init__.py#L80
+[sdk-charts]: ../custom_components/opendisplay_studio/sdk/charts.py
 [sdk-layout]: ../custom_components/opendisplay_studio/sdk/layout.py
 [sdkdoc-60]: widget-sdk.md#L60
 [settings-130]: ../frontend-src/src/ods-settings-widgets.ts#L130
