@@ -9,6 +9,7 @@ Every part is made on its own: what fails is named, and the other parts are stil
 from __future__ import annotations
 
 import platform
+from collections import Counter
 from collections.abc import Callable, Iterable
 from functools import partial
 from importlib.metadata import PackageNotFoundError, version
@@ -26,11 +27,13 @@ from .primitives import DEFAULT_PRIMITIVES
 from .safe_values import (
     SHIPPED_INKLETS,
     UNKNOWN,
+    choice,
     describe_error,
     inklet_version,
     release,
     whole_number,
 )
+from .send_history import REASONS
 from .widgets import LoadError, WidgetRegistry
 
 if TYPE_CHECKING:
@@ -38,6 +41,7 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
     from . import OpenDisplayStudioData
+    from .send_log import SendLog
 
 PACKAGES: Final = ("odl-renderer", "odl-layout", "Pillow")
 # The parts of Pillow that decide how wide a text is.
@@ -67,6 +71,7 @@ async def async_get_config_entry_diagnostics(
     display_part = _contained(partial(displays.build, hass))
     usable = _contained(partial(_usable_dashboards, studio.dashboards))
     broken = _contained(partial(_broken_dashboards, studio.dashboards))
+    sends = _contained(partial(_sends, studio.send_log))
     registry = studio.widgets
 
     def report() -> dict[str, Any]:
@@ -79,6 +84,7 @@ async def async_get_config_entry_diagnostics(
             "versions": _contained(_versions),
             "inklets": _contained(partial(_inklets, registry, inklets)),
             "displays": display_part,
+            "sends": sends,
             "dashboards": _contained(partial(_usable_part, usable, outliner)),
             "brokenDashboards": _contained(
                 partial(_broken_part, broken, outliner, registry)
@@ -222,6 +228,19 @@ def _display(entry: ConfigEntry, registry: dr.DeviceRegistry) -> dict[str, Any]:
         # Studio draws in black and white for a color scheme that it does not know.
         "palette": known_palette(scheme) or UNKNOWN,
     }
+
+
+def _sends(log: SendLog) -> list[dict[str, Any]]:
+    """Count how the last sends to all displays ended, and why."""
+    counts: Counter[tuple[str, str | None]] = Counter()
+    for device_id in log.displays():
+        for send in log.sends(device_id):
+            reason = send.reason and choice(send.reason, REASONS)
+            counts[send.result, reason] += send.count
+    return [
+        {"result": result, "reason": reason, "count": count}
+        for (result, reason), count in counts.most_common()
+    ]
 
 
 def _usable_dashboards(store: DashboardStore) -> list[dict[str, Any]]:
