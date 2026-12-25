@@ -18,7 +18,7 @@ from .refresh_entities import ShownEntities
 from .refresh_rules import RefreshState
 from .rendering import OdlRenderError
 from .send_checks import check_display, ready_dashboard
-from .send_rules import Wait, is_stuck
+from .send_rules import SENDING_LIMIT, Wait, is_stuck
 from .sending import (
     UNCHANGED,
     SendRequest,
@@ -198,7 +198,10 @@ class DisplayRefresher:
         self._queued = None
         if delivery.status == "delivered":
             self._state.forget_failures()
-        elif delivery.status == "dropped" and self._is_latest(delivery):
+            return
+        # The picture of another sender that replaced it is no failure.
+        was_lost = delivery.status == "dropped" and delivery.reason != "replaced"
+        if was_lost and self._is_latest(delivery):
             self._state.note_failure(dt_util.utcnow())
             self.look_again()
 
@@ -207,8 +210,13 @@ class DisplayRefresher:
         """Draw and send the dashboard if it is due and may go now, else wait."""
         self._stop_timer()
         now = dt_util.utcnow()
-        if self._begun_at is not None and not is_stuck(now, self._begun_at):
-            return
+        if self._begun_at is not None:
+            if not is_stuck(now, self._begun_at):
+                self._look_at(self._begun_at + SENDING_LIMIT)
+                return
+            # It never ended, so the display may not have it.
+            self._begun_at = None
+            self._state.note_change(now)
         reason = self._hold_reason(now)
         if reason is not None:
             self._wait(reason)
@@ -277,6 +285,7 @@ class DisplayRefresher:
         self._stop_drawing()
         self._wait(None)
         self._begun_at = self._state.drawn_at = now
+        self._look_at(now + SENDING_LIMIT)
         self._task = self._studio.pending_sends.turns.begin(
             self._async_refresh(now),
             f"Refresh the OpenDisplay display {self._device_id}",

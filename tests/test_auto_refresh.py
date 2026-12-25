@@ -7,11 +7,12 @@ from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
 import pytest
-from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import CoreState
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_fire_time_changed,
@@ -640,11 +641,115 @@ async def test_one_that_was_replaced_stays_due(kept: Kept, call: Call) -> None:
 
     await by_hand(call, y)
     kept.home.held.pop("X").set()
+    await kept.home.settle()
+    # Nobody has to keep a refresh for later.
+    assert kept.studio.pending_sends.get(kept.home.hall) is None
     await kept.until(16.3)
     await kept.until(17.5)
 
     assert kept.drawn == ["X", "X", "Y", "X"]
     assert len(uploads.displays) == 3
+
+
+class TestARefreshThatNeverEnds:
+    async def later(self, kept: Kept, minute: float) -> None:
+        """Let time pass without waiting for what hangs."""
+        kept.home.clock.move_to(at(minute))
+        async_fire_time_changed(kept.hass, at(minute))
+
+    async def test_an_upload(self, kept: Kept) -> None:
+        uploads = LatestWins(kept.hass)
+        hall = kept.home.hall
+        await kept.studio.schedules.async_change(
+            hall, "Hall", {"dashboardId": (await kept.save())["id"]}
+        )
+        await self.later(kept, 0.2)
+        await kept.home.wait_for(lambda: uploads.started)
+        await self.later(kept, 15.1)
+        assert kept.drawn == ["X"]
+
+        await self.later(kept, 15.3)
+        # The time in which more may change begins then.
+        await self.later(kept, 15.5)
+        await kept.home.wait_for(lambda: len(uploads.started) == 2)
+        uploads.finish(hall)
+        await kept.until(16)
+
+        assert uploads.arrived == [hall]
+
+    async def test_a_drawing_that_was_due_without_a_change(
+        self, kept: Kept, uploads: Uploads
+    ) -> None:
+        await kept.show(await kept.save(), longestMinutes=20)
+        kept.home.held["X"] = asyncio.Event()
+        await self.later(kept, 20.2)
+        await kept.home.wait_for(lambda: len(kept.drawn) == 2)
+        await self.later(kept, 35.1)
+        assert kept.drawn == ["X", "X"]
+
+        kept.home.held.clear()
+        await self.later(kept, 35.3)
+        await self.later(kept, 35.5)
+        await kept.home.wait_for(lambda: len(kept.drawn) == 3)
+        await kept.home.settle()
+
+        assert len(uploads.displays) == 1
+
+
+async def test_the_display_that_waited_longest_goes_first(
+    kept: Kept, call: Call
+) -> None:
+    hass = kept.hass
+    uploads = LatestWins(hass)
+    hall = kept.home.hall
+    kitchen, attic = add_display(hass, "Kitchen"), add_display(hass, "Attic")
+    uploads.finish(hall)
+    uploads.finish(kitchen)
+    x = await kept.save()
+    await kept.show(x)
+    await kept.show(x, kitchen)
+    await kept.until(5)
+    await by_hand(call, x)
+    assert uploads.started == [hall, kitchen, hall]
+
+    # The attic has its turn while both others become due.
+    await kept.studio.schedules.async_change(attic, "A", {"dashboardId": x["id"]})
+    kept.home.clock.move_to(at(5.2))
+    async_fire_time_changed(hass, at(5.2))
+    await kept.home.wait_for(lambda: attic in uploads.started)
+    kept.measure(21)
+    kept.home.clock.move_to(at(7))
+    async_fire_time_changed(hass, at(7))
+    uploads.finish(attic)
+    await kept.until(8)
+
+    assert uploads.started[3:] == [attic, kitchen, hall]
+
+
+async def test_a_clock_that_jumps_ahead(
+    kept: Kept, uploads: Uploads, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The timers do not notice it, so Studio looks at the clock now and then."""
+    await kept.show(await kept.save())
+    monkeypatch.setattr(dt_util, "utcnow", lambda: at(180))
+
+    async_fire_time_changed(kept.hass, at(15.2))
+    await kept.home.settle()
+
+    assert kept.drawn == ["X", "X"]
+    assert len(uploads.displays) == 1
+
+
+async def test_it_ends_when_home_assistant_stops(kept: Kept, uploads: Uploads) -> None:
+    await kept.show(await kept.save())
+    kept.hass.bus.async_fire(EVENT_HOMEASSISTANT_STOP)
+    await kept.home.settle()
+
+    kept.measure(21)
+    await kept.until(5)
+
+    assert len(uploads.displays) == 1
+    assert kept.drawn == ["X"]
 
 
 async def test_two_displays_take_turns_and_a_person_does_not_wait(
@@ -739,12 +844,50 @@ class TestASleepingDisplay:
         await kept.until(1.3)
         assert len(displays.uploads) == 2
 
+    async def test_the_picture_of_another_sender_stays(
+        self, hass: HomeAssistant, kept: Kept, displays: SleepingDisplays
+    ) -> None:
+        """It replaced the one of Studio, which is no failure."""
+        await kept.show(await kept.save())
+        cat = media("local/cat.png")
+        await kept.until(2)
+        await outside(hass, "upload_image", device_id=kept.home.hall, image=cat)
+        picture = displays.waiting[kept.home.hall].picture
+        await kept.settle()
+        assert kept.waits() is None
+
+        for minute in (15, 30, 45, 60):
+            await kept.until(minute)
+        assert displays.waiting[kept.home.hall].picture == picture
+        await kept.until(60.2)
+
+        assert len(displays.uploads) == 3
+        assert displays.waiting[kept.home.hall].picture != picture
+
+    @pytest.mark.parametrize("is_awake", [False, True])
+    async def test_an_older_one_that_ends_after_a_send_of_a_person(
+        self, kept: Kept, call: Call, displays: SleepingDisplays, *, is_awake: bool
+    ) -> None:
+        """The next one replaces it, or it expires after that one got through."""
+        await kept.show(await kept.save("X"))
+        if is_awake:
+            displays.asleep.clear()
+        await kept.until(2)
+        await by_hand(call, await kept.save("Y", ""))
+        if is_awake:
+            displays.drop(kept.home.hall)
+
+        await kept.until(10)
+
+        assert kept.drawn == ["X", "Y"]
+
 
 @pytest.mark.usefixtures("uploads")
 class TestWhatKeepsItAway:
     async def test_quiet_hours(self, kept: Kept) -> None:
-        await kept.hass.config.async_set_time_zone("UTC")
-        quiet = {"from": "11:00", "to": "13:00"}
+        # It is an hour later there.
+        await kept.hass.config.async_set_time_zone("Europe/Warsaw")
+        quiet = {"from": "12:00", "to": "14:00"}
         await kept.show(await kept.save(), quietHours=quiet)
         await kept.until(59)
         assert kept.drawn == ["X"]

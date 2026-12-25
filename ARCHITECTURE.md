@@ -94,12 +94,18 @@ Every send reports to `auto_refresh.py`. If it was the saved normal dashboard, w
 display is up to date and what waits for it is done. Another dashboard changes nothing: the normal
 one comes back when something changed, or after the longest interval.
 
-`refresh_entities.py` listens to the entities of the last picture. **Nothing that a send itself
-changes may make a display due**, or it would refresh for ever and empty its battery. So of the
-entities of OpenDisplay only the SHT40 sensors, buttons and touch count, and none of Studio. The
-others, such as "Last seen", battery, chip temperature and the image, are shown at the next refresh.
-This is a list of what counts, so that a new entity is safe. An entity that is `unavailable` counts
-after five minutes.
+`refresh_entities.py` listens to the entities of the last picture. **No entity of OpenDisplay or
+Studio that a send itself changes may make a display due**, or it would refresh for ever and empty
+its battery. So of the entities of OpenDisplay only the SHT40 sensors, buttons and touch count, and
+none of Studio. The others, such as "Last seen", battery, chip temperature and the image, are shown
+at the next refresh. This is a list of what counts, so that a new entity is safe. Studio cannot know
+what other entities follow: a template sensor or another integration that shows the battery or "Last
+seen" can make the display due after each send, at the pace of the shortest interval. An entity that
+is `unavailable` counts after five minutes.
+
+A refresh that has not ended after 15 minutes counts as stuck, and the display is due again. A
+picture for a sleeping display that expires or gets lost is a failure and is tried again. One that
+another picture replaced is not, so the picture of another sender stays until the next refresh.
 
 The panel gets all of this with two commands, both for administrators only:
 
