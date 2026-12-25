@@ -47,8 +47,8 @@ SCHEDULE_FIELDS: Final[dict[Any, object]] = {
     vol.Optional(key): object for key in SCHEDULE_KEYS
 }
 
-# What the user can choose, the shortest interval that spares a battery, and the share of a
-# side that the frame can hide.
+# What the user can choose, the shortest interval that spares a battery, and the share
+# of a side that the frame can hide.
 LIMITS: Final = {
     "minimumMinutes": MINIMUM_MINUTES,
     "longestMinutes": LONGEST_MINUTES,

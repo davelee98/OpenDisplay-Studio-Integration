@@ -125,8 +125,8 @@ date.
 
 In the panel, `ods-display-margins` has the fields and `margin-saves.ts` stores them.
 `display-margins.ts` is pure and turns the edges to a display as it hangs. On the canvas everything
-stays in pixels of the dashboard. Only the picture is larger, so that the dashboard in it is where it
-was, and `ods-frame-cover` draws the hidden edges (`framed-picture.ts`). After a save `ods-app`
+stays in pixels of the dashboard. Only the picture is larger, so that the dashboard in it is where
+it was, and `ods-frame-cover` draws the hidden edges (`framed-picture.ts`). After a save `ods-app`
 composes the open dashboard again.
 
 ### Automatic refreshing
