@@ -229,11 +229,14 @@ class LookFinder:
         # Also for what hangs out a little, such as the smooth edges of letters.
         letters = 2 * (element.get("size", 0) + element.get("stroke_width", 0))
         margin = letters + element.get("width", 1) + 2
-        size = (measured.width + 2 * margin, measured.height + 2 * margin)
+        # The renderer moves each part of a colored text by its own anchor. So a part can
+        # be drawn as far as the whole width beside the text.
+        beside = margin + (measured.width if element.get("parse_colors") else 0)
+        size = (measured.width + 2 * beside, measured.height + 2 * margin)
         if size[0] * size[1] > _MOST_PIXELS:
             # Nobody knows how it looks, so it is not like any other.
             return _Ink(measured, object())
-        dx, dy = margin - measured.x, margin - measured.y
+        dx, dy = beside - measured.x, margin - measured.y
         [moved] = translate_elements([element], dx, dy)
         # The same element is often looked at again, also in another place.
         key = repr(sorted(moved.items()))

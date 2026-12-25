@@ -473,6 +473,26 @@ async def test_the_place_fits_the_value_of_an_expression(
     assert after[:2] == before[:2]
 
 
+async def test_a_colored_text_keeps_its_edges_although_its_words_move(
+    call: Call, draw: Studio
+) -> None:
+    """By its right edge, the first word is drawn far to the left of the others."""
+    value = "[red]km/h[/red] it 21.5 °C temperature"
+    colored = text(value, size=22, anchor="rm", parse_colors=True)
+    box = automatic("auto", FLEX, [colored], x=200, y=100, width=500, height=100)
+
+    result = await freed(call, [box])
+
+    empty = await draw.picture([])
+    before, after = [
+        ImageChops.difference(empty, await draw.picture([shown])).getbbox()
+        for shown in (box, without_rules(result["container"]))
+    ]
+    assert before is not None
+    assert after is not None
+    assert after[:2] == before[:2]
+
+
 async def test_a_container_that_looks_different_is_named(call: Call) -> None:
     look = {"fill": "white", "outline": "black", "width": 4, "radius": 0}
     thin = container("thin", [], background=look)
