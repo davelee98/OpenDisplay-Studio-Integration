@@ -55,6 +55,8 @@ A physical display is optional for design and Media Source use.
     a card can wait for a display that is asleep, so the dialog says that it can take some minutes.
   - The command is `send_orientation_card` with a `device_id`. It answers `no_device`,
     `render_failed` or `send_failed` when no card was sent. Nothing is stored.
+  - `subscribe_delivery` tells of a card as of any other picture, with an empty `dashboardId` and
+    `dashboardName`.
 - `list_devices` answers those displays as `devices`. As `unavailable` it answers the names of
   displays that are set up but not loaded, such as one that was asleep when HA started or whose
   setup failed. HA cannot send to these. Ignored and disabled entries are in neither list. The
