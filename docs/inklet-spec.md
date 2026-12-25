@@ -771,8 +771,9 @@ An older Studio ignores both functions, so `api` stays 1.
 
 #### Threads and imports
 
-**Threads.** Each renderer runs in a worker thread, one after another within a dashboard. Several
-dashboards can render at the same time, so module-level state is not safe.
+**Threads.** Each renderer runs in a worker thread, one after another within a dashboard. Two
+dashboards can render at the same time, so module-level state is not safe. All pictures of Studio
+share two places for such work, and an Inklet keeps one until it returns.
 
 **Imports.** These names work in every package: `opendisplay_studio`, `opendisplay_studio.sdk`,
 `opendisplay_studio.odl` and `opendisplay_studio.data_providers`. Built-ins use
@@ -1001,7 +1002,7 @@ Sources: [`widgets/__init__.py`][registry], [`compiler.py`][compiler], [`resolve
 | `odl-renderer` rejects one of its elements, such as an unknown icon | The same, for the whole Inklet. The rejected elements stay visible in the ODL tab |
 | A picture of a `dlimg` element cannot be loaded or decoded | Only that picture is left out. Warning `image_failed` with the address and the reason |
 | The data it needs cannot be asked for, because a parameter is not hashable | The same |
-| A renderer never returns | The render waits. A thread cannot be stopped |
+| A renderer never returns | The render waits, and one of the two places for all pictures stays taken until Home Assistant starts again. A thread cannot be stopped |
 | Rendering takes longer than 200 ms | Warning `widget_slow`. The result is used |
 | Elements start outside the frame | They are dropped. One warning `elements_dropped` per Inklet, unless a `content_overflow` on the same axis explains it |
 | Content does not fit, or the Inklet is below `minSize` | It is drawn. Warning `content_overflow` or `below_minimum_size` with the axis and the pixels |
@@ -1163,7 +1164,8 @@ Sources: [`compiler.py`][compiler], [`preview-refresh.ts`][preview-refresh].
 - The panel also composes every minute, but only when a **template** reads the clock. An Inklet
   cannot ask for that. Times such as "in 2 days", a lesson in progress or the clock stay as drawn
   until something else causes a render.
-- Entities that a renderer uses by itself, for example in a `plot` or `dlimg`, are not dependencies.
+- The entities of a `plot` and the camera or image entity of a `dlimg` are dependencies too, also if
+  the renderer names them by itself, and if the element was left out because it has no data yet.
 - The Media Source renders on every request, so nothing there depends on this.
 - The preview does not use [`next_change_at`](#when-it-changes).
 

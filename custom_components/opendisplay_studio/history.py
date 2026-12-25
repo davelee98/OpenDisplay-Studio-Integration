@@ -92,6 +92,16 @@ def _series_entities(plot: dict[str, Any]) -> list[str]:
     return [series["entity"] for series in plot["data"]]
 
 
+def plot_entities(elements: list[dict[str, Any]]) -> set[str]:
+    """Return every entity in the plots among `elements`."""
+    return {
+        entity_id
+        for element in elements
+        if element.get("type") == "plot"
+        for entity_id in _series_entities(element)
+    }
+
+
 async def async_prefetch_history(
     hass: HomeAssistant,
     elements: list[dict[str, Any]],

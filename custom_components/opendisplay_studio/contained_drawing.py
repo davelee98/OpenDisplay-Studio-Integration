@@ -9,7 +9,6 @@ Media Source and sending all draw through here.
 
 from __future__ import annotations
 
-import asyncio
 from typing import TYPE_CHECKING, Any, Final, Protocol
 
 from .debug_grid import expand_debug_grids
@@ -21,7 +20,7 @@ from .render_warnings import RenderWarning, WarningCode
 from .rendering import OdlElementError, OdlRenderResult
 
 if TYPE_CHECKING:
-    from .compiler import CompiledDashboard
+    from .compiler import CompiledDashboard, RunJob
     from .widgets import WidgetRegistry
 
 # They are about a content that is not in the picture any more.
@@ -52,8 +51,13 @@ class ContainedDrawing:
         compiled: CompiledDashboard,
         registry: WidgetRegistry,
         margin: int,
+        run_job: RunJob,
     ) -> None:
-        """Prepare the elements for a picture with a margin around the display."""
+        """
+        Prepare the elements for a picture with a margin around the display.
+
+        `run_job` runs the drawing of a placeholder.
+        """
         self._display = dashboard["display"]
         self._language = dashboard["language"]
         self._items = {
@@ -66,6 +70,7 @@ class ContainedDrawing:
         self._bounds = compiled.item_bounds
         self._registry = registry
         self._margin = margin
+        self._run_job = run_job
         self._replaced: set[str] = set()
         self._parts = [
             part
@@ -131,9 +136,10 @@ class ContainedDrawing:
         widget_type = item["widget"]["type"]
         if widget_type not in self._registry.widget_types:
             return []
-        return await asyncio.to_thread(
+        placeholder: list[dict[str, Any]] = await self._run_job(
             failed_widget_elements,
             Box(**self._bounds[item["id"]]),
             item["name"],
             self._registry.strings(widget_type, self._language),
         )
+        return placeholder

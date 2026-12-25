@@ -122,6 +122,12 @@ def _address(element: dict[str, Any]) -> str:
     return url if isinstance(url, str) else ""
 
 
+def image_entities(elements: list[dict[str, Any]]) -> set[str]:
+    """Return the camera and image entities whose pictures are among `elements`."""
+    addresses = {_address(element) for element in elements if _is_image(element)}
+    return {url for url in addresses if ENTITY_PATTERN.fullmatch(url)}
+
+
 def _shown_address(url: str) -> str:
     """Return the address for a warning: short, and without a password."""
     if url.startswith(DATA_PREFIX):
