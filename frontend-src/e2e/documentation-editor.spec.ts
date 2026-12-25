@@ -124,7 +124,7 @@ test("the toolbar after an element is moved", async ({ page }) => {
 
 test("the generated ODL", async ({ page }) => {
   await openScene(page, "shapes");
-  await page.getByRole("button", { name: "Code", exact: true }).click();
+  await page.getByRole("button", { name: "ODL", exact: true }).click();
   await page.locator("ods-code-view").waitFor({ state: "attached" });
   await page.waitForTimeout(400);
 

@@ -22,6 +22,8 @@ class DashboardValidationError(ValueError):
     code: str = "invalid_dashboard"
     # The field of Studio's own definitions that is wrong, when it is known.
     field: str | None = None
+    # Whether the message says already which element is wrong.
+    names_element: bool = False
 
 
 class LayoutDoesNotFitError(DashboardValidationError):
@@ -90,7 +92,7 @@ def integer(value: object, name: str, minimum: int, maximum: int) -> int:
 def box(value: object, width: int, height: int) -> dict[str, int]:
     """Return the frame of a widget when it may lie there on a display of this size."""
     if not isinstance(value, dict):
-        fail("widget frame must be an object")
+        fail("frame must be an object")
     return {
         "x": integer(value.get("x"), "frame.x", *reach(width)),
         "y": integer(value.get("y"), "frame.y", *reach(height)),

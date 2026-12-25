@@ -240,7 +240,7 @@ test("says it in the code view too", async ({ page }) => {
   await openDashboard(page, "Kitchen display");
   await expect(hint(page)).toBeVisible();
 
-  await page.getByRole("button", { name: "Code", exact: true }).click();
+  await page.getByRole("button", { name: "ODL", exact: true }).click();
 
   await expect(
     page.locator("ods-code-view ha-alert", { hasText: TOO_HIGH })

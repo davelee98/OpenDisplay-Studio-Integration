@@ -15,7 +15,7 @@ from homeassistant.helpers.storage import Store
 
 from .basic_layout import apply_layout, as_advanced, in_regions, validate_layout
 from .const import LOGGER, SCHEMA_VERSION, STORAGE_KEY, STORAGE_VERSION
-from .items import validate_items
+from .items import element_label, validate_items
 from .palette import PALETTE_COLORS
 from .primitives import DEFAULT_PRIMITIVES, PrimitiveRegistry
 from .validation import (
@@ -25,6 +25,7 @@ from .validation import (
     check_nesting,
     color,
     device_id,
+    fail,
     integer,
     rotation,
     string,
@@ -161,7 +162,7 @@ def validate_dashboard(
     }
     if "timeFormat" in value:
         if value["timeFormat"] not in TIME_FORMATS:
-            raise DashboardValidationError("timeFormat must be 12 or 24")
+            raise DashboardValidationError('timeFormat must be "12" or "24"')
         normalized["timeFormat"] = value["timeFormat"]
     _apply_mode(normalized, value)
     for key in ("id", "createdAt", "updatedAt"):
@@ -172,14 +173,21 @@ def validate_dashboard(
 
 def _apply_mode(normalized: Dashboard, value: dict[str, Any]) -> None:
     """Check what only a basic dashboard has, and put its widgets in their regions."""
+    labels = [
+        element_label(raw, f"items[{index}]")
+        for index, raw in enumerate(value.get("items", []))
+    ]
     if normalized["mode"] == "advanced":
         if "layout" in value:
             raise DashboardValidationError("layout belongs to a basic dashboard")
-        if any("region" in item for item in normalized["items"]):
-            raise DashboardValidationError("region belongs to a basic dashboard")
+        for item, label in zip(normalized["items"], labels, strict=True):
+            if "region" in item:
+                fail(f"{label}.region belongs to a basic dashboard")
         return
     normalized["layout"] = validate_layout(value.get("layout"))
-    apply_layout(normalized["items"], normalized["layout"], normalized["display"])
+    apply_layout(
+        normalized["items"], labels, normalized["layout"], normalized["display"]
+    )
 
 
 @dataclass(slots=True)

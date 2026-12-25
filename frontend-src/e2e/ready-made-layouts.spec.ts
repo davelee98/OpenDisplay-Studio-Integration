@@ -256,7 +256,7 @@ test.describe("in the Layout tab", () => {
     page,
   }) => {
     await openBasicDashboard(page);
-    await page.getByRole("button", { name: "Code", exact: true }).click();
+    await page.getByRole("button", { name: "ODL", exact: true }).click();
     await page.getByRole("button", { name: "Design", exact: true }).click();
     const viewport = page.locator(".canvas-viewport");
     const before = await viewport.getAttribute("style");

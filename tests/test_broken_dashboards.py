@@ -43,7 +43,7 @@ options:
         selector: { text: {} }
         default: Hi
 """
-REMOVED_OPTION = "widget.options.greeting is not an option of hello"
+REMOVED_OPTION = "w.widget.options.greeting is not an option of hello"
 
 
 def stored(dashboard_id: str, items: list[dict[str, Any]]) -> dict[str, Any]:

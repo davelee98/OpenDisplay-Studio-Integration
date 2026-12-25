@@ -220,11 +220,15 @@ export const prepareImport = (
     ...(choices && { choices }),
   });
 
-/** Checks a dashboard file for a new dashboard and says what the user has to know first. */
+/**
+ * Checks a dashboard file for a new dashboard and says what the user has to know first. With
+ * `mode` it is the edited YAML of the open dashboard, which has to keep its mode.
+ */
 export const readDashboardFile = (
   hass: HomeAssistant,
   file: unknown,
-  choices?: ImportChoices
+  choices?: ImportChoices,
+  mode?: Dashboard["mode"]
 ): Promise<DashboardImport> => {
   // A new dashboard keeps the palette of the file, so there are no colors to map.
   const applicable = choices && {
@@ -235,6 +239,7 @@ export const readDashboardFile = (
   return hass.callWS<DashboardImport>({
     type: "opendisplay_studio/read_dashboard_file",
     file,
+    ...(mode && { mode }),
     ...(applicable && { choices: applicable }),
   });
 };

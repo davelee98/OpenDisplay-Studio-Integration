@@ -56,6 +56,7 @@ PAIRS = [
     "version-2-texts",
     "automatic-layouts",
     "missing-inklet",
+    "three-layouts",
 ]
 LARGER_DISPLAY = {"width": 1000, "height": 800, "palette": "bwr", "padding": 20}
 

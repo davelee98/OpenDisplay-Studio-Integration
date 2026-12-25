@@ -118,3 +118,12 @@ def test_ranges_are_kept_as_they_were_written() -> None:
 def test_ranges_that_make_no_sense_are_refused(ranges: object) -> None:
     with pytest.raises(DashboardValidationError):
         stored(ranges)
+
+
+def test_a_setting_a_range_does_not_have_is_named() -> None:
+    ranges = [entry(None, "green"), {"from": 1, "colour": "red"}]
+
+    with pytest.raises(DashboardValidationError) as raised:
+        stored(ranges)
+
+    assert str(raised.value).endswith("ranges[1].colour is not a setting of a range")

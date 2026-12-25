@@ -128,7 +128,7 @@ export interface Command {
   isEnabled(context: CommandContext): boolean;
   /** Whether a menu should offer the command at all; defaults to always. */
   isRelevant?(context: CommandContext): boolean;
-  /** Whether the shortcut also works in the code view. */
+  /** Whether the shortcut also works in the ODL and YAML tabs. */
   anywhere?: boolean;
   /** Whether holding the key does no more than pressing it once. */
   ignoresRepeat?(context: CommandContext): boolean;

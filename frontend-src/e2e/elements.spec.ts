@@ -76,7 +76,7 @@ test.describe("ods-app", () => {
       page.locator("ods-canvas").locator("ods-zoom-bar")
     ).toHaveCount(1);
 
-    await page.getByRole("button", { name: "Code", exact: true }).click();
+    await page.getByRole("button", { name: "ODL", exact: true }).click();
     await expect(page.locator("ods-code-view")).toHaveCount(1);
     for (const tag of ["ods-canvas", "ods-library", "ods-inspector"]) {
       await expect(page.locator(tag)).toHaveCount(0);
@@ -99,7 +99,7 @@ test.describe("ods-app", () => {
         .locator(".canvas-viewport")
         .evaluate((element) => (element as HTMLElement).style.transform);
     const before = await transform();
-    await page.getByRole("button", { name: "Code", exact: true }).click();
+    await page.getByRole("button", { name: "ODL", exact: true }).click();
     await page.getByRole("button", { name: "Design", exact: true }).click();
     await expect.poll(transform).toBe(before);
     await expect(zoomReadout(page)).toHaveText("200%");
@@ -147,9 +147,9 @@ test.describe("ods-header", () => {
     await expect(
       page.getByRole("button", { name: "Design", exact: true })
     ).toHaveAttribute("aria-pressed", "true");
-    await page.getByRole("button", { name: "Code", exact: true }).click();
+    await page.getByRole("button", { name: "ODL", exact: true }).click();
     await expect(
-      page.getByRole("button", { name: "Code", exact: true })
+      page.getByRole("button", { name: "ODL", exact: true })
     ).toHaveAttribute("aria-pressed", "true");
     await expect(
       page.getByRole("button", { name: "Design", exact: true })
@@ -574,7 +574,7 @@ test.describe("ods-canvas", () => {
     page,
   }) => {
     await openKitchen(page);
-    await page.getByRole("button", { name: "Code", exact: true }).click();
+    await page.getByRole("button", { name: "ODL", exact: true }).click();
     await page.getByRole("button", { name: "Design", exact: true }).click();
     const viewport = page.locator(".canvas-viewport");
     const transformBefore = await viewport.getAttribute("style");
@@ -904,7 +904,7 @@ test.describe("ods-code-view", () => {
     page,
   }) => {
     await openKitchen(page);
-    await page.getByRole("button", { name: "Code", exact: true }).click();
+    await page.getByRole("button", { name: "ODL", exact: true }).click();
     const yaml = page.getByRole("textbox", { name: "Generated ODL YAML" });
     await expect(yaml).toHaveAttribute("readonly", "");
     await expect(yaml).not.toHaveValue("");

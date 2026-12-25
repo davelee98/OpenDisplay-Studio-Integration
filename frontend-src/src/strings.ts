@@ -56,7 +56,7 @@ export const strings = {
       vertical: "Space out evenly, top to bottom",
     },
     save: "Save dashboard",
-    toggleCode: "Switch between design and code",
+    toggleCode: "Switch between design and ODL",
     zoomIn: "Zoom in",
     zoomOut: "Zoom out",
     zoomReset: "Reset zoom",
@@ -296,7 +296,7 @@ export const strings = {
   /** Why a YAML file cannot be read; the lines are counted from 1. */
   yamlFile: {
     invalid: (line: number): string =>
-      `The file is not valid YAML. Look at line ${line}.`,
+      `This is not valid YAML. Look at line ${line}.`,
     otherVersion: "The file is not made for YAML 1.2, the version Studio reads",
     severalDocuments:
       "The file has more than one YAML document. Keep one dashboard in a file.",
@@ -325,7 +325,8 @@ export const strings = {
     name: "Dashboard name",
     view: "Dashboard view",
     design: "Design",
-    code: "Code",
+    yaml: "YAML",
+    code: "ODL",
     setDraft: "Set Draft",
     setReady: "Set Ready",
     sendToDevice: "Send to device",
@@ -598,6 +599,28 @@ export const strings = {
       copied: "YAML copied to clipboard",
       failed: "Clipboard access failed",
     },
+    automaticLayout:
+      "Positions reflect the current layout. Use dashboard YAML or Media Source to retain automatic reflow.",
+  },
+
+  yaml: {
+    eyebrow: "All settings",
+    title: "Dashboard YAML",
+    description:
+      "Change anything in this dashboard. Apply updates Design in one step you can undo, and Save stays separate. Comments are not kept.",
+    text: "Dashboard YAML",
+    apply: "Apply",
+    applying: "Applying…",
+    pending: "Your changes are not applied yet.",
+    leaveTitle: "Apply your YAML changes?",
+    leaveBody:
+      "The dashboard does not have the changes you made to its YAML yet.",
+    discard: "Discard changes",
+    reviewTitle: "Check the new web addresses",
+    displayUnlinked:
+      "This dashboard is no longer linked to its display because the size changed.",
+    addressStays:
+      "A widget uses a web address by default, so the address cannot be left out. Apply again and keep it, or change the widget.",
   },
 
   /**
@@ -839,7 +862,7 @@ export const strings = {
     },
     webAddresses: {
       title: "Pictures from the web",
-      help: "The dashboard can load these addresses each time it is drawn. Their servers can see that, and your home's internet address. Each is shown with its server, which can send Studio on to another one. Leave out every address you do not trust. Nothing is loaded before you import.",
+      help: "The dashboard can load these addresses each time it is drawn. Their servers can see that, and your home's internet address. Each is shown with its server, which can send Studio on to another one. Leave out every address you do not trust. Nothing is loaded before you confirm.",
       usedBy: (names: string): string => `Used by: ${names}`,
       template:
         "This is a template. It can send values from your Home Assistant to the server.",

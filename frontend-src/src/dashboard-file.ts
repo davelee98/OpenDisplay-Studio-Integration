@@ -1,6 +1,7 @@
 /** The file a dashboard is exported to and imported from: the parts the panel handles. */
 
 import { readYaml, writeYaml } from "./dashboard-yaml";
+import { MAX_NAME_LENGTH } from "./dashboards";
 import { codeFrom, messageFrom } from "./error-message";
 import { fileSizeLabel } from "./font-file";
 import { strings } from "./strings";
@@ -124,12 +125,25 @@ const isSize = (value: unknown): boolean =>
   isDimension(value.width) &&
   isDimension(value.height);
 
+/** What an error calls an element: its name, else its id, else its place, as the backend does. */
+const elementLabel = (item: Record<string, unknown>, place: string): string => {
+  const names = [item.name, item.id]
+    .filter((name) => typeof name === "string")
+    .map((name) => name.trim());
+  const isUsable = (name: string): boolean =>
+    name !== "" && [...name].length <= MAX_NAME_LENGTH;
+  return names.find(isUsable) ?? place;
+};
+
 /** Check only widget bodies. A package can use the same key in its own options. */
-const checkFallbackSizes = (items: unknown): void => {
+const checkFallbackSizes = (items: unknown, place: string): void => {
   if (!Array.isArray(items)) return;
-  for (const item of items) {
+  for (const [index, item] of items.entries()) {
     if (!isRecord(item)) continue;
-    if (item.kind === "container") checkFallbackSizes(item.children);
+    const label = elementLabel(item, `${place}[${index}]`);
+    if (item.kind === "container") {
+      checkFallbackSizes(item.children, `${label}.children`);
+    }
     if (item.kind !== "widget") continue;
     const { widget } = item;
     if (
@@ -137,9 +151,6 @@ const checkFallbackSizes = (items: unknown): void => {
       "fallbackSize" in widget &&
       !isSize(widget.fallbackSize)
     ) {
-      const name = item.name ?? item.id;
-      const label =
-        typeof name === "string" ? name : strings.inspector.kindWidget;
       throw new Error(strings.app.invalidFallbackSize(label));
     }
   }
@@ -175,7 +186,7 @@ export const readDashboardFile = async (file: ChosenFile): Promise<unknown> => {
     throw new Error(strings.app.numberNotFinite);
   }
   if (isRecord(content) && isRecord(content.dashboard)) {
-    checkFallbackSizes(content.dashboard.items);
+    checkFallbackSizes(content.dashboard.items, "items");
   }
   const sent = JSON.stringify(content);
   if (new TextEncoder().encode(sent).length > MAX_DASHBOARD_BYTES) {

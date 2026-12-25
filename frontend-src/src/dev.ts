@@ -1439,7 +1439,8 @@ const hass: HomeAssistant = {
       return readNewDashboard(
         message.file,
         mockInstallation(),
-        (message.choices ?? {}) as Partial<ImportChoices>
+        (message.choices ?? {}) as Partial<ImportChoices>,
+        message.mode as Dashboard["mode"] | undefined
       ) as T;
     }
     if (message.type === "opendisplay_studio/list_devices") {

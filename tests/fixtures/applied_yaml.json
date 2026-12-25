@@ -1,0 +1,570 @@
+{
+  "open": {
+    "schemaVersion": 1,
+    "id": "hall",
+    "name": "Hall",
+    "mode": "advanced",
+    "status": "ready",
+    "language": "en",
+    "display": {
+      "profileId": "custom",
+      "width": 400,
+      "height": 300,
+      "palette": "bw",
+      "background": "white",
+      "padding": 3,
+      "snapSize": 5,
+      "rotation": 0,
+      "mediaAsDesigned": false,
+      "deviceId": "device-1"
+    },
+    "items": [],
+    "createdAt": "2026-01-01T00:00:00+00:00",
+    "updatedAt": "2026-01-02T00:00:00+00:00"
+  },
+  "design": {
+    "name": "Three layouts",
+    "mode": "advanced",
+    "language": "de",
+    "timeFormat": "12",
+    "display": {
+      "profileId": "custom",
+      "width": 400,
+      "height": 300,
+      "palette": "bw",
+      "background": "white",
+      "padding": 0,
+      "snapSize": 5,
+      "rotation": 0,
+      "mediaAsDesigned": false,
+      "deviceId": null
+    },
+    "items": [
+      {
+        "id": "row",
+        "locked": false,
+        "hidden": false,
+        "name": "Row",
+        "layoutRules": {
+          "display": "flex",
+          "gap": 10
+        },
+        "kind": "container",
+        "x": 10,
+        "y": 10,
+        "width": 380,
+        "height": 80,
+        "grouped": false,
+        "background": null,
+        "children": [
+          {
+            "id": "heading",
+            "locked": false,
+            "hidden": false,
+            "name": "Heading",
+            "layoutRules": {
+              "w": 200
+            },
+            "kind": "widget",
+            "widget": {
+              "type": "section-title",
+              "version": "1.0.0",
+              "sources": {},
+              "options": {
+                "text": "First",
+                "icon": "",
+                "align": "left",
+                "showLine": true,
+                "size": "auto",
+                "showFrame": false,
+                "cornerRadius": 6,
+                "color": "black",
+                "background": "white",
+                "font": "ppb.ttf"
+              },
+              "fallbackSize": {
+                "width": 280,
+                "height": 48
+              }
+            },
+            "frame": {
+              "x": 0,
+              "y": 0,
+              "width": 280,
+              "height": 48
+            },
+            "layout": {
+              "padding": 0
+            }
+          },
+          {
+            "id": "rest",
+            "locked": false,
+            "hidden": false,
+            "name": "Rest",
+            "layoutRules": {
+              "grow": 1
+            },
+            "kind": "container",
+            "x": 0,
+            "y": 0,
+            "width": 30,
+            "height": 30,
+            "grouped": false,
+            "background": {
+              "fill": "white",
+              "outline": "black",
+              "width": 2,
+              "radius": 0
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "grid",
+        "locked": false,
+        "hidden": false,
+        "name": "Grid",
+        "layoutRules": {
+          "display": "grid",
+          "columns": 2,
+          "rows": 2,
+          "gap": 10
+        },
+        "kind": "container",
+        "x": 10,
+        "y": 100,
+        "width": 380,
+        "height": 90,
+        "grouped": false,
+        "background": null,
+        "children": [
+          {
+            "id": "left",
+            "locked": false,
+            "hidden": false,
+            "name": "Left",
+            "layoutRules": {},
+            "kind": "container",
+            "x": 0,
+            "y": 0,
+            "width": 30,
+            "height": 30,
+            "grouped": false,
+            "background": {
+              "fill": "black",
+              "outline": "black",
+              "width": 1,
+              "radius": 0
+            },
+            "children": []
+          },
+          {
+            "id": "right",
+            "locked": false,
+            "hidden": false,
+            "name": "Right",
+            "layoutRules": {},
+            "kind": "container",
+            "x": 0,
+            "y": 0,
+            "width": 30,
+            "height": 30,
+            "grouped": false,
+            "background": {
+              "fill": "white",
+              "outline": "black",
+              "width": 2,
+              "radius": 0
+            },
+            "children": []
+          },
+          {
+            "id": "wide",
+            "locked": false,
+            "hidden": false,
+            "name": "Wide",
+            "layoutRules": {
+              "span": 2
+            },
+            "kind": "container",
+            "x": 0,
+            "y": 0,
+            "width": 30,
+            "height": 30,
+            "grouped": false,
+            "background": {
+              "fill": "white",
+              "outline": "black",
+              "width": 2,
+              "radius": 0
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "masonry",
+        "locked": false,
+        "hidden": false,
+        "name": "Masonry",
+        "layoutRules": {
+          "display": "masonry",
+          "columns": 2,
+          "gap": 10
+        },
+        "kind": "container",
+        "x": 10,
+        "y": 200,
+        "width": 380,
+        "height": 90,
+        "grouped": false,
+        "background": null,
+        "children": [
+          {
+            "id": "short",
+            "locked": false,
+            "hidden": false,
+            "name": "Short",
+            "layoutRules": {
+              "h": 40
+            },
+            "kind": "container",
+            "x": 0,
+            "y": 0,
+            "width": 30,
+            "height": 30,
+            "grouped": false,
+            "background": {
+              "fill": "white",
+              "outline": "black",
+              "width": 2,
+              "radius": 0
+            },
+            "children": []
+          },
+          {
+            "id": "tall",
+            "locked": false,
+            "hidden": false,
+            "name": "Tall",
+            "layoutRules": {
+              "h": 60
+            },
+            "kind": "container",
+            "x": 0,
+            "y": 0,
+            "width": 30,
+            "height": 30,
+            "grouped": false,
+            "background": {
+              "fill": "black",
+              "outline": "black",
+              "width": 1,
+              "radius": 0
+            },
+            "children": []
+          },
+          {
+            "id": "last",
+            "locked": false,
+            "hidden": false,
+            "name": "Last",
+            "layoutRules": {
+              "h": 20
+            },
+            "kind": "container",
+            "x": 0,
+            "y": 0,
+            "width": 30,
+            "height": 30,
+            "grouped": false,
+            "background": {
+              "fill": "black",
+              "outline": "black",
+              "width": 1,
+              "radius": 0
+            },
+            "children": []
+          }
+        ]
+      }
+    ]
+  },
+  "applied": {
+    "schemaVersion": 1,
+    "id": "hall",
+    "name": "Three layouts",
+    "mode": "advanced",
+    "status": "ready",
+    "language": "de",
+    "display": {
+      "profileId": "custom",
+      "width": 400,
+      "height": 300,
+      "palette": "bw",
+      "background": "white",
+      "padding": 0,
+      "snapSize": 5,
+      "rotation": 0,
+      "mediaAsDesigned": false,
+      "deviceId": "device-1"
+    },
+    "items": [
+      {
+        "id": "row",
+        "locked": false,
+        "hidden": false,
+        "name": "Row",
+        "layoutRules": {
+          "display": "flex",
+          "gap": 10
+        },
+        "kind": "container",
+        "x": 10,
+        "y": 10,
+        "width": 380,
+        "height": 80,
+        "grouped": false,
+        "background": null,
+        "children": [
+          {
+            "id": "heading",
+            "locked": false,
+            "hidden": false,
+            "name": "Heading",
+            "layoutRules": {
+              "w": 200
+            },
+            "kind": "widget",
+            "widget": {
+              "type": "section-title",
+              "version": "1.0.0",
+              "sources": {},
+              "options": {
+                "text": "First",
+                "icon": "",
+                "align": "left",
+                "showLine": true,
+                "size": "auto",
+                "showFrame": false,
+                "cornerRadius": 6,
+                "color": "black",
+                "background": "white",
+                "font": "ppb.ttf"
+              },
+              "fallbackSize": {
+                "width": 280,
+                "height": 48
+              }
+            },
+            "frame": {
+              "x": 0,
+              "y": 0,
+              "width": 280,
+              "height": 48
+            },
+            "layout": {
+              "padding": 0
+            }
+          },
+          {
+            "id": "rest",
+            "locked": false,
+            "hidden": false,
+            "name": "Rest",
+            "layoutRules": {
+              "grow": 1
+            },
+            "kind": "container",
+            "x": 0,
+            "y": 0,
+            "width": 30,
+            "height": 30,
+            "grouped": false,
+            "background": {
+              "fill": "white",
+              "outline": "black",
+              "width": 2,
+              "radius": 0
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "grid",
+        "locked": false,
+        "hidden": false,
+        "name": "Grid",
+        "layoutRules": {
+          "display": "grid",
+          "columns": 2,
+          "rows": 2,
+          "gap": 10
+        },
+        "kind": "container",
+        "x": 10,
+        "y": 100,
+        "width": 380,
+        "height": 90,
+        "grouped": false,
+        "background": null,
+        "children": [
+          {
+            "id": "left",
+            "locked": false,
+            "hidden": false,
+            "name": "Left",
+            "layoutRules": {},
+            "kind": "container",
+            "x": 0,
+            "y": 0,
+            "width": 30,
+            "height": 30,
+            "grouped": false,
+            "background": {
+              "fill": "black",
+              "outline": "black",
+              "width": 1,
+              "radius": 0
+            },
+            "children": []
+          },
+          {
+            "id": "right",
+            "locked": false,
+            "hidden": false,
+            "name": "Right",
+            "layoutRules": {},
+            "kind": "container",
+            "x": 0,
+            "y": 0,
+            "width": 30,
+            "height": 30,
+            "grouped": false,
+            "background": {
+              "fill": "white",
+              "outline": "black",
+              "width": 2,
+              "radius": 0
+            },
+            "children": []
+          },
+          {
+            "id": "wide",
+            "locked": false,
+            "hidden": false,
+            "name": "Wide",
+            "layoutRules": {
+              "span": 2
+            },
+            "kind": "container",
+            "x": 0,
+            "y": 0,
+            "width": 30,
+            "height": 30,
+            "grouped": false,
+            "background": {
+              "fill": "white",
+              "outline": "black",
+              "width": 2,
+              "radius": 0
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "masonry",
+        "locked": false,
+        "hidden": false,
+        "name": "Masonry",
+        "layoutRules": {
+          "display": "masonry",
+          "columns": 2,
+          "gap": 10
+        },
+        "kind": "container",
+        "x": 10,
+        "y": 200,
+        "width": 380,
+        "height": 90,
+        "grouped": false,
+        "background": null,
+        "children": [
+          {
+            "id": "short",
+            "locked": false,
+            "hidden": false,
+            "name": "Short",
+            "layoutRules": {
+              "h": 40
+            },
+            "kind": "container",
+            "x": 0,
+            "y": 0,
+            "width": 30,
+            "height": 30,
+            "grouped": false,
+            "background": {
+              "fill": "white",
+              "outline": "black",
+              "width": 2,
+              "radius": 0
+            },
+            "children": []
+          },
+          {
+            "id": "tall",
+            "locked": false,
+            "hidden": false,
+            "name": "Tall",
+            "layoutRules": {
+              "h": 60
+            },
+            "kind": "container",
+            "x": 0,
+            "y": 0,
+            "width": 30,
+            "height": 30,
+            "grouped": false,
+            "background": {
+              "fill": "black",
+              "outline": "black",
+              "width": 1,
+              "radius": 0
+            },
+            "children": []
+          },
+          {
+            "id": "last",
+            "locked": false,
+            "hidden": false,
+            "name": "Last",
+            "layoutRules": {
+              "h": 20
+            },
+            "kind": "container",
+            "x": 0,
+            "y": 0,
+            "width": 30,
+            "height": 30,
+            "grouped": false,
+            "background": {
+              "fill": "black",
+              "outline": "black",
+              "width": 1,
+              "radius": 0
+            },
+            "children": []
+          }
+        ]
+      }
+    ],
+    "createdAt": "2026-01-01T00:00:00+00:00",
+    "updatedAt": "2026-01-02T00:00:00+00:00",
+    "timeFormat": "12"
+  }
+}

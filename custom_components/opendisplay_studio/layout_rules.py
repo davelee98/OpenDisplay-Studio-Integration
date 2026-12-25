@@ -43,7 +43,7 @@ def layout_mode(item: dict[str, Any]) -> str | None:
 
 
 def validate_layout_rules(
-    rules: object, item_name: str, *, is_container: bool, parent_mode: str | None
+    rules: object, *, is_container: bool, parent_mode: str | None
 ) -> dict[str, Any]:
     """
     Return the rules of an item as they were written, or name the one that is wrong.
@@ -51,7 +51,7 @@ def validate_layout_rules(
     A container with a `display` arranges its children. `parent_mode` is the `display`
     of the container around the item, or None when the item is placed absolutely.
     """
-    name = f"{item_name}.{LAYOUT_RULES}"
+    name = LAYOUT_RULES
     if not isinstance(rules, dict):
         fail(f"{name} must be an object")
     mode = None
