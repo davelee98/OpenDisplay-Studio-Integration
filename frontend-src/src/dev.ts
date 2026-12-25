@@ -16,6 +16,7 @@ import {
   preparedImport,
   readNewDashboard,
   type MockInstallation,
+  changedDisplay,
 } from "./dev-dashboard-file";
 import "./dev-entity-picker";
 import { mockAutomaticFrames } from "./dev-automatic-layout";
@@ -41,6 +42,7 @@ import type {
   HomeAssistant,
   ImportChoices,
   Dashboard,
+  Display,
   DisplayDevice,
   FontInfo,
   LeafItem,
@@ -78,7 +80,7 @@ const ICON_NAMES = [
 ];
 
 /** The OpenDisplay devices the harness pretends Home Assistant has set up. */
-const DISPLAY_DEVICES: DisplayDevice[] = [
+let displayDevices: DisplayDevice[] = [
   {
     id: "hallway",
     name: "Hallway display",
@@ -421,7 +423,7 @@ const defineForm = (): void => {
         const fieldLabel = field.label ?? this.labelFor?.(field) ?? name;
         const label = document.createElement("label");
         label.style.cssText =
-          "display:grid;gap:5px;margin:0 0 12px;font:500 12px Roboto,sans-serif";
+          "display:grid;grid-template-columns:minmax(0,1fr);gap:5px;margin:0 0 12px;font:500 12px Roboto,sans-serif";
         label.append(fieldLabel);
         const selectConfig = selector.select as
           | {
@@ -519,7 +521,7 @@ const defineForm = (): void => {
       ): HTMLSelectElement {
         const name = field.name!;
         const select = document.createElement("select");
-        select.style.cssText = `${config.multiple ? "" : "height:38px;"}padding:0 9px;border:1px solid #aab2b8;border-radius:8px`;
+        select.style.cssText = `${config.multiple ? "" : "height:38px;"}min-width:0;padding:0 9px;border:1px solid #aab2b8;border-radius:8px`;
         select.setAttribute("aria-label", fieldLabel);
         select.disabled = Boolean(field.disabled);
         select.multiple = Boolean(config.multiple);
@@ -1435,6 +1437,11 @@ const hass: HomeAssistant = {
         mockInstallation()
       ) as T;
     }
+    if (message.type === "opendisplay_studio/change_display") {
+      const dashboard = message.dashboard as Dashboard;
+      if (!layoutFits(dashboard)) return refuseLayout();
+      return changedDisplay(dashboard, message.display as Display) as T;
+    }
     if (message.type === "opendisplay_studio/read_dashboard_file") {
       return readNewDashboard(
         message.file,
@@ -1444,7 +1451,7 @@ const hass: HomeAssistant = {
       ) as T;
     }
     if (message.type === "opendisplay_studio/list_devices") {
-      return { devices: DISPLAY_DEVICES } as T;
+      return { devices: displayDevices } as T;
     }
     if (message.type === "opendisplay_studio/reload_widgets") {
       loadedPackages = new Set(installedPackages);
@@ -1590,6 +1597,8 @@ declare global {
       uninstallPackage: (name: MockPackage) => void;
       /** From the next reload on, a dashboard fails validation; no error repairs it. */
       breakDashboard: (dashboardId: string, error?: string) => void;
+      /** From now on only these devices are there, each with the width and height. */
+      resizeDevices: (sizes: Record<string, [number, number]>) => void;
       /** Lets the next answers about the frames of a layout wait until they are released. */
       holdLayoutFrames: () => void;
       releaseLayoutFrames: () => void;
@@ -1618,6 +1627,12 @@ window.__ODS_E2E__ = {
   breakDashboard: (dashboardId, error) => {
     if (error === undefined) dashboardErrors.delete(dashboardId);
     else dashboardErrors.set(dashboardId, error);
+  },
+  resizeDevices: (sizes) => {
+    displayDevices = displayDevices.flatMap((device) => {
+      const size = sizes[device.id];
+      return size ? [{ ...device, width: size[0], height: size[1] }] : [];
+    });
   },
   holdLayoutFrames: () => {
     layoutFramesReady = new Promise((resolve) => {

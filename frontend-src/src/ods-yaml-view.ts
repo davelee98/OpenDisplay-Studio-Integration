@@ -89,7 +89,7 @@ export class OdsYamlView extends LitElement {
           .disabled=${!this.pending || this.busy}
           @click=${this.apply}
         >
-          ${this.busy ? strings.yaml.applying : strings.yaml.apply}
+          ${this.busy ? strings.common.applying : strings.common.apply}
         </ha-button>
       </div>
     `;

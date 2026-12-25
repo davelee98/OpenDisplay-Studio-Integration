@@ -400,13 +400,26 @@ A dashboard stays Basic or Advanced. Its status and device are not in the text. 
 change the size of the display, Studio says that the dashboard is no longer linked to its
 device. Comments are not kept.
 
-## Move a design between dashboards
+## Change the display and other settings
 
-Open **Dashboard settings** from a dashboard's menu to change the language of
-its widgets or choose a 12- or 24-hour clock. New dashboards start with the clock
-in your Home Assistant profile. Older dashboards keep each widget's clock until
-you choose one for the dashboard. German and Polish widgets show decimal numbers
-with a comma, for example 21,5 °C.
+The button beside the name of an open dashboard shows its size and device. It opens
+**Dashboard settings**, which are also in the menu of a dashboard in the list. There you
+can move the dashboard to another device, a predefined display or a size of your own, turn
+it and choose its colours. **Apply** changes the dashboard in one step you can undo, and
+**Save** stores it.
+
+A Basic dashboard adapts its regions to the new display. In an Advanced one, elements keep
+their place, so check what is outside a smaller display.
+
+If someone turned the display or changed its size, the open dashboard says that it no longer
+fits. Select **Change display**, then the button with the new size.
+
+Dashboard settings also let you change the language of its widgets or choose a 12- or
+24-hour clock. New dashboards start with the clock in your Home Assistant profile. Older
+dashboards keep each widget's clock until you choose one for the dashboard. German and
+Polish widgets show decimal numbers with a comma, for example 21,5 °C.
+
+## Move a design between dashboards
 
 **Export** saves the open dashboard as a JSON or a YAML file. Both hold the same
 and you can import both; YAML is easier to read and to change by hand.

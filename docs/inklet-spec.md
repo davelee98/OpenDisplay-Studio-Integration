@@ -412,7 +412,8 @@ region's rectangle on every validation. An advanced dashboard with a `region` is
 `opendisplay_color` and `opendisplay_ranges` options and in `opendisplay_color` fields of picks.
 Inklets that are not installed are skipped in this step, and
 [`import_report.py`][import-report] names them to the user before the import. See
-[`dashboard_import.py`][dashboard-import].
+[`dashboard_import.py`][dashboard-import]. Changing the display of a dashboard fits its elements
+with the same functions, in [`display_change.py`][display-change].
 
 ### Data providers
 
@@ -1504,6 +1505,7 @@ _To be written._
 [hello]: ../examples/widgets/hello_world
 [hello-renderer]: ../examples/widgets/hello_world/renderer.py
 [inspector]: ../frontend-src/src/ods-inspector.ts
+[display-change]: ../custom_components/opendisplay_studio/display_change.py
 [item-fit]: ../custom_components/opendisplay_studio/item_fit.py
 [items]: ../custom_components/opendisplay_studio/items.py
 [library]: ../frontend-src/src/ods-library.ts

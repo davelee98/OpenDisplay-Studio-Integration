@@ -48,7 +48,7 @@ export const PALETTE_SWATCHES: Record<PaletteId, PaletteColor[]> =
 export const paletteSchemes = (palette: PaletteId): string[] =>
   data[palette].schemes;
 
-const ACCENT = "accent";
+export const ACCENT = "accent";
 
 /** The color to draw for a stored value, whichever palette has it, or `undefined`. */
 export const sourceColorHex = (value: string): string | undefined => {

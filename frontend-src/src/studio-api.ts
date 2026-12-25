@@ -4,6 +4,7 @@ import type {
   Dashboard,
   DashboardImport,
   DashboardVersion,
+  DisplayChange,
   DisplayDevice,
   FontInfo,
   HomeAssistant,
@@ -83,6 +84,17 @@ export const updateDashboard = (
     dashboard_id: dashboard.id,
     dashboard,
     overwrite,
+  });
+
+/** The elements of a dashboard for the display it has here; nothing is stored. */
+export const changeDisplay = (
+  hass: HomeAssistant,
+  dashboard: Dashboard
+): Promise<DisplayChange> =>
+  hass.callWS<DisplayChange>({
+    type: "opendisplay_studio/change_display",
+    dashboard,
+    display: dashboard.display,
   });
 
 /** What is stored for a dashboard now, whatever the panel knows about it. */

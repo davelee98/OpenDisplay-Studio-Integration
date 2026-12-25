@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { lastCall, openDashboardMenu, openGallery } from "./helpers";
+import { lastCall, openGallery } from "./helpers";
 
 /** The basic editor: choose it when a dashboard is created, cut the screen, fill the regions. */
 
@@ -379,18 +379,14 @@ test.describe("a layout that does not fit the display", () => {
 
   /** The widget starts at pixel 440 or later, more than twice the new width. */
   const makeDisplaySmall = async (page: Page) => {
-    await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(
-      page.getByRole("button", { name: "Save", exact: true })
-    ).toBeDisabled();
-    await page.getByRole("button", { name: "Dashboards", exact: true }).click();
-    const menu = await openDashboardMenu(page, "Basic board");
-    await menu
-      .getByRole("menuitem", { name: "Dashboard settings", exact: true })
+    await page
+      .locator("ods-header")
+      .getByRole("button", { name: "Dashboard settings" })
       .click();
-    const dialog = page.getByRole("dialog");
+    const dialog = page.getByRole("dialog", { name: "Dashboard settings" });
+    await dialog.getByRole("radio", { name: /Custom size/ }).click();
     await dialog.getByRole("spinbutton", { name: /width/i }).fill("200");
-    await dialog.getByRole("button", { name: /^Save/ }).click();
+    await dialog.getByRole("button", { name: "Apply" }).click();
     return dialog;
   };
 
@@ -400,10 +396,6 @@ test.describe("a layout that does not fit the display", () => {
     await setNumber(page, "Gap", "8");
     const dialog = await makeDisplaySmall(page);
     await expect(dialog).toHaveCount(0);
-    await page
-      .getByRole("button", { name: "Open dashboard Basic board", exact: true })
-      .click();
-    await page.getByRole("button", { name: "Layout", exact: true }).click();
   };
 
   test("is not saved, and stays open until it fits", async ({ page }) => {

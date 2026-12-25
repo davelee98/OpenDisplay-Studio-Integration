@@ -135,12 +135,20 @@ export const storedDashboardFile = (
 /**
  * Stands between the panel and the backend for one command, which fails or has to wait. The
  * connection breaks once with `drop`, before the backend gets the command, and with `lose`,
- * after the backend carried it out.
+ * after the backend carried it out. With `late` the answer to the first one arrives after those
+ * to the next, or fails then with `late-refusal`.
  */
 export const onCommand = (
   page: Page,
   type: string,
-  how: "unconfirmed" | "refuse" | "wait" | "drop" | "lose"
+  how:
+    | "unconfirmed"
+    | "refuse"
+    | "wait"
+    | "drop"
+    | "lose"
+    | "late"
+    | "late-refusal"
 ) =>
   page.evaluate(
     ([command, behaviour]) => {
@@ -168,9 +176,23 @@ export const onCommand = (
           if (behaviour === "lose") await hass.callWS(message);
           throw { code: 3, message: "Connection lost" };
         }
-        await new Promise((resolve) =>
-          window.addEventListener("finish-commands", resolve, { once: true })
+        const finished = new Promise((resolve) =>
+          window.addEventListener("finish-commands", function listen(event) {
+            const { detail } = event as CustomEvent<string | undefined>;
+            if (detail && detail !== command) return;
+            window.removeEventListener("finish-commands", listen);
+            resolve(undefined);
+          })
         );
+        if (behaviour === "late" || behaviour === "late-refusal") {
+          if (lost) return hass.callWS(message);
+          lost = true;
+          const found = await hass.callWS(message);
+          await finished;
+          if (behaviour === "late") return found;
+          throw { code: 3, message: "Connection lost" };
+        }
+        await finished;
         return hass.callWS(message);
       };
       panel.hass = { ...hass, callWS: answer };
@@ -182,8 +204,13 @@ export const onCommand = (
 export const loseVersions = (page: Page, lost: boolean) =>
   page.evaluate((value) => window.__ODS_E2E__.loseVersions(value), lost);
 
-export const finishCommands = (page: Page) =>
-  page.evaluate(() => window.dispatchEvent(new Event("finish-commands")));
+/** Lets the commands that wait go on: all of them, or those of one type. */
+export const finishCommands = (page: Page, type?: string) =>
+  page.evaluate(
+    (detail) =>
+      window.dispatchEvent(new CustomEvent("finish-commands", { detail })),
+    type
+  );
 
 /** Whether the focus is on an element of the page that is not in the dialog. */
 const focusIsBehind = (page: Page, dialogTag: string) =>
