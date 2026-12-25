@@ -269,6 +269,7 @@ export class OdsValueField extends LitElement {
         .value=${empty ? null : Number(this.value)}
         .min=${resolveLimit(this.field.min, this.display, -Infinity)}
         .max=${resolveLimit(this.field.max, this.display, Infinity)}
+        .decimal=${Boolean(this.field.decimal)}
         .disabled=${this.disabled}
         @field-change=${this.onNumberChange}
       ></ods-property-field>

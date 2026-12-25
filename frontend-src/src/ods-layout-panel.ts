@@ -6,7 +6,7 @@ import { strings } from "./strings";
 import { baseStyles, chromeStyles } from "./studio-styles";
 import type { Dashboard, GridLayout, LayoutLimits } from "./types";
 import "./ods-layout-picker";
-import { OdsPropertyField } from "./ods-property-field";
+import "./ods-property-field";
 
 type GridKey = "columns" | "rows" | "gap";
 
@@ -95,8 +95,6 @@ export class OdsLayoutPanel extends LitElement {
     event.stopPropagation();
     const { key, value } = event.detail;
     const number = Number(value);
-    // The field shows a new value once the grid has it: the user may be asked first.
-    if (event.target instanceof OdsPropertyField) event.target.showValue();
     if (value === "" || !Number.isFinite(number)) return;
     if (isGridKey(key)) {
       emit(this, "grid-change", { [key]: this.withinLimits(key, number) });
