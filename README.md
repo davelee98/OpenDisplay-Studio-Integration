@@ -618,7 +618,9 @@ this on, and nothing turns on by itself:
   [Control a display from Home Assistant](#control-a-display-from-home-assistant).
 
 **Displays** has a card for each display. It has the switch **Keep up to date**, and shows when the last
-picture arrived, what waits and why. Under **More** you find:
+picture arrived, what waits and why. **Last sends** answers why a display changed, or why it did not:
+each of the last 20 sends of Studio has a sentence such as "Updated because Outside temperature
+changed" or "Not sent: the picture is the same". Under **More** you find:
 
 | Setting | At first | What it does |
 |---|---|---|

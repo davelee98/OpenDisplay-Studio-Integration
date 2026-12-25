@@ -15,6 +15,7 @@ import type {
   HomeAssistant,
   SavedDashboard,
   SendingPreview,
+  SendsNews,
   SentDashboard,
   IconCatalog,
   GridLayout,
@@ -278,6 +279,18 @@ export const subscribeDisplays = (
   connection.subscribeMessage<DisplaysNews>(
     tell,
     { type: "opendisplay_studio/subscribe_displays" },
+    { resubscribe: false }
+  );
+
+/** Tells of the last sends to one display, as `subscribeDelivery` does. */
+export const subscribeSends = (
+  connection: HomeAssistant["connection"],
+  deviceId: string,
+  tell: (news: SendsNews) => void
+): Promise<() => Promise<void>> =>
+  connection.subscribeMessage<SendsNews>(
+    tell,
+    { type: "opendisplay_studio/subscribe_sends", device_id: deviceId },
     { resubscribe: false }
   );
 

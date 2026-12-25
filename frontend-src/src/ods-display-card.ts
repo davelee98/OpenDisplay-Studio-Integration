@@ -22,13 +22,14 @@ import type {
   PrimitiveField,
   ScheduledDisplay,
 } from "./types";
+import "./ods-last-sends";
 import "./ods-quiet-hours";
 import "./ods-value-field";
 
 /** Stands for "not chosen", which a list cannot show. It is never stored. */
 const DEFAULT = "default";
 
-/** One display: its usual dashboard, whether Studio keeps it up to date, and what waits. */
+/** One display: its usual dashboard, what waits for it, and what was sent last and why. */
 @customElement("ods-display-card")
 export class OdsDisplayCard extends LitElement {
   static styles = [
@@ -333,10 +334,20 @@ export class OdsDisplayCard extends LitElement {
     `;
   }
 
+  private renderLastSends(): TemplateResult {
+    return html`
+      <ods-last-sends
+        .hass=${this.hass}
+        .display=${this.display}
+      ></ods-last-sends>
+    `;
+  }
+
   protected render(): TemplateResult {
     return html`
       ${this.renderHeader()} ${this.renderAlerts()} ${this.renderDashboard()}
-      ${this.renderAutomatic()} ${this.renderTimes()} ${this.renderMore()}
+      ${this.renderAutomatic()} ${this.renderTimes()} ${this.renderLastSends()}
+      ${this.renderMore()}
     `;
   }
 }
