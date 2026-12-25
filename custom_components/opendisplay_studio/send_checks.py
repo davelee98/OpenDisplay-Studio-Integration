@@ -29,6 +29,14 @@ def refusal(translation_key: str, **placeholders: str) -> ServiceValidationError
     )
 
 
+def known_name(hass: HomeAssistant, device_id: str) -> str:
+    """Return the name of a display, or raise that there is none."""
+    name = display_name(hass, device_id)
+    if name is None:
+        raise refusal("display_unknown", device_id=device_id)
+    return name
+
+
 def ready_dashboard(store: DashboardStore, dashboard_id: str) -> Dashboard:
     """Return the saved dashboard, or raise why an automation cannot send it."""
     if store.is_broken(dashboard_id):

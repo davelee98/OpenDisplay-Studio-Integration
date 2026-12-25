@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Final, Protocol
 
 from .debug_grid import expand_debug_grids
+from .fit_elements import fitted
 from .flatten import flatten_items, translate_elements
 from .item_failures import ItemFailures
 from .odl import Box
@@ -21,7 +22,11 @@ from .rendering import OdlElementError, OdlRenderResult
 
 if TYPE_CHECKING:
     from .compiler import CompiledDashboard, RunJob
+    from .margins import Fit
     from .widgets import WidgetRegistry
+
+# An element and the id of the item that it belongs to.
+type Part = tuple[str, dict[str, Any]]
 
 # They are about a content that is not in the picture any more.
 WARNINGS_ABOUT_CONTENT: Final = frozenset(
@@ -45,18 +50,21 @@ class Draw(Protocol):
 class ContainedDrawing:
     """The elements of a dashboard, each with the item that it belongs to."""
 
-    def __init__(
+    def __init__(  # noqa: PLR0913
         self,
         dashboard: dict[str, Any],
         compiled: CompiledDashboard,
         registry: WidgetRegistry,
         margin: int,
         run_job: RunJob,
+        *,
+        fit: Fit | None = None,
     ) -> None:
         """
         Prepare the elements for a picture with a margin around the display.
 
-        `run_job` runs the drawing of a placeholder.
+        `run_job` runs the drawing of a placeholder. With a `fit` the elements are made
+        smaller for the frame of the display.
         """
         self._display = dashboard["display"]
         self._language = dashboard["language"]
@@ -71,14 +79,12 @@ class ContainedDrawing:
         self._registry = registry
         self._margin = margin
         self._run_job = run_job
+        self._fit = fit
         self._replaced: set[str] = set()
-        self._parts = [
-            part
-            for item_id, element in zip(
-                compiled.element_items, compiled.elements, strict=True
-            )
-            for part in self._parts_of(item_id, [element])
-        ]
+        self._compiled_parts = list(
+            zip(compiled.element_items, compiled.elements, strict=True)
+        )
+        self._parts: list[Part] = []
         self.warnings: list[RenderWarning] = list(compiled.warnings)
         self._failures = ItemFailures(
             registry.failure_log, dashboard.get("id"), self.warnings
@@ -86,6 +92,7 @@ class ContainedDrawing:
 
     async def async_draw(self, draw: Draw) -> OdlRenderResult:
         """Draw until nothing fails; every failure replaces or removes one item."""
+        self._parts = await self._async_placed(self._compiled_parts)
         while True:
             try:
                 return await draw(elements=[element for _, element in self._parts])
@@ -94,15 +101,22 @@ class ContainedDrawing:
                     raise
                 await self._async_contain(self._parts[err.index][0], err.reason)
 
-    def _parts_of(
-        self, item_id: str, elements: list[dict[str, Any]]
-    ) -> list[tuple[str, dict[str, Any]]]:
+    async def _async_placed(self, parts: list[Part]) -> list[Part]:
         """Return the elements as they are drawn, in the coordinates of the picture."""
-        explicit = expand_debug_grids(
-            elements, self._display["width"], self._display["height"]
-        )
-        moved = translate_elements(explicit, self._margin, self._margin)
-        return [(item_id, element) for element in moved]
+        size = (self._display["width"], self._display["height"])
+        explicit = [
+            (item_id, drawn)
+            for item_id, element in parts
+            for drawn in expand_debug_grids([element], *size)
+        ]
+        elements = [element for _, element in explicit]
+        if self._fit is not None:
+            elements = await self._run_job(fitted, elements, self._fit)
+        moved = translate_elements(elements, self._margin, self._margin)
+        return [
+            (item_id, element)
+            for (item_id, _), element in zip(explicit, moved, strict=True)
+        ]
 
     async def _async_contain(self, item_id: str, error: BaseException) -> None:
         item = self._items[item_id]
@@ -126,7 +140,9 @@ class ContainedDrawing:
         )
         rest = [part for part in self._parts if part[0] != item_id]
         # Everything before the first element of the item belongs to other items.
-        rest[position:position] = self._parts_of(item_id, placeholder)
+        rest[position:position] = await self._async_placed(
+            [(item_id, element) for element in placeholder]
+        )
         self._parts = rest
 
     async def _async_placeholder(self, item: dict[str, Any]) -> list[dict[str, Any]]:

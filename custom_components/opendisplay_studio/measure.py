@@ -12,7 +12,7 @@ from collections.abc import Callable
 from functools import lru_cache
 from math import ceil
 from pathlib import Path
-from typing import Any, Final
+from typing import Any, Final, NamedTuple
 
 import qrcode  # type: ignore[import-untyped]
 from odl_renderer import FontManager, measure_text  # type: ignore[import-untyped]
@@ -83,6 +83,14 @@ def font_directories_in_use() -> list[str]:
 
 def _font(name: str, size: int) -> ImageFont.FreeTypeFont:
     return _FONTS["files"].font(name, size)
+
+
+class TextExtent(NamedTuple):
+    """How much of a text is drawn, and how wide its widest line is."""
+
+    lines: int
+    characters: int
+    width: int
 
 
 @lru_cache(maxsize=64)
@@ -212,6 +220,59 @@ def text_lines(primitive: dict[str, Any]) -> tuple[str, ...]:
         max_width,
         truncate=bool(primitive.get("truncate")),
         parse_colors=bool(primitive.get("parse_colors")),
+    )
+
+
+@lru_cache(maxsize=8192)
+def _text_extent(  # noqa: PLR0913
+    value: str,
+    size: int,
+    font_name: str,
+    font_version: FontVersion,
+    *,
+    max_width: int | None,
+    truncate: bool,
+    max_lines: int | None,
+    stroke_width: int,
+    parse_colors: bool,
+    exact_layout: bool,
+) -> TextExtent:
+    metrics = measure_text(
+        value,
+        _font(font_name, size),
+        max_width,
+        truncate=truncate,
+        max_lines=max_lines,
+        stroke_width=stroke_width,
+        parse_colors=parse_colors,
+        exact_layout=exact_layout,
+    )
+    characters = sum(len(line) for line in metrics.lines)
+    return TextExtent(len(metrics.lines), characters, metrics.width)
+
+
+def text_extent(element: dict[str, Any], size: int) -> TextExtent:
+    """
+    Return how much a `text` or `multiline` element shows in another font size.
+
+    It counts as the renderer breaks the text, with exact text layout or without.
+    """
+    value = str(element["value"])
+    is_text = element["type"] == "text"
+    if not is_text:
+        value = value.replace("\n", "").replace(element["delimiter"], "\n")
+    font_name = element.get("font", DEFAULT_FONT)
+    return _text_extent(
+        value,
+        size,
+        font_name,
+        _FONTS["files"].version(font_name),
+        max_width=element.get("max_width") if is_text else None,
+        truncate=bool(element.get("truncate")),
+        max_lines=element.get("max_lines"),
+        stroke_width=element.get("stroke_width", 0),
+        parse_colors=bool(element.get("parse_colors")),
+        exact_layout=bool(element.get("exact_layout")),
     )
 
 

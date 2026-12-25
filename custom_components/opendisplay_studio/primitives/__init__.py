@@ -258,6 +258,15 @@ class PrimitiveRegistry:
             field["key"] for field in definition["fields"] if field["shape"] == shape
         )
 
+    def pixel_keys(self, primitive_type: str) -> frozenset[str]:
+        """Return the keys of a type's sizes in pixels; none for an unknown type."""
+        definition = self._definitions.get(primitive_type)
+        if definition is None:
+            return frozenset()
+        return frozenset(
+            field["key"] for field in definition["fields"] if field.get("unit") == "px"
+        )
+
     def coordinate_keys(self, primitive_type: str) -> frozenset[str]:
         """Return the keys of a type's position fields; none for an unknown type."""
         return self.keys_of_shape(primitive_type, "coordinate")
