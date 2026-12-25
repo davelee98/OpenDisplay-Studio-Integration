@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Final
 
 import voluptuous as vol
 from homeassistant.components import websocket_api
@@ -11,13 +11,18 @@ from homeassistant.core import HomeAssistant
 from .basic_layout import grid_cells, region_frame, validate_layout, working_area
 from .validation import DashboardValidationError
 
+# The size of a display and its padding, within what a dashboard may have.
+DISPLAY_AREA: Final[dict[str | vol.Marker, Any]] = {
+    vol.Required("width"): vol.All(int, vol.Range(min=64, max=4096)),
+    vol.Required("height"): vol.All(int, vol.Range(min=64, max=4096)),
+    vol.Required("padding"): vol.All(int, vol.Range(min=0, max=1024)),
+}
+
 
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "opendisplay_studio/layout_frames",
-        vol.Required("width"): vol.All(int, vol.Range(min=64, max=4096)),
-        vol.Required("height"): vol.All(int, vol.Range(min=64, max=4096)),
-        vol.Required("padding"): vol.All(int, vol.Range(min=0, max=1024)),
+        **DISPLAY_AREA,
         vol.Required("layout"): dict,
     }
 )

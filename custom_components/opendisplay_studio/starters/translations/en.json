@@ -1,0 +1,121 @@
+{
+  "my-day": {
+    "name": "My day",
+    "description": "Your next events, today's weather and the date, for a hallway or a kitchen.",
+    "items": {
+      "agenda": "Agenda",
+      "weather": "Weather today",
+      "date": "Date"
+    },
+    "slots": {
+      "calendars": "Your calendars",
+      "weather": "Weather"
+    }
+  },
+  "weather": {
+    "name": "Weather",
+    "description": "The weather now and in the next hours, with sun and moon. One question to answer.",
+    "items": {
+      "today": "Weather today",
+      "sky": "Sun and moon",
+      "hours": "Next hours"
+    },
+    "slots": {
+      "weather": "Weather"
+    }
+  },
+  "family": {
+    "name": "Family board",
+    "description": "Everyone's next days, what is left to do and the bins to put out, for a kitchen.",
+    "items": {
+      "calendar": "Family calendar",
+      "tasks": "To-do list",
+      "bins": "Waste collection"
+    },
+    "slots": {
+      "calendars": "Family calendars",
+      "lists": "To-do lists",
+      "bins": "Waste collection calendars"
+    }
+  },
+  "climate": {
+    "name": "Climate at home",
+    "description": "Temperature and humidity inside, and the last day outside, for a living room.",
+    "items": {
+      "indoor-temperature": "Indoor temperature",
+      "indoor-humidity": "Indoor humidity",
+      "outdoor-temperature": "Outdoor temperature"
+    },
+    "slots": {
+      "outdoor-temperature": "Outdoor temperature",
+      "indoor-temperature": "Indoor temperature",
+      "indoor-humidity": "Indoor humidity"
+    }
+  },
+  "door-sign": {
+    "name": "Door sign",
+    "description": "Free or busy, and until when, for a home office or a meeting room.",
+    "items": {
+      "room": "Room status"
+    },
+    "slots": {
+      "calendar": "Calendar of the room or person"
+    }
+  },
+  "bins": {
+    "name": "Waste collection",
+    "description": "Which bin goes out next, for a small display by the door.",
+    "items": {
+      "bins": "Waste collection"
+    },
+    "slots": {
+      "bins": "Waste collection calendars"
+    }
+  },
+  "home": {
+    "name": "Home overview",
+    "description": "Weather, events, the climate inside, and open doors and lights, for a wall in the hallway.",
+    "items": {
+      "date": "Date",
+      "today": "Weather today",
+      "hours": "Next hours",
+      "agenda-title": "Agenda title",
+      "agenda": "Agenda",
+      "indoor-temperature": "Indoor temperature",
+      "indoor-humidity": "Indoor humidity",
+      "states": "Doors and lights"
+    },
+    "slots": {
+      "weather": "Weather",
+      "calendars": "Your calendars",
+      "indoor-temperature": "Indoor temperature",
+      "indoor-humidity": "Indoor humidity",
+      "states": "Doors and lights"
+    },
+    "texts": {
+      "agenda-title": "Agenda"
+    }
+  },
+  "house-check": {
+    "name": "House check",
+    "description": "Batteries to replace, open doors and lights, and your sensors, for a utility room.",
+    "items": {
+      "batteries-title": "Batteries title",
+      "states-title": "Doors and lights title",
+      "batteries": "Batteries",
+      "states": "Doors and lights",
+      "outdoor-temperature": "Outdoor temperature",
+      "sensors": "More sensors"
+    },
+    "slots": {
+      "batteries": "Batteries",
+      "states": "Doors and lights",
+      "outdoor-temperature": "Outdoor temperature",
+      "sensors": "More sensors"
+    },
+    "texts": {
+      "batteries-title": "Batteries",
+      "states-title": "Doors and lights"
+    }
+  }
+}

@@ -1,0 +1,127 @@
+{
+  "format": "opendisplay-studio-dashboard",
+  "version": 2,
+  "dashboard": {
+    "name": "Climate at home",
+    "mode": "basic",
+    "language": "en",
+    "display": {
+      "width": 800,
+      "height": 480,
+      "palette": "bw"
+    },
+    "layout": {
+      "columns": 2,
+      "rows": 3,
+      "gap": 8,
+      "regions": [
+        {
+          "id": "left",
+          "row": 0,
+          "column": 0,
+          "rowSpan": 1,
+          "columnSpan": 1
+        },
+        {
+          "id": "right",
+          "row": 0,
+          "column": 1,
+          "rowSpan": 1,
+          "columnSpan": 1
+        },
+        {
+          "id": "main",
+          "row": 1,
+          "column": 0,
+          "rowSpan": 2,
+          "columnSpan": 2
+        }
+      ]
+    },
+    "items": [
+      {
+        "id": "indoor-temperature",
+        "kind": "widget",
+        "name": "Indoor temperature",
+        "region": "left",
+        "widget": {
+          "type": "sensor-card"
+        }
+      },
+      {
+        "id": "indoor-humidity",
+        "kind": "widget",
+        "name": "Indoor humidity",
+        "region": "right",
+        "widget": {
+          "type": "sensor-card"
+        }
+      },
+      {
+        "id": "outdoor-temperature",
+        "kind": "widget",
+        "name": "Outdoor temperature",
+        "region": "main",
+        "widget": {
+          "type": "sensor-chart"
+        }
+      }
+    ]
+  },
+  "slots": [
+    {
+      "id": "outdoor-temperature",
+      "label": "Outdoor temperature",
+      "fills": [
+        {
+          "item": "outdoor-temperature",
+          "source": "entities"
+        }
+      ],
+      "selector": {
+        "entity": {
+          "filter": {
+            "domain": "sensor",
+            "device_class": "temperature"
+          }
+        }
+      }
+    },
+    {
+      "id": "indoor-temperature",
+      "label": "Indoor temperature",
+      "fills": [
+        {
+          "item": "indoor-temperature",
+          "source": "entities"
+        }
+      ],
+      "selector": {
+        "entity": {
+          "filter": {
+            "domain": "sensor",
+            "device_class": "temperature"
+          }
+        }
+      }
+    },
+    {
+      "id": "indoor-humidity",
+      "label": "Indoor humidity",
+      "fills": [
+        {
+          "item": "indoor-humidity",
+          "source": "entities"
+        }
+      ],
+      "selector": {
+        "entity": {
+          "filter": {
+            "domain": "sensor",
+            "device_class": "humidity"
+          }
+        }
+      }
+    }
+  ]
+}

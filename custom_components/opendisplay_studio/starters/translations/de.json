@@ -1,0 +1,121 @@
+{
+  "my-day": {
+    "name": "Mein Tag",
+    "description": "Deine nächsten Termine, das Wetter heute und das Datum, für Flur oder Küche.",
+    "items": {
+      "agenda": "Agenda",
+      "weather": "Wetter heute",
+      "date": "Datum"
+    },
+    "slots": {
+      "calendars": "Deine Kalender",
+      "weather": "Wetter"
+    }
+  },
+  "weather": {
+    "name": "Wetter",
+    "description": "Das Wetter jetzt und in den nächsten Stunden, mit Sonne und Mond. Nur eine Frage.",
+    "items": {
+      "today": "Wetter heute",
+      "sky": "Sonne und Mond",
+      "hours": "Nächste Stunden"
+    },
+    "slots": {
+      "weather": "Wetter"
+    }
+  },
+  "family": {
+    "name": "Familientafel",
+    "description": "Die nächsten Tage aller, offene Aufgaben und die Müllabfuhr, für die Küche.",
+    "items": {
+      "calendar": "Familienkalender",
+      "tasks": "To-do-Liste",
+      "bins": "Müllabfuhr"
+    },
+    "slots": {
+      "calendars": "Kalender der Familie",
+      "lists": "To-do-Listen",
+      "bins": "Kalender der Müllabfuhr"
+    }
+  },
+  "climate": {
+    "name": "Klima zu Hause",
+    "description": "Temperatur und Luftfeuchtigkeit drinnen und der letzte Tag draußen, fürs Wohnzimmer.",
+    "items": {
+      "indoor-temperature": "Innentemperatur",
+      "indoor-humidity": "Luftfeuchtigkeit innen",
+      "outdoor-temperature": "Außentemperatur"
+    },
+    "slots": {
+      "outdoor-temperature": "Außentemperatur",
+      "indoor-temperature": "Innentemperatur",
+      "indoor-humidity": "Luftfeuchtigkeit innen"
+    }
+  },
+  "door-sign": {
+    "name": "Türschild",
+    "description": "Frei oder belegt, und bis wann, für Arbeitszimmer oder Besprechungsraum.",
+    "items": {
+      "room": "Raumstatus"
+    },
+    "slots": {
+      "calendar": "Kalender des Raums oder der Person"
+    }
+  },
+  "bins": {
+    "name": "Müllabfuhr",
+    "description": "Welche Tonne als Nächstes raus muss, für ein kleines Display an der Tür.",
+    "items": {
+      "bins": "Müllabfuhr"
+    },
+    "slots": {
+      "bins": "Kalender der Müllabfuhr"
+    }
+  },
+  "home": {
+    "name": "Zuhause im Überblick",
+    "description": "Wetter, Termine, Raumklima, offene Türen und Lichter, für die Wand im Flur.",
+    "items": {
+      "date": "Datum",
+      "today": "Wetter heute",
+      "hours": "Nächste Stunden",
+      "agenda-title": "Titel der Agenda",
+      "agenda": "Agenda",
+      "indoor-temperature": "Innentemperatur",
+      "indoor-humidity": "Luftfeuchtigkeit innen",
+      "states": "Türen und Lichter"
+    },
+    "slots": {
+      "weather": "Wetter",
+      "calendars": "Deine Kalender",
+      "indoor-temperature": "Innentemperatur",
+      "indoor-humidity": "Luftfeuchtigkeit innen",
+      "states": "Türen und Lichter"
+    },
+    "texts": {
+      "agenda-title": "Agenda"
+    }
+  },
+  "house-check": {
+    "name": "Haus-Check",
+    "description": "Leere Batterien, offene Türen und Lichter und deine Sensoren, für den Hauswirtschaftsraum.",
+    "items": {
+      "batteries-title": "Titel der Batterien",
+      "states-title": "Titel der Türen und Lichter",
+      "batteries": "Batterien",
+      "states": "Türen und Lichter",
+      "outdoor-temperature": "Außentemperatur",
+      "sensors": "Weitere Sensoren"
+    },
+    "slots": {
+      "batteries": "Batterien",
+      "states": "Türen und Lichter",
+      "outdoor-temperature": "Außentemperatur",
+      "sensors": "Weitere Sensoren"
+    },
+    "texts": {
+      "batteries-title": "Batterien",
+      "states-title": "Türen und Lichter"
+    }
+  }
+}

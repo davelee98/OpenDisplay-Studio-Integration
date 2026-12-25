@@ -1,0 +1,87 @@
+{
+  "format": "opendisplay-studio-dashboard",
+  "version": 2,
+  "dashboard": {
+    "name": "Weather",
+    "mode": "basic",
+    "language": "en",
+    "display": {
+      "width": 800,
+      "height": 480,
+      "palette": "bw"
+    },
+    "layout": {
+      "columns": 2,
+      "rows": 3,
+      "gap": 8,
+      "regions": [
+        {
+          "id": "left",
+          "row": 0,
+          "column": 0,
+          "rowSpan": 1,
+          "columnSpan": 1
+        },
+        {
+          "id": "right",
+          "row": 0,
+          "column": 1,
+          "rowSpan": 1,
+          "columnSpan": 1
+        },
+        {
+          "id": "main",
+          "row": 1,
+          "column": 0,
+          "rowSpan": 2,
+          "columnSpan": 2
+        }
+      ]
+    },
+    "items": [
+      {
+        "id": "today",
+        "kind": "widget",
+        "name": "Weather today",
+        "region": "left",
+        "widget": {
+          "type": "hero-weather"
+        }
+      },
+      {
+        "id": "sky",
+        "kind": "widget",
+        "name": "Sun and moon",
+        "region": "right",
+        "widget": {
+          "type": "sun-and-moon"
+        }
+      },
+      {
+        "id": "hours",
+        "kind": "widget",
+        "name": "Next hours",
+        "region": "main",
+        "widget": {
+          "type": "hourly-weather-chart"
+        }
+      }
+    ]
+  },
+  "slots": [
+    {
+      "id": "weather",
+      "label": "Weather",
+      "fills": [
+        {
+          "item": "today",
+          "source": "weather"
+        },
+        {
+          "item": "hours",
+          "source": "weather"
+        }
+      ]
+    }
+  ]
+}

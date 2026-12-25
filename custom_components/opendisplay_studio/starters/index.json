@@ -1,0 +1,37 @@
+[
+  {
+    "id": "my-day",
+    "icon": "mdi:calendar-today"
+  },
+  {
+    "id": "weather",
+    "icon": "mdi:weather-partly-cloudy"
+  },
+  {
+    "id": "family",
+    "icon": "mdi:account-group"
+  },
+  {
+    "id": "climate",
+    "icon": "mdi:home-thermometer",
+    "minSize": {
+      "width": 300
+    }
+  },
+  {
+    "id": "door-sign",
+    "icon": "mdi:door"
+  },
+  {
+    "id": "bins",
+    "icon": "mdi:trash-can-outline"
+  },
+  {
+    "id": "home",
+    "icon": "mdi:home"
+  },
+  {
+    "id": "house-check",
+    "icon": "mdi:home-search"
+  }
+]

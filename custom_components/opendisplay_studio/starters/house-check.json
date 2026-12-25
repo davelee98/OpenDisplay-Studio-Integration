@@ -1,0 +1,186 @@
+{
+  "format": "opendisplay-studio-dashboard",
+  "version": 2,
+  "dashboard": {
+    "name": "House check",
+    "mode": "advanced",
+    "language": "en",
+    "display": {
+      "width": 800,
+      "height": 480,
+      "palette": "bw"
+    },
+    "items": [
+      {
+        "id": "batteries-title",
+        "kind": "widget",
+        "name": "Batteries title",
+        "frame": {
+          "x": 8,
+          "y": 8,
+          "width": 388,
+          "height": 32
+        },
+        "widget": {
+          "type": "section-title",
+          "options": {
+            "text": "Batteries"
+          }
+        }
+      },
+      {
+        "id": "states-title",
+        "kind": "widget",
+        "name": "Doors and lights title",
+        "frame": {
+          "x": 404,
+          "y": 8,
+          "width": 388,
+          "height": 32
+        },
+        "widget": {
+          "type": "section-title",
+          "options": {
+            "text": "Doors and lights"
+          }
+        }
+      },
+      {
+        "id": "batteries",
+        "kind": "widget",
+        "name": "Batteries",
+        "frame": {
+          "x": 8,
+          "y": 48,
+          "width": 388,
+          "height": 200
+        },
+        "widget": {
+          "type": "battery-overview"
+        }
+      },
+      {
+        "id": "states",
+        "kind": "widget",
+        "name": "Doors and lights",
+        "frame": {
+          "x": 404,
+          "y": 48,
+          "width": 388,
+          "height": 200
+        },
+        "widget": {
+          "type": "status-list"
+        }
+      },
+      {
+        "id": "outdoor-temperature",
+        "kind": "widget",
+        "name": "Outdoor temperature",
+        "frame": {
+          "x": 8,
+          "y": 256,
+          "width": 388,
+          "height": 216
+        },
+        "widget": {
+          "type": "sensor-chart"
+        }
+      },
+      {
+        "id": "sensors",
+        "kind": "widget",
+        "name": "More sensors",
+        "frame": {
+          "x": 404,
+          "y": 256,
+          "width": 388,
+          "height": 216
+        },
+        "widget": {
+          "type": "sensor-list"
+        }
+      }
+    ]
+  },
+  "slots": [
+    {
+      "id": "batteries",
+      "label": "Batteries",
+      "fills": [
+        {
+          "item": "batteries",
+          "source": "entities"
+        }
+      ]
+    },
+    {
+      "id": "states",
+      "label": "Doors and lights",
+      "fills": [
+        {
+          "item": "states",
+          "source": "entities"
+        }
+      ],
+      "selector": {
+        "entity": {
+          "filter": [
+            {
+              "domain": [
+                "cover",
+                "light",
+                "lock"
+              ]
+            },
+            {
+              "domain": "binary_sensor",
+              "device_class": [
+                "door",
+                "garage_door",
+                "lock",
+                "opening",
+                "window"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "outdoor-temperature",
+      "label": "Outdoor temperature",
+      "fills": [
+        {
+          "item": "outdoor-temperature",
+          "source": "entities"
+        }
+      ],
+      "selector": {
+        "entity": {
+          "filter": {
+            "domain": "sensor",
+            "device_class": "temperature"
+          }
+        }
+      }
+    },
+    {
+      "id": "sensors",
+      "label": "More sensors",
+      "fills": [
+        {
+          "item": "sensors",
+          "source": "entities"
+        }
+      ],
+      "selector": {
+        "entity": {
+          "filter": {
+            "domain": "sensor"
+          }
+        }
+      }
+    }
+  ]
+}
