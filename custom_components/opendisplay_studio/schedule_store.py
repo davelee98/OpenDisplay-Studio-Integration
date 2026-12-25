@@ -96,6 +96,10 @@ class ScheduleStore:
         """Return the schedule of a display; None without one that can be used."""
         return self._schedules.get(device_id)
 
+    def all(self) -> dict[str, Schedule]:
+        """Return the schedules that can be used, by device ID."""
+        return dict(self._schedules)
+
     def error(self, device_id: str) -> str | None:
         """Return why the stored schedule of a display cannot be used."""
         return self._errors.get(device_id)

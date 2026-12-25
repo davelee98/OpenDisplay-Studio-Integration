@@ -293,6 +293,7 @@ async def async_pace_sends(hass: HomeAssistant) -> None:
     """Let deliveries decide when automations may send, from the stored ones on."""
     studio = cast("OpenDisplayStudioData", hass.data[DOMAIN])
     await studio.delivery_times.async_load()
+    studio.update_problems.watch()
     # What was sent, and when it arrived, has to be known before anything decides.
     studio.sent_pictures.async_listen(studio.send_log.note_change)
     studio.sent_pictures.async_listen(studio.delivery_times.note)

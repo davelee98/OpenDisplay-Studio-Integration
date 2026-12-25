@@ -213,6 +213,7 @@ def decision_for(hass: HomeAssistant, device_id: str, origin: Origin) -> Send | 
             display_name(hass, device_id) or device_id,
             SENDING_LIMIT.total_seconds() / 60,
         )
+        studio.update_problems.note_failure(device_id, since, "not_ended")
     state = DisplayState(
         last_delivered_at=studio.delivery_times.last(device_id),
         minimum_interval=studio.schedules.minimum_interval(device_id),

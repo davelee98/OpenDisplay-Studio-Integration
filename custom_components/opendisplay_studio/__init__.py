@@ -38,6 +38,7 @@ from .send_action import async_register_send_action
 from .send_log import SendLog
 from .sent_pictures import SentPictures, async_watch_other_senders
 from .thumbnails import Thumbnails
+from .update_problems import UpdateProblems
 from .websocket import async_register_commands
 from .widget_reload import async_load_registry, async_register_reload_service
 from .widgets import WidgetRegistry
@@ -56,6 +57,7 @@ class OpenDisplayStudioData:
     pending_sends: PendingSends
     schedules: ScheduleStore
     auto_refresh: AutoRefresh
+    update_problems: UpdateProblems
     sent_pictures: SentPictures = field(default_factory=SentPictures)
     thumbnails: Thumbnails = field(default_factory=Thumbnails)
 
@@ -98,6 +100,7 @@ async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
         pending_sends=PendingSends(hass),
         schedules=schedules,
         auto_refresh=AutoRefresh(hass),
+        update_problems=UpdateProblems(hass),
     )
     hass.http.register_view(RenderedImageView(hass))
     hass.http.register_view(FontFileView(hass))

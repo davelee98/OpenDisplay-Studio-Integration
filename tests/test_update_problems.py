@@ -1,0 +1,738 @@
+"""Home Assistant tells when a display could not be updated for a day, and why."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import re
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+import pytest
+from homeassistant.config_entries import (
+    SOURCE_IGNORE,
+    ConfigEntryDisabler,
+    ConfigEntryState,
+)
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
+
+from custom_components.opendisplay_studio import send_failures
+from custom_components.opendisplay_studio.const import DOMAIN
+from custom_components.opendisplay_studio.delivery_news import async_watch_deliveries
+from custom_components.opendisplay_studio.delivery_times import (
+    DELIVERIES_KEY,
+    DeliveryTimes,
+)
+from custom_components.opendisplay_studio.pending_sends import (
+    PendingSends,
+    async_pace_sends,
+)
+from custom_components.opendisplay_studio.rendering import OdlRenderError
+from custom_components.opendisplay_studio.sent_pictures import SentPictures
+
+from . import test_auto_refresh as refreshing
+from . import test_paced_sends as paced
+from .test_delivery_status import SleepingDisplays
+from .test_paced_sends import at, by_hand
+from .test_send_dashboard import (
+    DOWNLOAD,
+    SMALL,
+    HacsUploadError,
+    LatestWins,
+    Uploads,
+    break_dashboard,
+    entry_of,
+)
+from .test_unchanged_pictures import media, outside
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from homeassistant.core import HomeAssistant
+
+    from .test_auto_refresh import Kept
+    from .test_paced_sends import Call, Home
+
+home = paced.home
+call = paced.call
+kept = refreshing.kept
+
+HOUR = 60
+A_DAY = 24 * HOUR
+COMPONENT = Path(__file__).parent.parent / "custom_components/opendisplay_studio"
+
+
+class Problems:
+    """The hall display as `Kept` has it, and what the page Repairs says about it."""
+
+    def __init__(self, kept: Kept) -> None:
+        self.kept = kept
+        self.hass = kept.hass
+        self.hall = kept.home.hall
+        self.issue_id = f"cannot_update_{self.hall}"
+
+    def issue(self) -> ir.IssueEntry | None:
+        return ir.async_get(self.hass).async_get_issue(DOMAIN, self.issue_id)
+
+    @property
+    def kind(self) -> str | None:
+        issue = self.issue()
+        return issue and issue.translation_key
+
+    @property
+    def placeholders(self) -> dict[str, str]:
+        issue = self.issue()
+        assert issue is not None
+        return issue.translation_placeholders or {}
+
+    async def until(
+        self, minute: float, each: Callable[[], None] = lambda: None
+    ) -> None:
+        """Let the time pass in quarters of an hour, and do something in each."""
+        while self.kept.minute + 15 < minute:
+            await self.kept.until(self.kept.minute + 15)
+            each()
+        await self.kept.until(minute)
+
+    async def ask_each_hour(self, dashboard: dict[str, Any], hours: range) -> None:
+        for hour in hours:
+            await self.until(hour * HOUR)
+            await self.kept.home.ask(dashboard)
+            await self.kept.home.settle()
+
+    async def restart(self, *, is_crash: bool = False) -> None:
+        """Let Studio begin again with what is in its files."""
+        studio = self.kept.studio
+        studio.auto_refresh.stop()
+        studio.pending_sends.close()
+        if not is_crash:
+            old = studio.delivery_times
+            await old._store.async_save(old._data())
+        ir.async_delete_issue(self.hass, DOMAIN, self.issue_id)
+        studio.delivery_times = DeliveryTimes(self.hass)
+        studio.sent_pictures = SentPictures()
+        studio.pending_sends = PendingSends(self.hass)
+        studio.update_problems = type(studio.update_problems)(self.hass)
+        await async_pace_sends(self.hass)
+        async_watch_deliveries(self.hass)
+        studio.auto_refresh.start()
+        await self.kept.settle()
+
+    def set_loaded(self, is_loaded: bool) -> None:  # noqa: FBT001
+        states = {True: ConfigEntryState.LOADED, False: ConfigEntryState.NOT_LOADED}
+        entry_of(self.hass, self.hall).mock_state(self.hass, states[is_loaded])
+
+
+@pytest.fixture
+def studio_entry(hass: HomeAssistant, home: Home) -> MockConfigEntry:
+    entry = MockConfigEntry(domain=DOMAIN, version=2)
+    entry.add_to_hass(hass)
+    return entry
+
+
+@pytest.fixture
+def problems(studio_entry: MockConfigEntry, kept: Kept) -> Problems:
+    return Problems(kept)
+
+
+@pytest.fixture
+def uploads(hass: HomeAssistant, problems: Problems) -> Uploads:
+    """OpenDisplay, whose uploads to the hall display fail."""
+    uploads = Uploads(hass)
+    uploads.errors[problems.hall] = HacsUploadError("BLE timeout")
+    return uploads
+
+
+@pytest.fixture
+def sleeping(hass: HomeAssistant, problems: Problems) -> SleepingDisplays:
+    """OpenDisplay from HACS, with the hall display asleep."""
+    stand_in = SleepingDisplays(hass, problems.kept.home.clock)
+    stand_in.add_entities(problems.hall)
+    stand_in.asleep.add(problems.hall)
+    return stand_in
+
+
+class TestADisplayThatIsKeptUpToDate:
+    async def test_after_a_day_until_it_works(
+        self, problems: Problems, uploads: Uploads
+    ) -> None:
+        await problems.kept.show(await problems.kept.save())
+
+        await problems.until(A_DAY - 1)
+        assert problems.issue() is None
+        # The next attempt comes within the hour.
+        await problems.until(A_DAY + 65)
+
+        issue = problems.issue()
+        assert issue is not None
+        assert issue.severity is ir.IssueSeverity.WARNING
+        assert not issue.is_fixable
+        assert not issue.is_persistent
+        assert issue.translation_key == "cannot_update_failed"
+        assert problems.placeholders["display"] == "Hall"
+        since = dt_util.as_local(at(0.1)).strftime("%Y-%m-%d %H:%M")
+        assert problems.placeholders["since"] == since
+        assert "BLE timeout" in problems.placeholders["words"]
+
+        uploads.errors.clear()
+        await problems.until(A_DAY + 3 * HOUR)
+        assert problems.issue() is None
+
+    async def test_one_that_works_begins_the_day_again(
+        self, problems: Problems, uploads: Uploads
+    ) -> None:
+        kept = problems.kept
+        await kept.show(await kept.save())
+        await problems.until(20 * HOUR)
+        error = uploads.errors.pop(problems.hall)
+        await problems.until(22 * HOUR)
+        assert len(uploads.pictures) == 1
+        uploads.errors[problems.hall] = error
+
+        kept.measure(21)
+        await problems.until(45 * HOUR)
+        assert problems.issue() is None
+        await problems.until(47.5 * HOUR)
+        assert problems.issue() is not None
+
+    @pytest.mark.parametrize(
+        ("error", "kind"),
+        [
+            (HacsUploadError(DOWNLOAD), "cannot_update_unknown"),
+            (ValueError("odd"), "cannot_update_unknown"),
+            (OdlRenderError("odd"), "cannot_update_not_drawn"),
+        ],
+    )
+    async def test_the_reason(
+        self,
+        problems: Problems,
+        uploads: Uploads,
+        monkeypatch: pytest.MonkeyPatch,
+        error: Exception,
+        kind: str,
+    ) -> None:
+        async def fail(_name: str) -> None:
+            raise error
+
+        if isinstance(error, OdlRenderError):
+            monkeypatch.setattr(problems.kept.home, "drawing", fail)
+        uploads.errors[problems.hall] = error
+        await problems.kept.show(await problems.kept.save())
+        await problems.until(A_DAY + 65)
+
+        assert problems.kind == kind
+        assert "authSig" not in str(problems.issue())
+
+    async def test_an_upload_that_never_ends(
+        self, hass: HomeAssistant, problems: Problems
+    ) -> None:
+        displays = LatestWins(hass)
+        kept = problems.kept
+        dashboard = await kept.save()
+        await kept.studio.schedules.async_change(
+            problems.hall, "Hall", {"dashboardId": dashboard["id"]}
+        )
+
+        async def go_to(minute: float) -> None:
+            kept.home.clock.move_to(at(minute))
+            async_fire_time_changed(hass, at(minute))
+            for _ in range(5):
+                await hass.async_add_executor_job(lambda: None)
+                await asyncio.sleep(0)
+
+        await go_to(0.2)
+        await displays.next_start()
+        for quarter in range(1, 4 * 24):
+            await go_to(quarter * 15 + 0.2)
+        assert problems.issue() is None
+        for quarter in range(4 * 24, 4 * 27):
+            await go_to(quarter * 15 + 0.2)
+
+        assert problems.kind == "cannot_update_unknown"
+        displays.finish(problems.hall)
+        await kept.home.settle()
+        assert problems.issue() is None
+
+    async def test_a_drawing_that_never_ends(
+        self, hass: HomeAssistant, problems: Problems
+    ) -> None:
+        uploads = Uploads(hass)
+        home = problems.kept.home
+        home.held["X"] = asyncio.Event()
+        dashboard = await problems.kept.save()
+        await problems.kept.studio.schedules.async_change(
+            problems.hall, "Hall", {"dashboardId": dashboard["id"]}
+        )
+        for quarter in range(4 * 26):
+            home.clock.move_to(at(quarter * 15 + 0.2))
+            async_fire_time_changed(hass, at(quarter * 15 + 0.2))
+            await asyncio.sleep(0)
+
+        assert not uploads.calls
+        assert problems.kind == "cannot_update_unknown"
+
+    async def test_quiet_hours_are_no_failure(
+        self, problems: Problems, uploads: Uploads
+    ) -> None:
+        zone = dt_util.get_default_time_zone()
+        # All day long, but for a minute an hour ago.
+        times = [at(minute).astimezone(zone).time() for minute in (-60, -61)]
+        begin, end = (moment.isoformat("minutes") for moment in times)
+        quiet = {"from": begin, "to": end}
+        problems.set_loaded(False)
+        await problems.kept.show(await problems.kept.save(), quietHours=quiet)
+        await problems.until(22 * HOUR)
+        await problems.kept.studio.schedules.async_change(
+            problems.hall, "Hall", {"quietHours": None}
+        )
+
+        await problems.until(30 * HOUR)
+
+        assert problems.issue() is None
+        assert not uploads.calls
+
+
+class TestWhatKeepsAPictureBack:
+    async def test_a_display_that_is_not_loaded(
+        self, hass: HomeAssistant, problems: Problems
+    ) -> None:
+        uploads = Uploads(hass)
+        problems.set_loaded(False)
+        await problems.kept.show(await problems.kept.save())
+
+        await problems.until(A_DAY - 1)
+        assert problems.issue() is None
+        await problems.until(A_DAY + 20)
+        assert problems.kind == "cannot_update_not_loaded"
+
+        problems.set_loaded(True)
+        await problems.until(A_DAY + 40)
+        assert uploads.pictures
+        assert problems.issue() is None
+
+    async def test_one_that_was_away_twice_and_shows_the_same_all_the_time(
+        self, hass: HomeAssistant, problems: Problems
+    ) -> None:
+        """The picture did not change, so nothing is delivered in between."""
+        uploads = Uploads(hass)
+        await problems.kept.show(await problems.kept.save())
+        await problems.until(HOUR - 1)
+        for day in range(3):
+            problems.set_loaded(False)
+            await problems.until(day * A_DAY + 2 * HOUR)
+            problems.set_loaded(True)
+            await problems.until((day + 1) * A_DAY)
+
+        assert len(uploads.calls) == 1
+        assert problems.issue() is None
+
+    async def test_a_broken_dashboard(
+        self,
+        hass: HomeAssistant,
+        problems: Problems,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        Uploads(hass)
+        kept = problems.kept
+        await kept.show(await kept.save())
+        with monkeypatch.context() as broken:
+            break_dashboard(kept.studio, broken)
+            await problems.until(A_DAY + 90)
+            assert problems.kind == "cannot_update_not_drawn"
+        kept.studio.dashboards.revalidate(kept.studio.widgets)
+        kept.measure(21)
+        await problems.until(A_DAY + 120)
+
+        assert problems.issue() is None
+
+    async def test_a_dashboard_that_was_deleted(
+        self, hass: HomeAssistant, problems: Problems
+    ) -> None:
+        Uploads(hass)
+        kept = problems.kept
+        dashboard = await kept.save()
+        await kept.show(dashboard)
+        await kept.studio.dashboards.async_delete(dashboard["id"])
+        await problems.until(A_DAY + 90)
+
+        assert problems.kind == "cannot_update_no_dashboard"
+
+    async def test_a_dashboard_of_another_size(
+        self, hass: HomeAssistant, problems: Problems
+    ) -> None:
+        Uploads(hass)
+        kept = problems.kept
+        dashboard = await kept.save()
+        await kept.show(dashboard)
+        width, height = SMALL
+        display = {"width": width, "height": height, "rotation": 0, "palette": "bw"}
+        await kept.change(dashboard, display=display, items=[])
+        await problems.until(A_DAY + 90)
+
+        assert problems.kind == "cannot_update_wrong_size"
+
+    async def test_a_draft_is_no_failure(
+        self, hass: HomeAssistant, problems: Problems
+    ) -> None:
+        Uploads(hass)
+        dashboard = await problems.kept.save()
+        await problems.kept.show(dashboard)
+        await problems.kept.change(dashboard, status="draft")
+        await problems.until(2 * A_DAY)
+
+        assert problems.issue() is None
+
+
+class TestASleepingDisplay:
+    async def test_newer_pictures_all_the_time(
+        self, problems: Problems, sleeping: SleepingDisplays
+    ) -> None:
+        """None of them ever expires, because the next one replaces it."""
+        kept = problems.kept
+        await kept.show(await kept.save())
+        values = iter(range(1000))
+
+        def change() -> None:
+            kept.measure(next(values))
+
+        await problems.until(A_DAY - 1, change)
+        assert len(sleeping.uploads) > 20
+        assert problems.issue() is None
+        await problems.until(A_DAY + 65, change)
+        assert problems.kind == "cannot_update_not_reached"
+
+        sleeping.wake(problems.hall)
+        await kept.settle()
+        assert problems.issue() is None
+
+    async def test_one_that_wakes_up_now_and_then(
+        self, problems: Problems, sleeping: SleepingDisplays
+    ) -> None:
+        kept = problems.kept
+        await kept.show(await kept.save())
+        values = iter(range(1000))
+        for part in range(1, 6):
+            await problems.until(part * 14 * HOUR, lambda: kept.measure(next(values)))
+            sleeping.wake(problems.hall)
+            sleeping.asleep.add(problems.hall)
+
+        assert problems.issue() is None
+
+    async def test_the_same_picture_for_a_day(
+        self, problems: Problems, sleeping: SleepingDisplays
+    ) -> None:
+        await problems.kept.show(await problems.kept.save())
+        await problems.until(A_DAY)
+        assert len(sleeping.uploads) == 1
+        assert problems.issue() is None
+
+        await problems.kept.until(A_DAY + 0.2)
+        sleeping.drop(problems.hall)
+        await problems.kept.home.settle()
+
+        assert problems.kind == "cannot_update_not_reached"
+
+    async def test_the_picture_of_another_sender(
+        self, hass: HomeAssistant, problems: Problems, sleeping: SleepingDisplays
+    ) -> None:
+        """It took the place of the first one, and the display woke up for it."""
+        kept = problems.kept
+        await kept.show(await kept.save(), longestMinutes=7 * A_DAY)
+        await problems.until(5)
+        await outside(
+            hass,
+            "upload_image",
+            device_id=problems.hall,
+            image=media("local/cat.png"),
+        )
+        sleeping.wake(problems.hall)
+        await problems.until(A_DAY + 5)
+        sleeping.asleep.add(problems.hall)
+        kept.measure(21)
+        await kept.settle()
+
+        assert len(sleeping.uploads) == 3
+        assert problems.issue() is None
+
+
+class TestWithoutRefreshing:
+    async def test_one_failure_by_hand(
+        self, problems: Problems, uploads: Uploads, call: Call
+    ) -> None:
+        answer = await call("send_to_device", dashboard=await problems.kept.save())
+        assert not answer["success"]
+        assert uploads.calls
+        await problems.until(3 * A_DAY)
+
+        assert problems.issue() is None
+
+    async def test_one_picture_by_hand_that_expires_after_a_day(
+        self, problems: Problems, sleeping: SleepingDisplays, call: Call
+    ) -> None:
+        await by_hand(call, await problems.kept.save())
+        await problems.until(A_DAY + 1)
+        sleeping.drop(problems.hall)
+        await problems.until(A_DAY + 5)
+
+        assert problems.issue() is None
+
+    async def test_an_automation(self, problems: Problems, uploads: Uploads) -> None:
+        dashboard = await problems.kept.save()
+        for hour in range(26):
+            await problems.until(hour * HOUR)
+            with pytest.raises(Exception, match="BLE timeout"):
+                await problems.kept.home.ask(dashboard)
+            assert (problems.issue() is not None) is (hour >= 24)
+        uploads.errors.clear()
+
+        await problems.kept.home.ask(dashboard)
+
+        assert problems.issue() is None
+
+    @pytest.mark.usefixtures("sleeping")
+    async def test_an_automation_and_a_display_that_never_wakes_up(
+        self, problems: Problems
+    ) -> None:
+        x, y = await problems.kept.save("X"), await problems.kept.save("Y")
+        for hour in range(12):
+            await problems.ask_each_hour(x, range(2 * hour, 2 * hour + 1))
+            await problems.ask_each_hour(y, range(2 * hour + 1, 2 * hour + 2))
+        assert problems.issue() is None
+
+        await problems.until(A_DAY + 1)
+        await problems.kept.home.ask(x)
+
+        assert problems.kind == "cannot_update_not_reached"
+
+    async def test_an_older_send_that_fails_after_a_newer_one_got_there(
+        self, hass: HomeAssistant, problems: Problems
+    ) -> None:
+        Uploads(hass)
+        await problems.kept.home.ask(await problems.kept.save())
+        for hour in (1, 30):
+            await problems.until(hour * HOUR)
+            problems.kept.studio.update_problems.note_failure(
+                problems.hall, at(-1), "upload_failed"
+            )
+
+        assert problems.issue() is None
+
+
+class TestWhatEndsIt:
+    @pytest.fixture(autouse=True)
+    async def has_failed_for_a_day(self, problems: Problems, uploads: Uploads) -> None:
+        assert uploads.errors
+        await problems.kept.show(await problems.kept.save())
+        await problems.until(A_DAY + 65)
+        assert problems.issue() is not None
+
+    async def test_the_refreshing_is_turned_off(self, problems: Problems) -> None:
+        change = problems.kept.studio.schedules.async_change
+        await change(problems.hall, "Hall", {"minimumMinutes": 5})
+        assert problems.issue() is not None
+
+        await change(problems.hall, "Hall", {"automatic": False})
+        assert problems.issue() is None
+        await change(problems.hall, "Hall", {"automatic": True})
+
+        await problems.until(2 * A_DAY + 30)
+        assert problems.issue() is None
+        await problems.until(2 * A_DAY + 150)
+        assert problems.issue() is not None
+
+    async def test_another_dashboard(self, problems: Problems) -> None:
+        await problems.kept.show(await problems.kept.save("Y"))
+        assert problems.issue() is None
+        await problems.until(2 * A_DAY)
+        assert problems.issue() is None
+
+    async def test_the_display_is_removed(
+        self, hass: HomeAssistant, problems: Problems
+    ) -> None:
+        dr.async_get(hass).async_remove_device(problems.hall)
+        await problems.kept.home.settle()
+        assert problems.issue() is None
+
+    async def test_the_display_is_disabled(
+        self, hass: HomeAssistant, problems: Problems
+    ) -> None:
+        entry = entry_of(hass, problems.hall)
+        problems.set_loaded(False)
+        await hass.config_entries.async_set_disabled_by(
+            entry.entry_id, ConfigEntryDisabler.USER
+        )
+        assert problems.issue() is None
+        await problems.until(3 * A_DAY)
+        assert problems.issue() is None
+
+    async def test_the_display_is_ignored(
+        self, hass: HomeAssistant, problems: Problems
+    ) -> None:
+        entry = entry_of(hass, problems.hall)
+        object.__setattr__(entry, "source", SOURCE_IGNORE)
+        hass.config_entries.async_update_entry(entry, title="Ignored")
+        await problems.kept.home.settle()
+        assert problems.issue() is None
+
+    async def test_studio_is_removed(
+        self,
+        hass: HomeAssistant,
+        problems: Problems,
+        studio_entry: MockConfigEntry,
+    ) -> None:
+        await hass.config_entries.async_remove(studio_entry.entry_id)
+        assert problems.issue() is None
+
+
+async def test_the_page_after_a_day(
+    hass: HomeAssistant, problems: Problems, uploads: Uploads
+) -> None:
+    """A new name is shown, and what the user ignored stays ignored."""
+    await problems.kept.show(await problems.kept.save())
+    await problems.until(A_DAY + 65)
+    ir.async_ignore_issue(hass, DOMAIN, problems.issue_id, ignore=True)
+    before = problems.issue()
+    assert before is not None
+
+    dr.async_get(hass).async_update_device(problems.hall, name_by_user="Attic")
+    await problems.kept.home.settle()
+    assert problems.placeholders["display"] == "Attic"
+    await problems.until(A_DAY + 5 * HOUR)
+
+    after = problems.issue()
+    assert after is not None
+    assert after.dismissed_version == before.dismissed_version is not None
+
+
+async def test_an_error_here_changes_no_send(
+    hass: HomeAssistant,
+    problems: Problems,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    uploads = Uploads(hass)
+
+    def fail(*_arguments: Any) -> None:
+        raise ValueError("broken")
+
+    monkeypatch.setattr(send_failures.DisplayFailures, "note_failure", fail)
+    problems.set_loaded(False)
+    await problems.kept.show(await problems.kept.save())
+    await problems.until(20)
+    assert "Could not note" in caplog.text
+    problems.set_loaded(True)
+    await problems.until(40)
+
+    assert uploads.pictures
+
+
+class TestAfterARestart:
+    @pytest.mark.usefixtures("uploads")
+    async def test_the_day_goes_on(
+        self, problems: Problems, hass_storage: dict[str, Any]
+    ) -> None:
+        await problems.kept.show(await problems.kept.save())
+        await problems.until(12 * HOUR)
+        await problems.restart()
+        await problems.until(A_DAY - 1)
+        assert problems.issue() is None
+        await problems.until(A_DAY + 65)
+        assert problems.issue() is not None
+
+        await problems.until(30 * HOUR)
+        await problems.restart()
+
+        since = dt_util.as_local(at(0.1)).strftime("%Y-%m-%d %H:%M")
+        assert problems.placeholders["since"] == since
+        assert "authSig" not in json.dumps(hass_storage[DELIVERIES_KEY])
+
+    async def test_a_display_that_sleeps_all_the_time(
+        self, problems: Problems, sleeping: SleepingDisplays
+    ) -> None:
+        kept = problems.kept
+        await kept.show(await kept.save())
+        values = iter(range(1000))
+
+        def change() -> None:
+            kept.measure(next(values))
+
+        await problems.until(12 * HOUR, change)
+        sleeping.waiting.clear()
+        await problems.restart()
+        await problems.until(A_DAY + 65, change)
+
+        assert problems.kind == "cannot_update_not_reached"
+
+    async def test_home_assistant_was_off_for_long(
+        self,
+        problems: Problems,
+        sleeping: SleepingDisplays,
+        hass_storage: dict[str, Any],
+    ) -> None:
+        """Nobody knows whether the display woke up meanwhile."""
+        await problems.kept.show(await problems.kept.save())
+        await problems.until(5)
+        sleeping.waiting.clear()
+        waiting = {"since": at(-3 * A_DAY).isoformat(), "until": at(-5).isoformat()}
+        data = {"displays": {problems.hall: {"sends": [], "waiting": waiting}}}
+        hass_storage[DELIVERIES_KEY] = {"version": 1, "data": data}
+
+        await problems.restart(is_crash=True)
+
+        assert sleeping.waiting
+        assert problems.issue() is None
+
+    @pytest.mark.parametrize(
+        "entry",
+        [
+            {"failing": 1},
+            {"failing": {"since": "soon"}},
+            {"failing": {"since": at(0).isoformat(), "reason": "magic"}},
+            {"waiting": {"since": at(0).isoformat()}},
+        ],
+    )
+    async def test_what_cannot_be_read(
+        self,
+        problems: Problems,
+        hass_storage: dict[str, Any],
+        caplog: pytest.LogCaptureFixture,
+        entry: dict[str, Any],
+    ) -> None:
+        display = {"lastDeliveredAt": at(-5).isoformat(), "sends": [], **entry}
+        data = {"displays": {problems.hall: display}}
+        hass_storage[DELIVERIES_KEY] = {"version": 1, "data": data}
+
+        await problems.restart(is_crash=True)
+
+        assert problems.issue() is None
+        assert caplog.text.count("The failures of 1 displays could not be read") == 1
+
+
+def test_every_text_is_there() -> None:
+    files = [
+        COMPONENT / "strings.json",
+        *sorted((COMPONENT / "translations").glob("*.json")),
+    ]
+    issues = [json.loads(file.read_text(encoding="utf-8"))["issues"] for file in files]
+    assert len(issues) == 4
+    kinds = {
+        "cannot_update_failed",
+        "cannot_update_no_dashboard",
+        "cannot_update_not_drawn",
+        "cannot_update_not_loaded",
+        "cannot_update_not_reached",
+        "cannot_update_unknown",
+        "cannot_update_wrong_size",
+    }
+    for texts in issues:
+        assert texts.keys() == kinds
+        for kind, text in texts.items():
+            names = set(re.findall(r"\{(\w+)\}", text["title"] + text["description"]))
+            words = {"words"} if kind == "cannot_update_failed" else set()
+            assert names == {"display", "since", "page"} | words
