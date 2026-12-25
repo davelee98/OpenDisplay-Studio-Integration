@@ -104,7 +104,8 @@ The renderer receives the picks in `context.sources["calendars"]` (each with its
 entry per pick in the same order.
 
 To pick a device, use `selector: { device: {} }` and `data: device_entities`. Each pick gives
-you the device name, model, area and a list of entities with their current states. See
+you the device name, model, area and a list of entities with their current states, without settings,
+controls and the entities that Studio adds to a display. See
 [Device card](../custom_components/opendisplay_studio/widgets/device_card/widget.yml).
 For a provider that reads several entities per pick, override `entities_read(source_id, value)`
 to return their ids as a set. The preview refreshes when any of those states changes, and so

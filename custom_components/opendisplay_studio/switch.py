@@ -1,0 +1,62 @@
+"""A switch that tells whether Studio keeps a display up to date."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any, Final, override
+
+from homeassistant.components.switch import SwitchEntity
+from homeassistant.const import EntityCategory
+
+from .display_entities import DisplayEntity, async_add_to_displays
+from .send_checks import refusal
+
+if TYPE_CHECKING:
+    from homeassistant.core import HomeAssistant
+    from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+
+    from . import OpenDisplayStudioConfigEntry
+
+PARALLEL_UPDATES: Final = 0
+
+
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: OpenDisplayStudioConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
+    """Add one to each display."""
+    async_add_to_displays(hass, entry, RefreshingSwitch, async_add_entities)
+
+
+class RefreshingSwitch(DisplayEntity[bool], SwitchEntity):
+    """Turns the automatic refreshing of a display on and off."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, hass: HomeAssistant, device_id: str) -> None:
+        """Show what the user decided."""
+        super().__init__(hass, device_id, "automatic_refreshing")
+
+    @override
+    def _read(self) -> bool:
+        schedule = self._studio.schedules.get(self._device_id)
+        return schedule is not None and schedule.is_automatic
+
+    @property
+    @override
+    def is_on(self) -> bool:
+        """Whether Studio keeps the display up to date."""
+        return self._shown
+
+    @override
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        """Keep the display up to date with its dashboard."""
+        schedule = self._studio.schedules.get(self._device_id)
+        if schedule is None or schedule.dashboard_id is None:
+            raise refusal("no_dashboard_chosen")
+        await self._async_change(automatic=True)
+
+    @override
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        """Send nothing to the display by itself."""
+        await self._async_change(automatic=False)

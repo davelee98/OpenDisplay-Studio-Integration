@@ -120,6 +120,14 @@ region. A region that would be cut in two is refused. Double-click a region to r
   <img src="docs/images/basic-regions.webp" alt="Two joined regions, one of them selected" width="900">
 </p>
 
+Drag the line between two regions to give them other sizes. All regions along the line change
+together. It is pulled to easy parts, such as a quarter or a third, and stops where a widget would
+become too small. Hold <kbd>Alt</kbd> to place it freely.
+
+<p align="center">
+  <img src="docs/images/basic-divider.webp" alt="The line between the first two columns dragged to a quarter; every region shows its size in pixels" width="900">
+</p>
+
 **3. Fill them with widgets.** On the *Widgets* tab drag a widget into a region, or select
 a region and click a widget. Selecting a widget shows its properties on the right; with no
 tree and no alignment tools there is more room for them.
@@ -562,7 +570,7 @@ it was.
 ## Keep a display up to date
 
 Give each display its usual dashboard, and Studio sends it again when something in it changes, such as
-a sensor, a new event or the end of a meeting. You need no automation. There are three ways to turn
+a sensor, a new event or the end of a meeting. You need no automation. There are four ways to turn
 this on, and nothing turns on by itself:
 
 - The [guide](#start-from-the-display-you-own) does it when you confirm its last step. If the display
@@ -571,6 +579,8 @@ this on, and nothing turns on by itself:
   display up to date with it.
 - In Studio's settings, under **Displays**, choose the usual dashboard of a display. Only Ready
   dashboards that fit the display can be chosen.
+- In Home Assistant, choose it with the entity **Dashboard** of the display. See
+  [Control a display from Home Assistant](#control-a-display-from-home-assistant).
 
 **Displays** has a card for each display. It has the switch **Keep up to date**, and shows when the last
 picture arrived, what waits and why. Under **More** you find:
@@ -634,10 +644,11 @@ Studio spares the battery of the display. After a picture got there, an automati
 again only after 15 minutes, or after 1 minute if the display has a cable (USB). You can change this
 shortest interval in Studio's settings, under **Displays**. When you call the
 action earlier, Studio remembers it, answers `waiting`, and sends the dashboard with the data of
-that moment as soon as the time is over. Only the latest call for each display is kept. Every
-call of the action counts as an automation, also with `force` or from **Developer tools**. What
-you send from the editor goes out at once, and the time begins again after it. A send that waits
-is forgotten when Home Assistant restarts, and if it fails later, only the log says so.
+that moment as soon as the time is over. Only the latest call for each display is kept. Every call
+of the action counts as an automation, also with `force` or from **Developer tools**. What you send
+from the editor goes out at once, and the time begins again after it. A send that waits is forgotten
+when Home Assistant restarts, and if it fails later, only the log says so. It stays when only Studio
+is loaded again.
 
 What you sent from the editor is also safe while it waits for a display that is asleep: an
 automation does not replace it, not even with `force`. It answers `waiting`. Once your picture
@@ -716,6 +727,72 @@ School timetable, To-do list, Waste collection, the weather widgets, Sun and moo
 in Clock and date report a time. The time in Clock and date does not count: it says when the
 picture was made.
 
+## Control a display from Home Assistant
+
+Studio adds four entities to the device that OpenDisplay has for each display. Use them on your Home
+Assistant dashboards, in automations, scripts and scenes, and partly [by voice](#by-voice):
+
+| Entity | What it does |
+|---|---|
+| **Dashboard** | Shows the usual dashboard of the display. Choose another one, and Studio sends it |
+| **Send now** | Sends the usual dashboard again with current data, even if the picture is the same |
+| **Automatic refreshing** | Keeps the display up to date: Studio sends the dashboard again when something in it changed, and checks it at least every hour, or as often as you set in Studio. It is the switch **Keep up to date** in [Studio's settings](#keep-a-display-up-to-date). Turned on when you first choose a dashboard |
+| **Last update** | When a picture from Studio last got to the display |
+
+The list has the Ready dashboards that fit the display. A dashboard that is made for the display is
+always there; the others need its size, which Studio knows once OpenDisplay has loaded the display.
+If the chosen dashboard becomes a Draft or breaks, it stays in the list, and choosing it says why it
+cannot be sent. If you delete it, the state is unknown until you choose another one.
+
+This automation shows another dashboard in the evening:
+
+```yaml
+triggers:
+  - trigger: time
+    at: "18:00:00"
+actions:
+  - action: select.select_option
+    target:
+      entity_id: select.hallway_display_dashboard
+    data:
+      option: Family board
+```
+
+**An automation chooses by name.** If you rename the dashboard, change the automation too. The
+action `opendisplay_studio.send_dashboard` uses an ID that stays. Two dashboards with the same name
+are listed as "Weather" and "Weather (2)", the older one first, on every display. **Give the
+dashboards that automations choose names of their own:** when you add or delete one with the same
+name, the numbers can move, and "Weather (2)" is another dashboard then.
+
+**What you do goes out at once. An automation waits** for the 15 minutes, or the minute on USB, like
+the action. The new choice itself always counts at once. If you choose another dashboard while a
+send of the **Dashboard** list or of **Send now** waits, that send is dropped. A call of the action
+still goes out. A program with its own access token, such as Node-RED, and a script that you start
+yourself look like a person to Studio, so they do not wait. Mind the battery there, or let them call
+the action.
+
+Everybody who may control the entities in Home Assistant can use them, not only administrators. A
+display that OpenDisplay has not loaded keeps its entities, but **Send now** is unavailable then.
+You can still choose each dashboard in the list. The choice is remembered, and you get an error
+because the dashboard could not be sent. With **Automatic refreshing** on, Studio sends it when the
+display is there.
+
+A dashboard may show these entities, and they never cause a refresh. Studio cannot see through a
+template sensor or another integration, though. One that follows **Last update**, or the battery or
+"Last seen" of the display, changes after each send. A dashboard that shows it is then refreshed
+again and again, as often as the shortest interval allows, which costs battery.
+
+### By voice
+
+Home Assistant shows none of these entities to its voice assistants by itself. Choose them under
+**Settings → Voice assistants → Expose**. Then you can turn **Automatic refreshing** on and off and
+ask for **Last update**. Home Assistant has no sentence that chooses from a list or presses a
+button. Put that into a script, expose the script, and say its name.
+
+A voice satellite, such as a speaker in the kitchen, does not tell who spoke. So Studio treats it as
+an automation: the choice counts at once, and the picture waits for its time. In the app or the
+browser Home Assistant knows you, and the picture goes out at once.
+
 ## Working with the canvas
 
 | Do this | To get this |
@@ -726,6 +803,7 @@ picture was made.
 | <kbd>Shift</kbd> or <kbd>Ctrl</kbd> / <kbd>⌘</kbd> + click | Add to the selection; click an element again to take it out |
 | Arrow keys, <kbd>Shift</kbd> + arrow | Nudge by 1 px, or by the grid size |
 | Arrow keys in Basic, on the *Widgets* tab | Move the widget to the next region, or swap the two |
+| Arrow keys on a line between regions, on the *Layout* tab in Basic | Move the line by 1 px, or with <kbd>Shift</kbd> to the next easy part or the end |
 | Arrow keys on an element in a container that arranges its elements | Move it earlier or later in the order |
 | Drag an element in, into or out of such a container | Move it to where the line is, or to where you let go outside |
 | <kbd>Ctrl</kbd> + <kbd>G</kbd> | Group the selection |
@@ -877,6 +955,7 @@ It contains, under `data`:
 - each widget (Inklet) with its version. For one that could not be loaded, also the kind of
   error and its line, or the wrong key of `widget.yml`.
 - the size and colors of each display
+- how many of the last sends ended in which way, for all displays together
 - the structure of each dashboard: its size, language, time format and Draft or Ready status,
   the kinds of
   elements, where they are, their layout rules, and which fields have a template. For a widget,
@@ -960,42 +1039,24 @@ branches and uncommitted changes. Keep that report with your test results.
 
 Use a clean environment for baseline comparisons and release verification.
 
-#### Testing the Taffy candidate locally
+#### Trying the published Taffy wheel
 
-While PyPI Trusted Publishing is delayed, normal Studio development and CI can continue
-with the checkouts above. To try the unpublished `odl-taffy` 0.1.0 wheel, use a separate
-environment. The development checkout of `odl-layout` requires `odl-taffy==0.0.0.dev0`.
-
-Download the [candidate artifact][taffy-artifact] while signed in to GitHub. Alternatively,
-use the saved bundle at `../odl-candidates/odl-taffy-0.1.0/odl-taffy-0.1.0-local.zip`
-if available. Extract either archive into a new folder. From the Studio root on Linux,
-replace the example path with the folder containing
-`dist/`. These commands check all seven files and install only the matching wheel offline.
+`odl-taffy` 0.1.0 is on [PyPI][taffy-pypi]. To check that its wheel loads on your computer, install
+it in a separate environment. It needs no Rust. From the Studio root on Linux:
 
 ```bash
-candidate=/path/to/extracted-folder
-checksums="$PWD/docs/odl-taffy-0.1.0.sha256"
-(cd "$candidate/dist" && sha256sum --check "$checksums") &&
-  python -m venv "$candidate/venv" &&
-  "$candidate/venv/bin/python" -m pip install --no-index --only-binary=:all: \
-    --find-links="$candidate/dist" odl-taffy==0.1.0 &&
-  "$candidate/venv/bin/python" -c "from odl_taffy import compute"
+python -m venv build/taffy &&
+  build/taffy/bin/python -m pip install --only-binary=:all: odl-taffy==0.1.0 &&
+  build/taffy/bin/python -c "from odl_taffy import compute"
 ```
 
-Only the saved local bundle includes the matching test build of `odl-layout`. To test
-the pair, run the following in the same shell. Pip may download renderer dependencies.
+This installs only the geometry engine. Work on Studio and its layouts still needs the checkouts
+above, because it uses unpublished changes of `odl-layout` and `odl-renderer`. `odl-layout` on
+`studio_v2` requires exactly `odl-taffy==0.1.0`, so the `odl-taffy` checkout must have that version
+too. If pip reports a conflict between the two, update both checkouts. See the
+[verification record](LAYOUT.md#taffy-010) for the tested builds and the open release checks.
 
-```bash
-"$candidate/venv/bin/python" -m pip install --only-binary=odl-taffy \
-  "$candidate/test-only/odl_layout-0.1.2-py3-none-any.whl"
-"$candidate/venv/bin/python" -m pip check
-```
-
-Keep this layout wheel out of production and release uploads. It reuses version 0.1.2
-with a different dependency. See the [verification record](LAYOUT.md#taffy-010-candidate)
-for the exact builds and outstanding release checks.
-
-[taffy-artifact]: https://github.com/OpenDisplay/odl-taffy/actions/runs/51638581269/artifacts/17790055937
+[taffy-pypi]: https://pypi.org/project/odl-taffy/0.1.0/
 
 ### Checks of `studio_v2`
 

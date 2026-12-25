@@ -704,7 +704,7 @@ class TestAPersonsPictureForASleepingDisplay:
         await home.settle()
         assert home.drawn == ["X", "Z"]
 
-    async def test_a_reload_of_studio_forgets_only_the_request(
+    async def test_a_reload_of_studio_forgets_nothing(
         self, hass: HomeAssistant, home: Home, call: Call, displays: SleepingDisplays
     ) -> None:
         entry = MockConfigEntry(domain=DOMAIN, version=2)
@@ -719,7 +719,9 @@ class TestAPersonsPictureForASleepingDisplay:
             await home.ask(y)
         assert await hass.config_entries.async_setup(entry.entry_id)
 
-        assert home.studio.pending_sends.get(home.hall) is None
+        waiting = home.studio.pending_sends.get(home.hall)
+        assert waiting is not None
+        assert waiting.dashboard_id == y["id"]
         assert is_waiting(await home.ask(y), home.hall) == at(self.END)
         assert displays.uploads == [home.hall]
 
@@ -1105,7 +1107,7 @@ class TestTheEnd:
         assert not home.studio.pending_sends.is_closed
         return entry
 
-    async def test_with_the_entry_and_again_after_a_reload(
+    async def test_with_the_entry_and_again_a_while_later(
         self, hass: HomeAssistant, home: Home, entry: MockConfigEntry
     ) -> None:
         uploads = Uploads(hass)
@@ -1182,7 +1184,8 @@ class TestAfterARestart:
         await home.until(0.5)
 
         stored = hass_storage[DELIVERIES_KEY]["data"]
-        assert stored == {"displays": {home.hall: {"lastDeliveredAt": TEN.isoformat()}}}
+        [hall] = stored["displays"].values()
+        assert hall["lastDeliveredAt"] == TEN.isoformat()
         assert (await self.times(hass)).last(home.hall) == TEN
 
     async def test_a_display_that_was_removed_is_forgotten(
@@ -1226,6 +1229,7 @@ class TestAfterARestart:
         assert times.last("hall") is None
         assert (times.last("kitchen") == TEN) is ("kitchen" in str(data))
         assert caplog.text.count("was last updated could be read") == 1
+        assert "their last sends may be gone too" in caplog.text
 
     async def test_a_file_of_a_later_version(
         self,
@@ -1630,17 +1634,19 @@ class TestSeveralThatWaited:
     ) -> None:
         displays = OneByOne(hass)
         halls = await self.due_together(hass, home, displays)
-        assert await displays.next_start() == halls[0]
-        displays.finish(halls[1])
-        displays.finish(halls[2])
+        # They are due in the same moment, so any of them may be the first.
+        hangs = await displays.next_start()
+        others = [hall for hall in halls if hall != hangs]
+        for hall in others:
+            displays.finish(hall)
 
         for minute in (29, 30):
             assert len(displays.started) == 4
             home.clock.move_to(at(minute))
             async_fire_time_changed(hass, at(minute))
-        others = [await displays.next_start() for _ in range(2)]
-        assert sorted(others) == sorted(halls[1:])
-        displays.finish(halls[0])
+        begun = [await displays.next_start() for _ in others]
+        assert sorted(begun) == sorted(others)
+        displays.finish(hangs)
         await home.settle()
 
     async def test_one_that_was_given_up_ends_without_letting_two_go(

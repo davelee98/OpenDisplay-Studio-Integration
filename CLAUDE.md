@@ -82,9 +82,9 @@ dashboard ─▶ validate ─▶ expressions ─▶ widget data ─▶ absolute 
   for a display.
 - **Rendering is bounded** by the semaphore in `rendering.py`. Never add a second render path,
   process or browser.
-- **Stored state (HA `Store`) is only** the dashboards with their earlier versions, and the schedule
-  and the time of the last update of each display. Later also the user's own looks (19.9).
-  `localStorage` is only for conveniences such as panel widths, in a try/catch.
+- **Stored state (HA `Store`) is only** the dashboards with their earlier versions, and the
+  schedule, the time of the last update and the last sends of each display. Later also the user's
+  own looks (19.9). `localStorage` is only for conveniences such as panel widths, in a try/catch.
 - **The Code view is clean, flat ODL**: valid fields and absolute coordinates, no editor metadata.
 - `custom_components/opendisplay_studio/frontend/` is build output. Never edit it by hand.
 

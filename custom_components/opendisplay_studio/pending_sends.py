@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Final, Literal, cast
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 
@@ -23,6 +24,8 @@ from .sending import (
     SendRequest,
     async_send_dashboard,
     decision_for,
+    is_overridden,
+    log_refused,
     traceback_without_addresses,
     without_addresses,
 )
@@ -35,10 +38,11 @@ if TYPE_CHECKING:
     from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant
 
     from . import OpenDisplayStudioData
+    from .dashboards import Dashboard
     from .delivery_record import Delivery
     from .send_rules import WaitReason
 
-# How long OpenDisplay may take to load a display again.
+# How long OpenDisplay may take to load a display again, and Home Assistant Studio.
 RELOAD_TIME: Final = timedelta(minutes=1)
 
 
@@ -56,6 +60,16 @@ class PendingSend:
     )
 
 
+def _has_a_person_sent(delivery: Delivery, waiting: PendingSend) -> bool:
+    """Return whether a display got the same dashboard from a person since."""
+    return (
+        delivery.origin == "person"
+        and delivery.counts_from is not None
+        and delivery.dashboard_id == waiting.dashboard_id
+        and delivery.request > waiting.request.asked
+    )
+
+
 class PendingSends:
     """
     Sends the latest request of an automation once its display may be updated.
@@ -63,6 +77,8 @@ class PendingSends:
     They go one after the other, together with the refreshes of Studio, see `Turns`.
 
     This is lost on a restart on purpose: a send that was missed is never made up for.
+    It lives on when the entry of Studio is only loaded again, which Home Assistant does
+    by itself after an entity was enabled.
     """
 
     def __init__(self, hass: HomeAssistant) -> None:
@@ -80,24 +96,42 @@ class PendingSends:
         self._served: dict[str, int] = {}
         # Whether nothing can wait, because Studio is unloaded or Home Assistant stops.
         self.is_closed = False
+        # When Studio was unloaded, as long as it may only be loaded again.
+        self._paused_at: datetime | None = None
 
     @callback
     def open(self) -> None:
-        """Accept sends again after Studio was loaded."""
+        """Accept sends again after Studio was loaded, and go on with what waits."""
+        paused_at, self._paused_at = self._paused_at, None
         self.is_closed = False
+        if paused_at is not None and abs(dt_util.utcnow() - paused_at) > RELOAD_TIME:
+            self._pending.clear()
+        for device_id in self._pending:
+            if loaded_display(self._hass, device_id) is None:
+                self._allow_reload(device_id)
+        self.look_at_all()
+
+    @callback
+    def pause(self) -> None:
+        """Send nothing until Studio is loaded again. An upload goes on."""
+        self._paused_at = dt_util.utcnow()
+        self._stop_all()
 
     @callback
     def close(self) -> None:
         """Forget what waits, and stop what is being drawn. An upload goes on."""
-        self.is_closed = True
-        waited = list(self._pending)
+        self._paused_at = None
+        self._stop_all()
         self._pending.clear()
+
+    def _stop_all(self) -> None:
+        self.is_closed = True
         for timers in (self._timers, self._reloads):
             for cancel_timer in timers.values():
                 cancel_timer()
             timers.clear()
         self.turns.stop()
-        for device_id in waited:
+        for device_id in list(self._pending):
             self._listeners.tell(device_id)
 
     @callback
@@ -110,8 +144,8 @@ class PendingSends:
         return self._listeners.add(listener)
 
     def get(self, device_id: str) -> PendingSend | None:
-        """Return what waits for a display."""
-        return self._pending.get(device_id)
+        """Return what waits for a display. Nothing does while Studio is unloaded."""
+        return None if self.is_closed else self._pending.get(device_id)
 
     @callback
     def remember(
@@ -121,14 +155,20 @@ class PendingSends:
         Keep a send for later and return when, or None if a later one came before it.
 
         Only the latest request of an automation is kept. If one for the same dashboard
-        had `force`, the picture is sent even if it is unchanged.
+        had `force`, the picture is sent even if it is unchanged. If one named the
+        dashboard itself, another choice for the display does not drop it.
         """
         waiting = self._pending.get(device_id)
         if waiting is not None and waiting.dashboard_id == dashboard_id:
             force = waiting.request.force or request.force
-            waiting.request = waiting.request._replace(force=force)
-            request = request._replace(force=force)
+            is_for_usual = waiting.request.is_for_usual and request.is_for_usual
+            waiting.request = waiting.request._replace(
+                force=force, is_for_usual=is_for_usual
+            )
+            request = request._replace(force=force, is_for_usual=is_for_usual)
         if waiting is not None and waiting.request.asked > request.asked:
+            return None
+        if is_overridden(self._hass, device_id, dashboard_id, request):
             return None
         pending = self._pending[device_id] = PendingSend(dashboard_id, request)
         self.look_again(device_id)
@@ -156,7 +196,9 @@ class PendingSends:
         device_id = delivery.device_id
         self._forget_what_a_person_sent(delivery)
         if (
-            delivery.reason == "lost"
+            # `open` gives a display its time when Studio is back.
+            not self.is_closed
+            and delivery.reason == "lost"
             and device_id in self._pending
             and loaded_display(self._hass, device_id) is None
         ):
@@ -171,12 +213,7 @@ class PendingSends:
         One that waits for its display may never arrive.
         """
         waiting = self._pending.get(delivery.device_id)
-        if (
-            waiting is not None
-            and delivery.origin == "person"
-            and delivery.counts_from is not None
-            and delivery.dashboard_id == waiting.dashboard_id
-        ):
+        if waiting is not None and _has_a_person_sent(delivery, waiting):
             self._forget_older(delivery.device_id, delivery.request)
 
     def _allow_reload(self, device_id: str) -> None:
@@ -195,8 +232,12 @@ class PendingSends:
     def look_again(self, device_id: str) -> None:
         """Send what waits for a display if it may go now, else wait for its time."""
         self._stop_timer(device_id)
-        pending = self._pending.get(device_id)
-        if pending is not None:
+        pending = self.get(device_id)
+        if pending is not None and is_overridden(
+            self._hass, device_id, pending.dashboard_id, pending.request
+        ):
+            del self._pending[device_id]
+        elif pending is not None:
             self._send_or_wait(device_id, pending)
         self._listeners.tell(device_id)
 
@@ -251,13 +292,14 @@ class PendingSends:
 
         The automation has ended long ago, so what goes wrong is only in the log.
         """
-        studio = cast("OpenDisplayStudioData", self._hass.data[DOMAIN])
         name = display_name(self._hass, device_id) or device_id
+        request = pending.request._replace(
+            waits_again=lambda: self._waits_again(device_id, pending)
+        )
         try:
-            dashboard = ready_dashboard(studio.dashboards, pending.dashboard_id)
-            check_display(self._hass, dashboard, device_id)
+            dashboard = self._checked_dashboard(device_id, pending.dashboard_id)
             sent = await async_send_dashboard(
-                self._hass, dashboard, [device_id], pending.request
+                self._hass, dashboard, [device_id], request
             )
             sent.delivery_to(device_id)
         except (HomeAssistantError, DashboardCompileError, OdlRenderError) as err:
@@ -275,19 +317,57 @@ class PendingSends:
                 traceback_without_addresses(err),
             )
 
+    def _waits_again(self, device_id: str, stopped: PendingSend) -> bool:
+        """
+        Keep a send whose drawing was stopped by the unload of Studio.
+
+        Returns whether it goes out later, perhaps as one with a request that waits.
+        """
+        is_over = self.is_closed and self._paused_at is None
+        if is_over or self.is_outdated(device_id, stopped.request.asked):
+            return False
+        studio = cast("OpenDisplayStudioData", self._hass.data[DOMAIN])
+        latest = studio.sent_pictures.latest(device_id)
+        if latest is not None and _has_a_person_sent(latest, stopped):
+            return False
+        self.remember(device_id, stopped.dashboard_id, stopped.request)
+        waiting = self._pending.get(device_id)
+        return waiting is not None and waiting.dashboard_id == stopped.dashboard_id
+
+    def _checked_dashboard(self, device_id: str, dashboard_id: str) -> Dashboard:
+        """Return the dashboard as it is saved now, or raise why it cannot be sent."""
+        dashboards = cast("OpenDisplayStudioData", self._hass.data[DOMAIN]).dashboards
+        try:
+            dashboard = ready_dashboard(dashboards, dashboard_id)
+            check_display(self._hass, dashboard, device_id)
+        except HomeAssistantError as err:
+            deleted = {"id": dashboard_id, "name": ""}
+            saved = dashboards.get(dashboard_id) or deleted
+            log_refused(self._hass, device_id, err, saved)
+            raise
+        return dashboard
+
 
 async def async_pace_sends(hass: HomeAssistant) -> None:
     """Let deliveries decide when automations may send, from the stored ones on."""
     studio = cast("OpenDisplayStudioData", hass.data[DOMAIN])
     await studio.delivery_times.async_load()
-    # The time of a delivery has to be known before anything decides about it.
+    # What was sent, and when it arrived, has to be known before anything decides.
+    studio.sent_pictures.async_listen(studio.send_log.note_change)
     studio.sent_pictures.async_listen(studio.delivery_times.note)
     studio.sent_pictures.async_listen(studio.pending_sends.note_change)
     studio.schedules.async_listen(studio.pending_sends.look_at_all)
 
     @callback
+    def note_device(event: Event[dr.EventDeviceRegistryUpdatedData]) -> None:
+        if event.data["action"] == "remove":
+            studio.send_log.forget(event.data["device_id"])
+
+    @callback
     def stop(_event: Event) -> None:
         studio.auto_refresh.stop()
         studio.pending_sends.close()
+        studio.delivery_times.note_stop()
 
+    hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, note_device)
     hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, stop)

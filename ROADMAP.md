@@ -1279,8 +1279,8 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
     `main`. In each of the two repositories a maintainer first has to create the protected
     environment `pypi` and name it in PyPI's trusted publisher. The other maintainers of
     `odl-layout` also have to agree to the compiled package before `main`. L6.0 tests the
-    workflows and publishes `odl-renderer` first. The missing wheel was not tested in Home
-    Assistant's own Alpine container, on musl or on aarch64; L6.1 does that.
+    workflows and publishes `odl-renderer` before `odl-layout`. The missing wheel was not
+    tested in Home Assistant's own Alpine container, on musl or on aarch64; L6.1 does that.
 - [x] **L0.3 Studio-owned integration CI (G09, option A).** Keep each repository's
   pull request checks and run its own tests on pushes to `studio_v2`. Include Python
   3.14 in the layout library tests. Studio owns the combined GitHub Actions workflow.
@@ -1532,8 +1532,9 @@ Legacy layout payloads still produce identical ODL.
     transitive binding wheel and recovery after a restart for upgrades and new installs.
     Binding PR 1 merged into `main` as `6767c68`. Layout PR 15 merged as `15a6d46`
     and binding PR 2 synced `main` to `studio_v2` as `c99ac12`. Studio CI now tracks
-    `studio_v2` for all three libraries again. At L6.0 replace
-    the development binding pin and Git source with the approved release dependency.
+    `studio_v2` for all three libraries again.
+    The published [Taffy 0.1.0](LAYOUT.md#taffy-010) has since replaced the development
+    binding pin and Git source.
 
 - [x] **L3.3b Dashboard compiler.** In Studio, resolve data before calling
   `resolve_layout()` for Flexbox, Grid and Masonry. Keep measurement
@@ -1818,11 +1819,11 @@ Verify backend previews, selection bounds and undo without requiring hand-writte
   across the L0.2 matrix without source builds. Run the L0.3 Studio suite against
   that set, including the G27 startup tests in L6.1. Record revisions, artifact hashes
   and results in Studio. Repeat verification for any changed artifact.
-  - **In progress.** The [Taffy 0.1.0 candidate](LAYOUT.md#taffy-010-candidate) passed
-    standalone checks and a Linux Studio run with a test build of the layout library.
-    While Trusted Publishing is delayed, use the
-    [local workaround](README.md#testing-the-taffy-candidate-locally). Verify the final
-    layout candidate with the approved binding before completing this step.
+  - **In progress.** [Taffy 0.1.0](LAYOUT.md#taffy-010) passed standalone checks and a
+    Linux Studio run with a test build of the layout library. The maintainer then chose to
+    publish it before the joint test of the complete set. That test and the releases of
+    `odl-renderer` and `odl-layout` are still open. Verify the final layout candidate with
+    the published binding before completing this step.
   - After all checks pass, obtain explicit release approval for the tested revisions,
     workflow runs and hashes. Each owning repository retrieves the approved files,
     verifies their hashes again and publishes them without rebuilding. Publish in
@@ -2097,8 +2098,8 @@ that display can be chosen. Studio uses Home Assistant's own triggers.
   - Entities of OpenDisplay and Studio that a send itself can change never cause a refresh. Of
     OpenDisplay only its SHT40 sensors, buttons and touch do. Battery and chip temperature are shown
     at the next refresh. This does not cover a template sensor or another integration that follows
-    the battery or "Last seen". Such an entity can cause refreshes at the pace of the minimum
-    interval.
+    the battery, "Last seen" or "Last update". Such an entity can cause refreshes at the pace of the
+    minimum interval.
   - **Minimum refresh interval.** Set it per physical display, even within groups. Trial
     defaults are 15 minutes on battery or unknown power and one minute on external power.
     Validate them on hardware. Warn about frequent battery refreshes. Explain that both
@@ -2123,12 +2124,25 @@ that display can be chosen. Studio uses Home Assistant's own triggers.
     I/O. Test ten rapid edits during a scheduled refresh and a Media Source request.
     Verify that the latest preview, scheduled refresh and Media Source request all
     finish and that no more than two CPU jobs run at once.
-- [ ] **15.4 Entities.** On the device of each display: a `select` for the dashboard, a button to
+- [x] **15.4 Entities.** On the device of each display: a `select` for the dashboard, a button to
   send now, a switch for automatic refreshing and a sensor with the time of the last update, so
   that dashboards, automations and voice can use them. Choosing a dashboard with the `select`
   changes the normal dashboard.
+  - It sends that dashboard too. A person sends at once and an automation waits for its interval.
+    An action with a user and without a parent context is by a person. Programs with their own
+    token and scripts that a person started count as a person, and a voice satellite, which has no
+    user, as an automation. A request that waits is dropped when another dashboard is chosen.
+  - They are on the device of OpenDisplay, also while that is not loaded, and go with the display.
+    A dashboard has the same name on every display, with a number if another one has that name.
+  - They never make a display due themselves, but an entity that follows them can, see 15.1. A
+    Device card leaves them out.
 - [ ] **15.5 Why it changed.** For each display Studio shows the last sends: when, which
   dashboard, what caused it, and whether it was sent, skipped or failed, with the reason.
+  - *(done in the backend)* The last 20 sends of each display, which survive a restart, a command
+    for the panel, and their numbers in the problem report. Still open: the list in the panel.
+  - One entry for each send of Studio, from the drawing on, whoever asked for it. Waiting is no
+    entry but the state of the display (15.1). Sends in a row that changed nothing, for the same
+    reason, are one entry with a count. Other senders are not in the list.
 - [ ] **15.10 A display that cannot be updated.** When sends to a display have failed for 24 hours,
   a repair issue in Home Assistant names the display and the reason. It goes away after the next
   send that works. Test both transitions with simulated time.
@@ -2172,12 +2186,19 @@ Inklets, editing tools, package support, touch and optional AI assistance.
   without stretching it or changing its saved positions, padding or the size of the output PNG.
   Test unequal margins at all four rotations. Preview, Media Source and send must agree for the
   same display. With zero margins the pixels stay exactly as before.
-- [ ] **16.15 Adjustable boundaries in Basic.** In `Layout`, drag the divider between regions
+- [x] **16.15 Adjustable boundaries in Basic.** In `Layout`, drag the divider between regions
   or focus it and use the arrow keys. Show the resulting sizes and offer easy stops at quarters,
   thirds and halfway. Only regions along the moved divider change size. Keep them rectangular,
   keep the gap and leave each Inklet in its region. Stop before a region would collapse.
   Save the proportions so they carry over to another display size. The backend supplies the
   frames as in 12.1. One drag is one undo step. Test that old grids still give the same pixels.
+  - A line of the grid moves as a whole, also where a merged region interrupts it. That region keeps
+    its size. A region that was split (16.16) has a line of its own.
+  - Dragging stops at the smallest size of an Inklet, or at 24 px, and says why. What is smaller
+    already can grow, but not shrink.
+  - An arrow key moves the line by 1 px, and with Shift to the next stop, or after the last one to
+    the limit. The place in an equal grid is a stop too. The picture is drawn again when the line is
+    let go.
 - [ ] **16.16 Split any Basic region.** In `Layout`, select a region, even a single cell,
   and choose `Side by side` or `One above the other`. Start with two equal parts separated by
   the usual gap. The left or top part keeps the original region's id and Inklet. The other starts
