@@ -25,28 +25,32 @@ def at(minute: float) -> datetime:
 
 
 @pytest.mark.parametrize(
-    ("minute", "origin", "last", "is_sending", "decision"),
+    ("minute", "origin", "last", "since", "decision"),
     [
-        (0, "automation", None, False, Send()),
-        (0, "automation", TEN, False, Wait(at(15), "minimum_interval")),
-        (14.99, "automation", TEN, False, Wait(at(15), "minimum_interval")),
-        (15, "automation", TEN, False, Send()),
-        (60, "automation", TEN, False, Send()),
-        (6, "automation", TEN, True, Wait(at(21), "uploading")),
-        (60, "automation", None, True, Wait(at(75), "uploading")),
-        (1, "person", TEN, False, Send()),
-        (1, "person", TEN, True, Send()),
+        (0, "automation", None, None, Send()),
+        (0, "automation", TEN, None, Wait(at(15), "minimum_interval")),
+        (14.99, "automation", TEN, None, Wait(at(15), "minimum_interval")),
+        (15, "automation", TEN, None, Send()),
+        (60, "automation", TEN, None, Send()),
+        (6, "automation", TEN, at(5), Wait(at(21), "uploading")),
+        (60, "automation", None, at(50), Wait(at(75), "uploading")),
+        # An upload that never ends, and a clock that went back a year during one.
+        (60, "automation", None, at(45.01), Wait(at(75), "uploading")),
+        (60, "automation", None, at(45), Send()),
+        (60, "automation", at(50), at(45), Wait(at(65), "minimum_interval")),
+        (0, "automation", None, at(525600), Send()),
+        (1, "person", TEN, None, Send()),
+        (1, "person", TEN, TEN, Send()),
     ],
 )
 def test_when_a_send_may_go(
     minute: float,
     origin: Origin,
     last: datetime | None,
+    since: datetime | None,
     decision: Send | Wait,
-    *,
-    is_sending: bool,
 ) -> None:
-    display = DisplayState(last, QUARTER, is_sending)
+    display = DisplayState(last, QUARTER, since)
 
     decided = decide(at(minute), origin, display)
 

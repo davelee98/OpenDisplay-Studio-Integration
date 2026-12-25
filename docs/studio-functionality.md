@@ -357,6 +357,9 @@ call it.
   saved dashboard again, checks it as for a new call, and draws it with the data of then. If it is a
   Draft, deleted, too large or too small by then, or the display is not available, nothing is sent,
   and the reason is in the log only. It is not tried again.
+- Calls for several displays that waited go out one after the other. An upload, or the drawing of a
+  send by a person, that has not ended after 15 minutes no longer holds calls back. The log names the
+  display once, and the next call replaces that upload.
 - A send of the same dashboard by a person drops the call that waits, unless it fails. A send of
   another dashboard leaves it, and the call goes after the interval that this send began.
 - What waits is lost when HA restarts or the Studio entry is unloaded. The time of the last update

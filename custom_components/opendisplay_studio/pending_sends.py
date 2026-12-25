@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, NamedTuple, cast
 
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import callback
@@ -15,7 +15,7 @@ from .compiler import DashboardCompileError
 from .const import DOMAIN, LOGGER
 from .rendering import OdlRenderError
 from .send_checks import check_display, ready_dashboard
-from .send_rules import Wait
+from .send_rules import SENDING_LIMIT, Wait, is_stuck
 from .sending import SendRequest, async_send_dashboard, decision_for, without_addresses
 
 if TYPE_CHECKING:
@@ -38,9 +38,19 @@ class PendingSend:
     send_at: datetime = field(default_factory=dt_util.utcnow)
 
 
+class _Run(NamedTuple):
+    """A send that waited and now is on its way."""
+
+    task: asyncio.Task[None]
+    begun_at: datetime
+
+
 class PendingSends:
     """
     Sends the latest request of an automation once its display may be updated.
+
+    They go one after the other, because a Bluetooth adapter has few connections and
+    none of them is tried again. One that hangs holds the others up only for a while.
 
     This is lost on a restart on purpose: a send that was missed is never made up for.
     """
@@ -50,7 +60,9 @@ class PendingSends:
         self._hass = hass
         self._pending: dict[str, PendingSend] = {}
         self._timers: dict[str, CALLBACK_TYPE] = {}
-        self._running: dict[str, asyncio.Task[None]] = {}
+        self._running: dict[str, _Run] = {}
+        # The number of the latest request that each display got, or had already.
+        self._served: dict[str, int] = {}
         # Whether nothing can wait, because Studio is unloaded or Home Assistant stops.
         self.is_closed = False
 
@@ -67,8 +79,8 @@ class PendingSends:
         for cancel_timer in self._timers.values():
             cancel_timer()
         self._timers.clear()
-        for task in self._running.values():
-            task.cancel()
+        for run in self._running.values():
+            run.task.cancel()
 
     def get(self, device_id: str) -> PendingSend | None:
         """Return what waits for a display."""
@@ -79,7 +91,7 @@ class PendingSends:
         self, device_id: str, dashboard_id: str, request: SendRequest
     ) -> datetime | None:
         """
-        Keep a send for later and return when, or None if a later one waits already.
+        Keep a send for later and return when, or None if a later one came before it.
 
         Only the latest request of an automation is kept. If one for the same dashboard
         had `force`, the picture is sent even if it is unchanged.
@@ -89,21 +101,33 @@ class PendingSends:
             force = waiting.request.force or request.force
             waiting.request = waiting.request._replace(force=force)
             request = request._replace(force=force)
-        if waiting is not None and waiting.request.asked > request.asked:
+        latest = max(
+            self._served.get(device_id, 0), waiting.request.asked if waiting else 0
+        )
+        if latest > request.asked:
             return None
         pending = self._pending[device_id] = PendingSend(dashboard_id, request)
         self.look_again(device_id)
         return pending.send_at
 
     @callback
-    def forget_older(self, device_id: str, dashboard_id: str, number: int) -> None:
+    def note_sent_by_person(
+        self, device_id: str, dashboard_id: str, number: int
+    ) -> None:
         """Drop what waits if a person has sent the same dashboard since."""
         waiting = self._pending.get(device_id)
-        if (
-            waiting is not None
-            and waiting.dashboard_id == dashboard_id
-            and waiting.request.asked < number
-        ):
+        if waiting is not None and waiting.dashboard_id == dashboard_id:
+            self._forget_older(device_id, number)
+
+    @callback
+    def note_served(self, device_id: str, asked: int) -> None:
+        """Drop what waits, or comes too late, if it is older than this request."""
+        self._served[device_id] = max(self._served.get(device_id, 0), asked)
+        self._forget_older(device_id, asked)
+
+    def _forget_older(self, device_id: str, number: int) -> None:
+        waiting = self._pending.get(device_id)
+        if waiting is not None and waiting.request.asked < number:
             del self._pending[device_id]
             self.look_again(device_id)
 
@@ -123,10 +147,10 @@ class PendingSends:
         decision = decision_for(self._hass, device_id, "automation")
         if isinstance(decision, Wait):
             pending.send_at = decision.until
-        # Whatever came while the one before is drawn has its turn after that.
-        if device_id in self._running:
-            return
-        if not isinstance(decision, Wait):
+            again_at = decision.until
+        elif (turn := self._next_turn()) is not None:
+            again_at = turn
+        else:
             self._begin(device_id, pending)
             return
 
@@ -135,23 +159,34 @@ class PendingSends:
             self._timers.pop(device_id, None)
             self.look_again(device_id)
 
-        wait = decision.until - dt_util.utcnow()
+        wait = again_at - dt_util.utcnow()
         self._timers[device_id] = async_call_later(self._hass, wait, is_due)
 
     def _begin(self, device_id: str, pending: PendingSend) -> None:
         del self._pending[device_id]
-        task = self._running[device_id] = self._hass.async_create_background_task(
+        # It starts in this step, so that a request that comes next has a higher number.
+        task = self._hass.async_create_background_task(
             self._async_send(device_id, pending),
             f"Send an OpenDisplay Studio dashboard to {device_id} after its interval",
-            eager_start=False,
         )
+        run = self._running[device_id] = _Run(task, dt_util.utcnow())
 
         @callback
         def note_end(_task: asyncio.Task[None]) -> None:
-            del self._running[device_id]
-            self.look_again(device_id)
+            # Another one may have begun, if this one took too long.
+            if self._running.get(device_id) is run:
+                del self._running[device_id]
+            for waiting_id in list(self._pending):
+                self.look_again(waiting_id)
 
         task.add_done_callback(note_end)
+
+    def _next_turn(self) -> datetime | None:
+        """Return until when others may be on their way, or None if none is."""
+        now = dt_util.utcnow()
+        begun = [run.begun_at for run in self._running.values()]
+        busy = [begun_at for begun_at in begun if not is_stuck(now, begun_at)]
+        return max(busy) + SENDING_LIMIT if busy else None
 
     async def _async_send(self, device_id: str, pending: PendingSend) -> None:
         """

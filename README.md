@@ -584,7 +584,8 @@ not sent again, and the answer is `queued`. A different one takes its place.
 
 If sending to a display fails, Studio still tries the others. The action then fails and
 names each display whose failure was reported. Add `continue_on_error: true` to let the automation
-go on after a failure. Otherwise the response has a `status` for each display:
+go on after a failure. Displays that have to wait still get the dashboard later. If nothing fails,
+the response has a `status` for each display:
 
 | `status` | Meaning |
 |---|---|

@@ -25,7 +25,15 @@ from .devices import (
     png_digest,
     power_source,
 )
-from .send_rules import MINIMUM_INTERVALS, DisplayState, Send, Wait, decide
+from .send_rules import (
+    MINIMUM_INTERVALS,
+    SENDING_LIMIT,
+    DisplayState,
+    Send,
+    Wait,
+    decide,
+    is_stuck,
+)
 from .upload_settings import async_accepted_settings
 
 if TYPE_CHECKING:
@@ -183,13 +191,25 @@ def decision_for(hass: HomeAssistant, device_id: str, origin: Origin) -> Send | 
     """Decide with what Studio knows about a display now, its power source included."""
     studio = _studio(hass)
     sent_pictures = studio.sent_pictures
+    now = dt_util.utcnow()
+    since = sent_pictures.sending_since(device_id)
+    if (
+        since is not None
+        and is_stuck(now, since)
+        and sent_pictures.is_new_that_stuck(device_id, since)
+    ):
+        LOGGER.warning(
+            'Sending to the display "%s" did not end within %d minutes. Automations '
+            "no longer wait for it",
+            display_name(hass, device_id) or device_id,
+            SENDING_LIMIT.total_seconds() / 60,
+        )
     state = DisplayState(
         last_delivered_at=studio.delivery_times.last(device_id),
         minimum_interval=MINIMUM_INTERVALS[power_source(hass, device_id)],
-        is_sending=sent_pictures.is_sending(device_id)
-        or sent_pictures.is_person_sending(device_id),
+        sending_since=since,
     )
-    return decide(dt_util.utcnow(), origin, state)
+    return decide(now, origin, state)
 
 
 def _postpone(
@@ -304,10 +324,8 @@ async def _async_send(
                 hass, device_id, drawing, request, shutdown
             )
             outcomes[device_id] = outcome
-            if request.origin == "person" and _is_on_its_way(outcome):
-                _studio(hass).pending_sends.forget_older(
-                    device_id, dashboard_id, number
-                )
+            if _is_on_its_way(outcome):
+                _forget_older(hass, device_id, drawing, request)
         except Exception as error:  # noqa: BLE001
             # Something in Studio itself failed. The next displays still get it.
             name = display_name(hass, device_id) or device_id
@@ -318,6 +336,18 @@ async def _async_send(
 def _is_on_its_way(outcome: Outcome) -> bool:
     """Return whether a send did what it was asked for, as far as anybody knows."""
     return not isinstance(outcome, (HomeAssistantError, Replaced, Postponed))
+
+
+def _forget_older(
+    hass: HomeAssistant, device_id: str, drawing: Drawing, request: SendRequest
+) -> None:
+    """Drop what waits for a display that this send has made superfluous."""
+    pending_sends = _studio(hass).pending_sends
+    if request.origin == "person":
+        dashboard_id = drawing.dashboard_id
+        pending_sends.note_sent_by_person(device_id, dashboard_id, drawing.request)
+    else:
+        pending_sends.note_served(device_id, request.asked)
 
 
 async def async_send_picture(

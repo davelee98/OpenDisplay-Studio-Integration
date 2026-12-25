@@ -6,6 +6,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any, Final
 
 from homeassistant.core import callback
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
@@ -39,6 +40,7 @@ class DeliveryTimes:
 
     def __init__(self, hass: HomeAssistant) -> None:
         """Know of no delivery."""
+        self._hass = hass
         self._store = Store[dict[str, Any]](hass, DELIVERIES_VERSION, DELIVERIES_KEY)
         self._times: dict[str, datetime] = {}
 
@@ -87,9 +89,12 @@ class DeliveryTimes:
             self._store.async_delay_save(self._data, SAVE_DELAY_SECONDS)
 
     def _data(self) -> dict[str, Any]:
+        """Return what is stored, without displays that were removed."""
+        devices = dr.async_get(self._hass)
         return {
             "displays": {
                 device_id: {"lastDeliveredAt": moment.isoformat()}
                 for device_id, moment in self._times.items()
+                if devices.async_get(device_id) is not None
             }
         }

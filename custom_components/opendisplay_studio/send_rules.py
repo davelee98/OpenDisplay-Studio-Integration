@@ -24,14 +24,25 @@ MINIMUM_INTERVALS: Final[dict[Power, timedelta]] = {
 }
 
 
+# An upload or a drawing that takes longer is taken for one that never ends. It must not
+# keep automations from its display for good.
+SENDING_LIMIT: Final = timedelta(minutes=15)
+
+
+def is_stuck(now: datetime, since: datetime) -> bool:
+    """Return whether something that began then should have ended long ago."""
+    # The clock may have gone back meanwhile.
+    return abs(now - since) >= SENDING_LIMIT
+
+
 class DisplayState(NamedTuple):
     """What decides about a display."""
 
     # The last time that a picture of Studio got there, as far as Studio knows.
     last_delivered_at: datetime | None
     minimum_interval: timedelta
-    # Whether Studio uploads to it, or a person is about to.
-    is_sending: bool
+    # Since when Studio uploads to it, or a person is about to.
+    sending_since: datetime | None
 
 
 class Send(NamedTuple):
@@ -49,7 +60,8 @@ def decide(now: datetime, origin: Origin, display: DisplayState) -> Send | Wait:
     """Return whether a send may go to a display now."""
     if origin == "person":
         return Send()
-    if display.is_sending:
+    since = display.sending_since
+    if since is not None and not is_stuck(now, since):
         # The interval begins again once that picture is there. If it fails, the end of
         # the upload is the time to ask again.
         return Wait(now + display.minimum_interval, "uploading")
