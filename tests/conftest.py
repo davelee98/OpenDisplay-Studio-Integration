@@ -6,8 +6,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from homeassistant.config_entries import ConfigFlow
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.translation import async_load_integrations
 from homeassistant.setup import async_setup_component
+from pytest_homeassistant_custom_component.common import mock_config_flow
 
 from custom_components.opendisplay_studio import OpenDisplayStudioData
 from custom_components.opendisplay_studio.cache import RenderCache
@@ -24,11 +27,14 @@ from custom_components.opendisplay_studio.http_fonts import (
     IconFontView,
 )
 from custom_components.opendisplay_studio.rendering import OdlRenderService
+from custom_components.opendisplay_studio.send_action import (
+    async_register_send_action,
+)
 from custom_components.opendisplay_studio.websocket import async_register_commands
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Coroutine
+    from collections.abc import Callable, Coroutine, Iterator
 
     from homeassistant.core import HomeAssistant
 
@@ -89,6 +95,31 @@ async def call(
         return response
 
     return send
+
+
+@pytest.fixture
+async def action(
+    hass: HomeAssistant,
+    studio: OpenDisplayStudioData,
+    enable_custom_integrations: None,
+) -> None:
+    """The action, registered as at the start of Home Assistant."""
+    # The messages of errors come from the translations of the loaded integrations.
+    for domain in (DOMAIN, "opendisplay"):
+        hass.config.components.add(domain)
+    await async_load_integrations(hass, {DOMAIN, "opendisplay"})
+    await async_register_send_action(hass)
+
+
+class NoFlow(ConfigFlow):
+    """Home Assistant loads an entry only if its integration has a flow."""
+
+
+@pytest.fixture
+def loadable(action: None) -> Iterator[None]:
+    """Let tests load and unload the entries of displays with a stand-in."""
+    with mock_config_flow("opendisplay", NoFlow):
+        yield
 
 
 @pytest.fixture

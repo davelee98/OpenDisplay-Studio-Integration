@@ -15,18 +15,16 @@ from typing import TYPE_CHECKING, Any, override
 import pytest
 import voluptuous as vol
 from homeassistant.components.media_source import MediaSourceItem
-from homeassistant.config_entries import ConfigEntryState, ConfigFlow
-from homeassistant.core import Context, CoreState
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import Context, CoreState, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.service import async_get_all_descriptions
-from homeassistant.helpers.translation import async_load_integrations
 from homeassistant.util.yaml import load_yaml_dict
 from PIL import Image
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     MockModule,
-    mock_config_flow,
     mock_integration,
     mock_platform,
 )
@@ -37,10 +35,7 @@ from custom_components.opendisplay_studio.media_source import (
     OpenDisplayStudioMediaSource,
 )
 from custom_components.opendisplay_studio.rendering import OdlRenderError
-from custom_components.opendisplay_studio.send_action import (
-    SERVICES_FILE,
-    async_register_send_action,
-)
+from custom_components.opendisplay_studio.send_action import SERVICES_FILE
 from custom_components.opendisplay_studio.validation import DashboardValidationError
 
 from .test_devices import ColorScheme, add_device
@@ -49,9 +44,9 @@ from .test_items import text
 from .test_rotation import SQUARE
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Coroutine, Iterator
+    from collections.abc import Callable, Coroutine
 
-    from homeassistant.core import HomeAssistant, ServiceCall
+    from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse
 
     from custom_components.opendisplay_studio import OpenDisplayStudioData
 
@@ -76,39 +71,39 @@ DOWNLOAD = (
 
 
 class Uploads:
-    """Stands in for `opendisplay.upload_image` and keeps what each display got."""
+    """
+    Stands in for `opendisplay.upload_image` and keeps what each display got.
 
-    def __init__(self, hass: HomeAssistant) -> None:
+    With a `status` it answers as OpenDisplay from HACS does. Home Assistant's own
+    integration has no answer.
+    """
+
+    def __init__(self, hass: HomeAssistant, status: str | None = None) -> None:
+        self.status = status
         self.calls: list[ServiceCall] = []
         self.pictures: dict[str, bytes] = {}
         self.errors: dict[str, Exception] = {}
-        hass.services.async_register("opendisplay", "upload_image", self._upload)
+        hass.services.async_register(
+            "opendisplay",
+            "upload_image",
+            self._upload,
+            supports_response=(
+                SupportsResponse.NONE if status is None else SupportsResponse.OPTIONAL
+            ),
+        )
 
     @property
     def displays(self) -> list[str]:
         return [call.data["device_id"] for call in self.calls]
 
-    async def _upload(self, call: ServiceCall) -> None:
+    async def _upload(self, call: ServiceCall) -> ServiceResponse:
         self.calls.append(call)
         device_id = call.data["device_id"]
         if device_id in self.errors:
             raise self.errors[device_id]
         token = call.data["image"]["media_content_id"].rpartition("sent-")[2]
         self.pictures[device_id] = call.hass.data[DOMAIN].cache.get(token)
-
-
-@pytest.fixture
-async def action(
-    hass: HomeAssistant,
-    studio: OpenDisplayStudioData,
-    enable_custom_integrations: None,
-) -> None:
-    """The action, registered as at the start of Home Assistant."""
-    # The messages of errors come from the translations of the loaded integrations.
-    for domain in (DOMAIN, "opendisplay"):
-        hass.config.components.add(domain)
-    await async_load_integrations(hass, {DOMAIN, "opendisplay"})
-    await async_register_send_action(hass)
+        return None if self.status is None else {"status": self.status}
 
 
 @pytest.fixture
@@ -161,10 +156,16 @@ async def save(
 
 
 async def send(
-    hass: HomeAssistant, dashboard_id: str, *device_ids: str, **options: Any
+    hass: HomeAssistant,
+    dashboard_id: str,
+    *device_ids: str,
+    force: bool = False,
+    **options: Any,
 ) -> dict[str, Any]:
     """Call the action for an automation that keeps the response."""
     data: dict[str, Any] = {"dashboard_id": dashboard_id}
+    if force:
+        data["force"] = True
     if device_ids:
         data["device_id"] = list(device_ids)
     response = await hass.services.async_call(
@@ -279,7 +280,7 @@ class TestWhereItGoes:
         dashboard = await save(studio, deviceId=hall)
 
         await send(hass, dashboard["id"])
-        await send(hass, dashboard["id"], hall)
+        await send(hass, dashboard["id"], hall, force=True)
 
         assert uploads.displays == [hall, hall]
 
@@ -672,17 +673,6 @@ def entry_of(hass: HomeAssistant, device_id: str) -> Any:
     return entry
 
 
-class NoFlow(ConfigFlow):
-    """Home Assistant loads an entry only if its integration has a flow."""
-
-
-@pytest.fixture
-def loadable(action: None) -> Iterator[None]:
-    """Let tests load and unload the entries of displays with a stand-in."""
-    with mock_config_flow("opendisplay", NoFlow):
-        yield
-
-
 class LatestWins:
     """
     Cancels the task of an older upload and waits for it, as OpenDisplay does.
@@ -695,7 +685,7 @@ class LatestWins:
         self._swallows = swallows
         # Lets an upload end by itself while its entry is unloaded.
         self.unload_waits = False
-        # Raised by an upload at its end.
+        # Raised once, by the next upload that ends.
         self.error: Exception | None = None
         self.started: list[str] = []
         self._starts: asyncio.Queue[str] = asyncio.Queue()
@@ -765,8 +755,9 @@ class LatestWins:
             if self._swallows:
                 return
             raise
-        if self.error is not None:
-            raise self.error
+        error, self.error = self.error, None
+        if error is not None:
+            raise error
         self.arrived.append(device_id)
 
 

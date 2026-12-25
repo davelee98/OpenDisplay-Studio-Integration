@@ -142,7 +142,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | What comes next | Not possible | For each display, the timed changes for the rest of the day (R 15.8) |
 | Pause Studio updates | Not possible | Pause automated and triggered Studio sends for a set time or until resumed. Manual sends override the pause without ending it. Other senders remain independent (R 15.9). |
 | A display that cannot be updated | Only an error in the editor, when the user sends by hand | When a display has failed for some time, a message appears in Home Assistant with the reason (R 15.10) |
-| Unchanged pictures | Sent again | Studio skips confirmed repeats. An observed outside update invalidates the comparison. Manual sends and `force` bypass this check (R 14.3). |
+| Unchanged pictures | The action skips a display that already accepted exactly this picture, also when OpenDisplay does not confirm deliveries. An outside update that Home Assistant sees ends the comparison. Sends from the editor and `force` bypass it. After a restart of Home Assistant each display gets its picture once more. With OpenDisplay from HACS, a sleeping display still gets every send. Changes that Home Assistant cannot see, such as an upload from a phone, need `force` | A queued picture counts once it has arrived (R 14.7) |
 | When to update next | Unknown | The dashboard reports when its content goes out of date, such as when the next event starts (R 14.4) |
 | **AI assistants** | | |
 | Building dashboards with AI | Not possible | An assistant can propose a new dashboard or edits through Home Assistant's AI tools. Optional and off by default. Studio has no AI, keys or cloud service of its own (R 22.1). |

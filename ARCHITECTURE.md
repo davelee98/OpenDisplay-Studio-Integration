@@ -26,6 +26,11 @@ editor calls it with its working copy, and the action `opendisplay_studio.send_d
 (`send_action.py`) with a saved Ready dashboard. Each upload has a task of its own,
 because OpenDisplay cancels the task of an older upload when a newer one arrives.
 
+`sent_pictures.py` remembers, in memory only, a digest of the last picture each display
+accepted, so that the action can skip a repeat. `async_send_to_device` in `devices.py` keeps
+it up to date for every sender in Studio. A listener for calls of OpenDisplay's own actions
+forgets the picture of a display that something else draws on.
+
 The frontend receives the PNG, generated YAML, authoritative item bounds,
 warnings, and timings. The YAML is written only for this preview. The editing
 overlay uses those bounds for selection and only applies an optimistic local

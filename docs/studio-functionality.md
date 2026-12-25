@@ -232,12 +232,27 @@ call it.
   refused and nothing is sent.
 - Other displays need the size of the turned picture. The linked display is exempt. Colors may
   differ.
+- A display that already shows exactly this picture is skipped. Studio still draws the dashboard,
+  because it compares the pixels, together with how the picture is uploaded and the display's size,
+  colors and rotation. `force: true` sends it anyway, as **Send to device** always does.
+- Only a picture whose upload ended without an error counts, and only if nothing newer replaced it.
+  OpenDisplay from HACS must also answer `delivered`. A picture it queues for a sleeping display does
+  not count, so such a display gets every send.
+- Another `opendisplay.upload_image` or `opendisplay.drawcustom` ends the comparison for the displays
+  it names, or for all of them if it names an area or a label. So does a new picture on the image
+  entity that OpenDisplay from HACS has for a display. Studio sends nothing because of that; the next
+  send goes out. Studio cannot see an upload from a phone or another Home Assistant, or a display that
+  shows its start screen after a battery change. `force` helps there.
+- Studio keeps this in memory only. After a restart of HA each display gets its next picture once.
+- If the same picture is already on its way to a display, a second send waits for it instead of
+  starting over. Another picture, or `force`, replaces it at once.
 - Every display is tried. If one is unknown, unavailable or of another size, or its upload reports
   a failure, the action ends with an error that names each such display and why. An upload that
   stops because OpenDisplay is unloaded or reloaded counts as failed.
 - The optional response has a `status` for each device ID under `results`. `unconfirmed` means
   that OpenDisplay accepted the request without confirming that the display shows the picture. A
-  newer picture may have replaced it. New statuses can come, so do not treat an unknown one as a failure.
+  newer picture may have replaced it. `unchanged` means that the display was skipped. New statuses can
+  come, so do not treat an unknown one as a failure.
 - The error of a failed upload names the display, also when only one was chosen. For the action and
   for **Send to device** alike it repeats what OpenDisplay says if that is translated and holds no
   web address. If OpenDisplay could not download the picture, Studio always uses its own text. The

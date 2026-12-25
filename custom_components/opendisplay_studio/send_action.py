@@ -16,13 +16,14 @@ from .compiler import DashboardCompileError
 from .const import DOMAIN, LOGGER
 from .devices import display_name, list_display_devices, sent_picture_size
 from .rendering import OdlRenderError
-from .sending import async_send_dashboard
+from .sending import Success, async_send_dashboard
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse
     from homeassistant.helpers.typing import VolSchemaType
 
     from .dashboards import Dashboard, DashboardStore
+    from .sending import Outcome
 
 SERVICE_SEND_DASHBOARD: Final = "send_dashboard"
 SERVICES_FILE: Final = Path(__file__).with_name("services.yaml")
@@ -30,10 +31,14 @@ SEND_DASHBOARD_SCHEMA: Final = vol.Schema(
     {
         vol.Required("dashboard_id"): cv.string,
         vol.Optional("device_id"): vol.All(cv.ensure_list, [cv.string]),
+        vol.Optional("force", default=False): cv.boolean,
     }
 )
-# OpenDisplay accepted the request. Whether the display shows the picture is not known.
-STATUS_UNCONFIRMED: Final = "unconfirmed"
+STATUSES: Final = {
+    # OpenDisplay accepted the request. Whether the display shows it is not known.
+    Success.SENT: "unconfirmed",
+    Success.UNCHANGED: "unchanged",
+}
 
 
 def _refusal(translation_key: str, **placeholders: str) -> ServiceValidationError:
@@ -105,22 +110,20 @@ def _unfit_displays(
     return unfit
 
 
-async def _async_failed_uploads(
+async def _async_outcomes(
     hass: HomeAssistant, dashboard: Dashboard, device_ids: list[str], call: ServiceCall
-) -> dict[str, HomeAssistantError]:
-    """Send the dashboard and return the error of each display that refused it."""
+) -> dict[str, Outcome]:
+    """Send the dashboard and return how that ended for each display."""
     try:
-        sent = await async_send_dashboard(hass, dashboard, device_ids, call.context)
+        sent = await async_send_dashboard(
+            hass, dashboard, device_ids, call.context, force=call.data["force"]
+        )
     except (DashboardCompileError, OdlRenderError) as err:
         LOGGER.error("Could not render %s: %s", dashboard["id"], err)
         raise HomeAssistantError(
             translation_domain=DOMAIN, translation_key="render_failed"
         ) from err
-    return {
-        device_id: error
-        for device_id, error in sent.errors.items()
-        if error is not None
-    }
+    return sent.outcomes
 
 
 def _combined_error(errors: list[HomeAssistantError]) -> HomeAssistantError:
@@ -136,22 +139,27 @@ async def _async_send(call: ServiceCall) -> ServiceResponse:
     """
     Send a Ready dashboard to its own display, or to the displays in the call.
 
+    A display that already shows this picture is skipped, unless the call has `force`.
     Every display is tried. If any of them fails, the action fails after the last one.
     """
     hass = call.hass
     dashboard = _ready_dashboard(_store(hass), call.data["dashboard_id"])
     device_ids = _chosen_displays(call, dashboard)
-    failed = _unfit_displays(hass, dashboard, device_ids)
-    fitting = [device_id for device_id in device_ids if device_id not in failed]
+    outcomes: dict[str, Outcome] = {**_unfit_displays(hass, dashboard, device_ids)}
+    fitting = [device_id for device_id in device_ids if device_id not in outcomes]
     if fitting:
-        failed |= await _async_failed_uploads(hass, dashboard, fitting, call)
-    if failed:
+        outcomes |= await _async_outcomes(hass, dashboard, fitting, call)
+    errors: list[HomeAssistantError] = []
+    results: dict[str, Any] = {}
+    for device_id in device_ids:
+        outcome = outcomes[device_id]
+        if isinstance(outcome, HomeAssistantError):
+            errors.append(outcome)
+        else:
+            results[device_id] = {"status": STATUSES[outcome]}
+    if errors:
         # Each error names its display.
-        errors = [failed[device_id] for device_id in device_ids if device_id in failed]
         raise errors[0] if len(device_ids) == 1 else _combined_error(errors)
-    results: dict[str, Any] = {
-        device_id: {"status": STATUS_UNCONFIRMED} for device_id in device_ids
-    }
     return {"results": results}
 
 

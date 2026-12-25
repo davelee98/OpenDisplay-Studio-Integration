@@ -20,6 +20,7 @@ from custom_components.opendisplay_studio.media_source import (
     OpenDisplayStudioMediaSource,
 )
 from custom_components.opendisplay_studio.rendering import OdlRenderService
+from custom_components.opendisplay_studio.sent_pictures import SentPictures
 from custom_components.opendisplay_studio.validation import DashboardValidationError
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
 
@@ -54,6 +55,7 @@ def use_services(hass: HomeAssistant) -> None:
         widgets=DEFAULT_REGISTRY,
         renderer=OdlRenderService(cast("Any", None), concurrency=1),
         cache=RenderCache(ttl_seconds=60, max_items=8),
+        sent_pictures=SentPictures(),
     )
 
 

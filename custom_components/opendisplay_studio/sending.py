@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import re
 from dataclasses import dataclass
+from enum import Enum, auto
 from traceback import format_exception
 from typing import TYPE_CHECKING, Any, Final, NamedTuple
 
@@ -12,12 +13,20 @@ from homeassistant.exceptions import HomeAssistantError
 
 from .const import DOMAIN, LOGGER
 from .delivery import RenderedDashboard, async_render_dashboard
-from .devices import async_send_to_device, display_name, loaded_display
+from .devices import (
+    async_send_to_device,
+    display_name,
+    image_states,
+    loaded_display,
+    picture_digest,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
     from homeassistant.core import Context, HomeAssistant
+
+    from .sent_pictures import SentPictures
 
 # A web address, or the signed path of a picture without its server.
 ADDRESS: Final = re.compile(rf"\S*(?:://|/api/{DOMAIN}/|authSig)\S*")
@@ -53,20 +62,31 @@ class UploadFailure(NamedTuple):
 HOME_ASSISTANT_STOPPED: Final = UploadFailure("home_assistant_stopped")
 
 
+class Success(Enum):
+    """How a send to a display ended when nothing went wrong."""
+
+    # OpenDisplay took the picture, or a newer one replaced it.
+    SENT = auto()
+    # The display has this picture already, so nothing was uploaded.
+    UNCHANGED = auto()
+
+
+type Outcome = Success | HomeAssistantError
+
+
 @dataclass(frozen=True, slots=True)
 class SentDashboard:
     """A picture that was handed to OpenDisplay, and what each display said to it."""
 
     rendered: RenderedDashboard
-    # The error of each display's upload by device ID; None for an accepted picture.
-    # Each one names its display and is safe to show.
-    errors: dict[str, HomeAssistantError | None]
+    # By device ID. Each error names its display and is safe to show.
+    outcomes: dict[str, Outcome]
 
     def raise_error_of(self, device_id: str) -> None:
         """Raise the error of one display, if its upload failed."""
-        error = self.errors[device_id]
-        if error is not None:
-            raise error
+        outcome = self.outcomes[device_id]
+        if isinstance(outcome, HomeAssistantError):
+            raise outcome
 
 
 async def async_send_dashboard(
@@ -74,9 +94,14 @@ async def async_send_dashboard(
     dashboard: dict[str, Any],
     device_ids: Iterable[str],
     context: Context | None = None,
+    *,
+    force: bool,
 ) -> SentDashboard:
     """
     Draw a validated dashboard once and upload that picture to each display in turn.
+
+    A display that already shows exactly this picture is skipped, unless `force` is set.
+    It is compared after drawing, because only the pixels tell what a display shows.
 
     One display that fails never stops the others. They wait for each other because a
     Bluetooth adapter has few connections. An error while drawing is raised, and then
@@ -84,13 +109,38 @@ async def async_send_dashboard(
     """
     shutdown = Shutdown(hass)
     rendered = await async_render_dashboard(hass, dashboard, for_device=True)
-    errors = {
-        device_id: await _async_upload(
-            hass, device_id, rendered.picture.png, context, shutdown
+    png = rendered.picture.png
+    outcomes: dict[str, Outcome] = {}
+    for device_id in device_ids:
+        settled = None if force else await _async_settled(hass, device_id, png)
+        outcomes[device_id] = settled or await _async_upload(
+            hass, device_id, png, context, shutdown
         )
-        for device_id in device_ids
-    }
-    return SentDashboard(rendered, errors)
+    return SentDashboard(rendered, outcomes)
+
+
+async def _async_settled(
+    hass: HomeAssistant, device_id: str, png: bytes
+) -> Success | None:
+    """
+    Return how a send ends without an upload of its own, or None if it needs one.
+
+    While the same picture is on its way, this waits for it: another upload would make
+    the display start over. If a newer picture replaced that one, it replaces this send
+    too. The end of an upload is awaited and not its task, so an automation that is
+    stopped here never stops the upload of another one.
+    """
+    sent_pictures: SentPictures = hass.data[DOMAIN].sent_pictures
+    is_replaced = False
+    while True:
+        digest = picture_digest(hass, device_id, png)
+        if sent_pictures.is_shown(device_id, digest, image_states(hass, device_id)):
+            return Success.UNCHANGED
+        upload = sent_pictures.running(device_id, digest)
+        if upload is None:
+            return Success.SENT if is_replaced else None
+        await upload.ended.wait()
+        is_replaced = upload.is_replaced
 
 
 async def _async_upload(
@@ -99,9 +149,9 @@ async def _async_upload(
     png: bytes,
     context: Context | None,
     shutdown: Shutdown,
-) -> HomeAssistantError | None:
+) -> Outcome:
     """
-    Upload the picture in a task of its own and return its error, if any.
+    Upload the picture in a task of its own and return how that ended.
 
     OpenDisplay cancels the task of an upload when a newer one for that display comes,
     and waits for it to end. In a task shared with the other displays, the newer upload
@@ -117,7 +167,7 @@ async def _async_upload(
     )
     await asyncio.wait([task])
     failure = None if task.cancelled() else task.result()
-    return None if failure is None else _upload_error(hass, device_id, failure)
+    return Success.SENT if failure is None else _upload_error(hass, device_id, failure)
 
 
 def _upload_error(

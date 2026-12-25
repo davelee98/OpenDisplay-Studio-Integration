@@ -2,18 +2,29 @@
 
 from __future__ import annotations
 
+import asyncio
+import json
+from hashlib import sha256
 from typing import TYPE_CHECKING, Any, Final, cast
 
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import SupportsResponse
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 
 from .const import DOMAIN, SENT_PREFIX
 from .palette import PALETTE_BY_COLOR_SCHEME, PALETTE_COLORS
 
 if TYPE_CHECKING:
-    from homeassistant.core import Context, HomeAssistant
+    from homeassistant.core import Context, HomeAssistant, ServiceResponse
+
+    from .sent_pictures import SentPictures
 
 OPENDISPLAY_DOMAIN: Final = "opendisplay"
+UPLOAD_ACTION: Final = "upload_image"
+# The picture is already turned as the dashboard says, so OpenDisplay adds only the
+# display's own rotation.
+UPLOAD_SETTINGS: Final[dict[str, Any]] = {"rotation": 0}
 QUARTER_TURNS: Final = (90, 270)
 
 
@@ -117,6 +128,53 @@ def loaded_display(hass: HomeAssistant, device_id: str) -> object | None:
     return None
 
 
+def picture_digest(hass: HomeAssistant, device_id: str, png: bytes) -> str:
+    """
+    Return a digest of a picture and of all that decides how the display shows it.
+
+    That is how it is uploaded, and the display's own size, colours and rotation: after
+    its configuration turns it round, the same picture has to be sent again.
+    """
+    runtime = cast("Any", loaded_display(hass, device_id))
+    traits: list[Any] = []
+    if runtime is not None:
+        display = runtime.device_config.displays[0]
+        rotation = getattr(display, "rotation_enum", None)
+        traits = [*_size(display), _palette(display.color_scheme_enum), rotation]
+    settings = json.dumps([UPLOAD_SETTINGS, traits], sort_keys=True, default=str)
+    return sha256(settings.encode() + png).hexdigest()
+
+
+def image_states(hass: HomeAssistant, device_id: str) -> tuple[str, ...]:
+    """
+    Return the states of the image entities that OpenDisplay has for a display.
+
+    OpenDisplay from HACS has one. Its state is the time of the last picture, whoever
+    sent it. Without such an entity, or when it is disabled, this is empty.
+    """
+    entries = er.async_entries_for_device(er.async_get(hass), device_id)
+    states = (
+        hass.states.get(entry.entity_id)
+        for entry in entries
+        if entry.platform == OPENDISPLAY_DOMAIN and entry.domain == "image"
+    )
+    return tuple(state.state for state in states if state is not None)
+
+
+def _is_accepted(answer: ServiceResponse) -> bool:
+    """
+    Return whether an upload that ended without an error reached the display.
+
+    Home Assistant's own OpenDisplay integration never answers. The one from HACS does,
+    and its picture may also be queued or replaced by a newer one. A cancelled upload
+    can end without an error too, but it may have stopped halfway.
+    """
+    task = asyncio.current_task()
+    if task is not None and task.cancelling():
+        return False
+    return answer is None or answer.get("status") == "delivered"
+
+
 async def async_send_to_device(
     hass: HomeAssistant,
     device_id: str,
@@ -128,21 +186,36 @@ async def async_send_to_device(
     Upload a picture to an OpenDisplay device with the integration's own service.
 
     The service reads its image through the Media Source, so the picture is kept
-    in the render cache and named by a `sent-<token>` identifier. It is already
-    turned as the dashboard says, so the service adds only the display's own rotation.
+    in the render cache and named by a `sent-<token>` identifier. This always sends,
+    and remembers what the display accepted for whoever wants to skip a repeat.
     """
     token = hass.data[DOMAIN].cache.put(png, sent=True)
-    await hass.services.async_call(
-        OPENDISPLAY_DOMAIN,
-        "upload_image",
-        {
-            "device_id": device_id,
-            "image": {
-                "media_content_id": f"media-source://{DOMAIN}/{SENT_PREFIX}{token}",
-                "media_content_type": "image/png",
-            },
-            "rotation": 0,
-        },
-        blocking=True,
-        context=context,
+    services = hass.services
+    can_answer = (
+        services.has_service(OPENDISPLAY_DOMAIN, UPLOAD_ACTION)
+        and services.supports_response(OPENDISPLAY_DOMAIN, UPLOAD_ACTION)
+        is not SupportsResponse.NONE
     )
+    sent_pictures: SentPictures = hass.data[DOMAIN].sent_pictures
+    upload = sent_pictures.start(device_id, picture_digest(hass, device_id, png))
+    accepted_with: tuple[str, ...] | None = None
+    try:
+        answer = await services.async_call(
+            OPENDISPLAY_DOMAIN,
+            UPLOAD_ACTION,
+            {
+                "device_id": device_id,
+                "image": {
+                    "media_content_id": f"media-source://{DOMAIN}/{SENT_PREFIX}{token}",
+                    "media_content_type": "image/png",
+                },
+                **UPLOAD_SETTINGS,
+            },
+            blocking=True,
+            context=context,
+            return_response=can_answer,
+        )
+        if _is_accepted(answer):
+            accepted_with = image_states(hass, device_id)
+    finally:
+        sent_pictures.finish(upload, accepted_with)

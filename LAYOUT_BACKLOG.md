@@ -791,7 +791,7 @@ overrides pause without ending it. The [SVG limits](FEATURES.md#svg-limits) appl
 | What comes next | R15.8 | Other | Studio lists known changes until midnight. |
 | Pause Studio updates | R15.9 | Other | Pause only Studio automation and rules. |
 | A display that cannot be updated | R15.10 | Other | HA reports persistent delivery failures. |
-| Unchanged pictures | R14.3 | Other | Compare the last confirmed PNG and settings. |
+| Unchanged pictures | R14.3 | Other | Compare the last accepted PNG and settings. |
 | When to update next | R14.4 | Other | Sources and Inklets report the earliest change. |
 
 ### AI assistants
