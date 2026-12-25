@@ -1,9 +1,28 @@
+import { typedName } from "./stored-limits";
+
 /**
  * The text of the input or select an event came from. This is the one place that
  * reads it from `event.target`, which the DOM types as a plain `EventTarget`.
  */
 export const inputValue = (event: Event): string =>
   (event.target as HTMLInputElement | HTMLSelectElement).value;
+
+/**
+ * The name in the field an event came from. More characters than a name can have are taken out
+ * of the field, but not while an input method is still composing: then there is no name yet.
+ * That is why the field needs `compositionend` beside `input`.
+ */
+export const nameFrom = (event: Event): string | undefined => {
+  if (event instanceof InputEvent && event.isComposing) return undefined;
+  const input = event.target as HTMLInputElement;
+  const { value, selectionStart } = input;
+  const { name, caret } = typedName(value, selectionStart ?? value.length);
+  if (name !== value) {
+    input.value = name;
+    input.setSelectionRange(caret, caret);
+  }
+  return name;
+};
 
 /** True while the user is typing in a field, where shortcuts must stay out of the way. */
 export const isTypingTarget = (event: Event): boolean =>

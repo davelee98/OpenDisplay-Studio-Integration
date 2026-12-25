@@ -16,6 +16,7 @@ import {
   displayIsValid,
   hasSameCanvas,
   nameFields,
+  nameProblem,
   paddingProblem,
   type DashboardFormData,
 } from "./dashboards";
@@ -144,6 +145,7 @@ export class OdsNewDashboardDialog extends LitElement {
   /** Whether there is enough to go on; a starter brings a name with it. */
   private get isReady(): boolean {
     const { dashboard, starter } = this;
+    if (nameProblem(dashboard.name)) return false;
     return starter
       ? displayIsValid(dashboard.display) && isMadeFor(starter, dashboard)
       : dashboardIsValid(dashboard);
@@ -257,13 +259,14 @@ export class OdsNewDashboardDialog extends LitElement {
     const problem = advancedIsWrong(display) ? paddingProblem(display) : "";
     return html`
       ${this.renderForm(advancedFields(showsAdvanced))}
-      ${
-        problem
-          ? html`
-              <ha-alert alert-type="error">${problem}</ha-alert>
-            `
-          : nothing
-      }
+      ${this.renderProblem(problem)}
+    `;
+  }
+
+  private renderProblem(problem: string): TemplateResult | typeof nothing {
+    if (!problem) return nothing;
+    return html`
+      <ha-alert alert-type="error">${problem}</ha-alert>
     `;
   }
 
@@ -289,8 +292,9 @@ export class OdsNewDashboardDialog extends LitElement {
               ${strings.guide.guideMe}
             </ha-button>
           </div>
-          ${this.renderPickerAndName()} ${this.renderStarters()}
-          ${this.renderRest()}
+          ${this.renderPickerAndName()}
+          ${this.renderProblem(nameProblem(this.dashboard.name))}
+          ${this.renderStarters()} ${this.renderRest()}
           <slot></slot>
         </div>
         <ha-dialog-footer slot="footer">

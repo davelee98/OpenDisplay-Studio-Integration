@@ -1,12 +1,12 @@
 import { anchorFraction } from "./anchor";
 import {
   itemBounds,
-  limitStoredPlace,
+  keepInReach,
   translateItem,
   workingArea,
 } from "./geometry";
 import { locate } from "./tree";
-import type { Dashboard, ItemBounds } from "./types";
+import type { Dashboard, ItemBounds, PrimitiveDefinition } from "./types";
 
 /**
  * "Align in Parent": put an element at one of nine places of the box it lives in, as the
@@ -35,6 +35,7 @@ export const alignInParent = (
   dashboard: Dashboard,
   itemId: string,
   place: string,
+  definitions: PrimitiveDefinition[],
   measured?: ItemBounds
 ): void => {
   const found = locate(dashboard.items, itemId);
@@ -49,5 +50,5 @@ export const alignInParent = (
     Math.round(targetX - bounds.x),
     Math.round(targetY - bounds.y)
   );
-  limitStoredPlace(found.item, dashboard.display);
+  keepInReach(found.item, dashboard.display, definitions);
 };

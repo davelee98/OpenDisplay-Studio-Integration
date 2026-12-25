@@ -45,7 +45,7 @@ describe("scaleChildren", () => {
     });
   });
 
-  it("scales a font size and an outline width, never to less than 1", () => {
+  it("scales a font size and an outline width, never to less than they can be", () => {
     const text = textItem("t");
     const group = containerItem("g", [text, rectangleItem("r")], {
       grouped: true,
@@ -53,7 +53,7 @@ describe("scaleChildren", () => {
 
     scale(group, 0.1, 0.1);
 
-    expect(primitiveOf(group.children[0]).size).toBe(3);
+    expect(primitiveOf(group.children[0]).size).toBe(6);
     expect(primitiveOf(group.children[1]).width).toBe(1);
   });
 
