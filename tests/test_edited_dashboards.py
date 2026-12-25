@@ -21,6 +21,15 @@ FIXTURE = Path(__file__).parent / "fixtures" / "edited_dashboards.json"
 EDITED: list[dict[str, Any]] = json.loads(FIXTURE.read_text(encoding="utf-8"))
 
 
+def places(dashboard: dict[str, Any]) -> list[tuple[int, ...]]:
+    """Return where the containers directly on the display are, and their size."""
+    return [
+        tuple(item[key] for key in ("x", "y", "width", "height"))
+        for item in dashboard["items"]
+        if item["kind"] == "container"
+    ]
+
+
 @pytest.mark.parametrize("edited", EDITED)
 def test_the_backend_accepts_and_keeps_what_the_editor_makes(
     edited: dict[str, Any],
@@ -31,3 +40,5 @@ def test_the_backend_accepts_and_keeps_what_the_editor_makes(
     assert [item["name"] for item in accepted["items"]] == [
         item["name"] for item in edited["items"]
     ]
+    # The panel gives a full side the same place and size as the backend.
+    assert places(accepted) == places(edited)

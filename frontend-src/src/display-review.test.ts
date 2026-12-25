@@ -111,6 +111,56 @@ describe("what a smaller display leaves outside", () => {
     ).toEqual(["box"]);
   });
 
+  it("does not name a full container, but what is lost in it", () => {
+    const full = { fillsWidth: true, fillsHeight: true };
+    const whole = box(0, 0, 400, 300);
+    const page = containerItem("page", [textItem("near"), textItem("far")], {
+      ...whole,
+      ...full,
+    });
+    const row = grid("row", [textItem("arranged")], { ...whole, ...full });
+    const fitted = [page, row].map((item) => ({
+      ...item,
+      ...box(0, 0, 200, 100),
+    }));
+    const drawn = {
+      page: whole,
+      row: whole,
+      near: box(10, 10, 50, 20),
+      far: box(180, 10, 50, 20),
+      arranged: box(300, 200, 50, 20),
+    };
+
+    expect(outside([page, row], drawn, fitted)).toEqual(["far"]);
+  });
+
+  it("moves what is in a full container together with it", () => {
+    const page = containerItem("page", [textItem("a")], {
+      ...box(0, 0, 400, 300),
+      fillsWidth: true,
+      fillsHeight: true,
+    });
+    const fitted = [{ ...page, ...box(20, 20, 160, 60) }];
+    const drawn = { page: box(0, 0, 400, 300), a: box(140, 10, 50, 20) };
+
+    expect(outside([page], drawn, fitted)).toEqual(["a"]);
+    expect(
+      outside([page], { ...drawn, a: box(120, 10, 50, 20) }, fitted)
+    ).toEqual([]);
+  });
+
+  it("names a bar of the full width that lies below the new display", () => {
+    const bar = containerItem("bar", [], {
+      ...box(0, 200, 400, 30),
+      fillsWidth: true,
+    });
+    const fitted = [{ ...bar, width: 200 }];
+
+    expect(outside([bar], { bar: box(0, 200, 400, 30) }, fitted)).toEqual([
+      "bar",
+    ]);
+  });
+
   it("names what is lost in a container that was outside already", () => {
     const items = [containerItem("box", [textItem("a")])];
 

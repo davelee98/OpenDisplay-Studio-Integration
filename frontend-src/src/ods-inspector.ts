@@ -9,6 +9,13 @@ import {
 } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { emit, type OdsEvent } from "./events";
+import {
+  canFill,
+  FULL_SIDES,
+  isFull,
+  isFullSize,
+  type FullSide,
+} from "./display-fill";
 import { strings } from "./strings";
 import {
   hasCornerFields,
@@ -82,6 +89,14 @@ const namedInFrame = (field: LayoutField): LayoutField => {
   if (field.key === "xsize") return { ...field, label: pictureWidth };
   if (field.key === "ysize") return { ...field, label: pictureHeight };
   return field;
+};
+
+/** The axis of the fields that a full side of a container decides. */
+const AXIS_OF: Partial<Record<string, "x" | "y">> = {
+  x: "x",
+  width: "x",
+  y: "y",
+  height: "y",
 };
 
 const DISPLAY_KEYS = ["padding", "snapSize"] as const;
@@ -596,6 +611,7 @@ export class OdsInspector extends LitElement {
     item: StudioItem
   ): TemplateResult {
     const editable = this.policy.allows(fieldEdit(field.key), [item.id]);
+    const axis = AXIS_OF[field.key];
     const control = html`
       <ods-property-field
         .label=${field.label}
@@ -605,6 +621,7 @@ export class OdsInspector extends LitElement {
         .min=${field.min}
         .max=${field.max}
         .disabled=${item.locked || !editable}
+        .fixed=${axis !== undefined && isFull(item, axis)}
         @field-change=${(event: OdsEvent<"field-change">) =>
           this.onItemFieldChange(event, field)}
       ></ods-property-field>
@@ -686,6 +703,58 @@ export class OdsInspector extends LitElement {
     `;
   }
 
+  private onFullSideChoice(
+    event: OdsEvent<"primitive-field-change">,
+    side: FullSide
+  ): void {
+    event.stopPropagation();
+    emit(this, "full-side-change", {
+      side,
+      isFull: event.detail.value === true,
+    });
+  }
+
+  private renderFullSide(
+    item: ContainerItem,
+    side: FullSide,
+    label: string
+  ): TemplateResult {
+    const field: PrimitiveField = {
+      key: side,
+      label,
+      shape: "boolean",
+      section: "layout",
+    };
+    return html`
+      <div class="value-field wide">
+        <ods-value-field
+          .field=${field}
+          .value=${item[side] === true}
+          .disabled=${item.locked}
+          @primitive-field-change=${(
+            event: OdsEvent<"primitive-field-change">
+          ) => this.onFullSideChoice(event, side)}
+        ></ods-value-field>
+      </div>
+    `;
+  }
+
+  /** Lets a container directly on the display be as wide or as high as that. */
+  private renderFullSides(
+    item: StudioItem,
+    parent: ContainerItem | undefined
+  ): TemplateResult | typeof nothing {
+    if (!canFill(item, parent)) return nothing;
+    const text = strings.inspector;
+    return html`
+      <div class="value-fields">
+        ${this.renderFullSide(item, FULL_SIDES.x, text.fullWidth)}
+        ${this.renderFullSide(item, FULL_SIDES.y, text.fullHeight)}
+      </div>
+      <p class="field-help">${text.fullSideHelp}</p>
+    `;
+  }
+
   private onAlignChoice(event: OdsEvent<"anchor-change">): void {
     event.stopPropagation();
     emit(this, "align-in-parent", { place: event.detail.anchor });
@@ -694,7 +763,8 @@ export class OdsInspector extends LitElement {
   /** The 3 x 3 grid that puts the element at a place of its parent, closed until asked for. */
   private renderAlignInParent(item: StudioItem): TemplateResult {
     const locks = itemLocks(item, this.primitives);
-    const blocked = item.locked || locks.position.length > 0;
+    const blocked =
+      item.locked || locks.position.length > 0 || isFullSize(item);
     return html`
       <details class="disclosure">
         <summary>${strings.inspector.alignInParent}</summary>
@@ -806,6 +876,7 @@ export class OdsInspector extends LitElement {
               <p class="field-help">${strings.inspector.automaticInGroup}</p>
             `
       }
+      ${this.renderFullSides(item, parent)}
       ${extra.map((field) => this.renderLayoutField(field, item))}
       ${item.kind === "primitive" ? this.renderValueFields(item, "layout") : nothing}
       ${this.renderCornerToggle(item)}

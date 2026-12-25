@@ -251,6 +251,9 @@ stores as JSON.
   `h`, `min_w`, `min_h`, `max_w`, `max_h` or `aspect_ratio`, because two sizes would
   contradict each other. An automatic container inside an absolute one is an outermost one
   too, also when that absolute container is itself in an automatic one.
+- A container directly on the display that is no group can have `fillsWidth` and `fillsHeight`
+  (R 16.18). Validation then sets `x` and `width`, or `y` and `height`, to the display inside its
+  outer padding, before anything is arranged. The engine gets plain numbers.
 - The stored position of an item inside an automatic container (`frame`, `x`, `x_start` and
   so on) is kept, but places nothing. Set a size with `w` and `h`. Without them, an absolute
   container uses its stored `width` and `height`, an Image its `xsize` and `ysize`, and a
@@ -322,7 +325,8 @@ other side there. The properties list it as set in YAML only without such a size
 (`setRuleByHand` in `layout-controls.ts`).
 
 The outermost automatic container has all handles, and its elements are arranged again after the
-drag. The exception is one in an absolute container that a layout has placed: it has no handles, and
+drag. One with the full width or height has none on that side, and is moved only along the other.
+Another exception is one in an absolute container that a layout has placed: it has no handles, and
 its size is changed in the properties. A group scales the box of an automatic container in it, but
 not its rules and elements. The handles of a group that a layout has placed change only its box, and
 what is in it stays as it is.

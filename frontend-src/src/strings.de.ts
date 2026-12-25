@@ -958,6 +958,10 @@ export const german: StringsOverride = {
       "Dieses Element ist in einer automatischen Anordnung. Zieh es auf der Arbeitsfläche, um es zu verschieben. Die Größe änderst du im Tab YAML.",
     automaticSelection:
       "Eine automatische Anordnung ist ausgewählt. Wähle ein einzelnes Element, um seine Anordnung zu ändern, oder nutze den Tab YAML.",
+    fullWidth: "Ganze Breite",
+    fullHeight: "Ganze Höhe",
+    fullSideHelp:
+      "Passt sich an, wenn du das Display drehst oder ein anderes wählst. Der äußere Rand bleibt frei.",
     automaticInGroup:
       "Die Größe dieser Gruppe lässt sich nicht ändern, weil eine automatische Anordnung in ihr ist.",
     unplaced:
@@ -1122,6 +1126,8 @@ export const german: StringsOverride = {
   },
 
   canvas: {
+    fillsDisplay:
+      "Füllt das Display. Um ihn zu verschieben oder seine Größe zu ändern, schalte „Ganze Breite“ oder „Ganze Höhe“ aus.",
     menuLabel: "Canvas-Aktionen",
     hiddenBy: (display: string): string =>
       display ? `Vom Rahmen verdeckt: ${display}` : "Vom Rahmen verdeckt",

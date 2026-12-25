@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Make a container as large as the display. Turn on "Full width", "Full height" or both in the
+  properties of a container that is directly on the display. It then follows when you turn the
+  display, choose another one or change the outer padding, also in "Try another display". A row,
+  column or grid in which the elements have a size in percent or "Fill the rest" adapts as a whole.
 - Keep dashboards clear of the frame around a display. Enter how many pixels the frame hides at each
   edge, in the settings under Displays, and every dashboard on that display gets a little smaller, so
   that nothing is behind the frame. Text stays as sharp as before. The editor shows the hidden edges

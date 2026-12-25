@@ -291,6 +291,13 @@ export interface ContainerItem extends ItemState {
   y: number;
   width: number;
   height: number;
+  /**
+   * Its full width or height is that of the display inside its outer padding. Then `x` and
+   * `width`, or `y` and `height`, follow the display (`display-fill.ts`). Only a container
+   * directly on the display that is no group can have them.
+   */
+  fillsWidth?: boolean;
+  fillsHeight?: boolean;
   grouped: boolean;
   background: ContainerBackground | null;
   /**

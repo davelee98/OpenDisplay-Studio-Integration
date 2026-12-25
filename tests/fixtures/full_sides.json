@@ -1,0 +1,51 @@
+[
+  {
+    "case": "both sides on the display it was made for",
+    "display": { "width": 800, "height": 480, "padding": 0 },
+    "fills": { "fillsWidth": true, "fillsHeight": true },
+    "before": { "x": 5, "y": 6, "width": 70, "height": 80 },
+    "after": { "x": 0, "y": 0, "width": 800, "height": 480 }
+  },
+  {
+    "case": "both sides inside the outer padding",
+    "display": { "width": 800, "height": 480, "padding": 20 },
+    "fills": { "fillsWidth": true, "fillsHeight": true },
+    "before": { "x": 0, "y": 0, "width": 800, "height": 480 },
+    "after": { "x": 20, "y": 20, "width": 760, "height": 440 }
+  },
+  {
+    "case": "both sides on a turned display",
+    "display": { "width": 480, "height": 800, "padding": 7 },
+    "fills": { "fillsWidth": true, "fillsHeight": true },
+    "before": { "x": 0, "y": 0, "width": 800, "height": 480 },
+    "after": { "x": 7, "y": 7, "width": 466, "height": 786 }
+  },
+  {
+    "case": "the width only, on an odd display",
+    "display": { "width": 333, "height": 128, "padding": 3 },
+    "fills": { "fillsWidth": true },
+    "before": { "x": 40, "y": 11, "width": 800, "height": 60 },
+    "after": { "x": 3, "y": 11, "width": 327, "height": 60 }
+  },
+  {
+    "case": "the height only",
+    "display": { "width": 296, "height": 128, "padding": 4 },
+    "fills": { "fillsWidth": false, "fillsHeight": true },
+    "before": { "x": 40, "y": 11, "width": 100, "height": 60 },
+    "after": { "x": 40, "y": 4, "width": 100, "height": 120 }
+  },
+  {
+    "case": "switches that are off",
+    "display": { "width": 296, "height": 128, "padding": 4 },
+    "fills": { "fillsWidth": false, "fillsHeight": false },
+    "before": { "x": 40, "y": 11, "width": 100, "height": 60 },
+    "after": { "x": 40, "y": 11, "width": 100, "height": 60 }
+  },
+  {
+    "case": "no switches",
+    "display": { "width": 296, "height": 128, "padding": 4 },
+    "fills": {},
+    "before": { "x": -40, "y": 100, "width": 300, "height": 60 },
+    "after": { "x": -40, "y": 100, "width": 300, "height": 60 }
+  }
+]

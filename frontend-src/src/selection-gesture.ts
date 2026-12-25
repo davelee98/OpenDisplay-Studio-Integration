@@ -1,4 +1,5 @@
 import { boundingBox } from "./container-ops";
+import { freeStep, isFull } from "./display-fill";
 import {
   itemBounds,
   snapToGrid,
@@ -36,6 +37,7 @@ import {
   resizeSnapAdjustment,
   snapAdjustment,
   spacingMarks,
+  type Axis,
   type Guide,
   type SnapTargets,
   type SpacingMark,
@@ -142,13 +144,32 @@ export const dragPoint = (
   return isStorable(moved, display, definitions) ? moved : undefined;
 };
 
-/** The box around the targets as they were when the drag began, on the display. */
-const targetsBox = (targets: MoveTarget[]): ItemBounds =>
-  boundingBox(
-    targets.map((target) =>
-      absoluteBox(itemBounds(target.original, target.measured), target.offset)
-    )
-  );
+/** The targets that a drag can move along an axis. */
+const freeAlong = (targets: MoveTarget[], axis: Axis): MoveTarget[] =>
+  targets.filter(({ original }) => !isFull(original, axis));
+
+/**
+ * The box around the targets on the display, as `items` or else as they were when the drag
+ * began. What is as long as the display along an axis does not count there, unless all are.
+ */
+const targetsBox = (
+  targets: MoveTarget[],
+  items: StudioItem[] = targets.map(({ original }) => original)
+): ItemBounds => {
+  const around = (axis: Axis): ItemBounds => {
+    const free = freeAlong(targets, axis);
+    const counting = free.length > 0 ? free : targets;
+    return boundingBox(
+      counting.flatMap(({ original, measured, offset }) => {
+        const item = items.find(({ id }) => id === original.id);
+        return item ? [absoluteBox(itemBounds(item, measured), offset)] : [];
+      })
+    );
+  };
+  const { x, width } = around("x");
+  const { y, height } = around("y");
+  return { x, y, width, height };
+};
 
 export interface SnappedResize {
   item: StudioItem;
@@ -252,10 +273,11 @@ const parentBox = (
 /**
  * The selection `dx`/`dy` display pixels into a drag. The main item snaps to the grid
  * and stays in the working area; every other item moves by exactly as much as it did,
- * so a selection keeps its shape. With `snap`, the selection is pulled to the lines of its
- * siblings and parent that come within reach, which takes the place of the grid there. A
- * selection stops where a place in it could not be stored. An element alone can still leave its
- * container, whose limits are not those of the next one, so `settleDrop` limits it at the end.
+ * so a selection keeps its shape. Only a full side of a container stays where it is. With
+ * `snap`, the selection is pulled to the lines of its siblings and parent that come within
+ * reach, which takes the place of the grid there. A selection stops where a place in it could
+ * not be stored. An element alone can still leave its container, whose limits are not those of
+ * the next one, so `settleDrop` limits it at the end.
  */
 export const moveSelection = (
   targets: MoveTarget[],
@@ -291,13 +313,17 @@ export const moveSelection = (
     if (pull.dx !== 0) actualX = dx + pull.dx;
     if (pull.dy !== 0) actualY = dy + pull.dy;
   }
-  const rooms = targets
-    .filter(({ original }) => targets.length > 1 && !original.locked)
-    .map(({ room }) => room);
-  const { x, y } = stepWithin({ x: actualX, y: actualY }, rooms);
+  const roomsAlong = (axis: Axis): Room[] =>
+    freeAlong(targets, axis)
+      .filter(({ original }) => targets.length > 1 && !original.locked)
+      .map(({ room }) => room);
+  const step = freeStep(primary.original, { x: actualX, y: actualY });
+  const { x } = stepWithin(step, roomsAlong("x"));
+  const { y } = stepWithin(step, roomsAlong("y"));
   return targets.map(({ original }) => {
     const copy = structuredClone(original);
-    if (!copy.locked) translateItem(copy, x, y);
+    const own = freeStep(copy, { x, y });
+    if (!copy.locked) translateItem(copy, own.x, own.y);
     return copy;
   });
 };
@@ -308,13 +334,10 @@ export const movedGuides = (
   moved: StudioItem[],
   snap: SnapTargets
 ): Guide[] => {
-  const boxes = targets.flatMap((target) => {
-    const item = moved.find((entry) => entry.id === target.original.id);
-    return item
-      ? [absoluteBox(itemBounds(item, target.measured), target.offset)]
-      : [];
-  });
-  return boxes.length > 0 ? alignmentGuides(boundingBox(boxes), snap) : [];
+  if (moved.length === 0) return [];
+  return alignmentGuides(targetsBox(targets, moved), snap).filter(
+    ({ axis }) => freeAlong(targets, axis).length > 0
+  );
 };
 
 /** The badges for the equal gaps between the moved items and their siblings. */
@@ -323,15 +346,10 @@ export const movedSpacing = (
   moved: StudioItem[],
   snap: SnapTargets
 ): SpacingMark[] => {
-  const boxes = targets.flatMap((target) => {
-    const item = moved.find((entry) => entry.id === target.original.id);
-    return item
-      ? [absoluteBox(itemBounds(item, target.measured), target.offset)]
-      : [];
-  });
-  return boxes.length > 0
-    ? spacingMarks(boundingBox(boxes), snap.siblings)
-    : [];
+  if (moved.length === 0) return [];
+  return spacingMarks(targetsBox(targets, moved), snap.siblings).filter(
+    ({ axis }) => freeAlong(targets, axis).length > 0
+  );
 };
 
 /** The box of an item on the display. */

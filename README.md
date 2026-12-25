@@ -550,7 +550,14 @@ text, an element in a very small space or one whose size comes from an expressio
 each of them until you close the message, change a layout again, undo this change or leave the
 dashboard.
 
-The gaps, padding, alignment and columns of such a container are in its properties too. A setting that only YAML can write, such as columns of unequal width, is
+A container directly on the display can be as wide or as high as the display. Turn on **Full width**,
+**Full height** or both in its properties. It then follows when you turn the display, choose another
+one or change the outer padding, which stays free. A layout in it whose elements have a size in
+percent or **Fill the rest** adapts too. Turn the switch off to move the container or change its size
+on that side. In another container or in a group the switches go off, and the size stays.
+
+The gaps, padding, alignment and columns of a container that arranges its elements are in its
+properties too. A setting that only YAML can write, such as columns of unequal width, is
 shown as custom and stays until you replace or remove it. If another layout has no use for
 one, Studio asks first.
 

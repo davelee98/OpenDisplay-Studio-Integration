@@ -952,6 +952,10 @@ export const polish: StringsOverride = {
       "Ten element jest w automatycznym układzie. Przeciągnij go na obszarze roboczym, żeby go przenieść. Rozmiar zmienisz w karcie YAML.",
     automaticSelection:
       "Zaznaczono automatyczny układ. Zaznacz jeden element, żeby zmienić jego układ, albo użyj karty YAML.",
+    fullWidth: "Cała szerokość",
+    fullHeight: "Cała wysokość",
+    fullSideHelp:
+      "Dopasowuje się, gdy obrócisz wyświetlacz lub wybierzesz inny. Margines zewnętrzny pozostaje wolny.",
     automaticInGroup:
       "Nie można zmienić rozmiaru tej grupy, bo jest w niej automatyczny układ.",
     unplaced:
@@ -1112,6 +1116,8 @@ export const polish: StringsOverride = {
   },
 
   canvas: {
+    fillsDisplay:
+      "Wypełnia wyświetlacz. Aby go przesunąć lub zmienić jego rozmiar, wyłącz „Cała szerokość” lub „Cała wysokość”.",
     menuLabel: "Akcje płótna",
     hiddenBy: (display: string): string =>
       display ? `Zakryte przez ramkę: ${display}` : "Zakryte przez ramkę",

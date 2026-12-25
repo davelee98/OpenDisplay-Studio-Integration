@@ -97,6 +97,7 @@ import {
   removeItem,
   setDisplayBackground,
   setDisplayNumber,
+  setFullSide,
   setItemExpression,
   setItemNumber,
   setWidgetOptions,
@@ -214,6 +215,7 @@ import { FocusSource } from "./focus-source";
 import { GuideSession, wasGuideClosed, type GuideNews } from "./guide-session";
 import { History } from "./history";
 import { removeMisplacedRules } from "./misplaced-rules";
+import { fillDisplay } from "./display-fill";
 import {
   splitRefusal,
   type SplitChoice,
@@ -2024,6 +2026,7 @@ export class OdsApp extends LitElement {
     const next = structuredClone(this.current);
     mutator(next);
     removeMisplacedRules(next.items);
+    fillDisplay(next);
     if (JSON.stringify(next) === JSON.stringify(before)) return;
     if (history) this.recordHistory(before);
     this.current = next;
@@ -3880,6 +3883,11 @@ export class OdsApp extends LitElement {
         false
       );
     }
+    if (hasSameContent(before, this.current)) {
+      // It came back to where it was, or the display decides where it is.
+      this.restoreGesture(before);
+      return;
+    }
     this.dirtyBeforeGesture = undefined;
     this.recordHistory(before);
     this.schedulePreview();
@@ -4294,6 +4302,11 @@ export class OdsApp extends LitElement {
     this.noticeTimer = window.setTimeout(() => {
       this.notice = "";
     }, NOTICE_MS);
+  }
+
+  private onFullSideChange(event: OdsEvent<"full-side-change">): void {
+    const { side, isFull } = event.detail;
+    this.mutate((next) => setFullSide(next, this.selectedItemId, side, isFull));
   }
 
   private onContainerBackgroundChange(
@@ -4727,6 +4740,7 @@ export class OdsApp extends LitElement {
         @primitive-field-change=${this.onPrimitiveFieldChange}
         @primitive-fields-reset=${this.onPrimitiveFieldsReset}
         @align-in-parent=${this.onAlignInParent}
+        @full-side-change=${this.onFullSideChange}
         @container-background-change=${this.onContainerBackgroundChange}
         @expression-change=${this.onExpressionChange}
       ></ods-inspector>

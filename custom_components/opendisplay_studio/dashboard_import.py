@@ -249,11 +249,11 @@ def prepare_import(
     file = _read_for_open(raw_file, mode)
     design = file.design
     source_palette = design["display"].get("palette")
-    raw_items = design["items"]
-    design, fitted = fitted_design({**design, "name": ANY_NAME}, display, installation)
+    named = {**design, "name": ANY_NAME}
+    design, filled, fitted = fitted_design(named, display, installation)
     # True when elements had to be made smaller or moved nearer to fit. The frames of a
     # basic dashboard always follow from its layout.
-    adjusted = mode == "advanced" and fitted != raw_items
+    adjusted = mode == "advanced" and fitted != filled
     questions = _questions(file, design["items"], installation)
     design = _with_choices(design, questions, choices, installation)
     design, to_map = with_mapped_colors(design, choices.color_map, installation)
