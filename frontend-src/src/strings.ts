@@ -421,7 +421,12 @@ export const strings = {
     dashboardHint: "Working area settings",
     workingAreaHelp:
       "Padding defines the editable safe area. Snap aligns movement and resizing to pixel increments.",
-    automaticLayout: "Edit automatic layout, size and order in dashboard YAML.",
+    automaticLayout:
+      "This element is in an automatic layout. Change its place, size and order in the YAML tab.",
+    automaticSelection:
+      "An automatic layout is selected. Select one element to change its layout, or use the YAML tab.",
+    automaticInGroup:
+      "This group cannot be resized, because an automatic layout is in it.",
     unplaced:
       "This element is hidden or has no frame, so you cannot move or resize it on the canvas.",
     layout: "Layout",
@@ -462,6 +467,57 @@ export const strings = {
       render: "Render",
       encode: "Encode",
       total: "Total",
+    },
+  },
+
+  layoutRules: {
+    layout: "Layout",
+    choices: { row: "Row", column: "Column", grid: "Grid", masonry: "Masonry" },
+    help: {
+      row: "Elements side by side, from left to right.",
+      column: "Elements below each other, from top to bottom.",
+      grid: "Elements in columns, row by row.",
+      masonry: "Elements in columns, each where there is room first.",
+    },
+    gap: "Gap",
+    padding: "Padding",
+    gaps: "Row and column gaps",
+    rowGap: "Row gap",
+    columnGap: "Column gap",
+    gapUnused:
+      "Gap has no effect, because both gaps have a value of their own.",
+    horizontal: "Horizontal",
+    vertical: "Vertical",
+    left: "Left",
+    center: "Center",
+    right: "Right",
+    top: "Top",
+    bottom: "Bottom",
+    spread: "Spread",
+    stretch: "Stretch",
+    wrap: "Wrap",
+    columns: "Columns",
+    custom: (value: string): string => `Custom: ${value}`,
+    replaceColumns: (count: number): string =>
+      count === 1 ? "Use 1 column" : `Use ${count} equal columns`,
+    replacePadding: (pixels: number): string => `Use ${pixels} px on all sides`,
+    fromYaml: "Set in YAML",
+    remove: "Remove",
+    removeRule: (rule: string): string => `Remove ${rule}`,
+    changeTitle: (name: string): string => `Change the layout of ${name}?`,
+    changeBody:
+      "These settings were made in YAML and have no meaning in the new layout. They will be removed.",
+    change: "Change layout",
+    discarded: (name: string, rule: string, value: string): string =>
+      `${name}: ${rule} ${value}`,
+    rules: {
+      columns: "Columns",
+      rows: "Rows",
+      padding: "Padding",
+      aspect_ratio: "Aspect ratio",
+      grow: "Grow",
+      shrink: "Shrink",
+      align_self: "Own alignment",
     },
   },
 

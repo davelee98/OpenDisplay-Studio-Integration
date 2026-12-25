@@ -38,6 +38,10 @@ const RULES_BY_MODE: Record<Mode, object> = {
 };
 const CHILD_RULES = { ...FLEX_RULES, ...GRID_RULES };
 
+/** Whether an item directly in a container with this `display` can have a rule. */
+export const acceptsChildRule = (mode: Mode, rule: string): boolean =>
+  rule in RULES_BY_MODE[mode];
+
 const modeOf = (item: StudioItem): Mode | undefined =>
   isContainer(item) && item.layoutRules && "display" in item.layoutRules
     ? item.layoutRules.display
@@ -54,14 +58,14 @@ export const removeMisplacedRules = (
   items: StudioItem[],
   parentMode?: Mode
 ): void => {
-  const allowed = parentMode ? RULES_BY_MODE[parentMode] : {};
   for (const item of items) {
     const mode = modeOf(item);
     if (!parentMode && !mode) {
       delete item.layoutRules;
     }
     for (const rule of Object.keys(item.layoutRules ?? {})) {
-      if (rule in CHILD_RULES && !(rule in allowed)) {
+      const allowed = parentMode && acceptsChildRule(parentMode, rule);
+      if (rule in CHILD_RULES && !allowed) {
         Reflect.deleteProperty(item.layoutRules ?? {}, rule);
       }
     }
