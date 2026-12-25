@@ -724,6 +724,7 @@ export const polish: StringsOverride = {
     },
     refused: (name: string, layout: string): string => {
       const names: Record<string, string> = {
+        absolute: "kontenerze",
         row: "wierszu",
         column: "kolumnie",
         grid: "siatce",
@@ -739,6 +740,8 @@ export const polish: StringsOverride = {
       }
       return `Wyrażenie ustala wartość pola ${label}.`;
     },
+    notSingle: (label: string): string =>
+      `Wartość pola ${label} nie jest pojedynczym wyrażeniem.`,
     groupFirst: "Najpierw go zgrupuj.",
     groupOutside: "Dodaj go poza kontenerem i tam najpierw go zgrupuj.",
     lockedContainer: (name: string): string =>

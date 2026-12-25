@@ -7,6 +7,7 @@ import {
 import {
   askForPlaces,
   insertAt,
+  groupRefusal,
   insertionRefusal,
   isInLayout,
   moveInTree,
@@ -3264,6 +3265,9 @@ export class OdsApp extends LitElement {
   // --- groups ----------------------------------------------------------------
 
   private groupSelection(itemIds: string[]): void {
+    if (!this.current) return;
+    const refusal = groupRefusal(this.current, itemIds, this.primitives);
+    if (this.refuse(refusal)) return;
     let groupId: string | undefined;
     this.mutate((next) => {
       groupId = groupItems(next, itemIds, this.measured);

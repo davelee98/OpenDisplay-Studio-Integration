@@ -748,6 +748,7 @@ export const strings = {
     },
     refused: (name: string, layout: string): string => {
       const names: Record<string, string> = {
+        absolute: "a container",
         row: "a row",
         column: "a column",
         grid: "a grid",
@@ -763,6 +764,8 @@ export const strings = {
       }
       return `An expression sets its ${label}.`;
     },
+    notSingle: (label: string): string =>
+      `Its ${label} is not a single expression.`,
     groupFirst: "Group it first.",
     groupOutside: "Add it outside of the container and group it there first.",
     lockedContainer: (name: string): string =>

@@ -6,6 +6,7 @@ import {
 import { reparentByDrop } from "./container-ops";
 import { moveLayer } from "./dashboard-ops";
 import { layerDestination } from "./design-policy";
+import { VISIBLE_KEY } from "./expressions";
 import { translateItem } from "./geometry";
 import {
   containerLayoutOf,
@@ -51,7 +52,7 @@ export const MAX_DEPTH = 8;
 
 type Bounds = Record<string, ItemBounds>;
 
-/** Why an automatic container does not take an element. */
+/** Why a container does not take an element. */
 export type Refusal =
   | { reason: "locked"; container: string }
   | { reason: "depth"; name: string }
@@ -69,9 +70,19 @@ const containerOf = (
 const levelsOf = (item: StudioItem): number =>
   isContainer(item) ? 1 + Math.max(0, ...item.children.map(levelsOf)) : 0;
 
+/** Why elements cannot be in a container with this layout. */
+const placementRefusal = (
+  items: StudioItem[],
+  layout: ContainerLayout,
+  definitions: PrimitiveDefinition[]
+): Refusal | undefined => {
+  const element = refusedElement(items, definitions, layout !== "absolute");
+  return element && { reason: "placement", element, layout };
+};
+
 /**
- * Why `arriving` cannot go into a container, or `undefined` when all of them can. Only a
- * container that arranges its elements refuses any.
+ * Why `arriving` cannot go into a container, or `undefined` when all of them can. One that
+ * does not arrange its elements refuses only what no container can have.
  */
 export const insertionRefusal = (
   dashboard: Dashboard,
@@ -81,29 +92,57 @@ export const insertionRefusal = (
 ): Refusal | undefined => {
   const { items } = dashboard;
   const container = containerOf(items, containerId);
-  if (!container || !isAutomatic(container)) return undefined;
-  if (container.locked) return { reason: "locked", container: container.name };
-  const element = refusedElement(arriving, definitions);
-  if (element) {
-    const layout = containerLayoutOf(container.layoutRules ?? {});
-    return { reason: "placement", element, layout };
+  if (!container) return undefined;
+  const isArranged = isAutomatic(container);
+  if (isArranged && container.locked) {
+    return { reason: "locked", container: container.name };
   }
+  const layout = containerLayoutOf(container.layoutRules ?? {});
+  const refusal = placementRefusal(arriving, layout, definitions);
+  if (refusal || !isArranged) return refusal;
   const depth = ancestors(items, container.id).length + 1;
   const tooDeep = arriving.find((item) => depth + levelsOf(item) > MAX_DEPTH);
   return tooDeep && { reason: "depth", name: tooDeep.name };
 };
 
-/** Why a layout cannot take an element, and what helps; `isNew` for one from the library. */
+/**
+ * Why elements cannot be wrapped in a new group, or `undefined` when they can. A container
+ * alone becomes a group itself, so it gets nothing around it.
+ */
+export const groupRefusal = (
+  { items }: Dashboard,
+  ids: string[],
+  definitions: PrimitiveDefinition[]
+): Refusal | undefined => {
+  const members = ids.flatMap((id) => locate(items, id)?.item ?? []);
+  if (members.length === 1 && isContainer(members[0])) return undefined;
+  return placementRefusal(members, "absolute", definitions);
+};
+
+/** What is in the way of an element. An absolute container takes a single expression. */
+const placementReason = (
+  { label, blocker: { field } }: RefusedElement,
+  layout: ContainerLayout
+): string => {
+  const { notSingle, refusedBecause } = strings.layoutRules;
+  const hasOwnReason = field === "points" || field === VISIBLE_KEY;
+  return layout === "absolute" && !hasOwnReason
+    ? notSingle(label)
+    : refusedBecause(field, label);
+};
+
+/** Why a container cannot take an element, and what helps; `isNew` for one from the library. */
 export const placementText = (
-  { name, label, blocker }: RefusedElement,
+  element: RefusedElement,
   layout: ContainerLayout,
   isNew = false
 ): string => {
   const text = strings.layoutRules;
+  const { name, blocker } = element;
   const help = isNew ? text.groupOutside : text.groupFirst;
   const sentences = [
     text.refused(name, layout),
-    text.refusedBecause(blocker.field, label),
+    placementReason(element, layout),
     ...(blocker.wrapperHelps ? [help] : []),
   ];
   return sentences.join(" ");
@@ -411,6 +450,7 @@ export const moveInTree = (
 ): void => {
   const { items } = dashboard;
   if (move.targetId && isWithin(items, move.targetId, move.itemId)) return;
+  if (moveRefusal(dashboard, move, definitions)) return;
   const change = newParent(items, move);
   if (change?.to && isAutomatic(change.to)) {
     moveIntoLayout(dashboard, move, change.to.id, definitions);

@@ -727,6 +727,7 @@ export const german: StringsOverride = {
     },
     refused: (name: string, layout: string): string => {
       const names: Record<string, string> = {
+        absolute: "einem Container",
         row: "einer Zeile",
         column: "einer Spalte",
         grid: "einem Raster",
@@ -742,6 +743,8 @@ export const german: StringsOverride = {
       }
       return `Ein Ausdruck bestimmt den Wert von ${label}.`;
     },
+    notSingle: (label: string): string =>
+      `Der Wert von ${label} ist kein einzelner Ausdruck.`,
     groupFirst: "Gruppiere es zuerst.",
     groupOutside:
       "Füge es außerhalb des Containers hinzu und gruppiere es dort zuerst.",

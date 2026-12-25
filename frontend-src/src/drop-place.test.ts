@@ -130,6 +130,20 @@ describe("what letting go of an element on the canvas does", () => {
     ).toMatchObject({ kind: "refused", refusal: { reason: "placement" } });
   });
 
+  it("says why an absolute container does not take it", () => {
+    const [first, second, free] = layoutItems();
+    const sometimes: StudioItem = {
+      ...free,
+      expressions: { visible: "{% if true %}1{% endif %}" },
+    };
+    const scene = sceneOf([first, second, sometimes]);
+    expect(dropAt(scene, "free", 190, 80)).toMatchObject({
+      kind: "refused",
+      refusal: { reason: "placement", layout: "absolute" },
+    });
+    expect(dropAt(scene, "free", 390, 10)).toEqual({ kind: "absolute" });
+  });
+
   it("passes over a locked layout, but still changes the order in it", () => {
     const [first, ...rest] = layoutItems();
     const scene = sceneOf([{ ...first, locked: true }, ...rest]);

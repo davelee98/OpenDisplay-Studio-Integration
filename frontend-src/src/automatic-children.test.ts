@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   askForPlaces,
   insertAt,
+  groupRefusal,
   insertionRefusal,
   MAX_DEPTH,
   moveInTree,
@@ -155,7 +156,7 @@ describe("putting an element into an automatic container", () => {
   });
 });
 
-describe("what an automatic container refuses", () => {
+describe("what a container refuses", () => {
   const refusalOf = (item: StudioItem, box: ContainerItem) => {
     const dashboard = dashboardWith([box, item]);
     const before = structuredClone(dashboard);
@@ -188,6 +189,47 @@ describe("what an automatic container refuses", () => {
     expect(refusalOf(pattern, containerItem("box", []))).toBeUndefined();
     const group = containerItem("group", [turned, half], { grouped: true });
     expect(refusalOf(group, layout("box", []))).toBeUndefined();
+  });
+
+  it("is only a template that no container can have if the container is absolute", () => {
+    const statement = "{% if true %}5{% endif %}";
+    const withTemplate = (item: StudioItem, field: string): StudioItem => ({
+      ...item,
+      expressions: { [field]: statement },
+    });
+    const into = (item: StudioItem) =>
+      refusalOf(item, containerItem("box", []));
+    expect(into(withTemplate(widgetItem("Clock"), "visible"))).toBe(
+      "Clock cannot be in a container. Its visibility is not a single expression."
+    );
+    expect(into(withTemplate(textItem("Half"), "x"))).toBe(
+      "Half cannot be in a container. Its X is not a single expression."
+    );
+    const shape = primitiveItem("polygon", "Shape");
+    expect(into({ ...shape, expressions: { points: "{{ [] }}" } })).toBe(
+      "Shape cannot be in a container. An expression sets its Points."
+    );
+    expect(into(withTemplate(textItem("Label"), "size"))).toBeUndefined();
+    const single = { x: "{{ 5 }}", visible: "{{ true }}" };
+    expect(into({ ...textItem(), expressions: single })).toBeUndefined();
+  });
+
+  it("keeps such an element out of a new group as well", () => {
+    const hidden = {
+      ...containerItem("Panel", []),
+      expressions: { visible: "{% if true %}1{% endif %}" },
+    };
+    const dashboard = dashboardWith([hidden, textItem("Label")]);
+    const refusal = (...ids: string[]) =>
+      groupRefusal(dashboard, ids, primitiveDefinitions);
+    expect(refusal("Panel", "Label")).toMatchObject({
+      reason: "placement",
+      element: { name: "Panel" },
+      layout: "absolute",
+    });
+    // A container alone becomes a group itself, so nothing is around it afterwards.
+    expect(refusal("Panel")).toBeUndefined();
+    expect(refusal("Label")).toBeUndefined();
   });
 
   it("takes nothing while it is locked", () => {

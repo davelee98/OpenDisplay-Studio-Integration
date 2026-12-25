@@ -269,6 +269,15 @@ const nested = board("Nested", [
   ),
 ]);
 
+/** An element that is only sometimes there, by a template that is not one expression. */
+const templates = board("Templates", [
+  container("plain", "Plain", 220, undefined),
+  {
+    ...text("sometimes", "Sometimes"),
+    expressions: { visible: "{% if true %}true{% endif %}" },
+  },
+]);
+
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(
     (dashboards) => {
@@ -280,6 +289,7 @@ test.beforeEach(async ({ page }) => {
       ),
       mixed,
       nested,
+      templates,
     ]
   );
   await openGallery(page);
@@ -422,6 +432,45 @@ test("an element that a layout cannot arrange goes back and is named", async ({
   ).toBeVisible();
   expect(await placeOf(outline(page, "turned"))).toEqual(before);
   await expectNothingChanged(page);
+});
+
+test("an element with a template that no container can have stays out of all of them", async ({
+  page,
+}) => {
+  await openDashboard(page, "Templates");
+  const refusal = page.getByText(
+    "Sometimes cannot be in a container. Its visibility is not a single expression."
+  );
+  const isUnchanged = async (): Promise<void> => {
+    await expect(refusal).toBeVisible();
+    await expect(row(page, "sometimes")).toHaveAttribute("data-depth", "0");
+    await expectNothingChanged(page);
+    await page.getByRole("button", { name: "Dismiss alert" }).click();
+    await expect(refusal).toHaveCount(0);
+  };
+  const before = await placeOf(outline(page, "sometimes"));
+  await dragTo(page, "sometimes", 200, 250);
+  expect(await placeOf(outline(page, "sometimes"))).toEqual(before);
+  await isUnchanged();
+
+  await row(page, "sometimes").dragTo(row(page, "plain"));
+  await isUnchanged();
+
+  await outline(page, "sometimes").click();
+  await page.keyboard.press("Control+g");
+  await isUnchanged();
+
+  await page.keyboard.press("Control+c");
+  await row(page, "plain").click();
+  await page.keyboard.press("Control+v");
+  await isUnchanged();
+
+  // At the top level the template is allowed, also for a copy.
+  await outline(page, "sometimes").click();
+  await page.keyboard.press("Control+d");
+  await expect(button(page, "Undo")).toBeEnabled();
+  await button(page, "Save").click();
+  await expect(button(page, "Save")).toBeDisabled();
 });
 
 test("settings that only YAML can write are given up on purpose", async ({

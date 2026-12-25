@@ -418,6 +418,8 @@ an error names the item and the field that needs the absolute container. Some
 templates are refused in every container, so there an absolute container does not help: one for
 the `points` of a polygon, and one for a coordinate or for `visible` that is not a single
 `{{ … }}` expression. The rule for `visible` also covers Inklets and containers.
+The editor says so and leaves such an element where it is when it is dragged, moved in the
+tree or pasted into a container, or grouped.
 Preserve their authored fields. For Studio lines, preserve diagonal endpoints when
 compiling absolute ODL. The existing library line adapter draws horizontal or vertical
 dividers. Keep that legacy behavior unchanged.

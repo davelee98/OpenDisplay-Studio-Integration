@@ -93,17 +93,12 @@ const placeInLayout = (
   container: ContainerItem,
   point: Offset
 ): DropPlace => {
-  const { dashboard, preview, definitions } = scene;
-  const parent = locate(dashboard.items, item.id)?.parent;
-  const refusal =
-    parent?.id === container.id
-      ? undefined
-      : insertionRefusal(dashboard, [item], container.id, definitions);
-  if (refusal) return { kind: "refused", refusal };
+  const { dashboard, preview } = scene;
   if (!preview || !isPictured(scene, container.id)) {
     return { kind: "unknown", containerId: container.id };
   }
   const frames = canvasFrames(dashboard.items, preview.itemBounds);
+  const parent = locate(dashboard.items, item.id)?.parent;
   const isFromLayout = parent ? isAutomatic(parent) : false;
   const size = expectedSize(item, isFromLayout, frames[item.id]);
   const slot = insertionSlot(container, { item, size }, frames, point);
@@ -118,7 +113,8 @@ export const dropPlaceAt = (
   item: StudioItem,
   point: Offset
 ): DropPlace => {
-  const { items } = scene.dashboard;
+  const { dashboard, definitions } = scene;
+  const { items } = dashboard;
   const container = containerAt(
     items,
     point.x,
@@ -128,10 +124,15 @@ export const dropPlaceAt = (
     scene.measure,
     scene.edge
   );
+  const parent = locate(items, item.id)?.parent;
+  const refusal =
+    container && container.id !== parent?.id
+      ? insertionRefusal(dashboard, [item], container.id, definitions)
+      : undefined;
+  if (refusal) return { kind: "refused", refusal };
   if (container && isAutomatic(container)) {
     return placeInLayout(scene, item, container, point);
   }
-  const parent = locate(items, item.id)?.parent;
   const isKnown =
     isPictured(scene, parent?.id) && isPictured(scene, container?.id);
   return { kind: isKnown ? "absolute" : "unknown", containerId: container?.id };
