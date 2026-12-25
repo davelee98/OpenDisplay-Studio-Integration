@@ -184,8 +184,15 @@ def _are_alike(one: LoggedSend, other: LoggedSend) -> bool:
         and one.result == other.result
         and one.reason == other.reason
         and one.words == other.words
-        and one.dashboard_id == other.dashboard_id
+        and _what_was_sent(one) == _what_was_sent(other)
     )
+
+
+def _what_was_sent(send: LoggedSend) -> tuple[str, ...]:
+    """Return what tells it apart. The card and unsaved dashboards have no ID."""
+    if send.dashboard_id:
+        return (send.dashboard_id,)
+    return ("", send.dashboard_name, send.cause.kind)
 
 
 def _joined(earlier: LoggedSend, later: LoggedSend) -> LoggedSend:

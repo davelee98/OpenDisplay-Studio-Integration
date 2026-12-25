@@ -709,6 +709,27 @@ class TestTheList:
 
         assert [send["count"] for send in await log.sends()] == [1, 2]
 
+    async def test_what_has_no_id_is_told_apart(
+        self, hass: HomeAssistant, home: Home, log: Log, call: Call
+    ) -> None:
+        """The card with the four numbers and unsaved dashboards all have none."""
+        Uploads(hass).errors[home.hall] = upload_error()
+
+        await call(SEND_CARD, device_id=home.hall)
+        for name in ("One", "One", "Two"):
+            unsaved = design(name, deviceId=home.hall)
+            await call("send_to_device", dashboard=unsaved)
+
+        sends = await log.sends()
+        assert {send["dashboardId"] for send in sends} == {""}
+        assert [
+            (send["cause"], send["dashboardName"], send["count"]) for send in sends
+        ] == [
+            ("person", "Two", 1),
+            ("person", "One", 2),
+            ("orientation_card", "", 1),
+        ]
+
     async def test_a_display_that_was_removed(
         self, hass: HomeAssistant, home: Home, log: Log
     ) -> None:
