@@ -16,6 +16,7 @@ import {
   primitiveFields,
   type LayoutField,
 } from "./item-fields";
+import { isYamlOnly, layoutChoiceOf } from "./layout-controls";
 import { VISIBLE_KEY } from "./expressions";
 import type { FocusSource } from "./focus-source";
 import { itemIcon } from "./item-labels";
@@ -23,7 +24,8 @@ import { changedFields, defaultValues } from "./section-defaults";
 import { itemLocks } from "./locks";
 import { backgroundFields, backgroundFormData } from "./container-fields";
 import { selectionBox } from "./selection-gesture";
-import { findItem, isAutomatic } from "./tree";
+import { sizeContext } from "./size-rules";
+import { findItem, isAutomatic, locate } from "./tree";
 import { clamp } from "./math";
 import { trackPointerGesture } from "./pointer-gesture";
 import { baseStyles, chromeStyles, settingsStyles } from "./studio-styles";
@@ -56,9 +58,11 @@ import {
 import { warningText } from "./warning-text";
 import "./ods-expression-field";
 import "./ods-anchor-picker";
+import "./ods-child-rules";
 import "./ods-layout-rules";
 import "./ods-property-field";
 import "./ods-value-field";
+import type { OdsLayoutRules } from "./ods-layout-rules";
 import type { OdsStructure } from "./ods-structure";
 import "./ods-structure";
 
@@ -71,6 +75,14 @@ const backgroundField = (): PrimitiveField => ({
   shape: "color",
   section: "appearance",
 });
+
+/** Beside the size of its frame, the size of a picture needs a name of its own. */
+const namedInFrame = (field: LayoutField): LayoutField => {
+  const { pictureWidth, pictureHeight } = strings.fields;
+  if (field.key === "xsize") return { ...field, label: pictureWidth };
+  if (field.key === "ysize") return { ...field, label: pictureHeight };
+  return field;
+};
 
 const DISPLAY_KEYS = ["padding", "snapSize"] as const;
 type DisplayKey = (typeof DISPLAY_KEYS)[number];
@@ -229,6 +241,11 @@ export class OdsInspector extends LitElement {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 6px;
       }
+      /* A line each, as the sizes above: some names leave no room for a number in half of one. */
+      ods-child-rules + .field-grid {
+        grid-template-columns: minmax(0, 1fr);
+        margin-top: 10px;
+      }
       .disclosure > ods-anchor-picker {
         margin-top: 6px;
       }
@@ -337,6 +354,7 @@ export class OdsInspector extends LitElement {
   @state() private showCorners = false;
 
   @query(".properties") private propertiesPanel?: HTMLElement;
+  @query("ods-layout-rules") private layoutRules?: OdsLayoutRules;
   @query("ods-structure") private structure?: OdsStructure;
   private stopGesture?: () => void;
 
@@ -708,8 +726,55 @@ export class OdsInspector extends LitElement {
     `;
   }
 
+  /** A rule that is taken out leaves no field, so the layout of the container is next. */
+  private onChildRuleChange(event: OdsEvent<"layout-rule-change">): void {
+    if (isYamlOnly(event.detail.key)) this.layoutRules?.focusLayout();
+  }
+
+  /** The size an element asks of its automatic container, and its other layout fields. */
+  private renderArranged(
+    item: StudioItem,
+    parent: ContainerItem
+  ): TemplateResult {
+    const isEditable = ({ key }: { key: string }): boolean =>
+      this.policy.allows(fieldEdit(key), [item.id]);
+    const { grid, extra } = layoutFields(item, this.dashboard, this.primitives);
+    const numbers = [...grid, ...extra].filter(isEditable).map(namedInFrame);
+    const context = sizeContext(
+      item,
+      parent,
+      layoutChoiceOf(parent.layoutRules ?? {}),
+      this.dashboard.display,
+      this.preview?.itemBounds
+    );
+    // A hidden element has no frame before the next picture is there.
+    if (this.policy.withoutFrame(item.id)) context.frame = undefined;
+    return html`
+      ${this.renderUnplacedNotice([item.id])}
+      <ods-child-rules
+        .item=${item}
+        .context=${context}
+        @layout-rule-change=${this.onChildRuleChange}
+      ></ods-child-rules>
+      ${
+        numbers.length > 0
+          ? html`
+              <div class="field-grid">
+                ${numbers.map((field) => this.renderLayoutField(field, item))}
+              </div>
+            `
+          : nothing
+      }
+      ${item.kind === "primitive" ? this.renderValueFields(item, "layout", isEditable) : nothing}
+    `;
+  }
+
   /** The place and size an element has itself, unless an automatic layout gives it both. */
   private renderPlacement(item: StudioItem): TemplateResult {
+    const parent = locate(this.dashboard.items, item.id)?.parent;
+    if (parent && this.policy.allows("request", [item.id])) {
+      return this.renderArranged(item, parent);
+    }
     if (!this.policy.allows("place", [item.id])) {
       return this.renderLayoutNotice(strings.inspector.automaticLayout, [
         item.id,
@@ -1038,10 +1103,10 @@ export class OdsInspector extends LitElement {
   private renderValueFields(
     item: PrimitiveItem,
     section: PrimitiveField["section"],
-    advanced = false
+    isShown: (field: PrimitiveField) => boolean = (field) => !field.advanced
   ): TemplateResult {
     const fields = primitiveFields(item, this.primitives, section).filter(
-      (field) => Boolean(field.advanced) === advanced
+      isShown
     );
     return html`
       <div class="value-fields">
@@ -1068,7 +1133,7 @@ export class OdsInspector extends LitElement {
     return html`
       <details class="disclosure" ?open=${changed.length > 0}>
         <summary>${strings.inspector.advanced}</summary>
-        ${this.renderValueFields(item, "appearance", true)}
+        ${this.renderValueFields(item, "appearance", ({ advanced }) => Boolean(advanced))}
       </details>
     `;
   }

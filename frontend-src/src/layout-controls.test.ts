@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   arrangementFields,
+  childFields,
   customRules,
   layoutChoiceOf,
   planLayoutChange,
@@ -246,8 +247,54 @@ describe("changing one setting", () => {
     expect(edited(rules, key, value)).toEqual(rest);
   });
 
+  it.each<[keyof LayoutRuleValues, unknown, unknown]>([
+    ["w", "12.5%", "auto"],
+    ["max_h", 40, null],
+    ["span", 3, 1],
+    ["row_span", 2, 1],
+    ["grow", 1, 0],
+  ])("changes only %s of an arranged element", (key, value, usual) => {
+    const layoutRules = { aspect_ratio: 2, min_w: "auto" as const };
+    const item: StudioItem = { ...textItem(), layoutRules: { ...layoutRules } };
+    setLayoutRule(item, key, value);
+    expect(item.layoutRules).toEqual({ ...layoutRules, [key]: value });
+    setLayoutRule(item, key, usual);
+    expect(item.layoutRules).toEqual(layoutRules);
+  });
+
+  it("gives an element its first rule, and takes the last one away", () => {
+    const item: StudioItem = textItem();
+    setLayoutRule(item, "w", null);
+    expect(item).toEqual(textItem());
+    setLayoutRule(item, "w", 40);
+    expect(item.layoutRules).toEqual({ w: 40 });
+    setLayoutRule(item, "w", null);
+    expect(item).toEqual(textItem());
+  });
+
   it("always keeps the columns that the layout needs", () => {
     expect(edited(AUTHORED.grid, "columns", 2)).toMatchObject({ columns: 2 });
+  });
+});
+
+describe("the controls of an arranged element", () => {
+  const keys = (choice: LayoutChoice, item: StudioItem = textItem()) =>
+    childFields(choice, item).map(({ key }) => key);
+
+  it("offers spans in a grid and the rest of the line in a row and a column", () => {
+    expect(keys("row")).toEqual(["grow"]);
+    expect(keys("column")).toEqual(["grow"]);
+    expect(keys("grid")).toEqual(["span", "row_span"]);
+    expect(keys("masonry")).toEqual([]);
+  });
+
+  it("does not offer the switch for a share that it cannot show", () => {
+    expect(keys("row", { ...textItem(), layoutRules: { grow: 2 } })).toEqual(
+      []
+    );
+    expect(keys("row", { ...textItem(), layoutRules: { grow: 1 } })).toEqual([
+      "grow",
+    ]);
   });
 });
 

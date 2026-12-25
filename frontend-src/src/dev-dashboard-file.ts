@@ -24,6 +24,7 @@ import type {
   EntityQuestions,
   ImportChoices,
   ImportPlan,
+  ItemBounds,
   ImportReport,
   PaletteId,
   StudioItem,
@@ -263,17 +264,18 @@ export const readNewDashboard = (
   };
 };
 
-/** A widget within what the display takes; the harness changes no other element. */
+/** An Inklet or a container within what the display takes; others stay as they are here. */
 const withinReach = (item: StudioItem, display: Display): StudioItem => {
-  if (item.kind !== "widget") return item;
+  if (item.kind === "primitive") return item;
   const { width, height } = display;
-  const frame = {
-    x: clamp(item.frame.x, -width, 2 * width),
-    y: clamp(item.frame.y, -height, 2 * height),
-    width: Math.min(item.frame.width, 2 * width),
-    height: Math.min(item.frame.height, 2 * height),
-  };
-  return { ...item, frame };
+  const fitted = (frame: ItemBounds): ItemBounds => ({
+    x: clamp(frame.x, -width, 2 * width),
+    y: clamp(frame.y, -height, 2 * height),
+    width: Math.min(frame.width, 2 * width),
+    height: Math.min(frame.height, 2 * height),
+  });
+  if (item.kind === "container") return { ...item, ...fitted(item) };
+  return { ...item, frame: fitted(item.frame) };
 };
 
 /** What the backend makes of a dashboard for another display. */
