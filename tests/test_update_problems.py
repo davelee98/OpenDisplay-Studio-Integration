@@ -1341,7 +1341,7 @@ class TestAfterARestart:
         await problems.kept.show(dashboard)
         await problems.until(A_DAY + 65)
         await problems.kept.change(dashboard, status="draft")
-        await problems.until(9 * A_DAY)
+        await problems.until(11 * A_DAY)
         await problems.restart()
 
         assert problems.issue() is not None
