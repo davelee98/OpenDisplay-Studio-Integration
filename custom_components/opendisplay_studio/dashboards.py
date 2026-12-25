@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -258,6 +259,15 @@ class DashboardStore:
         self._data: dict[str, Any] = {}
         self._records: dict[str, _Record] = {}
         self._lock = asyncio.Lock()
+        self._on_change: Callable[[], None] | None = None
+
+    def notify_on_change(self, on_change: Callable[[], None]) -> None:
+        """Call `on_change` after each save and each check of the dashboards."""
+        self._on_change = on_change
+
+    def _changed(self) -> None:
+        if self._on_change is not None:
+            self._on_change()
 
     async def async_load(self) -> None:
         """Load every stored dashboard; one that fails validation is kept as broken."""
@@ -298,6 +308,7 @@ class DashboardStore:
                     record_id,
                     record.error,
                 )
+        self._changed()
 
     def broken(self) -> list[BrokenDashboard]:
         """Return what identifies each dashboard that cannot be used, and why."""
@@ -372,7 +383,8 @@ class DashboardStore:
         the stored one raises `DashboardConflictError`, and so does a missing one,
         unless the stored record has none either. The mode never changes.
 
-        The version that is replaced is kept, unless the new one has the same content.
+        The stored version that is replaced is kept as it was, unless the new one has
+        the same content. A widget converted to its installed version is a change.
         It is kept before the new one is stored: if Home Assistant stops in between,
         both hold the same version, and none is lost.
 
@@ -400,8 +412,11 @@ class DashboardStore:
                     "updatedAt": updated_at,
                 }
             )
-            replaced = current.dashboard
-            has_changed = replaced is None or _content(replaced) != _content(dashboard)
+            # A widget may have converted the checked copy already, so only the stored
+            # record tells whether this save replaces something that is not kept yet.
+            has_changed = current.dashboard is None or (
+                _content(current.stored) != _content(dashboard)
+            )
             staged: StoredVersions = []
             if has_changed:
                 staged = await self._versions.async_keep(dashboard_id, current.stored)
@@ -511,3 +526,4 @@ class DashboardStore:
         if stored != data:
             raise SaveUnconfirmedError("the dashboards file differs from the save")
         self._records = records
+        self._changed()

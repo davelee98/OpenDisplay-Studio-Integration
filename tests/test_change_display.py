@@ -38,10 +38,12 @@ from .test_output_matches_preview import (
     shown_in_the_editor,
     text_item,
 )
+from .test_widget_migrations import notice, registry_with, widget_of
 from .test_widgets import widget_item
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine
+    from pathlib import Path
 
     from homeassistant.core import HomeAssistant
 
@@ -196,6 +198,15 @@ class TestAutomaticLayouts:
         assert changed(advanced([box]), **SMALL)["moved"] == ["Box", "Plain"]
 
 
+def twelve_columns() -> dict[str, Any]:
+    """Return a layout whose gaps alone need more than 400 pixels."""
+    regions = [
+        {"id": f"r{column}", "row": 0, "column": column, "rowSpan": 1, "columnSpan": 1}
+        for column in range(12)
+    ]
+    return {"columns": 12, "rows": 1, "gap": 40, "regions": regions}
+
+
 class TestBasic:
     def test_the_regions_adapt_as_in_a_new_dashboard_of_that_size(self) -> None:
         value = validated(basic([in_region("a"), in_region("d")]))
@@ -211,16 +222,19 @@ class TestBasic:
         assert result["moved"] == []
 
     def test_a_layout_that_does_not_fit_is_refused(self) -> None:
-        regions = [
-            {"id": f"r{column}", "row": 0, "column": column, "rowSpan": 1}
-            | {"columnSpan": 1}
-            for column in range(12)
-        ]
-        layout = {"columns": 12, "rows": 1, "gap": 40, "regions": regions}
-        value = validated(basic([in_region("r11")], layout))
+        value = validated(basic([in_region("r11")], twelve_columns()))
 
         with pytest.raises(LayoutDoesNotFitError):
             changed(value, width=200)
+
+    def test_a_layout_too_dense_for_the_old_display_may_fit_the_new_one(self) -> None:
+        # The user widened the gap, was told of the problem, and picks a larger display.
+        value = basic([in_region("r11")], twelve_columns())
+        value["display"]["width"] = 200
+        with pytest.raises(LayoutDoesNotFitError):
+            validated(value)
+
+        assert len(items_of(changed(value, width=800))) == 1
 
 
 class TestColors:
@@ -259,6 +273,27 @@ def test_an_import_brings_a_design_onto_the_display_the_same_way(
     assert imported["content"]["items"] == items_of(result)
     assert imported["colorsToMap"] == result["colorsToMap"]
     assert imported["adjusted"] == bool(result["moved"])
+
+
+def test_a_widget_of_an_older_version_is_converted_and_fitted(tmp_path: Path) -> None:
+    here = Installation(
+        registry_with(tmp_path, "3.0.0"), DEFAULT_PRIMITIVES, BUNDLED_FONTS
+    )
+    item = notice()
+    item["frame"]["x"] = 700
+    # The package was updated while the dashboard was open.
+    value = {**advanced([]), "items": [item]}
+
+    result = change_display(value, {**value["display"], **SMALL}, {}, here)
+
+    assert widget_of(result["content"]) == {
+        "type": "notice",
+        "version": "3.0.0",
+        "sources": {"subject": [{"id": "sensor.door"}]},
+        "options": {"title": "Door open!"},
+    }
+    assert items_of(result)[0]["frame"]["x"] == 2 * SMALL["width"]
+    assert len(result["moved"]) == 1
 
 
 @pytest.mark.parametrize("rotation", [0, 90, 180, 270])

@@ -37,6 +37,10 @@ A physical display is optional for design and Media Source use.
   palette and associates a device ID for sending. A display configured at 90° or 270° is listed
   with its width and height swapped, because OpenDisplay turns every picture for it. Check the
   orientation in the display preview.
+- `list_devices` answers those displays as `devices`. As `unavailable` it answers the names of
+  displays that are set up but not loaded, such as one that was asleep when HA started or whose
+  setup failed. HA cannot send to these. Ignored and disabled entries are in neither list. The
+  panel does not show these names yet.
 - Display settings include background, padding, rotation, snap size and Media Source orientation.
   The eight palette choices span monochrome, red and/or yellow, Spectra 6, seven colors and
   4- or 16-level grayscale. A new dashboard takes the colors of its device, and a profile offers
@@ -50,7 +54,12 @@ A physical display is optional for design and Media Source use.
   as an import does and stores nothing. In Basic it sets the frames from the regions, and refuses
   a layout that does not fit. In Advanced, elements keep their place, but one farther outside
   than a dashboard can store moves nearer, and one that is too large gets smaller. Colors the
-  new palette lacks stay in the elements. A background it lacks becomes white.
+  new palette lacks stay in the elements. A background it lacks becomes white, and comes back when
+  the user picks a display that has it before leaving the dialog.
+- When Dashboard settings are applied while an Inklet has been updated, its options come back in
+  their [new form](inklet-spec.md#migrations), in the same undo step.
+- **Send to device** uses the settings as they are in the editor. The action
+  `opendisplay_studio.send_dashboard` keeps the display of the last save.
 - Picking another device takes its colors, which can still be changed. A profile offers its own
   colors and those the dashboard has. A custom size ends the link to the device. A linked device
   that is not loaded stays linked and can be chosen again.
@@ -79,7 +88,9 @@ A physical display is optional for design and Media Source use.
 
 - Every save that changes something keeps the version it replaces: Save in the editor, also when it
   overwrites or stores an import or other settings, Rename and going back. Unsaved edits and a save
-  without a change make no version. A new dashboard, a copy and an imported one start without any.
+  without a change make no version. The first save of a dashboard in an older form is a change: it
+  adds new settings and converted widgets, and keeps the original once. A new dashboard, a copy and
+  an imported one start without any.
 - The versions of a dashboard are in a store of their own, `opendisplay_studio.versions.<id>`: the
   last 10, exactly as they were stored, or fewer when they are over 5 MB together. It is read only
   for a save of this dashboard and for Earlier versions in the gallery. A replaced version is stored
@@ -192,14 +203,14 @@ include frame visibility, corner radius, foreground, background and font.
 | Sensor list | Show several entity readings in rows |
 | Status list | Show doors, lights, locks and similar entities with their state in words, or only the active ones |
 | Sensor chart | Combine one reading and its historical line chart |
-| History chart | Compare up to four entities as step charts with two scales and a legend |
+| History chart | Compare up to four entities over hours, weeks, months or years as step charts with two scales and a legend |
 | Battery | Show a charge percentage and filled battery symbol |
 | Battery overview | List many batteries with a bar and percentage, the lowest first, with a warning for low ones |
 | Gauge | Place a value on a half dial with a marker or arc |
 | Thermometer | Place a temperature needle on a round dial |
 
 The compiler resolves HA Jinja expressions, flattens the tree and requests data for visible
-widgets. Shared providers cover entity state and history, device readings, calendar events, to-do items and
+widgets. Shared providers cover entity state, history and long-term statistics, device readings, calendar events, to-do items and
 weather forecasts. Equivalent requests are shared within a render. Python widget renderers receive
 data, time, language, display and frame information and return ODL. The compiler warns when
 the content of a widget does not fit or the widget is below its minimum size. It drops
@@ -231,21 +242,53 @@ See [compiler](../custom_components/opendisplay_studio/compiler.py),
 |---|---|
 | Design | Working PNG with a margin of 40% of the shorter side, capped at 256 px |
 | Send to device | Current design, including unsaved edits or a Draft, sent to the linked display |
+| Action `opendisplay_studio.send_dashboard` | Saved Ready dashboard with live data, sent to its linked display or to the displays chosen in the action |
 | Save as Ready | Browsable image rendered from saved content and live data on each request |
 | YAML | The dashboard as an editable text, without identity, status and device. Apply puts it in the open dashboard as one undo step |
 | ODL | Read-only ODL YAML with absolute coordinates, primitive templates and expanded widgets |
 | Export | Version 2 file, as JSON or YAML, with name, mode, language, optional time format, display settings (device ID omitted), item tree and, in Basic, the whole grid |
 
-For periodic delivery, use an HA automation to request the Ready Media Source at
-`media-source://opendisplay_studio/<dashboard-id>`. Preview refresh
-alone never updates hardware. Media Source output normally follows device rotation, with an
+The backend can also show what a send would give, before anything is sent. The command
+`preview_sending` draws an open or saved dashboard with live data and the source prompts, without
+examples and without a margin. The picture is upright; turned by the dashboard's rotation, it is
+the one the display gets if the data has not changed. The panel does not use the command yet.
+Web addresses are taken out of the reason when any picture cannot be drawn, also in the HA log.
+
+For periodic delivery, call the action `opendisplay_studio.send_dashboard` in an HA automation.
+It takes the ID of a Ready dashboard as `dashboard_id`; the automation editor lists them by name.
+Optional `device_id` names one or more displays to use instead of the linked one. Any HA user can
+call it.
+
+- The dashboard is drawn once. Each display in turn gets that same picture, as **Send to device**
+  would send it.
+- A Draft, a broken or unknown dashboard, an empty list of displays, or no display at all is
+  refused and nothing is sent.
+- Other displays need the size of the turned picture. The linked display is exempt. Colors may
+  differ.
+- Every display is tried. If one is unknown, unavailable or of another size, or its upload reports
+  a failure, the action ends with an error that names each such display and why. An upload that
+  stops because OpenDisplay is unloaded or reloaded counts as failed.
+- The optional response has a `status` for each device ID under `results`. `unconfirmed` means
+  that OpenDisplay accepted the request without confirming that the display shows the picture. A
+  newer picture may have replaced it. New statuses can come, so do not treat an unknown one as a failure.
+- The error of a failed upload names the display, also when only one was chosen. For the action and
+  for **Send to device** alike it repeats what OpenDisplay says if that is translated and holds no
+  web address. If OpenDisplay could not download the picture, Studio always uses its own text. The
+  details of errors it does not repeat are only in the HA log, without addresses.
+- Once HA is stopping, no further upload starts, and the displays left count as failed.
+
+While an automation is open, its form shows raw data for up to five seconds after a change to the
+list of Ready dashboards, until HA has fetched the new list.
+
+Preview refresh and reading the Media Source
+`media-source://opendisplay_studio/<dashboard-id>` alone never update hardware. Media Source output normally follows device rotation, with an
 option to keep the design orientation. Direct send applies device rotation once
 and calls `opendisplay.upload_image` with the cropped image.
 The [renderer](../custom_components/opendisplay_studio/rendering.py) limits drawing and PNG
 encoding to two concurrent jobs. Earlier layout work runs outside that limit.
 The PNG cache holds up to 32 entries for up to
 300 seconds. Anyone with a valid temporary image URL can read it until expiry or eviction.
-Keep the stable Media Source identifier in automations.
+Use the stable Media Source identifier, not that URL, wherever a picture is needed later.
 
 **Import in the gallery makes a new Draft.** It takes the whole design of the file, Basic or
 Advanced, and opens the new dashboard. The display is the one the file was made for, so nothing
@@ -393,7 +436,9 @@ See [rendering](../custom_components/opendisplay_studio/delivery.py),
 - Place trusted packages in `/config/opendisplay_studio/widgets/<widget_id>/`. They execute
   Python inside HA. Reload through the panel or `opendisplay_studio.reload_widgets`.
   Broken packages are skipped individually. Missing widgets preserve configuration and
-  draw a placeholder. Stored versions alone provide no automatic configuration migration.
+  draw a placeholder. A package can convert the options and sources of older dashboards with a
+  [`migrations.py`](inklet-spec.md#migrations). Loading and drawing convert a copy, and only a
+  save of the dashboard stores it.
 - The store allows 100 dashboards. Names allow 100 characters. Each dashboard supports
   256 items and eight container levels. Each display dimension is 64–4096 px. Snap is
   1–256 px. Padding is 0–1024 px and must leave a working area. Position limits extend

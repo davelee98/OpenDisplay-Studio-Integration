@@ -73,11 +73,13 @@ def _is_missing(value: Any) -> bool:
     return isinstance(value, dict) and value.get("missing") is True
 
 
-def _part_of(old: OldData | None, key: str | None) -> dict[str, Any]:
-    """Return the entry `key` of the last data, or nothing when it has none."""
-    if old is None or key is None or not isinstance(old.value, dict):
+def _part_of(old: OldData | None, keys: tuple[str, ...]) -> dict[str, Any]:
+    """Return the entries `keys` of the last data, or nothing when it lacks one."""
+    if old is None or not isinstance(old.value, dict):
         return {}
-    return {key: old.value[key]} if key in old.value else {}
+    if any(key not in old.value for key in keys):
+        return {}
+    return {key: old.value[key] for key in keys}
 
 
 class DataResolver:
@@ -134,7 +136,7 @@ class DataResolver:
         value = await provider.async_fetch(hass, source_id, dict(params), language)
         if isinstance(value, IncompleteData):
             old = self._old_data(hass, (*key, language))
-            part = _part_of(old, value.missing_key)
+            part = _part_of(old, value.missing_keys)
             shown = {**value.value, **part}
             if value.is_required and not part:
                 shown = _placeholder(provider, source_id)
@@ -157,8 +159,7 @@ class DataResolver:
     ) -> _Reading:
         """Return `value` with a warning that says how old it is."""
         provider_name, source_id, _ = key
-        what = f"read {source_id or 'the home'} with {provider_name}"
-        error.log(self._log, ("source", provider_name, source_id), what)
+        error.log_source(self._log, provider_name, source_id)
         source = {"source": source_id or provider_name, "message": str(error)}
         age = {} if old is None else {"age": round(old.age)}
         old_since = None if old is None else dt_util.now() - timedelta(seconds=old.age)

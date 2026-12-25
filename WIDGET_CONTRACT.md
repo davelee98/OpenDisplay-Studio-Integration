@@ -10,6 +10,7 @@ ODL tab treat it like any primitive. How to write one: [`docs/widget-sdk.md`](do
 ├── widget.yml              # manifest (required)
 ├── renderer.py             # pure ODL renderer (required)
 ├── provider.py             # optional widget-specific data provider
+├── migrations.py           # optional conversion of options and sources of older versions
 ├── translations/
 │   ├── en.json             # labels and runtime strings (required)
 │   └── pl.json
@@ -47,7 +48,9 @@ sources[0].selector: …`). Required: `api` (must be `1`), `id` (kebab-case), `n
 }
 ```
 
-Options are validated against their selectors and missing ones take their default.
+When the stored `version` is older than the package, its [migrations](docs/inklet-spec.md#migrations)
+first convert `sources` and `options`. A checked item always has the installed version. Options are
+then validated against their selectors and missing ones take their default.
 A widget whose package is not installed keeps all it had and is drawn as a hatched
 placeholder until the package returns.
 
