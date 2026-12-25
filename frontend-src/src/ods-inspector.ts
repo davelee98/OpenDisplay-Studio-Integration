@@ -915,12 +915,16 @@ export class OdsInspector extends LitElement {
   private renderPickFields(
     item: WidgetItem,
     source: WidgetSourceDefinition,
-    pick: WidgetPick
+    pick: WidgetPick,
+    index: number
   ): TemplateResult {
+    // The first pick shows that the source has more entities to choose than the picker.
+    const open =
+      index === 0 && source.perSource.some((field) => field.data !== undefined);
     const label =
       typeof pick.label === "string" && pick.label ? pick.label : pick.id;
     return html`
-      <details class="pick-fields" data-pick=${pick.id}>
+      <details class="pick-fields" data-pick=${pick.id} ?open=${open}>
         <summary>${label}</summary>
         <div class="value-fields">
           ${source.perSource.map((field) =>
@@ -950,7 +954,9 @@ export class OdsInspector extends LitElement {
         ></ha-form>
         ${
           source.perSource.length > 0
-            ? picks.map((pick) => this.renderPickFields(item, source, pick))
+            ? picks.map((pick, index) =>
+                this.renderPickFields(item, source, pick, index)
+              )
             : nothing
         }
       </div>

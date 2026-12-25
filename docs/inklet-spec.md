@@ -157,7 +157,7 @@ always optional.
 
 **Entities in a field.** With `data`, the provider reads what the field holds, as it does for the
 pick itself. So one pick can name several entities, such as the temperature, the humidity and the
-battery of a room:
+battery of a room. [Table][w-table] works like that:
 
 ```yaml
 sources:
@@ -321,7 +321,7 @@ or add them, so each manifest declares them.
 | `color` | `opendisplay_color` | `black` | `Look`, as the ink |
 | `background` | `opendisplay_color` | `white` | `Look`, as the paper |
 | `font` | `opendisplay_font` | `ppb.ttf` | The compiler and `compose` |
-| `textSize` | `number`, 10 to 128, `optional` | none | `size_limit`. Only Agenda, Battery overview, Calendar, Sensor list, Status list and To-do list have it |
+| `textSize` | `number`, 10 to 128, `optional` | none | `size_limit`. Only Agenda, Battery overview, Calendar, Sensor list, Status list, Table and To-do list have it |
 
 All built-ins have the first five. The key `font` has special meaning in the backend: the compiler,
 [`font_usage.py`][font-usage] and `compose` look for exactly that key.
@@ -1448,6 +1448,7 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`sensor-list`][w-list] | `entities`, 12 | 280 × 200 | 160 × 80 | `entity_state` | `showDividers`, `alertBelow`, `alertAbove` |
 | [`status-list`][w-status] | `entities`, 24 | 280 × 200 | 160 × 80 | `entity_status` | `onlyActive`, `emptyText`, `columns`, `activeColor` |
 | [`sun-and-moon`][w-sun] | none | 360 × 160 | 120 × 64 | `sun-and-moon:sky` | `show` (`both`, `sun`, `moon`), `showDayLength`, `size` |
+| [`table`][w-table] | `rows`, 20, each with up to three more entities | 360 × 200 | 160 × 80 | `entity_state` | `nameTitle`, `title1` to `title4`, `showTotal`, `showDividers`, `showUnit`, `decimals` |
 | [`thermometer`][w-thermometer] | `entities`, 1 | 200 × 200 | 96 × 96 | `entity_state` | `min`, `max`, `majorStep`, `ranges`, `needleColor` |
 | [`todo-list`][w-todo] | `lists`, 10 | 280 × 200 | 160 × 80 | `todo_items` | `maxItems`, `showCompleted`, `showDue`, `emptyText`, `overdueColor` |
 | [`waste-collection`][w-waste] | `bins`, 4 | 296 × 128 | 160 × 96 | `waste-collection:next` | `highlightDays`, `alertColor` |
@@ -1455,8 +1456,8 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 
 Clock and date, Energy overview, Section title and Sun and moon have no source. Each other one has
 one, marked `required` except in Countdown, which can use a typed date instead. All are version
-1.1.0 except Energy overview, which is 1.0.0, Sensor card, which is 2.1.0, and History chart, which
-is 1.3.0.
+1.1.0 except Energy overview and Table, which are 1.0.0, Sensor card, which is 2.1.0, and History
+chart, which is 1.3.0.
 All have English, German and Polish translations.
 
 ### Limits and known gaps
@@ -1753,6 +1754,7 @@ _To be written._
 [w-todo]: ../custom_components/opendisplay_studio/widgets/todo_list
 [w-waste]: ../custom_components/opendisplay_studio/widgets/waste_collection
 [w-weather]: ../custom_components/opendisplay_studio/widgets/weather
+[w-table]: ../custom_components/opendisplay_studio/widgets/table
 [w-energy]: ../custom_components/opendisplay_studio/widgets/energy_overview
 [waste-provider]: ../custom_components/opendisplay_studio/widgets/waste_collection/provider.py
 [home-energy]: ../custom_components/opendisplay_studio/data_providers/home_energy.py

@@ -29466,11 +29466,11 @@ var hk = 340, gk = 560, _k = () => ({
 			picks: Il(a, n, { [r]: i }, t)
 		});
 	}
-	renderPickFields(e, t, n) {
-		let r = typeof n.label == "string" && n.label ? n.label : n.id;
+	renderPickFields(e, t, n, r) {
+		let i = r === 0 && t.perSource.some((e) => e.data !== void 0), a = typeof n.label == "string" && n.label ? n.label : n.id;
 		return N`
-      <details class="pick-fields" data-pick=${n.id}>
-        <summary>${r}</summary>
+      <details class="pick-fields" data-pick=${n.id} ?open=${i}>
+        <summary>${a}</summary>
         <div class="value-fields">
           ${t.perSource.map((r) => this.renderWidgetField(r, n[r.key], (r, i) => this.setPickField(e, t, n.id, r, i)))}
         </div>
@@ -29488,7 +29488,7 @@ var hk = 340, gk = 560, _k = () => ({
           .computeLabel=${xk}
           @value-changed=${(n) => this.onPicksChange(n, t, e)}
         ></ha-form>
-        ${t.perSource.length > 0 ? n.map((n) => this.renderPickFields(e, t, n)) : P}
+        ${t.perSource.length > 0 ? n.map((n, r) => this.renderPickFields(e, t, n, r)) : P}
       </div>
     `;
 	}

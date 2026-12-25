@@ -139,6 +139,35 @@ test.describe("a new widget", () => {
   });
 });
 
+test("a table opens its first row, where the entities of the other columns are", async ({
+  page,
+}) => {
+  await libraryItem(page, "Table").click();
+  await page
+    .getByLabel("First column, one entity per row")
+    .fill("sensor.kitchen_temperature, sensor.kitchen_power");
+
+  const rows = page.locator("details.pick-fields");
+  const second = rows.first().getByRole("button", { name: "Second column" });
+  await expect(second).toBeVisible();
+  await expect(rows.last().getByLabel("Name")).toBeHidden();
+
+  await second.click();
+  await page.getByRole("option", { name: "sensor.kitchen_power" }).click();
+  await expect(second).toHaveText("sensor.kitchen_power");
+  await rows.first().getByLabel("Name").fill("Kitchen");
+
+  const widgets = await savedWidgets(page);
+  expect(widgets.at(-1)?.sources.rows).toEqual([
+    {
+      id: "sensor.kitchen_temperature",
+      label: "Kitchen",
+      value2: "sensor.kitchen_power",
+    },
+    { id: "sensor.kitchen_power" },
+  ]);
+});
+
 test("the kitchen sensor card shows the entity it was given", async ({
   page,
 }) => {

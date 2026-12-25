@@ -45,6 +45,7 @@ a display with red and yellow you can have yellow on red. A few widgets also hav
 | <a href="#sensor-list"><img src="images/sensor-list-1.png" width="150" alt="Sensor list"></a> | [**Sensor list**](#sensor-list) | The values of several entities, one line each. |
 | <a href="#status-list"><img src="images/status-list-1.png" width="150" alt="Status list"></a> | [**Status list**](#status-list) | What is open, on or unlocked: doors, windows, lights and locks, one line each. |
 | <a href="#sun-and-moon"><img src="images/sun-and-moon-1.png" width="150" alt="Sun and moon"></a> | [**Sun and moon**](#sun-and-moon) | Sunrise, sunset, day length and the phase of the moon for your home. |
+| <a href="#table"><img src="images/table-1.png" width="150" alt="Table"></a> | [**Table**](#table) | One row for each room or thing, with up to four values side by side. |
 | <a href="#thermometer"><img src="images/thermometer-1.png" width="150" alt="Thermometer"></a> | [**Thermometer**](#thermometer) | A temperature on a classic round dial with a needle. |
 | <a href="#to-do-list"><img src="images/todo-list-1.png" width="150" alt="To-do list"></a> | [**To-do list**](#to-do-list) | What is left to do on one or more to-do lists, the first due on top. |
 | <a href="#waste-collection"><img src="images/waste-collection-1.png" width="150" alt="Waste collection"></a> | [**Waste collection**](#waste-collection) | When each bin is collected, from up to four calendars, with the nearest dates highlighted. |
@@ -1401,6 +1402,82 @@ None. There is nothing to pick for this widget.
 <tr><td align="center" valign="top"><img src="images/sun-and-moon-10.png" alt="Only the sun, without the day length" width="296"><br><sub>Only the sun, without the day length</sub></td><td align="center" valign="top"><img src="images/sun-and-moon-11.png" alt="The sun does not set" width="360"><br><sub>The sun does not set</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/sun-and-moon-12.png" alt="The sun does not rise" width="360"><br><sub>The sun does not rise</sub></td><td align="center" valign="top"><img src="images/sun-and-moon-13.png" alt="The first day without a sunset" width="360"><br><sub>The first day without a sunset</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/sun-and-moon-14.png" alt="Home Assistant does not know where the home is" width="360"><br><sub>Home Assistant does not know where the home is</sub></td></tr>
+</table>
+
+---
+
+## Table
+
+*One row for each room or thing, with up to four values side by side.*
+
+| Default size | Smallest | Id |
+|---|---|---|
+| 360 × 200 px | 160 × 80 px | `table` |
+
+<p align="center"><img src="images/table-1.png" alt="The climate of three rooms in color" width="380"><br><sub>The climate of three rooms in color</sub></p>
+
+Shows one row for each room or thing you pick, with a name and up to four values beside it.
+
+**Add a row:** pick an entity in **First column, one entity per row**. Each entity is a row, and its
+value is in the first column. For more columns, open the row below the picker and pick the
+entities for the second, third and fourth column, such as the humidity and the battery of the same
+room. Give the row a short **Name** there, and an icon if you like. Leave a column of a row empty
+when there is nothing to show. A column that no row uses is left out.
+
+Type the names of the columns under **Column titles**. With a unit in brackets at the end, such as
+"Today (kWh)", the unit is not repeated in each cell.
+
+An empty cell, and one whose entity has no value now, shows "—".
+
+**Show total** adds the values of a column, also those of rows that have no place. It does so only
+when all of them are numbers with the same unit. Temperatures and percentages are never added. When
+one value is unavailable, the total is "—", because a sum without it would be wrong.
+
+When the frame is narrow, the text gets smaller first, then names and titles are cut. Numbers are
+always whole: if they do not fit, columns are left out from the right. When the frame is low, the
+last line counts the rows that have no place, such as "+2 more".
+
+### Sources
+
+| Source | What to pick | Per pick |
+|---|---|---|
+| First column, one entity per row | one or more entity | Name, Icon, Second column, Third column, Fourth column |
+
+### Options
+
+**Column titles**
+
+| Option | Key | Values | Default |
+|---|---|---|---|
+| Names | `nameTitle` | text | empty |
+| First column | `title1` | text | empty |
+| Second column | `title2` | text | empty |
+| Third column | `title3` | text | empty |
+| Fourth column | `title4` | text | empty |
+
+**Content**
+
+| Option | Key | Values | Default |
+|---|---|---|---|
+| Show total | `showTotal` | on / off | off |
+| Show dividers | `showDividers` | on / off | on |
+| Show unit | `showUnit` | on / off | on |
+| Decimals | `decimals` | one of `auto`, `0`, `1`, `2`, `3` | `auto` |
+
+**Appearance**
+
+| Option | Key | Values | Default |
+|---|---|---|---|
+| Text size | `textSize` | number 10 to 128 | automatic |
+
+### Examples
+
+<table>
+<tr><td align="center" valign="top"><img src="images/table-2.png" alt="The same in black and white" width="380"><br><sub>The same in black and white</sub></td><td align="center" valign="top"><img src="images/table-3.png" alt="Power by room with a total" width="380"><br><sub>Power by room with a total</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/table-4.png" alt="One entity, before anything else is set" width="380"><br><sub>One entity, before anything else is set</sub></td><td align="center" valign="top"><img src="images/table-5.png" alt="More rows than fit, in German" width="296"><br><sub>More rows than fit, in German</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/table-6.png" alt="Four columns with icons, in Polish" width="380"><br><sub>Four columns with icons, in Polish</sub></td><td align="center" valign="top"><img src="images/table-7.png" alt="A narrow frame leaves out columns from the right" width="200"><br><sub>A narrow frame leaves out columns from the right</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/table-8.png" alt="No total without every value" width="380"><br><sub>No total without every value</sub></td><td align="center" valign="top"><img src="images/table-9.png" alt="White on black without dividers" width="380"><br><sub>White on black without dividers</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/table-10.png" alt="Without a frame" width="296"><br><sub>Without a frame</sub></td><td align="center" valign="top"><img src="images/table-11.png" alt="Nothing chosen yet" width="296"><br><sub>Nothing chosen yet</sub></td></tr>
 </table>
 
 ---

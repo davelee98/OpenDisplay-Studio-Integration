@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Compare your rooms in a table. The new widget Table has a row for each room or thing, with a name
+  and up to four values, such as the temperature, the humidity and the battery. Name the columns, add
+  icons, and let it add up a column, such as the power of all rooms. When space is short, a number is
+  never cut: names get shorter first, then the columns on the right go.
 - See only the options that matter. An Inklet hides an option while it changes nothing: Calendar
   shows the settings of the view you chose, and History chart asks for hours only when it shows
   hours. A hidden option keeps its value and comes back with it. Your own widgets can do the same
