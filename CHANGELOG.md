@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- See the energy of your home at a glance. The new widget Energy overview shows solar, grid, battery
+  and home, now and today. It takes the sources of Home Assistant's energy dashboard, so there is
+  nothing to pick.
 - Studio can keep how many pixels the frame of a display hides at each edge. Every dashboard then
   gets smaller on that display, so that nothing is behind the frame. Text stays as sharp as before.
   The fields to enter the numbers follow in the panel.
@@ -217,6 +220,9 @@
   now load at the same time, each for at most 10 seconds.
 - Enlarge a picture that is smaller than its frame when it is set to cover or crop, and draw a
   line break in the times of a history plot as a space. Both stopped the whole dashboard.
+- For authors of Inklets: `sdk.text` draws several lines for a text with line breaks or one that is
+  wider than its `max_width`. Before, a long name or state replaced the whole Inklet by an error. An
+  older Studio still does that.
 
 ## 0.3.0
 

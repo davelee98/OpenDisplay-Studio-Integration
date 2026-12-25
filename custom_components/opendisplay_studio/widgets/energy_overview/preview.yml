@@ -1,0 +1,26 @@
+# Sizes and palette the preview tool draws every state at.
+palette: bw
+sizes:
+  - {name: full, width: 800, height: 480}
+  - {name: half horizontal, width: 800, height: 240}
+  - {name: half vertical, width: 400, height: 480}
+  - {name: quadrant, width: 400, height: 240}
+  - {name: default, width: 400, height: 160}
+  - {name: small, width: 296, height: 128}
+  - {name: strip, width: 400, height: 80}
+  - {name: tall, width: 200, height: 400}
+  - {name: minimum, width: 160, height: 80}
+docs:
+  - {title: "A sunny day", state: sunny, size: quadrant}
+  - {title: "At night the battery runs the home", state: night, size: quadrant}
+  - {title: "In German, wide", state: german, size: half horizontal}
+  - {title: "In Polish, tall", state: polish, size: half vertical}
+  - {title: "A home with only a meter", state: only-grid, size: small}
+  - {title: "A small frame shows only the power now", state: sunny, size: small}
+  - {title: "The smallest frame", state: sunny, size: minimum}
+  - {title: "A strip", state: sunny, size: strip}
+  - {title: "Without power sensors it shows today", state: no-power-sensors, size: quadrant}
+  - {title: "White on blue on a Spectra 6 display, only the power now", state: sunny, size: quadrant, palette: spectra6, options: {color: white, background: blue, showToday: false}}
+  - {title: "An inverter does not answer", state: unknown-power, size: quadrant}
+  - {title: "Just after midnight", state: after-midnight, size: quadrant}
+  - {title: "The energy dashboard is not set up", state: missing-sources, size: small}

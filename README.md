@@ -33,7 +33,9 @@ display can fetch.
   They read your entities, recorded history, calendars, tasks and forecasts.
   Device card automatically picks the main state and readings of a device you choose.
   Clock and date shows when the display was last refreshed, and Sun and moon shows sunrise, sunset, day
-  length and the moon without a web service. Section title is a heading for a part of a dashboard. Write
+  length and the moon without a web service. Energy overview shows solar, grid, battery and home from
+  the energy dashboard of Home Assistant, without anything to pick. Section title is a heading
+  for a part of a dashboard. Write
   your own widget as a small Python package (see
   [`docs/widget-sdk.md`](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/docs/widget-sdk.md)). Every widget is described, with its
   options and pictures, in [`docs/widgets`](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/docs/widgets/README.md).
@@ -375,11 +377,16 @@ The widgets that come with Studio:
     </td>
   </tr>
   <tr>
-    <td colspan="2" valign="top" align="center">
+    <td width="50%" valign="top" align="center">
       <img src="docs/widgets/images/device-card-1.png" alt="Device card" width="360"><br>
       <b>Device card</b><br>
       See the device name and area. The card automatically selects readings such as
       temperature, humidity, power and battery level when available.
+    </td>
+    <td width="50%" valign="top" align="center">
+      <img src="docs/widgets/images/energy-overview-1.png" alt="Energy overview" width="360"><br>
+      <b>Energy overview</b><br>
+      Solar, grid, battery and home, now and today, from the energy dashboard of Home Assistant.
     </td>
   </tr>
 </table>
@@ -761,8 +768,9 @@ displays too, but it is `null` when every display has to wait, because nothing i
 when no widget knows one. It is no promise that nothing changes before: a sensor, a template,
 the weather or a new event can change the picture at any moment. After a slow upload it can be
 in the past, and then the display is already out of date. The calendars, Room status, Countdown,
-School timetable, To-do list, Waste collection, the weather widgets, Sun and moon and the date
-in Clock and date report a time. The time in Clock and date does not count: it says when the
+School timetable, To-do list, Waste collection, the weather widgets, Sun and moon, Energy
+overview and the date in Clock and date report a time. The time in Clock and date does not
+count: it says when the
 picture was made.
 
 ## Control a display from Home Assistant
