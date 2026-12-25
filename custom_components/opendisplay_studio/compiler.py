@@ -48,7 +48,11 @@ from .next_change import ask_next_change, first_change
 from .odl import Box, DisplayContext, WidgetContext
 from .palette import accent_color_for_palette
 from .placeholders import failed_widget_elements, missing_widget_elements
-from .prepared_primitives import PreparedPrimitive, prepare_primitives
+from .prepared_primitives import (
+    PreparedPrimitive,
+    prepare_primitives,
+    with_exact_text,
+)
 from .raw_yaml import raw_elements
 from .render_warnings import RenderWarning, WarningCode, item_warning
 from .sdk.layout_overflow import render_with_overflows
@@ -424,7 +428,7 @@ def _render_widget(
     warnings.extend(fit_warnings(item, minimum, box, elements, overflows))
     if job.show_example and job.awaiting_source:
         job.example = example_elements(job.package, context, registry)
-    visible = [element for element in elements if inside(box, element)]
+    visible = with_exact_text(element for element in elements if inside(box, element))
     if job.package.next_change is not None and not job.awaiting_source:
         job.next_change = ask_next_change(
             partial(job.package.next_change, context),

@@ -2,6 +2,7 @@ import { PALETTE_COLORS } from "./display-profiles";
 import { UNCHANGED, valueFromForm } from "./field-codecs";
 import { isBoxPrimitive, primitiveBounds } from "./primitive-shape";
 import { positionRange, resolveLimit, sizeLimit } from "./primitives";
+import { MAX_WIDGET_PADDING } from "./stored-limits";
 import { strings } from "./strings";
 import { isAutomatic } from "./tree";
 import type {
@@ -70,7 +71,13 @@ const widgetLayoutFields = (
       layoutField(labels.height, "height", item.frame.height, 1, height),
     ],
     extra: [
-      layoutField(labels.innerPadding, "padding", item.layout.padding, 0, 128),
+      layoutField(
+        labels.innerPadding,
+        "padding",
+        item.layout.padding,
+        0,
+        MAX_WIDGET_PADDING
+      ),
     ],
   };
 };

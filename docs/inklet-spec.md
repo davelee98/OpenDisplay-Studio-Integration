@@ -206,6 +206,7 @@ Section names are only labels and translation keys.
 | `selector` | map with exactly one entry | Yes | | Sets the control, validation and neutral default |
 | `default` | anything | No | see below | Value of a new item, and of a stored item without the option |
 | `optional` | boolean | No | `false` | The option may be `null`, which a renderer reads as "automatic" |
+| `showWhen` | map with exactly one entry | No | | Another option and the value, or the list of values, for which the panel shows this one |
 
 **Default.** An option with `optional: true` and no `default` starts as `None`. Any other option
 starts with its declared default, or else the neutral one below.
@@ -246,9 +247,36 @@ stretches of a scale. From [Gauge][gauge-yml]:
       selector: { opendisplay_ranges: { max: 8 } }
 ```
 
-**Not supported.** There are no conditions: a field cannot be shown or hidden depending on another.
-A `select` with `multiple: true` does not work, because the backend compares the whole value with
-each choice. Options cannot hold expressions.
+**Options that hide.** With `showWhen` the panel shows an option only while another one has a
+certain value. From [Calendar][calendar-yml]:
+
+```yaml
+- key: showTitleBar
+  showWhen: { view: upcoming }
+- key: titleBarText
+  showWhen: { showTitleBar: true }
+- key: firstHour
+  showWhen: { view: [day, week] }
+```
+
+- It names one option of the same package. An option is hidden too while the one it needs is
+  hidden, so the text above needs the view `upcoming` as well. A section without a visible option
+  is not shown.
+- Only the panel hides. The value stays in the dashboard, in its YAML and in exports, is checked,
+  and reaches the provider and the renderer. The option must therefore change nothing while it is
+  hidden. A generated test proves that for the built-ins.
+- Resetting a section also resets its hidden options.
+- The option it names has one of the selectors `boolean`, `select`, `number`, `text`, `date`,
+  `icon`, `opendisplay_color` and `opendisplay_font`.
+- The package does not load when the option does not exist or has another selector, a value is not
+  valid for it, the options depend on each other in a circle, or `showWhen` names `use24h`, which
+  a dashboard can set itself.
+- The manifest that the panel gets always has a list of values. A `perSource` field cannot have
+  `showWhen`.
+
+**Not supported.** `showWhen` has no "and", "or" between options, or "larger than". A `select` with
+`multiple: true` does not work, because the backend compares the whole value with each choice.
+Options cannot hold expressions.
 
 **Validation.** An unknown option is an error, a missing one takes its default. The result holds
 every declared option, so a renderer may read `context.options["key"]` directly.
@@ -504,6 +532,7 @@ provider. The panel shows nothing for `homeData`.
 | `calendar_events` | `days`, default 14; `week`: empty, `current` or `next` | The action `calendar.get_events` |
 | `todo_items` | `completed`, default `false` | The state object and the action `todo.get_items` |
 | `weather_forecast` | `type`, default `daily`; `optional`, default `false` | The state object and the action `weather.get_forecasts` |
+| `home_energy` | none | The sources of the energy dashboard, their power sensors and their long-term statistics. It is for `homeData` |
 
 **`entity_state`** ([source][entity-state]):
 
@@ -647,6 +676,30 @@ offer the type gives the placeholder and a warning. With `optional: true`, for a
 without the forecast, it gives an empty `forecast` without a warning. An `unavailable` entity has no
 current conditions, so it [fails](#failure-behaviour) as a whole.
 
+**`home_energy`** ([source][home-energy]) is for [`homeData`](#data-about-the-home) and needs no
+pick. It never returns the names or ids of the meters:
+
+| Key | Value |
+|---|---|
+| `configured` | `False` when the energy dashboard has no solar, grid or battery. The other keys are then empty |
+| `kinds` | What the home has, in this order: `solar`, `grid`, `battery` |
+| `now` | Power in W, by kind and for `home`. From the grid and out of the battery is positive. `None` when a sensor does not answer. A kind without any power sensor has no key, and `home` has one only when every kind has |
+| `battery_level` | Charge in percent, or `None`. Batteries count by their capacity |
+| `today` | `date` (ISO date) and the energy since midnight in kWh: `solar`, `used` and `returned` (grid), `charged` and `discharged` (battery), and `home`. `None` when nothing is known. A flow that nobody measures has no key. `None` as a whole when there are no meters or no recorder |
+
+- Only whole sums are given: when one of two solar roofs is not known, `solar` is `None`, and so is
+  `home`. A roof or battery without a power sensor makes `now` `None` for its kind when another one
+  has a sensor. The grid needs only one: Home Assistant splits a meter with two tariffs into two
+  sources and gives the first the sensor. Below the horizon of the home, solar that does not
+  answer is 0.
+- `home` is solar, plus the grid, plus the battery, and never below 0, as in the energy dashboard.
+- `today` is that of the statistics of full hours. Until the first one is written, at about 1:06, all
+  its values are `None`. A meter without any for today gives `None` and a warning.
+- When the recorder fails or takes longer than 8 s, only `today` is old. Compare its `date` with
+  `context.now`, because it can be that of yesterday.
+- Its [next change](#when-it-changes) is 6 minutes after the next full hour. A power that changes
+  before that does not refresh a display, and not an open preview.
+
 #### Package providers
 
 A package may ship one provider. The manifest names the file with `provider: provider.py`, the
@@ -719,6 +772,11 @@ validate them; `odl-renderer` is the first to reject a wrong field. In particula
 - A text without `font` gets the font of the option `font`. A font that is not installed was
   already replaced by `ppb.ttf`, with a warning. This check covers only the option, not a font the
   renderer names in an element.
+- A `text` with several lines at a top or bottom anchor gets `exact_layout: true`, because
+  `odl-renderer` cannot draw it without. The ODL tab shows it. This needs a `y`, and `size` and
+  `max_width` in pixels. Without a `y`, or with a percentage, such a text still fails, and the
+  Inklet is replaced by its placeholder. A text with color markup (`parse_colors`) is drawn without
+  `exact_layout`. An older Studio never adds it, but `api` stays 1.
 
 **Outside the frame.** The compiler looks at one point of each element: `x`, `y` or `x_start`,
 `y_start`. If both are integers and the point is outside the box, the element is dropped with a
@@ -780,6 +838,7 @@ class Pictures(DataProvider):
 | Room status | The end of the busy time that runs, or the start of the next one, but at the latest midnight. With titles also each start and end within the busy time |
 | Countdown | Midnight, or before it the end of the event that is counted to |
 | Sun and moon | Midnight, from its provider |
+| Energy overview | 6 minutes after the next full hour, from its provider. Home Assistant has written the energy of the hour then, and no kept answer is older |
 | Agenda | The end of an event on the list, but at the latest midnight |
 | Calendar | Midnight. Where events are a list and **Hide events that have ended** is on, also the end of an event before it. The day and the week by the hour are a list in a frame too small for the hours. The views with dates report midnight also when no calendar can be read |
 | School timetable | The start or end of a lesson, but at the latest midnight |
@@ -848,11 +907,26 @@ finished ODL.
 
 | Export | What it does |
 |---|---|
-| `text(value, *, x, y, size=20, color="black", anchor="lt", max_width=None, truncate=False)` | A `text` element. `truncate` has an effect only with `max_width` |
+| `text(value, *, x, y, size=20, color="black", anchor="lt", max_width=None, truncate=False)` | A `text` element. `truncate` has an effect only with `max_width`. Line breaks and a `max_width` without `truncate` give several lines, and `anchor` places them [as one block](widget-sdk.md#3-draw-inside-the-box). A text that fits `max_width` as a whole is drawn on one line, with spaces for its line breaks |
 | `icon(name, *, x, y, size, color="black", anchor="lt")` | An `icon` element |
 | `rectangle(box, *, fill=None, outline="black", width=1, radius=0)` | A `rectangle` covering `box` |
 | `line(start, end, *, color="black", width=1)` | A `line` between two `(x, y)` points |
 | `progress_bar(box, *, progress, fill="black", background="white", outline="black")` | A bar filled from the left; `progress` is limited to 0 to 100 |
+
+An ODL type without a function here, such as `multiline`, `polygon`, `dlimg` or `plot`, can be
+returned as a plain dictionary. For the history of an entity, take the values from the provider
+`entity_history` and draw them with `line` and the helpers of [`sdk/charts.py`][sdk-charts], as the
+built-in charts do. A `plot` has limits in an Inklet:
+
+- The devkit cannot draw it, so the Inklet has no preview, no check and no pictures for its
+  documentation. The editor shows no example data for it.
+- It never shows the last known data when the history cannot be read, and it is left out when none
+  of its entities has a number. When only one of several has no recorded state at all, the whole
+  Inklet is replaced by its placeholder.
+- It ignores the font that the user chose for the Inklet. Set its `font` yourself.
+- The renderer of the Inklet does not get the values, so it cannot write the lowest one or mark a
+  limit.
+- Its labels can reach some pixels outside its corners.
 
 **Measuring text** ([`sdk/fitting.py`][fitting], [`sdk/wrapping.py`][wrapping]). All use the
 renderer's own fonts, in the font the user chose.
@@ -1330,6 +1404,7 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`clock`][w-clock] | none | 280 × 140 | 120 × 64 | none | `format` (`both`, `time`, `date`), `showWeekday`, `size` |
 | [`countdown`][w-countdown] | `calendar`, 1 (optional) | 240 × 160 | 160 × 80 | `calendar_events` | `title`, `date`, `yearly`, `showDate`, `ignore` |
 | [`device-card`][w-device] | `device`, 1 | 240 × 160 | 160 × 80 | `device_entities` | `title`, `showArea`, `maxRows`, `decimals`, `showIcon`, `showDividers` |
+| [`energy-overview`][w-energy] | none | 400 × 240 | 160 × 80 | `home_energy` | `showNow`, `showToday`, `showSolar`, `showGrid`, `showBattery`, `showHome`, `decimals` |
 | [`gauge`][w-gauge] | `entities`, 1 | 240 × 160 | 96 × 64 | `entity_state` | `style` (`needle`, `arc`), `min`, `max`, `ranges` |
 | [`hero-weather`][w-hero] | `weather`, 1 | 320 × 200 | 160 × 80 | `weather_forecast` | `decimals`, `accentColor` |
 | [`history-chart`][w-history] | `entities`, 1–4 | 400 × 200 | 200 × 100 | `entity_history` | `span` (`hours`, `4-weeks`, `3-months`, `12-months`, `5-years`), `hours`, `bars`, `low`, `high`, `showLegend`, `use24h` |
@@ -1347,8 +1422,10 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`waste-collection`][w-waste] | `bins`, 4 | 296 × 128 | 160 × 96 | `waste-collection:next` | `highlightDays`, `alertColor` |
 | [`weather`][w-weather] | `weather`, 1 | 360 × 200 | 160 × 100 | `weather_forecast` | `forecastType`, `forecastItems`, `showWind` |
 
-Clock and date, Section title and Sun and moon have no source. Each other one has one, marked `required` except in
-Countdown, which can use a typed date instead. All are version 1.0.0 except Sensor card, which is 2.0.0, and History chart, which is 1.2.0.
+Clock and date, Energy overview, Section title and Sun and moon have no source. Each other one has
+one, marked `required` except in Countdown, which can use a typed date instead. All are version
+1.1.0 except Energy overview, which is 1.0.0, Sensor card, which is 2.1.0, and History chart, which
+is 1.3.0.
 All have English, German and Polish translations.
 
 ### Limits and known gaps
@@ -1390,7 +1467,7 @@ All have English, German and Polish translations.
 - **A user package cannot split its code** into helper files.
 - **Not every overflow is reported.** See [Content that does not fit](#content-that-does-not-fit).
 - **No clock refresh** of the preview for Inklets that show times, such as Clock and date.
-- **Options take no expressions** and have no conditions.
+- **Options take no expressions.** An option can depend on one other option, not on several.
 - **`minSize` is not enforced**: Basic regions and typed sizes can go below it, with a warning.
 
 ---
@@ -1479,7 +1556,7 @@ Related: R 13.2, R 13.3, R 14.4, L 1, L 2, L 3
 
 _To be written._
 
-Related: R 8.3.2, R 13.3, L 1, L 2, L 3, B11, B32
+Related: R 13.3, L 1, L 2, L 3, B11, B32
 
 ### Failure behaviour
 
@@ -1563,6 +1640,7 @@ _To be written._
 [fitting]: ../custom_components/opendisplay_studio/sdk/fitting.py
 [font-usage]: ../custom_components/opendisplay_studio/font_usage.py
 [formatting]: ../custom_components/opendisplay_studio/sdk/formatting.py
+[calendar-yml]: ../custom_components/opendisplay_studio/widgets/calendar/widget.yml
 [gauge-yml]: ../custom_components/opendisplay_studio/widgets/gauge/widget.yml
 [golden-tests]: ../tests/widgets
 [ha-manifest]: ../custom_components/opendisplay_studio/manifest.json
@@ -1644,7 +1722,9 @@ _To be written._
 [w-todo]: ../custom_components/opendisplay_studio/widgets/todo_list
 [w-waste]: ../custom_components/opendisplay_studio/widgets/waste_collection
 [w-weather]: ../custom_components/opendisplay_studio/widgets/weather
+[w-energy]: ../custom_components/opendisplay_studio/widgets/energy_overview
 [waste-provider]: ../custom_components/opendisplay_studio/widgets/waste_collection/provider.py
+[home-energy]: ../custom_components/opendisplay_studio/data_providers/home_energy.py
 [weather-forecast]: ../custom_components/opendisplay_studio/data_providers/weather_forecast.py
 [weather-states]: ../custom_components/opendisplay_studio/widgets/weather/states.yml
 [websocket]: ../custom_components/opendisplay_studio/websocket.py

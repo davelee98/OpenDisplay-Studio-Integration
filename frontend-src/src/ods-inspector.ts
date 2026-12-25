@@ -49,7 +49,7 @@ import type {
 } from "./types";
 import {
   formSelector,
-  visibleOptions,
+  shownOptions,
   idsFromPicks,
   picksFromIds,
   withPickFields,
@@ -1024,28 +1024,37 @@ export class OdsInspector extends LitElement {
     `;
   }
 
+  /**
+   * The options that show now. The dot speaks only of them, but a reset puts back the hidden
+   * ones as well, because they belong to the section. A hidden option leaves its place empty:
+   * the others must stay the same elements, with their focus and what is typed in them.
+   */
   private renderOptionSection(
-    item: WidgetItem,
+    { widget: { options } }: WidgetItem,
     section: WidgetOptionSection,
-    open: boolean
-  ): TemplateResult {
-    const resettable = section.fields.filter(
-      (field) => field.default !== undefined
+    { shown, open }: { shown: Set<string>; open: boolean }
+  ): TemplateResult | typeof nothing {
+    const isShown = ({ key }: WidgetFieldDefinition): boolean => shown.has(key);
+    if (!section.fields.some(isShown)) return nothing;
+    const changed = changedFields(
+      section.fields.filter((field) => field.default !== undefined),
+      options
     );
-    const changed = changedFields(resettable, item.widget.options);
     const reset = (): void =>
       emit(this, "widget-options-change", { value: defaultValues(changed) });
     return html`
       <details class="inspector-section" ?open=${open}>
-        ${this.renderResettableSummary(section.section, changed.length > 0, reset)}
+        ${this.renderResettableSummary(section.section, changed.some(isShown), reset)}
         <div class="section-body">
           <div class="value-fields">
             ${section.fields.map((field) =>
-              this.renderWidgetField(
-                field,
-                item.widget.options[field.key],
-                (key, value) => this.setWidgetOption(key, value)
-              )
+              isShown(field)
+                ? this.renderWidgetField(
+                    field,
+                    options[field.key],
+                    (key, value) => this.setWidgetOption(key, value)
+                  )
+                : nothing
             )}
           </div>
         </div>
@@ -1079,10 +1088,13 @@ export class OdsInspector extends LitElement {
   private renderWidgetSettings(item: WidgetItem): TemplateResult {
     const { widgetDefinition: definition } = this;
     if (!definition) return this.renderUnknownSettings(item);
+    const { options } = definition;
+    const { timeFormat } = this.dashboard;
+    const shown = shownOptions(options, item.widget.options, timeFormat);
     return html`
       ${this.renderSources(item, definition)}
-      ${visibleOptions(definition.options, this.dashboard.timeFormat).map(
-        (section, index) => this.renderOptionSection(item, section, index === 0)
+      ${options.map((section, index) =>
+        this.renderOptionSection(item, section, { shown, open: index === 0 })
       )}
     `;
   }

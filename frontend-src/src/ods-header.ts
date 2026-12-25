@@ -1,6 +1,6 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
-import { inputValue } from "./dom";
+import { nameFrom } from "./dom";
 import { emit, type EditorTab } from "./events";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles } from "./studio-styles";
@@ -231,7 +231,8 @@ export class OdsHeader extends LitElement {
   }
 
   private onNameInput(event: Event): void {
-    emit(this, "dashboard-name-change", { name: inputValue(event) });
+    const name = nameFrom(event);
+    if (name !== undefined) emit(this, "dashboard-name-change", { name });
   }
 
   private get statusToggleLabel(): string {
@@ -328,6 +329,7 @@ export class OdsHeader extends LitElement {
               aria-label=${strings.header.name}
               .value=${dashboard.name}
               @input=${this.onNameInput}
+              @compositionend=${this.onNameInput}
             />
           </div>
           ${this.renderDisplayButton()}

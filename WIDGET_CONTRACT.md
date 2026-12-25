@@ -59,8 +59,8 @@ placeholder until the package returns.
 
 A provider reads Home Assistant and returns plain, localized data. The built-in ones
 (`entity_state`, `entity_status`, `entity_history`, `device_entities`, `calendar_events`,
-`todo_items` and `weather_forecast`) fetch each distinct source and parameter combination once
-per render.
+`todo_items`, `weather_forecast` and `home_energy`) fetch each distinct source and parameter
+combination once per render.
 A provider can override `entities_read(source_id, value)` to return the set of entity ids to
 watch. The default is `{source_id}`. For a device the preview watches its entities.
 It can override `next_change(source_id, value)` to return when the value goes out of date by

@@ -716,7 +716,7 @@ overrides pause without ending it. The [SVG limits](FEATURES.md#svg-limits) appl
 | Room or person status | R18.4 | Other | Done: free or busy from the events of a calendar. Titles are hidden by default. |
 | Weather | R9.4 / L2 | Shared | Fit separate views using shared forecast data. |
 | Hourly weather chart | R18.6 | Shared | Done: rain bars and temperature share one axis of absolute time. |
-| Energy overview | R18.9 | Other | Inklet combines HA energy sources and totals. |
+| Energy overview | R18.9 | Other | Done: Studio combines HA energy sources and totals. The Inklet picks a table, columns or a list. |
 | Photo frame | R17.11 | Other | Studio selects a photo and reports its next change. |
 | Headings and time | R9.5, 9.6 | Shared | Fit headings and localised render times. |
 | Countdown | R18.10 | Other | Inklet calculates days until the selected event. |

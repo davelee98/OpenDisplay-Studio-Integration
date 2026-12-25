@@ -197,6 +197,10 @@ homeData:
 `context.data["sky"]` is then a list with one entry. The location of a home is private: let
 the provider return what follows from it, and not the location.
 
+The shared provider `home_energy` works the same way. It gives your widget the power now and the
+energy today of what the energy dashboard has: solar, grid, battery and home. The
+[specification](inklet-spec.md#shared-providers) lists its keys.
+
 ## 3. Draw inside the box
 
 ```python
@@ -215,7 +219,7 @@ calendar's label and colour. Use the SDK instead of measuring by hand:
 |---|---|
 | `compose(context, layout)` | Lay a row/column/grid/stack description out inside the box with `odl-layout`. |
 | `Look.of(context)` | The ink and paper colors, the frame and its corner radius, from the appearance options. |
-| `text`, `icon`, `rectangle`, `line`, `progress_bar` | Build single ODL elements. |
+| `text`, `icon`, `rectangle`, `line`, `progress_bar` | Build single ODL elements. `text` can have several lines. |
 | `fit_text(value, width, maximum)` | Largest font size at which `value` fits, measured with the renderer's own fonts. |
 | `fit_height(height, maximum)` | Largest font size whose line of text fits `height`. |
 | `largest_size(maximum, fits, minimum)` | Largest size for which your own test `fits(size)` is true, found with few tries. |
@@ -261,6 +265,23 @@ def render(context):
 
 `fitted.box` includes the font's ascent and descent. `fitted.shortages` reports any
 space still missing at the chosen size. A font on the element overrides the Inklet font.
+
+Several lines need no fitting. Give `sdk.text` a `max_width`, and a long text
+continues on the next line. Line breaks in the text do the same.
+
+```python
+note = sdk.text(state["name"], x=box.x, y=box.y, max_width=box.width)
+```
+
+All lines are one block, which `anchor` places at `x` and `y`. With several lines, `y` is the edge
+of the box around the lines and not of the letters. So the text starts a little lower than a
+single line would, and with a bottom anchor it ends a little above `y`. A text that fits
+`max_width` as a whole is drawn on one line, with spaces for its line breaks. Studio does not
+limit the number of lines. Use `sdk.clip` for that.
+
+To draw the history of an entity, use the provider `entity_history` and not the ODL element
+`plot`. The devkit and the example data in the editor cannot show a `plot`. The
+[specification](inklet-spec.md#the-sdk) lists its other limits.
 
 You do not have to report content that does not fit. `compose` finds it, and the editor
 shows a hint such as "Weather: the content needs 40 px more height". This also happens when
@@ -395,6 +416,30 @@ the original as an earlier version. If a migration fails, only the dashboards th
 as broken, with the reason. Nothing is lost: repair the package and reload the widgets. A dashboard
 that is open while you press **Reload widgets** is converted too, with its undo steps. The exact
 rules are in the [Inklet specification](inklet-spec.md#migrations).
+
+### Hide an option that does nothing
+
+An option can show only while another one has a certain value. Name that option and the value, or
+several values:
+
+```yaml
+- key: hours
+  label: Hours to show
+  default: 24
+  selector: { number: { min: 1, max: 168, mode: box } }
+  showWhen: { span: hours }
+- key: showWeekday
+  label: Show weekday
+  default: true
+  selector: { boolean: {} }
+  showWhen: { format: [both, date] }
+```
+
+Only the settings panel hides it. The option keeps its value, and your renderer still gets it. So
+hide only what your renderer ignores then: nobody can see a hidden option that changes the picture.
+An option hides too while the one it needs is hidden.
+
+A package with `showWhen` needs a Studio newer than 0.3.0. An older one skips it, see below.
 
 ### Name the Studio version you need
 
