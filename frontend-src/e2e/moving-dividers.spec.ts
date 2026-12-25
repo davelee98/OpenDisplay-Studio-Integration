@@ -442,6 +442,20 @@ test("undo ends a press that is not a drag yet", async ({ page }) => {
   await expect(middleLine(page)).toHaveAttribute("aria-valuenow", "296");
 });
 
+test("another layout ends a press that is not a drag yet", async ({ page }) => {
+  await openGrid(page, "A");
+  await holdMiddleLine(page, 0);
+  await setRows(page, 1);
+  await expect.poll(() => sizes(page)).toHaveLength(2);
+  await holdStillAt(page, -100);
+  await page.mouse.up();
+
+  await expect(middleLine(page)).toHaveAttribute("aria-valuenow", "396");
+  const layout = await exportedLayout(page);
+  expect(layout).toMatchObject({ columns: 2, rows: 1 });
+  expect(layout).not.toHaveProperty("columnSizes");
+});
+
 test("choosing a cell with the keyboard ends a drag", async ({ page }) => {
   await openGrid(page);
   const before = await exportedLayout(page);
@@ -453,6 +467,11 @@ test("choosing a cell with the keyboard ends a drag", async ({ page }) => {
     .press("Enter");
   await expect(page.locator("ods-divider-layer")).toHaveCount(0);
   await expect.poll(() => sizes(page)).toContain("1×1 region");
+  // The regions are back at once, not only when the button is released.
+  await expect(page.locator("ods-region-layer .outline").first()).toHaveCSS(
+    "width",
+    "396px"
+  );
   await page.mouse.up();
   await page.keyboard.press("Escape");
 
