@@ -746,6 +746,7 @@ class LatestWins:
         entries = [entry_of(hass, device_id) for device_id in device_ids]
         configurations = {entry: entry.runtime_data.device_config for entry in entries}
         for entry in entries:
+            entry.mock_state(hass, ConfigEntryState.NOT_LOADED)
             assert await hass.config_entries.async_setup(entry.entry_id)
 
     async def _upload(self, call: ServiceCall) -> None:

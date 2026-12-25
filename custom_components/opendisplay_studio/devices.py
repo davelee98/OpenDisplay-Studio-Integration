@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Final, cast
+from typing import TYPE_CHECKING, Any, Final
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import device_registry as dr
@@ -11,6 +11,9 @@ from .const import DOMAIN, SENT_PREFIX
 from .palette import PALETTE_BY_COLOR_SCHEME, PALETTE_COLORS
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
+
+    from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import Context, HomeAssistant
 
 OPENDISPLAY_DOMAIN: Final = "opendisplay"
@@ -49,20 +52,36 @@ def sent_picture_size(dashboard: dict[str, Any]) -> tuple[int, int]:
     return _turned(display["width"], display["height"], display["rotation"])
 
 
-def _entry_device(entry: Any, registry: dr.DeviceRegistry) -> dr.DeviceEntry | None:
+def _entry_device(
+    entry: ConfigEntry, registry: dr.DeviceRegistry
+) -> dr.DeviceEntry | None:
     """Return the device of an entry; it has none before it was loaded once."""
     devices = dr.async_entries_for_config_entry(registry, entry.entry_id)
     return devices[0] if devices else None
 
 
-def _entry_name(entry: Any, device: dr.DeviceEntry | None) -> str:
+def _entry_name(entry: ConfigEntry, device: dr.DeviceEntry | None) -> str:
     """Return the name of an entry's device, or the title of an entry without one."""
     return str((device and (device.name_by_user or device.name)) or entry.title)
 
 
-def display_device(entry: Any, registry: dr.DeviceRegistry) -> dict[str, Any] | None:
+def _loaded_data(entry: ConfigEntry) -> Any:
+    """
+    Return what OpenDisplay keeps for an entry while it is loaded, else None.
+
+    The data can still be there after a failed setup and during an unload, but Home
+    Assistant sends pictures only to a loaded entry.
+    """
+    if entry.state is not ConfigEntryState.LOADED:
+        return None
+    return getattr(entry, "runtime_data", None)
+
+
+def display_device(
+    entry: ConfigEntry, registry: dr.DeviceRegistry
+) -> dict[str, Any] | None:
     """Describe the display of a loaded entry, or return `None` if it is not loaded."""
-    runtime = getattr(entry, "runtime_data", None)
+    runtime = _loaded_data(entry)
     if runtime is None:
         return None
     display = runtime.device_config.displays[0]
@@ -113,6 +132,16 @@ def list_unavailable_displays(hass: HomeAssistant) -> list[str]:
     return sorted(names, key=str.casefold)
 
 
+def _display_entries(
+    hass: HomeAssistant, device: dr.DeviceEntry | None
+) -> Iterator[ConfigEntry]:
+    """Go through the entries of a device that belong to OpenDisplay."""
+    for entry_id in device.config_entries if device else ():
+        entry = hass.config_entries.async_get_entry(entry_id)
+        if entry is not None and entry.domain == OPENDISPLAY_DOMAIN:
+            yield entry
+
+
 def display_name(hass: HomeAssistant, device_id: str) -> str | None:
     """
     Return the name of an OpenDisplay display, also of one that is not loaded.
@@ -120,12 +149,8 @@ def display_name(hass: HomeAssistant, device_id: str) -> str | None:
     None means that OpenDisplay has no display with this ID.
     """
     device = dr.async_get(hass).async_get(device_id)
-    if device is None:
-        return None
-    entries = map(hass.config_entries.async_get_entry, device.config_entries)
-    if not any(entry and entry.domain == OPENDISPLAY_DOMAIN for entry in entries):
-        return None
-    return device.name_by_user or device.name or device_id
+    entry = next(_display_entries(hass, device), None)
+    return None if entry is None else _entry_name(entry, device)
 
 
 def loaded_display(hass: HomeAssistant, device_id: str) -> object | None:
@@ -135,15 +160,8 @@ def loaded_display(hass: HomeAssistant, device_id: str) -> object | None:
     It is another object after the entry was loaded again.
     """
     device = dr.async_get(hass).async_get(device_id)
-    for entry_id in device.config_entries if device else ():
-        entry = hass.config_entries.async_get_entry(entry_id)
-        if (
-            entry is not None
-            and entry.domain == OPENDISPLAY_DOMAIN
-            and entry.state is ConfigEntryState.LOADED
-        ):
-            return cast("object", getattr(entry, "runtime_data", None))
-    return None
+    loaded = map(_loaded_data, _display_entries(hass, device))
+    return next((data for data in loaded if data is not None), None)
 
 
 async def async_send_to_device(
