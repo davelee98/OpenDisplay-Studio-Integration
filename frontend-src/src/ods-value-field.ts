@@ -148,6 +148,18 @@ export class OdsValueField extends LitElement {
   @state() private picker?: { kind: Picker; anchor: DOMRect };
   private closedAt = 0;
 
+  /** Puts the focus in the control, once it is drawn. */
+  public async focusControl(): Promise<void> {
+    await this.updateComplete;
+    const number = this.renderRoot.querySelector("ods-property-field");
+    await number?.updateComplete;
+    const control =
+      number?.renderRoot.querySelector("input") ??
+      this.renderRoot.querySelector<HTMLElement>("[aria-pressed='true']") ??
+      this.renderRoot.querySelector<HTMLElement>("select, input, button");
+    control?.focus();
+  }
+
   private change(value: unknown): void {
     emit(this, "primitive-field-change", { key: this.field.key, value });
   }
@@ -257,6 +269,7 @@ export class OdsValueField extends LitElement {
         .value=${empty ? null : Number(this.value)}
         .min=${resolveLimit(this.field.min, this.display, -Infinity)}
         .max=${resolveLimit(this.field.max, this.display, Infinity)}
+        .decimal=${Boolean(this.field.decimal)}
         .disabled=${this.disabled}
         @field-change=${this.onNumberChange}
       ></ods-property-field>

@@ -1775,6 +1775,10 @@ YAML-only rules protected across all editing paths.
   For automatically placed children, show resolved X and Y as read-only. Offer Reset to
   Auto per editable dimension. Preserve YAML-only rules on unrelated edits and require
   explicit replacement before discarding a custom rule.
+  - [x] **L5.1a** The layout, spacing and alignment of a container that is already automatic,
+    its custom rules, and the place and size of the outermost one.
+  - [ ] **L5.1b** The size and spans of its elements.
+  - [ ] **L5.1c** Making an absolute container automatic, and back.
 - [ ] **L5.2 Layout-aware canvas and tree.** Keep existing Absolute and Basic behavior.
   Use backend `itemBounds` for selection, insertion targets and resolved frames.
   - In Flexbox, Grid and Masonry, drag to reorder siblings or insert new children in
