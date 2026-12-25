@@ -701,6 +701,8 @@ export class OdsCanvas extends LitElement {
   private stopGesture?: () => void;
   /** Ends a gesture that changes items and puts them back. */
   private cancelChange?: () => void;
+  /** Settles when the pointer no longer changes items; at once when it changes none. */
+  public changeEnded: Promise<void> = Promise.resolve();
 
   connectedCallback(): void {
     super.connectedCallback();
@@ -1063,9 +1065,14 @@ export class OdsCanvas extends LitElement {
       event.preventDefault();
       cancel();
     };
+    let end = (): void => undefined;
+    this.changeEnded = new Promise((resolve) => {
+      end = resolve;
+    });
     this.cancelChange = cancel;
     window.addEventListener("keydown", onKeyDown, true);
     return () => {
+      end();
       this.cancelChange = undefined;
       window.removeEventListener("keydown", onKeyDown, true);
     };
