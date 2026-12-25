@@ -19,11 +19,11 @@ from homeassistant.util import dt as dt_util
 from .const import DOMAIN
 from .devices import OPENDISPLAY_DOMAIN, display_name, list_known_displays
 from .schedules import Schedule
-from .send_failures import KINDS, DisplayFailures, Failing, running_time
+from .send_failures import KINDS, DisplayFailures, Failing
 from .send_log import harmless
 
 if TYPE_CHECKING:
-    from datetime import datetime
+    from datetime import datetime, timedelta
 
     from homeassistant.config_entries import ConfigEntry, ConfigEntryChange
     from homeassistant.core import Event, HomeAssistant
@@ -67,6 +67,7 @@ class UpdateProblems:
         studio.send_log.async_listen_to_ends(self._note_end)
         studio.sent_pictures.async_listen(self._note_delivery)
         studio.schedules.async_listen(self._note_choice)
+        studio.pauses.async_listen(self._note_pause)
         self._hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, self._note_device)
         async_dispatcher_connect(
             self._hass, SIGNAL_CONFIG_ENTRY_CHANGED, self._note_entry
@@ -77,13 +78,27 @@ class UpdateProblems:
     @harmless
     def _begin(self, device_id: str) -> None:
         """Show again what was stored for a display, unless that is over."""
-        is_over = self._failures[device_id].is_over(running_time(), is_automatic=False)
+        is_over = self._failures[device_id].is_over(
+            self._running_time(device_id), is_automatic=False
+        )
         if is_over and not self._is_automatic(device_id):
             # Nobody asks for pictures any more, so nothing would ever end it.
             self._forget(device_id)
         else:
             # The display may have been removed meanwhile.
             self._look_again(device_id)
+
+    def _running_time(self, device_id: str) -> timedelta:
+        """Return the time that counts. That in a pause does not."""
+        clock = self._studio.delivery_times.clocks[device_id]
+        is_paused = self._studio.pauses.current(device_id) is not None
+        clock.set_paused(is_paused=is_paused)
+        return clock.read()
+
+    @callback
+    def _note_pause(self, device_id: str) -> None:
+        """Let the clock of a display stand still from now on, or run on."""
+        self._running_time(device_id)
 
     def _is_automatic(self, device_id: str) -> bool:
         return device_id in self._studio.schedules.automatic()
@@ -110,7 +125,7 @@ class UpdateProblems:
             return
         failures = self._failures.setdefault(device_id, DisplayFailures())
         failures.note_failure(
-            running_time(),
+            self._running_time(device_id),
             begun_at,
             reason,
             words,
@@ -120,7 +135,7 @@ class UpdateProblems:
 
     def _report(self, device_id: str, failures: DisplayFailures) -> None:
         """Tell the user if it is time, and store what is new."""
-        ran = running_time()
+        ran = self._running_time(device_id)
         is_reported = failures.is_worth_telling(
             ran, is_automatic=self._is_automatic(device_id)
         )
@@ -135,7 +150,7 @@ class UpdateProblems:
         """Take in the result of a send, whoever asked for it."""
         if send.reason == "lost":
             if (failures := self._failures.get(send.device_id)) is not None:
-                failures.note_lost(running_time())
+                failures.note_lost(self._running_time(send.device_id))
         elif send.result in ("failed", "dropped") and send.reason is not None:
             self.note_failure(send.device_id, send.at, send.reason, send.words)
         elif send.result == "unchanged" and send.reason is None:
@@ -153,7 +168,7 @@ class UpdateProblems:
         elif delivery.status == "queued" and delivery.expires_at is not None:
             failures = self._failures.setdefault(device_id, DisplayFailures())
             has_failed = failures.note_waiting(
-                running_time(),
+                self._running_time(device_id),
                 delivery.started_at,
                 is_automatic=self._is_automatic(device_id),
             )
@@ -242,8 +257,9 @@ class UpdateProblems:
         """Return which text the user gets, and what is filled in."""
         since, now = failing.since, dt_util.utcnow()
         if since > now:
-            # The clock was wrong. This is right but for a time without Home Assistant.
-            since = now - (running_time() - failing.begun)
+            # The clock was wrong. This is right but for a time without Home Assistant
+            # and in a pause.
+            since = now - (self._running_time(device_id) - failing.begun)
         placeholders = {
             "display": display_name(self._hass, device_id) or device_id,
             "since": dt_util.as_local(since).strftime("%Y-%m-%d %H:%M"),

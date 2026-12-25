@@ -3,7 +3,7 @@ import { customElement, query, state } from "lit/decorators.js";
 import type { DashboardFileFormat } from "./dashboard-file";
 import { emit } from "./events";
 import { strings } from "./strings";
-import { baseStyles } from "./studio-styles";
+import { baseStyles, chromeStyles } from "./studio-styles";
 import { REOPEN_GUARD_MS } from "./ods-popover";
 
 /** The formats to choose from, with the icon of each. */
@@ -19,6 +19,7 @@ const POPOVER_WIDTH = 190;
 export class OdsExportButton extends LitElement {
   static styles = [
     baseStyles,
+    chromeStyles,
     css`
       :host {
         display: inline-flex;
@@ -99,15 +100,15 @@ export class OdsExportButton extends LitElement {
 
   protected render(): TemplateResult {
     return html`
-      <ha-button
-        appearance="plain"
+      <button
+        class="icon-button"
         title=${strings.header.exportTitle}
+        aria-label=${strings.header.exportDashboard}
         aria-haspopup="dialog"
         @click=${this.open}
       >
-        <ha-icon slot="start" icon="mdi:download"></ha-icon>
-        ${strings.header.exportDashboard}
-      </ha-button>
+        <ha-icon icon="mdi:download"></ha-icon>
+      </button>
       ${this.renderFormats()}
     `;
   }

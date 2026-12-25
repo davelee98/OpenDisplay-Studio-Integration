@@ -913,25 +913,22 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
   mockups from the community). We realise them over time and as far as they fit.
   The rule is **isolate the widgets that let people build, and do not make every
   block a widget**: a block that is only a layout of other blocks is a *group*.
-  - *Widgets and options the mockups need that the catalog lacks:* **Gauge card**
-    (value as bar or ring, min/max, colour thresholds, orientation, list of several);
-    **Table** (rows of picked entities × columns of attributes, with a totals row);
-    Sensor card options — secondary text, min/max range, sparkline, colour by
-    state, strip layout; Agenda options — category icons, "+N more events" line;
-    a hero layout of Weather (large temperature, min/max, condition text).
-  - *Compositions as groups:* "hero weather + metric strip", "status card row" and
-    "agenda column" are built once as groups of primitives and widgets, then moved,
-    duplicated and copied as one (5.2, 6).
-  - *Group templates:* save a group as a named template and drop it from the
-    Library (`TEMPLATES`), stored as a document fragment with the same relative
-    coordinates; import/export as a single file so a composition can be shared
-    without code. Depends on groups (5.2) and the clipboard (phase 6).
-  - *Backgrounds:* the `image` primitive (phase 4) placed at the back of a group;
-    widgets have no background of their own.
-  - *Grid preset:* the editor offers a column grid (e.g. 12 × 8 with margin and
-    gutter) that snapping can use, as in sheet 01.
-  - *Acceptance:* the main dashboard of mockup 02 is rebuilt at 800 × 480 from
-    catalog widgets, groups and one background, with no widget created just for it.
+
+  *Done by other steps:* Gauge and Thermometer, Hero weather (9.4), Sensor chart with
+  minimum and maximum, groups and copying (5.2, 6), rows and grids (L5), backgrounds
+  (4.7).
+
+  - [x] **9.13a** Agenda says how many events it leaves out.
+  - [ ] **9.13b** Table: rows with a name and up to four entities, column titles, a
+    total.
+  - [ ] **9.13c** Sensor card: a second line and colors by state.
+  - [ ] **9.13d** Bars: a style of Gauge and an option of Sensor list.
+  - [ ] **9.13e** Column grid with margin and gap that snapping can use.
+  - [ ] **9.13f** Export a group as a file and insert it in another dashboard, with the
+    review of an import.
+  - [ ] **9.13g** Save a group as a template and drop it from the Library.
+  - [ ] **9.13h** *Acceptance:* the main dashboard of mockup 02 is rebuilt at 800 × 480
+    from catalog Inklets, groups and one background, with no Inklet created just for it.
 
 - [x] **9.14 Small sizes.** Battery, Calendar, Sensor card, Sensor chart, Sensor list,
   Waste collection and Weather lose nothing between their minimum and default size. Only
@@ -1102,7 +1099,9 @@ display is still ODL drawn by `odl-renderer`.
 - [x] **12.3 Display preview.** One drawing of a display (`ods-display-preview`) for the
   cards and the dialog: the proportions of the resolution, the housing turned as the display
   is set up, its light and button where they are on the device. In the dialog a change of
-  rotation is animated: a lean back, a swing past and a settle (`rotation-motion.ts`).
+  rotation is animated: a lean back, a swing past and a settle (`rotation-motion.ts`). The housing
+  turns against the rotation, because a picture that is turned clockwise is upright on a display
+  that hangs turned to the left.
 - [x] **12.4 Layout tab.** The left panel has the grid (columns, rows, gap, outer padding).
   One click on a cell and one on another make a region of the cells between them; a region
   that would cut another in two is refused. A double click removes a region. Regions are
@@ -1235,6 +1234,13 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
     the approved adjustment to keep the Polish Weather comma above the next line.
     On Linux with Home Assistant 2026.10.4 all 665 fixtures matched Studio `566d811`
     exactly with layout `15a6d46`, Taffy `c99ac12` and renderer `b045241`.
+  - **Step 9.13a (PR #112).** The maintainer approved changes to 23 legacy fixtures on
+    2026-12-25, all of Agenda and all because it now counts the events it leaves out:
+    documentation 1 to 7 and 10 to 13, and `ten-events` and `two-children` at three sizes
+    in both palettes. Documentation 10 also shows another example, with up to ten events.
+    Baseline `f0c69bf` applies the count and that example to `76e9089` with released
+    libraries. On Linux with Home Assistant 2026.12.3 all 665 fixtures matched Studio
+    `157fdc4` exactly with layout `619cd17`, Taffy `01e4f08` and renderer `b045241`.
   - Thereafter require exact legacy geometry, ODL element lists, image dimensions and
     decoded pixels per platform. Ignore PNG compression and metadata. Require review
     and approval for later intentional changes. Keep new Taffy fixtures separate.
@@ -2217,7 +2223,7 @@ Inklets, editing tools, package support, touch and optional AI assistance.
     to right. A ready-made layout has only new regions, so there every Inklet is placed in order.
   - If some do not fit, a dialog names them with the letter of their region. Cancel changes
     nothing, and a confirmed change is one undo step.
-- [ ] **16.14 Display margins.** In display settings, set the number of pixels hidden by the
+- [x] **16.14 Display margins.** In display settings, set the number of pixels hidden by the
   physical frame on the top, right, bottom and left. Each starts at zero. Show the visible area
   as the values change and refuse values that leave no room for a picture. The margins belong to
   the display and stay with its physical edges when the dashboard turns. They apply to every
@@ -2226,7 +2232,7 @@ Inklets, editing tools, package support, touch and optional AI assistance.
   Test unequal margins at all four rotations. Preview, Media Source and send must agree for the
   same display. With zero margins the pixels stay exactly as before.
   - [x] **16.14a** Keep the margins of each display, and fit every picture beside them.
-  - [ ] **16.14b** Set and show them in the panel.
+  - [x] **16.14b** Set and show them in the panel.
 - [x] **16.15 Adjustable boundaries in Basic.** In `Layout`, drag the divider between regions
   or focus it and use the arrow keys. Show the resulting sizes and offer easy stops at quarters,
   thirds and halfway. Only regions along the moved divider change size. Keep them rectangular,
@@ -2283,9 +2289,12 @@ the same display.
   | 1600x1200, full | 94.6 ms | 93.1 ms | 1.6 ms (2 %) |
   | 1600x1200, climate | 44.9 ms | 43.1 ms | 1.8 ms (4 %) |
 
-- [ ] **14.8 Choosing where to send.** The button in the editor sends to the dashboard's own
+- [x] **14.8 Choosing where to send.** The button in the editor sends to the dashboard's own
   display, and its menu to any others of the same size, one or several. It reports the result for
   each.
+  - The dashboard is turned the same way for all displays, and the menu says so. One that hangs
+    another way round gets a dashboard of its own.
+  - A dashboard that is linked to no display can be sent from the same menu.
 
 ### Phase 15 continued — Rules, lists and display management
 
@@ -2340,6 +2349,13 @@ the same display.
   - Run the same automation once through Studio and once directly through OpenDisplay using
     the Studio Media Source. During pause only the direct upload proceeds. Check that the
     pause deadline and next eligible Studio send time stay unchanged by the outside upload.
+  - [x] **15.9a** The backend and the switch "Pause Studio updates", which pauses until it is turned
+    off. Two commands for the panel pause for 1 minute to 30 days or without an end, and resume. A
+    pause survives a restart. An automation gets `paused`, and nothing of it is sent later. A
+    display that is not loaded or has another size is still an error. Time in a pause does not count
+    for the 24 hours of 15.10.
+  - [ ] **15.9b** Pause and resume in the panel, on the card of the display and in the editor.
+  - [ ] The tests with rules and lists come with 15.2, 15.3 and 15.7.
 - [ ] **15.11 Low battery.** A small mark in a corner when the battery sensor of the display is at
   15 % or less. It can be turned off for each display. It is ODL like everything else, and the
   editor and the Media Source show it for the linked display, so all pictures stay the same.

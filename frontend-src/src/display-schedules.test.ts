@@ -54,8 +54,11 @@ const displayWith = (
     minimumMinutes: [1, 1440],
     longestMinutes: [5, 10_080],
     batteryMinutes: 15,
+    hiddenShare: 0.5,
   },
+  margins: { top: 0, right: 0, bottom: 0, left: 0 },
   pending: null,
+  pause: null,
   ...values,
 });
 
@@ -90,6 +93,7 @@ const REASONS = Object.keys({
   queued_picture: 1,
   automation: 1,
   quiet_hours: 1,
+  paused: 1,
   other_display: 1,
   retry: 1,
   starting: 1,
@@ -331,6 +335,15 @@ describe("the next update", () => {
     expect(text).toBe(
       "About 10:15. The display was updated a short time ago. Shortest interval: 15 minutes."
     );
+  });
+
+  it("says when a pause ends, if it has an end", () => {
+    const sendAt = "2026-12-25T10:15:00Z";
+
+    expect(waitingFor("paused", { sendAt })).toBe(
+      "About 10:15. The display is paused."
+    );
+    expect(waitingFor("paused")).toBe("The display is paused.");
   });
 
   it("promises no time that depends on another picture", () => {

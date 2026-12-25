@@ -13,10 +13,12 @@ import type {
   DisplaysNews,
   FontInfo,
   HomeAssistant,
+  Margins,
   SavedDashboard,
   SendingPreview,
   SendsNews,
   SentDashboard,
+  SentToDisplays,
   IconCatalog,
   GridLayout,
   ImportChoices,
@@ -256,6 +258,18 @@ export const sendToDevice = (
     dashboard: structuredClone(dashboard),
   });
 
+/** Draws the dashboard once and uploads it to these displays, one after another. */
+export const sendToDisplays = (
+  hass: HomeAssistant,
+  dashboard: Dashboard,
+  deviceIds: string[]
+): Promise<SentToDisplays> =>
+  hass.callWS<SentToDisplays>({
+    type: "opendisplay_studio/send_to_displays",
+    dashboard: structuredClone(dashboard),
+    device_ids: deviceIds,
+  });
+
 /**
  * Tells what became of the pictures for a display. Returns what ends this. The caller renews
  * it after the connection was lost, because Home Assistant does not say when that fails.
@@ -304,6 +318,19 @@ export const setDisplaySchedule = async (
     type: "opendisplay_studio/set_display_schedule",
     device_id: deviceId,
     ...changes,
+  });
+};
+
+/** Stores how many pixels the frame of a display hides at each edge of a picture. */
+export const setDisplayMargins = async (
+  hass: HomeAssistant,
+  deviceId: string,
+  margins: Margins
+): Promise<void> => {
+  await hass.callWS({
+    type: "opendisplay_studio/set_display_margins",
+    device_id: deviceId,
+    margins,
   });
 };
 

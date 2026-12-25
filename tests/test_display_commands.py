@@ -102,8 +102,10 @@ async def test_every_display_and_each_change(
             "minimumMinutes": [1, 1440],
             "longestMinutes": [5, 10080],
             "batteryMinutes": 15,
+            "hiddenShare": 0.5,
         },
         "pending": None,
+        "pause": None,
         "margins": {"top": 0, "right": 0, "bottom": 0, "left": 0},
     }
 

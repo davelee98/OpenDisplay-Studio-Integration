@@ -446,6 +446,19 @@ A dashboard stays Basic or Advanced. Its status and device are not in the text. 
 change the size of the display, Studio says that the dashboard is no longer linked to its
 device. Comments are not kept.
 
+### Send to other displays
+
+**Send to device** sends the open dashboard to its own display, also a Draft or changes that you
+have not saved. If you have other displays of the same size, a small arrow beside the button opens a
+list. Tick one or more and press **Send**. A dashboard that belongs to no display has the button
+**Send to…** instead.
+
+Studio then tells you the result for each display: whether the picture is there, waits until the
+display wakes up, or could not be sent.
+
+The dashboard is turned the same way for every display. If one hangs another way round, duplicate the
+dashboard and turn the copy. Colors that a display lacks are made of dots.
+
 ### Dithering and refresh mode
 
 Colors that a display lacks are made of dots, which is called dithering. Two settings say how
@@ -509,7 +522,8 @@ Polish widgets show decimal numbers with a comma, for example 21,5 °C.
 ## Move a design between dashboards
 
 **Export** saves the open dashboard as a JSON or a YAML file. Both hold the same
-and you can import both; YAML is easier to read and to change by hand.
+and you can import both; YAML is easier to read and to change by hand. In the editor, Export
+and Import are the two icons before **Send to device**.
 
 **Import** in the list of dashboards makes a new dashboard from such a file, as a
 draft with the name, language, time format if set, display settings and, for a Basic dashboard, the
@@ -634,6 +648,7 @@ changed" or "Not sent: the picture is the same". Under **More** you find:
 | Shortest interval | 15 minutes, or 1 minute with a cable | Studio waits at least this long between two updates. Less than 15 minutes empties a battery sooner |
 | Longest interval | 1 hour | Studio checks the dashboard after this time, even if nothing seems to have changed. Choose from 5 minutes to 7 days |
 | Quiet hours | Off | Studio does not update the display by itself then. What you or an automation send still goes out |
+| Hidden by the frame | 0 at each edge | How many pixels the frame around the display covers. See [below](#keep-dashboards-clear-of-the-frame) |
 
 You can still send any other dashboard to the display. The usual one comes back at the next update:
 when something in it changes, or at the latest after the longest interval. The editor tells you so.
@@ -651,6 +666,22 @@ Good to know:
   as the shortest interval allows. Leave such entities out of the usual dashboard, or choose a longer
   shortest interval.
 - After a restart of Home Assistant, Studio goes on after about two minutes.
+
+### Keep dashboards clear of the frame
+
+Many frames cover a few pixels at the edges of a display. In Studio's settings, under **Displays**,
+open **More** on the card of the display and enter the pixels at the edge where they are hidden. The
+drawing shows what stays visible. If the display hangs in another direction than the drawing, turn the
+drawing with the arrows first. Then select **Save**.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/display-margins.webp" alt="The fields for the pixels that the frame hides, around a drawing of the display with the hidden edges hatched" width="360">
+</p>
+
+All dashboards on that display then get a little smaller and keep their proportions, so that nothing
+is hidden. You need not change any of them, and exported files do not contain these pixels. The editor
+shows the hidden edges hatched around the dashboard. The frame can hide at most half of the width and
+half of the height. While Home Assistant cannot reach the display, the fields cannot be changed.
 
 ## Send a dashboard from an automation
 
@@ -721,7 +752,7 @@ With OpenDisplay from HACS, skipping needs the image entity that it has for each
 enabled unless you disabled it. While a picture that an automation sent waits for a display that is
 asleep, the same one is not sent again, and the answer is `queued`. A different one takes its place.
 While a picture that you sent from the editor waits, every call answers `waiting`, also one for the
-same dashboard.
+same dashboard. Only for a [paused display](#pause-a-display) the answer is `paused`.
 
 If sending to a display fails, Studio still tries the others. The action then fails and
 names each display whose failure was reported. Add `continue_on_error: true` to let the automation
@@ -733,6 +764,7 @@ the response has a `status` for each display:
 | `delivered` | OpenDisplay reported that the whole picture was sent |
 | `queued` | The display is asleep. OpenDisplay keeps the picture until the display wakes up, or until `expires_at` |
 | `waiting` | The display was updated a short time ago, is being updated, or is asleep and has yet to get a picture that you sent from the editor. Studio sends the dashboard later, about at `send_at`. Another update can move that time. If a picture that you sent waits for the sleeping display, `send_at` is when OpenDisplay gives that up. The dashboard mostly goes out earlier, or up to 15 minutes later if your picture arrives at the last moment |
+| `paused` | You [paused the display](#pause-a-display). The dashboard is not sent, and not later either. `resumes_at` says when the pause ends, if it has an end |
 | `unchanged` | The display already shows this picture, so it was skipped |
 | `replaced` | A later send from Studio had already begun for this display, so this older picture was not sent. If you sent another dashboard from the editor meanwhile, or your picture of the same one has not arrived, the answer is mostly `waiting` instead |
 | `unconfirmed` | Nobody can tell. Home Assistant's own OpenDisplay integration never confirms a picture, and a newer one may have replaced it |
@@ -774,7 +806,7 @@ picture was made.
 
 ## Control a display from Home Assistant
 
-Studio adds four entities to the device that OpenDisplay has for each display. Use them on your Home
+Studio adds five entities to the device that OpenDisplay has for each display. Use them on your Home
 Assistant dashboards, in automations, scripts and scenes, and partly [by voice](#by-voice):
 
 | Entity | What it does |
@@ -782,6 +814,7 @@ Assistant dashboards, in automations, scripts and scenes, and partly [by voice](
 | **Dashboard** | Shows the usual dashboard of the display. Choose another one, and Studio sends it |
 | **Send now** | Sends the usual dashboard again with current data, even if the picture is the same |
 | **Automatic refreshing** | Keeps the display up to date: Studio sends the dashboard again when something in it changed, and checks it at least every hour, or as often as you set in Studio. It is the switch **Keep up to date** in [Studio's settings](#keep-a-display-up-to-date). Turned on when you first choose a dashboard |
+| **Pause Studio updates** | While it is on, only what you send yourself gets to the display. See [Pause a display](#pause-a-display) |
 | **Last update** | When a picture from Studio last got to the display |
 
 The list has the Ready dashboards that fit the display. A dashboard that is made for the display is
@@ -827,12 +860,37 @@ template sensor or another integration, though. One that follows **Last update**
 "Last seen" of the display, changes after each send. A dashboard that shows it is then refreshed
 again and again, as often as the shortest interval allows, which costs battery.
 
+### Pause a display
+
+Do you want the picture on a display to stay for a while? Turn on **Pause Studio updates**. Studio
+then sends nothing there by itself, and automations that use Studio cannot send either, not even
+with `force` or with **Send now**. Turn the switch off, and Studio goes on. If something changed
+meanwhile, the display then gets one picture with the data of now. The shortest interval and quiet
+hours still count.
+
+- **What you send yourself still goes out at once**: from the editor, and with **Dashboard** or
+  **Send now** in Home Assistant. The pause goes on.
+- **Automations get the answer `paused`** from the action `opendisplay_studio.send_dashboard`. It is
+  no error, and what they asked for is not sent later. Last sends shows "Not sent: the display is
+  paused". The action still fails if OpenDisplay has not loaded the display, or if the dashboard has
+  another size, as it does without a pause. A script that you start yourself counts as you, so it
+  still sends.
+- **A new choice is kept.** You and your automations can choose another dashboard or turn
+  **Automatic refreshing** on. The display shows it after the pause.
+- **A picture that is already on its way can still arrive**, also when it waits for a sleeping
+  display.
+- **Only Studio is paused.** Other apps, and automations that send a picture with OpenDisplay
+  itself, are not.
+
+The pause survives a restart of Home Assistant. An automation can use the switch too, for example to
+pause the display in the living room while you are away.
+
 ### By voice
 
 Home Assistant shows none of these entities to its voice assistants by itself. Choose them under
-**Settings → Voice assistants → Expose**. Then you can turn **Automatic refreshing** on and off and
-ask for **Last update**. Home Assistant has no sentence that chooses from a list or presses a
-button. Put that into a script, expose the script, and say its name.
+**Settings → Voice assistants → Expose**. Then you can turn **Automatic refreshing** and **Pause
+Studio updates** on and off and ask for **Last update**. Home Assistant has no sentence that chooses
+from a list or presses a button. Put that into a script, expose the script, and say its name.
 
 A voice satellite, such as a speaker in the kitchen, does not tell who spoke. So Studio treats it as
 an automation: the choice counts at once, and the picture waits for its time. In the app or the
@@ -851,11 +909,11 @@ again, when you choose another usual dashboard for the display or turn **Automat
 off. It stays while the dashboard is a Draft, because nothing is sent then. You can ignore it like
 any other message there.
 
-Only the time counts in which Home Assistant ran. If it is off for some hours each night, the
-message comes later. The 24 hours begin again if Studio did not try for more than 24 of them, or for
-8 days without automatic refreshing. A message that is already there stays, but without automatic
-refreshing it goes away after those 8 days too, with the next attempt or the next start of Home
-Assistant.
+Only the time counts in which Home Assistant ran and the display was not [paused](#pause-a-display).
+If it is off for some hours each night, the message comes later. The 24 hours begin again if Studio
+did not try for more than 24 of them, or for 8 days without automatic refreshing. A message that is
+already there stays, but without automatic refreshing it goes away after those 8 days too, with the
+next attempt or the next start of Home Assistant.
 
 For a sleeping display, only the time counts in which a picture really waits for it. A restart of
 Home Assistant ends that wait, and the time goes on with the next picture.

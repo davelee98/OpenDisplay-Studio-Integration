@@ -31,6 +31,7 @@ from custom_components.opendisplay_studio.http_fonts import (
     FontFileView,
     IconFontView,
 )
+from custom_components.opendisplay_studio.pauses import Pauses
 from custom_components.opendisplay_studio.pending_sends import (
     PendingSends,
     async_pace_sends,
@@ -89,6 +90,7 @@ async def studio(hass: HomeAssistant) -> OpenDisplayStudioData:
         pending_sends=PendingSends(hass),
         schedules=ScheduleStore(hass),
         display_settings=DisplaySettingsStore(hass),
+        pauses=Pauses(hass),
         auto_refresh=AutoRefresh(hass),
         update_problems=UpdateProblems(hass),
     )
@@ -139,6 +141,20 @@ def unpaced(monkeypatch: pytest.MonkeyPatch) -> None:
     or replaced. When automations may send is tested in `test_paced_sends.py`.
     """
     monkeypatch.setattr(sending, "decide", lambda *_: Send())
+
+
+@pytest.fixture
+def renders(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """The names of the dashboards that were drawn to be sent."""
+    drawn: list[str] = []
+    draw = sending.async_render_for_displays
+
+    async def count(hass: HomeAssistant, dashboard: Any, **options: Any) -> Any:
+        drawn.append(dashboard["name"])
+        return await draw(hass, dashboard, **options)
+
+    monkeypatch.setattr(sending, "async_render_for_displays", count)
+    return drawn
 
 
 class NoFlow(ConfigFlow):

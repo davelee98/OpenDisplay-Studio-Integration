@@ -3,6 +3,24 @@
 ## Unreleased
 
 - The start and end angle of an arc can have a fraction, such as 22.5 degrees, also from a template.
+- Keep dashboards clear of the frame around a display. Enter how many pixels the frame hides at each
+  edge, in the settings under Displays, and every dashboard on that display gets a little smaller, so
+  that nothing is behind the frame. Text stays as sharp as before. The editor shows the hidden edges
+  around the dashboard.
+- Fix the arrows that turn a display. "Turn 90° to the right" now means a display that hangs turned to
+  the right. Before, a display turned a quarter that way showed the dashboard upside down. The light
+  and the button in the drawing are now where they are on the display. Dashboards you already have
+  and their rotation do not change.
+- Send the open dashboard to several displays at once. When other displays have the same size, a
+  small arrow beside "Send to device" opens a list of them. Tick those you want, and Studio tells the
+  result for each. A dashboard without a display can be sent this way too.
+- The buttons at the top of the editor no longer cover the tabs in a window of medium width. Export
+  and Import are icons now, and on a phone every button is on the screen.
+- Agenda says how many events it leaves out, with "+3 more" as its last line. It counts the events
+  that have no room and those after "Number of events", within the days that Agenda looks ahead. An
+  Agenda that already leaves out events gets this line too, so its text can become smaller, or the
+  last event gives way to it. When there is room for only one event, that event stays. The display
+  also refreshes when an event ends that is only counted, so that the number stays right.
 - See only the options that matter. An Inklet hides an option while it changes nothing: Calendar
   shows the settings of the view you chose, and History chart asks for hours only when it shows
   hours. A hidden option keeps its value and comes back with it. Your own widgets can do the same
@@ -10,9 +28,6 @@
 - See the energy of your home at a glance. The new widget Energy overview shows solar, grid, battery
   and home, now and today. It takes the sources of Home Assistant's energy dashboard, so there is
   nothing to pick.
-- Studio can keep how many pixels the frame of a display hides at each edge. Every dashboard then
-  gets smaller on that display, so that nothing is behind the frame. Text stays as sharp as before.
-  The fields to enter the numbers follow in the panel.
 - Let Studio keep your displays up to date. Choose the usual dashboard of a display in the new tab
   Displays of the settings, and Studio sends it again when something in it changes. You need no
   automation. The tab shows the last update, what waits and why, and the last sends to each display,
@@ -74,10 +89,14 @@
   it runs on USB. A call of the action that comes earlier answers `waiting` with `send_at`, and
   Studio sends the latest one with current data when the time is over. What you send from the editor
   goes at once, and no automation replaces it while it waits for a sleeping display.
-- Control each display from Home Assistant. Its device has four new entities: choose its dashboard,
-  send it now, turn automatic refreshing on or off, and see when it was last updated. Use them on
-  Home Assistant dashboards and in automations. What you choose there goes out at once. By voice you
-  can switch the refreshing, and use scripts for the rest. A voice satellite waits like an automation.
+- Control each display from Home Assistant. Its device has five new entities: choose its dashboard,
+  send it now, turn automatic refreshing on or off, pause it, and see when it was last updated. Use
+  them on Home Assistant dashboards and in automations. What you choose there goes out at once. By
+  voice you can switch the refreshing, and use scripts for the rest. A voice satellite waits like an
+  automation.
+- Pause a display with the switch "Pause Studio updates". Its picture then stays: Studio sends
+  nothing by itself, and automations that use Studio get the answer `paused`. What you send yourself
+  still goes out at once. The pause survives a restart, until you turn the switch off.
 - A display with automatic refreshing on stays up to date by itself: Studio sends its dashboard
   again when something in it changed, and checks it at least every hour.
 - A display that already shows exactly this picture is skipped by that action. Set `force` to send

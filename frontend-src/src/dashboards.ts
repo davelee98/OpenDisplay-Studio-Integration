@@ -31,13 +31,16 @@ export type DashboardSource = "device" | "preset" | "custom";
 
 export const ROTATIONS: Rotation[] = [0, 90, 180, 270];
 
-/** The rotation a quarter turn to the right (1) or to the left (-1) leads to. */
+/**
+ * The rotation of a display that was turned a quarter to the right (1) or to the left (-1).
+ * Its picture is turned the other way, clockwise, so that it stays upright.
+ */
 export const turnedRotation = (
   rotation: Rotation,
   direction: 1 | -1
 ): Rotation => {
   const index = ROTATIONS.indexOf(rotation);
-  return ROTATIONS[(index + direction + ROTATIONS.length) % ROTATIONS.length];
+  return ROTATIONS[(index - direction + ROTATIONS.length) % ROTATIONS.length];
 };
 
 /** The numbers on the orientation card, clockwise from the top left. */

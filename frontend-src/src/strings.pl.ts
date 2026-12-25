@@ -257,6 +257,8 @@ export const polish: StringsOverride = {
       "Home Assistant nie podaje teraz Studio informacji o wyświetlaczach. Studio zapyta ponownie samo.",
     unreadable:
       "Studio nie może odczytać swojego pliku z ustawieniami wyświetlaczy. Dlatego żadnego nie aktualizuje i niczego nie można tu zmienić. Plik pozostaje bez zmian. Przywróć opendisplay_studio.schedules z kopii zapasowej i uruchom ponownie Home Assistant.",
+    pausesUnreadable:
+      "Studio nie może odczytać swojego pliku ze wstrzymanymi wyświetlaczami. Dlatego żaden nie jest wstrzymany i żadnego nie można wstrzymać ani wznowić. Plik pozostaje bez zmian. Przywróć opendisplay_studio.pauses z kopii zapasowej i uruchom ponownie Home Assistant.",
     damaged:
       "Zapisanych ustawień tego wyświetlacza nie da się użyć, dlatego Studio go nie aktualizuje. Wybierz je ponownie.",
     unreachable: "Teraz bez połączenia",
@@ -292,6 +294,36 @@ export const polish: StringsOverride = {
     maybeBatteryWarning: (sparing: string): string =>
       "Home Assistant nie wie, skąd ten wyświetlacz ma zasilanie. " +
       `Najkrótszy odstęp poniżej ${sparing} szybciej wyczerpuje baterię.`,
+    marginsUnusable: (isLoaded: boolean): string => {
+      const problem =
+        "Studio nie może użyć zapisanej liczby pikseli, które zakrywa ramka tego wyświetlacza, więc nie zostawia żadnych wolnych.";
+      const remedy = isLoaded
+        ? "Otwórz „Więcej”, wpisz je ponownie i zapisz."
+        : "Gdy Home Assistant połączy się z wyświetlaczem, otwórz „Więcej”, wpisz je ponownie i zapisz.";
+      return `${problem} ${remedy}`;
+    },
+    margins: {
+      title: "Zakryte przez ramkę",
+      how: "Wpisz, ile pikseli zakrywa ramka przy każdej krawędzi. Obracaj rysunek strzałkami, aż będzie wisiał tak jak Twój wyświetlacz.",
+      effect:
+        "Dashboardy na tym wyświetlaczu będą trochę mniejsze, aby nic nie było zakryte.",
+      noAnswer:
+        "Nie było odpowiedzi, więc Studio nie wie, czy to zostało zapisane. Jeśli tak, ten komunikat zniknie, gdy Home Assistant znów będzie dostępny. Jeśli zostanie, zapisz ponownie.",
+      unreachable:
+        "Home Assistant musi najpierw połączyć się z wyświetlaczem, zanim to zmienisz.",
+      top: "Góra",
+      right: "Prawo",
+      bottom: "Dół",
+      left: "Lewo",
+      tooWide: (most: number): string =>
+        `Lewo i prawo mogą mieć razem najwyżej ${most} pikseli.`,
+      tooHigh: (most: number): string =>
+        `Góra i dół mogą mieć razem najwyżej ${most} pikseli.`,
+      refused:
+        "Te piksele nie pasują do wyświetlacza. Nic nie zostało zmienione.",
+      save: "Zapisz",
+      saving: "Zapisywanie…",
+    },
     quietHours: "Cicha pora",
     quietFrom: "Od",
     quietTo: "Do",
@@ -311,6 +343,7 @@ export const polish: StringsOverride = {
         "Wyświetlacz śpi, a czeka na niego obraz wysłany wcześniej. Ten trafi tam najpierw.",
       automation: "Najpierw trafi tam obraz zlecony przez automatyzację.",
       quiet_hours: "Na wyświetlaczu trwa cicha pora.",
+      paused: "Wyświetlacz jest wstrzymany.",
       other_display: "Studio najpierw aktualizuje inny wyświetlacz.",
       retry: "Ostatnia próba się nie powiodła. Studio spróbuje ponownie.",
       starting:
@@ -361,6 +394,7 @@ export const polish: StringsOverride = {
       notSent: (why: string): string => `Nie wysłano: ${why}`,
       samePicture: "obraz jest taki sam",
       alreadyWaiting: "ten sam obraz już czekał na wyświetlacz",
+      paused: "wyświetlacz jest wstrzymany",
       dropped: (why: string): string =>
         `Obraz nie dotarł na wyświetlacz: ${why}`,
       failed: (why: string): string => `Niepowodzenie: ${why}`,
@@ -421,6 +455,7 @@ export const polish: StringsOverride = {
         `Stały dashboard dla ${display} to „${name}”. Przycisk ustawi ten na jego miejsce.`,
       keep: (display: string): string =>
         `Aktualizuj ${display} tym dashboardem`,
+      keepSeveral: "Aktualizuj te wyświetlacze tym dashboardem",
       ask: "Studio może wysyłać ten dashboard ponownie, gdy coś się na nim zmieni.",
       returns: (display: string, name: string): string =>
         `Stały dashboard dla ${display} to „${name}”. Wróci przy następnej aktualizacji.`,
@@ -795,6 +830,22 @@ export const polish: StringsOverride = {
     saving: "Zapisywanie…",
   },
 
+  sendMenu: {
+    others: "Wyślij na inne wyświetlacze",
+    choose: "Wyślij na…",
+    heading: "Wyślij na",
+    send: (count: number): string =>
+      count > 1
+        ? `Wyślij na ${count} ${plural(count, "wyświetlacz", "wyświetlacze", "wyświetlaczy")}`
+        : "Wyślij",
+    sameWayRound:
+      "Dashboard jest obrócony tak samo dla wszystkich wyświetlaczy. " +
+      "Zduplikuj go dla wyświetlacza, który wisi inaczej.",
+    otherColors: "Te mają inne kolory niż dashboard:",
+    otherSizes: "Wyświetlaczy o innym rozmiarze nie ma na liście.",
+    unavailable: (names: string): string => `Teraz nieosiągalne: ${names}`,
+  },
+
   library: {
     containers: "Kontenery",
     container: "Kontener",
@@ -1062,6 +1113,8 @@ export const polish: StringsOverride = {
 
   canvas: {
     menuLabel: "Akcje płótna",
+    hiddenBy: (display: string): string =>
+      display ? `Zakryte przez ramkę: ${display}` : "Zakryte przez ramkę",
     enterGroupHint: "Enter / dwuklik, aby edytować",
     rendering: "Renderowanie…",
     previewAlt: "Podgląd wyświetlacza wyrenderowany przez backend",

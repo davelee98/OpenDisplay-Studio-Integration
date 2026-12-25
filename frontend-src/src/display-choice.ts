@@ -132,6 +132,12 @@ export const offeredPalettes = (
   return [...palettes, now.palette];
 };
 
+/** Whether a picture for this display, turned as it is, fills one of that size. */
+export const hasSizeOf = (
+  display: Display,
+  size: { width: number; height: number }
+): boolean => hasSameCanvas(canvasSize(size, display.rotation), display);
+
 /**
  * The device of a dashboard, when it is known and its size is another one. Somebody turned
  * it or gave it another configuration since.
@@ -141,12 +147,7 @@ export const misfitDevice = (
   devices: DisplayDevice[]
 ): DisplayDevice | undefined => {
   const device = devices.find(({ id }) => id === display.deviceId);
-  if (!device) return undefined;
-  const isFitting = hasSameCanvas(
-    canvasSize(device, display.rotation),
-    display
-  );
-  return isFitting ? undefined : device;
+  return device && !hasSizeOf(display, device) ? device : undefined;
 };
 
 /** Whether the backend has to fit the elements, and to say whether they fit at all. */
