@@ -986,6 +986,9 @@ export interface IconCatalog {
   glyphs: Record<string, string>;
 }
 
+/** Why a picture that waited never reached the display. */
+export type DropReason = "expired" | "not_delivered" | "replaced" | "lost";
+
 /** What is known about a picture that Studio sent to a display. */
 export interface Delivery {
   /** Counts the uploads to one display, and starts again when Home Assistant does. */
@@ -995,8 +998,7 @@ export interface Delivery {
   dashboardName: string;
   status:
     "sending" | "delivered" | "queued" | "unconfirmed" | "dropped" | "failed";
-  /** Why a picture that waited never reached the display. */
-  reason?: "expired" | "not_delivered" | "replaced" | "lost";
+  reason?: DropReason;
   /** Until when OpenDisplay keeps it for a display that is asleep. */
   expiresAt?: string;
   settledAt?: string;
@@ -1108,6 +1110,75 @@ export interface DisplaysNews {
   displays: ScheduledDisplay[];
   /** The stored schedules cannot be read, so none is known and none can be changed. */
   error?: "schedules_unreadable";
+}
+
+/** Why Studio sent something to a display. */
+export type SendCause =
+  | "person"
+  | "orientation_card"
+  | "automation"
+  | "entity"
+  | "content_time"
+  | "longest_interval"
+  | "saved"
+  | "reloaded"
+  | "start"
+  | "chosen"
+  | "returned"
+  | "retry"
+  | "margins";
+
+/** What became of it. The first two are not final. */
+export type SendResult =
+  | "sending"
+  | "queued"
+  | "delivered"
+  | "unconfirmed"
+  | "unchanged"
+  | "replaced"
+  | "dropped"
+  | "failed"
+  | "cancelled";
+
+/** Why a send failed. */
+export type SendFailure =
+  | "dashboard_broken"
+  | "dashboard_draft"
+  | "dashboard_unknown"
+  | "display_failed"
+  | "display_size"
+  | "display_unavailable"
+  | "home_assistant_stopped"
+  | "not_loaded"
+  | "picture_not_read"
+  | "render_failed"
+  | "upload_failed"
+  | "upload_stopped";
+
+/** One send to a display, or several in a row that did not change it for the same reason. */
+export interface LastSend {
+  id: string;
+  /** When it began, or the first of several. */
+  at: string;
+  /** When it ended, or the last of several. `null` as long as it can still change. */
+  endedAt: string | null;
+  /** Empty for a dashboard that was never saved, and for the card with the numbers. */
+  dashboardId: string;
+  /** The name as it was then. Empty for the card, and for one that was deleted meanwhile. */
+  dashboardName: string;
+  cause: SendCause;
+  /** The ID of the entity that changed. */
+  detail: string | null;
+  result: SendResult;
+  reason: SendFailure | DropReason | "already_waiting" | null;
+  /** What OpenDisplay said about a failure, in its own language. */
+  words: string | null;
+  count: number;
+}
+
+/** The last sends to one display, the newest first, told at first and at each change. */
+export interface SendsNews {
+  sends: LastSend[];
 }
 
 export interface HomeAssistant {
