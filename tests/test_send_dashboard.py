@@ -776,6 +776,11 @@ def device_of_another_integration(hass: HomeAssistant) -> str:
     return device.id
 
 
+def stored_by_studio(storage: dict[str, Any]) -> dict[str, Any]:
+    """Leave out the files of Home Assistant, which it writes when it likes."""
+    return {key: value for key, value in storage.items() if key.startswith(DOMAIN)}
+
+
 @pytest.mark.usefixtures("unpaced")
 async def test_the_action_sends_what_is_saved_and_the_editor_its_working_copy(
     hass: HomeAssistant,
@@ -786,7 +791,7 @@ async def test_the_action_sends_what_is_saved_and_the_editor_its_working_copy(
 ) -> None:
     hall = add_display(hass, "Hall")
     dashboard = await save(studio, deviceId=hall)
-    before = deepcopy(hass_storage)
+    before = deepcopy(stored_by_studio(hass_storage))
     unsaved = {**dashboard, "items": [*dashboard["items"], text(value="Unsaved")]}
 
     assert (await call("send_to_device", dashboard=unsaved))["success"]
@@ -795,7 +800,7 @@ async def test_the_action_sends_what_is_saved_and_the_editor_its_working_copy(
 
     assert uploads.pictures[hall] != from_editor
     assert uploads.pictures[hall] == await media_picture(hass, dashboard["id"])
-    assert hass_storage == before
+    assert stored_by_studio(hass_storage) == before
 
 
 def entry_of(hass: HomeAssistant, device_id: str) -> Any:
