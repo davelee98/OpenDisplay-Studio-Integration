@@ -16,6 +16,7 @@ import {
 
 const MIGRATE = "opendisplay_studio/migrate_widgets";
 const PREVIEW = "opendisplay_studio/compose_preview";
+const DEVICES = "opendisplay_studio/list_devices";
 const UPDATE = "opendisplay_studio/update_dashboard";
 
 const button = (page: Page, name: string | RegExp) =>
@@ -364,6 +365,39 @@ test("a drag that ends after the conversion can be undone", async ({
   await expect(undo(page)).toBeDisabled();
 });
 
+test("an edit of one of two identical widgets leaves the other alone, also after undo", async ({
+  page,
+}) => {
+  await openWithNotice(page);
+  const text = message(page);
+  await text.fill("Window open");
+  await text.blur();
+  await row(page, "Hall notice").click();
+  await page.keyboard.press("ControlOrMeta+d");
+  await expect(row(page, "notice_2")).toBeVisible();
+  await update(page);
+  await expect(headline(page)).toHaveValue("Window open");
+
+  await headline(page).fill("Garage open");
+  await headline(page).blur();
+  await expect
+    .poll(() => openNotices(page))
+    .toEqual([version2("Window open"), version2("Garage open")]);
+
+  await undo(page).click();
+  await undo(page).click();
+  await redo(page).click();
+  await expect
+    .poll(() => openNotices(page))
+    .toEqual([version2("Window open"), version2("Window open")]);
+  await row(page, "notice_2").click();
+  await headline(page).fill("Roof open");
+  await headline(page).blur();
+  await expect
+    .poll(() => openNotices(page))
+    .toEqual([version2("Window open"), version2("Roof open")]);
+});
+
 test("what was copied before the reload is pasted in its new form", async ({
   page,
 }) => {
@@ -456,6 +490,84 @@ test.describe("a stored clipboard of an older version", () => {
       ).toBeDisabled();
     });
   }
+
+  test("is not pasted behind settings that were asked for before", async ({
+    page,
+  }) => {
+    await openLater(page, "Door open");
+    await onCommand(page, MIGRATE, "late");
+    await onCommand(page, DEVICES, "late");
+    const asked = await callCount(page, DEVICES);
+    await page.getByRole("button", { name: /^Dashboard set/ }).click();
+    await expect.poll(() => callCount(page, DEVICES)).toBe(asked + 1);
+    await page.keyboard.press("ControlOrMeta+v");
+    await expect.poll(() => callCount(page, MIGRATE)).toBe(1);
+    await finishCommands(page, DEVICES);
+    await expect(
+      page.getByRole("dialog", { name: "Dashboard settings" })
+    ).toBeVisible();
+
+    await finishCommands(page, MIGRATE);
+    await page.waitForTimeout(100);
+
+    await expect(
+      page.locator("ods-header ha-button").filter({ hasText: "Save" })
+    ).toBeDisabled();
+  });
+
+  /** Pastes with the answer held back, and presses the pointer on the widget. */
+  const pasteAndGrab = async (page: Page) => {
+    await openLater(page, "Door open");
+    await onCommand(page, MIGRATE, "late");
+    await page.keyboard.press("ControlOrMeta+v");
+    await expect.poll(() => callCount(page, MIGRATE)).toBe(1);
+    await page.locator(".layer-row").click();
+    const box = await page.locator(".selection.selected").boundingBox();
+    if (!box) throw new Error("The widget is not on the canvas");
+    const grabbed = { x: box.x + box.width - 20, y: box.y + box.height - 20 };
+    await page.mouse.move(grabbed.x, grabbed.y);
+    await page.mouse.down();
+    return async (distance: number) =>
+      page.mouse.move(grabbed.x + distance, grabbed.y, { steps: 4 });
+  };
+
+  const answerDuring = async (page: Page) => {
+    await finishCommands(page);
+    await page.waitForTimeout(100);
+    await expect(page.locator(".layer-row")).toHaveCount(1);
+  };
+
+  test("waits for the end of a drag, which stays one undo step", async ({
+    page,
+  }) => {
+    const drag = await pasteAndGrab(page);
+    await drag(40);
+    await answerDuring(page);
+    await drag(80);
+    await page.mouse.up();
+
+    await expect(headline(page)).toHaveValue("Door open");
+    await expect(page.locator(".layer-row")).toHaveCount(2);
+    await undo(page).click();
+    await expect(page.locator(".layer-row")).toHaveCount(1);
+    await expect(undo(page)).toBeEnabled();
+    await undo(page).click();
+    await expect(undo(page)).toBeDisabled();
+  });
+
+  test("is pasted after a drag that Escape takes back", async ({ page }) => {
+    const drag = await pasteAndGrab(page);
+    await answerDuring(page);
+    await drag(40);
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+
+    await expect(headline(page)).toHaveValue("Door open");
+    await expect(page.locator(".layer-row")).toHaveCount(2);
+    await undo(page).click();
+    await expect(page.locator(".layer-row")).toHaveCount(1);
+    await expect(undo(page)).toBeDisabled();
+  });
 
   test("is not pasted once its dashboard was left and opened again", async ({
     page,

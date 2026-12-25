@@ -11365,7 +11365,7 @@ var ql = {
 		let t = this.answerFor(Gg(e.widget));
 		return t ? {
 			...e,
-			widget: t
+			widget: structuredClone(t)
 		} : e;
 	}
 }, Yg = Jl(class extends Yl {
@@ -12278,7 +12278,7 @@ var ov = 3, sv = 1, cv = (e, t) => ({
 	"send-to-back"
 ], J = class extends I {
 	constructor(...e) {
-		super(...e), this.widgets = [], this.primitives = [], this.selectedItemId = "", this.selectedItemIds = [], this.enteredGroupId = "", this.snapEnabled = !0, this.alignTo = "selection", this.acceptingDrop = !1, this.canUndo = !1, this.canRedo = !1, this.basicStep = "layout", this.selectedRegionId = "", this.moveMessage = "", this.viewport = Js, this.dropContainerId = "", this.guides = [], this.spacing = [], this.panMode = !0, this.gridVisible = !0, this.spaceHeld = !1, this.onSpaceDown = (e) => {
+		super(...e), this.widgets = [], this.primitives = [], this.selectedItemId = "", this.selectedItemIds = [], this.enteredGroupId = "", this.snapEnabled = !0, this.alignTo = "selection", this.acceptingDrop = !1, this.canUndo = !1, this.canRedo = !1, this.basicStep = "layout", this.selectedRegionId = "", this.moveMessage = "", this.viewport = Js, this.dropContainerId = "", this.guides = [], this.spacing = [], this.panMode = !0, this.gridVisible = !0, this.spaceHeld = !1, this.changeEnded = Promise.resolve(), this.onSpaceDown = (e) => {
 			e.key !== " " || sp(e, this.focusSource.isPointer) || (e.preventDefault(), this.spaceHeld = !0);
 		}, this.onSpaceUp = (e) => {
 			e.key === " " && this.releaseSpace();
@@ -12990,9 +12990,11 @@ var ov = 3, sv = 1, cv = (e, t) => ({
 			this.stopGesture?.(), t(), U(this, "gesture-cancel", { before: e });
 		}, r = (e) => {
 			e.key === "Escape" && (e.preventDefault(), n());
-		};
-		return this.cancelChange = n, window.addEventListener("keydown", r, !0), () => {
-			this.cancelChange = void 0, window.removeEventListener("keydown", r, !0);
+		}, i = () => void 0;
+		return this.changeEnded = new Promise((e) => {
+			i = e;
+		}), this.cancelChange = n, window.addEventListener("keydown", r, !0), () => {
+			i(), this.cancelChange = void 0, window.removeEventListener("keydown", r, !0);
 		};
 	}
 	beginResize(e, t, n) {
@@ -24628,7 +24630,7 @@ var Kx = (e, t) => l(e.items, t).map((e) => e.id), qx = "opendisplay_studio.clip
 	}
 	async pasteConverted(e, t, n) {
 		let { openingRound: r, widgetVersions: i } = this;
-		if (await this.askToConvert(i.outdated([e])), r === this.openingRound) {
+		if (await this.askToConvert(i.outdated([e])), await this.canvas?.changeEnded, !(r !== this.openingRound || this.settingsDialog)) {
 			if (i.outdated([e]).length > 0) {
 				this.error = i.failure(e) ?? O.library.conversionFailed;
 				return;

@@ -152,9 +152,10 @@ export class WidgetVersions {
     return item.kind === "widget" ? this.convertWidget(item) : item;
   }
 
+  /** Each item gets a copy, or an edit of one would change another with the same content. */
   private convertWidget(item: WidgetItem): WidgetItem {
     if (!this.isOutdated(item.widget)) return item;
     const widget = this.answerFor(keyOf(item.widget));
-    return widget ? { ...item, widget } : item;
+    return widget ? { ...item, widget: structuredClone(widget) } : item;
   }
 }

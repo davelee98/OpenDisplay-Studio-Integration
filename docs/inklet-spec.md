@@ -1085,8 +1085,9 @@ stores nothing.
   edited until it is converted. The inspector says so.
 - An answer is only used for an item with exactly the content that was sent.
 - The clipboard is converted when it is pasted. Unless all of it gets the installed versions, nothing
-  is pasted and the editor says why. A paste that waits ends when the user opens another view or
-  dashboard or the settings, or replaces the elements with those of a file.
+  is pasted and the editor says why. A paste that waits goes in after the drag that is going on. It
+  ends when the user opens another view or dashboard or the settings, or replaces the elements with
+  those of a file.
 - More than 256 different items go in several requests. If one gets no answer, its items keep their
   form and the editor says so. The other answers are used. A save, or the next reload, converts the
   rest.

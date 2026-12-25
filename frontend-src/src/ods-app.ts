@@ -1874,7 +1874,10 @@ export class OdsApp extends LitElement {
   ): Promise<void> {
     const { openingRound: round, widgetVersions: versions } = this;
     await this.askToConvert(versions.outdated([data]));
-    if (round !== this.openingRound) return;
+    // The undo step of a drag, and Escape, go back to where the drag began.
+    await this.canvas?.changeEnded;
+    // Settings that were asked for before the paste can have opened since then.
+    if (round !== this.openingRound || this.settingsDialog) return;
     if (versions.outdated([data]).length > 0) {
       this.error = versions.failure(data) ?? strings.library.conversionFailed;
       return;

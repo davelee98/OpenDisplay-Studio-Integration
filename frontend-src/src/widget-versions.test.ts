@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { copyItems } from "./clipboard";
+import { setWidgetOptions, setWidgetPicks } from "./dashboard-ops";
 import { dashboardWith, containerItem, widgetItem } from "./test-support";
 import { loadWidgetDefinitions } from "./widget-definitions";
 import { allItems } from "./tree";
@@ -91,6 +92,31 @@ describe("WidgetVersions", () => {
     const withoutWidgets = (dashboard: Dashboard) =>
       allItems(dashboard.items).map(({ id, name }) => ({ id, name }));
     expect(withoutWidgets(converted)).toEqual(withoutWidgets(open));
+  });
+
+  it("gives each of two identical widgets a form of its own", async () => {
+    const versions = reloaded();
+    const same = { message: "Door open" };
+    const open = dashboardWith([
+      notice("first", "1.0.0", same),
+      notice("second", "1.0.0", same),
+    ]);
+    await versions.ask(versions.unasked([open]), backend().migrate);
+    // As the editor does for an edit. Such a copy keeps that two items share an object.
+    const edited = structuredClone(versions.convert(open));
+    const picks = [{ entityId: "sensor.hall" }];
+
+    setWidgetOptions(edited, "first", { headline: "Window open" });
+    setWidgetPicks(edited, "first", "values", picks);
+
+    expect(configs(edited)).toEqual([
+      { ...headline("Window open"), sources: { values: picks } },
+      headline("Door open"),
+    ]);
+    expect(configs(versions.convert(open))).toEqual([
+      headline("Door open"),
+      headline("Door open"),
+    ]);
   });
 
   it("keeps the same object when there is nothing to convert", () => {
