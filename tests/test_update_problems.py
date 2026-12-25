@@ -1015,7 +1015,7 @@ class TestAfterARestart:
         assert problems.placeholders["since"] == since
 
     @pytest.mark.usefixtures("uploads")
-    @pytest.mark.parametrize("end", [A_DAY + 10 * HOUR, 5 * A_DAY])
+    @pytest.mark.parametrize("end", [A_DAY + 10 * HOUR, 9 * A_DAY])
     async def test_a_message_from_before_home_assistant_was_off_stays(
         self, problems: Problems, end: int
     ) -> None:
