@@ -25,8 +25,14 @@ from .validation import (
     size_limit,
     string,
 )
-from .widgets import WidgetRegistry
-from .widgets.manifest import SIZE_SCHEMA
+from .widgets import WidgetPackage, WidgetRegistry
+from .widgets.manifest import MAX_VERSION_LENGTH, SIZE_SCHEMA
+from .widgets.migrations import (
+    MigrationFailedError,
+    is_newer,
+    migrated,
+    migrations_since,
+)
 from .widgets.options import normalize_options, normalize_sources
 
 MAX_ITEMS: Final = 256
@@ -172,16 +178,69 @@ def _with_expressions(item: dict[str, Any], expressions: dict[str, str]) -> None
         item["expressions"] = expressions
 
 
+def _installed_body(
+    widget: dict[str, Any], package: WidgetPackage, walk: _Walk
+) -> dict[str, Any]:
+    """Return what an installed widget stores, in the form of its installed version."""
+    definition = package.manifest
+    widget_type = definition["id"]
+    installed = definition["version"]
+    stored = string(
+        widget.get("version", installed), "widget.version", MAX_VERSION_LENGTH
+    )
+    config = {
+        "sources": widget.get("sources", {}),
+        "options": widget.get("options", {}),
+    }
+    migrations = migrations_since(package.migrations, stored)
+    not_converted = (
+        f"widget: {widget_type} was not converted from {stored} to {installed}"
+    )
+    try:
+        # A part of the wrong type is refused below, and no migration has to expect it.
+        if migrations and all(isinstance(part, dict) for part in config.values()):
+            config = migrated(migrations, config)
+        return {
+            "type": widget_type,
+            "version": installed,
+            "sources": normalize_sources(definition, config["sources"]),
+            "options": normalize_options(definition, config["options"]),
+        }
+    except MigrationFailedError as err:
+        walk.registry.failure_log.write_once(
+            ("migration", widget_type),
+            f"convert {widget_type} from {stored} to {installed}",
+            str(err),
+            # An error can count as false.
+            err if err.__cause__ is None else err.__cause__,
+        )
+        message = f"{not_converted}: {err}"
+        raise DashboardValidationError(message) from err
+    except DashboardValidationError as err:
+        if migrations:
+            message = f"{not_converted}: {err}"
+        elif is_newer(stored, installed):
+            message = (
+                f"widget: made with {widget_type} {stored}, which is newer than the "
+                f"installed {installed}: {err}"
+            )
+        else:
+            raise
+        raise DashboardValidationError(message) from err
+
+
 def _widget_body(
     widget: dict[str, Any], walk: _Walk, *, automatic: bool
 ) -> dict[str, Any]:
     """Validate a widget's sources and options; keep those of an uninstalled widget."""
     widget_type = string(widget.get("type"), "widget.type", 64)
-    sources = widget.get("sources", {})
-    options = widget.get("options", {})
     if widget_type not in walk.registry.widget_types:
         # The package may return; until then the item keeps everything it had.
-        version = string(widget.get("version", "0.0.0"), "widget.version", 64)
+        version = string(
+            widget.get("version", "0.0.0"), "widget.version", MAX_VERSION_LENGTH
+        )
+        sources = widget.get("sources", {})
+        options = widget.get("options", {})
         if not isinstance(sources, dict):
             fail("widget.sources must be an object")
         if not isinstance(options, dict):
@@ -192,17 +251,10 @@ def _widget_body(
             "sources": deepcopy(sources),
             "options": deepcopy(options),
         }
-    definition = walk.registry.definition(widget_type)
-    body = {
-        "type": widget_type,
-        "version": string(
-            widget.get("version", definition["version"]), "widget.version", 64
-        ),
-        "sources": normalize_sources(definition, sources),
-        "options": normalize_options(definition, options),
-    }
+    package = walk.registry.package(widget_type)
+    body = _installed_body(widget, package, walk)
     if automatic and "fallbackSize" not in widget:
-        body["fallbackSize"] = dict(definition["layout"]["defaultSize"])
+        body["fallbackSize"] = dict(package.manifest["layout"]["defaultSize"])
     return body
 
 

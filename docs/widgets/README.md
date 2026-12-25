@@ -708,9 +708,21 @@ and the second on the right. A third unit appears only in the legend. The lines 
 dashed, dotted and dash-dot in the order you pick the entities, even on a black and white
 display. You can set a name and a color for each one.
 
-The chart shows the last 1 to 168 hours in Home Assistant’s time zone. Each value stays
-level until the next recorded change. A gap means the value was unavailable. If there is
-no history yet, check that Home Assistant’s recorder includes the entities you chose.
+**Time shown** starts with hours: the last 1 to 168 of them, in Home Assistant’s time zone.
+Each value stays level until the next recorded change. A gap means the value was unavailable.
+If there is no history yet, check that Home Assistant’s recorder includes the entities you
+chose.
+
+For a longer time, choose the last 4 weeks, 3 months, 12 months or 5 years. The chart then
+shows the average of each day, of each week for 12 months, or of each month for 5 years, so a
+short peak is not visible. A meter, such as energy in kWh, has no average. It shows its
+reading at the end of each day, week or month. **Hours to show** has no effect then. The
+legend always shows the current value.
+
+These charts use Home Assistant’s long-term statistics, which it keeps for good. Only sensors
+with a state class have them. Helpers, such as a number you set yourself, have none, and the
+legend says so. A new sensor appears after its first full hour.
+
 If the recorder stops answering, a clock warns you when the chart uses earlier data.
 Each affected line stops at the last successful read or an earlier outage.
 
@@ -729,6 +741,7 @@ Values beyond the limits remain visible.
 
 | Option | Key | Values | Default |
 |---|---|---|---|
+| Time shown | `span` | one of `hours`, `4-weeks`, `3-months`, `12-months`, `5-years` | `hours` |
 | Hours to show | `hours` | number 1 to 168 | `24` |
 | Extend scale down to | `low` | number | automatic |
 | Extend scale up to | `high` | number | automatic |
@@ -740,7 +753,8 @@ Values beyond the limits remain visible.
 <table>
 <tr><td align="center" valign="top"><img src="images/history-chart-2.png" alt="Four rooms in black and white" width="380"><br><sub>Four rooms in black and white</sub></td><td align="center" valign="top"><img src="images/history-chart-3.png" alt="A gap during an outage" width="380"><br><sub>A gap during an outage</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/history-chart-4.png" alt="Power peaks" width="200"><br><sub>Power peaks</sub></td><td align="center" valign="top"><img src="images/history-chart-5.png" alt="A week in Polish" width="380"><br><sub>A week in Polish</sub></td></tr>
-<tr><td align="center" valign="top"><img src="images/history-chart-6.png" alt="Without a legend" width="380"><br><sub>Without a legend</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/history-chart-6.png" alt="Without a legend" width="380"><br><sub>Without a legend</sub></td><td align="center" valign="top"><img src="images/history-chart-7.png" alt="A year with two scales" width="380"><br><sub>A year with two scales</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/history-chart-8.png" alt="Four weeks" width="380"><br><sub>Four weeks</sub></td></tr>
 </table>
 
 ---

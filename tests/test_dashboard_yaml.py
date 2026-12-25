@@ -13,7 +13,12 @@ from custom_components.opendisplay_studio.dashboards import validate_dashboard
 from custom_components.opendisplay_studio.delivery import async_render_dashboard
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
 
-from .test_dashboard_file_versions import created, stored_file, stored_yaml
+from .test_dashboard_file_versions import (
+    created,
+    stored_file,
+    stored_yaml,
+    with_installed_versions,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine
@@ -96,7 +101,9 @@ class TestReadingTheOpenDashboard:
 
         design = read["result"]["design"]
         assert design["display"].pop("deviceId") is None
-        assert design == file["dashboard"]
+        expected = file["dashboard"]
+        expected["items"] = with_installed_versions(expected["items"])
+        assert design == expected
 
     @pytest.mark.parametrize(
         ("name", "mode", "code"),

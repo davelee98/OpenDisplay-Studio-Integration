@@ -23,6 +23,7 @@ from custom_components.opendisplay_studio.dashboard_import import (
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
 from custom_components.opendisplay_studio.delivery import async_render_dashboard
 from custom_components.opendisplay_studio.fonts import BUNDLED_FONTS
+from custom_components.opendisplay_studio.items import every_item
 from custom_components.opendisplay_studio.layout_rules import LAYOUT_PROPERTIES
 from custom_components.opendisplay_studio.primitives import DEFAULT_PRIMITIVES
 from custom_components.opendisplay_studio.validation import DashboardValidationError
@@ -78,6 +79,17 @@ def with_items(name: str, items: list[Any]) -> dict[str, Any]:
     return file
 
 
+def with_installed_versions(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Return the items of a file as a check gives them; the files are older."""
+    result = deepcopy(items)
+    for item in every_item(result):
+        widget = item.get("widget")
+        if widget and widget["type"] in DEFAULT_REGISTRY.widget_types:
+            definition = DEFAULT_REGISTRY.definition(widget["type"])
+            widget["version"] = definition["version"]
+    return result
+
+
 def new(file: object) -> dict[str, Any]:
     return prepare_new(file, HERE)
 
@@ -106,8 +118,10 @@ class TestVersion2:
 
         exported = export_file(created(file))
 
+        expected = file["dashboard"]
+        expected["items"] = with_installed_versions(expected["items"])
         assert exported["version"] == 2
-        assert exported["dashboard"] == file["dashboard"]
+        assert exported["dashboard"] == expected
 
     def test_a_basic_file_has_the_whole_layout_with_its_empty_regions(self) -> None:
         design = new(stored_file("version-2-basic"))["design"]
@@ -219,6 +233,7 @@ class TestYaml:
         assert new(stored_yaml(name)) == new(stored_file(name))
         assert from_yaml == from_json
         expected = stored_file(name)["dashboard"]
+        expected["items"] = with_installed_versions(expected["items"])
         if name == "automatic-layouts":
             # This older file predates fallbackSize. Its gauge is installed.
             widget = expected["items"][0]["children"][1]["widget"]
@@ -256,6 +271,7 @@ class TestVersion1:
         assert result["report"] == NOTHING_TO_REPORT
         assert result["design"] == {
             **file["dashboard"],
+            "items": with_installed_versions(file["dashboard"]["items"]),
             "mode": "advanced",
             "display": {**file["dashboard"]["display"], "deviceId": None},
         }
@@ -441,7 +457,9 @@ class TestCommands:
         saved = (await call("create_dashboard", dashboard=dashboard))["result"]
         assert saved["dashboard"]["layout"] == file["dashboard"]["layout"]
         exported = await call("export_dashboard", dashboard=saved["dashboard"])
-        assert exported["result"]["file"]["dashboard"] == file["dashboard"]
+        expected = file["dashboard"]
+        expected["items"] = with_installed_versions(expected["items"])
+        assert exported["result"]["file"]["dashboard"] == expected
 
     async def test_a_refusal_has_a_stable_code(self, call: Call) -> None:
         response = await call(

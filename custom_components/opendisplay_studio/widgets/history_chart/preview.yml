@@ -10,3 +10,5 @@ docs:
   - {title: Power peaks, state: power, size: small}
   - {title: A week in Polish, state: week-polish, size: default}
   - {title: Without a legend, state: one-temperature, size: default, options: {showLegend: false}}
+  - {title: A year with two scales, state: year-two-scales, size: default, palette: spectra6}
+  - {title: Four weeks, state: four-weeks, size: default, palette: spectra6}
