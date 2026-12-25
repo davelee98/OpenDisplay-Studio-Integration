@@ -51,9 +51,11 @@
 - Compare up to four entities in History chart. Temperature and humidity can share the same
   hours with a scale on each side. Different line styles work on black and white displays.
 - Draw containers that arrange their elements themselves, in a row, a column, a grid or a
-  masonry. For now you make them in the YAML tab or import them in a dashboard file. A hidden
-  element makes room for the others, and a hint names what does not fit.
-- Change the layout, gaps, padding, alignment and columns of such a container in its
+  masonry. A hidden element makes room for the others, and a hint names what does not fit.
+- Choose the layout of a container in its properties. The elements go in the order in which they
+  lie on the display and keep their size. Back to Absolute, every element stays where it is, and
+  Studio names a text that cannot look exactly the same.
+- Change the gaps, padding, alignment and columns of such a container in its
   properties. Settings that only YAML can write are shown as custom and stay until you replace
   them, and Studio asks before another layout drops one.
 - Change the size of an element in such a container in its properties: in pixels, in percent or

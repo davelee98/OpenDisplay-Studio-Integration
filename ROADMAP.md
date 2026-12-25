@@ -1771,14 +1771,15 @@ Verify L3.5 after both import and Apply, including an Inklet edit followed by YA
 Extend the L3.5 checks as each visual control lands. Keep unsupported operations and
 YAML-only rules protected across all editing paths.
 
-- [ ] **L5.1 Inspector (G08, option A).** Add the [common controls](LAYOUT.md#step-5-studio-editor).
+- [x] **L5.1 Inspector (G08, option A).** Add the [common controls](LAYOUT.md#step-5-studio-editor).
   For automatically placed children, show resolved X and Y as read-only. Offer Reset to
   Auto per editable dimension. Preserve YAML-only rules on unrelated edits and require
   explicit replacement before discarding a custom rule.
   - [x] **L5.1a** The layout, spacing and alignment of a container that is already automatic,
     its custom rules, and the place and size of the outermost one.
   - [x] **L5.1b** The size and spans of its elements, and the switch "Fill the rest" (`grow: 1`).
-  - [ ] **L5.1c** Making an absolute container automatic, and back.
+  - [x] **L5.1c** Making an absolute container automatic, and back. The elements keep the order,
+    the sizes and then the places they have on the display.
 - [ ] **L5.2 Layout-aware canvas and tree.** Keep existing Absolute and Basic behavior.
   Use backend `itemBounds` for selection, insertion targets and resolved frames.
   - In Flexbox, Grid and Masonry, drag to reorder siblings or insert new children in
