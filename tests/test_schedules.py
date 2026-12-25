@@ -258,6 +258,8 @@ class TestWhyADisplayIsDue:
         state.note_change(TEN, Cause("start"))
         state.drawn_at = at(1)
         state.note_change(at(2), OUTSIDE)
+        state.note_failure(at(2.5))
+        state.forget_failures()
         state.note_change(at(3), INSIDE)
         state.note_change(at(3), Cause("saved"))
 
@@ -265,5 +267,5 @@ class TestWhyADisplayIsDue:
         assert state.why(HOUR) == OUTSIDE
 
         # Somebody else sent it, and began after the first change.
-        state.note_sent(at(2.5), None)
+        state.note_sent(at(2.2), None)
         assert state.why(HOUR) == INSIDE
