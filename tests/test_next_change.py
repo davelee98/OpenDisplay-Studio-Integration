@@ -750,14 +750,34 @@ class TestTheSdk:
 
 
 # The states in which the reported time is midnight, but the picture stays the same. The
-# next day comes into the range of an empty calendar, and may have an event.
+# next day comes into the range of an empty calendar, and may have an event. The others
+# do not highlight today, show next week, or have no due date that is near.
 NO_DIFFERENCE = {
+    "agenda": {"empty"},
+    "calendar": {"empty", "week-all-day"},
     "room-status": {"nothing-planned"},
     "countdown": {"nothing-planned"},
+    "school-timetable": {"empty", "weekend"},
+    "todo-list": {"with-completed"},
 }
 UNKNOWN = {
-    "room-status": {"unavailable", "missing-sources"},
+    "agenda": {"missing-sources"},
+    "calendar": {"missing-sources"},
+    "clock": {"only-time"},
     "countdown": {"missing-sources"},
+    "hero-weather": {"missing-sources", "no-forecast", "unavailable"},
+    "hourly-weather-chart": {"missing-sources", "no-hourly-forecast", "unavailable"},
+    "room-status": {"unavailable", "missing-sources"},
+    "school-timetable": {"missing-sources"},
+    "todo-list": {"missing-sources", "nothing-to-do", "unavailable"},
+    "waste-collection": {"missing-sources"},
+    "weather": {"missing-sources"},
+}
+# The time of drawing does not count as going out of date, so it is left out.
+WITHOUT_TIME_OF_DRAWING = {
+    "calendar": {"showNow": False},
+    "clock": {"format": "date"},
+    "school-timetable": {"showFooter": False},
 }
 
 
@@ -777,7 +797,7 @@ def reported(context: WidgetContext, widget_id: str) -> datetime | None:
     ("widget_id", "state_id"),
     [
         (widget_id, state_id)
-        for widget_id in ("room-status", "countdown")
+        for widget_id in UNKNOWN
         for state_id in load_states(widget_folder(BUILTIN_WIDGET_DIRECTORY, widget_id))
     ],
 )
@@ -791,10 +811,12 @@ async def test_a_built_in_looks_the_same_until_the_time_it_reports(
         return
     assert moment is not None
 
+    options = {**context.options, **WITHOUT_TIME_OF_DRAWING.get(widget_id, {})}
+
     async def picture(now: datetime) -> bytes:
         local = now.astimezone(context.now.tzinfo)
         renderer = DEFAULT_REGISTRY.renderer(widget_id)
-        image, _ = await draw(replace(context, now=local), renderer)
+        image, _ = await draw(replace(context, now=local, options=options), renderer)
         pixels: bytes = image.tobytes()
         return pixels
 
@@ -802,7 +824,18 @@ async def test_a_built_in_looks_the_same_until_the_time_it_reports(
     after = await picture(moment)
 
     assert before == await picture(context.now)
-    assert (before == after) is (state_id in NO_DIFFERENCE[widget_id])
+    assert (before == after) is (state_id in NO_DIFFERENCE.get(widget_id, set()))
+
+
+def test_the_built_ins_that_depend_on_the_time_report_it() -> None:
+    """Sun and moon does so with its provider."""
+    reporting = {
+        widget_id
+        for widget_id in DEFAULT_REGISTRY.widget_types
+        if DEFAULT_REGISTRY.package(widget_id).next_change is not None
+    }
+
+    assert reporting == UNKNOWN.keys()
 
 
 def event(title: str, start: str, end: str) -> dict[str, Any]:
@@ -811,6 +844,7 @@ def event(title: str, start: str, end: str) -> dict[str, Any]:
         "start": datetime.fromisoformat(f"2026-05-{start}+02:00"),
         "end": datetime.fromisoformat(f"2026-05-{end}+02:00"),
         "all_day": False,
+        "location": "",
         "description": "",
     }
 

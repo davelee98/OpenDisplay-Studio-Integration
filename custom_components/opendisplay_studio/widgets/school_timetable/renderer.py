@@ -13,17 +13,20 @@ from custom_components.opendisplay_studio.sdk import (
     clamp,
     clip,
     compose,
+    earliest,
     fit_text,
     format_date,
     format_long_date,
     format_time,
     line_height,
+    next_midnight,
     show_old_data,
     text_width,
     week_start,
     weekday_name,
     without_line_breaks,
 )
+from custom_components.opendisplay_studio.sdk.changes import is_any_read
 
 MIN_TEXT: Final = 10
 MAX_TEXT: Final = 18
@@ -50,6 +53,12 @@ class Lesson:
     def slot(self) -> Slot:
         """Return the start and end times of the day, the row it belongs to."""
         return (self.start.time(), self.end.time())
+
+    def runs_at(self, moment: datetime) -> bool:
+        """Tell whether the lesson has begun and is not over."""
+        # The clock shows an hour twice when summer time ends, so it cannot tell.
+        now = moment.timestamp()
+        return self.start.timestamp() <= now < self.end.timestamp()
 
 
 @dataclass(frozen=True, slots=True)
@@ -223,7 +232,7 @@ def _lesson_cell(
         return cell
     lines = max(1, (height - 2 * vertical_padding) // line_height(text_size))
     ink = look.ink
-    if any(lesson.start <= context.now < lesson.end for lesson in found):
+    if any(lesson.runs_at(context.now) for lesson in found):
         highlight = context.options["highlightColor"]
         cell["background"] = highlight
         ink = look.paper if highlight == look.ink else look.ink
@@ -393,4 +402,19 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
     return elements + translate_elements(lines, box.x, box.y)
 
 
+def next_change(context: WidgetContext) -> datetime | None:
+    """
+    Return the next start or end of a lesson, but at the latest midnight.
+
+    A lesson is marked while it runs. At midnight another day is today, and another week
+    can begin.
+    """
+    if not is_any_read(context, "calendars"):
+        return None
+    lessons = _table(context).lessons
+    moments = [moment for lesson in lessons for moment in (lesson.start, lesson.end)]
+    return earliest(context, [*moments, next_midnight(context)])
+
+
 RENDERER = render
+NEXT_CHANGE = next_change
