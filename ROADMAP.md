@@ -1986,7 +1986,7 @@ or a Home Assistant automation of the user's own.
   as today. Sending passes them on. Once Studio dithers itself
   ([color spec](docs/color-spec.md)), it applies the dithering method and passes on only the
   refresh mode.
-- [ ] **14.2 An action that sends a dashboard.** `opendisplay_studio.send_dashboard` renders a
+- [x] **14.2 An action that sends a dashboard.** `opendisplay_studio.send_dashboard` renders a
   Ready dashboard and sends it to its own device, or to one or more others that are chosen in the
   action and have the same size. Only saved Ready dashboards qualify for automations and
   schedules. The editor uses the shared delivery path but can send the current working copy
