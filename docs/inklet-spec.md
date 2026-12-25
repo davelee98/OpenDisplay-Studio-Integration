@@ -752,9 +752,19 @@ class Pictures(DataProvider):
 | Room status | The end of the busy time that runs, or the start of the next one, but at the latest midnight. With titles also each start and end within the busy time |
 | Countdown | Midnight, or before it the end of the event that is counted to |
 | Sun and moon | Midnight, from its provider |
+| Agenda | The end of an event on the list, but at the latest midnight |
+| Calendar | Midnight. Where events are a list and **Hide events that have ended** is on, also the end of an event before it. The day and the week by the hour are a list in a frame too small for the hours |
+| School timetable | The start or end of a lesson, but at the latest midnight |
+| To-do list | Right after the time at which an item of today is due, or midnight. Nothing when no item has a due date |
+| Waste collection | Midnight, when a bin has a date |
+| Weather | When the hour, or with a daily forecast the day, of the first entry is over |
+| Hourly weather chart | When the time of the first bar is over |
+| Hero weather | Midnight, when the lowest or highest of today or tomorrow is known |
+| Clock and date | Midnight, unless it shows only the time |
 
-A calendar without events reports midnight too, because the next day comes into its range. The other
-built-ins report nothing yet (ROADMAP 14.4).
+A calendar without events reports midnight too, because the next day comes into its range. One that
+cannot be read reports nothing. The other built-ins never report a time: they change with a state
+and not with the clock.
 
 An older Studio ignores both functions, so `api` stays 1.
 

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
 from custom_components.opendisplay_studio.sdk import (
     SIZE_SCALE,
@@ -18,10 +18,14 @@ from custom_components.opendisplay_studio.sdk import (
     line_height,
     line_width,
     long_date,
+    next_midnight,
     short_date,
     weekday_name,
     widest_digits,
 )
+
+if TYPE_CHECKING:
+    from datetime import datetime
 
 MIN_TEXT: Final = 10
 # The full names give way to the short ones when they would be smaller than this.
@@ -244,4 +248,10 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
     return compose(context, root)
 
 
+def next_change(context: WidgetContext) -> datetime | None:
+    """Return midnight for the date. The time only tells when the picture was made."""
+    return None if context.options["format"] == "time" else next_midnight(context)
+
+
 RENDERER = render
+NEXT_CHANGE = next_change

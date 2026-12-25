@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import Any
 
 from custom_components.opendisplay_studio.sdk import without_line_breaks
+from custom_components.opendisplay_studio.sdk.changes import in_utc
 
 
 @dataclass(frozen=True, slots=True)
@@ -20,6 +21,15 @@ class Task:
     has_time: bool
     completed: bool
     late: bool
+
+    def late_today(self, now: datetime) -> datetime | None:
+        """Return when the task is late if it is due at a time of today, else None."""
+        if self.completed or self.due is None or not self.has_time:
+            return None
+        if self.due.date() != now.date():
+            return None
+        # At the time itself it is not late yet.
+        return in_utc(self.due) + datetime.resolution
 
 
 def _is_late(item: dict[str, Any], now: datetime) -> bool:

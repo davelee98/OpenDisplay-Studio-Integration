@@ -68,10 +68,25 @@ def _hour_later(moment: datetime) -> datetime:
     return later.astimezone(moment.tzinfo)
 
 
-def next_hour(context: WidgetContext) -> datetime:
-    """Return the next full hour on the local clock, in UTC."""
-    moment = _hour_later(context.now)
+def hour_after(moment: datetime) -> datetime:
+    """Return the first full hour after `moment` on the clock of its zone, in UTC."""
+    moment = _hour_later(moment)
     # Where the clock moves by half an hour, it can show half past then.
     while _since_full_hour(moment):
         moment = _hour_later(moment)
     return in_utc(moment)
+
+
+def next_hour(context: WidgetContext) -> datetime:
+    """Return the next full hour on the local clock, in UTC."""
+    return hour_after(context.now)
+
+
+def is_any_read(context: WidgetContext, key: str) -> bool:
+    """
+    Tell whether a source was picked for `key` and could be read.
+
+    Without one an Inklet has nothing that goes out of date. A calendar that was read
+    and is empty does: the next day comes into its range at midnight.
+    """
+    return any(not value["missing"] for value in context.data[key])

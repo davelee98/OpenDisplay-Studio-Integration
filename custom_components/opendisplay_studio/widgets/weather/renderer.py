@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
 from custom_components.opendisplay_studio.odl import Box
 from custom_components.opendisplay_studio.sdk import (
@@ -12,6 +12,7 @@ from custom_components.opendisplay_studio.sdk import (
     columns,
     compose,
     condition_icon,
+    earliest,
     fit_height,
     fit_text,
     format_temperature,
@@ -23,6 +24,13 @@ from custom_components.opendisplay_studio.sdk import (
     text_width,
     weekday_name,
 )
+from custom_components.opendisplay_studio.sdk.changes import (
+    hour_after,
+    midnight_after,
+)
+
+if TYPE_CHECKING:
+    from datetime import datetime
 
 WIDE_RATIO: Final = 1.3
 MIN_TEXT: Final = 10
@@ -39,10 +47,17 @@ def _condition_label(context: WidgetContext, condition: str) -> str:
     return context.strings.get(f"condition.{condition}", "")
 
 
+def _is_hourly(context: WidgetContext) -> bool:
+    return bool(context.options["forecastType"] == "hourly")
+
+
 def _forecast(context: WidgetContext, data: dict[str, Any]) -> list[dict[str, Any]]:
     """Return the forecast entries still ahead, at most as many as asked for."""
     now = context.now
-    hourly = context.options["forecastType"] == "hourly"
+    hourly = _is_hourly(context)
+    # The clock shows an hour twice when summer time ends, so it cannot tell which
+    # of two hours is the earlier one.
+    this_hour = now.replace(minute=0, second=0, microsecond=0).timestamp()
     upcoming = [
         item
         for item in data["forecast"]
@@ -50,7 +65,7 @@ def _forecast(context: WidgetContext, data: dict[str, Any]) -> list[dict[str, An
         and (
             item["datetime"].date() >= now.date()
             if not hourly
-            else item["datetime"] >= now.replace(minute=0, second=0, microsecond=0)
+            else item["datetime"].timestamp() >= this_hour
         )
     ]
     return upcoming[: context.options["forecastItems"]]
@@ -58,7 +73,7 @@ def _forecast(context: WidgetContext, data: dict[str, Any]) -> list[dict[str, An
 
 def _label(context: WidgetContext, item: dict[str, Any]) -> str:
     moment = item["datetime"]
-    if context.options["forecastType"] == "hourly":
+    if _is_hourly(context):
         return format_time(moment, use_24h=context.options.get("use24h", True))
     return weekday_name(moment.date(), context.language)
 
@@ -269,10 +284,7 @@ def _row_text_size(
     usual = max(_usual_row_size(row) for row in slots)
     room = min(_temperature_room(row) for row in slots)
     # A twelve-hour label can wrap at the space before AM or PM.
-    if (
-        not context.options.get("use24h", True)
-        and context.options["forecastType"] == "hourly"
-    ):
+    if not context.options.get("use24h", True) and _is_hourly(context):
         label_room = min((row.width - _row_icon_size(row)) // 2 for row in slots)
         usual = min(
             _line_size(_label(context, item), label_room - CLEARANCE, usual)
@@ -379,4 +391,14 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
     return compose(context, _card(look, padding, direction, [current, forecast]))
 
 
+def next_change(context: WidgetContext) -> datetime | None:
+    """Return when the hour or the day of a forecast entry is over and it drops out."""
+    if not context.sources["weather"]:
+        return None
+    items = _forecast(context, context.data["weather"][0])
+    end_after = hour_after if _is_hourly(context) else midnight_after
+    return earliest(context, [end_after(item["datetime"]) for item in items])
+
+
 RENDERER = render
+NEXT_CHANGE = next_change

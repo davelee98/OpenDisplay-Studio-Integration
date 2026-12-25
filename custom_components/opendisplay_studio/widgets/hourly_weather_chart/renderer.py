@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from itertools import pairwise
 from typing import Any, Final
 
@@ -194,19 +195,24 @@ def _elements(
         yield from _hours(context, look, chart)
 
 
+def _content_or_message(context: WidgetContext) -> Content | str:
+    """Return what the chart shows, or the key of what to say when there is none."""
+    if not context.sources["weather"]:
+        return "choose_weather"
+    data = context.data["weather"][0]
+    if data["missing"] or data["condition"] == "unavailable":
+        return "weather_unavailable"
+    return _content(context, data) or "no_hourly_forecast"
+
+
 @show_old_data
 def render(context: WidgetContext) -> list[dict[str, Any]]:
     """Draw the forecast of the next hours, or say why there is none."""
     look = Look.of(context)
     box = context.box
-    if not context.sources["weather"]:
-        return compose(context, look.message(box, context.t("choose_weather")))
-    data = context.data["weather"][0]
-    if data["missing"] or data["condition"] == "unavailable":
-        return compose(context, look.message(box, context.t("weather_unavailable")))
-    content = _content(context, data)
-    if content is None:
-        return compose(context, look.message(box, context.t("no_hourly_forecast")))
+    content = _content_or_message(context)
+    if isinstance(content, str):
+        return compose(context, look.message(box, context.t(content)))
     padding = clamp(min(box.width, box.height) // 16, 4, 20)
     chart = chart_of(content, Box(0, 0, box.width, box.height).inset(padding))
     frame = compose(context, {"type": "column", **look.frame(), "children": []})
@@ -216,4 +222,13 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
     return frame + translate_elements(drawn, box.x, box.y)
 
 
+def next_change(context: WidgetContext) -> datetime | None:
+    """Return when the first hour of the chart is over."""
+    content = _content_or_message(context)
+    if isinstance(content, str):
+        return None
+    return datetime.fromtimestamp(content.forecast.first_end, UTC)
+
+
 RENDERER = render
+NEXT_CHANGE = next_change

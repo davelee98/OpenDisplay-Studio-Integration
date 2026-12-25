@@ -48,6 +48,11 @@ class Forecast:
     end: float
 
     @property
+    def first_end(self) -> float:
+        """Return when the first hour is over, and the forecast begins with the next."""
+        return self.start + self.step
+
+    @property
     def periods(self) -> list[Hour]:
         """Return the hours whose rain is shown: the last one only ends the curve."""
         return [hour for hour in self.hours if hour.start < self.end]

@@ -9,7 +9,8 @@
   size.
 - The answer of `opendisplay_studio.send_dashboard` has `next_change_at`, the time at which the
   dashboard goes out of date, such as the end of a meeting. An automation can send it again then.
-  Room status, Countdown and Sun and moon report a time.
+  The widgets for calendars, to-do lists, waste collection, weather, the sun and the date report
+  a time.
 - For authors of Inklets: say when an Inklet changes with a function `NEXT_CHANGE` in
   `renderer.py`, or `next_change` of a provider. The SDK has `earliest`, `next_midnight` and
   `next_hour`, and `widget_devkit check` tests the result.
