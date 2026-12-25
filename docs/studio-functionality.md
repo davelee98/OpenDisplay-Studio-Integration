@@ -61,9 +61,22 @@ A physical display is optional for design and Media Source use.
 - Another size, palette or padding goes through `change_display`. The backend fits the elements
   as an import does and stores nothing. In Basic it sets the frames from the regions, and refuses
   a layout that does not fit. In Advanced, elements keep their place, but one farther outside
-  than a dashboard can store moves nearer, and one that is too large gets smaller. Colors the
-  new palette lacks stay in the elements. A background it lacks becomes white, and comes back when
-  the user picks a display that has it before leaving the dialog.
+  than a dashboard can store moves nearer, and one that is too large gets smaller. A background
+  the new palette lacks becomes white, and comes back when the user picks a display that has it
+  before leaving the dialog.
+- Apply shows a second step when the change has something to tell, with Back, Cancel and Apply.
+  Without anything to tell, the change is made at once. The second step has:
+  - each color the elements use and the new palette lacks, with the nearest color to begin with, as
+    in the import. Only another palette asks. Colors written in a text, as in `[red]Hot[/red]`, count when
+    the text has Color markup. Colors in templates and those of an Inklet that is
+    not installed stay;
+  - in Advanced, the elements that were wholly on the display and are now cut or gone, and those
+    that were partly on it and are now gone. Hidden elements count too. Of a container that is gone,
+    only the container is named. Studio goes by the current preview and waits for it. If that cannot
+    be drawn, it says that it cannot tell. It does not know a rotation that a template gives;
+  - in Advanced, the elements whose place or size a dashboard for the new display cannot store.
+- The chosen colors are part of the same undo step. If the elements change while the second step is
+  open, for example when a save ends, Studio shows it again for the elements as they are then.
 - When Dashboard settings are applied while an Inklet has been updated, its options come back in
   their [new form](inklet-spec.md#migrations), in the same undo step.
 - **Send to device** uses the settings as they are in the editor. The action

@@ -699,6 +699,14 @@ export interface ImportPlan {
   entities: EntityQuestions;
 }
 
+/** Something the user has to know before going on. */
+export interface Note {
+  title: string;
+  help: string;
+  /** The names it is about, such as the fonts that are missing. */
+  names: string[];
+}
+
 /** What the backend makes of a dashboard for another display. */
 export interface DisplayChange {
   content: Pick<Dashboard, "items">;

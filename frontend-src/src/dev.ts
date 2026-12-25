@@ -1447,7 +1447,11 @@ const hass: HomeAssistant = {
     if (message.type === "opendisplay_studio/change_display") {
       const dashboard = message.dashboard as Dashboard;
       if (!layoutFits(dashboard)) return refuseLayout();
-      return changedDisplay(dashboard, message.display as Display) as T;
+      return changedDisplay(
+        dashboard,
+        message.display as Display,
+        message.colorMap as Record<string, string> | undefined
+      ) as T;
     }
     if (message.type === "opendisplay_studio/read_dashboard_file") {
       return readNewDashboard(

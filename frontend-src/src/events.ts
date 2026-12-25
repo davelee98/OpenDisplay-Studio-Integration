@@ -2,6 +2,7 @@ import type { AlignTarget } from "./align-selection";
 import type { CommandId } from "./commands";
 import type { DashboardFileFormat } from "./dashboard-file";
 import type { DashboardFormData, DashboardSettings } from "./dashboards";
+import type { AgreedReview } from "./display-review";
 import type { CellRectangle } from "./grid-layout";
 import type { LayoutChoice } from "./layout-controls";
 import type { LayoutRuleValues } from "./layout-schema";
@@ -73,8 +74,14 @@ export interface OdsEventMap {
   "broken-dashboard-delete": { dashboard: BrokenDashboard };
   // settings of the open dashboard
   "dashboard-settings-open": undefined;
-  "dashboard-settings-apply": { settings: DashboardSettings };
+  "dashboard-settings-apply": {
+    settings: DashboardSettings;
+    /** What the user agreed to, when the dialog asked something first. */
+    agreed?: AgreedReview;
+  };
   "dashboard-settings-close": undefined;
+  /** A color was picked for one that the display lacks. */
+  "color-mapping-change": { source: string; color: string };
   /** Another display was chosen, or something about it was changed. */
   "display-change": { display: Display };
   "tile-choose": { value: string };

@@ -90,12 +90,14 @@ export const updateDashboard = (
 /** The elements of a dashboard for the display it has here; nothing is stored. */
 export const changeDisplay = (
   hass: HomeAssistant,
-  dashboard: Dashboard
+  dashboard: Dashboard,
+  colorMap?: Record<string, string>
 ): Promise<DisplayChange> =>
   hass.callWS<DisplayChange>({
     type: "opendisplay_studio/change_display",
     dashboard,
     display: dashboard.display,
+    ...(colorMap && { colorMap }),
   });
 
 /** What is stored for a dashboard now, whatever the panel knows about it. */

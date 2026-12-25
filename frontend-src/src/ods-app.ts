@@ -103,14 +103,13 @@ import {
   profileTimeFormat,
   hasSameCanvas,
   hasSameContent,
+  isPictureOf,
   versionTime,
-  type DashboardSettings,
 } from "./dashboards";
 import {
   displayFromDevice,
   displayFromProfile,
   misfitDevice,
-  needsNewItems,
 } from "./display-choice";
 import {
   chooseFile,
@@ -181,6 +180,7 @@ import {
   type Move,
 } from "./align-selection";
 import { hasEntityQuestions } from "./entity-questions";
+import { settledChange, type DisplayReview } from "./display-review";
 import { hasSomethingToTell } from "./import-notes";
 import {
   afterConflict,
@@ -201,6 +201,7 @@ import type {
   PreviewState,
   BrokenDashboard,
   DashboardVersion,
+  ComposePreviewResponse,
   Dashboard,
   DashboardDesign,
   DashboardPicture,
@@ -351,6 +352,7 @@ type PendingImport = NewImport | ReplacingImport | YamlReview;
 interface SettingsDialog {
   busy: boolean;
   error: string;
+  review?: DisplayReview;
 }
 
 /** A change of the layout of a basic dashboard, which returns the widgets it leaves out. */
@@ -1475,50 +1477,54 @@ export class OdsApp extends LitElement {
     this.header?.focusSettings();
   }
 
-  /**
-   * What the display of the settings makes of the elements. A save that ends meanwhile may
-   * bring back other elements, which have to be asked about again. Gives `undefined` once
-   * nobody wants the answer.
-   */
-  private async contentFor(
+  /** The picture of a dashboard as it is now; `undefined` when it cannot be drawn. */
+  private async pictureOf(
     hass: HomeAssistant,
-    settings: DashboardSettings,
-    isWanted: () => boolean
-  ): Promise<Partial<Dashboard> | undefined> {
-    const { current } = this;
-    if (!current || !isWanted()) return undefined;
-    if (!needsNewItems(current.display, settings.display)) return {};
-    const { content } = await api.changeDisplay(hass, {
-      ...current,
-      ...settings,
-    });
-    const { current: now } = this;
-    if (now && isWanted() && hasSameContent(current, now)) return content;
-    return this.contentFor(hass, settings, isWanted);
+    dashboard: Dashboard
+  ): Promise<ComposePreviewResponse | undefined> {
+    const { preview } = this;
+    if (preview && isPictureOf(preview.composedFrom, dashboard)) return preview;
+    try {
+      return await api.composePreview(hass, dashboard);
+    } catch {
+      return undefined;
+    }
   }
 
   /** Changes the dashboard as it is now, in one undo step; a refusal changes nothing. */
   private async applySettings(
     event: OdsEvent<"dashboard-settings-apply">
   ): Promise<void> {
-    const { settings } = event.detail;
+    const { settings, agreed } = event.detail;
     const { hass, current } = this;
     if (!hass || !current || !this.settingsDialog) return;
     if (this.settingsDialog.busy) return;
-    const dialog: SettingsDialog = { busy: true, error: "" };
+    const { review } = this.settingsDialog;
+    const dialog: SettingsDialog = { busy: true, error: "", review };
     this.settingsDialog = dialog;
     try {
       const isWanted = (): boolean =>
         this.settingsDialog === dialog && this.isBeingEdited(current.id);
-      const content = await this.contentFor(hass, settings, isWanted);
-      if (!content) return;
-      this.changeDocument((next) => Object.assign(next, settings, content));
+      const change = await settledChange(hass, settings, {
+        now: () => (isWanted() ? this.current : undefined),
+        draw: (dashboard) => this.pictureOf(hass, dashboard),
+        agreed,
+      });
+      if (!change) return;
+      if (change.review) {
+        this.settingsDialog = { busy: false, error: "", review: change.review };
+        return;
+      }
+      this.changeDocument((next) =>
+        Object.assign(next, settings, change.content)
+      );
       void this.closeDashboardSettings();
     } catch (error) {
       if (this.settingsDialog !== dialog) return;
       this.settingsDialog = {
         busy: false,
         error: messageFrom(error, strings.app.settingsFailed),
+        review,
       };
     }
   }
@@ -1534,6 +1540,7 @@ export class OdsApp extends LitElement {
         .languages=${this.dashboardLanguages}
         .busy=${dialog.busy}
         .error=${dialog.error}
+        .review=${dialog.review}
         @dashboard-settings-apply=${this.applySettings}
         @dashboard-settings-close=${this.closeDashboardSettings}
       ></ods-dashboard-settings>
@@ -1675,14 +1682,8 @@ export class OdsApp extends LitElement {
       preview !== this.policyCache.preview
     ) {
       // Renaming and changing Draft/Ready do not request a new preview.
-      const matchesPreview = (): boolean => {
-        if (!preview) return false;
-        const { name, status } = current;
-        return hasSameContent(
-          { ...preview.composedFrom, name, status },
-          current
-        );
-      };
+      const matchesPreview = (): boolean =>
+        preview !== undefined && isPictureOf(preview.composedFrom, current);
       const policy = designPolicy(
         current.items,
         preview?.itemBounds,
@@ -3235,7 +3236,8 @@ export class OdsApp extends LitElement {
         ></ods-import-dialog>
       `;
     }
-    const { colorsToMap, adjusted, report, entities } = importing.plan;
+    const { colorsToMap, sourcePalette, adjusted, report, entities } =
+      importing.plan;
     // A basic dashboard always has a grid to replace.
     const replaces = current.mode === "basic" || current.items.length > 0;
     return html`
@@ -3245,6 +3247,7 @@ export class OdsApp extends LitElement {
         .report=${report}
         .entities=${entities}
         .colors=${colorsToMap}
+        .sourcePalette=${sourcePalette}
         .adjusted=${adjusted}
         .replaces=${replaces ? current.mode : undefined}
         @import-confirm=${this.onImportConfirm}
