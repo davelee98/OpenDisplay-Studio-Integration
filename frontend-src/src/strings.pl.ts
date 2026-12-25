@@ -540,8 +540,6 @@ export const polish: StringsOverride = {
       "Zostanie zapisany jako szkic. Gdy będziesz mieć wyświetlacz, otwórz dashboard, wybierz wyświetlacz w ustawieniach dashboardu i naciśnij „Wyślij na urządzenie”.",
     withoutSource: (names: string): string =>
       `Nie mają jeszcze źródła i poproszą o nie na wyświetlaczu: ${names}`,
-    refreshing:
-      "Studio wysyła ten obraz jeden raz. Aby go zaktualizować, otwórz dashboard i wyślij go ponownie.",
     drawing: "Rysowanie dashboardu z Twoimi danymi…",
     storing: "Zapisywanie…",
     sending: (device: string): string =>
@@ -1156,17 +1154,17 @@ export const polish: StringsOverride = {
     open: "Otwórz ustawienia",
     back: "Wróć do dashboardów",
     sections: "Sekcje ustawień",
-      displays: "Wyświetlacze",
     tabs: {
       overview: "Przegląd",
+      displays: "Wyświetlacze",
       fonts: "Czcionki",
       widgets: "Widgety",
     },
     soon: "Wkrótce",
-      displays:
-        "Twoje wyświetlacze i dashboard, który Studio na każdym z nich aktualizuje. Studio wysyła go ponownie, gdy coś się na nim zmieni. Zmiany tutaj są zapisywane od razu.",
     about: {
       overview: "Rzut oka na to, co już zbudowano.",
+      displays:
+        "Twoje wyświetlacze i dashboard, który Studio na każdym z nich aktualizuje. Studio wysyła go ponownie, gdy coś się na nim zmieni. Zmiany tutaj są zapisywane od razu.",
       fonts:
         "Czcionki decydują, jak rysowany jest każdy tekst. Zainstaluj czcionkę raz, a potem wybierz ją w polu Czcionka dowolnego elementu lub widgetu.",
       widgets:

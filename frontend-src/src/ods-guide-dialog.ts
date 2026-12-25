@@ -14,17 +14,21 @@ import {
   type GuideAction,
   type GuideButton,
 } from "./guide";
+import { INTEGRATIONS_PAGE } from "./integrations-page";
 import { dialogStyles, ModalDialog, modalStyles } from "./modal-dialog";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles } from "./studio-styles";
-import type { DisplayDevice, HomeAssistant } from "./types";
+import type {
+  BrokenDashboard,
+  Dashboard,
+  DisplayDevice,
+  HomeAssistant,
+} from "./types";
 import "./ods-display-picker";
 import "./ods-display-preview";
+import "./ods-guide-updates";
 import "./ods-import-entities";
 import "./ods-starter-picker";
-
-/** Where Home Assistant adds displays, and says what is wrong with one. */
-const INTEGRATIONS_PAGE = "/config/integrations/dashboard";
 
 /** The field the display is drawn in, about as high as it is beside the text. */
 const PICTURE_BOX: Size = { width: 380, height: 260 };
@@ -154,6 +158,8 @@ export class OdsGuideDialog extends LitElement {
   @property({ attribute: false }) public devices: DisplayDevice[] = [];
   /** The names of the displays that are set up and cannot be reached. */
   @property({ attribute: false }) public unavailable: string[] = [];
+  @property({ attribute: false }) public dashboards: Dashboard[] = [];
+  @property({ attribute: false }) public broken: BrokenDashboard[] = [];
 
   protected readonly modal = new ModalDialog(this, () => this.close(), {
     staysOnClickBeside: true,
@@ -356,9 +362,18 @@ export class OdsGuideDialog extends LitElement {
 
   /** The one place that says when the display gets another picture. */
   private renderRefreshing(): TemplateResult | typeof nothing {
-    if (!this.guide.draft.display.deviceId) return nothing;
+    const { draft, stored, isKept, keepError } = this.guide;
+    if (!draft.display.deviceId) return nothing;
     return html`
-      <p class="hint">${strings.guide.refreshing}</p>
+      <ods-guide-updates
+        .hass=${this.hass}
+        .deviceId=${draft.display.deviceId}
+        .deviceName=${this.deviceName}
+        .stored=${{ dashboards: this.dashboards, broken: this.broken }}
+        .dashboardId=${stored?.id ?? ""}
+        .isKept=${Boolean(isKept)}
+        .failure=${keepError ?? ""}
+      ></ods-guide-updates>
     `;
   }
 

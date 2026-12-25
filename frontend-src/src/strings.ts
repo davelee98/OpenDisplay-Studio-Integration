@@ -539,8 +539,6 @@ export const strings = {
       "It will be saved as a draft. When you have a display, open the dashboard, choose the display in Dashboard settings and press “Send to device”.",
     withoutSource: (names: string): string =>
       `These have no source yet and ask for one on the display: ${names}`,
-    refreshing:
-      "Studio sends this picture once. To update it, open the dashboard and send it again.",
     drawing: "Drawing your dashboard with your data…",
     storing: "Saving…",
     sending: (device: string): string =>
@@ -1192,17 +1190,17 @@ export const strings = {
     open: "Open settings",
     back: "Back to dashboards",
     sections: "Settings sections",
-      displays: "Displays",
     tabs: {
       overview: "Overview",
+      displays: "Displays",
       fonts: "Fonts",
       widgets: "Widgets",
     },
     soon: "Coming soon",
-      displays:
-        "Your displays, and the dashboard that Studio keeps up to date on each of them. Studio sends it again when something in it changes. Changes here are saved at once.",
     about: {
       overview: "A look at what you have built so far.",
+      displays:
+        "Your displays, and the dashboard that Studio keeps up to date on each of them. Studio sends it again when something in it changes. Changes here are saved at once.",
       fonts:
         "Fonts decide how every text is drawn. Install a font once, then pick it in any Font field of an element or a widget.",
       widgets:

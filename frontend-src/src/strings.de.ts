@@ -540,8 +540,6 @@ export const german: StringsOverride = {
       "Es wird dann als Entwurf gespeichert. Sobald du ein Display hast, öffne das Dashboard, wähle das Display in den Dashboard-Einstellungen und drücke „An Gerät senden“.",
     withoutSource: (names: string): string =>
       `Ohne Quelle, daher bitten sie auf dem Display darum: ${names}`,
-    refreshing:
-      "Studio sendet dieses Bild einmal. Um es zu aktualisieren, öffne das Dashboard und sende es erneut.",
     drawing: "Dein Dashboard wird mit deinen Daten gezeichnet…",
     storing: "Wird gespeichert…",
     sending: (device: string): string =>
@@ -1168,17 +1166,17 @@ export const german: StringsOverride = {
     open: "Einstellungen öffnen",
     back: "Zurück zu den Dashboards",
     sections: "Bereiche der Einstellungen",
-      displays: "Displays",
     tabs: {
       overview: "Übersicht",
+      displays: "Displays",
       fonts: "Schriftarten",
       widgets: "Widgets",
     },
     soon: "Demnächst",
-      displays:
-        "Deine Displays und das Dashboard, das Studio auf jedem aktuell hält. Studio sendet es erneut, wenn sich darin etwas ändert. Änderungen werden hier sofort gespeichert.",
     about: {
       overview: "Ein Blick auf das, was Sie bisher gebaut haben.",
+      displays:
+        "Deine Displays und das Dashboard, das Studio auf jedem aktuell hält. Studio sendet es erneut, wenn sich darin etwas ändert. Änderungen werden hier sofort gespeichert.",
       fonts:
         "Schriftarten bestimmen, wie jeder Text gezeichnet wird. Installieren Sie eine Schriftart einmal und wählen Sie sie dann im Feld Schriftart eines Elements oder Widgets.",
       widgets:
