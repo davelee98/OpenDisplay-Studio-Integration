@@ -7,6 +7,9 @@
 - Send a Ready dashboard from an automation with the action `opendisplay_studio.send_dashboard`.
   Pick the dashboard by name. It goes to its own display, or to one or more others of the same
   size.
+- Call that action as often as you like: a display that already shows exactly this picture is
+  skipped, which saves its battery. Set `force` to send the picture anyway. The button in the
+  editor always sends.
 - The answer of `opendisplay_studio.send_dashboard` has `next_change_at`, the time at which the
   dashboard goes out of date, such as the end of a meeting. An automation can send it again then.
   The widgets for calendars, to-do lists, waste collection, weather, the sun and the date report

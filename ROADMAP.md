@@ -2005,13 +2005,18 @@ or a Home Assistant automation of the user's own.
     destination as 15.1 and 15.9 land. An automation calling this action goes through Studio.
     Never intercept, delay or block direct OpenDisplay uploads or other external senders.
     Reading a Studio Media Source alone is never a Studio send.
-- [ ] **14.3 Unchanged pictures are not sent.** Studio remembers a digest of the last picture
+- [x] **14.3 Unchanged pictures are not sent.** Studio remembers a digest of the last picture
   each device accepted, with its settings, and 14.2 skips a send that would repeat it. It is
   stored only after a successful send. `force: true` bypasses this check alone, for a display
   written to by something else. The button in the editor always sends. An automation that
   calls `opendisplay.upload_image` itself is not affected.
+  - A picture counts as accepted when its upload ended without an error and no newer one
+    replaced it, also when OpenDisplay does not confirm deliveries. If it does answer, only
+    `delivered` counts, and only while its image entity can tell of later pictures. The
+    response still says `unconfirmed`, and `unchanged` for a skip.
+  - The digest is kept in memory only. After a restart each display gets its next picture once.
   - If Studio observes that another sender changed the display, stop using the previous
-    digest to skip sends until a new Studio delivery is confirmed. Keep delivery history.
+    digest to skip sends until the display accepts a new Studio picture. Keep delivery history.
     The outside update never resets the interval, changes the pause or triggers a corrective
     send by itself. When the change cannot be observed, a manual send or `force` can restore
     the picture. Neither requires Studio to manage OpenDisplay's queue.

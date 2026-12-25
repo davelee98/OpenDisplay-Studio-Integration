@@ -492,15 +492,34 @@ actions:
         - 7d1c9a2e8f3547c1b0a2d4e6f8a1c222
 ```
 
+You can call the action as often as you like, for example every few minutes. A display that
+already shows exactly this picture is skipped, which saves its battery, and the response says
+`unchanged` for it. Studio cannot see everything that changes a display, such as an upload from
+a phone. Add `force: true` to send the picture anyway:
+
+```yaml
+actions:
+  - action: opendisplay_studio.send_dashboard
+    data:
+      dashboard_id: 6f1c2a54-0d0e-4f0b-9a53-1c7f0f6f2a11
+      force: true
+```
+
+After a restart of Home Assistant each display gets its picture once more. If something else in
+Home Assistant sends to the display, repeats can go out for five more minutes.
+
+With OpenDisplay from HACS, skipping needs the image entity that it has for each display. It is
+enabled unless you disabled it. A display that is asleep gets every send for now.
+
 If sending to a display fails, Studio still tries the others. The action then fails and
 names each display whose failure was reported. Otherwise the response says `unconfirmed`
-for each display: OpenDisplay accepted the request, but has not confirmed that the
-display shows the picture. Add `continue_on_error: true` to let the automation go on
+for each display that the picture was sent to: OpenDisplay accepted the request, but has not
+confirmed that the display shows the picture. Add `continue_on_error: true` to let the automation go on
 after a failure.
 
 The response also has `next_change_at`: the earliest time at which a widget knows that it
-will look different, such as the end of a meeting on the Room status. This automation sends
-the dashboard again at that time:
+will look different, such as the end of a meeting on the Room status. It is there for skipped
+displays too. This automation sends the dashboard again at that time:
 
 ```yaml
 mode: restart

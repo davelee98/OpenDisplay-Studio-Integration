@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Final
+import asyncio
+import json
+from hashlib import sha256
+from typing import TYPE_CHECKING, Any, Final, cast
 
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.core import SupportsResponse
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 
-from .const import DOMAIN, SENT_PREFIX
+from .const import DOMAIN, LOGGER, SENT_PREFIX
 from .palette import PALETTE_BY_COLOR_SCHEME, PALETTE_COLORS
 
 if TYPE_CHECKING:
@@ -16,7 +22,13 @@ if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import Context, HomeAssistant
 
+    from .sent_pictures import SentPictures, Upload
+
 OPENDISPLAY_DOMAIN: Final = "opendisplay"
+UPLOAD_ACTION: Final = "upload_image"
+# The picture is already turned as the dashboard says, so OpenDisplay adds only the
+# display's own rotation.
+UPLOAD_SETTINGS: Final[dict[str, Any]] = {"rotation": 0}
 QUARTER_TURNS: Final = (90, 270)
 
 
@@ -168,6 +180,52 @@ def loaded_display(hass: HomeAssistant, device_id: str) -> object | None:
     return next((data for data in loaded if data is not None), None)
 
 
+def png_digest(png: bytes) -> str:
+    """Return the digest of a picture, made once for all displays that get it."""
+    return sha256(png).hexdigest()
+
+
+def picture_key(hass: HomeAssistant, device_id: str, digest: str) -> str:
+    """
+    Return what tells a picture on a display from another.
+
+    That is its digest, how it is uploaded, and the display's own size, colours and
+    rotation: after its configuration turns it round, the same picture has to be sent
+    again.
+    """
+    runtime = cast("Any", loaded_display(hass, device_id))
+    traits: list[Any] = []
+    if runtime is not None:
+        display = runtime.device_config.displays[0]
+        rotation = getattr(display, "rotation_enum", None)
+        traits = [*_size(display), _palette(display.color_scheme_enum), rotation]
+    return json.dumps([digest, UPLOAD_SETTINGS, traits], sort_keys=True, default=str)
+
+
+def image_states(hass: HomeAssistant, device_id: str) -> tuple[str, ...]:
+    """
+    Return the states of the image entities that OpenDisplay has for a display.
+
+    OpenDisplay from HACS has one. Its state is the time of the last picture, whoever
+    sent it. This is empty if no such entity can tell: there is none, it is disabled or
+    unavailable, or it knows of no picture yet. While a picture still waits for a
+    sleeping display, the entity cannot tell for sure when that one lands.
+    """
+    entries = er.async_entries_for_device(er.async_get(hass), device_id)
+    states = (
+        hass.states.get(entry.entity_id)
+        for entry in entries
+        if entry.platform == OPENDISPLAY_DOMAIN and entry.domain == "image"
+    )
+    return tuple(
+        state.state
+        for state in states
+        if state is not None
+        and state.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN)
+        and not state.attributes.get("pending")
+    )
+
+
 async def async_send_to_device(
     hass: HomeAssistant,
     device_id: str,
@@ -175,25 +233,94 @@ async def async_send_to_device(
     *,
     context: Context | None = None,
 ) -> None:
+    """Upload a picture to an OpenDisplay device, and raise the error if that fails."""
+    upload = await async_upload(
+        hass, device_id, png, digest=png_digest(png), context=context
+    )
+    if upload.error is not None:
+        raise upload.error
+
+
+async def async_upload(
+    hass: HomeAssistant,
+    device_id: str,
+    png: bytes,
+    *,
+    digest: str,
+    context: Context | None,
+) -> Upload:
     """
-    Upload a picture to an OpenDisplay device with the integration's own service.
+    Upload a picture with the integration's own service and return how that ended.
 
     The service reads its image through the Media Source, so the picture is kept
-    in the render cache and named by a `sent-<token>` identifier. It is already
-    turned as the dashboard says, so the service adds only the display's own rotation.
+    in the render cache and named by a `sent-<token>` identifier. This always sends,
+    and remembers what the display accepted for whoever wants to skip a repeat. It
+    never raises, not even when it is cancelled.
     """
     token = hass.data[DOMAIN].cache.put(png, sent=True)
-    await hass.services.async_call(
-        OPENDISPLAY_DOMAIN,
-        "upload_image",
-        {
-            "device_id": device_id,
-            "image": {
-                "media_content_id": f"media-source://{DOMAIN}/{SENT_PREFIX}{token}",
-                "media_content_type": "image/png",
-            },
-            "rotation": 0,
-        },
-        blocking=True,
-        context=context,
+    address = f"media-source://{DOMAIN}/{SENT_PREFIX}{token}"
+    services = hass.services
+    can_answer = (
+        services.has_service(OPENDISPLAY_DOMAIN, UPLOAD_ACTION)
+        and services.supports_response(OPENDISPLAY_DOMAIN, UPLOAD_ACTION)
+        is not SupportsResponse.NONE
     )
+    loaded = loaded_display(hass, device_id)
+    sent_pictures: SentPictures = hass.data[DOMAIN].sent_pictures
+    picture = picture_key(hass, device_id, digest)
+    upload = sent_pictures.start(device_id, picture, address)
+    states: tuple[str, ...] = ()
+    is_certain = False
+    try:
+        has_arrived = await _async_call_upload(
+            hass, upload, address, context, can_answer=can_answer
+        )
+        # An unload waits for this task, so the display cannot be loaded again before.
+        upload.is_unloaded = loaded_display(hass, device_id) is not loaded
+        states = image_states(hass, device_id)
+        # Home Assistant's own OpenDisplay integration never answers. The one from HACS
+        # does, and a picture that it queued before can land on this one later. Only its
+        # image entity tells.
+        is_certain = has_arrived and bool(states or not can_answer)
+    except Exception:  # noqa: BLE001
+        # The upload itself has ended. Its picture is just not remembered.
+        LOGGER.exception("Could not note how an upload ended")
+    finally:
+        # Other sends may wait for this.
+        sent_pictures.finish(upload, states, has_arrived=is_certain)
+    return upload
+
+
+async def _async_call_upload(
+    hass: HomeAssistant,
+    upload: Upload,
+    address: str,
+    context: Context | None,
+    *,
+    can_answer: bool,
+) -> bool:
+    """Call OpenDisplay, note an error or a stop, and return if the picture arrived."""
+    has_arrived = False
+    try:
+        answer = await hass.services.async_call(
+            OPENDISPLAY_DOMAIN,
+            UPLOAD_ACTION,
+            {
+                "device_id": upload.device_id,
+                "image": {
+                    "media_content_id": address,
+                    "media_content_type": "image/png",
+                },
+                **UPLOAD_SETTINGS,
+            },
+            blocking=True,
+            context=context,
+            return_response=can_answer,
+        )
+        has_arrived = answer is None or answer.get("status") == "delivered"
+    except (Exception, asyncio.CancelledError) as error:  # noqa: BLE001
+        upload.error = error
+    # OpenDisplay may swallow a cancellation. The upload has stopped halfway then.
+    task = asyncio.current_task()
+    upload.is_cancelled = task is not None and task.cancelling() > 0
+    return has_arrived and not upload.is_cancelled

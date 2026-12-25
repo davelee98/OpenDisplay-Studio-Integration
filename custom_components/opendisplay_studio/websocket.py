@@ -507,7 +507,7 @@ async def websocket_send_to_device(
             )
             return
         sent = await async_send_dashboard(
-            hass, dashboard, [device_id], connection.context(msg)
+            hass, dashboard, [device_id], connection.context(msg), force=True
         )
         sent.raise_error_of(device_id)
     except DashboardValidationError as err:
