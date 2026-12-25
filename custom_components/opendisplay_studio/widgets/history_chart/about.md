@@ -41,7 +41,7 @@ side: filled, striped, finely striped and outlined in the order you pick them.
 - When you replace a meter, its first reading can count as used on one day. A meter that may
   also count down can show a large amount below zero instead. Home Assistant does the same in
   its energy dashboard. Correct it there under **Developer tools**, **Statistics**.
-- When the chart is too narrow for the bars of all meters, the last ones are only in the
+- When the chart is too narrow for the bars of all meters, some of them are only in the
   legend. If nothing of a unit can be drawn, its scale is left out too. Make the chart wider
   or show a shorter time.
 

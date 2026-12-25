@@ -49,15 +49,15 @@ from custom_components.opendisplay_studio.widgets.history_chart.series import (
     series_of,
 )
 
-# Fewer letters of a name do not tell two meters apart.
+# With fewer letters before the ellipsis, a name says next to nothing.
 SHORTEST_NAME = 3
 
 
 def _short_meter_label(name: str, per_period: str, room: int, size: int) -> str:
     """
-    Leave out the unit, which is beside the chart, and then the end of the name.
+    Leave out the unit, and then the end of the name.
 
-    Return nothing when too little of the name is left to tell two meters apart.
+    Return nothing when fewer than `SHORTEST_NAME` letters of the name would be left.
     """
     label = f"{name} {per_period}"
     if text_width(label, size) <= room:
@@ -86,6 +86,23 @@ def _legend_label(item: Series, room: int, size: int, *, is_long: bool) -> str:
         if text_width(label, size) <= room:
             return label
     return item.reading if text_width(item.reading, size) <= room else short
+
+
+def _legend_labels(
+    series: list[Series], room: int, size: int, *, is_long: bool
+) -> list[str]:
+    """Return the label of each entry. Meters with equal ones show only their names."""
+    labels = [_legend_label(item, room, size, is_long=is_long) for item in series]
+    names = [truncate(" ".join(item.name.split()), room, size) for item in series]
+    alike: dict[str, set[str]] = {}
+    for item, label, name in zip(series, labels, names, strict=True):
+        if item.per_period:
+            alike.setdefault(label, set()).add(name)
+    return [
+        # Names that are cut to the same text would say even less.
+        name if item.per_period and len(alike[label]) > 1 else label
+        for item, label, name in zip(series, labels, names, strict=True)
+    ]
 
 
 @dataclass(frozen=True, slots=True)
@@ -125,10 +142,10 @@ def _legend(
     room = cell - sample - size
     if room < size:
         return
-    for index, item in enumerate(series):
+    labels = _legend_labels(series, room, size, is_long=is_long)
+    for index, (item, text) in enumerate(zip(series, labels, strict=True)):
         x = inner.x + index % columns * cell
         y = inner.y + size + index // columns * (line_height(size) + 4)
-        text = _legend_label(item, room, size, is_long=is_long)
         label = look.text(text, size=size, x=x + sample + size // 2, y=y, anchor="lm")
         yield LegendEntry(item, Box(x, y - size // 2, sample, size), label)
 

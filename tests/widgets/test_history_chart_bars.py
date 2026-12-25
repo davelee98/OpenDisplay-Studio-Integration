@@ -675,6 +675,40 @@ class TestWords:
         # Not even three letters fit beside the words, so the name stands alone.
         assert legend("Heating", (200, 100)) == "Heating"
 
+    @pytest.mark.parametrize("frame", [(400, 200), (400, 300)])
+    @pytest.mark.parametrize(
+        ("language", "names"),
+        [
+            ("en", ["Energy solar", "Energy grid"]),
+            ("de", ["Energie Solar", "Energie Netz"]),
+            ("pl", ["Energia solarna", "Energia z sieci"]),
+        ],
+    )
+    def test_names_that_begin_alike_stay_apart(
+        self, language: str, names: list[str], frame: tuple[int, int]
+    ) -> None:
+        meters = [meter([3], name=name) for name in names]
+        both = chart(*meters, frame=frame, span="12-months", language=language)
+
+        assert words(elements(both))[:2] == names
+
+    def test_only_the_names_that_begin_alike_stand_alone(self) -> None:
+        names = ["Energy solar", "Energy grid", "Water in the garden"]
+        meters = [meter([3], name=name) for name in names]
+        legend = words(elements(chart(*meters, frame=(400, 300), span="12-months")))
+
+        assert legend[:2] == names[:2]
+        assert legend[2].startswith("Wat")
+        assert legend[2].endswith("… per month")
+
+    def test_names_that_are_cut_alike_keep_what_a_bar_means(self) -> None:
+        names = [f"Energy of the whole house and garden {end}" for end in "AB"]
+        meters = [meter([3], name=name) for name in names]
+        legend = words(elements(chart(*meters, span="12-months")))
+
+        assert legend[0] == legend[1]
+        assert legend[0].endswith("… per month")
+
     def test_two_meters_in_a_small_chart_keep_their_names(self) -> None:
         drawn = elements(
             chart(
