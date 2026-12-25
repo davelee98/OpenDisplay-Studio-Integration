@@ -152,9 +152,8 @@ export class OdsValueField extends LitElement {
   public async focusControl(): Promise<void> {
     await this.updateComplete;
     const number = this.renderRoot.querySelector("ods-property-field");
-    await number?.updateComplete;
+    if (number) return number.focusControl();
     const control =
-      number?.renderRoot.querySelector("input") ??
       this.renderRoot.querySelector<HTMLElement>("[aria-pressed='true']") ??
       this.renderRoot.querySelector<HTMLElement>("select, input, button");
     control?.focus();

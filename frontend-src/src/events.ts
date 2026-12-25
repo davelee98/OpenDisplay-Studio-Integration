@@ -193,7 +193,7 @@ export interface OdsEventMap {
   "widget-picks-change": { sourceKey: string; picks: WidgetPick[] };
   "widgets-reload": undefined;
   "primitive-change": { value: Record<string, unknown> };
-  /** One rule of how a container arranges its elements; `null` takes it out. */
+  /** One rule of an automatic layout, of a container or of an element; `null` takes it out. */
   "layout-rule-change": { key: keyof LayoutRuleValues; value: unknown };
   /** Another layout for the elements of a container. */
   "layout-choose": { choice: LayoutChoice };

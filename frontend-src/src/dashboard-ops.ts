@@ -44,6 +44,7 @@ import type {
   ItemBounds,
   Primitive,
   PrimitiveDefinition,
+  PrimitiveField,
   PrimitiveItem,
   StudioItem,
   WidgetDefinition,
@@ -51,6 +52,18 @@ import type {
   WidgetPick,
   WidgetItem,
 } from "./types";
+
+/** A number that the definition of its field accepts. */
+const withinLimits = (
+  field: PrimitiveField,
+  value: number,
+  display: Dashboard["display"]
+): number =>
+  clamp(
+    value,
+    resolveLimit(field.min, display, value),
+    resolveLimit(field.max, display, value)
+  );
 
 /**
  * Edit one numeric field a primitive stores itself: a coordinate keeps the whole
@@ -82,9 +95,7 @@ const setStoredField = (
     return;
   }
   if (field?.shape === "number" && field.section === "layout") {
-    const minimum = resolveLimit(field.min, display, value);
-    const maximum = resolveLimit(field.max, display, value);
-    Object.assign(primitive, { [key]: clamp(value, minimum, maximum) });
+    Object.assign(primitive, { [key]: withinLimits(field, value, display) });
   }
 };
 
@@ -332,7 +343,8 @@ export const setWidgetPicks = (
 
 /**
  * Set one field of a primitive to a stored value. A new anchor keeps the element where it
- * is drawn, unless its position is an expression, which would put it back.
+ * is drawn, unless its position is an expression, which would put it back, or the container
+ * decides where it is.
  */
 export const setPrimitiveField = (
   dashboard: Dashboard,
@@ -345,7 +357,13 @@ export const setPrimitiveField = (
   if (found?.item.kind !== "primitive" || found.item.locked) return;
   const item = found.item;
   const positionDriven = ["x", "y"].some((name) => item.expressions?.[name]);
-  if (key === "anchor" && typeof value === "string" && !positionDriven) {
+  const isArranged = found.parent !== undefined && isAutomatic(found.parent);
+  if (
+    key === "anchor" &&
+    typeof value === "string" &&
+    !positionDriven &&
+    !isArranged
+  ) {
     reanchored(item.primitive, value, measured);
     return;
   }
@@ -379,10 +397,14 @@ export const updatePrimitiveFields = (
 ): void => {
   const item = findItem(dashboard.items, itemId);
   if (item?.kind !== "primitive") return;
-  const values = primitiveValuesFromForm(
-    fields,
-    definitionFor(item, definitions)
-  );
+  const definition = definitionFor(item, definitions);
+  const values = primitiveValuesFromForm(fields, definition);
+  for (const field of definition?.fields ?? []) {
+    const value = values[field.key];
+    if (field.shape === "number" && typeof value === "number") {
+      values[field.key] = withinLimits(field, value, dashboard.display);
+    }
+  }
   // Form values are typed loosely; the definition already decided what they may hold.
   item.primitive = { ...item.primitive, ...values } as Primitive;
 };
@@ -502,15 +524,15 @@ const unlockedContainer = (
   return item && isContainer(item) && !item.locked ? item : undefined;
 };
 
-/** Changes one rule of how a container arranges its elements; `null` takes it out. */
+/** Changes one layout rule of an item that is not locked; `null` takes it out. */
 export const changeLayoutRule = (
   dashboard: Dashboard,
   itemId: string,
   key: keyof LayoutRuleValues,
   value: unknown
 ): void => {
-  const container = unlockedContainer(dashboard, itemId);
-  if (container) setLayoutRule(container, key, value);
+  const item = findItem(dashboard.items, itemId);
+  if (item && !item.locked) setLayoutRule(item, key, value);
 };
 
 export const changeLayout = (
