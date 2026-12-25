@@ -308,8 +308,8 @@ export const strings = {
     title: "Sending",
     help: "Used when Studio sends the dashboard. An automation that uploads the Media Source has its own settings.",
     byDefault: "Default of OpenDisplay",
-    notSupported: (name: string): string =>
-      `${name} (not supported by your OpenDisplay)`,
+    notOffered: (name: string): string =>
+      `${name} (not offered by your OpenDisplay)`,
     ditherMode: "Dithering",
     ditherModeHelp:
       "How colors the display lacks are made of dots. None uses the nearest color. The preview does not show it.",

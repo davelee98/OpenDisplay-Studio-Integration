@@ -4370,7 +4370,7 @@ var mi = 60, hi = 3600, gi = (e, t) => {
 		title: "Sending",
 		help: "Used when Studio sends the dashboard. An automation that uploads the Media Source has its own settings.",
 		byDefault: "Default of OpenDisplay",
-		notSupported: (e) => `${e} (not supported by your OpenDisplay)`,
+		notOffered: (e) => `${e} (not offered by your OpenDisplay)`,
 		ditherMode: "Dithering",
 		ditherModeHelp: "How colors the display lacks are made of dots. None uses the nearest color. The preview does not show it.",
 		ditherModes: {
@@ -5784,7 +5784,7 @@ var mi = 60, hi = 3600, gi = (e, t) => {
 		title: "Senden",
 		help: "Gilt, wenn Studio das Dashboard sendet. Eine Automation, die die Media Source hochlädt, hat eigene Einstellungen.",
 		byDefault: "Standard von OpenDisplay",
-		notSupported: (e) => `${e} (von deinem OpenDisplay nicht unterstützt)`,
+		notOffered: (e) => `${e} (von deinem OpenDisplay nicht angeboten)`,
 		ditherMode: "Dithering",
 		ditherModeHelp: "Wie Farben, die das Display nicht hat, aus Punkten entstehen. „Keine“ nimmt die nächstliegende Farbe. Die Vorschau zeigt es nicht.",
 		ditherModes: {
@@ -6714,7 +6714,7 @@ var mi = 60, hi = 3600, gi = (e, t) => {
 		title: "Wysyłanie",
 		help: "Obowiązuje, gdy Studio wysyła dashboard. Automatyzacja, która przesyła Media Source, ma własne ustawienia.",
 		byDefault: "Ustawienie domyślne OpenDisplay",
-		notSupported: (e) => `${e} (nieobsługiwane przez Twój OpenDisplay)`,
+		notOffered: (e) => `${e} (nieoferowane przez Twój OpenDisplay)`,
 		ditherMode: "Dithering",
 		ditherModeHelp: "Jak z kropek powstają kolory, których wyświetlacz nie ma. „Brak” używa najbliższego koloru. Podgląd tego nie pokazuje.",
 		ditherModes: {
@@ -9730,7 +9730,7 @@ var ru = {
 	let r = { ...e };
 	return delete r.ditherMode, delete r.refreshMode, af(t) && (r.ditherMode = t), of(n) && (r.refreshMode = n), r;
 }, cf = (e, t, n, r, i = Object.keys(n)) => {
-	let { byDefault: a, notSupported: o } = O.sending, s = Object.entries(n).filter(([e]) => i.includes(e) || e === r).map(([e, t]) => ({
+	let { byDefault: a, notOffered: o } = O.sending, s = Object.entries(n).filter(([e]) => i.includes(e) || e === r).map(([e, t]) => ({
 		value: e,
 		label: i.includes(e) ? t : o(t)
 	}));

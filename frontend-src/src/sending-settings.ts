@@ -54,12 +54,12 @@ const choiceField = (
   chosen?: string,
   offered = Object.keys(names)
 ): HaFormSchema => {
-  const { byDefault, notSupported } = strings.sending;
+  const { byDefault, notOffered } = strings.sending;
   const modes = Object.entries(names)
     .filter(([value]) => offered.includes(value) || value === chosen)
     .map(([value, text]) => ({
       value,
-      label: offered.includes(value) ? text : notSupported(text),
+      label: offered.includes(value) ? text : notOffered(text),
     }));
   return {
     name,
@@ -74,7 +74,7 @@ const choiceField = (
   };
 };
 
-/** Without `offered` it is not known what OpenDisplay takes, so everything can be chosen. */
+/** Without `offered` it is not known what OpenDisplay offers, so everything can be chosen. */
 export const sendingFields = (
   display: Display,
   offered?: OfferedSettings

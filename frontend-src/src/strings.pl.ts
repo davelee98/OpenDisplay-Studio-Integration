@@ -319,8 +319,8 @@ export const polish: StringsOverride = {
     title: "Wysyłanie",
     help: "Obowiązuje, gdy Studio wysyła dashboard. Automatyzacja, która przesyła Media Source, ma własne ustawienia.",
     byDefault: "Ustawienie domyślne OpenDisplay",
-    notSupported: (name: string): string =>
-      `${name} (nieobsługiwane przez Twój OpenDisplay)`,
+    notOffered: (name: string): string =>
+      `${name} (nieoferowane przez Twój OpenDisplay)`,
     ditherMode: "Dithering",
     ditherModeHelp:
       "Jak z kropek powstają kolory, których wyświetlacz nie ma. „Brak” używa najbliższego koloru. Podgląd tego nie pokazuje.",

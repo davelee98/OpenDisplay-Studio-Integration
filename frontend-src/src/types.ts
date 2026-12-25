@@ -353,7 +353,7 @@ export type DitherMode =
 
 export type RefreshMode = "full" | "fast" | "partial";
 
-/** The values the installed OpenDisplay takes; a newer one can have some Studio lacks. */
+/** The values the installed OpenDisplay offers; a newer one can have some Studio lacks. */
 export interface OfferedSettings {
   ditherMode: string[];
   refreshMode: string[];

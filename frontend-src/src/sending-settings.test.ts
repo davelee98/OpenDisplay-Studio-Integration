@@ -104,12 +104,12 @@ describe("the choices of how a dashboard is sent", () => {
     ]);
   });
 
-  it("keep the one that is set, and say that it is not supported", () => {
+  it("keep the one that is set, and say that it is not offered", () => {
     const display = displayWith({ ditherMode: "dizzy", refreshMode: "fast" });
 
     expect(choicesOf("ditherMode", display, OFFERED).at(-1)).toEqual({
       value: "dizzy",
-      label: "Dizzy (not supported by your OpenDisplay)",
+      label: "Dizzy (not offered by your OpenDisplay)",
     });
     expect(JSON.stringify(choicesOf("refreshMode", display, OFFERED))).toBe(
       JSON.stringify(choicesOf("refreshMode", displayWith(), OFFERED))

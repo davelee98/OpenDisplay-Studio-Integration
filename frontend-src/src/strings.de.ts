@@ -308,8 +308,8 @@ export const german: StringsOverride = {
     title: "Senden",
     help: "Gilt, wenn Studio das Dashboard sendet. Eine Automation, die die Media Source hochlädt, hat eigene Einstellungen.",
     byDefault: "Standard von OpenDisplay",
-    notSupported: (name: string): string =>
-      `${name} (von deinem OpenDisplay nicht unterstützt)`,
+    notOffered: (name: string): string =>
+      `${name} (von deinem OpenDisplay nicht angeboten)`,
     ditherMode: "Dithering",
     ditherModeHelp:
       "Wie Farben, die das Display nicht hat, aus Punkten entstehen. „Keine“ nimmt die nächstliegende Farbe. Die Vorschau zeigt es nicht.",

@@ -71,9 +71,10 @@ A physical display is optional for design and Media Source use.
   dashboard first. The dialog has the name, language, time format, the choice of a display and
   the other display settings. The collapsed section **Sending** has dithering and the refresh mode,
   each with **Default of OpenDisplay** first and then what `uploadSettings` has, or every value if
-  the panel could not ask. A value that is set but not offered stays, marked as not supported. The
-  New dashboard dialog does not have this section. Apply makes one undo step of all of it, and Save stores it.
-  An edited YAML has to be applied or discarded first.
+  the panel could not ask. A value that is set but not offered stays, marked as not offered; a
+  send uses the default instead. The New dashboard dialog does not have this section. Apply makes
+  one undo step of all of it, and Save stores it. An edited YAML has to be applied or discarded
+  first.
 - Another size, palette or padding goes through `change_display`. The backend fits the elements
   as an import does and stores nothing. In Basic it sets the frames from the regions, and refuses
   a layout that does not fit. In Advanced, elements keep their place, but one farther outside

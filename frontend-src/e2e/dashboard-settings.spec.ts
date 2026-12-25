@@ -1282,7 +1282,11 @@ test.describe("how the dashboard is sent", () => {
     await saveButton(page).click();
     await expect(saveButton(page)).toBeDisabled();
     await button(page, "Dashboards").click();
+    // Another one in between, or the editor goes on with what it has.
+    await openDashboard(page, "Office status");
+    await button(page, "Dashboards").click();
     await openDashboard(page, "Kitchen display");
+    await expect(button(page, "Undo")).toBeDisabled();
     expect(await sentDisplay(page)).toMatchObject(both);
     await tab(page, "YAML").click();
     await expect(
@@ -1371,7 +1375,7 @@ test.describe("how the dashboard is sent", () => {
     await button(page, "Apply").click();
     const dialog = await openSending(page);
     await expect(dithering(dialog).locator("option:checked")).toHaveText(
-      "Dizzy (not supported by your OpenDisplay)"
+      "Dizzy (not offered by your OpenDisplay)"
     );
     await expect(refresh(dialog).locator("option")).toHaveText([
       "Default of OpenDisplay",
