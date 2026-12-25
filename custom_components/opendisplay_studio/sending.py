@@ -145,6 +145,8 @@ class SendRequest(NamedTuple):
     # Whether it means the normal dashboard of the display, whichever that is. Then the
     # request of an automation is void once another one is chosen.
     is_for_usual: bool = False
+    # Asked if the send is stopped before its upload: whether it begins again later.
+    waits_again: Callable[[], bool] | None = None
     # Why Studio refreshes the display, for the log. Others are their own cause.
     cause: Cause | None = None
 
@@ -344,7 +346,7 @@ def log_refused(
 def _logged(
     hass: HomeAssistant,
     device_ids: Iterable[str],
-    cause: Cause,
+    request: SendRequest,
     dashboard_id: str = "",
     dashboard_name: str = "",
 ) -> Iterator[dict[str, LoggedSend]]:
@@ -356,7 +358,7 @@ def _logged(
     log = _studio(hass).send_log
     shutdown = Shutdown(hass)
     sends = {
-        device_id: log.begin(device_id, cause, dashboard_id, dashboard_name)
+        device_id: log.begin(device_id, request.why, dashboard_id, dashboard_name)
         for device_id in device_ids
     }
     try:
@@ -364,7 +366,11 @@ def _logged(
     except asyncio.CancelledError:
         reason = HOME_ASSISTANT_STOPPED.translation_key if shutdown.has_begun else None
         for send in sends.values():
-            if not send.is_uploading:
+            if send.is_uploading:
+                continue
+            if request.waits_again is not None and request.waits_again():
+                log.withdraw(send)
+            else:
                 log.end(send, "cancelled", reason)
         raise
     except Exception as error:
@@ -435,7 +441,7 @@ async def _async_send(
     due = [device_id for device_id in device_ids if device_id not in outcomes]
     if not due:
         return SentDashboard(None, outcomes)
-    with _logged(hass, due, request.why, dashboard_id, name) as sends:
+    with _logged(hass, due, request, dashboard_id, name) as sends:
         rendered = await _async_send_due(hass, dashboard, sends, request, outcomes)
     return SentDashboard(rendered, outcomes)
 
@@ -517,10 +523,10 @@ async def async_send_picture(
     A picture that was asked for later is never replaced.
     `cause` tells the log what it was.
     """
-    request = SendRequest("person", force=True, context=context)
+    request = SendRequest("person", force=True, context=context, cause=Cause(cause))
     with (
         _noted_sending(hass, [device_id], request.origin),
-        _logged(hass, [device_id], Cause(cause)) as sends,
+        _logged(hass, [device_id], request) as sends,
     ):
         send = sends[device_id]
         number = _sent_pictures(hass).number_request()

@@ -533,10 +533,10 @@ to another state.
 and the lists `entity_ids` and `entities`. Missing devices have empty labels and lists.
 The preview watches all `entity_ids`, including those awaiting a first state after a reload.
 Only entries with a current state appear in `entities`.
-The list contains visible, enabled states and readings in entity id order. Configuration
-entities and those of Studio itself are excluded. Each entry adds `domain`, `category`, `short_name` and `kind_name` to
-`entity_status`. For a main entity with no name of its own, `kind_name` gives Home Assistant's
-word for its kind in the dashboard language when available.
+The list contains visible, enabled states and readings in entity id order. Configuration entities
+and those of Studio itself are excluded. Each entry adds `domain`, `category`, `short_name` and
+`kind_name` to `entity_status`. For a main entity with no name of its own, `kind_name` gives Home
+Assistant's word for its kind in the dashboard language when available.
 
 **`entity_history`** ([source][entity-history]) returns the same as `entity_state`, plus `points`: a list of
 `{"datetime": datetime, "value": float}`, oldest first. States that are not numbers are left out.

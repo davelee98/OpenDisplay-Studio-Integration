@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from asyncio import CancelledError
 from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import TYPE_CHECKING, Final, Literal, cast
@@ -58,6 +57,16 @@ class PendingSend:
     # Why it waits. `other_display` means that another display has its turn.
     reason: WaitReason | Literal["display_unavailable", "other_display"] = (
         "minimum_interval"
+    )
+
+
+def _has_a_person_sent(delivery: Delivery, waiting: PendingSend) -> bool:
+    """Return whether a display got the same dashboard from a person since."""
+    return (
+        delivery.origin == "person"
+        and delivery.counts_from is not None
+        and delivery.dashboard_id == waiting.dashboard_id
+        and delivery.request > waiting.request.asked
     )
 
 
@@ -187,7 +196,9 @@ class PendingSends:
         device_id = delivery.device_id
         self._forget_what_a_person_sent(delivery)
         if (
-            delivery.reason == "lost"
+            # `open` gives a display its time when Studio is back.
+            not self.is_closed
+            and delivery.reason == "lost"
             and device_id in self._pending
             and loaded_display(self._hass, device_id) is None
         ):
@@ -202,12 +213,7 @@ class PendingSends:
         One that waits for its display may never arrive.
         """
         waiting = self._pending.get(delivery.device_id)
-        if (
-            waiting is not None
-            and delivery.origin == "person"
-            and delivery.counts_from is not None
-            and delivery.dashboard_id == waiting.dashboard_id
-        ):
+        if waiting is not None and _has_a_person_sent(delivery, waiting):
             self._forget_older(delivery.device_id, delivery.request)
 
     def _allow_reload(self, device_id: str) -> None:
@@ -287,15 +293,15 @@ class PendingSends:
         The automation has ended long ago, so what goes wrong is only in the log.
         """
         name = display_name(self._hass, device_id) or device_id
+        request = pending.request._replace(
+            waits_again=lambda: self._waits_again(device_id, pending)
+        )
         try:
             dashboard = self._checked_dashboard(device_id, pending.dashboard_id)
             sent = await async_send_dashboard(
-                self._hass, dashboard, [device_id], pending.request
+                self._hass, dashboard, [device_id], request
             )
             sent.delivery_to(device_id)
-        except CancelledError:
-            self._keep_if_paused(device_id, pending)
-            raise
         except (HomeAssistantError, DashboardCompileError, OdlRenderError) as err:
             LOGGER.warning(
                 'Dashboard %s could not be sent to the display "%s" after the wait: %s',
@@ -311,16 +317,22 @@ class PendingSends:
                 traceback_without_addresses(err),
             )
 
-    def _keep_if_paused(self, device_id: str, pending: PendingSend) -> None:
-        """Wait again after the unload of Studio stopped a drawing, not an upload."""
+    def _waits_again(self, device_id: str, stopped: PendingSend) -> bool:
+        """
+        Keep a send whose drawing was stopped by the unload of Studio.
+
+        Returns whether it goes out later, perhaps as one with a request that waits.
+        """
         is_over = self.is_closed and self._paused_at is None
+        if is_over or self.is_outdated(device_id, stopped.request.asked):
+            return False
         studio = cast("OpenDisplayStudioData", self._hass.data[DOMAIN])
         latest = studio.sent_pictures.latest(device_id)
-        is_sent = latest is not None and latest.asked == pending.request.asked
-        if not is_over and not is_sent:
-            self._pending.setdefault(device_id, pending)
-            # Studio may be loaded again already.
-            self.look_again(device_id)
+        if latest is not None and _has_a_person_sent(latest, stopped):
+            return False
+        self.remember(device_id, stopped.dashboard_id, stopped.request)
+        waiting = self._pending.get(device_id)
+        return waiting is not None and waiting.dashboard_id == stopped.dashboard_id
 
     def _checked_dashboard(self, device_id: str, dashboard_id: str) -> Dashboard:
         """Return the dashboard as it is saved now, or raise why it cannot be sent."""

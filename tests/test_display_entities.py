@@ -24,6 +24,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.storage import Store
 from homeassistant.setup import async_setup_component
+from homeassistant.util.async_ import get_scheduled_timer_handles
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_fire_time_changed,
@@ -39,6 +40,10 @@ from custom_components.opendisplay_studio.delivery_times import DELIVERIES_KEY
 from custom_components.opendisplay_studio.schedule_changes import async_change_schedule
 from custom_components.opendisplay_studio.schedule_store import SCHEDULES_KEY
 from custom_components.opendisplay_studio.send_action import SERVICES_FILE
+from custom_components.opendisplay_studio.sending import (
+    SendRequest,
+    async_send_dashboard,
+)
 from custom_components.opendisplay_studio.sent_pictures import async_watch_other_senders
 
 from . import test_paced_sends as paced
@@ -854,6 +859,17 @@ class TestAReloadOfStudio:
         await controls.choose("Y", AUTOMATION)
         return uploads
 
+    async def drawing(self, controls: Controls, name: str = "Y") -> asyncio.Event:
+        """Wait until what waits is drawn, and return what ends that."""
+        home = controls.home
+        held = home.held[name] = asyncio.Event()
+        while not home.begun.empty():
+            home.begun.get_nowait()
+        home.clock.move_to(at(15))
+        async_fire_time_changed(controls.hass, at(15))
+        assert await home.begun.get() == name
+        return held
+
     async def test_what_waits_goes_out_after_an_entity_was_enabled(
         self, hass: HomeAssistant, controls: Controls
     ) -> None:
@@ -901,18 +917,129 @@ class TestAReloadOfStudio:
         self, hass: HomeAssistant, controls: Controls, uploads: Uploads
     ) -> None:
         home = controls.home
-        home.held["Y"] = asyncio.Event()
-        home.clock.move_to(at(15))
-        async_fire_time_changed(hass, at(15))
-        while await home.begun.get() != "Y":
-            pass
+        held = await self.drawing(controls)
 
         assert await hass.config_entries.async_reload(controls.entry.entry_id)
-        home.held["Y"].set()
+        held.set()
         await home.wait_for(lambda: len(uploads.displays) == 2)
         await home.settle()
 
         assert controls.studio.pending_sends.get(home.hall) is None
+        # It was one send, so the log has nothing of the drawing that was stopped.
+        sent = [(s["dashboardName"], s["result"]) for s in await Log(home).sends()]
+        assert sent == [("Y", "unconfirmed"), ("X", "unconfirmed")]
+
+    async def test_not_a_drawing_whose_dashboard_a_person_sent_meanwhile(
+        self, hass: HomeAssistant, controls: Controls, uploads: Uploads
+    ) -> None:
+        await controls.press(AUTOMATION)
+        held = await self.drawing(controls)
+        del controls.home.held["Y"]
+        await controls.press()
+        assert len(uploads.displays) == 2
+
+        assert await hass.config_entries.async_reload(controls.entry.entry_id)
+        held.set()
+        await controls.home.settle()
+        await controls.home.until(31)
+
+        assert len(uploads.displays) == 2
+        results = [result for result, _ in await Log(controls.home).results()]
+        assert results == ["unconfirmed", "cancelled", "unconfirmed"]
+
+    async def test_not_a_drawing_that_a_later_call_made_superfluous(
+        self, hass: HomeAssistant, controls: Controls
+    ) -> None:
+        home = controls.home
+        z = await home.save("Z")
+        held = await self.drawing(controls)
+        await home.ask(z)
+
+        assert await hass.config_entries.async_reload(controls.entry.entry_id)
+        held.set()
+        await home.settle()
+        await home.until(31)
+
+        # It is not drawn again only to find that out.
+        assert home.drawn == ["X", "Y", "Z"]
+
+    async def test_a_stopped_drawing_and_a_later_call_become_one(
+        self, hass: HomeAssistant, controls: Controls, uploads: Uploads
+    ) -> None:
+        """Neither its `force` nor that the action named the dashboard is lost."""
+        home = controls.home
+        [x] = [d for d in controls.studio.dashboards.list() if d["name"] == "X"]
+        await home.ask(x, force=True)
+        held = await self.drawing(controls, "X")
+        # A person sends something else, so the next call has to wait.
+        del home.held["X"]
+        await controls.choose("Y")
+        await controls.choose("X", AUTOMATION)
+
+        assert await hass.config_entries.async_reload(controls.entry.entry_id)
+        held.set()
+        await home.settle()
+        await controls.choose_quietly("Y")
+
+        pending = controls.studio.pending_sends.get(home.hall)
+        assert pending is not None
+        assert pending.request.force
+        await home.until(31)
+        assert home.drawn == ["X", "X", "Y", "X"]
+        assert len(uploads.displays) == 3
+
+    async def test_an_upload_is_not_repeated_if_another_one_followed_it(
+        self, hass: HomeAssistant, controls: Controls, uploads: Uploads
+    ) -> None:
+        home = controls.home
+        ends: list[asyncio.Event] = []
+
+        async def take_long(call: ServiceCall) -> None:
+            uploads.calls.append(call)
+            ends.append(asyncio.Event())
+            await ends[-1].wait()
+
+        hass.services.async_register("opendisplay", "upload_image", take_long)
+        await controls.press(AUTOMATION)
+        home.clock.move_to(at(15))
+        async_fire_time_changed(hass, at(15))
+        await home.wait_for(lambda: len(ends) == 1)
+        [x] = [d for d in controls.studio.dashboards.list() if d["name"] == "X"]
+        request = SendRequest("person", force=True, context=controls.person)
+        person = hass.async_create_task(
+            async_send_dashboard(hass, x, [home.hall], request)
+        )
+        await home.wait_for(lambda: len(ends) == 2)
+
+        assert await hass.config_entries.async_reload(controls.entry.entry_id)
+        for end in ends:
+            end.set()
+        await person
+        await home.settle()
+
+        assert controls.studio.pending_sends.get(home.hall) is None
+        assert home.drawn == ["X", "Y", "X"]
+
+    @pytest.mark.usefixtures("loadable")
+    async def test_no_timer_begins_while_it_is_unloaded(
+        self, hass: HomeAssistant, controls: Controls, freezer: Any
+    ) -> None:
+        """OpenDisplay loses the picture of a sleeping display meanwhile."""
+        home = controls.home
+        displays = SleepingDisplays(hass, freezer)
+        await displays.load(home.hall)
+        displays.asleep.add(home.hall)
+        await controls.press()
+        await controls.choose("X", AUTOMATION)
+        await controls.stop()
+
+        await hass.config_entries.async_unload(entry_of(hass, home.hall).entry_id)
+        await home.settle()
+
+        timers = get_scheduled_timer_handles(hass.loop)
+        now = hass.loop.time()
+        waits = [t.when() - now for t in timers if not t.cancelled()]
+        assert not [wait for wait in waits if 55 < wait <= 61]
 
     async def test_an_upload_that_goes_on_is_not_repeated(
         self, hass: HomeAssistant, controls: Controls, uploads: Uploads
