@@ -11,7 +11,7 @@ import {
   type CommandContext,
   type CommandId,
 } from "./commands";
-import { isAdditiveClick, isMacPlatform, usesSpace } from "./dom";
+import { isAdditiveClick, isMacPlatform, leaveTree, usesSpace } from "./dom";
 import { emit, type BasicStep, type OdsEvent } from "./events";
 import type { FocusSource } from "./focus-source";
 import { snapToGrid, workingArea } from "./geometry";
@@ -706,6 +706,8 @@ export class OdsCanvas extends LitElement {
 
   connectedCallback(): void {
     super.connectedCallback();
+    // The elements stop the press, so it is caught on its way to them.
+    this.addEventListener("pointerdown", leaveTree, true);
     window.addEventListener("keydown", this.onSpaceDown);
     window.addEventListener("keyup", this.onSpaceUp);
     window.addEventListener("blur", this.releaseSpace);
@@ -713,6 +715,7 @@ export class OdsCanvas extends LitElement {
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.removeEventListener("pointerdown", leaveTree, true);
     window.removeEventListener("keydown", this.onSpaceDown);
     window.removeEventListener("keyup", this.onSpaceUp);
     window.removeEventListener("blur", this.releaseSpace);
@@ -1246,7 +1249,7 @@ export class OdsCanvas extends LitElement {
     this.dropContainerId =
       container &&
       container.id !== parent?.id &&
-      this.policy.allows("structure", moving, container.id)
+      this.policy.allows("drop", moving, container.id)
         ? container.id
         : "";
   }
@@ -2122,6 +2125,12 @@ export class OdsCanvas extends LitElement {
     `;
   }
 
+  private renderMoveMessage(): TemplateResult {
+    return html`
+      <div class="only-spoken" role="status">${this.moveMessage}</div>
+    `;
+  }
+
   private renderStage(): TemplateResult {
     const dashboard = this.dashboard;
     const { width, height } = dashboard.display;
@@ -2176,6 +2185,7 @@ export class OdsCanvas extends LitElement {
         ${this.isBasic ? this.renderBasicToolbar() : this.renderToolbar()}
         ${this.isBasic ? nothing : this.renderArrangeBar()}
         ${this.renderStage()}
+        ${this.isBasic ? nothing : this.renderMoveMessage()}
       </main>
     `;
   }

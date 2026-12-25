@@ -234,13 +234,15 @@ outlines and drop targets on the backend image using measured item bounds.
 - Select multiple items, align edges or centers and distribute gaps horizontally or vertically.
   The reference can be the selection, parent container or display working area.
 - Rename, hide, lock, reorder, cut, copy, paste at a position, duplicate and delete. The last
-  sibling draws on top. Context menus, toolbars and keyboard commands share the command
+  sibling draws on top. `Alt` with an up or down arrow moves a row. Context menus, toolbars and keyboard commands share the command
   registry. Press `?` for shortcuts and Escape to abandon a gesture.
 - Containers store children relative to their top-left corner and can draw a background.
   Moving a container moves its subtree. Reparenting preserves the visual position. Children
   may extend beyond the container and remain visible. A container can also arrange its elements
   in a row, a column, a grid or a masonry, and become absolute again with every element where it
-  is. Groups omit the background, select as a unit and scale their contents when resized. Enter
+  is. In such a container the first child is on top of the tree. The commands, the arrow keys and
+  the tree change the order of its children and move them in and out, and an element that cannot
+  be arranged is refused with the reason. Groups omit the background, select as a unit and scale their contents when resized. Enter
   or double-click to edit members.
 - The 16 primitive definitions cover text (`text`, `multiline`), symbols (`icon`,
   `icon_sequence`, `qrcode`), images (`dlimg`), drawing (`line`, `rectangle`,
@@ -705,8 +707,8 @@ See [rendering](../custom_components/opendisplay_studio/delivery.py),
   one display length beyond either edge. Templates allow 2,048 characters.
 - Schema version 1 has no migrations. Records that fail validation are kept as
   [broken dashboards](#setup-and-dashboard-management). Keep HA backups before upgrades.
-  Multiple screens per dashboard and visual controls for the order of elements in automatic
-  layouts remain outside this implementation.
+  Multiple screens per dashboard and dragging elements of automatic layouts on the canvas remain
+  outside this implementation.
 
 The [widget SDK](widget-sdk.md) covers manifests, translations, optional providers and pure
 renderers. The SDK provides layout, text fitting, dial, formatting and ODL helpers. Run

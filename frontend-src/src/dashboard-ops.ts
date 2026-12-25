@@ -298,9 +298,8 @@ export const removeItem = (dashboard: Dashboard, itemId: string): void => {
 };
 
 /**
- * Move a layer next to another, in the same container or in the target's. The layer
- * list shows the top item first, so `before` means above. The layer keeps its place
- * on the display.
+ * Move a layer next to another, in the same container or in the target's: `before` means
+ * above it in the layer list. The layer keeps its place on the display.
  */
 export const moveLayer = (
   dashboard: Dashboard,
@@ -564,8 +563,9 @@ export const changeLayout = (
 ): void => {
   const container = unlockedContainer(dashboard, itemId);
   if (!container || isGroup(container)) return;
+  const { children } = container;
   if (!isAutomatic(container)) {
-    if (refusedElement(container, definitions)) return;
+    if (refusedElement(children, definitions)) return;
     arrangeElements(container, choice, definitions, dashboard.display, bounds);
     const parent = locate(dashboard.items, itemId)?.parent;
     if (parent && isAutomatic(parent)) {

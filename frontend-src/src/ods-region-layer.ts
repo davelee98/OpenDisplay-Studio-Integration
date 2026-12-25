@@ -184,14 +184,6 @@ export class OdsRegionLayer extends LitElement {
           rgba(0, 0, 0, 0.25);
         pointer-events: none;
       }
-      .move-message {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-      }
       .slot-label {
         position: absolute;
         top: 0;
@@ -668,7 +660,7 @@ export class OdsRegionLayer extends LitElement {
         this.renderSlot(region, region.id, regionLetter(index))
       )}
       ${this.renderGhost(frames)}
-      <div class="move-message" role="status">${this.moveMessage}</div>
+      <div class="only-spoken" role="status">${this.moveMessage}</div>
     `;
   }
 
