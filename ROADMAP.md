@@ -2166,7 +2166,7 @@ the same display.
 ### Phase 14 continued — Display output and multiple destinations
 
 - **14.6** was drawing a picture without the editor's margin when nothing hangs out of the display
-  or is turned. *Dropped after measuring:* it saves at most 2 ms of a drawing, 0 to 4 %. The check
+  or is turned. *Dropped after measuring:* the median gain is below 2 ms, 0 to 4 %. The check
   whether the margin is needed would cost time too, and a wrong answer would give the display
   another picture than the preview. The number is not used again. Medians of 200 drawings of each
   dashboard on a PC with 20 threads, for a dashboard with a photo, calendar, weather, chart, list
@@ -2444,6 +2444,7 @@ make Inklets, and every package uses the same contract (`VISION.md`, V3). Finish
   Home Assistant's permissions.
   Require explicit administrator confirmation for that exact upload before installation,
   replacement, import or execution. A changed upload requires fresh confirmation.
+  Refuse an upload that needs a newer Studio (20.2) before it replaces the installed package.
   - Test a new package without an author and an update. Both require confirmation.
     Cancel, dismiss or submit an invalid manifest and
     verify that the installed catalog stays unchanged and no uploaded code runs. Confirm
@@ -2451,7 +2452,7 @@ make Inklets, and every package uses the same contract (`VISION.md`, V3). Finish
 - [x] **20.2 The Studio version an Inklet needs.** `widget.yml` can name the oldest one. If Studio
   is older, the package is reported and skipped, with the version it needs.
   *Done* as `minStudioVersion`. It is checked before the rest of the manifest and before any code
-  runs. 20.1 must refuse such an upload before it replaces the installed package.
+  runs.
 - [x] **20.3 One command to check an Inklet.** `widget_devkit check` draws every state at every size
   and reports errors, cut-off text, drawing outside the frame and missing translations.
   *Done.* The command checks all 16 sizes from minimum to default, the large size and every
