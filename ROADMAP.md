@@ -1978,7 +1978,7 @@ writing anything (`VISION.md`, V2).
 
 Finish **10.1** (gallery thumbnails) before the starter dashboards.
 
-- [ ] **16.12 Starter dashboards.** At least five, Basic and Advanced, made only with built-in
+- [x] **16.12 Starter dashboards.** At least five, Basic and Advanced, made only with built-in
   Inklets. Use version 2 files with named source slots (16.4) and no installation ids. Label
   gallery examples and editor samples (16.6). Test each offered size, one weather slot shared
   by two Inklets, a rejected sensor of the wrong type and a skipped calendar.

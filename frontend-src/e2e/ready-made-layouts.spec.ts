@@ -345,7 +345,8 @@ test.describe("in the Layout tab", () => {
 
     expect(await fits(page.locator("html"))).toBe(true);
     expect(await fits(panel(page).locator(".toolbox"))).toBe(true);
-    await expect(outlines(page).first()).toBeInViewport({ ratio: 1 });
+    // All of it, apart from what the browser rounds at a fraction of a pixel.
+    await expect(outlines(page).first()).toBeInViewport({ ratio: 0.999 });
     await layout(panel(page), "Large on the right").click();
     await expect(layout(panel(page), "Large on the right")).toBeChecked();
   });

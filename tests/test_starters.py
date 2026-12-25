@@ -760,6 +760,22 @@ class TestLoading:
         assert list(self.offered(folder)) == STARTER_IDS[1:]
         assert caplog.text.count("Cannot read the starter") == 1
 
+    @pytest.mark.parametrize("content", [None, b"no picture"])
+    def test_a_starter_without_its_picture_is_still_offered(
+        self, folder: Path, content: bytes | None
+    ) -> None:
+        path = folder / "pictures" / "bins.png"
+        if content is None:
+            path.unlink()
+        else:
+            path.write_bytes(content)
+
+        found = self.offered(folder)
+
+        assert list(found) == STARTER_IDS
+        assert found["bins"]["picture"] is None
+        assert found["my-day"]["picture"]
+
     @pytest.mark.parametrize("content", ["[", "{}"])
     def test_a_broken_index_leaves_no_starter(
         self, folder: Path, caplog: pytest.LogCaptureFixture, content: str
@@ -809,6 +825,7 @@ class TestCommand:
         assert [one["id"] for one in starters] == STARTER_IDS
         first = starters[0]
         file = first.pop("file")
+        assert first.pop("picture").startswith("data:image/png;base64,")
         assert first == {
             "id": "my-day",
             "icon": "mdi:calendar-today",

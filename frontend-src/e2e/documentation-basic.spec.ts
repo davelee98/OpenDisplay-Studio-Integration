@@ -210,7 +210,8 @@ test("the basic editor, step by step", async ({ page }) => {
     .getByRole("textbox", { name: "Dashboard name" })
     .fill("Living room");
   // High enough for the whole dialog with its buttons.
-  await page.setViewportSize({ width: 1440, height: 1100 });
+  await page.setViewportSize({ width: 1440, height: 1700 });
+  await expect(dialog.locator("ods-starter-picker img")).toHaveCount(8);
   await picture(page, "basic-new-dashboard", dialog);
   await page.setViewportSize({ width: 1440, height: 900 });
   await dialog.getByRole("button", { name: "Create dashboard" }).click();
@@ -316,7 +317,9 @@ test("the new dashboard dialog, with the display turned", async ({ page }) => {
   await dialog
     .getByRole("textbox", { name: "Dashboard name" })
     .fill("Hallway panel");
+  await page.setViewportSize({ width: 1440, height: 1500 });
   await dialog.getByRole("button", { name: "Turn 90° to the right" }).click();
+  await expect(dialog.locator("ods-starter-picker img")).toHaveCount(6);
   // Wait for the turn to settle: it leans back, swings round and comes to rest.
   await page.waitForTimeout(1200);
   await picture(page, "new-dashboard", dialog);
