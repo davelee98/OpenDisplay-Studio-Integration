@@ -1,5 +1,5 @@
 """
-Make the README's pictures of the Basic editor again.
+Make the README's pictures of the Basic editor and of the list of dashboards again.
 
 The pictures are screenshots of the panel with widgets as the real renderer draws them.
 From the repository root, with a new folder for the pictures of the widgets:
@@ -7,7 +7,7 @@ From the repository root, with a new folder for the pictures of the widgets:
     python -m scripts.basic_pictures draw <folder>/widgets.json
     cd frontend-src
     CAPTURE_DOCS=1 WIDGET_PICTURES=<folder>/widgets.json \
-        npx playwright test e2e/documentation-basic.spec.ts -g "basic editor|as many"
+        npx playwright test e2e/documentation-basic.spec.ts
     cd ..
     python -m scripts.basic_pictures convert
 
@@ -21,8 +21,9 @@ import asyncio
 import base64
 import json
 from pathlib import Path
+from typing import NamedTuple
 
-from PIL import Image
+from PIL import Image, ImageOps
 
 from custom_components.opendisplay_studio.basic_layout import (
     DEFAULT_GAP,
@@ -55,6 +56,70 @@ WIDGETS = {
 }
 
 
+class Part(NamedTuple):
+    """A widget on a dashboard of the list: the state it is in and where it is."""
+
+    widget: str
+    state: str
+    left: int
+    top: int
+    width: int
+    height: int
+
+
+class Sample(NamedTuple):
+    """What a dashboard of the list shows. The browser test knows the rest of it."""
+
+    size: tuple[int, int]
+    palette: str
+    parts: tuple[Part, ...]
+    background: str = "white"
+
+
+SAMPLES = {
+    "Kitchen display": Sample(
+        (800, 480),
+        "bwr",
+        (
+            Part("calendar", "upcoming", 0, 0, 500, 480),
+            Part("thermometer", "outdoor", 510, 0, 290, 235),
+            Part("gauge", "normal", 510, 245, 290, 235),
+        ),
+    ),
+    "Living room": Sample(
+        (800, 480),
+        "spectra6",
+        (
+            Part("weather", "daily", 0, 0, 800, 230),
+            Part("waste-collection", "due-soon", 0, 240, 400, 240),
+            Part("todo-list", "two-lists", 410, 240, 390, 240),
+        ),
+    ),
+    "Night clock": Sample(
+        (800, 480), "bwr", (Part("clock", "only-time", 20, 20, 760, 440),), "black"
+    ),
+    "Photo frame": Sample(
+        (800, 480), "grayscale16", (Part("sun-and-moon", "both", 0, 0, 800, 480),)
+    ),
+    "Door sign": Sample(
+        (296, 128), "bw", (Part("room-status", "busy", 0, 0, 296, 128),)
+    ),
+    "Hallway panel": Sample(
+        (480, 800),
+        "bwr",
+        (
+            Part("clock", "time-and-date", 0, 0, 480, 220),
+            Part("calendar", "upcoming", 0, 230, 480, 570),
+        ),
+    ),
+    "Desk plate": Sample(
+        (800, 480),
+        "bw",
+        (Part("hourly-weather-chart", "chance-of-rain", 0, 0, 800, 480),),
+    ),
+}
+
+
 def _region_size(column_span: int) -> tuple[int, int]:
     """Return the size of a region of one row, as the backend lays it out."""
     cells = grid_cells(working_area(*DISPLAY, 0), COLUMNS, ROWS, DEFAULT_GAP)
@@ -72,15 +137,44 @@ async def widget_pictures() -> dict[str, str]:
         size = _region_size(column_span)
         context = context_for(registry, widget_id, states[state], size, PALETTE)
         image, _ = await draw(context, registry.renderer(widget_id))
-        encoded = base64.b64encode(png_bytes(image)).decode()
-        pictures[widget_id] = f"data:image/png;base64,{encoded}"
+        pictures[widget_id] = _data_url(image)
     return pictures
 
 
+def _data_url(image: Image.Image) -> str:
+    return f"data:image/png;base64,{base64.b64encode(png_bytes(image)).decode()}"
+
+
+async def dashboard_pictures() -> dict[str, str]:
+    """Put the widgets of each dashboard of the list together: name to data URL."""
+    registry = load_registry(BUILTIN_WIDGET_DIRECTORY)
+    pictures = {}
+    for name, sample in SAMPLES.items():
+        picture = Image.new("RGB", sample.size, "white")
+        for part in sample.parts:
+            states = load_states(widget_folder(BUILTIN_WIDGET_DIRECTORY, part.widget))
+            size = (part.width, part.height)
+            state = states[part.state]
+            context = context_for(registry, part.widget, state, size, sample.palette)
+            image, _ = await draw(context, registry.renderer(part.widget))
+            picture.paste(image, (part.left, part.top))
+        if sample.background == "black":
+            picture = ImageOps.invert(picture)
+        pictures[name] = _data_url(picture)
+    return pictures
+
+
+async def _all_pictures() -> dict[str, dict[str, str]]:
+    return {
+        "pictures": await widget_pictures(),
+        "dashboards": await dashboard_pictures(),
+    }
+
+
 def convert(folder: Path = IMAGES) -> list[Path]:
-    """Replace the PNG files of the Basic editor in `folder` with WebP files."""
+    """Replace the PNG files that the browser wrote to `folder` with WebP files."""
     written = []
-    for png in sorted(folder.glob("basic-*.png")):
+    for png in sorted([*folder.glob("basic-*.png"), *folder.glob("gallery.png")]):
         target = png.with_suffix(".webp")
         with Image.open(png) as image:
             image.convert("RGB").save(target, format="WEBP", quality=90, method=6)
@@ -93,12 +187,14 @@ def main(arguments: list[str] | None = None) -> None:
     """Run one of the two steps."""
     parser = argparse.ArgumentParser(prog="basic_pictures", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    draw_command = commands.add_parser("draw", help="write the widget pictures")
+    draw_command = commands.add_parser(
+        "draw", help="write the pictures the panel shows"
+    )
     draw_command.add_argument("file", type=Path)
     commands.add_parser("convert", help="turn the screenshots into WebP")
     parsed = parser.parse_args(arguments)
     if parsed.command == "draw":
-        content = json.dumps({"pictures": asyncio.run(widget_pictures())})
+        content = json.dumps(asyncio.run(_all_pictures()))
         parsed.file.write_text(content, encoding="utf-8")
         return
     for path in convert():

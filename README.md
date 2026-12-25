@@ -56,12 +56,12 @@ at the top left, and Studio sets the rotation. The card stays until you send a d
   <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/new-dashboard.webp" alt="The new dashboard dialog: a device, a name and a preview of the display that the arrows turn" width="560">
 </p>
 
-All your dashboards live in one list, with their size, colours and state
-(Draft or Ready). Ready dashboards get a stable image address; send them to a
+All your dashboards live in one list, each with a picture of what is on it, its size,
+colours and state (Draft or Ready). Ready dashboards get a stable image address; send them to a
 device with one click, or [from an automation](#send-a-dashboard-from-an-automation).
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/gallery.webp" alt="The list of dashboards: each is drawn as its display and marked Basic or Advanced" width="900">
+  <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/gallery.webp" alt="The list of dashboards: each shows its picture on its display and is marked Basic or Advanced" width="900">
 </p>
 
 ## Two editors: Basic and Advanced
