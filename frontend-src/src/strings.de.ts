@@ -1340,8 +1340,9 @@ export const german: StringsOverride = {
     gap: "Abstand",
     regionsHeading: "Bereiche",
     regionsHint:
-      "Klicke eine Zelle und dann eine zweite, um die Zellen dazwischen zu einem Bereich zu verbinden. Klicke einen verbundenen oder geteilten Bereich doppelt an, um das rückgängig zu machen. Ziehe eine Linie zwischen Bereichen, um ihre Größe zu ändern.",
-    joinStarted: "Klicke eine zweite Zelle, um den Bereich abzuschließen.",
+      "Klicke einen Bereich an, um ihn auszuwählen. Klicke einen anderen Bereich an, um ihn mit diesem zu verbinden, oder drücke Escape, um einen anderen auszuwählen. Klicke einen verbundenen oder geteilten Bereich doppelt an, um das rückgängig zu machen. Ziehe eine Linie zwischen Bereichen, um ihre Größe zu ändern.",
+    joinStarted:
+      "Klicke einen anderen Bereich an, um ihn mit diesem zu verbinden, oder drücke Escape, um einen anderen auszuwählen. Teilen kannst du diesen mit den Knöpfen unter „Bereiche“.",
     joinInvalid: "Das würde einen Bereich zerschneiden.",
     cancelJoin: "Abbrechen",
     regionCount: (count: number): string =>

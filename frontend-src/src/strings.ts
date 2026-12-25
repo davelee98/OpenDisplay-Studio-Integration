@@ -1345,8 +1345,9 @@ export const strings = {
     gap: "Gap",
     regionsHeading: "Regions",
     regionsHint:
-      "Click one cell, then another, to join the cells between them into a region. Double-click a joined or split region to undo that. Drag a line between regions to change their size.",
-    joinStarted: "Click a second cell to finish the region.",
+      "Click a region to choose it. Click another region to join it with this one, or press Escape to choose a different one. Double-click a joined or split region to undo that. Drag a line between regions to change their size.",
+    joinStarted:
+      "Click another region to join it with this one, or press Escape to choose a different one. To split this one, use the buttons under Regions.",
     joinInvalid: "That would cut a region in two.",
     cancelJoin: "Cancel",
     regionCount: (count: number): string =>

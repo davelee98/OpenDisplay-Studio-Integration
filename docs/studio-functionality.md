@@ -186,7 +186,8 @@ right move a line between columns, up and down one between rows.
 - A widget may need more room than its part has. Then it shows the usual warning.
 - A part can be split again, and its line can be moved like the others.
 - To join, a click on a part stands for its whole region. Clicking two parts of one region makes it
-  whole again.
+  whole again. After the first click a hint says that the next one joins. Escape or *Cancel* stops
+  that, so that the next click chooses another region.
 
 **Sizes and splits in the YAML.** The YAML gives columns and rows different sizes and lists the
 splits:
@@ -217,7 +218,8 @@ layout:
   as one that does not fit the display.
 - Joining takes a split region as a whole and keeps the other splits and all sizes.
 - Double-clicking a part takes back the last split it came from, with later splits of the two
-  halves. The region keeps the first widget in them.
+  halves. The region keeps the first widget in them. Another one moves to a free
+  region, and Studio asks first when there is none.
 - Another number of columns or rows makes these equal again. The regions that stay keep their
   splits. A ready-made layout drops sizes and splits.
 

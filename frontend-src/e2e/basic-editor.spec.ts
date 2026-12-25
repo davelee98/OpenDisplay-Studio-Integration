@@ -83,7 +83,7 @@ test("two clicks join the cells between them into one region, and a double click
   await expect(page.locator("ods-region-layer .outline")).toHaveCount(4);
 });
 
-test("after the first cell of a region the hint asks for the second", async ({
+test("after the first region the hint says what the next click does", async ({
   page,
 }) => {
   await createBasicDashboard(page, "Basic board");
@@ -91,7 +91,7 @@ test("after the first cell of a region the hint asks for the second", async ({
   await cell(page, 1, 1).click();
 
   await expect(hint(page)).toHaveText(
-    "Click a second cell to finish the region."
+    "Click another region to join it with this one, or press Escape to choose a different one. To split this one, use the buttons under Regions."
   );
 });
 

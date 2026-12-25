@@ -91,6 +91,9 @@ export class OdsLayoutPanel extends LitElement {
   /** The selected region, and the directions in which it can be split. */
   @property({ attribute: false }) public splitting?: SplitChoice;
 
+  /** Whether the canvas shows the regions. It has none while the layout has no room. */
+  @property({ type: Boolean }) public showsRegions = false;
+
   private withinLimits(key: GridKey, value: number): number {
     const { minLines, maxLines, maxGap } = this.limits;
     const [low, high] = key === "gap" ? [0, maxGap] : [minLines, maxLines];
@@ -164,7 +167,13 @@ export class OdsLayoutPanel extends LitElement {
         <span class="count" role="status">
           ${strings.basic.regionCount(regionIdsOf(this.layout).length)}
         </span>
-        <ods-split-tools .choice=${this.splitting}></ods-split-tools>
+        ${
+          this.showsRegions
+            ? html`
+                <ods-split-tools .choice=${this.splitting}></ods-split-tools>
+              `
+            : nothing
+        }
         <p>${strings.basic.regionsHint}</p>
       </div>
     `;

@@ -109,11 +109,12 @@ number of columns and rows and the gap between the cells.
 </p>
 
 **2. Make the regions.** Click one cell, then another: the cells between them become one
-region. A region that would be cut in two is refused. Double-click a joined region to get its cells
-back. Regions are lettered A, B, C … in the order you made them.
+region. To choose another region instead of joining, press <kbd>Escape</kbd> or *Cancel* first. A
+region that would be cut in two is refused. Double-click a joined region to get its cells back.
+Regions are lettered A, B, C … in the order you made them.
 
 <p align="center">
-  <img src="docs/images/basic-join.webp" alt="Choosing the second cell of a region" width="900">
+  <img src="docs/images/basic-join.webp" alt="A first region is chosen, and a hint on the canvas says that the next click joins" width="900">
 </p>
 
 <p align="center">
@@ -130,7 +131,8 @@ become too small. Hold <kbd>Alt</kbd> to place it freely.
 
 To make two regions out of one, click it and choose *Side by side* or *One above the other* on the
 left. Its widget stays in the left or top part, and the line between the parts moves only these two.
-Double-click a part to undo the split.
+Double-click a part to undo the split. If both parts have a widget, the second one moves to a free
+region.
 
 <p align="center">
   <img src="docs/images/basic-split.webp" alt="A region split into two parts, one above the other, with the buttons for it on the left" width="900">

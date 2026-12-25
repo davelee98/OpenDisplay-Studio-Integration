@@ -16,8 +16,7 @@ export class OdsSplitTools extends LitElement {
     baseStyles,
     css`
       :host {
-        display: grid;
-        gap: var(--ha-space-2, 8px);
+        display: block;
       }
       p {
         margin: 0;
@@ -27,6 +26,10 @@ export class OdsSplitTools extends LitElement {
       }
       .title {
         color: var(--studio-text);
+      }
+      .buttons,
+      .reasons p {
+        margin-top: var(--ha-space-2, 8px);
       }
       .buttons {
         display: grid;
@@ -71,6 +74,11 @@ export class OdsSplitTools extends LitElement {
     };
   }
 
+  /** A key that is held down presses once, or it would split the parts again and again. */
+  private onKeyDown(event: KeyboardEvent): void {
+    if (event.repeat && event.key === "Enter") event.preventDefault();
+  }
+
   /** It keeps the focus while it is off, so that the keyboard does not lose its place. */
   private renderButton(direction: CutDirection): TemplateResult {
     const id = `split-${direction}` as const;
@@ -80,6 +88,7 @@ export class OdsSplitTools extends LitElement {
         type="button"
         aria-disabled=${enabled ? "false" : "true"}
         aria-describedby="why-${direction}"
+        @keydown=${this.onKeyDown}
         @click=${() => emit(this, "command", { id })}
       >
         <ha-icon .icon=${icon}></ha-icon>
@@ -102,7 +111,10 @@ export class OdsSplitTools extends LitElement {
       : tooLow(letter, pixels, needed);
   }
 
-  /** One text for both buttons where the reason is the same. */
+  /**
+   * One text for both buttons where the reason is the same. The box around the reasons is
+   * always there, because screen readers only tell what changes in it.
+   */
   private renderReasons(
     choice: SplitChoice
   ): Array<TemplateResult | typeof nothing> {
@@ -128,7 +140,9 @@ export class OdsSplitTools extends LitElement {
       <div class="buttons" role="group" aria-labelledby="title">
         ${DIRECTIONS.map((direction) => this.renderButton(direction))}
       </div>
-      ${choice ? this.renderReasons(choice) : nothing}
+      <div class="reasons" role="status">
+        ${choice ? this.renderReasons(choice) : nothing}
+      </div>
     `;
   }
 }

@@ -4625,6 +4625,7 @@ export class OdsApp extends LitElement {
                   .limits=${this.layoutLimits}
                   .display=${dashboard.display}
                   .splitting=${this.splitting}
+                  .showsRegions=${this.layoutFrames !== undefined}
                   @ready-made-pick=${this.onReadyMadePick}
                   @grid-change=${this.onGridChange}
                   @display-number-change=${this.onDisplayNumberChange}

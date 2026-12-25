@@ -1329,8 +1329,9 @@ export const polish: StringsOverride = {
     gap: "Odstęp",
     regionsHeading: "Regiony",
     regionsHint:
-      "Kliknij jedną komórkę, potem drugą, aby połączyć komórki między nimi w region. Kliknij dwukrotnie połączony lub podzielony region, aby to cofnąć. Przeciągnij linię między regionami, aby zmienić ich rozmiar.",
-    joinStarted: "Kliknij drugą komórkę, aby zakończyć region.",
+      "Kliknij region, aby go wybrać. Kliknij inny region, aby połączyć go z tym, albo naciśnij Escape, aby wybrać inny. Kliknij dwukrotnie połączony lub podzielony region, aby to cofnąć. Przeciągnij linię między regionami, aby zmienić ich rozmiar.",
+    joinStarted:
+      "Kliknij inny region, aby połączyć go z tym, albo naciśnij Escape, aby wybrać inny. Ten region podzielisz przyciskami w sekcji „Regiony”.",
     joinInvalid: "To przecięłoby region na pół.",
     cancelJoin: "Anuluj",
     regionCount: (count: number): string =>

@@ -33,6 +33,19 @@ const part = (page: Page, letter: string) =>
     .locator("ods-region-layer")
     .getByRole("button", { name: `Region ${letter}`, exact: true });
 
+/** Always there, so that a screen reader tells of a reason that appears in it. */
+const reasons = (page: Page) =>
+  panel(page).locator("ods-split-tools").getByRole("status");
+
+const JOIN_HINT =
+  "Click another region to join it with this one, or press Escape to choose a different one.";
+
+/** What a click on the canvas does now, and the button that stops joining. */
+const hint = (page: Page) =>
+  page.locator("ods-region-layer .status > [role=status]");
+const cancelJoin = (page: Page) =>
+  page.locator("ods-region-layer").getByRole("button", { name: "Cancel" });
+
 const dialog = (page: Page) => page.locator("ods-confirm-dialog");
 
 /** The letter and the frame of every region: `A 0,0 396×236`. */
@@ -198,6 +211,7 @@ test("a region without room for two parts stays, and the panel says why", async 
   await expect(sideBySide(page)).toBeDisabled();
   await expect(sideBySide(page)).toHaveAccessibleDescription(reason);
   await expect(panel(page).getByText(reason)).toBeVisible();
+  await expect(reasons(page)).toHaveText(reason);
   // The button keeps the focus, but does nothing.
   await expect(sideBySide(page)).toBeFocused();
   await page.keyboard.press("Enter");
@@ -331,6 +345,8 @@ test("the keyboard splits a region and keeps its place", async ({ page }) => {
   await openGrid(page);
   await expect(sideBySide(page)).toBeDisabled();
   await expect(panel(page)).toContainText("Select a region to split it");
+  await expect(reasons(page)).toHaveCount(1);
+  await expect(reasons(page)).toHaveText("");
 
   await cell(page, 2, 2).press("Enter");
   await expect(panel(page)).toContainText("Split region D");
@@ -339,7 +355,7 @@ test("the keyboard splits a region and keeps its place", async ({ page }) => {
 
   await expect(oneAboveTheOther(page)).toBeFocused();
   await expect(panel(page)).toContainText("Split region D");
-  await expect(panel(page).getByRole("status")).toHaveText("5 regions");
+  await expect(panel(page).locator(".count")).toHaveText("5 regions");
   await expect(middleLine(page)).toHaveCount(1);
 });
 
@@ -419,4 +435,147 @@ test("the parts of a joined region stand for all of its cells", async ({
   await expect
     .poll(() => regions(page))
     .toEqual(["A 0,0 800×236", "B 0,244 396×236", "C 404,244 396×236"]);
+});
+
+test("a chosen region says that the next click joins, and how to choose another", async ({
+  page,
+}) => {
+  await openGrid(page, "AB");
+  await expect(panel(page)).toContainText(JOIN_HINT);
+  await expect(hint(page)).toHaveText("");
+  await expect(cancelJoin(page)).toHaveCount(0);
+
+  await cell(page, 1, 1).click();
+  await expect(hint(page)).toContainText(JOIN_HINT);
+  await cancelJoin(page).click();
+  await expect(hint(page)).toHaveText("");
+  await expect(panel(page)).toContainText("Split region A");
+
+  // The next click chooses, and joins nothing.
+  await cell(page, 1, 2).click();
+  await expect(panel(page)).toContainText("Split region B");
+  await page.keyboard.press("Escape");
+  await expect(cancelJoin(page)).toHaveCount(0);
+  await cell(page, 2, 1).click();
+  await expect(panel(page)).toContainText("Split region C");
+  expect(await regions(page)).toEqual(GRID);
+});
+
+test("the button that stops joining gives the focus back to the region", async ({
+  page,
+}) => {
+  await openGrid(page);
+  await cell(page, 2, 1).press("Enter");
+  await cancelJoin(page).press("Enter");
+  await expect(cell(page, 2, 1)).toBeFocused();
+});
+
+test("a double click works where the button that stops joining appears", async ({
+  page,
+}) => {
+  await openGrid(page);
+  await cell(page, 1, 1).click();
+  await cell(page, 1, 2).click();
+  await expect.poll(() => regions(page)).toHaveLength(3);
+  await cell(page, 1, 2).click();
+  const box = await cancelJoin(page).boundingBox();
+  await page.keyboard.press("Escape");
+  if (!box) throw new Error("There is no button.");
+  // A pause, so that the presses do not count as one with the click before.
+  await page.waitForTimeout(600);
+  // Its middle lies on the gap between the cells.
+  await page.mouse.dblclick(box.x + 4, box.y + box.height / 2);
+  await expect.poll(() => regions(page)).toEqual(GRID);
+});
+
+test("joining with the keyboard keeps the focus on the joined region", async ({
+  page,
+}) => {
+  await openGrid(page);
+  await cell(page, 1, 1).press("Enter");
+  await sideBySide(page).press("Enter");
+  await expect.poll(() => regions(page)).toHaveLength(5);
+  await part(page, "A").press("Enter");
+  await part(page, "E").press("Enter");
+  await expect.poll(() => regions(page)).toEqual(GRID);
+  await expect(cell(page, 1, 1)).toBeFocused();
+
+  // The last region, whose parts are the last ones of the list.
+  await cell(page, 2, 2).press("Enter");
+  await sideBySide(page).press("Enter");
+  await expect.poll(() => regions(page)).toHaveLength(5);
+  await part(page, "D").press("Enter");
+  await part(page, "E").press("Enter");
+  await expect.poll(() => regions(page)).toEqual(GRID);
+  await expect(cell(page, 2, 2)).toBeFocused();
+
+  await cell(page, 2, 1).press("Enter");
+  await cell(page, 2, 2).press("Enter");
+  await expect.poll(() => regions(page)).toHaveLength(3);
+  await expect(cell(page, 2, 1)).toBeFocused();
+});
+
+test("the focus stays on the region after the question about its widgets", async ({
+  page,
+}) => {
+  await openGrid(page, "ABCD");
+  await cell(page, 1, 1).press("Enter");
+  await cell(page, 1, 2).press("Enter");
+  await dialog(page).getByRole("button", { name: "Change layout" }).click();
+  await expect.poll(() => regions(page)).toHaveLength(3);
+  await expect(cell(page, 1, 1)).toBeFocused();
+});
+
+test("a layout without room shows no buttons to split its regions", async ({
+  page,
+}) => {
+  await openGrid(page);
+  await cell(page, 1, 1).click();
+  for (const count of [5, 6, 7]) {
+    await sideBySide(page).click();
+    await expect.poll(() => regions(page)).toHaveLength(count);
+  }
+  await setNumber(page, "Gap", 64);
+  await expect.poll(() => regions(page)).toEqual([]);
+  await expect(sideBySide(page)).toHaveCount(0);
+  await expect(panel(page)).not.toContainText("Select a region to split it");
+
+  await setNumber(page, "Gap", 8);
+  await expect.poll(() => regions(page)).toHaveLength(7);
+  await expect(sideBySide(page)).toBeVisible();
+});
+
+test("a key that is held down splits only once", async ({ page }) => {
+  await openGrid(page);
+  await cell(page, 1, 1).click();
+  await sideBySide(page).focus();
+  await page.keyboard.down("Enter");
+  await expect.poll(() => regions(page)).toHaveLength(5);
+  for (let repeat = 0; repeat < 3; repeat += 1) {
+    await page.keyboard.down("Enter");
+    // Splitting once more would have had the time to show.
+    await page.waitForTimeout(150);
+  }
+  await page.keyboard.up("Enter");
+  expect(await regions(page)).toHaveLength(5);
+});
+
+test("the other parts are marked only when a second region is chosen", async ({
+  page,
+}) => {
+  await openGrid(page);
+  await cell(page, 1, 1).click();
+  await sideBySide(page).click();
+  await expect.poll(() => regions(page)).toHaveLength(5);
+  const marked = page.locator("ods-region-layer .in-rectangle");
+
+  await part(page, "E").click();
+  await expect(page.locator("ods-region-layer .corner")).toHaveCount(1);
+  await expect(marked).toHaveCount(1);
+  await part(page, "A").hover();
+  await expect(marked).toHaveCount(2);
+  await part(page, "E").hover();
+  await expect(marked).toHaveCount(1);
+  await cell(page, 2, 1).focus();
+  await expect(marked).toHaveCount(3);
 });
