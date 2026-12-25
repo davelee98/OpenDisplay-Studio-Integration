@@ -946,6 +946,10 @@ update due. Entities of OpenDisplay that follow a send, such as the battery or "
 A template sensor or another integration that follows them can still cause updates, at the pace of the
 shortest interval.
 
+Studio also reads the condition of each display from Home Assistant: its battery, whether it can be
+reached, signal and last contact, firmware and what the display has. The panel does not show this yet.
+See [Condition of a display](../ARCHITECTURE.md#condition-of-a-display).
+
 See the [rules of the cards](../frontend-src/src/display-schedules.ts) and the
 [way it works in the backend](../ARCHITECTURE.md#automatic-refreshing).
 

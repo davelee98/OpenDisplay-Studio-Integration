@@ -19,6 +19,7 @@ from custom_components.opendisplay_studio.const import DOMAIN
 from custom_components.opendisplay_studio.dashboards import DashboardStore
 from custom_components.opendisplay_studio.data_providers.last_data import LastData
 from custom_components.opendisplay_studio.delivery_times import DeliveryTimes
+from custom_components.opendisplay_studio.display_battery import DisplayBatteries
 from custom_components.opendisplay_studio.display_settings import (
     DisplaySettingsStore,
 )
@@ -91,10 +92,12 @@ async def studio(hass: HomeAssistant) -> OpenDisplayStudioData:
         schedules=ScheduleStore(hass),
         display_settings=DisplaySettingsStore(hass),
         pauses=Pauses(hass),
+        display_batteries=DisplayBatteries(hass),
         auto_refresh=AutoRefresh(hass),
         update_problems=UpdateProblems(hass),
     )
     await data.dashboards.async_load()
+    data.display_batteries.start()
     hass.data[DOMAIN] = data
     await async_pace_sends(hass)
     async_register_commands(hass)

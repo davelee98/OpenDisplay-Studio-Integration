@@ -5,6 +5,9 @@
 - Send the open dashboard to several displays at once. When other displays have the same size, a
   small arrow beside "Send to device" opens a list of them. Tick those you want, and Studio tells the
   result for each. A dashboard without a display can be sent this way too.
+- Studio can tell the condition of each display: battery, signal, last contact, whether it can be
+  reached, firmware and what it has. What Home Assistant does not know is told as unknown, and never
+  as a warning. The page that shows it follows in the panel.
 - The buttons at the top of the editor no longer cover the tabs in a window of medium width. Export
   and Import are icons now, and on a phone every button is on the screen.
 - Agenda says how many events it leaves out, with "+3 more" as its last line. It counts the events
