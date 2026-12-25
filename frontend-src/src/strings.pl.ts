@@ -126,6 +126,10 @@ export const polish: StringsOverride = {
     loading: "Ładowanie OpenDisplay Studio…",
     loadFailed: "Nie udało się załadować OpenDisplay Studio",
     createFailed: "Nie udało się utworzyć dashboardu",
+    mayBeCreated:
+      "Nie było odpowiedzi, więc dashboard może już być na liście. Zamknij to okno i sprawdź listę, zanim spróbujesz ponownie.",
+    mayBeCreatedListOld:
+      "Nie było odpowiedzi, więc dashboard może już być zapisany, a listy nie udało się wczytać. Odśwież stronę i sprawdź listę, zanim spróbujesz ponownie.",
     sentWithPrompts: (names: string) =>
       `Wysłano. Wyświetlacz prosi o źródła dla: ${names}`,
     sentToDevice: "Wysłano na urządzenie",

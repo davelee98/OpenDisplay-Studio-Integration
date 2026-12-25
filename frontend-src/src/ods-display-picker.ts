@@ -266,7 +266,7 @@ export class OdsDisplayPicker extends LitElement {
       this.useDevice(this.deviceId || this.devices[0]?.id);
     } else if (this.source === "preset") {
       this.useProfile(this.display.profileId ?? "");
-    } else if (this.now || this.display.deviceId) {
+    } else {
       this.change(asCustom(this.display));
     }
   }

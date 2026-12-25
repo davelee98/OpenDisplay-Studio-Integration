@@ -294,6 +294,7 @@ interface DemoFormSchema {
   type?: string;
   title?: string;
   expanded?: boolean;
+  required?: boolean;
   disabled?: boolean;
   selector?: Record<string, unknown>;
   schema?: DemoFormSchema[];
@@ -458,6 +459,7 @@ const defineForm = (): void => {
           { min?: number; max?: number; step?: number } | undefined;
         input.type = controlType(isBoolean, Boolean(numberConfig));
         input.disabled = Boolean(field.disabled);
+        input.required = Boolean(field.required);
         if (numberConfig) {
           if (numberConfig.min !== undefined) {
             input.min = String(numberConfig.min);

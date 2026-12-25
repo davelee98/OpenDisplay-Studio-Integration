@@ -44,8 +44,9 @@ SIZES: Final = {"door-sign": (296, 160), "bins": (296, 160)}
 GRAY_LEVELS: Final = 16
 
 
-def _items(starter: Starter, size: tuple[int, int]) -> list[dict[str, Any]]:
-    """Return the elements of a starter with their frames on a display."""
+def placed_items(starter: Starter) -> tuple[tuple[int, int], list[dict[str, Any]]]:
+    """Return the size a starter is drawn at and its Inklets with their frames."""
+    size = SIZES.get(starter.starter_id, USUAL_SIZE)
     width, height = size
     display = {"width": width, "height": height, "palette": PALETTE, "padding": 0}
     file = starter.offer(display, DEFAULT_LANGUAGE)["file"]
@@ -53,14 +54,14 @@ def _items(starter: Starter, size: tuple[int, int]) -> list[dict[str, Any]]:
         load_registry(BUILTIN_WIDGET_DIRECTORY), DEFAULT_PRIMITIVES, BUNDLED_FONTS
     )
     items: list[dict[str, Any]] = prepare_new(file, installation)["design"]["items"]
-    return items
+    return size, items
 
 
 async def draw_starter(starter: Starter, registry: WidgetRegistry) -> Image.Image:
     """Return a starter with example data, small enough for its place in the list."""
-    size = SIZES.get(starter.starter_id, USUAL_SIZE)
+    size, items = placed_items(starter)
     picture = Image.new("L", size, "white")
-    for item in _items(starter, size):
+    for item in items:
         widget_type, options = item["widget"]["type"], item["widget"]["options"]
         examples = registry.package(widget_type).examples
         state = {**(examples.select(options) or {}), "options": options}

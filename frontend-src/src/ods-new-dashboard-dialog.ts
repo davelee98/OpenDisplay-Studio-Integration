@@ -2,16 +2,18 @@ import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import {
   advancedFields,
+  advancedIsWrong,
   dashboardFormData,
   dashboardFormLabel,
   dashboardIsValid,
   displayIsValid,
   nameFields,
+  paddingProblem,
   type DashboardFormData,
 } from "./dashboards";
 import { emit, type OdsEvent } from "./events";
 import type { ChoiceTile } from "./ods-choice-tiles";
-import { isMadeFor } from "./starters";
+import { isMadeFor, nameWith } from "./starters";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles } from "./studio-styles";
 import type {
@@ -69,7 +71,7 @@ export class OdsNewDashboardDialog extends LitElement {
       .new-dashboard-content ha-form {
         display: block;
       }
-      .name-hint {
+      .hint {
         margin: 0;
         color: var(--studio-muted);
         font-size: 12px;
@@ -79,6 +81,8 @@ export class OdsNewDashboardDialog extends LitElement {
 
   @property({ attribute: false }) public hass?: HomeAssistant;
   @property({ attribute: false }) public dashboard!: Dashboard;
+  /** The stored dashboards, whose names are taken. */
+  @property({ attribute: false }) public dashboards: Dashboard[] = [];
   @property({ attribute: false }) public devices: DisplayDevice[] = [];
   /** What the dashboard begins with; without one it is empty. */
   @property({ attribute: false }) public starter?: Starter;
@@ -150,7 +154,7 @@ export class OdsNewDashboardDialog extends LitElement {
           autofocus
           .hass=${this.hass}
           .data=${dashboardFormData(this.dashboard)}
-          .schema=${nameFields()}
+          .schema=${nameFields(!this.starter)}
           .computeLabel=${dashboardFormLabel}
           @value-changed=${this.formChanged}
         ></ha-form>
@@ -180,7 +184,9 @@ export class OdsNewDashboardDialog extends LitElement {
     }
     if (dashboard.name.trim()) return nothing;
     return html`
-      <p class="name-hint">${strings.starters.nameHint(starter.name)}</p>
+      <p class="hint">
+        ${strings.starters.nameHint(nameWith(starter, dashboard, this.dashboards))}
+      </p>
     `;
   }
 
@@ -197,9 +203,26 @@ export class OdsNewDashboardDialog extends LitElement {
     `;
   }
 
-  /** Padding and snapping belong to the editor that places elements by hand. */
+  /**
+   * Padding and snapping belong to the editor that places elements by hand. When one of them
+   * is wrong both editors show it, because nothing can be made until it is right.
+   */
   private renderAdvanced(): TemplateResult | typeof nothing {
-    if (this.dashboard.mode === "basic") return nothing;
+    const { display, mode } = this.dashboard;
+    if (advancedIsWrong(display)) {
+      const problem = paddingProblem(display);
+      return html`
+        ${this.renderForm(advancedFields(true))}
+        ${
+          problem
+            ? html`
+                <ha-alert alert-type="error">${problem}</ha-alert>
+              `
+            : nothing
+        }
+      `;
+    }
+    if (mode === "basic") return nothing;
     return this.renderForm(advancedFields());
   }
 

@@ -189,8 +189,13 @@ the picked starter no longer fits, the choice goes back to an empty dashboard an
 **Create dashboard** with a starter opens the entity step of the import. Its questions have the names
 of the slots. **Skip** leaves all of them empty. A refused choice or a failed save keeps the step with
 everything in it, and **Cancel** goes back to the dialog. The new dashboard is a Draft with the whole
-display of the dialog, also its device and rotation. Without a name of its own it has the name of the
-starter.
+display of the dialog, also its device and rotation. The name may stay empty: the dashboard then has that of the
+starter, or "My day copy" when "My day" is in use. The dialog says which one.
+
+When a display is changed while the sources are read, no step opens for the old one. A padding that
+leaves no room on the display removes the starters and is shown with its error. When no answer comes
+after **Create dashboard**, the dashboard may be stored or not. Studio then loads the list again and
+asks the user to look there first, because a second try could make it twice.
 
 | Starter | Mode | Shows | Offered for |
 |---|---|---|---|

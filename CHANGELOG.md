@@ -6,7 +6,10 @@
   day, Weather, Family board or Home overview, each with a picture of example data. Pick one, choose
   your own calendars, sensors and lists, and it opens as a draft. You can leave any of them empty.
   An empty dashboard is still the first choice.
-- A new dashboard is no longer linked to a device after you switch from the device to a custom size.
+- A new dashboard is no longer linked to a device or a predefined display after you switch from it to
+  a custom size.
+- When the connection breaks while a dashboard is made, Studio loads the list again and asks you to
+  look there first, so that you do not make it twice.
 - See what is on each dashboard in the list of dashboards. Every card shows the picture of its saved
   dashboard, drawn with the data of now. The pictures appear one after another, only for the cards
   on the screen. Nothing new is stored.

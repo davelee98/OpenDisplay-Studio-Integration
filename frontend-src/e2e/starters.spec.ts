@@ -44,6 +44,10 @@ const choose = async (page: Page, slot: string, entity: string) => {
   await expect(step(page).getByRole("option")).toHaveCount(0);
 };
 
+/** What went wrong, in the dialog of the new dashboard. */
+const failure = (page: Page) =>
+  page.locator("ods-new-dashboard-dialog > ha-alert");
+
 /** Picks a starter and goes on to its sources. */
 const askForSources = async (page: Page, name: string): Promise<Locator> => {
   const dialog = await newDashboard(page);
@@ -63,6 +67,23 @@ const created = async (page: Page) => {
   };
   const sources = dashboard.items.map(({ id, widget }) => [id, widget.sources]);
   return { dashboard, sources: Object.fromEntries(sources) };
+};
+
+/** Lets the commands of a type go on until something is there. */
+const finishUntil = (page: Page, type: string, wanted: Locator) =>
+  expect
+    .poll(async () => {
+      await finishCommands(page, type);
+      return (await wanted.count()) === 1 && wanted.isEnabled();
+    })
+    .toBe(true);
+
+/** Whether all of it is in its width, inside too. */
+const expectNoSideScroll = async (area: Locator) => {
+  const [content, width] = await area.evaluate(
+    ({ scrollWidth, clientWidth }) => [scrollWidth, clientWidth]
+  );
+  expect(content).toBeLessThanOrEqual(width);
 };
 
 test.beforeEach(async ({ page }) => {
@@ -173,7 +194,7 @@ test("a choice that is refused keeps the step with everything in it", async ({
   await press(page, "Cancel");
   await expect(step(page)).toHaveCount(0);
   await expect(dialog).toBeVisible();
-  await expect(dialog).not.toContainText("dashboard limit reached");
+  await expect(failure(page)).toHaveCount(0);
 });
 
 test("a save that fails can be tried again and makes one dashboard", async ({
@@ -397,27 +418,255 @@ test("everything works with the keyboard", async ({ page }) => {
   expect((await created(page)).dashboard).toMatchObject({ name: "Weather" });
 });
 
+test("a display that is turned while the sources are read opens no old sources", async ({
+  page,
+}) => {
+  const dialog = await newDashboard(page);
+  await starter(dialog, "My day").click();
+  await onCommand(page, READ, "wait");
+  await onCommand(page, LIST, "wait");
+  await createButton(dialog).click();
+  await dialog.getByRole("button", { name: "Turn 90° to the right" }).click();
+  await finishCommands(page, READ);
+
+  await expect.poll(() => callCount(page, READ)).toBe(1);
+  await expect(createButton(dialog)).toBeDisabled();
+  await expect(step(page)).toHaveCount(0);
+
+  await finishUntil(page, LIST, createButton(dialog));
+  await createButton(dialog).click();
+  await finishUntil(page, READ, step(page));
+  await press(page, "Skip");
+  await finishUntil(page, READ, page.locator(".workspace-meta"));
+
+  await expect(page.locator(".workspace-meta")).toContainText("480 × 800 px");
+  const { file } = (await lastCall(page, READ)) as {
+    file: { dashboard: unknown };
+  };
+  expect(file.dashboard).toMatchObject({
+    display: { width: 480, height: 800 },
+  });
+});
+
+test("the sources close when the starter is no longer offered", async ({
+  page,
+}) => {
+  const dialog = await askForSources(page, "My day");
+  await page.locator("ods-starter-picker").evaluate((picker) =>
+    picker.dispatchEvent(
+      new CustomEvent("starter-pick", {
+        detail: { starter: undefined },
+        bubbles: true,
+        composed: true,
+      })
+    )
+  );
+
+  await expect(step(page)).toHaveCount(0);
+  await expect(starter(dialog, "Empty dashboard")).toBeChecked();
+  expect(await callCount(page, CREATE)).toBe(0);
+});
+
+test("a lost answer sends the user to the list, where the dashboard is", async ({
+  page,
+}) => {
+  const dialog = await askForSources(page, "My day");
+  await onCommand(page, CREATE, "lose");
+  await press(page, "Create dashboard");
+
+  await expect(step(page)).toContainText("may already be in the list");
+  await press(page, "Cancel");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(
+    page.getByRole("button", { name: "Open dashboard My day" })
+  ).toHaveCount(1);
+  expect(await callCount(page, CREATE)).toBe(1);
+});
+
+test("a lost answer about an empty dashboard sends the user to the list too", async ({
+  page,
+}) => {
+  const dialog = await newDashboard(page);
+  await dialog.getByRole("textbox", { name: "Dashboard name" }).fill("Bare");
+  await onCommand(page, CREATE, "lose");
+  await createButton(dialog).click();
+
+  await expect(failure(page)).toContainText("may already be in the list");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(
+    page.getByRole("button", { name: "Open dashboard Bare" })
+  ).toHaveCount(1);
+});
+
+test("a list that cannot be loaded either is said to be old", async ({
+  page,
+}) => {
+  const dialog = await newDashboard(page);
+  await dialog.getByRole("textbox", { name: "Dashboard name" }).fill("Bare");
+  await onCommand(page, CREATE, "lose");
+  await onCommand(page, "opendisplay_studio/bootstrap", "refuse");
+  await createButton(dialog).click();
+
+  await expect(failure(page)).toContainText("Reload the page");
+});
+
+test("a padding that leaves no room is shown, and the starters go", async ({
+  page,
+}) => {
+  const dialog = await newDashboard(page);
+  const padding = dialog.getByRole("spinbutton", { name: /padding/i });
+  await dialog.getByText("Advanced display options").click();
+  await padding.fill("100");
+  await starter(dialog, "My day").click();
+  await expect(padding).toHaveCount(0);
+  await dialog
+    .getByRole("combobox", { name: "Device" })
+    .selectOption({ label: "Kitchen e-paper · 296 × 128" });
+
+  await expect(starter(dialog, "Empty dashboard")).toBeChecked();
+  await expect(starters(dialog).getByRole("radio")).toHaveCount(1);
+  await expect(dialog).toContainText("Choose 63 pixels or less.");
+  await expect(padding).toBeVisible();
+
+  await padding.fill("0");
+  await expect(dialog).not.toContainText("63 pixels");
+  await expect(starter(dialog, "Door sign")).toBeVisible();
+});
+
+test("the padding is shown for a basic dashboard too when it is in the way", async ({
+  page,
+}) => {
+  const dialog = await newDashboard(page);
+  await dialog.getByText("Advanced display options").click();
+  const padding = dialog.getByRole("spinbutton", { name: /padding/i });
+  await padding.fill("100");
+  await dialog
+    .getByRole("radiogroup", { name: "Editor" })
+    .getByRole("radio", { name: /Basic/ })
+    .click();
+  await expect(padding).toHaveCount(0);
+  await dialog
+    .getByRole("combobox", { name: "Device" })
+    .selectOption({ label: "Kitchen e-paper · 296 × 128" });
+
+  await expect(padding).toBeVisible();
+});
+
+test("a starter that is picked stays while a size is typed", async ({
+  page,
+}) => {
+  const dialog = await newDashboard(page);
+  await dialog.getByText("Advanced display options").click();
+  await dialog.getByRole("spinbutton", { name: /padding/i }).fill("10");
+  await dialog.getByRole("radio", { name: /Custom size/ }).click();
+  await starter(dialog, "My day").click();
+  const width = dialog.getByRole("spinbutton", { name: "Width" });
+  await width.fill("6");
+  await expect(createButton(dialog)).toBeDisabled();
+  await width.fill("640");
+
+  await expect(createButton(dialog)).toBeEnabled();
+  await expect(starter(dialog, "My day")).toBeChecked();
+});
+
+test("the hint has the name that the dashboard gets", async ({ page }) => {
+  await askForSources(page, "My day");
+  await press(page, "Skip");
+  await expect(page.locator(".workspace-meta")).toBeVisible();
+  await page.getByRole("button", { name: "Dashboards", exact: true }).click();
+
+  const dialog = await newDashboard(page);
+  const name = dialog.getByRole("textbox", { name: "Dashboard name" });
+  await expect(name).toHaveJSProperty("required", true);
+  await starter(dialog, "My day").click();
+  await expect(dialog).toContainText("call it “My day copy”");
+  await expect(name).toHaveJSProperty("required", false);
+  await createButton(dialog).click();
+  await press(page, "Skip");
+
+  await expect(page.locator(".workspace-meta")).toBeVisible();
+  expect((await created(page)).dashboard).toMatchObject({
+    name: "My day copy",
+  });
+});
+
+for (const { code, text } of [
+  { code: "entity_does_not_fit", text: "does not fit everything that uses it" },
+  { code: "too_many_choices", text: "does not fit everything that uses it" },
+  { code: "entity_not_here", text: "is no longer in Home Assistant" },
+]) {
+  test(`${code} is said in the words of the user`, async ({ page }) => {
+    await askForSources(page, "My day");
+    await choose(page, "Weather", "weather.home");
+    await onCommand(page, READ, { code });
+    await press(page, "Create dashboard");
+
+    await expect(step(page)).toContainText(text);
+    await expect(step(page)).toContainText("weather.home");
+    await expect(step(page)).not.toContainText("words of the backend");
+  });
+}
+
+test("a second press on the last Create makes one dashboard", async ({
+  page,
+}) => {
+  await askForSources(page, "My day");
+  await onCommand(page, CREATE, "wait");
+  await step(page)
+    .getByRole("button", { name: "Create dashboard", exact: true })
+    .dblclick();
+  await finishUntil(page, CREATE, page.locator(".workspace-meta"));
+
+  expect(await callCount(page, CREATE)).toBe(1);
+});
+
 test.describe("on a narrow screen", () => {
   test.use({ viewport: { width: 360, height: 740 } });
 
-  test("the starters and their sources fit the width", async ({ page }) => {
-    const dialog = await newDashboard(page);
-    await expect(starters(dialog).getByRole("radio")).toHaveCount(9);
-    for (const area of [dialog, starters(dialog)]) {
-      expect(
-        await area.evaluate(({ scrollWidth, clientWidth }) => [
-          scrollWidth <= clientWidth,
-          document.documentElement.scrollWidth <= window.innerWidth,
-        ])
-      ).toEqual([true, true]);
-    }
-    await starter(dialog, "House check").click();
-    await createButton(dialog).click();
+  for (const { language, add, title, name, create } of [
+    {
+      language: "en",
+      add: "New dashboard",
+      title: "New dashboard",
+      name: "House check",
+      create: "Create dashboard",
+    },
+    {
+      language: "de",
+      add: "Neues Dashboard",
+      title: "Neues Dashboard",
+      name: "Haus-Check",
+      create: "Dashboard erstellen",
+    },
+    {
+      language: "pl",
+      add: "Nowy dashboard",
+      title: "Nowy dashboard",
+      name: "Kontrola domu",
+      create: "Utwórz dashboard",
+    },
+  ]) {
+    test(`the starters and their sources fit the width in ${language}`, async ({
+      page,
+    }) => {
+      await page.goto(`/?lang=${language}`);
+      await page.getByRole("button", { name: add, exact: true }).click();
+      const dialog = page.getByRole("dialog", { name: title, exact: true });
+      const tiles = dialog.locator("ods-starter-picker");
+      await expect(tiles.getByRole("radio")).toHaveCount(9);
+      await expectNoSideScroll(dialog);
+      await expectNoSideScroll(tiles.getByRole("radiogroup"));
 
-    const box = await step(page).locator(".dialog").boundingBox();
-    expect(box?.x).toBeGreaterThanOrEqual(0);
-    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(360);
-  });
+      await tiles.getByRole("radio", { name, exact: true }).click();
+      await dialog.getByRole("button", { name: create, exact: true }).click();
+      const sources = step(page).locator(".dialog");
+      const box = await sources.boundingBox();
+      expect(box?.x).toBeGreaterThanOrEqual(0);
+      expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(360);
+      await expectNoSideScroll(sources);
+      await expectNoSideScroll(page.locator("html"));
+    });
+  }
 });
 
 test("the starters come in the language of the user", async ({ page }) => {

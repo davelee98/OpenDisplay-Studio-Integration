@@ -15,8 +15,7 @@ import {
   dashboardIsValid,
   drawingFields,
   generalFields,
-  largestPadding,
-  leavesWorkingArea,
+  paddingProblem,
   settingsOf,
   type DashboardFormData,
   type DashboardSettings,
@@ -190,14 +189,6 @@ export class OdsDashboardSettings extends LitElement {
     `;
   }
 
-  /** A smaller display can have no room for the padding of the one before it. */
-  private get paddingProblem(): string {
-    const { display } = this.draft;
-    const largest = largestPadding(display);
-    if (largest < 0 || leavesWorkingArea(display, display.padding)) return "";
-    return strings.dashboardSettings.paddingTooLarge(largest);
-  }
-
   private renderBack(): TemplateResult {
     return html`
       <ha-button
@@ -275,7 +266,7 @@ export class OdsDashboardSettings extends LitElement {
         @display-change=${this.displayChanged}
       ></ods-display-picker>
       ${this.renderForm(drawingFields(display))}
-      ${this.renderError(this.paddingProblem)}
+      ${this.renderError(paddingProblem(display))}
     `;
   }
 

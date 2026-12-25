@@ -921,6 +921,29 @@ test.describe("ods-new-dashboard-dialog", () => {
     });
   }
 
+  test("leaves a predefined display behind for a size of the user's own", async ({
+    page,
+  }) => {
+    await openGallery(page);
+    await page
+      .getByRole("button", { name: "New dashboard", exact: true })
+      .click();
+    const dialog = page.getByRole("dialog", { name: "New dashboard" });
+    await dialog.getByRole("textbox", { name: "Dashboard name" }).fill("Own");
+    await dialog.getByRole("radio", { name: /Predefined display/ }).click();
+    const display = dialog.getByRole("combobox", { name: "Display" });
+    await display.selectOption({ index: 4 });
+    await dialog.getByRole("radio", { name: /Custom size/ }).click();
+    await dialog.getByRole("button", { name: "Create dashboard" }).click();
+
+    await expect(page.locator(".workspace-meta")).toBeVisible();
+    expect(
+      await lastCall(page, "opendisplay_studio/create_dashboard")
+    ).toMatchObject({
+      dashboard: { display: { profileId: "custom", deviceId: null } },
+    });
+  });
+
   test("goes back to the device after a size of the user's own", async ({
     page,
   }) => {

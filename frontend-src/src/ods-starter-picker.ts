@@ -7,6 +7,7 @@ import {
   type TemplateResult,
 } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { advancedIsWrong } from "./dashboards";
 import { emit, type OdsEvent } from "./events";
 import type { ChoiceTile } from "./ods-choice-tiles";
 import { pickFrom, StarterOffers, starterRequest } from "./starters";
@@ -89,7 +90,9 @@ export class OdsStarterPicker extends LitElement {
 
   protected updated(changed: PropertyValues<this>): void {
     const isNew = changed.has("display") || changed.has("language");
-    if (isNew && this.hass) this.offers.update(starterRequest(this));
+    if (!isNew || !this.hass) return;
+    if (advancedIsWrong(this.display)) this.offers.clear();
+    else this.offers.update(starterRequest(this));
   }
 
   private ask(request: StarterRequest): Promise<Starter[]> {

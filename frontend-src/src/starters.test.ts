@@ -153,6 +153,19 @@ describe("the starters that are offered", () => {
     expect([offers.starters?.length, offers.failed]).toEqual([1, false]);
   });
 
+  it("are none after they were cleared, and are asked for at once after that", async () => {
+    offers.update(REQUEST);
+    await questions[0].answer([starter("a")]);
+    offers.update(PORTRAIT);
+    offers.clear();
+    await vi.advanceTimersByTimeAsync(ASK_DELAY_MS);
+    expect(offers.starters).toBeUndefined();
+    expect([answers, questions.length]).toEqual([2, 1]);
+
+    offers.update(REQUEST);
+    expect(questions).toHaveLength(2);
+  });
+
   it("are no longer waited for once their list is gone", async () => {
     offers.update(REQUEST);
     offers.leave();

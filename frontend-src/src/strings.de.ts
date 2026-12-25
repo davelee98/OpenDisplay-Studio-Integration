@@ -111,6 +111,10 @@ export const german: StringsOverride = {
     loading: "OpenDisplay Studio wird geladen…",
     loadFailed: "OpenDisplay Studio konnte nicht geladen werden",
     createFailed: "Das Dashboard konnte nicht erstellt werden",
+    mayBeCreated:
+      "Es kam keine Antwort. Das Dashboard ist vielleicht schon in der Liste. Schließe dies und sieh dort nach, bevor du es erneut versuchst.",
+    mayBeCreatedListOld:
+      "Es kam keine Antwort. Das Dashboard ist vielleicht schon gespeichert, und die Liste konnte nicht geladen werden. Lade die Seite neu und sieh dort nach, bevor du es erneut versuchst.",
     sentWithPrompts: (names: string) =>
       `Gesendet. Das Display bittet um Quellen für: ${names}`,
     sentToDevice: "An das Gerät gesendet",

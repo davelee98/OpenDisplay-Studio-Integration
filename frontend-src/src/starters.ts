@@ -84,6 +84,14 @@ export class StarterOffers {
     this.timer = setTimeout(() => void this.fetch(request), ASK_DELAY_MS);
   }
 
+  /** There are none for this display, whatever the last answer was. */
+  public clear(): void {
+    this.leave();
+    this.starters = undefined;
+    this.failed = false;
+    this.onAnswer();
+  }
+
   /** Nobody waits for an answer any more. */
   public leave(): void {
     this.round += 1;
@@ -119,6 +127,14 @@ export const pickFrom = (
   offered.find(({ id }) => id === picked?.id) ??
   (needsOne ? offered[0] : undefined);
 
+/** The name a dashboard gets that begins with a starter: the user's own, or a free one. */
+export const nameWith = (
+  starter: { name: string },
+  draft: Pick<Dashboard, "name" | "language">,
+  all: Dashboard[]
+): string =>
+  draft.name.trim() ? draft.name : freeName(starter, all, draft.language);
+
 /**
  * A new draft with the design of a starter and the settings of the user, among them the whole
  * display with its device. Without a name of its own it has that of the starter.
@@ -131,7 +147,7 @@ export const draftWithDesign = (
   ...freshDashboard(draft.language),
   ...design,
   ...settingsOf(draft),
-  name: draft.name.trim() ? draft.name : freeName(design, all, draft.language),
+  name: nameWith(design, draft, all),
 });
 
 /** What a starter becomes with the sources the user chose. Nothing is stored or opened. */

@@ -113,6 +113,10 @@ export const strings = {
     loading: "Loading OpenDisplay Studio…",
     loadFailed: "Could not load OpenDisplay Studio",
     createFailed: "Could not create the dashboard",
+    mayBeCreated:
+      "No answer came, so the dashboard may already be in the list. Close this and look there before you try again.",
+    mayBeCreatedListOld:
+      "No answer came, so the dashboard may already be stored, and the list could not be loaded. Reload the page and look there before you try again.",
     sentWithPrompts: (names: string) =>
       `Sent. The display asks for sources for: ${names}`,
     sentToDevice: "Sent to the device",
