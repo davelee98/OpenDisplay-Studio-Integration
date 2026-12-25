@@ -364,7 +364,7 @@ include frame visibility, corner radius, foreground, background and font.
 
 | Widget | Input and result |
 |---|---|
-| Agenda | Merge calendars into upcoming events with optional grouping, time and location |
+| Agenda | Merge calendars into upcoming events with optional grouping, time and location, and count those without a place |
 | Calendar | Show calendar events by day, as an agenda, by the hour or in a week grid |
 | To-do list | Merge to-do lists into one, the first due on top, with a warning for what is overdue |
 | Clock and date | Show the time of the last refresh, the date or both, in the dashboard's language |

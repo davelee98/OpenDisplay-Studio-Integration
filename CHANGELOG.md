@@ -7,6 +7,11 @@
   result for each. A dashboard without a display can be sent this way too.
 - The buttons at the top of the editor no longer cover the tabs in a window of medium width. Export
   and Import are icons now, and on a phone every button is on the screen.
+- Agenda says how many events it leaves out, with "+3 more" as its last line. It counts the events
+  that have no room and those after "Number of events", within the days that Agenda looks ahead. An
+  Agenda that already leaves out events gets this line too, so its text can become smaller, or the
+  last event gives way to it. When there is room for only one event, that event stays. The display
+  also refreshes when an event ends that is only counted, so that the number stays right.
 - See only the options that matter. An Inklet hides an option while it changes nothing: Calendar
   shows the settings of the view you chose, and History chart asks for hours only when it shows
   hours. A hidden option keeps its value and comes back with it. Your own widgets can do the same
