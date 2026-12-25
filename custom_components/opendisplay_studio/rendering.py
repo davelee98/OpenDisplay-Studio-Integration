@@ -16,6 +16,9 @@ from odl_renderer import generate_image  # type: ignore[import-untyped]
 from odl_renderer.types import DataProvider  # type: ignore[import-untyped]
 from PIL import Image, ImageChops, ImageDraw
 
+from .hanging_runs import HangingRunError, HangingRuns, RunLimit, hanging_error
+from .late_notice import with_late_notice
+
 # Left, top, right and bottom (exclusive) of what an element draws.
 type InkBox = tuple[int, int, int, int]
 
@@ -102,6 +105,20 @@ def _encode_png(
     return output.getvalue()
 
 
+class _Place:
+    """One taken render place, which can be given back only once."""
+
+    def __init__(self, places: asyncio.Semaphore) -> None:
+        self._places = places
+        self._is_taken = True
+
+    def give_back(self, _reason: asyncio.Future[Any]) -> None:
+        """Let other work have the place, unless it already does."""
+        if self._is_taken:
+            self._is_taken = False
+            self._places.release()
+
+
 class OdlRenderService:
     """Keep local rendering bounded without introducing another process."""
 
@@ -115,22 +132,37 @@ class OdlRenderService:
         self._session = session
         self._font_dirs = font_dirs or []
         self._semaphore = asyncio.Semaphore(concurrency)
+        self._hanging = HangingRuns()
         self._ink_boxes: dict[str, InkBox | None] = {}
 
     async def _async_in_slot[Result](
-        self, start: Callable[[], Coroutine[Any, Any, Result]]
+        self,
+        start: Callable[[], Coroutine[Any, Any, Result]],
+        given_up: asyncio.Future[HangingRunError] | None = None,
     ) -> Result:
-        """Hold a place until the work ends, even if its caller is cancelled."""
+        """
+        Hold a place until the work ends, even if its caller is cancelled.
+
+        Once `given_up` has a reason, the place is free and the caller gets that reason,
+        while the work goes on.
+        """
         await self._semaphore.acquire()
+        place = _Place(self._semaphore)
 
         def finished(task: asyncio.Task[Result]) -> None:
-            self._semaphore.release()
+            place.give_back(task)
             if not task.cancelled():
                 task.exception()  # The caller may have stopped waiting.
 
         work = asyncio.create_task(start())
         work.add_done_callback(finished)
-        await asyncio.wait([work])
+        ends: list[asyncio.Future[Any]] = [work]
+        if given_up is not None:
+            given_up.add_done_callback(place.give_back)
+            ends.append(given_up)
+        await asyncio.wait(ends, return_when=asyncio.FIRST_COMPLETED)
+        if given_up is not None and not work.done():
+            raise given_up.result()
         return work.result()
 
     async def async_run_job[Result, **Arguments](
@@ -147,6 +179,40 @@ class OdlRenderService:
         return await self._async_in_slot(
             lambda: asyncio.to_thread(job, *args, **kwargs)
         )
+
+    async def async_run_limited[Result, *Arguments](
+        self,
+        limit: RunLimit,
+        job: Callable[[*Arguments], Result],
+        *args: *Arguments,
+    ) -> Result:
+        """
+        Run a job that may never return, such as an Inklet, in one of the render places.
+
+        After its limit it loses its place, and `HangingRunError` is raised here. Its
+        thread cannot be stopped, so the same code does not run again before it ends.
+        """
+        self._hanging.check(limit)
+        given_up: asyncio.Future[HangingRunError] = (
+            asyncio.get_running_loop().create_future()
+        )
+
+        def give_up() -> None:
+            self._hanging.add(limit)
+            given_up.set_result(hanging_error(limit))
+
+        watched = with_late_notice(job, limit.seconds, give_up)
+
+        async def run() -> Result:
+            # Another run may have hung while this one waited for its place.
+            self._hanging.check(limit)
+            try:
+                return await asyncio.to_thread(watched, *args)
+            finally:
+                if given_up.done():
+                    self._hanging.remove(limit)
+
+        return await self._async_in_slot(run, given_up)
 
     async def async_render(  # noqa: PLR0913
         self,

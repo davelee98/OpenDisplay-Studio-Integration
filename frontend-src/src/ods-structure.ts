@@ -30,7 +30,14 @@ import {
   type DropZone,
   type Row,
 } from "./structure-model";
-import { ancestors, countItems, findItem, isContainer, isWithin } from "./tree";
+import {
+  ancestors,
+  countItems,
+  findItem,
+  inListOrder,
+  isContainer,
+  isWithin,
+} from "./tree";
 import type {
   PrimitiveDefinition,
   StudioItem,
@@ -59,7 +66,7 @@ const rowCommands = (item: StudioItem): CommandId[] => {
 };
 
 /**
- * The layer tree of a dashboard: the top item first, containers that open and close,
+ * The layer tree of a dashboard, in the order of `inListOrder`: containers that open and close,
  * select, hide, lock, group, delete, rename, and drag to reorder or to move into a
  * container.
  */
@@ -350,6 +357,8 @@ export class OdsStructure extends LitElement {
   @state() private dropTarget?: DropTarget;
   @query(".layer-list") private layerList?: HTMLElement;
   private stopGesture?: () => void;
+  /** The item whose row had the focus before the rows change. */
+  private focusedItemId?: string;
   private suppressClick = false;
 
   disconnectedCallback(): void {
@@ -361,6 +370,7 @@ export class OdsStructure extends LitElement {
     if (changed.has("selectedItemId") && this.selectedItemId) {
       this.expandAbove(this.selectedItemId);
     }
+    if (changed.has("items")) this.focusedItemId = this.itemIdOfFocus();
   }
 
   protected updated(changed: PropertyValues<this>): void {
@@ -372,6 +382,30 @@ export class OdsStructure extends LitElement {
     if (changed.has("selectedItemId") && this.selectedItemId) {
       this.scrollToRow(this.selectedItemId);
     }
+    if (changed.has("items")) this.keepFocusOnItem();
+  }
+
+  private rowOf(itemId: string): HTMLElement | null | undefined {
+    return this.shadowRoot?.querySelector<HTMLElement>(
+      `.layer-row[data-item-id="${CSS.escape(itemId)}"]`
+    );
+  }
+
+  /** The item in whose row the focus is, but not while its name is being typed. */
+  private itemIdOfFocus(): string | undefined {
+    const focused = this.shadowRoot?.activeElement;
+    if (!focused || focused instanceof HTMLInputElement) return undefined;
+    return focused.closest<HTMLElement>(".layer-row")?.dataset.itemId;
+  }
+
+  /** A row is reused for another item when the order changes, so the focus has to follow. */
+  private keepFocusOnItem(): void {
+    const { focusedItemId: itemId } = this;
+    if (!itemId || itemId === this.itemIdOfFocus()) return;
+    const row = this.rowOf(itemId);
+    if (!row) return;
+    this.focusSource.moveTo(row);
+    this.scrollToRow(itemId);
   }
 
   /** Opens every container above an item, so the row of a selected item is visible. */
@@ -388,9 +422,7 @@ export class OdsStructure extends LitElement {
   /** Scrolls the tree, and only the tree, so the selected row is in view. */
   private scrollToRow(itemId: string): void {
     const list = this.layerList;
-    const row = this.shadowRoot?.querySelector<HTMLElement>(
-      `.layer-row[data-item-id="${CSS.escape(itemId)}"]`
-    );
+    const row = this.rowOf(itemId);
     if (!list || !row) return;
     const above = row.offsetTop - list.offsetTop;
     if (above < list.scrollTop) list.scrollTop = above;
@@ -599,6 +631,10 @@ export class OdsStructure extends LitElement {
   /** Arrow keys walk the tree: up and down between rows, left and right to fold. */
   private onTreeKeyDown(event: KeyboardEvent): void {
     if (event.target instanceof HTMLInputElement) return;
+    if (event.altKey) {
+      this.selectFocusedRow(event);
+      return;
+    }
     const rows = visibleRows(this.items, this.collapsed, this.searchText);
     const selected = findItem(this.items, this.selectedItemId);
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -620,15 +656,18 @@ export class OdsStructure extends LitElement {
     }
   }
 
+  /** The keys that move a row act on the selection, and the row with the focus is meant. */
+  private selectFocusedRow({ key }: KeyboardEvent): void {
+    if (key !== "ArrowUp" && key !== "ArrowDown") return;
+    const itemId = this.itemIdOfFocus();
+    if (itemId && !this.selectedItemIds.includes(itemId)) {
+      emit(this, "item-select", { itemId });
+    }
+  }
+
   private focusAndSelect(row: Row): void {
     emit(this, "item-select", { itemId: row.item.id });
-    void this.updateComplete.then(() =>
-      this.shadowRoot
-        ?.querySelector<HTMLElement>(
-          `.layer-row[data-item-id="${CSS.escape(row.item.id)}"]`
-        )
-        ?.focus()
-    );
+    void this.updateComplete.then(() => this.rowOf(row.item.id)?.focus());
   }
 
   private foldOrGoUp(item: StudioItem, rows: Row[]): void {
@@ -650,8 +689,9 @@ export class OdsStructure extends LitElement {
       this.collapsed = next;
       return;
     }
-    const last = item.children[item.children.length - 1];
-    const row = last && rows.find((candidate) => candidate.item.id === last.id);
+    const [first] = inListOrder(item.children, item);
+    const row =
+      first && rows.find((candidate) => candidate.item.id === first.id);
     if (row) this.focusAndSelect(row);
   }
 

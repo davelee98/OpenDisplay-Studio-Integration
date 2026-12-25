@@ -5,6 +5,9 @@ import {
   hasEntityChoices,
   hasEntityQuestions,
   questionsWithout,
+  withEntityChosen,
+  withSlotChosen,
+  type EntityChoices,
 } from "./entity-questions";
 import { emit, type OdsEvent } from "./events";
 import { hasSomethingToTell, importNotes } from "./import-notes";
@@ -16,7 +19,6 @@ import type {
   DashboardMode,
   EntityQuestions,
   HomeAssistant,
-  ImportChoices,
   ImportReport,
 } from "./types";
 import "./ods-color-mapping";
@@ -92,8 +94,7 @@ export class OdsImportDialog extends LitElement {
   @state() private leftOut: ReadonlySet<string> = new Set();
 
   /** The user's own for the entities of the file, and for its slots. */
-  @state() private chosenEntities: ImportChoices["entities"] = {};
-  @state() private chosenSlots: ImportChoices["slots"] = {};
+  @state() private chosen: EntityChoices = { entities: {}, slots: {} };
   @state() private step: Step = "report";
   /** What there is to ask about the elements that are not left out. */
   @state() private questions?: EntityQuestions;
@@ -102,8 +103,7 @@ export class OdsImportDialog extends LitElement {
     if (changed.has("report")) this.leftOut = new Set();
     if (changed.has("colors")) this.mapping = suggestedMapping(this.colors);
     if (changed.has("entities")) {
-      this.chosenEntities = {};
-      this.chosenSlots = {};
+      this.chosen = { entities: {}, slots: {} };
       this.step = this.hasReport ? "report" : "entities";
     }
     if (changed.has("entities") || changed.has("leftOut")) {
@@ -153,42 +153,31 @@ export class OdsImportDialog extends LitElement {
   private confirm(): void {
     const asked = new Set(this.questions?.entities.map(({ id }) => id));
     const entities = Object.fromEntries(
-      Object.entries(this.chosenEntities).filter(([id]) => asked.has(id))
+      Object.entries(this.chosen.entities).filter(([id]) => asked.has(id))
     );
-    this.confirmWith(entities, this.chosenSlots);
+    this.confirmWith({ ...this.chosen, entities });
   }
 
   /** Imports with the entities of the file. */
   private skip(): void {
-    this.confirmWith({}, {});
+    this.confirmWith({ entities: {}, slots: {} });
   }
 
-  private confirmWith(
-    entities: ImportChoices["entities"],
-    slots: ImportChoices["slots"]
-  ): void {
+  private confirmWith(chosen: EntityChoices): void {
     const leaveOut = [...this.leftOut];
     emit(this, "import-confirm", {
-      choices: { colorMap: this.mapping, leaveOut, entities, slots },
+      choices: { colorMap: this.mapping, leaveOut, ...chosen },
     });
   }
 
   private onChooseEntity(event: OdsEvent<"import-entity-choose">): void {
     event.stopPropagation();
-    const { id, chosen } = event.detail;
-    const entities = { ...this.chosenEntities };
-    if (chosen === undefined || chosen === id) delete entities[id];
-    else entities[id] = chosen;
-    this.chosenEntities = entities;
+    this.chosen = withEntityChosen(this.chosen, event.detail);
   }
 
   private onChooseForSlot(event: OdsEvent<"import-slot-choose">): void {
     event.stopPropagation();
-    const { id, chosen } = event.detail;
-    const slots = { ...this.chosenSlots };
-    if (chosen.length === 0) delete slots[id];
-    else slots[id] = chosen;
-    this.chosenSlots = slots;
+    this.chosen = withSlotChosen(this.chosen, event.detail);
   }
 
   private onLeaveOut(event: OdsEvent<"import-leave-out">): void {
@@ -273,8 +262,8 @@ export class OdsImportDialog extends LitElement {
         .hass=${this.hass}
         .questions=${this.questions}
         .missingWidgets=${this.report?.missingWidgets ?? []}
-        .entities=${this.chosenEntities}
-        .slots=${this.chosenSlots}
+        .entities=${this.chosen.entities}
+        .slots=${this.chosen.slots}
         .busy=${this.busy}
         @import-entity-choose=${this.onChooseEntity}
         @import-slot-choose=${this.onChooseForSlot}

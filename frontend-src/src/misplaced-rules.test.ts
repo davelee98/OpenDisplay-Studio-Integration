@@ -13,6 +13,7 @@ import {
   dashboardWith,
   textItem,
   widgetItem,
+  primitiveDefinitions,
 } from "./test-support";
 import { findItem } from "./tree";
 import type { ContainerItem, Dashboard, StudioItem } from "./types";
@@ -100,7 +101,13 @@ describe("removeMisplacedRules", () => {
     let copies: string[] = [];
     change((next) => {
       const clipboard = copyItems(next, ["label"]);
-      copies = pasteItems(next, clipboard, {}, { delta: { x: 8, y: 8 } });
+      copies = pasteItems(
+        next,
+        clipboard,
+        {},
+        { delta: { x: 8, y: 8 } },
+        primitiveDefinitions
+      );
     });
 
     expect(rulesOf(copies[0] ?? "")).toBeUndefined();

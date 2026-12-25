@@ -275,14 +275,21 @@ the check when the installed library has the schema and is skipped otherwise. Th
 
 **In the editor.** The properties panel changes how an automatic container arranges its
 elements (L5.1a), the place and size of the outermost one, and the size of the elements
-(L5.1b), and makes an absolute container automatic and back (L5.1c). The order of the elements
-of an automatic container still needs dashboard YAML. The canvas, the tree and the commands
-protect the entire selection if an edit would change an automatic layout, including by moving a
-container around it or dropping an element into it. The panel can move such a container, but
-not resize a group with an automatic layout in it, because that would scale the elements.
-Inklet settings, visibility and names stay editable. An element without a frame can still be
-selected, copied and deleted in the tree. A zero-sized placement has a frame and keeps the same
-protections as any other placed element.
+(L5.1b), and makes an absolute container automatic and back (L5.1c). The commands, the keyboard
+and the tree change which elements an automatic container has, and their order (L5.2a,
+`automatic-children.ts`). The first element is on top in the tree there, because the order is
+the place. An element that comes in keeps its rules if it was in an automatic container, except
+those that the new layout does not have. Otherwise it gets the size it was drawn with, and a
+new Inklet the size of its package. An element that goes out to an absolute parent keeps the
+frame that the backend gave it, as far as a stored place may be from the display. That frame is
+relative to the new parent, which can shift itself if it is in the same layout and the gap
+closes. A move and a paste ask first if they would drop a rule that only YAML can write.
+Dragging on the canvas still protects the entire selection if it would change an automatic
+layout, including by moving a container around it or dropping an element into it. The panel can
+move such a container, but not resize a group with an automatic layout in it, because that
+would scale the elements. Inklet settings, visibility and names stay editable. An element
+without a frame can still be selected, moved, copied and deleted in the tree. A zero-sized
+placement has a frame and keeps the same protections as any other placed element.
 
 The panel sets one rule at a time and leaves the others as they were written. Choosing the
 value that applies anyway, or emptying a field, removes the rule. Only Columns, which a Grid
@@ -470,8 +477,9 @@ The table defines the visual subset for new Advanced containers. Track and
 area designers, drag-to-span and interactive gap resizing are outside this scope.
 
 Follow [L5.1 and L5.2](ROADMAP.md#milestone-0--lean-taffy) for inspector and canvas
-behavior. The controls of L5.1 are there; those on the canvas and in the tree (L5.2) follow. In
-automatic containers, edit child order and supported sizing rules.
+behavior. The controls of L5.1 and the commands, keys and tree of L5.2a are there; dragging and
+resizing on the canvas follow. In automatic containers, edit child order and supported sizing
+rules.
 Use the backend's resolved positions for the overlay. An insertion marker previews
 the order during a drag. The backend computes the new frames on drop.
 

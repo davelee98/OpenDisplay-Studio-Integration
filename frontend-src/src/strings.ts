@@ -46,6 +46,10 @@ export const strings = {
     sendToBack: "Send to back",
     moveUp: "Move up",
     moveDown: "Move down",
+    moveUpInOrder: "Move up",
+    moveDownInOrder: "Move down",
+    moveToStart: "Move to start",
+    moveToEnd: "Move to end",
     align: {
       left: "Align left edges",
       center: "Align centers horizontally",
@@ -348,6 +352,7 @@ export const strings = {
     title: "Content",
     empty: "Empty dashboard",
     emptyHint: "Add everything yourself.",
+    loading: "Looking for dashboards that fit…",
     nothingFits: "No starter dashboard fits this display.",
     failed:
       "The starter dashboards could not be loaded. You can begin with an empty one.",
@@ -359,6 +364,74 @@ export const strings = {
       "An entity you chose does not fit everything that uses it. Choose another one.",
     sourceNotHere:
       "An entity you chose is no longer in Home Assistant. Choose another one.",
+  },
+
+  /** The guided start, and the list while there is no dashboard. */
+  guide: {
+    emptyTitle: "No dashboards yet",
+    emptyHint: "Pick your display, pick what it shows, and send it.",
+    start: "Set up your display",
+    guideMe: "Guide me",
+    step: (step: number, count: number): string => `Step ${step} of ${count}`,
+    pickDisplay: "Pick your display",
+    pickContent: "Pick what it shows",
+    send: "Send it",
+    keep: "Save it",
+    saved: "Your dashboard is saved",
+    notSent: "Saved, but not sent",
+    maybeSent: "Saved, and maybe sent",
+    maybeSentHint:
+      "The dashboard is saved, but no answer came after it was sent. The picture may already be on its way. Look at the display before you send it again.",
+    maybeStored: (name: string): string =>
+      `No answer came when “${name}” was saved, and nothing was sent. ` +
+      "Look for it in the list of dashboards. If it is there, open it to go on. If not, start again.",
+    maybeStoredListOld: (name: string): string =>
+      `No answer came when “${name}” was saved, and nothing was sent. ` +
+      "The list of dashboards could not be loaded either. Reload the page and look there before you start again.",
+    notStored: (name: string): string =>
+      `“${name}” was not saved. Open the guide to try again.`,
+    reason: (reason: string): string => `The reason: ${reason}`,
+    noDisplay:
+      "Studio found no display. Add yours in Home Assistant, where displays nearby show up by themselves. Then look again.",
+    unavailable: (names: string): string =>
+      `Home Assistant cannot reach ${names} now. ` +
+      "If the display is asleep, wake it and look again. " +
+      "If that does not help, see what Home Assistant says about it.",
+    openIntegrations: "Open integrations",
+    lookAgain: "Look again",
+    looking: "Looking…",
+    nothingNew: "No new display was found.",
+    found: (names: string): string => `Found: ${names}`,
+    sizeHint:
+      "You can also go on without a display. Pick a size, and choose your display later.",
+    contentFor: (display: string): string => `For ${display}`,
+    contentHint:
+      "The pictures show example data. You choose your own in a moment.",
+    goesTo: (device: string): string =>
+      `Goes to ${device}. It replaces what is on the display now.`,
+    noDestination:
+      "It will be saved as a draft. When you have a display, open the dashboard, choose the display in Dashboard settings and press “Send to device”.",
+    withoutSource: (names: string): string =>
+      `These have no source yet and ask for one on the display: ${names}`,
+    refreshing:
+      "Studio sends this picture once. To update it, open the dashboard and send it again.",
+    drawing: "Drawing your dashboard with your data…",
+    storing: "Saving…",
+    sending: (device: string): string =>
+      `Sending to ${device}. This can take some minutes.`,
+    resultOf: (name: string, result: string): string => `“${name}”: ${result}`,
+    savedNotSent: (name: string, reason: string): string =>
+      `“${name}” is saved, but was not sent: ${reason}`,
+    actions: {
+      withoutDisplay: "Continue without a display",
+      empty: "Start with an empty dashboard",
+      chooseSources: "Choose sources",
+      keep: "Keep as draft",
+      send: (device: string): string => `Send to ${device}`,
+      tryAgain: "Try again",
+      open: "Open in the editor",
+      done: "Done",
+    },
   },
 
   /** The settings of the open dashboard, from its header or from its card. */
@@ -574,6 +647,17 @@ export const strings = {
     search: "Search layers",
     searchPlaceholder: "Search layers…",
     rename: "Element name",
+    position: (name: string, place: number, count: number): string =>
+      `${name}: ${place} of ${count}`,
+    moveTitle: (name: string): string => `Move ${name}?`,
+    moveBody:
+      "These settings were made in YAML and have no meaning in the new place. They will be removed.",
+    move: "Move",
+    pasteTitle: "Paste without these settings?",
+    pasteBody:
+      "They were made in YAML and have no meaning in the new place. The pasted elements will not have them.",
+    moveFailed: "The element could not be moved",
+    pasteFailed: "The elements could not be pasted",
     collapseRow: (name: string): string => `Collapse ${name}`,
     expandRow: (name: string): string => `Expand ${name}`,
   },
@@ -592,7 +676,7 @@ export const strings = {
     workingAreaHelp:
       "Padding defines the editable safe area. Snap aligns movement and resizing to pixel increments.",
     automaticLayout:
-      "This element is in an automatic layout. Change its place, size and order in the YAML tab.",
+      "This element is in an automatic layout. Change its place and size in the YAML tab.",
     automaticSelection:
       "An automatic layout is selected. Select one element to change its layout, or use the YAML tab.",
     automaticInGroup:
@@ -677,6 +761,11 @@ export const strings = {
       return `An expression sets its ${label}.`;
     },
     groupFirst: "Group it first.",
+    groupOutside: "Add it outside of the container and group it there first.",
+    lockedContainer: (name: string): string =>
+      `${name} is locked. Unlock it to put something into it.`,
+    tooDeep: (name: string, levels: number): string =>
+      `${name} cannot go there. Containers can be nested at most ${levels} levels deep.`,
     changeFailed: "The layout could not be changed",
     looksDifferent: (names: string): string =>
       `These elements can look different now: ${names}`,
@@ -702,7 +791,7 @@ export const strings = {
     span: "Columns wide",
     rowSpan: "Rows high",
     placedByContainer:
-      "The container decides the place. Change the order in the YAML tab.",
+      "The container decides the place. To change the order, drag the element in the structure, or select it on the canvas and press an arrow key.",
     limits: "Smallest and largest size",
     minWidth: "Smallest width",
     maxWidth: "Largest width",

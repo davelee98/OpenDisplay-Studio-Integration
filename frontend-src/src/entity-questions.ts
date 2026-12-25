@@ -1,6 +1,9 @@
 /** What an import asks about the entities of a dashboard file. */
 
-import type { ElementUse, EntityQuestions } from "./types";
+import type { ElementUse, EntityQuestions, ImportChoices } from "./types";
+
+/** What the user chose for the entities and the slots of a dashboard file. */
+export type EntityChoices = Pick<ImportChoices, "entities" | "slots">;
 
 /** Whether there is an entity to choose. */
 export const hasEntityChoices = (questions: EntityQuestions): boolean =>
@@ -48,4 +51,26 @@ export const questionsWithout = (
     entities: remaining(questions.entities),
     templates: remaining(questions.templates),
   };
+};
+
+/** The choices with another one for an entity; the file keeps its own without one. */
+export const withEntityChosen = (
+  choices: EntityChoices,
+  { id, chosen }: { id: string; chosen: string | undefined }
+): EntityChoices => {
+  const entities = { ...choices.entities };
+  if (chosen === undefined || chosen === id) delete entities[id];
+  else entities[id] = chosen;
+  return { ...choices, entities };
+};
+
+/** The choices with other entities for a slot; none leaves it empty. */
+export const withSlotChosen = (
+  choices: EntityChoices,
+  { id, chosen }: { id: string; chosen: string[] }
+): EntityChoices => {
+  const slots = { ...choices.slots };
+  if (chosen.length === 0) delete slots[id];
+  else slots[id] = chosen;
+  return { ...choices, slots };
 };

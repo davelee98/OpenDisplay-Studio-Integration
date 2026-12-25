@@ -9,6 +9,20 @@ import {
 import { containerItem, textItem, widgetItem } from "./test-support";
 import type { StudioItem } from "./types";
 
+const OPENED = [
+  "structure",
+  "delete-item",
+  "cut",
+  "copy",
+  "paste",
+  "paste-here",
+  "duplicate",
+  "move-up",
+  "move-down",
+  "bring-to-front",
+  "send-to-back",
+] as const;
+
 const frame = { x: 10, y: 10, width: 80, height: 90 };
 
 describe("editing automatic layouts in Design", () => {
@@ -27,17 +41,18 @@ describe("editing automatic layouts in Design", () => {
         nested: frame,
       });
       expect(policy.allows("drag", ["free"])).toBe(true);
-      expect(policy.allows("insert", [], "outer")).toBe(true);
+      expect(policy.allows("drop", [], "outer")).toBe(true);
       for (const item of [outer, row, nested, widget]) {
         expect(policy.allows("drag", [item.id])).toBe(false);
-        expect(policy.allows("structure", [item.id])).toBe(false);
-        expect(policy.allows("delete-item", [item.id])).toBe(false);
-        expect(policy.allows("copy", [item.id])).toBe(true);
+        expect(policy.allows("drop", [item.id])).toBe(false);
+        for (const command of OPENED) {
+          expect(policy.allows(command, [item.id]), command).toBe(true);
+        }
+        expect(policy.isInOrder(item.id)).toBe(item === nested);
       }
       for (const parent of [nested, row]) {
-        expect(policy.allows("insert", [], parent.id)).toBe(false);
-        expect(policy.allows("structure", ["free"], parent.id)).toBe(false);
-        expect(policy.allows("paste", ["free"], parent.id)).toBe(false);
+        expect(policy.allows("drop", ["free"], parent.id)).toBe(false);
+        expect(policy.allows("structure", ["free"], parent.id)).toBe(true);
       }
       const context = {
         targets: [widget, free, outer],
@@ -48,13 +63,9 @@ describe("editing automatic layouts in Design", () => {
       };
       const blocked: CommandId[] = [
         "group",
-        "cut",
-        "duplicate",
         "nudge-up",
-        "move-up",
         "align-left",
         "distribute-horizontal",
-        "delete-item",
       ];
       for (const id of blocked) {
         expect(commandById(id).isEnabled(context), id).toBe(false);
@@ -85,6 +96,23 @@ describe("editing automatic layouts in Design", () => {
       }
       expect(policy.allows("drag", [child.id])).toBe(false);
     }
+  });
+
+  it("keeps a locked element in its place, and only moves whole selections", () => {
+    const row = containerItem(
+      "row",
+      [textItem("a"), { ...textItem("fixed"), locked: true }, textItem("b")],
+      { layoutRules: { display: "flex" }, locked: true }
+    );
+    const policy = designPolicy([row, textItem("free")]);
+    const moves = ["structure", "move-up", "bring-to-front", "nudge-left"];
+    for (const move of moves as CommandId[]) {
+      expect(policy.allows(move, ["a", "b"]), move).toBe(true);
+      expect(policy.allows(move, ["a", "fixed"]), move).toBe(false);
+    }
+    expect(policy.allows("delete-item", ["fixed"])).toBe(true);
+    expect(policy.allows("nudge-left", ["a", "free"])).toBe(false);
+    expect(policy.allows("nudge-left-snap", ["a"])).toBe(false);
   });
 
   /** What the properties panel may change of an element, by name. */

@@ -278,6 +278,13 @@ a user makes the widget smaller than its `minSize`.
 Draw a readable message when a required source is missing (`context.t("choose_calendars")`)
 and design for the smallest and a large frame, not only the default.
 
+### Always return
+
+A renderer has to come to an end. Studio gives up after 30 seconds, draws the placeholder of a
+failed widget and does not run your code again until that run ends, you load changed code or Home
+Assistant restarts. Python cannot stop a thread, so a loop without an end goes on and slows Home
+Assistant down. Never wait for a lock, a file or the network; that belongs in a provider.
+
 ### Say when it changes
 
 A display shows the same picture for hours. If your widget depends on the time, such as an

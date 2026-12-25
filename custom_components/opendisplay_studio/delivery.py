@@ -81,6 +81,7 @@ async def async_render_dashboard(
         with_code=with_margin,
         examples=examples and not for_device,
         run_job=run_job,
+        run_limited=data.renderer.async_run_limited,
     )
     display = dashboard["display"]
     margin = preview_margin(display)

@@ -60,7 +60,7 @@ A physical display is optional for design and Media Source use.
 - `list_devices` answers those displays as `devices`. As `unavailable` it answers the names of
   displays that are set up but not loaded, such as one that was asleep when HA started or whose
   setup failed. HA cannot send to these. Ignored and disabled entries are in neither list. The
-  panel does not show these names yet. As `uploadSettings` it answers the values of `ditherMode` and
+  [guide](#the-guide) shows these names. As `uploadSettings` it answers the values of `ditherMode` and
   `refreshMode` that the installed OpenDisplay offers.
 - Display settings include background, padding, rotation, snap size and Media Source orientation.
   The eight palette choices span monochrome, red and/or yellow, Spectra 6, seven colors and
@@ -234,13 +234,15 @@ outlines and drop targets on the backend image using measured item bounds.
 - Select multiple items, align edges or centers and distribute gaps horizontally or vertically.
   The reference can be the selection, parent container or display working area.
 - Rename, hide, lock, reorder, cut, copy, paste at a position, duplicate and delete. The last
-  sibling draws on top. Context menus, toolbars and keyboard commands share the command
+  sibling draws on top. `Alt` with an up or down arrow moves a row. Context menus, toolbars and keyboard commands share the command
   registry. Press `?` for shortcuts and Escape to abandon a gesture.
 - Containers store children relative to their top-left corner and can draw a background.
   Moving a container moves its subtree. Reparenting preserves the visual position. Children
   may extend beyond the container and remain visible. A container can also arrange its elements
   in a row, a column, a grid or a masonry, and become absolute again with every element where it
-  is. Groups omit the background, select as a unit and scale their contents when resized. Enter
+  is. In such a container the first child is on top of the tree. The commands, the arrow keys and
+  the tree change the order of its children and move them in and out, and an element that cannot
+  be arranged is refused with the reason. Groups omit the background, select as a unit and scale their contents when resized. Enter
   or double-click to edit members.
 - The 16 primitive definitions cover text (`text`, `multiline`), symbols (`icon`,
   `icon_sequence`, `qrcode`), images (`dlimg`), drawing (`line`, `rectangle`,
@@ -318,6 +320,42 @@ See [compiler](../custom_components/opendisplay_studio/compiler.py),
 [images](../custom_components/opendisplay_studio/images.py) and
 [plot history](../custom_components/opendisplay_studio/history.py).
 
+### The guide
+
+The guide leads to a first dashboard in three steps. It opens by itself when Studio opens and there
+is no dashboard, not even a broken one. Once it was closed, it stays closed in that browser. It opens
+again with **Set up your display** in the empty list and with **Guide me** in the New dashboard dialog,
+which hands over its display.
+
+1. **Pick your display.** The same choice as in the New dashboard dialog, with the first device
+   selected. **Continue without a display** goes on with a size. When there is no device, the guide
+   links to the integrations of HA, where new displays appear, and **Look again** asks for them
+   again. Displays that are set up but cannot be reached are named.
+2. **Pick what it shows.** The starters that suit the display, with the first one selected, then its
+   sources. **Start with an empty dashboard** opens the New dashboard dialog with this display.
+3. **Send it.** The picture of `preview_sending`, the display it goes to, the widgets without a
+   source, and that Studio sends the picture once.
+   - **Send to** the display stores the dashboard as Ready, linked to the display, and then sends what
+     was stored. The guide then says what the answer to the send tells, as the editor does.
+   - **Keep as draft** stores a Draft and opens it. Nothing is sent. Without a display it is the only
+     choice.
+
+| What happens | Result |
+|---|---|
+| The guide is closed before the last step is confirmed | Nothing is stored. The choices stay until the page is loaded again |
+| The dashboard cannot be saved | Nothing is sent. The step stays with the reason |
+| No answer comes to the save | The guide ends, and nothing is sent. Studio loads the list again and asks the user to look there first, because a second try could store it twice |
+| No answer comes to the send | The guide says that the dashboard is saved and that the picture may be on its way. **Try again** only sends |
+| The dashboard is saved and cannot be sent | It stays, as Ready. **Try again** only sends |
+| The guide is closed while it saves or sends | Both go on. The page then says how it ended, until the user closes the message |
+| The picture cannot be drawn | Nothing can be sent. The dashboard can be kept as a Draft |
+
+Going back keeps what was chosen. Another starter asks for its own sources again. When the display
+changes, the starters are asked for again, and the guide says when the picked one no longer fits.
+
+See the [steps](../frontend-src/src/guide.ts) and what is
+[done between them](../frontend-src/src/guide-session.ts).
+
 ## Preview, delivery and reuse
 
 | Action | What the recipient gets |
@@ -334,8 +372,19 @@ See [compiler](../custom_components/opendisplay_studio/compiler.py),
 The backend can also show what a send would give, before anything is sent. The command
 `preview_sending` draws an open or saved dashboard with live data and the source prompts, without
 examples and without a margin. The picture is upright; turned by the dashboard's rotation, it is
-the one the display gets if the data has not changed. The panel does not use the command yet.
+the one the display gets if the data has not changed. The last step of the [guide](#the-guide)
+shows it.
 Web addresses are taken out of the reason when any picture cannot be drawn, also in the HA log.
+
+An Inklet that fails shows "<name> could not be drawn" in its place, and the rest is drawn, in every
+output above. An Inklet that is not done after 30 seconds counts as failed too:
+
+- The first picture with it takes those 30 seconds longer. After that it is not started again on any
+  dashboard, so other pictures take no longer than usual. The editor shows the reason, in English
+  like the other reasons, and the HA log names the Inklet once.
+- It is drawn again when that run ends after all, when **Reload widgets** or the action brings an
+  updated version, or after a restart of HA.
+- While four different Inklets hang, no Inklet is drawn. Texts, shapes, pictures and plots still are.
 
 For periodic delivery, call the action `opendisplay_studio.send_dashboard` in an HA automation.
 It takes the ID of a Ready dashboard as `dashboard_id`; the automation editor lists them by name.
@@ -672,8 +721,8 @@ See [rendering](../custom_components/opendisplay_studio/delivery.py),
   one display length beyond either edge. Templates allow 2,048 characters.
 - Schema version 1 has no migrations. Records that fail validation are kept as
   [broken dashboards](#setup-and-dashboard-management). Keep HA backups before upgrades.
-  Multiple screens per dashboard and visual controls for the order of elements in automatic
-  layouts remain outside this implementation.
+  Multiple screens per dashboard and dragging elements of automatic layouts on the canvas remain
+  outside this implementation.
 
 The [widget SDK](widget-sdk.md) covers manifests, translations, optional providers and pure
 renderers. The SDK provides layout, text fitting, dial, formatting and ODL helpers. Run

@@ -2,9 +2,24 @@ import {
   designPolicy,
   fieldEdit,
   ruleEdit,
-  layerDestination,
   type DesignPolicy,
 } from "./design-policy";
+import {
+  askForPlaces,
+  insertAt,
+  insertionRefusal,
+  isInLayout,
+  moveInTree,
+  moveNeedsPlaces,
+  moveRefusal,
+  newArrival,
+  refusalText,
+  rulesLostBy,
+  rulesLostIn,
+  type Places,
+  type Refusal,
+  type TreeMove,
+} from "./automatic-children";
 import { primitiveFields } from "./item-fields";
 import { VISIBLE_KEY } from "./expressions";
 import { loadHomeAssistantElements } from "./home-assistant-elements";
@@ -13,8 +28,11 @@ import { backgroundFromForm } from "./container-fields";
 import {
   copyItems,
   duplicateItems,
+  pasteIntoLayout,
   pasteItems,
+  pasteNeedsPlaces,
   pasteTarget,
+  withPlaces,
   COPY_OFFSET,
   type ClipboardData,
   type PastePlacement,
@@ -43,6 +61,7 @@ import {
   isAutomatic,
   isContainer,
   isGroup,
+  listPosition,
   locate,
 } from "./tree";
 import { optionsFromForm } from "./widget-fields";
@@ -69,7 +88,6 @@ import {
   createPrimitiveItem,
   renameItem,
   createWidgetItem,
-  moveLayer,
   removeItem,
   setDisplayBackground,
   setDisplayNumber,
@@ -100,7 +118,6 @@ import {
   copyName,
   draftCopy,
   freeName,
-  PRESET_PROFILES,
   dashboardFromFile,
   dashboardFromForm,
   freshDashboard,
@@ -110,14 +127,11 @@ import {
   isPictureOf,
   versionTime,
 } from "./dashboards";
-import {
-  displayFromDevice,
-  displayFromProfile,
-  misfitDevice,
-} from "./display-choice";
+import { firstDisplay, misfitDevice } from "./display-choice";
 import {
   chooseFile,
   downloadFile,
+  focusedElement,
   focusOnce,
   isInPopup,
   isMacPlatform,
@@ -136,6 +150,7 @@ import {
   codeFrom,
   isSaveUnconfirmed,
   isUnanswered,
+  MaybeStoredError,
   messageFrom,
 } from "./error-message";
 import { rememberFonts } from "./font-catalog";
@@ -178,8 +193,10 @@ import {
   planLayoutChange,
   type ContainerLayout,
   type LayoutChoice,
+  type LayoutPlan,
 } from "./layout-controls";
 import { FocusSource } from "./focus-source";
+import { GuideSession, wasGuideClosed, type GuideNews } from "./guide-session";
 import { History } from "./history";
 import { removeMisplacedRules } from "./misplaced-rules";
 import { strings } from "./strings";
@@ -221,6 +238,7 @@ import type {
   Dashboard,
   DashboardDesign,
   DashboardPicture,
+  Display,
   DisplayDevice,
   OfferedSettings,
   HomeAssistant,
@@ -271,6 +289,7 @@ import "./ods-context-menu";
 import "./ods-shortcuts-dialog";
 import "./ods-basic-steps";
 import "./ods-gallery";
+import "./ods-guide-dialog";
 import "./ods-layout-panel";
 import "./ods-settings";
 import "./ods-header";
@@ -398,11 +417,39 @@ interface PendingLayout extends LayoutChange {
   leftOut: WidgetItem[];
 }
 
-/** What a container that became absolute could not keep. The user closes this hint. */
+/** What elements could not keep outside of a layout. The user closes this hint. */
 interface LayoutNote {
-  containerId: string;
   /** The names of the elements that look different now. */
   names: string[];
+  /** Whether the change that it is about is still in the dashboard. */
+  isCurrent: (items: StudioItem[]) => boolean;
+}
+
+/** A move or a paste, while asked about the settings from YAML that it would drop. */
+interface SettingsQuestion {
+  heading: string;
+  body: string;
+  confirmLabel: string;
+  discarded: LayoutPlan["discarded"];
+  /** What the user is told when the dashboard has changed under the question. */
+  failure: string;
+  asked: AskedAbout;
+  goOn: () => void;
+}
+
+/** The clipboard with places, for a container that does not arrange its elements. */
+interface PlacedClipboard {
+  data: ClipboardData;
+  /** Where the layouts around that container have put things. */
+  bounds?: Places["bounds"];
+  /** The ids on the clipboard of elements that look different outside of their layout. */
+  changed: Set<string>;
+}
+
+/** The dashboard that something was asked about, and the round of changes it was in. */
+interface AskedAbout {
+  dashboard: Dashboard;
+  round: number;
 }
 
 /** The layout the user chose for a container of an advanced dashboard. */
@@ -506,7 +553,7 @@ export class OdsApp extends LitElement {
         gap: 8px;
         pointer-events: none;
       }
-      .layout-note {
+      .hints > ha-alert {
         justify-self: center;
       }
       .narrow-warning {
@@ -593,8 +640,16 @@ export class OdsApp extends LitElement {
   @state() private pendingLayout?: PendingLayout;
   /** Another layout for a container, while asked about the settings it would drop. */
   @state() private pendingLayoutChoice?: LayoutQuestion;
+  /** Elements on their way to another container, while asked the same about their settings. */
+  @state() private pendingSettings?: SettingsQuestion;
+  /** Why elements did not get where the user wanted them, until the user does something else. */
+  @state() private refusal = "";
   /** Counts what ends a layout change that still waits for its answer. */
   private layoutRound = 0;
+  /** Counts undo and redo, which end a paste that still waits. */
+  private restoreRound = 0;
+  /** What pastes that wait or ask are about. One that lands does not end the others. */
+  private pasteAsked?: AskedAbout;
   /** The picture that was shown when the widgets were loaded again, drawn by the old ones. */
   private previewBeforeReload?: ComposePreviewResponse;
   @state() private layoutNote?: LayoutNote;
@@ -621,8 +676,12 @@ export class OdsApp extends LitElement {
    */
   private openingRound = 0;
   @state() private displayDevices: DisplayDevice[] = [];
+  /** The names of the displays that are set up and cannot be reached. */
+  @state() private unavailableDisplays: string[] = [];
   /** What the installed OpenDisplay offers for sending; `undefined` if it is not known. */
   @state() private uploadSettings?: OfferedSettings;
+  /** What became of dashboards whose guide is closed. It stays until the user has read it. */
+  @state() private guideNews: GuideNews[] = [];
   /** How often the devices were asked for, and which of the answers is shown. */
   private devicesAsked = 0;
   private devicesShown = 0;
@@ -671,6 +730,21 @@ export class OdsApp extends LitElement {
     () => this.requestUpdate()
   );
   private readonly deliveries = new DeliveryWatch(() => this.requestUpdate());
+  private readonly guide = new GuideSession({
+    hass: () => this.hass,
+    dashboards: () => this.dashboards,
+    devices: () => this.displayDevices,
+    loadDevices: () => this.loadDisplayDevices(),
+    freshDashboard: () => this.dashboardFromProfileSettings(),
+    store: (dashboard) => this.addNew(dashboard),
+    edit: (dashboard) => this.openDashboard(dashboard),
+    startEmpty: (display) => void this.openNewDashboard(display),
+    tell: (news) => {
+      this.guideNews = [...this.guideNews, news];
+    },
+    closed: () => void this.keepFocus(),
+    changed: () => this.requestUpdate(),
+  });
 
   private get selectedItemId(): string {
     return this.selection.at(-1) ?? "";
@@ -758,6 +832,7 @@ export class OdsApp extends LitElement {
       this.show("dashboards");
       this.clearHistory();
       this.newDashboard = this.dashboardFromProfileSettings();
+      this.offerGuide();
     } catch (error) {
       this.error = messageFrom(error, strings.app.loadFailed);
     } finally {
@@ -786,7 +861,7 @@ export class OdsApp extends LitElement {
   }
 
   /** The devices come first, so the dialog opens with a display that fits what there is. */
-  private async openNewDashboard(): Promise<void> {
+  private async openNewDashboard(chosen?: Display): Promise<void> {
     if (!(await this.readyToOpen())) return;
     this.newDashboard = this.dashboardFromProfileSettings();
     this.newDashboardLayout = undefined;
@@ -794,10 +869,32 @@ export class OdsApp extends LitElement {
     this.clearErrors();
     this.newDashboardOpen = true;
     const { display } = this.newDashboard;
-    const [device] = this.displayDevices;
-    this.newDashboard.display = device
-      ? displayFromDevice(display, device)
-      : displayFromProfile(display, PRESET_PROFILES[0]);
+    this.newDashboard.display =
+      chosen ?? firstDisplay(display, this.displayDevices);
+  }
+
+  /** Somebody who has no dashboard yet is guided to the first one, but only once. */
+  private offerGuide(): void {
+    const isEmpty = this.dashboards.length + this.brokenDashboards.length === 0;
+    if (isEmpty && !wasGuideClosed()) void this.openGuide();
+  }
+
+  private async openGuide(chosen?: Display): Promise<void> {
+    if (!(await this.readyToOpen())) return;
+    this.closeNewDashboard();
+    this.clearErrors();
+    this.guideNews = this.guideNews.filter((news) => !news.isUntilGuideOpens);
+    this.guide.open(chosen);
+  }
+
+  private closeGuide(): void {
+    this.guide.close();
+  }
+
+  /** The focus goes back to where it was before the guide, or to the list if that is gone. */
+  private async keepFocus(): Promise<void> {
+    await this.updateComplete;
+    if (focusedElement() === document.body) this.gallery?.focus();
   }
 
   /** Reads the devices for a dialog. Says whether it is still the one to open after that. */
@@ -814,15 +911,19 @@ export class OdsApp extends LitElement {
     this.devicesAsked += 1;
     const round = this.devicesAsked;
     let devices: DisplayDevice[] = [];
+    let unavailable: string[] = [];
     let uploadSettings: OfferedSettings | undefined;
     try {
-      ({ devices, uploadSettings } = await api.listDevices(this.hass));
+      ({ devices, unavailable, uploadSettings } = await api.listDevices(
+        this.hass
+      ));
     } catch {
       // Without the OpenDisplay integration there are the other ways to choose a display.
     }
     if (round < this.devicesShown) return;
     this.devicesShown = round;
     this.displayDevices = devices;
+    this.unavailableDisplays = unavailable;
     this.uploadSettings = uploadSettings;
   }
 
@@ -890,7 +991,7 @@ export class OdsApp extends LitElement {
         this.importing = undefined;
         return;
       }
-      await this.createAndEdit(this.hass, dashboard);
+      await this.createAndEdit(dashboard);
     } catch (error) {
       this.error = starterFailure(error);
       return;
@@ -906,11 +1007,7 @@ export class OdsApp extends LitElement {
     this.saving = true;
     this.error = "";
     try {
-      const created = await this.storeNew(
-        this.hass,
-        withFittingLayout(this.newDashboard)
-      );
-      this.dashboards = [...this.dashboards, created];
+      const created = await this.addNew(withFittingLayout(this.newDashboard));
       this.current = structuredClone(created);
       this.viewedDisplay = undefined;
       this.clearSelection();
@@ -1160,7 +1257,7 @@ export class OdsApp extends LitElement {
       if (hasSomethingToTell(report) || hasEntityQuestions(entities)) {
         this.importing = { into: "new", file, report, entities };
       } else {
-        await this.createImported(this.hass, design);
+        await this.createImported(design);
       }
     } catch (error) {
       this.galleryFailure = { message: importFailure(error) };
@@ -1169,23 +1266,22 @@ export class OdsApp extends LitElement {
     }
   }
 
-  private async createImported(
-    hass: HomeAssistant,
-    design: DashboardDesign
-  ): Promise<void> {
+  private async createImported(design: DashboardDesign): Promise<void> {
     await this.createAndEdit(
-      hass,
       dashboardFromFile(design, this.dashboards, this.language)
     );
   }
 
-  private async createAndEdit(
-    hass: HomeAssistant,
-    dashboard: Dashboard
-  ): Promise<void> {
-    const created = await this.storeNew(hass, dashboard);
+  private async createAndEdit(dashboard: Dashboard): Promise<void> {
+    this.editDashboard(await this.addNew(dashboard));
+  }
+
+  /** Stores a new dashboard and shows it in the list. */
+  private async addNew(dashboard: Dashboard): Promise<Dashboard> {
+    if (!this.hass) throw new Error(strings.app.createFailed);
+    const created = await this.storeNew(this.hass, dashboard);
     this.dashboards = [...this.dashboards, created];
-    this.editDashboard(created);
+    return created;
   }
 
   /**
@@ -1205,9 +1301,9 @@ export class OdsApp extends LitElement {
       this.showLists(await api.bootstrap(hass));
       this.gallery?.clearSearch();
     } catch {
-      throw new Error(strings.app.mayBeCreatedListOld);
+      throw new MaybeStoredError(true);
     }
-    throw new Error(strings.app.mayBeCreated);
+    throw new MaybeStoredError(false);
   }
 
   /** Makes the dashboard of a file whose report the user has seen; a failure makes nothing. */
@@ -1220,7 +1316,7 @@ export class OdsApp extends LitElement {
     this.clearErrors();
     try {
       const { design } = await api.readDashboardFile(this.hass, file, choices);
-      await this.createImported(this.hass, design);
+      await this.createImported(design);
     } catch (error) {
       if (isSaveUnconfirmed(error)) {
         this.error = strings.app.saveUnconfirmed;
@@ -1377,6 +1473,7 @@ export class OdsApp extends LitElement {
     this.inspector?.cancelDrag();
     this.pendingLayout = undefined;
     this.pendingLayoutChoice = undefined;
+    this.pendingSettings = undefined;
     this.dropLayoutChange();
     this.pendingDeleteIds = [];
     this.dropSettings();
@@ -1779,6 +1876,7 @@ export class OdsApp extends LitElement {
     if (history) this.recordHistory(before);
     this.current = next;
     this.layoutRound += 1;
+    this.refusal = "";
     this.dirty = true;
     if (preview) this.schedulePreview();
   }
@@ -1814,6 +1912,8 @@ export class OdsApp extends LitElement {
     // Undo takes back what the user did, not that the dashboard was saved since then.
     this.current = asVersion(snapshot, this.current);
     this.layoutRound += 1;
+    this.restoreRound += 1;
+    this.refusal = "";
     this.dropPassedNote(this.current);
     this.dirty = true;
     this.keepExistingSelection(snapshot);
@@ -1821,10 +1921,9 @@ export class OdsApp extends LitElement {
     if (hasSameCanvas(before, snapshot.display)) this.schedulePreview();
     else this.showNewCanvas();
   }
-  /** Undo that made a container automatic again has passed the change the hint is about. */
+  /** Undo has passed the change that the hint is about, which redo does not bring back. */
   private dropPassedNote({ items }: Dashboard): void {
-    const container = findItem(items, this.layoutNote?.containerId ?? "");
-    if (container && isAutomatic(container)) this.layoutNote = undefined;
+    if (!this.layoutNote?.isCurrent(items)) this.layoutNote = undefined;
   }
   private undo = (): void => {
     if (this.current) this.restore(this.history.undo(this.current));
@@ -1913,8 +2012,7 @@ export class OdsApp extends LitElement {
 
   private commandContext(
     item?: StudioItem,
-    targets?: StudioItem[],
-    point?: { x: number; y: number }
+    targets?: StudioItem[]
   ): CommandContext {
     const dashboard = this.current;
     const chosen = targets ?? (item ? [item] : this.selectedItems);
@@ -1922,8 +2020,6 @@ export class OdsApp extends LitElement {
     const primary = item ?? chosen.at(-1);
     return {
       policy: this.policy,
-      pasteParent: dashboard && pasteTarget(dashboard, this.selection).parentId,
-      pasteHereParent: point && this.containerUnder(point),
       canUndo: this.undoCount > 0,
       canRedo: this.redoCount > 0,
       item: primary,
@@ -2012,7 +2108,7 @@ export class OdsApp extends LitElement {
   }
 
   private paste(): void {
-    this.pasteWith(() => ({ delta: { x: COPY_OFFSET, y: COPY_OFFSET } }));
+    this.pasteWith({ delta: { x: COPY_OFFSET, y: COPY_OFFSET } });
   }
 
   /** Paste Here puts the copies at the pointer, in the container under it. */
@@ -2020,64 +2116,222 @@ export class OdsApp extends LitElement {
     const point = this.menu?.point;
     const dashboard = this.current;
     if (!point || !dashboard) return;
-    this.pasteWith(() => ({ anchor: point }), {
-      parentId: this.containerUnder(point),
-    });
+    this.pasteWith(
+      { anchor: point },
+      {
+        parentId: this.containerUnder(point),
+      }
+    );
   }
 
   private pasteWith(
-    placement: () => PastePlacement,
+    placement: PastePlacement,
     forcedTarget?: { parentId?: string }
   ): void {
     const dashboard = this.current;
     const data = this.clipboard ?? readClipboard();
     if (!dashboard || !data) return;
     const target = forcedTarget ?? pasteTarget(dashboard, this.selection);
-    if (!this.policy.allows("insert", [], target.parentId)) return;
-    if (this.widgetVersions.outdated([data]).length > 0) {
-      void this.pasteConverted(data, target, placement());
-      return;
-    }
-    this.insert(this.widgetVersions.convert(data), target, placement());
+    if (this.isRefused(data.items, target.parentId)) return;
+    const { parentId } = target;
+    const parent = parentId ? findItem(dashboard.items, parentId) : undefined;
+    const text = strings.structure;
+    this.askAboutSettings({
+      heading: text.pasteTitle,
+      body: text.pasteBody,
+      confirmLabel: strings.commands.paste,
+      discarded: rulesLostIn(data.items, parent),
+      failure: text.pasteFailed,
+      asked: this.askAboutPaste(dashboard),
+      goOn: () => this.pasteAt(dashboard, data, target, placement),
+    });
   }
 
-  private insert(
+  private pasteAt(
+    dashboard: Dashboard,
     data: ClipboardData,
     target: PasteTarget,
     placement: PastePlacement
   ): void {
-    let created: string[] = [];
-    this.mutate((next) => {
-      created = pasteItems(next, data, target, placement);
-    });
-    if (created.length > 0) this.setSelection(created);
+    if (
+      this.widgetVersions.outdated([data]).length > 0 ||
+      pasteNeedsPlaces(dashboard, data, target)
+    ) {
+      void this.pasteLater(dashboard, data, target, placement);
+      return;
+    }
+    this.insert(this.widgetVersions.convert(data), target, placement);
   }
 
-  /** Pastes what older versions of widgets made, if all of it can be converted. */
-  private async pasteConverted(
+  /** Puts the elements in the dashboard, selects them and returns their ids. */
+  private insert(
+    data: ClipboardData,
+    target: PasteTarget,
+    placement: PastePlacement,
+    bounds?: Record<string, ItemBounds>
+  ): string[] {
+    if (!this.current || this.isRefused(data.items, target.parentId)) return [];
+    const waiting = this.askAboutPaste(this.current);
+    let created: string[] = [];
+    this.mutate((next) => {
+      const parent = findItem(next.items, target.parentId ?? "");
+      created =
+        parent && isAutomatic(parent)
+          ? pasteIntoLayout(next, data, target, this.primitives)
+          : pasteItems(next, data, target, placement, this.primitives, bounds);
+    });
+    waiting.dashboard = this.current;
+    waiting.round = this.layoutRound;
+    if (created.length > 0) this.setSelection(created);
+    return created;
+  }
+
+  /** Whether a container does not take the elements, and says why. */
+  private isRefused(
+    items: StudioItem[],
+    containerId: string | undefined,
+    isNew = false
+  ): boolean {
+    if (!this.current) return true;
+    return this.refuse(
+      insertionRefusal(this.current, items, containerId, this.primitives),
+      isNew
+    );
+  }
+
+  private refuse(refusal: Refusal | undefined, isNew = false): boolean {
+    this.refusal = refusal ? refusalText(refusal, isNew) : "";
+    return refusal !== undefined;
+  }
+
+  /** Where the layouts of a dashboard have put elements; `undefined` if nobody knows. */
+  private async placesOf(
+    hass: HomeAssistant,
+    dashboard: Dashboard,
+    itemIds: string[]
+  ): Promise<Places | undefined> {
+    try {
+      return await askForPlaces(
+        dashboard,
+        itemIds,
+        () => this.pictureOf(hass, dashboard),
+        (containerId) => api.freeContainer(hass, dashboard, containerId)
+      );
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
+   * Pastes what the backend has to look at first: what older versions of widgets made, if all
+   * of it can be converted, and what an automatic layout has placed.
+   */
+  private async pasteLater(
+    dashboard: Dashboard,
     data: ClipboardData,
     target: PasteTarget,
     placement: PastePlacement
   ): Promise<void> {
     const { openingRound: round, widgetVersions: versions } = this;
-    const isAnswered = await this.askToConvert(versions.outdated([data]));
-    if (!isAnswered) this.error = strings.library.conversionFailed;
+    const { restoreRound: restores } = this;
+    const asked = this.askAboutPaste(dashboard);
+    const needsPlaces = pasteNeedsPlaces(dashboard, data, target);
+    const outdated = versions.outdated([data]);
+    if (outdated.length > 0 && !(await this.askToConvert(outdated))) {
+      this.error = strings.library.conversionFailed;
+    }
+    const placed = await this.placedForPaste(data, target);
     // The undo step of a drag, and Escape, go back to where the drag began.
     await this.canvas?.changeEnded;
     // Settings that were asked for before the paste can have opened since then.
-    if (round !== this.openingRound || this.settingsDialog) return;
+    if (round !== this.openingRound || this.settingsDialog) {
+      // Nobody waits for a paste in a dashboard that was left.
+      const isSameEditing = asked.round === this.layoutRound;
+      if (isSameEditing && this.isBeingEdited(dashboard.id)) {
+        this.refusal = strings.structure.pasteFailed;
+      }
+      return;
+    }
     if (versions.outdated([data]).length > 0) {
       this.error = versions.failure(data) ?? strings.library.conversionFailed;
       return;
     }
-    if (!this.policy.allows("insert", [], target.parentId)) return;
-    this.insert(versions.convert(data), target, placement);
+    // Places are about the dashboard as it was. A converted widget only must not follow an undo.
+    const isWanted = needsPlaces
+      ? this.isStillAsked(asked.dashboard, asked.round)
+      : restores === this.restoreRound;
+    if (!placed || !isWanted) {
+      this.refusal = strings.structure.pasteFailed;
+      return;
+    }
+    const created = this.insert(
+      versions.convert(placed.data),
+      target,
+      placement,
+      placed.bounds
+    );
+    this.noteDifferent(
+      created.filter((_id, index) => placed.changed.has(data.items[index].id))
+    );
+  }
+
+  /** What a paste is about: the same as those that wait or ask, unless something else changed. */
+  private askAboutPaste(dashboard: Dashboard): AskedAbout {
+    const { pasteAsked: before } = this;
+    if (before && this.isStillAsked(before.dashboard, before.round)) {
+      return before;
+    }
+    const asked = { dashboard, round: this.layoutRound };
+    this.pasteAsked = asked;
+    return asked;
+  }
+
+  /** Names the pasted elements that look different now than they did in their layout. */
+  private noteDifferent(ids: string[]): void {
+    if (ids.length === 0) return;
+    const nameOf = (id: string): string[] => {
+      const item = findItem(this.current?.items ?? [], id);
+      return item ? [item.name] : [];
+    };
+    this.layoutNote = {
+      names: ids.flatMap(nameOf),
+      isCurrent: (items) => ids.some((id) => findItem(items, id)),
+    };
+  }
+
+  /** The clipboard as an absolute container takes it, and where the layouts around that are. */
+  private async placedForPaste(
+    data: ClipboardData,
+    target: PasteTarget
+  ): Promise<PlacedClipboard | undefined> {
+    const { hass, current } = this;
+    if (!hass || !current) return undefined;
+    if (!pasteNeedsPlaces(current, data, target)) {
+      return { data, changed: new Set() };
+    }
+    const { source } = data;
+    const ids = data.items.map(({ id }) => id);
+    const [taken, around] = await Promise.all([
+      source && this.placesOf(hass, source, ids),
+      target.parentId ? this.placesOf(hass, current, []) : undefined,
+    ]);
+    if ((source && !taken) || (target.parentId && !around)) return undefined;
+    return {
+      data: taken ? withPlaces(data, taken) : data,
+      bounds: around?.bounds,
+      changed: new Set(taken?.freed.flatMap(({ changed }) => changed)),
+    };
   }
 
   private duplicate(itemIds: string[]): void {
+    const { items } = this.current ?? { items: [] };
+    for (const id of itemIds) {
+      const found = locate(items, id);
+      if (found && this.isRefused([found.item], found.parent?.id)) return;
+    }
     let created: string[] = [];
     this.mutate((next) => {
-      created = duplicateItems(next, itemIds);
+      created = duplicateItems(next, itemIds, this.primitives);
     });
     if (created.length > 0) this.setSelection(created);
   }
@@ -2086,11 +2340,28 @@ export class OdsApp extends LitElement {
     itemIds: string[],
     how: "front" | "back" | "up" | "down"
   ): void {
+    if (how === "up" || how === "down") {
+      this.step(itemIds, how);
+      return;
+    }
     this.mutate((next) => {
       if (how === "front") bringToFront(next, itemIds);
       if (how === "back") sendToBack(next, itemIds);
-      if (how === "up" || how === "down") stepItems(next, itemIds, how);
     });
+  }
+
+  /** Moves elements one place in the list of elements, and says where the last one is. */
+  private step(itemIds: string[], direction: "up" | "down"): void {
+    this.mutateInBurst(`step ${itemIds}`, (next) =>
+      stepItems(next, itemIds, direction)
+    );
+    const items = this.current?.items ?? [];
+    const id = itemIds.at(-1) ?? "";
+    const position = listPosition(items, id);
+    const name = findItem(items, id)?.name;
+    if (!position || name === undefined) return;
+    const { place, count } = position;
+    this.moveMessage = strings.structure.position(name, place, count);
   }
 
   /** What the backend measured for an item in the last render. */
@@ -2129,7 +2400,23 @@ export class OdsApp extends LitElement {
     this.alignTo = event.detail.target;
   }
 
-  private lastNudgeAt = 0;
+  /** The last change of a burst of key presses, and the dashboard that it left. */
+  private burst?: { name: string; at: number; left: Dashboard };
+
+  /** A burst of key presses is one undo step: only its first change is recorded. */
+  private mutateInBurst(
+    name: string,
+    mutator: (dashboard: Dashboard) => void
+  ): void {
+    const { burst, current: before } = this;
+    const isGoingOn =
+      burst?.name === name &&
+      burst.left === before &&
+      Date.now() - burst.at <= NUDGE_BURST_MS;
+    this.mutate(mutator, true, !isGoingOn);
+    const { current: left } = this;
+    if (left && left !== before) this.burst = { name, at: Date.now(), left };
+  }
 
   private nudge(
     itemIds: string[],
@@ -2142,25 +2429,23 @@ export class OdsApp extends LitElement {
       this.moveToNeighbour(itemIds[0], dashboard.layout, direction);
       return;
     }
+    if (itemIds.every((id) => this.policy.isInOrder(id))) {
+      const isEarlier = direction === "left" || direction === "up";
+      this.step(itemIds, isEarlier ? "up" : "down");
+      return;
+    }
     const step = snapped ? dashboard.display.snapSize : 1;
     const { dx, dy } = nudgeVector(direction, step);
-    // A burst of key presses is one undo step: only its first press is recorded.
-    const startsBurst = Date.now() - this.lastNudgeAt > NUDGE_BURST_MS;
-    this.lastNudgeAt = Date.now();
-    this.mutate(
-      (next) => {
-        nudgeItems(
-          next,
-          itemIds,
-          dx,
-          dy,
-          workingArea(next),
-          (item) => itemLocks(item, this.primitives).position.length === 0
-        );
-      },
-      true,
-      startsBurst
-    );
+    this.mutateInBurst(`nudge ${itemIds}`, (next) => {
+      nudgeItems(
+        next,
+        itemIds,
+        dx,
+        dy,
+        workingArea(next),
+        (item) => itemLocks(item, this.primitives).position.length === 0
+      );
+    });
   }
 
   private zoom(how: "in" | "out" | "reset"): void {
@@ -2190,7 +2475,7 @@ export class OdsApp extends LitElement {
     if (!itemId && source === "empty") this.clearSelection();
     const item = itemId ? findItem(dashboard.items, itemId) : undefined;
     const targets = item ? this.targetsForMenu(item) : [];
-    const context = this.commandContext(item, targets, point);
+    const context = this.commandContext(item, targets);
     const entries = menuEntries(
       this.menuLayout(source),
       context,
@@ -2247,8 +2532,7 @@ export class OdsApp extends LitElement {
     const command = commandById(event.detail.id);
     const context = this.commandContext(
       item,
-      item ? this.targetsForMenu(item) : [],
-      menu.point
+      item ? this.targetsForMenu(item) : []
     );
     if (!command.isEnabled(context)) return;
     // Paste Here reads the pointer position the menu was opened at.
@@ -2372,7 +2656,10 @@ export class OdsApp extends LitElement {
     const same =
       ids.length === this.selection.length &&
       ids.every((id, index) => id === this.selection[index]);
-    if (!same) this.selection = ids;
+    if (!same) {
+      this.selection = ids;
+      this.refusal = "";
+    }
     const main = ids.at(-1);
     const dashboard = this.current;
     if (this.enteredGroupId && main && dashboard) {
@@ -2634,7 +2921,7 @@ export class OdsApp extends LitElement {
   private addAt(value: string, x: number, y: number, parentId?: string): void {
     const dashboard = this.current;
     if (!dashboard) return;
-    if (!this.policy.allows("insert", [], parentId)) return;
+    if (!this.policy.allows("drop", [], parentId)) return;
     const added = this.createFromCatalog(value, x, y, dashboard);
     if (!added) return;
     this.mutate((next) => insertOnDisplay(next, added, parentId));
@@ -2650,7 +2937,33 @@ export class OdsApp extends LitElement {
       return;
     }
     const { x, y } = catalogCascadePosition(this.current, this.snapEnabled);
+    const { parentId, afterId } = pasteTarget(this.current, this.selection);
+    const parent = findItem(this.current.items, parentId ?? "");
+    // A debug grid covers the display, so it does not belong in a container.
+    const isDebugGrid = value === `primitive:${DEBUG_GRID_TYPE}`;
+    if (parent && isAutomatic(parent) && !isDebugGrid) {
+      const added = this.createFromCatalog(value, x, y, this.current);
+      if (added) this.addToLayout(added, parent.id, afterId);
+      return;
+    }
     this.addAt(value, x, y);
+  }
+
+  /** Adds a new element to a container that arranges its elements, after the selected one. */
+  private addToLayout(
+    added: StudioItem,
+    containerId: string,
+    afterId?: string
+  ): void {
+    if (this.isRefused([added], containerId, true)) return;
+    const arrival = newArrival(added, this.widgets);
+    this.mutate((next) => {
+      const after = afterId ? locate(next.items, afterId) : undefined;
+      const index = after && after.index + 1;
+      insertAt(next, [arrival], containerId, index, this.primitives);
+    });
+    this.selectItem(added.id);
+    void this.composePreview();
   }
   private dropFromCatalog(
     value: string,
@@ -2910,7 +3223,6 @@ export class OdsApp extends LitElement {
     const itemIds = this.pendingDeleteIds;
     if (itemIds.length === 0) return;
     this.pendingDeleteIds = [];
-    if (!this.policy.allows("delete-item", itemIds)) return;
     this.mutate((next) => {
       for (const itemId of itemIds) removeItem(next, itemId);
     });
@@ -3014,6 +3326,39 @@ export class OdsApp extends LitElement {
     const { importing } = this;
     if (importing?.into !== "starter" || this.saving) return;
     if (starter?.id !== importing.starter.id) this.importing = undefined;
+  }
+
+  private onDashboardNew(): void {
+    void this.openNewDashboard();
+  }
+
+  private onGuideOpen(): void {
+    void this.openGuide();
+  }
+
+  /** From the dialog of a new dashboard, with the display that is chosen there. */
+  private onGuideInstead(): void {
+    void this.openGuide(this.newDashboard.display);
+  }
+
+  private onGuideAction(event: OdsEvent<"guide-action">): void {
+    this.guide.act(event.detail.action);
+  }
+
+  private onGuideDisplay(event: OdsEvent<"display-change">): void {
+    this.guide.useDisplay(event.detail.display);
+  }
+
+  private onGuideStarter(event: OdsEvent<"starter-pick">): void {
+    this.guide.useStarter(event.detail.starter);
+  }
+
+  private onGuideEntity(event: OdsEvent<"import-entity-choose">): void {
+    this.guide.chooseEntity(event.detail);
+  }
+
+  private onGuideSlot(event: OdsEvent<"import-slot-choose">): void {
+    this.guide.chooseForSlot(event.detail);
   }
 
   private closeNewDashboard(): void {
@@ -3172,7 +3517,7 @@ export class OdsApp extends LitElement {
     if (drop) {
       const { itemId } = drop;
       const parent = this.containerUnder(drop, [itemId]);
-      if (!this.policy.allows("structure", [itemId], parent)) {
+      if (!this.policy.allows("drop", [itemId], parent)) {
         this.restoreGesture(before);
         return;
       }
@@ -3202,10 +3547,82 @@ export class OdsApp extends LitElement {
   }
 
   private onLayersReorder(event: OdsEvent<"layers-reorder">): void {
-    const { itemId, targetId, edge } = event.detail;
-    const parent = layerDestination(this.current?.items ?? [], targetId, edge);
-    if (!this.policy.allows("structure", [itemId], parent)) return;
-    this.mutate((next) => moveLayer(next, itemId, targetId, edge));
+    const { current } = this;
+    const move = event.detail;
+    if (!current || !this.policy.allows("structure", [move.itemId])) return;
+    if (this.refuse(moveRefusal(current, move, this.primitives))) return;
+    // Only the last move counts, whichever answer comes first.
+    this.layoutRound += 1;
+    const text = strings.structure;
+    this.askAboutSettings({
+      heading: text.moveTitle(findItem(current.items, move.itemId)?.name ?? ""),
+      body: text.moveBody,
+      confirmLabel: text.move,
+      discarded: rulesLostBy(current.items, move),
+      failure: text.moveFailed,
+      asked: { dashboard: current, round: this.layoutRound },
+      goOn: () => this.applyMove(move),
+    });
+  }
+
+  /** Asks first when a move or a paste drops settings that only YAML can give back. */
+  private askAboutSettings(question: SettingsQuestion): void {
+    if (question.discarded.length > 0) this.pendingSettings = question;
+    else question.goOn();
+  }
+
+  private applyMove(move: TreeMove): void {
+    const { hass, current } = this;
+    if (!hass || !current) return;
+    if (moveNeedsPlaces(current.items, move)) {
+      void this.moveToPlace(hass, current, move);
+      return;
+    }
+    this.mutate((next) => moveInTree(next, move, this.primitives));
+  }
+
+  /** Takes an element out of a layout, or past one, once the backend has said where it is. */
+  private async moveToPlace(
+    hass: HomeAssistant,
+    asked: Dashboard,
+    move: TreeMove
+  ): Promise<void> {
+    const { itemId } = move;
+    const round = this.layoutRound;
+    const places = await this.placesOf(hass, asked, [itemId]);
+    if (!this.isStillAsked(asked, round)) return;
+    if (!places) {
+      this.refusal = strings.structure.moveFailed;
+      return;
+    }
+    const mutator = (next: Dashboard): void =>
+      moveInTree(next, move, this.primitives, places);
+    const item = findItem(asked.items, itemId);
+    const looksDifferent = places.freed.some(({ changed }) =>
+      changed.includes(itemId)
+    );
+    if (item && looksDifferent) {
+      this.setContainerLayout(mutator, {
+        names: [item.name],
+        isCurrent: (items) =>
+          findItem(items, itemId) !== undefined && !isInLayout(items, itemId),
+      });
+    } else {
+      this.mutate(mutator);
+    }
+  }
+
+  private acceptLostSettings(): void {
+    const question = this.pendingSettings;
+    this.pendingSettings = undefined;
+    if (!question) return;
+    const { asked, goOn, failure } = question;
+    if (this.isStillAsked(asked.dashboard, asked.round)) goOn();
+    else this.refusal = failure;
+  }
+
+  private cancelLostSettings(): void {
+    this.pendingSettings = undefined;
   }
 
   private canEditFields(keys: string[]): boolean {
@@ -3332,9 +3749,13 @@ export class OdsApp extends LitElement {
       const names = allItems(asked.items)
         .filter(({ id }) => freed.changed.includes(id))
         .map(({ name }) => name);
+      const isCurrent = (items: StudioItem[]): boolean => {
+        const container = findItem(items, itemId);
+        return container !== undefined && !isAutomatic(container);
+      };
       this.setContainerLayout(
         (next) => makeAbsolute(next, freed.container),
-        names.length > 0 ? { containerId: itemId, names } : undefined
+        names.length > 0 ? { names, isCurrent } : undefined
       );
     } catch (error) {
       if (!this.isStillAsked(asked, round)) return;
@@ -3557,12 +3978,33 @@ export class OdsApp extends LitElement {
         eyebrow=${strings.inspector.layout}
         heading=${text.changeTitle(item.name)}
         body=${text.changeBody}
-        .names=${discarded.map(({ item: name, rule }) =>
-          text.discarded(name, text.rules[rule.key], rule.text)
-        )}
+        .names=${this.discardedNames(discarded)}
         confirmLabel=${text.change}
         @confirm-accept=${this.acceptLayoutChoice}
         @confirm-cancel=${this.cancelLayoutChoice}
+      ></ods-confirm-dialog>
+    `;
+  }
+
+  private discardedNames(discarded: LayoutPlan["discarded"]): string[] {
+    const text = strings.layoutRules;
+    return discarded.map(({ item, rule }) =>
+      text.discarded(item, text.rules[rule.key], rule.text)
+    );
+  }
+
+  private renderSettingsQuestion(): TemplateResult | typeof nothing {
+    const { pendingSettings: question } = this;
+    if (!question) return nothing;
+    return html`
+      <ods-confirm-dialog
+        eyebrow=${strings.inspector.layout}
+        heading=${question.heading}
+        body=${question.body}
+        .names=${this.discardedNames(question.discarded)}
+        confirmLabel=${question.confirmLabel}
+        @confirm-accept=${this.acceptLostSettings}
+        @confirm-cancel=${this.cancelLostSettings}
       ></ods-confirm-dialog>
     `;
   }
@@ -3694,15 +4136,36 @@ export class OdsApp extends LitElement {
         @new-dashboard-close=${this.closeNewDashboard}
         @starter-pick=${this.onStarterPick}
         @dashboard-create=${this.onDashboardCreate}
+        @guide-open=${this.onGuideInstead}
       >
         ${this.importing ? nothing : this.renderError()}
       </ods-new-dashboard-dialog>
     `;
   }
 
+  private renderGuide(): TemplateResult | typeof nothing {
+    const guide = this.guide.shown;
+    if (!guide) return nothing;
+    return html`
+      <ods-guide-dialog
+        .hass=${this.hass}
+        .guide=${guide}
+        .devices=${this.displayDevices}
+        .unavailable=${this.unavailableDisplays}
+        @guide-action=${this.onGuideAction}
+        @guide-close=${this.closeGuide}
+        @display-change=${this.onGuideDisplay}
+        @starter-pick=${this.onGuideStarter}
+        @import-entity-choose=${this.onGuideEntity}
+        @import-slot-choose=${this.onGuideSlot}
+      ></ods-guide-dialog>
+    `;
+  }
+
   private renderGallery(): TemplateResult {
     return html`
       ${this.renderVersionLost()} ${this.renderNotice()}
+      ${this.renderGuideNews()}
       <ods-gallery
         .dashboards=${this.dashboards}
         .brokenDashboards=${this.brokenDashboards}
@@ -3714,7 +4177,8 @@ export class OdsApp extends LitElement {
         .dialog=${this.dashboardDialog}
         .draft=${this.dashboardDraft}
         .deleting=${this.deleting}
-        @dashboard-new=${this.openNewDashboard}
+        @dashboard-new=${this.onDashboardNew}
+        @guide-open=${this.onGuideOpen}
         @dashboard-new-from-file=${this.importNewDashboard}
         @settings-open=${this.openSettings}
         @dashboard-open=${this.onDashboardOpen}
@@ -3731,7 +4195,7 @@ export class OdsApp extends LitElement {
         @broken-dashboard-delete=${this.onBrokenDelete}
       ></ods-gallery>
       ${this.renderNewDashboardDialog()} ${this.renderImportDialog()}
-      ${this.renderVersionsDialog()}
+      ${this.renderVersionsDialog()} ${this.renderGuide()}
     `;
   }
 
@@ -3852,7 +4316,8 @@ export class OdsApp extends LitElement {
   private renderDialogs(): TemplateResult {
     return html`
       ${this.renderDeleteDialog()} ${this.renderLayoutDialog()}
-      ${this.renderLayoutChoiceDialog()} ${this.renderMenu()}
+      ${this.renderLayoutChoiceDialog()} ${this.renderSettingsQuestion()}
+      ${this.renderMenu()}
     `;
   }
 
@@ -3931,12 +4396,65 @@ export class OdsApp extends LitElement {
     `;
   }
 
+  private closeRefusal(): void {
+    this.refusal = "";
+    void this.focusPage();
+  }
+
+  private renderRefusal(): TemplateResult | typeof nothing {
+    if (!this.refusal) return nothing;
+    return html`
+      <ha-alert
+        alert-type="warning"
+        class="hint"
+        dismissable
+        @alert-dismissed-clicked=${this.closeRefusal}
+      >
+        ${this.refusal}
+      </ha-alert>
+    `;
+  }
+
   private renderNotice(): TemplateResult | typeof nothing {
     if (!this.notice) {
       return nothing;
     }
     return html`
       <ha-alert alert-type="success" class="notice">${this.notice}</ha-alert>
+    `;
+  }
+
+  private closeGuideNews(closed: GuideNews): void {
+    this.guideNews = this.guideNews.filter((news) => news !== closed);
+    void this.focusPage();
+  }
+
+  private renderGuideNews(): TemplateResult[] {
+    return this.guideNews.map(
+      (news) => html`
+        <ha-alert
+          class="guide-news"
+          alert-type=${news.type}
+          dismissable
+          @alert-dismissed-clicked=${() => this.closeGuideNews(news)}
+        >
+          ${news.text}
+        </ha-alert>
+      `
+    );
+  }
+
+  /** The same over the canvas, which does not move for it. */
+  private renderGuideHint(news: GuideNews): TemplateResult {
+    return html`
+      <ha-alert
+        class="guide-news hint"
+        alert-type=${news.type}
+        dismissable
+        @alert-dismissed-clicked=${() => this.closeGuideNews(news)}
+      >
+        <div class="hint-text" role="group" tabindex="0">${news.text}</div>
+      </ha-alert>
     `;
   }
 
@@ -3950,12 +4468,10 @@ export class OdsApp extends LitElement {
     void this.focusPage();
   }
 
-  /** Names what looks different, as long as the container is there. */
+  /** Names what looks different, as long as it is there. */
   private renderLayoutNote(): TemplateResult | typeof nothing {
     const { layoutNote: note, current } = this;
-    if (!note || !findItem(current?.items ?? [], note.containerId)) {
-      return nothing;
-    }
+    if (!note?.isCurrent(current?.items ?? [])) return nothing;
     return html`
       <ha-alert alert-type="info" class="hint layout-note">
         <div class="hint-text" role="group" tabindex="0">
@@ -4056,7 +4572,9 @@ export class OdsApp extends LitElement {
           .message=${this.deliveries.message(this.hass)}
           @delivery-status-close=${this.closeDeliveryStatus}
         ></ods-delivery-status>
-        ${this.renderLayoutNote()} ${this.renderNarrowWarning()}
+        ${this.guideNews.map((news) => this.renderGuideHint(news))}
+        ${this.renderRefusal()} ${this.renderLayoutNote()}
+        ${this.renderNarrowWarning()}
       </div>
     `;
   }
