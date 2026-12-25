@@ -1,0 +1,105 @@
+"""
+When the picture of a display may be out of date, and when it is worth a look.
+
+It knows nothing of Home Assistant, so it can be tested as a table. Whether a picture
+may go out then is decided for all sends in `send_rules.py`.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Final, Literal, NamedTuple
+
+# A scene changes many entities, one after the other. They become one picture.
+SETTLE_TIME: Final = timedelta(seconds=5)
+# A picture that is not sent does not begin the minimum interval again. So a busy sensor
+# that changes nothing one can see would let Studio draw without end.
+DRAWING_INTERVAL: Final = timedelta(minutes=1)
+# How long after a failure it is tried again, for the first ones. The last time stays.
+RETRY_TIMES: Final = tuple(timedelta(minutes=minutes) for minutes in (1, 5, 15, 30, 60))
+
+
+class Due(NamedTuple):
+    """When a display is drawn next, if nothing changes before."""
+
+    at: datetime
+    # Set if only an earlier failure keeps it from being drawn now.
+    reason: Literal["retry"] | None = None
+
+
+@dataclass(slots=True)
+class RefreshState:
+    """What is known about the picture that a display should show."""
+
+    # The first change that the picture does not show, and the last one.
+    changed_at: datetime | None = None
+    last_change_at: datetime | None = None
+    # When an Inklet in the picture is known to go out of date.
+    next_change_at: datetime | None = None
+    # When Studio last began to draw it for this display.
+    drawn_at: datetime | None = None
+    # How often it could not be sent since it last worked, and when that was.
+    failures: int = 0
+    failed_at: datetime | None = None
+
+    def note_change(self, now: datetime) -> None:
+        """Note that the picture may be out of date."""
+        self.changed_at = self.changed_at or now
+        self.last_change_at = now
+
+    def note_failure(self, now: datetime) -> None:
+        """Note that the display did not get the picture."""
+        self.note_change(now)
+        self.failures += 1
+        self.failed_at = now
+
+    def forget_failures(self) -> None:
+        """Do not wait for the next attempt any longer."""
+        self.failures = 0
+        self.failed_at = None
+
+    def note_sent(self, begun_at: datetime, next_change_at: datetime | None) -> None:
+        """
+        Note that the picture drawn since `begun_at` was sent, or is there already.
+
+        A change since then may not be in it. A send that took long may have begun
+        before the last drawing.
+        """
+        self.drawn_at = max(begun_at, self.drawn_at or begun_at)
+        self.next_change_at = next_change_at
+        if self.last_change_at is not None and self.last_change_at < begun_at:
+            self.changed_at = self.last_change_at = None
+        else:
+            self.changed_at = self.last_change_at
+
+    def due(self, now: datetime, longest: timedelta) -> Due:
+        """Return when the display is drawn next, now if it is due already."""
+        self._pull_back(now)
+        checks = []
+        if self.changed_at is not None:
+            checks.append(self.changed_at + SETTLE_TIME)
+        if self.next_change_at is not None:
+            checks.append(self.next_change_at)
+        if self.drawn_at is not None:
+            checks.append(self.drawn_at + longest)
+        due_at = max(min(checks, default=now), now)
+        if self.drawn_at is not None:
+            due_at = max(due_at, self.drawn_at + DRAWING_INTERVAL)
+        if self.failed_at is not None:
+            wait = RETRY_TIMES[min(self.failures, len(RETRY_TIMES)) - 1]
+            retry_at = self.failed_at + wait
+            if retry_at > now and retry_at >= due_at:
+                return Due(retry_at, "retry")
+        return Due(due_at)
+
+    def _pull_back(self, now: datetime) -> None:
+        """
+        Take times that lie ahead for the present, once and for all.
+
+        The clock went back, and the display must not wait until it has caught up.
+        """
+        for name in ("changed_at", "last_change_at", "drawn_at", "failed_at"):
+            moment = getattr(self, name)
+            if moment is not None and moment > now:
+                setattr(self, name, now)

@@ -1337,6 +1337,33 @@ class TestAnOlderRequestThatIsDrawnLate:
 STUCK = 'Sending to the display "Hall" did not end within 15 minutes'
 
 
+async def test_a_newer_one_that_a_person_overtakes_goes_instead_of_an_older_one(
+    hass: HomeAssistant, home: Home, call: Call
+) -> None:
+    """The older one waits already when the newer one has been drawn."""
+    uploads = Uploads(hass)
+    names = ("Older", "Newer", "Person")
+    older, newer, person = [await home.save(name) for name in names]
+    home.held = {name: asyncio.Event() for name in names}
+    first = hass.async_create_task(home.ask(older))
+    second = hass.async_create_task(home.ask(newer))
+    third = hass.async_create_task(by_hand(call, person))
+    drawn = {await home.begun.get() for _ in names}
+    assert drawn == set(names)
+
+    home.held["Older"].set()
+    is_waiting(await first, home.hall)
+    home.held["Person"].set()
+    await third
+    home.held["Newer"].set()
+    assert is_waiting(await second, home.hall) == at(15)
+    await home.until(15)
+    await home.until(60)
+
+    assert home.drawn[3:] == ["Newer"]
+    assert len(uploads.displays) == 2
+
+
 class TestASendThatNeverEnds:
     async def later(self, home: Home, minute: float) -> None:
         """Let time pass without waiting for the send that hangs."""

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import timedelta
-from typing import TYPE_CHECKING, Final, NamedTuple, cast
+from typing import TYPE_CHECKING, Final, Literal, cast
 
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import callback
@@ -15,9 +15,10 @@ from homeassistant.util import dt as dt_util
 from .compiler import DashboardCompileError
 from .const import DOMAIN, LOGGER
 from .devices import display_name, loaded_display
+from .listeners import Listeners
 from .rendering import OdlRenderError
 from .send_checks import check_display, ready_dashboard
-from .send_rules import SENDING_LIMIT, Wait, is_stuck
+from .send_rules import Wait
 from .sending import (
     SendRequest,
     async_send_dashboard,
@@ -25,15 +26,17 @@ from .sending import (
     traceback_without_addresses,
     without_addresses,
 )
+from .turns import Turns
 
 if TYPE_CHECKING:
-    import asyncio
+    from collections.abc import Callable
     from datetime import datetime
 
     from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant
 
     from . import OpenDisplayStudioData
     from .delivery_record import Delivery
+    from .send_rules import WaitReason
 
 # How long OpenDisplay may take to load a display again.
 RELOAD_TIME: Final = timedelta(minutes=1)
@@ -47,21 +50,17 @@ class PendingSend:
     request: SendRequest
     # The earliest time as far as anybody knows now.
     send_at: datetime = field(default_factory=dt_util.utcnow)
-
-
-class _Run(NamedTuple):
-    """A send that waited and now is on its way."""
-
-    task: asyncio.Task[None]
-    begun_at: datetime
+    # Why it waits. `other_display` means that another display has its turn.
+    reason: WaitReason | Literal["display_unavailable", "other_display"] = (
+        "minimum_interval"
+    )
 
 
 class PendingSends:
     """
     Sends the latest request of an automation once its display may be updated.
 
-    They go one after the other, because a Bluetooth adapter has few connections and
-    none of them is tried again. One that hangs holds the others up only for a while.
+    They go one after the other, together with the refreshes of Studio, see `Turns`.
 
     This is lost on a restart on purpose: a send that was missed is never made up for.
     """
@@ -73,7 +72,10 @@ class PendingSends:
         self._timers: dict[str, CALLBACK_TYPE] = {}
         # What ends the time that OpenDisplay gets to load a display again.
         self._reloads: dict[str, CALLBACK_TYPE] = {}
-        self._running: dict[str, _Run] = {}
+        # Shared with the refreshes. Whoever waits here takes the next turn first.
+        self.turns = Turns(hass)
+        self.turns.async_listen(self.look_at_all)
+        self._listeners = Listeners[str]("Could not tell of a send that waits")
         # The number of the latest request that each display got, or had already.
         self._served: dict[str, int] = {}
         # Whether nothing can wait, because Studio is unloaded or Home Assistant stops.
@@ -88,13 +90,24 @@ class PendingSends:
     def close(self) -> None:
         """Forget what waits, and stop what is being drawn. An upload goes on."""
         self.is_closed = True
+        waited = list(self._pending)
         self._pending.clear()
         for timers in (self._timers, self._reloads):
             for cancel_timer in timers.values():
                 cancel_timer()
             timers.clear()
-        for run in self._running.values():
-            run.task.cancel()
+        self.turns.stop()
+        for device_id in waited:
+            self._listeners.tell(device_id)
+
+    @callback
+    def async_listen(self, listener: Callable[[str], None]) -> CALLBACK_TYPE:
+        """
+        Call `listener` with the ID of each display about which was decided again.
+
+        Returns what stops this.
+        """
+        return self._listeners.add(listener)
 
     def get(self, device_id: str) -> PendingSend | None:
         """Return what waits for a display."""
@@ -183,16 +196,28 @@ class PendingSends:
         """Send what waits for a display if it may go now, else wait for its time."""
         self._stop_timer(device_id)
         pending = self._pending.get(device_id)
-        if pending is None:
-            return
+        if pending is not None:
+            self._send_or_wait(device_id, pending)
+        self._listeners.tell(device_id)
+
+    @callback
+    def look_at_all(self) -> None:
+        """Do the same for each display for which something waits."""
+        for device_id in list(self._pending):
+            self.look_again(device_id)
+
+    def _send_or_wait(self, device_id: str, pending: PendingSend) -> None:
         if device_id in self._reloads:
+            pending.reason = "display_unavailable"
             pending.send_at = dt_util.utcnow() + RELOAD_TIME
             return
         decision = decision_for(self._hass, device_id, "automation")
         if isinstance(decision, Wait):
+            pending.reason = decision.reason
             pending.send_at = decision.until
             self._look_again_at(device_id, decision.until)
-        elif (turn := self._next_turn()) is not None:
+        elif (turn := self.turns.taken_until()) is not None:
+            pending.reason = "other_display"
             self._look_again_at(device_id, turn)
         else:
             self._begin(device_id, pending)
@@ -215,28 +240,10 @@ class PendingSends:
     def _begin(self, device_id: str, pending: PendingSend) -> None:
         del self._pending[device_id]
         # It starts in this step, so that a request that comes next has a higher number.
-        task = self._hass.async_create_background_task(
+        self.turns.begin(
             self._async_send(device_id, pending),
             f"Send an OpenDisplay Studio dashboard to {device_id} after its interval",
         )
-        run = self._running[device_id] = _Run(task, dt_util.utcnow())
-
-        @callback
-        def note_end(_task: asyncio.Task[None]) -> None:
-            # Another one may have begun, if this one took too long.
-            if self._running.get(device_id) is run:
-                del self._running[device_id]
-            for waiting_id in list(self._pending):
-                self.look_again(waiting_id)
-
-        task.add_done_callback(note_end)
-
-    def _next_turn(self) -> datetime | None:
-        """Return until when others may be on their way, or None if none is."""
-        now = dt_util.utcnow()
-        begun = [run.begun_at for run in self._running.values()]
-        busy = [begun_at for begun_at in begun if not is_stuck(now, begun_at)]
-        return max(busy) + SENDING_LIMIT if busy else None
 
     async def _async_send(self, device_id: str, pending: PendingSend) -> None:
         """
@@ -276,9 +283,11 @@ async def async_pace_sends(hass: HomeAssistant) -> None:
     # The time of a delivery has to be known before anything decides about it.
     studio.sent_pictures.async_listen(studio.delivery_times.note)
     studio.sent_pictures.async_listen(studio.pending_sends.note_change)
+    studio.schedules.async_listen(studio.pending_sends.look_at_all)
 
     @callback
     def stop(_event: Event) -> None:
+        studio.auto_refresh.stop()
         studio.pending_sends.close()
 
     hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, stop)
