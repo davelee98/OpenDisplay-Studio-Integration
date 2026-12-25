@@ -364,7 +364,7 @@ include frame visibility, corner radius, foreground, background and font.
 
 | Widget | Input and result |
 |---|---|
-| Agenda | Merge calendars into upcoming events with optional grouping, time and location |
+| Agenda | Merge calendars into upcoming events with optional grouping, time and location, and count those without a place |
 | Calendar | Show calendar events by day, as an agenda, by the hour or in a week grid |
 | To-do list | Merge to-do lists into one, the first due on top, with a warning for what is overdue |
 | Clock and date | Show the time of the last refresh, the date or both, in the dashboard's language |
@@ -377,6 +377,7 @@ include frame visibility, corner radius, foreground, background and font.
 | Hero weather | Show the temperature as one large number, with the condition and today's lowest and highest |
 | Hourly weather chart | Show the temperature of the next hours as a curve, with the amount or the chance of rain as bars |
 | Sun and moon | Show sunrise, sunset, day length and the phase of the moon for the home |
+| Energy overview | Show solar, grid, battery and home, now and today, from the sources of the energy dashboard |
 | Sensor card | Fit one entity reading to a tile |
 | Device card | Show one device with its name, area and automatically selected readings |
 | Sensor list | Show several entity readings in rows |
@@ -389,8 +390,8 @@ include frame visibility, corner radius, foreground, background and font.
 | Thermometer | Place a temperature needle on a round dial |
 
 The compiler resolves HA Jinja expressions, flattens the tree and requests data for visible
-widgets. Shared providers cover entity state, history and long-term statistics, device readings, calendar events, to-do items and
-weather forecasts. Equivalent requests are shared within a render. Python widget renderers receive
+widgets. Shared providers cover entity state, history and long-term statistics, device readings, calendar events, to-do items,
+weather forecasts and the energy of the home. Equivalent requests are shared within a render. Python widget renderers receive
 data, time, language, display and frame information and return ODL. The compiler warns when
 the content of a widget does not fit or the widget is below its minimum size. It drops
 elements whose integer anchor lies outside the widget frame. It does not check the entire
@@ -507,6 +508,12 @@ call it.
   saved dashboard again, checks it as for a new call, and draws it with the data of then. If it is a
   Draft, deleted, too large or too small by then, or the display is not available, nothing is sent,
   and the reason is in the log only. It is not tried again.
+- A display that is [paused](#entities-of-a-display) gets nothing from a call, also with `force`.
+  The answer is `paused`, with `resumes_at` if the pause has an end. Nothing is remembered, and what
+  waited for the display when the pause began is dropped. An upload that has begun goes on, and a
+  picture that waits in OpenDisplay may arrive. A dashboard that is being drawn is not sent. A
+  person sends as always. That neither ends the pause nor moves its end. A display that is not
+  loaded, or that the dashboard does not fit, is an error as without a pause.
 - Calls for several displays that waited go out one after the other. An upload, or the drawing of a
   send by a person, that has not ended after 15 minutes no longer holds calls back. The log names
   the display once, and the next call replaces that upload.
@@ -542,18 +549,18 @@ call it.
   [card of the display](#keeping-displays-up-to-date) shows them.
 - When a display could not be updated for 24 hours, a repair issue in HA names it, the time and the
   last reason. The time counts from the first send that failed since a picture last got there. Only
-  the time in which HA ran counts, and the same file has it, so a restart does not begin it again.
-  It does begin again if the next attempt comes more than 24 such hours after the last failure, or
-  8 days without refreshing. An issue that is there already stays, but without refreshing it ends
-  after those 8 days too. An issue comes only with a failure: an upload that fails or never ends, a
-  picture that expires, or a refresh that is due while the display is not loaded or its dashboard
-  is broken, deleted or of another size. Studio looks at a display that is held back like that
-  every 15 minutes. Without refreshing it takes more than one failure. For a display that sleeps,
-  the time in which pictures wait for it is added up, also over restarts, and 24 hours of that are
-  a failure. The time in which none waits does not count. The issue goes away when a picture gets
-  there, when the display shows the right picture already, or when it is removed, ignored or
-  disabled. Another dashboard, or turning the refreshing on or off, removes it too. It stays while
-  the dashboard is a Draft.
+  the time in which HA ran and the display was not paused counts, and the same file has it, so a
+  restart does not begin it again. It does begin again if the next attempt comes more than 24 such
+  hours after the last failure, or 8 days without refreshing. An issue that is there already stays,
+  but without refreshing it ends after those 8 days too. An issue comes only with a failure: an
+  upload that fails or never ends, a picture that expires, or a refresh that is due while the
+  display is not loaded or its dashboard is broken, deleted or of another size. Studio looks at a
+  display that is held back like that every 15 minutes. Without refreshing it takes more than one
+  failure. For a display that sleeps, the time in which pictures wait for it is added up, also over
+  restarts, and 24 hours of that are a failure. The time in which none waits does not count. The
+  issue goes away when a picture gets there, when the display shows the right picture already, or
+  when it is removed, ignored or disabled. Another dashboard, or turning the refreshing on or off,
+  removes it too. It stays while the dashboard is a Draft.
 - Other displays need the size of the turned picture. The linked display is exempt. Colors may
   differ.
 - The upload has the `ditherMode` and `refreshMode` of the dashboard, for every display alike and for
@@ -611,6 +618,8 @@ call it.
   - `unchanged`: the display was skipped.
   - `replaced`: the picture was not sent, because a later send from Studio had already begun, or a
     later call already waits.
+  - `paused`: the user paused the display. The dashboard is not sent, now or later. `resumes_at`
+    says when the pause ends, as ISO 8601 text, if it has an end.
   - `waiting`: the dashboard is sent later. `send_at` says when, as ISO 8601 text, as far as it is
     known now. During an upload that is the interval from now on. Another delivery moves the time,
     and if the upload fails, the dashboard goes at once. While the picture of a person waits for a
@@ -654,8 +663,8 @@ call it.
   which an Inklet on the display is known to look different, as ISO 8601 text with the offset of
   Home Assistant's time zone, or `null`. States, templates, weather and new events can change the
   picture earlier. Agenda, Calendar, School timetable, Room status, Countdown, To-do list, Waste
-  collection, Weather, Hourly weather chart, Hero weather, Sun and moon and the date in Clock and
-  date report a time. The others change only with a state. The time is there for skipped displays
+  collection, Weather, Hourly weather chart, Hero weather, Sun and moon, Energy overview and the date
+  in Clock and date report a time. The others change only with a state. The time is there for skipped displays
   too, also when every display was skipped. It is `null` when every display has to wait. When the
   action fails there is no answer, and so no time.
 - The error of a failed upload names the display, also when only one was chosen. For the action and
@@ -771,14 +780,21 @@ not loaded. Ignored and disabled displays have none, and those of a removed disp
   unavailable while the display is not loaded or has no dashboard.
 - The `switch` **Automatic refreshing** is the `automatic` of the schedule. The first choice of a
   dashboard turns it on. It cannot be turned on without one.
+- The `switch` **Pause Studio updates** pauses the display without an end, and is on during any
+  pause. Turning it on again takes the end of a pause away. It is always available, and automations
+  may use it. During a pause Studio does not refresh the display and tries nothing again. After it,
+  the display is looked at once: what changed is one picture, if the interval and the quiet hours
+  allow it, and if nothing changed, nothing is sent before the longest interval is over. The pause
+  is stored in `opendisplay_studio.pauses` and survives a restart. If that file cannot be read, no
+  display counts as paused, and the tab **Displays** says so.
 - The `sensor` **Last update** has the time from which the minimum interval counts.
 - HA decides who may use them, so any user who may control entities can. A person is a call with a
   user that nothing else caused. The sends of a person go at once. Those of an automation wait as
   calls of the action do. A program with its own token and a script that a person started count as a
   person. A voice satellite has no user, so it counts as an automation. Assist in the app or the
   browser has one.
-- HA exposes none of them to voice assistants by itself. Its sentences can turn the switch on and off
-  and ask for the sensor. There is none for a `select` or a `button`; a script does that.
+- HA exposes none of them to voice assistants by itself. Its sentences can turn the switches on and
+  off and ask for the sensor. There is none for a `select` or a `button`; a script does that.
 - They never cause a refresh themselves, also not of a dashboard that shows them. Another entity that
   follows them can, such as a template sensor of **Last update**: the display is then due after each
   send, at the pace of the minimum interval. Device card leaves them out.
@@ -907,14 +923,14 @@ are in the order of these times:
 - An update names its cause, such as the entity that changed. One without a name, or that is gone, is
   shown with its ID.
 - A send that changed nothing says why: the picture is the same, a newer one took its place, the
-  display did not wake up in time, or it failed. Below that it says why it was tried. What
-  OpenDisplay says about a failure is shown in its own words, in English.
+  display did not wake up in time, it is paused, or it failed. Below that it says why it was tried.
+  What OpenDisplay says about a failure is shown in its own words, in English.
 - Such sends in a row are one row, with their number and since when.
 - A picture for a sleeping display keeps its row until it arrives. The row then says since when it
   waited.
 
-What waits for an interval or for quiet hours is under **Next update** and not in this list. Pictures
-of other senders are not in it either.
+What waits for an interval, for quiet hours or for the end of a pause is under **Next update** and
+not in this list. Pictures of other senders are not in it either.
 
 If the stored settings of a display cannot be used, its card says so, and the first change starts
 from the defaults. If the whole file cannot be read, the tab says so instead of showing displays without settings,

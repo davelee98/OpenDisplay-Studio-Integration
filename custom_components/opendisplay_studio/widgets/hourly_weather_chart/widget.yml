@@ -1,7 +1,7 @@
 api: 1
 id: hourly-weather-chart
 name: Hourly weather chart
-version: 1.0.0
+version: 1.1.0
 description: The temperature of the next hours as a curve, with the rain as bars below it.
 icon: mdi:chart-bell-curve
 category: Weather
@@ -47,6 +47,7 @@ options:
         label: Corner radius
         default: 6
         selector: { number: { min: 0, max: 24, mode: box } }
+        showWhen: { showFrame: true }
       - key: color
         label: Color
         default: black
@@ -55,10 +56,12 @@ options:
         label: Rain color
         default: accent
         selector: { opendisplay_color: {} }
+        showWhen: { rain: [auto, amount, chance] }
       - key: background
         label: Background
         default: white
         selector: { opendisplay_color: {} }
+        showWhen: { showFrame: true }
       - key: font
         label: Font
         default: ppb.ttf

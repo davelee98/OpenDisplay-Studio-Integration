@@ -17,6 +17,7 @@ import {
   storedDashboardFile,
   TEMPLATE_ADDRESS,
   watchRequests,
+  widgetVersion,
   withoutRandomUuid,
 } from "./helpers";
 
@@ -803,7 +804,9 @@ test.describe("Checkpoint 3", () => {
       await input.fill("Living room");
       await input.press("Enter");
       const expected = structuredClone(RULES.items);
-      expected[0].children[0].widget.options.text = "Living room";
+      const { widget } = expected[0].children[0];
+      widget.options.text = "Living room";
+      widget.version = widgetVersion(widget.type);
       for (const format of ["YAML", "JSON"] as const) {
         const { dashboard } = parse((await exportAs(page, format)).text);
         expect(dashboard.items).toEqual(expected);

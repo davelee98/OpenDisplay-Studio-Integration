@@ -75,6 +75,7 @@ ENTITIES = {
     "dashboard": "select",
     "send_now": "button",
     "automatic_refreshing": "switch",
+    "paused": "switch",
     "last_update": "sensor",
 }
 DOMAINS = tuple(ENTITIES.values())
@@ -192,7 +193,7 @@ def kept(controls: Controls) -> Kept:
 
 
 class TestWhichDisplaysHaveThem:
-    async def test_four_on_the_device_of_opendisplay(
+    async def test_all_on_the_device_of_opendisplay(
         self, hass: HomeAssistant, controls: Controls, caplog: pytest.LogCaptureFixture
     ) -> None:
         hall = controls.home.hall
@@ -209,6 +210,7 @@ class TestWhichDisplaysHaveThem:
             "dashboard": "Hall Dashboard",
             "send_now": "Hall Send now",
             "automatic_refreshing": "Hall Automatic refreshing",
+            "paused": "Hall Pause Studio updates",
             "last_update": "Hall Last update",
         }
         switch = entries["automatic_refreshing"]
@@ -232,7 +234,7 @@ class TestWhichDisplaysHaveThem:
         assert controls.state("send_now", attic) == "unavailable"
         assert controls.state("automatic_refreshing", attic) == "off"
         assert controls.state("last_update", attic) == "unknown"
-        assert controls.count() == 8
+        assert controls.count() == 10
 
     async def test_one_that_is_removed_and_comes_back(
         self, hass: HomeAssistant, controls: Controls
@@ -254,22 +256,22 @@ class TestWhichDisplaysHaveThem:
         await hass.async_block_till_done()
         assert controls.entity_id("dashboard") == "select.mine"
         assert controls.state("dashboard") == "X"
-        assert controls.count() == 4
+        assert controls.count() == 5
 
     async def test_one_that_went_while_studio_was_not_running(
         self, hass: HomeAssistant, controls: Controls
     ) -> None:
         attic = add_display(hass, "Attic")
         await hass.async_block_till_done()
-        assert controls.count() == 8
+        assert controls.count() == 10
         await controls.stop()
         await controls.remove_display(attic)
-        assert controls.count() == 8
+        assert controls.count() == 10
 
         assert await hass.config_entries.async_setup(controls.entry.entry_id)
         await hass.async_block_till_done()
 
-        assert controls.count() == 4
+        assert controls.count() == 5
         assert controls.state("dashboard") == "unknown"
 
     async def test_an_ignored_one_has_none(
@@ -282,7 +284,7 @@ class TestWhichDisplaysHaveThem:
         )
         await hass.async_block_till_done()
 
-        assert controls.count() == 4
+        assert controls.count() == 5
 
     @pytest.mark.usefixtures("loadable")
     async def test_a_disabled_one_has_none_until_it_is_enabled(
@@ -299,7 +301,7 @@ class TestWhichDisplaysHaveThem:
 
         await disable(entry_id, None)
         await hass.async_block_till_done()
-        assert controls.count() == 4
+        assert controls.count() == 5
         assert controls.state("dashboard") == "unknown"
         assert controls.state("automatic_refreshing") == "off"
 
@@ -360,12 +362,12 @@ class TestStudioEnds:
         add_display(hass, "Attic")
         await controls.home.save("X")
         await hass.async_block_till_done()
-        assert controls.count() == 4
+        assert controls.count() == 5
 
         assert await hass.config_entries.async_setup(controls.entry.entry_id)
         await hass.async_block_till_done()
         assert controls.options() == ["X"]
-        assert controls.count() == 8
+        assert controls.count() == 10
 
     async def test_when_it_is_removed(
         self, hass: HomeAssistant, controls: Controls
@@ -1372,6 +1374,7 @@ async def test_after_a_restart(
         "select.hall_dashboard": "X",
         "button.hall_send_now": "unknown",
         "switch.hall_automatic_refreshing": "on",
+        "switch.hall_pause_studio_updates": "off",
         "sensor.hall_last_update": at(1).isoformat(),
     }
     assert await hass.config_entries.async_unload(entry.entry_id)

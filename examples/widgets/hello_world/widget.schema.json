@@ -196,6 +196,15 @@
                 "default": {},
                 "optional": {
                   "type": "boolean"
+                },
+                "showWhen": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+                  },
+                  "minProperties": 1,
+                  "maxProperties": 1
                 }
               },
               "required": [

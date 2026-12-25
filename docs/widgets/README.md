@@ -12,9 +12,9 @@ widgets do. To write your own widget see [the widget SDK](../widget-sdk.md).
 | Option | Key | What it does |
 |---|---|---|
 | Show frame | `showFrame` | Draws the frame and the background. Turn it off to place the content straight onto the dashboard. |
-| Corner radius | `cornerRadius` | How round the corners of the frame are. |
+| Corner radius | `cornerRadius` | How round the corners of the frame are. Hidden without the frame where it changes nothing. |
 | Color | `color` | The color of everything drawn: text, icons, lines and the frame. |
-| Background | `background` | What is filled behind it. |
+| Background | `background` | What is filled behind it. Hidden without the frame where it changes nothing. |
 | Font | `font` | Any font that comes with OpenDisplay Studio or that you installed in Settings. |
 
 Colors are picked from the colors of the display, so white on black is two colors, and on
@@ -32,6 +32,7 @@ a display with red and yellow you can have yellow on red. A few widgets also hav
 | <a href="#clock-and-date"><img src="images/clock-1.png" width="150" alt="Clock and date"></a> | [**Clock and date**](#clock-and-date) | The time and date when the display was last refreshed. |
 | <a href="#countdown"><img src="images/countdown-1.png" width="150" alt="Countdown"></a> | [**Countdown**](#countdown) | Days until a date, or until the next event of a calendar. The number is the one of the last refresh of the display. |
 | <a href="#device-card"><img src="images/device-card-1.png" width="150" alt="Device card"></a> | [**Device card**](#device-card) | The state and readings of one device, chosen automatically. |
+| <a href="#energy-overview"><img src="images/energy-overview-1.png" width="150" alt="Energy overview"></a> | [**Energy overview**](#energy-overview) | Solar, grid, battery and home, now and today, from Home Assistant's energy dashboard. |
 | <a href="#gauge"><img src="images/gauge-1.png" width="150" alt="Gauge"></a> | [**Gauge**](#gauge) | The value of a sensor on a half dial, with a marker or a filled arc. |
 | <a href="#hero-weather"><img src="images/hero-weather-1.png" width="150" alt="Hero weather"></a> | [**Hero weather**](#hero-weather) | The temperature of a weather entity as one large number, with the condition and today's lowest and highest. |
 | <a href="#history-chart"><img src="images/history-chart-1.png" width="150" alt="History chart"></a> | [**History chart**](#history-chart) | Compare the recorded values of up to four entities. |
@@ -79,14 +80,14 @@ a display with red and yellow you can have yellow on red. A few widgets also hav
 
 **Presentation**
 
-| Option | Key | Values | Default |
-|---|---|---|---|
-| Group by day | `groupByDay` | on / off | on |
-| Show time | `showTime` | on / off | on |
-| Show location | `showLocation` | on / off | off |
-| Show calendar icons | `showIcons` | on / off | off |
-| Show calendar label | `showCalendarLabel` | on / off | on |
-| 24 h clock | `use24h` | on / off | on |
+| Option | Key | Values | Default | Shows only when |
+|---|---|---|---|---|
+| Group by day | `groupByDay` | on / off | on |  |
+| Show time | `showTime` | on / off | on |  |
+| Show location | `showLocation` | on / off | off |  |
+| Show calendar icons | `showIcons` | on / off | off |  |
+| Show calendar label | `showCalendarLabel` | on / off | on |  |
+| 24 h clock | `use24h` | on / off | on | `showTime` is on |
 
 **Appearance**
 
@@ -101,7 +102,7 @@ a display with red and yellow you can have yellow on red. A few widgets also hav
 <tr><td align="center" valign="top"><img src="images/agenda-4.png" alt="Yellow on red on a BWRY display" width="380"><br><sub>Yellow on red on a BWRY display</sub></td><td align="center" valign="top"><img src="images/agenda-5.png" alt="Without frame and background" width="380"><br><sub>Without frame and background</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/agenda-6.png" alt="Calendar icons with the place below" width="380"><br><sub>Calendar icons with the place below</sub></td><td align="center" valign="top"><img src="images/agenda-7.png" alt="A busy week" width="380"><br><sub>A busy week</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/agenda-8.png" alt="A single event" width="296"><br><sub>A single event</sub></td><td align="center" valign="top"><img src="images/agenda-9.png" alt="Nothing planned" width="296"><br><sub>Nothing planned</sub></td></tr>
-<tr><td align="center" valign="top"><img src="images/agenda-10.png" alt="A smaller text size fits more events" width="380"><br><sub>A smaller text size fits more events</sub></td><td align="center" valign="top"><img src="images/agenda-11.png" alt="In Atkinson Hyperlegible, made to be easy to read" width="380"><br><sub>In Atkinson Hyperlegible, made to be easy to read</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/agenda-10.png" alt="Up to ten events" width="380"><br><sub>Up to ten events</sub></td><td align="center" valign="top"><img src="images/agenda-11.png" alt="In Atkinson Hyperlegible, made to be easy to read" width="380"><br><sub>In Atkinson Hyperlegible, made to be easy to read</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/agenda-12.png" alt="In IBM Plex Mono, so the times line up" width="380"><br><sub>In IBM Plex Mono, so the times line up</sub></td><td align="center" valign="top"><img src="images/agenda-13.png" alt="In Inter on half of a display" width="380"><br><sub>In Inter on half of a display</sub></td></tr>
 </table>
 
@@ -316,49 +317,49 @@ for declined invitations, and the color is that of the calendar.
 
 **Content**
 
-| Option | Key | Values | Default |
-|---|---|---|---|
-| Show times | `includeTime` | on / off | on |
-| 24 h clock | `use24h` | on / off | on |
-| Show descriptions | `includeDescription` | on / off | on |
-| Show places | `showLocation` | on / off | off |
-| Date format | `dateFormat` | one of `short`, `full`, `numeric` | `short` |
-| Hide events that have ended | `hidePast` | on / off | on |
-| Highlight today | `highlightToday` | on / off | on |
+| Option | Key | Values | Default | Shows only when |
+|---|---|---|---|---|
+| Show times | `includeTime` | on / off | on |  |
+| 24 h clock | `use24h` | on / off | on |  |
+| Show descriptions | `includeDescription` | on / off | on | `view` is `upcoming` or `agenda` or `day` or `week` |
+| Show places | `showLocation` | on / off | off | `view` is `upcoming` or `agenda` or `day` or `week` |
+| Date format | `dateFormat` | one of `short`, `full`, `numeric` | `short` | `view` is `upcoming` or `agenda` or `day` or `week` |
+| Hide events that have ended | `hidePast` | on / off | on | `view` is `upcoming` or `agenda` or `day` or `week` |
+| Highlight today | `highlightToday` | on / off | on |  |
+| Larger text | `zoom` | on / off | off |  |
+| Text size | `textSize` | number 10 to 128 | automatic |  |
 
 **Upcoming and agenda**
 
-| Option | Key | Values | Default |
-|---|---|---|---|
-| Days to show (upcoming) | `days` | number 1 to 7 | `3` |
-| Today only (upcoming) | `todayOnly` | on / off | off |
-| Days to look ahead | `lookahead` | number 1 to 60 | `14` |
-| Columns (upcoming) | `columns` | one of `auto`, `1`, `2`, `3` | `auto` |
-| Number the events (upcoming) | `showIndex` | on / off | on |
-| Show the title bar (upcoming) | `showTitleBar` | on / off | on |
-| Title bar text (empty for the default) | `titleBarText` | text | empty |
-| Vertical alignment (upcoming) | `alignment` | one of `top`, `center`, `bottom` | `top` |
-| Larger text | `zoom` | on / off | off |
-| Text size | `textSize` | number 10 to 128 | automatic |
+| Option | Key | Values | Default | Shows only when |
+|---|---|---|---|---|
+| Days to show (upcoming) | `days` | number 1 to 7 | `3` | `todayOnly` is off |
+| Today only (upcoming) | `todayOnly` | on / off | off | `view` is `upcoming` |
+| Days to look ahead | `lookahead` | number 1 to 60 | `14` | `view` is `upcoming` or `agenda` |
+| Columns (upcoming) | `columns` | one of `auto`, `1`, `2`, `3` | `auto` | `view` is `upcoming` |
+| Number the events (upcoming) | `showIndex` | on / off | on | `view` is `upcoming` |
+| Show the title bar (upcoming) | `showTitleBar` | on / off | on | `view` is `upcoming` |
+| Title bar text (empty for the default) | `titleBarText` | text | empty | `showTitleBar` is on |
+| Vertical alignment (upcoming) | `alignment` | one of `top`, `center`, `bottom` | `top` | `view` is `upcoming` |
 
 **One day or week by the hour**
 
-| Option | Key | Values | Default |
-|---|---|---|---|
-| First hour | `firstHour` | number 0 to 23 | `7` |
-| Last hour | `lastHour` | number 1 to 24 | `21` |
-| Line at the time of the last refresh | `showNow` | on / off | off |
+| Option | Key | Values | Default | Shows only when |
+|---|---|---|---|---|
+| First hour | `firstHour` | number 0 to 23 | `7` | `view` is `day` or `week` |
+| Last hour | `lastHour` | number 1 to 24 | `21` | `view` is `day` or `week` |
+| Line at the time of the last refresh | `showNow` | on / off | off | `view` is `day` or `week` |
 
 **Weeks**
 
-| Option | Key | Values | Default |
-|---|---|---|---|
-| Weeks to show | `weeks` | one of `auto`, `1`, `2`, `3`, `4`, `5`, `6` | `auto` |
-| Weeks start from | `monthMode` | one of `rolling`, `month` | `rolling` |
-| First day of the week | `firstDay` | one of `monday`, `tuesday`, `wednesday`, `thursday`, `friday`, `saturday`, `sunday` | `monday` |
-| Show week numbers | `weekNumbers` | on / off | off |
-| Show the month | `monthHeader` | on / off | off |
-| Shade weekends | `shadeWeekends` | on / off | on |
+| Option | Key | Values | Default | Shows only when |
+|---|---|---|---|---|
+| Weeks to show | `weeks` | one of `auto`, `1`, `2`, `3`, `4`, `5`, `6` | `auto` | `view` is `weeks` |
+| Weeks start from | `monthMode` | one of `rolling`, `month` | `rolling` | `view` is `weeks` |
+| First day of the week | `firstDay` | one of `monday`, `tuesday`, `wednesday`, `thursday`, `friday`, `saturday`, `sunday` | `monday` | `view` is `week` or `weeks` |
+| Show week numbers | `weekNumbers` | on / off | off | `view` is `weeks` |
+| Show the month | `monthHeader` | on / off | off | `view` is `weeks` |
+| Shade weekends | `shadeWeekends` | on / off | on | `view` is `week` or `weeks` |
 
 **Filters**
 
@@ -411,12 +412,12 @@ None. There is nothing to pick for this widget.
 
 **Shows the last refresh, not live time**
 
-| Option | Key | Values | Default |
-|---|---|---|---|
-| Show | `format` | one of `both`, `time`, `date` | `both` |
-| 24 h clock | `use24h` | on / off | on |
-| Show weekday | `showWeekday` | on / off | on |
-| Size | `size` | one of `auto`, `small`, `medium` | `auto` |
+| Option | Key | Values | Default | Shows only when |
+|---|---|---|---|---|
+| Show | `format` | one of `both`, `time`, `date` | `both` |  |
+| 24 h clock | `use24h` | on / off | on | `format` is `both` or `time` |
+| Show weekday | `showWeekday` | on / off | on | `format` is `both` or `date` |
+| Size | `size` | one of `auto`, `small`, `medium` | `auto` |  |
 
 ### Examples
 
@@ -556,6 +557,75 @@ To choose each entity yourself, use **Sensor list** for readings or **Status lis
 
 ---
 
+## Energy overview
+
+*Solar, grid, battery and home, now and today, from Home Assistant's energy dashboard.*
+
+| Default size | Smallest | Id |
+|---|---|---|
+| 400 × 240 px | 160 × 80 px | `energy-overview` |
+
+<p align="center"><img src="images/energy-overview-1.png" alt="A sunny day" width="380"><br><sub>A sunny day</sub></p>
+
+Shows what the energy dashboard of Home Assistant knows about your home: solar, grid, battery and
+home. There is nothing to pick. Set up the energy dashboard once: open **Energy** in the sidebar of
+Home Assistant. The widget is then filled. What your home does not have is not drawn.
+
+**Now** is the power at the moment the picture was drawn. Below the name it says which way it goes:
+"from grid" or "to grid", "charging" or "discharging". It needs the power sensors of the energy
+dashboard. One sensor is enough for a grid with several tariffs, but each solar roof and each
+battery needs its own. Without it, or when a sensor does not answer, the widget shows "—", and so it
+does for the home, because that is worked out from all the others. When no source has a sensor, only
+today is shown.
+
+**Today** is the energy since midnight, as in the energy dashboard. Home Assistant adds to it after
+each full hour, so it can be an hour behind, and until about 1:06 at night there is none yet. A
+meter without any numbers for today shows "—" and never 0. The numbers of some energy suppliers come
+a day late: then the grid and the home show "—" all day, and Studio gives a warning. Solar is the
+exception: before sunrise it is 0, also when the inverter is switched off for the night.
+
+The home uses what comes from the sun, the grid and the battery, less what goes back. The charge of
+several batteries is one number, in which a larger battery counts more.
+
+The widget asks to be drawn again a few minutes after each full hour, not with each change of the
+power. That would refresh a display all day. For newer numbers, set a shorter longest interval for
+the display. An open editor does not follow the power by itself either.
+
+A small frame leaves out today first, then the icons. If even that is too much, the battery goes
+first, then the grid, each with all its numbers. A widget below 400 × 160 pixels often shows only
+the power now.
+
+### Sources
+
+None. There is nothing to pick for this widget.
+
+### Options
+
+**Content**
+
+| Option | Key | Values | Default |
+|---|---|---|---|
+| Show the power now | `showNow` | on / off | on |
+| Show the energy of today | `showToday` | on / off | on |
+| Show solar | `showSolar` | on / off | on |
+| Show the grid | `showGrid` | on / off | on |
+| Show the battery | `showBattery` | on / off | on |
+| Show the home | `showHome` | on / off | on |
+| Decimals | `decimals` | one of `0`, `1`, `2` | `1` |
+
+### Examples
+
+<table>
+<tr><td align="center" valign="top"><img src="images/energy-overview-2.png" alt="At night the battery runs the home" width="380"><br><sub>At night the battery runs the home</sub></td><td align="center" valign="top"><img src="images/energy-overview-3.png" alt="In German, wide" width="380"><br><sub>In German, wide</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/energy-overview-4.png" alt="In Polish, tall" width="380"><br><sub>In Polish, tall</sub></td><td align="center" valign="top"><img src="images/energy-overview-5.png" alt="A home with only a meter" width="296"><br><sub>A home with only a meter</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/energy-overview-6.png" alt="A small frame shows only the power now" width="296"><br><sub>A small frame shows only the power now</sub></td><td align="center" valign="top"><img src="images/energy-overview-7.png" alt="The smallest frame" width="160"><br><sub>The smallest frame</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/energy-overview-8.png" alt="A strip" width="380"><br><sub>A strip</sub></td><td align="center" valign="top"><img src="images/energy-overview-9.png" alt="Without power sensors it shows today" width="380"><br><sub>Without power sensors it shows today</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/energy-overview-10.png" alt="White on blue on a Spectra 6 display, only the power now" width="380"><br><sub>White on blue on a Spectra 6 display, only the power now</sub></td><td align="center" valign="top"><img src="images/energy-overview-11.png" alt="An inverter does not answer" width="380"><br><sub>An inverter does not answer</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/energy-overview-12.png" alt="Just after midnight" width="380"><br><sub>Just after midnight</sub></td><td align="center" valign="top"><img src="images/energy-overview-13.png" alt="The energy dashboard is not set up" width="296"><br><sub>The energy dashboard is not set up</sub></td></tr>
+</table>
+
+---
+
 ## Gauge
 
 *The value of a sensor on a half dial, with a marker or a filled arc.*
@@ -594,15 +664,15 @@ are left out, so the dial itself is as big as it can be.
 
 **Content**
 
-| Option | Key | Values | Default |
-|---|---|---|---|
-| Show name | `showName` | on / off | on |
-| Show value | `showValue` | on / off | on |
-| Show unit | `showUnit` | on / off | on |
-| Decimals | `decimals` | one of `auto`, `0`, `1`, `2`, `3` | `1` |
-| Style | `style` | one of `needle`, `arc` | `needle` |
-| Show ticks | `showTicks` | on / off | on |
-| Show minimum and maximum | `showLimits` | on / off | on |
+| Option | Key | Values | Default | Shows only when |
+|---|---|---|---|---|
+| Show name | `showName` | on / off | on |  |
+| Show value | `showValue` | on / off | on |  |
+| Show unit | `showUnit` | on / off | on | `showValue` is on |
+| Decimals | `decimals` | one of `auto`, `0`, `1`, `2`, `3` | `1` | `showValue` is on |
+| Style | `style` | one of `needle`, `arc` | `needle` |  |
+| Show ticks | `showTicks` | on / off | on |  |
+| Show minimum and maximum | `showLimits` | on / off | on |  |
 
 **Scale**
 
@@ -768,15 +838,15 @@ Values beyond the limits remain visible.
 
 **Chart**
 
-| Option | Key | Values | Default |
-|---|---|---|---|
-| Time shown | `span` | one of `hours`, `4-weeks`, `3-months`, `12-months`, `5-years` | `hours` |
-| Hours to show | `hours` | number 1 to 168 | `24` |
-| Amounts as bars | `bars` | on / off | off |
-| Extend scale down to | `low` | number | automatic |
-| Extend scale up to | `high` | number | automatic |
-| Show legend | `showLegend` | on / off | on |
-| 24 h clock | `use24h` | on / off | on |
+| Option | Key | Values | Default | Shows only when |
+|---|---|---|---|---|
+| Time shown | `span` | one of `hours`, `4-weeks`, `3-months`, `12-months`, `5-years` | `hours` |  |
+| Hours to show | `hours` | number 1 to 168 | `24` | `span` is `hours` |
+| Amounts as bars | `bars` | on / off | off |  |
+| Extend scale down to | `low` | number | automatic |  |
+| Extend scale up to | `high` | number | automatic |  |
+| Show legend | `showLegend` | on / off | on |  |
+| 24 h clock | `use24h` | on / off | on | `span` is `hours` |
 
 ### Examples
 
@@ -840,9 +910,9 @@ or there twice, as on a clock.
 
 **Appearance**
 
-| Option | Key | Values | Default |
-|---|---|---|---|
-| Rain color | `accentColor` | color | `accent` |
+| Option | Key | Values | Default | Shows only when |
+|---|---|---|---|---|
+| Rain color | `accentColor` | color | `accent` | `rain` is `auto` or `amount` or `chance` |
 
 ### Examples
 
@@ -961,12 +1031,12 @@ of the room or person. A time is never cut off.
 
 **Appearance**
 
-| Option | Key | Values | Default |
-|---|---|---|---|
-| Lesson in progress | `highlightColor` | color | `accent` |
-| Show grid lines | `showGrid` | on / off | on |
-| Grid line color | `gridColor` | color | automatic |
-| Show footer | `showFooter` | on / off | on |
+| Option | Key | Values | Default | Shows only when |
+|---|---|---|---|---|
+| Lesson in progress | `highlightColor` | color | `accent` |  |
+| Show grid lines | `showGrid` | on / off | on |  |
+| Grid line color | `gridColor` | color | automatic | `showGrid` is on |
+| Show footer | `showFooter` | on / off | on |  |
 
 ### Examples
 
@@ -1254,14 +1324,14 @@ unavailable, such as "+5 more, 2 active". An open door is never left out for a c
 
 **Content**
 
-| Option | Key | Values | Default |
-|---|---|---|---|
-| Show only what is active | `onlyActive` | on / off | off |
-| Text when nothing is active | `emptyText` | text | empty |
-| Columns | `columns` | one of `auto`, `1`, `2`, `3` | `auto` |
-| Show icon | `showIcon` | on / off | on |
-| Show dividers | `showDividers` | on / off | on |
-| Color when active | `activeColor` | color | `accent` |
+| Option | Key | Values | Default | Shows only when |
+|---|---|---|---|---|
+| Show only what is active | `onlyActive` | on / off | off |  |
+| Text when nothing is active | `emptyText` | text | empty | `onlyActive` is on |
+| Columns | `columns` | one of `auto`, `1`, `2`, `3` | `auto` |  |
+| Show icon | `showIcon` | on / off | on |  |
+| Show dividers | `showDividers` | on / off | on |  |
+| Color when active | `activeColor` | color | `accent` |  |
 
 **Appearance**
 
@@ -1314,12 +1384,12 @@ None. There is nothing to pick for this widget.
 
 **Shows the day of the last refresh**
 
-| Option | Key | Values | Default |
-|---|---|---|---|
-| Show | `show` | one of `both`, `sun`, `moon` | `both` |
-| Show day length | `showDayLength` | on / off | on |
-| 24 h clock | `use24h` | on / off | on |
-| Size | `size` | one of `auto`, `small`, `medium` | `auto` |
+| Option | Key | Values | Default | Shows only when |
+|---|---|---|---|---|
+| Show | `show` | one of `both`, `sun`, `moon` | `both` |  |
+| Show day length | `showDayLength` | on / off | on | `show` is `both` or `sun` |
+| 24 h clock | `use24h` | on / off | on | `show` is `both` or `sun` |
+| Size | `size` | one of `auto`, `small`, `medium` | `auto` |  |
 
 ### Examples
 
@@ -1462,15 +1532,15 @@ Home Assistant does not report that.
 
 **Content**
 
-| Option | Key | Values | Default |
-|---|---|---|---|
-| Maximum number of items | `maxItems` | number 1 to 50 | automatic |
-| Show completed items | `showCompleted` | on / off | off |
-| Show due date | `showDue` | on / off | on |
-| 24 h clock | `use24h` | on / off | on |
-| Text when nothing is left to do | `emptyText` | text | empty |
-| Overdue color | `overdueColor` | color | `accent` |
-| Show dividers | `showDividers` | on / off | on |
+| Option | Key | Values | Default | Shows only when |
+|---|---|---|---|---|
+| Maximum number of items | `maxItems` | number 1 to 50 | automatic |  |
+| Show completed items | `showCompleted` | on / off | off |  |
+| Show due date | `showDue` | on / off | on |  |
+| 24 h clock | `use24h` | on / off | on | `showDue` is on |
+| Text when nothing is left to do | `emptyText` | text | empty |  |
+| Overdue color | `overdueColor` | color | `accent` |  |
+| Show dividers | `showDividers` | on / off | on |  |
 
 **Appearance**
 

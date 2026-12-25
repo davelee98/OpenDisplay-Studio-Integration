@@ -19,7 +19,7 @@ from .devices import display_name, loaded_display
 from .listeners import Listeners
 from .rendering import OdlRenderError
 from .send_checks import check_display, ready_dashboard
-from .send_rules import Wait
+from .send_rules import Paused, Wait
 from .sending import (
     SendRequest,
     async_send_dashboard,
@@ -99,6 +99,10 @@ class PendingSends:
         # When Studio was unloaded, as long as it may only be loaded again.
         self._paused_at: datetime | None = None
 
+    @property
+    def _studio(self) -> OpenDisplayStudioData:
+        return cast("OpenDisplayStudioData", self._hass.data[DOMAIN])
+
     @callback
     def open(self) -> None:
         """Accept sends again after Studio was loaded, and go on with what waits."""
@@ -150,14 +154,17 @@ class PendingSends:
     @callback
     def remember(
         self, device_id: str, dashboard_id: str, request: SendRequest
-    ) -> datetime | None:
+    ) -> datetime | Paused | None:
         """
         Keep a send for later and return when, or None if a later one came before it.
 
+        Nothing is kept for a display that is paused, and the pause is returned.
         Only the latest request of an automation is kept. If one for the same dashboard
         had `force`, the picture is sent even if it is unchanged. If one named the
         dashboard itself, another choice for the display does not drop it.
         """
+        if (paused := self._studio.pauses.current(device_id)) is not None:
+            return paused
         waiting = self._pending.get(device_id)
         if waiting is not None and waiting.dashboard_id == dashboard_id:
             force = waiting.request.force or request.force
@@ -232,6 +239,7 @@ class PendingSends:
     def look_again(self, device_id: str) -> None:
         """Send what waits for a display if it may go now, else wait for its time."""
         self._stop_timer(device_id)
+        self._drop_if_paused(device_id)
         pending = self.get(device_id)
         if pending is not None and is_overridden(
             self._hass, device_id, pending.dashboard_id, pending.request
@@ -240,6 +248,20 @@ class PendingSends:
         elif pending is not None:
             self._send_or_wait(device_id, pending)
         self._listeners.tell(device_id)
+
+    def _drop_if_paused(self, device_id: str) -> None:
+        """
+        Forget what waits for a display that was paused, and log that.
+
+        Also while Studio is unloaded: the pause may be over when it is loaded again.
+        """
+        pending = self._pending.get(device_id)
+        paused = self._studio.pauses.current(device_id)
+        if pending is None or paused is None:
+            return
+        del self._pending[device_id]
+        dashboard = self._saved(pending.dashboard_id)
+        log_refused(self._hass, device_id, paused, dashboard, pending.request.why)
 
     @callback
     def look_at_all(self) -> None:
@@ -326,8 +348,7 @@ class PendingSends:
         is_over = self.is_closed and self._paused_at is None
         if is_over or self.is_outdated(device_id, stopped.request.asked):
             return False
-        studio = cast("OpenDisplayStudioData", self._hass.data[DOMAIN])
-        latest = studio.sent_pictures.latest(device_id)
+        latest = self._studio.sent_pictures.latest(device_id)
         if latest is not None and _has_a_person_sent(latest, stopped):
             return False
         self.remember(device_id, stopped.dashboard_id, stopped.request)
@@ -336,16 +357,18 @@ class PendingSends:
 
     def _checked_dashboard(self, device_id: str, dashboard_id: str) -> Dashboard:
         """Return the dashboard as it is saved now, or raise why it cannot be sent."""
-        dashboards = cast("OpenDisplayStudioData", self._hass.data[DOMAIN]).dashboards
         try:
-            dashboard = ready_dashboard(dashboards, dashboard_id)
+            dashboard = ready_dashboard(self._studio.dashboards, dashboard_id)
             check_display(self._hass, dashboard, device_id)
         except HomeAssistantError as err:
-            deleted = {"id": dashboard_id, "name": ""}
-            saved = dashboards.get(dashboard_id) or deleted
-            log_refused(self._hass, device_id, err, saved)
+            log_refused(self._hass, device_id, err, self._saved(dashboard_id))
             raise
         return dashboard
+
+    def _saved(self, dashboard_id: str) -> Dashboard:
+        """Return the dashboard for the log, without a name if it was deleted."""
+        deleted = {"id": dashboard_id, "name": ""}
+        return self._studio.dashboards.get(dashboard_id) or deleted
 
 
 async def async_pace_sends(hass: HomeAssistant) -> None:
@@ -358,6 +381,8 @@ async def async_pace_sends(hass: HomeAssistant) -> None:
     studio.sent_pictures.async_listen(studio.delivery_times.note)
     studio.sent_pictures.async_listen(studio.pending_sends.note_change)
     studio.schedules.async_listen(lambda _: studio.pending_sends.look_at_all())
+    # It tells the refreshing and the panel in turn.
+    studio.pauses.async_listen(studio.pending_sends.look_again)
 
     @callback
     def note_device(event: Event[dr.EventDeviceRegistryUpdatedData]) -> None:

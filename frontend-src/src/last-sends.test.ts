@@ -110,6 +110,7 @@ describe("what became of a send", () => {
     dropped: "Did not reach the display: Studio does not know why",
     failed: "Failed: Studio does not know why",
     cancelled: "Stopped before it was sent",
+    paused: "Not sent: the display is paused",
   };
 
   it.each(Object.entries(TEXTS))("is said for %s", (result, text) => {

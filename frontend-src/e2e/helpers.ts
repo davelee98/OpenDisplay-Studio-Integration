@@ -1,6 +1,7 @@
 import { globSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, type Page } from "@playwright/test";
+import { parse } from "yaml";
 
 /** Helpers shared by the specs that open the editor on the Kitchen dashboard. */
 
@@ -109,14 +110,21 @@ export const exportAs = async (page: Page, format: "JSON" | "YAML") => {
   };
 };
 
+const BUILTIN_WIDGETS = path.join(
+  import.meta.dirname,
+  "../../custom_components/opendisplay_studio/widgets"
+);
+
 /** How many widgets the repository ships, which are the ones the dev harness offers. */
 export const builtinWidgetCount = (): number =>
-  globSync("*/widget.yml", {
-    cwd: path.join(
-      import.meta.dirname,
-      "../../custom_components/opendisplay_studio/widgets"
-    ),
-  }).length;
+  globSync("*/widget.yml", { cwd: BUILTIN_WIDGETS }).length;
+
+/** The version of a built-in widget, which a dashboard gets when it is opened or changed. */
+export const widgetVersion = (type: string): string => {
+  const folder = type.replaceAll("-", "_");
+  const manifest = path.join(BUILTIN_WIDGETS, folder, "widget.yml");
+  return parse(readFileSync(manifest, "utf-8")).version;
+};
 
 /** The text of a dashboard file that the tests of the backend use too. */
 export const storedDashboardFile = (
@@ -559,4 +567,18 @@ export const withRedRectangle = async (page: Page) => {
       ],
     };
   });
+};
+
+/** A section of the settings of an element. */
+export const settingsSection = (page: Page, name: RegExp) =>
+  page.locator("details.inspector-section", {
+    has: page.locator("summary", { hasText: name }),
+  });
+
+export const openSection = async (page: Page, name: RegExp) => {
+  const section = settingsSection(page, name);
+  await section.scrollIntoViewIfNeeded();
+  if ((await section.getAttribute("open")) === null) {
+    await section.locator("summary").click();
+  }
 };

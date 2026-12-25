@@ -5100,6 +5100,7 @@ var Uo = 60, Wo = 3600, Go = (e, t) => {
 		loading: "Loading the displays…",
 		loadFailed: "Home Assistant does not tell Studio about the displays right now. Studio asks again by itself.",
 		unreadable: "Studio cannot read its file with the settings of the displays, so it keeps none of them up to date and nothing can be changed here. The file is left as it is. Restore opendisplay_studio.schedules from a backup and restart Home Assistant.",
+		pausesUnreadable: "Studio cannot read its file with the pauses of the displays, so none is paused, and none can be paused or resumed. The file is left as it is. Restore opendisplay_studio.pauses from a backup and restart Home Assistant.",
 		damaged: "The stored settings of this display cannot be used, so Studio does not keep it up to date. Choose them again.",
 		unreachable: "Not reachable now",
 		power: {
@@ -5159,6 +5160,7 @@ var Uo = 60, Wo = 3600, Go = (e, t) => {
 			queued_picture: "The display is asleep, and a picture that was sent before waits for it. That one goes first.",
 			automation: "A picture that an automation asked for goes first.",
 			quiet_hours: "The display has quiet hours now.",
+			paused: "The display is paused.",
 			other_display: "Studio is updating another display first.",
 			retry: "The last try did not work. Studio tries again.",
 			starting: "Home Assistant has just started. Studio waits until everything is there.",
@@ -5196,6 +5198,7 @@ var Uo = 60, Wo = 3600, Go = (e, t) => {
 			notSent: (e) => `Not sent: ${e}`,
 			samePicture: "the picture is the same",
 			alreadyWaiting: "the same picture was already waiting for the display",
+			paused: "the display is paused",
 			dropped: (e) => `Did not reach the display: ${e}`,
 			failed: (e) => `Failed: ${e}`,
 			stopped: "Stopped before it was sent",
@@ -6949,10 +6952,13 @@ var Uo = 60, Wo = 3600, Go = (e, t) => {
 		}
 		return r;
 	});
-}, Ll = (e, t) => t ? e.map((e) => ({
-	...e,
-	fields: e.fields.filter((e) => e.key !== "use24h")
-})).filter((e) => e.fields.length) : e, Rl = (e, t, n) => x(t, $t(e.min, n, t), $t(e.max, n, t)), zl = (e, t, n, r, i, a) => {
+}, Ll = (e, t, n) => {
+	let r = new Map(e.flatMap((e) => e.fields.map((e) => [e.key, e]))), i = (e) => n && e.key === "use24h" ? !1 : Object.entries(e.showWhen ?? {}).every(([e, n]) => {
+		let a = r.get(e), o = t[e] ?? a?.default;
+		return a !== void 0 && i(a) && n.some((e) => e === o);
+	});
+	return new Set([...r.values()].filter(i).map((e) => e.key));
+}, Rl = (e, t, n) => x(t, $t(e.min, n, t), $t(e.max, n, t)), zl = (e, t, n, r, i, a) => {
 	let o = e.primitive, s = a?.fields.find((e) => e.key === t);
 	if (s?.shape === "coordinate") {
 		let i = C(e), a = { ...o }, c = Number(Reflect.get(a, t)), l = s.axis === "x", u = (l ? i.x : i.y) - c, [d, f] = Gn(l ? r.x : r.y, l ? r.width : r.height, l ? i.width : i.height);
@@ -7505,6 +7511,7 @@ var Uo = 60, Wo = 3600, Go = (e, t) => {
 		loading: "Displays werden geladen…",
 		loadFailed: "Home Assistant sagt Studio gerade nichts über die Displays. Studio fragt von selbst erneut.",
 		unreadable: "Studio kann seine Datei mit den Einstellungen der Displays nicht lesen. Deshalb hält es keins aktuell, und hier lässt sich nichts ändern. Die Datei bleibt, wie sie ist. Stelle opendisplay_studio.schedules aus einem Backup wieder her und starte Home Assistant neu.",
+		pausesUnreadable: "Studio kann seine Datei mit den Pausen der Displays nicht lesen. Deshalb ist keins pausiert, und es lässt sich keins pausieren oder fortsetzen. Die Datei bleibt, wie sie ist. Stelle opendisplay_studio.pauses aus einem Backup wieder her und starte Home Assistant neu.",
 		damaged: "Die gespeicherten Einstellungen dieses Displays sind unbrauchbar. Deshalb hält Studio es nicht aktuell. Wähle sie neu.",
 		unreachable: "Gerade nicht erreichbar",
 		power: {
@@ -7564,6 +7571,7 @@ var Uo = 60, Wo = 3600, Go = (e, t) => {
 			queued_picture: "Das Display schläft, und ein früher gesendetes Bild wartet darauf. Das geht zuerst.",
 			automation: "Zuerst geht ein Bild, das eine Automation angefordert hat.",
 			quiet_hours: "Das Display hat gerade Ruhezeit.",
+			paused: "Das Display ist pausiert.",
 			other_display: "Studio aktualisiert zuerst ein anderes Display.",
 			retry: "Der letzte Versuch ist fehlgeschlagen. Studio versucht es erneut.",
 			starting: "Home Assistant ist gerade gestartet. Studio wartet, bis alles da ist.",
@@ -7601,6 +7609,7 @@ var Uo = 60, Wo = 3600, Go = (e, t) => {
 			notSent: (e) => `Nicht gesendet: ${e}`,
 			samePicture: "Das Bild ist dasselbe",
 			alreadyWaiting: "Dasselbe Bild wartete schon auf das Display",
+			paused: "Das Display ist pausiert",
 			dropped: (e) => `Nicht beim Display angekommen: ${e}`,
 			failed: (e) => `Fehlgeschlagen: ${e}`,
 			stopped: "Vor dem Senden abgebrochen",
@@ -8777,6 +8786,7 @@ var Uo = 60, Wo = 3600, Go = (e, t) => {
 		loading: "Wczytywanie wyświetlaczy…",
 		loadFailed: "Home Assistant nie podaje teraz Studio informacji o wyświetlaczach. Studio zapyta ponownie samo.",
 		unreadable: "Studio nie może odczytać swojego pliku z ustawieniami wyświetlaczy. Dlatego żadnego nie aktualizuje i niczego nie można tu zmienić. Plik pozostaje bez zmian. Przywróć opendisplay_studio.schedules z kopii zapasowej i uruchom ponownie Home Assistant.",
+		pausesUnreadable: "Studio nie może odczytać swojego pliku ze wstrzymanymi wyświetlaczami. Dlatego żaden nie jest wstrzymany i żadnego nie można wstrzymać ani wznowić. Plik pozostaje bez zmian. Przywróć opendisplay_studio.pauses z kopii zapasowej i uruchom ponownie Home Assistant.",
 		damaged: "Zapisanych ustawień tego wyświetlacza nie da się użyć, dlatego Studio go nie aktualizuje. Wybierz je ponownie.",
 		unreachable: "Teraz bez połączenia",
 		power: {
@@ -8836,6 +8846,7 @@ var Uo = 60, Wo = 3600, Go = (e, t) => {
 			queued_picture: "Wyświetlacz śpi, a czeka na niego obraz wysłany wcześniej. Ten trafi tam najpierw.",
 			automation: "Najpierw trafi tam obraz zlecony przez automatyzację.",
 			quiet_hours: "Na wyświetlaczu trwa cicha pora.",
+			paused: "Wyświetlacz jest wstrzymany.",
 			other_display: "Studio najpierw aktualizuje inny wyświetlacz.",
 			retry: "Ostatnia próba się nie powiodła. Studio spróbuje ponownie.",
 			starting: "Home Assistant dopiero się uruchomił. Studio czeka, aż wszystko będzie gotowe.",
@@ -8873,6 +8884,7 @@ var Uo = 60, Wo = 3600, Go = (e, t) => {
 			notSent: (e) => `Nie wysłano: ${e}`,
 			samePicture: "obraz jest taki sam",
 			alreadyWaiting: "ten sam obraz już czekał na wyświetlacz",
+			paused: "wyświetlacz jest wstrzymany",
 			dropped: (e) => `Obraz nie dotarł na wyświetlacz: ${e}`,
 			failed: (e) => `Niepowodzenie: ${e}`,
 			stopped: "Przerwano przed wysłaniem",
@@ -26070,6 +26082,7 @@ var MO = 3e5, NO = (e, t) => t !== null && Object.hasOwn(e, t) ? e[t] : void 0, 
 		case "dropped": return i.dropped(NO(a, r) ?? i.unknownReason);
 		case "failed": return i.failed(IO(e));
 		case "cancelled": return r === "home_assistant_stopped" ? i.stoppedBy(i.failures.home_assistant_stopped) : i.stopped;
+		case "paused": return i.notSent(i.paused);
 		default: return i.unknownResult;
 	}
 }, RO = /* @__PURE__ */ new Set([
@@ -26731,6 +26744,13 @@ var XO = (e, t) => {
       </li>
     `;
 	}
+	renderPausesLost() {
+		return this.watch.news?.pausesError ? N`
+      <ha-alert alert-type="error">
+        ${A.displays.pausesUnreadable}
+      </ha-alert>
+    ` : P;
+	}
 	renderDisplays() {
 		let { news: e, isRefused: t } = this.watch;
 		return e ? e.error ? N`
@@ -26745,7 +26765,8 @@ var XO = (e, t) => {
 	}
 	render() {
 		return N`
-      ${this.renderRefused()} ${this.renderDisplays()}
+      ${this.renderRefused()} ${this.renderPausesLost()}
+      ${this.renderDisplays()}
     `;
 	}
 };
@@ -30052,14 +30073,16 @@ var Nk = 340, Pk = 560, Fk = () => ({
       </summary>
     `;
 	}
-	renderOptionSection(e, t, n) {
-		let r = gk(t.fields.filter((e) => e.default !== void 0), e.widget.options);
+	renderOptionSection({ widget: { options: e } }, t, { shown: n, open: r }) {
+		let i = ({ key: e }) => n.has(e);
+		if (!t.fields.some(i)) return P;
+		let a = gk(t.fields.filter((e) => e.default !== void 0), e);
 		return N`
-      <details class="inspector-section" ?open=${n}>
-        ${this.renderResettableSummary(t.section, r.length > 0, () => H(this, "widget-options-change", { value: _k(r) }))}
+      <details class="inspector-section" ?open=${r}>
+        ${this.renderResettableSummary(t.section, a.some(i), () => H(this, "widget-options-change", { value: _k(a) }))}
         <div class="section-body">
           <div class="value-fields">
-            ${t.fields.map((t) => this.renderWidgetField(t, e.widget.options[t.key], (e, t) => this.setWidgetOption(e, t)))}
+            ${t.fields.map((t) => i(t) ? this.renderWidgetField(t, e[t.key], (e, t) => this.setWidgetOption(e, t)) : P)}
           </div>
         </div>
       </details>
@@ -30085,10 +30108,15 @@ var Nk = 340, Pk = 560, Fk = () => ({
 	}
 	renderWidgetSettings(e) {
 		let { widgetDefinition: t } = this;
-		return t ? N`
+		if (!t) return this.renderUnknownSettings(e);
+		let { options: n } = t, { timeFormat: r } = this.dashboard, i = Ll(n, e.widget.options, r);
+		return N`
       ${this.renderSources(e, t)}
-      ${Ll(t.options, this.dashboard.timeFormat).map((t, n) => this.renderOptionSection(e, t, n === 0))}
-    ` : this.renderUnknownSettings(e);
+      ${n.map((t, n) => this.renderOptionSection(e, t, {
+			shown: i,
+			open: n === 0
+		}))}
+    `;
 	}
 	fieldSpan(e) {
 		return e.shape === "number" ? "" : "wide";

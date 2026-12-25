@@ -133,6 +133,16 @@ export class OdsSettingsDisplays extends LitElement {
     `;
   }
 
+  /** The displays themselves are fine, so this stands beside them. */
+  private renderPausesLost(): TemplateResult | typeof nothing {
+    if (!this.watch.news?.pausesError) return nothing;
+    return html`
+      <ha-alert alert-type="error">
+        ${strings.displays.pausesUnreadable}
+      </ha-alert>
+    `;
+  }
+
   private renderDisplays(): TemplateResult {
     const { news, isRefused } = this.watch;
     if (!news) {
@@ -159,7 +169,8 @@ export class OdsSettingsDisplays extends LitElement {
 
   protected render(): TemplateResult {
     return html`
-      ${this.renderRefused()} ${this.renderDisplays()}
+      ${this.renderRefused()} ${this.renderPausesLost()}
+      ${this.renderDisplays()}
     `;
   }
 }

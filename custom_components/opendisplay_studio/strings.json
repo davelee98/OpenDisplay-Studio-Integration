@@ -30,6 +30,9 @@
     "switch": {
       "automatic_refreshing": {
         "name": "Automatic refreshing"
+      },
+      "paused": {
+        "name": "Pause Studio updates"
       }
     }
   },
@@ -126,7 +129,7 @@
     },
     "send_dashboard": {
       "name": "Send dashboard",
-      "description": "Draws a Ready dashboard with current data and sends it to its own display, or to the displays you choose. An automation can update a display every 15 minutes, or every minute on USB. If it comes earlier, the dashboard is sent when that time is over. It never replaces a picture that a person sent from Studio while that waits for a sleeping display.",
+      "description": "Draws a Ready dashboard with current data and sends it to its own display, or to the displays you choose. An automation can update a display every 15 minutes, or every minute on USB. If it comes earlier, the dashboard is sent when that time is over. While the display is paused, nothing is sent. It never replaces a picture that a person sent from Studio while that waits for a sleeping display.",
       "fields": {
         "dashboard_id": {
           "name": "Dashboard",

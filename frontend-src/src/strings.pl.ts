@@ -257,6 +257,8 @@ export const polish: StringsOverride = {
       "Home Assistant nie podaje teraz Studio informacji o wyświetlaczach. Studio zapyta ponownie samo.",
     unreadable:
       "Studio nie może odczytać swojego pliku z ustawieniami wyświetlaczy. Dlatego żadnego nie aktualizuje i niczego nie można tu zmienić. Plik pozostaje bez zmian. Przywróć opendisplay_studio.schedules z kopii zapasowej i uruchom ponownie Home Assistant.",
+    pausesUnreadable:
+      "Studio nie może odczytać swojego pliku ze wstrzymanymi wyświetlaczami. Dlatego żaden nie jest wstrzymany i żadnego nie można wstrzymać ani wznowić. Plik pozostaje bez zmian. Przywróć opendisplay_studio.pauses z kopii zapasowej i uruchom ponownie Home Assistant.",
     damaged:
       "Zapisanych ustawień tego wyświetlacza nie da się użyć, dlatego Studio go nie aktualizuje. Wybierz je ponownie.",
     unreachable: "Teraz bez połączenia",
@@ -341,6 +343,7 @@ export const polish: StringsOverride = {
         "Wyświetlacz śpi, a czeka na niego obraz wysłany wcześniej. Ten trafi tam najpierw.",
       automation: "Najpierw trafi tam obraz zlecony przez automatyzację.",
       quiet_hours: "Na wyświetlaczu trwa cicha pora.",
+      paused: "Wyświetlacz jest wstrzymany.",
       other_display: "Studio najpierw aktualizuje inny wyświetlacz.",
       retry: "Ostatnia próba się nie powiodła. Studio spróbuje ponownie.",
       starting:
@@ -391,6 +394,7 @@ export const polish: StringsOverride = {
       notSent: (why: string): string => `Nie wysłano: ${why}`,
       samePicture: "obraz jest taki sam",
       alreadyWaiting: "ten sam obraz już czekał na wyświetlacz",
+      paused: "wyświetlacz jest wstrzymany",
       dropped: (why: string): string =>
         `Obraz nie dotarł na wyświetlacz: ${why}`,
       failed: (why: string): string => `Niepowodzenie: ${why}`,

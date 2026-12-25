@@ -10,6 +10,18 @@
   the right. Before, a display turned a quarter that way showed the dashboard upside down. The light
   and the button in the drawing are now where they are on the display. Dashboards you already have
   and their rotation do not change.
+- Agenda says how many events it leaves out, with "+3 more" as its last line. It counts the events
+  that have no room and those after "Number of events", within the days that Agenda looks ahead. An
+  Agenda that already leaves out events gets this line too, so its text can become smaller, or the
+  last event gives way to it. When there is room for only one event, that event stays. The display
+  also refreshes when an event ends that is only counted, so that the number stays right.
+- See only the options that matter. An Inklet hides an option while it changes nothing: Calendar
+  shows the settings of the view you chose, and History chart asks for hours only when it shows
+  hours. A hidden option keeps its value and comes back with it. Your own widgets can do the same
+  with `showWhen` in `widget.yml`.
+- See the energy of your home at a glance. The new widget Energy overview shows solar, grid, battery
+  and home, now and today. It takes the sources of Home Assistant's energy dashboard, so there is
+  nothing to pick.
 - Let Studio keep your displays up to date. Choose the usual dashboard of a display in the new tab
   Displays of the settings, and Studio sends it again when something in it changes. You need no
   automation. The tab shows the last update, what waits and why, and the last sends to each display,
@@ -71,10 +83,14 @@
   it runs on USB. A call of the action that comes earlier answers `waiting` with `send_at`, and
   Studio sends the latest one with current data when the time is over. What you send from the editor
   goes at once, and no automation replaces it while it waits for a sleeping display.
-- Control each display from Home Assistant. Its device has four new entities: choose its dashboard,
-  send it now, turn automatic refreshing on or off, and see when it was last updated. Use them on
-  Home Assistant dashboards and in automations. What you choose there goes out at once. By voice you
-  can switch the refreshing, and use scripts for the rest. A voice satellite waits like an automation.
+- Control each display from Home Assistant. Its device has five new entities: choose its dashboard,
+  send it now, turn automatic refreshing on or off, pause it, and see when it was last updated. Use
+  them on Home Assistant dashboards and in automations. What you choose there goes out at once. By
+  voice you can switch the refreshing, and use scripts for the rest. A voice satellite waits like an
+  automation.
+- Pause a display with the switch "Pause Studio updates". Its picture then stays: Studio sends
+  nothing by itself, and automations that use Studio get the answer `paused`. What you send yourself
+  still goes out at once. The pause survives a restart, until you turn the switch off.
 - A display with automatic refreshing on stays up to date by itself: Studio sends its dashboard
   again when something in it changed, and checks it at least every hour.
 - A display that already shows exactly this picture is skipped by that action. Set `force` to send
@@ -218,6 +234,9 @@
   now load at the same time, each for at most 10 seconds.
 - Enlarge a picture that is smaller than its frame when it is set to cover or crop, and draw a
   line break in the times of a history plot as a space. Both stopped the whole dashboard.
+- For authors of Inklets: `sdk.text` draws several lines for a text with line breaks or one that is
+  wider than its `max_width`. Before, a long name or state replaced the whole Inklet by an error. An
+  older Studio still does that.
 
 ## 0.3.0
 

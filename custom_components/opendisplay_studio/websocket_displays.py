@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any, Final, cast
 
@@ -30,6 +31,7 @@ from .stored_file import SaveUnconfirmedError
 from .validation import DashboardValidationError
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
     from datetime import datetime
 
     from . import OpenDisplayStudioData
@@ -144,6 +146,7 @@ def _describe_display(hass: HomeAssistant, display: dict[str, Any]) -> dict[str,
         },
         "limits": LIMITS,
         "pending": _pending(hass, device_id),
+        **studio.pauses.describe(device_id),
         **studio.display_settings.describe(device_id),
         **_last_sent(hass, device_id),
     }
@@ -151,6 +154,21 @@ def _describe_display(hass: HomeAssistant, display: dict[str, Any]) -> dict[str,
 
 def _describe_displays(hass: HomeAssistant) -> list[dict[str, Any]]:
     return [_describe_display(hass, display) for display in list_known_displays(hass)]
+
+
+@contextmanager
+def _answered_errors(
+    connection: websocket_api.ActiveConnection, msg: dict[str, Any], invalid: str
+) -> Iterator[None]:
+    """Answer what is wrong with a change. `invalid` is the code for its values."""
+    try:
+        yield
+    except ServiceValidationError as err:
+        connection.send_error(msg["id"], str(err.translation_key), str(err))
+    except DashboardValidationError as err:
+        connection.send_error(msg["id"], invalid, str(err))
+    except SaveUnconfirmedError as err:
+        connection.send_error(msg["id"], "save_unconfirmed", str(err))
 
 
 @websocket_api.websocket_command(
@@ -177,6 +195,8 @@ def websocket_subscribe_displays(
         event: dict[str, Any] = {"displays": displays}
         if not studio.schedules.is_readable:
             event["error"] = "schedules_unreadable"
+        if not studio.pauses.is_readable:
+            event["pausesError"] = "pauses_unreadable"
         message = websocket_api.event_message(msg["id"], event)
         connection.send_message(message)
 
@@ -224,15 +244,8 @@ async def websocket_set_display_schedule(
     """
     device_id = msg["device_id"]
     changes: dict[str, Any] = {key: msg[key] for key in SCHEDULE_KEYS if key in msg}
-    try:
+    with _answered_errors(connection, msg, "invalid_schedule"):
         await async_change_schedule(hass, device_id, changes)
-    except ServiceValidationError as err:
-        connection.send_error(msg["id"], str(err.translation_key), str(err))
-    except DashboardValidationError as err:
-        connection.send_error(msg["id"], "invalid_schedule", str(err))
-    except SaveUnconfirmedError as err:
-        connection.send_error(msg["id"], "save_unconfirmed", str(err))
-    else:
         schedule = _studio(hass).schedules.get(device_id)
         connection.send_result(msg["id"], {"schedule": schedule and schedule.as_dict()})
 
@@ -255,7 +268,7 @@ async def websocket_set_display_margins(
     """Store how many pixels the frame of a display hides at each edge of a picture."""
     device_id = msg["device_id"]
     settings = _studio(hass).display_settings
-    try:
+    with _answered_errors(connection, msg, "invalid_margins"):
         name = known_name(hass, device_id)
         size = display_size(hass, device_id)
         rotation = configured_rotation(hass, device_id)
@@ -264,15 +277,54 @@ async def websocket_set_display_margins(
         await settings.async_set_margins(
             device_id, name, msg["margins"], size, rotation
         )
-    except ServiceValidationError as err:
-        connection.send_error(msg["id"], str(err.translation_key), str(err))
-    except DashboardValidationError as err:
-        connection.send_error(msg["id"], "invalid_margins", str(err))
-    except SaveUnconfirmedError as err:
-        connection.send_error(msg["id"], "save_unconfirmed", str(err))
-    else:
         margins = settings.margins(device_id)._asdict()
         connection.send_result(msg["id"], {"margins": margins})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "opendisplay_studio/pause_display",
+        vol.Required("device_id"): str,
+        # Not a time, because the clock of the browser may be wrong. None is no end.
+        # Checked where it is stored, like a schedule.
+        vol.Required("minutes"): object,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def websocket_pause_display(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Let only a person send to a display for some time, or until it is resumed."""
+    device_id = msg["device_id"]
+    pauses = _studio(hass).pauses
+    with _answered_errors(connection, msg, "invalid_pause"):
+        name = known_name(hass, device_id)
+        await pauses.async_pause(device_id, name, msg["minutes"])
+        connection.send_result(msg["id"], pauses.describe(device_id))
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "opendisplay_studio/resume_display",
+        vol.Required("device_id"): str,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def websocket_resume_display(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """End the pause of a display."""
+    device_id = msg["device_id"]
+    pauses = _studio(hass).pauses
+    with _answered_errors(connection, msg, "invalid_pause"):
+        await pauses.async_resume(device_id, known_name(hass, device_id))
+        connection.send_result(msg["id"], pauses.describe(device_id))
 
 
 def async_register_display_commands(hass: HomeAssistant) -> None:
@@ -280,3 +332,5 @@ def async_register_display_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, websocket_subscribe_displays)
     websocket_api.async_register_command(hass, websocket_set_display_schedule)
     websocket_api.async_register_command(hass, websocket_set_display_margins)
+    websocket_api.async_register_command(hass, websocket_pause_display)
+    websocket_api.async_register_command(hass, websocket_resume_display)
