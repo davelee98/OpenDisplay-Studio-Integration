@@ -9,15 +9,18 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
 
 from .const import DOMAIN
+from .dashboards import checked_area, checked_language
 from .palette import PALETTE_COLORS
 from .starters import shipped_starters, starters_for
-from .websocket_basic import DISPLAY_AREA
+from .validation import DashboardValidationError
 
 
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "opendisplay_studio/list_starters",
-        **DISPLAY_AREA,
+        vol.Required("width"): int,
+        vol.Required("height"): int,
+        vol.Required("padding"): int,
         vol.Required("palette"): vol.In(list(PALETTE_COLORS)),
         vol.Optional("language", default="en"): str,
     }
@@ -35,9 +38,15 @@ async def websocket_list_starters(
     `read_dashboard_file` asks for the slots of the file and fills them, as for any
     other file.
     """
-    starters = await hass.async_add_executor_job(shipped_starters)
-    display = {key: msg[key] for key in ("width", "height", "palette", "padding")}
-    offers = starters_for(starters, display, msg["language"], hass.data[DOMAIN].widgets)
+    try:
+        display = {**checked_area(msg), "palette": msg["palette"]}
+        language = checked_language(msg["language"])
+    except DashboardValidationError as err:
+        connection.send_error(msg["id"], websocket_api.ERR_INVALID_FORMAT, str(err))
+        return
+    registry = hass.data[DOMAIN].widgets
+    starters = await hass.async_add_executor_job(shipped_starters, registry)
+    offers = starters_for(starters, display, language, registry)
     connection.send_result(msg["id"], {"starters": offers})
 
 

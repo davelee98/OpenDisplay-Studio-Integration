@@ -34,7 +34,11 @@ from custom_components.opendisplay_studio.starters import (
     shipped_starters,
     starters_for,
 )
-from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
+from custom_components.opendisplay_studio.widgets import (
+    BUILTIN_WIDGET_DIRECTORY,
+    DEFAULT_REGISTRY,
+    WidgetRegistry,
+)
 from scripts.widget_devkit.scenario import context_for, render_with_warnings
 
 from .test_entity_choices import here
@@ -54,14 +58,36 @@ if TYPE_CHECKING:
 
 LANGUAGES = ("en", "de", "pl")
 PALETTES = ("bw", "spectra6")
-STARTER_IDS = [
-    entry["id"] for entry in json.loads((STARTER_DIRECTORY / "index.json").read_text())
-]
+INDEX = json.loads((STARTER_DIRECTORY / "index.json").read_text("utf-8"))
+STARTER_IDS = [entry["id"] for entry in INDEX]
+
+
+def english_texts(entry: dict[str, Any]) -> dict[str, Any]:
+    """Return the texts of a starter as a translation has them."""
+    file = json.loads((STARTER_DIRECTORY / f"{entry['id']}.json").read_text("utf-8"))
+    items = file["dashboard"]["items"]
+    titles = {
+        item["id"]: item["widget"]["options"]["text"]
+        for item in items
+        if "text" in item["widget"].get("options", {})
+    }
+    return {
+        "name": file["dashboard"]["name"],
+        "description": entry["description"],
+        "items": {item["id"]: item["name"] for item in items},
+        "slots": {slot["id"]: slot["label"] for slot in file["slots"]},
+        **({"texts": titles} if titles else {}),
+    }
+
+
 TEXTS = {
-    language: json.loads(
-        (STARTER_DIRECTORY / "translations" / f"{language}.json").read_text("utf-8")
-    )
-    for language in LANGUAGES
+    "en": {entry["id"]: english_texts(entry) for entry in INDEX},
+    **{
+        language: json.loads(
+            (STARTER_DIRECTORY / "translations" / f"{language}.json").read_text("utf-8")
+        )
+        for language in ("de", "pl")
+    },
 }
 
 # `frontend-src/src/display-profiles.test.ts` keeps these the sizes of the displays the
@@ -113,7 +139,9 @@ def offers(size: Size, language: str = "en", palette: str = "bw") -> dict[str, A
     """Return what the panel gets for a display, by the id of the starter."""
     width, height = size
     display = {"width": width, "height": height, "palette": palette, "padding": 0}
-    found = starters_for(shipped_starters(), display, language, DEFAULT_REGISTRY)
+    found = starters_for(
+        shipped_starters(DEFAULT_REGISTRY), display, language, DEFAULT_REGISTRY
+    )
     return {starter["id"]: starter for starter in found}
 
 
@@ -166,7 +194,9 @@ class TestFiles:
         files = {path.stem for path in STARTER_DIRECTORY.glob("*.json")} - {"index"}
 
         assert files == set(STARTER_IDS)
-        assert [one.starter_id for one in shipped_starters()] == STARTER_IDS
+        assert [
+            one.starter_id for one in shipped_starters(DEFAULT_REGISTRY)
+        ] == STARTER_IDS
 
     @pytest.mark.parametrize("starter_id", STARTER_IDS)
     def test_only_built_in_inklets_with_every_required_source_asked_for_once(
@@ -218,6 +248,20 @@ class TestFiles:
             assert not named.search(json.dumps(item))
 
 
+class TestSensorChart:
+    """The chart shows readings, not technical facts a beginner does not know."""
+
+    @pytest.mark.parametrize("starter_id", ["climate", "house-check"])
+    def test_the_chart_has_no_chip_no_entity_id_and_no_time_of_the_last_change(
+        self, starter_id: str
+    ) -> None:
+        items = design_of(file_of(starter_id))["items"]
+        chart = next(one for one in items if one["widget"]["type"] == "sensor-chart")
+
+        off = {"showChip": False, "showEntityId": False, "showUpdated": False}
+        assert chart["widget"]["options"].items() >= off.items()
+
+
 class TestTexts:
     """A starter is complete in every language Studio has."""
 
@@ -247,21 +291,6 @@ class TestTexts:
         assert own.keys() == english.keys()
         same = {text for path, text in own.items() if text == english[path]}
         assert same <= self.SAME_AS_ENGLISH[language]
-
-    @pytest.mark.parametrize("starter_id", STARTER_IDS)
-    def test_the_files_are_the_english_ones(self, starter_id: str) -> None:
-        file = json.loads((STARTER_DIRECTORY / f"{starter_id}.json").read_text())
-        texts = TEXTS["en"][starter_id]
-        items = file["dashboard"]["items"]
-
-        assert file["dashboard"]["name"] == texts["name"]
-        assert {item["id"]: item["name"] for item in items} == texts["items"]
-        assert {slot["id"]: slot["label"] for slot in file["slots"]} == texts["slots"]
-        assert {
-            item["id"]: item["widget"]["options"]["text"]
-            for item in items
-            if "text" in item["widget"].get("options", {})
-        } == texts.get("texts", {})
 
     @pytest.mark.parametrize("language", LANGUAGES)
     @pytest.mark.parametrize("starter_id", STARTER_IDS)
@@ -320,13 +349,17 @@ class TestOffers:
     def test_a_padding_takes_room_too(self) -> None:
         display = {"width": 160, "height": 96, "palette": "bw", "padding": 4}
 
-        assert not starters_for(shipped_starters(), display, "en", DEFAULT_REGISTRY)
+        assert not starters_for(
+            shipped_starters(DEFAULT_REGISTRY), display, "en", DEFAULT_REGISTRY
+        )
 
     @pytest.mark.parametrize("palette", PALETTES)
     def test_the_file_is_for_the_display_that_asked(self, palette: str) -> None:
         display = {"width": 648, "height": 480, "palette": palette, "padding": 6}
 
-        found = starters_for(shipped_starters(), display, "en", DEFAULT_REGISTRY)
+        found = starters_for(
+            shipped_starters(DEFAULT_REGISTRY), display, "en", DEFAULT_REGISTRY
+        )
 
         assert found
         for starter in found:
@@ -586,9 +619,26 @@ def offered_for(report: dict[str, Any], slot_id: str) -> set[str]:
 class TestLoading:
     """One broken file of ours must not take the others away."""
 
+    DISPLAY: ClassVar[dict[str, Any]] = {
+        "width": 800,
+        "height": 480,
+        "palette": "bw",
+        "padding": 0,
+    }
+
     @pytest.fixture
     def folder(self, tmp_path: Path) -> Path:
         return Path(shutil.copytree(STARTER_DIRECTORY, tmp_path / "starters"))
+
+    def offered(
+        self,
+        folder: Path,
+        language: str = "en",
+        registry: WidgetRegistry = DEFAULT_REGISTRY,
+    ) -> dict[str, dict[str, Any]]:
+        starters = load_starters(folder, registry)
+        found = starters_for(starters, self.DISPLAY, language, registry)
+        return {one["id"]: one for one in found}
 
     @pytest.mark.parametrize(
         "content",
@@ -603,20 +653,143 @@ class TestLoading:
         else:
             path.write_text(content)
 
-        found = [one.starter_id for one in load_starters(folder)]
+        found = list(self.offered(folder))
 
         assert found == [one for one in STARTER_IDS if one != "bins"]
-        assert "Cannot read the starter bins" in caplog.text
+        assert caplog.text.count("Cannot read the starter bins") == 1
 
-    def test_a_starter_with_a_missing_text_is_left_out(
-        self, folder: Path, caplog: pytest.LogCaptureFixture
+    @pytest.mark.parametrize(
+        ("place", "wrong"),
+        [
+            (("dashboard", "items", 0, "region"), "nowhere"),
+            (("dashboard", "items", 0, "widget"), {}),
+            (("dashboard", "layout", "regions"), []),
+            (("dashboard", "display", "palette"), "cmyk"),
+            (("slots", 0, "fills", 0, "source"), "nothing"),
+            (("slots", 0, "selector"), {"entity": {}}),
+        ],
+    )
+    def test_a_starter_that_no_import_would_take_is_left_out(
+        self,
+        folder: Path,
+        caplog: pytest.LogCaptureFixture,
+        place: tuple[Any, ...],
+        wrong: Any,
+    ) -> None:
+        file = json.loads((folder / "bins.json").read_text())
+        part = file
+        for key in place[:-1]:
+            part = part[key]
+        part[place[-1]] = wrong
+        (folder / "bins.json").write_text(json.dumps(file))
+
+        assert list(self.offered(folder)) == [
+            one for one in STARTER_IDS if one != "bins"
+        ]
+        assert caplog.text.count("Cannot read the starter bins") == 1
+
+    def test_a_layout_without_a_gap_has_the_usual_one(self, folder: Path) -> None:
+        file = json.loads((folder / "my-day.json").read_text())
+        del file["dashboard"]["layout"]["gap"]
+        (folder / "my-day.json").write_text(json.dumps(file))
+
+        assert list(self.offered(folder)) == STARTER_IDS
+
+    @pytest.mark.parametrize("content", ["[", "[]", "null", None])
+    def test_a_broken_language_falls_back_to_english(
+        self, folder: Path, caplog: pytest.LogCaptureFixture, content: str | None
+    ) -> None:
+        path = folder / "translations" / "de.json"
+        if content is None:
+            path.write_bytes(b"\xff")
+        else:
+            path.write_text(content)
+
+        starters = load_starters(folder, DEFAULT_REGISTRY)
+
+        for language, texts in (("de", "en"), ("pl", "pl")):
+            found = starters_for(starters, self.DISPLAY, language, DEFAULT_REGISTRY)
+            assert [one["name"] for one in found] == [
+                TEXTS[texts][starter_id]["name"] for starter_id in STARTER_IDS
+            ]
+        assert caplog.text.count("Cannot read") == 1
+
+    @pytest.mark.parametrize(
+        ("place", "wrong"),
+        [(("slots",), {}), (("name",), 5), (("slots", "bins"), "x" * 101)],
+    )
+    def test_a_broken_text_leaves_only_its_starter_in_english(
+        self,
+        folder: Path,
+        caplog: pytest.LogCaptureFixture,
+        place: tuple[str, ...],
+        wrong: Any,
     ) -> None:
         texts = deepcopy(TEXTS["de"])
-        del texts["bins"]["slots"]["bins"]
+        part = texts["bins"]
+        for key in place[:-1]:
+            part = part[key]
+        part[place[-1]] = wrong
         (folder / "translations" / "de.json").write_text(json.dumps(texts))
 
-        assert "bins" not in [one.starter_id for one in load_starters(folder)]
-        assert "Cannot read the starter bins" in caplog.text
+        german = self.offered(folder, "de")
+
+        assert german["bins"]["name"] == TEXTS["en"]["bins"]["name"]
+        assert german["my-day"]["name"] == TEXTS["de"]["my-day"]["name"]
+        assert caplog.text.count("Cannot read") == 1
+
+    @pytest.mark.parametrize(
+        "entry",
+        [
+            "bins",
+            None,
+            {},
+            {"id": "bins"},
+            {"id": 5, "icon": "mdi:home", "description": "Bins"},
+            {"id": "bins", "icon": "mdi:home", "description": ""},
+            {**INDEX[0], "minSize": 5},
+            {**INDEX[0], "minSize": {"width": "300"}},
+            {**INDEX[0], "minSize": {"depth": 300}},
+        ],
+    )
+    def test_a_broken_entry_of_the_index_is_left_out(
+        self, folder: Path, caplog: pytest.LogCaptureFixture, entry: Any
+    ) -> None:
+        (folder / "index.json").write_text(json.dumps([entry, *INDEX[1:]]))
+
+        assert list(self.offered(folder)) == STARTER_IDS[1:]
+        assert caplog.text.count("Cannot read the starter") == 1
+
+    @pytest.mark.parametrize("content", ["[", "{}"])
+    def test_a_broken_index_leaves_no_starter(
+        self, folder: Path, caplog: pytest.LogCaptureFixture, content: str
+    ) -> None:
+        (folder / "index.json").write_text(content)
+
+        assert not self.offered(folder)
+        assert "Cannot read" in caplog.text
+
+    @pytest.mark.parametrize("broken", ["sensor_chart", "agenda"])
+    @pytest.mark.parametrize("stand_in", [False, True])
+    def test_only_with_the_inklets_of_studio(
+        self, folder: Path, tmp_path: Path, broken: str, *, stand_in: bool
+    ) -> None:
+        """A package of the user can have the id of one of ours that is broken."""
+        ours = shutil.copytree(BUILTIN_WIDGET_DIRECTORY, tmp_path / "ours")
+        theirs = tmp_path / "theirs"
+        theirs.mkdir()
+        shutil.move(ours / broken, theirs if stand_in else tmp_path / "gone")
+        registry = WidgetRegistry.from_directories(ours, theirs)
+        widget_type = broken.replace("_", "-")
+        assert (widget_type in registry.widget_types) is stand_in
+
+        found = self.offered(folder, registry=registry)
+
+        with_it = {
+            "sensor_chart": {"climate", "house-check"},
+            "agenda": {"my-day", "home"},
+        }
+        assert found.keys() == set(STARTER_IDS) - with_it[broken]
 
 
 class TestCommand:
@@ -662,7 +835,18 @@ class TestCommand:
 
     @pytest.mark.parametrize(
         "wrong",
-        [{"width": 63}, {"height": 4097}, {"padding": -1}, {"palette": "cmyk"}],
+        [
+            {"width": 63},
+            {"height": 4097},
+            {"padding": -1},
+            {"padding": True},
+            {"padding": 240},
+            {"palette": "cmyk"},
+            {"language": ""},
+            {"language": "de_AT"},
+            {"language": "english"},
+            {"language": 5},
+        ],
     )
     async def test_a_display_that_does_not_exist_is_refused(
         self, call: Call, wrong: dict[str, Any]
@@ -670,6 +854,25 @@ class TestCommand:
         response = await call("list_starters", **{**self.DISPLAY, **wrong})
 
         assert response["error"]["code"] == "invalid_format"
+
+    @pytest.mark.parametrize("size", [(64, 64), (800, 480), (4096, 64), (4096, 4096)])
+    @pytest.mark.parametrize("padding", [0, 8, 31, 239])
+    @pytest.mark.parametrize("language", ["en", "de-AT", "DE", "zh-Hant-TW"])
+    async def test_every_offer_can_be_imported(
+        self, call: Call, size: Size, padding: int, language: str
+    ) -> None:
+        display = {"width": size[0], "height": size[1], "palette": "bw"}
+
+        response = await call(
+            "list_starters", **display, padding=padding, language=language
+        )
+
+        if padding * 2 >= min(size):
+            assert response["error"]["code"] == "invalid_format"
+            return
+        for starter in response["result"]["starters"]:
+            read = await call("read_dashboard_file", file=starter["file"])
+            assert read["success"], read
 
     @pytest.mark.usefixtures("studio")
     async def test_only_an_administrator_may_ask(

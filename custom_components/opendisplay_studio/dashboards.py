@@ -95,6 +95,23 @@ def _next_version(previous: str) -> str:
     return max(now, earliest).isoformat()
 
 
+def checked_area(display: dict[str, Any]) -> dict[str, int]:
+    """Return the size and the padding of a display that a dashboard may have."""
+    width = integer(display.get("width"), "display.width", 64, 4096)
+    height = integer(display.get("height"), "display.height", 64, 4096)
+    padding = integer(display.get("padding", 0), "display.padding", 0, 1024)
+    if padding * 2 >= min(width, height):
+        raise DashboardValidationError("display.padding leaves no working area")
+    return {"width": width, "height": height, "padding": padding}
+
+
+def checked_language(value: object) -> str:
+    """Return a language code that a dashboard may have."""
+    if not isinstance(value, str) or LANGUAGE_PATTERN.fullmatch(value) is None:
+        raise DashboardValidationError("language is invalid")
+    return value
+
+
 def validate_dashboard(
     value: object,
     registry: WidgetRegistry,
@@ -109,27 +126,22 @@ def validate_dashboard(
     display = value.get("display")
     if not isinstance(display, dict):
         raise DashboardValidationError("display must be an object")
-    width = integer(display.get("width"), "display.width", 64, 4096)
-    height = integer(display.get("height"), "display.height", 64, 4096)
+    area = checked_area(display)
     palette = display.get("palette")
     if not isinstance(palette, str) or palette not in PALETTES:
         raise DashboardValidationError("display.palette is invalid")
-    padding = integer(display.get("padding", 0), "display.padding", 0, 1024)
-    if padding * 2 >= min(width, height):
-        raise DashboardValidationError("display.padding leaves no working area")
     snap_size = integer(display.get("snapSize", 5), "display.snapSize", 1, 256)
     media_as_designed = boolean(
         display.get("mediaAsDesigned", False), "display.mediaAsDesigned"
     )
     raw_items = value.get("items", [])
     if value.get("mode") == "basic":
-        size = {"width": width, "height": height, "padding": padding}
         layout = validate_layout(value.get("layout"))
-        raw_items = in_regions(raw_items, layout, size)
-    items = validate_items(raw_items, registry, primitives, width, height)
-    language = value.get("language", "en")
-    if not isinstance(language, str) or LANGUAGE_PATTERN.fullmatch(language) is None:
-        raise DashboardValidationError("language is invalid")
+        raw_items = in_regions(raw_items, layout, area)
+    items = validate_items(
+        raw_items, registry, primitives, area["width"], area["height"]
+    )
+    language = checked_language(value.get("language", "en"))
     status = value.get("status", "draft")
     if status not in ("draft", "ready"):
         raise DashboardValidationError("status must be draft or ready")
@@ -147,13 +159,11 @@ def validate_dashboard(
             "profileId": display.get("profileId")
             if isinstance(display.get("profileId"), str)
             else None,
-            "width": width,
-            "height": height,
+            **area,
             "palette": palette,
             "background": color(
                 display.get("background", "white"), "display.background"
             ),
-            "padding": padding,
             "snapSize": snap_size,
             "rotation": rotation(display.get("rotation", 0)),
             "deviceId": device_id(display.get("deviceId")),

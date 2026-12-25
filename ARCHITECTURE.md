@@ -27,10 +27,12 @@ editor calls it with its working copy, and the action `opendisplay_studio.send_d
 because OpenDisplay cancels the task of an older upload when a newer one arrives.
 
 Starter dashboards are ordinary dashboard files in `starters/`, in English, with named
-slots instead of entities. `starters/translations/` has all their texts by language, and
-`starters/index.json` their order, their icons and, for one that needs it, the smallest
-display. `starters.py` reads them once, outside the event loop, and decides which suit a
-display. The command `opendisplay_studio/list_starters` returns those, each with its file
+slots instead of entities. `starters/index.json` has their order, icons and descriptions
+and, for one that needs it, the smallest display. `starters/translations/` has all texts
+in the other languages. `starters.py` reads them outside the event loop, checks each as
+an import would, and keeps them until the Inklets are loaded again. One that is broken is
+logged and left out, and a broken text falls back to English. A starter suits a display
+only with the built-in Inklets it is made of. The command `opendisplay_studio/list_starters` returns those, each with its file
 for this display and language. `read_dashboard_file` then asks for the slots and fills
 them, as for a file of the user, so there is no second import path.
 

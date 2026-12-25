@@ -63,7 +63,12 @@
         "name": "Outdoor temperature",
         "region": "main",
         "widget": {
-          "type": "sensor-chart"
+          "type": "sensor-chart",
+          "options": {
+            "showChip": false,
+            "showEntityId": false,
+            "showUpdated": false
+          }
         }
       }
     ]

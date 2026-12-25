@@ -26,7 +26,7 @@
   },
   "family": {
     "name": "Tablica rodzinna",
-    "description": "Najbliższe dni całej rodziny, zadania i wywóz śmieci, do kuchni.",
+    "description": "Kalendarz, zadania i terminy wywozu śmieci całej rodziny, do kuchni.",
     "items": {
       "calendar": "Kalendarz rodzinny",
       "tasks": "Lista zadań",
@@ -40,7 +40,7 @@
   },
   "climate": {
     "name": "Klimat w domu",
-    "description": "Temperatura i wilgotność w domu oraz ostatnia doba na zewnątrz, do salonu.",
+    "description": "Temperatura i wilgotność w domu oraz temperatura na zewnątrz w ciągu ostatnich 24 godzin.",
     "items": {
       "indoor-temperature": "Temperatura w domu",
       "indoor-humidity": "Wilgotność w domu",

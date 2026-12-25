@@ -26,7 +26,7 @@
   },
   "family": {
     "name": "Familientafel",
-    "description": "Die nächsten Tage aller, offene Aufgaben und die Müllabfuhr, für die Küche.",
+    "description": "Kalender, Aufgaben und Mülltermine der Familie, für die Küche.",
     "items": {
       "calendar": "Familienkalender",
       "tasks": "To-do-Liste",
@@ -40,7 +40,7 @@
   },
   "climate": {
     "name": "Klima zu Hause",
-    "description": "Temperatur und Luftfeuchtigkeit drinnen und der letzte Tag draußen, fürs Wohnzimmer.",
+    "description": "Innentemperatur und Luftfeuchtigkeit sowie die Außentemperatur der letzten 24 Stunden.",
     "items": {
       "indoor-temperature": "Innentemperatur",
       "indoor-humidity": "Luftfeuchtigkeit innen",
