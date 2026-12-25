@@ -1776,7 +1776,7 @@ YAML-only rules protected across all editing paths.
   explicit replacement before discarding a custom rule.
   - [x] **L5.1a** The layout, spacing and alignment of a container that is already automatic,
     its custom rules, and the place and size of the outermost one.
-  - [ ] **L5.1b** The size and spans of its elements.
+  - [x] **L5.1b** The size and spans of its elements, and the switch "Fill the rest" (`grow: 1`).
   - [ ] **L5.1c** Making an absolute container automatic, and back.
 - [ ] **L5.2 Layout-aware canvas and tree.** Keep existing Absolute and Basic behavior.
   Use backend `itemBounds` for selection, insertion targets and resolved frames.
@@ -2025,7 +2025,7 @@ or a Home Assistant automation of the user's own.
   - A picture counts as accepted when its upload ended without an error and no newer one
     replaced it, also when OpenDisplay does not confirm deliveries. If it does answer, only
     `delivered` counts, and only while its image entity can tell of later pictures. The
-    response still says `unconfirmed`, and `unchanged` for a skip.
+    response says `unchanged` for a skip.
   - The digest is kept in memory only. After a restart each display gets its next picture once.
   - If Studio observes that another sender changed the display, stop using the previous
     digest to skip sends until the display accepts a new Studio picture. Keep delivery history.

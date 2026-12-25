@@ -1,12 +1,21 @@
 import type { CommandId } from "./commands";
+import { isChildRule } from "./misplaced-rules";
 import { isAutomatic, isGroup, locate, withOffsets } from "./tree";
 import type { ItemBounds, StudioItem } from "./types";
 
 /**
  * What the properties panel changes of an element: where it is, its place in the container
- * around it, its size, its other layout fields, and how it arranges its own elements.
+ * around it, its size, its other layout fields, how it arranges its own elements, and what it
+ * asks of the container that arranges it, such as a width (`request`).
  */
-const FIELD_EDITS = ["place", "align", "size", "fields", "rules"] as const;
+const FIELD_EDITS = [
+  "place",
+  "align",
+  "size",
+  "fields",
+  "rules",
+  "request",
+] as const;
 export type FieldEdit = (typeof FIELD_EDITS)[number];
 /**
  * Everything else that can change a layout: moving and resizing on the canvas (`drag`),
@@ -40,16 +49,26 @@ const independentOfGeometry = new Set<Operation>([
 const isFieldEdit = (operation: Operation): operation is FieldEdit =>
   FIELD_EDITS.some((edit) => edit === operation);
 
-const NUMBER_EDITS: Record<string, FieldEdit> = {
+const STORED_EDITS: Record<string, FieldEdit> = {
   x: "place",
   y: "place",
+  x_start: "place",
+  y_start: "place",
+  x_end: "place",
+  y_end: "place",
+  points: "place",
+  rotation: "place",
   width: "size",
   height: "size",
 };
 
-/** What a number of the properties panel changes. */
+/** What a field in the layout section of the properties panel changes. */
 export const fieldEdit = (key: string): FieldEdit =>
-  NUMBER_EDITS[key] ?? "fields";
+  STORED_EDITS[key] ?? "fields";
+
+/** What a layout rule changes: the elements in the container, or the container around it. */
+export const ruleEdit = (key: string): FieldEdit =>
+  isChildRule(key) ? "request" : "rules";
 
 /** A wrapper moves or scales its automatic descendants. An unrelated sibling in
  * the same absolute wrapper is still editable, and new siblings can be added.
@@ -70,6 +89,7 @@ export const designPolicy = (
     size: new Set(),
     fields: new Set(),
     rules: new Set(),
+    request: new Set(),
   };
   let current: boolean | undefined;
   const placed = withOffsets(items);
@@ -88,12 +108,14 @@ export const designPolicy = (
     }
     if (protectedIds.has(item.id) && parent) protectedIds.add(parent.id);
 
-    const outermost = automatic && !(parent && isAutomatic(parent));
-    if (arranged && !outermost) {
-      for (const edit of ["place", "size", "fields"] as const) {
-        refused[edit].add(item.id);
-      }
+    const isPlacedByParent = parent !== undefined && isAutomatic(parent);
+    if (isPlacedByParent || (arranged && !automatic)) {
+      refused.place.add(item.id);
+      refused.size.add(item.id);
+      // In an absolute container inside an automatic one, nothing can be changed yet.
+      if (!isPlacedByParent) refused.fields.add(item.id);
     }
+    if (!isPlacedByParent) refused.request.add(item.id);
     // The stored size of a container around it is not the size it has on the display.
     if (arranged) refused.align.add(item.id);
     // Scaling a group would rewrite the elements that an automatic layout in it places.

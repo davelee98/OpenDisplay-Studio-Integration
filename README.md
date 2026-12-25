@@ -468,7 +468,15 @@ A file can have containers that arrange their elements themselves, in a row, a c
 grid or a masonry. Select one to change its layout, gaps, padding, alignment and columns in
 the properties. A setting that only YAML can write, such as columns of unequal width, is
 shown as custom and stays until you replace or remove it. If another layout has no use for
-one, Studio asks first. Change the size and order of the elements in it in the YAML tab.
+one, Studio asks first.
+
+Select an element in such a container to change its size. **Auto** lets the content and the
+container decide, and shows the size that comes out. Type a number for a fixed size, or
+choose **%** for a share of the space: of the container in a row or a column, of the cells
+of the element in a grid, and of its column in a masonry, where a height is a share of the
+container. In a grid, an element can cover several columns and rows. In a row or a column,
+**Fill the rest** gives it the space that the others leave.
+Change the order of the elements in the YAML tab.
 
 Studio tells you before the import when the file uses widgets or fonts that you do
 not have. You can import it anyway and install them later.
@@ -548,16 +556,45 @@ actions:
 ```
 
 After a restart of Home Assistant each display gets its picture once more. If something else in
-Home Assistant sends to the display, repeats can go out for five more minutes.
+Home Assistant sends to the display, repeats can go out for five more minutes, because its picture
+may arrive after the one of Studio.
 
 With OpenDisplay from HACS, skipping needs the image entity that it has for each display. It is
-enabled unless you disabled it. A display that is asleep gets every send for now.
+enabled unless you disabled it. While a picture waits for a display that is asleep, every send goes
+out. Once it has arrived, repeats are skipped again.
 
 If sending to a display fails, Studio still tries the others. The action then fails and
-names each display whose failure was reported. Otherwise the response says `unconfirmed`
-for each display that the picture was sent to: OpenDisplay accepted the request, but has not
-confirmed that the display shows the picture. Add `continue_on_error: true` to let the automation go on
-after a failure.
+names each display whose failure was reported. Add `continue_on_error: true` to let the automation
+go on after a failure. Otherwise the response has a `status` for each display:
+
+| `status` | Meaning |
+|---|---|
+| `delivered` | OpenDisplay reported that the whole picture was sent |
+| `queued` | The display is asleep. OpenDisplay keeps the picture until the display wakes up, or until `expires_at` |
+| `unchanged` | The display already shows this picture, so it was skipped |
+| `unconfirmed` | Nobody can tell. Home Assistant's own OpenDisplay integration never confirms a picture, and a newer one may have replaced it |
+
+The action does not wait for a display that is asleep, and says what was known when OpenDisplay
+answered. A transfer that has begun by `expires_at` can still arrive after it. This automation tells you when the picture
+has to wait:
+
+```yaml
+actions:
+  - action: opendisplay_studio.send_dashboard
+    data:
+      dashboard_id: 6f1c2a54-0d0e-4f0b-9a53-1c7f0f6f2a11
+    response_variable: answer
+  - variables:
+      waiting: >
+        {{ answer.results.values() | selectattr("status", "eq", "queued") | list }}
+  - if: "{{ waiting | count > 0 }}"
+    then:
+      - action: persistent_notification.create
+        data:
+          message: >
+            The display is asleep. The picture waits until
+            {{ waiting[0].expires_at | as_datetime | as_local }}.
+```
 
 The response also has `next_change_at`: the earliest time at which a widget knows that it
 will look different, such as the end of a meeting on the Room status. It is there for skipped

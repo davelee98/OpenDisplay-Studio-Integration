@@ -155,11 +155,23 @@ async def save_reading(studio: OpenDisplayStudioData, **display: Any) -> str:
 async def status(
     hass: HomeAssistant, dashboard_id: str, *device_ids: str, **options: Any
 ) -> str:
-    """Send to one display and return what the action says about it."""
+    """
+    Send to one display and return whether the action sent or skipped the picture.
+
+    That OpenDisplay from HACS confirms one is tested in `test_delivery_status.py`.
+    """
     response = await send(hass, dashboard_id, *device_ids, **options)
-    [result] = response["results"].values()
+    [result] = without_confirmation(response).values()
     assert result.keys() == {"status"}
     return str(result["status"])
+
+
+def without_confirmation(response: dict[str, Any]) -> dict[str, Any]:
+    """Return what the action says about each display, alike for both integrations."""
+    return {
+        device_id: UNCONFIRMED if result == {"status": "delivered"} else result
+        for device_id, result in response["results"].items()
+    }
 
 
 async def outside(hass: HomeAssistant, action: str, **data: Any) -> None:
@@ -206,7 +218,8 @@ class TestTheSamePicture:
     ) -> None:
         dashboard = await save(hass.data[DOMAIN], deviceId=hall)
         stored = deepcopy(hass_storage)
-        assert (await send(hass, dashboard["id"]))["results"] == {hall: UNCONFIRMED}
+        response = await send(hass, dashboard["id"])
+        assert without_confirmation(response) == {hall: UNCONFIRMED}
 
         caplog.clear()
         assert (await send(hass, dashboard["id"]))["results"] == {hall: UNCHANGED}
@@ -258,7 +271,7 @@ class TestTheSamePicture:
 
         response = await send(hass, dashboard["id"], hall, kitchen, office)
 
-        assert response["results"] == {
+        assert without_confirmation(response) == {
             hall: UNCONFIRMED,
             kitchen: UNCHANGED,
             office: UNCONFIRMED,
@@ -345,7 +358,7 @@ class TestSendingItAnyway:
 
         for _ in range(2):
             response = await call("send_to_device", dashboard=draft)
-            assert response["result"] == {"sourcePrompts": []}
+            assert response["result"]["sourcePrompts"] == []
 
         assert uploads.displays == [hall, hall]
         assert await status(hass, dashboard["id"]) == "unchanged"
@@ -654,19 +667,22 @@ class TestAnotherSender:
         assert await status(hass, dashboard["id"]) == "unconfirmed"
         assert await status(hass, dashboard["id"]) == "unchanged"
 
-    async def test_an_image_entity_tells_if_a_slow_call_landed(
+    @pytest.mark.usefixtures("hacs")
+    async def test_an_image_entity_may_miss_a_slow_call_that_landed(
         self,
         hass: HomeAssistant,
         studio: OpenDisplayStudioData,
-        hacs: HacsUploads,
+        clock: Clock,
         hall: str,
     ) -> None:
+        """It hears of a picture at the end, and never if the call is stopped before."""
+        hass.services.async_register("opendisplay", "drawcustom", lambda _call: None)
+        await outside(hass, "drawcustom", device_id=hall)
         dashboard = await save(studio, deviceId=hall)
-        await outside(
-            hass, "upload_image", device_id=hall, image=media("local/cat.png")
-        )
-        hacs.calls.clear()
 
+        clock.now += 299
+        assert await status(hass, dashboard["id"]) == "unconfirmed"
+        clock.now += 1
         assert await status(hass, dashboard["id"]) == "unconfirmed"
         assert await status(hass, dashboard["id"]) == "unchanged"
 
@@ -969,15 +985,15 @@ class TestAtTheSameTime:
     async def test_a_call_of_another_sender_during_an_upload(
         self,
         hass: HomeAssistant,
-        studio: OpenDisplayStudioData,
         displays: LatestWins,
         drawn: asyncio.Queue[None],
+        clock: Clock,
         hall: str,
     ) -> None:
         """It is newer than the upload, so a later send neither waits nor is skipped."""
         hass.states.async_set(add_image_entity(hass, hall), "2026-12-24T10:00:00+00:00")
         hass.services.async_register("opendisplay", "drawcustom", lambda _call: None)
-        dashboard = await save(studio, deviceId=hall)
+        dashboard = await save(hass.data[DOMAIN], deviceId=hall)
         first = hass.async_create_task(status(hass, dashboard["id"]))
         await drawn.get()
         await outside(hass, "drawcustom", device_id=hall)
@@ -989,6 +1005,7 @@ class TestAtTheSameTime:
         displays.finish(hall)
         assert await second == "unconfirmed"
 
+        clock.now += 300
         assert await status(hass, dashboard["id"]) == "unconfirmed"
         assert await status(hass, dashboard["id"]) == "unchanged"
 

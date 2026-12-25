@@ -21,6 +21,7 @@ import {
   circleItem,
   containerItem,
   dashboardWith,
+  primitiveItem,
   rectangleItem,
   textItem,
   widgetItem,
@@ -260,6 +261,23 @@ describe("editing point primitives through their definition", () => {
     expect(dashboard).toEqual(before);
   });
 
+  it.each([
+    ["arc", "start_angle", 721, 720],
+    ["arc", "end_angle", -400, -360],
+    ["multiline", "offset_y", 0, 1],
+    ["multiline", "offset_y", 9999, 512],
+    ["multiline", "offset_y", 40, 40],
+  ] as const)("keeps %s.%s within its limits", (type, key, typed, stored) => {
+    const dashboard = dashboardWith([primitiveItem(type, "p")]);
+    updatePrimitiveFields(
+      dashboard,
+      "p",
+      { [key]: typed },
+      primitiveDefinitions
+    );
+    expect(dashboard.items[0]).toMatchObject({ primitive: { [key]: stored } });
+  });
+
   it("stores an empty optional colour as none when the form reports transparent", () => {
     const dashboard = dashboardWith([rectangleItem("r", { fill: "red" })]);
     updatePrimitiveFields(
@@ -394,6 +412,20 @@ describe("setPrimitiveField", () => {
     expect(dashboard.items[0]).toMatchObject({ primitive: { anchor: "mm" } });
   });
 
+  it("changes only the anchor in an automatic container, which decides the place", () => {
+    const row = containerItem("row", [textItem("t")], {
+      layoutRules: { display: "flex" },
+    });
+    const dashboard = dashboardWith([row]);
+    const measured = { x: 0, y: 0, width: 1000, height: 40 };
+
+    setPrimitiveField(dashboard, "t", "anchor", "rb", measured);
+
+    expect(findItem(dashboard.items, "t")).toMatchObject({
+      primitive: { anchor: "rb", x: 10, y: 10 },
+    });
+  });
+
   it("changes only the anchor when the position is driven by an expression", () => {
     const item = { ...textItem("t"), expressions: { x: "{{ 5 }}" } };
     const dashboard = dashboardWith([item]);
@@ -445,6 +477,23 @@ describe("the layout of a container", () => {
     changeLayoutRule(dashboard, "grid", "gap", 9);
     changeLayout(dashboard, "grid", "row");
     expect(dashboard.items).toEqual([before]);
+  });
+
+  it("changes the rule of an arranged element, unless it is locked", () => {
+    const row = containerItem(
+      "row",
+      [textItem("free"), { ...textItem("locked"), locked: true }],
+      { layoutRules: { display: "flex" } }
+    );
+    const dashboard = dashboardWith([row]);
+    changeLayoutRule(dashboard, "free", "w", "50%");
+    changeLayoutRule(dashboard, "locked", "w", "50%");
+    expect(findItem(dashboard.items, "free")?.layoutRules).toEqual({
+      w: "50%",
+    });
+    expect(findItem(dashboard.items, "locked")).not.toHaveProperty(
+      "layoutRules"
+    );
   });
 
   it("changes only the container it is about", () => {

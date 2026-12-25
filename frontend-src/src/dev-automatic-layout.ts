@@ -3,8 +3,8 @@ import type { ContainerItem, ItemBounds, StudioItem } from "./types";
 
 /**
  * The harness's stand-in for the layout engine: enough to give the editor frames that
- * differ from the stored places and that change when a child is hidden. It knows pixel
- * sizes, `gap`, `direction` and `grow`; Grid and Masonry are rows of equal columns.
+ * differ from the stored places and that change when a child is hidden. It knows sizes in
+ * pixels and percent, `gap`, `direction` and `grow`; Grid and Masonry are rows of equal columns.
  */
 
 type Rules = LayoutContainerRules & LayoutChildRules;
@@ -12,8 +12,13 @@ type Size = { width: number; height: number };
 
 const rulesOf = (item: StudioItem): Partial<Rules> => item.layoutRules ?? {};
 
-const pixels = (rule: number | string | undefined): number | undefined =>
-  typeof rule === "number" ? rule : undefined;
+const pixels = (
+  rule: number | string | undefined,
+  whole: number
+): number | undefined => {
+  if (typeof rule !== "string") return rule;
+  return rule === "auto" ? undefined : (whole * Number.parseFloat(rule)) / 100;
+};
 
 const growOf = (item: StudioItem): number => {
   const rules = rulesOf(item);
@@ -28,13 +33,15 @@ const flexFrames = (
   isRow: boolean,
   naturalSize: (item: StudioItem) => Size
 ): Record<string, ItemBounds> => {
+  const total = isRow ? inside.width : inside.height;
   const lengthOf = (item: StudioItem): number => {
     if (growOf(item) > 0) return 0;
     const { w, h } = rulesOf(item);
     const natural = naturalSize(item);
-    return isRow ? (pixels(w) ?? natural.width) : (pixels(h) ?? natural.height);
+    return isRow
+      ? (pixels(w, total) ?? natural.width)
+      : (pixels(h, total) ?? natural.height);
   };
-  const total = isRow ? inside.width : inside.height;
   const used = children.reduce((sum, item) => sum + lengthOf(item), 0);
   const free = Math.max(0, total - used - gap * (children.length - 1));
   const shares = children.reduce((sum, item) => sum + growOf(item), 0);

@@ -22,6 +22,7 @@ if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import Context, HomeAssistant
 
+    from .delivery_record import Delivery
     from .sent_pictures import SentPictures, Upload
 
 OPENDISPLAY_DOMAIN: Final = "opendisplay"
@@ -40,6 +41,9 @@ class Drawing(NamedTuple):
     digest: str
     # What the dashboard adds to `UPLOAD_SETTINGS`: only what is really passed on.
     settings: Mapping[str, str]
+    # The dashboard it shows, for whoever asks what waits for a display.
+    dashboard_id: str = ""
+    dashboard_name: str = ""
 
 
 def _palette(color_scheme: Any) -> str:
@@ -213,14 +217,17 @@ def picture_key(hass: HomeAssistant, device_id: str, drawing: Drawing) -> str:
     return json.dumps([drawing.digest, settings, traits], sort_keys=True, default=str)
 
 
-def image_states(hass: HomeAssistant, device_id: str) -> tuple[str, ...]:
+def image_states(
+    hass: HomeAssistant, device_id: str, *, even_if_pending: bool = False
+) -> tuple[str, ...]:
     """
     Return the states of the image entities that OpenDisplay has for a display.
 
     OpenDisplay from HACS has one. Its state is the time of the last picture, whoever
     sent it. This is empty if no such entity can tell: there is none, it is disabled or
     unavailable, or it knows of no picture yet. While a picture still waits for a
-    sleeping display, the entity cannot tell for sure when that one lands.
+    sleeping display, the entity cannot tell for sure when that one lands. At the moment
+    it lands the entity still says so, which is what `even_if_pending` is for.
     """
     entries = er.async_entries_for_device(er.async_get(hass), device_id)
     states = (
@@ -233,7 +240,7 @@ def image_states(hass: HomeAssistant, device_id: str) -> tuple[str, ...]:
         for state in states
         if state is not None
         and state.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN)
-        and not state.attributes.get("pending")
+        and (even_if_pending or not state.attributes.get("pending"))
     )
 
 
@@ -244,9 +251,11 @@ async def async_send_to_device(
     *,
     settings: Mapping[str, str] | None = None,
     context: Context | None = None,
-) -> None:
+) -> Delivery:
     """
     Upload a picture to an OpenDisplay device, and raise the error if that fails.
+
+    What this returns knows what became of the picture, also later.
 
     `settings` is data for the action that its caller knows to be offered. Without it
     the defaults of OpenDisplay apply.
@@ -259,6 +268,7 @@ async def async_send_to_device(
     )
     if upload.error is not None:
         raise upload.error
+    return upload.delivery
 
 
 async def async_upload(
@@ -287,7 +297,7 @@ async def async_upload(
     loaded = loaded_display(hass, device_id)
     sent_pictures: SentPictures = hass.data[DOMAIN].sent_pictures
     picture = picture_key(hass, device_id, drawing)
-    upload = sent_pictures.start(device_id, picture, address)
+    upload = sent_pictures.start(device_id, picture, address, drawing, loaded)
     data = {
         "device_id": device_id,
         "image": {"media_content_id": address, "media_content_type": "image/png"},
@@ -335,6 +345,7 @@ async def _async_call_upload(
             context=context,
             return_response=can_answer,
         )
+        upload.answer = answer
         has_arrived = answer is None or answer.get("status") == "delivered"
     except (Exception, asyncio.CancelledError) as error:  # noqa: BLE001
         upload.error = error

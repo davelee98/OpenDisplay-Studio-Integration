@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Final, cast
+from typing import TYPE_CHECKING, Any, Final, Literal, cast
 
 import voluptuous as vol
 from homeassistant.core import SupportsResponse, callback
@@ -17,7 +17,7 @@ from .compiler import DashboardCompileError
 from .const import DOMAIN, LOGGER
 from .devices import display_name, list_display_devices, sent_picture_size
 from .rendering import OdlRenderError
-from .sending import Success, async_send_dashboard, without_addresses
+from .sending import UNCHANGED, async_send_dashboard, without_addresses
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -26,6 +26,7 @@ if TYPE_CHECKING:
     from homeassistant.helpers.typing import VolSchemaType
 
     from .dashboards import Dashboard, DashboardStore
+    from .delivery_record import Delivery
     from .sending import Outcome, SentDashboard
 
 SERVICE_SEND_DASHBOARD: Final = "send_dashboard"
@@ -37,11 +38,6 @@ SEND_DASHBOARD_SCHEMA: Final = vol.Schema(
         vol.Optional("force", default=False): cv.boolean,
     }
 )
-STATUSES: Final = {
-    # OpenDisplay accepted the request. Whether the display shows it is not known.
-    Success.SENT: "unconfirmed",
-    Success.UNCHANGED: "unchanged",
-}
 
 
 def _refusal(translation_key: str, **placeholders: str) -> ServiceValidationError:
@@ -128,6 +124,17 @@ async def _async_uploads(
         ) from err
 
 
+def _result(outcome: Delivery | Literal["unchanged"]) -> dict[str, str]:
+    """Return what the response says about a display whose upload did not fail."""
+    if outcome == UNCHANGED:
+        return {"status": outcome}
+    if outcome.status == "queued" and outcome.expires_at is not None:
+        return {"status": "queued", "expires_at": outcome.expires_at.isoformat()}
+    # OpenDisplay accepted the request. Whether the display shows it may not be known.
+    is_confirmed = outcome.status == "delivered"
+    return {"status": "delivered" if is_confirmed else "unconfirmed"}
+
+
 def _next_change_text(moment: datetime | None) -> str | None:
     """Return the time in Home Assistant's zone as text, or None when it is unknown."""
     return None if moment is None else dt_util.as_local(moment).isoformat()
@@ -166,7 +173,7 @@ async def _async_send(call: ServiceCall) -> ServiceResponse:
         if isinstance(outcome, HomeAssistantError):
             errors.append(outcome)
         else:
-            results[device_id] = {"status": STATUSES[outcome]}
+            results[device_id] = _result(outcome)
     if errors:
         # Each error names its display.
         raise errors[0] if len(device_ids) == 1 else _combined_error(errors)
