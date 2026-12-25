@@ -2381,8 +2381,15 @@ acceptance of phase 9.
   as bars with 18.8. An entity without statistics is named in the legend, and its recorded states
   never stand in for them. The answers are kept for 5 minutes, because Home Assistant works them out
   from every hour.
-- [ ] **18.8 Bar charts.** The History chart Inklet (9.10) can draw bars, such as rain or energy per
+- [x] **18.8 Bar charts.** The History chart Inklet (9.10) can draw bars, such as rain or energy per
   day.
+  *Done as the option "Amounts as bars".* A meter shows what it counted, and any other sensor stays
+  a line over the bars, because a bar from zero says nothing about a temperature. The time of one bar
+  follows "Time shown": an hour up to 48 hours, a day up to 4 weeks, a week for 3 months, a month for
+  12 months and a year for 5 years. So there are never more than 48 bars per meter. The amounts are
+  those of Home Assistant's statistics, for hours too, because only they count a replaced meter
+  correctly. The legend says what a bar means, such as "Electricity kWh per day". The bars of up to
+  four meters differ in black and white. A time without numbers has dots at zero instead of a line.
 - [ ] **18.9 Energy overview.** Solar, grid, battery and home, now and today. It starts with the
   sources of Home Assistant's energy dashboard.
 - [x] **18.10 Countdown.** Days until a date, or until the next event of a calendar.

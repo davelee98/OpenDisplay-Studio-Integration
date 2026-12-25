@@ -147,6 +147,12 @@ the closest to the widest. Write the unit of `unit` on the scale, and the one of
 beside the current state. `runs` is empty for an entity without statistics, and left out when
 they could not be read.
 
+For bars, also give `entity_history` `amounts: true`. A meter, such as energy or rain, then has
+`amounts` with the `start`, `end` and `value` of each hour, day, week, month or year. Any other
+entity still has `runs`, for a line in the same chart. `bar_window` tells how long a bar is and
+where the axis begins and ends, and its `periods()` has the place of each bar. Leave a period
+without an amount visibly empty: nobody knows whether it was 0.
+
 ### When only a part of a source fails
 
 If you write a provider and it can read some of a source without waiting, such as a state,
