@@ -1061,7 +1061,6 @@ export type ScheduleErrorCode =
   | "invalid_schedule"
   | "save_unconfirmed";
 
-/** What the backend tells about a display and about keeping it up to date. */
 /** The dashboard that a display shows by itself, as it is stored now. */
 export interface UsualDashboard {
   id: string;
@@ -1073,6 +1072,7 @@ export interface UsualDashboard {
 /** The first and the last number of minutes that can be chosen. */
 export type MinuteRange = [first: number, last: number];
 
+/** What the backend tells about a display and about keeping it up to date. */
 export interface ScheduledDisplay {
   deviceId: string;
   name: string;
