@@ -352,6 +352,7 @@ export const german: StringsOverride = {
     title: "Inhalt",
     empty: "Leeres Dashboard",
     emptyHint: "Füge alles selbst hinzu.",
+    loading: "Passende Dashboards werden gesucht…",
     nothingFits: "Für dieses Display gibt es kein fertiges Dashboard.",
     failed:
       "Die fertigen Dashboards konnten nicht geladen werden. Du kannst mit einem leeren beginnen.",
@@ -365,6 +366,60 @@ export const german: StringsOverride = {
       "Eine gewählte Entität gibt es nicht mehr in Home Assistant. Wähle eine andere.",
   },
 
+  guide: {
+    emptyTitle: "Noch keine Dashboards",
+    emptyHint: "Wähle dein Display, wähle, was es zeigt, und sende es.",
+    start: "Dein Display einrichten",
+    guideMe: "Schritt für Schritt",
+    step: (step: number, count: number): string =>
+      `Schritt ${step} von ${count}`,
+    pickDisplay: "Wähle dein Display",
+    pickContent: "Wähle, was es zeigt",
+    send: "Sende es",
+    keep: "Speichere es",
+    saved: "Dein Dashboard ist gespeichert",
+    notSent: "Gespeichert, aber nicht gesendet",
+    noDisplay:
+      "Studio hat kein Display gefunden. Füge deins in Home Assistant hinzu. Displays in der Nähe erscheinen dort von selbst. Suche danach erneut.",
+    unavailable: (names: string): string =>
+      `Home Assistant erreicht gerade nicht: ${names}. ` +
+      "Wenn das Display schläft, wecke es und suche erneut. " +
+      "Hilft das nicht, sieh nach, was Home Assistant dazu meldet.",
+    openIntegrations: "Integrationen öffnen",
+    lookAgain: "Erneut suchen",
+    looking: "Wird gesucht…",
+    nothingNew: "Es hat sich nichts geändert.",
+    sizeHint:
+      "Du kannst auch ohne Display weitermachen. Wähle eine Größe und später dein Display.",
+    contentFor: (display: string): string => `Für ${display}`,
+    contentHint:
+      "Die Bilder zeigen Beispieldaten. Deine eigenen wählst du gleich.",
+    goesTo: (device: string): string =>
+      `Geht an ${device}. Es ersetzt, was jetzt auf dem Display ist.`,
+    noDestination:
+      "Es wird als Entwurf gespeichert. Sobald du ein Display hast, öffne das Dashboard, wähle das Display in den Dashboard-Einstellungen und drücke „An Gerät senden“.",
+    withoutSource: (names: string): string =>
+      `Ohne Quelle, daher bitten sie auf dem Display darum: ${names}`,
+    refreshing:
+      "Studio sendet dieses Bild einmal. Um es zu aktualisieren, öffne das Dashboard und sende es erneut.",
+    drawing: "Dein Dashboard wird mit deinen Daten gezeichnet…",
+    storing: "Wird gespeichert…",
+    sending: (device: string): string =>
+      `Wird an ${device} gesendet. Das kann einige Minuten dauern.`,
+    resultOf: (name: string, result: string): string => `„${name}“: ${result}`,
+    savedNotSent: (name: string, reason: string): string =>
+      `„${name}“ ist gespeichert, wurde aber nicht gesendet: ${reason}`,
+    actions: {
+      withoutDisplay: "Ohne Display weiter",
+      empty: "Mit leerem Dashboard beginnen",
+      chooseSources: "Quellen wählen",
+      keep: "Als Entwurf behalten",
+      send: (device: string): string => `An ${device} senden`,
+      tryAgain: "Erneut versuchen",
+      open: "Im Editor öffnen",
+      done: "Fertig",
+    },
+  },
   dashboardSettings: {
     title: "Dashboard-Einstellungen",
     subtitle:

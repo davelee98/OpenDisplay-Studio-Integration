@@ -60,24 +60,32 @@ export const dialogStyles = css`
 /**
  * Shows the `<dialog>` of an element as a modal for as long as the element is on the page.
  * The browser keeps the focus out of the page behind it. Escape and a click beside the
- * dialog call `onCancel`; whoever renders the element decides whether it goes away. Then the
- * focus returns to where it was.
+ * dialog call `onCancel`, unless it stays on such a click. Whoever renders the element
+ * decides whether it goes away. Then the focus returns to where it was.
  */
 export class ModalDialog implements ReactiveController {
   private dialog?: HTMLDialogElement;
   private giveFocusBack?: () => void;
   private readonly host: LitElement;
   private readonly onCancel: () => void;
+  private readonly staysOnClickBeside: boolean;
 
-  public constructor(host: LitElement, onCancel: () => void) {
+  public constructor(
+    host: LitElement,
+    onCancel: () => void,
+    { staysOnClickBeside = false } = {}
+  ) {
     this.host = host;
     this.onCancel = onCancel;
+    this.staysOnClickBeside = staysOnClickBeside;
     host.addController(this);
   }
 
   public hostConnected(): void {
     this.giveFocusBack = rememberFocus();
     window.addEventListener("keydown", this.onWindowKeyDown, true);
+    // Home Assistant puts the panel back after a while, and the dialog has to open again.
+    if (this.dialog) this.host.requestUpdate();
   }
 
   public hostUpdated(): void {
@@ -100,6 +108,8 @@ export class ModalDialog implements ReactiveController {
 
   public hostDisconnected(): void {
     window.removeEventListener("keydown", this.onWindowKeyDown, true);
+    // It would come back as one that lets the focus go to the page behind it.
+    this.dialog?.close();
     this.giveFocusBack?.();
   }
 
@@ -111,6 +121,7 @@ export class ModalDialog implements ReactiveController {
   };
 
   private readonly onClick = (event: Event): void => {
+    if (this.staysOnClickBeside) return;
     if (event.target === this.dialog) this.onCancel();
   };
 

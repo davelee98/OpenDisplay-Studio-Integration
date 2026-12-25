@@ -348,6 +348,7 @@ export const strings = {
     title: "Content",
     empty: "Empty dashboard",
     emptyHint: "Add everything yourself.",
+    loading: "Looking for dashboards that fit…",
     nothingFits: "No starter dashboard fits this display.",
     failed:
       "The starter dashboards could not be loaded. You can begin with an empty one.",
@@ -362,6 +363,59 @@ export const strings = {
   },
 
   /** The settings of the open dashboard, from its header or from its card. */
+  guide: {
+    emptyTitle: "No dashboards yet",
+    emptyHint: "Pick your display, pick what it shows, and send it.",
+    start: "Set up your display",
+    guideMe: "Guide me",
+    step: (step: number, count: number): string => `Step ${step} of ${count}`,
+    pickDisplay: "Pick your display",
+    pickContent: "Pick what it shows",
+    send: "Send it",
+    keep: "Save it",
+    saved: "Your dashboard is saved",
+    notSent: "Saved, but not sent",
+    noDisplay:
+      "Studio found no display. Add yours in Home Assistant, where displays nearby show up by themselves. Then look again.",
+    unavailable: (names: string): string =>
+      `Home Assistant cannot reach ${names} now. ` +
+      "If the display is asleep, wake it and look again. " +
+      "If that does not help, see what Home Assistant says about it.",
+    openIntegrations: "Open integrations",
+    lookAgain: "Look again",
+    looking: "Looking…",
+    nothingNew: "Nothing has changed.",
+    sizeHint:
+      "You can also go on without a display. Pick a size, and choose your display later.",
+    contentFor: (display: string): string => `For ${display}`,
+    contentHint:
+      "The pictures show example data. You choose your own in a moment.",
+    goesTo: (device: string): string =>
+      `Goes to ${device}. It replaces what is on the display now.`,
+    noDestination:
+      "It is saved as a draft. When you have a display, open the dashboard, choose the display in Dashboard settings and press “Send to device”.",
+    withoutSource: (names: string): string =>
+      `These have no source yet and ask for one on the display: ${names}`,
+    refreshing:
+      "Studio sends this picture once. To update it, open the dashboard and send it again.",
+    drawing: "Drawing your dashboard with your data…",
+    storing: "Saving…",
+    sending: (device: string): string =>
+      `Sending to ${device}. This can take some minutes.`,
+    resultOf: (name: string, result: string): string => `“${name}”: ${result}`,
+    savedNotSent: (name: string, reason: string): string =>
+      `“${name}” is saved, but was not sent: ${reason}`,
+    actions: {
+      withoutDisplay: "Continue without a display",
+      empty: "Start with an empty dashboard",
+      chooseSources: "Choose sources",
+      keep: "Keep as draft",
+      send: (device: string): string => `Send to ${device}`,
+      tryAgain: "Try again",
+      open: "Open in the editor",
+      done: "Done",
+    },
+  },
   dashboardSettings: {
     title: "Dashboard settings",
     subtitle:

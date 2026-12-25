@@ -357,6 +357,7 @@ export const polish: StringsOverride = {
     title: "Zawartość",
     empty: "Pusty dashboard",
     emptyHint: "Dodaj wszystko samodzielnie.",
+    loading: "Szukanie pasujących dashboardów…",
     nothingFits: "Żaden gotowy dashboard nie pasuje do tego wyświetlacza.",
     failed:
       "Nie udało się wczytać gotowych dashboardów. Możesz zacząć od pustego.",
@@ -370,6 +371,59 @@ export const polish: StringsOverride = {
     sourceNotHere: "Wybranej encji nie ma już w Home Assistant. Wybierz inną.",
   },
 
+  guide: {
+    emptyTitle: "Nie ma jeszcze dashboardów",
+    emptyHint: "Wybierz wyświetlacz i to, co ma pokazywać, a potem to wyślij.",
+    start: "Skonfiguruj swój wyświetlacz",
+    guideMe: "Krok po kroku",
+    step: (step: number, count: number): string => `Krok ${step} z ${count}`,
+    pickDisplay: "Wybierz swój wyświetlacz",
+    pickContent: "Wybierz, co ma pokazywać",
+    send: "Wyślij",
+    keep: "Zapisz",
+    saved: "Twój dashboard jest zapisany",
+    notSent: "Zapisano, ale nie wysłano",
+    noDisplay:
+      "Studio nie znalazło wyświetlacza. Dodaj swój w Home Assistant, gdzie wyświetlacze w pobliżu pojawiają się same. Potem poszukaj ponownie.",
+    unavailable: (names: string): string =>
+      `Home Assistant nie ma teraz połączenia z: ${names}. ` +
+      "Jeśli wyświetlacz śpi, obudź go i poszukaj ponownie. " +
+      "Jeśli to nie pomoże, sprawdź, co zgłasza Home Assistant.",
+    openIntegrations: "Otwórz integracje",
+    lookAgain: "Szukaj ponownie",
+    looking: "Szukanie…",
+    nothingNew: "Nic się nie zmieniło.",
+    sizeHint:
+      "Możesz też kontynuować bez wyświetlacza. Wybierz rozmiar, a wyświetlacz później.",
+    contentFor: (display: string): string => `Dla: ${display}`,
+    contentHint:
+      "Obrazy pokazują przykładowe dane. Swoje wybierzesz za chwilę.",
+    goesTo: (device: string): string =>
+      `Trafi na ${device}. Zastąpi to, co jest teraz na wyświetlaczu.`,
+    noDestination:
+      "Zostanie zapisany jako szkic. Gdy będziesz mieć wyświetlacz, otwórz dashboard, wybierz wyświetlacz w ustawieniach dashboardu i naciśnij „Wyślij na urządzenie”.",
+    withoutSource: (names: string): string =>
+      `Nie mają jeszcze źródła i poproszą o nie na wyświetlaczu: ${names}`,
+    refreshing:
+      "Studio wysyła ten obraz jeden raz. Aby go zaktualizować, otwórz dashboard i wyślij go ponownie.",
+    drawing: "Rysowanie dashboardu z Twoimi danymi…",
+    storing: "Zapisywanie…",
+    sending: (device: string): string =>
+      `Wysyłanie na ${device}. Może to potrwać kilka minut.`,
+    resultOf: (name: string, result: string): string => `„${name}”: ${result}`,
+    savedNotSent: (name: string, reason: string): string =>
+      `Dashboard „${name}” jest zapisany, ale nie został wysłany: ${reason}`,
+    actions: {
+      withoutDisplay: "Kontynuuj bez wyświetlacza",
+      empty: "Zacznij od pustego dashboardu",
+      chooseSources: "Wybierz źródła",
+      keep: "Zachowaj jako szkic",
+      send: (device: string): string => `Wyślij na ${device}`,
+      tryAgain: "Spróbuj ponownie",
+      open: "Otwórz w edytorze",
+      done: "Gotowe",
+    },
+  },
   dashboardSettings: {
     title: "Ustawienia dashboardu",
     subtitle:
