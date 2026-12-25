@@ -1,0 +1,71 @@
+api: 1
+id: energy-overview
+name: Energy overview
+version: 1.0.0
+description: Solar, grid, battery and home, now and today, from Home Assistant's energy dashboard.
+icon: mdi:home-lightning-bolt
+category: Sensors
+author: OpenDisplay Studio
+
+layout:
+  defaultSize: { width: 400, height: 240 }
+  minSize: { width: 160, height: 80 }
+
+homeData:
+  energy: home_energy
+
+options:
+  - section: content
+    fields:
+      - key: showNow
+        label: Show the power now
+        default: true
+        selector: { boolean: {} }
+      - key: showToday
+        label: Show the energy of today
+        default: true
+        selector: { boolean: {} }
+      - key: showSolar
+        label: Show solar
+        default: true
+        selector: { boolean: {} }
+      - key: showGrid
+        label: Show the grid
+        default: true
+        selector: { boolean: {} }
+      - key: showBattery
+        label: Show the battery
+        default: true
+        selector: { boolean: {} }
+      - key: showHome
+        label: Show the home
+        default: true
+        selector: { boolean: {} }
+      - key: decimals
+        label: Decimals
+        default: "1"
+        selector:
+          select:
+            options: ["0", "1", "2"]
+  - section: appearance
+    fields:
+      - key: showFrame
+        label: Show frame
+        default: true
+        selector: { boolean: {} }
+      - key: cornerRadius
+        label: Corner radius
+        default: 6
+        selector: { number: { min: 0, max: 24, mode: box } }
+      - key: color
+        label: Color
+        default: black
+        selector: { opendisplay_color: {} }
+      - key: background
+        label: Background
+        default: white
+        selector: { opendisplay_color: {} }
+      - key: font
+        label: Font
+        default: ppb.ttf
+        selector: { opendisplay_font: {} }

@@ -375,6 +375,7 @@ include frame visibility, corner radius, foreground, background and font.
 | Hero weather | Show the temperature as one large number, with the condition and today's lowest and highest |
 | Hourly weather chart | Show the temperature of the next hours as a curve, with the amount or the chance of rain as bars |
 | Sun and moon | Show sunrise, sunset, day length and the phase of the moon for the home |
+| Energy overview | Show solar, grid, battery and home, now and today, from the sources of the energy dashboard |
 | Sensor card | Fit one entity reading to a tile |
 | Device card | Show one device with its name, area and automatically selected readings |
 | Sensor list | Show several entity readings in rows |
@@ -387,8 +388,8 @@ include frame visibility, corner radius, foreground, background and font.
 | Thermometer | Place a temperature needle on a round dial |
 
 The compiler resolves HA Jinja expressions, flattens the tree and requests data for visible
-widgets. Shared providers cover entity state, history and long-term statistics, device readings, calendar events, to-do items and
-weather forecasts. Equivalent requests are shared within a render. Python widget renderers receive
+widgets. Shared providers cover entity state, history and long-term statistics, device readings, calendar events, to-do items,
+weather forecasts and the energy of the home. Equivalent requests are shared within a render. Python widget renderers receive
 data, time, language, display and frame information and return ODL. The compiler warns when
 the content of a widget does not fit or the widget is below its minimum size. It drops
 elements whose integer anchor lies outside the widget frame. It does not check the entire
@@ -652,8 +653,8 @@ call it.
   which an Inklet on the display is known to look different, as ISO 8601 text with the offset of
   Home Assistant's time zone, or `null`. States, templates, weather and new events can change the
   picture earlier. Agenda, Calendar, School timetable, Room status, Countdown, To-do list, Waste
-  collection, Weather, Hourly weather chart, Hero weather, Sun and moon and the date in Clock and
-  date report a time. The others change only with a state. The time is there for skipped displays
+  collection, Weather, Hourly weather chart, Hero weather, Sun and moon, Energy overview and the date
+  in Clock and date report a time. The others change only with a state. The time is there for skipped displays
   too, also when every display was skipped. It is `null` when every display has to wait. When the
   action fails there is no answer, and so no time.
 - The error of a failed upload names the display, also when only one was chosen. For the action and

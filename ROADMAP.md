@@ -664,7 +664,7 @@ data:                               # provider parameters, may reference options
 ### 8.3 Renderer SDK
 
 ```python
-from opendisplay_studio.sdk import WidgetContext, odl
+from opendisplay_studio.sdk import WidgetContext
 
 
 def render(ctx: WidgetContext) -> list[dict]:
@@ -682,12 +682,13 @@ RENDERER = render
   translations), `options`, `sources` (with `perSource` values), `data` (keyed
   by source key; always a list, one entry per picked item, in pick order),
   `now` (aware datetime, fixed per render).
-- [ ] **8.3.2 `sdk.odl` helpers** *(done: `text`, `icon`, `rectangle`, `line`, `progress_bar`, layout helpers, `fit_text`, `truncate`, dates, weekday, icons; pending: `multiline`, `plot`)* (built on `odl.py`): `text`, `multiline`,
-  `icon`, `rectangle`, `line`, `progress_bar`, `plot`; layout helpers `rows`,
-  `columns`, `grid`, `inset`; `fit_text` using the renderer's real
-  `measure_text`; `truncate`; `format_datetime`, `format_relative_day`
-  ("Today", "Tomorrow", weekday) localized; `condition_icon` for weather states;
-  `entity_icon` for domain/device_class defaults.
+- [x] **8.3.2 SDK helpers**, imported from `opendisplay_studio.sdk`: `text` (also with several
+  lines), `icon`, `rectangle`, `line`, `progress_bar`; layout helpers `rows`, `columns`, `grid`,
+  `inset`; `fit_text` using the renderer's real `measure_text`; `truncate`; localized dates and
+  times such as `format_time` and `format_relative_day` ("Today", "Tomorrow", weekday);
+  `condition_icon` for weather states; `entity_icon` for domain/device_class defaults. There is no
+  helper for the ODL types `multiline` and `plot`: `text` draws several lines, and a chart is drawn
+  from `entity_history` with `sdk.charts`, as in 9.10. Both types can still be returned as plain ODL.
 - [x] **8.3.3 Renderer contract** (update `WIDGET_CONTRACT.md`): pure and
   deterministic; no HA access, I/O, or network; must stay inside `ctx.box`
   (compiler drops elements outside the frame and warns); adapts to the box
@@ -2488,8 +2489,14 @@ acceptance of phase 9.
   those of Home Assistant's statistics, for hours too, because only they count a replaced meter
   correctly. The legend says what a bar means, such as "Electricity kWh per day". The bars of up to
   four meters differ in black and white. A time without numbers has dots at zero instead of a line.
-- [ ] **18.9 Energy overview.** Solar, grid, battery and home, now and today. It starts with the
+- [x] **18.9 Energy overview.** Solar, grid, battery and home, now and today. It starts with the
   sources of Home Assistant's energy dashboard.
+  *Done as `energy-overview`.* It always shows the sources of the energy dashboard, so there is
+  nothing to pick, and it says so when that is not set up. Its provider `home_energy` is shared, so
+  other Inklets can use it. Words tell the direction of the power. The home is worked out as in
+  Home Assistant, and only when everything else is known. "Today" ends with the last full hour, as
+  there. The Inklet asks to be drawn again once an hour and not with each change of the power. A
+  small frame leaves out today first, then the icons.
 - [x] **18.10 Countdown.** Days until a date, or until the next event of a calendar.
   *Done as `countdown`.* The date is entered with Home Assistant's date picker and can repeat
   every year. A picked calendar goes before the date. Days are calendar days, so the number
@@ -2541,8 +2548,8 @@ template, and an Inklet turned by 90 degrees has the same pixels in the preview 
 
 In Studio, choose a ready-made Inklet, place it and configure its sources and options.
 Authors create packages outside the visual editor with the SDK and devkit. Anyone can
-make Inklets, and every package uses the same contract (`VISION.md`, V3). Finish 8.3.2,
-8.3.4, 10.3 and 10.4 first.
+make Inklets, and every package uses the same contract (`VISION.md`, V3). Finish 8.3.4,
+10.3 and 10.4 first.
 
 - [ ] **20.1 Upload and confirm installation.** In Settings, read the uploaded manifest as
   data only. Show the name, version and declared author, or “Author not provided” if absent.
