@@ -2,7 +2,6 @@ import { parse } from "yaml";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   callCount,
-  lastCall,
   exportAs,
   finishCommands,
   libraryItem,
@@ -63,12 +62,24 @@ const notPasted = (page: Page): Locator =>
 const looksDifferent = (page: Page, name: string): Locator =>
   page.getByText(`These elements can look different now: ${name}`);
 
-/** The picture of a change is asked for a moment later. A message has to outlast that. */
+/**
+ * The picture of a change is asked for a moment later. A message has to outlast that. It need not
+ * be the last picture: a paste asks for one of the dashboard that the elements were taken from.
+ */
 const pictureIsAskedFor = async (page: Page): Promise<void> => {
   const items = await storedItems(page);
   await expect
-    .poll(async () => (await lastCall(page, PREVIEW))?.dashboard)
-    .toMatchObject({ items });
+    .poll(() =>
+      page.evaluate(
+        (type) =>
+          window.__ODS_E2E__
+            .calls()
+            .filter((call) => call.type === type)
+            .map(({ dashboard }) => (dashboard as Dashboard).items),
+        PREVIEW
+      )
+    )
+    .toContainEqual(items);
 };
 
 /** Presses a key several times at once, however slow the machine is. */
