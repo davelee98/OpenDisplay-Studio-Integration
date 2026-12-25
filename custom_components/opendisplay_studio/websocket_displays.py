@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any, Final, cast
 import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.config_entries import SIGNAL_CONFIG_ENTRY_CHANGED
-from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, EVENT_STATE_CHANGED
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
@@ -222,7 +222,12 @@ def websocket_subscribe_displays(
         async_dispatcher_connect(hass, SIGNAL_CONFIG_ENTRY_CHANGED, rules.look_again),
         hass.bus.async_listen(EVENT_HOMEASSISTANT_STARTED, rules.look_again),
         hass.bus.async_listen(
-            er.EVENT_ENTITY_REGISTRY_UPDATED, tell, event_filter=_is_about_ids
+            er.EVENT_ENTITY_REGISTRY_UPDATED,
+            rules.look_again,
+            event_filter=_is_about_ids,
+        ),
+        hass.bus.async_listen(
+            EVENT_STATE_CHANGED, tell, event_filter=rules.is_coming_or_going
         ),
         studio.schedules.async_listen(tell),
         studio.display_settings.async_listen(tell),

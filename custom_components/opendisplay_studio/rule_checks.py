@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import TYPE_CHECKING, Any, Final, cast
 
 from homeassistant.core import CoreState, callback
@@ -10,7 +11,8 @@ from homeassistant.exceptions import ServiceValidationError
 from .const import DOMAIN
 from .rule_triggers import (
     async_checked,
-    is_for_missing_device,
+    names_something_missing,
+    used_entities,
     uses_something_missing,
 )
 from .rules import DamagedRule, Rule, RuleRefusedError
@@ -20,7 +22,7 @@ if TYPE_CHECKING:
     from asyncio import Task
     from collections.abc import Callable, Iterator
 
-    from homeassistant.core import HomeAssistant
+    from homeassistant.core import EventStateChangedData, HomeAssistant
 
     from . import OpenDisplayStudioData
 
@@ -48,6 +50,7 @@ class RuleChecks:
         self._tell = tell
         # The checked triggers beside those they were made from, None for refused ones.
         self._checked: dict[RuleKey, tuple[Triggers, Triggers | None]] = {}
+        self._entities: set[str] = set()
         self._task: Task[None] | None = None
         self._is_outdated = False
         self._is_stopped = False
@@ -73,13 +76,17 @@ class RuleChecks:
     async def _async_check(self) -> None:
         while self._is_outdated and not self._is_stopped:
             self._is_outdated = False
-            checked = {
-                key: (rule.triggers, await self._async_checked(rule))
-                for key, rule in list(self._rules())
+            rules = dict(self._rules())
+            # All at once, so that one that hangs holds up no other for long.
+            checked = await asyncio.gather(*map(self._async_checked, rules.values()))
+            if not rules or self._is_stopped:
+                continue
+            self._checked = {
+                key: (rule.triggers, triggers)
+                for (key, rule), triggers in zip(rules.items(), checked, strict=True)
             }
-            if checked and not self._is_stopped:
-                self._checked = checked
-                self._tell()
+            self._entities = set().union(*map(used_entities, filter(None, checked)))
+            self._tell()
 
     def _rules(self) -> Iterator[tuple[RuleKey, Rule]]:
         for device_id, schedule in self._studio.schedules.all().items():
@@ -92,6 +99,12 @@ class RuleChecks:
             return await async_checked(self._hass, rule.triggers)
         except RuleRefusedError:
             return None
+
+    @callback
+    def is_coming_or_going(self, event: EventStateChangedData) -> bool:
+        """Return whether an entity in a trigger gets its first state or loses it."""
+        is_new, is_gone = event["old_state"] is None, event["new_state"] is None
+        return is_new != is_gone and event["entity_id"] in self._entities
 
     def describe(self, device_id: str) -> list[dict[str, Any]]:
         """Return the rules of a display, each with its `problem` if it has one."""
@@ -112,7 +125,7 @@ class RuleChecks:
         if triggers != rule.triggers:
             return None
         if checked is None:
-            is_missing = is_for_missing_device(self._hass, rule.triggers)
+            is_missing = names_something_missing(self._hass, rule.triggers)
             return "trigger_missing" if is_missing else "invalid_trigger"
         if self._hass.state is not CoreState.running:
             # Many entities come late. While it still starts, `is_running` is true.
@@ -122,7 +135,9 @@ class RuleChecks:
 
     def _dashboard_problem(self, device_id: str, rule: Rule) -> str | None:
         if rule.dashboard_id is None:
-            return None
+            schedule = self._studio.schedules.get(device_id)
+            has_normal_one = schedule is not None and schedule.dashboard_id is not None
+            return None if has_normal_one else "no_normal_dashboard"
         dashboards = self._studio.dashboards
         try:
             dashboard = ready_dashboard(dashboards, rule.dashboard_id)

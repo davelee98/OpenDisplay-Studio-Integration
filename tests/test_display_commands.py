@@ -398,6 +398,7 @@ class TestTheFile:
         [
             {"longestMinutes": 2},
             {"quietHours": {"from": "late"}},
+            {"quietHours": {"from": "0\u0669:00", "to": "22:00"}},
             {"automatic": "yes"},
             {"dashboardId": 3},
         ],

@@ -15,7 +15,8 @@ MAX_EXPRESSION_LENGTH = 2048
 # such dashboard would keep all the others from being stored.
 MAX_NESTING = 200
 MAX_ID_LENGTH = 64
-CLOCK_TIME = re.compile(r"(?:[01]\d|2[0-3]):[0-5]\d")
+# Not `\d`, which takes the digits of every script.
+CLOCK_TIME = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]")
 COLORS = SUPPORTED_COLORS | {"accent", "transparent"}
 
 

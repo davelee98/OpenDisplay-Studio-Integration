@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from copy import deepcopy
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
@@ -14,7 +15,9 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.storage import Store
 
+from custom_components.opendisplay_studio import rule_triggers
 from custom_components.opendisplay_studio.const import DOMAIN
+from custom_components.opendisplay_studio.rule_changes import async_set_rule
 from custom_components.opendisplay_studio.schedule_store import (
     SCHEDULES_KEY,
     ScheduleStore,
@@ -39,6 +42,9 @@ panel = commands.panel
 SET = "set_display_rule"
 DELETE = "delete_display_rule"
 SCHEDULE = "set_display_schedule"
+VALIDATE = (
+    "custom_components.opendisplay_studio.rule_triggers.async_validate_trigger_config"
+)
 WASHER = {"trigger": "state", "entity_id": ["binary_sensor.washer"], "to": ["off"]}
 LAUNDRY: dict[str, Any] = {
     "name": "Laundry",
@@ -159,6 +165,18 @@ class TestAChange:
         assert displays(hass_storage)[home.hall]["rules"] == rules
         assert displays(hass_storage)[home.hall]["minimumMinutes"] == 30
 
+    async def test_two_changes_at_once_are_both_kept(self, home: Home) -> None:
+        rules = await asyncio.gather(
+            *(
+                async_set_rule(home.hass, home.hall, {**LAUNDRY, "name": name})
+                for name in ("One", "Two")
+            )
+        )
+
+        schedule = home.studio.schedules.get(home.hall)
+        assert schedule is not None
+        assert schedule.rules == tuple(rules)
+
     async def test_nothing_happens_when_it_fires(
         self, hass: HomeAssistant, home: Home, call: Call
     ) -> None:
@@ -182,11 +200,7 @@ class TestAChange:
         await home.studio.dashboards.async_update(
             other["id"], {**other, "status": "draft"}
         )
-        with patch(
-            "custom_components.opendisplay_studio.rule_triggers"
-            ".async_validate_trigger_config",
-            side_effect=HomeAssistantError("the integration is gone"),
-        ):
+        with patch(VALIDATE, side_effect=HomeAssistantError("the integration is gone")):
             off = {**rule, "enabled": False}
             assert (await call(SET, device_id=home.hall, rule=off))["success"]
             new = {**off, "triggers": [{**WASHER, "to": ["on"]}]}
@@ -413,6 +427,18 @@ class TestTheFile:
         rules = displays(hass_storage)[home.hall]["rules"]
         assert [rules[0]["name"], rules[1]] == ["Washer", "nonsense"]
 
+    async def test_an_end_in_other_digits_stops_nothing(
+        self, home: Home, hass_storage: dict[str, Any]
+    ) -> None:
+        rule = {**LAUNDRY, "id": "a", "forMinutes": None, "until": "0\u0669:00"}
+
+        await self.load(home, hass_storage, rules=[rule])
+
+        schedule = home.studio.schedules.get(home.hall)
+        assert schedule is not None
+        [damaged] = schedule.rules
+        assert damaged.name == "Laundry"
+
     async def test_rules_that_are_no_list_stay_beside_a_new_one(
         self, home: Home, call: Call, hass_storage: dict[str, Any]
     ) -> None:
@@ -486,6 +512,59 @@ class TestTheProblems:
 
         assert await self.problem(home, panel) == "trigger_missing"
 
+    async def test_an_entity_whose_state_goes_later(
+        self, hass: HomeAssistant, home: Home, call: Call, panel: Panel
+    ) -> None:
+        """Its integration takes a moment to clean up."""
+        registry = er.async_get(hass)
+        door = registry.async_get_or_create("binary_sensor", "test", "door").entity_id
+        hass.states.async_set(door, "on")
+        await self.add(home, call, triggers=[{**WASHER, "entity_id": door}])
+        await self.open_without_a_problem(home, panel)
+        registry.async_remove(door)
+        await home.settle()
+        assert await panel.newest() == []
+
+        hass.states.async_remove(door)
+        assert await self.problem(home, panel) == "trigger_missing"
+
+        hass.states.async_set(door, "on")
+        assert await self.problem(home, panel) is None
+
+    @pytest.mark.parametrize("kind", ["device", "state"])
+    async def test_an_entity_by_its_registry_id(
+        self,
+        hass: HomeAssistant,
+        home: Home,
+        call: Call,
+        panel: Panel,
+        kind: str,
+    ) -> None:
+        """The device stays, and its entity gets another name and is removed."""
+        registry = er.async_get(hass)
+        lamp = registry.async_get_or_create(
+            "light", "test", "lamp", device_id=home.hall
+        )
+        device = {
+            "trigger": "device",
+            "device_id": home.hall,
+            "domain": "light",
+            "entity_id": lamp.id,
+            "type": "turned_on",
+        }
+        state = {"trigger": "state", "entity_id": [lamp.id]}
+        await self.add(home, call, triggers=[device if kind == "device" else state])
+        await self.open_without_a_problem(home, panel)
+        registry.async_update_entity(lamp.entity_id, new_entity_id="light.other")
+        await home.settle()
+        assert await panel.newest() == []
+
+        registry.async_remove("light.other")
+
+        assert await self.problem(home, panel) == "trigger_missing"
+        await panel.subscribe()
+        assert await self.problem(home, panel) == "trigger_missing"
+
     @pytest.mark.parametrize("kind", ["event", "device"])
     async def test_a_device_that_is_gone(
         self,
@@ -527,11 +606,7 @@ class TestTheProblems:
     ) -> None:
         """An integration can be gone, or raise anything."""
         await self.add(home, call)
-        validate = (
-            "custom_components.opendisplay_studio.rule_triggers"
-            ".async_validate_trigger_config"
-        )
-        with patch(validate, side_effect=KeyError("entity_id")):
+        with patch(VALIDATE, side_effect=KeyError("entity_id")):
             await panel.subscribe()
             assert await self.problem(home, panel) == "invalid_trigger"
 
@@ -540,6 +615,60 @@ class TestTheProblems:
         first, second = await told(home, panel)
         assert "problem" not in first
         assert "problem" not in second
+
+    async def test_a_check_that_never_ends(
+        self,
+        home: Home,
+        call: Call,
+        panel: Panel,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """It holds up neither the user nor the other rules."""
+        await self.add(home, call)
+        await self.add(home, call, triggers=[{"trigger": "sun", "event": "sunset"}])
+        monkeypatch.setattr(rule_triggers, "CHECK_SECONDS", 0)
+        validate = rule_triggers.async_validate_trigger_config
+
+        async def hang(hass: HomeAssistant, triggers: list[Any]) -> list[Any]:
+            if triggers[0]["platform"] == "state":
+                await asyncio.Event().wait()
+            return await validate(hass, triggers)
+
+        monkeypatch.setattr(rule_triggers, "async_validate_trigger_config", hang)
+        answer = await call(SET, device_id=home.hall, rule=LAUNDRY)
+        assert answer["error"]["code"] == "invalid_trigger"
+        assert "did not answer within" in answer["error"]["message"]
+
+        await panel.subscribe()
+
+        first, second = await told(home, panel)
+        assert first["problem"] == "invalid_trigger"
+        assert second["problem"] == "trigger_missing"
+
+    async def test_no_normal_dashboard_to_show(
+        self, home: Home, call: Call, panel: Panel
+    ) -> None:
+        await self.add(home, call)
+        await self.open_without_a_problem(home, panel)
+
+        await call(SCHEDULE, device_id=home.hall, dashboardId=None)
+
+        assert await self.problem(home, panel) == "no_normal_dashboard"
+
+    async def test_a_dashboard_that_is_broken(
+        self,
+        home: Home,
+        call: Call,
+        panel: Panel,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        other = await home.save("Other")
+        await self.add(home, call, show={"dashboardId": other["id"]})
+        await self.open_without_a_problem(home, panel)
+
+        break_dashboard(home.studio, monkeypatch)
+
+        assert await self.problem(home, panel) == "dashboard_broken"
 
     @pytest.mark.parametrize(
         ("changes", "problem"),

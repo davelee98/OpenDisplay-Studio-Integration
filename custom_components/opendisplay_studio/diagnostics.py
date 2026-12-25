@@ -53,8 +53,8 @@ PRIMITIVE_FIELDS: Final = frozenset(
     for primitive_type in DEFAULT_PRIMITIVES.types
     for field in DEFAULT_PRIMITIVES.field_keys(primitive_type)
 )
-# The triggers of Home Assistant that a report names. Others may be from an integration
-# that the user made.
+# The triggers that a report names: the usual ones, and the button of a display. Any
+# other is `unknown`, because the user may have chosen its name.
 TRIGGER_TYPES: Final = frozenset(
     {
         "calendar",

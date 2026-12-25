@@ -1127,6 +1127,7 @@ export interface DisplayRule {
 
 /** Why a stored rule does not work now. */
 export type RuleProblem =
+  | "no_normal_dashboard"
   | "invalid_trigger"
   | "trigger_missing"
   | "dashboard_unknown"

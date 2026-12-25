@@ -198,11 +198,14 @@ Two commands, both for administrators only:
 
 `subscribe_displays` has the `rules` of each display, empty beside a schedule that cannot be used. A
 rule that does not work has a `problem`: `invalid_rule` (then only `id` and `name` are told),
-`invalid_trigger`, `trigger_missing` (an entity or a device in it is gone), or `dashboard_unknown`,
-`dashboard_draft`, `dashboard_broken` or `display_size`. `RuleChecks` in `rule_checks.py` checks the
+`invalid_trigger`, `trigger_missing` (an entity or a device in it is gone), `no_normal_dashboard`
+(it shows the normal one, and there is none), or `dashboard_unknown`, `dashboard_draft`,
+`dashboard_broken` or `display_size`. `RuleChecks` in `rule_checks.py` checks the
 triggers while a panel listens. Home Assistant may have to load an integration for that, so a
-problem of a trigger can follow in the next message. It checks again when a rule changes or a config
-entry is loaded.
+problem of a trigger can follow in the next message. It checks again when a rule changes, a config
+entry is loaded, or an entity comes, goes or gets another ID. A check that takes longer than 30
+seconds is an `invalid_trigger`. That a helper in a `time` trigger is missing is noticed from Home
+Assistant 2026.8 on.
 
 ### Automatic refreshing
 

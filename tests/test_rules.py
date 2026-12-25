@@ -98,6 +98,8 @@ for _ in range(201):
         ({"forMinutes": True}, "forMinutes must be an integer"),
         ({"forMinutes": None, "until": "9:00"}, "until must be a time"),
         ({"forMinutes": None, "until": "24:00"}, "until must be a time"),
+        # The first digit after the zero is an Arabic one.
+        ({"forMinutes": None, "until": "0\u0669:00"}, "until must be a time"),
         ({"until": "09:00"}, "forMinutes or until, but not both"),
     ],
 )
