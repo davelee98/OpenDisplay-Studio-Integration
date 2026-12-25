@@ -50,7 +50,7 @@ from .sdk.layout_overflow import render_with_overflows
 from .widget_fit import fit_warnings, inside
 from .widgets import WidgetPackage, WidgetPackageError, WidgetRegistry
 from .widgets.examples import example_elements
-from .widgets.manifest import is_awaiting_source
+from .widgets.manifest import fields_with_data, is_awaiting_source
 from .widgets.options import option_defaults
 
 if TYPE_CHECKING:
@@ -120,6 +120,8 @@ class _WidgetJob:
     show_example: bool = False
     example: list[dict[str, Any]] = field(default_factory=list)
     requests: dict[str, list[RequestKey]] = field(default_factory=dict)
+    # For each pick, the requests for the entities in its fields.
+    field_requests: dict[str, list[dict[str, RequestKey]]] = field(default_factory=dict)
     # What the renderer reports, once it has drawn.
     next_change: datetime | None = None
 
@@ -127,6 +129,21 @@ class _WidgetJob:
     def awaiting_source(self) -> bool:
         """The normal drawing prompts for a first source."""
         return is_awaiting_source(self.package.manifest, self.picks)
+
+    @property
+    def requests_by_pick(self) -> dict[str, list[list[RequestKey]]]:
+        """Return all requests of each pick: for itself and for its fields."""
+        found = {
+            key: [[request] for request in requests]
+            for key, requests in self.requests.items()
+        }
+        for key, picks in self.field_requests.items():
+            own = found.get(key, [[] for _ in picks])
+            found[key] = [
+                [*requests, *fields.values()]
+                for requests, fields in zip(own, picks, strict=True)
+            ]
+        return found
 
 
 def _bounds(placed: Placed, primitives: dict[str, PreparedPrimitive]) -> Box:
@@ -159,7 +176,8 @@ def _next_changes(
             continue
         reported = [
             resolver.next_change(request)
-            for requests in job.requests.values()
+            for picks in job.requests_by_pick.values()
+            for requests in picks
             for request in requests
         ]
         change = first_change([job.next_change, *reported], resolver.started_at)
@@ -246,6 +264,25 @@ class _WidgetSettings:
     time_format: str | None
 
 
+def _field_requests(
+    job: _WidgetJob, source: dict[str, Any], resolver: DataResolver
+) -> list[dict[str, RequestKey]]:
+    """Register the entities in the fields of each pick that the user has set."""
+    providers = fields_with_data(source)
+    params = {
+        provider: provider_params(job.package.manifest, provider, job.options)
+        for provider in providers.values()
+    }
+    return [
+        {
+            field_key: resolver.request(provider, pick[field_key], params[provider])
+            for field_key, provider in providers.items()
+            if pick.get(field_key)
+        }
+        for pick in job.picks.get(source["key"], [])
+    ]
+
+
 def _plan_widget(
     placed: Placed,
     package: WidgetPackage,
@@ -265,6 +302,8 @@ def _plan_widget(
         options["use24h"] = settings.time_format == "24"
     job = _WidgetJob(placed, package, options, widget.get("sources", {}))
     for source in manifest["sources"]:
+        if fields_with_data(source):
+            job.field_requests[source["key"]] = _field_requests(job, source, resolver)
         provider_name = source.get("data")
         if provider_name is None:
             continue
@@ -378,6 +417,12 @@ def _placeholder_elements(
     return failed_widget_elements(frame, item["name"], strings)
 
 
+def _oldest(resolver: DataResolver, requests: list[RequestKey]) -> datetime | None:
+    """Return when the oldest data of some requests was read, or None if all is new."""
+    times = (resolver.old_since(request) for request in requests)
+    return min((time for time in times if time is not None), default=None)
+
+
 def _render_widget(
     job: _WidgetJob,
     resolver: DataResolver,
@@ -403,8 +448,15 @@ def _render_widget(
         now=now,
         strings=registry.strings(item["widget"]["type"], language),
         old_data={
-            key: [resolver.old_since(request) for request in requests]
-            for key, requests in job.requests.items()
+            key: [_oldest(resolver, requests) for requests in picks]
+            for key, picks in job.requests_by_pick.items()
+        },
+        field_data={
+            key: [
+                {name: resolver.value(request) for name, request in fields.items()}
+                for fields in picks
+            ]
+            for key, picks in job.field_requests.items()
         },
     )
     started = monotonic()

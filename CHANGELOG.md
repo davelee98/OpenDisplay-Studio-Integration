@@ -6,6 +6,8 @@
   shows the settings of the view you chose, and History chart asks for hours only when it shows
   hours. A hidden option keeps its value and comes back with it. Your own widgets can do the same
   with `showWhen` in `widget.yml`.
+- For authors of Inklets: a field of a pick can hold an entity whose data your Inklet gets too. Give
+  the field `data` in `widget.yml`. The docs for authors tell how.
 - See the energy of your home at a glance. The new widget Energy overview shows solar, grid, battery
   and home, now and today. It takes the sources of Home Assistant's energy dashboard, so there is
   nothing to pick.

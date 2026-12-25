@@ -15,6 +15,7 @@ from custom_components.opendisplay_studio.validation import (
 )
 
 MAX_TEXT_OPTION: Final = 256
+MAX_ID_LENGTH: Final = 255
 MAX_LIST_ITEMS: Final = 100
 RANGES_SELECTOR: Final = "opendisplay_ranges"
 FONT_SELECTOR: Final = "opendisplay_font"
@@ -223,11 +224,17 @@ def _normalize_pick(source: dict[str, Any], pick: object, name: str) -> dict[str
     for key in pick:
         if key != "id" and key not in extras:
             fail(f"{name}.{key} is not a field of {source['key']}")
-    normalized: dict[str, Any] = {"id": _text(pick.get("id"), f"{name}.id", 255)}
+    normalized: dict[str, Any] = {
+        "id": _text(pick.get("id"), f"{name}.id", MAX_ID_LENGTH)
+    }
     if not normalized["id"]:
         fail(f"{name}.id must not be empty")
     for key, field in extras.items():
-        if key in pick:
+        if key not in pick:
+            continue
+        if "data" in field:
+            normalized[key] = _text(pick[key], f"{name}.{key}", MAX_ID_LENGTH)
+        else:
             normalized[key] = normalize_value(
                 field["selector"], pick[key], f"{name}.{key}"
             )
