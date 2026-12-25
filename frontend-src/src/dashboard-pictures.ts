@@ -1,4 +1,4 @@
-import type { Dashboard, DashboardPicture } from "./types";
+import type { Dashboard, DashboardPicture, PictureShape } from "./types";
 
 /** Asks the backend for a picture: `draw` makes one unless there is a current one. */
 type AskForPicture = (
@@ -21,8 +21,8 @@ interface KeptPicture {
   shape: string;
 }
 
-const shapeOf = ({ display }: Dashboard): string =>
-  `${display.width}x${display.height}, ${display.rotation}°`;
+export const shapeOf = ({ width, height, rotation }: PictureShape): string =>
+  `${width}x${height}, ${rotation}°`;
 
 /**
  * The pictures of the cards in the list of dashboards. The owner says which dashboards there
@@ -56,7 +56,7 @@ export class DashboardPictures {
     this.dashboards = dashboards;
     for (const [id, picture] of this.kept) {
       const dashboard = this.find(id);
-      if (!dashboard || shapeOf(dashboard) !== picture.shape) {
+      if (!dashboard || shapeOf(dashboard.display) !== picture.shape) {
         this.kept.delete(id);
       }
     }
@@ -144,15 +144,19 @@ export class DashboardPictures {
       return undefined;
     }
     const isWanted = this.requests.get(dashboard.id) === request;
-    if (isWanted && answer.picture !== null) {
-      this.keep(dashboard, answer.picture);
-    }
+    if (isWanted) this.keep(dashboard, answer);
     return answer;
   }
 
-  private keep(dashboard: Dashboard, url: string): void {
-    if (this.kept.get(dashboard.id)?.url === url) return;
-    this.kept.set(dashboard.id, { url, shape: shapeOf(dashboard) });
+  /** Another panel may have changed the display: a picture for that one does not fit here. */
+  private keep(
+    { id, display }: Dashboard,
+    { picture: url, display: drawnFor }: DashboardPicture
+  ): void {
+    const shape = shapeOf(display);
+    if (url === null || !drawnFor || shapeOf(drawnFor) !== shape) return;
+    if (this.kept.get(id)?.url === url) return;
+    this.kept.set(id, { url, shape });
     this.onChange();
   }
 }

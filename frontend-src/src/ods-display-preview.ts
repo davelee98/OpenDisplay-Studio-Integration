@@ -161,7 +161,7 @@ export class OdsDisplayPreview extends LitElement {
     `;
   }
 
-  /** The picture, upright; one of another shape is cut off and never stretched. */
+  /** The picture, upright. Being small, it is up to a pixel off the shape: it is cut to fit. */
   private renderPicture(view: Size): SVGTemplateResult {
     return svg`
       <image

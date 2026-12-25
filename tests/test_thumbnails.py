@@ -181,6 +181,16 @@ class TestThePicture:
         assert picture.tobytes() == (await as_designed(hass, dashboard)).tobytes()
         assert picture.tobytes() != as_picture(with_example.picture.png).tobytes()
 
+    async def test_names_the_display_it_was_drawn_for(self, call: Call) -> None:
+        dashboard = await created(call, design())
+        first = await asked(call, dashboard, draw=True)
+        turned = {"width": 480, "height": 800, "rotation": 90}
+        await saved(call, dashboard, display={**dashboard["display"], **turned})
+        second = await asked(call, dashboard, draw=True)
+
+        assert first["display"] == {"width": 800, "height": 480, "rotation": 0}
+        assert second["display"] == turned
+
 
 class TestRefuses:
     async def test_an_unknown_dashboard(self, call: Call) -> None:
@@ -242,6 +252,7 @@ class TestDraws:
 
         assert await asked(call, dashboard, draw=False) == {
             "picture": None,
+            "display": None,
             "isCurrent": False,
         }
         assert drawings.names == []
@@ -311,6 +322,7 @@ class TestDraws:
 
         assert await asked(call, dashboard, draw=False) == {
             "picture": None,
+            "display": None,
             "isCurrent": False,
         }
         assert (await asked(call, dashboard, draw=True))["isCurrent"]

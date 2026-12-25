@@ -38,9 +38,9 @@ def thumbnail_png(png: bytes) -> bytes:
     return output.getvalue()
 
 
-def _shape(dashboard: Dashboard) -> tuple[int, int, int]:
+def _shape(dashboard: Dashboard) -> dict[str, int]:
     display = dashboard["display"]
-    return display["width"], display["height"], display["rotation"]
+    return {key: display[key] for key in ("width", "height", "rotation")}
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,7 +49,7 @@ class Thumbnail:
 
     png: bytes
     updated_at: Any
-    shape: tuple[int, int, int]
+    shape: dict[str, int]
     # Weak, because a reload replaces the registry and its packages can go.
     registry: ReferenceType[WidgetRegistry]
     drawn_at: float

@@ -200,6 +200,35 @@ test("a last word of the list about its cards does not reach the editor", async 
   expect(await callCount(page, COMMAND)).toBe(before);
 });
 
+test("of a display that another panel turned do not show on the old one", async ({
+  page,
+}) => {
+  await openList(page, "held");
+  await expect.poll(() => askedFor(page, true)).toEqual(["demo"]);
+  await page.evaluate(() => {
+    const hallway = window.__ODS_E2E__
+      .dashboards()
+      .find(({ id }) => id === "hallway")!;
+    const { width, height } = hallway.display;
+    window.__ODS_E2E__.saveElsewhere("hallway", {
+      display: {
+        ...hallway.display,
+        width: height,
+        height: width,
+        rotation: 90,
+      },
+    });
+  });
+  await finishPicture(page);
+  await expect.poll(() => askedFor(page, true)).toEqual(["demo", "hallway"]);
+  await finishPicture(page);
+  await finishPicture(page);
+  await expect(picture(page, "Office status")).toHaveCount(1);
+
+  await expect(picture(page, "Hallway overview")).toHaveCount(0);
+  await expect(drawing(page, "Hallway overview")).toHaveCount(1);
+});
+
 test("are drawn only for cards on the screen, and for others after scrolling", async ({
   page,
 }) => {

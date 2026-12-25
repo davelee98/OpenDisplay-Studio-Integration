@@ -22,7 +22,8 @@ A physical display is optional for design and Media Source use.
   separate Draft with a new ID.
 - The backend draws the pictures of the cards as the dashboards are designed, upright, with the
   data of now and without example data. It draws one at a time and only for cards on the screen.
-  Until its picture is there, or when it cannot be drawn, a card shows a drawing of the display.
+  Until its new picture is there, or when that cannot be drawn, a card keeps the older one. A card
+  without one shows a drawing of the display.
   Pictures are kept in memory only, so a restart draws them again. A picture is drawn again after
   a save or a reload of the widgets, and when the list is opened and it is older than five
   minutes. Changes that are not saved do not show, and nothing is sent to a display.

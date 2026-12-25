@@ -10449,7 +10449,7 @@ var Gl = {
 	if (!i || r.includes(i)) return e;
 	let a = r.find(({ id: e }) => e === bh) ?? r[0], o = structuredClone(e);
 	return _h(o, a), o;
-}, Mh = ({ display: e }) => `${e.width}x${e.height}, ${e.rotation}°`, Nh = class {
+}, Mh = ({ width: e, height: t, rotation: n }) => `${e}x${t}, ${n}°`, Nh = class {
 	constructor(e, t) {
 		this.dashboards = [], this.seen = [], this.requests = /* @__PURE__ */ new Map(), this.kept = /* @__PURE__ */ new Map(), this.isDrawing = !1, this.ask = e, this.onChange = t;
 	}
@@ -10461,7 +10461,7 @@ var Gl = {
 			this.dashboards = e;
 			for (let [e, t] of this.kept) {
 				let n = this.find(e);
-				(!n || Mh(n) !== t.shape) && this.kept.delete(e);
+				(!n || Mh(n.display) !== t.shape) && this.kept.delete(e);
 			}
 			for (let [e, t] of this.requests) this.find(e)?.updatedAt !== t.updatedAt && this.requests.delete(e);
 			this.goOn();
@@ -10513,12 +10513,13 @@ var Gl = {
 		} catch {
 			return;
 		}
-		return this.requests.get(e.id) === t && r.picture !== null && this.keep(e, r.picture), r;
+		return this.requests.get(e.id) === t && this.keep(e, r), r;
 	}
-	keep(e, t) {
-		this.kept.get(e.id)?.url !== t && (this.kept.set(e.id, {
-			url: t,
-			shape: Mh(e)
+	keep({ id: e, display: t }, { picture: n, display: r }) {
+		let i = Mh(t);
+		n === null || !r || Mh(r) !== i || this.kept.get(e)?.url !== n && (this.kept.set(e, {
+			url: n,
+			shape: i
 		}), this.onChange());
 	}
 }, Ph = {}, Fh = () => {
@@ -23614,6 +23615,7 @@ var Sx = (e, t) => l(e.items, t).map((e) => e.id), Cx = "opendisplay_studio.clip
 	async askForPicture(e, t) {
 		return this.hass ? gm(this.hass, e, t) : {
 			picture: null,
+			display: null,
 			isCurrent: !1
 		};
 	}

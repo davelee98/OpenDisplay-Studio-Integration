@@ -816,10 +816,15 @@ export interface SavedDashboard {
   versionLost: boolean;
 }
 
+/** What makes a picture suit a display. */
+export type PictureShape = Pick<Display, "width" | "height" | "rotation">;
+
 /** The small picture of a saved dashboard, if the backend has one. */
 export interface DashboardPicture {
   /** A `data:` address. */
   picture: string | null;
+  /** The display it was drawn for, which another panel may have changed meanwhile. */
+  display: PictureShape | null;
   /** Whether it shows the saved version with data of the last minutes. */
   isCurrent: boolean;
 }

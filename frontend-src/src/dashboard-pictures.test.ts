@@ -12,13 +12,19 @@ const named = (id: string, changes: Partial<Dashboard> = {}): Dashboard => ({
   ...changes,
 });
 
-const NOTHING: DashboardPicture = { picture: null, isCurrent: false };
-const current = (picture: string): DashboardPicture => ({
+const NOTHING: DashboardPicture = {
+  picture: null,
+  display: null,
+  isCurrent: false,
+};
+const DISPLAY = dashboardWith().display;
+const current = (picture: string, display = DISPLAY): DashboardPicture => ({
   picture,
+  display,
   isCurrent: true,
 });
 const older = (picture: string): DashboardPicture => ({
-  picture,
+  ...current(picture),
   isCurrent: false,
 });
 
@@ -191,6 +197,20 @@ describe("a change of a dashboard", () => {
     expect([...pictures.shown.keys()]).toEqual(["a"]);
     await answer("find a", NOTHING);
     expect(pictures.shown.get("a")).toBe("a");
+  });
+
+  it("is not shown on the old display when another panel turned it", async () => {
+    const { width, height } = DISPLAY;
+    const turned = { ...DISPLAY, width: height, height: width };
+    const upsideDown = { ...DISPLAY, rotation: 180 as const };
+    pictures.see(["a", "b", "c"]);
+    await answer("find a", current("turned", turned));
+    await answer("find b", current("upside down", upsideDown));
+    await answer("find c", older("old"));
+    await answer("draw c", current("turned", turned));
+
+    expect(asked()).toEqual([]);
+    expect([...pictures.shown]).toEqual([["c", "old"]]);
   });
 
   it("asks nothing when only the list is another one", async () => {

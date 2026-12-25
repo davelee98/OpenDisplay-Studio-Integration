@@ -930,7 +930,10 @@ const preview = (dashboard: Dashboard): string => {
 };
 
 /** What the list of dashboards shows, drawn like the preview of the editor. */
-const pictures = new MockPictures(preview);
+const pictures = new MockPictures(
+  preview,
+  new URLSearchParams(location.search).has("hold-pictures")
+);
 
 /** QR capacity in bytes at the renderer's error correction, for versions 1 to 10. */
 const QR_CAPACITY = [7, 14, 24, 34, 44, 58, 64, 84, 98, 119];
@@ -1459,7 +1462,7 @@ const hass: HomeAssistant = {
     }
     if (message.type === "opendisplay_studio/reload_widgets") {
       loadedPackages = new Set(installedPackages);
-      pictures.forget();
+      pictures.reload();
       return {
         widgets: installedWidgets(hass.language),
         widgetErrors: widgetErrors(),

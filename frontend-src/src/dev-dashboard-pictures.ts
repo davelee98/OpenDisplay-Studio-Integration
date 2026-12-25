@@ -1,19 +1,25 @@
+import { shapeOf } from "./dashboard-pictures";
 import type { Dashboard, DashboardPicture } from "./types";
-
-/** `?hold-pictures` lets each drawing wait until a test finishes it. */
-const IS_HELD = new URLSearchParams(location.search).has("hold-pictures");
 
 /**
  * The backend's memory of the pictures it drew for the list of dashboards: one for each saved
- * version, until the widgets are loaded again.
+ * version, which is an older one once the widgets are loaded again.
  */
 export class MockPictures {
-  private readonly drawn = new Map<string, Dashboard>();
+  private readonly drawn = new Map<
+    string,
+    { dashboard: Dashboard; reloads: number }
+  >();
+  private reloads = 0;
   private readonly waiting: Array<(error?: string) => void> = [];
   private readonly draw: (dashboard: Dashboard) => string;
 
-  constructor(draw: (dashboard: Dashboard) => string) {
+  /** Whether each drawing waits until a test finishes it. */
+  private readonly isHeld: boolean;
+
+  constructor(draw: (dashboard: Dashboard) => string, isHeld: boolean) {
     this.draw = draw;
+    this.isHeld = isHeld;
   }
 
   public async answer(
@@ -21,13 +27,21 @@ export class MockPictures {
     isToBeDrawn: boolean
   ): Promise<DashboardPicture> {
     if (isToBeDrawn) {
-      if (IS_HELD) await this.finished();
-      this.drawn.set(dashboard.id, dashboard);
+      const { reloads } = this;
+      if (this.isHeld) await this.finished();
+      this.drawn.set(dashboard.id, { dashboard, reloads });
     }
     const drawn = this.drawn.get(dashboard.id);
+    const display = drawn?.dashboard.display;
+    if (!display || shapeOf(display) !== shapeOf(dashboard.display)) {
+      return { picture: null, display: null, isCurrent: false };
+    }
     return {
-      picture: drawn ? this.draw(drawn) : null,
-      isCurrent: drawn?.updatedAt === dashboard.updatedAt,
+      picture: this.draw(drawn.dashboard),
+      display,
+      isCurrent:
+        drawn.dashboard.updatedAt === dashboard.updatedAt &&
+        drawn.reloads === this.reloads,
     };
   }
 
@@ -36,8 +50,8 @@ export class MockPictures {
     this.waiting.shift()?.(error);
   }
 
-  public forget(): void {
-    this.drawn.clear();
+  public reload(): void {
+    this.reloads += 1;
   }
 
   private async finished(): Promise<void> {

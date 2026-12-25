@@ -688,7 +688,9 @@ export class OdsApp extends LitElement {
     dashboardId: string,
     draw: boolean
   ): Promise<DashboardPicture> {
-    if (!this.hass) return { picture: null, isCurrent: false };
+    if (!this.hass) {
+      return { picture: null, display: null, isCurrent: false };
+    }
     return api.dashboardPicture(this.hass, dashboardId, draw);
   }
 
