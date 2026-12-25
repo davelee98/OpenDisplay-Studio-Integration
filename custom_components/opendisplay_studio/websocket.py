@@ -39,6 +39,7 @@ from .source_slots import MAX_SLOTS
 from .upload_settings import async_offered_choices
 from .versions import VersionNotFoundError, VersionNotKeptError, VersionsUnreadableError
 from .web_addresses import MAX_WEB_ADDRESSES
+from .websocket_automatic import async_register_automatic_commands
 from .websocket_basic import async_register_basic_commands
 from .websocket_delivery import async_register_delivery_commands, describe_delivery
 from .websocket_failures import report_failed_drawing
@@ -742,6 +743,7 @@ async def websocket_read_dashboard_file(
 
 def async_register_commands(hass: HomeAssistant) -> None:
     async_register_font_commands(hass)
+    async_register_automatic_commands(hass)
     async_register_basic_commands(hass)
     async_register_delivery_commands(hass)
     async_register_starter_commands(hass)

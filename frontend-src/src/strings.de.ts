@@ -576,17 +576,40 @@ export const german: StringsOverride = {
   layoutRules: {
     layout: "Anordnung",
     choices: {
+      absolute: "Absolut",
       row: "Zeile",
       column: "Spalte",
       grid: "Raster",
       masonry: "Masonry",
     },
     help: {
+      absolute: "Jedes Element bleibt, wo du es hinlegst.",
       row: "Elemente nebeneinander, von links nach rechts.",
       column: "Elemente untereinander, von oben nach unten.",
       grid: "Elemente in Spalten, Zeile für Zeile.",
       masonry: "Elemente in Spalten, jedes dort, wo zuerst Platz ist.",
     },
+    refused: (name: string, layout: string): string => {
+      const names: Record<string, string> = {
+        row: "einer Zeile",
+        column: "einer Spalte",
+        grid: "einem Raster",
+        masonry: "einem Masonry-Layout",
+      };
+      return `${name} kann nicht in ${names[layout] ?? layout} sein.`;
+    },
+    refusedBecause: (field: string, label: string): string => {
+      if (field === "type") return "Dieser Typ braucht einen festen Platz.";
+      if (field === "rotation") return "Das Element ist gedreht.";
+      if (field === "visible") {
+        return "Seine Sichtbarkeit ist kein einzelner Ausdruck.";
+      }
+      return `Ein Ausdruck bestimmt den Wert von ${label}.`;
+    },
+    groupFirst: "Gruppiere es zuerst.",
+    changeFailed: "Die Anordnung konnte nicht geändert werden",
+    looksDifferent: (names: string): string =>
+      `Diese Elemente können jetzt anders aussehen: ${names}`,
     gap: "Abstand",
     padding: "Innenabstand",
     gaps: "Abstände einzeln",

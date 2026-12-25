@@ -1,6 +1,6 @@
 import type { CommandId } from "./commands";
 import { isChildRule } from "./misplaced-rules";
-import { isAutomatic, isGroup, locate, withOffsets } from "./tree";
+import { isAutomatic, isContainer, isGroup, locate, withOffsets } from "./tree";
 import type { ItemBounds, StudioItem } from "./types";
 
 /**
@@ -120,7 +120,8 @@ export const designPolicy = (
     if (arranged) refused.align.add(item.id);
     // Scaling a group would rewrite the elements that an automatic layout in it places.
     if (isGroup(item) && protectedIds.has(item.id)) refused.size.add(item.id);
-    if (!automatic) refused.rules.add(item.id);
+    // A group scales its elements, so it cannot arrange them too.
+    if (!isContainer(item) || isGroup(item)) refused.rules.add(item.id);
   }
 
   const withoutFrame = (id: string): boolean => missing.has(id);

@@ -1,5 +1,6 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { live } from "lit/directives/live.js";
 import { emit, type OdsEvent } from "./events";
 import { isSeriesField } from "./series";
 import { UNCHANGED, valueForForm, valueFromForm } from "./field-codecs";
@@ -228,6 +229,12 @@ export class OdsValueField extends LitElement {
     }
   }
 
+  /** Shows the stored option again until the owner has taken the new one, or refused it. */
+  private onSelectChange(event: Event): void {
+    this.onTextChange(event);
+    this.requestUpdate();
+  }
+
   private onSwitchChange(event: Event): void {
     if (event.target instanceof HTMLInputElement) {
       this.change(event.target.checked);
@@ -324,11 +331,11 @@ export class OdsValueField extends LitElement {
         <select
           aria-label=${this.field.label}
           .disabled=${this.disabled}
-          @change=${this.onTextChange}
+          @change=${this.onSelectChange}
         >
           ${shown.map(
             (option) => html`
-              <option value=${option} ?selected=${option === current}>
+              <option value=${option} .selected=${live(option === current)}>
                 ${this.optionLabel(option)}
               </option>
             `

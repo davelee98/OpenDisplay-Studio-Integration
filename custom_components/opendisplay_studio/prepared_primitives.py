@@ -29,7 +29,7 @@ class PreparedPrimitive:
     frame_fields: frozenset[str] = frozenset()
 
 
-def _needs_exact_text(element: dict[str, Any]) -> bool:
+def needs_exact_text(element: dict[str, Any]) -> bool:
     """
     Return whether the renderer fails on `element` without its exact text layout.
 
@@ -44,13 +44,18 @@ def _needs_exact_text(element: dict[str, Any]) -> bool:
     )
 
 
+def prepare_element(element: dict[str, Any], fitter: TextFitter) -> dict[str, Any]:
+    """Return the element that is drawn for a primitive with a place of its own."""
+    return fitter.fit(element).element if needs_exact_text(element) else element
+
+
 def _prepare(
     item: dict[str, Any],
     element: dict[str, Any],
     display: tuple[int, int],
     fitter: TextFitter,
 ) -> PreparedPrimitive:
-    if not _needs_exact_text(element):
+    if not needs_exact_text(element):
         return PreparedPrimitive(element, primitive_box(element, display), [])
     fitted = fitter.fit(element)
     warnings = [
