@@ -231,7 +231,7 @@ def _read(value: Any, device_id: str) -> LoggedSend:
     ended_at, reason = value["endedAt"], value["reason"]
     send = LoggedSend(
         device_id=device_id,
-        at=_moment(value["at"]),
+        at=stored_moment(value["at"]),
         cause=Cause(_one_of(value["cause"], CAUSES), _text_or_none(value["detail"])),
         dashboard_id=_text(value["dashboardId"]),
         dashboard_name=_text(value["dashboardName"]),
@@ -239,7 +239,7 @@ def _read(value: Any, device_id: str) -> LoggedSend:
         result=_one_of(value["result"], RESULTS),
         reason=None if reason is None else _one_of(reason, REASONS),
         words=_text_or_none(value["words"]),
-        ended_at=None if ended_at is None else _moment(ended_at),
+        ended_at=None if ended_at is None else stored_moment(ended_at),
         count=value["count"],
     )
     if type(send.count) is not int or send.count < 1:
@@ -249,7 +249,8 @@ def _read(value: Any, device_id: str) -> LoggedSend:
     return send
 
 
-def _moment(value: Any) -> datetime:
+def stored_moment(value: Any) -> datetime:
+    """Return a stored time, or raise if it is none."""
     moment = datetime.fromisoformat(value)
     if moment.tzinfo is None:
         raise ValueError("no time zone")

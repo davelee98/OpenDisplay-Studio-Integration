@@ -225,11 +225,15 @@ class DisplayRefresher:
                 self._look_at(self._begun_at + SENDING_LIMIT)
                 return
             # Waiting longer each time leaves the turns to the other displays.
-            self._begun_at = None
+            begun_at, self._begun_at = self._begun_at, None
+            self._studio.update_problems.note_failure(
+                self._device_id, begun_at, "not_ended"
+            )
             self._note_failure("The last attempt did not end in time")
         reason = self._hold_reason(now)
         if reason is not None:
             self._wait(reason)
+            self._note_held(now, reason)
             return
         if away := self._entities.take_away(now):
             self._state.note_change(now, Cause("entity", away[0]))
@@ -248,6 +252,18 @@ class DisplayRefresher:
             self._look_at(turn)
         else:
             self._begin(now)
+
+    def _note_held(self, now: datetime, reason: HoldReason) -> None:
+        """Note a picture that would go out now if nothing kept it back."""
+        longest = self._studio.schedules.longest_interval(self._device_id)
+        due_at = self._state.due(now, longest).at
+        if due_at > now:
+            self._look_at(due_at)
+            return
+        if not isinstance(decision_for(self._hass, self._device_id, "refresh"), Wait):
+            self._studio.update_problems.note_failure(self._device_id, now, reason)
+        # Nobody else would notice how long this goes on.
+        self._look_at(now + LONGEST_TIMER)
 
     def _hold_reason(self, now: datetime) -> HoldReason | None:
         """Return what keeps the dashboard away until somebody changes that."""

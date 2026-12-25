@@ -89,6 +89,36 @@
       "message": "Die Einstellungen des Displays „{display}“ konnten nicht gespeichert werden: {reason}"
     }
   },
+  "issues": {
+    "cannot_update_failed": {
+      "title": "Das Display „{display}“ kann nicht aktualisiert werden",
+      "description": "Das Display „{display}“ wurde seit {since} nicht aktualisiert. OpenDisplay meldet: {words}\n\nPrüfe, ob das Display aufgeladen ist und nahe genug bei Home Assistant oder einem Bluetooth-Proxy hängt. Mehr dazu steht auf [der Seite des Displays]({page})."
+    },
+    "cannot_update_no_dashboard": {
+      "title": "Das Display „{display}“ kann nicht aktualisiert werden",
+      "description": "Das Display „{display}“ wurde seit {since} nicht aktualisiert. Das Dashboard, das es zeigen soll, wurde gelöscht. Wähle in OpenDisplay Studio oder in deiner Automation ein anderes. Was es jetzt zeigt, steht auf [der Seite des Displays]({page})."
+    },
+    "cannot_update_not_drawn": {
+      "title": "Das Display „{display}“ kann nicht aktualisiert werden",
+      "description": "Das Display „{display}“ wurde seit {since} nicht aktualisiert. Das Dashboard, das es zeigen soll, kann nicht gezeichnet werden. Öffne dieses Dashboard in OpenDisplay Studio, um zu sehen, was nicht stimmt. Einzelheiten stehen im Protokoll von Home Assistant. Das Display selbst kann in Ordnung sein, siehe [seine Seite]({page})."
+    },
+    "cannot_update_not_loaded": {
+      "title": "Das Display „{display}“ kann nicht aktualisiert werden",
+      "description": "Das Display „{display}“ wurde seit {since} nicht aktualisiert. OpenDisplay konnte es nicht laden. Prüfe, ob das Display aufgeladen ist und nahe genug bei Home Assistant oder einem Bluetooth-Proxy hängt. Lade es dann auf [der Seite des Displays]({page}) neu."
+    },
+    "cannot_update_not_reached": {
+      "title": "Das Display „{display}“ kann nicht aktualisiert werden",
+      "description": "Das Display „{display}“ wurde seit {since} nicht aktualisiert. OpenDisplay hat ein Bild dafür aufgehoben, aber das Display hat es nicht bekommen. Prüfe, ob das Display aufgeladen ist und nahe genug bei Home Assistant oder einem Bluetooth-Proxy hängt. Mehr dazu steht auf [der Seite des Displays]({page})."
+    },
+    "cannot_update_unknown": {
+      "title": "Das Display „{display}“ kann nicht aktualisiert werden",
+      "description": "Das Display „{display}“ wurde seit {since} nicht aktualisiert. Das Senden des Bildes schlägt fehl. Der Grund steht im Protokoll von Home Assistant. Prüfe, ob das Display aufgeladen ist und nahe genug bei Home Assistant oder einem Bluetooth-Proxy hängt. Wenn ja, lade es auf [der Seite des Displays]({page}) neu."
+    },
+    "cannot_update_wrong_size": {
+      "title": "Das Display „{display}“ kann nicht aktualisiert werden",
+      "description": "Das Display „{display}“ wurde seit {since} nicht aktualisiert. Das Dashboard, das es zeigen soll, hat eine andere Größe als das Display. Ändere in OpenDisplay Studio das Display des Dashboards oder wähle ein anderes Dashboard. Mehr dazu steht auf [der Seite des Displays]({page})."
+    }
+  },
   "services": {
     "reload_widgets": {
       "name": "Widgets neu laden",
