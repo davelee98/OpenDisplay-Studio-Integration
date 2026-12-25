@@ -394,7 +394,7 @@ export class OdsImportDialog extends LitElement {
         this.showStep("entities")
       );
     }
-    const label = this.reviewsYaml ? strings.yaml.apply : text.confirm;
+    const label = this.reviewsYaml ? strings.common.apply : text.confirm;
     const confirm = this.renderButton(label, "filled", () => this.confirm());
     if (this.step === "report") return confirm;
     return html`

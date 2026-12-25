@@ -1,7 +1,7 @@
 import type { AlignTarget } from "./align-selection";
 import type { CommandId } from "./commands";
 import type { DashboardFileFormat } from "./dashboard-file";
-import type { DashboardFormData, DashboardSource } from "./dashboards";
+import type { DashboardFormData, DashboardSettings } from "./dashboards";
 import type { CellRectangle } from "./grid-layout";
 import type { ReadyMadeLayout } from "./ready-made-layouts";
 import type {
@@ -10,6 +10,7 @@ import type {
   Dashboard,
   DashboardMode,
   DashboardVersion,
+  Display,
   StudioItem,
   WidgetPick,
 } from "./types";
@@ -29,7 +30,7 @@ export type DashboardAction =
   | "delete";
 export type DashboardDialog = Exclude<
   DashboardAction,
-  "duplicate" | "copy-as-advanced" | "versions"
+  "duplicate" | "copy-as-advanced" | "settings" | "versions"
 >;
 /** What to do with a dashboard that somebody else saved or deleted in the meantime. */
 export type ConflictChoice = "open" | "copy" | "overwrite";
@@ -58,8 +59,6 @@ export interface OdsEventMap {
   "dashboard-rename-input": { name: string };
   "dashboard-rename-commit": undefined;
   "dashboard-rename-cancel": undefined;
-  "dashboard-settings-change": { value: Partial<DashboardFormData> };
-  "dashboard-settings-save": undefined;
   "dashboard-delete-confirm": undefined;
   "dashboard-dialog-close": undefined;
   /** A broken dashboard: ask what is wrong with it, take a copy of it, or delete it. */
@@ -68,15 +67,19 @@ export interface OdsEventMap {
   "broken-dashboard-export": { dashboard: BrokenDashboard };
   "broken-dashboard-versions": { dashboard: BrokenDashboard };
   "broken-dashboard-delete": { dashboard: BrokenDashboard };
+  // settings of the open dashboard
+  "dashboard-settings-open": undefined;
+  "dashboard-settings-apply": { settings: DashboardSettings };
+  "dashboard-settings-close": undefined;
+  /** Another display was chosen, or something about it was changed. */
+  "display-change": { display: Display };
+  "tile-choose": { value: string };
   // earlier versions of a dashboard
   "version-restore": { version: DashboardVersion };
   "versions-close": undefined;
   "new-dashboard-change": { value: Partial<DashboardFormData> };
   "new-dashboard-close": undefined;
-  "new-dashboard-source": { source: DashboardSource };
   "new-dashboard-mode": { mode: DashboardMode };
-  "new-dashboard-device": { deviceId: string };
-  "new-dashboard-profile": { profileId: string };
   "dashboard-create": undefined;
   // header
   "show-dashboards": undefined;

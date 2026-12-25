@@ -1,5 +1,5 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { customElement, property, query } from "lit/decorators.js";
 import { inputValue } from "./dom";
 import { emit, type EditorTab } from "./events";
 import { strings } from "./strings";
@@ -31,6 +31,12 @@ export class OdsHeader extends LitElement {
         border-bottom: 1px solid var(--studio-border);
         background: var(--studio-surface);
         z-index: 5;
+      }
+      .editor-title {
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        gap: 8px;
       }
       .editor-breadcrumb {
         min-width: 0;
@@ -80,6 +86,37 @@ export class OdsHeader extends LitElement {
         background: var(--secondary-background-color, #f3f5f6);
         outline: 0;
       }
+      .display-button {
+        min-width: 0;
+        height: 32px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 0 8px;
+        border: 1px solid transparent;
+        border-radius: 7px;
+        color: var(--studio-muted);
+        background: transparent;
+        font-size: 11px;
+      }
+      .display-button:hover,
+      .display-button:focus-visible {
+        border-color: var(--studio-border);
+        color: var(--studio-text);
+        background: var(--secondary-background-color, #f3f5f6);
+        outline: 0;
+      }
+      .display-button ha-icon {
+        flex: none;
+        width: 15px;
+        height: 15px;
+        --mdc-icon-size: 15px;
+      }
+      .display-button span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
       .view-switch {
         display: inline-flex;
         align-items: center;
@@ -118,6 +155,17 @@ export class OdsHeader extends LitElement {
         align-items: center;
         gap: 4px;
       }
+      @media (max-width: 1200px) {
+        .display-button {
+          flex: none;
+          width: 32px;
+          justify-content: center;
+          padding: 0;
+        }
+        .display-button span {
+          display: none;
+        }
+      }
       @media (max-width: 900px) {
         .topbar {
           height: auto;
@@ -129,6 +177,9 @@ export class OdsHeader extends LitElement {
           gap: 5px 10px;
           padding: calc(var(--safe-area-inset-top, 0px) + 6px) 9px 6px;
         }
+        .editor-title {
+          display: contents;
+        }
         .editor-breadcrumb {
           grid-area: breadcrumb;
         }
@@ -138,6 +189,12 @@ export class OdsHeader extends LitElement {
         }
         .dashboard-name {
           width: min(180px, 36vw);
+        }
+        /* Beside the tabs, because the first row can be full. */
+        .display-button {
+          grid-area: switch;
+          justify-self: start;
+          z-index: 1;
         }
         .view-switch {
           grid-area: switch;
@@ -159,10 +216,19 @@ export class OdsHeader extends LitElement {
   ];
 
   @property({ attribute: false }) public dashboard!: Dashboard;
+  /** The name of the device the dashboard is linked to, when it is known. */
+  @property() public deviceName = "";
   @property() public view: EditorTab = "design";
   @property({ type: Boolean }) public dirty = false;
   @property({ type: Boolean }) public saving = false;
   @property({ type: Boolean }) public sending = false;
+
+  @query(".display-button") private displayButton?: HTMLElement;
+
+  /** Puts the focus on the button of the settings, after their dialog was closed. */
+  public focusSettings(): void {
+    this.displayButton?.focus({ preventScroll: true });
+  }
 
   private onNameInput(event: Event): void {
     emit(this, "dashboard-name-change", { name: inputValue(event) });
@@ -176,6 +242,27 @@ export class OdsHeader extends LitElement {
 
   private sendToDevice(): void {
     emit(this, "send-to-device");
+  }
+
+  /** Shows the display of the dashboard, and opens the settings that change it. */
+  private renderDisplayButton(): TemplateResult {
+    const { width, height } = this.dashboard.display;
+    const display = [strings.common.size(width, height), this.deviceName]
+      .filter(Boolean)
+      .join(" · ");
+    const label = strings.header.settings(display);
+    return html`
+      <button
+        class="display-button"
+        type="button"
+        title=${label}
+        aria-label=${label}
+        @click=${() => emit(this, "dashboard-settings-open")}
+      >
+        <ha-icon icon="mdi:monitor"></ha-icon>
+        <span>${display}</span>
+      </button>
+    `;
   }
 
   private renderFileButtons(): TemplateResult {
@@ -225,22 +312,25 @@ export class OdsHeader extends LitElement {
     const dashboard = this.dashboard;
     return html`
       <header class="topbar">
-        <div class="editor-breadcrumb">
-          <strong class="studio-name">${strings.header.studio}</strong>
-          <span class="breadcrumb-divider">/</span>
-          <button
-            class="breadcrumb-link"
-            @click=${() => emit(this, "show-dashboards")}
-          >
-            ${strings.header.dashboards}
-          </button>
-          <span class="breadcrumb-divider">/</span>
-          <input
-            class="dashboard-name"
-            aria-label=${strings.header.name}
-            .value=${dashboard.name}
-            @input=${this.onNameInput}
-          />
+        <div class="editor-title">
+          <div class="editor-breadcrumb">
+            <strong class="studio-name">${strings.header.studio}</strong>
+            <span class="breadcrumb-divider">/</span>
+            <button
+              class="breadcrumb-link"
+              @click=${() => emit(this, "show-dashboards")}
+            >
+              ${strings.header.dashboards}
+            </button>
+            <span class="breadcrumb-divider">/</span>
+            <input
+              class="dashboard-name"
+              aria-label=${strings.header.name}
+              .value=${dashboard.name}
+              @input=${this.onNameInput}
+            />
+          </div>
+          ${this.renderDisplayButton()}
         </div>
         <nav class="view-switch" aria-label=${strings.header.view}>
           ${this.renderTab("design", "mdi:tools")}

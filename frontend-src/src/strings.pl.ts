@@ -26,6 +26,8 @@ export const polish: StringsOverride = {
     decrease: "Zmniejsz",
     cancel: "Anuluj",
     close: "Zamknij",
+    apply: "Zastosuj",
+    applying: "Stosowanie…",
     auto: "Auto",
   },
 
@@ -250,7 +252,6 @@ export const polish: StringsOverride = {
       rename: "Zmień nazwę",
       duplicate: "Duplikuj",
       copyAsAdvanced: "Kopiuj jako zaawansowany",
-      settings: "Ustawienia dashboardu",
       versions: "Wcześniejsze wersje",
       delete: "Usuń",
     },
@@ -277,8 +278,6 @@ export const polish: StringsOverride = {
       "Wcześniejsze wersje też zostaną usunięte. Tej operacji nie można cofnąć.",
     deleteAction: "Usuń dashboard",
     deleting: "Usuwanie…",
-    settingsSave: "Zapisz zmiany",
-    saving: "Zapisywanie…",
   },
 
   newDashboard: {
@@ -306,6 +305,25 @@ export const polish: StringsOverride = {
     creating: "Tworzenie…",
   },
 
+  dashboardSettings: {
+    title: "Ustawienia dashboardu",
+    subtitle:
+      "Zastosuj zmienia dashboard w jednym kroku, który możesz cofnąć. Zapisz go zachowuje.",
+    display: "Wyświetlacz",
+    paddingTooLarge: (largest: number): string =>
+      `Za duży margines zewnętrzny dla tego wyświetlacza. Wybierz najwyżej ${largest} px.`,
+  },
+
+  displayPicker: {
+    missingDevice: "Obecny wyświetlacz, niedostępny",
+    otherSize: (device: string): string =>
+      `${device} ma teraz inny rozmiar, więc ten dashboard już do niego nie pasuje.`,
+    useSize: (width: number, height: number): string =>
+      `Użyj ${width} × ${height}`,
+    misfit: "Ten dashboard nie pasuje już do swojego wyświetlacza",
+    change: "Zmień wyświetlacz",
+  },
+
   yamlFile: {
     invalid: (line: number): string =>
       `To nie jest poprawny YAML. Sprawdź wiersz ${line}.`,
@@ -327,6 +345,7 @@ export const polish: StringsOverride = {
   },
 
   header: {
+    settings: (display: string): string => `Ustawienia dashboardu: ${display}`,
     help: "Skróty klawiszowe",
     exportDashboard: "Eksportuj",
     exportTitle: "Pobierz ten dashboard jako plik",
@@ -613,8 +632,6 @@ export const polish: StringsOverride = {
     description:
       "Zmień dowolne ustawienie tego dashboardu. „Zastosuj” aktualizuje projekt w jednym kroku, który możesz cofnąć. Zapis pozostaje osobną czynnością. Komentarze nie są zachowywane.",
     text: "YAML dashboardu",
-    apply: "Zastosuj",
-    applying: "Stosowanie…",
     pending: "Twoje zmiany nie są jeszcze zastosowane.",
     leaveTitle: "Zastosować zmiany w YAML?",
     leaveBody: "Dashboard nie zawiera jeszcze zmian wprowadzonych w jego YAML.",
@@ -635,7 +652,6 @@ export const polish: StringsOverride = {
     hours12: "12 godzin",
     timeFormatHelp:
       "Do czasu wyboru każdy widżet korzysta z własnego ustawienia.",
-    rotation: "Obrót",
     resolution: "Rozdzielczość",
     width: "Szerokość",
     height: "Wysokość",
@@ -659,8 +675,6 @@ export const polish: StringsOverride = {
   },
 
   customDisplay: { manufacturer: "Własny", name: "Własny wyświetlacz" },
-
-  rotations: { 0: "0°", 90: "90°", 180: "180°", 270: "270°" },
 
   anchors: {
     lt: "Lewy górny",

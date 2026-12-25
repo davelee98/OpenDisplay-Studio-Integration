@@ -94,18 +94,20 @@ import {
   draftCopy,
   freeName,
   PRESET_PROFILES,
-  dashboardFromDevice,
   dashboardFromFile,
   dashboardFromForm,
-  dashboardFromProfile,
-  dashboardIsValid,
   freshDashboard,
   profileTimeFormat,
   hasSameCanvas,
   hasSameContent,
-  type DashboardSource,
   versionTime,
 } from "./dashboards";
+import {
+  displayFromDevice,
+  displayFromProfile,
+  misfitDevice,
+  needsNewItems,
+} from "./display-choice";
 import {
   chooseFile,
   downloadFile,
@@ -180,7 +182,7 @@ import {
   conflictFrom,
   renewedDraft,
   saveFailure,
-  withSettingsSaved,
+  withNameSaved,
   withStored,
   type DashboardLists,
   type SaveConflict,
@@ -227,10 +229,12 @@ import {
 } from "./yaml-draft";
 import type { OdsCanvas } from "./ods-canvas";
 import type { OdsGallery } from "./ods-gallery";
+import type { OdsHeader } from "./ods-header";
 import "./ods-canvas";
 import "./ods-code-view";
 import "./ods-yaml-view";
 import "./ods-confirm-dialog";
+import "./ods-dashboard-settings";
 import "./ods-conflict-dialog";
 import "./ods-versions-dialog";
 import "./ods-import-dialog";
@@ -335,6 +339,12 @@ interface YamlReview {
 }
 
 type PendingImport = NewImport | ReplacingImport | YamlReview;
+
+/** The dialog with the settings of the open dashboard; another object after every answer. */
+interface SettingsDialog {
+  busy: boolean;
+  error: string;
+}
 
 /** A change of the layout of a basic dashboard, which returns the widgets it leaves out. */
 interface LayoutChange {
@@ -530,8 +540,9 @@ export class OdsApp extends LitElement {
   @state() private newDashboard = freshDashboard("en");
   /** The layout of the new dashboard, kept while the user looks at the advanced editor. */
   private newDashboardLayout?: GridLayout;
-  @state() private newDashboardSource: DashboardSource = "custom";
-  @state() private newDashboardDeviceId = "";
+  @state() private settingsDialog?: SettingsDialog;
+  /** Counts the times the settings were asked for or closed; an opening from before is void. */
+  private settingsRound = 0;
   @state() private displayDevices: DisplayDevice[] = [];
   @state() private dashboardDialog?: DashboardDialog;
   @state() private dashboardDraft?: Dashboard;
@@ -553,6 +564,7 @@ export class OdsApp extends LitElement {
 
   @query("ods-canvas") private canvas?: OdsCanvas;
   @query("ods-gallery") private gallery?: OdsGallery;
+  @query("ods-header") private header?: OdsHeader;
   @query(".shell") private editor?: HTMLElement;
   @query("ods-inspector") private inspector?: OdsInspector;
 
@@ -652,53 +664,30 @@ export class OdsApp extends LitElement {
     );
   }
 
-  /** The devices come first, so the dialog opens on the source that fits what there is. */
+  /** The devices come first, so the dialog opens with a display that fits what there is. */
   private async openNewDashboard(): Promise<void> {
-    this.displayDevices = await this.loadDisplayDevices();
+    await this.loadDisplayDevices();
     this.newDashboard = this.dashboardFromProfileSettings();
     this.newDashboardLayout = undefined;
-    this.newDashboardDeviceId = "";
     this.clearErrors();
     this.newDashboardOpen = true;
-    this.chooseNewDashboardSource(
-      this.displayDevices.length ? "device" : "preset"
-    );
+    const { display } = this.newDashboard;
+    const [device] = this.displayDevices;
+    this.newDashboard.display = device
+      ? displayFromDevice(display, device)
+      : displayFromProfile(display, PRESET_PROFILES[0]);
   }
 
-  private async loadDisplayDevices(): Promise<DisplayDevice[]> {
-    if (!this.hass) return [];
+  private async loadDisplayDevices(): Promise<void> {
+    if (!this.hass) return;
     try {
-      return await api.listDevices(this.hass);
+      this.displayDevices = await api.listDevices(this.hass);
     } catch {
-      // Without the OpenDisplay integration the dialog offers the other sources.
-      return [];
+      // Without the OpenDisplay integration there are the other ways to choose a display.
+      this.displayDevices = [];
     }
   }
 
-  /** Switching source gives the dashboard the display that source starts with. */
-  private chooseNewDashboardSource(source: DashboardSource): void {
-    this.newDashboardSource = source;
-    if (source === "device") {
-      this.useDevice(this.newDashboardDeviceId || this.displayDevices[0]?.id);
-    }
-    if (source === "preset") {
-      this.useProfile(this.newDashboard.display.profileId ?? "");
-    }
-  }
-
-  private useDevice(deviceId?: string): void {
-    const device = this.displayDevices.find((entry) => entry.id === deviceId);
-    if (!device) return;
-    this.newDashboardDeviceId = device.id;
-    this.newDashboard = dashboardFromDevice(this.newDashboard, device);
-  }
-
-  private useProfile(profileId: string): void {
-    const profile =
-      PRESET_PROFILES.find((entry) => entry.id === profileId) ??
-      PRESET_PROFILES[0];
-    this.newDashboard = dashboardFromProfile(this.newDashboard, profile);
-  }
   private async createDashboard(): Promise<void> {
     if (!this.hass || this.saving) return;
     this.saving = true;
@@ -1094,18 +1083,21 @@ export class OdsApp extends LitElement {
       this.sending = false;
     }
   }
-  private openDashboard(dashboard: Dashboard): void {
+  /** Says whether the dashboard is open now; the user may keep the one with changes. */
+  private openDashboard(dashboard: Dashboard): boolean {
     const { current } = this;
     const isOpen = current?.id === dashboard.id;
-    // The list has a newer version once a rename or its settings met somebody else's save.
+    // The list has a newer version once a rename met somebody else's save.
     if (isOpen && (this.dirty || current.updatedAt === dashboard.updatedAt)) {
       this.show("design");
+      this.checkDisplay();
       if (!this.preview) void this.composePreview();
-      return;
+      return true;
     }
-    if (this.dirty && !window.confirm(strings.app.discardChanges)) return;
+    if (this.dirty && !window.confirm(strings.app.discardChanges)) return false;
     this.show("design");
     this.loadDashboard(dashboard);
+    return true;
   }
   /** Puts a stored dashboard in the editor, in place of what is there. */
   private loadDashboard(dashboard: Dashboard): void {
@@ -1115,7 +1107,12 @@ export class OdsApp extends LitElement {
     this.dirty = false;
     this.clearHistory();
     this.viewedDisplay = undefined;
+    this.checkDisplay();
     void this.composePreview();
+  }
+  /** The display may have another size since the dashboard was made for it. */
+  private checkDisplay(): void {
+    if (this.current?.display.deviceId) void this.loadDisplayDevices();
   }
   /**
    * Before other items take their place: a drag ends and puts back what it moved, and an open
@@ -1128,6 +1125,7 @@ export class OdsApp extends LitElement {
     this.inspector?.cancelDrag();
     this.pendingLayout = undefined;
     this.pendingDeleteIds = [];
+    this.dropSettings();
     this.itemsReplaced = true;
     this.clearSelection();
   }
@@ -1263,14 +1261,14 @@ export class OdsApp extends LitElement {
     this.preview = undefined;
     if (isSameVersion) {
       // Undo is for the editor and must not take back what was saved from the list.
-      this.history.update((step) => withSettingsSaved(step, before, saved));
+      this.history.update((step) => withNameSaved(step, before, saved));
     }
     if (!this.dirty) {
       this.current = structuredClone(saved);
       if (!isSameVersion) this.clearHistory();
       this.keepExistingSelection(saved);
     } else if (isSameVersion) {
-      this.current = withSettingsSaved(current, before, saved);
+      this.current = withNameSaved(current, before, saved);
     }
     // Unsaved changes of an older version stay as they are, and saving them asks the user.
   }
@@ -1305,14 +1303,10 @@ export class OdsApp extends LitElement {
     this.renewDraft(sent, conflict.dashboard);
     this.failInGallery(sent.id, undefined, strings.app.newerLoaded);
   }
-  /** The open dialog goes on with the newer version; a typed name is kept. */
+  /** Renaming goes on with the newer version and keeps the typed name. */
   private renewDraft(sent: Dashboard, newer: Dashboard): void {
     if (this.dashboardDraft?.id !== sent.id) return;
-    const renaming = this.dashboardDialog === "rename";
-    this.dashboardDraft = {
-      ...structuredClone(newer),
-      name: renaming ? sent.name : newer.name,
-    };
+    this.dashboardDraft = { ...structuredClone(newer), name: sent.name };
   }
   private async saveRename(): Promise<void> {
     if (
@@ -1358,20 +1352,6 @@ export class OdsApp extends LitElement {
       this.saving = false;
     }
   }
-  private async saveSettings(): Promise<void> {
-    if (
-      this.dashboardDialog !== "settings" ||
-      !this.dashboardDraft ||
-      !dashboardIsValid(this.dashboardDraft)
-    ) {
-      return;
-    }
-    const dashboard = structuredClone(this.dashboardDraft);
-    dashboard.name = dashboard.name.trim();
-    if (await this.updateFromGallery(dashboard, strings.app.settingsFailed)) {
-      this.closeAction();
-    }
-  }
   private async confirmDeleteDashboard(): Promise<void> {
     if (
       this.dashboardDialog !== "delete" ||
@@ -1407,6 +1387,100 @@ export class OdsApp extends LitElement {
     }
   }
 
+  // --- the settings of the open dashboard ------------------------------------
+
+  /** An edited YAML has to be settled first, because it has the same settings. */
+  private openDashboardSettings(): void {
+    this.leaveYaml(() => void this.showDashboardSettings());
+  }
+
+  private async showDashboardSettings(): Promise<void> {
+    this.settingsRound += 1;
+    const round = this.settingsRound;
+    await this.loadDisplayDevices();
+    // The user may have left or gone on with the YAML while the devices were read.
+    if (round !== this.settingsRound || this.yamlDraft) return;
+    this.settingsDialog = { busy: false, error: "" };
+  }
+
+  /** The settings go, asked for or open, because they are about what was there before. */
+  private dropSettings(): void {
+    this.settingsRound += 1;
+    this.settingsDialog = undefined;
+  }
+
+  private async closeDashboardSettings(): Promise<void> {
+    if (!this.settingsDialog) return;
+    this.dropSettings();
+    await this.updateComplete;
+    this.header?.focusSettings();
+  }
+
+  /** Changes the dashboard as it is now, in one undo step; a refusal changes nothing. */
+  private async applySettings(
+    event: OdsEvent<"dashboard-settings-apply">
+  ): Promise<void> {
+    const { settings } = event.detail;
+    const { hass, current } = this;
+    if (!hass || !current || !this.settingsDialog) return;
+    if (this.settingsDialog.busy) return;
+    const dialog: SettingsDialog = { busy: true, error: "" };
+    this.settingsDialog = dialog;
+    try {
+      const content = needsNewItems(current.display, settings.display)
+        ? (await api.changeDisplay(hass, { ...current, ...settings })).content
+        : {};
+      if (this.settingsDialog !== dialog) return;
+      this.changeDocument((next) => Object.assign(next, settings, content));
+      void this.closeDashboardSettings();
+    } catch (error) {
+      if (this.settingsDialog !== dialog) return;
+      this.settingsDialog = {
+        busy: false,
+        error: messageFrom(error, strings.app.settingsFailed),
+      };
+    }
+  }
+
+  private renderSettingsDialog(): TemplateResult | typeof nothing {
+    const { settingsDialog: dialog, current } = this;
+    if (!dialog || !current) return nothing;
+    return html`
+      <ods-dashboard-settings
+        .hass=${this.hass}
+        .dashboard=${current}
+        .devices=${this.displayDevices}
+        .languages=${this.dashboardLanguages}
+        .busy=${dialog.busy}
+        .error=${dialog.error}
+        @dashboard-settings-apply=${this.applySettings}
+        @dashboard-settings-close=${this.closeDashboardSettings}
+      ></ods-dashboard-settings>
+    `;
+  }
+
+  /** Studio changes nothing by itself when the display was turned or replaced. */
+  private renderMisfit(dashboard: Dashboard): TemplateResult | typeof nothing {
+    if (!misfitDevice(dashboard.display, this.displayDevices)) return nothing;
+    return html`
+      <ha-alert alert-type="warning">
+        ${strings.displayPicker.misfit}
+        <ha-button
+          slot="action"
+          appearance="plain"
+          @click=${this.openDashboardSettings}
+        >
+          ${strings.displayPicker.change}
+        </ha-button>
+      </ha-alert>
+    `;
+  }
+
+  private get deviceName(): string {
+    const deviceId = this.current?.display.deviceId;
+    return this.displayDevices.find(({ id }) => id === deviceId)?.name ?? "";
+  }
+
   // --- the open dashboard: document, history, preview ------------------------
 
   private mutate(
@@ -1424,6 +1498,19 @@ export class OdsApp extends LitElement {
     this.current = next;
     this.dirty = true;
     if (preview) this.schedulePreview();
+  }
+  /** One undo step that may give the dashboard another size, which the view then fits. */
+  private changeDocument(mutator: (dashboard: Dashboard) => void): void {
+    const before = this.current;
+    this.mutate(mutator, false);
+    const { current } = this;
+    if (!before || !current || current === before) return;
+    this.keepExistingSelection(current);
+    if (hasSameCanvas(before.display, current.display)) {
+      void this.composePreview();
+    } else {
+      this.showNewCanvas();
+    }
   }
   private recordHistory(dashboard: Dashboard): void {
     this.history.record(dashboard);
@@ -2142,15 +2229,10 @@ export class OdsApp extends LitElement {
   /** One undo step, like any other change; nothing is saved. */
   private takeYaml(design: DashboardDesign, draft: YamlDraft): void {
     const before = this.current?.display;
-    this.mutate((next) => applyDesign(next, design, draft.name), false);
-    const { current } = this;
-    if (!before || !current) return;
-    this.keepExistingSelection(current);
-    if (before.deviceId && !current.display.deviceId) {
+    this.changeDocument((next) => applyDesign(next, design, draft.name));
+    if (before?.deviceId && !this.current?.display.deviceId) {
       this.showNotice(strings.yaml.displayUnlinked);
     }
-    if (hasSameCanvas(before, current.display)) void this.composePreview();
-    else this.showNewCanvas();
   }
 
   private renderLeaveYamlDialog(): TemplateResult | typeof nothing {
@@ -2163,7 +2245,7 @@ export class OdsApp extends LitElement {
         body=${text.leaveBody}
         cancelLabel=${strings.conflict.keepEditing}
         discardLabel=${text.discard}
-        confirmLabel=${text.apply}
+        confirmLabel=${strings.common.apply}
         @confirm-accept=${this.leaveWithYaml}
         @confirm-discard=${this.leaveWithoutYaml}
         @confirm-cancel=${this.stayInYaml}
@@ -2536,6 +2618,10 @@ export class OdsApp extends LitElement {
       this.askDelete(dashboard);
       return;
     }
+    if (action === "settings") {
+      if (this.openDashboard(dashboard)) this.openDashboardSettings();
+      return;
+    }
     this.openAction(dashboard, action);
   }
 
@@ -2554,15 +2640,6 @@ export class OdsApp extends LitElement {
   private onRenameInput(event: OdsEvent<"dashboard-rename-input">): void {
     if (this.dashboardDraft) {
       this.dashboardDraft = { ...this.dashboardDraft, name: event.detail.name };
-    }
-  }
-
-  private onSettingsChange(event: OdsEvent<"dashboard-settings-change">): void {
-    if (this.dashboardDraft) {
-      this.dashboardDraft = dashboardFromForm(
-        this.dashboardDraft,
-        event.detail.value
-      );
     }
   }
 
@@ -2591,18 +2668,11 @@ export class OdsApp extends LitElement {
     this.newDashboard = next;
   }
 
-  private onNewDashboardSource(event: OdsEvent<"new-dashboard-source">): void {
-    this.chooseNewDashboardSource(event.detail.source);
-  }
-
-  private onNewDashboardDevice(event: OdsEvent<"new-dashboard-device">): void {
-    this.useDevice(event.detail.deviceId);
-  }
-
-  private onNewDashboardProfile(
-    event: OdsEvent<"new-dashboard-profile">
-  ): void {
-    this.useProfile(event.detail.profileId);
+  private onNewDashboardDisplay(event: OdsEvent<"display-change">): void {
+    this.newDashboard = {
+      ...this.newDashboard,
+      display: event.detail.display,
+    };
   }
 
   private closeNewDashboard(): void {
@@ -2619,6 +2689,7 @@ export class OdsApp extends LitElement {
     this.importing = undefined;
     this.importRound += 1;
     this.closeYaml();
+    this.dropSettings();
     this.view = view;
   }
 
@@ -3067,15 +3138,11 @@ export class OdsApp extends LitElement {
         .hass=${this.hass}
         .dashboard=${withFittingLayout(this.newDashboard)}
         .devices=${this.displayDevices}
-        .source=${this.newDashboardSource}
-        .deviceId=${this.newDashboardDeviceId}
         .saving=${this.saving}
         @new-dashboard-change=${this.onNewDashboardChange}
-        @new-dashboard-source=${this.onNewDashboardSource}
+        @display-change=${this.onNewDashboardDisplay}
         @new-dashboard-mode=${this.onNewDashboardMode}
         @ready-made-pick=${this.onNewDashboardLayout}
-        @new-dashboard-device=${this.onNewDashboardDevice}
-        @new-dashboard-profile=${this.onNewDashboardProfile}
         @new-dashboard-close=${this.closeNewDashboard}
         @dashboard-create=${this.createDashboard}
       >
@@ -3088,7 +3155,6 @@ export class OdsApp extends LitElement {
     return html`
       ${this.renderVersionLost()} ${this.renderNotice()}
       <ods-gallery
-        .dashboardLanguages=${this.dashboardLanguages}
         .dashboards=${this.dashboards}
         .brokenDashboards=${this.brokenDashboards}
         .hass=${this.hass}
@@ -3106,8 +3172,6 @@ export class OdsApp extends LitElement {
         @dashboard-rename-input=${this.onRenameInput}
         @dashboard-rename-commit=${this.saveRename}
         @dashboard-rename-cancel=${this.closeAction}
-        @dashboard-settings-change=${this.onSettingsChange}
-        @dashboard-settings-save=${this.saveSettings}
         @dashboard-delete-confirm=${this.confirmDeleteDashboard}
         @dashboard-dialog-close=${this.closeAction}
         @broken-dashboard-open=${this.clearErrors}
@@ -3425,12 +3489,14 @@ export class OdsApp extends LitElement {
       <div class="shell">
         <ods-header
           .dashboard=${dashboard}
+          .deviceName=${this.deviceName}
           .view=${this.view}
           .dirty=${this.dirty}
           .saving=${this.saving}
           .sending=${this.sending}
           @show-dashboards=${this.showGallery}
           @dashboard-name-change=${this.onNameChange}
+          @dashboard-settings-open=${this.openDashboardSettings}
           @view-change=${this.onViewChange}
           @toggle-ready=${this.toggleReady}
           @dashboard-save=${this.saveDashboard}
@@ -3442,8 +3508,9 @@ export class OdsApp extends LitElement {
           }}
         ></ods-header>
         ${this.renderError()} ${this.renderVersionLost()} ${this.renderNotice()}
-        ${this.renderTab(dashboard)} ${this.renderImportDialog()}
-        ${this.renderShortcutsDialog()}
+        ${this.renderMisfit(dashboard)} ${this.renderTab(dashboard)}
+        ${this.renderImportDialog()} ${this.renderShortcutsDialog()}
+        ${this.renderSettingsDialog()}
       </div>
     `;
   }

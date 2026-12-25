@@ -13,6 +13,8 @@ export const strings = {
     decrease: "Decrease",
     cancel: "Cancel",
     close: "Close",
+    apply: "Apply",
+    applying: "Applying…",
     auto: "Auto",
     size,
     sizeInPixels: (width: number, height: number): string =>
@@ -239,7 +241,6 @@ export const strings = {
       rename: "Rename",
       duplicate: "Duplicate",
       copyAsAdvanced: "Copy as Advanced",
-      settings: "Dashboard settings",
       versions: "Earlier versions",
       delete: "Delete",
     },
@@ -264,8 +265,6 @@ export const strings = {
       "Its earlier versions are deleted too. This action cannot be undone.",
     deleteAction: "Delete dashboard",
     deleting: "Deleting…",
-    settingsSave: "Save changes",
-    saving: "Saving…",
   },
 
   newDashboard: {
@@ -293,6 +292,27 @@ export const strings = {
     creating: "Creating…",
   },
 
+  /** The settings of the open dashboard, from its header or from its card. */
+  dashboardSettings: {
+    title: "Dashboard settings",
+    subtitle:
+      "Apply changes the dashboard in one step you can undo. Save stores it.",
+    display: "Display",
+    paddingTooLarge: (largest: number): string =>
+      `The outer padding leaves no room on this display. Choose ${largest} pixels or less.`,
+  },
+
+  /** Choosing the display of a dashboard that has one already. */
+  displayPicker: {
+    missingDevice: "The display it has now, not available",
+    otherSize: (device: string): string =>
+      `${device} has another size now, so this dashboard no longer fits it.`,
+    useSize: (width: number, height: number): string =>
+      `Use ${size(width, height)}`,
+    misfit: "This dashboard no longer fits its display",
+    change: "Change display",
+  },
+
   /** Why a YAML file cannot be read; the lines are counted from 1. */
   yamlFile: {
     invalid: (line: number): string =>
@@ -314,6 +334,8 @@ export const strings = {
   },
 
   header: {
+    /** The button that shows the display and opens the settings. */
+    settings: (display: string): string => `Dashboard settings: ${display}`,
     exportDashboard: "Export",
     exportTitle: "Download this dashboard as a file",
     exportAs: "Export as",
@@ -609,8 +631,6 @@ export const strings = {
     description:
       "Change anything in this dashboard. Apply updates Design in one step you can undo, and Save stays separate. Comments are not kept.",
     text: "Dashboard YAML",
-    apply: "Apply",
-    applying: "Applying…",
     pending: "Your changes are not applied yet.",
     leaveTitle: "Apply your YAML changes?",
     leaveBody:
@@ -635,7 +655,6 @@ export const strings = {
     hours24: "24 hours",
     hours12: "12 hours",
     timeFormatHelp: "Each widget uses its own switch until you choose.",
-    rotation: "Rotation",
     resolution: "Resolution",
     width: "Width",
     height: "Height",
@@ -662,8 +681,6 @@ export const strings = {
 
   /** The generic display offered when none of the catalogued panels fits. */
   customDisplay: { manufacturer: "Custom", name: "Custom display" },
-
-  rotations: { 0: "0°", 90: "90°", 180: "180°", 270: "270°" },
 
   anchors: {
     lt: "Top left",

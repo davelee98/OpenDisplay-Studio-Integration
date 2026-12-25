@@ -5,7 +5,7 @@ import {
   conflictFrom,
   renewedDraft,
   saveFailure,
-  withSettingsSaved,
+  withNameSaved,
   withStored,
 } from "./save-conflict";
 import { strings } from "./strings";
@@ -88,19 +88,14 @@ describe("conflictFrom", () => {
 });
 
 describe("renewedDraft", () => {
-  it("keeps what was typed and takes the rest from what was saved", () => {
+  it("keeps the typed name and takes the rest from what was saved", () => {
     const before = named("hall");
-    const { display } = before;
-    const saved = named("hall", {
-      status: "ready",
-      updatedAt: "friday",
-      display: { ...display, background: "black" },
-    });
-    const draft = { ...before, display: { ...display, padding: 12 } };
+    const saved = named("hall", { status: "ready", updatedAt: "friday" });
+    const draft = { ...before, name: "Entrance" };
 
     expect(renewedDraft(draft, before, saved)).toEqual({
       ...saved,
-      display: { ...display, background: "black", padding: 12 },
+      name: "Entrance",
     });
   });
 
@@ -167,7 +162,7 @@ describe("a version", () => {
   });
 });
 
-describe("withSettingsSaved", () => {
+describe("withNameSaved", () => {
   const before = named("hall");
   const { display } = before;
 
@@ -175,66 +170,21 @@ describe("withSettingsSaved", () => {
     const open = named("hall", { display: { ...display, padding: 12 } });
     const saved = named("hall", { name: "Entrance", updatedAt: "friday" });
 
-    expect(withSettingsSaved(open, before, saved)).toEqual({
+    expect(withNameSaved(open, before, saved)).toEqual({
       ...open,
       name: "Entrance",
       updatedAt: "friday",
     });
   });
 
-  it("takes only the display settings that were changed", () => {
-    const open = named("hall", {
-      name: "Unsaved name",
-      display: { ...display, padding: 12 },
-    });
-    const saved = named("hall", {
-      display: { ...display, background: "black" },
-      updatedAt: "friday",
-    });
+  it("keeps a name typed in the editor when the list did not change it", () => {
+    const open = named("hall", { name: "Unsaved name", status: "ready" });
+    const saved = named("hall", { updatedAt: "friday" });
 
-    expect(withSettingsSaved(open, before, saved)).toEqual({
+    expect(withNameSaved(open, before, saved)).toEqual({
       ...open,
-      display: { ...display, padding: 12, background: "black" },
       updatedAt: "friday",
     });
-  });
-
-  it("never mixes the shapes of two displays", () => {
-    const wide = { ...display, width: 800, height: 480, deviceId: "hallway" };
-    const stored = named("hall", { display: { ...wide, rotation: 0 } });
-    const open = named("hall", {
-      display: { ...wide, width: 480, height: 800, rotation: 90, padding: 12 },
-    });
-    const turned = named("hall", { display: { ...wide, rotation: 180 } });
-
-    expect(withSettingsSaved(open, stored, turned).display).toEqual({
-      ...wide,
-      rotation: 180,
-      padding: 12,
-    });
-
-    const square = { width: 480, deviceId: null, profileId: "custom" };
-    const resized = named("hall", { display: { ...wide, ...square } });
-    expect(withSettingsSaved(open, stored, resized).display).toEqual({
-      ...resized.display,
-      padding: 12,
-    });
-  });
-
-  it("takes a padding only if it leaves a working area", () => {
-    const sized = (width: number, height: number, padding: number) => ({
-      ...before,
-      display: { ...display, width, height, padding },
-    });
-    const paddingOf = (open: Dashboard, stored: Dashboard, saved: Dashboard) =>
-      withSettingsSaved(open, stored, saved).display.padding;
-    const stored = sized(800, 480, 0);
-
-    expect(paddingOf(sized(100, 100, 7), stored, sized(800, 480, 60))).toBe(7);
-    expect(paddingOf(sized(100, 100, 7), stored, sized(800, 480, 50))).toBe(7);
-    expect(paddingOf(sized(100, 100, 7), stored, sized(800, 480, 49))).toBe(49);
-    // The size comes from the gallery and the padding from the editor.
-    expect(paddingOf(sized(800, 480, 60), stored, sized(100, 100, 0))).toBe(0);
   });
 });
 
@@ -251,20 +201,5 @@ describe("saveFailure", () => {
     expect(saveFailure(lost, "Failed")).toBe(strings.versions.notKept);
     expect(saveFailure({ code: "x", message: "Why" }, "Failed")).toBe("Why");
     expect(saveFailure(undefined, "Failed")).toBe("Failed");
-  });
-});
-
-it("keeps unsaved edits while the gallery changes language and clock", () => {
-  const before = named("hall");
-  const open = { ...before, name: "Draft" };
-  const saved = named("hall", { language: "de", timeFormat: "12" });
-  expect(withSettingsSaved(open, before, saved)).toEqual({
-    ...open,
-    language: "de",
-    timeFormat: "12",
-  });
-  expect(withSettingsSaved(saved, before, open)).toEqual({
-    ...saved,
-    name: "Draft",
   });
 });
