@@ -27,6 +27,11 @@ import {
   mockLayoutFrames,
   withRegionFrames,
 } from "./dev-layout";
+import {
+  migratedWidget,
+  noticeWidget,
+  withInstalledVersions,
+} from "./dev-widget-versions";
 import { hasSameContent } from "./dashboards";
 import { createId } from "./ids";
 import { loadPrimitiveDefinitions } from "./primitive-definitions";
@@ -50,6 +55,7 @@ import type {
   Primitive,
   PrimitiveItem,
   StudioItem,
+  WidgetConfig,
   WidgetItem,
   GridLayout,
   RenderWarning,
@@ -710,7 +716,7 @@ const demoDashboard: Dashboard = {
       hidden: false,
       widget: {
         type: "sensor-card",
-        version: "1.0.0",
+        version: sensorCardDefinition.version,
         sources: { entities: [{ id: "sensor.kitchen_temperature" }] },
         options: optionDefaults(sensorCardDefinition),
       },
@@ -1121,7 +1127,9 @@ const storeUpdate = (
 
 /** The dashboards as the backend sorts them out: those that can be used, and the others. */
 const mockLibrary = () => ({
-  dashboards: dashboards.filter(({ id }) => !dashboardErrors.has(id)),
+  dashboards: dashboards
+    .filter(({ id }) => !dashboardErrors.has(id))
+    .map((item) => withInstalledVersions(item, installedWidgets("en"))),
   brokenDashboards: dashboards.flatMap(
     ({ id, name, updatedAt }): BrokenDashboard[] => {
       const error = dashboardErrors.get(id);
@@ -1131,7 +1139,7 @@ const mockLibrary = () => ({
 });
 
 /** Packages an e2e test "installs" in the user folder; a reload picks them up. */
-type MockPackage = "hello" | "broken" | "rooms";
+type MockPackage = "hello" | "broken" | "rooms" | "notice" | "notice-2";
 const installedPackages = new Set<MockPackage>();
 let loadedPackages = new Set<MockPackage>();
 
@@ -1160,10 +1168,20 @@ const roomsWidget = (): WidgetDefinition => ({
   })),
 });
 
+const noticeWidgets = (): WidgetDefinition[] => {
+  if (loadedPackages.has("notice-2")) {
+    return [noticeWidget(helloWidget(), "2.0.0")];
+  }
+  return loadedPackages.has("notice")
+    ? [noticeWidget(helloWidget(), "1.0.0")]
+    : [];
+};
+
 const installedWidgets = (language: string): WidgetDefinition[] => [
   ...loadWidgetDefinitions(language),
   ...(loadedPackages.has("hello") ? [helloWidget()] : []),
   ...(loadedPackages.has("rooms") ? [roomsWidget()] : []),
+  ...noticeWidgets(),
 ];
 
 const widgetErrors = (): WidgetLoadError[] =>
@@ -1480,6 +1498,12 @@ const hass: HomeAssistant = {
         ...mockLibrary(),
       } as T;
     }
+    if (message.type === "opendisplay_studio/migrate_widgets") {
+      const widgets = (message.widgets as WidgetConfig[]).map((widget) =>
+        migratedWidget(widget, installedWidgets("en"))
+      );
+      return { widgets } as T;
+    }
     if (message.type === "opendisplay_studio/export_broken_dashboard") {
       const { dashboard_id } = message;
       if (!dashboardErrors.has(String(dashboard_id))) throw notFound();
@@ -1539,7 +1563,10 @@ const hass: HomeAssistant = {
     }
     if (message.type === "opendisplay_studio/update_dashboard") {
       const stored = storedDashboard(String(message.dashboard_id));
-      const dashboard = structuredClone(message.dashboard as Dashboard);
+      const dashboard = withInstalledVersions(
+        message.dashboard as Dashboard,
+        installedWidgets("en")
+      );
       if (dashboard.updatedAt !== stored.updatedAt) {
         return refuse("dashboard_changed", "the dashboard was saved since");
       }

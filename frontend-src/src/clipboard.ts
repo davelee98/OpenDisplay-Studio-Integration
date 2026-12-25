@@ -91,6 +91,9 @@ const originOf = (
   return { x: found.offset.x + found.item.x, y: found.offset.y + found.item.y };
 };
 
+/** How far the copies are moved, or where on the display their box starts. */
+export type PastePlacement = { delta: Offset } | { anchor: Offset };
+
 /** The box around everything on the clipboard, on the display. */
 export const clipboardBox = (data: ClipboardData): ItemBounds | undefined =>
   data.items.length > 0
@@ -105,7 +108,7 @@ export const pasteItems = (
   dashboard: Dashboard,
   data: ClipboardData,
   target: PasteTarget,
-  placement: { delta: Offset } | { anchor: Offset }
+  placement: PastePlacement
 ): string[] => {
   const box = clipboardBox(data);
   if (!box) return [];

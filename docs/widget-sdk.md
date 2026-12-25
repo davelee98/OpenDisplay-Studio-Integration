@@ -360,7 +360,8 @@ you can rename a source the same way. Edit it and return it.
 
 Studio converts a copy. The stored dashboard changes when the user saves it, and Studio then keeps
 the original as an earlier version. If a migration fails, only the dashboards that need it are shown
-as broken, with the reason. Nothing is lost: repair the package and reload the widgets. The exact
+as broken, with the reason. Nothing is lost: repair the package and reload the widgets. A dashboard
+that is open while you press **Reload widgets** is converted too, with its undo steps. The exact
 rules are in the [Inklet specification](inklet-spec.md#migrations).
 
 ## 5. Preview it with simulated states

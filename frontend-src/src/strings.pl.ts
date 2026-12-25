@@ -444,6 +444,8 @@ export const polish: StringsOverride = {
         ? `Widżety przeładowane — załadowano: ${loaded}`
         : `Widżety przeładowane — załadowano: ${loaded}, błędy: ${failed}`,
     reloadFailed: "Nie udało się przeładować widżetów",
+    conversionFailed:
+      "Nie udało się dostosować widżetów do ich nowej wersji. Nic nie przepadło: przeładuj widżety, aby spróbować ponownie.",
     noMatches: "Brak pasujących elementów",
     entryHint: (description: string): string =>
       `${description} Kliknij lub przeciągnij, aby dodać.`,
@@ -513,6 +515,9 @@ export const polish: StringsOverride = {
     exampleHint:
       "Dane przykładowe. Wybierz własne źródła. Do tego czasu wyświetlacz pokazuje komunikat.",
     dataSources: "Źródła danych",
+    widgetNotConverted: (type: string): string =>
+      `Widżet ${type} ma nową wersję. ` +
+      "Możesz zmienić jego ustawienia, gdy zostanie do niej dostosowany.",
     widgetMissing: (type: string): string =>
       `Widżet ${type} nie jest zainstalowany. ` +
       "Zachowuje ustawienia i zostanie narysowany, gdy pakiet wróci.",

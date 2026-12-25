@@ -45,15 +45,18 @@ export interface ItemState {
   layoutRules?: LayoutChildRules;
 }
 
+/** What an item stores for its widget, in the form that `version` of the package has. */
+export interface WidgetConfig {
+  type: string;
+  version: string;
+  fallbackSize?: WidgetDefinition["layout"]["defaultSize"];
+  sources: WidgetSources;
+  options: WidgetOptions;
+}
+
 export interface WidgetItem extends ItemState {
   kind: "widget";
-  widget: {
-    type: string;
-    version: string;
-    fallbackSize?: WidgetDefinition["layout"]["defaultSize"];
-    sources: WidgetSources;
-    options: WidgetOptions;
-  };
+  widget: WidgetConfig;
   frame: ItemFrame;
   layout: { padding: number };
   /** The region of a basic dashboard's layout the widget fills; its frame follows it. */
@@ -864,6 +867,11 @@ export interface ReloadWidgetsResponse {
   brokenDashboards: BrokenDashboard[];
   widgets: WidgetDefinition[];
   widgetErrors: WidgetLoadError[];
+}
+/** A widget in the form of its installed version, or as it was and why it stays so. */
+export interface MigratedWidget {
+  widget: WidgetConfig;
+  error?: string;
 }
 /** The icons the renderer can draw and the character of each in its icon font. */
 export interface IconCatalog {
