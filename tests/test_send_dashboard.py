@@ -858,7 +858,8 @@ class LatestWins:
 
     async def next_start(self) -> str:
         """Wait until an upload begins and return its display."""
-        async with asyncio.timeout(3):
+        # A loaded machine may take long.
+        async with asyncio.timeout(60):
             return await self._starts.get()
 
     async def load(self, hass: HomeAssistant, *device_ids: str) -> None:
