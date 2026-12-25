@@ -743,17 +743,20 @@ RENDERER = render
 - [x] **8.5.2 Resize** is limited by `minSize`; the live size badge shows it.
 - [ ] **8.5.3 Widgets are leaves** *(leaves already; inside containers with phase 5)* in the structure tree and can live inside
   containers and groups like primitives.
-- [ ] **8.5.4 Convert to elements.** The context menu of an Inklet in an Advanced dashboard
-  replaces it with a group of the elements it draws now. They have fixed values and look the same
-  to the pixel. Studio asks first and names the number of elements; one undo brings the Inklet
-  back. It refuses, with the reason, when a source is missing, when the dashboard would have over
-  256 elements or when an element cannot be stored. Example data is never converted.
+- [ ] **8.5.4 Convert to elements.** The context menu of an Inklet in an Advanced dashboard replaces
+  it with a group of the elements it draws now. They have fixed values and look the same to the
+  pixel at the dashboard's own size. Studio asks first and names the number of elements; one undo
+  brings the Inklet back. It refuses, with the reason, when a source is missing or gone, when the
+  dashboard would have over 256 elements, when an element cannot be stored or when it takes too
+  long. Example data is never converted.
   - [x] **a) Backend.** The command `opendisplay_studio/convert_widget` returns the group, or the
     reason why it cannot look the same. *Done:* the pictures of all built-in Inklets are compared in
-    every state. An arc keeps angles with a fraction, also when typed in its properties. An arc
-    or a level or upright line that is wider than an element can be becomes several beside each
-    other. In a container that arranges its elements, the group stores the size or the rules with
-    which every place stays, or the Inklet is not converted.
+    every state and with every value of every option. On a display with margins the elements are
+    scaled, and a text that got another anchor can then be a pixel off. An arc keeps angles with a
+    fraction, also when typed in its properties. An arc or a level or upright line that is wider
+    than an element can be becomes several beside each other. In a container that arranges its
+    elements, the group stores the size or the rules with which every place stays, or the Inklet is
+    not converted.
   - [ ] **b) Editor.** The menu entry, the question and the undo step.
 
 ### 8.6 Tooling

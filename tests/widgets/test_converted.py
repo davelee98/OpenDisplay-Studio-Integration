@@ -33,12 +33,16 @@ from custom_components.opendisplay_studio.sdk.typeface import render_in_font
 from custom_components.opendisplay_studio.widget_fit import inside
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
 from custom_components.opendisplay_studio.widgets.manifest import is_awaiting_source
-from scripts.widget_devkit.scenario import context_for, picture_of
+from custom_components.opendisplay_studio.widgets.options import option_defaults
+from scripts.widget_devkit.scenario import context_for, picture_of, with_options
 from tests.test_items import dashboard
 
 from .test_catalog import STATES, sizes
+from .test_hidden_options import FIELDS, making_shown, values_of
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
+
     from custom_components.opendisplay_studio.odl import WidgetContext
 
 type Element = dict[str, Any]
@@ -89,13 +93,12 @@ def saved_elements(
     ]
 
 
-@pytest.mark.parametrize(("widget_id", "state_id", "size_name"), CASES)
-async def test_a_built_in_widget_looks_the_same_as_elements(
-    hass: Any, widget_id: str, state_id: str, size_name: str
+async def assert_same_as_elements(
+    hass: Any, widget_id: str, state: dict[str, Any], size_name: str
 ) -> None:
+    """Convert a widget and compare the pictures, unless its refusal is known."""
     size = (sizes(widget_id) | UNUSUAL_SIZES)[size_name]
     palette = PALETTES[size_name]
-    state = deepcopy(STATES[widget_id][state_id])
     context = context_for(DEFAULT_REGISTRY, widget_id, state, size, palette)
     elements = drawn_elements(widget_id, context)
     frame = Box(*OFFSET, *size)
@@ -142,3 +145,37 @@ def assert_known(
     assert refusal.details["reason"] == "out_of_range"
     assert refusal.details["element"] in {"text", "icon"}
     assert refusal.details["value"] > refusal.details["maximum"] == 256
+
+
+@pytest.mark.parametrize(("widget_id", "state_id", "size_name"), CASES)
+async def test_a_built_in_widget_looks_the_same_as_elements(
+    hass: Any, widget_id: str, state_id: str, size_name: str
+) -> None:
+    state = deepcopy(STATES[widget_id][state_id])
+
+    await assert_same_as_elements(hass, widget_id, state, size_name)
+
+
+def option_cases() -> Iterator[Any]:
+    """Give each value of each option that the first state of a widget does not have."""
+    for widget_id, fields in FIELDS.items():
+        states = STATES[widget_id].values()
+        manifest = DEFAULT_REGISTRY.definition(widget_id)
+        state = next(
+            s for s in states if not is_awaiting_source(manifest, s["sources"])
+        )
+        used = option_defaults(manifest) | state["options"]
+        for key, field in fields.items():
+            for value in values_of(field):
+                if value != used.get(key):
+                    chosen = with_options(state, making_shown(widget_id, key))
+                    changed = with_options(chosen, {key: value})
+                    case_id = f"{widget_id}-{key}-{value}"
+                    yield pytest.param(widget_id, changed, id=case_id)
+
+
+@pytest.mark.parametrize(("widget_id", "state"), option_cases())
+async def test_every_option_can_be_converted(
+    hass: Any, widget_id: str, state: dict[str, Any]
+) -> None:
+    await assert_same_as_elements(hass, widget_id, state, "default")

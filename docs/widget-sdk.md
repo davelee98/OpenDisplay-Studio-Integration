@@ -312,6 +312,7 @@ Assistant down. Never wait for a lock, a file or the network; that belongs in a 
 Studio can turn your widget into a group of the elements it draws, with the values of that
 moment. The menu entry for users follows; the backend can do it now. It is all or nothing: the
 group looks the same to the pixel, or your widget is not converted and the reason names the field.
+That holds at the dashboard's own size: on a display with margins, a text can be a pixel off.
 Nothing has to be declared. Keep to this:
 
 - Return the types and fields of the [ODL elements](odl-coverage.md) with values that the
@@ -320,9 +321,14 @@ Nothing has to be declared. Keep to this:
   several.
 - Keep the number of elements low. A dashboard can have 256. A curve as one `line` for each
   value uses them up quickly, so join values that are closer than a pixel.
-- `dlimg` and `plot` become an image and a history plot. They still load their picture or
-  history each time, so only their place and look are fixed.
-- A widget that draws a message because a source is missing has nothing to convert.
+- A widget with a `plot` is not converted, because the plot would go on with new data. Draw the
+  curve from the data of your sources instead.
+- A `dlimg` becomes an image element with the same address. It still loads its picture each time.
+- A `progress_bar` without a background or fill color becomes rectangles. It cannot show its
+  percentage then.
+- A widget without a source, or with one that Home Assistant no longer has, is not converted. For a
+  source that is not an entity, your provider says so with `"missing": True`.
+- Studio gives up after 20 seconds.
 
 ### Say when it changes
 

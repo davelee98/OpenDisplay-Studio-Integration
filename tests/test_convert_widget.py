@@ -7,6 +7,9 @@ from typing import TYPE_CHECKING, Any
 import pytest
 
 from custom_components.opendisplay_studio import converted_widget
+from custom_components.opendisplay_studio.data_providers.device_entities import (
+    DeviceEntitiesProvider,
+)
 from custom_components.opendisplay_studio.widgets import (
     BUILTIN_WIDGET_DIRECTORY,
     DEFAULT_REGISTRY,
@@ -332,6 +335,18 @@ async def test_only_what_is_gone_is_named(call: Call, hass: HomeAssistant) -> No
     error = await refused(call, [item])
 
     assert error["translation_placeholders"]["sources"] == "sensor.gone"
+
+
+async def test_a_source_that_cannot_be_read_now_is_not_gone(
+    call: Call, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def fail(*_args: object, **_fields: object) -> None:
+        raise ValueError("no luck")
+
+    monkeypatch.setattr(DeviceEntitiesProvider, "async_fetch", fail)
+    picks = {"device": [{"id": "printer"}]}
+
+    await converted(call, [widget_item("device-card", sources=picks, frame=FRAME)])
 
 
 async def test_a_template_that_a_group_cannot_have(call: Call) -> None:
