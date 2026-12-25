@@ -1,4 +1,4 @@
-import { profileTimeFormat } from "./dashboards";
+import { profileTimeFormat, profileTimeZone } from "./dashboards";
 import { strings } from "./strings";
 import type {
   Delivery,
@@ -42,6 +42,18 @@ interface MessageContext {
   timeZone?: string;
   now: Date;
 }
+
+/** The user's language and clock, for the open dashboard. */
+export const messageContext = (
+  hass: HomeAssistant,
+  dashboardId: string
+): MessageContext => ({
+  dashboardId,
+  language: hass.language,
+  locale: hass.locale,
+  timeZone: profileTimeZone(hass),
+  now: new Date(),
+});
 
 /** The numbers start again when Home Assistant does, but no two waits end at the same time. */
 const isSameUpload = (
@@ -263,3 +275,14 @@ export const deliveryMessage = (
   }
   return { type, text: sentences.join(". ") };
 };
+
+/** What to say of a send alone, where nobody follows what comes after its answer. */
+export const answerMessage = (
+  hass: HomeAssistant,
+  dashboardId: string,
+  answer: SentDashboard
+): DeliveryMessage =>
+  deliveryMessage(
+    afterAnswer({}, answer),
+    messageContext(hass, dashboardId)
+  ) ?? { type: "info", text: strings.delivery.unconfirmed };

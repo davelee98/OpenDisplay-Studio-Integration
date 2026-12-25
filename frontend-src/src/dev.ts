@@ -95,7 +95,7 @@ const ICON_NAMES = [
 ];
 
 /** The OpenDisplay devices the harness pretends Home Assistant has set up. */
-let displayDevices: DisplayDevice[] = [
+const allDevices: DisplayDevice[] = [
   {
     id: "hallway",
     name: "Hallway display",
@@ -946,6 +946,10 @@ interface PromoHooks {
   bounds?: Record<string, Box>;
   /** Where the renderer turned each rotated primitive about. */
   pivots?: Record<string, { x: number; y: number }>;
+  /** Which displays the first answer has; the others are as good as not there. */
+  devices?: string[];
+  /** The names of displays that are set up and cannot be reached. */
+  unavailable?: string[];
   /** A widget as the renderer drew it, by widget type, to show in a basic dashboard's region. */
   widgetPictures?: Record<string, string>;
 }
@@ -982,6 +986,13 @@ const preview = (dashboard: Dashboard): string => {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="${dashboard.display.background}"/><rect x="8" y="8" width="388" height="149" rx="3" fill="white" stroke="black"/><circle cx="42" cy="94" r="10" fill="black"/><rect x="38" y="45" width="8" height="50" rx="4" fill="black"/><text x="225" y="52" text-anchor="middle" font-family="Roboto" font-size="22">${dashboard.items.length ? "Kitchen" : ""}</text><text x="225" y="116" text-anchor="middle" font-family="Roboto" font-size="58">21.4 °C</text></svg>`;
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 };
+
+const devicesOf = (ids: string[]): DisplayDevice[] =>
+  allDevices.filter(({ id }) => ids.includes(id));
+
+/** The displays that OpenDisplay has loaded, and the names of those it could not load. */
+let displayDevices = promo?.devices ? devicesOf(promo.devices) : allDevices;
+let unavailableDisplays = promo?.unavailable ?? [];
 
 /** What the list of dashboards shows, drawn like the preview of the editor. */
 const pictures = new MockPictures(
@@ -1497,6 +1508,17 @@ const hass: HomeAssistant = {
         ),
       } as T;
     }
+    if (message.type === "opendisplay_studio/preview_sending") {
+      const dashboard = message.dashboard as Dashboard;
+      if (!layoutFits(dashboard)) return refuseLayout();
+      return {
+        imageUrl: preview(dashboard),
+        sourcePrompts: widgetsAwaitingSources(
+          dashboard.items,
+          installedWidgets(hass.language)
+        ).map((item) => item.name),
+      } as T;
+    }
     if (message.type === "opendisplay_studio/send_to_device") {
       if (sendsAreRefused) {
         return refuse("send_failed", "The display refused it");
@@ -1565,7 +1587,11 @@ const hass: HomeAssistant = {
       return { starters: offeredStarters(request) } as T;
     }
     if (message.type === "opendisplay_studio/list_devices") {
-      return { devices: displayDevices, uploadSettings } as T;
+      return {
+        devices: displayDevices,
+        unavailable: unavailableDisplays,
+        uploadSettings,
+      } as T;
     }
     if (message.type === "opendisplay_studio/reload_widgets") {
       loadedPackages = new Set(installedPackages);
@@ -1735,6 +1761,8 @@ declare global {
       breakDashboard: (dashboardId: string, error?: string) => void;
       /** From now on only these devices are there, each with the width and height. */
       resizeDevices: (sizes: Record<string, [number, number]>) => void;
+      /** From now on these devices are there, and displays of these names out of reach. */
+      setDevices: (ids: string[], unavailable: string[]) => void;
       /** Lets the next answers about the frames of a layout wait until they are released. */
       holdLayoutFrames: () => void;
       releaseLayoutFrames: () => void;
@@ -1756,6 +1784,7 @@ declare global {
       sendElsewhere: (deviceId: string, name: string) => void;
       /** From now on every send to a display fails. */
       refuseSends: () => void;
+      acceptSends: () => void;
       deliveryListeners: (deviceId: string) => number;
     };
   }
@@ -1779,6 +1808,10 @@ window.__ODS_E2E__ = {
       const size = sizes[device.id];
       return size ? [{ ...device, width: size[0], height: size[1] }] : [];
     });
+  },
+  setDevices: (ids, unavailable) => {
+    displayDevices = devicesOf(ids);
+    unavailableDisplays = unavailable;
   },
   holdLayoutFrames: () => {
     layoutFramesReady = new Promise((resolve) => {
@@ -1810,6 +1843,9 @@ window.__ODS_E2E__ = {
     void deliveries.send(deviceId, { dashboardId: name, dashboardName: name }),
   refuseSends: () => {
     sendsAreRefused = true;
+  },
+  acceptSends: () => {
+    sendsAreRefused = false;
   },
   deliveryListeners: (deviceId) => deliveries.listening(deviceId),
 };

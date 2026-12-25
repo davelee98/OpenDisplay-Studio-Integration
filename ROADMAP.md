@@ -1993,7 +1993,7 @@ Finish **10.1** (gallery thumbnails) before the starter dashboards.
   Inklets. Use version 2 files with named source slots (16.4) and no installation ids. Label
   gallery examples and editor samples (16.6). Test each offered size, one weather slot shared
   by two Inklets, a rejected sensor of the wrong type and a skipped calendar.
-- [ ] **16.13 A guided start.** With no dashboards yet, Studio leads through three steps: pick a
+- [x] **16.13 A guided start.** With no dashboards yet, Studio leads through three steps: pick a
   display, pick a starter, send it. Each step can be skipped, and the guide can be opened again.
   Pick sources within the starter step. Before sending, show the backend display picture with
   real data and missing-source messages. Name the destination and explain automatic refreshing.
@@ -2002,6 +2002,10 @@ Finish **10.1** (gallery thumbnails) before the starter dashboards.
   Show any existing schedule changes before confirmation. Skipping send keeps a Draft without
   scheduling it. Without a display, explain how to add one and offer a size and Draft instead.
   Test both skips and compare the final preview with the sent PNG for a skipped source.
+  - Until 15.1 the confirmation saves, links and sends. The last step says that Studio sends the
+    picture once. 15.1 completes the confirmation.
+  - The guide opens by itself once. After it was closed it stays closed in that browser, and the
+    empty list has a large button for it. New dashboard has one too.
 
 **Accepted when:** on a new installation with one OpenDisplay display, a filled dashboard with the
 user's own entities is on that display without typing, and someone who has never seen Studio can do

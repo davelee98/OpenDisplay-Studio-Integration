@@ -641,7 +641,7 @@ overrides pause without ending it. The [SVG limits](FEATURES.md#svg-limits) appl
 |---|---|---|---|
 | Gallery | R10.1 | Other | Done. Studio draws missing or old pictures of the gallery one at a time and keeps them in memory. |
 | Starting points | R16.4, 16.12 | Shared | Preview the result of skipped source slots. |
-| First dashboard | R16.13, 15.1 | Other | Confirm saving, sending and scheduling. |
+| First dashboard | R16.13, 15.1 | Other | The guide confirms saving and sending. Confirm scheduling with 15.1. |
 | Editors | R12.7 | Shared | Compare pixels after copying as Advanced. |
 | Import and export | R16.2, 16.5, 19.10 / L5 | Shared | Round-trip regions and locale in JSON and YAML. Include styles when supported. |
 | Importing a file | R16.1, 16.2 | Other | Replace layout and items in one undo step. |

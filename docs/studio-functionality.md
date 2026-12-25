@@ -60,7 +60,7 @@ A physical display is optional for design and Media Source use.
 - `list_devices` answers those displays as `devices`. As `unavailable` it answers the names of
   displays that are set up but not loaded, such as one that was asleep when HA started or whose
   setup failed. HA cannot send to these. Ignored and disabled entries are in neither list. The
-  panel does not show these names yet. As `uploadSettings` it answers the values of `ditherMode` and
+  [guide](#the-guide) shows these names. As `uploadSettings` it answers the values of `ditherMode` and
   `refreshMode` that the installed OpenDisplay offers.
 - Display settings include background, padding, rotation, snap size and Media Source orientation.
   The eight palette choices span monochrome, red and/or yellow, Spectra 6, seven colors and
@@ -323,6 +323,42 @@ See [compiler](../custom_components/opendisplay_studio/compiler.py),
 [images](../custom_components/opendisplay_studio/images.py) and
 [plot history](../custom_components/opendisplay_studio/history.py).
 
+### The guide
+
+The guide leads to a first dashboard in three steps. It opens by itself when Studio opens and there
+is no dashboard, not even a broken one. Once it was closed, it stays closed in that browser. It opens
+again with **Set up your display** in the empty list and with **Guide me** in the New dashboard dialog,
+which hands over its display.
+
+1. **Pick your display.** The same choice as in the New dashboard dialog, with the first device
+   selected. **Continue without a display** goes on with a size. When there is no device, the guide
+   links to the integrations of HA, where new displays appear, and **Look again** asks for them
+   again. Displays that are set up but cannot be reached are named.
+2. **Pick what it shows.** The starters that suit the display, with the first one selected, then its
+   sources. **Start with an empty dashboard** opens the New dashboard dialog with this display.
+3. **Send it.** The picture of `preview_sending`, the display it goes to, the widgets without a
+   source, and that Studio sends the picture once.
+   - **Send to** the display stores the dashboard as Ready, linked to the display, and then sends what
+     was stored. The guide then says what the answer to the send tells, as the editor does.
+   - **Keep as draft** stores a Draft and opens it. Nothing is sent. Without a display it is the only
+     choice.
+
+| What happens | Result |
+|---|---|
+| The guide is closed before the last step is confirmed | Nothing is stored. The choices stay until the page is loaded again |
+| The dashboard cannot be saved | Nothing is sent. The step stays with the reason |
+| No answer comes to the save | The guide ends, and nothing is sent. Studio loads the list again and asks the user to look there first, because a second try could store it twice |
+| No answer comes to the send | The guide says that the dashboard is saved and that the picture may be on its way. **Try again** only sends |
+| The dashboard is saved and cannot be sent | It stays, as Ready. **Try again** only sends |
+| The guide is closed while it saves or sends | Both go on. The page then says how it ended, until the user closes the message |
+| The picture cannot be drawn | Nothing can be sent. The dashboard can be kept as a Draft |
+
+Going back keeps what was chosen. Another starter asks for its own sources again. When the display
+changes, the starters are asked for again, and the guide says when the picked one no longer fits.
+
+See the [steps](../frontend-src/src/guide.ts) and what is
+[done between them](../frontend-src/src/guide-session.ts).
+
 ## Preview, delivery and reuse
 
 | Action | What the recipient gets |
@@ -339,7 +375,8 @@ See [compiler](../custom_components/opendisplay_studio/compiler.py),
 The backend can also show what a send would give, before anything is sent. The command
 `preview_sending` draws an open or saved dashboard with live data and the source prompts, without
 examples and without a margin. The picture is upright; turned by the dashboard's rotation, it is
-the one the display gets if the data has not changed. The panel does not use the command yet.
+the one the display gets if the data has not changed. The last step of the [guide](#the-guide)
+shows it.
 Web addresses are taken out of the reason when any picture cannot be drawn, also in the HA log.
 
 For periodic delivery, call the action `opendisplay_studio.send_dashboard` in an HA automation.

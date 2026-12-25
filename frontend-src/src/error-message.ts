@@ -37,5 +37,16 @@ export const messageFrom = (error: unknown, fallback: string): string => {
 export const isUnanswered = (error: unknown): boolean =>
   codeFrom(error) === undefined;
 
+/** Nobody knows whether a new dashboard was stored. The list was loaded again, if it could be. */
+export class MaybeStoredError extends Error {
+  public readonly isListOld: boolean;
+
+  public constructor(isListOld: boolean) {
+    const { mayBeCreated, mayBeCreatedListOld } = strings.app;
+    super(isListOld ? mayBeCreatedListOld : mayBeCreated);
+    this.isListOld = isListOld;
+  }
+}
+
 export const isSaveUnconfirmed = (error: unknown): boolean =>
   codeFrom(error) === "save_unconfirmed";
