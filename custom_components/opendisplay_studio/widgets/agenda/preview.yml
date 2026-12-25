@@ -16,7 +16,7 @@ docs:
   - {title: "A busy week", state: ten-events, size: half vertical}
   - {title: "A single event", state: one-event, size: small}
   - {title: "Nothing planned", state: empty, size: small}
-  - {title: "A smaller text size fits more events", state: ten-events, size: quadrant, palette: spectra6, options: {textSize: 12}}
+  - {title: "A smaller text size fits more events", state: ten-events, size: quadrant, palette: spectra6, options: {textSize: 12, maxEvents: 10}}
   - {title: "In Atkinson Hyperlegible, made to be easy to read", state: two-children, size: quadrant, palette: spectra6, options: {font: AtkinsonHyperlegible-Bold.ttf}}
   - {title: "In IBM Plex Mono, so the times line up", state: ten-events, size: half vertical, palette: spectra6, options: {font: IBMPlexMono-Medium.ttf, textSize: 13}}
   - {title: "In Inter on half of a display", state: two-children, size: half horizontal, palette: spectra6, options: {font: Inter-SemiBold.ttf, color: blue}}

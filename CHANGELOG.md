@@ -4,8 +4,9 @@
 
 - Agenda says how many events it leaves out, with "+3 more" as its last line. It counts the events
   that have no room and those after "Number of events", within the days that Agenda looks ahead. An
-  Agenda that already leaves out events gets this line too, so its text can become a little smaller,
-  or the last event gives way to it. When there is room for only one event, that event stays.
+  Agenda that already leaves out events gets this line too, so its text can become smaller, or the
+  last event gives way to it. When there is room for only one event, that event stays. The display
+  also refreshes when an event ends that is only counted, so that the number stays right.
 - Studio can keep how many pixels the frame of a display hides at each edge. Every dashboard then
   gets smaller on that display, so that nothing is behind the frame. Text stays as sharp as before.
   The fields to enter the numbers follow in the panel.
