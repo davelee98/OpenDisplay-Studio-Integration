@@ -320,12 +320,13 @@ async def _async_send(
                 if request.force
                 else await _async_settled(hass, device_id, drawing)
             )
-            outcome = settled or await _async_upload(
-                hass, device_id, drawing, request, shutdown
-            )
-            outcomes[device_id] = outcome
-            if _is_on_its_way(outcome):
-                _forget_older(hass, device_id, drawing, request)
+            if settled is None:
+                outcomes[device_id] = await _async_upload(
+                    hass, device_id, drawing, request, shutdown
+                )
+            else:
+                outcomes[device_id] = settled
+                _forget_older(hass, device_id, drawing, request, settled)
         except Exception as error:  # noqa: BLE001
             # Something in Studio itself failed. The next displays still get it.
             name = display_name(hass, device_id) or device_id
@@ -339,9 +340,15 @@ def _is_on_its_way(outcome: Outcome) -> bool:
 
 
 def _forget_older(
-    hass: HomeAssistant, device_id: str, drawing: Drawing, request: SendRequest
+    hass: HomeAssistant,
+    device_id: str,
+    drawing: Drawing,
+    request: SendRequest,
+    outcome: Outcome,
 ) -> None:
-    """Drop what waits for a display that this send has made superfluous."""
+    """Drop what waits for a display if this send has made it superfluous."""
+    if not _is_on_its_way(outcome):
+        return
     pending_sends = _studio(hass).pending_sends
     if request.origin == "person":
         dashboard_id = drawing.dashboard_id
@@ -474,12 +481,20 @@ async def _async_upload_outcome(
     if newest is not None:
         failure = newest.failure
         return Replaced(newest, failure and _error(hass, device_id, failure))
+    # An older request that had to wait began again, and so has a higher number.
+    if request.origin == "automation" and _studio(hass).pending_sends.is_outdated(
+        device_id, request.asked
+    ):
+        return Replaced(_sent_pictures(hass).latest(device_id), None)
     # Something may have been sent there while this picture was drawn.
     if isinstance(decision_for(hass, device_id, request.origin), Wait):
         return _postpone(hass, device_id, drawing.dashboard_id, request)
     upload = await async_upload(hass, device_id, drawing, context=request.context)
     upload.delivery.failure = _failure_of(hass, upload, shutdown)
-    return _outcome_of(hass, upload)
+    outcome = _outcome_of(hass, upload)
+    # At once, so that no older request gets there before the caller goes on.
+    _forget_older(hass, device_id, drawing, request, outcome)
+    return outcome
 
 
 def _outcome_of(hass: HomeAssistant, upload: Upload) -> Outcome:

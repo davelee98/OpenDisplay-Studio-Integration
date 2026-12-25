@@ -13,10 +13,17 @@ from homeassistant.util import dt as dt_util
 
 from .compiler import DashboardCompileError
 from .const import DOMAIN, LOGGER
+from .devices import display_name
 from .rendering import OdlRenderError
 from .send_checks import check_display, ready_dashboard
 from .send_rules import SENDING_LIMIT, Wait, is_stuck
-from .sending import SendRequest, async_send_dashboard, decision_for, without_addresses
+from .sending import (
+    SendRequest,
+    async_send_dashboard,
+    decision_for,
+    traceback_without_addresses,
+    without_addresses,
+)
 
 if TYPE_CHECKING:
     import asyncio
@@ -101,10 +108,7 @@ class PendingSends:
             force = waiting.request.force or request.force
             waiting.request = waiting.request._replace(force=force)
             request = request._replace(force=force)
-        latest = max(
-            self._served.get(device_id, 0), waiting.request.asked if waiting else 0
-        )
-        if latest > request.asked:
+        if waiting is not None and waiting.request.asked > request.asked:
             return None
         pending = self._pending[device_id] = PendingSend(dashboard_id, request)
         self.look_again(device_id)
@@ -121,9 +125,13 @@ class PendingSends:
 
     @callback
     def note_served(self, device_id: str, asked: int) -> None:
-        """Drop what waits, or comes too late, if it is older than this request."""
+        """Drop what waits if it is older than this request, and refuse it from now."""
         self._served[device_id] = max(self._served.get(device_id, 0), asked)
         self._forget_older(device_id, asked)
+
+    def is_outdated(self, device_id: str, asked: int) -> bool:
+        """Return whether a display got what an automation asked for later than this."""
+        return asked < self._served.get(device_id, 0)
 
     def _forget_older(self, device_id: str, number: int) -> None:
         waiting = self._pending.get(device_id)
@@ -195,6 +203,7 @@ class PendingSends:
         The automation has ended long ago, so what goes wrong is only in the log.
         """
         studio = cast("OpenDisplayStudioData", self._hass.data[DOMAIN])
+        name = display_name(self._hass, device_id) or device_id
         try:
             dashboard = ready_dashboard(studio.dashboards, pending.dashboard_id)
             check_display(self._hass, dashboard, device_id)
@@ -204,12 +213,18 @@ class PendingSends:
             sent.delivery_to(device_id)
         except (HomeAssistantError, DashboardCompileError, OdlRenderError) as err:
             LOGGER.warning(
-                "A dashboard that an automation sent could not be sent after the wait: "
-                "%s",
+                'Dashboard %s could not be sent to the display "%s" after the wait: %s',
+                pending.dashboard_id,
+                name,
                 without_addresses(err),
             )
-        except Exception:  # noqa: BLE001 - nobody else would hear of it
-            LOGGER.exception("A dashboard that an automation sent was lost")
+        except Exception as err:  # noqa: BLE001 - nobody else would hear of it
+            LOGGER.error(
+                'Dashboard %s for the display "%s" was lost after the wait:\n%s',
+                pending.dashboard_id,
+                name,
+                traceback_without_addresses(err),
+            )
 
 
 async def async_pace_sends(hass: HomeAssistant) -> None:

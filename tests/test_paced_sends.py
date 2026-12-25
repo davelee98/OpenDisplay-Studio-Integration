@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from homeassistant.core import CoreState
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant_custom_component.common import (
@@ -15,7 +16,7 @@ from pytest_homeassistant_custom_component.common import (
     async_fire_time_changed,
 )
 
-from custom_components.opendisplay_studio import sending
+from custom_components.opendisplay_studio import pending_sends, sending
 from custom_components.opendisplay_studio.const import DOMAIN
 from custom_components.opendisplay_studio.delivery_news import async_watch_deliveries
 from custom_components.opendisplay_studio.delivery_record import Delivery
@@ -53,7 +54,7 @@ if TYPE_CHECKING:
     type Call = Callable[..., Coroutine[Any, Any, dict[str, Any]]]
 
 TEN = datetime(2026, 12, 24, 10, tzinfo=UTC)
-LOST = "could not be sent after the wait"
+LOST = "after the wait:"
 
 
 def at(minute: float) -> datetime:
@@ -485,9 +486,58 @@ class TestTheOneThatWaits:
         assert uploads.displays == [home.hall]
         [told] = [r.getMessage() for r in caplog.records if LOST in r.getMessage()]
         assert reason in told
+        assert x["id"] in told
+        assert '"Hall"' in told
         # It is not tried again.
         await home.until(60)
         assert caplog.text.count(LOST) == 1
+
+    async def test_one_that_is_lost_is_in_the_log_without_addresses(
+        self,
+        hass: HomeAssistant,
+        home: Home,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        Uploads(hass)
+        x = await home.save("X")
+        await home.ask(x)
+        await home.ask(x)
+
+        def fail(*_arguments: Any) -> None:
+            raise ValueError("http://home.local/picture and AA:BB:CC:DD:EE:FF")
+
+        monkeypatch.setattr(pending_sends, "check_display", fail)
+        await home.until(15)
+
+        [told] = [r for r in caplog.records if "was lost" in r.getMessage()]
+        assert x["id"] in told.getMessage()
+        assert '"Hall"' in told.getMessage()
+        assert "ValueError" in caplog.text
+        assert "home.local" not in caplog.text
+        assert "AA:BB" not in caplog.text
+
+    async def test_an_older_request_that_comes_late_passes_on_its_force(
+        self, hass: HomeAssistant, home: Home
+    ) -> None:
+        uploads = Uploads(hass)
+        x = await home.save("X")
+        await home.ask(x)
+        await home.until(15)
+        home.held["X"] = asyncio.Event()
+        older = hass.async_create_task(home.ask(x, force=True))
+        while home.drawn != ["X", "X"]:
+            await home.begun.get()
+        # A picture that had waited for the display arrives.
+        arrived = Delivery(home.hall, "picture", 0, counts_from=at(15))
+        home.studio.delivery_times.note(arrived, *[True])
+        assert is_waiting(await home.ask(x), home.hall) == at(30)
+        home.held["X"].set()
+
+        assert (await older)["results"][home.hall]["status"] == "replaced"
+        await home.until(30)
+
+        assert uploads.displays == [home.hall] * 2
 
     async def test_a_newer_request_is_not_replaced_by_an_older_one(
         self, hass: HomeAssistant, home: Home
@@ -703,6 +753,19 @@ class TestTheEnd:
         await home.ask(y)
         assert is_waiting(await home.ask(x), home.hall) == at(30)
 
+    async def test_the_error_says_that_home_assistant_stops(
+        self, hass: HomeAssistant, home: Home, entry: MockConfigEntry
+    ) -> None:
+        Uploads(hass)
+        x = await home.save("X")
+        await home.ask(x)
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        hass.set_state(CoreState.stopping)
+
+        with pytest.raises(HomeAssistantError, match="Home Assistant"):
+            await home.ask(x)
+        hass.set_state(CoreState.running)
+
     async def test_while_it_is_drawn(
         self, hass: HomeAssistant, home: Home, entry: MockConfigEntry
     ) -> None:
@@ -878,6 +941,78 @@ class TestTheLatestRequestWins:
         assert uploads.displays == [home.hall]
 
 
+class TestAnOlderRequestThatIsDrawnLate:
+    """X is uploaded while Y waits. Z came last, but is drawn before Y."""
+
+    async def begin(
+        self, hass: HomeAssistant, home: Home
+    ) -> list[asyncio.Task[dict[str, Any]]]:
+        senders = []
+        for name in "XYZ":
+            home.held[name] = asyncio.Event()
+            dashboard = await home.save(name)
+            senders.append(hass.async_create_task(home.ask(dashboard)))
+            assert await home.begun.get() == name
+        return senders
+
+    async def y_begins_again(self, home: Home, y: asyncio.Task[dict[str, Any]]) -> None:
+        home.held["Y"].set()
+        assert (await y)["results"][home.hall]["status"] == "waiting"
+        home.held["Y"] = asyncio.Event()
+
+    async def test_it_does_not_replace_what_waits_for_a_sleeping_display(
+        self, hass: HomeAssistant, home: Home
+    ) -> None:
+        async_watch_other_senders(hass)
+        async_watch_deliveries(hass)
+        displays = SleepingDisplays(hass, home.clock)
+        displays.add_entities(home.hall)
+        displays.asleep.add(home.hall)
+        displays.gate = asyncio.Event()
+        x, y, z = await self.begin(hass, home)
+        home.held["X"].set()
+        await displays.started.get()
+        await self.y_begins_again(home, y)
+        displays.gate.set()
+        await x
+        assert await home.begun.get() == "Y"
+        home.held["Z"].set()
+        assert (await z)["results"][home.hall]["status"] == "queued"
+
+        home.held["Y"].set()
+        await home.settle()
+        await home.until(60)
+
+        assert displays.uploads == [home.hall] * 2
+        latest = home.studio.sent_pictures.latest(home.hall)
+        assert latest is not None
+        assert latest.dashboard_name == "Z"
+
+    async def test_it_does_not_wait_for_the_next_interval(
+        self, hass: HomeAssistant, home: Home
+    ) -> None:
+        displays = LatestWins(hass)
+        x, y, z = await self.begin(hass, home)
+        home.held["X"].set()
+        await displays.next_start()
+        await self.y_begins_again(home, y)
+        displays.error = upload_error()
+        displays.finish(home.hall)
+        with pytest.raises(HomeAssistantError):
+            await x
+        assert await home.begun.get() == "Y"
+        displays.error = None
+        home.held["Z"].set()
+        await z
+
+        home.held["Y"].set()
+        await home.settle()
+        await home.until(60)
+
+        assert displays.arrived == [home.hall]
+        assert home.drawn == ["X", "Y", "Z", "Y"]
+
+
 STUCK = 'Sending to the display "Hall" did not end within 15 minutes'
 
 
@@ -904,7 +1039,8 @@ class TestASendThatNeverEnds:
         assert answer["results"][home.hall]["status"] == "waiting"
         assert STUCK not in caplog.text
 
-        await self.later(home, 29)
+        assert len(displays.started) == 1
+        await self.later(home, 15)
         assert await displays.next_start() == home.hall
         displays.finish(home.hall)
         await hangs
@@ -996,4 +1132,38 @@ class TestSeveralThatWaited:
         others = [await displays.next_start() for _ in range(2)]
         assert sorted(others) == sorted(halls[1:])
         displays.finish(halls[0])
+        await home.settle()
+
+    async def test_one_that_was_given_up_ends_without_letting_two_go(
+        self, hass: HomeAssistant, home: Home
+    ) -> None:
+        displays = OneByOne(hass)
+        kitchen = add_display(hass, "Kitchen")
+        displays.finish(home.hall)
+        x, y, z = [await home.save(name) for name in "XYZ"]
+        await home.ask(x)
+        await home.ask(y)
+        displays.begin_again()
+        displays.finish(kitchen)
+        assert await displays.next_start() == home.hall
+        home.clock.move_to(at(15))
+        async_fire_time_changed(hass, at(15))
+        assert await displays.next_start() == home.hall
+        home.clock.move_to(at(16))
+        await home.ask(x, kitchen)
+        assert await displays.next_start() == kitchen
+        await home.ask(y, kitchen)
+        await home.ask(z)
+
+        # The upload of Z ends the one of Y, and holds up the kitchen in its place.
+        home.clock.move_to(at(30))
+        async_fire_time_changed(hass, at(30))
+        assert await displays.next_start() == home.hall
+        home.clock.move_to(at(31))
+        async_fire_time_changed(hass, at(31))
+        for _ in range(20):
+            await asyncio.sleep(0)
+        assert home.drawn == ["X", "Y", "X", "Z"]
+        displays.finish(home.hall)
+        assert await displays.next_start() == kitchen
         await home.settle()

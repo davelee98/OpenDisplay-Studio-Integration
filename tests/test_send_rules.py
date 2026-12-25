@@ -32,11 +32,12 @@ def at(minute: float) -> datetime:
         (14.99, "automation", TEN, None, Wait(at(15), "minimum_interval")),
         (15, "automation", TEN, None, Send()),
         (60, "automation", TEN, None, Send()),
-        (6, "automation", TEN, at(5), Wait(at(21), "uploading")),
-        (60, "automation", None, at(50), Wait(at(75), "uploading")),
+        (6, "automation", TEN, at(5), Wait(at(20), "uploading")),
+        (60, "automation", None, at(50), Wait(at(65), "uploading")),
         # An upload that never ends, and a clock that went back a year during one.
-        (60, "automation", None, at(45.01), Wait(at(75), "uploading")),
+        (60, "automation", None, at(45.01), Wait(at(60.01), "uploading")),
         (60, "automation", None, at(45), Send()),
+        (0, "automation", None, at(14), Wait(at(15), "uploading")),
         (60, "automation", at(50), at(45), Wait(at(65), "minimum_interval")),
         (0, "automation", None, at(525600), Send()),
         (1, "person", TEN, None, Send()),
@@ -55,6 +56,13 @@ def test_when_a_send_may_go(
     decided = decide(at(minute), origin, display)
 
     assert (type(decided), decided) == (type(decision), decision)
+
+
+def test_an_upload_holds_back_a_short_interval_no_longer() -> None:
+    minute = timedelta(minutes=1)
+    for now, until in ((5, 6), (14.5, 15)):
+        decided = decide(at(now), "automation", DisplayState(None, minute, TEN))
+        assert decided == Wait(at(until), "uploading")
 
 
 @pytest.mark.parametrize(

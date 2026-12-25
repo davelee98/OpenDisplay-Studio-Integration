@@ -63,8 +63,9 @@ def decide(now: datetime, origin: Origin, display: DisplayState) -> Send | Wait:
     since = display.sending_since
     if since is not None and not is_stuck(now, since):
         # The interval begins again once that picture is there. If it fails, the end of
-        # the upload is the time to ask again.
-        return Wait(now + display.minimum_interval, "uploading")
+        # the upload is the time to ask again, and if it never ends, the limit is.
+        until = min(now + display.minimum_interval, since + SENDING_LIMIT)
+        return Wait(until, "uploading")
     if display.last_delivered_at is None:
         return Send()
     until = display.last_delivered_at + display.minimum_interval
