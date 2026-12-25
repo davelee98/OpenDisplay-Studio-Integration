@@ -18,6 +18,9 @@ import type { ContainerItem, Dashboard, StudioItem } from "../src/types";
 
 const FREE = "opendisplay_studio/free_container";
 const PREVIEW = "opendisplay_studio/compose_preview";
+const LATE = "The picture is still being drawn. Try again in a moment.";
+const FAILED =
+  "Nobody knows where the elements are until the picture can be drawn again.";
 const DISPLAY = { width: 400, height: 300 };
 
 const outline = (page: Page, id: string): Locator =>
@@ -508,23 +511,88 @@ test("another dashboard gets nothing of a drag", async ({ page }) => {
   await expectNothingChanged(page);
 });
 
-test("a marker waits for the picture that shows the layout", async ({
+for (const id of ["clock", "plain"]) {
+  test(`${id} gets its marker when the picture arrives during the drag`, async ({
+    page,
+  }) => {
+    await openDashboard(page, "Mixed");
+    await onCommand(page, PREVIEW, "wait");
+    await row(page, "date").hover();
+    await button(page, "Hide Date").click();
+    // What is known are the frames from before, so nobody knows the places now.
+    await holdAt(page, id, 262, 70);
+    await expect(marker(page)).toHaveCount(0);
+    await expect(async () => {
+      await finishCommands(page, PREVIEW);
+      await expect(marker(page)).toHaveCount(1, { timeout: 100 });
+    }).toPass();
+    await page.mouse.up();
+    await expect(row(page, id)).toHaveAttribute("data-depth", "1");
+    await expect(page.getByText(LATE)).toHaveCount(0);
+  });
+}
+
+test("a drop says that the picture is late, and works once it is there", async ({
   page,
 }) => {
   await openDashboard(page, "Mixed");
   await onCommand(page, PREVIEW, "wait");
-  await row(page, "date").hover();
-  await button(page, "Hide Date").click();
-  // What is known are the frames from before, so nobody knows the places now.
-  await holdAt(page, "clock", 262, 70);
-  await expect(ghost(page)).toHaveCount(1);
-  await expect(marker(page)).toHaveCount(0);
+  await dragTo(page, "clock", 262, 70);
+  await expect(status(page)).toHaveText("Clock: 2 of 3");
+  const order = ["Date", "Clock", "Label"];
+  // Out of the layout, within it, and into it from another one or the top level.
+  for (const [id, x, y] of [
+    ["date", 200, 20],
+    ["date", 330, 70],
+    ["cell", 50, 70],
+    ["plain", 50, 70],
+  ] as const) {
+    const before = await placeOf(outline(page, id));
+    await dragTo(page, id, x, y);
+    await expect(page.getByText(LATE)).toBeVisible();
+    expect(await placeOf(outline(page, id))).toEqual(before);
+    expect(await namesOf(page, "row")).toEqual(order);
+    await page.getByRole("button", { name: "Dismiss alert" }).click();
+  }
   await expect(async () => {
     await finishCommands(page, PREVIEW);
+    await holdAt(page, "cell", 45, 70);
     await expect(marker(page)).toHaveCount(1, { timeout: 100 });
   }).toPass();
   await page.mouse.up();
-  await expect(status(page)).toHaveText("Clock: 3 of 3");
+  await expect.poll(() => namesOf(page, "row")).toEqual(["Cell", ...order]);
+});
+
+test("a drop says that nobody knows the place without a picture", async ({
+  page,
+}) => {
+  await openDashboard(page, "Mixed");
+  await onCommand(page, PREVIEW, "drop");
+  await dragTo(page, "clock", 262, 70);
+  await expect(page.getByText("Connection lost")).toBeVisible();
+  await dragTo(page, "date", 200, 20);
+  await expect(page.getByText(FAILED)).toBeVisible();
+  await expect(page.getByText(LATE)).toHaveCount(0);
+  await expect(row(page, "date")).toHaveAttribute("data-depth", "1");
+  // The drop asks for the picture again, and with it the next one works.
+  await expect(page.getByText("Connection lost")).toHaveCount(0);
+  await holdAt(page, "label", 45, 70);
+  await expect(marker(page)).toHaveCount(1);
+  await page.mouse.up();
+  await expect
+    .poll(() => namesOf(page, "row"))
+    .toEqual(["Label", "Date", "Clock"]);
+});
+
+test("the second of two quick drags is not lost without a word", async ({
+  page,
+}) => {
+  await openDashboard(page, "Mixed");
+  await dragTo(page, "clock", 262, 70);
+  await dragTo(page, "label", 200, 20);
+  const isOut = (await row(page, "label").getAttribute("data-depth")) === "0";
+  // The picture can be there already. Only one of the two may be true.
+  await expect(page.getByText(LATE)).toHaveCount(isOut ? 0 : 1);
 });
 
 test("a late answer is not used for a dashboard that has changed", async ({
@@ -692,6 +760,26 @@ test("a new element of the library goes where the marker is", async ({
   await expect(row(page, "clock")).not.toHaveClass(/active/);
   await button(page, "Undo").click();
   await expect(button(page, "Undo")).toBeDisabled();
+});
+
+test("a new element goes to the end while the picture is late, and that is said", async ({
+  page,
+}) => {
+  await openDashboard(page, "Mixed");
+  await onCommand(page, PREVIEW, "wait");
+  await dragTo(page, "clock", 262, 70);
+  await expect(status(page)).toHaveText("Clock: 2 of 3");
+  const tile = libraryItem(page, "Section title");
+  await tile.scrollIntoViewIfNeeded();
+  await tile.hover();
+  await page.mouse.down();
+  await pointAt(page, 105, 70);
+  await expect(marker(page)).toHaveCount(0);
+  await page.mouse.up();
+  await expect(status(page)).toHaveText(/: 4 of 4$/);
+  const names = await namesOf(page, "row");
+  expect(names.slice(0, 3)).toEqual(["Date", "Clock", "Label"]);
+  await expect(status(page)).toHaveText(`${names[3]}: 4 of 4`);
 });
 
 test("the marker is as easy to see however small the display is shown", async ({

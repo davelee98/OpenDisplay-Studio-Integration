@@ -31,8 +31,10 @@ export type DropPlace =
   | { kind: "layout"; containerId: string; slot: InsertionSlot }
   /** The container cannot have it. */
   | { kind: "refused"; refusal: Refusal }
-  /** It stays where it is, or nobody knows yet where the elements of the container are. */
-  | { kind: "nothing"; containerId?: string };
+  /** It stays where it is. */
+  | { kind: "nothing"; containerId?: string }
+  /** The last picture does not show where a layout has its elements now. */
+  | { kind: "unknown"; containerId?: string };
 
 /** What the canvas shows, and what counts there. */
 export interface CanvasScene {
@@ -98,13 +100,16 @@ const placeInLayout = (
       ? undefined
       : insertionRefusal(dashboard, [item], container.id, definitions);
   if (refusal) return { kind: "refused", refusal };
-  const nothing: DropPlace = { kind: "nothing", containerId: container.id };
-  if (!preview || !isPictured(scene, container.id)) return nothing;
+  if (!preview || !isPictured(scene, container.id)) {
+    return { kind: "unknown", containerId: container.id };
+  }
   const frames = canvasFrames(dashboard.items, preview.itemBounds);
   const isFromLayout = parent ? isAutomatic(parent) : false;
   const size = expectedSize(item, isFromLayout, frames[item.id]);
   const slot = insertionSlot(container, { item, size }, frames, point);
-  return slot ? { kind: "layout", containerId: container.id, slot } : nothing;
+  return slot
+    ? { kind: "layout", containerId: container.id, slot }
+    : { kind: "nothing", containerId: container.id };
 };
 
 /** What letting go of an element at a point of the display does; a new one is in no container. */
@@ -129,7 +134,7 @@ export const dropPlaceAt = (
   const parent = locate(items, item.id)?.parent;
   const isKnown =
     isPictured(scene, parent?.id) && isPictured(scene, container?.id);
-  return { kind: isKnown ? "absolute" : "nothing", containerId: container?.id };
+  return { kind: isKnown ? "absolute" : "unknown", containerId: container?.id };
 };
 
 /** The move of the layers that takes an element to its place in a layout. */

@@ -173,11 +173,13 @@ describe("what letting go of an element on the canvas does", () => {
       preview: { ...scene.preview, composedFrom: before },
     } as CanvasScene;
     expect(dropAt(stale, "free", 110, 80)).toEqual({
-      kind: "nothing",
+      kind: "unknown",
       containerId: "row",
     });
+    // Also when it would stay in its place, which nobody can tell now.
+    expect(dropAt(stale, "a", 110, 80)).toMatchObject({ kind: "unknown" });
     // Where it is now is not known either, so neither is where it would go.
-    expect(dropAt(stale, "a", 390, 10)).toMatchObject({ kind: "nothing" });
+    expect(dropAt(stale, "a", 390, 10)).toEqual({ kind: "unknown" });
     expect(dropAt(stale, "free", 390, 10)).toEqual({ kind: "absolute" });
     expect(dropAt({ ...scene, preview: undefined }, "free", 390, 10)).toEqual({
       kind: "absolute",

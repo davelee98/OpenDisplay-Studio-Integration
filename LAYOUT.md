@@ -288,8 +288,10 @@ The canvas makes the same moves as the tree, with one element at a time (L5.2b,
 `drop-place.ts`). An element that a layout has placed stays there during the drag. Its outline
 follows the pointer, and a marker shows the place it would get. `insertion-slot.ts` works the
 places out from the frames of the last picture and the rules of the container. A test compares
-them with the frames of the engine. While a new picture is on its way, there is no marker and a
-drop on the layout does nothing. One from the library goes to the end then. The 8 screen pixels
+them with the frames of the engine. While a new picture is on its way, there is no marker, and a
+drag that is still held gets it with the picture. A drop on the layout or out of it changes
+nothing then and says that the picture is late, or that it could not be drawn, which asks for it
+again. One from the library goes to the end, and screen readers hear its place. The 8 screen pixels
 at the sides of a nested container belong to the layout around it. An element dragged out keeps
 its frame, moved by as much as the pointer. The outermost automatic container, and an absolute
 one around it, move live with everything in them. Neither has handles, because another size of a

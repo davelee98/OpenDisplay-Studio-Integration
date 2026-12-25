@@ -616,6 +616,10 @@ export const german: StringsOverride = {
     pasteBody:
       "Sie stammen aus YAML und haben am neuen Platz keine Bedeutung. Die eingefügten Elemente haben sie nicht.",
     moveFailed: "Das Element konnte nicht verschoben werden",
+    pictureLate:
+      "Das Bild wird noch gezeichnet. Versuche es gleich noch einmal.",
+    pictureMissing:
+      "Wo die Elemente liegen, ist erst wieder bekannt, wenn das Bild gezeichnet werden kann.",
     pasteFailed: "Die Elemente konnten nicht eingefügt werden",
     root: (count: number): string =>
       `Stammebene (${count} ${count === 1 ? "Widget" : "Widgets"})`,

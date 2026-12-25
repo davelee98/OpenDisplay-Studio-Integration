@@ -724,6 +724,8 @@ export class OdsApp extends LitElement {
   private stateTimer?: number;
   private clockTimer?: number;
   private previewRequest = 0;
+  /** Whether the last picture could not be drawn, so that waiting for it does not help. */
+  private hasPreviewFailed = false;
   /** The display that the view of the canvas was made for, by its size. */
   private viewedDisplay?: Dashboard["display"];
   private layoutRequest = 0;
@@ -2629,6 +2631,7 @@ export class OdsApp extends LitElement {
   private async composePreview(): Promise<void> {
     if (!this.hass || !this.current) return;
     this.error = "";
+    this.hasPreviewFailed = false;
     const request = ++this.previewRequest;
     const composedFrom = structuredClone(this.current);
     try {
@@ -2640,6 +2643,7 @@ export class OdsApp extends LitElement {
       }
     } catch (error) {
       this.error = messageFrom(error, strings.app.previewFailed);
+      if (request === this.previewRequest) this.hasPreviewFailed = true;
     }
   }
   private changeTab(tab: EditorTab): void {
@@ -2951,6 +2955,7 @@ export class OdsApp extends LitElement {
     const bounds = canvasFrames(dashboard.items, pictured);
     this.mutate((next) => insertOnDisplay(next, added, parentId, bounds));
     this.selectItem(added.id);
+    this.announcePlace(added.id);
     // The new element has no measured size yet; ask for it now, not after the usual delay,
     // so resizing it right away works from the real size.
     void this.composePreview();
@@ -2994,6 +2999,7 @@ export class OdsApp extends LitElement {
       insertAt(next, [arrival], containerId, index, this.primitives);
     });
     this.selectItem(added.id);
+    this.announcePlace(added.id);
     void this.composePreview();
   }
   private dropFromCatalog(
@@ -3634,6 +3640,10 @@ export class OdsApp extends LitElement {
       this.refuse(place.refusal);
       return;
     }
+    if (place.kind === "unknown") {
+      this.explainUnknownPlace();
+      return;
+    }
     const { items } = this.current;
     const { containerId } = place;
     this.moveElement(
@@ -3641,6 +3651,13 @@ export class OdsApp extends LitElement {
         ? moveToSlot(itemId, place.containerId, place.slot)
         : moveOutOfLayout(items, itemId, containerId, by)
     );
+  }
+
+  /** Says why a drop did nothing. A picture that failed is asked for again. */
+  private explainUnknownPlace(): void {
+    const { pictureLate, pictureMissing } = strings.structure;
+    this.refusal = this.hasPreviewFailed ? pictureMissing : pictureLate;
+    if (this.hasPreviewFailed) this.schedulePreview();
   }
 
   private toggleSnap(): void {

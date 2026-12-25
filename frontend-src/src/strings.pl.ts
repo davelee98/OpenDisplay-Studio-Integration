@@ -614,6 +614,9 @@ export const polish: StringsOverride = {
     pasteBody:
       "Pochodzą z YAML i nie mają znaczenia w nowym miejscu. Wklejone elementy nie będą ich miały.",
     moveFailed: "Nie udało się przenieść elementu",
+    pictureLate: "Obraz jest jeszcze rysowany. Spróbuj ponownie za chwilę.",
+    pictureMissing:
+      "Położenie elementów będzie znane dopiero, gdy obraz da się znowu narysować.",
     pasteFailed: "Nie udało się wkleić elementów",
     root: (count: number): string =>
       `Główny poziom (${count} ${plural(count, "widget", "widgety", "widgetów")})`,

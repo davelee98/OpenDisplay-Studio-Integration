@@ -657,6 +657,9 @@ export const strings = {
     pasteBody:
       "They were made in YAML and have no meaning in the new place. The pasted elements will not have them.",
     moveFailed: "The element could not be moved",
+    pictureLate: "The picture is still being drawn. Try again in a moment.",
+    pictureMissing:
+      "Nobody knows where the elements are until the picture can be drawn again.",
     pasteFailed: "The elements could not be pasted",
     collapseRow: (name: string): string => `Collapse ${name}`,
     expandRow: (name: string): string => `Expand ${name}`,
