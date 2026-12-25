@@ -2321,8 +2321,9 @@ export class OdsApp extends LitElement {
     const placed = await this.placedForPaste(data, target);
     // The undo step of a drag, and Escape, go back to where the drag began.
     await this.canvas?.changeEnded;
-    // Settings that were asked for before the paste can have opened since then.
-    if (round !== this.openingRound || this.settingsDialog) {
+    // A dialog that was asked for before the paste can have opened since then.
+    const isBehindDialog = Boolean(this.settingsDialog ?? this.triedDashboard);
+    if (round !== this.openingRound || isBehindDialog) {
       // Nobody waits for a paste in a dashboard that was left.
       const isSameEditing = asked.round === this.layoutRound;
       if (isSameEditing && this.isBeingEdited(dashboard.id)) {

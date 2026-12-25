@@ -369,10 +369,9 @@ test("a dashboard that is tried on another display", async ({ page }) => {
     .getByRole("combobox", { name: "Display", exact: true })
     .selectOption("solum-4-2");
   await expect(trial.locator(".resolution")).toContainText("400 × 300 px");
-  await expect(trial.locator(".preview-stage")).toHaveAttribute(
-    "aria-busy",
-    "false"
-  );
+  await expect(
+    trial.locator("ods-display-picker").getByRole("status")
+  ).toBeEmpty();
   await picture(page, "display-trial", trial.locator(".dialog"));
 });
 

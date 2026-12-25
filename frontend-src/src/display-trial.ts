@@ -114,3 +114,15 @@ export const tryOn = async (
     ? { ...picture, notes: trialNotes(found?.review) }
     : undefined;
 };
+
+/** Waits until a picture can be shown at once, because its address alone does not say so. */
+export const loadPicture = async (address: string): Promise<void> => {
+  const image = new Image();
+  image.src = address;
+  try {
+    await image.decode();
+  } catch {
+    // The browser has a text of its own, which is not for the user.
+    throw new Error(strings.app.previewFailed);
+  }
+};

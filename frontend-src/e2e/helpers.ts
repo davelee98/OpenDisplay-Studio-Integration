@@ -276,7 +276,9 @@ export const watchRequests = (page: Page): string[] => {
 /** Choose a JSON file in the editor; a dialog then asks about it. */
 export const importFile = async (page: Page, content: string) => {
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Import", exact: true }).click();
+  await page
+    .getByRole("button", { name: /^(Import|Importieren|Importuj)$/ })
+    .click();
   await (
     await chooser
   ).setFiles({

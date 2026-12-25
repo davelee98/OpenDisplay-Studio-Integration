@@ -61,7 +61,7 @@ const PREVIEW_BOX: Size = { width: 420, height: 150 };
 /** The same while the display is tried. The arrows stay beside it, or on a phone above it. */
 const TRIAL_BOX: Size = { width: 680, height: 380 };
 const NARROW_TRIAL_BOX: Size = { width: 300, height: 220 };
-const NARROW = "(max-width: 600px)";
+const narrowWindow = window.matchMedia("(max-width: 600px)");
 
 const sourceTiles = (): (ChoiceTile & { value: DashboardSource })[] => {
   const text = strings.newDashboard;
@@ -208,11 +208,12 @@ export class OdsDisplayPicker extends LitElement {
         padding-block: 10px;
         transition: opacity 120ms;
       }
-      .trial [aria-busy="true"] ods-display-preview {
+      .trial [aria-busy="true"] {
         opacity: 0.4;
       }
       /* What is dimmed would lie over them. */
-      .trial .turn {
+      .trial .turn,
+      .drawing {
         z-index: 1;
       }
       /* A name can be long, and nothing of what is tried may be hidden. */
@@ -234,6 +235,10 @@ export class OdsDisplayPicker extends LitElement {
         background: var(--studio-surface);
         color: var(--studio-text);
         font-size: 11px;
+      }
+      /* It stays on the page, so that a screen reader tells of a text that appears in it. */
+      .drawing:empty {
+        padding: 0;
       }
       .problem {
         box-sizing: border-box;
@@ -282,6 +287,18 @@ export class OdsDisplayPicker extends LitElement {
   };
   /** The background this picker reported last; with another one the user picked it. */
   private reportedBackground = "";
+
+  connectedCallback(): void {
+    super.connectedCallback();
+    narrowWindow.addEventListener("change", this.windowResized);
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    narrowWindow.removeEventListener("change", this.windowResized);
+  }
+
+  private readonly windowResized = (): void => this.requestUpdate();
 
   protected willUpdate(changed: PropertyValues<this>): void {
     if (!changed.has("display")) return;
@@ -541,7 +558,7 @@ export class OdsDisplayPicker extends LitElement {
 
   private get previewBox(): Size {
     if (!this.trial) return PREVIEW_BOX;
-    return window.matchMedia(NARROW).matches ? NARROW_TRIAL_BOX : TRIAL_BOX;
+    return narrowWindow.matches ? NARROW_TRIAL_BOX : TRIAL_BOX;
   }
 
   /** The display as it is chosen, or why it cannot be tried. */
@@ -562,14 +579,17 @@ export class OdsDisplayPicker extends LitElement {
         .accent=${dashboardAccent(display.palette)}
         .box=${this.previewBox}
         .picture=${trial?.picture ?? ""}
+        aria-busy=${Boolean(trial?.isDrawing)}
       ></ods-display-preview>
     `;
   }
 
   private renderDrawingNote(): TemplateResult | typeof nothing {
-    if (!this.trial?.isDrawing) return nothing;
+    const { trial } = this;
+    if (!trial) return nothing;
+    const text = trial.isDrawing ? strings.displayTrial.drawing : "";
     return html`
-      <span class="drawing">${strings.displayTrial.drawing}</span>
+      <span class="drawing" role="status">${text}</span>
     `;
   }
 
@@ -590,7 +610,7 @@ export class OdsDisplayPicker extends LitElement {
         class="preview ${trial ? "trial" : ""}"
         aria-label=${text.previewLabel}
       >
-        <div class="preview-stage" aria-busy=${Boolean(trial?.isDrawing)}>
+        <div class="preview-stage">
           ${this.renderTurnButton(-1, text.turnLeft, "mdi:rotate-left")}
           ${this.renderTurnButton(1, text.turnRight, "mdi:rotate-right")}
           ${this.renderDrawing()} ${this.renderDrawingNote()}

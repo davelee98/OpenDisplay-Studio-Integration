@@ -2,6 +2,7 @@ import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { DrawnDashboard } from "./display-review";
 import {
+  loadPicture,
   sizeProblem,
   tryOn,
   type TrialPicture,
@@ -132,6 +133,8 @@ export class OdsDisplayTrial extends LitElement {
         { draw, isWanted }
       );
       if (!tried) return;
+      await loadPicture(tried.imageUrl);
+      if (!isWanted()) return;
       this.tried = tried;
     } catch (error) {
       if (!isWanted()) return;

@@ -40,12 +40,11 @@ const openTrial = async (page: Page) => {
 const close = (page: Page) =>
   trial(page).locator("footer").getByRole("button", { name: "Close" }).click();
 
+const drawingState = (page: Page) =>
+  trial(page).locator("ods-display-picker").getByRole("status");
+
 /** Until the picture of the display that was chosen last is there. */
-const isDrawn = (page: Page) =>
-  expect(trial(page).locator(".preview-stage")).toHaveAttribute(
-    "aria-busy",
-    "false"
-  );
+const isDrawn = (page: Page) => expect(drawingState(page)).toBeEmpty();
 
 const picture = (page: Page) =>
   trial(page).locator("ods-display-preview image").getAttribute("href");
@@ -63,6 +62,40 @@ const drawing = async (page: Page) =>
     display: Record<string, unknown>;
     items: Array<Record<string, unknown>>;
   };
+
+/** The pictures of the dialog come from a server that can be slow or lack them. */
+const servePictures = async (page: Page) => {
+  const held = new Set<number>();
+  const missing = new Set<number>();
+  const release = new Map<number, () => void>();
+  await page.route("**/tried/*.svg", async (route) => {
+    const number = Number(/(\d+)\.svg$/.exec(route.request().url())?.[1]);
+    if (held.has(number)) {
+      await new Promise<void>((resolve) => release.set(number, resolve));
+    }
+    if (missing.has(number)) return route.fulfill({ status: 404 });
+    return route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>',
+    });
+  });
+  await page.evaluate((command) => {
+    type Call = (message: { type: string }) => Promise<unknown>;
+    const app = document.querySelector("ods-app") as unknown as {
+      hass: { callWS: Call };
+    };
+    const { hass } = app;
+    let count = 0;
+    const callWS: Call = async (message) => {
+      const answer = await hass.callWS(message);
+      if (message.type !== command) return answer;
+      count += 1;
+      return { ...(answer as object), imageUrl: `/tried/${count}.svg` };
+    };
+    app.hass = { ...hass, callWS };
+  }, DRAW);
+  return { held, missing, release };
+};
 
 const chooseDevice = async (page: Page, id: string) => {
   const dialog = trial(page);
@@ -271,6 +304,106 @@ test("only the picture of the last choice is shown", async ({ page }) => {
 
   expect(await picture(page)).toBe(last);
   await expect(summary(page)).toContainText("128 × 296 px · 90°");
+});
+
+test("a picture is new only once it has arrived", async ({ page }) => {
+  await openKitchen(page);
+  const { held, release } = await servePictures(page);
+  await openTrial(page);
+  expect(await picture(page)).toBe("/tried/1.svg");
+  held.add(2);
+  await turnRight(page);
+  await expect.poll(() => release.has(2)).toBe(true);
+
+  await expect(drawingState(page)).toHaveText("Drawing…");
+  await expect(trial(page).locator("ods-display-preview")).toHaveCSS(
+    "opacity",
+    "0.4"
+  );
+  expect(await picture(page)).toBe("/tried/1.svg");
+
+  release.get(2)?.();
+  await isDrawn(page);
+  expect(await picture(page)).toBe("/tried/2.svg");
+});
+
+test("a picture that does not arrive is a problem", async ({ page }) => {
+  await openKitchen(page);
+  const { missing } = await servePictures(page);
+  await openTrial(page);
+  missing.add(2);
+  await turnRight(page);
+
+  await expect(trial(page).locator(".problem")).toHaveText(
+    "Could not render the preview"
+  );
+  await isDrawn(page);
+  await expect(trial(page).locator("ods-display-preview")).toHaveCount(0);
+  await turnRight(page);
+  await isDrawn(page);
+  await expect.poll(() => picture(page)).toBe("/tried/3.svg");
+});
+
+for (const end of ["arrives", "is missing"]) {
+  test(`a late picture that ${end} does not replace a newer one`, async ({
+    page,
+  }) => {
+    await openKitchen(page);
+    const { held, missing, release } = await servePictures(page);
+    await openTrial(page);
+    held.add(2);
+    if (end === "is missing") missing.add(2);
+    await turnRight(page);
+    await expect.poll(() => release.has(2)).toBe(true);
+    await turnRight(page);
+    await expect.poll(() => picture(page)).toBe("/tried/3.svg");
+
+    release.get(2)?.();
+    await page.waitForTimeout(200);
+
+    expect(await picture(page)).toBe("/tried/3.svg");
+    await expect(trial(page).locator(".problem")).toHaveCount(0);
+  });
+}
+
+test("a screen reader hears each result once", async ({ page }) => {
+  await withRedRectangle(page);
+  await openTrial(page);
+  const state = drawingState(page);
+  await expect(state).toHaveCount(1);
+  const drawn = await callCount(page, DRAW);
+  await onCommand(page, DRAW, "late");
+  await chooseDevice(page, "kitchen");
+  await expect(state).toHaveText("Drawing…");
+  await expect.poll(() => callCount(page, DRAW)).toBe(drawn + 1);
+  // Whatever is busy is not read.
+  await expect(trial(page).locator("[aria-busy='true'] .drawing")).toHaveCount(
+    0
+  );
+  await finishCommands(page);
+  await isDrawn(page);
+
+  // Home Assistant reads an alert by itself, so no other live region may be around it.
+  const notes = trial(page).getByRole("alert");
+  await expect(notes).toHaveCount(2);
+  await expect(trial(page).locator("[role='status'] ods-note")).toHaveCount(0);
+  await expect(trial(page).locator(".notes")).toHaveAttribute(
+    "aria-busy",
+    "false"
+  );
+});
+
+test("the drawing gets its size again when the window gets narrow", async ({
+  page,
+}) => {
+  await openKitchen(page);
+  await openTrial(page);
+  const view = trial(page).locator("ods-display-preview svg");
+  await expect(view).toHaveAttribute("viewBox", "0 0 680 380");
+  await page.setViewportSize({ width: 360, height: 740 });
+  await expect(view).toHaveAttribute("viewBox", "0 0 300 220");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(view).toHaveAttribute("viewBox", "0 0 680 380");
 });
 
 test("a refusal takes the place of the picture and keeps the choice", async ({

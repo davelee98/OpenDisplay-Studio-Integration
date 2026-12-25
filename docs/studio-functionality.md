@@ -108,7 +108,10 @@ A physical display is optional for design and Media Source use.
   `preview_sending` draws the result as the display would get it: upright, with real data and
   without examples. Below the picture are the names that the second step of Dashboard settings
   gives, and the Inklets that have no source yet. A refusal takes the place of the picture. The
-  next choice replaces one that is still being drawn. States that change do not draw it again.
+  next choice replaces one that is still being drawn. A picture is shown once it has arrived, and
+  one that does not arrive is a refusal too. States that change do not draw it again.
+- In a narrow window the toolbar drops what is needed least: the number of layers, then the texts
+  of **Try another display**, of the padding, and of Pan and Grid. On a phone it scrolls sideways.
 - **Send to device** uses the settings as they are in the editor. The action
   `opendisplay_studio.send_dashboard` keeps the display of the last save.
 - Picking another device takes its colors, which can still be changed. A profile offers its own
