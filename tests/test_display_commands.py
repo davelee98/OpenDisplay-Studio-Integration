@@ -7,6 +7,7 @@ from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.storage import Store
 
 from custom_components.opendisplay_studio.const import DOMAIN
@@ -116,9 +117,10 @@ async def test_every_display_and_each_change(
 async def test_nothing_is_told_after_the_panel_was_closed(
     hass: HomeAssistant, home: Home, panel: Panel, call: Call
 ) -> None:
-    listeners = hass.bus.async_listeners()
+    event = dr.EVENT_DEVICE_REGISTRY_UPDATED
+    listeners = hass.bus.async_listeners()[event]
     await panel.subscribe()
-    assert hass.bus.async_listeners() != listeners
+    assert hass.bus.async_listeners()[event] == listeners + 1
     await panel.client.send_json_auto_id(
         {"type": "unsubscribe_events", "subscription": 1}
     )
@@ -127,7 +129,7 @@ async def test_nothing_is_told_after_the_panel_was_closed(
     assert (await call(SET, device_id=home.hall, minimumMinutes=5))["success"]
 
     assert await panel.newest() == []
-    assert hass.bus.async_listeners() == listeners
+    assert hass.bus.async_listeners()[event] == listeners
 
 
 async def test_why_a_picture_waits(
