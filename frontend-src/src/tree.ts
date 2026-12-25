@@ -26,6 +26,20 @@ export const isAutomatic = (item: StudioItem): boolean =>
   item.layoutRules !== undefined &&
   "display" in item.layoutRules;
 
+/**
+ * Whether the layer list shows the first item of a list on top. An automatic container puts
+ * its first element first, so the list and the picture run the same way. Everywhere else the
+ * items are layers, and the last one lies on top.
+ */
+const showsFirstOnTop = (parent: ContainerItem | undefined): boolean =>
+  parent !== undefined && isAutomatic(parent);
+
+/** The items of a container, or of the top level, from top to bottom in the layer list. */
+export const inListOrder = (
+  siblings: StudioItem[],
+  parent?: ContainerItem
+): StudioItem[] => (showsFirstOnTop(parent) ? siblings : siblings.toReversed());
+
 /** Where an item sits in the tree. */
 export interface Location {
   item: StudioItem;
@@ -208,11 +222,22 @@ export const selectionTarget = (
   return outermost?.id ?? id;
 };
 
+/** The place in a list that is above (`before`) or below (`after`) an item in the layer list. */
+export const slotBeside = (
+  items: StudioItem[],
+  targetId: string,
+  edge: "before" | "after"
+): { target: Location; index: number } | undefined => {
+  const target = locate(items, targetId);
+  if (!target) return undefined;
+  const isLater = showsFirstOnTop(target.parent) === (edge === "after");
+  return { target, index: isLater ? target.index + 1 : target.index };
+};
+
 /**
- * Puts an item next to another: `before` above it and `after` below it in the layer
- * list, which shows the top item first. The item is re-parented if the target is in
- * another container, and stays where it is on screen. Does nothing if the target is
- * inside the item.
+ * Puts an item next to another: `before` above it and `after` below it in the layer list.
+ * The item is re-parented if the target is in another container, and stays where it is on
+ * screen. Does nothing if the target is inside the item.
  */
 export const moveRelative = (
   dashboard: Dashboard,
@@ -225,16 +250,13 @@ export const moveRelative = (
   const from = locate(dashboard.items, id);
   if (!from || !locate(dashboard.items, targetId)) return;
   from.siblings.splice(from.index, 1);
-  const target = locate(dashboard.items, targetId);
-  if (!target) return;
+  const slot = slotBeside(dashboard.items, targetId, edge);
+  if (!slot) return;
+  const { target, index } = slot;
   // A location's offset is already the origin of the list the item is in.
   const origin = target.offset;
   translate(from.item, from.offset.x - origin.x, from.offset.y - origin.y);
-  target.siblings.splice(
-    edge === "before" ? target.index + 1 : target.index,
-    0,
-    from.item
-  );
+  target.siblings.splice(index, 0, from.item);
 };
 
 /** An item with the origin its coordinates are relative to, and the container above it. */
@@ -360,12 +382,15 @@ export const replaceItem = (dashboard: Dashboard, item: StudioItem): void => {
 const inList = (siblings: StudioItem[], wanted: Set<string>): StudioItem[] =>
   siblings.filter((item) => wanted.has(item.id));
 
-/** The lists the given items sit in, each once. */
-const listsOf = (dashboard: Dashboard, ids: string[]): Set<StudioItem[]> =>
-  new Set(
+/** The lists the given items sit in, each once, with the container they belong to. */
+const listsOf = (
+  dashboard: Dashboard,
+  ids: string[]
+): Map<StudioItem[], ContainerItem | undefined> =>
+  new Map(
     ids.flatMap((id) => {
-      const siblings = locate(dashboard.items, id)?.siblings;
-      return siblings ? [siblings] : [];
+      const found = locate(dashboard.items, id);
+      return found ? [[found.siblings, found.parent]] : [];
     })
   );
 
@@ -373,14 +398,14 @@ const listsOf = (dashboard: Dashboard, ids: string[]): Set<StudioItem[]> =>
 export const bringToFront = (dashboard: Dashboard, ids: string[]): void => {
   const wanted = new Set(ids);
   const lists = listsOf(dashboard, ids);
-  for (const siblings of lists) reorder(siblings, wanted, "end");
+  for (const siblings of lists.keys()) reorder(siblings, wanted, "end");
 };
 
 /** Moves every selected item to the bottom of its list: drawn first, so at the back. */
 export const sendToBack = (dashboard: Dashboard, ids: string[]): void => {
   const wanted = new Set(ids);
   const lists = listsOf(dashboard, ids);
-  for (const siblings of lists) reorder(siblings, wanted, "start");
+  for (const siblings of lists.keys()) reorder(siblings, wanted, "start");
 };
 
 const reorder = (
@@ -398,8 +423,8 @@ const reorder = (
 };
 
 /**
- * Moves each selected item one place up (toward the top of the layer list, drawn later)
- * or down, swapping with its neighbour unless that neighbour is selected as well.
+ * Moves each selected item one place up or down in the layer list, swapping with its
+ * neighbour unless that neighbour is selected as well.
  */
 export const stepItems = (
   dashboard: Dashboard,
@@ -408,18 +433,30 @@ export const stepItems = (
 ): void => {
   const wanted = new Set(ids);
   const lists = listsOf(dashboard, ids);
-  for (const siblings of lists) {
-    const order =
-      direction === "up"
-        ? siblings.map((_, index) => siblings.length - 1 - index)
-        : siblings.map((_, index) => index);
-    for (const index of order) {
+  for (const [siblings, parent] of lists) {
+    const isLater = showsFirstOnTop(parent) === (direction === "down");
+    const step = isLater ? 1 : -1;
+    const places = siblings.map((_, index) => index);
+    // The one that is ahead goes first, so that selected neighbours move together.
+    for (const index of isLater ? places.reverse() : places) {
       const item = siblings[index];
-      const next = siblings[index + (direction === "up" ? 1 : -1)];
+      const next = siblings[index + step];
       if (item && next && wanted.has(item.id) && !wanted.has(next.id)) {
         siblings[index] = next;
-        siblings[index + (direction === "up" ? 1 : -1)] = item;
+        siblings[index + step] = item;
       }
     }
   }
+};
+
+/** Which place an item has among its siblings, from the top of the layer list. */
+export const listPosition = (
+  items: StudioItem[],
+  id: string
+): { place: number; count: number } | undefined => {
+  const found = locate(items, id);
+  if (!found) return undefined;
+  const { siblings, parent, item } = found;
+  const place = inListOrder(siblings, parent).indexOf(item) + 1;
+  return { place, count: siblings.length };
 };

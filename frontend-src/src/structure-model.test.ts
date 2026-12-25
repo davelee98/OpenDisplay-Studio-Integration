@@ -28,6 +28,30 @@ describe("visibleRows", () => {
     ]);
   });
 
+  it("lists an automatic container from its first element on, at any depth", () => {
+    const nested = containerItem("layers", [textItem("low"), textItem("high")]);
+    const inner = containerItem("inner", [textItem("x"), textItem("y")], {
+      layoutRules: { display: "grid", columns: 2 },
+    });
+    const row = containerItem("row", [textItem("1"), nested, inner], {
+      layoutRules: { display: "flex" },
+    });
+    const mixed = [textItem("below"), row, textItem("above")];
+
+    expect(shown(visibleRows(mixed, new Set()))).toEqual([
+      "0:above",
+      "0:row",
+      "1:1",
+      "1:layers",
+      "2:high",
+      "2:low",
+      "1:inner",
+      "2:x",
+      "2:y",
+      "0:below",
+    ]);
+  });
+
   it("leaves out the children of a collapsed container", () => {
     expect(shown(visibleRows(items(), new Set(["box"])))).toEqual([
       "0:top",

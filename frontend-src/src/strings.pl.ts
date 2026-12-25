@@ -72,6 +72,10 @@ export const polish: StringsOverride = {
     sendToBack: "Przenieś pod spód",
     moveUp: "Przenieś wyżej",
     moveDown: "Przenieś niżej",
+    moveUpInOrder: "Przenieś wyżej",
+    moveDownInOrder: "Przenieś niżej",
+    moveToStart: "Przenieś na początek",
+    moveToEnd: "Przenieś na koniec",
     align: {
       left: "Wyrównaj do lewej",
       center: "Wyśrodkuj w poziomie",
@@ -357,6 +361,7 @@ export const polish: StringsOverride = {
     title: "Zawartość",
     empty: "Pusty dashboard",
     emptyHint: "Dodaj wszystko samodzielnie.",
+    loading: "Szukanie pasujących dashboardów…",
     nothingFits: "Żaden gotowy dashboard nie pasuje do tego wyświetlacza.",
     failed:
       "Nie udało się wczytać gotowych dashboardów. Możesz zacząć od pustego.",
@@ -370,6 +375,72 @@ export const polish: StringsOverride = {
     sourceNotHere: "Wybranej encji nie ma już w Home Assistant. Wybierz inną.",
   },
 
+  guide: {
+    emptyTitle: "Nie ma jeszcze dashboardów",
+    emptyHint: "Wybierz wyświetlacz i to, co ma pokazywać, a potem to wyślij.",
+    start: "Skonfiguruj swój wyświetlacz",
+    guideMe: "Krok po kroku",
+    step: (step: number, count: number): string => `Krok ${step} z ${count}`,
+    pickDisplay: "Wybierz swój wyświetlacz",
+    pickContent: "Wybierz, co ma pokazywać",
+    send: "Wyślij",
+    keep: "Zapisz",
+    saved: "Twój dashboard jest zapisany",
+    notSent: "Zapisano, ale nie wysłano",
+    maybeSent: "Zapisano i być może wysłano",
+    maybeSentHint:
+      "Dashboard jest zapisany, ale po wysłaniu nie było odpowiedzi. Obraz może już być w drodze. Sprawdź wyświetlacz, zanim wyślesz go ponownie.",
+    maybeStored: (name: string): string =>
+      `Podczas zapisywania dashboardu „${name}” nie było odpowiedzi i nic nie zostało wysłane. ` +
+      "Poszukaj go na liście dashboardów. Jeśli tam jest, otwórz go i kontynuuj. Jeśli go nie ma, zacznij od nowa.",
+    maybeStoredListOld: (name: string): string =>
+      `Podczas zapisywania dashboardu „${name}” nie było odpowiedzi i nic nie zostało wysłane. ` +
+      "Listy dashboardów też nie udało się wczytać. Odśwież stronę i sprawdź listę, zanim zaczniesz od nowa.",
+    notStored: (name: string): string =>
+      `Dashboard „${name}” nie został zapisany. Otwórz przewodnik, aby spróbować ponownie.`,
+    reason: (reason: string): string => `Powód: ${reason}`,
+    noDisplay:
+      "Studio nie znalazło wyświetlacza. Dodaj swój w Home Assistant, gdzie wyświetlacze w pobliżu pojawiają się same. Potem poszukaj ponownie.",
+    unavailable: (names: string): string =>
+      `Home Assistant nie ma teraz połączenia z: ${names}. ` +
+      "Jeśli wyświetlacz śpi, obudź go i poszukaj ponownie. " +
+      "Jeśli to nie pomoże, sprawdź, co zgłasza Home Assistant.",
+    openIntegrations: "Otwórz integracje",
+    lookAgain: "Szukaj ponownie",
+    looking: "Szukanie…",
+    nothingNew: "Nie znaleziono nowego wyświetlacza.",
+    found: (names: string): string => `Znaleziono: ${names}`,
+    sizeHint:
+      "Możesz też kontynuować bez wyświetlacza. Wybierz rozmiar, a wyświetlacz później.",
+    contentFor: (display: string): string => `Dla: ${display}`,
+    contentHint:
+      "Obrazy pokazują przykładowe dane. Swoje wybierzesz za chwilę.",
+    goesTo: (device: string): string =>
+      `Trafi na ${device}. Zastąpi to, co jest teraz na wyświetlaczu.`,
+    noDestination:
+      "Zostanie zapisany jako szkic. Gdy będziesz mieć wyświetlacz, otwórz dashboard, wybierz wyświetlacz w ustawieniach dashboardu i naciśnij „Wyślij na urządzenie”.",
+    withoutSource: (names: string): string =>
+      `Nie mają jeszcze źródła i poproszą o nie na wyświetlaczu: ${names}`,
+    refreshing:
+      "Studio wysyła ten obraz jeden raz. Aby go zaktualizować, otwórz dashboard i wyślij go ponownie.",
+    drawing: "Rysowanie dashboardu z Twoimi danymi…",
+    storing: "Zapisywanie…",
+    sending: (device: string): string =>
+      `Wysyłanie na ${device}. Może to potrwać kilka minut.`,
+    resultOf: (name: string, result: string): string => `„${name}”: ${result}`,
+    savedNotSent: (name: string, reason: string): string =>
+      `Dashboard „${name}” jest zapisany, ale nie został wysłany: ${reason}`,
+    actions: {
+      withoutDisplay: "Kontynuuj bez wyświetlacza",
+      empty: "Zacznij od pustego dashboardu",
+      chooseSources: "Wybierz źródła",
+      keep: "Zachowaj jako szkic",
+      send: (device: string): string => `Wyślij na ${device}`,
+      tryAgain: "Spróbuj ponownie",
+      open: "Otwórz w edytorze",
+      done: "Gotowe",
+    },
+  },
   dashboardSettings: {
     title: "Ustawienia dashboardu",
     subtitle:
@@ -533,6 +604,17 @@ export const polish: StringsOverride = {
   },
 
   structure: {
+    position: (name: string, place: number, count: number): string =>
+      `${name}: ${place} z ${count}`,
+    moveTitle: (name: string): string => `Przenieść: ${name}?`,
+    moveBody:
+      "Te ustawienia pochodzą z YAML i nie mają znaczenia w nowym miejscu. Zostaną usunięte.",
+    move: "Przenieś",
+    pasteTitle: "Wkleić bez tych ustawień?",
+    pasteBody:
+      "Pochodzą z YAML i nie mają znaczenia w nowym miejscu. Wklejone elementy nie będą ich miały.",
+    moveFailed: "Nie udało się przenieść elementu",
+    pasteFailed: "Nie udało się wkleić elementów",
     root: (count: number): string =>
       `Główny poziom (${count} ${plural(count, "widget", "widgety", "widgetów")})`,
     rootName: "Główny poziom",
@@ -583,7 +665,7 @@ export const polish: StringsOverride = {
     workingAreaHelp:
       "Margines wyznacza bezpieczny obszar edycji. Przyciąganie wyrównuje ruch i zmianę rozmiaru do pełnych pikseli.",
     automaticLayout:
-      "Ten element jest w automatycznym układzie. Miejsce, rozmiar i kolejność zmienisz w karcie YAML.",
+      "Ten element jest w automatycznym układzie. Miejsce i rozmiar zmienisz w karcie YAML.",
     automaticSelection:
       "Zaznaczono automatyczny układ. Zaznacz jeden element, żeby zmienić jego układ, albo użyj karty YAML.",
     automaticInGroup:
@@ -655,6 +737,11 @@ export const polish: StringsOverride = {
       return `Wyrażenie ustala wartość pola ${label}.`;
     },
     groupFirst: "Najpierw go zgrupuj.",
+    groupOutside: "Dodaj go poza kontenerem i tam najpierw go zgrupuj.",
+    lockedContainer: (name: string): string =>
+      `Kontener ${name} jest zablokowany. Odblokuj go, żeby coś do niego dodać.`,
+    tooDeep: (name: string, levels: number): string =>
+      `Element ${name} nie może tam być. Kontenery mają najwyżej ${levels} poziomów.`,
     changeFailed: "Nie udało się zmienić układu",
     looksDifferent: (names: string): string =>
       `Te elementy mogą teraz wyglądać inaczej: ${names}`,
@@ -679,7 +766,7 @@ export const polish: StringsOverride = {
     span: "Szerokość w kolumnach",
     rowSpan: "Wysokość w wierszach",
     placedByContainer:
-      "O miejscu decyduje kontener. Kolejność zmienisz w karcie YAML.",
+      "O miejscu decyduje kontener. Żeby zmienić kolejność, przeciągnij element w strukturze albo zaznacz go na obszarze roboczym i naciśnij klawisz strzałki.",
     limits: "Rozmiar minimalny i maksymalny",
     minWidth: "Szerokość minimalna",
     maxWidth: "Szerokość maksymalna",

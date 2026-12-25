@@ -46,7 +46,16 @@ display can fetch.
 
 ## Start from the display you own
 
-Create a dashboard from a display Home Assistant already knows, from a list of
+The first time you open Studio, a guide takes you to your first dashboard in three steps: pick your
+display, pick what it shows, and send it. Before you send, you see the picture as your display will
+get it, with your own data. You can skip any step, or keep a draft and send nothing. To see the guide
+again, choose **Guide me** in the dialog for a new dashboard.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/guide.webp" alt="The last step of the guide: the picture for the display, the name of the display it goes to, and the buttons Keep as draft and Send to Hallway display" width="640">
+</p>
+
+Or create a dashboard from a display Home Assistant already knows, from a list of
 common panels, or at any custom size. Rotation is part of the dashboard: turn the
 display in the preview and the canvas turns with it, so a portrait display just works. Not sure how yours hangs?
 **Find out which way up** sends it a card with a number in each corner. Say which number is
@@ -499,7 +508,16 @@ choose **%** for a share of the space: of the container in a row or a column, of
 of the element in a grid, and of its column in a masonry, where a height is a share of the
 container. In a grid, an element can cover several columns and rows. In a row or a column,
 **Fill the rest** gives it the space that the others leave.
-Change the order of the elements in the YAML tab.
+
+The elements follow the order of the tree, where the first one is on top. Select one and press
+<kbd>←</kbd> or <kbd>↑</kbd> to move it earlier, <kbd>→</kbd> or <kbd>↓</kbd> to move it later, or
+drag its row in the tree. An element from the library or the clipboard goes after the selected one,
+or to the end if the container itself is selected. If the container cannot arrange an element,
+Studio says why and changes nothing. Drag a row out of the container to place the element yourself:
+it starts where it was on the display. The others close the gap, so if you put it into an absolute
+container that is in the same row, it moves along with that container. Studio asks before a move or
+a paste loses a setting that only YAML can write. Elements in such a container cannot be dragged on
+the canvas yet.
 
 Studio tells you before the import when the file uses widgets or fonts that you do
 not have. You can import it anyway and install them later.
@@ -659,6 +677,7 @@ picture was made.
 | <kbd>Shift</kbd> or <kbd>Ctrl</kbd> / <kbd>⌘</kbd> + click | Add to the selection; click an element again to take it out |
 | Arrow keys, <kbd>Shift</kbd> + arrow | Nudge by 1 px, or by the grid size |
 | Arrow keys in Basic, on the *Widgets* tab | Move the widget to the next region, or swap the two |
+| Arrow keys on an element in a container that arranges its elements | Move it earlier or later in the order |
 | <kbd>Ctrl</kbd> + <kbd>G</kbd> | Group the selection |
 | <kbd>Ctrl</kbd> + <kbd>D</kbd>, <kbd>Ctrl</kbd> + <kbd>C</kbd> / <kbd>V</kbd> | Duplicate, copy and paste |
 | <kbd>Ctrl</kbd> + <kbd>Z</kbd> / <kbd>Y</kbd> | Undo and redo |
@@ -676,16 +695,17 @@ a field and while a menu, a dialog, a picker or the list of export formats is op
 | Undo, Redo | <kbd>Ctrl</kbd> + <kbd>Z</kbd>, <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> or <kbd>Ctrl</kbd> + <kbd>Y</kbd> | Step through the history; every change is one step |
 | Copy, Cut, Paste | <kbd>Ctrl</kbd> + <kbd>C</kbd> / <kbd>X</kbd> / <kbd>V</kbd> | Use the clipboard of the panel |
 | Paste here | context menu of the empty canvas | Paste at the place that was clicked |
-| Duplicate | <kbd>Ctrl</kbd> + <kbd>D</kbd> | Copy the selection 8 px to the side |
+| Duplicate | <kbd>Ctrl</kbd> + <kbd>D</kbd> | Copy the selection 8 px to the side. In a container that arranges its elements the copy comes next in the order |
 | Delete | <kbd>Del</kbd> | Remove the selection, after asking |
 | Rename | <kbd>F2</kbd> | Rename a layer |
 | Hide, Lock | tree buttons, context menu of the tree | Hide an element from the picture, or keep it from being moved |
 | Make group, Ungroup | <kbd>Ctrl</kbd> + <kbd>G</kbd>, <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>G</kbd> | Turn the selection into a group, or dissolve one |
 | Enter group, Exit group | <kbd>Enter</kbd> or double-click, <kbd>Esc</kbd> | Select the members of a group one by one |
-| Bring to front, Move up, Move down, Send to back | arrange bar, context menus | Change the drawing order; the last element is on top |
+| Bring to front, Send to back | arrange bar, context menus | Change the drawing order; the last element is on top. In a container that arranges its elements they are called Move to end and Move to start |
+| Move up, Move down | <kbd>Alt</kbd> + <kbd>↑</kbd> / <kbd>↓</kbd>, arrange bar, context menus | Move the element one row up or down in the tree |
 | Align | arrange bar | Put the edges or the middles of the selection on one line |
 | Space out evenly | arrange bar | Make the gaps between the elements equal |
-| Nudge | arrow keys, <kbd>Shift</kbd> + arrow keys | Move by 1 px, or by the snap size. In Basic the arrow keys move the widget to the next region |
+| Nudge | arrow keys, <kbd>Shift</kbd> + arrow keys | Move by 1 px, or by the snap size. In a container that arranges its elements the arrow keys change the order. In Basic the arrow keys move the widget to the next region |
 | Save | <kbd>Ctrl</kbd> + <kbd>S</kbd> | Save the dashboard |
 | Design / ODL | <kbd>Ctrl</kbd> + <kbd>E</kbd> | Switch between the canvas and the generated ODL |
 | Zoom in, out, reset | <kbd>Ctrl</kbd> + <kbd>=</kbd> / <kbd>-</kbd> / <kbd>0</kbd> | Change the view |
@@ -774,6 +794,8 @@ font lists of the editor.
    restart Home Assistant when requested.
 2. Click **Add OpenDisplay Studio to Home Assistant**.
 3. Open **OpenDisplay Studio** in the Home Assistant sidebar.
+4. Follow the guide: pick your display, pick a dashboard and your own calendars or sensors for it,
+   then send it. If Studio finds no display, the guide says how to add one.
 
 It works on Home Assistant OS, Supervised, Container and Core.
 

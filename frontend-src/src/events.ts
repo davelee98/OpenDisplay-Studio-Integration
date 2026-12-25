@@ -4,6 +4,7 @@ import type { DashboardFileFormat } from "./dashboard-file";
 import type { DashboardFormData, DashboardSettings } from "./dashboards";
 import type { AgreedReview } from "./display-review";
 import type { CellRectangle } from "./grid-layout";
+import type { GuideAction } from "./guide";
 import type { ContainerLayout } from "./layout-controls";
 import type { LayoutRuleValues } from "./layout-schema";
 import type { ReadyMadeLayout } from "./ready-made-layouts";
@@ -98,6 +99,10 @@ export interface OdsEventMap {
   /** A starter for a new dashboard; without one it is empty. */
   "starter-pick": { starter: Starter | undefined };
   "dashboard-create": undefined;
+  // the guided start
+  "guide-open": undefined;
+  "guide-close": undefined;
+  "guide-action": { action: GuideAction };
   // header
   "show-dashboards": undefined;
   "dashboard-name-change": { name: string };

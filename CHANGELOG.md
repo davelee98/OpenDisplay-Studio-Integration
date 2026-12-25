@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Get to your first dashboard in three steps. When you have none yet, a guide lets you pick your
+  display, what it shows and your own calendars and sensors, and shows the picture with your data
+  before you send it. One press saves the dashboard and sends it. You can skip any step or keep a
+  draft. When no display is found, the guide helps you to add one and names those that Home Assistant
+  cannot reach. "Guide me" in New dashboard opens it again.
 - Begin with a ready-made dashboard. New dashboard offers those that fit your display, such as My
   day, Weather, Family board or Home overview, each with a picture of example data. Pick one, choose
   your own calendars, sensors and lists, and it opens as a draft. You can leave any of them empty.
@@ -99,6 +104,11 @@
 - Change the size of an element in such a container in its properties: in pixels, in percent or
   automatically, with a smallest and a largest size. In a grid it can cover several columns and
   rows, and in a row or a column it can fill the rest.
+- Change the order of the elements in such a container with the arrow keys or in the tree, where
+  the first element is on top. Add, copy, cut, paste and delete elements there too. An element that
+  you drag out of it in the tree starts where it was on the display. Studio asks before a move or a
+  paste loses a setting that only YAML can write.
+- Move any layer in the tree with `Alt` and an up or down arrow.
 - For authors of Inklets: `python -m scripts.widget_devkit check` says what is wrong with an
   Inklet: errors, text that is cut off, drawing outside the frame and missing translations, each
   with the state, size and language.

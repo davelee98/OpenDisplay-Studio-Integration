@@ -1,6 +1,6 @@
 import { itemType } from "./item-names";
-import { allItems, ancestors, isContainer } from "./tree";
-import type { StudioItem } from "./types";
+import { allItems, ancestors, inListOrder, isContainer } from "./tree";
+import type { ContainerItem, StudioItem } from "./types";
 
 /** One line of the layer tree. */
 export interface Row {
@@ -27,23 +27,24 @@ const rowsOf = (
   items: StudioItem[],
   depth: number,
   collapsed: Set<string>,
-  shown: Set<string> | undefined
+  shown: Set<string> | undefined,
+  parent?: ContainerItem
 ): Row[] =>
-  [...items].reverse().flatMap((item) => {
+  inListOrder(items, parent).flatMap((item) => {
     if (shown && !shown.has(item.id)) return [];
     const row: Row = { item, depth };
     if (!isContainer(item)) return [row];
     // A search opens every container that holds a match.
     const open = shown ? true : !collapsed.has(item.id);
     return open
-      ? [row, ...rowsOf(item.children, depth + 1, collapsed, shown)]
+      ? [row, ...rowsOf(item.children, depth + 1, collapsed, shown, item)]
       : [row];
   });
 
 /**
- * The rows the tree shows, top item first (the layer list shows what is drawn last on
- * top): each container followed by its children unless it is collapsed. A search keeps
- * the rows that match and the containers above them, all open.
+ * The rows the tree shows, from top to bottom (see `inListOrder`): each container followed by
+ * its children unless it is collapsed. A search keeps the rows that match and the containers
+ * above them, all open.
  */
 export const visibleRows = (
   items: StudioItem[],

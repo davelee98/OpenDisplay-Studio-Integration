@@ -126,6 +126,12 @@ each, drawn once by `scripts/starter_pictures.py`, so that offering them draws n
 the panel, `ods-starter-picker` shows them and `starters.ts` asks for them, ignores late
 answers and makes an unsaved dashboard of a starter and the chosen entities.
 
+The guided start puts these parts in order. `guide.ts` has its steps, buttons and what is kept
+as pure functions. `guide-session.ts` does the work between them for `ods-app` and holds the one
+confirmation, `sendFirstDashboard`, which stores the dashboard and then sends what was stored.
+`ods-guide-dialog` shows the display picker, the starters, the entity step of the import and
+the picture of `preview_sending`, and decides nothing itself.
+
 The frontend receives the PNG, generated YAML, authoritative item bounds,
 warnings, and timings. The YAML is written only for this preview. The editing
 overlay uses those bounds for selection and only applies an optimistic local

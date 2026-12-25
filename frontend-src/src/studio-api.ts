@@ -8,17 +8,17 @@ import type {
   DeliveryNews,
   DisplayChange,
   FreedContainer,
-  DisplayDevice,
+  DisplayList,
   FontInfo,
   HomeAssistant,
   SavedDashboard,
+  SendingPreview,
   SentDashboard,
   IconCatalog,
   GridLayout,
   ImportChoices,
   ImportPlan,
   LayoutFrames,
-  OfferedSettings,
   MigratedWidget,
   ReloadWidgetsResponse,
   Starter,
@@ -218,11 +218,19 @@ export const composePreview = (
     dashboard: structuredClone(dashboard),
   });
 
-/** The OpenDisplay devices a dashboard can be made for, and how it can be sent to them. */
-export const listDevices = (
-  hass: HomeAssistant
-): Promise<{ devices: DisplayDevice[]; uploadSettings: OfferedSettings }> =>
-  hass.callWS({ type: "opendisplay_studio/list_devices" });
+/** Draws what a display would get now, of a dashboard that is stored or not. */
+export const previewSending = (
+  hass: HomeAssistant,
+  dashboard: Dashboard
+): Promise<SendingPreview> =>
+  hass.callWS<SendingPreview>({
+    type: "opendisplay_studio/preview_sending",
+    dashboard: structuredClone(dashboard),
+  });
+
+/** The OpenDisplay devices a dashboard can be made for, and those out of reach. */
+export const listDevices = (hass: HomeAssistant): Promise<DisplayList> =>
+  hass.callWS<DisplayList>({ type: "opendisplay_studio/list_devices" });
 
 /** Sends a card with a number in each corner to a display, to find out which way up it is. */
 export const sendOrientationCard = async (

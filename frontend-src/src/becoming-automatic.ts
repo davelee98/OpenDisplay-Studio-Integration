@@ -30,12 +30,12 @@ export interface RefusedElement {
   blocker: PlacementBlocker;
 }
 
-/** The first element that keeps a container from arranging what is in it. */
+/** The first of the elements that an automatic container cannot arrange. */
 export const refusedElement = (
-  container: ContainerItem,
+  items: StudioItem[],
   definitions: PrimitiveDefinition[]
 ): RefusedElement | undefined => {
-  for (const item of container.children) {
+  for (const item of items) {
     const blocker = directPlacementBlocker(item, definitions);
     if (!blocker) continue;
     const { field: key } = blocker;
@@ -133,6 +133,17 @@ export const keepSize = (
   item.layoutRules = { ...rules, ...item.layoutRules };
 };
 
+/** Asks for the drawn size of an element that would get another one in a layout. */
+export const keepDrawnSize = (
+  item: StudioItem,
+  layout: ContainerLayout,
+  definitions: PrimitiveDefinition[],
+  display: Size
+): void => {
+  if (!needsSize(item, definitions)) return;
+  keepSize(item, itemBounds(item), layout, display);
+};
+
 /** Gives the elements of a container the order and the sizes that a layout starts with. */
 export const arrangeElements = (
   container: ContainerItem,
@@ -143,7 +154,6 @@ export const arrangeElements = (
 ): void => {
   container.children = inDisplayOrder(container, layout, bounds);
   for (const item of container.children) {
-    if (!needsSize(item, definitions)) continue;
-    keepSize(item, itemBounds(item), layout, display);
+    keepDrawnSize(item, layout, definitions, display);
   }
 };

@@ -19,7 +19,7 @@ import {
 import type { StudioItem, WidgetItem } from "./types";
 
 const refused = (...children: StudioItem[]) =>
-  refusedElement(containerItem("box", children), primitiveDefinitions);
+  refusedElement(children, primitiveDefinitions);
 
 describe("refusedElement", () => {
   it("accepts a container that a layout can arrange, and an empty one", () => {

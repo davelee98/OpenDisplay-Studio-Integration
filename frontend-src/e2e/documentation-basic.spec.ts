@@ -4,8 +4,8 @@ import path from "node:path";
 import { libraryItem, openGallery } from "./helpers";
 
 /**
- * Takes the README's pictures of the basic editor and of the list of dashboards, plain
- * pictures of the panel as it is. It writes into `docs/images` and only runs when asked:
+ * Takes the README's pictures of the basic editor, the list of dashboards and the guide,
+ * plain pictures of the panel as it is. It writes into `docs/images` and only runs when asked:
  * `CAPTURE_DOCS=1 WIDGET_PICTURES=<file> npx playwright test e2e/documentation-basic.spec.ts`
  * where the file holds the widgets and dashboards as the real renderer draws them, as data
  * URLs by widget id and by name.
@@ -323,4 +323,32 @@ test("the new dashboard dialog, with the display turned", async ({ page }) => {
   // Wait for the turn to settle: it leans back, swings round and comes to rest.
   await page.waitForTimeout(1200);
   await picture(page, "new-dashboard", dialog);
+});
+
+test("the last step of the guide", async ({ page }) => {
+  const drawn = drawnPictures("dashboards");
+  await page.addInitScript((image) => {
+    // A dashboard that is not stored has no id yet.
+    window.__ODS_PROMO__ = { dashboards: [], images: { "": image } };
+  }, drawn["My day"]);
+  await page.reload();
+  const guide = page.locator("ods-guide-dialog");
+  const next = guide.getByRole("button", { name: "Next", exact: true });
+  await next.click();
+  await expect(next).toBeEnabled();
+  await next.click();
+  for (const entity of ["calendar.family", "weather.home"]) {
+    const field = entity.startsWith("weather") ? "Weather" : "Your calendars";
+    await guide
+      .getByRole("group", { name: field, exact: true })
+      .getByRole("button", { name: "Your entity", exact: true })
+      .last()
+      .click();
+    await guide.getByRole("option", { name: entity, exact: true }).click();
+  }
+  await next.click();
+  const send = guide.getByRole("button", { name: "Send to Hallway display" });
+  await expect(send).toBeEnabled();
+  await expect(guide.locator("ods-display-preview .picture")).toBeVisible();
+  await picture(page, "guide", guide.locator(".dialog"));
 });

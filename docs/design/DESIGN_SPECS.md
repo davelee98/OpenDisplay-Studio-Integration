@@ -74,7 +74,8 @@ This is the first screen shown when OpenDisplay Studio opens.
 - Selecting a dashboard opens it in the editor. Selecting either add affordance
   opens the same New Dashboard modal.
 - Search and empty states must preserve the page structure rather than replace
-  it with a different layout.
+  it with a different layout. With no dashboard at all, the place beside the add card
+  has a large `Set up your display` button that opens the guided start.
 
 The cards should communicate the saved design at a glance. Secondary card
 menus, bulk actions, folders, and sharing are not introduced by these mockups.
@@ -113,7 +114,9 @@ not as a new hardware taxonomy.
   capability available from Home Assistant. Additional device metadata is
   shown only when it helps distinguish otherwise similar devices.
 - Selecting a device prefills the dashboard's resolution and palette.
-- A clear empty state explains when no compatible OpenDisplay device exists.
+- A clear empty state explains when no compatible OpenDisplay device exists. The guided
+  start also links to the integrations of Home Assistant, names displays that cannot be
+  reached and can look again.
 
 The product catalog, prices, `ready-to-use`/`DIY` grouping, and product purchase
 imagery in the visual reference are not part of OpenDisplay Studio. They are

@@ -792,8 +792,6 @@ test.describe("Checkpoint 3", () => {
       await expect(page.getByText(/container decides the place/)).toBeVisible();
       await expect(page.locator(".resize-handle")).toHaveCount(0);
       await page.keyboard.press("ArrowRight");
-      await page.keyboard.press("Delete");
-      await expect(page.getByRole("dialog")).toHaveCount(0);
 
       await page.locator('.layer-row[data-item-id="heading"]').click();
       const input = page

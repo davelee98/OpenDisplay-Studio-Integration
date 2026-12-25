@@ -56,6 +56,10 @@ export const german: StringsOverride = {
     sendToBack: "In den Hintergrund",
     moveUp: "Eine Ebene nach vorn",
     moveDown: "Eine Ebene nach hinten",
+    moveUpInOrder: "Nach oben verschieben",
+    moveDownInOrder: "Nach unten verschieben",
+    moveToStart: "An den Anfang verschieben",
+    moveToEnd: "Ans Ende verschieben",
     align: {
       left: "Linksbündig ausrichten",
       center: "Horizontal zentrieren",
@@ -352,6 +356,7 @@ export const german: StringsOverride = {
     title: "Inhalt",
     empty: "Leeres Dashboard",
     emptyHint: "Füge alles selbst hinzu.",
+    loading: "Passende Dashboards werden gesucht…",
     nothingFits: "Für dieses Display gibt es kein fertiges Dashboard.",
     failed:
       "Die fertigen Dashboards konnten nicht geladen werden. Du kannst mit einem leeren beginnen.",
@@ -365,6 +370,73 @@ export const german: StringsOverride = {
       "Eine gewählte Entität gibt es nicht mehr in Home Assistant. Wähle eine andere.",
   },
 
+  guide: {
+    emptyTitle: "Noch keine Dashboards",
+    emptyHint: "Wähle dein Display, wähle, was es zeigt, und sende es.",
+    start: "Dein Display einrichten",
+    guideMe: "Schritt für Schritt",
+    step: (step: number, count: number): string =>
+      `Schritt ${step} von ${count}`,
+    pickDisplay: "Wähle dein Display",
+    pickContent: "Wähle, was es zeigt",
+    send: "Sende es",
+    keep: "Speichere es",
+    saved: "Dein Dashboard ist gespeichert",
+    notSent: "Gespeichert, aber nicht gesendet",
+    maybeSent: "Gespeichert und vielleicht gesendet",
+    maybeSentHint:
+      "Das Dashboard ist gespeichert, aber nach dem Senden kam keine Antwort. Das Bild ist vielleicht schon unterwegs. Sieh auf dem Display nach, bevor du es erneut sendest.",
+    maybeStored: (name: string): string =>
+      `Beim Speichern von „${name}“ kam keine Antwort, und es wurde nichts gesendet. ` +
+      "Sieh in der Liste der Dashboards nach. Wenn es dort ist, öffne es und mach dort weiter. Wenn nicht, beginne neu.",
+    maybeStoredListOld: (name: string): string =>
+      `Beim Speichern von „${name}“ kam keine Antwort, und es wurde nichts gesendet. ` +
+      "Auch die Liste der Dashboards konnte nicht geladen werden. Lade die Seite neu und sieh dort nach, bevor du neu beginnst.",
+    notStored: (name: string): string =>
+      `„${name}“ wurde nicht gespeichert. Öffne die Anleitung, um es erneut zu versuchen.`,
+    reason: (reason: string): string => `Der Grund: ${reason}`,
+    noDisplay:
+      "Studio hat kein Display gefunden. Füge deins in Home Assistant hinzu. Displays in der Nähe erscheinen dort von selbst. Suche danach erneut.",
+    unavailable: (names: string): string =>
+      `Home Assistant erreicht gerade nicht: ${names}. ` +
+      "Wenn das Display schläft, wecke es und suche erneut. " +
+      "Hilft das nicht, sieh nach, was Home Assistant dazu meldet.",
+    openIntegrations: "Integrationen öffnen",
+    lookAgain: "Erneut suchen",
+    looking: "Wird gesucht…",
+    nothingNew: "Kein neues Display gefunden.",
+    found: (names: string): string => `Gefunden: ${names}`,
+    sizeHint:
+      "Du kannst auch ohne Display weitermachen. Wähle eine Größe und später dein Display.",
+    contentFor: (display: string): string => `Für ${display}`,
+    contentHint:
+      "Die Bilder zeigen Beispieldaten. Deine eigenen wählst du gleich.",
+    goesTo: (device: string): string =>
+      `Geht an ${device}. Es ersetzt, was jetzt auf dem Display ist.`,
+    noDestination:
+      "Es wird dann als Entwurf gespeichert. Sobald du ein Display hast, öffne das Dashboard, wähle das Display in den Dashboard-Einstellungen und drücke „An Gerät senden“.",
+    withoutSource: (names: string): string =>
+      `Ohne Quelle, daher bitten sie auf dem Display darum: ${names}`,
+    refreshing:
+      "Studio sendet dieses Bild einmal. Um es zu aktualisieren, öffne das Dashboard und sende es erneut.",
+    drawing: "Dein Dashboard wird mit deinen Daten gezeichnet…",
+    storing: "Wird gespeichert…",
+    sending: (device: string): string =>
+      `Wird an ${device} gesendet. Das kann einige Minuten dauern.`,
+    resultOf: (name: string, result: string): string => `„${name}“: ${result}`,
+    savedNotSent: (name: string, reason: string): string =>
+      `„${name}“ ist gespeichert, wurde aber nicht gesendet: ${reason}`,
+    actions: {
+      withoutDisplay: "Ohne Display weiter",
+      empty: "Mit leerem Dashboard beginnen",
+      chooseSources: "Quellen wählen",
+      keep: "Als Entwurf behalten",
+      send: (device: string): string => `An ${device} senden`,
+      tryAgain: "Erneut versuchen",
+      open: "Im Editor öffnen",
+      done: "Fertig",
+    },
+  },
   dashboardSettings: {
     title: "Dashboard-Einstellungen",
     subtitle:
@@ -534,6 +606,17 @@ export const german: StringsOverride = {
   },
 
   structure: {
+    position: (name: string, place: number, count: number): string =>
+      `${name}: ${place} von ${count}`,
+    moveTitle: (name: string): string => `${name} verschieben?`,
+    moveBody:
+      "Diese Einstellungen stammen aus YAML und haben am neuen Platz keine Bedeutung. Sie werden entfernt.",
+    move: "Verschieben",
+    pasteTitle: "Ohne diese Einstellungen einfügen?",
+    pasteBody:
+      "Sie stammen aus YAML und haben am neuen Platz keine Bedeutung. Die eingefügten Elemente haben sie nicht.",
+    moveFailed: "Das Element konnte nicht verschoben werden",
+    pasteFailed: "Die Elemente konnten nicht eingefügt werden",
     root: (count: number): string =>
       `Stammebene (${count} ${count === 1 ? "Widget" : "Widgets"})`,
     rootName: "Stammebene",
@@ -584,7 +667,7 @@ export const german: StringsOverride = {
     workingAreaHelp:
       "Der Rand legt den sicheren Bearbeitungsbereich fest. Das Einrasten richtet Bewegen und Skalieren an ganzen Pixeln aus.",
     automaticLayout:
-      "Dieses Element ist in einer automatischen Anordnung. Platz, Größe und Reihenfolge änderst du im Tab YAML.",
+      "Dieses Element ist in einer automatischen Anordnung. Platz und Größe änderst du im Tab YAML.",
     automaticSelection:
       "Eine automatische Anordnung ist ausgewählt. Wähle ein einzelnes Element, um seine Anordnung zu ändern, oder nutze den Tab YAML.",
     automaticInGroup:
@@ -656,6 +739,12 @@ export const german: StringsOverride = {
       return `Ein Ausdruck bestimmt den Wert von ${label}.`;
     },
     groupFirst: "Gruppiere es zuerst.",
+    groupOutside:
+      "Füge es außerhalb des Containers hinzu und gruppiere es dort zuerst.",
+    lockedContainer: (name: string): string =>
+      `${name} ist gesperrt. Entsperre den Container, um etwas hineinzulegen.`,
+    tooDeep: (name: string, levels: number): string =>
+      `${name} passt dort nicht hin. Container gehen höchstens ${levels} Ebenen tief.`,
     changeFailed: "Die Anordnung konnte nicht geändert werden",
     looksDifferent: (names: string): string =>
       `Diese Elemente können jetzt anders aussehen: ${names}`,
@@ -681,7 +770,7 @@ export const german: StringsOverride = {
     span: "Spalten breit",
     rowSpan: "Zeilen hoch",
     placedByContainer:
-      "Der Container bestimmt den Platz. Die Reihenfolge änderst du im Tab YAML.",
+      "Der Container bestimmt den Platz. Um die Reihenfolge zu ändern, zieh das Element in der Struktur, oder wähle es auf der Arbeitsfläche aus und drücke eine Pfeiltaste.",
     limits: "Kleinste und größte Größe",
     minWidth: "Kleinste Breite",
     maxWidth: "Größte Breite",
