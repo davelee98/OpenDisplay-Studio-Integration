@@ -216,6 +216,9 @@
   now load at the same time, each for at most 10 seconds.
 - Enlarge a picture that is smaller than its frame when it is set to cover or crop, and draw a
   line break in the times of a history plot as a space. Both stopped the whole dashboard.
+- For authors of Inklets: `sdk.text` draws several lines for a text with line breaks or one that is
+  wider than its `max_width`. Before, a long name or state replaced the whole Inklet by an error. An
+  older Studio still does that.
 
 ## 0.3.0
 
