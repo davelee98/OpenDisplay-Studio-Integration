@@ -283,7 +283,7 @@ include frame visibility, corner radius, foreground, background and font.
 | Sensor list | Show several entity readings in rows |
 | Status list | Show doors, lights, locks and similar entities with their state in words, or only the active ones |
 | Sensor chart | Combine one reading and its historical line chart |
-| History chart | Compare up to four entities over hours, weeks, months or years as step charts with two scales and a legend |
+| History chart | Compare up to four entities over hours, weeks, months or years as step charts with two scales and a legend, and the amounts of meters as bars |
 | Battery | Show a charge percentage and filled battery symbol |
 | Battery overview | List many batteries with a bar and percentage, the lowest first, with a warning for low ones |
 | Gauge | Place a value on a half dial with a marker or arc |

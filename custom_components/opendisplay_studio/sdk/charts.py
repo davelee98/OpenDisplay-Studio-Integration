@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta, tzinfo
-from itertools import count
+from datetime import UTC, date, datetime, time, timedelta, tzinfo
+from itertools import count, pairwise
 from math import ceil, floor, ulp
 from typing import Final, Literal
 
@@ -18,7 +18,10 @@ from custom_components.opendisplay_studio.sdk import (
 )
 
 HALF_HOUR: Final = 1800
+SECONDS_PER_HOUR: Final = 3600
 MONTHS_PER_YEAR: Final = 12
+
+type BarPeriod = Literal["hour", "day", "week", "month", "year"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,6 +31,8 @@ class LongSpan:
     days: int
     # A chart has one value for each of these.
     period: Literal["day", "week", "month"]
+    # A bar needs more room than a point of a line, so it can cover a longer time.
+    bar: BarPeriod
     # Whether the marks are Mondays. The others are the first days of months.
     marks_weeks: bool = False
 
@@ -35,17 +40,90 @@ class LongSpan:
 # The value of an option for a span that is counted in hours.
 HOURS: Final = "hours"
 LONG_SPANS: Final = {
-    "4-weeks": LongSpan(28, "day", marks_weeks=True),
-    "3-months": LongSpan(91, "day"),
-    "12-months": LongSpan(365, "week"),
-    "5-years": LongSpan(1826, "month"),
+    "4-weeks": LongSpan(28, "day", "day", marks_weeks=True),
+    "3-months": LongSpan(91, "day", "week"),
+    "12-months": LongSpan(365, "week", "month"),
+    "5-years": LongSpan(1826, "month", "year"),
 }
+# More bars than this do not fit on a small display, so longer times have one per day.
+MOST_HOURLY_BARS: Final = 48
 
 
 def span_start(span: str, now: datetime) -> datetime:
     """Return the local midnight at which a long span that ends now begins."""
     first = now.date() - timedelta(days=LONG_SPANS[span].days)
     return datetime.combine(first, time.min, now.tzinfo)
+
+
+@dataclass(frozen=True, slots=True)
+class BarWindow:
+    """How long one bar is, and the axis below the bars."""
+
+    period: BarPeriod
+    start: datetime
+    end: datetime
+
+    def periods(self) -> list[tuple[float, float]]:
+        """Return the start and the end of each bar, without an hour that still runs."""
+        if self.period == "hour":
+            return [
+                (moment, moment + SECONDS_PER_HOUR)
+                for moment in range(
+                    int(self.start.timestamp()),
+                    int(self.end.timestamp()) - SECONDS_PER_HOUR + 1,
+                    SECONDS_PER_HOUR,
+                )
+            ]
+        days = [self.start.date()]
+        while days[-1] < self.end.date():
+            days.append(_next_period(self.period, days[-1]))
+        moments = [
+            datetime.combine(day, time.min, self.start.tzinfo).timestamp()
+            for day in days
+        ]
+        return list(pairwise(moments))
+
+
+def bar_window(span: str, hours: int, now: datetime) -> BarWindow:
+    """
+    Return the bars for a span; `hours` counts only when the span is `HOURS`.
+
+    The axis begins with a whole bar. It ends with the period that runs now, except for
+    hours, which end now: Home Assistant knows the amount of an hour only after it.
+    """
+    if span == HOURS and hours <= MOST_HOURLY_BARS:
+        # Home Assistant counts full hours in UTC, also where the clock is between two.
+        running = now.astimezone(UTC).replace(minute=0, second=0, microsecond=0)
+        return BarWindow("hour", running - timedelta(hours=hours), now)
+    period: BarPeriod = "day"
+    if span == HOURS:
+        first = (now.astimezone(UTC) - timedelta(hours=hours)).astimezone(now.tzinfo)
+    else:
+        first, period = span_start(span, now), LONG_SPANS[span].bar
+    last = _next_period(period, _period_start(period, now.date()))
+    return BarWindow(
+        period,
+        datetime.combine(_period_start(period, first.date()), time.min, now.tzinfo),
+        datetime.combine(last, time.min, now.tzinfo),
+    )
+
+
+def _period_start(period: BarPeriod, day: date) -> date:
+    """Return the first day of the week, month or year that has this day."""
+    if period == "week":
+        return day - timedelta(days=day.weekday())
+    if period == "month":
+        return day.replace(day=1)
+    if period == "year":
+        return day.replace(month=1, day=1)
+    return day
+
+
+def _next_period(period: BarPeriod, first: date) -> date:
+    """Return the day on which the period after the one from `first` begins."""
+    # At least to the first day of the next one, and never past it by a whole period.
+    longest = {"day": 1, "week": 7, "month": 31, "year": 366}[period]
+    return _period_start(period, first + timedelta(days=longest))
 
 
 def round_numbers() -> Iterator[int]:
@@ -68,13 +146,17 @@ def round_scale(
     raise AssertionError  # pragma: no cover - there is always a larger step
 
 
-def decimal_scale(lowest: float, highest: float, most_steps: int) -> list[float]:
-    """Include tenths in the series of round steps for numeric sensors."""
-    # Once tenths cannot be distinguished, use the range to zero. Multiplying
-    # by ten could overflow or collapse adjacent ticks to the same float.
-    if ulp(max(abs(lowest), abs(highest))) >= 0.1:
+def decimal_scale(
+    lowest: float, highest: float, most_steps: int, decimals: int = 1
+) -> list[float]:
+    """Include tenths in the series of round steps, or as many decimals as given."""
+    parts = 10**decimals
+    # Once these steps cannot be distinguished, use the range to zero. Multiplying
+    # could overflow or collapse adjacent ticks to the same float.
+    if ulp(max(abs(lowest), abs(highest))) >= 1 / parts:
         return [min(lowest, 0.0), max(highest, 0.0)]
-    return [tick / 10 for tick in round_scale(lowest * 10, highest * 10, most_steps)]
+    ticks = round_scale(lowest * parts, highest * parts, most_steps)
+    return [tick / parts for tick in ticks]
 
 
 @dataclass(frozen=True, slots=True)

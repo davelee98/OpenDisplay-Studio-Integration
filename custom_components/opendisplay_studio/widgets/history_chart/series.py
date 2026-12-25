@@ -1,7 +1,7 @@
 """Recorded steps and the line pattern for each position in the legend."""
 
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from itertools import pairwise
 from math import isfinite
 from typing import Any
@@ -12,9 +12,13 @@ from custom_components.opendisplay_studio.sdk import (
     line,
     number_text,
 )
-from custom_components.opendisplay_studio.sdk.charts import HOURS
+from custom_components.opendisplay_studio.sdk.charts import HOURS, BarWindow
+from custom_components.opendisplay_studio.widgets.history_chart.bars import (
+    Period,
+    Point,
+    amounts_by_period,
+)
 
-type Point = tuple[int, int]
 type Run = list[tuple[float, float]]
 
 
@@ -31,6 +35,18 @@ class Series:
     # Whether the history could not be read and there is no older one.
     failed: bool
     runs: list[Run]
+    # Whether it is drawn as bars, and what it counted in each period that is known.
+    is_meter: bool = False
+    # What a bar means without the unit, such as "per day".
+    per_period: str = ""
+    amounts: dict[int, float] = field(default_factory=dict)
+
+    @property
+    def values(self) -> list[float]:
+        """Return all that needs a place on the scale."""
+        return [value for run in self.runs for _, value in run] + list(
+            self.amounts.values()
+        )
 
     def strokes(self, points: list[Point], width: int) -> Iterator[dict[str, Any]]:
         """Continue the pattern even when a step is shorter than a dash."""
@@ -123,8 +139,11 @@ def _reading(context: WidgetContext, data: dict[str, Any], runs: list[Run]) -> s
     return f"{number_text(value, context.language)} {unit}".strip()
 
 
-def series_of(context: WidgetContext, look: Look, start: float) -> list[Series]:
+def series_of(
+    context: WidgetContext, look: Look, start: float, window: BarWindow | None
+) -> list[Series]:
     """Match each source to its own reading, color and history."""
+    periods: list[Period] = window.periods() if window else []
     result = []
     picks = context.sources["entities"]
     old = context.old_data.get("entities", [None] * len(picks))
@@ -143,17 +162,29 @@ def series_of(context: WidgetContext, look: Look, start: float) -> list[Series]:
             end,
             extend=available or read is not None,
         )
+        is_meter = window is not None and "amounts" in data
+        amounts = amounts_by_period(data["amounts"], periods) if is_meter else {}
+        per_period = ""
+        reading = _reading(context, data, runs)
+        if window and is_meter:
+            reading = context.t("no_statistics")
+            if amounts:
+                per_period = context.t(f"per_{window.period}")
+                reading = f"{' '.join(unit.split())} {per_period}".strip()
         color = look.highlight(pick.get("color") or look.ink, context.display)
         result.append(
             Series(
                 index,
                 pick.get("label") or data["name"],
-                _reading(context, data, runs),
+                reading,
                 color,
                 unit,
                 data.get("missing", False),
                 "runs" not in data,
                 runs,
+                is_meter,
+                per_period,
+                amounts,
             )
         )
     return result

@@ -9,6 +9,7 @@
   "options.span.3-months": "Ostatnie 3 miesiące",
   "options.span.12-months": "Ostatnie 12 miesięcy",
   "options.span.5-years": "Ostatnie 5 lat",
+  "options.bars": "Ilości jako słupki",
   "options.low": "Rozszerz skalę w dół do",
   "options.high": "Rozszerz skalę w górę do",
   "options.showLegend": "Pokaż legendę",
@@ -16,5 +17,10 @@
   "runtime.no_history": "Brak historii",
   "runtime.no_long_term_statistics": "Brak statystyk długoterminowych",
   "runtime.no_statistics": "brak statystyk",
+  "runtime.per_hour": "na godzinę",
+  "runtime.per_day": "na dzień",
+  "runtime.per_week": "na tydzień",
+  "runtime.per_month": "na miesiąc",
+  "runtime.per_year": "na rok",
   "runtime.unavailable": "Niedostępna"
 }
