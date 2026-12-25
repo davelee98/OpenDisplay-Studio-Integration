@@ -142,8 +142,19 @@ and Media Source requests together. Each calculation of a picture takes one plac
 automatic layouts, the primitives, each Inklet, each placeholder, the drawing with its encoding, and
 the thumbnail (`OdlRenderService.async_run_job`). They are served in order, so a dashboard with many
 Inklets lets other pictures go on in between. No job starts another one and waits for it, because
-both places could be taken by such jobs. A thread cannot be stopped, so an Inklet that never returns
-keeps its place, and two such runs stop all pictures. `late_notice.py` watches the thread, so that
-the log names an Inklet that still draws after 30 seconds. Providers, the recorder and the loading
-of pictures need no place. Timings cover queue wait, data resolution, compilation, ODL rendering,
-PNG encoding, and the complete pipeline. No separate Renderer App or browser process is involved.
+both places could be taken by such jobs. Providers, the recorder and the loading of pictures need no
+place.
+
+An Inklet is code of others and may never return. A thread cannot be stopped, so an Inklet that
+still draws after 30 seconds (`OdlRenderService.async_run_limited`) loses its place but goes on. It
+gets the placeholder of a failed Inklet, and its code is not run again, on any dashboard, before
+that run ends. `hanging_runs.py` remembers this by a hash of the code (the folder name for a
+built-in), so a reload of the packages lets it run again only when its code changed. The log names
+it once. The threads are those that all of Home Assistant shares, 64 at most, so there is a second
+bound: while four different Inklets hang, no Inklet is run at all, and changed code counts as another
+Inklet. That makes eight such threads at most. Everything but Inklets is still drawn then.
+`late_notice.py` measures the time from the moment the thread begins, not while a job waits for its
+place.
+
+Timings cover queue wait, data resolution, compilation, ODL rendering, PNG encoding, and the
+complete pipeline. No separate Renderer App or browser process is involved.

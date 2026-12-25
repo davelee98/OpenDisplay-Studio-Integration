@@ -58,7 +58,7 @@ Step numbers stay fixed so [FEATURES.md](FEATURES.md) and existing links keep wo
 
 0. [Lean Taffy](#milestone-0--lean-taffy) · Start with L0.1. Deliver dashboard YAML before
    visual layout controls (L0, 13.1, L1–L3, 16.1–16.4, 19.10–19.11, L5, L6).
-1. [Dependable](#milestone-1--dependable) · Protect saved work and contain failures (13.2–13.9).
+1. [Dependable](#milestone-1--dependable) · Protect saved work and contain failures (13.2–13.11).
 2. [Everyday use](#milestone-2--everyday-use) · Set up one display and keep it current
    (16.5–16.9, 10.1, 16.12–16.13, 14.1–14.4, 14.7, 15.1, 15.4–15.5, 15.10).
 3. [Advanced capabilities](#milestone-3--advanced-capabilities) · Finish 16, 14 and 15, then
@@ -1931,6 +1931,12 @@ without a picture. A failure stays in the Inklet it happens in, and the rest is 
   The [source tests](tests/test_failing_sources.py) verify recovery and matching display
   and preview pixels. The [Inklet tests](tests/widgets/test_old_data.py) check the strip
   at minimum and default sizes, including inverse colors and frameless Inklets.
+- [x] **13.11 An Inklet that never finishes.** It counts as failed after 30 s and loses its render
+  place, so everything else is drawn. Its code is not started again until that run ends, a reload
+  brings changed code or Home Assistant restarts. While four different Inklets hang, no Inklet is
+  started, so at most eight threads are lost. Python cannot stop a thread: a loop still uses
+  processor time, and a stop of Home Assistant can take about 20 s.
+  [The tests](tests/test_hanging_inklets.py) cover every output, a reload and a stop.
 
 **Accepted when:** no update of a package can erase a stored dashboard. With one failing
 Inklet, one failing source, one hanging source and one web picture that does not load on a

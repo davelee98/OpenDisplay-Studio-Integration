@@ -9,6 +9,7 @@ from types import TracebackType
 from typing import Any, Final
 
 from .const import LOGGER
+from .hanging_runs import HangingRunError
 from .render_warnings import RenderWarning, WarningCode, item_warning
 
 MAX_MESSAGE_LENGTH: Final = 300
@@ -153,12 +154,18 @@ class ItemFailures:
         )
         self.warnings.append(item_warning(item, code, message=message))
 
-    def log_late(self, item: dict[str, Any]) -> None:
+    def report_hanging(self, item: dict[str, Any], error: HangingRunError) -> None:
+        """Add the warning of an Inklet that hangs; `log_hanging` told the log once."""
+        self.warnings.append(
+            item_warning(item, WarningCode.WIDGET_FAILED, message=str(error))
+        )
+
+    def log_hanging(self, item: dict[str, Any]) -> None:
         """Log that an Inklet still draws. Its thread cannot be stopped."""
         LOGGER.warning(
-            "%s still draws after a long time. Until it ends, it holds one of the two "
-            "places for drawing. A second one would stop all pictures of Studio until "
-            "Home Assistant restarts",
+            "%s still draws after a long time. It is not drawn again on any dashboard "
+            "until it ends, its updated code is loaded or Home Assistant restarts. "
+            "Until then it keeps a thread of Home Assistant",
             _name_for_log(self.dashboard_id, item),
         )
 

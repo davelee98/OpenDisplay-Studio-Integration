@@ -251,14 +251,24 @@ async def test_another_picture_goes_on_between_the_inklets_of_a_slow_one(
     order: list[str] = []
     run_job = studio.renderer.async_run_job
 
-    async def noted(job: Any, *arguments: Any, **options: Any) -> Any:
-        def run() -> Any:
+    run_limited = studio.renderer.async_run_limited
+
+    def noted(job: Any) -> Any:
+        @wraps(job)
+        def run(*arguments: Any) -> Any:
             order.append(job.__name__)
-            return job(*arguments, **options)
+            return job(*arguments)
 
-        return await run_job(run)
+        return run
 
-    studio.renderer.async_run_job = noted  # type: ignore[method-assign]
+    async def noted_job(job: Any, *arguments: Any) -> Any:
+        return await run_job(noted(job), *arguments)
+
+    async def noted_inklet(limit: Any, job: Any, *arguments: Any) -> Any:
+        return await run_limited(limit, noted(job), *arguments)
+
+    studio.renderer.async_run_job = noted_job  # type: ignore[method-assign]
+    studio.renderer.async_run_limited = noted_inklet  # type: ignore[method-assign]
     many, plain = design("Many"), design("Plain")
     many["items"] = [widget_item("hello", item_id=f"w{n}") for n in range(8)]
     plain["items"].append(text())
@@ -310,7 +320,7 @@ class TestAnInkletThatDoesNotEnd:
         *,
         is_cancelled: bool,
     ) -> None:
-        """It holds its place also when nobody waits for the picture any more."""
+        """It does so also when nobody waits for the picture any more."""
         task = hass.async_create_task(
             async_render_dashboard(hass, drawing.dashboard, for_device=False)
         )
@@ -321,8 +331,8 @@ class TestAnInkletThatDoesNotEnd:
 
         [warning] = late_warnings(caplog)
         assert "slow (item late of dashboard unsaved)" in warning
-        assert "one of the two places" in warning
-        assert "until Home Assistant restarts" in warning
+        assert "not drawn again on any dashboard until it ends" in warning
+        assert "Home Assistant restarts" in warning
 
         drawing.end.set()
         if not is_cancelled:

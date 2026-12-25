@@ -376,6 +376,16 @@ the one the display gets if the data has not changed. The last step of the [guid
 shows it.
 Web addresses are taken out of the reason when any picture cannot be drawn, also in the HA log.
 
+An Inklet that fails shows "<name> could not be drawn" in its place, and the rest is drawn, in every
+output above. An Inklet that is not done after 30 seconds counts as failed too:
+
+- The first picture with it takes those 30 seconds longer. After that it is not started again on any
+  dashboard, so other pictures take no longer than usual. The editor shows the reason, in English
+  like the other reasons, and the HA log names the Inklet once.
+- It is drawn again when that run ends after all, when **Reload widgets** or the action brings an
+  updated version, or after a restart of HA.
+- While four different Inklets hang, no Inklet is drawn. Texts, shapes, pictures and plots still are.
+
 For periodic delivery, call the action `opendisplay_studio.send_dashboard` in an HA automation.
 It takes the ID of a Ready dashboard as `dashboard_id`; the automation editor lists them by name.
 Optional `device_id` names one or more displays to use instead of the linked one. Any HA user can
