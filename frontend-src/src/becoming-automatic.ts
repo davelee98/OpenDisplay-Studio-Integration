@@ -5,6 +5,7 @@ import {
 import { itemBounds } from "./geometry";
 import { definitionFor } from "./item-fields";
 import type { ContainerLayout, LayoutRules } from "./layout-controls";
+import { sizeLimits } from "./size-rules";
 import { isAutomatic } from "./tree";
 import type {
   ContainerItem,
@@ -71,15 +72,23 @@ const inLines = (placed: PlacedElement[]): PlacedElement[] => {
   return lines.flatMap((line) => line.toSorted(byLeft));
 };
 
-/** The elements of a container in the order in which they lie on the display. */
+/**
+ * The elements of a container in the order in which they lie on the display. `bounds` is
+ * where a picture has them, also those that an expression moves.
+ */
 export const inDisplayOrder = (
-  children: StudioItem[],
+  container: ContainerItem,
   layout: ContainerLayout,
   bounds: Bounds = {}
 ): StudioItem[] => {
-  const placed = children.map((item) => ({
+  const origin = bounds[container.id] ?? container;
+  const onDisplay = (item: StudioItem): ItemBounds => {
+    const stored = itemBounds(item);
+    return { ...stored, x: stored.x + origin.x, y: stored.y + origin.y };
+  };
+  const placed = container.children.map((item) => ({
     item,
-    box: itemBounds(item, bounds[item.id]),
+    box: bounds[item.id] ?? onDisplay(item),
   }));
   const order = {
     row: () => placed.toSorted(byLeft),
@@ -108,16 +117,20 @@ const needsSize = (
  */
 export const keepSize = (
   item: StudioItem,
-  { width, height }: Size,
-  layout: ContainerLayout
+  size: Size,
+  layout: ContainerLayout,
+  display: Size
 ): void => {
   if (layout === "absolute") return;
+  const limits = sizeLimits(item, display);
+  const width = Math.min(size.width, limits.width);
+  const height = Math.min(size.height, limits.height);
   const hasColumns = layout === "grid" || layout === "masonry";
-  const size: LayoutRules = {
+  const rules: LayoutRules = {
     ...(!hasColumns && width > 0 && { w: width }),
     ...(height > 0 && { h: height }),
   };
-  item.layoutRules = { ...size, ...item.layoutRules };
+  item.layoutRules = { ...rules, ...item.layoutRules };
 };
 
 /** Gives the elements of a container the order and the sizes that a layout starts with. */
@@ -125,10 +138,12 @@ export const arrangeElements = (
   container: ContainerItem,
   layout: ContainerLayout,
   definitions: PrimitiveDefinition[],
+  display: Size,
   bounds?: Bounds
 ): void => {
-  container.children = inDisplayOrder(container.children, layout, bounds);
+  container.children = inDisplayOrder(container, layout, bounds);
   for (const item of container.children) {
-    if (needsSize(item, definitions)) keepSize(item, itemBounds(item), layout);
+    if (!needsSize(item, definitions)) continue;
+    keepSize(item, itemBounds(item), layout, display);
   }
 };

@@ -1268,17 +1268,133 @@ test.describe("a container that starts or stops arranging its elements", () => {
     await expect(button(page, "Undo")).toBeDisabled();
   });
 
+  /** From now on the answers to a command wait until the test lets each one go. */
+  const holdAnswers = (page: Page, type: string) =>
+    page.evaluate((held) => {
+      const panel = document.querySelector("ods-app") as HTMLElement & {
+        hass: { callWS: (message: { type: string }) => Promise<unknown> };
+      };
+      const { hass } = panel;
+      const waiting: Array<() => void> = [];
+      Object.assign(window, { heldAnswers: waiting });
+      const callWS = async (message: { type: string }): Promise<unknown> => {
+        const answer = await hass.callWS(message);
+        if (message.type === held) {
+          await new Promise<void>((resolve) => waiting.push(resolve));
+        }
+        return answer;
+      };
+      panel.hass = { ...hass, callWS };
+    }, type);
+  const heldCount = (page: Page): Promise<number> =>
+    page.evaluate(() => Reflect.get(window, "heldAnswers").length);
+  const release = (page: Page, index: number) =>
+    page.evaluate((at) => Reflect.get(window, "heldAnswers")[at](), index);
+
+  for (const order of ["first", "last"]) {
+    test(`the last of two choices counts when its answer comes ${order}`, async ({
+      page,
+    }) => {
+      await open(page, placed.name, "pair");
+      await holdAnswers(page, PREVIEW);
+      await commit(page.locator('.properties input[data-field="x"]'), "25");
+      // The preview of the edit waits too, so each choice asks for a picture.
+      await expect.poll(() => heldCount(page)).toBe(1);
+      await layout(page).selectOption("Row");
+      await layout(page).selectOption("Column");
+      await expect.poll(() => heldCount(page)).toBe(3);
+
+      const [row, column] = [1, 2];
+      const answers = order === "first" ? [column, row] : [row, column];
+      for (const answer of answers) await release(page, answer);
+
+      await expect(layout(page)).toHaveValue("column");
+      await button(page, "Undo").click();
+      await expect(layout(page)).toHaveValue("absolute");
+      await button(page, "Undo").click();
+      await expect(button(page, "Undo")).toBeDisabled();
+    });
+  }
+
+  for (const way of ["undo", "typing"]) {
+    test(`an edit that is taken back by ${way} still ends the change before it`, async ({
+      page,
+    }) => {
+      await open(page, labels.name, "line");
+      await holdAnswers(page, FREE);
+      await makeLineAbsolute(page);
+      await expect.poll(() => heldCount(page)).toBe(1);
+      const gap = page
+        .locator("ods-layout-rules")
+        .getByRole("spinbutton", { name: "Gap", exact: true });
+      await commit(gap, "3");
+      if (way === "undo") await button(page, "Undo").click();
+      else await commit(gap, "10");
+      await release(page, 0);
+      await expect(gap).toHaveValue("10");
+      await expect(layout(page)).toHaveValue("row");
+    });
+  }
+
+  test("an answer that comes after leaving and coming back is ignored", async ({
+    page,
+  }) => {
+    await open(page, labels.name, "line");
+    await holdAnswers(page, FREE);
+    await makeLineAbsolute(page);
+    await expect.poll(() => heldCount(page)).toBe(1);
+    await open(page, labels.name, "line");
+    await release(page, 0);
+    await expect(layout(page)).toHaveValue("row");
+    await expect(button(page, "Undo")).toBeDisabled();
+  });
+
+  const note = (page: Page) =>
+    page.getByText("These elements can look different now: Label");
+
   test("elements that look different are named, and one undo brings all back", async ({
     page,
   }) => {
     await open(page, labels.name, "line");
     const before = await stored(page, "line");
     await makeLineAbsolute(page);
-    await expect(
-      page.getByText("These elements can look a little different now: Label")
-    ).toBeVisible();
+    await expect(note(page)).toBeVisible();
     await button(page, "Undo").click();
+    await expect(note(page)).toHaveCount(0);
     expect(await stored(page, "line")).toEqual(before);
     await expect(button(page, "Undo")).toBeDisabled();
+  });
+
+  test("the hint about them stays until it is closed", async ({ page }) => {
+    await open(page, labels.name, "line");
+    await makeLineAbsolute(page);
+    await expect(note(page)).toBeVisible();
+    // Longer than the messages that go by themselves, and other edits do not close it.
+    await commit(page.locator('.properties input[data-field="x"]'), "45");
+    await page.waitForTimeout(5500);
+    await expect(note(page)).toBeVisible();
+    await page.locator(".layout-note").getByText("Close").focus();
+    await page.keyboard.press("Enter");
+    await expect(note(page)).toHaveCount(0);
+    await expect(layout(page)).toHaveValue("absolute");
+  });
+
+  test("the hint goes with another layout and with the dashboard", async ({
+    page,
+  }) => {
+    await open(page, labels.name, "line");
+    await makeLineAbsolute(page);
+    await expect(note(page)).toBeVisible();
+    await row(page, "deep").click();
+    await layout(page).selectOption("Row");
+    await expect(note(page)).toHaveCount(0);
+
+    await button(page, "Undo").click();
+    await button(page, "Undo").click();
+    await row(page, "line").click();
+    await makeLineAbsolute(page);
+    await expect(note(page)).toBeVisible();
+    await button(page, "Dashboards").click();
+    await expect(note(page)).toHaveCount(0);
   });
 });

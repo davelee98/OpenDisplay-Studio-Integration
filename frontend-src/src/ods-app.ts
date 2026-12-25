@@ -373,6 +373,13 @@ interface PendingLayout extends LayoutChange {
   leftOut: WidgetItem[];
 }
 
+/** What a container that became absolute could not keep. The user closes this hint. */
+interface LayoutNote {
+  containerId: string;
+  /** The names of the elements that look different now. */
+  names: string[];
+}
+
 /** The layout the user chose for a container of an advanced dashboard. */
 interface LayoutQuestion {
   itemId: string;
@@ -552,6 +559,9 @@ export class OdsApp extends LitElement {
   @state() private pendingLayout?: PendingLayout;
   /** Another layout for a container, while asked about the settings it would drop. */
   @state() private pendingLayoutChoice?: LayoutQuestion;
+  /** Counts what ends a layout change that still waits for its answer. */
+  private layoutRound = 0;
+  @state() private layoutNote?: LayoutNote;
   @state() private leftCollapsed = false;
   @state() private rightCollapsed = false;
   @state() private inspectorWidth = 350;
@@ -1194,6 +1204,7 @@ export class OdsApp extends LitElement {
     this.inspector?.cancelDrag();
     this.pendingLayout = undefined;
     this.pendingLayoutChoice = undefined;
+    this.dropLayoutChange();
     this.pendingDeleteIds = [];
     this.dropSettings();
     this.itemsReplaced = true;
@@ -1590,6 +1601,7 @@ export class OdsApp extends LitElement {
     if (JSON.stringify(next) === JSON.stringify(before)) return;
     if (history) this.recordHistory(before);
     this.current = next;
+    this.layoutRound += 1;
     this.dirty = true;
     if (preview) this.schedulePreview();
   }
@@ -1623,6 +1635,7 @@ export class OdsApp extends LitElement {
     const before = this.current.display;
     // Undo takes back what the user did, not that the dashboard was saved since then.
     this.current = asVersion(snapshot, this.current);
+    this.layoutRound += 1;
     this.dirty = true;
     this.keepExistingSelection(snapshot);
     this.syncHistory();
@@ -2788,6 +2801,7 @@ export class OdsApp extends LitElement {
     this.closeYaml();
     this.dropSettings();
     this.pictures.leave();
+    if (view === "dashboards" || view === "settings") this.dropLayoutChange();
     this.view = view;
   }
 
@@ -2996,6 +3010,8 @@ export class OdsApp extends LitElement {
   private onLayoutChoose(event: OdsEvent<"layout-choose">): void {
     const item = this.selectedItem;
     if (!item || !isContainer(item)) return;
+    // Only the last choice counts, whichever answer comes first.
+    this.layoutRound += 1;
     const { choice } = event.detail;
     const question = { itemId: item.id, choice };
     if (planLayoutChange(item, choice).discarded.length > 0) {
@@ -3008,6 +3024,7 @@ export class OdsApp extends LitElement {
   private applyLayoutChoice({ itemId, choice }: LayoutQuestion): void {
     const { hass, current } = this;
     if (!hass || !current || !this.policy.allows("rules", [itemId])) return;
+    this.dropLayoutChange();
     const container = findItem(current.items, itemId);
     if (choice === "absolute") {
       void this.freeContainer(hass, current, itemId);
@@ -3020,9 +3037,16 @@ export class OdsApp extends LitElement {
     }
   }
 
-  /** Whether an answer about elements still counts: not once they have changed since. */
-  private isStillAsked(asked: Dashboard): boolean {
+  /** Forgets a layout change that waits for its answer, and what the last one left. */
+  private dropLayoutChange(): void {
+    this.layoutRound += 1;
+    this.layoutNote = undefined;
+  }
+
+  /** Whether an answer still counts: not once the user has done something else since. */
+  private isStillAsked(asked: Dashboard, round: number): boolean {
     return (
+      round === this.layoutRound &&
       this.isBeingEdited(asked.id) &&
       !this.yamlDraft &&
       this.current !== undefined &&
@@ -3038,8 +3062,9 @@ export class OdsApp extends LitElement {
     choice: LayoutChoice
   ): Promise<void> {
     this.error = "";
+    const round = this.layoutRound;
     const picture = await this.pictureOf(hass, asked);
-    if (!this.isStillAsked(asked)) return;
+    if (!this.isStillAsked(asked, round)) return;
     if (!picture) {
       this.error = strings.layoutRules.changeFailed;
       return;
@@ -3056,17 +3081,17 @@ export class OdsApp extends LitElement {
     itemId: string
   ): Promise<void> {
     this.error = "";
+    const round = this.layoutRound;
     try {
       const freed = await api.freeContainer(hass, asked, itemId);
-      if (!this.isStillAsked(asked)) return;
+      if (!this.isStillAsked(asked, round)) return;
       this.mutate((next) => makeAbsolute(next, freed.container));
-      const names = freed.container.children
+      const names = allItems(asked.items)
         .filter(({ id }) => freed.changed.includes(id))
         .map(({ name }) => name);
-      if (names.length === 0) return;
-      this.showNotice(strings.layoutRules.looksDifferent(names.join(", ")));
+      if (names.length > 0) this.layoutNote = { containerId: itemId, names };
     } catch (error) {
-      if (!this.isStillAsked(asked)) return;
+      if (!this.isStillAsked(asked, round)) return;
       this.error = messageFrom(error, strings.layoutRules.changeFailed);
     }
   }
@@ -3616,6 +3641,26 @@ export class OdsApp extends LitElement {
     `;
   }
 
+  private closeLayoutNote(): void {
+    this.layoutNote = undefined;
+    void this.focusPage();
+  }
+
+  /** Names what looks different, as long as the container is absolute. */
+  private renderLayoutNote(): TemplateResult | typeof nothing {
+    const { layoutNote: note, current } = this;
+    const container = note && findItem(current?.items ?? [], note.containerId);
+    if (!note || !container || isAutomatic(container)) return nothing;
+    return html`
+      <ha-alert alert-type="info" class="layout-note">
+        ${strings.layoutRules.looksDifferent(note.names.join(", "))}
+        <ha-button slot="action" @click=${this.closeLayoutNote}>
+          ${strings.common.close}
+        </ha-button>
+      </ha-alert>
+    `;
+  }
+
   private noteLostVersion({ id, name }: DashboardReference): void {
     this.versionsLostOf = new Map(this.versionsLostOf).set(id, name);
   }
@@ -3738,9 +3783,9 @@ export class OdsApp extends LitElement {
           }}
         ></ods-header>
         ${this.renderError()} ${this.renderVersionLost()} ${this.renderNotice()}
-        ${this.renderMisfit(dashboard)} ${this.renderTab(dashboard)}
-        ${this.renderImportDialog()} ${this.renderShortcutsDialog()}
-        ${this.renderSettingsDialog()}
+        ${this.renderLayoutNote()} ${this.renderMisfit(dashboard)}
+        ${this.renderTab(dashboard)} ${this.renderImportDialog()}
+        ${this.renderShortcutsDialog()} ${this.renderSettingsDialog()}
       </div>
     `;
   }

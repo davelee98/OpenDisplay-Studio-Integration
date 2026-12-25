@@ -566,12 +566,13 @@ export const changeLayout = (
   if (!container || isGroup(container)) return;
   if (!isAutomatic(container)) {
     if (refusedElement(container, definitions)) return;
-    arrangeElements(container, choice, definitions, bounds);
+    arrangeElements(container, choice, definitions, dashboard.display, bounds);
     const parent = locate(dashboard.items, itemId)?.parent;
     if (parent && isAutomatic(parent)) {
       // Without this it would have the size of its content from now on.
       const size = bounds?.[itemId] ?? container;
-      keepSize(container, size, containerLayoutOf(parent.layoutRules ?? {}));
+      const layout = containerLayoutOf(parent.layoutRules ?? {});
+      keepSize(container, size, layout, dashboard.display);
     }
   }
   setLayout(container, choice);

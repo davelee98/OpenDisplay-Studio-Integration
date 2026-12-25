@@ -553,7 +553,7 @@ export const strings = {
     groupFirst: "Group it first.",
     changeFailed: "The layout could not be changed",
     looksDifferent: (names: string): string =>
-      `These elements can look a little different now: ${names}`,
+      `These elements can look different now: ${names}`,
     gap: "Gap",
     padding: "Padding",
     gaps: "Row and column gaps",

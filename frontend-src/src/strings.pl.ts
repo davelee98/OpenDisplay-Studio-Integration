@@ -551,7 +551,7 @@ export const polish: StringsOverride = {
     groupFirst: "Najpierw go zgrupuj.",
     changeFailed: "Nie udało się zmienić układu",
     looksDifferent: (names: string): string =>
-      `Te elementy mogą teraz wyglądać trochę inaczej: ${names}`,
+      `Te elementy mogą teraz wyglądać inaczej: ${names}`,
     gap: "Odstęp",
     padding: "Margines wewnętrzny",
     gaps: "Osobne odstępy",

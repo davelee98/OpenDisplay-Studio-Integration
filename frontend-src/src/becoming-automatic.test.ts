@@ -9,6 +9,7 @@ import type { ContainerLayout } from "./layout-controls";
 import {
   circleItem,
   containerItem,
+  dashboardWith,
   primitiveDefinitions,
   primitiveItem,
   rectangleItem,
@@ -63,7 +64,7 @@ describe("inDisplayOrder", () => {
     at("left", 0, 4),
   ];
   const order = (layout: ContainerLayout): string[] =>
-    inDisplayOrder(children, layout).map(({ id }) => id);
+    inDisplayOrder(containerItem("box", children), layout).map(({ id }) => id);
 
   it("goes from left to right in a row and from top to bottom in a column", () => {
     expect(order("row")).toEqual([
@@ -91,7 +92,7 @@ describe("inDisplayOrder", () => {
     const below = at("below", 0, 10);
     const first = at("first", 50, 0);
     const ids = (...items: StudioItem[]): string[] =>
-      inDisplayOrder(items, "grid").map(({ id }) => id);
+      inDisplayOrder(containerItem("box", items), "grid").map(({ id }) => id);
     expect(ids(first, beside)).toEqual(["first", "beside"]);
     expect(ids(below, first)).toEqual(["first", "below"]);
   });
@@ -99,23 +100,46 @@ describe("inDisplayOrder", () => {
   it("keeps the stored order of elements in the same place", () => {
     const same = [at("one", 5, 5), at("two", 5, 5), at("three", 5, 5)];
     for (const layout of ["row", "column", "grid", "masonry"] as const) {
-      expect(inDisplayOrder(same, layout)).toEqual(same);
+      expect(inDisplayOrder(containerItem("box", same), layout)).toEqual(same);
     }
   });
 
-  it("knows where a text really begins from the picture", () => {
-    // It ends at its stored place, so only its width says that it begins further left.
-    const text = primitiveItem("text", "text", { x: 100, y: 0, anchor: "rt" });
-    const items = [at("widget", 50, 0), text];
-    const bounds = { text: { x: 10, y: 0, width: 90, height: 20 } };
-    expect(inDisplayOrder(items, "row", bounds)[0].id).toBe("text");
+  it("takes the places of the picture, because an expression can move an element", () => {
+    const first = at("first", 0, 0);
+    const circle = {
+      ...circleItem("circle"),
+      expressions: { radius: "{{ 90 }}" },
+    };
+    const container = containerItem("box", [first, circle]);
+    // On the display, where the container begins at 100 and 50.
+    const bounds = {
+      box: { x: 100, y: 50, width: 200, height: 120 },
+      first: { x: 115, y: 50, width: 40, height: 20 },
+      circle: { x: 110, y: 60, width: 181, height: 181 },
+    };
+    const ids = (layout: ContainerLayout): string[] =>
+      inDisplayOrder(container, layout, bounds).map(({ id }) => id);
+    expect(ids("row")).toEqual(["circle", "first"]);
+    expect(ids("column")).toEqual(["first", "circle"]);
+  });
+
+  it("compares an element that has no place in the picture on the display too", () => {
+    const hidden = { ...at("hidden", 30, 0), hidden: true };
+    const container = containerItem("box", [at("shown", 60, 0), hidden]);
+    const bounds = {
+      box: { x: 100, y: 50, width: 200, height: 120 },
+      shown: { x: 160, y: 50, width: 40, height: 20 },
+    };
+    const [first] = inDisplayOrder(container, "row", bounds);
+    expect(first.id).toBe("hidden");
   });
 });
 
 describe("arrangeElements", () => {
+  const { display } = dashboardWith();
   const rulesIn = (layout: ContainerLayout, children: StudioItem[]) => {
     const container = containerItem("box", children);
-    arrangeElements(container, layout, primitiveDefinitions);
+    arrangeElements(container, layout, primitiveDefinitions, display);
     return Object.fromEntries(
       container.children.map(({ id, layoutRules }) => [id, layoutRules])
     );
@@ -185,13 +209,23 @@ describe("arrangeElements", () => {
 
   it("does not replace a size that an element asks for already", () => {
     const item: StudioItem = { ...widgetItem(), layoutRules: { w: "50%" } };
-    keepSize(item, { width: 30, height: 40 }, "row");
+    keepSize(item, { width: 30, height: 40 }, "row", display);
     expect(item.layoutRules).toEqual({ w: "50%", h: 40 });
   });
 
   it("does not keep that there was no room", () => {
     const item = widgetItem();
-    keepSize(item, { width: 0, height: 40 }, "row");
+    keepSize(item, { width: 0, height: 40 }, "row", display);
     expect(item.layoutRules).toEqual({ h: 40 });
+  });
+
+  it("keeps no size that is larger than a dashboard may have", () => {
+    const large = { width: 12289, height: 12289 };
+    const shape: StudioItem = rectangleItem();
+    keepSize(shape, large, "row", display);
+    expect(shape.layoutRules).toEqual({ w: 10000, h: 10000 });
+    const inklet: StudioItem = widgetItem();
+    keepSize(inklet, large, "row", display);
+    expect(inklet.layoutRules).toEqual({ w: 800, h: 600 });
   });
 });

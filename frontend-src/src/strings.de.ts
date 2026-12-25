@@ -543,7 +543,7 @@ export const german: StringsOverride = {
     groupFirst: "Gruppiere es zuerst.",
     changeFailed: "Die Anordnung konnte nicht geändert werden",
     looksDifferent: (names: string): string =>
-      `Diese Elemente können jetzt etwas anders aussehen: ${names}`,
+      `Diese Elemente können jetzt anders aussehen: ${names}`,
     gap: "Abstand",
     padding: "Innenabstand",
     gaps: "Abstände einzeln",
