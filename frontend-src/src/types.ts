@@ -797,6 +797,14 @@ export interface SavedDashboard {
   versionLost: boolean;
 }
 
+/** The small picture of a saved dashboard, if the backend has one. */
+export interface DashboardPicture {
+  /** A `data:` address. */
+  picture: string | null;
+  /** Whether it shows the saved version with data of the last minutes. */
+  isCurrent: boolean;
+}
+
 /** An earlier version of a dashboard, which its `updatedAt` identifies. */
 export interface DashboardVersion {
   updatedAt: string;

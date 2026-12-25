@@ -21,7 +21,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Feature | Current | Target |
 |---|---|---|
 | **Dashboards** | | |
-| Gallery | Create, rename, duplicate and delete. Dashboard settings in the menu of a card opens the dashboard with them. Cards draw the display, not its content | Cards show the last rendered picture (R 10.1) |
+| Gallery | Create, rename, duplicate and delete. Dashboard settings in the menu of a card opens the dashboard with them. Each card shows the display with the picture of the saved dashboard. Studio draws a missing one when its card is seen, one at a time, and again after a save, a reload of the Inklets or five minutes. The pictures are kept in memory only | As today |
 | Starting points | A device, a display profile or a custom size, always empty | Starters ask once for each named source, such as an outdoor temperature sensor. Skip any and see the actual missing-source message before sending (R 16.4, 16.12) |
 | First dashboard | An empty list, then a dialog that makes an empty dashboard | Pick a display and a starter, then confirm once to save it as Ready, link it as the normal dashboard, send it and turn on automatic refreshing (R 16.13, 15.1) |
 | Editors | Basic (grid of regions) and Advanced (free placement), chosen at creation. A Basic dashboard can be copied as an Advanced one that looks the same; there is no way back from Advanced to Basic | Keep both |

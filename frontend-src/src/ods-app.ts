@@ -159,6 +159,7 @@ import {
 } from "./grid-layout";
 import { matchingLayout, withFittingLayout } from "./ready-made-layouts";
 import { snapToGrid, workingArea } from "./geometry";
+import { DashboardPictures } from "./dashboard-pictures";
 import { FocusSource } from "./focus-source";
 import { History } from "./history";
 import { removeMisplacedRules } from "./misplaced-rules";
@@ -198,6 +199,7 @@ import type {
   DashboardVersion,
   Dashboard,
   DashboardDesign,
+  DashboardPicture,
   DisplayDevice,
   HomeAssistant,
   ImportChoices,
@@ -588,6 +590,10 @@ export class OdsApp extends LitElement {
   private layoutFailedFor?: Dashboard;
   private bootstrapStarted = false;
   private readonly history = new History<Dashboard>();
+  private readonly pictures = new DashboardPictures(
+    (dashboardId, draw) => this.askForPicture(dashboardId, draw),
+    () => this.requestUpdate()
+  );
 
   private get selectedItemId(): string {
     return this.selection.at(-1) ?? "";
@@ -610,6 +616,7 @@ export class OdsApp extends LitElement {
   }
   protected willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("hass") && this.hass) applyLanguage(this.hass.language);
+    this.pictures.update(this.dashboards);
   }
   protected updated(changed: PropertyValues<this>): void {
     if (changed.has("hass")) {
@@ -628,6 +635,7 @@ export class OdsApp extends LitElement {
     if (this.noticeTimer) window.clearTimeout(this.noticeTimer);
     window.removeEventListener("keydown", this.onKeyDown);
     window.removeEventListener("beforeunload", this.onBeforeUnload);
+    this.pictures.leave();
   }
 
   // --- loading -------------------------------------------------------------------------------
@@ -662,6 +670,14 @@ export class OdsApp extends LitElement {
     } finally {
       this.loading = false;
     }
+  }
+
+  private async askForPicture(
+    dashboardId: string,
+    draw: boolean
+  ): Promise<DashboardPicture> {
+    if (!this.hass) return { picture: null, isCurrent: false };
+    return api.dashboardPicture(this.hass, dashboardId, draw);
   }
 
   // --- dashboards (gallery) --------------------------------------------------------------------
@@ -2749,6 +2765,7 @@ export class OdsApp extends LitElement {
     this.importRound += 1;
     this.closeYaml();
     this.dropSettings();
+    this.pictures.leave();
     this.view = view;
   }
 
@@ -2757,6 +2774,12 @@ export class OdsApp extends LitElement {
       this.galleryFailure = undefined;
       this.show("dashboards");
     });
+  }
+
+  /** The list can still report its cards while the editor takes its place. */
+  private onDashboardsSeen(event: OdsEvent<"dashboards-seen">): void {
+    if (this.view !== "dashboards") return;
+    this.pictures.see(event.detail.dashboardIds);
   }
 
   private openSettings(): void {
@@ -2987,6 +3010,7 @@ export class OdsApp extends LitElement {
       this.widgetErrors = result.widgetErrors;
       this.dashboards = result.dashboards;
       this.brokenDashboards = result.brokenDashboards;
+      this.pictures.askAgain();
       this.showNotice(
         strings.library.widgetsReloaded(
           result.widgets.length,
@@ -3216,6 +3240,7 @@ export class OdsApp extends LitElement {
       <ods-gallery
         .dashboards=${this.dashboards}
         .brokenDashboards=${this.brokenDashboards}
+        .pictures=${this.pictures.shown}
         .hass=${this.hass}
         .error=${this.newDashboardOpen || this.importing ? "" : this.error}
         .failure=${this.galleryFailure}
@@ -3227,6 +3252,7 @@ export class OdsApp extends LitElement {
         @dashboard-new-from-file=${this.importNewDashboard}
         @settings-open=${this.openSettings}
         @dashboard-open=${this.onDashboardOpen}
+        @dashboards-seen=${this.onDashboardsSeen}
         @dashboard-menu-action=${this.onDashboardMenuAction}
         @dashboard-rename-input=${this.onRenameInput}
         @dashboard-rename-commit=${this.saveRename}

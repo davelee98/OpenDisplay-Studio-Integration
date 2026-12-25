@@ -18,7 +18,14 @@ editing WebSocket commands require an administrator. The integration loads the r
 A physical display is optional for design and Media Source use.
 
 - The gallery opens, creates, renames, duplicates, configures and deletes dashboards. Cards show
-  display proportions, mode and status. Duplicating creates a separate Draft with a new ID.
+  mode, status and the display with the picture of the saved dashboard. Duplicating creates a
+  separate Draft with a new ID.
+- The backend draws the pictures of the cards as the dashboards are designed, upright, with the
+  data of now and without example data. It draws one at a time and only for cards on the screen.
+  Until its picture is there, or when it cannot be drawn, a card shows a drawing of the display.
+  Pictures are kept in memory only, so a restart draws them again. A picture is drawn again after
+  a save or a reload of the widgets, and when the list is opened and it is older than five
+  minutes. Changes that are not saved do not show, and nothing is sent to a display.
 - A stored dashboard that no longer validates, for example because a package update removed an
   option, stays in the gallery as Broken with the reason. Its record is never changed. It
   cannot be opened, renamed, duplicated, sent or used as a Media Source. It can be exported
@@ -511,8 +518,8 @@ See [rendering](../custom_components/opendisplay_studio/delivery.py),
   one display length beyond either edge. Templates allow 2,048 characters.
 - Schema version 1 has no migrations. Records that fail validation are kept as
   [broken dashboards](#setup-and-dashboard-management). Keep HA backups before upgrades.
-  Gallery cards depict the display housing. Rendered dashboard thumbnails, multiple screens per
-  dashboard and visual controls for automatic layouts remain outside this implementation.
+  Multiple screens per dashboard and visual controls for automatic layouts remain outside this
+  implementation.
 
 The [widget SDK](widget-sdk.md) covers manifests, translations, optional providers and pure
 renderers. The SDK provides layout, text fitting, dial, formatting and ODL helpers. Run

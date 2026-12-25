@@ -69,7 +69,7 @@ This is the first screen shown when OpenDisplay Studio opens.
 - Utility row: dashboard search and a compact sort selector, defaulting to
   `Last updated`.
 - Content: a responsive card grid with an add card as the first item.
-- Dashboard card: saved thumbnail, name, resolution, palette, status
+- Dashboard card: picture of the saved dashboard, name, resolution, palette, status
   (`Draft`/`Ready`), and last-updated metadata.
 - Selecting a dashboard opens it in the editor. Selecting either add affordance
   opens the same New Dashboard modal.
@@ -173,8 +173,8 @@ editing an element never moves the canvas viewport.
 - Undo and redo cover element creation, movement, resize, property changes,
   visibility, locking, ordering, and deletion.
 
-The saved thumbnail in the Dashboards gallery is a clean preview without editor
-chrome. The authoritative Media Source image remains the rendered result, not a
+The picture of the saved dashboard in the Dashboards gallery is a clean preview
+without editor chrome. The authoritative Media Source image remains the rendered result, not a
 screenshot of selection overlays.
 
 ### 6.5 Structure and properties

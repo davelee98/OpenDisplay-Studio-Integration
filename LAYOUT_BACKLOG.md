@@ -639,7 +639,7 @@ overrides pause without ending it. The [SVG limits](FEATURES.md#svg-limits) appl
 
 | Feature | Steps | Fit | Compatibility check |
 |---|---|---|---|
-| Gallery | R10.1 | Other | Gallery uses the last PNG without a new render. |
+| Gallery | R10.1 | Other | Done. Studio draws missing or old pictures of the gallery one at a time and keeps them in memory. |
 | Starting points | R16.4, 16.12 | Shared | Preview the result of skipped source slots. |
 | First dashboard | R16.13, 15.1 | Other | Confirm saving, sending and scheduling. |
 | Editors | R12.7 | Shared | Compare pixels after copying as Advanced. |
