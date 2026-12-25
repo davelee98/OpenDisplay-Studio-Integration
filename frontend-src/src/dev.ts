@@ -21,6 +21,7 @@ import {
 import { MockPictures } from "./dev-dashboard-pictures";
 import { MockDeliveries } from "./dev-delivery";
 import { MockDisplays } from "./dev-displays";
+import { framedAnswer, framedPicture } from "./dev-margins";
 import { MockSends } from "./dev-sends";
 import "./dev-entity-picker";
 import {
@@ -1460,6 +1461,15 @@ const displays = new MockDisplays(
   () => displayDevices,
   () => dashboards
 );
+
+/** The picture as its display gets it, and where the dashboard is if a frame hides something. */
+const drawnOnDisplay = (dashboard: Dashboard) => {
+  const { display } = dashboard;
+  const imageUrl = preview(dashboard);
+  const framed = framedAnswer(display, displays.marginsOf(display.deviceId));
+  if (!framed) return { imageUrl };
+  return { imageUrl: framedPicture(imageUrl, display, framed.fit), ...framed };
+};
 const lastSends = new MockSends();
 const subscriptions = new Map([
   ["opendisplay_studio/subscribe_displays", displays.subscribe],
@@ -1569,7 +1579,7 @@ const hass: HomeAssistant = {
       const dashboard = message.dashboard as Dashboard;
       if (!layoutFits(dashboard)) return refuseLayout();
       return {
-        imageUrl: preview(dashboard),
+        imageUrl: drawnOnDisplay(dashboard).imageUrl,
         sourcePrompts: widgetsAwaitingSources(
           dashboard.items,
           installedWidgets(hass.language)
@@ -1649,6 +1659,9 @@ const hass: HomeAssistant = {
     if (message.type === "opendisplay_studio/set_display_schedule") {
       return displays.setSchedule(message) as T;
     }
+    if (message.type === "opendisplay_studio/set_display_margins") {
+      return displays.setMargins(message) as T;
+    }
     if (message.type === "opendisplay_studio/reload_widgets") {
       loadedPackages = new Set(installedPackages);
       pictures.reload();
@@ -1683,7 +1696,7 @@ const hass: HomeAssistant = {
         )
         .join("\n");
       return {
-        imageUrl: preview(dashboard),
+        ...drawnOnDisplay(dashboard),
         margin: promo?.margin ?? 0,
         yaml: promo?.yamls?.[dashboard.id] ?? yaml,
         exampleItems: widgetsAwaitingSources(

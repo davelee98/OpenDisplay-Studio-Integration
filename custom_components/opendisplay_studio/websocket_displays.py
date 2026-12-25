@@ -21,6 +21,7 @@ from .devices import (
     list_known_displays,
     power_source,
 )
+from .margins import MOST_HIDDEN
 from .schedule_changes import async_change_schedule
 from .schedule_store import default_minimum
 from .schedules import LONGEST_INTERVAL, LONGEST_MINUTES, MINIMUM_MINUTES
@@ -48,11 +49,13 @@ SCHEDULE_FIELDS: Final[dict[Any, object]] = {
     vol.Optional(key): object for key in SCHEDULE_KEYS
 }
 
-# What the user can choose, and the shortest interval that spares a battery.
+# What the user can choose, the shortest interval that spares a battery, and the share
+# of a side that the frame can hide.
 LIMITS: Final = {
     "minimumMinutes": MINIMUM_MINUTES,
     "longestMinutes": LONGEST_MINUTES,
     "batteryMinutes": MINIMUM_INTERVALS["battery"] // timedelta(minutes=1),
+    "hiddenShare": MOST_HIDDEN,
 }
 # What is wrong with a usual dashboard, by the reason why it could not be chosen now.
 STATES: Final = {

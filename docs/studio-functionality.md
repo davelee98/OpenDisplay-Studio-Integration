@@ -44,7 +44,9 @@ A physical display is optional for design and Media Source use.
   discovery takes the first display of each loaded OpenDisplay entry. It supplies size and
   palette and associates a device ID for sending. A display configured at 90° or 270° is listed
   with its width and height swapped, because OpenDisplay turns every picture for it. Check the
-  orientation in the display preview.
+  orientation in the display preview. It is drawn as the display hangs. The rotation says how far the
+  picture is turned clockwise, so a display that hangs turned to the right has 270°, and one that
+  hangs turned to the left 90°.
 - **Find out which way up**, below that preview in both dialogs, sends a card to the linked display
   and asks which number is at its top left. The numbers 1 to 4 go clockwise, so they stand for 0°,
   90°, 180° and 270°. The answer replaces the rotation in the dialog and is applied with the rest of
@@ -65,7 +67,7 @@ A physical display is optional for design and Media Source use.
 - `list_devices` also answers the `margins` of each device: how many pixels its frame hides at the
   top, right, bottom and left. They belong to the display and not to a dashboard. Every dashboard
   gets smaller there, without stretching, so that all of it can be seen. The previews, the pictures
-  of the list, the Media Source and sending all do this. There is no field for them in the panel yet.
+  of the list, the Media Source and sending all do this.
 - Display settings include background, padding, rotation, snap size and Media Source orientation.
   The eight palette choices span monochrome, red and/or yellow, Spectra 6, seven colors and
   4- or 16-level grayscale. A new dashboard takes the colors of its device, and a profile offers
@@ -913,6 +915,21 @@ why. The cards follow every change, whoever makes it.
 | **Shortest interval** (More) | 1 minute to 1 day. The default is 15 minutes, or 1 minute with a cable. Below 15 minutes on battery or unknown power the card warns. One above the longest interval raises that too |
 | **Longest interval** (More) | 5 minutes to 7 days, at first 1 hour. After it Studio checks the dashboard and sends it if the display shows anything else, also over the picture of another sender |
 | **Quiet hours** (More) | None at first. They hold only the updates that Studio makes by itself |
+| **Hidden by the frame** (More) | The pixels that the frame covers at each edge, none at first. They are stored with **Save** |
+
+The four fields of **Hidden by the frame** are around a drawing of the display as it hangs. It is
+turned like the usual dashboard, or like the dashboards made for the display if they agree. The arrows
+turn the drawing with its hidden edges and the numbers in the fields, not the display or a dashboard.
+Turned to the right, the left edge of the display is at the top. Whichever way it is turned, Studio
+stores the edges of the display itself. The frame can hide at most half of each side. The fields are
+disabled while the display is not loaded. If what is stored does not count, because it is damaged or
+does not fit a smaller display, the card says so. If no answer comes to a save, the card says that too,
+until the display has the numbers.
+
+On the canvas the hidden edges are hatched around the dashboard. What hangs out of the
+dashboard shows through. Positions and sizes stay those of the
+dashboard, so everything is edited as on a display without a frame. After a save the open dashboard
+gets a new picture. It does not become unsaved, and there is nothing to undo.
 
 After **Send to device** the editor offers to keep the display up to date with the dashboard, in one
 button. It is there only while the open dashboard is Ready, saved and exactly what was sent. If the

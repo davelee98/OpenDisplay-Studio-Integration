@@ -27,6 +27,7 @@ import {
   freshDashboard,
   listDashboards,
   rotationForNumber,
+  turnedRotation,
 } from "./dashboards";
 import { applyLanguage } from "./i18n";
 import { sendingFields } from "./sending-settings";
@@ -479,6 +480,14 @@ describe("which way up a display hangs", () => {
     [4, 270],
   ] as const)("the number %i at the top left means %i°", (number, rotation) => {
     expect(rotationForNumber(number)).toBe(rotation);
+  });
+
+  it("changes as the arrows turn it", () => {
+    // Turned to the right, the corner with the 4 comes to the top left, then that with the 3.
+    const right = turnedRotation(rotationForNumber(1), 1);
+    expect(right).toBe(rotationForNumber(4));
+    expect(turnedRotation(right, 1)).toBe(rotationForNumber(3));
+    expect(turnedRotation(rotationForNumber(1), -1)).toBe(rotationForNumber(2));
   });
 });
 

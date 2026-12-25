@@ -1,3 +1,5 @@
+import type { Rotation } from "./types";
+
 /**
  * How a display turns in the preview: it first leans a little the wrong way, swings round
  * past where it ends up, and settles back. All in degrees and milliseconds.
@@ -43,12 +45,19 @@ export const turnAngleAt = (
 };
 
 /**
- * The turn that takes a display from one of the four rotations to another by the short way,
- * so going from 270° to 0° keeps turning forward. Half a turn goes the same way as a click on
+ * How far to the right a display hangs whose pictures are turned to the right by `rotation`.
+ * It hangs turned the other way, which is why they are upright on it.
+ */
+export const hangingAngle = (rotation: Rotation): number =>
+  rotation === 0 ? 0 : 360 - rotation;
+
+/**
+ * The turn that takes a display from one of four angles to another by the short way, so going
+ * from 270° to 0° keeps turning forward. Half a turn goes the same way as a click on
  * the right arrow.
  */
-export const shortestTurn = (fromAngle: number, toRotation: number): number => {
+export const shortestTurn = (fromAngle: number, toAngle: number): number => {
   const current = ((fromAngle % 360) + 360) % 360;
-  const raw = ((toRotation - current + 540) % 360) - 180;
+  const raw = ((toAngle - current + 540) % 360) - 180;
   return raw === -180 ? 180 : raw;
 };

@@ -1120,7 +1120,7 @@ test.describe("going back", () => {
     expect((await stored(page))[0].display).toMatchObject({
       width: 480,
       height: 800,
-      rotation: 90,
+      rotation: 270,
       deviceId: "hallway",
     });
   });
