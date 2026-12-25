@@ -40,6 +40,14 @@ const SAME_IN_EVERY_LANGUAGE = new Set<string>([
   "fields.y",
   "settings.overview.times",
   "settings.fonts.sample",
+  "sending.ditherModes.burkes",
+  "sending.ditherModes.floyd_steinberg",
+  "sending.ditherModes.atkinson",
+  "sending.ditherModes.stucki",
+  "sending.ditherModes.sierra",
+  "sending.ditherModes.sierra_lite",
+  "sending.ditherModes.jarvis_judice_ninke",
+  "sending.ditherModes.dizzy",
 ]);
 
 describe.each([

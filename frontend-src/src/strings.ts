@@ -1,4 +1,5 @@
 import { timeAgo } from "./time-ago";
+import type { DitherMode, RefreshMode } from "./types";
 
 /**
  * Every piece of text the panel shows, in English. Elements and helpers import from here;
@@ -342,6 +343,38 @@ export const strings = {
     display: "Display",
     paddingTooLarge: (largest: number): string =>
       `The outer padding leaves no room on this display. Choose ${largest} pixels or less.`,
+  },
+
+  /** How OpenDisplay takes the picture. The names of the methods are those it uses. */
+  sending: {
+    title: "Sending",
+    help: "Used when Studio sends the dashboard. An automation that uploads the Media Source has its own settings.",
+    byDefault: "Default of OpenDisplay",
+    notOffered: (name: string): string =>
+      `${name} (not offered by your OpenDisplay)`,
+    ditherMode: "Dithering",
+    ditherModeHelp:
+      "How colors the display lacks are made of dots. None uses the nearest color. The preview does not show it.",
+    ditherModes: {
+      none: "None",
+      burkes: "Burkes",
+      ordered: "Ordered",
+      floyd_steinberg: "Floyd-Steinberg",
+      atkinson: "Atkinson",
+      stucki: "Stucki",
+      sierra: "Sierra",
+      sierra_lite: "Sierra Lite",
+      jarvis_judice_ninke: "Jarvis, Judice & Ninke",
+      dizzy: "Dizzy",
+    } satisfies Record<DitherMode, string>,
+    refreshMode: "Refresh mode",
+    refreshModeHelp:
+      "Full removes all traces of the old picture. Fast and partial flash less but can leave traces, and not every display supports them.",
+    refreshModes: {
+      full: "Full",
+      fast: "Fast",
+      partial: "Partial",
+    } satisfies Record<RefreshMode, string>,
   },
 
   /** What the user is asked and told before a dashboard gets another display. */

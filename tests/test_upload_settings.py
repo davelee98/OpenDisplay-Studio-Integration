@@ -63,6 +63,7 @@ OFFERED_BY_ALL = [
     *({"refreshMode": mode} for mode in REFRESH_MODES if mode != "partial"),
     BOTH,
 ]
+EVERYTHING = {"ditherMode": [*DITHER_MODES], "refreshMode": [*REFRESH_MODES]}
 ONLY_IN_HACS = [{"ditherMode": "dizzy"}, {"refreshMode": "partial"}]
 WRONG = ["", "Burkes", "default", None, 1, True, ["burkes"], {}]
 
@@ -490,6 +491,60 @@ class TestSending:
             for field, value in as_action_data(settings).items():
                 assert value in offered[field]
         assert "partial" not in offered["refresh_mode"]
+
+
+@pytest.mark.usefixtures("action")
+class TestTheChoicesInTheEditor:
+    """`list_devices` answers them, in the words of a dashboard."""
+
+    @pytest.fixture
+    def offered(
+        self, call: Call
+    ) -> Callable[[], Coroutine[Any, Any, dict[str, list[str]]]]:
+        async def ask() -> dict[str, list[str]]:
+            return (await call("list_devices"))["result"]["uploadSettings"]
+
+        return ask
+
+    @pytest.mark.usefixtures("core")
+    async def test_home_assistant_does_not_offer_everything(self, offered: Any) -> None:
+        assert await offered() == {
+            "ditherMode": [mode for mode in DITHER_MODES if mode != "dizzy"],
+            "refreshMode": ["full", "fast"],
+        }
+
+    @pytest.mark.usefixtures("hacs")
+    async def test_the_one_from_hacs_does(self, offered: Any) -> None:
+        assert await offered() == EVERYTHING
+
+    async def test_everything_counts_as_offered_without_a_description(
+        self, offered: Any
+    ) -> None:
+        assert await offered() == EVERYTHING
+
+    async def test_a_field_that_the_action_lacks_has_no_choices(
+        self, hass: HomeAssistant, offered: Any
+    ) -> None:
+        Uploads(hass)
+        offer(hass, {"dither_mode": select(["none", "burkes"])})
+
+        assert await offered() == {"ditherMode": ["none", "burkes"], "refreshMode": []}
+
+    async def test_the_displays_are_listed_when_the_choices_cannot_be_read(
+        self,
+        hall: str,
+        call: Call,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        async def fail(_hass: HomeAssistant) -> None:
+            raise AttributeError("'list' object has no attribute 'get'")
+
+        monkeypatch.setattr(upload_settings, "async_get_all_descriptions", fail)
+
+        result = (await call("list_devices"))["result"]
+
+        assert [device["id"] for device in result["devices"]] == [hall]
+        assert result["uploadSettings"] == EVERYTHING
 
 
 @pytest.mark.usefixtures("action", "watched")

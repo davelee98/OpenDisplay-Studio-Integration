@@ -211,6 +211,7 @@ import type {
   DashboardDesign,
   DashboardPicture,
   DisplayDevice,
+  OfferedSettings,
   HomeAssistant,
   ImportChoices,
   EntityQuestions,
@@ -585,6 +586,8 @@ export class OdsApp extends LitElement {
    */
   private openingRound = 0;
   @state() private displayDevices: DisplayDevice[] = [];
+  /** What the installed OpenDisplay offers for sending; `undefined` if it is not known. */
+  @state() private uploadSettings?: OfferedSettings;
   /** How often the devices were asked for, and which of the answers is shown. */
   private devicesAsked = 0;
   private devicesShown = 0;
@@ -775,14 +778,16 @@ export class OdsApp extends LitElement {
     this.devicesAsked += 1;
     const round = this.devicesAsked;
     let devices: DisplayDevice[] = [];
+    let uploadSettings: OfferedSettings | undefined;
     try {
-      devices = await api.listDevices(this.hass);
+      ({ devices, uploadSettings } = await api.listDevices(this.hass));
     } catch {
       // Without the OpenDisplay integration there are the other ways to choose a display.
     }
     if (round < this.devicesShown) return;
     this.devicesShown = round;
     this.displayDevices = devices;
+    this.uploadSettings = uploadSettings;
   }
 
   private async createDashboard(): Promise<void> {
@@ -1577,6 +1582,7 @@ export class OdsApp extends LitElement {
         .hass=${this.hass}
         .dashboard=${current}
         .devices=${this.displayDevices}
+        .uploadSettings=${this.uploadSettings}
         .languages=${this.dashboardLanguages}
         .busy=${dialog.busy}
         .error=${dialog.error}

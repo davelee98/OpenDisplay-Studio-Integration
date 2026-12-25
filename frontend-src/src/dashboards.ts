@@ -6,6 +6,12 @@ import {
   profileById,
 } from "./display-profiles";
 import { ACCENT, colorLabel } from "./palettes";
+import {
+  sendingFormData,
+  sendingHelp,
+  withSendingSettings,
+  type SendingFormData,
+} from "./sending-settings";
 import { strings } from "./strings";
 import type {
   BrokenDashboard,
@@ -80,7 +86,7 @@ const rotationFrom = (value: string, current: Rotation): Rotation => {
 export type DashboardSort = "updated" | "name";
 
 /** The fields of the forms about the display of a dashboard. */
-export interface DisplayFormData {
+export interface DisplayFormData extends SendingFormData {
   width: number;
   height: number;
   palette: PaletteId;
@@ -166,6 +172,7 @@ export const displayFormData = (display: Display): DisplayFormData => ({
   padding: display.padding,
   snapSize: display.snapSize,
   mediaAsDesigned: display.mediaAsDesigned,
+  ...sendingFormData(display),
 });
 
 export const dashboardFormData = (
@@ -203,7 +210,7 @@ export const displayFromForm = (
   const areColorsKept =
     palette === display.palette && value.background === display.background;
   return {
-    ...display,
+    ...withSendingSettings(display, value),
     ...(isResized ? { profileId: "custom", deviceId: null } : {}),
     ...canvas,
     rotation,
@@ -478,7 +485,7 @@ export const dashboardFormHelper =
     }
     return entry.name === MEDIA_AS_DESIGNED
       ? strings.fields.mediaAsDesignedHelp(rotation)
-      : "";
+      : sendingHelp(entry.name);
   };
 
 /** `expanded` shows the fields at once, for a mistake in one of them. */

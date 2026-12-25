@@ -43,7 +43,7 @@
   `renderer.py`, or `next_change` of a provider. The SDK has `earliest`, `next_midnight` and
   `next_hour`, and `widget_devkit check` tests the result.
 - Choose for each dashboard how OpenDisplay dithers its picture and how the display refreshes,
-  with `ditherMode` and `refreshMode` in the YAML tab. Without them the defaults of OpenDisplay
+  under Sending in Dashboard settings or in the YAML tab. Without them the defaults of OpenDisplay
   apply, as before.
 - Edit the whole dashboard as text in the new YAML tab. Apply checks it and updates Design in one
   step you can undo, and Cancel discards it. Studio shows the line of a mistake, or its element and
