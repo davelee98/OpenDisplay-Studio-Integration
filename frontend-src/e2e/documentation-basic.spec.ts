@@ -376,6 +376,9 @@ test("a dashboard that is tried on another display", async ({ page }) => {
 });
 
 test("the pixels that the frame hides", async ({ page }) => {
+  // The whole card has to be on the screen for the picture.
+  await page.setViewportSize({ width: 1200, height: 1400 });
+  await page.goto("/?icons");
   await page.getByRole("button", { name: "Open settings" }).click();
   await page.getByRole("tab", { name: "Displays" }).click();
   const card = page.locator("ods-display-card").first();
@@ -389,6 +392,7 @@ test("the pixels that the frame hides", async ({ page }) => {
     await fields.getByRole("spinbutton", { name: edge }).fill(pixels);
   }
   await fields.getByRole("spinbutton", { name: "Right" }).blur();
+  await expect(fields.locator("ha-icon svg")).toHaveCount(2);
   await picture(page, "display-margins", fields);
 });
 
