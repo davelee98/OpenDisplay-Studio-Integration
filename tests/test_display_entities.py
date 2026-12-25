@@ -148,7 +148,7 @@ class Controls:
 
     def let_time_pass(self) -> None:
         """Let a moment pass after each choice, as it does while it is stored."""
-        self.studio.schedules.async_listen(lambda: self.home.clock.tick(0.01))
+        self.studio.schedules.async_listen(lambda _: self.home.clock.tick(0.01))
 
     async def choose_quietly(self, name: str) -> None:
         """Choose a dashboard without sending it, as the panel does."""

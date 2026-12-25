@@ -55,8 +55,7 @@ async def websocket_dashboard_picture(
             else f"data:image/png;base64,{b64encode(found.png).decode()}",
             # Another panel may have changed the display since the asking one read it.
             "display": None if found is None else found.shape,
-            "isCurrent": found is not None
-            and found.is_current(dashboard, data.widgets),
+            "isCurrent": found is not None and found.is_current(hass, dashboard),
         },
     )
 

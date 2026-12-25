@@ -81,6 +81,7 @@ class AutoRefresh:
         studio = self._studio
         self._stops = [
             studio.schedules.async_listen(self._note_choice),
+            studio.display_settings.async_listen(self._note_margins),
             studio.dashboards.notify_on_change(self._note_dashboards),
             studio.sent_pictures.async_listen(self._note_delivery),
             studio.pending_sends.async_listen(self._look_again),
@@ -149,7 +150,7 @@ class AutoRefresh:
             refresher.note_sent(compiled, begun_at, outcome)
 
     @callback
-    def _note_choice(self) -> None:
+    def _note_choice(self, _device_id: str) -> None:
         """Take in what the user changed for a display."""
         self._note_schedules("chosen")
 
@@ -184,6 +185,12 @@ class AutoRefresh:
         refresher = self._refreshers.pop(device_id)
         refresher.stop()
         self._drawn_at[device_id] = refresher.drawn_at
+
+    @callback
+    def _note_margins(self, device_id: str) -> None:
+        refresher = self._refreshers.get(device_id)
+        if refresher is not None:
+            refresher.draw_anew(Cause("margins"))
 
     @callback
     def _note_dashboards(self) -> None:

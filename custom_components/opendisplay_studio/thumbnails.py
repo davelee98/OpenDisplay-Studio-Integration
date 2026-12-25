@@ -14,11 +14,13 @@ from PIL import Image
 
 from .const import DOMAIN
 from .delivery import async_render_dashboard
+from .display_settings import fit_on
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
     from .dashboards import Dashboard
+    from .margins import Fit
     from .widgets import WidgetRegistry
 
 # A card draws a display in 240 x 92. This is sharp on fine screens, a tall one too.
@@ -53,11 +55,15 @@ class Thumbnail:
     # Weak, because a reload replaces the registry and its packages can go.
     registry: ReferenceType[WidgetRegistry]
     drawn_at: float
+    # What the frame of the display hid.
+    fit: Fit | None
 
-    def is_current(self, dashboard: Dashboard, registry: WidgetRegistry) -> bool:
+    def is_current(self, hass: HomeAssistant, dashboard: Dashboard) -> bool:
         """Return whether drawing the dashboard again would be a waste."""
+        registry = hass.data[DOMAIN].widgets
         return (
             self.updated_at == dashboard.get("updatedAt")
+            and self.fit == fit_on(hass, dashboard, dashboard["display"]["deviceId"])
             and self.registry() is registry
             and monotonic() - self.drawn_at < MAX_AGE_SECONDS
         )
@@ -105,7 +111,7 @@ class Thumbnails:
                 return
             registry = data.widgets
             known = self.find(dashboard)
-            if known is not None and known.is_current(dashboard, registry):
+            if known is not None and known.is_current(hass, dashboard):
                 return
             started = monotonic()
             rendered = await async_render_dashboard(hass, dashboard, for_device=False)
@@ -120,6 +126,7 @@ class Thumbnails:
                     _shape(dashboard),
                     ref(registry),
                     started,
+                    rendered.fit,
                 ),
             )
 
