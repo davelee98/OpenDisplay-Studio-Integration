@@ -24740,6 +24740,11 @@ var YS = (e, t) => l(e.items, t).map((e) => e.id), XS = "opendisplay_studio.clip
         overflow-anchor: none;
         outline-offset: -2px;
       }
+      .layout-note-names {
+        max-height: 4.5em;
+        overflow-y: auto;
+        overflow-wrap: anywhere;
+      }
       .layout {
         flex: 1;
         min-height: 0;
@@ -25294,8 +25299,8 @@ var YS = (e, t) => l(e.items, t).map((e) => e.id), XS = "opendisplay_studio.clip
 		this.settingsDialog && (this.dropSettings(), await this.updateComplete, this.header?.focusSettings());
 	}
 	async pictureOf(e, t) {
-		let { preview: n } = this;
-		if (n && vp(n.composedFrom, t)) return n;
+		let { preview: n } = this, r = n !== this.previewBeforeReload;
+		if (n && r && vp(n.composedFrom, t)) return n;
 		try {
 			return await xh(e, t);
 		} catch {
@@ -25393,7 +25398,11 @@ var YS = (e, t) => l(e.items, t).map((e) => e.id), XS = "opendisplay_studio.clip
 	restore(e) {
 		if (!e || !this.current) return;
 		let t = this.current.display;
-		this.current = S_(e, this.current), this.layoutRound += 1, this.dirty = !0, this.keepExistingSelection(e), this.syncHistory(), Zf(t, e.display) ? this.schedulePreview() : this.showNewCanvas();
+		this.current = S_(e, this.current), this.layoutRound += 1, this.dropPassedNote(this.current), this.dirty = !0, this.keepExistingSelection(e), this.syncHistory(), Zf(t, e.display) ? this.schedulePreview() : this.showNewCanvas();
+	}
+	dropPassedNote({ items: e }) {
+		let t = o(e, this.layoutNote?.containerId ?? "");
+		t && r(t) && (this.layoutNote = void 0);
 	}
 	get policy() {
 		let { current: e, preview: t } = this;
@@ -26161,9 +26170,12 @@ var YS = (e, t) => l(e.items, t).map((e) => e.id), XS = "opendisplay_studio.clip
 	applyLayoutChoice({ itemId: e, choice: t }) {
 		let { hass: n, current: i } = this;
 		if (!n || !i || !this.policy.allows("rules", [e])) return;
-		this.dropLayoutChange();
+		this.layoutRound += 1;
 		let a = o(i.items, e);
-		t === "absolute" ? this.freeContainer(n, i, e) : a && r(a) ? this.mutate((n) => Yd(n, e, t, this.primitives)) : this.arrangeContainer(n, i, e, t);
+		t === "absolute" ? this.freeContainer(n, i, e) : a && r(a) ? this.setContainerLayout((n) => Yd(n, e, t, this.primitives)) : this.arrangeContainer(n, i, e, t);
+	}
+	setContainerLayout(e, t) {
+		this.mutate(e), this.layoutNote = t;
 	}
 	dropLayoutChange() {
 		this.layoutRound += 1, this.layoutNote = void 0;
@@ -26179,7 +26191,7 @@ var YS = (e, t) => l(e.items, t).map((e) => e.id), XS = "opendisplay_studio.clip
 				this.error = O.layoutRules.changeFailed;
 				return;
 			}
-			this.mutate((e) => Yd(e, n, r, this.primitives, a.itemBounds));
+			this.setContainerLayout((e) => Yd(e, n, r, this.primitives, a.itemBounds));
 		}
 	}
 	async freeContainer(e, t, n) {
@@ -26188,12 +26200,11 @@ var YS = (e, t) => l(e.items, t).map((e) => e.id), XS = "opendisplay_studio.clip
 		try {
 			let i = await mh(e, t, n);
 			if (!this.isStillAsked(t, r)) return;
-			this.mutate((e) => Xd(e, i.container));
 			let a = s(t.items).filter(({ id: e }) => i.changed.includes(e)).map(({ name: e }) => e);
-			a.length > 0 && (this.layoutNote = {
+			this.setContainerLayout((e) => Xd(e, i.container), a.length > 0 ? {
 				containerId: n,
 				names: a
-			});
+			} : void 0);
 		} catch (e) {
 			if (!this.isStillAsked(t, r)) return;
 			this.error = H(e, O.layoutRules.changeFailed);
@@ -26233,7 +26244,7 @@ var YS = (e, t) => l(e.items, t).map((e) => e.id), XS = "opendisplay_studio.clip
 	async reloadWidgets() {
 		if (this.hass) try {
 			let e = await lh(this.hass);
-			this.widgets = e.widgets, this.widgetErrors = e.widgetErrors, this.dashboards = e.dashboards, this.brokenDashboards = e.brokenDashboards, this.pictures.askAgain(), this.showNotice(O.library.widgetsReloaded(e.widgets.length, e.widgetErrors.length)), this.composePreview();
+			this.widgets = e.widgets, this.widgetErrors = e.widgetErrors, this.dashboards = e.dashboards, this.brokenDashboards = e.brokenDashboards, this.pictures.askAgain(), this.layoutRound += 1, this.previewBeforeReload = this.preview, this.showNotice(O.library.widgetsReloaded(e.widgets.length, e.widgetErrors.length)), this.composePreview();
 		} catch (e) {
 			this.error = H(e, O.library.reloadFailed);
 		}
@@ -26617,10 +26628,12 @@ var YS = (e, t) => l(e.items, t).map((e) => e.id), XS = "opendisplay_studio.clip
 		this.layoutNote = void 0, this.focusPage();
 	}
 	renderLayoutNote() {
-		let { layoutNote: e, current: t } = this, n = e && o(t?.items ?? [], e.containerId);
-		return !e || !n || r(n) ? F : P`
+		let { layoutNote: e, current: t } = this;
+		return !e || !o(t?.items ?? [], e.containerId) ? F : P`
       <ha-alert alert-type="info" class="layout-note">
-        ${O.layoutRules.looksDifferent(e.names.join(", "))}
+        <div class="layout-note-names" role="group" tabindex="0">
+          ${O.layoutRules.looksDifferent(e.names.join(", "))}
+        </div>
         <ha-button slot="action" @click=${this.closeLayoutNote}>
           ${O.common.close}
         </ha-button>

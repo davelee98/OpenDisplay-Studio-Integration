@@ -288,6 +288,25 @@ const inklet = (
   frame,
 });
 
+/** A row with so many texts that their names fill a small screen several times. */
+const crowded: Dashboard = {
+  ...labels,
+  id: "crowded",
+  name: "Crowded row",
+  items: labels.items.map((item) => ({
+    ...item,
+    children: Array.from({ length: 60 }, (_, index) => ({
+      id: `text-${index}`,
+      name: `The temperature in the living room, number ${index}`,
+      kind: "primitive",
+      locked: false,
+      hidden: false,
+      layoutRules: { w: 3 },
+      primitive: { type: "text", value: "Kitchen", x: 0, y: 0, size: 20 },
+    })),
+  })),
+};
+
 /** Absolute containers: an empty one, one drawn from right to left, one with a pattern. */
 const placed: Dashboard = {
   ...dashboard,
@@ -344,7 +363,7 @@ test.beforeEach(async ({ page }) => {
     (stored) => {
       window.__ODS_PROMO__ = { dashboards: stored };
     },
-    [dashboard, sensors, labels, placed]
+    [dashboard, sensors, labels, crowded, placed]
   );
   await openGallery(page);
   await openDashboard(page, dashboard.name);
@@ -1074,6 +1093,7 @@ test.describe("the size of an element in a container", () => {
 
 test.describe("a container that starts or stops arranging its elements", () => {
   const FREE = "opendisplay_studio/free_container";
+  const RELOAD = "opendisplay_studio/reload_widgets";
   const stored = async (page: Page, id: string): Promise<ContainerItem> => {
     const { dashboard: exported } = parse((await exportAs(page, "YAML")).text);
     const items: ContainerItem[] = exported.items;
@@ -1349,6 +1369,60 @@ test.describe("a container that starts or stops arranging its elements", () => {
     await expect(button(page, "Undo")).toBeDisabled();
   });
 
+  /** Loads the widgets again, and comes back before Home Assistant has answered. */
+  const reloadLate = async (page: Page, name: string, id: string) => {
+    await onCommand(page, RELOAD, "wait");
+    await button(page, "Dashboards").click();
+    await button(page, "Open settings").click();
+    await page.getByRole("tab", { name: "Widgets" }).click();
+    await button(page, "Reload widgets").click();
+    await button(page, "Back to dashboards").click();
+    await openDashboard(page, name);
+    await row(page, id).click();
+  };
+  const reloaded = (page: Page) => page.getByText("Widgets reloaded");
+
+  test("widgets that are loaded again end a change to absolute", async ({
+    page,
+  }) => {
+    await reloadLate(page, labels.name, "line");
+    await holdAnswers(page, FREE);
+    await makeLineAbsolute(page);
+    await expect.poll(() => heldCount(page)).toBe(1);
+    await finishCommands(page, RELOAD);
+    await expect(reloaded(page)).toBeVisible();
+    await release(page, 0);
+    await expect(layout(page)).toHaveValue("row");
+    await expect(button(page, "Undo")).toBeDisabled();
+  });
+
+  test("a layout does not start from a picture with the widgets of before", async ({
+    page,
+  }) => {
+    await reloadLate(page, placed.name, "pair");
+    await expect(outline(page, "first")).toBeVisible();
+    await holdAnswers(page, PREVIEW);
+    await commit(page.locator('.properties input[data-field="x"]'), "25");
+    await expect.poll(() => heldCount(page)).toBe(1);
+    await layout(page).selectOption("Row");
+    await expect.poll(() => heldCount(page)).toBe(2);
+    await release(page, 0);
+    await finishCommands(page, RELOAD);
+    await expect(reloaded(page)).toBeVisible();
+    await expect.poll(() => heldCount(page)).toBe(3);
+
+    // The choice was made before that, and its picture too.
+    await release(page, 1);
+    await expect(layout(page)).toHaveValue("absolute");
+
+    // The picture that is shown is of the elements as they are, but from before too.
+    await layout(page).selectOption("Column");
+    await expect.poll(() => heldCount(page)).toBe(4);
+    await expect(layout(page)).toHaveValue("absolute");
+    await release(page, 3);
+    await expect(layout(page)).toHaveValue("column");
+  });
+
   const note = (page: Page) =>
     page.getByText("These elements can look different now: Label");
 
@@ -1377,6 +1451,60 @@ test.describe("a container that starts or stops arranging its elements", () => {
     await page.keyboard.press("Enter");
     await expect(note(page)).toHaveCount(0);
     await expect(layout(page)).toHaveValue("absolute");
+  });
+
+  test("the hint does not come back once undo has passed the change", async ({
+    page,
+  }) => {
+    await open(page, labels.name, "line");
+    await commit(page.locator('.properties input[data-field="x"]'), "45");
+    await makeLineAbsolute(page);
+    // Undo of something else keeps the hint.
+    await commit(page.locator('.properties input[data-field="x"]'), "55");
+    await button(page, "Undo").click();
+    await expect(note(page)).toBeVisible();
+
+    await button(page, "Undo").click();
+    await expect(note(page)).toHaveCount(0);
+    await button(page, "Undo").click();
+    await button(page, "Redo").click();
+    await button(page, "Redo").click();
+    await row(page, "line").click();
+    await expect(layout(page)).toHaveValue("absolute");
+    await expect(note(page)).toHaveCount(0);
+  });
+
+  test("the hint is still there after a choice that fails", async ({
+    page,
+  }) => {
+    await open(page, labels.name, "line");
+    await makeLineAbsolute(page);
+    await expect(note(page)).toBeVisible();
+
+    await onCommand(page, PREVIEW, "refuse");
+    await commit(page.locator('.properties input[data-field="x"]'), "45");
+    await layout(page).selectOption("Row");
+    await expect(
+      page.getByText("The layout could not be changed")
+    ).toBeVisible();
+    await expect(note(page)).toBeVisible();
+  });
+
+  test("many long names leave room for the editor", async ({ page }) => {
+    await open(page, crowded.name, "line");
+    await layout(page).selectOption("Absolute");
+    await page.setViewportSize({ width: 360, height: 740 });
+
+    const hint = page.locator(".layout-note");
+    await expect(hint).toContainText("number 59");
+    await expect(hint.getByText("Close")).toBeInViewport({ ratio: 1 });
+    expect((await hint.boundingBox())?.height).toBeLessThan(740 / 4);
+    await expect(page.locator(".canvas")).toBeInViewport();
+    // The names scroll, also without a mouse.
+    await hint.getByRole("group").press("End");
+    await expect
+      .poll(() => hint.getByRole("group").evaluate((names) => names.scrollTop))
+      .toBeGreaterThan(100);
   });
 
   test("the hint goes with another layout and with the dashboard", async ({
