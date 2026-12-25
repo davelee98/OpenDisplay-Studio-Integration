@@ -342,7 +342,7 @@ class TestFailuresWhileCompiling:
 
 REJECTED = [
     ("return draw(type='icon', value='no-such-icon')", "no-such-icon"),
-    ("return draw(type='text', value='a\\nb', anchor='lt')", "ValueError: "),
+    ("return draw(type='text', value='a\\nb', anchor='l')", "ValueError: "),
     ("return draw(type='no_such_type')", "no_such_type"),
     ("return draw(type='text', value='a', font='../secret.ttf')", "secret.ttf"),
     (

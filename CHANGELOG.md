@@ -7,6 +7,9 @@
   Agenda that already leaves out events gets this line too, so its text can become smaller, or the
   last event gives way to it. When there is room for only one event, that event stays. The display
   also refreshes when an event ends that is only counted, so that the number stays right.
+- See the energy of your home at a glance. The new widget Energy overview shows solar, grid, battery
+  and home, now and today. It takes the sources of Home Assistant's energy dashboard, so there is
+  nothing to pick.
 - Studio can keep how many pixels the frame of a display hides at each edge. Every dashboard then
   gets smaller on that display, so that nothing is behind the frame. Text stays as sharp as before.
   The fields to enter the numbers follow in the panel.
@@ -146,6 +149,10 @@
   stays as it is until you let go. The container itself can be dragged and nudged too.
 - Resize an element in such a container with a handle on its right or lower side, where the layout
   leaves the size to it. The container itself has all handles, and so has a group around it.
+- Places, sizes and names no longer make Save fail. Moving, resizing, aligning and number fields
+  stop at the farthest place that can be saved, also in containers and groups. When elements lie too
+  far out or too far apart for a group, or containers would be nested too deep, the editor says so
+  and changes nothing. A name can have at most 100 characters in every field.
 - A size in pixels that you set by hand along a row or a column holds exactly, also when there is too
   little space. The other elements make room.
 - Move any layer in the tree with `Alt` and an up or down arrow.
@@ -214,6 +221,9 @@
   now load at the same time, each for at most 10 seconds.
 - Enlarge a picture that is smaller than its frame when it is set to cover or crop, and draw a
   line break in the times of a history plot as a space. Both stopped the whole dashboard.
+- For authors of Inklets: `sdk.text` draws several lines for a text with line breaks or one that is
+  wider than its `max_width`. Before, a long name or state replaced the whole Inklet by an error. An
+  older Studio still does that.
 
 ## 0.3.0
 

@@ -31,6 +31,7 @@ from custom_components.opendisplay_studio.measure import (
 )
 from custom_components.opendisplay_studio.odl import Box, DisplayContext, WidgetContext
 from custom_components.opendisplay_studio.palette import accent_color_for_palette
+from custom_components.opendisplay_studio.prepared_primitives import with_exact_text
 from custom_components.opendisplay_studio.render_warnings import RenderWarning
 from custom_components.opendisplay_studio.sdk.layout_overflow import (
     render_with_overflows,
@@ -200,14 +201,15 @@ def render_with_warnings(
     frame = {"width": context.box.width, "height": context.box.height}
     item = {"id": widget_id, "name": widget_id, "frame": frame}
     elements, overflows = render_with_overflows(renderer, context)
-    return elements, fit_warnings(item, minimum, context.box, elements, overflows)
+    warnings = fit_warnings(item, minimum, context.box, elements, overflows)
+    return with_exact_text(elements), warnings
 
 
 async def draw(
     context: WidgetContext, renderer: Any
 ) -> tuple[Any, list[dict[str, Any]]]:
     """Run `renderer` and the real `odl-renderer`; return the picture and the ODL."""
-    elements = render_in_font(renderer, context)
+    elements = with_exact_text(render_in_font(renderer, context))
     size = (context.box.width, context.box.height)
     return await picture_of(context, elements, size), elements
 

@@ -375,6 +375,7 @@ include frame visibility, corner radius, foreground, background and font.
 | Hero weather | Show the temperature as one large number, with the condition and today's lowest and highest |
 | Hourly weather chart | Show the temperature of the next hours as a curve, with the amount or the chance of rain as bars |
 | Sun and moon | Show sunrise, sunset, day length and the phase of the moon for the home |
+| Energy overview | Show solar, grid, battery and home, now and today, from the sources of the energy dashboard |
 | Sensor card | Fit one entity reading to a tile |
 | Device card | Show one device with its name, area and automatically selected readings |
 | Sensor list | Show several entity readings in rows |
@@ -387,8 +388,8 @@ include frame visibility, corner radius, foreground, background and font.
 | Thermometer | Place a temperature needle on a round dial |
 
 The compiler resolves HA Jinja expressions, flattens the tree and requests data for visible
-widgets. Shared providers cover entity state, history and long-term statistics, device readings, calendar events, to-do items and
-weather forecasts. Equivalent requests are shared within a render. Python widget renderers receive
+widgets. Shared providers cover entity state, history and long-term statistics, device readings, calendar events, to-do items,
+weather forecasts and the energy of the home. Equivalent requests are shared within a render. Python widget renderers receive
 data, time, language, display and frame information and return ODL. The compiler warns when
 the content of a widget does not fit or the widget is below its minimum size. It drops
 elements whose integer anchor lies outside the widget frame. It does not check the entire
@@ -652,8 +653,8 @@ call it.
   which an Inklet on the display is known to look different, as ISO 8601 text with the offset of
   Home Assistant's time zone, or `null`. States, templates, weather and new events can change the
   picture earlier. Agenda, Calendar, School timetable, Room status, Countdown, To-do list, Waste
-  collection, Weather, Hourly weather chart, Hero weather, Sun and moon and the date in Clock and
-  date report a time. The others change only with a state. The time is there for skipped displays
+  collection, Weather, Hourly weather chart, Hero weather, Sun and moon, Energy overview and the date
+  in Clock and date report a time. The others change only with a state. The time is there for skipped displays
   too, also when every display was skipped. It is `null` when every display has to wait. When the
   action fails there is no answer, and so no time.
 - The error of a failed upload names the display, also when only one was chosen. For the action and
@@ -926,6 +927,14 @@ See the [rules of the cards](../frontend-src/src/display-schedules.ts) and the
   256 items and eight container levels. Each display dimension is 64–4096 px. Snap is
   1–256 px. Padding is 0–1024 px and must leave a working area. Position limits extend
   one display length beyond either edge. Templates allow 2,048 characters.
+  The editor stops at the limits for places, sizes, container levels and names: a handle, an arrow
+  key, aligning or a number field goes no farther, and resizing a group stops when something in it
+  reaches a limit. Icons and text in a group keep their smallest size when the group shrinks
+  further. A group that is too large or begins too far out, a ninth container level, and ungrouping
+  that would leave an element too far out are refused with a reason and change nothing.
+  Only Save checks the rest: an empty text or one that is too long, more than 64 icons in a
+  sequence, more than 1,273 bytes in a QR code, a template that is too long, a second debug grid,
+  and the number of items.
 - Schema version 1 has no migrations. Records that fail validation are kept as
   [broken dashboards](#setup-and-dashboard-management). Keep HA backups before upgrades.
   Multiple screens per dashboard and resizing elements of automatic layouts on the canvas remain

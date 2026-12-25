@@ -16,7 +16,13 @@ import {
   itemContext,
   type CommandId,
 } from "./commands";
-import { inputValue, isAdditiveClick, isMacPlatform, usesSpace } from "./dom";
+import {
+  inputValue,
+  isAdditiveClick,
+  isMacPlatform,
+  nameFrom,
+  usesSpace,
+} from "./dom";
 import { emit } from "./events";
 import type { FocusSource } from "./focus-source";
 import { itemIcon } from "./item-labels";
@@ -754,6 +760,8 @@ export class OdsStructure extends LitElement {
       <input
         class="rename"
         aria-label=${strings.structure.rename}
+        @input=${nameFrom}
+        @compositionend=${nameFrom}
         .value=${item.name}
         @click=${(event: Event) => event.stopPropagation()}
         @keydown=${(event: KeyboardEvent) => this.onRenameKeyDown(event, item)}

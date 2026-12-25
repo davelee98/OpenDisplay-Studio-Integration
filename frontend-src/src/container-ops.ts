@@ -1,6 +1,6 @@
 import { defaultItemName } from "./item-names";
 import { createId } from "./ids";
-import { itemBounds, translateItem } from "./geometry";
+import { itemBounds, keepInReach, translateItem } from "./geometry";
 import {
   allItems,
   ancestors,
@@ -18,6 +18,7 @@ import type {
   ContainerItem,
   Dashboard,
   ItemBounds,
+  PrimitiveDefinition,
   StudioItem,
 } from "./types";
 
@@ -169,10 +170,12 @@ export const insertOnDisplay = (
   dashboard: Dashboard,
   item: StudioItem,
   parentId: string | undefined,
+  definitions: PrimitiveDefinition[],
   bounds: Record<string, ItemBounds> = {}
 ): void => {
   const { x, y } = displayOrigin(dashboard.items, parentId, bounds);
   shift(item, -x, -y);
+  keepInReach(item, dashboard.display, definitions);
   insertItem(dashboard, item, parentId);
 };
 
