@@ -2437,8 +2437,15 @@ not, and the display gets exactly the pixels the editor shows, in `bwr` and `spe
 Finish the open steps of 9.4–9.13 here. Each Inklet follows phase 8 and the
 acceptance of phase 9.
 
-- [ ] **18.1 Options that hide.** An option in `widget.yml` can name the option and the value it
+- [x] **18.1 Options that hide.** An option in `widget.yml` can name the option and the value it
   needs, and shows only then. A hidden option keeps its value.
+  *Done as `showWhen`.* It names one option, with one or several values, and an option goes along
+  with the one it needs. Only the panel hides. A generated test proves that no hidden option of a
+  built-in changes the picture. Therefore these stay visible, because they act in other cases too:
+  the place of the percentage in Battery, the unit and the decimals in Thermometer, the separator
+  in Sensor card, which a tall frame draws below the name, the corners in Room status, and the
+  background in Battery, Calendar, History chart, School timetable, Sun and moon and Waste
+  collection.
 - [ ] **18.2 Attributes.** Sensor Inklets can show an attribute of an entity instead of its state,
   such as the target temperature of a thermostat.
 - [ ] **18.3 Status strip.** The time of the last update, and the battery and signal of the

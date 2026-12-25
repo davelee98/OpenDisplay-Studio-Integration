@@ -495,6 +495,8 @@ class TestCheckpoint3:
         assert frames(after) == frames(before) == FRAMES
         assert after["yaml"] != before["yaml"]
         expected = stored_file("three-layouts")["dashboard"]
-        options = expected["items"][0]["children"][0]["widget"]["options"]
-        options["text"] = "Living room"
+        widget = expected["items"][0]["children"][0]["widget"]
+        widget["options"]["text"] = "Living room"
+        package = DEFAULT_REGISTRY.package(widget["type"])
+        widget["version"] = package.manifest["version"]
         assert exported["dashboard"] == expected

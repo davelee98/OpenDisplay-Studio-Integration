@@ -7,6 +7,10 @@
   Agenda that already leaves out events gets this line too, so its text can become smaller, or the
   last event gives way to it. When there is room for only one event, that event stays. The display
   also refreshes when an event ends that is only counted, so that the number stays right.
+- See only the options that matter. An Inklet hides an option while it changes nothing: Calendar
+  shows the settings of the view you chose, and History chart asks for hours only when it shows
+  hours. A hidden option keeps its value and comes back with it. Your own widgets can do the same
+  with `showWhen` in `widget.yml`.
 - See the energy of your home at a glance. The new widget Energy overview shows solar, grid, battery
   and home, now and today. It takes the sources of Home Assistant's energy dashboard, so there is
   nothing to pick.

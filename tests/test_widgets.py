@@ -6,7 +6,7 @@ import json
 from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 import yaml  # type: ignore[import-untyped]
@@ -35,6 +35,7 @@ from custom_components.opendisplay_studio.widgets.manifest import (
     ManifestError,
     parse_manifest,
 )
+from custom_components.opendisplay_studio.widgets.options import normalize_options
 from scripts.widget_devkit.check import missing_translations
 
 from .test_items import dashboard
@@ -223,6 +224,118 @@ class TestManifest:
     def test_the_id_must_be_kebab_case(self) -> None:
         with pytest.raises(ManifestError, match=r"hello/widget\.yml: id:"):
             self.parse(HELLO_MANIFEST.format(widget_id="Hello_World"))
+
+
+FORMAT = {
+    "key": "format",
+    "label": "Show",
+    "selector": {"select": {"options": ["both", "time", "date"]}},
+}
+SWITCH = {"label": "Switch", "selector": {"boolean": {}}}
+
+
+class TestShowWhen:
+    """An option that shows only while another one has a certain value."""
+
+    def parse(self, *fields: dict[str, Any]) -> list[dict[str, Any]]:
+        manifest = yaml.safe_load(HELLO_MANIFEST.format(widget_id="hello"))
+        manifest["options"] = [
+            {"section": "content", "fields": [FORMAT]},
+            {"section": "more", "fields": list(fields)},
+        ]
+        fields = parse_manifest(manifest, "hello")["options"][1]["fields"]
+        return cast("list[dict[str, Any]]", fields)
+
+    def test_names_one_option_and_its_values(self) -> None:
+        fields = self.parse(
+            {**SWITCH, "key": "one", "showWhen": {"format": "time"}},
+            {**SWITCH, "key": "several", "showWhen": {"format": ["both", "date"]}},
+            {**SWITCH, "key": "chained", "showWhen": {"one": True}},
+            {**SWITCH, "key": "always"},
+        )
+
+        assert [field.get("showWhen") for field in fields] == [
+            {"format": ["time"]},
+            {"format": ["both", "date"]},
+            {"one": [True]},
+            None,
+        ]
+
+    @pytest.mark.parametrize(
+        ("show_when", "reason"),
+        [
+            ("format", "must name exactly one option and its value"),
+            ({}, "must name exactly one option and its value"),
+            ({"format": "time", "one": True}, "must name exactly one option"),
+            ({"format": []}, "must name at least one value"),
+            ({"nothing": "time"}, "unknown option nothing"),
+            ({"format": "week"}, "format is not one of the allowed values"),
+            ({"format": ["time", "week"]}, "format is not one of the allowed values"),
+            ({"use24h": True}, "use24h can be set by the dashboard"),
+            ({"one": True}, "one cannot depend on itself"),
+            ({"two": True}, "one depends on itself through other options"),
+            ({"many": "sensor.a"}, "many has no single simple value"),
+            ({"ranges": [[]]}, "ranges has no single simple value"),
+            ({"number": float("nan")}, "number can never be nan"),
+        ],
+    )
+    def test_a_mistake_is_reported_with_its_place(
+        self, show_when: object, reason: str
+    ) -> None:
+        with pytest.raises(ManifestError) as caught:
+            self.parse(
+                {**SWITCH, "key": "one", "showWhen": show_when},
+                {**SWITCH, "key": "two", "showWhen": {"three": True}},
+                {**SWITCH, "key": "three", "showWhen": {"one": True}},
+                {**SWITCH, "key": "use24h"},
+                {**SWITCH, "key": "many", "selector": {"entity": {"multiple": True}}},
+                {**SWITCH, "key": "ranges", "selector": {"opendisplay_ranges": {}}},
+                {**SWITCH, "key": "number", "selector": {"number": {}}},
+            )
+
+        place = "options[1].fields[0].showWhen"
+        assert str(caught.value).startswith(f"hello/widget.yml: {place}: ")
+        assert reason in str(caught.value)
+        assert caught.value.field == place
+
+    def test_reaches_the_panel_with_a_user_package(self, tmp_path: Path) -> None:
+        options = yaml.safe_dump(
+            {
+                "options": [
+                    {
+                        "section": "content",
+                        "fields": [
+                            FORMAT,
+                            {
+                                **SWITCH,
+                                "key": "weekday",
+                                "default": True,
+                                "showWhen": {"format": "date"},
+                            },
+                        ],
+                    }
+                ]
+            }
+        )
+        package(
+            tmp_path,
+            "timely",
+            HELLO_MANIFEST.format(widget_id="timely") + options,
+            HELLO_RENDERER.format(greeting="Hi"),
+        )
+
+        registry = WidgetRegistry.from_directories(BUILTIN_WIDGET_DIRECTORY, tmp_path)
+
+        assert registry.errors == []
+        definition = {item["id"]: item for item in registry.definitions()}["timely"]
+        assert definition["options"][0]["fields"][1]["showWhen"] == {"format": ["date"]}
+        # A hidden option keeps its value, and a wrong one is still an error.
+        stored = {"format": "time", "weekday": False}
+        assert normalize_options(registry.definition("timely"), stored) == stored
+        with pytest.raises(DashboardValidationError, match=r"options\.weekday"):
+            normalize_options(
+                registry.definition("timely"), {"format": "time", "weekday": "no"}
+            )
 
 
 class TestLoading:
