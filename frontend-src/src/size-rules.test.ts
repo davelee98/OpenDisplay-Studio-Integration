@@ -158,6 +158,15 @@ describe("the size of an element in an automatic container", () => {
     }
   });
 
+  it("counts a column without room as 0 wide, never as less", () => {
+    const rules = { display: "grid", columns: 3, gap: 120 } as const;
+    // The gaps need 240 of the 220 pixels; two cells still have one gap between them.
+    const item: StudioItem = { ...textItem(), layoutRules: { span: 2 } };
+    const context = contextOf(item, "grid", rules);
+    expect(withUnit("w", "%", 60, context)).toBe("50%");
+    expect(withUnit("w", "px", "50%", context)).toBe(60);
+  });
+
   it("does not know the height of the cells of a grid", () => {
     const context = contextOf(textItem(), "grid", grid);
     expect(withUnit("h", "%", 40, context)).toBe("100%");

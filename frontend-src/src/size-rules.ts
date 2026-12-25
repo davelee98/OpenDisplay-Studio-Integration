@@ -164,7 +164,8 @@ const tracksWidth = (
   if (typeof columns !== "number") return undefined;
   const { span = 1 }: LayoutRules = item.layoutRules ?? {};
   const covered = Math.min(span, columns);
-  const column = (inside - columnGap * (columns - 1)) / columns;
+  // Gaps can need more than there is. Then the columns have no width, as in the engine.
+  const column = Math.max(0, inside - columnGap * (columns - 1)) / columns;
   return covered * column + (covered - 1) * columnGap;
 };
 

@@ -20866,7 +20866,7 @@ var qb = (e, t, n) => {
 	let { columns: r, gap: i = 0, column_gap: a = i } = t.layoutRules ?? {};
 	if (typeof r != "number") return;
 	let { span: o = 1 } = e.layoutRules ?? {}, s = Math.min(o, r);
-	return s * ((n - a * (r - 1)) / r) + (s - 1) * a;
+	return s * (Math.max(0, n - a * (r - 1)) / r) + (s - 1) * a;
 }, bx = (e, t, n, { width: r, height: i }) => {
 	let [a, o] = vx(t), s = r - a;
 	return {
