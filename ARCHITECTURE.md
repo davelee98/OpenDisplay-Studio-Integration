@@ -311,8 +311,9 @@ and a text in each `strings` file. One that the page does not know leaves a plai
 
 `kept_pictures.py` keeps the picture of each send in the log, so that a person can look at it and
 send it again. It is part of its `LoggedSend` and goes with it. The pictures can show private things:
-they are in memory only, never in a file or in the log of Home Assistant, and the problem report has
-only their number and size.
+Studio has them in memory only and never writes them to a file or a log, and the problem report has
+only their number and size. If the user turns on the debug log of Home Assistant's WebSocket, that
+has all answers, also the pictures.
 
 All displays together have 16 MiB (`MAX_BYTES`). Equal pictures count once. Without room the oldest
 go first, then those that wait for a sleeping display, and last the newest confirmed picture of each
@@ -324,12 +325,15 @@ several sends in a row that had no effect, and has the picture of the last of th
 newer ones, `restarted` if Home Assistant was restarted since, and null if nothing was drawn. Two
 commands for administrators take `device_id` and `send_id`:
 
-- `opendisplay_studio/sent_picture` answers `{picture, rotation}`: the PNG as a `data:` address, and
-  how far the dashboard turned it.
-- `opendisplay_studio/resend_picture` answers `{delivery, isReplaced}` like `send_to_device`.
+- `opendisplay_studio/sent_picture` answers `{picture, rotation, digest, at}`: the PNG as a `data:`
+  address, how far the dashboard turned it, its digest, and when it was sent first. That can be later
+  than `at` of an entry that stands for several sends.
+- `opendisplay_studio/resend_picture` also takes that `digest` and answers `{delivery, isReplaced}`
+  like `send_to_device`.
 
 The errors are `not_found`, `picture_gone` with `no_room` or `restarted` as the message, and
-`send_failed`.
+`send_failed`. `picture_changed` means that another failure came to the entry, with another picture
+than the one that the user looked at.
 
 `resending.py` draws nothing. It sends the same bytes with the settings of then, without those that
 the installed OpenDisplay no longer offers. It is a send of a person: at once, also in a pause, which

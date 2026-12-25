@@ -9,7 +9,10 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 from homeassistant.helpers import device_registry as dr
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
 
 from custom_components.opendisplay_studio import compiler, kept_pictures
 from custom_components.opendisplay_studio.const import DOMAIN
@@ -17,6 +20,7 @@ from custom_components.opendisplay_studio.delivery_times import (
     DELIVERIES_KEY,
     DeliveryTimes,
 )
+from custom_components.opendisplay_studio.devices import png_digest
 from custom_components.opendisplay_studio.diagnostics import (
     async_get_config_entry_diagnostics,
 )
@@ -73,22 +77,35 @@ class History:
     async def entry(self, place: int = 0, device_id: str = "") -> dict[str, Any]:
         return (await self.log.sends(device_id))[place]
 
-    async def picture(self, send_id: str) -> bytes:
+    async def look(self, send_id: str) -> dict[str, Any]:
+        """Open the picture of a send, as the panel does before it can be sent."""
         answer = await self.call(SHOW, device_id=self.home.hall, send_id=send_id)
-        assert answer["success"], answer
-        text: str = answer["result"]["picture"]
-        assert text.startswith(PREFIX)
-        return b64decode(text.removeprefix(PREFIX))
-
-    async def resend(self, send_id: str) -> dict[str, Any]:
-        answer = await self.call(RESEND, device_id=self.home.hall, send_id=send_id)
         assert answer["success"], answer
         result: dict[str, Any] = answer["result"]
         return result
 
-    async def refused(self, send_id: str, device_id: str = "") -> tuple[str, str]:
-        device_id = device_id or self.home.hall
-        answer = await self.call(RESEND, device_id=device_id, send_id=send_id)
+    async def picture(self, send_id: str) -> bytes:
+        text: str = (await self.look(send_id))["picture"]
+        assert text.startswith(PREFIX)
+        return b64decode(text.removeprefix(PREFIX))
+
+    async def resend(self, send_id: str, digest: str = "") -> dict[str, Any]:
+        digest = digest or (await self.look(send_id))["digest"]
+        answer = await self.call(
+            RESEND, device_id=self.home.hall, send_id=send_id, digest=digest
+        )
+        assert answer["success"], answer
+        result: dict[str, Any] = answer["result"]
+        return result
+
+    async def refused(
+        self, send_id: str, device_id: str = "", digest: str = ""
+    ) -> tuple[str, str]:
+        display = {"device_id": device_id or self.home.hall, "send_id": send_id}
+        if not digest:
+            shown = await self.call(SHOW, **display)
+            digest = shown["result"]["digest"] if shown["success"] else "unknown"
+        answer = await self.call(RESEND, **display, digest=digest)
         assert not answer["success"], answer
         return answer["error"]["code"], answer["error"]["message"]
 
@@ -235,6 +252,8 @@ class TestTheSamePicture:
         assert answer["result"] == {
             "picture": PREFIX + b64encode(png).decode(),
             "rotation": rotation,
+            "digest": png_digest(png),
+            "at": at(0).isoformat(),
         }
 
     async def test_a_setting_that_is_no_longer_offered(
@@ -333,6 +352,60 @@ class TestSeveralTimes:
             ("person", "failed", 1),
         ]
         assert sends[2] == failed
+
+
+class TestAnEntryForSeveralFailures:
+    """The entry has the time of the first attempt, and the picture is of the last."""
+
+    async def test_another_picture_than_the_one_that_was_looked_at(
+        self, hass: HomeAssistant, kept: Kept, history: History, call: Call
+    ) -> None:
+        uploads = Uploads(hass)
+        uploads.errors[kept.home.hall] = HacsUploadError("too far")
+        x = await kept.save()
+        await call("send_to_device", dashboard=x)
+        entry = await history.entry()
+        seen = await history.look(entry["id"])
+        await kept.until(3)
+        kept.measure(21)
+        await call("send_to_device", dashboard=x)
+        joined = await history.entry()
+        assert (joined["id"], joined["count"]) == (entry["id"], 2)
+        uploads.errors.clear()
+
+        code, _ = await history.refused(entry["id"], digest=seen["digest"])
+
+        assert code == "picture_changed"
+        assert uploads.pictures == {}
+        assert await history.log.sends() == [joined]
+
+        now = await history.look(entry["id"])
+        assert now["picture"] != seen["picture"]
+        assert (seen["at"], now["at"]) == (at(0).isoformat(), at(3).isoformat())
+        assert joined["at"] == at(0).isoformat()
+        await history.resend(entry["id"], now["digest"])
+        assert png_digest(uploads.pictures[kept.home.hall]) == now["digest"]
+        newest = await history.entry()
+        assert (newest["cause"], newest["detail"]) == ("resent", at(3).isoformat())
+
+    async def test_the_same_pixels_of_a_later_attempt(
+        self, hass: HomeAssistant, kept: Kept, history: History, call: Call
+    ) -> None:
+        uploads = Uploads(hass)
+        uploads.errors[kept.home.hall] = HacsUploadError("too far")
+        x = await kept.save()
+        await call("send_to_device", dashboard=x)
+        entry = await history.entry()
+        seen = await history.look(entry["id"])
+        await kept.until(3)
+        await call("send_to_device", dashboard=x)
+        assert (await history.entry())["count"] == 2
+        uploads.errors.clear()
+
+        await history.resend(entry["id"], seen["digest"])
+
+        assert png_digest(uploads.pictures[kept.home.hall]) == seen["digest"]
+        assert (await history.entry())["detail"] == at(3).isoformat()
 
 
 class TestASleepingDisplay:
@@ -440,6 +513,66 @@ class TestOtherSends:
         await kept.until(40)
         assert uploads.pictures[hall] != shown
 
+    async def test_an_automatic_refresh_that_draws_the_same_dashboard(
+        self, hass: HomeAssistant, kept: Kept, history: History
+    ) -> None:
+        uploads = Uploads(hass)
+        hall = kept.home.hall
+        await kept.show(await kept.save(), minimumMinutes=15)
+        old = await history.entry()
+        digest = png_digest(uploads.pictures[hall])
+        await kept.until(20)
+        while not kept.home.begun.empty():
+            kept.home.begun.get_nowait()
+        kept.home.held["X"] = asyncio.Event()
+        kept.measure(21)
+        kept.home.clock.move_to(at(21))
+        async_fire_time_changed(hass, at(21))
+        await kept.home.begun.get()
+        await history.resend(old["id"], digest)
+        shown = uploads.pictures[hall]
+        kept.home.held["X"].set()
+        await kept.home.settle()
+
+        assert uploads.pictures[hall] == shown
+        assert await history.log.results() == [
+            ("unconfirmed", None),
+            ("replaced", None),
+            ("unconfirmed", None),
+        ]
+
+        await kept.until(35.5)
+        assert uploads.pictures[hall] == shown
+        await kept.until(36.5)
+        assert uploads.pictures[hall] != shown
+        assert (await history.entry())["result"] == "unconfirmed"
+
+    async def test_the_problem_of_a_display_that_cannot_be_updated(
+        self, hass: HomeAssistant, kept: Kept, history: History, call: Call
+    ) -> None:
+        uploads = HacsUploads(hass)
+        hall = kept.home.hall
+        x = await kept.save()
+        await by_hand(call, x)
+        old = await history.entry()
+        uploads.errors[hall] = HacsUploadError("too far")
+        await kept.show(x)
+        kept.measure(21)
+        await kept.until(30)
+        failures = kept.studio.delivery_times.failures
+        before = failures[hall].failing
+        assert before
+
+        await kept.until(40)
+        assert (await history.refused(old["id"]))[0] == "send_failed"
+        after = failures[hall].failing
+        assert after
+        assert after.since == before.since
+
+        uploads.errors.clear()
+        await history.resend(old["id"])
+        assert hall not in failures
+
     @pytest.mark.parametrize("minutes", [None, 60])
     async def test_a_pause_goes_on(
         self,
@@ -472,7 +605,9 @@ class TestOtherSends:
         uploads = Uploads(hass)
         x = await home.save("X")
         await by_hand(call, x)
-        await history.resend((await history.entry())["id"])
+        # Nobody looks at it here: the log of a test has all answers of Home Assistant.
+        digest = png_digest(uploads.pictures[home.hall])
+        await history.resend((await history.entry())["id"], digest)
         await home.until(1)
 
         assert home.studio.dashboards.get(x["id"]) == x
@@ -640,12 +775,14 @@ class TestRefusals:
         await by_hand(call, await home.save("X"))
         entry = await history.entry()
         client = await hass_ws_client(access_token=hass_read_only_access_token)
+        digest = {"digest": "any"} if command == RESEND else {}
 
         await client.send_json_auto_id(
             {
                 "type": f"opendisplay_studio/{command}",
                 "device_id": home.hall,
                 "send_id": entry["id"],
+                **digest,
             }
         )
 

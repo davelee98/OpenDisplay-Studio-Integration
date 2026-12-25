@@ -15,7 +15,7 @@
   result for each. A dashboard without a display can be sent this way too.
 - Studio now remembers the pictures that it sent last, so that you can send one again exactly as it
   was. The button for that follows in the panel. The pictures stay in the memory of Home Assistant
-  until it restarts, and are never written to a file. "Last sends" also keeps the last update that
+  until it restarts, and Studio never writes them to a file. "Last sends" also keeps the last update that
   is known to have reached the display, however many failed since.
 - The buttons at the top of the editor no longer cover the tabs in a window of medium width. Export
   and Import are icons now, and on a phone the buttons no longer run off the screen. There Export is

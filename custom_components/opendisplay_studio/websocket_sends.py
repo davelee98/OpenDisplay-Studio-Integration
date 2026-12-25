@@ -12,6 +12,7 @@ from homeassistant.exceptions import HomeAssistantError
 from .const import DOMAIN
 from .resending import (
     NoPictureError,
+    PictureChangedError,
     PictureGoneError,
     async_resend,
     find_picture,
@@ -59,9 +60,13 @@ def websocket_subscribe_sends(
 def _send_no_picture(
     connection: websocket_api.ActiveConnection, msg: dict[str, Any], error: LookupError
 ) -> None:
-    """Answer that there is no picture. The message is why, if there was one."""
+    """Answer that this picture is not there. If it is gone, the message says why."""
     if isinstance(error, PictureGoneError):
         connection.send_error(msg["id"], "picture_gone", str(error))
+    elif isinstance(error, PictureChangedError):
+        connection.send_error(
+            msg["id"], "picture_changed", "The entry has a newer picture now"
+        )
     else:
         connection.send_error(msg["id"], "not_found", "No such picture")
 
@@ -84,7 +89,8 @@ def websocket_sent_picture(
     Return the picture of one of the last sends, as the display got it.
 
     It comes in the answer, because an address could be read without a login.
-    `rotation` is how far the dashboard turned it.
+    `rotation` is how far the dashboard turned it. `digest` names it for a resend, and
+    `at` is when it was sent first. The entry can have begun before that.
     """
     try:
         _send, picture = find_picture(hass, msg["device_id"], msg["send_id"])
@@ -93,7 +99,12 @@ def websocket_sent_picture(
         return
     connection.send_result(
         msg["id"],
-        {"picture": png_data_url(picture.png), "rotation": picture.rotation},
+        {
+            "picture": png_data_url(picture.png),
+            "rotation": picture.rotation,
+            "digest": picture.digest,
+            "at": picture.at.isoformat(),
+        },
     )
 
 
@@ -102,6 +113,8 @@ def websocket_sent_picture(
         vol.Required("type"): "opendisplay_studio/resend_picture",
         vol.Required("device_id"): str,
         vol.Required("send_id"): str,
+        # That of the picture that the user looked at, from `sent_picture`.
+        vol.Required("digest"): str,
     }
 )
 @websocket_api.require_admin
@@ -115,10 +128,10 @@ async def websocket_resend_picture(
     device_id = msg["device_id"]
     try:
         sent = await async_resend(
-            hass, device_id, msg["send_id"], connection.context(msg)
+            hass, device_id, msg["send_id"], msg["digest"], connection.context(msg)
         )
         outcome = describe_outcome(sent, device_id)
-    except (NoPictureError, PictureGoneError) as err:
+    except (NoPictureError, PictureChangedError, PictureGoneError) as err:
         _send_no_picture(connection, msg, err)
         return
     except HomeAssistantError as err:

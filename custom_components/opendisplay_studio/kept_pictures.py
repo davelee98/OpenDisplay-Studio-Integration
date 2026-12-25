@@ -1,8 +1,10 @@
 """
 The pictures of the last sends, so that they can be seen and sent again.
 
-They can show private things. So they are only in memory, never in a file or a log, and
-they are gone after a restart of Home Assistant.
+They can show private things. So Studio has them only in memory and never writes them to
+a file or a log, and they are gone after a restart of Home Assistant. If the user turns
+on the debug log of Home Assistant's WebSocket, that has all answers, also these
+pictures.
 """
 
 from __future__ import annotations

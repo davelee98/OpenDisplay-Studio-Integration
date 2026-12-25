@@ -956,7 +956,7 @@ are in the order of these times:
 - The last picture that is known to have arrived keeps its row, however many sends failed since.
 
 Studio keeps the pictures of these sends in memory, at most 16 MiB for all displays, until Home
-Assistant restarts. They are never written to a file. The panel does not show them yet.
+Assistant restarts. It never writes them to a file. The panel does not show them yet.
 
 What waits for an interval, for quiet hours or for the end of a pause is under **Next update** and
 not in this list. Pictures of other senders are not in it either.

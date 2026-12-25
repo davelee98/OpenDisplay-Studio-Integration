@@ -28,6 +28,10 @@ class PictureGoneError(LookupError):
     """The picture is no longer kept. The text is the reason, see `LostPicture`."""
 
 
+class PictureChangedError(LookupError):
+    """The entry has another picture than the one that the person looked at."""
+
+
 def find_picture(
     hass: HomeAssistant, device_id: str, send_id: str
 ) -> tuple[LoggedSend, KeptPicture]:
@@ -55,15 +59,20 @@ def _refused(
 
 
 async def async_resend(
-    hass: HomeAssistant, device_id: str, send_id: str, context: Context
+    hass: HomeAssistant, device_id: str, send_id: str, digest: str, context: Context
 ) -> SentDashboard:
     """
     Send the picture of an earlier send again, or raise why that is not possible.
 
     A person asks for it, so it goes at once, also in a pause. Nothing is drawn. It is a
     send of its own in the log, and the earlier one stays as it was.
+
+    `digest` is that of the picture that the person looked at. Several failures in a row
+    are one entry, which has the picture of the last, so another one can have come.
     """
     send, picture = find_picture(hass, device_id, send_id)
+    if picture.digest != digest:
+        raise PictureChangedError
     cause = Cause("resent", picture.at.isoformat())
     dashboard = {"id": send.dashboard_id, "name": send.dashboard_name}
     error = _refused(hass, device_id, picture)
