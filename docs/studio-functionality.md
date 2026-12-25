@@ -319,9 +319,11 @@ call it.
 - The response also has `next_change_at`, one time for the whole dashboard: the earliest one at
   which an Inklet on the display is known to look different, as ISO 8601 text with the offset of
   Home Assistant's time zone, or `null`. States, templates, weather and new events can change the
-  picture earlier. Room status, Countdown and Sun and moon report a time. It is there for skipped
-  displays too, also when every display was skipped. When the action fails there is no answer, and
-  so no time.
+  picture earlier. Agenda, Calendar, School timetable, Room status, Countdown, To-do list, Waste
+  collection, Weather, Hourly weather chart, Hero weather, Sun and moon and the date in Clock and
+  date report a time. The others change only with a state. The time is there for skipped displays
+  too, also when every display was skipped. When the action fails there is no answer, and so no
+  time.
 - The error of a failed upload names the display, also when only one was chosen. For the action and
   for **Send to device** alike it repeats what OpenDisplay says if that is translated and holds no
   web address. If OpenDisplay could not download the picture, Studio always uses its own text. The

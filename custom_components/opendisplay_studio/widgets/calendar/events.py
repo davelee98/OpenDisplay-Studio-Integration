@@ -118,11 +118,10 @@ def _is_over(event: Event, context: WidgetContext, *, hide_started: bool) -> boo
     """Tell whether an event has ended before the moment that counts as now."""
     if event.all_day:
         return event.last_day < context.now.date()
-    return (
-        event.end <= context.now
-        if hide_started
-        else event.last_day < context.now.date()
-    )
+    if hide_started:
+        # The clock shows an hour twice when summer time ends, so it cannot tell.
+        return event.end.timestamp() <= context.now.timestamp()
+    return event.last_day < context.now.date()
 
 
 def collect(context: WidgetContext, look: Look, *, hide_past: bool) -> list[Event]:

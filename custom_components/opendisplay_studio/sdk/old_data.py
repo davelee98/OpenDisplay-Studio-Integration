@@ -46,23 +46,29 @@ def _strip(context: WidgetContext) -> list[dict[str, Any]]:
     )
 
 
+def above_old_data_strip(context: WidgetContext) -> WidgetContext:
+    """Return the context that a renderer with `show_old_data` gets for its content."""
+    if not any(context.old_data_from(key) for key in context.old_data):
+        return context
+    box = context.box
+    # Leave at least half the height for the content on very small displays.
+    height = min(box.height // 2, clamp(box.height // 6, 17, 24))
+    if height < 4:
+        return context
+    return replace(context, box=replace(box, height=box.height - height))
+
+
 def show_old_data(renderer: WidgetRenderer) -> WidgetRenderer:
     """Draw one clock and a label where it fits, leaving the rest for the renderer."""
 
     @wraps(renderer)
     def render(context: WidgetContext) -> list[dict[str, Any]]:
-        if not any(context.old_data_from(key) for key in context.old_data):
-            return renderer(context)
-
-        box = context.box
-        # Leave at least half the height for the content on very small displays.
-        height = min(box.height // 2, clamp(box.height // 6, 17, 24))
-        if height < 4:
-            return renderer(context)
-        body = replace(box, height=box.height - height)
-        strip = replace(box, y=body.bottom, height=height)
-        return renderer(replace(context, box=body)) + _strip(
-            replace(context, box=strip)
-        )
+        content = above_old_data_strip(context)
+        elements = renderer(content)
+        box, body = context.box, content.box
+        if body == box:
+            return elements
+        strip = replace(box, y=body.bottom, height=box.height - body.height)
+        return elements + _strip(replace(context, box=strip))
 
     return render

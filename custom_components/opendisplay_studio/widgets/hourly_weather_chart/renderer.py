@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from itertools import pairwise
 from typing import Any, Final
 
@@ -27,6 +28,7 @@ from custom_components.opendisplay_studio.widgets.hourly_weather_chart.chart imp
     written_hours,
 )
 from custom_components.opendisplay_studio.widgets.hourly_weather_chart.forecast import (
+    Forecast,
     forecast_of,
     rain_of,
 )
@@ -38,10 +40,16 @@ THINNEST_CURVE: Final = 3
 THICKEST_CURVE: Final = 5
 
 
+def _forecast(context: WidgetContext) -> Forecast | None:
+    """Return the next hours of the forecast, None when there are none."""
+    entries = context.data["weather"][0]["forecast"]
+    return forecast_of(entries, context.now, int(context.options["hours"]))
+
+
 def _content(context: WidgetContext, data: dict[str, Any]) -> Content | None:
     """Return what the forecast says about the next hours, None when that is nothing."""
     options = context.options
-    forecast = forecast_of(data["forecast"], context.now, int(options["hours"]))
+    forecast = _forecast(context)
     if forecast is None:
         return None
     wants_rain = options["rain"] != "none"
@@ -194,17 +202,25 @@ def _elements(
         yield from _hours(context, look, chart)
 
 
+def _missing_message(context: WidgetContext) -> str | None:
+    """Return the key of what to say when no weather can be read, None when it can."""
+    if not context.sources["weather"]:
+        return "choose_weather"
+    data = context.data["weather"][0]
+    if data["missing"] or data["condition"] == "unavailable":
+        return "weather_unavailable"
+    return None
+
+
 @show_old_data
 def render(context: WidgetContext) -> list[dict[str, Any]]:
     """Draw the forecast of the next hours, or say why there is none."""
     look = Look.of(context)
     box = context.box
-    if not context.sources["weather"]:
-        return compose(context, look.message(box, context.t("choose_weather")))
-    data = context.data["weather"][0]
-    if data["missing"] or data["condition"] == "unavailable":
-        return compose(context, look.message(box, context.t("weather_unavailable")))
-    content = _content(context, data)
+    message = _missing_message(context)
+    if message is not None:
+        return compose(context, look.message(box, context.t(message)))
+    content = _content(context, context.data["weather"][0])
     if content is None:
         return compose(context, look.message(box, context.t("no_hourly_forecast")))
     padding = clamp(min(box.width, box.height) // 16, 4, 20)
@@ -216,4 +232,21 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
     return frame + translate_elements(drawn, box.x, box.y)
 
 
+def next_change(context: WidgetContext) -> datetime | None:
+    """
+    Return when the first hour of the chart is over.
+
+    Also when these hours say nothing, but another one comes in then that may.
+    """
+    if _missing_message(context) is not None:
+        return None
+    forecast = _forecast(context)
+    if forecast is None:
+        return None
+    if _content(context, context.data["weather"][0]) is None and not forecast.goes_on:
+        return None
+    return datetime.fromtimestamp(forecast.first_end, UTC)
+
+
 RENDERER = render
+NEXT_CHANGE = next_change

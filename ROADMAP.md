@@ -2024,7 +2024,7 @@ or a Home Assistant automation of the user's own.
     The outside update never resets the interval, changes the pause or triggers a corrective
     send by itself. When the change cannot be observed, a manual send or `force` can restore
     the picture. Neither requires Studio to manage OpenDisplay's queue.
-- [ ] **14.4 When the content goes out of date.** Providers and renderers may give the time at
+- [x] **14.4 When the content goes out of date.** Providers and renderers may give the time at
   which what they show changes, for example when the next event starts or ends. The earliest
   one is returned by 14.2 as `next_change_at`, or nothing when no Inklet knows.
 - **14.5** was an automation blueprint. Phase 15 replaces it; the number is not used again.

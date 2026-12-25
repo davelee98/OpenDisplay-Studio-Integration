@@ -562,8 +562,10 @@ actions:
 `next_change_at` is a time with its time zone, such as `2026-12-24T15:00:00+01:00`, or `null`
 when no widget knows one. It is no promise that nothing changes before: a sensor, a template,
 the weather or a new event can change the picture at any moment. After a slow upload it can be
-in the past, and then the display is already out of date. For now the Room status, the
-Countdown and Sun and moon report a time.
+in the past, and then the display is already out of date. The calendars, Room status, Countdown,
+School timetable, To-do list, Waste collection, the weather widgets, Sun and moon and the date
+in Clock and date report a time. The time in Clock and date does not count: it says when the
+picture was made.
 
 ## Working with the canvas
 
