@@ -1298,7 +1298,14 @@ export class OdsInspector extends LitElement {
         "mdi:select-multiple"
       )}
       ${this.renderSelectionWarnings()}
-      ${this.policy.allows("drag", this.selectedItemIds) ? nothing : this.renderLayoutNotice(strings.inspector.automaticSelection, this.selectedItemIds)}
+      ${
+        this.selectedItemIds.every(this.policy.isAbsolute)
+          ? nothing
+          : this.renderLayoutNotice(
+              strings.inspector.automaticSelection,
+              this.selectedItemIds
+            )
+      }
       ${
         box
           ? html`

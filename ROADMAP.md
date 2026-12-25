@@ -1800,7 +1800,10 @@ YAML-only rules protected across all editing paths.
     of it in the tree. An element that a layout cannot arrange is refused with the reason.
     Taking one out keeps the frame it had. A move or a paste asks before a setting from YAML
     is lost.
-  - [ ] **L5.2b** Dragging on the canvas with an insertion marker.
+  - [x] **L5.2b** Dragging on the canvas with an insertion marker, within, into, out of and
+    between automatic containers, and from the library. Until the drop only the outline follows
+    the pointer. The marker is at the nearest place that the element can get, and there is none
+    where it would stay. The outermost automatic container moves like any other element.
   - [ ] **L5.2c** Handles on the axes that can be controlled.
 
 **Checkpoint 4** — In Design, create and edit all three automatic layouts with Inklets.
