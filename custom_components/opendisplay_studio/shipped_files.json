@@ -78,6 +78,7 @@
   "orientation_card.py",
   "palette.py",
   "panel.py",
+  "pauses.py",
   "pending_sends.py",
   "pivots.py",
   "placeholders.py",

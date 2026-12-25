@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from datetime import timedelta
 from typing import Final
 
 DOMAIN = "opendisplay_studio"
@@ -22,6 +23,9 @@ DATA_TIMEOUT_SECONDS: Final = 10
 HIDDEN_ATTRIBUTES: Final = frozenset(
     {"access_token", "entity_picture", "entity_picture_local"}
 )
+# The clock can jump, and Home Assistant sets its timers only once. So nothing waits for
+# longer than this without a look at the clock.
+LONGEST_TIMER: Final = timedelta(minutes=15)
 
 PANEL_URL_PATH = "opendisplay-studio"
 PANEL_STATIC_URL = "/opendisplay_studio_frontend"

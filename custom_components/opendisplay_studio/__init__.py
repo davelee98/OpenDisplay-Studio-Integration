@@ -34,6 +34,7 @@ from .http import RenderedImageView
 from .http_fonts import FontFileView, IconFontView
 from .measure import use_font_directories
 from .panel import async_register_panel
+from .pauses import Pauses
 from .pending_sends import PendingSends, async_pace_sends
 from .rendering import OdlRenderService
 from .schedule_store import ScheduleStore
@@ -60,6 +61,7 @@ class OpenDisplayStudioData:
     pending_sends: PendingSends
     schedules: ScheduleStore
     display_settings: DisplaySettingsStore
+    pauses: Pauses
     auto_refresh: AutoRefresh
     update_problems: UpdateProblems
     # The last size of each display by its device ID, also while it is not loaded.
@@ -96,6 +98,8 @@ async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
     await schedules.async_load()
     display_settings = DisplaySettingsStore(hass)
     await display_settings.async_load()
+    pauses = Pauses(hass)
+    await pauses.async_load()
     hass.data[DOMAIN] = OpenDisplayStudioData(
         cache=RenderCache(
             ttl_seconds=RENDER_CACHE_TTL_SECONDS,
@@ -109,6 +113,7 @@ async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
         pending_sends=PendingSends(hass),
         schedules=schedules,
         display_settings=display_settings,
+        pauses=pauses,
         auto_refresh=AutoRefresh(hass),
         update_problems=UpdateProblems(hass),
     )
