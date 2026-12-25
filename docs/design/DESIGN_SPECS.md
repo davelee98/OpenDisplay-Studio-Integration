@@ -93,7 +93,9 @@ the fonts and the widgets. Each tab begins with what it is for.
 
 `Displays` has a card for each display. It names the usual dashboard of the display, says when
 the display was updated last and what comes next, and has the settings for the updates. Rarely
-needed ones stay folded under `More`. A change is stored at once, without a save button. See
+needed ones stay folded under `More`. A change is stored at once, without a save button. Only the
+pixels that the frame hides have one, because the four numbers belong together. They stand around a
+drawing of the display, which can be turned until it hangs like the real one. See
 [Keeping displays up to date](../studio-functionality.md#keeping-displays-up-to-date).
 
 ## 5. New Dashboard
@@ -160,7 +162,13 @@ is confirmed. See [the guide](../studio-functionality.md#the-guide).
   `Dashboards / <dashboard name>`. `Dashboards` returns to the gallery, and the name is
   editable in place. Beside it, a button shows the display and opens Dashboard settings.
 - Center: the tabs `Design`, `YAML` and `ODL`.
-- Right: the file, send, status, shortcut and save actions. `Save` is the primary one.
+- Right: the file, send, status, shortcut and save actions. `Export` and `Import` are icons.
+  `Save` is the primary action.
+- `Send to device` sends to the display of the dashboard. When others have the same size, a small
+  arrow beside it opens a list of them. A dashboard without a display has `Send to…` instead,
+  which opens the same list. If no display fits it, there is no button.
+- The header goes by its own width, not by that of the window. It drops texts first, then the
+  tabs get a row of their own, and on a phone the actions too. `Export` is not offered there.
 
 The reference application's `Components` command is not adopted. The header aligns with the
 Home Assistant sidebar/header height and respects the top safe area.
@@ -191,6 +199,8 @@ editing an element never moves the canvas viewport.
 - Neutral workspace surrounds a fixed-size dashboard surface.
 - The dashboard surface uses the selected resolution, palette, background, and
   outer padding.
+- If the frame of the linked display hides some pixels, those edges are hatched around the
+  dashboard. The hatch belongs to the overlay and cannot be selected.
 - Design preview is generated from the same dashboard model used for output.
   Selection handles and editor guides are an interaction overlay and never
   become part of rendered media.
@@ -237,7 +247,8 @@ The right column has two vertically arranged, independently scrollable areas.
 - Properties are grouped into compact accordions. `Layout` is always first,
   followed only by sections supported by the selected primitive or widget, for
   example `Text`, `Scale`, `Ticks`, `Indicators`, `Appearance`, `Data source`,
-  and `Presentation`. Irrelevant empty sections are not rendered.
+  and `Presentation`. A widget option that changes nothing at the moment is hidden and keeps
+  its value. Irrelevant empty sections are not rendered.
 - Primitive and widget schemas define their fields, grouping, defaults, and
   control types. The inspector shell must not hard-code a separate layout for
   every element type.

@@ -6,8 +6,9 @@ the grid of regions. The order of the items is the order in which they are drawn
 may overlap and carry persistent visibility and position-lock flags.
 
 Studio stores the dashboards with their earlier versions (`versions.py`), and for each display the
-[schedule](#automatic-refreshing), the [settings](#margins), the time of the last update, the
-[last sends](#the-last-sends) and since when [its updates fail](#a-display-that-cannot-be-updated).
+[schedule](#automatic-refreshing), the [settings](#margins), a [pause](#pause) and its end, the time
+of the last update, the [last sends](#the-last-sends) and since when
+[its updates fail](#a-display-that-cannot-be-updated).
 
 The frontend edits that document through Home Assistant WebSocket commands. It
 does not persist dashboards in `localStorage` and does not render widgets with a

@@ -61,10 +61,10 @@ Step numbers stay fixed so [FEATURES.md](FEATURES.md) and existing links keep wo
 1. [Dependable](#milestone-1--dependable) · Protect saved work and contain failures (13.2–13.11).
 2. [Everyday use](#milestone-2--everyday-use) · Set up one display and keep it current
    (16.5–16.9, 10.1, 16.12–16.13, 14.1–14.4, 14.7, 15.1, 15.4–15.5, 15.10).
-3. [Advanced capabilities](#milestone-3--advanced-capabilities) · Finish 16, 14 and 15, then
+3. [Advanced capabilities](#milestone-3--advanced-capabilities) · Finish 16 and 15, then
    work through 17–22 and the earlier steps listed there.
 
-Phase 15 starts after the milestone 2 delivery steps. Finish 14 before resuming 15.
+Phase 14 is complete. What is left of 15 can go on.
 Update the documents in 10.2 as work lands.
 An Inklet from 9 or 18 can come earlier if a step needs it.
 
@@ -162,8 +162,9 @@ Measured on the reference designer at 1280×800. Colors from HA theme tokens onl
 - [x] **2.1 Header.** As high as the header of Home Assistant: brand, breadcrumb
   `Dashboards / <name>` with the name editable inline, the button of the display (16.7), the tabs
   `Design`, `YAML` and `ODL` in the center (19.11), and on the right the file, send, status,
-  shortcut and `Save` actions. The measures of the reference (48 px, buttons of 25 px) gave way to
-  those of Home Assistant.
+  shortcut and `Save` actions. When Studio is narrow it drops texts first and then uses more rows
+  (14.8). The measures of the reference (48 px, buttons of 25 px) gave way to those of Home
+  Assistant.
 - [x] **2.2 Library (left)** 256 px, collapsible to a rail. Search 30 px, 12 px
   text, 8 px radius. Uppercase section labels 11 px/600 with collapse chevron:
   `CONTAINERS` (Container), `TEXT` (Text, Multiline), `SHAPES` (Line, Rectangle,
@@ -309,7 +310,8 @@ pixel sampling, e2e add-and-edit test, row in `docs/odl-coverage.md`.
   (+`radius`, `corners`), `icon` (free `anchor`, `fill`, stroke),
   `progress_bar` (+`font_name`). Percentages such as `x: "50%"` are not offered: positions on the
   display are whole pixels. For shares of the display, use a Row, Column or Grid as large as the
-  display, whose elements can have a size in percent (L5).
+  display, whose elements can have a size in percent (L5). 16.18 lets such a container follow the
+  display.
 - [x] **4.2 `multiline`** - `value`, `delimiter`, `x`, `y`, `offset_y`
   (required; authoring default `round(1.3 x size)`), `size`, `font`, `color`,
   `anchor`.
@@ -2196,7 +2198,7 @@ skipped and a failed send retries with the latest data.
 
 ## Milestone 3 — Advanced capabilities
 
-Finish the layout, delivery and scheduling steps below. Then add color and photos, more
+Finish the layout and scheduling steps below. Then add color and photos, more
 Inklets, editing tools, package support, touch and optional AI assistance.
 
 ### Phase 16 continued — Basic layout and display previews
@@ -2262,6 +2264,17 @@ Inklets, editing tools, package support, touch and optional AI assistance.
   - It is a dialog that only shows. It draws a copy with the user's own data, not with examples,
     as the display would get it. Colors the display lacks become the nearest ones without a
     question. To keep a display, the user chooses it in Dashboard settings.
+- [ ] **16.18 Containers as large as the display.** A container directly on the display gets the
+  switches `Full width` and `Full height`. A full side takes the display inside its outer padding
+  and follows when the dashboard gets another display, is turned or gets another padding, also in
+  the preview of 16.17. Elements in it with a size in percent or `Fill the rest` follow through the
+  layout (L5).
+  - The document keeps the switches beside the size in pixels, and the backend sets that size, as
+    it does for the regions of a Basic dashboard. Positions of elements stay whole pixels (4.1).
+  - A full side has no handles and cannot be moved or typed until its switch is off. In another
+    container or as a group the switches go off and the size stays.
+  - Studio does not name a full container as moved or cut when the display changes, but still names
+    an element in it that is.
 
 **12.7** (copy as Advanced) covers moved lines and split regions too.
 
@@ -2269,7 +2282,7 @@ Inklets, editing tools, package support, touch and optional AI assistance.
 Saving and reopening, exporting and importing, and copying as Advanced preserve the picture on
 the same display.
 
-### Phase 14 continued — Display output and multiple destinations
+### Phase 14 continued — Display output and multiple destinations (done)
 
 - **14.6** was drawing a picture without the editor's margin when nothing hangs out of the display
   or is turned. *Dropped after measuring:* the median gain is below 2 ms, 0 to 4 %. The check

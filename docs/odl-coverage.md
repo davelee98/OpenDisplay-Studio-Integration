@@ -71,7 +71,8 @@ partly out of the picture shows only what is in view.
 - Percentage coordinates (`"50%"`): positions and sizes of an element are whole pixels, and the
   validator rejects percentages, also from a template or an Inklet. The ODL tab always shows pixels.
   For shares of the display, put the elements in a Row, Column or Grid as large as the display and
-  give them a size in percent. In the renderer `100%` is one pixel past the last one.
+  give them a size in percent. ROADMAP 16.18 plans containers that follow the display by themselves.
+  In the renderer `100%` is one pixel past the last one.
 - Expressions inside a plot's series and axes: they are edited as literals. A
   template can drive any top-level field.
 - The `points` of a polygon cannot be an expression inside a container: the

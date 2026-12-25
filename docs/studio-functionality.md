@@ -362,7 +362,9 @@ immediately and names the widgets whose source prompts appear in the sent pictur
 
 The [widget catalog](widgets/README.md) gives sizes, options and pictured examples for the
 built-in widgets. Widgets combine source selections with presentation options. Shared controls
-include frame visibility, corner radius, foreground, background and font.
+include frame visibility, corner radius, foreground, background and font. The panel shows an option
+only when it matters. A hidden one keeps its value, and
+[`showWhen`](inklet-spec.md#options) says when it shows.
 
 | Widget | Input and result |
 |---|---|
@@ -902,8 +904,9 @@ See [rendering](../custom_components/opendisplay_studio/delivery.py),
 ### Keeping displays up to date
 
 The tab **Displays** of the settings has a card for each display that Home Assistant has reached at
-least once. A change is stored at once. If that fails, the card shows the stored value again and says
-why. The cards follow every change, whoever makes it.
+least once. A change is stored at once, except the pixels under **Hidden by the frame**. If that
+fails, the card shows the stored value again and says why. The cards follow every change, whoever
+makes it.
 
 | On the card | What it says or does |
 |---|---|
