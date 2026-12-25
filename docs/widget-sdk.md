@@ -279,6 +279,43 @@ in the Library (or call the action `opendisplay_studio.reload_widgets`). The wid
 appears under its category with a *user* badge. A package that fails to load is listed
 with the reason under the Library's warning; the others keep working.
 
+### Change an option later
+
+Dashboards store the options and sources of your widget. If a new version renames, removes or
+limits one, convert what older dashboards hold. Otherwise those dashboards are shown as broken.
+
+1. Raise the `version` in `widget.yml`, for example from `1.4.0` to `2.0.0`.
+2. Add a migration to `migrations.py`, next to `renderer.py`:
+
+```python
+# migrations.py
+def to_2_0_0(config):
+    options = config["options"]
+    if "size" in options:
+        options["textSize"] = options.pop("size")
+    return config
+
+
+MIGRATIONS = {"2.0.0": to_2_0_0}
+```
+
+The key is the version that has the new form. `config` holds the stored `options` and `sources`, so
+you can rename a source the same way. Edit it and return it.
+
+- **Keep old migrations.** Studio runs all that a dashboard still needs, the oldest first. A
+  dashboard from 1.0.0 then also reaches 3.0.0.
+- **Never use an old key for another meaning.** Studio could not tell the old value from a new one.
+- **Check whether a key is there**, as in the example. An option can be missing, or already have its
+  new name.
+- **Only calculate, and quickly.** Do not read Home Assistant, files, the network or the clock. All
+  of Home Assistant waits while a migration runs.
+- **A new option needs no migration.** It takes its default.
+
+Studio converts a copy. The stored dashboard changes when the user saves it, and Studio then keeps
+the original as an earlier version. If a migration fails, only the dashboards that need it are shown
+as broken, with the reason. Nothing is lost: repair the package and reload the widgets. The exact
+rules are in the [Inklet specification](inklet-spec.md#migrations).
+
 ## 5. Preview it with simulated states
 
 The dashboard editor also uses these states for **Example data** when a widget needs a
