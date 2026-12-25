@@ -2325,6 +2325,13 @@ the same display.
   - Run the same automation once through Studio and once directly through OpenDisplay using
     the Studio Media Source. During pause only the direct upload proceeds. Check that the
     pause deadline and next eligible Studio send time stay unchanged by the outside upload.
+  - [x] **15.9a** The backend and the switch "Pause Studio updates", which pauses until it is turned
+    off. Two commands for the panel pause for 1 minute to 30 days or without an end, and resume. A
+    pause survives a restart. An automation gets `paused`, and nothing of it is sent later. A
+    display that is not loaded or has another size is still an error. Time in a pause does not count
+    for the 24 hours of 15.10.
+  - [ ] **15.9b** Pause and resume in the panel, on the card of the display and in the editor.
+  - [ ] The tests with rules and lists come with 15.2, 15.3 and 15.7.
 - [ ] **15.11 Low battery.** A small mark in a corner when the battery sensor of the display is at
   15 % or less. It can be turned off for each display. It is ODL like everything else, and the
   editor and the Media Source show it for the linked display, so all pictures stay the same.

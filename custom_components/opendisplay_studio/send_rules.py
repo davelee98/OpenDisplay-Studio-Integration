@@ -88,10 +88,21 @@ class DisplayState(NamedTuple):
     # They hold only a refresh, in this time zone.
     quiet_hours: QuietHours | None = None
     zone: tzinfo = UTC
+    pause: Paused | None = None
 
 
 class Send(NamedTuple):
     """The picture may go out now."""
+
+
+class Paused(NamedTuple):
+    """
+    The user paused the display, and only a person may send to it.
+
+    It ends at `until`, or if that is None once somebody resumes it.
+    """
+
+    until: datetime | None
 
 
 class Wait(NamedTuple):
@@ -101,10 +112,14 @@ class Wait(NamedTuple):
     reason: WaitReason
 
 
-def decide(now: datetime, origin: Origin, display: DisplayState) -> Send | Wait:
+def decide(
+    now: datetime, origin: Origin, display: DisplayState
+) -> Send | Wait | Paused:
     """Return whether a send may go to a display now."""
     if origin == "person":
         return Send()
+    if display.pause is not None:
+        return display.pause
     decision = _decide_pace(now, display)
     if origin != "refresh" or display.quiet_hours is None:
         return decision

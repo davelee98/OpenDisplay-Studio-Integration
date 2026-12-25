@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from abc import abstractmethod
+from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any, cast, override
 
 from homeassistant.config_entries import SIGNAL_CONFIG_ENTRY_CHANGED
@@ -25,7 +26,7 @@ from .validation import DashboardValidationError
 
 if TYPE_CHECKING:
     from asyncio import Handle
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterator
 
     from homeassistant.config_entries import ConfigEntry, ConfigEntryChange
     from homeassistant.core import CALLBACK_TYPE, Context, HomeAssistant
@@ -159,11 +160,12 @@ class DisplayEntity[Shown](Entity):
 
     @override
     async def async_added_to_hass(self) -> None:
-        """Follow the dashboards, the schedules, the deliveries and the displays."""
+        """Follow all that Studio stores or sends, and the displays."""
         studio = self._studio
         for stop in (
             studio.dashboards.notify_on_change(self._look_again),
             studio.schedules.async_listen(self._look_again),
+            studio.pauses.async_listen(self._look_again),
             studio.sent_pictures.async_listen(self._look_again),
             _async_listen_to_entries(self.hass, self._look_again),
         ):
@@ -178,10 +180,11 @@ class DisplayEntity[Shown](Entity):
             self._shown = shown
             self.async_write_ha_state()
 
-    async def _async_change(self, **changes: Any) -> None:
-        """Change what the user decided for the display, or raise why not."""
+    @contextmanager
+    def _storing(self) -> Iterator[None]:
+        """Tell the user if something about the display could not be stored."""
         try:
-            await async_change_schedule(self.hass, self._device_id, changes)
+            yield
         except (DashboardValidationError, SaveUnconfirmedError) as err:
             name = display_name(self.hass, self._device_id) or self._device_id
             raise HomeAssistantError(
@@ -189,6 +192,11 @@ class DisplayEntity[Shown](Entity):
                 translation_key="schedule_not_saved",
                 translation_placeholders={"display": name, "reason": str(err)},
             ) from err
+
+    async def _async_change(self, **changes: Any) -> None:
+        """Change what the user decided for the display, or raise why not."""
+        with self._storing():
+            await async_change_schedule(self.hass, self._device_id, changes)
 
     async def _async_send(
         self, dashboard_id: str, context: Context | None, *, force: bool
