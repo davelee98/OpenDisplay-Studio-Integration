@@ -17,5 +17,6 @@
   "runtime.tomorrow": "Jutro",
   "runtime.all_day": "Cały dzień",
   "sources.calendars.icon": "Ikona",
-  "options.showIcons": "Pokaż ikony kalendarzy"
+  "options.showIcons": "Pokaż ikony kalendarzy",
+  "runtime.more": "+{count} więcej"
 }

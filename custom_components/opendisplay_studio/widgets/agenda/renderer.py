@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import date
+from math import ceil
 from typing import Any, Final
 
 from custom_components.opendisplay_studio.sdk import (
@@ -17,6 +19,7 @@ from custom_components.opendisplay_studio.sdk import (
     size_limit,
     text_width,
 )
+from custom_components.opendisplay_studio.sdk.fitting import largest_size
 
 MAX_SIZE: Final = 22
 MIN_SIZE: Final = 10
@@ -24,6 +27,8 @@ LINE_PADDING: Final = 2
 MARKER_WIDTH: Final = 4
 GAP: Final = 6
 FRAME_PADDING: Final = 6
+# The layout also counts the empty space beside the last letter of a line.
+SPARE_WIDTH: Final = 0.15
 DEFAULT_ICON: Final = "mdi:calendar"
 
 
@@ -45,7 +50,7 @@ class Entry:
 
 @dataclass(frozen=True, slots=True)
 class Row:
-    """One line of the list: a day header, an event, or an event's location."""
+    """One line of the list: a day header, an event, its location, or the last line."""
 
     kind: str
     text: str = ""
@@ -60,7 +65,7 @@ def _visible_color(color: str | None, look: Look) -> str:
 
 
 def _entries(context: WidgetContext, look: Look) -> list[Entry]:
-    """Merge all calendars, drop finished events, sort, keep the first N."""
+    """Merge all calendars, drop finished events and sort."""
     entries: list[Entry] = []
     for pick, data in zip(
         context.sources["calendars"], context.data["calendars"], strict=True
@@ -82,7 +87,7 @@ def _entries(context: WidgetContext, look: Look) -> list[Entry]:
             entry.event["start"],
         )
     )
-    return entries[: context.options["maxEvents"]]
+    return entries
 
 
 def _rows(context: WidgetContext, entries: list[Entry]) -> list[Row]:
@@ -100,11 +105,26 @@ def _rows(context: WidgetContext, entries: list[Entry]) -> list[Row]:
     return rows
 
 
+def _choices(context: WidgetContext, entries: list[Entry]) -> Iterator[list[Row]]:
+    """
+    Return the lists to choose from, the one with the most events first.
+
+    A list that leaves events out ends with their number. The last choice is the first
+    event alone, because an event says more than a number.
+    """
+    most = min(len(entries), context.options["maxEvents"])
+    for count in range(most, 0, -1):
+        rows = _rows(context, entries[:count])
+        if left_out := len(entries) - count:
+            rows.append(Row("counter", context.t("more", count=left_out)))
+        yield rows
+    yield _rows(context, entries[:1])
+
+
 def _fit(context: WidgetContext, entries: list[Entry]) -> tuple[list[Row], int]:
     """Show as many events as fit at a readable size, at the largest size that fits."""
     room = context.box.height - 2 * FRAME_PADDING
-    for count in range(len(entries), 0, -1):
-        rows = _rows(context, entries[:count])
+    for rows in _choices(context, entries):
         for size in range(size_limit(context.options, MAX_SIZE), MIN_SIZE - 1, -1):
             if len(rows) * _row_height(size) <= room:
                 return rows, size
@@ -206,6 +226,28 @@ def _detail_row(look: Look, row: Row, size: int, indent: int) -> dict[str, Any]:
     }
 
 
+def _line_width(value: str, size: int) -> int:
+    """Return the width a line of text needs so that the layout never breaks it."""
+    return text_width(value, size) + ceil(size * SPARE_WIDTH)
+
+
+def _counter_row(
+    context: WidgetContext, look: Look, row: Row, size: int
+) -> dict[str, Any]:
+    """Return the last line: how many events are left out, never cut."""
+    room = context.box.width - 2 * FRAME_PADDING
+    small = largest_size(
+        max(MIN_SIZE, size - 2),
+        lambda size: _line_width(row.text, size) <= room,
+        MIN_SIZE,
+    )
+    return {
+        "type": "row",
+        "h": _row_height(size),
+        "children": [look.text(row.text, size=small, align="right", grow=1)],
+    }
+
+
 def _list(
     context: WidgetContext, look: Look, rows: list[Row], size: int
 ) -> dict[str, Any]:
@@ -224,6 +266,8 @@ def _list(
             children.append(_header_row(look, row, size))
         elif row.kind == "event":
             children.append(_event_row(context, look, row, size, time_width))
+        elif row.kind == "counter":
+            children.append(_counter_row(context, look, row, size))
         else:
             children.append(_detail_row(look, row, size, indent))
     return _card(look, children)

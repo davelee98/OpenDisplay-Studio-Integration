@@ -16,5 +16,6 @@
   "runtime.tomorrow": "Morgen",
   "runtime.all_day": "Ganztägig",
   "sources.calendars.icon": "Symbol",
-  "options.showIcons": "Kalendersymbole zeigen"
+  "options.showIcons": "Kalendersymbole zeigen",
+  "runtime.more": "+{count} weitere"
 }
