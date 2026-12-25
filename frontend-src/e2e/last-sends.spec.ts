@@ -130,7 +130,9 @@ test("shows five first, and all with the keyboard", async ({ page }) => {
   await openDisplays(page);
   await setLastSends(page, "hallway", hourly(12));
   await expect(rows(page)).toHaveCount(5);
-  const all = list(page).getByRole("button", { name: "Show all 12" });
+  const all = list(page).getByRole("button", {
+    name: "Show all 12: Hallway display",
+  });
   await expect(all).toHaveAttribute("aria-expanded", "false");
   await all.focus();
   await page.keyboard.press("Enter");
@@ -145,6 +147,28 @@ test("shows five first, and all with the keyboard", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(rows(page)).toHaveCount(5);
 });
+
+for (const isOpen of [false, true]) {
+  test(`the button keeps the focus when the ${isOpen ? "open" : "closed"} list shrinks`, async ({
+    page,
+  }) => {
+    await openDisplays(page);
+    await setLastSends(page, "hallway", hourly(6));
+    const button = list(page).getByRole("button");
+    await button.focus();
+    if (isOpen) await page.keyboard.press("Enter");
+    await setLastSends(page, "hallway", hourly(5));
+    await expect(rows(page)).toHaveCount(5);
+    await expect(button).toBeFocused();
+    if (isOpen) {
+      await page.keyboard.press("Enter");
+      await expect(button).toBeFocused();
+    }
+    await page.keyboard.press("Tab");
+
+    await expect(button).toHaveCount(0);
+  });
+}
 
 test("needs no button for five", async ({ page }) => {
   await openDisplays(page);
@@ -170,7 +194,12 @@ test("words of a newer version leave the other rows and the card alone", async (
 }) => {
   await openDisplays(page);
   await setLastSends(page, "hallway", [
-    { id: "a", at: "no time", result: "teleported", cause: "magic" },
+    {
+      id: "a",
+      at: "2026-12-24T18:10:00Z",
+      result: "teleported",
+      cause: "magic",
+    },
     { id: "b", at: "2026-12-24T18:00:00Z", cause: "magic" },
     { id: "c", at: "2026-12-24T17:00:00Z", cause: "margins" },
   ]);
@@ -188,7 +217,8 @@ test("does not say that nothing was sent before it knows", async ({ page }) => {
   await openSettings(page);
   await page.evaluate(() => window.__ODS_E2E__.lastSends.beLate());
   await openTab(page);
-  await expect(list(page)).toContainText("Loading the last sends…");
+  const status = list(page).getByRole("status");
+  await expect(status).toHaveText("Loading the last sends…");
   await expect(list(page)).not.toContainText("Studio has sent nothing");
   await setLastSends(page, "hallway", hourly(1));
 
@@ -201,7 +231,9 @@ test("a refusal is told, and Studio asks again", async ({ page }) => {
   await openWithDashboards(page, [DAY]);
   await page.evaluate(() => window.__ODS_E2E__.lastSends.refuse(true));
   await openTab(page);
-  await expect(list(page)).toContainText("Studio asks again by itself.");
+  await expect(list(page).getByRole("status")).toContainText(
+    "Studio asks again by itself."
+  );
   await expect(
     page.getByRole("combobox", { name: "Usual dashboard" })
   ).toBeEnabled();

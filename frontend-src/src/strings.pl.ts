@@ -16,6 +16,9 @@ const plural = (
   return isFew ? few : many;
 };
 
+/** The switch of a display. Other texts name it. */
+const keepUpToDate = "Aktualizuj automatycznie";
+
 /**
  * The Polish text of the panel. Anything missing here is shown in English, so a
  * translator can finish it without breaking anything.
@@ -269,7 +272,7 @@ export const polish: StringsOverride = {
     broken: (name: string): string => `${name} (uszkodzony)`,
     otherSize: (name: string): string => `${name} (inny rozmiar)`,
     deleted: "Usunięty dashboard",
-    automatic: "Aktualizuj automatycznie",
+    automatic: keepUpToDate,
     lastUpdate: "Ostatnia aktualizacja",
     never: "Jeszcze żadnej ze Studio",
     next: "Następna aktualizacja",
@@ -354,7 +357,7 @@ export const polish: StringsOverride = {
       unconfirmed: "OpenDisplay nie podaje, czy obraz dotarł",
       notSent: (why: string): string => `Nie wysłano: ${why}`,
       samePicture: "obraz jest taki sam",
-      alreadyWaiting: "ten sam obraz już czeka na wyświetlacz",
+      alreadyWaiting: "ten sam obraz już czekał na wyświetlacz",
       dropped: (why: string): string =>
         `Obraz nie dotarł na wyświetlacz: ${why}`,
       failed: (why: string): string => `Niepowodzenie: ${why}`,
@@ -379,8 +382,8 @@ export const polish: StringsOverride = {
         longest_interval: "minął najdłuższy odstęp",
         saved: "zapisano dashboard",
         reloaded: "ponownie wczytano widżety",
-        start: "Studio zaczęło aktualizować wyświetlacz",
-        chosen: "wybrano ten dashboard dla wyświetlacza",
+        start: "Studio właśnie się uruchomiło lub znalazło wyświetlacz",
+        chosen: `wybrano ten dashboard lub włączono „${keepUpToDate}”`,
         returned: "wyświetlacz pokazywał wcześniej inny obraz",
         retry: "ostatnia próba się nie powiodła",
         margins: "zmieniono marginesy wyświetlacza",

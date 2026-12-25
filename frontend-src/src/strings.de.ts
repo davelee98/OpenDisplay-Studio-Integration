@@ -1,6 +1,9 @@
 import type { StringsOverride } from "./i18n";
 import { timeAgo } from "./time-ago";
 
+/** The switch of a display. Other texts name it. */
+const keepUpToDate = "Aktuell halten";
+
 /**
  * The German text of the panel. Anything missing here is shown in English, so a
  * translator can finish it without breaking anything.
@@ -263,7 +266,7 @@ export const german: StringsOverride = {
     broken: (name: string): string => `${name} (defekt)`,
     otherSize: (name: string): string => `${name} (andere Größe)`,
     deleted: "Ein gelöschtes Dashboard",
-    automatic: "Aktuell halten",
+    automatic: keepUpToDate,
     lastUpdate: "Letzte Aktualisierung",
     never: "Noch keine von Studio",
     next: "Nächste Aktualisierung",
@@ -345,11 +348,11 @@ export const german: StringsOverride = {
       sending: "Wird gesendet",
       updated: "Aktualisiert",
       sent: "Gesendet",
-      asleep: "Das Display schläft und bekommt es, wenn es aufwacht",
+      asleep: "Das Display schläft und bekommt das Bild, sobald es aufwacht",
       unconfirmed: "OpenDisplay meldet nicht, ob es angekommen ist",
       notSent: (why: string): string => `Nicht gesendet: ${why}`,
       samePicture: "Das Bild ist dasselbe",
-      alreadyWaiting: "Dasselbe Bild wartet schon auf das Display",
+      alreadyWaiting: "Dasselbe Bild wartete schon auf das Display",
       dropped: (why: string): string => `Nicht beim Display angekommen: ${why}`,
       failed: (why: string): string => `Fehlgeschlagen: ${why}`,
       stopped: "Vor dem Senden abgebrochen",
@@ -373,8 +376,9 @@ export const german: StringsOverride = {
         longest_interval: "der längste Abstand um war",
         saved: "das Dashboard gespeichert wurde",
         reloaded: "die Widgets neu geladen wurden",
-        start: "Studio begonnen hat, das Display aktuell zu halten",
-        chosen: "dieses Dashboard für das Display gewählt wurde",
+        start:
+          "Studio gerade gestartet war oder das Display gerade gefunden hatte",
+        chosen: `dieses Dashboard gewählt oder „${keepUpToDate}“ eingeschaltet wurde`,
         returned: "das Display vorher ein anderes Bild gezeigt hat",
         retry: "der letzte Versuch fehlgeschlagen ist",
         margins: "die Ränder des Displays geändert wurden",

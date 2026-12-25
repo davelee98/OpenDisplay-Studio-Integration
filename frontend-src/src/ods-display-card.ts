@@ -338,7 +338,7 @@ export class OdsDisplayCard extends LitElement {
     return html`
       <ods-last-sends
         .hass=${this.hass}
-        .deviceId=${this.display.deviceId}
+        .display=${this.display}
       ></ods-last-sends>
     `;
   }

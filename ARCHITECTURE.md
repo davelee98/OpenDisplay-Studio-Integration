@@ -255,7 +255,8 @@ the list is empty. Each has:
   characters.
 
 In the panel, `ods-last-sends` in the card of the display follows this command with a `LiveWatch`.
-`last-sends.ts` is pure and makes the sentences. A cause, result or reason needs a type in `types.ts`
+`last-sends.ts` is pure, makes the sentences and sorts the sends by the time shown, while the command
+tells them in the order in which they began. A cause, result or reason needs a type in `types.ts`
 and a text in each `strings` file. One that the page does not know leaves a plain sentence.
 
 ### Deliveries

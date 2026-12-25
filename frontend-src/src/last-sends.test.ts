@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { applyLanguage } from "./i18n";
-import { sendRow } from "./last-sends";
+import { newestFirst, sendRow } from "./last-sends";
 import type { Clock } from "./moment-text";
 import type {
   HomeAssistant,
@@ -51,8 +51,8 @@ const CAUSES: Record<SendCause, string> = {
   longest_interval: "the longest interval was over",
   saved: "the dashboard was saved",
   reloaded: "the widgets were loaded again",
-  start: "Studio began to keep the display up to date",
-  chosen: "this dashboard was chosen for the display",
+  start: "Studio had just started or found the display",
+  chosen: "this dashboard was chosen or “Keep up to date” was turned on",
   returned: "the display showed another picture before",
   retry: "the last try did not work",
   margins: "the margins of the display were changed",
@@ -137,7 +137,7 @@ describe("what became of a send", () => {
       "Did not reach the display: it did not wake up in time"
     );
     expect(sentence({ result: "unchanged", reason: "already_waiting" })).toBe(
-      "Not sent: the same picture is already waiting for the display"
+      "Not sent: the same picture was already waiting for the display"
     );
     expect(
       sentence({ result: "cancelled", reason: "home_assistant_stopped" })
@@ -198,6 +198,48 @@ describe("the time", () => {
     expect(row({ ...unchanged, cause: "new" as never }).note).toBe(
       "12 times since 12:05"
     );
+  });
+});
+
+describe("the order", () => {
+  const ids = (sends: Array<Partial<LastSend>>) =>
+    newestFirst(sends.map(sendWith)).map(({ id }) => id);
+
+  it("is that of the time shown, so an arrival is above what ended before", () => {
+    const asked = "2026-12-24T10:20:00Z";
+    const sent = "2026-12-24T10:00:00Z";
+    const again = { id: "again", at: asked, endedAt: asked };
+    const arrived = "2026-12-24T10:40:00Z";
+
+    expect(ids([again, { id: "asleep", at: sent, endedAt: null }])).toEqual([
+      "again",
+      "asleep",
+    ]);
+    expect(ids([again, { id: "asleep", at: sent, endedAt: arrived }])).toEqual([
+      "asleep",
+      "again",
+    ]);
+  });
+
+  it("takes the last end of those that count together", () => {
+    const at = "2026-12-24T09:00:00Z";
+    const counted = { id: "counted", at, endedAt: "2026-12-24T12:00:00Z" };
+    const single = { id: "single", at: "2026-12-24T10:00:00Z" };
+
+    expect(
+      ids([{ ...single, endedAt: "2026-12-24T11:00:00Z" }, counted])
+    ).toEqual(["counted", "single"]);
+  });
+
+  it("stays for equal times, and one without a time comes last", () => {
+    const none = { id: "none", at: "", endedAt: null };
+
+    expect(ids([none, { id: "a" }, { id: "b" }, { id: "c" }])).toEqual([
+      "a",
+      "b",
+      "c",
+      "none",
+    ]);
   });
 });
 

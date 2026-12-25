@@ -88,16 +88,15 @@ const TELLS_WHY = new Set<string>([
 const noteOf = (send: LastSend, clock: Clock, why?: string): string => {
   const { count, at, endedAt, result } = send;
   const text = strings.displays.sends;
-  const began = momentText(at, clock);
   if (count > 1) {
-    const often = text.often(count, began);
+    const often = text.often(count, momentText(at, clock));
     return why ? text.lastBecause(often, why) : often;
   }
   const hasWaited =
     endedAt !== null && Date.parse(endedAt) - Date.parse(at) > LONG_WAY_MS;
   const isWhyOpen = why !== undefined && !TELLS_WHY.has(result);
   return [
-    ...(hasWaited ? [text.waited(began)] : []),
+    ...(hasWaited ? [text.waited(momentText(at, clock))] : []),
     ...(isWhyOpen ? [because(text.tried, why)] : []),
   ].join(". ");
 };
@@ -109,6 +108,18 @@ const dashboardOf = ({ dashboardId, dashboardName }: LastSend): string => {
   return dashboardId ? deleted : sends.card;
 };
 
+/** When it ended, or began if it goes on. */
+const shownTime = ({ at, endedAt }: LastSend): string => endedAt ?? at;
+
+/**
+ * In the order of the times shown. The backend tells them in the order in which they began,
+ * and a picture for a sleeping display can arrive after later sends ended.
+ */
+export const newestFirst = (sends: LastSend[]): LastSend[] => {
+  const moment = (send: LastSend): number => Date.parse(shownTime(send)) || 0;
+  return sends.toSorted((one, other) => moment(other) - moment(one));
+};
+
 export const sendRow = (
   send: LastSend,
   states: HomeAssistant["states"],
@@ -116,7 +127,7 @@ export const sendRow = (
 ): SendRow => {
   const why = causeText(send, states);
   return {
-    time: momentText(send.endedAt ?? send.at, clock),
+    time: momentText(shownTime(send), clock),
     dashboard: dashboardOf(send),
     sentence: sentenceOf(send, why),
     note: noteOf(send, clock, why),

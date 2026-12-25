@@ -16,6 +16,9 @@ import type {
 
 const size = (width: number, height: number): string => `${width} × ${height}`;
 
+/** The switch of a display. Other texts name it. */
+const keepUpToDate = "Keep up to date";
+
 export const strings = {
   common: {
     increase: "Increase",
@@ -270,7 +273,7 @@ export const strings = {
     broken: (name: string): string => `${name} (broken)`,
     otherSize: (name: string): string => `${name} (other size)`,
     deleted: "A deleted dashboard",
-    automatic: "Keep up to date",
+    automatic: keepUpToDate,
     lastUpdate: "Last update",
     never: "None from Studio yet",
     next: "Next update",
@@ -353,7 +356,7 @@ export const strings = {
       unconfirmed: "OpenDisplay does not report whether it arrived",
       notSent: (why: string): string => `Not sent: ${why}`,
       samePicture: "the picture is the same",
-      alreadyWaiting: "the same picture is already waiting for the display",
+      alreadyWaiting: "the same picture was already waiting for the display",
       dropped: (why: string): string => `Did not reach the display: ${why}`,
       failed: (why: string): string => `Failed: ${why}`,
       stopped: "Stopped before it was sent",
@@ -378,8 +381,8 @@ export const strings = {
         longest_interval: "the longest interval was over",
         saved: "the dashboard was saved",
         reloaded: "the widgets were loaded again",
-        start: "Studio began to keep the display up to date",
-        chosen: "this dashboard was chosen for the display",
+        start: "Studio had just started or found the display",
+        chosen: `this dashboard was chosen or “${keepUpToDate}” was turned on`,
         returned: "the display showed another picture before",
         retry: "the last try did not work",
         margins: "the margins of the display were changed",

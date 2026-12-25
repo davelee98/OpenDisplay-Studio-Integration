@@ -1,13 +1,18 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
-import { sendRow } from "./last-sends";
+import { newestFirst, sendRow } from "./last-sends";
 import { LiveWatch } from "./live-watch";
 import { clockOf, type Clock } from "./moment-text";
 import { strings } from "./strings";
 import * as api from "./studio-api";
 import { baseStyles, settingsStyles } from "./studio-styles";
-import type { HomeAssistant, LastSend, SendsNews } from "./types";
+import type {
+  HomeAssistant,
+  LastSend,
+  ScheduledDisplay,
+  SendsNews,
+} from "./types";
 
 /** How many are there before the user asks for all. */
 const FIRST = 5;
@@ -79,16 +84,20 @@ export class OdsLastSends extends LitElement {
 
   @property({ attribute: false }) public hass!: HomeAssistant;
   /** An element is for one display and never gets another one. */
-  @property({ attribute: false }) public deviceId!: string;
+  @property({ attribute: false }) public display!: ScheduledDisplay;
 
   @state() private isShowingAll = false;
 
   private readonly watch = new LiveWatch<SendsNews>(this, (connection, tell) =>
-    api.subscribeSends(connection, this.deviceId, tell)
+    api.subscribeSends(connection, this.display.deviceId, tell)
   );
 
   private onToggle(): void {
     this.isShowingAll = !this.isShowingAll;
+  }
+
+  private onLeave(): void {
+    this.requestUpdate();
   }
 
   private renderSend(send: LastSend, clock: Clock): TemplateResult {
@@ -112,15 +121,20 @@ export class OdsLastSends extends LitElement {
   }
 
   private renderButton(count: number): TemplateResult | typeof nothing {
-    if (count <= FIRST) return nothing;
+    // The list can get shorter, and the focus must not be lost with the button.
+    const isInUse = this.isShowingAll || this.shadowRoot?.activeElement;
+    if (count <= FIRST && !isInUse) return nothing;
     const { showAll, showFewer } = strings.displays.sends;
+    const label = this.isShowingAll ? showFewer : showAll(count);
     return html`
       <button
         class="text-button"
         aria-expanded=${this.isShowingAll ? "true" : "false"}
+        aria-label=${`${label}: ${this.display.name}`}
         @click=${this.onToggle}
+        @blur=${this.onLeave}
       >
-        ${this.isShowingAll ? showFewer : showAll(count)}
+        ${label}
       </button>
     `;
   }
@@ -132,7 +146,8 @@ export class OdsLastSends extends LitElement {
       `;
     }
     const clock = clockOf(this.hass);
-    const shown = this.isShowingAll ? sends : sends.slice(0, FIRST);
+    const ordered = newestFirst(sends);
+    const shown = this.isShowingAll ? ordered : ordered.slice(0, FIRST);
     return html`
       <ul>
         ${repeat(
@@ -145,20 +160,21 @@ export class OdsLastSends extends LitElement {
     `;
   }
 
-  private renderState(): TemplateResult | typeof nothing {
+  private stateText(): string {
     const { news, isRefused } = this.watch;
     const { loadFailed, loading } = strings.displays.sends;
-    if (!isRefused && news) return nothing;
-    return html`
-      <p class="note">${isRefused ? loadFailed : loading}</p>
-    `;
+    if (isRefused) return loadFailed;
+    return news ? "" : loading;
   }
 
   protected render(): TemplateResult {
     const { news } = this.watch;
     return html`
-      <h3>${strings.displays.sends.title}</h3>
-      ${this.renderState()} ${news ? this.renderSends(news.sends) : nothing}
+      <header>
+        <h3>${strings.displays.sends.title}</h3>
+        <p class="note" role="status">${this.stateText()}</p>
+      </header>
+      ${news ? this.renderSends(news.sends) : nothing}
     `;
   }
 }

@@ -857,8 +857,9 @@ display is kept up to date with another dashboard, the editor says that this one
 update, also after a send of a Draft, until it is back. Otherwise it names the usual dashboard that the
 button replaces.
 
-Each of the **Last sends** has the name of the dashboard as it was then, the time at which it ended
-and a sentence that says why the display was updated, or why not:
+Each of the **Last sends** has the name of the dashboard as it was then, the time at which it ended,
+or began if it still goes on, and a sentence that says why the display was updated, or why not. They
+are in the order of these times:
 
 - An update names its cause, such as the entity that changed. One without a name, or that is gone, is
   shown with its ID.
