@@ -11,6 +11,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.storage import Store
 
 from custom_components.opendisplay_studio.const import DOMAIN
+from custom_components.opendisplay_studio.display_settings import SETTINGS_KEY
 from custom_components.opendisplay_studio.schedule_store import (
     SCHEDULES_KEY,
     ScheduleStore,
@@ -103,6 +104,7 @@ async def test_every_display_and_each_change(
             "batteryMinutes": 15,
         },
         "pending": None,
+        "margins": {"top": 0, "right": 0, "bottom": 0, "left": 0},
     }
 
     x = await home.save("X")
@@ -464,3 +466,35 @@ class TestTheFile:
         for changes in ({"longestMinutes": 5}, {"minimumMinutes": None}):
             with pytest.raises(DashboardValidationError, match=r"\(15\)"):
                 await store.async_change("hall", "Hall", changes)
+
+
+async def test_what_the_frame_hides_is_told_as_the_picture_is_sent(
+    home: Home, panel: Panel, call: Call
+) -> None:
+    margins = {"top": 7, "right": 13, "bottom": 21, "left": 2}
+    await panel.subscribe()
+
+    answer = await call("set_display_margins", device_id=home.hall, margins=margins)
+
+    assert answer["result"] == {"margins": margins}
+    [hall] = await panel.next()
+    assert hall["margins"] == margins
+    [device] = (await call("list_devices"))["result"]["devices"]
+    assert device["margins"] == margins
+
+
+async def test_damaged_margins_are_told_beside_a_schedule_that_is_fine(
+    hass_storage: dict[str, Any], home: Home, panel: Panel
+) -> None:
+    hass_storage[SETTINGS_KEY] = {
+        "version": 1,
+        "minor_version": 1,
+        "key": SETTINGS_KEY,
+        "data": {"displays": {home.hall: {"margins": {"top": -1}}}},
+    }
+    await home.studio.display_settings.async_load()
+
+    [hall] = await panel.subscribe()
+
+    assert "margins.top" in hall["marginsError"]
+    assert "error" not in hall

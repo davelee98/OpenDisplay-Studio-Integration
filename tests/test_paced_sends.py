@@ -134,13 +134,13 @@ async def home(
 ) -> AsyncIterator[Home]:
     freezer.move_to(TEN)
     value = Home(hass, studio, freezer)
-    draw = sending.async_render_dashboard
+    draw = sending.async_render_for_displays
 
     async def noted(hass: HomeAssistant, stored: Any, **options: Any) -> Any:
         await value.drawing(stored["name"])
         return await draw(hass, stored, **options)
 
-    monkeypatch.setattr(sending, "async_render_dashboard", noted)
+    monkeypatch.setattr(sending, "async_render_for_displays", noted)
     yield value
     for held in value.held.values():
         held.set()
@@ -852,7 +852,7 @@ class TestTheOneThatWaits:
             async def fail(*_arguments: Any, **_options: Any) -> Any:
                 raise OdlRenderError("no picture")
 
-            monkeypatch.setattr(sending, "async_render_dashboard", fail)
+            monkeypatch.setattr(sending, "async_render_for_displays", fail)
 
         await home.until(15)
 

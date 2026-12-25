@@ -58,6 +58,7 @@ THREAD_JOBS = (
     (compiler, "_run_widget"),
     (compiler, "_placeholder_elements"),
     (contained_drawing, "failed_widget_elements"),
+    (contained_drawing, "fitted"),
     (rendering, "_encode_png"),
     (thumbnails, "thumbnail_png"),
 )
@@ -198,6 +199,14 @@ async def test_edits_sends_and_the_media_source_share_two_places(  # noqa: PLR09
     uploads = Uploads(hass)
     hall, kitchen = add_display(hass, "Hall"), add_display(hass, "Kitchen")
     stored = await studio.dashboards.async_create(full_design(studio, deviceId=hall))
+    for display in (hall, kitchen):
+        await studio.display_settings.async_set_margins(
+            display,
+            "Hall",
+            {"top": 7, "right": 13, "bottom": 21, "left": 2},
+            (800, 480),
+            0,
+        )
     # Studio keeps the kitchen up to date, and that begins now.
     monkeypatch.setattr(refresh_rules, "SETTLE_TIME", timedelta(0))
     chosen = {"dashboardId": stored["id"]}
