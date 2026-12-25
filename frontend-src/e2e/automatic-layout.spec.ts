@@ -593,6 +593,38 @@ test.describe("the layout of a container", () => {
     expect(await storedItems(page)).toEqual(sensors.items);
   });
 
+  test("a number shows what is stored, and a fraction is a valid number", async ({
+    page,
+  }) => {
+    await button(page, "Use 2 equal columns").click();
+    for (const value of ["2.4", ""]) {
+      await commit(field(page, "Columns"), value);
+      await expect(field(page, "Columns")).toHaveValue("2");
+    }
+    await commit(field(page, "Gap"), "0");
+    for (const value of ["-5", ""]) {
+      await commit(field(page, "Gap"), value);
+      await expect(field(page, "Gap")).toHaveValue("0");
+    }
+    // The fields for a place use the same control.
+    const x = page.locator('.properties input[data-field="x"]');
+    await commit(x, "9999");
+    await expect(x).toHaveValue("800");
+    await commit(x, "9998");
+    await expect(x).toHaveValue("800");
+
+    await commit(field(page, "Gap"), "2.5");
+    const isValid = (input: Locator) =>
+      input.evaluate((element: HTMLInputElement) => element.checkValidity());
+    expect(await isValid(field(page, "Gap"))).toBe(true);
+    await field(page, "Gap").press("ArrowUp");
+    await field(page, "Gap").press("Enter");
+    await expect(field(page, "Gap")).toHaveValue("3.5");
+    // A count stays a whole number.
+    await field(page, "Columns").fill("2.5");
+    expect(await isValid(field(page, "Columns"))).toBe(false);
+  });
+
   test("the outermost container has a place and a size, and locking stops both", async ({
     page,
   }) => {

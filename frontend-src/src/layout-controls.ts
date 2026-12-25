@@ -3,7 +3,7 @@ import type {
   GridContainerRules,
   LayoutRuleValues,
 } from "./layout-schema";
-import { acceptsChildRule } from "./misplaced-rules";
+import { isMisplacedRule } from "./misplaced-rules";
 import { strings } from "./strings";
 import type { ContainerItem, PrimitiveField, StudioItem } from "./types";
 
@@ -283,21 +283,21 @@ export const planLayoutChange = (
 ): LayoutPlan => {
   const rules = rulesFor(container, choice);
   // A masonry keeps the number of columns, but not their unequal widths.
-  const survives = ({ key }: CustomRule): boolean =>
-    key in rules && !(key === "columns" && choice === "masonry");
+  const isDropped = ({ key }: CustomRule): boolean =>
+    !(key in rules) || (key === "columns" && choice === "masonry");
   const discarded = (
     item: StudioItem,
-    isKept: (rule: CustomRule) => boolean
+    isGone: (rule: CustomRule) => boolean
   ): LayoutPlan["discarded"] =>
     customRules(item)
-      .filter((rule) => !isKept(rule))
+      .filter(isGone)
       .map((rule) => ({ item: item.name, rule }));
   return {
     rules,
     discarded: [
-      ...discarded(container, survives),
+      ...discarded(container, isDropped),
       ...container.children.flatMap((child) =>
-        discarded(child, ({ key }) => acceptsChildRule(DISPLAYS[choice], key))
+        discarded(child, ({ key }) => isMisplacedRule(key, DISPLAYS[choice]))
       ),
     ],
   };

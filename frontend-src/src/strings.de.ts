@@ -478,8 +478,8 @@ export const german: StringsOverride = {
     gap: "Abstand",
     padding: "Innenabstand",
     gaps: "Abstände einzeln",
-    rowGap: "Zeilen",
-    columnGap: "Spalten",
+    rowGap: "Zeilenabstand",
+    columnGap: "Spaltenabstand",
     gapUnused:
       "Der Abstand hat keine Wirkung, weil beide Abstände einen eigenen Wert haben.",
     horizontal: "Horizontal",

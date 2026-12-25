@@ -11,7 +11,7 @@ import {
   primitiveBounds,
   translatePrimitive,
 } from "./primitive-shape";
-import { sizeLimit } from "./primitives";
+import { positionRange, sizeLimit } from "./primitives";
 import { scaleChildren } from "./scale";
 import type {
   Dashboard,
@@ -110,6 +110,17 @@ export const constrainItem = (
   }
 };
 
+/** Keeps the stored place of a widget or a container where the backend accepts it. */
+export const limitStoredPlace = (
+  item: StudioItem,
+  display: Dashboard["display"]
+): void => {
+  if (item.kind === "primitive") return;
+  const box = item.kind === "widget" ? item.frame : item;
+  box.x = clamp(box.x, ...positionRange(display.width));
+  box.y = clamp(box.y, ...positionRange(display.height));
+};
+
 /**
  * Where the start of an item `size` long may lie along a side of the working area: from
  * its whole length before the edge to the far edge, so it can leave the display entirely
@@ -130,10 +141,12 @@ const reachableArea = (
   display: Dashboard["display"],
   bounds: ItemBounds
 ): ItemBounds => {
-  const left = Math.min(-display.width, bounds.x);
-  const top = Math.min(-display.height, bounds.y);
-  const right = Math.max(2 * display.width, bounds.x + bounds.width);
-  const bottom = Math.max(2 * display.height, bounds.y + bounds.height);
+  const [minX, maxX] = positionRange(display.width);
+  const [minY, maxY] = positionRange(display.height);
+  const left = Math.min(minX, bounds.x);
+  const top = Math.min(minY, bounds.y);
+  const right = Math.max(maxX, bounds.x + bounds.width);
+  const bottom = Math.max(maxY, bounds.y + bounds.height);
   return { x: left, y: top, width: right - left, height: bottom - top };
 };
 

@@ -1,8 +1,9 @@
 import { PALETTE_COLORS } from "./display-profiles";
 import { UNCHANGED, valueFromForm } from "./field-codecs";
 import { isBoxPrimitive, primitiveBounds } from "./primitive-shape";
-import { resolveLimit } from "./primitives";
+import { positionRange, resolveLimit, sizeLimit } from "./primitives";
 import { strings } from "./strings";
+import { isAutomatic } from "./tree";
 import type {
   ContainerItem,
   Dashboard,
@@ -77,12 +78,18 @@ const containerLayoutFields = (
 ): LayoutFields => {
   const { width, height } = dashboard.display;
   const labels = strings.fields;
+  // The step buttons stop at the limits, which are those of `setItemNumber`.
+  const automatic = isAutomatic(item);
+  const [minX, maxX] = automatic ? positionRange(width) : [-width, width];
+  const [minY, maxY] = automatic ? positionRange(height) : [-height, height];
+  const maxWidth = automatic ? sizeLimit(width) : width;
+  const maxHeight = automatic ? sizeLimit(height) : height;
   return {
     grid: [
-      layoutField(labels.x, "x", item.x, -width, width),
-      layoutField(labels.y, "y", item.y, -height, height),
-      layoutField(labels.width, "width", item.width, 1, width),
-      layoutField(labels.height, "height", item.height, 1, height),
+      layoutField(labels.x, "x", item.x, minX, maxX),
+      layoutField(labels.y, "y", item.y, minY, maxY),
+      layoutField(labels.width, "width", item.width, 1, maxWidth),
+      layoutField(labels.height, "height", item.height, 1, maxHeight),
     ],
     extra: [],
   };

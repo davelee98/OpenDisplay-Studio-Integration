@@ -9,6 +9,9 @@ import {
 } from "./layout-controls";
 import type { LayoutRuleValues } from "./layout-schema";
 import { removeMisplacedRules } from "./misplaced-rules";
+import { strings } from "./strings";
+import { german } from "./strings.de";
+import { polish } from "./strings.pl";
 import { containerItem, textItem, widgetItem } from "./test-support";
 import type { ContainerItem, StudioItem } from "./types";
 
@@ -137,6 +140,21 @@ describe("changing how a container arranges its elements", () => {
     expect(plan("row", "column", children).discarded).toEqual([]);
   });
 
+  it("does not name what an element keeps for its own elements", () => {
+    const nested = containerItem("Nested", [], {
+      layoutRules: {
+        display: "grid",
+        columns: ["2fr", "1fr"],
+        rows: 2,
+        padding: [1, 2],
+        shrink: 0,
+      },
+    });
+    const container = box({ display: "flex" }, [nested]);
+    expect(planLayoutChange(container, "column").discarded).toEqual([]);
+    expect(lost(planLayoutChange(container, "grid"))).toEqual(["shrink 0"]);
+  });
+
   it("does not ask about settings with a control of their own", () => {
     const child = {
       ...widgetItem("Clock"),
@@ -251,5 +269,16 @@ describe("the controls of a row and a column", () => {
   it("offers columns instead in a grid and a masonry", () => {
     expect(keys("grid")).toEqual([["Columns", "columns"]]);
     expect(keys("masonry")).toEqual([["Columns", "columns"]]);
+  });
+});
+
+describe("the names of the fields", () => {
+  it.each([
+    ["English", strings],
+    ["German", german],
+    ["Polish", polish],
+  ])("tell the gaps and the columns apart in %s", (_language, text) => {
+    const { gap, rowGap, columnGap, columns } = text.layoutRules ?? {};
+    expect(new Set([gap, rowGap, columnGap, columns]).size).toBe(4);
   });
 });

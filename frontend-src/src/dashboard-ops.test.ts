@@ -27,6 +27,8 @@ import {
   primitiveDefinitions,
   widgetDefinition,
 } from "./test-support";
+import { alignInParent } from "./align";
+import { findItem } from "./tree";
 import type { ContainerItem } from "./types";
 
 const sensor = widgetDefinition("sensor-card");
@@ -420,8 +422,13 @@ describe("the layout of a container", () => {
       layoutRules: { display: "grid", columns: ["2fr", "1fr"], gap: 4 },
     });
 
-  it("moves a group with an automatic layout in it without touching the layout", () => {
-    const group = containerItem("group", [arranging("grid")], {
+  it("moves a group without touching what is in it", () => {
+    // Its end is an expression, so the stored one may be the same as its start.
+    const flat = {
+      ...rectangleItem("flat", { x_start: 20, x_end: 20 }),
+      expressions: { x_end: "{{ 40 }}" },
+    };
+    const group = containerItem("group", [flat, arranging("grid")], {
       grouped: true,
     });
     const dashboard = dashboardWith([group]);
@@ -452,5 +459,61 @@ describe("the layout of a container", () => {
       },
       before[1],
     ]);
+  });
+
+  /** The stored place after typing one; the display is 400 by 300. */
+  const typed = (
+    items: ContainerItem[],
+    id: string,
+    key: "x" | "y",
+    value: number
+  ): number | undefined => {
+    const dashboard = dashboardWith(items);
+    setItemNumber(dashboard, id, key, value, primitiveDefinitions);
+    const item = findItem(dashboard.items, id);
+    return item?.kind === "container" ? item[key] : undefined;
+  };
+
+  it.each([
+    [-600, -400, -300],
+    [-350, -350, -300],
+    [0, 0, 0],
+    [700, 700, 600],
+    [9999, 800, 600],
+  ])("stores the place %i as the backend accepts it", (value, x, y) => {
+    const large = { ...arranging("grid"), width: 800, height: 600 };
+    expect(typed([large], "grid", "x", value)).toBe(x);
+    expect(typed([large], "grid", "y", value)).toBe(y);
+  });
+
+  it("does not add the places of the containers around an automatic one", () => {
+    const inside = (outer: Partial<ContainerItem>) => [
+      containerItem("outer", [arranging("grid")], { x: 600, y: 500, ...outer }),
+    ];
+    expect(typed(inside({}), "grid", "x", 0)).toBe(0);
+    expect(typed(inside({}), "grid", "y", 0)).toBe(0);
+    // What arranges the absolute container ignores its stored place.
+    const arranged = containerItem("root", inside({}), {
+      layoutRules: { display: "flex" },
+    });
+    expect(typed([arranged], "grid", "x", 25)).toBe(25);
+  });
+
+  it("limits an absolute container only where the backend refuses its place", () => {
+    const large = (id: string, children: ContainerItem[] = []) =>
+      containerItem(id, children, { width: 800 });
+    expect(typed([large("box")], "box", "x", -600)).toBe(-400);
+    expect(typed([large("box")], "box", "x", -300)).toBe(-300);
+    expect(typed([large("box")], "box", "x", 9999)).toBe(400);
+    const outer = containerItem("outer", [containerItem("box")], { x: 600 });
+    expect(typed([outer], "box", "x", 0)).toBe(-200);
+  });
+
+  it("aligns a large container to a place the backend accepts", () => {
+    const large = containerItem("box", [], { width: 800 });
+    const outer = containerItem("outer", [large], { width: 100 });
+    const dashboard = dashboardWith([outer]);
+    alignInParent(dashboard, "box", "rt");
+    expect(large.x).toBe(-400);
   });
 });

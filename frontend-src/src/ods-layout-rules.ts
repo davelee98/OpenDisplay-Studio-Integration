@@ -144,7 +144,8 @@ export class OdsLayoutRules extends LitElement {
   private renderField(field: RuleField): TemplateResult {
     const custom = customRules(this.item).find(({ key }) => key === field.key);
     if (custom) return this.renderCustom(field, custom);
-    const wide = field.shape !== "number" || field.key === "columns";
+    // Gap and padding share a line. The other numbers have names that need all of it.
+    const wide = field.key !== "gap" && field.key !== "padding";
     return html`
       <div class="value-field ${wide ? "wide" : ""}">
         <ods-value-field

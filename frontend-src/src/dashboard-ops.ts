@@ -6,6 +6,7 @@ import { defaultItemName } from "./item-names";
 import {
   allItems,
   findItem,
+  isAutomatic,
   isContainer,
   locate,
   moveItem,
@@ -15,6 +16,7 @@ import {
 import {
   constrainItem,
   itemBounds,
+  limitStoredPlace,
   outwardRange,
   snapToGrid,
   translateItem,
@@ -189,7 +191,8 @@ const applyNumber = (
 /**
  * Edit one numeric layout field of an item, keeping it inside the working area. Inside
  * a container the item stores relative coordinates, so the edit is made where the item
- * really is on the display and converted back.
+ * really is on the display and converted back. The place of an automatic container is
+ * stored as it was typed, within what the backend accepts.
  */
 export const setItemNumber = (
   dashboard: Dashboard,
@@ -201,6 +204,12 @@ export const setItemNumber = (
   const found = locate(dashboard.items, itemId);
   if (!found || found.item.locked) return;
   const { item, offset } = found;
+  if (isContainer(item) && isAutomatic(item) && (key === "x" || key === "y")) {
+    // The offset of the containers around it may be one that an automatic layout ignores.
+    item[key] = value;
+    limitStoredPlace(item, dashboard.display);
+    return;
+  }
   translateItem(item, offset.x, offset.y);
   applyNumber(
     item,
@@ -210,6 +219,7 @@ export const setItemNumber = (
     definitions
   );
   translateItem(item, -offset.x, -offset.y);
+  limitStoredPlace(item, dashboard.display);
 };
 
 /** A stored position is relative to the container; limits are checked on the display. */

@@ -285,7 +285,8 @@ frame can still be selected, copied and deleted in the tree. A zero-sized placem
 has a frame and keeps the same protections as any other placed element.
 
 The panel sets one rule at a time and leaves the others as they were written. Choosing the
-value that applies anyway, or emptying a field, removes the rule. Two things are named as
+value that applies anyway, or emptying a field, removes the rule. Only Columns, which a Grid
+and a Masonry need, goes back to 2 instead. Two things are named as
 custom: a value that a control cannot show, such as `columns: [2fr, 1fr]` or a `padding` per
 side, and a rule without a control, such as `rows` or `aspect_ratio`. A button beside each
 replaces or removes it. Another layout keeps the gaps, the padding and the sizes, and asks
