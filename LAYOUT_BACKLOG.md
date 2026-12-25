@@ -146,7 +146,7 @@ L1–L3 and L5 references below identify the area a future extension would build
 
 Expose fitting, scale, detail selection, warnings and the shared parts through the public SDK.
 Test a user package alongside built-ins with the same fixtures in the devkit and Studio.
-Keep existing options and defaults until R 8.3.4 is done, then change them with a migration. Renderers stay pure.
+Change existing options and defaults only with a migration (R 8.3.4). Renderers stay pure.
 Providers supply data, freshness and the next change time independently of placement.
 
 ### Future acceptance examples

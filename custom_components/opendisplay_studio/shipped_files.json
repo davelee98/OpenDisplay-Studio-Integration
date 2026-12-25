@@ -98,6 +98,7 @@
   "websocket_basic.py",
   "websocket_fonts.py",
   "websocket_starters.py",
+  "websocket_widgets.py",
   "widget_fit.py",
   "widget_reload.py",
   "widgets/__init__.py",

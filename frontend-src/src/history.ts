@@ -12,6 +12,11 @@ export class History<T> {
     return this.redoStack.length;
   }
 
+  /** Every step that undo or redo can bring back. */
+  get steps(): readonly T[] {
+    return [...this.undoStack, ...this.redoStack];
+  }
+
   /** Remember the state before a change; a new change invalidates redo. */
   record(before: T): void {
     this.undoStack.push(structuredClone(before));

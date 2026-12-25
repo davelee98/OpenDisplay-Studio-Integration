@@ -389,6 +389,8 @@ export const strings = {
         ? `Widgets reloaded — ${loaded} loaded`
         : `Widgets reloaded — ${loaded} loaded, ${failed} failed`,
     reloadFailed: "Could not reload the widgets",
+    conversionFailed:
+      "Could not bring the widgets to their new version. Nothing is lost: reload the widgets to try again.",
     noMatches: "No matching elements",
     entryHint: (description: string): string =>
       `${description} Click or drag to add.`,

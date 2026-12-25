@@ -1068,8 +1068,24 @@ changed Python code only after a restart.
 broken and keeps its stored record. One that validates again returns by itself. Items from an older
 version are [converted](#migrations) in memory. A reload never writes a dashboard.
 
-A dashboard that is open in the editor during a reload keeps the old form until its next save
-(ROADMAP 8.3.4).
+**The open editor** gets the new form right after a reload that was started in the same panel. The
+panel sends the items of another version than the catalog to
+`opendisplay_studio/migrate_widgets`, those of the undo steps too. The command runs the same check
+as for a stored dashboard and stores nothing.
+
+| Command | Access | Result |
+|---|---|---|
+| `opendisplay_studio/migrate_widgets`, with `widgets`: at most 256 objects like `widget` in [The stored item](#the-stored-item) | Admin | `{"widgets": [{"widget"}]}` in the same order. One that cannot be converted comes back unchanged, with an `error` beside it |
+
+- The conversion is no undo step and no unsaved change.
+- Until the answer is there, the inspector shows the fields of the item's own version. An edit made
+  meanwhile keeps the old form, and the panel asks for it again.
+- An answer is only used for an item with exactly the content that was sent.
+- The clipboard is converted when it is pasted. If that fails, nothing is pasted and the editor says
+  why.
+- If the command gets no answer, the item keeps its form and the editor says so. A save, or the next
+  reload, converts it.
+- An edited text in the YAML tab stays as it is. **Apply** converts it.
 
 ### What the panel receives and shows
 
@@ -1313,8 +1329,10 @@ All have English, German and Polish translations.
   them. The whole dashboard is then [kept as broken][dashboards-record] and cannot be shown, edited
   or sent until the option returns. The same happens when limits or choices become stricter.
 - **An older package cannot read newer options.** There is no migration back.
-- **A package update can meet an open editor.** A dashboard changed there after the reload still has
-  old options with the old version, so a migration can overwrite the change (ROADMAP 8.3.4).
+- **An open panel does not notice a reload that it did not start**, by the action or in another
+  browser. It keeps the fields of the old version until **Reload widgets** is pressed there or the
+  page is loaded again. An option changed in between, after a save that returned the new form, can
+  be refused by the next save.
 - **A migration that never returns stops Home Assistant.** It runs in the event loop without a time
   limit, when Studio starts and at each reload. After a restart it stops it again, until the folder
   of the package is removed. A slow one delays everything else in Home Assistant.

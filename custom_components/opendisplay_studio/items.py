@@ -16,6 +16,7 @@ from .validation import (
     DashboardValidationError,
     boolean,
     box,
+    check_nesting,
     color,
     expression,
     fail,
@@ -179,7 +180,7 @@ def _with_expressions(item: dict[str, Any], expressions: dict[str, str]) -> None
 
 
 def _installed_body(
-    widget: dict[str, Any], package: WidgetPackage, walk: _Walk
+    widget: dict[str, Any], package: WidgetPackage, registry: WidgetRegistry
 ) -> dict[str, Any]:
     """Return what an installed widget stores, in the form of its installed version."""
     definition = package.manifest
@@ -207,7 +208,7 @@ def _installed_body(
             "options": normalize_options(definition, config["options"]),
         }
     except MigrationFailedError as err:
-        walk.registry.failure_log.write_once(
+        registry.failure_log.write_once(
             ("migration", widget_type),
             f"convert {widget_type} from {stored} to {installed}",
             str(err),
@@ -229,33 +230,45 @@ def _installed_body(
         raise DashboardValidationError(message) from err
 
 
-def _widget_body(
-    widget: dict[str, Any], walk: _Walk, *, automatic: bool
-) -> dict[str, Any]:
+def _widget_body(widget: dict[str, Any], registry: WidgetRegistry) -> dict[str, Any]:
+    """Validate what an item stores for its widget, in the form of its version here."""
+    body = _content_body(widget, registry)
+    if "fallbackSize" in widget:
+        body["fallbackSize"] = _fallback_size(widget["fallbackSize"])
+    return body
+
+
+def _content_body(widget: dict[str, Any], registry: WidgetRegistry) -> dict[str, Any]:
     """Validate a widget's sources and options; keep those of an uninstalled widget."""
     widget_type = string(widget.get("type"), "widget.type", 64)
-    if widget_type not in walk.registry.widget_types:
-        # The package may return; until then the item keeps everything it had.
-        version = string(
-            widget.get("version", "0.0.0"), "widget.version", MAX_VERSION_LENGTH
-        )
-        sources = widget.get("sources", {})
-        options = widget.get("options", {})
-        if not isinstance(sources, dict):
-            fail("widget.sources must be an object")
-        if not isinstance(options, dict):
-            fail("widget.options must be an object")
-        return {
-            "type": widget_type,
-            "version": version,
-            "sources": deepcopy(sources),
-            "options": deepcopy(options),
-        }
-    package = walk.registry.package(widget_type)
-    body = _installed_body(widget, package, walk)
-    if automatic and "fallbackSize" not in widget:
-        body["fallbackSize"] = dict(package.manifest["layout"]["defaultSize"])
-    return body
+    if widget_type in registry.widget_types:
+        return _installed_body(widget, registry.package(widget_type), registry)
+    # The package may return; until then the item keeps everything it had.
+    version = string(
+        widget.get("version", "0.0.0"), "widget.version", MAX_VERSION_LENGTH
+    )
+    sources = widget.get("sources", {})
+    options = widget.get("options", {})
+    if not isinstance(sources, dict):
+        fail("widget.sources must be an object")
+    if not isinstance(options, dict):
+        fail("widget.options must be an object")
+    return {
+        "type": widget_type,
+        "version": version,
+        "sources": deepcopy(sources),
+        "options": deepcopy(options),
+    }
+
+
+def convert_widget(widget: dict[str, Any], registry: WidgetRegistry) -> dict[str, Any]:
+    """
+    Return what an item stores for its widget, in the form of the installed version.
+
+    Raises `DashboardValidationError` when it cannot be converted or is not valid.
+    """
+    check_nesting(widget)
+    return _widget_body(widget, registry)
 
 
 def _fallback_size(value: object) -> dict[str, int]:
@@ -278,9 +291,11 @@ def _validate_widget(
     layout = value.get("layout", {})
     if not isinstance(layout, dict):
         fail("layout must be an object")
-    body = _widget_body(widget, walk, automatic=place.parent_mode is not None)
-    if "fallbackSize" in widget:
-        body["fallbackSize"] = _fallback_size(widget["fallbackSize"])
+    body = _widget_body(widget, walk.registry)
+    if place.parent_mode is not None and body["type"] in walk.registry.widget_types:
+        package = walk.registry.package(body["type"])
+        default_size = package.manifest["layout"]["defaultSize"]
+        body.setdefault("fallbackSize", dict(default_size))
     item = {
         **state,
         "kind": "widget",

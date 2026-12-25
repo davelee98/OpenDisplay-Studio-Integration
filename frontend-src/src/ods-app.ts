@@ -15,6 +15,8 @@ import {
   pasteTarget,
   COPY_OFFSET,
   type ClipboardData,
+  type PastePlacement,
+  type PasteTarget,
 } from "./clipboard";
 import { nudgeItems } from "./nudge";
 import { itemLocks } from "./locks";
@@ -213,6 +215,7 @@ import type {
   RenderWarning,
   StudioItem,
   WidgetLoadError,
+  WidgetConfig,
   WidgetDefinition,
   WidgetItem,
 } from "./types";
@@ -228,6 +231,7 @@ import {
   type YamlDraft,
   type YamlProblem,
 } from "./yaml-draft";
+import { WidgetVersions } from "./widget-versions";
 import type { OdsCanvas } from "./ods-canvas";
 import type { OdsGallery } from "./ods-gallery";
 import type { OdsHeader } from "./ods-header";
@@ -313,6 +317,9 @@ const nudgeVector = (
   if (direction === "up") return { dx: 0, dy: -step };
   return { dx: 0, dy: step };
 };
+
+/** After a change of these, the open dashboard can have widgets of an older version. */
+const CONVERSION_TRIGGERS: PropertyKey[] = ["current", "widgets"];
 
 const PREVIEW_DELAY_MS = 220;
 const NOTICE_MS = 5000;
@@ -588,6 +595,9 @@ export class OdsApp extends LitElement {
   private layoutFailedFor?: Dashboard;
   private bootstrapStarted = false;
   private readonly history = new History<Dashboard>();
+  private readonly widgetVersions = new WidgetVersions();
+  /** The open dashboard as it was sent to be saved, while the save is on its way. */
+  private beingSaved?: Dashboard;
 
   private get selectedItemId(): string {
     return this.selection.at(-1) ?? "";
@@ -610,6 +620,9 @@ export class OdsApp extends LitElement {
   }
   protected willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("hass") && this.hass) applyLanguage(this.hass.language);
+    if ([...changed.keys()].some((key) => CONVERSION_TRIGGERS.includes(key))) {
+      void this.convertWidgets();
+    }
   }
   protected updated(changed: PropertyValues<this>): void {
     if (changed.has("hass")) {
@@ -646,7 +659,7 @@ export class OdsApp extends LitElement {
       const data = await api.bootstrap(hass);
       this.dashboards = data.dashboards;
       this.brokenDashboards = data.brokenDashboards;
-      this.widgets = data.widgets;
+      this.useWidgets(data.widgets);
       this.widgetErrors = data.widgetErrors;
       this.primitives = data.primitives;
       rememberFonts(data.fonts);
@@ -762,6 +775,7 @@ export class OdsApp extends LitElement {
     const { hass, current: sent } = this;
     if (!hass || !sent) return;
     this.saving = true;
+    this.beingSaved = sent;
     try {
       const { dashboard: saved, versionLost } = await api.updateDashboard(
         hass,
@@ -771,11 +785,12 @@ export class OdsApp extends LitElement {
       if (versionLost) this.noteLostVersion(saved);
       this.renewOpenDraft(saved);
       this.showLists(withStored(this.lists, saved));
-      this.takeSaved(sent, saved);
+      this.takeSaved(saved);
       this.closeConflict();
     } catch (error) {
       await this.failToStore(hass, sent.id, error);
     } finally {
+      this.beingSaved = undefined;
       this.saving = false;
     }
   }
@@ -789,10 +804,10 @@ export class OdsApp extends LitElement {
   }
 
   /** What was changed while the save was on its way stays, as unsaved changes. */
-  private takeSaved(sent: Dashboard, saved: Dashboard): void {
+  private takeSaved(saved: Dashboard): void {
     const { current } = this;
     if (current?.id !== saved.id) return;
-    if (current === sent) {
+    if (current === this.beingSaved) {
       this.current = structuredClone(saved);
       this.dirty = false;
       return;
@@ -1783,9 +1798,7 @@ export class OdsApp extends LitElement {
   }
 
   private pasteWith(
-    placement: () =>
-      | { delta: { x: number; y: number } }
-      | { anchor: { x: number; y: number } },
+    placement: () => PastePlacement,
     forcedTarget?: { parentId?: string }
   ): void {
     const dashboard = this.current;
@@ -1793,11 +1806,45 @@ export class OdsApp extends LitElement {
     if (!dashboard || !data) return;
     const target = forcedTarget ?? pasteTarget(dashboard, this.selection);
     if (!this.policy.allows("insert", [], target.parentId)) return;
+    if (this.widgetVersions.outdated([data]).length > 0) {
+      void this.pasteConverted(dashboard.id, data, target, placement());
+      return;
+    }
+    this.insert(this.widgetVersions.convert(data), target, placement());
+  }
+
+  private insert(
+    data: ClipboardData,
+    target: PasteTarget,
+    placement: PastePlacement
+  ): void {
     let created: string[] = [];
     this.mutate((next) => {
-      created = pasteItems(next, data, target, placement());
+      created = pasteItems(next, data, target, placement);
     });
     if (created.length > 0) this.setSelection(created);
+  }
+
+  /** Pastes what older versions of widgets made, unless the user went on to another place. */
+  private async pasteConverted(
+    dashboardId: string,
+    data: ClipboardData,
+    target: PasteTarget,
+    placement: PastePlacement
+  ): Promise<void> {
+    const versions = this.widgetVersions;
+    if (!(await this.askToConvert(versions.outdated([data])))) return;
+    const isWanted =
+      this.current?.id === dashboardId &&
+      this.view === "design" &&
+      !this.settingsDialog;
+    if (!isWanted || !this.policy.allows("insert", [], target.parentId)) return;
+    const failure = versions.failure(data);
+    if (failure === undefined) {
+      this.insert(versions.convert(data), target, placement);
+    } else {
+      this.error = failure;
+    }
   }
 
   private duplicate(itemIds: string[]): void {
@@ -2964,9 +3011,9 @@ export class OdsApp extends LitElement {
   ): void {
     const item = this.selectedItem;
     if (item?.kind !== "widget") return;
-    const definition = this.widgets.find(
-      (widget) => widget.id === item.widget.type
-    );
+    const definition = this.widgetVersions
+      .catalogFor(item)
+      .find((widget) => widget.id === item.widget.type);
     if (!definition) return;
     const options = optionsFromForm(event.detail.value, definition);
     this.mutate((next) => setWidgetOptions(next, item.id, options));
@@ -2983,7 +3030,7 @@ export class OdsApp extends LitElement {
     if (!this.hass) return;
     try {
       const result = await api.reloadWidgets(this.hass);
-      this.widgets = result.widgets;
+      this.useWidgets(result.widgets);
       this.widgetErrors = result.widgetErrors;
       this.dashboards = result.dashboards;
       this.brokenDashboards = result.brokenDashboards;
@@ -2997,6 +3044,43 @@ export class OdsApp extends LitElement {
     } catch (error) {
       this.error = messageFrom(error, strings.library.reloadFailed);
     }
+  }
+
+  private useWidgets(widgets: WidgetDefinition[]): void {
+    this.widgetVersions.useCatalog(widgets);
+    this.widgets = widgets;
+  }
+
+  /** Says whether the backend answered. */
+  private async askToConvert(widgets: WidgetConfig[]): Promise<boolean> {
+    const { hass } = this;
+    if (!hass) return false;
+    try {
+      await this.widgetVersions.ask(widgets, (part) =>
+        api.migrateWidgets(hass, part)
+      );
+      return true;
+    } catch {
+      this.error = strings.library.conversionFailed;
+      return false;
+    }
+  }
+
+  /**
+   * Brings the open dashboard to the versions of the widgets that are installed. The user
+   * did not do this, so it is no undo step and no unsaved change. This runs before each
+   * update that shows other content. So it also gets what an undo, a cancelled drag or a
+   * late answer brings back, and the undo steps are only asked about ahead of that. What is
+   * edited while the backend answers does not get that answer, and is asked about again.
+   */
+  private async convertWidgets(): Promise<void> {
+    const { current, widgetVersions: versions } = this;
+    if (!current) return;
+    this.current = versions.convert(current);
+    if (this.beingSaved === current) this.beingSaved = this.current;
+    const unasked = versions.unasked([this.current, ...this.history.steps]);
+    if (unasked.length === 0) return;
+    if (await this.askToConvert(unasked)) await this.convertWidgets();
   }
 
   private showNotice(message: string): void {
@@ -3324,7 +3408,7 @@ export class OdsApp extends LitElement {
       <ods-inspector
         .hass=${this.hass}
         .dashboard=${dashboard}
-        .widgets=${this.widgets}
+        .widgets=${this.widgetVersions.catalogFor(this.selectedItem)}
         .primitives=${this.primitives}
         .preview=${this.preview}
         .policy=${this.policy}
