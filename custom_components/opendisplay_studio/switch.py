@@ -51,10 +51,8 @@ class RefreshingSwitch(DisplayEntity[bool], SwitchEntity):
     @override
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Keep the display up to date with its dashboard."""
-        schedules = self._studio.schedules
-        schedule = schedules.get(self._device_id)
-        has_dashboard = schedule is not None and schedule.dashboard_id is not None
-        if not has_dashboard and schedules.error(self._device_id) is None:
+        schedule = self._studio.schedules.get(self._device_id)
+        if schedule is None or schedule.dashboard_id is None:
             raise refusal("no_dashboard_chosen")
         await self._async_change(automatic=True)
 

@@ -396,9 +396,11 @@ which hands over its display.
 2. **Pick what it shows.** The starters that suit the display, with the first one selected, then its
    sources. **Start with an empty dashboard** opens the New dashboard dialog with this display.
 3. **Send it.** The picture of `preview_sending`, the display it goes to, the widgets without a
-   source, and that Studio sends the picture once.
-   - **Send to** the display stores the dashboard as Ready, linked to the display, and then sends what
-     was stored. The guide then says what the answer to the send tells, as the editor does.
+   source, that Studio [keeps the display up to date](#keeping-displays-up-to-date) with it, and the
+   usual dashboard that it replaces.
+   - **Send to** the display stores the dashboard as Ready, linked to the display, makes it the usual
+     one of the display with the updates on, and then sends what was stored. The guide then says what
+     the answer to the send tells, as the editor does.
    - **Keep as draft** stores a Draft and opens it. Nothing is sent. Without a display it is the only
      choice.
 
@@ -409,6 +411,7 @@ which hands over its display.
 | No answer comes to the save | The guide ends, and nothing is sent. Studio loads the list again and asks the user to look there first, because a second try could store it twice |
 | No answer comes to the send | The guide says that the dashboard is saved and that the picture may be on its way. **Try again** only sends |
 | The dashboard is saved and cannot be sent | It stays, as Ready. **Try again** only sends |
+| The display cannot be kept up to date with it | The picture is sent all the same. The guide says why, and **Try again** repeats only what failed |
 | The guide is closed while it saves or sends | Both go on. The page then says how it ended, until the user closes the message |
 | The picture cannot be drawn | Nothing can be sent. The dashboard can be kept as a Draft |
 
@@ -809,6 +812,40 @@ See [rendering](../custom_components/opendisplay_studio/delivery.py),
 [import](../custom_components/opendisplay_studio/dashboard_import.py),
 [another display](../custom_components/opendisplay_studio/display_change.py) and
 [mode checks](../custom_components/opendisplay_studio/dashboards.py).
+
+### Keeping displays up to date
+
+The tab **Displays** of the settings has a card for each display that Home Assistant has reached at
+least once. A change is stored at once. If that fails, the card shows the stored value again and says
+why. The cards follow every change, whoever makes it.
+
+| On the card | What it says or does |
+|---|---|
+| **Usual dashboard** | The dashboard that Studio keeps on the display. It offers Ready dashboards of the size of the display. A chosen one that was deleted, is a Draft, is broken or has another size stays named as such |
+| **Keep up to date** | Turned on when a dashboard is chosen for the first time. Off, the dashboard stays chosen |
+| **Last update** | When a picture of Studio last arrived |
+| **Next update** | When the next one goes out and what it waits for. If nothing waits: when something in the dashboard changes, with the longest interval |
+| **Shortest interval** (More) | 1 minute to 1 day. The default is 15 minutes, or 1 minute with a cable. Below 15 minutes on battery or unknown power the card warns. One above the longest interval raises that too |
+| **Longest interval** (More) | 5 minutes to 7 days, at first 1 hour. After it Studio checks the dashboard and sends it if the display shows anything else, also over the picture of another sender |
+| **Quiet hours** (More) | None at first. They hold only the updates that Studio makes by itself |
+
+After **Send to device** the editor offers to keep the display up to date with the dashboard, in one
+button. It is there only while the open dashboard is Ready, saved and exactly what was sent. If the
+display is kept up to date with another dashboard, the editor says that this one returns at the next
+update, also after a send of a Draft, until it is back. Otherwise it names the usual dashboard that the
+button replaces.
+
+If the stored settings of a display cannot be used, its card says so, and the first change starts
+from the defaults. If the whole file cannot be read, the tab says so instead of showing displays without settings,
+and nothing can be changed. The file `.storage/opendisplay_studio.schedules` is left as it is.
+
+A change of an entity in the dashboard, a time that a widget knows, and the longest interval make an
+update due. Entities of OpenDisplay that follow a send, such as the battery or "Last seen", do not.
+A template sensor or another integration that follows them can still cause updates, at the pace of the
+shortest interval.
+
+See the [rules of the cards](../frontend-src/src/display-schedules.ts) and the
+[way it works in the backend](../ARCHITECTURE.md#automatic-refreshing).
 
 ## Administration, limits and extension points
 

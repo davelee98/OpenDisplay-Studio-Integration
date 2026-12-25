@@ -168,7 +168,6 @@ test.describe("the way to the first dashboard", () => {
     await expect(guide(page)).toContainText(
       "Goes to Hallway display. It replaces what is on the display now."
     );
-    await expect(guide(page)).toContainText("Studio sends this picture once");
     await expect(guide(page)).not.toContainText("no source yet");
     await expect(
       guide(page).locator("ods-display-preview .picture")

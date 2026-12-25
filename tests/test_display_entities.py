@@ -63,7 +63,7 @@ from .test_send_log import Log
 from .test_widgets import compile_widget, texts, widget_item
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator
+    from collections.abc import AsyncIterator, Callable, Coroutine
 
     from homeassistant.core import Event, HomeAssistant, ServiceCall, State
 
@@ -1106,6 +1106,53 @@ class TestTheSwitch:
             await controls.switch("on")
         await controls.switch("off")
         assert controls.state("automatic_refreshing") == "off"
+
+    @pytest.mark.usefixtures("uploads")
+    async def test_damaged_settings_start_from_the_defaults(
+        self,
+        controls: Controls,
+        hass_storage: dict[str, Any],
+        hass_ws_client: Callable[..., Coroutine[Any, Any, Any]],
+    ) -> None:
+        hall = controls.home.hall
+        damaged = {"automatic": False, "longestMinutes": 2, "quietHours": 3}
+        hass_storage[SCHEDULES_KEY] = {
+            "version": 1,
+            "data": {"displays": {hall: damaged}},
+        }
+        schedules = controls.studio.schedules
+        await schedules.async_load()
+        x = await controls.home.save("X")
+        client = await hass_ws_client()
+        await client.send_json_auto_id({"type": f"{DOMAIN}/subscribe_displays"})
+        assert (await client.receive_json())["success"]
+        [told] = (await client.receive_json())["event"]["displays"]
+        assert (told["schedule"], told["dashboard"]) == (None, None)
+        assert "longestMinutes" in told["error"]
+
+        with pytest.raises(ServiceValidationError, match="Choose a dashboard"):
+            await controls.switch("on")
+        assert schedules.error(hall)
+        await controls.choose("X")
+
+        assert schedules.error(hall) is None
+        assert controls.state("automatic_refreshing") == "on"
+        # A card in the panel follows the entities.
+        [told] = (await client.receive_json())["event"]["displays"]
+        assert told["schedule"] == {
+            "dashboardId": x["id"],
+            "automatic": True,
+            "minimumMinutes": None,
+            "longestMinutes": None,
+            "quietHours": None,
+        }
+        assert told["dashboard"] == {"id": x["id"], "name": "X", "state": "ready"}
+        assert "error" not in told
+        await controls.switch("off")
+        await client.send_json_auto_id({"type": "ping"})
+        while (message := await client.receive_json())["type"] == "event":
+            [told] = message["event"]["displays"]
+        assert told["schedule"]["automatic"] is False
 
     async def test_it_follows_the_panel(self, controls: Controls) -> None:
         x = await controls.home.save("X")
