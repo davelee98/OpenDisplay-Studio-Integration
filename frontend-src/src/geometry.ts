@@ -167,9 +167,10 @@ export interface ResizeItemOptions {
 
 const DEFAULT_WIDGET_MIN_SIZE = { width: 60, height: 48 };
 
-const resizeConstraints = (
+/** How small dragging a handle can make an item; `minSize` is that of its package. */
+export const resizeConstraints = (
   item: StudioItem,
-  minSize: { width: number; height: number },
+  minSize = DEFAULT_WIDGET_MIN_SIZE,
   measured?: ItemBounds
 ): ResizeConstraints => {
   if (item.kind === "widget") {
@@ -208,7 +209,7 @@ export const resizeItem = (
   const before = itemBounds(item, options.measured);
   const { minimumWidth, minimumHeight, intrinsicAspect } = resizeConstraints(
     item,
-    options.minSize ?? DEFAULT_WIDGET_MIN_SIZE,
+    options.minSize,
     options.measured
   );
   const geometryHandle: ResizeHandle = intrinsicAspect

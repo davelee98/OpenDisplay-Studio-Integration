@@ -110,10 +110,12 @@ number of columns and rows and the gap between the cells.
 </p>
 
 **2. Make the regions.** Click one cell, then another: the cells between them become one
-region. A region that would be cut in two is refused. Double-click a region to remove it; its cells are free again. Regions are lettered A, B, C … in the order you made them.
+region. To choose another region instead of joining, press <kbd>Escape</kbd> or *Cancel* first. A
+region that would be cut in two is refused. Double-click a joined region to get its cells back.
+Regions are lettered A, B, C … in the order you made them.
 
 <p align="center">
-  <img src="docs/images/basic-join.webp" alt="Choosing the second cell of a region" width="900">
+  <img src="docs/images/basic-join.webp" alt="A first region is chosen, and a hint on the canvas says that the next click joins" width="900">
 </p>
 
 <p align="center">
@@ -126,6 +128,15 @@ become too small. Hold <kbd>Alt</kbd> to place it freely.
 
 <p align="center">
   <img src="docs/images/basic-divider.webp" alt="The line between the first two columns dragged to a quarter; every region shows its size in pixels" width="900">
+</p>
+
+To make two regions out of one, click it and choose *Side by side* or *One above the other* on the
+left. Its widget stays in the left or top part, and the line between the parts moves only these two.
+Double-click a part to undo the split. If both parts have a widget, the second one moves to a free
+region.
+
+<p align="center">
+  <img src="docs/images/basic-split.webp" alt="A region split into two parts, one above the other, with the buttons for it on the left" width="900">
 </p>
 
 **3. Fill them with widgets.** On the *Widgets* tab drag a widget into a region, or select
@@ -517,6 +528,19 @@ choose **%** for a share of the space: of the container in a row or a column, of
 of the element in a grid, and of its column in a masonry, where a height is a share of the
 container. In a grid, an element can cover several columns and rows. In a row or a column,
 **Fill the rest** gives it the space that the others leave.
+
+A width in pixels that you type or drag in a row, and a height in a column, hold exactly, also when
+there is too little space. The others make room, and if none of them can, the elements run past the
+edge. A size that an element brought along, for example when you drag it into the row or make the
+container a row, can still shrink until you set it there. Typing or dragging such a size replaces a
+`shrink` from YAML, and a change to another direction drops it again.
+
+You can also drag the handle on its right or lower side, which sets a fixed size for that side. The
+layout is arranged again once you let go. In a grid the columns keep their width, so a wider element
+runs under its neighbor. A handle is missing where the layout decides: the width in a masonry, and
+the direction in which an element fills the rest. A text, an icon, a QR code, a line and a polygon
+have none, because a handle would not make them larger or smaller: a text wraps in a narrow space,
+and the others keep their size.
 
 Drag an element on the canvas to give it another place, or to take it into or out of such a
 container. A line shows where it goes; the others make room once you let go. Without a line in a

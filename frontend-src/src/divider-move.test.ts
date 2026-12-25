@@ -4,7 +4,7 @@ import {
   dividerKey,
   dragTarget,
   handleAt,
-  hasMovableDividers,
+  gridFitsDisplay,
   keyTarget,
   planDivider,
   positionOf,
@@ -242,7 +242,7 @@ describe("moving a divider", () => {
       const display = displays[random(displays.length)];
       if (!hasRoomFor({ layout, display })) continue;
       const placed = place(layout, display);
-      if (!hasMovableDividers(placed, display)) continue;
+      if (!gridFitsDisplay(placed, display)) continue;
       for (const divider of placed.dividers) {
         const dividerPlan = planDivider(placed, divider, needsNothing);
         const { lowest, highest } = dividerPlan;
@@ -413,14 +413,14 @@ describe("handleAt", () => {
   });
 });
 
-describe("hasMovableDividers", () => {
+describe("gridFitsDisplay", () => {
   it("is false for an old grid that is larger than the display", () => {
     const small = displayOf(128, 64);
 
-    expect(hasMovableDividers(place(evenLayout(2, 2, 8), small), small)).toBe(
+    expect(gridFitsDisplay(place(evenLayout(2, 2, 8), small), small)).toBe(
       true
     );
     const large = evenLayout(2, 12, 8);
-    expect(hasMovableDividers(place(large, small), small)).toBe(false);
+    expect(gridFitsDisplay(place(large, small), small)).toBe(false);
   });
 });

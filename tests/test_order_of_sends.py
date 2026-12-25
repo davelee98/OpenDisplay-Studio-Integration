@@ -189,7 +189,7 @@ def home(
     studio.cache = RenderCache(ttl_seconds=60, max_items=100)
     hall, kitchen = add_display(hass, "Hall"), add_display(hass, "Kitchen")
     value = Home(hass, studio, request.param(hass), hall, kitchen)
-    draw_dashboard = sending.async_render_dashboard
+    draw_dashboard = sending.async_render_for_displays
     draw_card = websocket_orientation.async_draw_orientation_card
 
     async def dashboard(hass: HomeAssistant, stored: Any, **options: Any) -> Any:
@@ -200,7 +200,7 @@ def home(
         await value.begin_drawing("card")
         return await draw_card(*arguments)
 
-    monkeypatch.setattr(sending, "async_render_dashboard", dashboard)
+    monkeypatch.setattr(sending, "async_render_for_displays", dashboard)
     monkeypatch.setattr(websocket_orientation, "async_draw_orientation_card", card)
     return value
 

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { slots, undo, widgetsInRegions } from "./basic-helpers";
+import { cell, slots, undo, widgetsInRegions } from "./basic-helpers";
 import {
   exportAs,
   lastCall,
@@ -24,10 +24,11 @@ const { layout: LAYOUT } = (
   }
 ).dashboard;
 
-const cell = (page: Page, row: number, column: number) =>
-  page.getByRole("button", {
-    name: `Cell in row ${row} and column ${column}`,
-  });
+/** A part of a split region, which takes the place of its cells. */
+const part = (page: Page, letter: string) =>
+  page
+    .locator("ods-region-layer")
+    .getByRole("button", { name: `Region ${letter}`, exact: true });
 
 const field = (page: Page, name: string) =>
   page.locator("ods-layout-panel").getByRole("spinbutton", { name });
@@ -95,7 +96,7 @@ test("a widget moves by keyboard between the parts of a region", async ({
 test("double-clicking a split region makes it whole and keeps its widget", async ({
   page,
 }) => {
-  await cell(page, 1, 3).dblclick();
+  await part(page, "B").dblclick();
 
   await expect(outlines(page)).toHaveCount(4);
   expect(await currentLayout(page)).not.toHaveProperty("splits");
@@ -116,15 +117,15 @@ test("joining takes the parts with it and names the widget without a place", asy
   page,
 }) => {
   await cell(page, 1, 1).click();
-  await cell(page, 2, 3).click();
+  await part(page, "F").click();
   await expect(dialog(page).getByRole("listitem")).toHaveText([
     "sensor-card_2 (Region F)",
   ]);
   await dialog(page).getByRole("button", { name: "Cancel" }).click();
   expect(await currentLayout(page)).toEqual(LAYOUT);
 
-  await cell(page, 1, 3).click();
-  await cell(page, 2, 3).click();
+  await part(page, "B").click();
+  await part(page, "F").click();
 
   await expect(outlines(page)).toHaveCount(4);
   expect(await widgetsInRegions(page)).toEqual([

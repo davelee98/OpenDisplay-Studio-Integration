@@ -7,8 +7,9 @@ import {
   type DistributeAxis,
 } from "./align-selection";
 import type { Direction } from "./region-splits";
+import type { SplitChoice } from "./split-room";
 import { strings } from "./strings";
-import type { StudioItem } from "./types";
+import type { CutDirection, StudioItem } from "./types";
 
 /**
  * Every action a user can take, defined once. Buttons, the keyboard handler, context
@@ -38,6 +39,7 @@ export type CommandId =
   | "move-down"
   | `align-${AlignEdge}`
   | `distribute-${DistributeAxis}`
+  | `split-${CutDirection}`
   | "rename"
   | "save"
   | "toggle-code"
@@ -75,6 +77,8 @@ export interface CommandContext {
   basic?: boolean;
   /** Whether the regions of a basic dashboard are being filled, on its Widgets tab. */
   fillingRegions?: boolean;
+  /** The region that can be split, on the Layout tab of a basic dashboard. */
+  splitting?: SplitChoice;
 }
 
 /** The effects a command can have; the shell provides them. */
@@ -102,6 +106,8 @@ export interface CommandActions {
   zoom(how: "in" | "out" | "reset"): void;
   /** Moves the items by one step in a direction; `snapped` steps by the snap size. */
   nudge(itemIds: string[], direction: Direction, snapped: boolean): void;
+  /** Splits the selected region of a basic dashboard in two. */
+  split(direction: CutDirection): void;
   showShortcuts(): void;
 }
 
@@ -260,6 +266,23 @@ const distributeCommands = (): Command[] =>
         withTargets(context, (ids) => actions.distribute(ids, direction)),
     })
   );
+
+const SPLIT_ICONS: Record<CutDirection, string> = {
+  columns: "mdi:view-split-vertical",
+  rows: "mdi:view-split-horizontal",
+};
+
+const splitCommands = (): Command[] =>
+  (Object.keys(SPLIT_ICONS) as CutDirection[]).map((direction): Command => ({
+    id: `split-${direction}`,
+    group: "arrange",
+    label: () => strings.commands.split[direction],
+    icon: () => SPLIT_ICONS[direction],
+    shortcuts: [],
+    isEnabled: ({ splitting }) =>
+      splitting !== undefined && !splitting.refusals[direction],
+    run: (_context, actions) => actions.split(direction),
+  }));
 
 const EDITOR_COMMANDS: Command[] = [
   {
@@ -431,6 +454,7 @@ const EDITOR_COMMANDS: Command[] = [
   ...alignCommands(),
   ...distributeCommands(),
   ...nudgeCommands(),
+  ...splitCommands(),
   {
     id: "group",
     group: "group",
@@ -567,6 +591,8 @@ const BASIC_COMMAND_IDS: ReadonlySet<CommandId> = new Set<CommandId>([
   "nudge-right",
   "nudge-up",
   "nudge-down",
+  "split-columns",
+  "split-rows",
 ]);
 
 const permitted = (id: CommandId, context: CommandContext): boolean => {

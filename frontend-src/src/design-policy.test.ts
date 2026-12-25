@@ -44,7 +44,8 @@ describe("editing automatic layouts in Design", () => {
       expect(policy.isAbsolute("free")).toBe(true);
       for (const item of [outer, row, nested, widget]) {
         expect(policy.allows("drag", [item.id])).toBe(true);
-        expect(policy.allows("resize", [item.id])).toBe(false);
+        // What an absolute container in a layout holds is placed for good.
+        expect(policy.allows("resize", [item.id])).toBe(item !== widget);
         expect(policy.isAbsolute(item.id)).toBe(false);
         expect(policy.isArranged(item.id)).toBe(
           item === nested || item === widget
@@ -134,6 +135,18 @@ describe("editing automatic layouts in Design", () => {
     expect(policy.allows("nudge-left-snap", ["a"])).toBe(false);
   });
 
+  it("does not resize what is locked in a layout or has no frame", () => {
+    const strip = containerItem(
+      "row",
+      [textItem("a"), { ...textItem("fixed"), locked: true }, textItem("new")],
+      { layoutRules: { display: "flex" } }
+    );
+    const policy = designPolicy([strip], { a: frame, fixed: frame });
+    expect(policy.allows("resize", ["a"])).toBe(true);
+    expect(policy.allows("resize", ["fixed"])).toBe(false);
+    expect(policy.allows("resize", ["new"])).toBe(false);
+  });
+
   /** What the properties panel may change of an element, by name. */
   const editsOf = (items: StudioItem[], id: string): FieldEdit[] => {
     const policy = designPolicy(items);
@@ -177,11 +190,12 @@ describe("editing automatic layouts in Design", () => {
     ]);
   });
 
-  it("does not scale a group with an automatic layout in it", () => {
+  it("scales a group with an automatic layout in it", () => {
     const group = containerItem("group", [containerItem("box", [row("row")])], {
       grouped: true,
     });
-    expect(editsOf([group], "group")).toEqual(["place", "align", "fields"]);
+    expect(editsOf([group], "group")).toEqual(PLACED);
+    expect(designPolicy([group]).allows("resize", ["group"])).toBe(true);
     expect(editsOf([group], "box")).toEqual([...PLACED, "rules"]);
   });
 

@@ -4,6 +4,7 @@ import type { DashboardFileFormat } from "./dashboard-file";
 import type { DashboardFormData, DashboardSettings } from "./dashboards";
 import type { AgreedReview } from "./display-review";
 import type { DropPlace } from "./drop-place";
+import type { AskedSize } from "./layout-resize";
 import type { CellRectangle } from "./grid-layout";
 import type { GuideAction } from "./guide";
 import type { ContainerLayout } from "./layout-controls";
@@ -172,6 +173,8 @@ export interface OdsEventMap {
   };
   /** An element of a layout was let go, `by` pixels of the display from its place. */
   "item-drop": { itemId: string; place: DropPlace; by: Offset };
+  /** A handle of an element of a layout was let go; without a `size` nobody knows it yet. */
+  "layout-resize": { itemId: string; size?: AskedSize };
   "item-rename": { itemId: string; name: string };
   /** A right click: on an element of the canvas, on a row of the tree, or on empty canvas. */
   "context-menu": {

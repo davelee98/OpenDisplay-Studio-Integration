@@ -33,8 +33,9 @@ steps:
 6. render the list with the pinned `odl-renderer` package;
 7. validate exact PNG dimensions and publish a short-lived token URL.
 
-Sending uses the same steps. `sending.py` draws a validated dashboard once and uploads
-that picture to one display after the other through `opendisplay.upload_image`. The
+Sending uses the same steps. `sending.py` draws a validated dashboard once, or once for each
+different frame of the displays ([Margins](#margins)), and uploads the picture to one display after
+the other through `opendisplay.upload_image`. The
 editor calls it with its working copy, and the action `opendisplay_studio.send_dashboard`
 (`send_action.py`) with a saved Ready dashboard. Each upload has a task of its own,
 because OpenDisplay cancels the task of an older upload when a newer one arrives.
@@ -73,6 +74,53 @@ any other. Its latest end is known, so nothing waits for good. `delivery_times.p
 picture last got to each display, together with its last sends, in a file of its own. That is
 written 10 seconds after a result, at most every 15 minutes, and at a normal stop. What waits ends
 with Home Assistant, or when the config entry of Studio is unloaded for more than a minute.
+
+### Margins
+
+The frame around a display can hide some pixels at its edges. `display_settings.py` keeps how many,
+for each display, in `opendisplay_studio.displays`. `display_entries.py` has what this file shares
+with that of the schedules: a damaged entry is kept and does nothing until the user changes
+something for the display, which starts from nothing. A file that cannot be read is never written
+over. An entry has `margins` (`top`, `right`, `bottom` and `left`) and `configuredRotation`. The
+edges are those of the picture that the display was sent when they were saved. OpenDisplay may turn
+pictures by another rotation later. The hidden pixels stay at the same place of the glass, so the
+margins turn with it. No dashboard, version, export or YAML has them.
+
+`margins.py` is pure. It turns margins to the edges of a dashboard and returns a `Fit`: the largest
+place with the proportions of the dashboard, in the middle of what can be seen. `fit_on` decides
+whether there is one. The display is the one a picture is sent to, and for the previews, the
+thumbnails and the Media Source the one the dashboard is linked to. There is none without a display,
+for one that was removed, when nothing is hidden, and when the picture has not the size of the
+display. OpenDisplay shrinks such a picture, and nobody can tell where it ends up. There is none
+either when the display was replaced by one on which the margins hide more than half. `marginsError`
+says so, as it does for a damaged entry.
+
+With a `Fit`, `fit_elements.py` makes the finished elements smaller, after the layout and right
+before the drawing. A scaled picture would have gray pixels, or letters without some of their lines.
+Every element stays at its number, because the renderer names the one that fails by it.
+
+- Positions are rounded down, so what touches still touches.
+- A size is at least 1 px. The steps of a row are rounded down, or a long row would grow out of its
+  place.
+- Texts of one font and size keep one size. It gets smaller until each of them takes no more lines
+  than before, shows as much and is hardly wider than its place.
+- A module of a QR code is a whole number of pixels. The code can be larger than its place, but
+  never hangs out of the visible area because of that.
+- `itemBounds`, `itemPivots`, the YAML and the warnings stay those of the dashboard.
+
+Without a `Fit` nothing of this runs, and the bytes of the picture are the same as ever. For a
+display the picture is cut to the place of the dashboard, with the background around it. The editor
+goes on to see what hangs out.
+
+`opendisplay_studio/set_display_margins` takes `device_id` and `margins` with all four edges, in
+whole pixels of a picture as it is sent now. It is for administrators only. Left and right together
+can hide at most half of the display, and so can top and bottom. Four zeros remove the entry. The
+answer is `{margins: {...}}`. The errors are `display_unknown`, `display_unavailable` (its size is
+not known), `invalid_margins` and `save_unconfirmed`. `subscribe_displays` and `list_devices` have
+the `margins` of each display, and `marginsError` if they do not count. `compose_preview` answers
+`hidden`, the margins at the edges of the dashboard, and `fit` with `scale`, `x`, `y`, `width` and
+`height`, both only if there is a `Fit`. Changed margins make a display due that Studio keeps up to
+date.
 
 ### Automatic refreshing
 
@@ -114,8 +162,9 @@ The panel gets all of this with two commands, both for administrators only:
 - `opendisplay_studio/subscribe_displays` sends `{displays: [...]}` now and at each change. Each has
   `deviceId`, `name`, `isLoaded`, `width` and `height` (null while not loaded), `power` (`external`,
   `battery` or `unknown`), `schedule` or null, `defaults` with `minimumMinutes` and
-  `longestMinutes`, `limits` with what can be chosen, and `pending` or null. `error` says why a
-  stored schedule cannot be used, and `lastDeliveredAt` when a picture last arrived.
+  `longestMinutes`, `limits` with what can be chosen, `margins`, and `pending` or null. `error` says
+  why a stored schedule cannot be used, `marginsError` why stored margins do not count, and
+  `lastDeliveredAt` when a picture last arrived.
   `lastDashboardId` says whose picture was sent last, if it got there. `dashboard` has the `id`,
   `name` and `state` of the normal dashboard: `ready`, `draft`, `broken`, `other_size` or `deleted`.
   The panel relies on it, because another browser may have made or renamed the dashboard. `pending`
@@ -193,8 +242,8 @@ the list is empty. Each has:
   four numbers, the ID for a dashboard that was never saved, the name for one that was deleted
   while it waited.
 - `cause`: `person`, `orientation_card`, `automation`, or for a refresh `entity`, `content_time`,
-  `longest_interval`, `saved`, `reloaded` (the Inklets), `start`, `chosen`, `returned` (after
-  another picture of Studio) or `retry`. `detail` is the entity ID for `entity`, else null.
+  `longest_interval`, `saved`, `margins`, `reloaded` (the Inklets), `start`, `chosen`, `returned`
+  (after another picture of Studio) or `retry`. `detail` is the entity ID for `entity`, else null.
 - `result`: `sending` and `queued` are not final. The others are `delivered`, `unconfirmed`,
   `unchanged`, `replaced`, `dropped`, `failed` and `cancelled`.
 - `reason`, or null. For `unchanged`: `already_waiting`. For `dropped`: `expired`, `not_delivered`,
@@ -268,11 +317,11 @@ The command `opendisplay_studio/dashboard_picture` gives a card of the list its 
 `width`, `height` and `rotation` it was drawn for, and `isCurrent`. The panel ignores a picture for
 another display than the one it knows. With `draw` it first draws the saved dashboard through
 `async_render_dashboard`, unless the picture is current: of the saved version, drawn with the
-loaded widgets less than five minutes ago. `thumbnails.py` keeps the pictures in memory only, at
-most 8 MB, and apart from the `RenderCache`, where a long list would drop the pictures that
-displays are about to fetch. It draws one at a time, so at least one of the two render places stays
-free for editors and displays. In the panel, `dashboard-pictures.ts` asks for the cards on the
-screen and stops when the list is left.
+loaded widgets and the margins of now, less than five minutes ago. `thumbnails.py` keeps the
+pictures in memory only, at most 8 MB, and apart from the `RenderCache`, where a long list would
+drop the pictures that displays are about to fetch. It draws one at a time, so at least one of the
+two render places stays free for editors and displays. In the panel, `dashboard-pictures.ts` asks
+for the cards on the screen and stops when the list is left.
 
 Starter dashboards are ordinary dashboard files in `starters/`, in English, with named
 slots instead of entities. `starters/index.json` has their order, icons and descriptions

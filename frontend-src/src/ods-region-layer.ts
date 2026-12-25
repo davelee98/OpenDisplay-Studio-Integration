@@ -7,24 +7,27 @@ import {
   type TemplateResult,
 } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
+import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { widgetInRegion } from "./basic-ops";
 import { elementAt } from "./dom";
-import { hasMovableDividers } from "./divider-move";
+import { gridFitsDisplay } from "./divider-move";
 import { emit } from "./events";
 import type { BasicStep, OdsEvent } from "./events";
 import type { FocusSource } from "./focus-source";
 import {
   canBreakUp,
   canMerge,
-  rectangleBetween,
+  isInside,
+  letterOfRegion,
+  rectangleAround,
   regionLetter,
   regionAt,
   type CellPosition,
   type CellRectangle,
 } from "./grid-layout";
 import { trackPointerGesture } from "./pointer-gesture";
-import { isSplit, regionIdsOf } from "./region-splits";
+import { isSplit, partsOf, regionIdsOf } from "./region-splits";
 import { strings } from "./strings";
 import { baseStyles } from "./studio-styles";
 import "./ods-divider-layer";
@@ -32,6 +35,7 @@ import type { OdsDividerLayer } from "./ods-divider-layer";
 import type {
   Dashboard,
   GridLayout,
+  GridRegion,
   ItemFrame,
   LayoutFrames,
   LayoutLimits,
@@ -45,6 +49,28 @@ const DRAG_THRESHOLD = 4;
 /** The room on the screen that a size in pixels needs across, and below its letter. */
 const SIZE_WIDTH = 64;
 const LETTER_AND_SIZE_HEIGHT = 56;
+
+/** What can be clicked to join regions: a cell, or a part of a region that was split. */
+interface JoinTarget extends CellRectangle {
+  /** A part stands for all cells of the region that was split. */
+  partId?: string;
+}
+
+const isSameTarget = (first?: JoinTarget, second?: JoinTarget): boolean =>
+  first?.row === second?.row &&
+  first?.column === second?.column &&
+  first?.partId === second?.partId;
+
+/** A target with its place on the display and its name. */
+interface PlacedTarget {
+  target: JoinTarget;
+  frame: ItemFrame;
+  label: string;
+}
+
+/** The same for the same part or cell, however the others change. */
+const keyOf = ({ partId, row, column }: JoinTarget): string =>
+  partId ?? `${row},${column}`;
 
 /** A widget on its way to another region. */
 interface WidgetDrag {
@@ -229,17 +255,45 @@ export class OdsRegionLayer extends LitElement {
         --mdc-icon-size: calc(28px * var(--ui, 1));
         color: var(--studio-accent);
       }
+      /* At the top, because the zoom bar can cover the bottom of the display. */
       .status {
         position: absolute;
-        bottom: calc(8px * var(--ui, 1));
+        z-index: 3;
+        top: calc(8px * var(--ui, 1));
         left: 50%;
+        box-sizing: border-box;
+        width: max-content;
+        max-width: calc(100% - 16px * var(--ui, 1));
         padding: calc(4px * var(--ui, 1)) calc(10px * var(--ui, 1));
-        border-radius: 999px;
+        border-radius: calc(12px * var(--ui, 1));
         background: var(--studio-text);
         color: var(--studio-surface);
         font-size: calc(12px * var(--ui, 1));
+        overflow-wrap: anywhere;
+        text-align: center;
         transform: translateX(-50%);
-        white-space: nowrap;
+      }
+      /* It stays there for screen readers, which only tell what changes in it. */
+      .status.idle {
+        opacity: 0;
+      }
+      .cancel {
+        position: static;
+        margin-inline-start: calc(6px * var(--ui, 1));
+        border: 0;
+        color: inherit;
+        font: inherit;
+        font-weight: 700;
+        text-decoration: underline;
+        /* It can appear under the pointer, where the second press of a double click is
+           still meant for the region below it. */
+        animation: let-press-through 500ms;
+      }
+      @keyframes let-press-through {
+        from,
+        to {
+          pointer-events: none;
+        }
       }
     `,
   ];
@@ -262,9 +316,9 @@ export class OdsRegionLayer extends LitElement {
   ) => boolean;
 
   /** The first corner of a region being drawn. */
-  @state() private corner?: CellPosition;
-  /** The cell under the pointer; with a corner set, it is the second corner. */
-  @state() private hover?: CellPosition;
+  @state() private corner?: JoinTarget;
+  /** The target under the pointer or with the focus; with a corner set, the second corner. */
+  @state() private hover?: JoinTarget;
 
   @state() private drag?: WidgetDrag;
   /** Whether the outlines show their pixels, because a divider is being moved. */
@@ -273,6 +327,8 @@ export class OdsRegionLayer extends LitElement {
   private stopGesture?: () => void;
   /** A click that ends a drag selects nothing. */
   private suppressClick = false;
+  /** Whether the focus was on a cell, a part or the button that stops joining. */
+  private hadFocus = false;
 
   /** The dashboard as it was when the frames last matched its layout. */
   private placed?: Dashboard;
@@ -300,11 +356,29 @@ export class OdsRegionLayer extends LitElement {
     }
     if (!this.showsDividers) this.showsPixels = false;
     if (this.framesMatchLayout()) this.placed = this.dashboard;
+    const focused = this.shadowRoot?.activeElement;
+    this.hadFocus = focused?.matches(".cell, .cancel") ?? false;
+  }
+
+  /**
+   * Joining and breaking up take cells and parts away, maybe the one with the focus. The
+   * focus then goes to the selected region, which is the one that they became.
+   */
+  private keepFocusOnRegion(before: Dashboard | undefined): void {
+    if (!this.hadFocus) return;
+    const isLost = !this.shadowRoot?.activeElement;
+    if (!isLost && !this.gridChanged(before)) return;
+    const targets = [...this.renderRoot.querySelectorAll<HTMLElement>(".cell")];
+    const selected = targets.find(
+      ({ dataset }) => dataset.region === this.selectedRegionId
+    );
+    if (selected) this.focusSource.moveTo(selected);
   }
 
   /** The focus goes with the widget that was moved, so the next key moves it on. */
   protected updated(changed: PropertyValues<this>): void {
     this.refreshTarget();
+    this.keepFocusOnRegion(changed.get("dashboard"));
     if (!changed.has("selectedRegionId")) return;
     const focused = this.shadowRoot?.activeElement;
     const selected =
@@ -346,8 +420,8 @@ export class OdsRegionLayer extends LitElement {
     }
   };
 
-  private hoverCell(cell: CellPosition): void {
-    this.hover = cell;
+  private hoverTarget(target: JoinTarget): void {
+    this.hover = target;
   }
 
   private stopJoining(): void {
@@ -362,25 +436,19 @@ export class OdsRegionLayer extends LitElement {
     };
   }
 
-  private isCorner(cell: CellPosition): boolean {
-    return this.corner?.row === cell.row && this.corner.column === cell.column;
-  }
-
   /** The cells from the first corner to the one under the pointer. */
   private get joining(): CellRectangle | undefined {
     if (!this.corner || !this.hover) return undefined;
-    return rectangleBetween(this.corner, this.hover);
+    return rectangleAround(this.corner, this.hover);
   }
 
-  private isInJoin(cell: CellPosition): boolean {
+  /** The parts of one region have the same cells, so they count once there are two of them. */
+  private isInJoin(target: JoinTarget): boolean {
     const join = this.joining;
-    if (!join) return false;
-    return (
-      cell.row >= join.row &&
-      cell.row < join.row + join.rowSpan &&
-      cell.column >= join.column &&
-      cell.column < join.column + join.columnSpan
-    );
+    if (isSameTarget(this.corner, this.hover)) {
+      return isSameTarget(this.corner, target);
+    }
+    return join !== undefined && isInside(target, join);
   }
 
   /** A cell of a region of several cells shows no border, so the region reads as one. */
@@ -394,23 +462,30 @@ export class OdsRegionLayer extends LitElement {
   /** With the pointer still on the first corner no second one is chosen yet. */
   private joinIsInvalid(layout: GridLayout): boolean {
     const join = this.joining;
-    if (!join || !this.hover || this.isCorner(this.hover)) return false;
+    if (!join || isSameTarget(this.corner, this.hover)) return false;
     return !canMerge(layout, join);
   }
 
-  private onCellClick(cell: CellPosition, layout: GridLayout): void {
+  private regionIdAt(
+    target: JoinTarget,
+    layout: GridLayout
+  ): string | undefined {
+    return target.partId ?? regionAt(layout, target)?.id;
+  }
+
+  private onTargetClick(target: JoinTarget, layout: GridLayout): void {
     // The cells on the canvas are still those of the grid before.
     if (!this.framesMatchLayout()) return;
-    const region = regionAt(layout, cell);
     if (!this.corner) {
+      const regionId = this.regionIdAt(target, layout);
       // The lines go away now, and could not end their drag any more.
       this.dividers?.cancelDrag();
-      this.corner = cell;
-      if (region) emit(this, "region-select", { regionId: region.id });
+      this.corner = target;
+      if (regionId) emit(this, "region-select", { regionId });
       return;
     }
-    const rectangle = rectangleBetween(this.corner, cell);
-    if (rectangle.rowSpan === 1 && rectangle.columnSpan === 1) {
+    const rectangle = rectangleAround(this.corner, target);
+    if (isSameTarget(this.corner, target)) {
       this.stopJoining();
       return;
     }
@@ -420,12 +495,13 @@ export class OdsRegionLayer extends LitElement {
   }
 
   /** Double-clicking a joined or split region breaks it up. */
-  private onCellDoubleClick(cell: CellPosition, layout: GridLayout): void {
+  private onTargetDoubleClick(target: JoinTarget, layout: GridLayout): void {
     if (!this.framesMatchLayout()) return;
-    const region = regionAt(layout, cell);
-    if (region && canBreakUp(layout, region)) {
+    const region = regionAt(layout, target);
+    const regionId = this.regionIdAt(target, layout);
+    if (region && regionId && canBreakUp(layout, region)) {
       this.stopJoining();
-      emit(this, "region-break-up", { regionId: region.id });
+      emit(this, "region-break-up", { regionId });
     }
   }
 
@@ -519,18 +595,19 @@ export class OdsRegionLayer extends LitElement {
     emit(this, "region-select", { regionId });
   }
 
-  private renderCell(
-    frame: ItemFrame,
-    index: number,
+  private renderTarget(
+    { target, frame, label }: PlacedTarget,
     layout: GridLayout
   ): TemplateResult {
-    const cell = this.cellAt(index, layout);
-    const inJoin = this.isInJoin(cell);
+    const inJoin = this.isInJoin(target);
+    const isCorner =
+      this.corner !== undefined && isSameTarget(this.corner, target);
+    const isPart = target.partId !== undefined;
     const classes = [
       "cell",
-      this.isCorner(cell) ? "corner" : "",
+      isCorner ? "corner" : "",
       inJoin ? "in-rectangle" : "",
-      this.isInJoinedRegion(cell, layout) ? "joined" : "",
+      isPart || this.isInJoinedRegion(target, layout) ? "joined" : "",
       inJoin && this.joinIsInvalid(layout) ? "invalid" : "",
     ].join(" ");
     return html`
@@ -538,10 +615,12 @@ export class OdsRegionLayer extends LitElement {
         type="button"
         class=${classes}
         style=${styleMap(boxStyle(frame))}
-        aria-label=${strings.basic.cell(cell.row + 1, cell.column + 1)}
-        @pointerenter=${() => this.hoverCell(cell)}
-        @click=${() => this.onCellClick(cell, layout)}
-        @dblclick=${() => this.onCellDoubleClick(cell, layout)}
+        aria-label=${label}
+        data-region=${this.regionIdAt(target, layout) ?? nothing}
+        @pointerenter=${() => this.hoverTarget(target)}
+        @focus=${() => this.hoverTarget(target)}
+        @click=${() => this.onTargetClick(target, layout)}
+        @dblclick=${() => this.onTargetDoubleClick(target, layout)}
       ></button>
     `;
   }
@@ -553,6 +632,53 @@ export class OdsRegionLayer extends LitElement {
     const isShort = height * this.zoom < LETTER_AND_SIZE_HEIGHT;
     if (isNarrow && height > width) return "cramped upright";
     return isNarrow || isShort ? "cramped" : "";
+  }
+
+  /** The parts of a split region, from top to bottom and from left to right. */
+  private placedParts(
+    block: GridRegion,
+    frames: LayoutFrames,
+    layout: GridLayout
+  ): PlacedTarget[] {
+    const { row, column, rowSpan, columnSpan } = block;
+    const ids = regionIdsOf(layout);
+    const parts = partsOf(layout, [block]);
+    return frames.regions
+      .filter(({ id }) => parts.has(id))
+      .sort((first, second) => first.y - second.y || first.x - second.x)
+      .map((frame) => {
+        const target = { row, column, rowSpan, columnSpan, partId: frame.id };
+        const letter = regionLetter(ids.indexOf(frame.id));
+        return { target, frame, label: strings.basic.region(letter) };
+      });
+  }
+
+  /** The cells of the grid; the parts of a split region take the place of its cells. */
+  private placedTargets(
+    frames: LayoutFrames,
+    layout: GridLayout
+  ): PlacedTarget[] {
+    return frames.cells.flatMap((frame, index) => {
+      const cell = this.cellAt(index, layout);
+      const { row, column } = cell;
+      const block = regionAt(layout, cell);
+      if (block && isSplit(layout, block)) {
+        const isFirst = block.row === row && block.column === column;
+        return isFirst ? this.placedParts(block, frames, layout) : [];
+      }
+      const target = { row, column, rowSpan: 1, columnSpan: 1 };
+      const label = strings.basic.cell(row + 1, column + 1);
+      return [{ target, frame, label }];
+    });
+  }
+
+  /** Each keeps its element while others come and go, and with it the focus. */
+  private renderTargets(frames: LayoutFrames, layout: GridLayout): unknown {
+    return repeat(
+      this.placedTargets(frames, layout),
+      ({ target }) => keyOf(target),
+      (placed) => this.renderTarget(placed, layout)
+    );
   }
 
   /**
@@ -609,7 +735,7 @@ export class OdsRegionLayer extends LitElement {
   private get showsDividers(): boolean {
     const { frames, dashboard } = this;
     if (this.step !== "layout" || this.corner || !frames) return false;
-    return hasMovableDividers(frames, dashboard.display);
+    return gridFitsDisplay(frames, dashboard.display);
   }
 
   private renderDividers(
@@ -640,27 +766,36 @@ export class OdsRegionLayer extends LitElement {
           this.renderOutline(frames, placed, id, index)
         )
       }
-      ${frames.cells.map((frame, index) =>
-        this.renderCell(frame, index, layout)
-      )}
-      ${this.renderDividers(frames)} ${this.renderStatus(layout)}
+      ${this.renderTargets(frames, layout)} ${this.renderDividers(frames)}
+      ${this.renderStatus(layout)}
     `;
   }
 
   /** What to do next while a region is being drawn. */
   private statusMessage(layout: GridLayout): string | undefined {
     if (this.corner) {
-      const invalid = this.joinIsInvalid(layout);
-      return invalid ? strings.basic.joinInvalid : strings.basic.joinStarted;
+      if (this.joinIsInvalid(layout)) return strings.basic.joinInvalid;
+      const regionId = this.regionIdAt(this.corner, layout);
+      return strings.basic.joinStarted(letterOfRegion(layout, regionId));
     }
     return undefined;
   }
 
-  private renderStatus(layout: GridLayout): TemplateResult | typeof nothing {
-    const message = this.statusMessage(layout);
-    if (!message) return nothing;
+  private renderCancelJoin(): TemplateResult {
     return html`
-      <div class="status" role="status">${message}</div>
+      <button type="button" class="cancel" @click=${this.stopJoining}>
+        ${strings.basic.cancelJoin}
+      </button>
+    `;
+  }
+
+  private renderStatus(layout: GridLayout): TemplateResult {
+    const message = this.statusMessage(layout);
+    return html`
+      <div class="status ${message ? "" : "idle"}">
+        <span role="status">${message}</span>
+        ${message ? this.renderCancelJoin() : nothing}
+      </div>
     `;
   }
 

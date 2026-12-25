@@ -115,13 +115,13 @@ def uploads(hass: HomeAssistant, action: None) -> Uploads:
 def renders(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """The names of the dashboards that were drawn to be sent."""
     drawn: list[str] = []
-    draw = sending.async_render_dashboard
+    draw = sending.async_render_for_displays
 
     async def count(hass: HomeAssistant, dashboard: Any, **options: Any) -> Any:
         drawn.append(dashboard["name"])
         return await draw(hass, dashboard, **options)
 
-    monkeypatch.setattr(sending, "async_render_dashboard", count)
+    monkeypatch.setattr(sending, "async_render_for_displays", count)
     return drawn
 
 
@@ -617,7 +617,7 @@ class TestADisplayWithAProblem:
         async def fail(*_args: Any, **_options: Any) -> None:
             raise OdlRenderError("no picture")
 
-        monkeypatch.setattr(sending, "async_render_dashboard", fail)
+        monkeypatch.setattr(sending, "async_render_for_displays", fail)
         dashboard = await save(studio, deviceId=add_display(hass, "Hall"))
 
         with pytest.raises(HomeAssistantError, match="could not generate this screen"):

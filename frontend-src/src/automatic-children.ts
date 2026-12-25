@@ -11,6 +11,7 @@ import { translateItem } from "./geometry";
 import {
   containerLayoutOf,
   customRules,
+  releaseSize,
   type ContainerLayout,
   type LayoutPlan,
 } from "./layout-controls";
@@ -166,6 +167,8 @@ export interface Arrival {
    * there, or it is new and gets the size of its package.
    */
   hasSize: boolean;
+  /** The layout that it comes from. */
+  from?: ContainerLayout;
 }
 
 /**
@@ -189,7 +192,8 @@ export const insertAt = (
   const container = containerOf(dashboard.items, containerId);
   if (refusal || !container) return refusal;
   const layout = containerLayoutOf(container.layoutRules ?? {});
-  for (const { item, hasSize } of arrivals) {
+  for (const { item, hasSize, from } of arrivals) {
+    releaseSize(item, from, layout);
     if (!hasSize) keepDrawnSize(item, layout, definitions, dashboard.display);
     // The place is stored too, though the layout decides where the element is.
     keepInReach(item, dashboard.display, definitions);
@@ -227,6 +231,15 @@ const isArranged = (items: StudioItem[], id: string): boolean =>
 export const isInLayout = (items: StudioItem[], id: string): boolean => {
   const parent = locate(items, id)?.parent;
   return parent !== undefined && isAutomatic(parent);
+};
+
+/** How the container around an element arranges it, if it is in one. */
+export const layoutAround = (
+  items: StudioItem[],
+  id: string
+): ContainerLayout | undefined => {
+  const parent = locate(items, id)?.parent;
+  return parent && containerLayoutOf(parent.layoutRules ?? {});
 };
 
 /** Whether what is stored for one of the elements does not say where it is. */
@@ -328,6 +341,17 @@ export const settleDrop = (
   if (item) keepInReach(item, dashboard.display, definitions);
 };
 
+/** An element that was `id` in `items`, on its way into another container. */
+export const arrivalFrom = (
+  items: StudioItem[],
+  id: string,
+  item: StudioItem
+): Arrival => ({
+  item,
+  hasSize: isInLayout(items, id),
+  from: layoutAround(items, id),
+});
+
 // --- moving in the tree ------------------------------------------------------------------
 
 /** A row that is dropped beside another one, or into it; an empty target is the top level. */
@@ -362,14 +386,18 @@ export const moveRefusal = (
   return insertionRefusal(dashboard, [item], to.id, definitions);
 };
 
-/** The settings from YAML that mean nothing to elements in a container, or at the top level. */
+/**
+ * The settings from YAML that mean nothing to elements in a container, or at the top level.
+ * `source` is what the elements come from.
+ */
 export const rulesLostIn = (
   arriving: StudioItem[],
-  container: StudioItem | undefined
+  container: StudioItem | undefined,
+  source: StudioItem[] = []
 ): LayoutPlan["discarded"] => {
   const mode = container && modeOf(container);
   return arriving.flatMap((item) =>
-    customRules(item)
+    customRules(item, layoutAround(source, item.id))
       .filter(({ key }) => isMisplacedRule(key, mode))
       .map((rule) => ({ item: item.name, rule }))
   );
@@ -383,7 +411,7 @@ export const rulesLostBy = (
   const item = locate(items, move.itemId)?.item;
   const change = newParent(items, move);
   if (!item || !change?.from) return [];
-  return rulesLostIn([item], change.to);
+  return rulesLostIn([item], change.to, items);
 };
 
 /** Whether a move has to know first where a layout has put things. */
@@ -413,10 +441,10 @@ const moveIntoLayout = (
   const { items } = dashboard;
   const item = locate(items, move.itemId)?.item;
   if (!item || moveRefusal(dashboard, move, definitions)) return;
-  const hasSize = isInLayout(items, item.id);
+  const arrival = arrivalFrom(items, item.id, item);
   removeFromTree(dashboard, item.id);
   const index = indexFor(items, move);
-  insertAt(dashboard, [{ item, hasSize }], containerId, index, definitions);
+  insertAt(dashboard, [arrival], containerId, index, definitions);
 };
 
 /** Moves an element to where nothing arranges it, and leaves it where it is on the display. */

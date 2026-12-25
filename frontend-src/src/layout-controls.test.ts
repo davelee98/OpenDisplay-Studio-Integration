@@ -7,7 +7,9 @@ import {
   layoutChoiceOf,
   planLayoutChange,
   setLayoutRule,
+  type ContainerLayout,
   type LayoutChoice,
+  type LayoutRules,
 } from "./layout-controls";
 import type { LayoutRuleValues } from "./layout-schema";
 import { removeMisplacedRules } from "./misplaced-rules";
@@ -233,6 +235,21 @@ describe("settings that no control can show", () => {
       )
     ).toEqual([]);
     expect(customRules(widgetItem())).toEqual([]);
+  });
+
+  it("lists `shrink: 0` unless it holds the pixels along a row or a column", () => {
+    const listed = (rules: LayoutRules, around?: ContainerLayout) =>
+      customRules({ ...textItem(), layoutRules: rules }, around);
+    const wide = { w: 90, shrink: 0 };
+    expect(listed(wide, "row")).toEqual([]);
+    expect(listed({ h: 90, shrink: 0 }, "column")).toEqual([]);
+    const shrink = [{ key: "shrink", text: "0" }];
+    expect(listed(wide, "column")).toEqual(shrink);
+    expect(listed(wide)).toEqual(shrink);
+    expect(listed({ w: "50%", shrink: 0 }, "row")).toEqual(shrink);
+    expect(listed({ w: 90, shrink: 0.5 }, "row")).toEqual([
+      { key: "shrink", text: "0.5" },
+    ]);
   });
 
   it("shows a fraction as it was written", () => {

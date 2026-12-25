@@ -171,15 +171,14 @@ class UpdateProblems:
             failures.waiting = None
 
     @callback
-    def _note_choice(self) -> None:
+    def _note_choice(self, device_id: str) -> None:
         """Begin again for another dashboard, or with the refreshing or its end."""
-        before, self._schedules = self._schedules, self._studio.schedules.all()
-        for device_id in list(self._failures):
-            old = before.get(device_id, Schedule())
-            new = self._schedules.get(device_id, Schedule())
-            was_switched = old.is_automatic != new.is_automatic
-            if was_switched or old.dashboard_id != new.dashboard_id:
-                self._forget(device_id)
+        old = self._schedules.get(device_id, Schedule())
+        new = self._studio.schedules.get(device_id) or Schedule()
+        self._schedules[device_id] = new
+        was_switched = old.is_automatic != new.is_automatic
+        if was_switched or old.dashboard_id != new.dashboard_id:
+            self._forget(device_id)
 
     @callback
     def _note_device(self, event: Event[dr.EventDeviceRegistryUpdatedData]) -> None:

@@ -111,12 +111,13 @@ export const fieldEdit = (key: string): FieldEdit =>
 export const ruleEdit = (key: string): FieldEdit =>
   isChildRule(key) ? "request" : "rules";
 
-/** On the canvas, resizing a wrapper would scale its automatic descendants, so it has no
- * handles. An unrelated sibling in the same absolute wrapper is still editable.
- *
- * The outermost automatic container is placed by its own stored numbers, also inside an
- * absolute container. It moves like any other element, and so does what is around it. The
- * elements in it go to another place one at a time. */
+/**
+ * What can be done with each element. The outermost automatic container is placed by its own
+ * stored numbers, also inside an absolute container. It is moved and resized like any other
+ * element, and so is what is around it; only one in an absolute container that a layout has
+ * placed is resized in the panel alone. The elements in it go to another place and ask for
+ * another size one at a time (`layout-resize.ts`).
+ */
 export const designPolicy = (
   items: StudioItem[],
   bounds?: Record<string, ItemBounds>,
@@ -167,8 +168,6 @@ export const designPolicy = (
     if (!isPlacedByParent) refused.request.add(item.id);
     // The stored size of a container around it is not the size it has on the display.
     if (arranged) refused.align.add(item.id);
-    // Scaling a group would rewrite the elements that an automatic layout in it places.
-    if (isGroup(item) && protectedIds.has(item.id)) refused.size.add(item.id);
     // A group scales its elements, so it cannot arrange them too.
     if (!isContainer(item) || isGroup(item)) refused.rules.add(item.id);
   }
@@ -181,6 +180,8 @@ export const designPolicy = (
     const isHeld = (id: string): boolean => fixed.has(id) || missing.has(id);
     return ids.length === 1 && !ids.some(isHeld);
   };
+  const canResize = (id: string): boolean =>
+    inOrder.has(id) ? !fixed.has(id) && !missing.has(id) : !isArranged(id);
   return {
     withoutFrame: (id) => missing.has(id),
     isInOrder: (id) => inOrder.has(id),
@@ -199,6 +200,7 @@ export const designPolicy = (
         return ids.every((id) => !fixed.has(id));
       }
       if (operation === "drag") return canDrag(ids);
+      if (operation === "resize") return ids.every(canResize);
       if (nudges.has(operation)) return !ids.some(isArranged);
       return ids.every(isAbsolute);
     },

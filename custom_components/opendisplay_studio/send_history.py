@@ -26,6 +26,8 @@ type CauseKind = Literal[
     # The dashboard was saved, or the Inklets were loaded again.
     "saved",
     "reloaded",
+    # The user changed what the frame of the display hides.
+    "margins",
     # Studio began to refresh, or the user chose this dashboard for the display.
     "start",
     "chosen",

@@ -14,11 +14,16 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from .const import DOMAIN
-from .devices import list_known_displays, power_source
+from .devices import (
+    configured_rotation,
+    display_size,
+    list_known_displays,
+    power_source,
+)
 from .schedule_changes import async_change_schedule
 from .schedule_store import default_minimum
 from .schedules import LONGEST_INTERVAL, LONGEST_MINUTES, MINIMUM_MINUTES
-from .send_checks import check_choice, ready_dashboard
+from .send_checks import check_choice, known_name, ready_dashboard, refusal
 from .send_rules import MINIMUM_INTERVALS
 from .stored_file import SaveUnconfirmedError
 from .validation import DashboardValidationError
@@ -136,6 +141,7 @@ def _describe_display(hass: HomeAssistant, display: dict[str, Any]) -> dict[str,
         },
         "limits": LIMITS,
         "pending": _pending(hass, device_id),
+        **studio.display_settings.describe(device_id),
         **_last_sent(hass, device_id),
     }
 
@@ -173,6 +179,7 @@ def websocket_subscribe_displays(
 
     stops = [
         studio.schedules.async_listen(tell),
+        studio.display_settings.async_listen(tell),
         studio.dashboards.notify_on_change(tell),
         studio.auto_refresh.async_listen(tell),
         studio.pending_sends.async_listen(tell),
@@ -227,7 +234,46 @@ async def websocket_set_display_schedule(
         connection.send_result(msg["id"], {"schedule": schedule and schedule.as_dict()})
 
 
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "opendisplay_studio/set_display_margins",
+        vol.Required("device_id"): str,
+        # Checked where they are stored, like a schedule.
+        vol.Required("margins"): object,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def websocket_set_display_margins(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Store how many pixels the frame of a display hides at each edge of a picture."""
+    device_id = msg["device_id"]
+    settings = _studio(hass).display_settings
+    try:
+        name = known_name(hass, device_id)
+        size = display_size(hass, device_id)
+        rotation = configured_rotation(hass, device_id)
+        if size is None or rotation is None:
+            raise refusal("display_unavailable", display=name)
+        await settings.async_set_margins(
+            device_id, name, msg["margins"], size, rotation
+        )
+    except ServiceValidationError as err:
+        connection.send_error(msg["id"], str(err.translation_key), str(err))
+    except DashboardValidationError as err:
+        connection.send_error(msg["id"], "invalid_margins", str(err))
+    except SaveUnconfirmedError as err:
+        connection.send_error(msg["id"], "save_unconfirmed", str(err))
+    else:
+        margins = settings.margins(device_id)._asdict()
+        connection.send_result(msg["id"], {"margins": margins})
+
+
 def async_register_display_commands(hass: HomeAssistant) -> None:
     """Register the commands about displays."""
     websocket_api.async_register_command(hass, websocket_subscribe_displays)
     websocket_api.async_register_command(hass, websocket_set_display_schedule)
+    websocket_api.async_register_command(hass, websocket_set_display_margins)

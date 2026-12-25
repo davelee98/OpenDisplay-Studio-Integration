@@ -19,6 +19,9 @@ from custom_components.opendisplay_studio.const import DOMAIN
 from custom_components.opendisplay_studio.dashboards import DashboardStore
 from custom_components.opendisplay_studio.data_providers.last_data import LastData
 from custom_components.opendisplay_studio.delivery_times import DeliveryTimes
+from custom_components.opendisplay_studio.display_settings import (
+    DisplaySettingsStore,
+)
 from custom_components.opendisplay_studio.fonts import (
     BUNDLED_FONTS,
     FONT_FOLDER,
@@ -85,6 +88,7 @@ async def studio(hass: HomeAssistant) -> OpenDisplayStudioData:
         delivery_times=DeliveryTimes(hass),
         pending_sends=PendingSends(hass),
         schedules=ScheduleStore(hass),
+        display_settings=DisplaySettingsStore(hass),
         auto_refresh=AutoRefresh(hass),
         update_problems=UpdateProblems(hass),
     )
