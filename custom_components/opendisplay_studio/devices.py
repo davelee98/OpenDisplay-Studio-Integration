@@ -44,6 +44,8 @@ class Drawing(NamedTuple):
     # The dashboard it shows, for whoever asks what waits for a display.
     dashboard_id: str = ""
     dashboard_name: str = ""
+    # When it was asked for, see `SentPictures.number_request`.
+    request: int = 0
 
 
 def _palette(color_scheme: Any) -> str:

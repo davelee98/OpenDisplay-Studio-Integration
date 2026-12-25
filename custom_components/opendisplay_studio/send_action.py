@@ -17,7 +17,12 @@ from .compiler import DashboardCompileError
 from .const import DOMAIN, LOGGER
 from .devices import display_name, list_display_devices, sent_picture_size
 from .rendering import OdlRenderError
-from .sending import UNCHANGED, async_send_dashboard, without_addresses
+from .sending import (
+    UNCHANGED,
+    Replaced,
+    async_send_dashboard,
+    without_addresses,
+)
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -124,10 +129,12 @@ async def _async_uploads(
         ) from err
 
 
-def _result(outcome: Delivery | Literal["unchanged"]) -> dict[str, str]:
+def _result(outcome: Delivery | Literal["unchanged"] | Replaced) -> dict[str, str]:
     """Return what the response says about a display whose upload did not fail."""
     if outcome == UNCHANGED:
         return {"status": outcome}
+    if isinstance(outcome, Replaced):
+        return {"status": "replaced"}
     if outcome.status == "queued" and outcome.expires_at is not None:
         return {"status": "queued", "expires_at": outcome.expires_at.isoformat()}
     # OpenDisplay accepted the request. Whether the display shows it may not be known.

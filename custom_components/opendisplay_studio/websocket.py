@@ -524,11 +524,15 @@ async def websocket_send_to_device(
         LOGGER.warning("Could not send the dashboard to the device: %s", err)
         connection.send_error(msg["id"], "send_failed", str(err))
         return
+    # A display that got a newer picture does not ask for the sources of this one.
+    is_replaced = sent.is_replaced(device_id)
     connection.send_result(
         msg["id"],
         {
-            "sourcePrompts": _source_prompts(sent.rendered),
+            "sourcePrompts": [] if is_replaced else _source_prompts(sent.rendered),
             "delivery": delivery and describe_delivery(delivery),
+            # Then `delivery` is that newer picture, perhaps of the same dashboard.
+            "isReplaced": is_replaced,
         },
     )
 
