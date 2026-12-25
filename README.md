@@ -687,8 +687,8 @@ Assistant dashboards, in automations, scripts and scenes, and partly [by voice](
 
 | Entity | What it does |
 |---|---|
-| **Dashboard** | Shows the normal dashboard of the display. Choose another one, and Studio sends it |
-| **Send now** | Sends the normal dashboard again with current data, even if the picture is the same |
+| **Dashboard** | Shows the usual dashboard of the display. Choose another one, and Studio sends it |
+| **Send now** | Sends the usual dashboard again with current data, even if the picture is the same |
 | **Automatic refreshing** | Keeps the display up to date: Studio sends the dashboard again when something in it changed, and checks it at least every hour. Turned on when you first choose a dashboard |
 | **Last update** | When a picture from Studio last got to the display |
 

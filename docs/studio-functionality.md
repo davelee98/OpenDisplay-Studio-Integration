@@ -707,15 +707,15 @@ not loaded. Ignored and disabled displays have none, and those of a removed disp
   the display is not loaded, that is the last size known since the start of HA, for the list and for
   the check of a choice alike. So whatever the list offers can be stored. A chosen dashboard
   that is a Draft, broken or of another size now stays in the list, and choosing it gives the reason.
-  A deleted one is `unknown`. Choosing stores the normal dashboard first and then sends it. If the
+  A deleted one is `unknown`. Choosing stores the usual dashboard first and then sends it. If the
   send fails, or the display is not loaded, the choice stays and the call fails with the reason.
-- What an automation asks of **Dashboard** and **Send now** means the normal dashboard. If it waits,
+- What an automation asks of **Dashboard** and **Send now** means the usual dashboard. If it waits,
   or is being drawn, and another dashboard is chosen meanwhile, here or in the panel, it is dropped.
   A call of the action names its dashboard and stays.
 - Of dashboards with the same name all but the oldest have a number, such as "Weather (2)". All stored
   dashboards count, so an option means the same one on each display. A rename, a deletion or a
   new one of the same name changes the options, so another dashboard can get the same number.
-- The `button` **Send now** sends the normal dashboard, even if the display shows that picture. It is
+- The `button` **Send now** sends the usual dashboard, even if the display shows that picture. It is
   unavailable while the display is not loaded or has no dashboard.
 - The `switch` **Automatic refreshing** is the `automatic` of the schedule. The first choice of a
   dashboard turns it on. It cannot be turned on without one.
