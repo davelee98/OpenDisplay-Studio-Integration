@@ -304,6 +304,26 @@ export const german: StringsOverride = {
       `Der äußere Abstand lässt auf diesem Display keinen Platz. Wähle höchstens ${largest} Pixel.`,
   },
 
+  sending: {
+    title: "Senden",
+    help: "Gilt, wenn Studio das Dashboard sendet. Eine Automation, die die Media Source hochlädt, hat eigene Einstellungen.",
+    byDefault: "Standard von OpenDisplay",
+    notSupported: (name: string): string =>
+      `${name} (von deinem OpenDisplay nicht unterstützt)`,
+    ditherMode: "Dithering",
+    ditherModeHelp:
+      "Wie Farben, die das Display nicht hat, aus Punkten entstehen. „Keine“ nimmt die nächstliegende Farbe. Die Vorschau zeigt es nicht.",
+    ditherModes: { none: "Keine", ordered: "Geordnet" },
+    refreshMode: "Aktualisierungsmodus",
+    refreshModeHelp:
+      "„Vollständig“ entfernt alle Reste des alten Bildes. „Schnell“ und „Teilweise“ flackern weniger, können aber Reste hinterlassen, und nicht jedes Display unterstützt sie.",
+    refreshModes: {
+      full: "Vollständig",
+      fast: "Schnell",
+      partial: "Teilweise",
+    },
+  },
+
   displayReview: {
     title: "Auf dem neuen Display",
     subtitle:

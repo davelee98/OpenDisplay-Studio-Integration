@@ -404,9 +404,10 @@ device. Comments are not kept.
 
 ### Dithering and refresh mode
 
-Colors that a display lacks are made of dots, which is called dithering. Two settings under
-`display` say how OpenDisplay does that, and how the display changes to the new picture. For now
-they are only in the YAML tab:
+Colors that a display lacks are made of dots, which is called dithering. Two settings say how
+OpenDisplay does that, and how the display changes to the new picture. Choose them under
+**Sending** in [Dashboard settings](#change-the-display-and-other-settings), or in the YAML tab
+under `display`:
 
 ```yaml
 display:
@@ -419,8 +420,9 @@ display:
 - `refreshMode`: `full`, `fast` or `partial`. `full` removes all traces of the old picture. The
   others flash less but can leave traces, and not every display supports them.
 
-Leave a line out to use the default of OpenDisplay. That also happens if your OpenDisplay does
-not offer the value: only the one from HACS has `dizzy` and `partial`. The settings count when
+Select **Default of OpenDisplay**, or leave the line out, to use its default. That also happens if
+your OpenDisplay does not offer the value: only the one from HACS has `dizzy` and `partial`.
+Dashboard settings list only what yours offers. The settings count when
 Studio sends the dashboard, from the editor or with the action below. They stay when you move the
 dashboard to another display. The picture in the editor does not show them. An automation that
 uploads the Media Source with `opendisplay.upload_image` chooses its own in that action.

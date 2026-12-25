@@ -60,7 +60,8 @@ A physical display is optional for design and Media Source use.
 - `list_devices` answers those displays as `devices`. As `unavailable` it answers the names of
   displays that are set up but not loaded, such as one that was asleep when HA started or whose
   setup failed. HA cannot send to these. Ignored and disabled entries are in neither list. The
-  panel does not show these names yet.
+  panel does not show these names yet. As `uploadSettings` it answers the values of `ditherMode` and
+  `refreshMode` that the installed OpenDisplay offers.
 - Display settings include background, padding, rotation, snap size and Media Source orientation.
   The eight palette choices span monochrome, red and/or yellow, Spectra 6, seven colors and
   4- or 16-level grayscale. A new dashboard takes the colors of its device, and a profile offers
@@ -68,7 +69,10 @@ A physical display is optional for design and Media Source use.
 - The button in the header shows the size and the device of the open dashboard and opens
   Dashboard settings, from every tab. Dashboard settings in the menu of a card opens the
   dashboard first. The dialog has the name, language, time format, the choice of a display and
-  the other display settings. Apply makes one undo step of all of it, and Save stores it.
+  the other display settings. The collapsed section **Sending** has dithering and the refresh mode,
+  each with **Default of OpenDisplay** first and then what `uploadSettings` has, or every value if
+  the panel could not ask. A value that is set but not offered stays, marked as not supported. The
+  New dashboard dialog does not have this section. Apply makes one undo step of all of it, and Save stores it.
   An edited YAML has to be applied or discarded first.
 - Another size, palette or padding goes through `change_display`. The backend fits the elements
   as an import does and stores nothing. In Basic it sets the frames from the regions, and refuses
