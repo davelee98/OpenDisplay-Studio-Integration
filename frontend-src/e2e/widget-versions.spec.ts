@@ -189,6 +189,19 @@ test("an open dashboard goes on with the new version, also past the reload", asy
   expect(await storedNotices(page)).toEqual([version2("Garage open")]);
 });
 
+test("the picture is drawn again after the conversion", async ({ page }) => {
+  await openWithNotice(page);
+  await onCommand(page, MIGRATE, "late");
+  await update(page);
+  await expect.poll(() => callCount(page, MIGRATE)).toBe(1);
+  expect(await openNotices(page)).not.toEqual([version2("Door open")]);
+
+  // Nothing else is changed, so no edit asks for a picture.
+  await finishCommands(page);
+  await expect.poll(() => openNotices(page)).toEqual([version2("Door open")]);
+  await expect(undo(page)).toBeDisabled();
+});
+
 test("the steps that redo brings back are converted too", async ({ page }) => {
   await openWithNotice(page);
   await message(page).fill("Window open");

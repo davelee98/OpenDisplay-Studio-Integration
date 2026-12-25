@@ -1914,7 +1914,8 @@ export class OdsApp extends LitElement {
     placement: PastePlacement
   ): Promise<void> {
     const { openingRound: round, widgetVersions: versions } = this;
-    await this.askToConvert(versions.outdated([data]));
+    const isAnswered = await this.askToConvert(versions.outdated([data]));
+    if (!isAnswered) this.error = strings.library.conversionFailed;
     // The undo step of a drag, and Escape, go back to where the drag began.
     await this.canvas?.changeEnded;
     // Settings that were asked for before the paste can have opened since then.
@@ -3263,15 +3264,18 @@ export class OdsApp extends LitElement {
     this.widgets = widgets;
   }
 
-  /** What the backend answers is in the undo steps too, before anybody goes back to them. */
-  private async askToConvert(widgets: WidgetConfig[]): Promise<void> {
+  /**
+   * Returns whether everything was answered. What the backend answers is in the undo steps
+   * too, before anybody goes back to them.
+   */
+  private async askToConvert(widgets: WidgetConfig[]): Promise<boolean> {
     const { hass, widgetVersions: versions } = this;
-    if (!hass) return;
+    if (!hass) return false;
     const isAnswered = await versions.ask(widgets, (part) =>
       api.migrateWidgets(hass, part)
     );
     this.history.update((step) => versions.convert(step));
-    if (!isAnswered) this.error = strings.library.conversionFailed;
+    return isAnswered;
   }
 
   /**
@@ -3284,12 +3288,19 @@ export class OdsApp extends LitElement {
   private async convertWidgets(): Promise<void> {
     const { hass, current, widgetVersions: versions } = this;
     if (!hass || !current) return;
-    this.current = versions.convert(current);
-    if (this.beingSaved === current) this.beingSaved = this.current;
-    const unasked = versions.unasked([this.current, ...this.history.steps]);
+    const converted = versions.convert(current);
+    if (converted !== current) {
+      this.current = converted;
+      if (this.beingSaved === current) this.beingSaved = converted;
+      // Without a picture of what is open now, an element with no place in it stays locked.
+      void this.composePreview();
+    }
+    const unasked = versions.unasked([converted, ...this.history.steps]);
     if (unasked.length === 0) return;
-    await this.askToConvert(unasked);
+    const isAnswered = await this.askToConvert(unasked);
     await this.convertWidgets();
+    // After that, because a new picture clears the error of the last one.
+    if (!isAnswered) this.error = strings.library.conversionFailed;
   }
 
   private showNotice(message: string): void {

@@ -25692,7 +25692,7 @@ var lC = (e, t) => l(e.items, t).map((e) => e.id), uC = "opendisplay_studio.clip
 	}
 	async pasteConverted(e, t, n) {
 		let { openingRound: r, widgetVersions: i } = this;
-		if (await this.askToConvert(i.outdated([e])), await this.canvas?.changeEnded, !(r !== this.openingRound || this.settingsDialog)) {
+		if (await this.askToConvert(i.outdated([e])) || (this.error = O.library.conversionFailed), await this.canvas?.changeEnded, !(r !== this.openingRound || this.settingsDialog)) {
 			if (i.outdated([e]).length > 0) {
 				this.error = i.failure(e) ?? O.library.conversionFailed;
 				return;
@@ -26470,16 +26470,19 @@ var lC = (e, t) => l(e.items, t).map((e) => e.id), uC = "opendisplay_studio.clip
 	}
 	async askToConvert(e) {
 		let { hass: t, widgetVersions: n } = this;
-		if (!t) return;
+		if (!t) return !1;
 		let r = await n.ask(e, (e) => yh(t, e));
-		this.history.update((e) => n.convert(e)), r || (this.error = O.library.conversionFailed);
+		return this.history.update((e) => n.convert(e)), r;
 	}
 	async convertWidgets() {
 		let { hass: e, current: t, widgetVersions: n } = this;
 		if (!e || !t) return;
-		this.current = n.convert(t), this.beingSaved === t && (this.beingSaved = this.current);
-		let r = n.unasked([this.current, ...this.history.steps]);
-		r.length !== 0 && (await this.askToConvert(r), await this.convertWidgets());
+		let r = n.convert(t);
+		r !== t && (this.current = r, this.beingSaved === t && (this.beingSaved = r), this.composePreview());
+		let i = n.unasked([r, ...this.history.steps]);
+		if (i.length === 0) return;
+		let a = await this.askToConvert(i);
+		await this.convertWidgets(), a || (this.error = O.library.conversionFailed);
 	}
 	showNotice(e) {
 		this.notice = e, this.noticeTimer && window.clearTimeout(this.noticeTimer), this.noticeTimer = window.setTimeout(() => {
