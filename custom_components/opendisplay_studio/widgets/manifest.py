@@ -125,6 +125,8 @@ MANIFEST_SCHEMA: Final = vol.Schema(
         vol.Required("id"): _pattern(WIDGET_ID_PATTERN, "must be kebab-case"),
         vol.Required("name"): vol.All(str, vol.Length(min=1)),
         vol.Required("version"): package_version,
+        # The oldest Studio that can load the package.
+        vol.Optional("minStudioVersion"): package_version,
         vol.Required("description"): vol.All(str, vol.Length(min=1)),
         vol.Required("icon"): vol.All(str, vol.Length(min=1)),
         vol.Optional("category", default=DEFAULT_CATEGORY): vol.All(

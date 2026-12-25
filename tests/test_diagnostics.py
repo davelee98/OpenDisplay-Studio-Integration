@@ -846,6 +846,18 @@ async def test_a_wrong_manifest_names_only_keys_of_studio(
     assert (error["kind"], error["field"]) == ("ManifestError", field)
 
 
+async def test_an_inklet_for_a_newer_studio_names_only_the_key(
+    hass: HomeAssistant, entry: ConfigEntry, storage: dict[str, Any]
+) -> None:
+    # Its author chose this text, so the report must not have it.
+    manifest = f"{HELLO_MANIFEST}minStudioVersion: 9999.0.0-{MARKER}\n"
+
+    error = await install_and_report(hass, entry, storage, manifest, {})
+
+    assert (error["kind"], error["field"]) == ("ManifestError", "minStudioVersion")
+    assert "needs OpenDisplay Studio" not in json.dumps(error)
+
+
 @pytest.mark.parametrize("field", ["anna.smith", "layout[4915551234567]", 5, ["id"]])
 async def test_an_inklet_cannot_choose_the_field_of_its_error(
     hass: HomeAssistant, entry: ConfigEntry, storage: dict[str, Any], field: object

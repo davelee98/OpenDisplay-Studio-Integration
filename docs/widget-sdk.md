@@ -364,6 +364,26 @@ as broken, with the reason. Nothing is lost: repair the package and reload the w
 that is open while you press **Reload widgets** is converted too, with its undo steps. The exact
 rules are in the [Inklet specification](inklet-spec.md#migrations).
 
+### Name the Studio version you need
+
+If your widget uses something that only a newer Studio has, name the oldest version that works in
+`widget.yml`:
+
+```yaml
+minStudioVersion: 0.4.0
+```
+
+An older Studio then skips the widget and tells the user which version it needs. Dashboards that use
+the widget are kept, and it works again after the update.
+
+- **Write all three numbers.** `0.4` is refused.
+- **Add the key when that version is released.** Until then your widget does not load in a
+  development version of Studio, which still has the number of the last release.
+- **A beta comes before its release.** `0.4.0-beta.1` does not satisfy `0.4.0`. If the beta is
+  enough for you, name the beta.
+- **Studio 0.3.0 and older do not know the key.** They skip the widget too, but only say
+  `extra keys not allowed`.
+
 ## 5. Preview it with simulated states
 
 The dashboard editor also uses these states for **Example data** when a widget needs a
