@@ -1012,6 +1012,79 @@ export interface SentDashboard {
   isReplaced: boolean;
 }
 
+/** The time of each day in which a display is not updated by itself, such as `22:00`. */
+export interface QuietHours {
+  from: string;
+  to: string;
+}
+
+/** What a display shows by itself, and how often. `null` stands for the default. */
+export interface DisplaySchedule {
+  /** Its usual dashboard. */
+  dashboardId: string | null;
+  /** Whether Studio keeps the display up to date with that dashboard. */
+  automatic: boolean;
+  minimumMinutes: number | null;
+  longestMinutes: number | null;
+  quietHours: QuietHours | null;
+}
+
+/** Why a picture for a display does not go out yet. */
+export type WaitingReason =
+  | "minimum_interval"
+  | "uploading"
+  | "queued_picture"
+  | "automation"
+  | "quiet_hours"
+  | "other_display"
+  | "retry"
+  | "starting"
+  | "display_unavailable"
+  | "display_size"
+  | "dashboard_missing"
+  | "dashboard_draft"
+  | "dashboard_broken";
+
+/** Why the backend refuses to change what a display shows by itself. */
+export type ScheduleErrorCode =
+  | "display_unknown"
+  | "display_unavailable"
+  | "display_size"
+  | "dashboard_unknown"
+  | "dashboard_draft"
+  | "dashboard_broken"
+  | "invalid_schedule"
+  | "save_unconfirmed";
+
+/** What the backend tells about a display and about keeping it up to date. */
+export interface ScheduledDisplay {
+  deviceId: string;
+  name: string;
+  isLoaded: boolean;
+  /** Both are unknown while Home Assistant cannot reach the display. */
+  width: number | null;
+  height: number | null;
+  power: "battery" | "external" | "unknown";
+  schedule: DisplaySchedule | null;
+  /** Why the stored schedule cannot be used; then there is none here. */
+  error?: string;
+  defaults: { minimumMinutes: number; longestMinutes: number };
+  pending: {
+    reason: WaitingReason;
+    dashboardId: string;
+    sendAt?: string;
+  } | null;
+  /** When a picture of Studio last got there. */
+  lastDeliveredAt?: string;
+}
+
+/** All displays, told at first and at each change. */
+export interface DisplaysNews {
+  displays: ScheduledDisplay[];
+  /** The stored schedules cannot be read, so none is known and none can be changed. */
+  error?: "schedules_unreadable";
+}
+
 export interface HomeAssistant {
   callWS<T>(message: Record<string, unknown>): Promise<T>;
   connection: {

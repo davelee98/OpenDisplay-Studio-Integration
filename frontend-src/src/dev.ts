@@ -20,6 +20,7 @@ import {
 } from "./dev-dashboard-file";
 import { MockPictures } from "./dev-dashboard-pictures";
 import { MockDeliveries } from "./dev-delivery";
+import { MockDisplays } from "./dev-displays";
 import "./dev-entity-picker";
 import {
   mockAutomaticFrames,
@@ -1451,11 +1452,31 @@ const deliveries = new MockDeliveries(
   !harness.has("no-subscription")
 );
 
+const displays = new MockDisplays(
+  () => displayDevices,
+  () => dashboards
+);
+const subscribeMessage: HomeAssistant["connection"]["subscribeMessage"] = (
+  callback,
+  message,
+  options
+) => {
+  const source =
+    message.type === "opendisplay_studio/subscribe_displays"
+      ? displays.subscribe
+      : deliveries.subscribeMessage;
+  return source(callback, message, options);
+};
+
 let sendsAreRefused = false;
 
 const hass: HomeAssistant = {
   language,
-  connection: deliveries,
+  connection: {
+    addEventListener: deliveries.addEventListener,
+    removeEventListener: deliveries.removeEventListener,
+    subscribeMessage,
+  },
   fetchWithAuth: fetchMockFile,
   states: {
     "sensor.kitchen_temperature": {
@@ -1601,6 +1622,9 @@ const hass: HomeAssistant = {
         unavailable: unavailableDisplays,
         uploadSettings,
       } as T;
+    }
+    if (message.type === "opendisplay_studio/set_display_schedule") {
+      return displays.setSchedule(message) as T;
     }
     if (message.type === "opendisplay_studio/reload_widgets") {
       loadedPackages = new Set(installedPackages);
@@ -1795,6 +1819,11 @@ declare global {
       refuseSends: () => void;
       acceptSends: () => void;
       deliveryListeners: (deviceId: string) => number;
+      /** What the backend knows about the displays and what they show by themselves. */
+      displays: Pick<
+        MockDisplays,
+        "change" | "loseSchedules" | "refuse" | "listening"
+      >;
     };
   }
 }
@@ -1857,6 +1886,7 @@ window.__ODS_E2E__ = {
     sendsAreRefused = false;
   },
   deliveryListeners: (deviceId) => deliveries.listening(deviceId),
+  displays,
 };
 
 // Home Assistant assigns `hass` after the custom panel has connected and then

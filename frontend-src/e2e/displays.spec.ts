@@ -1,0 +1,502 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import {
+  callCount,
+  changeDisplay,
+  finishCommands,
+  lastCall,
+  onCommand,
+  openWithDashboards,
+  SCHEDULE,
+  storedDashboard,
+} from "./helpers";
+
+/** The tab "Displays" of the settings: what Studio keeps up to date on each display. */
+
+const SET = "opendisplay_studio/set_display_schedule";
+const NOW = new Date("2026-12-24T18:20:00Z");
+const DAY = storedDashboard("day", "My day");
+const WEATHER = storedDashboard("weather", "Weather");
+const DRAFT = storedDashboard("draft", "Half done", { status: "draft" });
+const SMALL = storedDashboard("small", "Badge", {
+  display: { ...DAY.display, width: 296, height: 128, deviceId: "kitchen" },
+});
+const KEPT = { ...SCHEDULE, dashboardId: "day", automatic: true };
+
+interface Start {
+  dashboards?: Array<typeof DAY>;
+  devices?: string[];
+  language?: string;
+  tab?: string;
+  settings?: string;
+  card?: string;
+}
+
+const card = (page: Page, name = "Hallway display"): Locator =>
+  page.locator("ods-display-card").filter({
+    has: page.getByRole("heading", { name, exact: true }),
+  });
+
+const dashboardField = (page: Page) =>
+  card(page).getByRole("combobox", { name: "Usual dashboard" });
+const automatic = (page: Page) =>
+  card(page).getByRole("switch", { name: "Keep up to date" });
+const interval = (page: Page, which: "Shortest" | "Longest") =>
+  card(page).getByRole("combobox", { name: `${which} interval` });
+const chosen = (field: Locator) => field.locator("option:checked");
+const next = (page: Page) => card(page).locator(".next dd");
+
+const openDisplays = async (
+  page: Page,
+  {
+    dashboards = [DAY, WEATHER, DRAFT, SMALL],
+    devices = ["hallway"],
+    language = "en",
+    tab = "Displays",
+    settings = "Open settings",
+  }: Start = {}
+) => {
+  await page.clock.setFixedTime(NOW);
+  await openWithDashboards(page, dashboards, {
+    devices,
+    address: `/?lang=${language}`,
+  });
+  await page.getByRole("button", { name: settings }).click();
+  await page.getByRole("tab", { name: tab }).click();
+};
+
+const openMore = async (page: Page) => {
+  await openDisplays(page);
+  await changeDisplay(page, "hallway", { schedule: KEPT });
+  await card(page).getByText("More", { exact: true }).click();
+};
+
+test.describe("the usual dashboard of a display", () => {
+  test("turns the updates on when it is chosen first", async ({ page }) => {
+    await openDisplays(page);
+    await expect(card(page)).toContainText("800 × 480 px · Battery");
+    await expect(card(page)).toContainText("None from Studio yet");
+    await expect(automatic(page)).toBeDisabled();
+    await expect(automatic(page)).not.toBeChecked();
+    await expect(dashboardField(page).getByRole("option")).toHaveText([
+      "Choose a dashboard",
+      "My day",
+      "Weather",
+    ]);
+
+    await dashboardField(page).selectOption("Weather");
+
+    await expect(automatic(page)).toBeChecked();
+    await expect(next(page)).toHaveText(
+      "When something in the dashboard changes. Longest interval: 1 hour."
+    );
+    expect(await lastCall(page, SET)).toEqual({
+      type: SET,
+      device_id: "hallway",
+      dashboardId: "weather",
+      automatic: true,
+    });
+  });
+
+  test("can change without turning them on again", async ({ page }) => {
+    await openDisplays(page);
+    await changeDisplay(page, "hallway", {
+      schedule: { ...KEPT, automatic: false },
+    });
+    await dashboardField(page).selectOption("Weather");
+
+    await expect(chosen(dashboardField(page))).toHaveText("Weather");
+    await expect(automatic(page)).not.toBeChecked();
+    await expect(next(page)).toHaveCount(0);
+  });
+
+  test("shows the stored one again when the new one is refused", async ({
+    page,
+  }) => {
+    await openDisplays(page);
+    await changeDisplay(page, "hallway", { schedule: KEPT });
+    await onCommand(page, SET, { code: "dashboard_draft" });
+    await dashboardField(page).selectOption("Weather");
+
+    await expect(card(page).getByRole("alert")).toHaveText(
+      "This dashboard is a draft. Set it to Ready first."
+    );
+    await expect(chosen(dashboardField(page))).toHaveText("My day");
+  });
+
+  test("is named although it is gone, a draft or broken", async ({ page }) => {
+    await openDisplays(page);
+    for (const [id, label] of [
+      ["gone", "A deleted dashboard"],
+      ["draft", "Half done (draft)"],
+      ["small", "Badge (other size)"],
+    ]) {
+      await changeDisplay(page, "hallway", {
+        schedule: { ...KEPT, dashboardId: id },
+      });
+      await expect(chosen(dashboardField(page))).toHaveText(label);
+      await expect(automatic(page)).toBeChecked();
+    }
+  });
+
+  test("can be none yet, and the card says how to get one", async ({
+    page,
+  }) => {
+    await openDisplays(page, { dashboards: [DRAFT] });
+
+    await expect(card(page)).toContainText(
+      "No dashboard fits this display yet. Make one for it, set it to Ready and save it."
+    );
+    await expect(dashboardField(page)).toHaveCount(0);
+  });
+});
+
+test.describe("the switch", () => {
+  test("works with the keyboard alone and keeps the dashboard", async ({
+    page,
+  }) => {
+    await openDisplays(page);
+    await changeDisplay(page, "hallway", { schedule: KEPT });
+    await dashboardField(page).focus();
+    await page.keyboard.press("Tab");
+    await expect(automatic(page)).toBeFocused();
+    await page.keyboard.press("Space");
+
+    await expect(automatic(page)).not.toBeChecked();
+    await expect(automatic(page)).toBeFocused();
+    expect(await lastCall(page, SET)).toEqual({
+      type: SET,
+      device_id: "hallway",
+      automatic: false,
+    });
+    await expect(chosen(dashboardField(page))).toHaveText("My day");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+    await expect(interval(page, "Shortest")).toBeVisible();
+  });
+
+  test("shows what was asked for until a late answer", async ({ page }) => {
+    await openDisplays(page);
+    await changeDisplay(page, "hallway", { schedule: KEPT });
+    await onCommand(page, SET, "wait");
+    await automatic(page).click();
+    await expect(automatic(page)).not.toBeChecked();
+    // News about something else must not undo it meanwhile.
+    await changeDisplay(page, "hallway", { power: "external" });
+    await expect(card(page)).toContainText("Cable");
+    await expect(automatic(page)).not.toBeChecked();
+    await finishCommands(page);
+
+    await expect.poll(() => callCount(page, SET)).toBe(1);
+    await expect(automatic(page)).not.toBeChecked();
+  });
+
+  test("shows what is stored after an answer that was lost", async ({
+    page,
+  }) => {
+    await openDisplays(page);
+    await changeDisplay(page, "hallway", { schedule: KEPT });
+    await onCommand(page, SET, "drop");
+    await automatic(page).click();
+    await expect(card(page).getByRole("alert")).toContainText(
+      "No answer came, so Studio does not know whether this was saved."
+    );
+    await expect(automatic(page)).toBeChecked();
+    await automatic(page).click();
+
+    await expect(automatic(page)).not.toBeChecked();
+    await expect(card(page).getByRole("alert")).toHaveCount(0);
+  });
+
+  test("shows what somebody else changed", async ({ page }) => {
+    await openDisplays(page);
+    await changeDisplay(page, "hallway", { schedule: KEPT });
+    await expect(automatic(page)).toBeChecked();
+    await changeDisplay(page, "hallway", { schedule: SCHEDULE });
+
+    await expect(automatic(page)).not.toBeChecked();
+    await expect(chosen(dashboardField(page))).toHaveText("Choose a dashboard");
+  });
+});
+
+test.describe("what waits", () => {
+  test("is said with its time and in plain words", async ({ page }) => {
+    await openDisplays(page);
+    await changeDisplay(page, "hallway", {
+      schedule: KEPT,
+      lastDeliveredAt: "2026-12-24T18:10:00+00:00",
+      pending: {
+        reason: "minimum_interval",
+        dashboardId: "day",
+        sendAt: "2026-12-24T18:25:00+00:00",
+      },
+    });
+
+    await expect(card(page).locator(".last dd")).toHaveText("18:10");
+    await expect(next(page)).toHaveText(
+      "About 18:25. The display was updated a short time ago. Shortest interval: 15 minutes."
+    );
+  });
+
+  test("is named when an automation asked for another dashboard", async ({
+    page,
+  }) => {
+    await openDisplays(page);
+    await changeDisplay(page, "hallway", {
+      pending: { reason: "queued_picture", dashboardId: "weather" },
+    });
+
+    await expect(next(page)).toHaveText(
+      "“Weather” is waiting for this display. The display is asleep, and a picture that was sent before waits for it. That one goes first."
+    );
+  });
+
+  test("tells what to do about a deleted dashboard", async ({ page }) => {
+    await openDisplays(page);
+    await changeDisplay(page, "hallway", {
+      schedule: { ...KEPT, dashboardId: "gone" },
+      pending: { reason: "dashboard_missing", dashboardId: "gone" },
+    });
+
+    await expect(next(page)).toHaveText(
+      "The dashboard was deleted. The display keeps its picture until you choose another one."
+    );
+    await dashboardField(page).selectOption("Weather");
+    await expect(chosen(dashboardField(page))).toHaveText("Weather");
+  });
+});
+
+test.describe("under More", () => {
+  test("a short interval warns on battery and not on a cable", async ({
+    page,
+  }) => {
+    await openMore(page);
+    await expect(card(page).getByRole("alert")).toHaveCount(0);
+    await interval(page, "Shortest").selectOption("5 minutes");
+    await expect(card(page).getByRole("alert")).toHaveText(
+      "Updates more often than every 15 minutes empty the battery sooner."
+    );
+    await changeDisplay(page, "hallway", { power: "unknown" });
+    await expect(card(page).getByRole("alert")).toContainText(
+      "Home Assistant does not know how this display gets its power."
+    );
+    await changeDisplay(page, "hallway", { power: "external" });
+
+    await expect(card(page).getByRole("alert")).toHaveCount(0);
+  });
+
+  test("the longest interval goes from 5 minutes to 7 days", async ({
+    page,
+  }) => {
+    await openMore(page);
+    await expect(chosen(interval(page, "Longest"))).toHaveText(
+      "Default (1 hour)"
+    );
+    await interval(page, "Longest").selectOption("7 days");
+    await expect(next(page)).toContainText("Longest interval: 7 days.");
+    await interval(page, "Shortest").selectOption("1 minute");
+    await interval(page, "Longest").selectOption("5 minutes");
+    expect(await lastCall(page, SET)).toEqual({
+      type: SET,
+      device_id: "hallway",
+      longestMinutes: 5,
+    });
+    await interval(page, "Longest").selectOption("Default (1 hour)");
+
+    expect(await lastCall(page, SET)).toMatchObject({ longestMinutes: null });
+  });
+
+  test("the longest interval follows a shortest one that is longer", async ({
+    page,
+  }) => {
+    await openMore(page);
+    await interval(page, "Longest").selectOption("30 minutes");
+    await interval(page, "Shortest").selectOption("2 hours");
+
+    await expect(chosen(interval(page, "Longest"))).toHaveText("2 hours");
+    await expect(card(page).getByRole("alert")).toHaveCount(0);
+  });
+
+  test("there are no quiet hours until they are turned on", async ({
+    page,
+  }) => {
+    await openMore(page);
+    const quiet = card(page).getByRole("switch", { name: "Quiet hours" });
+    const from = card(page).getByLabel("From", { exact: true });
+    const to = card(page).getByLabel("To", { exact: true });
+    await expect(quiet).not.toBeChecked();
+    await expect(from).toHaveCount(0);
+    await quiet.click();
+    await expect(from).toHaveValue("22:00");
+    await expect(to).toHaveValue("06:00");
+
+    const sent = await callCount(page, SET);
+    await from.fill("23:30");
+    // It is not stored while it is typed, and news do not take it away.
+    await changeDisplay(page, "hallway", { power: "external" });
+    await expect(card(page)).toContainText("Cable");
+    await expect(from).toHaveValue("23:30");
+    expect(await callCount(page, SET)).toBe(sent);
+    await to.focus();
+    await expect
+      .poll(() => lastCall(page, SET))
+      .toEqual({
+        type: SET,
+        device_id: "hallway",
+        quietHours: { from: "23:30", to: "06:00" },
+      });
+
+    await quiet.click();
+    await expect(from).toHaveCount(0);
+    expect(await lastCall(page, SET)).toMatchObject({ quietHours: null });
+  });
+
+  test("quiet hours without a length are refused at once", async ({ page }) => {
+    await openMore(page);
+    await card(page).getByRole("switch", { name: "Quiet hours" }).click();
+    const to = card(page).getByLabel("To", { exact: true });
+    const sent = await callCount(page, SET);
+    await to.fill("22:00");
+    await to.press("Enter");
+
+    await expect(card(page).getByRole("alert")).toHaveText(
+      "Choose an end that differs from the start."
+    );
+    await expect(to).toHaveValue("06:00");
+    expect(await callCount(page, SET)).toBe(sent);
+  });
+
+  test("it says that the limits are those of Studio only", async ({ page }) => {
+    await openMore(page);
+
+    await expect(card(page)).toContainText("Studio only");
+    await expect(card(page)).toContainText(
+      "Studio sends over their picture after the longest interval at the latest."
+    );
+  });
+});
+
+test.describe("when something is wrong", () => {
+  test("a display out of reach keeps its card", async ({ page }) => {
+    await openDisplays(page);
+    await changeDisplay(page, "hallway", {
+      isLoaded: false,
+      width: null,
+      height: null,
+      schedule: KEPT,
+      pending: { reason: "display_unavailable", dashboardId: "day" },
+    });
+
+    await expect(card(page)).toContainText("Not reachable now · Battery");
+    await expect(chosen(dashboardField(page))).toHaveText("My day");
+    await expect(next(page)).toContainText(
+      "Home Assistant cannot reach the display."
+    );
+  });
+
+  test("a display that is gone leaves the others alone", async ({ page }) => {
+    await openDisplays(page, { devices: ["hallway", "kitchen"] });
+    await expect(page.locator("ods-display-card")).toHaveCount(2);
+    await page.evaluate(() => window.__ODS_E2E__.setDevices(["kitchen"], []));
+    await changeDisplay(page, "kitchen", {});
+
+    await expect(page.locator("ods-display-card")).toHaveCount(1);
+    await expect(card(page, "Kitchen e-paper")).toBeVisible();
+  });
+
+  test("settings that cannot be used are replaced by new ones", async ({
+    page,
+  }) => {
+    await openDisplays(page);
+    await changeDisplay(page, "hallway", {
+      schedule: null,
+      error: "Hallway display: longestMinutes",
+    });
+    await expect(card(page).getByRole("alert")).toHaveText(
+      "The stored settings of this display cannot be used, so Studio does not keep it up to date. Choose them again."
+    );
+    await dashboardField(page).selectOption("My day");
+
+    await expect(card(page).getByRole("alert")).toHaveCount(0);
+    expect(await lastCall(page, SET)).toEqual({
+      type: SET,
+      device_id: "hallway",
+      ...KEPT,
+    });
+  });
+
+  test("a file that cannot be read is not taken for no settings", async ({
+    page,
+  }) => {
+    await openDisplays(page);
+    await page.evaluate(() => window.__ODS_E2E__.displays.loseSchedules());
+
+    await expect(page.locator("ods-display-card")).toHaveCount(0);
+    await expect(
+      page.locator("ods-settings-displays").getByRole("alert")
+    ).toContainText("Studio cannot read its file");
+  });
+
+  test("no answer is told, and Studio asks again", async ({ page }) => {
+    await page.clock.install({ time: NOW });
+    await openWithDashboards(page, [DAY]);
+    await page.evaluate(() => window.__ODS_E2E__.displays.refuse(true));
+    await page.getByRole("button", { name: "Open settings" }).click();
+    await page.getByRole("tab", { name: "Displays" }).click();
+    await expect(page.locator("ods-settings-displays")).toContainText(
+      "Studio asks again by itself."
+    );
+    await page.evaluate(() => window.__ODS_E2E__.displays.refuse(false));
+    await page.clock.runFor(10_100);
+
+    await expect(card(page)).toBeVisible();
+    await expect(page.locator("ods-settings-displays ha-alert")).toHaveCount(0);
+  });
+
+  test("no display leads to where one is added", async ({ page }) => {
+    await openDisplays(page, { devices: [] });
+
+    await expect(
+      page.getByRole("link", { name: "Open integrations" })
+    ).toHaveAttribute("href", "/config/integrations/dashboard");
+  });
+});
+
+test("nobody listens once the tab is left", async ({ page }) => {
+  const listening = () =>
+    page.evaluate(() => window.__ODS_E2E__.displays.listening);
+  await openDisplays(page);
+  await expect(card(page)).toBeVisible();
+  expect(await listening()).toBe(1);
+  await page.getByRole("tab", { name: "Fonts" }).click();
+
+  await expect.poll(listening).toBe(0);
+});
+
+for (const [language, tab, settings, more] of [
+  ["en", "Displays", "Open settings", "More"],
+  ["de", "Displays", "Einstellungen öffnen", "Mehr"],
+  ["pl", "Wyświetlacze", "Otwórz ustawienia", "Więcej"],
+]) {
+  test(`the cards fit a phone in ${language}`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await openDisplays(page, { language, tab, settings });
+    await changeDisplay(page, "hallway", {
+      name: "Upstairs landing beside the big window",
+      schedule: { ...KEPT, quietHours: { from: "22:00", to: "06:00" } },
+      pending: { reason: "display_size", dashboardId: "day" },
+    });
+    await page
+      .locator("ods-display-card")
+      .getByText(more, { exact: true })
+      .click();
+    const body = page.locator("ods-settings .settings");
+    await expect(page.locator("ods-quiet-hours input[type=time]")).toHaveCount(
+      2
+    );
+
+    expect(
+      await body.evaluate((part) => part.scrollWidth - part.clientWidth)
+    ).toBe(0);
+    await expect(page.getByRole("tab", { name: tab })).toBeInViewport();
+  });
+}

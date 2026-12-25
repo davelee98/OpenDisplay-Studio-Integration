@@ -449,3 +449,71 @@ export const openWithWidgets = async (page: Page, letters: string) => {
   );
   await showStep(page, "Layout");
 };
+
+/** An empty dashboard as the backend has it stored, Ready for the display in the hallway. */
+export const storedDashboard = (
+  id: string,
+  name: string,
+  values: Record<string, unknown> = {}
+) => ({
+  id,
+  schemaVersion: 1,
+  name,
+  mode: "advanced",
+  status: "ready",
+  language: "en",
+  display: {
+    profileId: "custom",
+    width: 800,
+    height: 480,
+    palette: "bwr",
+    background: "white",
+    padding: 0,
+    snapSize: 5,
+    rotation: 0,
+    deviceId: "hallway",
+    mediaAsDesigned: false,
+  },
+  items: [],
+  createdAt: "2026-09-18T10:00:00+00:00",
+  updatedAt: "2026-09-22T09:15:00+00:00",
+  ...values,
+});
+
+/** Opens Studio with these dashboards, and displays of the harness by their ids. */
+export const openWithDashboards = async (
+  page: Page,
+  dashboards: Array<ReturnType<typeof storedDashboard>>,
+  { devices = ["hallway"], address = "/" } = {}
+) => {
+  await page.addInitScript(
+    ([list, ids]) => {
+      window.__ODS_PROMO__ = {
+        dashboards: list as unknown as Array<never>,
+        devices: ids,
+      };
+    },
+    [dashboards, devices] as const
+  );
+  await page.goto(address);
+};
+
+/** What the backend finds out about a display or its schedule, whoever changed it. */
+export const changeDisplay = (
+  page: Page,
+  deviceId: string,
+  changes: Record<string, unknown>
+) =>
+  page.evaluate(
+    ([id, values]) =>
+      window.__ODS_E2E__.displays.change(id, values as Record<string, never>),
+    [deviceId, changes] as const
+  );
+
+export const SCHEDULE = {
+  dashboardId: null,
+  automatic: false,
+  minimumMinutes: null,
+  longestMinutes: null,
+  quietHours: null,
+};

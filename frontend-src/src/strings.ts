@@ -1,5 +1,11 @@
 import { timeAgo } from "./time-ago";
-import type { DitherMode, RefreshMode } from "./types";
+import type {
+  DitherMode,
+  RefreshMode,
+  ScheduledDisplay,
+  ScheduleErrorCode,
+  WaitingReason,
+} from "./types";
 
 /**
  * Every piece of text the panel shows, in English. Elements and helpers import from here;
@@ -228,6 +234,126 @@ export const strings = {
         `The card with the numbers did not reach the display: ${why}`,
       unknown:
         "OpenDisplay did not report whether the card with the numbers arrived",
+    },
+  },
+
+  /** The displays that Studio keeps up to date, in the settings, the editor and the guide. */
+  displays: {
+    none: "Studio found no display. Add yours in Home Assistant, where displays nearby show up by themselves. It appears here as soon as Home Assistant has reached it once.",
+    openIntegrations: "Open integrations",
+    loading: "Loading the displays…",
+    loadFailed:
+      "Home Assistant does not tell Studio about the displays right now. Studio asks again by itself.",
+    unreadable:
+      "Studio cannot read its file with the settings of the displays, so it keeps none of them up to date and nothing can be changed here. The file is left as it is. Restore opendisplay_studio.schedules from a backup and restart Home Assistant.",
+    damaged:
+      "The stored settings of this display cannot be used, so Studio does not keep it up to date. Choose them again.",
+    unreachable: "Not reachable now",
+    power: {
+      battery: "Battery",
+      external: "Cable",
+      unknown: "Power source unknown",
+    } satisfies Record<ScheduledDisplay["power"], string>,
+    dashboard: "Usual dashboard",
+    choose: "Choose a dashboard",
+    noneFits:
+      "No dashboard fits this display yet. Make one for it, set it to Ready and save it.",
+    draft: (name: string): string => `${name} (draft)`,
+    broken: (name: string): string => `${name} (broken)`,
+    otherSize: (name: string): string => `${name} (other size)`,
+    deleted: "A deleted dashboard",
+    automatic: "Keep up to date",
+    lastUpdate: "Last update",
+    never: "None from Studio yet",
+    next: "Next update",
+    whenNeeded: (longest: string): string =>
+      `When something in the dashboard changes. Longest interval: ${longest}.`,
+    more: "More",
+    shortest: "Shortest interval",
+    longest: "Longest interval",
+    byDefault: (duration: string): string => `Default (${duration})`,
+    intervalHelp:
+      "Studio waits at least the shortest interval between two updates. After the longest one it checks the dashboard even if nothing seems to have changed. The same picture is not sent again.",
+    batteryWarning:
+      "Updates more often than every 15 minutes empty the battery sooner.",
+    maybeBatteryWarning:
+      "Home Assistant does not know how this display gets its power. On a battery, updates more often than every 15 minutes empty it sooner.",
+    quietHours: "Quiet hours",
+    quietFrom: "From",
+    quietTo: "To",
+    quietHelp:
+      "Studio does not update the display by itself then. What you or an automation send still goes out.",
+    quietSame: "Choose an end that differs from the start.",
+    studioOnly: "Studio only",
+    studioOnlyHelp:
+      "These limits hold only for Studio. Other apps and automations that send a picture with OpenDisplay are not held back. Studio sends over their picture after the longest interval at the latest.",
+    waiting: {
+      other: (name: string): string => `“${name}” is waiting for this display.`,
+      at: (time: string): string => `About ${time}.`,
+      minimum_interval: (shortest: string): string =>
+        `The display was updated a short time ago. Shortest interval: ${shortest}.`,
+      uploading: "Another picture is on its way to the display.",
+      queued_picture:
+        "The display is asleep, and a picture that was sent before waits for it. That one goes first.",
+      automation: "A picture that an automation asked for goes first.",
+      quiet_hours: "The display has quiet hours now.",
+      other_display: "Studio is updating another display first.",
+      retry: "The last try did not work. Studio tries again.",
+      starting:
+        "Home Assistant has just started. Studio waits until everything is there.",
+      display_unavailable:
+        "Home Assistant cannot reach the display. Studio goes on when it is back.",
+      display_size:
+        "The dashboard does not fit any more: the display was turned or has another size. Change the dashboard, or choose another one.",
+      dashboard_missing:
+        "The dashboard was deleted. The display keeps its picture until you choose another one.",
+      dashboard_draft:
+        "The dashboard is a draft. Set it to Ready and save it, and Studio goes on.",
+      dashboard_broken:
+        "The dashboard is broken. The list of dashboards says what is wrong with it.",
+      unknown: "An update is waiting.",
+    } satisfies Record<WaitingReason | "other" | "at" | "unknown", unknown>,
+    failures: {
+      display_unknown: "OpenDisplay does not know this display any more.",
+      display_unavailable:
+        "Home Assistant cannot reach the display now, so Studio cannot tell whether the dashboard fits. Try again when it is back.",
+      display_size:
+        "The dashboard has another size than the display. Choose one that was made for it.",
+      dashboard_unknown: "This dashboard was deleted.",
+      dashboard_draft: "This dashboard is a draft. Set it to Ready first.",
+      dashboard_broken: "This dashboard is broken and cannot be shown.",
+      invalid_schedule: "These settings do not fit together. Nothing changed.",
+      save_unconfirmed:
+        "Studio could not check that this was saved. Reload the page to see what is stored.",
+    } satisfies Record<ScheduleErrorCode, string>,
+    changeFailed: "Could not change the settings of the display",
+    noAnswer:
+      "No answer came, so Studio does not know whether this was saved. Once Home Assistant is back, what is stored shows in the settings, under Displays.",
+    /** After a send from the editor. */
+    offer: {
+      keep: (display: string): string =>
+        `Keep ${display} up to date with this dashboard`,
+      ask: "Studio can send this dashboard again whenever something in it changes.",
+      returns: (display: string, name: string): string =>
+        `${display} is kept up to date with “${name}”, which returns at the next update.`,
+      kept: (display: string): string =>
+        `Studio now keeps ${display} up to date with this dashboard. ` +
+        "You can change that in the settings, under Displays.",
+    },
+    /** In the last step of the guide. */
+    guide: {
+      willKeep: (display: string): string =>
+        `When you send it, Studio also keeps ${display} up to date with it: ` +
+        "it sends the dashboard again when something in it changes.",
+      replaces: (display: string, name: string): string =>
+        `The usual dashboard of ${display} is “${name}”. This one takes its place.`,
+      mayReplace: (display: string): string =>
+        `If ${display} has another usual dashboard, this one takes its place.`,
+      kept: (display: string): string =>
+        `Studio keeps ${display} up to date with this dashboard. ` +
+        "You can change that in the settings, under Displays.",
+      notKept: (display: string, reason: string): string =>
+        `Studio does not keep ${display} up to date with this dashboard yet. ${reason}`,
     },
   },
 
@@ -1062,16 +1188,19 @@ export const strings = {
 
   settings: {
     title: "Settings",
-    subtitle: "Fonts, widgets and a look at your dashboards",
+    subtitle: "Displays, fonts, widgets and a look at your dashboards",
     open: "Open settings",
     back: "Back to dashboards",
     sections: "Settings sections",
+      displays: "Displays",
     tabs: {
       overview: "Overview",
       fonts: "Fonts",
       widgets: "Widgets",
     },
     soon: "Coming soon",
+      displays:
+        "Your displays, and the dashboard that Studio keeps up to date on each of them. Studio sends it again when something in it changes. Changes here are saved at once.",
     about: {
       overview: "A look at what you have built so far.",
       fonts:

@@ -5,16 +5,18 @@ import { loadFonts } from "./font-catalog";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles } from "./studio-styles";
 import type {
+  BrokenDashboard,
   Dashboard,
   HomeAssistant,
   WidgetDefinition,
   WidgetLoadError,
 } from "./types";
+import "./ods-settings-displays";
 import "./ods-settings-fonts";
 import "./ods-settings-overview";
 import "./ods-settings-widgets";
 
-type SettingsTab = "overview" | "fonts" | "widgets";
+type SettingsTab = "overview" | "displays" | "fonts" | "widgets";
 
 /** Something a tab lets you do; `soon` for what is shown but cannot be done yet. */
 interface Ability {
@@ -28,6 +30,7 @@ const about = (): Record<
   { text: string; abilities: Ability[] }
 > => ({
   overview: { text: strings.settings.about.overview, abilities: [] },
+  displays: { text: strings.settings.about.displays, abilities: [] },
   fonts: {
     text: strings.settings.about.fonts,
     abilities: [
@@ -53,6 +56,11 @@ const tabs = (): Array<{ id: SettingsTab; label: string; icon: string }> => [
     label: strings.settings.tabs.overview,
     icon: "mdi:view-dashboard-outline",
   },
+  {
+    id: "displays",
+    label: strings.settings.tabs.displays,
+    icon: "mdi:monitor",
+  },
   { id: "fonts", label: strings.settings.tabs.fonts, icon: "mdi:format-font" },
   {
     id: "widgets",
@@ -63,7 +71,8 @@ const tabs = (): Array<{ id: SettingsTab; label: string; icon: string }> => [
 
 /**
  * The settings that belong to the whole studio and not to one dashboard: an overview, the
- * fonts and the widgets. It is opened from the list of dashboards and closes back to it.
+ * displays, the fonts and the widgets. It is opened from the list of dashboards and closes
+ * back to it.
  */
 @customElement("ods-settings")
 export class OdsSettings extends LitElement {
@@ -104,6 +113,7 @@ export class OdsSettings extends LitElement {
       }
       nav {
         display: flex;
+        flex-wrap: wrap;
         gap: 4px;
         margin-bottom: 22px;
         border-bottom: 1px solid var(--studio-border);
@@ -178,6 +188,8 @@ export class OdsSettings extends LitElement {
 
   @property({ attribute: false }) public hass?: HomeAssistant;
   @property({ attribute: false }) public dashboards: Dashboard[] = [];
+  @property({ attribute: false }) public brokenDashboards: BrokenDashboard[] =
+    [];
   @property({ attribute: false }) public widgets: WidgetDefinition[] = [];
   @property({ attribute: false }) public widgetErrors: WidgetLoadError[] = [];
 
@@ -255,6 +267,15 @@ export class OdsSettings extends LitElement {
   }
 
   private renderBody(): TemplateResult {
+    if (this.tab === "displays") {
+      return html`
+        <ods-settings-displays
+          .hass=${this.hass}
+          .dashboards=${this.dashboards}
+          .broken=${this.brokenDashboards}
+        ></ods-settings-displays>
+      `;
+    }
     if (this.tab === "fonts") {
       return html`
         <ods-settings-fonts .hass=${this.hass}></ods-settings-fonts>
