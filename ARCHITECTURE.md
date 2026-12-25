@@ -1,10 +1,14 @@
 # OpenDisplay Studio architecture
 
-The dashboard document is the only persisted source of truth. It contains display
-settings, a pixel-based working area, semantic widgets, and raw ODL primitives.
-The ordered item array is also the rendering layer order. Items may overlap and
-carry persistent visibility and position-lock flags. Beside the dashboards only the
-time of the last update of each display is stored.
+The dashboard document is the only source of truth for what is drawn. It contains the
+display settings and a tree of containers, widgets and ODL primitives, and in Basic also
+the grid of regions. The order of the items is the order in which they are drawn. Items
+may overlap and carry persistent visibility and position-lock flags.
+
+Studio stores the dashboards with their earlier versions (`versions.py`), and for each display the
+[schedule](#automatic-refreshing), the [settings](#margins), a [pause](#pause) and its end, the time
+of the last update, the [last sends](#the-last-sends) and since when
+[its updates fail](#a-display-that-cannot-be-updated).
 
 The frontend edits that document through Home Assistant WebSocket commands. It
 does not persist dashboards in `localStorage` and does not render widgets with a
@@ -26,13 +30,16 @@ something that was edited meanwhile.
 For both preview and Media Source resolution, the backend performs the same
 steps:
 
-1. validate the dashboard;
-2. collect and deduplicate widget data requirements;
-3. resolve normalized Home Assistant data;
-4. use the persisted absolute pixel frames and primitive coordinates;
-5. compile widgets and primitives into one ordered ODL element list;
-6. render the list with the pinned `odl-renderer` package;
-7. validate exact PNG dimensions and publish a short-lived token URL.
+1. validate the dashboard, which also turns the regions of Basic into frames;
+2. evaluate the expressions and find the fonts;
+3. collect what data the widgets need, each source once, and read it from Home Assistant;
+4. calculate the automatic layouts, and turn the tree with its relative coordinates into a flat
+   list with absolute ones;
+5. compile widgets and primitives into one ordered ODL element list, and load its pictures and
+   recorded history;
+6. render the list with the pinned `odl-renderer` package, with a margin around the display that
+   only the preview keeps;
+7. check the size of the picture and publish the PNG under a short-lived token URL.
 
 Sending uses the same steps. `sending.py` draws a validated dashboard once, or once for each
 different frame of the displays ([Margins](#margins)), and uploads the picture to one display after
@@ -123,6 +130,12 @@ the `margins` of each display, and `marginsError` if they do not count. `compose
 `height`, both only if there is a `Fit`. Changed margins make a display due that Studio keeps up to
 date.
 
+In the panel, `ods-display-margins` has the fields and `margin-saves.ts` stores them.
+`display-margins.ts` is pure and turns the edges to a display as it hangs. On the canvas everything
+stays in pixels of the dashboard. Only the picture is larger, so that the dashboard in it is where
+it was, and `ods-frame-cover` draws the hidden edges (`framed-picture.ts`). After a save `ods-app`
+composes the open dashboard again.
+
 ### Pause
 
 `pauses.py` (`Pauses`) keeps which displays are paused in `opendisplay_studio.pauses`:
@@ -189,7 +202,8 @@ The panel gets all of this with two commands, both for administrators only:
 - `opendisplay_studio/subscribe_displays` sends `{displays: [...]}` now and at each change. Each has
   `deviceId`, `name`, `isLoaded`, `width` and `height` (null while not loaded), `power` (`external`,
   `battery` or `unknown`), `schedule` or null, `defaults` with `minimumMinutes` and
-  `longestMinutes`, `limits` with what can be chosen, `margins`, and `pending` or null. `error` says
+  `longestMinutes`, `limits` with what can be chosen (`hiddenShare` is the largest part of a side
+  that the margins may take), `margins`, and `pending` or null. `error` says
   why a stored schedule cannot be used, `marginsError` why stored margins do not count, and
   `lastDeliveredAt` when a picture last arrived.
   `lastDashboardId` says whose picture was sent last, if it got there. `dashboard` has the `id`,
@@ -249,8 +263,9 @@ entry begins with the drawing, and its end is noted in one place, in the task of
 because the caller may be stopped before. A picture that waits for a sleeping display gets its
 result from its own `Delivery`, so a late arrival never changes another entry. A send that has to
 wait after the drawing is taken out again, since it begins anew later, and so is one whose drawing
-the reload of Studio stopped. `log_refused` is for a request of an automation or an entity that is
-refused before the drawing. The log only takes notes: an error in it is logged and changes no send.
+the reload of Studio stopped. `log_refused` is for a request of an automation, an entity or, with
+`send_to_displays`, a person that is refused before the drawing. The log only takes notes: an error
+in it is logged and changes no send.
 
 `send_history.py` is pure. It has the causes, results and reasons, puts sends in a row together that
 did not change the display and are alike (`count`), and reads what was stored. A stored entry that
@@ -328,13 +343,19 @@ for the entity end with the wait. The command `opendisplay_studio/subscribe_deli
 (`websocket_delivery.py`) tells the panel the newest picture for a display and the waiting ones, now
 and at each change. `ended` has one whose wait ended just now. The command `send_to_device` answers
 the state of its own picture as `delivery`, or that of the newest one if a later request replaced
-it. `isReplaced` is always there and tells which, because both can be of the same dashboard. Nothing
-of this is stored: OpenDisplay forgets its queue in a restart too.
+it. `isReplaced` is always there and tells which, because both can be of the same dashboard. The
+command `send_to_displays` takes the open dashboard and one or more `device_ids`. It draws once, as
+the action does, and answers `results` with one entry for each display in that order: `delivery` and
+`isReplaced`, or `error`. A display that fails never fails the command. Nothing of this is stored:
+OpenDisplay forgets its queue in a restart too.
 
 In the panel, `delivery-watch.ts` subscribes for the display of the open dashboard. It pauses while
 the panel is off the page, in the list of dashboards and in the settings, and subscribes anew after
 a lost connection. `delivery-status.ts` decides with pure functions what to say: the answer
 to a send first, then what waits, then how the last wait ended. `ods-delivery-status.ts` shows it.
+`display-deliveries.ts` owns that watch, and one more for each other display from a send to it until
+its line is closed or the dashboard is left. `ods-delivery-lines.ts` shows those with the name of
+each display. `send-targets.ts` decides which displays `ods-send-button.ts` offers.
 
 A compiled dashboard also knows when its content goes out of date (`next_change_at`).
 After the sources are read, each provider is asked about its value, and after an Inklet is

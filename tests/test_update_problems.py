@@ -865,6 +865,28 @@ class TestWithoutRefreshing:
 
         assert problems.issue() is None
 
+    async def test_one_refused_in_the_menu_of_the_editor_counts_like_any_other(
+        self, problems: Problems, call: Call
+    ) -> None:
+        dashboard = await problems.kept.save()
+        problems.set_loaded(False)
+
+        async def choose_it() -> None:
+            answer = await call(
+                "send_to_displays", dashboard=dashboard, device_ids=[problems.hall]
+            )
+            assert "error" in answer["result"]["results"][0]
+
+        await choose_it()
+        await problems.until(A_DAY + 5)
+        assert problems.issue() is None
+        [send] = problems.kept.studio.send_log.sends(problems.hall)
+        assert (send.cause.kind, send.result) == ("person", "failed")
+        assert send.reason == "display_unavailable"
+
+        await choose_it()
+        assert problems.kind == "cannot_update_not_loaded"
+
     async def test_one_picture_by_hand_that_expires_after_a_day(
         self, problems: Problems, sleeping: SleepingDisplays, call: Call
     ) -> None:

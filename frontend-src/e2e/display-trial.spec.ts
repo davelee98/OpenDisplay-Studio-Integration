@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   callCount,
+  changeDisplay,
   expectFocusStaysIn,
   finishCommands,
   lastCall,
@@ -132,9 +133,9 @@ const tryBothDisplays = async (page: Page) => {
   await chooseDevice(page, "kitchen");
   for (const [rotation, width, height] of [
     [0, 296, 128],
-    [90, 128, 296],
-    [180, 296, 128],
     [270, 128, 296],
+    [180, 296, 128],
+    [90, 128, 296],
   ]) {
     await expect(summary(page)).toHaveText(
       `Kitchen e-paper · ${width} × ${height} px · ${rotation}°`
@@ -153,9 +154,9 @@ const tryBothDisplays = async (page: Page) => {
   await chooseProfile(page, "eink-spectra6-13-3");
   for (const [rotation, width, height] of [
     [0, 1200, 1600],
-    [90, 1600, 1200],
-    [180, 1200, 1600],
     [270, 1600, 1200],
+    [180, 1200, 1600],
+    [90, 1600, 1200],
   ]) {
     await expect
       .poll(async () => (await drawing(page)).display)
@@ -303,7 +304,7 @@ test("only the picture of the last choice is shown", async ({ page }) => {
   await page.waitForTimeout(200);
 
   expect(await picture(page)).toBe(last);
-  await expect(summary(page)).toContainText("128 × 296 px · 90°");
+  await expect(summary(page)).toContainText("128 × 296 px · 270°");
 });
 
 test("a picture is new only once it has arrived", async ({ page }) => {
@@ -421,7 +422,7 @@ test("a refusal takes the place of the picture and keeps the choice", async ({
   await expect(summary(page)).toContainText("Kitchen e-paper");
   // The arrows are still there, and the display it has can be chosen again.
   await turnRight(page);
-  await expect(summary(page)).toContainText("90°");
+  await expect(summary(page)).toContainText("270°");
   await chooseDevice(page, "hallway");
   await expect(trial(page).locator(".problem")).toBeVisible();
 });
@@ -570,4 +571,31 @@ test("on a phone the choice comes first and nothing scrolls sideways", async ({
       .locator(".dialog")
       .evaluate((element) => element.scrollWidth - element.clientWidth)
   ).toBe(0);
+});
+
+test("a display whose frame hides its edges is tried with them", async ({
+  page,
+}) => {
+  await openKitchen(page);
+  const before = await canvasPicture(page);
+  await changeDisplay(page, "kitchen", {
+    margins: { top: 28, right: 0, bottom: 0, left: 0 },
+  });
+  await openTrial(page);
+  await chooseDevice(page, "kitchen");
+  // 100 of 128 pixels are free, so the dashboard is 231 pixels wide and in the middle.
+  const place = 'x="32" y="28" width="231" height="100"';
+  await expect
+    .poll(async () => decodeURIComponent((await picture(page)) ?? ""))
+    .toContain(place);
+
+  await turnRight(page);
+  // The upper edge of the display is now at the right of the dashboard.
+  await expect
+    .poll(async () => decodeURIComponent((await picture(page)) ?? ""))
+    .toContain('x="0" y="32" width="100" height="231"');
+  await isDrawn(page);
+  await close(page);
+  expect(await canvasPicture(page)).toBe(before);
+  await expect(page.locator("ods-frame-cover")).toHaveCount(0);
 });

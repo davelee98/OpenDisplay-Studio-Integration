@@ -1,4 +1,4 @@
-import { canvasSize, hasSameCanvas } from "./dashboards";
+import { hasSizeOf } from "./display-choice";
 import { codeFrom, isUnanswered, messageFrom } from "./error-message";
 import { momentText, type Clock } from "./moment-text";
 import { strings } from "./strings";
@@ -180,10 +180,7 @@ const fits = (
 ): boolean => {
   if (display.deviceId === deviceId) return true;
   if (width === null || height === null) return false;
-  return hasSameCanvas(
-    canvasSize({ width, height }, display.rotation),
-    display
-  );
+  return hasSizeOf(display, { width, height });
 };
 
 /** The one that is chosen, with what is wrong with it. */

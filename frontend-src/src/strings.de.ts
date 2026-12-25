@@ -288,6 +288,36 @@ export const german: StringsOverride = {
     maybeBatteryWarning: (sparing: string): string =>
       "Home Assistant weiß nicht, woher dieses Display seinen Strom hat. " +
       `Ein kürzester Abstand unter ${sparing} leert eine Batterie schneller.`,
+    marginsUnusable: (isLoaded: boolean): string => {
+      const problem =
+        "Studio kann die gespeicherten Pixel nicht verwenden, die der Rahmen dieses Displays verdeckt. Deshalb hält es keine frei.";
+      const remedy = isLoaded
+        ? "Öffne „Mehr“, gib sie neu ein und speichere."
+        : "Sobald Home Assistant das Display erreicht, öffne „Mehr“, gib sie neu ein und speichere.";
+      return `${problem} ${remedy}`;
+    },
+    margins: {
+      title: "Vom Rahmen verdeckt",
+      how: "Gib ein, wie viele Pixel der Rahmen an jeder Kante verdeckt. Drehe die Zeichnung mit den Pfeilen, bis sie so hängt wie dein Display.",
+      effect:
+        "Dashboards auf diesem Display werden etwas kleiner, damit nichts verdeckt ist.",
+      noAnswer:
+        "Es kam keine Antwort. Deshalb weiß Studio nicht, ob das gespeichert wurde. Wenn ja, verschwindet diese Meldung, sobald Home Assistant wieder da ist. Bleibt sie stehen, speichere noch einmal.",
+      unreachable:
+        "Home Assistant muss das Display erst erreichen, bevor du das ändern kannst.",
+      top: "Oben",
+      right: "Rechts",
+      bottom: "Unten",
+      left: "Links",
+      tooWide: (most: number): string =>
+        `Links und rechts dürfen zusammen höchstens ${most} Pixel sein.`,
+      tooHigh: (most: number): string =>
+        `Oben und unten dürfen zusammen höchstens ${most} Pixel sein.`,
+      refused:
+        "Diese Pixel passen nicht zum Display. Es wurde nichts geändert.",
+      save: "Speichern",
+      saving: "Wird gespeichert…",
+    },
     quietHours: "Ruhezeit",
     quietFrom: "Von",
     quietTo: "Bis",
@@ -422,6 +452,7 @@ export const german: StringsOverride = {
         "Der Knopf setzt dieses hier an seine Stelle.",
       keep: (display: string): string =>
         `${display} mit diesem Dashboard aktuell halten`,
+      keepSeveral: "Diese Displays mit diesem Dashboard aktuell halten",
       ask: "Studio kann dieses Dashboard erneut senden, sobald sich darin etwas ändert.",
       returns: (display: string, name: string): string =>
         `${display} wird mit „${name}“ aktuell gehalten. ` +
@@ -806,6 +837,20 @@ export const german: StringsOverride = {
     saving: "Wird gespeichert…",
   },
 
+  sendMenu: {
+    others: "An andere Displays senden",
+    choose: "Senden an…",
+    heading: "Senden an",
+    send: (count: number): string =>
+      count > 1 ? `An ${count} Displays senden` : "Senden",
+    sameWayRound:
+      "Das Dashboard ist für alle Displays gleich herum gedreht. " +
+      "Dupliziere es für ein Display, das anders herum hängt.",
+    otherColors: "Diese haben andere Farben als das Dashboard:",
+    otherSizes: "Displays mit einer anderen Größe stehen nicht in der Liste.",
+    unavailable: (names: string): string => `Gerade nicht erreichbar: ${names}`,
+  },
+
   library: {
     containers: "Container",
     container: "Container",
@@ -1078,6 +1123,8 @@ export const german: StringsOverride = {
 
   canvas: {
     menuLabel: "Canvas-Aktionen",
+    hiddenBy: (display: string): string =>
+      display ? `Vom Rahmen verdeckt: ${display}` : "Vom Rahmen verdeckt",
     enterGroupHint: "Enter / Doppelklick zum Bearbeiten",
     rendering: "Wird gerendert…",
     previewAlt: "Vom Backend gerenderte Display-Vorschau",

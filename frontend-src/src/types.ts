@@ -865,10 +865,23 @@ export type RenderWarning =
   | { code: "history_empty"; entities: string }
   | { code: "history_failed"; message: string };
 
+/** The place of a dashboard that was made smaller, in pixels of the display. */
+export interface PictureFit {
+  scale: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export interface ComposePreviewResponse {
   imageUrl: string;
   /** Pixels the picture shows beyond each edge of the display, where elements hang out. */
   margin?: number;
+  /** Where the dashboard is on the display, if its frame hides something. */
+  fit?: PictureFit;
+  /** What the frame hides, at the edges of the dashboard. It comes with `fit`. */
+  hidden?: Margins;
   yaml: string;
   exampleItems: string[];
   itemBounds: Record<string, ItemBounds>;
@@ -1021,6 +1034,27 @@ export interface SentDashboard {
   isReplaced: boolean;
 }
 
+/** What became of the picture for one of several displays, or why it was not sent. */
+export type DisplaySendResult =
+  | {
+      deviceId: string;
+      delivery: Delivery;
+      isReplaced: boolean;
+      error?: undefined;
+    }
+  | {
+      deviceId: string;
+      delivery?: undefined;
+      isReplaced?: undefined;
+      error: string;
+    };
+
+/** The answer to a send to several displays, one result for each in the order asked. */
+export interface SentToDisplays {
+  results: DisplaySendResult[];
+  sourcePrompts: string[];
+}
+
 /** The time of each day in which a display is not updated by itself, such as `22:00`. */
 export interface QuietHours {
   from: string;
@@ -1077,6 +1111,14 @@ export interface UsualDashboard {
 /** The first and the last number of minutes that can be chosen. */
 export type MinuteRange = [first: number, last: number];
 
+/** How many pixels are hidden at each edge of a picture. */
+export interface Margins {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
 /** What the backend tells about a display and about keeping it up to date. */
 export interface ScheduledDisplay {
   deviceId: string;
@@ -1096,7 +1138,13 @@ export interface ScheduledDisplay {
     longestMinutes: MinuteRange;
     /** More updates than this are many for a battery. */
     batteryMinutes: number;
+    /** The share of a side that the frame can hide, both its edges together. */
+    hiddenShare: number;
   };
+  /** What the frame hides of a picture that is sent now, at the edges of that picture. */
+  margins: Margins;
+  /** Why the stored margins do not count, for the log and not for the user. */
+  marginsError?: string;
   pending: {
     reason: WaitingReason;
     dashboardId: string;

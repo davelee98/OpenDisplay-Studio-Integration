@@ -17,29 +17,36 @@ from .fonts import DEFAULT_FONT
 from .margins import Fit
 from .measure import TextExtent, qr_side, text_extent
 from .primitives import DEFAULT_PRIMITIVES
+from .renderer_defaults import (
+    CORNER_RADIUS,
+    PLOT_PART_DEFAULTS,
+    RENDERER_DEFAULTS,
+    SERIES_DEFAULTS,
+    sizes_from,
+)
 
 type Element = dict[str, Any]
 type FontKey = tuple[str, int]
 type FontSizes = Mapping[FontKey, int]
 
 TEXT_TYPES: Final = frozenset({"text", "multiline"})
-# The sizes that the renderer uses for what an Inklet left out. Those of the primitives
-# are others: Studio always writes them into an element. A width is 1 and stays 1.
+# The sizes that the renderer uses for what an Inklet left out. A width is not among
+# them, because it is 1 and stays 1.
 RENDERER_SIZES: Final[dict[str, dict[str, int]]] = {
-    "text": {"size": 20, "spacing": 5},
-    "multiline": {"size": 20},
-    "qrcode": {"boxsize": 2},
+    "text": sizes_from(RENDERER_DEFAULTS["text"], "size", "spacing"),
+    "multiline": sizes_from(RENDERER_DEFAULTS["multiline"], "size"),
+    "qrcode": sizes_from(RENDERER_DEFAULTS["qrcode"], "boxsize"),
 }
-DASHES: Final = {"dash_length": 5, "space_length": 3}
-CORNER_RADIUS: Final = 10
+DASHES: Final = sizes_from(RENDERER_DEFAULTS["line"], "dash_length", "space_length")
 # The sizes inside of a plot, with what the renderer uses for them.
+AXIS_SIZES: Final = ("width", "tick_length", "tick_width")
 PLOT_SIZES: Final[dict[str, dict[str, int]]] = {
-    "ylegend": {"size": 10, "width": -1},
-    "xlegend": {"size": 10, "height": -1},
-    "yaxis": {"width": 1, "tick_length": 4, "tick_width": 2},
-    "xaxis": {"width": 1, "tick_length": 4, "tick_width": 2},
+    "ylegend": sizes_from(PLOT_PART_DEFAULTS["ylegend"], "size", "width"),
+    "xlegend": sizes_from(PLOT_PART_DEFAULTS["xlegend"], "size", "height"),
+    "yaxis": sizes_from(PLOT_PART_DEFAULTS["yaxis"], *AXIS_SIZES),
+    "xaxis": sizes_from(PLOT_PART_DEFAULTS["xaxis"], *AXIS_SIZES),
 }
-SERIES_SIZES: Final = {"width": 1, "point_size": 3}
+SERIES_SIZES: Final = sizes_from(SERIES_DEFAULTS, "width", "point_size")
 # The room that the renderer keeps around the percentage in a progress bar.
 PERCENTAGE_ROOM: Final = 4
 
