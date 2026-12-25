@@ -113,21 +113,25 @@ The panel gets all of this with two commands, both for administrators only:
 - `opendisplay_studio/subscribe_displays` sends `{displays: [...]}` now and at each change. Each has
   `deviceId`, `name`, `isLoaded`, `width` and `height` (null while not loaded), `power`
   (`external`, `battery` or `unknown`), `schedule` or null, `defaults` with `minimumMinutes` and
-  `longestMinutes`, and `pending` or null. `error` says why a stored schedule cannot be used, and
-  `lastDeliveredAt` when a picture last arrived. `pending` has a `reason`, the `dashboardId`, and
+  `longestMinutes`, `limits` with what can be chosen, and `pending` or null. `error` says why a stored schedule cannot be used, and
+  `lastDeliveredAt` when a picture last arrived. `lastDashboardId` says whose picture was sent last, if
+  it got there. `dashboard` has the `id`, `name` and `state` of the normal dashboard: `ready`, `draft`,
+  `broken`, `other_size` or `deleted`. The panel relies on it, because another browser may have made
+  or renamed the dashboard. `pending` has a `reason`, the `dashboardId`, and
   `sendAt` if a time is known. The request of an automation goes before a refresh. The message has
   the `error` `schedules_unreadable` if the file with the schedules could not be read. No display has
   a schedule then, and none can be changed.
 - `opendisplay_studio/set_display_schedule` takes `device_id` and any of `dashboardId`, `automatic`,
   `minimumMinutes` (1 to 1440), `longestMinutes` (5 to 10080) and `quietHours` (`from` and `to` as
-  `HH:MM`). What is left out stays, and null means the default. The first `dashboardId` turns
+  `HH:MM`). What is left out stays, and null means the default. If what is stored cannot be used, a change starts from the defaults. The first `dashboardId` turns
   `automatic` on unless the call says otherwise. The answer is `{schedule: {...}}`. The errors are
   `display_unknown`, `display_unavailable`, `display_size`, `dashboard_unknown`, `dashboard_draft`,
   `dashboard_broken`, `invalid_schedule` and `save_unconfirmed`.
 
 In the panel, `display-watch.ts` follows the first command for every element that needs it, and
 `display-schedules.ts` is pure and says what a card offers and which change is stored.
-`schedule-changes.ts` shows a change before its answer. The elements are `ods-settings-displays` with
+`schedule-changes.ts` shows a change before its answer. If one fails after its place in the panel is
+gone, the page says so. The elements are `ods-settings-displays` with
 `ods-display-card`, `ods-update-offer` after a send and `ods-guide-updates` in the guide.
 
 The `reason` is one of `minimum_interval`, `uploading`, `queued_picture`, `automation`,
