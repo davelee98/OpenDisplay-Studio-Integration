@@ -2184,6 +2184,8 @@ Inklets, editing tools, package support, touch and optional AI assistance.
   without stretching it or changing its saved positions, padding or the size of the output PNG.
   Test unequal margins at all four rotations. Preview, Media Source and send must agree for the
   same display. With zero margins the pixels stay exactly as before.
+  - [x] **16.14a** Keep the margins of each display, and fit every picture beside them.
+  - [ ] **16.14b** Set and show them in the panel.
 - [x] **16.15 Adjustable boundaries in Basic.** In `Layout`, drag the divider between regions
   or focus it and use the arrow keys. Show the resulting sizes and offer easy stops at quarters,
   thirds and halfway. Only regions along the moved divider change size. Keep them rectangular,

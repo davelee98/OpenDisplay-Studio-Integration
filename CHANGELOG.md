@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Studio can keep how many pixels the frame of a display hides at each edge. Every dashboard then
+  gets smaller on that display, so that nothing is behind the frame. Text stays as sharp as before.
+  The fields to enter the numbers follow in the panel.
 - Give the regions of a Basic dashboard the sizes you want. On the Layout tab, drag the line between
   two regions, or select it with the Tab key and use the arrow keys. The regions show their size in
   pixels. The line is pulled to easy parts, such as a third or a half, and stops where a widget

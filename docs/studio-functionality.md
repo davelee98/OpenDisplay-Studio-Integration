@@ -62,6 +62,10 @@ A physical display is optional for design and Media Source use.
   setup failed. HA cannot send to these. Ignored and disabled entries are in neither list. The
   [guide](#the-guide) shows these names. As `uploadSettings` it answers the values of `ditherMode` and
   `refreshMode` that the installed OpenDisplay offers.
+- `list_devices` also answers the `margins` of each device: how many pixels its frame hides at the
+  top, right, bottom and left. They belong to the display and not to a dashboard. Every dashboard
+  gets smaller there, without stretching, so that all of it can be seen. The previews, the pictures
+  of the list, the Media Source and sending all do this. There is no field for them in the panel yet.
 - Display settings include background, padding, rotation, snap size and Media Source orientation.
   The eight palette choices span monochrome, red and/or yellow, Spectra 6, seven colors and
   4- or 16-level grayscale. A new dashboard takes the colors of its device, and a profile offers
@@ -428,7 +432,7 @@ See the [steps](../frontend-src/src/guide.ts) and what is
 | Action `opendisplay_studio.send_dashboard` | Saved Ready dashboard with live data, sent to its linked display or to the displays chosen in the action |
 | Save as Ready | Browsable image rendered from saved content and live data on each request |
 | YAML | The dashboard as an editable text, without identity, status and device. Apply puts it in the open dashboard as one undo step |
-| ODL | Read-only ODL YAML with absolute coordinates, primitive templates and expanded widgets |
+| ODL | Read-only ODL YAML with absolute coordinates, primitive templates and expanded widgets, always in the full size of the display: what its frame hides belongs to the display |
 | Export | Version 2 file, as JSON or YAML, with name, mode, language, optional time format, display settings (device ID omitted), item tree and, in Basic, the whole grid |
 
 The backend can also show what a send would give, before anything is sent. The command
@@ -618,7 +622,8 @@ list of Ready dashboards, until HA has fetched the new list.
 
 Preview refresh and reading the Media Source
 `media-source://opendisplay_studio/<dashboard-id>` alone never update hardware. Media Source output normally follows device rotation, with an
-option to keep the design orientation. Direct send applies device rotation once
+option to keep the design orientation. In both it leaves free what the frame of the display hides
+that the dashboard is linked to. A dashboard without a display fills the picture. Direct send applies device rotation once
 and calls `opendisplay.upload_image` with the cropped image.
 The [renderer](../custom_components/opendisplay_studio/rendering.py) limits drawing and PNG
 encoding to two concurrent jobs. Earlier layout work runs outside that limit.

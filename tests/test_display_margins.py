@@ -20,6 +20,7 @@ from custom_components.opendisplay_studio.display_settings import (
 from custom_components.opendisplay_studio.margins import NO_MARGINS, Margins
 from custom_components.opendisplay_studio.widgets import WidgetRegistry
 
+from .test_automatic_layout import MODES, automatic, block
 from .test_items import text
 from .test_output_matches_preview import same_picture
 from .test_preview_sending import as_picture, shown_picture
@@ -573,3 +574,29 @@ async def test_what_hangs_out_shows_only_in_the_editor(
         0,
         0,
     )
+
+
+@pytest.mark.parametrize("mode", MODES)
+async def test_an_automatic_layout_is_made_first_and_then_gets_smaller(
+    hass: HomeAssistant, studio: OpenDisplayStudioData, mode: str
+) -> None:
+    hall = add_display(hass, "Hall")
+    blocks = [block("a", 70, 30), block("b", 50, 60), block("c", 90, 20)]
+    box = automatic("box", {**MODES[mode], "gap": 10}, blocks)
+    dashboard = {**design(deviceId=hall), "items": [box]}
+    dashboard = validate_dashboard(dashboard, studio.widgets)
+    before = await async_render_dashboard(hass, dashboard, for_device=True)
+    await hide(studio, hall)
+
+    after = await async_render_dashboard(hass, dashboard, for_device=True)
+
+    fit = after.fit
+    assert fit is not None
+    assert after.compiled.item_bounds == before.compiled.item_bounds
+    for name in ("a", "b", "c"):
+        frame = after.compiled.item_bounds[name]
+        left, top = fit.across(frame["x"]), fit.down(frame["y"])
+        right = fit.across(frame["x"] + frame["width"] - 1)
+        bottom = fit.down(frame["y"] + frame["height"] - 1)
+        area = as_picture(after.picture.png).crop((left, top, right + 1, bottom + 1))
+        assert area.getextrema() == ((0, 0),) * 3
