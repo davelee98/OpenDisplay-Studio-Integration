@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, Final
 
@@ -12,7 +13,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, LOGGER
 from .delivery_record import as_moment
-from .send_failures import DisplayFailures, restored_failures, running_time
+from .send_failures import DisplayClock, DisplayFailures, restored_failures
 from .send_history import restored
 from .send_log import SendLog
 
@@ -66,6 +67,7 @@ class DeliveryTimes:
         self.send_log = SendLog(self.plan_save)
         # Kept by `UpdateProblems`.
         self.failures: dict[str, DisplayFailures] = {}
+        self.clocks: defaultdict[str, DisplayClock] = defaultdict(DisplayClock)
 
     async def async_load(self) -> None:
         """Read what was stored."""
@@ -130,9 +132,11 @@ class DeliveryTimes:
     def _load_failures(self, entries: dict[str, Any]) -> None:
         """Read since when displays could not be updated, and leave out the damaged."""
         damaged = 0
-        ran = running_time()
         for device_id, entry in entries.items():
-            failures = restored_failures(entry if isinstance(entry, dict) else {}, ran)
+            failures = restored_failures(
+                entry if isinstance(entry, dict) else {},
+                self.clocks[device_id].read(),
+            )
             if failures is None:
                 damaged += 1
             elif failures.failing or failures.waiting:
@@ -213,5 +217,5 @@ class DeliveryTimes:
             **({"lastDeliveredAt": moment.isoformat()} if moment else {}),
             # In the order in which they began.
             "sends": [send.as_dict() for send in reversed(sends)],
-            **failures.as_dict(running_time()),
+            **failures.as_dict(self.clocks[device_id].read()),
         }

@@ -18,6 +18,7 @@ const DISPLAY: ScheduledDisplay = {
     batteryMinutes: 15,
   },
   pending: null,
+  pause: null,
 };
 
 interface Command {

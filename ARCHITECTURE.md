@@ -123,6 +123,30 @@ the `margins` of each display, and `marginsError` if they do not count. `compose
 `height`, both only if there is a `Fit`. Changed margins make a display due that Studio keeps up to
 date.
 
+### Pause
+
+`pauses.py` (`Pauses`) keeps which displays are paused in `opendisplay_studio.pauses`:
+`{"until": <time>}` for each, with null for a pause without an end. It is one more `EntryKind` of
+`display_entries.py`. The end is a moment in UTC. Once it has passed the pause is over, but it is not
+taken out of the file, so a clock that is wrong for a minute after the start ends no pause for good.
+One timer looks at the next end, and at least every 15 minutes while any end is stored.
+
+`decide` answers `Paused` to everybody but a person, before the interval and the quiet hours:
+
+- A refresh is not drawn. Its display stays due, and `forget_failures` lets it go right after the
+  pause.
+- The request of an automation ends as `paused`. `PendingSends.remember` keeps nothing for a paused
+  display, and `look_again` drops what waits when a pause begins. Both are in the log of the last
+  sends, blocked refreshes are not.
+- A drawing that goes on ends at the check before its upload. An upload goes on, and so does a
+  picture that waits in OpenDisplay.
+
+`opendisplay_studio/pause_display` takes `device_id` and `minutes`, 1 to 43200 or null for no end. It
+is no time, because the clock of the browser may be wrong. `opendisplay_studio/resume_display` takes
+`device_id`. Both are for administrators only and answer `{pause: {until}}`, or `{pause: null}`. The
+errors are `display_unknown`, `invalid_pause` and `save_unconfirmed`. If the file cannot be read, no
+display counts as paused, and `subscribe_displays` has the `pausesError` `pauses_unreadable`.
+
 ### Automatic refreshing
 
 `schedules.py` has what the user decides for each display: its normal dashboard, whether Studio
@@ -170,7 +194,8 @@ The panel gets all of this with two commands, both for administrators only:
   `name` and `state` of the normal dashboard: `ready`, `draft`, `broken`, `other_size` or `deleted`.
   The panel relies on it, because another browser may have made or renamed the dashboard. `pending`
   has a `reason`, the `dashboardId`, and `sendAt` if a time is known. The request of an automation
-  goes before a refresh. The message has the `error` `schedules_unreadable` if the file with the
+  goes before a refresh. `pause` is null, or has the time `until` which the display is paused, null
+  if the pause has no end. The message has the `error` `schedules_unreadable` if the file with the
   schedules could not be read. No display has a schedule then, and none can be changed.
 - `opendisplay_studio/set_display_schedule` takes `device_id` and any of `dashboardId`, `automatic`,
   `minimumMinutes` (1 to 1440), `longestMinutes` (5 to 10080) and `quietHours` (`from` and `to` as
@@ -188,18 +213,18 @@ gone, the page says so. The elements are `ods-settings-displays` with
 `ods-display-card`, `ods-update-offer` after a send and `ods-guide-updates` in the guide.
 
 The `reason` is one of `minimum_interval`, `uploading`, `queued_picture`, `automation`,
-`quiet_hours`, `other_display`, `retry`, `starting`, `display_unavailable`, `display_size`,
+`quiet_hours`, `paused`, `other_display`, `retry`, `starting`, `display_unavailable`, `display_size`,
 `dashboard_missing`, `dashboard_draft` or `dashboard_broken`.
 
 ### Entities
 
-`select.py`, `button.py`, `switch.py` and `sensor.py` have one entity each for every display that
+`select.py`, `button.py` and `sensor.py` have one entity each and `switch.py` two for every display that
 OpenDisplay has set up, also while it is not loaded. `display_entities.py` has what they share. An
 entity is on the device of OpenDisplay only because its `device_entry` is set. `device_info` would
 make that device one of Studio too, which Home Assistant no longer allows. Their unique ids are
-`<device id>-dashboard`, `-send_now`, `-automatic_refreshing` and `-last_update`.
+`<device id>-dashboard`, `-send_now`, `-automatic_refreshing`, `-paused` and `-last_update`.
 
-They store nothing. Each reads the schedule, the dashboards and the deliveries again at every
+They store nothing. Each reads the schedule, the pause, the dashboards and the deliveries again at every
 change and writes a new state only if it shows something else. Home Assistant would keep the
 entities of a removed display, so `async_remove_lost_entities` removes them, also at the start. It
 looks one step after the change: Home Assistant itself has not told the entities yet before.
@@ -247,7 +272,7 @@ the list is empty. Each has:
   `longest_interval`, `saved`, `margins`, `reloaded` (the Inklets), `start`, `chosen`, `returned`
   (after another picture of Studio) or `retry`. `detail` is the entity ID for `entity`, else null.
 - `result`: `sending` and `queued` are not final. The others are `delivered`, `unconfirmed`,
-  `unchanged`, `replaced`, `dropped`, `failed` and `cancelled`.
+  `unchanged`, `replaced`, `dropped`, `failed`, `cancelled` and `paused`.
 - `reason`, or null. For `unchanged`: `already_waiting`. For `dropped`: `expired`, `not_delivered`,
   `replaced` or `lost`. For `cancelled`: `home_assistant_stopped`. For `failed`, the key of the
   error that the user gets, such as `display_failed`, `upload_failed` or `display_size`, and
@@ -275,8 +300,8 @@ count as a failure with the text for each (`KINDS`), and two things for each dis
   would have come for it. The picture of another sender ends the wait, and so does one whose end
   nobody told.
 
-Only the time counts in which Studio ran. It comes from `monotonic()`, so a clock that jumps changes
-nothing. The time on the wall is only for the text. If the next attempt begins after more than 24
+Only the time counts in which Studio ran and the display was not paused. It comes from `monotonic()`,
+so a clock that jumps changes nothing. `DisplayClock` stands still in a pause. The time on the wall is only for the text. If the next attempt begins after more than 24
 such hours (8 days without refreshing), the count begins again. What was reported stays with
 refreshing, and ends after the 8 days without.
 

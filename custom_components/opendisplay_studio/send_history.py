@@ -47,6 +47,8 @@ type Result = Literal[
     "dropped",
     "failed",
     "cancelled",
+    # An automation asked for it while the user had paused the display.
+    "paused",
 ]
 
 CAUSES: Final[frozenset[str]] = frozenset(get_args(CauseKind.__value__))
@@ -55,7 +57,7 @@ OPEN_RESULTS: Final = frozenset({"sending", "queued"})
 # With one of these the display shows what it showed before. Such sends in a row become
 # one, or a busy sensor would push out everything else.
 WITHOUT_EFFECT: Final = frozenset(
-    {"unchanged", "replaced", "dropped", "failed", "cancelled"}
+    {"unchanged", "replaced", "dropped", "failed", "cancelled", "paused"}
 )
 REASONS: Final = frozenset(
     {
