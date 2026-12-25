@@ -39,7 +39,24 @@ A physical display is optional for design and Media Source use.
   orientation in the display preview.
 - Display settings include background, padding, rotation, snap size and Media Source orientation.
   The eight palette choices span monochrome, red and/or yellow, Spectra 6, seven colors and
-  4- or 16-level grayscale. Profiles can restrict the choices.
+  4- or 16-level grayscale. A new dashboard takes the colors of its device, and a profile offers
+  its own.
+- The button in the header shows the size and the device of the open dashboard and opens
+  Dashboard settings, from every tab. Dashboard settings in the menu of a card opens the
+  dashboard first. The dialog has the name, language, time format, the choice of a display and
+  the other display settings. Apply makes one undo step of all of it, and Save stores it.
+  An edited YAML has to be applied or discarded first.
+- Another size, palette or padding goes through `change_display`. The backend fits the elements
+  as an import does and stores nothing. In Basic it sets the frames from the regions, and refuses
+  a layout that does not fit. In Advanced, elements keep their place, but one farther outside
+  than a dashboard can store moves nearer, and one that is too large gets smaller. Colors the
+  new palette lacks stay in the elements. A background it lacks becomes white.
+- Picking another device takes its colors, which can still be changed. A profile offers its own
+  colors and those the dashboard has. A custom size ends the link to the device. A linked device
+  that is not loaded stays linked and can be chosen again.
+- When the linked device has another size than the dashboard, the editor says so and offers
+  Dashboard settings. This happens when the display was turned by 90° or 270°. Studio changes
+  nothing by itself.
 - The panel follows HA's language with English fallback and German and Polish translations.
   In Dashboard settings you can change the language of widget content and choose a 12- or
   24-hour clock. A new dashboard uses the Home Assistant profile clock. Existing dashboards
@@ -58,11 +75,10 @@ A physical display is optional for design and Media Source use.
   answers `dashboard_changed`. The editor then asks: open the newer version, save this one as a
   copy (a Draft), or overwrite the version it showed. A deleted dashboard can only be saved as a
   copy, and a newer version that is broken cannot be opened. Escape keeps the unsaved changes.
-  Renaming and Dashboard settings in the gallery show the newer version and ask for the change
-  again.
+  Renaming in the gallery shows the newer version and asks for the change again.
 
 - Every save that changes something keeps the version it replaces: Save in the editor, also when it
-  overwrites or stores an import, Rename, Dashboard settings and going back. Unsaved edits and a save
+  overwrites or stores an import or other settings, Rename and going back. Unsaved edits and a save
   without a change make no version. A new dashboard, a copy and an imported one start without any.
 - The versions of a dashboard are in a store of their own, `opendisplay_studio.versions.<id>`: the
   last 10, exactly as they were stored, or fewer when they are over 5 MB together. It is read only
@@ -365,7 +381,8 @@ See [rendering](../custom_components/opendisplay_studio/delivery.py),
 [Media Source](../custom_components/opendisplay_studio/media_source.py),
 [HTTP endpoint](../custom_components/opendisplay_studio/http.py),
 [file format](../custom_components/opendisplay_studio/dashboard_files.py),
-[import](../custom_components/opendisplay_studio/dashboard_import.py) and
+[import](../custom_components/opendisplay_studio/dashboard_import.py),
+[another display](../custom_components/opendisplay_studio/display_change.py) and
 [mode checks](../custom_components/opendisplay_studio/dashboards.py).
 
 ## Administration, limits and extension points

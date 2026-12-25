@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Change the display of a dashboard at any time. The new button in the header shows its size and
+  device and opens Dashboard settings: pick another device, a predefined display or a custom size.
+  Everything in the dialog is one step you can undo, stored with Save. Older dashboards can be
+  linked to a device this way. When a display was turned or has another size now, its dashboards
+  say that they no longer fit.
 - Edit the whole dashboard as text in the new YAML tab. Apply checks it and updates Design in one
   step you can undo, and Cancel discards it. Studio shows the line of a mistake, or its element and
   field, and asks about new web addresses first. The Code view is now called ODL.
