@@ -127,6 +127,7 @@
   "websocket_failures.py",
   "websocket_fonts.py",
   "websocket_orientation.py",
+  "websocket_sends.py",
   "websocket_starters.py",
   "websocket_thumbnails.py",
   "websocket_widgets.py",
