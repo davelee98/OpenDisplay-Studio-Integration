@@ -196,6 +196,18 @@ for (const { name, open } of DIALOGS) {
       await expect(part(dialog)).not.toContainText("Connection lost");
     });
 
+    test("a custom size right after a device has no button", async ({
+      page,
+    }) => {
+      const dialog = await open(page);
+      await expect(start(dialog)).toBeVisible();
+
+      await dialog.getByRole("radio", { name: /Custom size/ }).click();
+
+      await expect(dialog.getByLabel("Width")).toBeVisible();
+      await expect(start(dialog)).toHaveCount(0);
+    });
+
     test("only a display that Studio can send to gets a card", async ({
       page,
     }) => {

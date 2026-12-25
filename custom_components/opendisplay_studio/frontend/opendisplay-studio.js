@@ -17383,13 +17383,13 @@ var bb = {
 	}
 	renderOrientation() {
 		let { deviceId: e } = this.display;
-		return e ? P`
+		return this.source !== "device" || !e ? F : P`
       <ods-orientation
         .hass=${this.hass}
         .device=${this.devices.find(({ id: t }) => t === e)}
         @rotation-found=${this.rotationFound}
       ></ods-orientation>
-    ` : F;
+    `;
 	}
 	render() {
 		return P`
