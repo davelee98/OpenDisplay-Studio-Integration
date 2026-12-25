@@ -20,6 +20,7 @@ import type {
   Display,
   DisplaySchedule,
   GridLayout,
+  Margins,
   QuietHours,
   Rotation,
   Starter,
@@ -86,6 +87,7 @@ export interface OdsEventMap {
   /** Something was changed for one display; what is left out stays as it is. */
   "schedule-change": { changes: Partial<DisplaySchedule> };
   "quiet-hours-change": { hours: QuietHours | null };
+  "margins-save": { margins: Margins };
   "update-offer-close": undefined;
   // settings of the open dashboard
   "dashboard-settings-open": undefined;

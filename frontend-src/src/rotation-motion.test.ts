@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { shortestTurn, turnAngleAt } from "./rotation-motion";
+import corners from "../../tests/fixtures/turned_corners.json";
+import { ROTATIONS } from "./dashboards";
+import { hangingAngle, shortestTurn, turnAngleAt } from "./rotation-motion";
 
 describe("turnAngleAt", () => {
   it("starts where it was and ends where it is going", () => {
@@ -32,6 +34,20 @@ describe("turnAngleAt", () => {
       previous = angle;
     }
   });
+});
+
+describe("how a display hangs", () => {
+  const clockwise = ["top-left", "top-right", "bottom-right", "bottom-left"];
+
+  // `tests/test_rotation.py` proves with pixels which corner shows the top left of a dashboard.
+  it.each(ROTATIONS)(
+    "brings that corner to the top left at %i°",
+    (rotation) => {
+      const corner = clockwise.indexOf(corners[`${rotation}`]);
+      const quarters = hangingAngle(rotation) / 90;
+      expect((corner + quarters) % clockwise.length).toBe(0);
+    }
+  );
 });
 
 describe("shortestTurn", () => {

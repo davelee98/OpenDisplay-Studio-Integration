@@ -123,6 +123,12 @@ the `margins` of each display, and `marginsError` if they do not count. `compose
 `height`, both only if there is a `Fit`. Changed margins make a display due that Studio keeps up to
 date.
 
+In the panel, `ods-display-margins` has the fields and `margin-saves.ts` stores them.
+`display-margins.ts` is pure and turns the edges to a display as it hangs. On the canvas everything
+stays in pixels of the dashboard. Only the picture is larger, so that the dashboard in it is where
+it was, and `ods-frame-cover` draws the hidden edges (`framed-picture.ts`). After a save `ods-app`
+composes the open dashboard again.
+
 ### Pause
 
 `pauses.py` (`Pauses`) keeps which displays are paused in `opendisplay_studio.pauses`:
@@ -189,7 +195,8 @@ The panel gets all of this with two commands, both for administrators only:
 - `opendisplay_studio/subscribe_displays` sends `{displays: [...]}` now and at each change. Each has
   `deviceId`, `name`, `isLoaded`, `width` and `height` (null while not loaded), `power` (`external`,
   `battery` or `unknown`), `schedule` or null, `defaults` with `minimumMinutes` and
-  `longestMinutes`, `limits` with what can be chosen, `margins`, and `pending` or null. `error` says
+  `longestMinutes`, `limits` with what can be chosen (`hiddenShare` is the largest part of a side
+  that the margins may take), `margins`, and `pending` or null. `error` says
   why a stored schedule cannot be used, `marginsError` why stored margins do not count, and
   `lastDeliveredAt` when a picture last arrived.
   `lastDashboardId` says whose picture was sent last, if it got there. `dashboard` has the `id`,
