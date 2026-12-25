@@ -26288,7 +26288,8 @@ var eC = (e, t) => l(e.items, t).map((e) => e.id), tC = "opendisplay_studio.clip
 		this.layoutRound += 1, this.layoutNote = void 0;
 	}
 	isStillAsked(e, t) {
-		return t === this.layoutRound && this.isBeingEdited(e.id) && !this.yamlDraft && this.current !== void 0 && vp(e, this.current);
+		let n = this.widgetVersions.convert(e);
+		return t === this.layoutRound && this.isBeingEdited(e.id) && !this.yamlDraft && this.current !== void 0 && vp(n, this.current);
 	}
 	async arrangeContainer(e, t, n, r) {
 		this.error = "";

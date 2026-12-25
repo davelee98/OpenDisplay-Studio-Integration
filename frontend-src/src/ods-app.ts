@@ -3124,12 +3124,14 @@ export class OdsApp extends LitElement {
 
   /** Whether an answer still counts: not once the user has done something else since. */
   private isStillAsked(asked: Dashboard, round: number): boolean {
+    // The user did not do it when widgets were converted meanwhile, and nothing moves.
+    const now = this.widgetVersions.convert(asked);
     return (
       round === this.layoutRound &&
       this.isBeingEdited(asked.id) &&
       !this.yamlDraft &&
       this.current !== undefined &&
-      isPictureOf(asked, this.current)
+      isPictureOf(now, this.current)
     );
   }
 
