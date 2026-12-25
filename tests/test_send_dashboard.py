@@ -625,6 +625,37 @@ class TestADisplayWithAProblem:
         assert not uploads.calls
 
 
+@pytest.mark.parametrize(
+    ("said", "kept"),
+    [
+        ("no C4:DE:E2:01:02:aF", "no <address>"),
+        ("C4:DE:E2:01:02:AF: timed out", "<address>: timed out"),
+        ("node:C4:DE:E2:01:02:AF", "node:<address>"),
+        ("id-C4:DE:E2:01:02:AF-1", "id-<address>-1"),
+        ("C4-DE-E2-01-02-AF", "<address>"),
+        (r"\nC4:DE:E2:01:02:AF\n", r"\n<address>\n"),
+        ("dev_C4_DE_E2_01_02_AF_char", "dev_<address>_char"),
+        ("/hci0/dev_C4_DE_E2_01_02_AF/service", "/hci0/dev_<address>/service"),
+        # A longer row of pairs, a digest, an ID and a time are something else.
+        *(
+            (text, text)
+            for text in (
+                "C4:DE:E2:01:02:AF:10",
+                "01:C4:DE:E2:01:02:AF:10",
+                "0C4:DE:E2:01:02:AF",
+                "v0C4:DE:E2:01:02:AF",
+                "C4:DE:E2:01:02:AF0",
+                "C4:DE-E2:01-02:AF",
+                "2026-12-24_18-20-30-11",
+                "8dc727a9-7206-4fd3-9345-ff8ed7fa903b",
+            )
+        ),
+    ],
+)
+def test_only_whole_bluetooth_addresses_are_taken_out(said: str, kept: str) -> None:
+    assert sending.without_addresses(ValueError(said)) == kept
+
+
 def stopped(display: str) -> str:
     return (
         f'Home Assistant stopped before the picture was sent to the display "{display}"'
