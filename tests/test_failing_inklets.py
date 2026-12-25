@@ -783,6 +783,30 @@ class TestLog:
 
         assert "renderer.py" in caplog.text
 
+    @pytest.mark.parametrize("hidden", ["__traceback__", "__cause__", "__name__"])
+    @pytest.mark.parametrize("escape", [ValueError, SystemExit])
+    def test_an_error_that_cannot_be_looked_at_is_logged_once_all_the_same(
+        self,
+        caplog: pytest.LogCaptureFixture,
+        hidden: str,
+        escape: type[BaseException],
+    ) -> None:
+        def hide(_: object) -> None:
+            raise escape
+
+        of_type = {"__name__": property(hide)} if hidden == "__name__" else {}
+        of_error = {} if of_type else {hidden: property(hide)}
+        kind = type("Meta", (type,), of_type)("Hostile", (Exception,), of_error)
+        log = FailureLog()
+
+        error = kind("no forecast")
+
+        for _ in range(2):
+            log.write("hall", inklet("bad", FRAME), error_text(error), error)
+
+        (logged,) = logged_errors(caplog)
+        assert "Hostile: no forecast" in logged.getMessage()
+
     def test_a_long_message_is_cut(self) -> None:
         assert len(error_text(ValueError("x" * 5000))) < 400
 

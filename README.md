@@ -517,6 +517,41 @@ for each display that the picture was sent to: OpenDisplay accepted the request,
 confirmed that the display shows the picture. Add `continue_on_error: true` to let the automation go on
 after a failure.
 
+The response also has `next_change_at`: the earliest time at which a widget knows that it
+will look different, such as the end of a meeting on the Room status. It is there for skipped
+displays too. This automation sends the dashboard again at that time:
+
+```yaml
+mode: restart
+triggers:
+  - trigger: homeassistant
+    event: start
+  - trigger: time_pattern
+    hours: "/6"            # the longest interval: every 6 hours in any case
+actions:
+  - variables:
+      answer: null
+  - repeat:
+      while: "{{ repeat.first or answer.next_change_at is not none }}"
+      sequence:
+        - action: opendisplay_studio.send_dashboard
+          data:
+            dashboard_id: 6f1c2a54-0d0e-4f0b-9a53-1c7f0f6f2a11
+          response_variable: answer
+        - if: "{{ answer.next_change_at is not none }}"
+          then:
+            - delay:
+                # At least 5 minutes, to save the battery of the display.
+                seconds: >
+                  {{ [as_timestamp(answer.next_change_at) - as_timestamp(now()), 300] | max }}
+```
+
+`next_change_at` is a time with its time zone, such as `2026-12-24T15:00:00+01:00`, or `null`
+when no widget knows one. It is no promise that nothing changes before: a sensor, a template,
+the weather or a new event can change the picture at any moment. After a slow upload it can be
+in the past, and then the display is already out of date. For now the Room status, the
+Countdown and Sun and moon report a time.
+
 ## Working with the canvas
 
 | Do this | To get this |

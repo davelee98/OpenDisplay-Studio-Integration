@@ -242,3 +242,10 @@ def _check_references(manifest: dict[str, Any], folder: str) -> None:
                     f"unknown option {value}"
                 )
                 raise ManifestError(message, "data")
+
+
+def is_awaiting_source(manifest: dict[str, Any], picks: dict[str, Any]) -> bool:
+    """Return whether an Inklet has no pick but needs one, so that it draws a prompt."""
+    return not any(picks.values()) and any(
+        source["required"] for source in manifest["sources"]
+    )

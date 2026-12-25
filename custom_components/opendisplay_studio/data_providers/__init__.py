@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    from datetime import datetime
+
     from homeassistant.core import HomeAssistant
 
 type ParamsKey = tuple[tuple[str, Any], ...]
@@ -91,6 +93,16 @@ class DataProvider(ABC):
         """Return the states whose changes should refresh this preview."""
         del value
         return {source_id}
+
+    def next_change(self, source_id: str, value: Any) -> datetime | None:
+        """
+        Return when `value` goes out of date by itself, with a time zone.
+
+        This is for content with a known end, such as the picture of the day. None says
+        that the time is not known.
+        """
+        del source_id, value
+        return None
 
     def placeholder(self, source_id: str) -> Any:
         """Return what a widget sees for a source that could not be read."""

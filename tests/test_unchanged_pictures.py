@@ -206,10 +206,10 @@ class TestTheSamePicture:
     ) -> None:
         dashboard = await save(hass.data[DOMAIN], deviceId=hall)
         stored = deepcopy(hass_storage)
-        assert await send(hass, dashboard["id"]) == {"results": {hall: UNCONFIRMED}}
+        assert (await send(hass, dashboard["id"]))["results"] == {hall: UNCONFIRMED}
 
         caplog.clear()
-        assert await send(hass, dashboard["id"]) == {"results": {hall: UNCHANGED}}
+        assert (await send(hass, dashboard["id"]))["results"] == {hall: UNCHANGED}
 
         assert uploads.displays == [hall]
         assert hass_storage == stored
@@ -258,8 +258,10 @@ class TestTheSamePicture:
 
         response = await send(hass, dashboard["id"], hall, kitchen, office)
 
-        assert response == {
-            "results": {hall: UNCONFIRMED, kitchen: UNCHANGED, office: UNCONFIRMED}
+        assert response["results"] == {
+            hall: UNCONFIRMED,
+            kitchen: UNCHANGED,
+            office: UNCONFIRMED,
         }
         assert uploads.displays == [hall, office]
 

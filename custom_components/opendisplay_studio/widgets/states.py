@@ -17,6 +17,8 @@ from custom_components.opendisplay_studio.widgets.options import option_defaults
 LOGGER = logging.getLogger(__name__)
 STATES_FILE = "states.yml"
 DATETIME_KEYS = {"now", "start", "end", "datetime", "due"}
+# When something goes out of date. Older packages can have any other text here.
+UNTIL_KEY = "until"
 
 
 def load_states(folder: Path) -> dict[str, dict[str, Any]]:
@@ -28,15 +30,27 @@ def load_states(folder: Path) -> dict[str, dict[str, Any]]:
     return states or {}
 
 
+def _until(text: str) -> datetime | str:
+    """Return the time in a text, or the text when it is no time with a zone."""
+    try:
+        moment = datetime.fromisoformat(text)
+    except ValueError:
+        return text
+    return text if moment.tzinfo is None else moment
+
+
+def _with_datetime(key: Any, value: Any) -> Any:
+    if isinstance(value, str) and key in DATETIME_KEYS:
+        return datetime.fromisoformat(value)
+    if isinstance(value, str) and key == UNTIL_KEY:
+        return _until(value)
+    return with_datetimes(value)
+
+
 def with_datetimes(value: Any) -> Any:
     """Turn the ISO timestamps of a state into the datetimes providers return."""
     if isinstance(value, dict):
-        return {
-            key: datetime.fromisoformat(item)
-            if key in DATETIME_KEYS and isinstance(item, str)
-            else with_datetimes(item)
-            for key, item in value.items()
-        }
+        return {key: _with_datetime(key, item) for key, item in value.items()}
     if isinstance(value, list):
         return [with_datetimes(item) for item in value]
     return value

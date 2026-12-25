@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
 from custom_components.opendisplay_studio.palette import SUPPORTED_COLORS, lightness
 from custom_components.opendisplay_studio.sdk import (
@@ -11,10 +11,12 @@ from custom_components.opendisplay_studio.sdk import (
     WidgetContext,
     clamp,
     compose,
+    earliest,
     fit_height,
     fit_text,
     largest_size,
     line_height,
+    next_midnight,
     show_old_data,
     text_width,
     truncate,
@@ -30,6 +32,9 @@ from custom_components.opendisplay_studio.widgets.room_status.wording import (
     next_time,
     until,
 )
+
+if TYPE_CHECKING:
+    from datetime import datetime
 
 MIN_TEXT: Final = 10
 MAX_DETAIL: Final = 48
@@ -258,17 +263,44 @@ def _card(context: WidgetContext, look: Look) -> dict[str, Any]:
     return {**card, "padding": padding, **look.frame()}
 
 
+def _missing_message(context: WidgetContext) -> str | None:
+    """Return the key of what to say without a calendar, or None when there is one."""
+    if not context.sources["calendar"]:
+        return "choose_calendar"
+    if context.data["calendar"][0]["missing"]:
+        return "calendar_missing"
+    return None
+
+
 @show_old_data
 def render(context: WidgetContext) -> list[dict[str, Any]]:
     """Draw the status, or say why there is none. Without an answer nobody is free."""
     look = Look.of(context)
-    if not context.sources["calendar"]:
-        message = "choose_calendar"
-    elif context.data["calendar"][0]["missing"]:
-        message = "calendar_missing"
-    else:
-        return compose(context, _card(context, look))
-    return compose(context, look.message(context.box, context.t(message)))
+    message = _missing_message(context)
+    if message is not None:
+        return compose(context, look.message(context.box, context.t(message)))
+    return compose(context, _card(context, look))
+
+
+def next_change(context: WidgetContext) -> datetime | None:
+    """
+    Return when the status or the title changes, but at the latest midnight.
+
+    By midnight "tomorrow" has another meaning, and one more day is read.
+    """
+    if _missing_message(context) is not None:
+        return None
+    schedule = schedule_of(context)
+    moments = [next_midnight(context)]
+    if schedule.current:
+        moments.append(schedule.current.end)
+        if context.options["showTitles"]:
+            for event in schedule.current.events:
+                moments += (event.start, event.end)
+    elif schedule.following:
+        moments.append(schedule.following.start)
+    return earliest(context, moments)
 
 
 RENDERER = render
+NEXT_CHANGE = next_change
