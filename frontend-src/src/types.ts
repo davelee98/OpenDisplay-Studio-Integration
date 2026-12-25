@@ -1155,6 +1155,9 @@ export type SendFailure =
   | "upload_failed"
   | "upload_stopped";
 
+/** Why the same picture was not sent, if the display does not show it yet. */
+export type SendUnchangedReason = "already_waiting";
+
 /** One send to a display, or several in a row that did not change it for the same reason. */
 export interface LastSend {
   id: string;
@@ -1170,7 +1173,7 @@ export interface LastSend {
   /** The ID of the entity that changed. */
   detail: string | null;
   result: SendResult;
-  reason: SendFailure | DropReason | "already_waiting" | null;
+  reason: SendFailure | DropReason | SendUnchangedReason | null;
   /** What OpenDisplay said about a failure, in its own language. */
   words: string | null;
   count: number;
