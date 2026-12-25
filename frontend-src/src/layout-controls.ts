@@ -5,6 +5,7 @@ import type {
 } from "./layout-schema";
 import { isChildRule, isMisplacedRule } from "./misplaced-rules";
 import { strings } from "./strings";
+import { isAutomatic } from "./tree";
 import type { ContainerItem, PrimitiveField, StudioItem } from "./types";
 
 /**
@@ -20,11 +21,16 @@ export type LayoutRules = Partial<LayoutRuleValues>;
 /** The layouts a container can have. A row and a column are one `display` in the rules. */
 export const LAYOUT_CHOICES = ["row", "column", "grid", "masonry"] as const;
 export type LayoutChoice = (typeof LAYOUT_CHOICES)[number];
+/** What a container can be: one of the layouts, or absolute without any. */
+export const CONTAINER_LAYOUTS = ["absolute", ...LAYOUT_CHOICES] as const;
+export type ContainerLayout = (typeof CONTAINER_LAYOUTS)[number];
 
 /** The largest number of pixels the backend accepts (`layout_schema.json`). */
 export const MAX_PIXELS = 10000;
 const MAX_COLUMNS = 100;
 const DEFAULT_COLUMNS = 2;
+/** What a new layout starts with, because elements without a gap would touch. */
+const FIRST_SPACING: LayoutRules = { gap: 8, padding: 8 };
 
 /** One layout rule with a control of its own; `default` is what applies without the rule. */
 export interface RuleField extends PrimitiveField {
@@ -57,6 +63,9 @@ export const layoutChoiceOf = (rules: LayoutRules): LayoutChoice => {
   return rules.direction === "column" ? "column" : "row";
 };
 
+export const containerLayoutOf = (rules: LayoutRules): ContainerLayout =>
+  rules.display === undefined ? "absolute" : layoutChoiceOf(rules);
+
 const pixels = (key: RuleKey, label: string): RuleField => ({
   key,
   label,
@@ -83,13 +92,13 @@ const options = (
   default: usual,
 });
 
-/** Which layout a container has. */
+/** Which layout a container has, if any. */
 export const layoutField = (): PrimitiveField => ({
   key: "layout",
   label: strings.layoutRules.layout,
   shape: "enum",
   section: "layout",
-  options: [...LAYOUT_CHOICES],
+  options: [...CONTAINER_LAYOUTS],
   optionLabels: strings.layoutRules.choices,
 });
 
@@ -298,7 +307,8 @@ export const setLayoutRule = (
 
 /** What another layout makes of a container. */
 export interface LayoutPlan {
-  rules: NonNullable<ContainerItem["layoutRules"]>;
+  /** None are left in an absolute container that asks nothing of the one around it. */
+  rules: ContainerItem["layoutRules"];
   /** The settings that only YAML can give back, with the name of the element they are of. */
   discarded: Array<{ item: string; rule: CustomRule }>;
 }
@@ -309,11 +319,21 @@ const columnsFor = (
 ): LayoutRuleValues["columns"] =>
   choice === "masonry" && Array.isArray(columns) ? columns.length : columns;
 
+/** What a container asks of the one around it, which does not depend on its own layout. */
+const requestsOf = (container: ContainerItem): LayoutPlan["rules"] => {
+  const requests = Object.entries(container.layoutRules ?? {}).filter(([key]) =>
+    isChildRule(key)
+  );
+  return requests.length > 0 ? Object.fromEntries(requests) : undefined;
+};
+
 const rulesFor = (
   container: ContainerItem,
-  choice: LayoutChoice
+  choice: ContainerLayout
 ): LayoutPlan["rules"] => {
-  const rules = structuredClone(container.layoutRules ?? {});
+  if (choice === "absolute") return requestsOf(container);
+  const first = isAutomatic(container) ? {} : FIRST_SPACING;
+  const rules = { ...first, ...structuredClone(container.layoutRules) };
   const isFlex = DISPLAYS[choice] === "flex";
   for (const key of Object.keys(isFlex ? TRACK_RULES : FLEX_RULES)) {
     Reflect.deleteProperty(rules, key);
@@ -334,12 +354,13 @@ const rulesFor = (
  */
 export const planLayoutChange = (
   container: ContainerItem,
-  choice: LayoutChoice
+  choice: ContainerLayout
 ): LayoutPlan => {
   const rules = rulesFor(container, choice);
+  const mode = choice === "absolute" ? undefined : DISPLAYS[choice];
   // A masonry keeps the number of columns, but not their unequal widths.
   const isDropped = ({ key }: CustomRule): boolean =>
-    !(key in rules) || (key === "columns" && choice === "masonry");
+    !(rules && key in rules) || (key === "columns" && choice === "masonry");
   const discarded = (
     item: StudioItem,
     isGone: (rule: CustomRule) => boolean
@@ -352,7 +373,7 @@ export const planLayoutChange = (
     discarded: [
       ...discarded(container, isDropped),
       ...container.children.flatMap((child) =>
-        discarded(child, ({ key }) => isMisplacedRule(key, DISPLAYS[choice]))
+        discarded(child, ({ key }) => isMisplacedRule(key, mode))
       ),
     ],
   };

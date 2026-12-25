@@ -275,8 +275,8 @@ the check when the installed library has the schema and is skipped otherwise. Th
 
 **In the editor.** The properties panel changes how an automatic container arranges its
 elements (L5.1a), the place and size of the outermost one, and the size of the elements
-(L5.1b). The other settings of an automatic layout still need dashboard YAML: the order of the
-elements, and making a container automatic or absolute. The canvas, the tree and the commands
+(L5.1b), and makes an absolute container automatic and back (L5.1c). The order of the elements
+of an automatic container still needs dashboard YAML. The canvas, the tree and the commands
 protect the entire selection if an edit would change an automatic layout, including by moving a
 container around it or dropping an element into it. The panel can move such a container, but
 not resize a group with an automatic layout in it, because that would scale the elements.
@@ -304,6 +304,33 @@ rest" is `grow: 1`, and off is no `grow` or 0. The panel keeps the fields that s
 such as a font size, an anchor or the inner padding of an Inklet, and hides coordinates, points
 and `rotation`. Elements in an absolute container inside an automatic one are read-only except
 for their looks (`size-rules.ts`).
+
+Every container except a group has the choice Layout. A new row, column, grid or masonry starts
+with a gap and a padding of 8. Its elements are sorted as they lie on the display, from left to
+right in a row, from top to bottom in a column and line by line otherwise. Inklets, rectangles,
+ellipses, progress bars, plots and containers with a layout get their drawn size as `w` and `h`,
+in a Grid or Masonry only `h`; everything else is Auto (`becoming-automatic.ts`). The places
+come from a picture of the dashboard as it is, which is drawn first if needed. If an element
+cannot be arranged, nothing changes and the panel names it and the reason.
+
+Back to Absolute, the command `free_container` returns the container with its elements stored
+where they are, as far as that is possible (`absolute_layout.py`). It never saves. A text gets a
+`max_width` only if its frame wraps or cuts it. The backend finds that width, the position and if
+needed another anchor by drawing the text and comparing the pixels (`stored_look.py`). It looks
+up to 40 pixels around the width of the frame, for all texts together at most 500 times. After
+that it only tries the text's own width, none and that of the frame. The value beside an
+expression stays as it is, because the expression still decides. A percentage in a progress bar
+is turned off if the renderer would fail on it in the bar that is stored. The settings of a plot
+always stay.
+
+At the end the whole dashboard is arranged again with the stored result. Every element whose
+frame, content or pixels are not the same is named in a note, which stays until the user closes
+it, makes another layout change, undoes this one or leaves the dashboard. These are mostly texts
+with several colors, some multiline texts, elements in a frame of a few pixels, and containers
+that share an odd number of pixels in another way. A plot is named when its frame had no room for
+its labels, axes or borders, because its history is not loaded for this. A primitive without room was not drawn; it
+keeps its stored size, goes to its frame and is named. An Inklet and a container take the frame,
+with at least one pixel for each side. A hidden element keeps its stored place.
 
 The L3.5 editor tests use the Studio preview harness. They check that JSON import,
 editing an Inklet, undo, redo, saving and reopening preserve the layout rules and
@@ -443,9 +470,8 @@ The table defines the visual subset for new Advanced containers. Track and
 area designers, drag-to-span and interactive gap resizing are outside this scope.
 
 Follow [L5.1 and L5.2](ROADMAP.md#milestone-0--lean-taffy) for inspector and canvas
-behavior. The controls for a container that is already automatic (L5.1a) and for its elements
-(L5.1b) are there; those for making a container automatic (L5.1c) follow. In automatic
-containers, edit child order and supported sizing rules.
+behavior. The controls of L5.1 are there; those on the canvas and in the tree (L5.2) follow. In
+automatic containers, edit child order and supported sizing rules.
 Use the backend's resolved positions for the overlay. An insertion marker previews
 the order during a drag. The backend computes the new frames on drop.
 
@@ -459,11 +485,11 @@ the order during a drag. The backend computes the new frames on drop.
 | Masonry | Column count |
 | Inklet | Library selection, frame, sources and package options |
 
-- [ ] Keep fractional track lists, aspect ratio, shrink and grow values other than 0 and 1 in
+- [x] Keep fractional track lists, aspect ratio, shrink and grow values other than 0 and 1 in
       dashboard YAML. Show the resolved preview for supported file settings. When a
       simple control cannot represent a value, identify it as custom. Preserve it on
       unrelated edits. Require explicit replacement before discarding a custom rule.
-- [ ] Test that changing a gap visually preserves a custom Grid track list, templates
+- [x] Test that changing a gap visually preserves a custom Grid track list, templates
       and Inklet options through undo, save, reload and export.
 
 ### Step 6: release

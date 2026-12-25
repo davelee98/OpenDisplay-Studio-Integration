@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   arrangementFields,
   childFields,
+  containerLayoutOf,
   customRules,
   layoutChoiceOf,
   planLayoutChange,
@@ -115,7 +116,40 @@ describe("changing how a container arranges its elements", () => {
     expect(planned.rules).toEqual(rules);
     expect(lost(planned)).toEqual(discarded);
     expect(container).toEqual(before);
-    expect(layoutChoiceOf(planned.rules)).toBe(to);
+    expect(layoutChoiceOf(planned.rules ?? {})).toBe(to);
+  });
+
+  it.each<[LayoutChoice, object]>([
+    ["row", { display: "flex" }],
+    ["column", { display: "flex", direction: "column" }],
+    ["grid", { display: "grid", columns: 2 }],
+    ["masonry", { display: "masonry", columns: 2 }],
+  ])("a new %s starts with a gap and a padding", (to, rules) => {
+    const planned = planLayoutChange(box(undefined), to);
+    expect(planned).toEqual({
+      rules: { gap: 8, padding: 8, ...rules },
+      discarded: [],
+    });
+    const nested = planLayoutChange(box({ w: 40, h: "50%" }), to);
+    expect(nested.rules).toEqual({ ...planned.rules, w: 40, h: "50%" });
+  });
+
+  it("an absolute container keeps only what it asks of the one around it", () => {
+    const children = [{ ...widgetItem("Clock"), layoutRules: { grow: 2 } }];
+    const planned = planLayoutChange(box(AUTHORED.grid, children), "absolute");
+    expect(planned.rules).toEqual({ w: "50%", aspect_ratio: 2 });
+    expect(planned.discarded.map(({ item }) => item)).toContain("Clock");
+    const [columns, rows] = TRACKS;
+    expect(lost(planned)).toEqual([columns, "padding 8 16", rows, "grow 2"]);
+    const plain = planLayoutChange(box({ display: "flex" }), "absolute");
+    expect(plain).toEqual({ rules: undefined, discarded: [] });
+  });
+
+  it("knows an absolute container from one with a layout", () => {
+    expect(containerLayoutOf({})).toBe("absolute");
+    expect(containerLayoutOf({ w: 40 })).toBe("absolute");
+    expect(containerLayoutOf({ display: "flex" })).toBe("row");
+    expect(containerLayoutOf({ display: "grid" })).toBe("grid");
   });
 
   it("names the settings of the elements that only YAML can give back", () => {

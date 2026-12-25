@@ -191,6 +191,15 @@ const isPicture = (item: StudioItem): boolean =>
   item.kind === "widget" ||
   (item.kind === "primitive" && item.primitive.type === "dlimg");
 
+/** The largest number of pixels that `item` can ask for on each side. */
+export const sizeLimits = (
+  item: StudioItem,
+  display: Pick<Display, "width" | "height">
+): SizeContext["limits"] =>
+  isPicture(item)
+    ? { width: sizeLimit(display.width), height: sizeLimit(display.height) }
+    : { width: MAX_PIXELS, height: MAX_PIXELS };
+
 /** Where the sizes of `item` are measured. `bounds` is on the display. */
 export const sizeContext = (
   item: StudioItem,
@@ -206,8 +215,6 @@ export const sizeContext = (
     frame: own &&
       around && { ...own, x: own.x - around.x, y: own.y - around.y },
     whole: around ? wholeOf(item, parent, layout, around) : {},
-    limits: isPicture(item)
-      ? { width: sizeLimit(display.width), height: sizeLimit(display.height) }
-      : { width: MAX_PIXELS, height: MAX_PIXELS },
+    limits: sizeLimits(item, display),
   };
 };
