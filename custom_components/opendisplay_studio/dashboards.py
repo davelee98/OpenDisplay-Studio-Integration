@@ -15,7 +15,13 @@ from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers.storage import Store
 
 from .basic_layout import apply_layout, as_advanced, in_regions, validate_layout
-from .const import LOGGER, SCHEMA_VERSION, STORAGE_KEY, STORAGE_VERSION
+from .const import (
+    LOGGER,
+    OPTIONAL_DISPLAY_CHOICES,
+    SCHEMA_VERSION,
+    STORAGE_KEY,
+    STORAGE_VERSION,
+)
 from .items import element_label, validate_items
 from .palette import PALETTE_COLORS
 from .primitives import DEFAULT_PRIMITIVES, PrimitiveRegistry
@@ -112,6 +118,20 @@ def checked_language(value: object) -> str:
     return value
 
 
+def _optional_choices(display: dict[str, Any]) -> dict[str, str]:
+    """Return the choices that a display has; one it lacks is not added."""
+    chosen = {}
+    for key, choices in OPTIONAL_DISPLAY_CHOICES.items():
+        if key not in display:
+            continue
+        if display[key] not in choices:
+            raise DashboardValidationError(
+                f"display.{key} must be one of {', '.join(choices)}"
+            )
+        chosen[key] = display[key]
+    return chosen
+
+
 def validate_dashboard(
     value: object,
     registry: WidgetRegistry,
@@ -168,6 +188,7 @@ def validate_dashboard(
             "rotation": rotation(display.get("rotation", 0)),
             "deviceId": device_id(display.get("deviceId")),
             "mediaAsDesigned": media_as_designed,
+            **_optional_choices(display),
         },
         "items": items,
     }

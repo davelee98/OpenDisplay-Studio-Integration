@@ -338,6 +338,21 @@ export interface LayoutLimits {
   maxGap: number;
 }
 
+/** The words of `opendisplay.upload_image`. `const.py` has the same ones. */
+export type DitherMode =
+  | "none"
+  | "burkes"
+  | "ordered"
+  | "floyd_steinberg"
+  | "atkinson"
+  | "stucki"
+  | "sierra"
+  | "sierra_lite"
+  | "jarvis_judice_ninke"
+  | "dizzy";
+
+export type RefreshMode = "full" | "fast" | "partial";
+
 export interface Dashboard {
   id: string;
   schemaVersion: 1;
@@ -365,6 +380,10 @@ export interface Dashboard {
      * What is sent to a device from the editor is turned for it either way.
      */
     mediaAsDesigned: boolean;
+    /** How OpenDisplay dithers the picture that Studio sends; absent means its default. */
+    ditherMode?: DitherMode;
+    /** How the display refreshes when Studio sends; absent means OpenDisplay's default. */
+    refreshMode?: RefreshMode;
   };
   items: StudioItem[];
   createdAt: string;

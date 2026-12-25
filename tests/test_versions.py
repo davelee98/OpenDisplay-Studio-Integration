@@ -215,6 +215,22 @@ async def test_going_back_is_a_save_that_loses_nothing(
     assert await listed_names(call) == ["Kitchen", "Second", "Kitchen"]
 
 
+async def test_going_back_brings_back_how_the_picture_is_sent(
+    call: Call, kitchen: dict[str, Any]
+) -> None:
+    settings = {"ditherMode": "atkinson", "refreshMode": "fast"}
+    second = await save(call, kitchen, display={**kitchen["display"], **settings})
+    third = await save(call, second, display=kitchen["display"])
+
+    response = await go_back(call, third, second["updatedAt"])
+
+    assert settings.keys().isdisjoint(third["display"])
+    assert response["result"]["dashboard"]["display"] == {
+        **kitchen["display"],
+        **settings,
+    }
+
+
 async def test_going_back_does_not_replace_a_version_the_user_did_not_see(
     call: Call, kitchen: dict[str, Any]
 ) -> None:
