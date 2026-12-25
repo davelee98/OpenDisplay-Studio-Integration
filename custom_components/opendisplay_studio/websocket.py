@@ -266,6 +266,19 @@ async def websocket_delete_dashboard(
     connection.send_result(msg["id"], {})
 
 
+def _valid_dashboard(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> Dashboard | None:
+    """Return the dashboard of a message; None once the user was told what is wrong."""
+    try:
+        return validate_dashboard(msg["dashboard"], _widgets(hass))
+    except DashboardValidationError as err:
+        _error(connection, msg, err)
+    return None
+
+
 async def _async_draw(
     hass: HomeAssistant,
     connection: websocket_api.ActiveConnection,
@@ -296,6 +309,11 @@ def _picture_url(hass: HomeAssistant, rendered: RenderedDashboard) -> str:
     """Offer a picture for a short time, and return where."""
     token = hass.data[DOMAIN].cache.put(rendered.picture.png)
     return RENDER_HTTP_PATH.replace("{token}", token)
+
+
+def _source_prompts(rendered: RenderedDashboard) -> list[str]:
+    """Return the names of the Inklets that ask for a source in the picture."""
+    return list(rendered.compiled.source_prompts.values())
 
 
 @websocket_api.websocket_command(
@@ -393,10 +411,8 @@ async def websocket_compose_preview(
     msg: dict[str, Any],
 ) -> None:
     """Compile and render the canvas, as designed, for the editor."""
-    try:
-        dashboard = validate_dashboard(msg["dashboard"], _widgets(hass))
-    except DashboardValidationError as err:
-        _error(connection, msg, err)
+    dashboard = _valid_dashboard(hass, connection, msg)
+    if dashboard is None:
         return
     rendered = await _async_draw(hass, connection, msg, dashboard, editor=True)
     if rendered is None:
@@ -427,6 +443,35 @@ async def websocket_compose_preview(
                 "encode": picture.timings["encode"],
                 "pipeline": rendered.pipeline_ms,
             },
+        },
+    )
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "opendisplay_studio/preview_sending",
+        vol.Required("dashboard"): dict,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def websocket_preview_sending(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Draw what a display would get now, upright and without example data."""
+    dashboard = _valid_dashboard(hass, connection, msg)
+    if dashboard is None:
+        return
+    rendered = await _async_draw(hass, connection, msg, dashboard)
+    if rendered is None:
+        return
+    connection.send_result(
+        msg["id"],
+        {
+            "imageUrl": _picture_url(hass, rendered),
+            "sourcePrompts": _source_prompts(rendered),
         },
     )
 
@@ -467,10 +512,7 @@ async def websocket_send_to_device(
         LOGGER.warning("Could not send the dashboard to the device: %s", err)
         connection.send_error(msg["id"], "send_failed", str(err))
         return
-    connection.send_result(
-        msg["id"],
-        {"sourcePrompts": list(sent.rendered.compiled.source_prompts.values())},
-    )
+    connection.send_result(msg["id"], {"sourcePrompts": _source_prompts(sent.rendered)})
 
 
 @websocket_api.websocket_command(
@@ -545,10 +587,8 @@ def websocket_export_dashboard(
     msg: dict[str, Any],
 ) -> None:
     """Return the file for the dashboard as the panel has it, saved or not."""
-    try:
-        dashboard = validate_dashboard(msg["dashboard"], _widgets(hass))
-    except DashboardValidationError as err:
-        _error(connection, msg, err)
+    dashboard = _valid_dashboard(hass, connection, msg)
+    if dashboard is None:
         return
     connection.send_result(msg["id"], {"file": export_file(dashboard)})
 
@@ -656,6 +696,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, websocket_read_dashboard_file)
     websocket_api.async_register_command(hass, websocket_list_icons)
     websocket_api.async_register_command(hass, websocket_list_devices)
+    websocket_api.async_register_command(hass, websocket_preview_sending)
     websocket_api.async_register_command(hass, websocket_send_to_device)
     websocket_api.async_register_command(hass, websocket_bootstrap)
     websocket_api.async_register_command(hass, websocket_reload_widgets)
