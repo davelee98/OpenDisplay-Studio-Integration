@@ -13,13 +13,10 @@ from homeassistant.helpers.event import async_track_time_interval
 
 from .const import DOMAIN
 from .devices import list_display_ids, list_never_reached
-from .display_readings import (
-    REACHABLE_ENTITY,
-    LastContacts,
-    capabilities,
-    is_reachable,
-)
+from .display_contacts import LastContacts
+from .display_readings import REACHABLE_ENTITY, capabilities, is_reachable
 from .followed_entities import async_follow_entities
+from .guarded_readings import GuardedReadings
 
 if TYPE_CHECKING:
     from .display_battery import DisplayBatteries
@@ -38,7 +35,10 @@ def _describe_battery(
 
 
 def _describe_health(
-    hass: HomeAssistant, device_id: str, contacts: LastContacts
+    hass: HomeAssistant,
+    device_id: str,
+    contacts: LastContacts,
+    guarded: GuardedReadings,
 ) -> dict[str, Any]:
     """Return what is known about the condition of a display. None is unknown."""
     device = dr.async_get(hass).async_get(device_id)
@@ -46,12 +46,12 @@ def _describe_health(
     return {
         "deviceId": device_id,
         "battery": _describe_battery(hass.data[DOMAIN].display_batteries, device_id),
-        "isReachable": is_reachable(hass, device_id),
+        "isReachable": guarded.read(is_reachable, device_id),
         "signal": contact and contact.signal,
         "lastContactAt": contact and contact.at.isoformat(),
         "firmware": getattr(device, "sw_version", None) or None,
         "model": getattr(device, "model", None) or None,
-        "capabilities": capabilities(hass, device_id),
+        "capabilities": guarded.read(capabilities, device_id),
     }
 
 
@@ -70,7 +70,8 @@ def websocket_subscribe_display_health(
 
     Signal and last contact only change once a minute.
     """
-    contacts = LastContacts(hass)
+    guarded = GuardedReadings(hass)
+    contacts = LastContacts(hass, hass.data[DOMAIN].bluetooth_contacts, guarded)
     told: dict[str, Any] | None = None
 
     @callback
@@ -78,7 +79,7 @@ def websocket_subscribe_display_health(
         nonlocal told
         health = {
             "displays": [
-                _describe_health(hass, device_id, contacts)
+                _describe_health(hass, device_id, contacts, guarded)
                 for device_id in list_display_ids(hass)
             ],
             "neverReached": list_never_reached(hass),

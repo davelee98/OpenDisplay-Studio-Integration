@@ -48,6 +48,13 @@ def add_entity(  # noqa: PLR0913
     return entity.entity_id
 
 
+class Unusable:
+    """A configuration of which nothing can be read."""
+
+    def __getattr__(self, name: str) -> Any:
+        raise ValueError(name)
+
+
 def feed_with(hass: HomeAssistant, device_id: str, mode: str) -> None:
     """Load a display again after its power was set to another source."""
     entry = entry_of(hass, device_id)
@@ -223,12 +230,72 @@ async def test_a_display_on_a_cable_has_no_low_battery(
     assert batteries.get(hall) == Battery(None, is_low=True)
 
     feed_with(hass, hall, "USB")
-    assert batteries.get(hall) == UNKNOWN
+    assert batteries.get(hall) is None
+    entry_of(hass, hall).mock_state(hass, ConfigEntryState.SETUP_RETRY)
+    assert batteries.get(hall) is None
 
     feed_with(hass, hall, "SOLAR")
     assert batteries.get(hall) == UNKNOWN
     hass.states.async_set(sensor, "15")
     assert batteries.get(hall) == Battery(15, is_low=True)
+
+
+@pytest.mark.parametrize(
+    ("before", "is_low"), [("57", False), ("12", True), (STATE_UNKNOWN, False)]
+)
+async def test_a_display_that_cannot_measure_its_battery(  # noqa: PLR0913
+    hass: HomeAssistant,
+    hall: str,
+    sensor: str,
+    batteries: DisplayBatteries,
+    before: str,
+    *,
+    is_low: bool,
+) -> None:
+    """It sends 0 mV, which its sensor shows as an empty battery."""
+    advertisement = SimpleNamespace(battery_mv=3700)
+    data = SimpleNamespace(advertisement=advertisement)
+    entry_of(hass, hall).runtime_data.coordinator = SimpleNamespace(data=data)
+    hass.states.async_set(sensor, before)
+    advertisement.battery_mv = 0
+    hass.states.async_set(sensor, "0")
+
+    assert batteries.get(hall) == Battery(None, is_low=is_low)
+
+    advertisement.battery_mv = 2500
+    hass.states.async_set(sensor, "1")
+    assert batteries.get(hall) == Battery(1, is_low=True)
+
+
+async def test_a_display_that_sent_nothing_since_the_start(
+    hass: HomeAssistant, hall: str, sensor: str, batteries: DisplayBatteries
+) -> None:
+    entry_of(hass, hall).runtime_data.coordinator = SimpleNamespace(data=None)
+
+    hass.states.async_set(sensor, "0")
+
+    assert batteries.get(hall) == Battery(0, is_low=True)
+
+
+async def test_one_display_that_cannot_be_read_does_not_harm_the_others(
+    hass: HomeAssistant,
+    hall: str,
+    sensor: str,
+    batteries: DisplayBatteries,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    den = add_display(hass, "Den")
+    other = add_entity(hass, den, "Den-battery", "57")
+    entry_of(hass, hall).runtime_data.device_config = Unusable()
+
+    hass.states.async_set(sensor, "12")
+    hass.states.async_set(sensor, "11")
+    hass.states.async_set(other, "56")
+
+    assert batteries.get(hall) == Battery(11, is_low=True)
+    assert batteries.get(den) == Battery(56, is_low=False)
+    # Not once more with each change.
+    assert caplog.text.count("Could not read") == 1
 
 
 async def test_a_sleeping_display_stays_low_while_it_is_not_loaded(

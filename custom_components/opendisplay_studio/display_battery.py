@@ -10,8 +10,9 @@ from __future__ import annotations
 from math import isfinite
 from typing import TYPE_CHECKING, Final, NamedTuple
 
-from .devices import power_source
+from .devices import loaded_display, power_source
 from .followed_entities import async_follow_entities, find_entities
+from .guarded_readings import GuardedReadings
 from .listeners import Listeners
 
 if TYPE_CHECKING:
@@ -44,6 +45,17 @@ def _read_level(state: State | None) -> int | None:
     return round(min(max(level, 0), 100)) if isfinite(level) else None
 
 
+def _is_unmeasured(hass: HomeAssistant, device_id: str) -> bool:
+    """
+    Return whether a display says that it does not know the voltage of its battery.
+
+    It sends 0 mV then, and both OpenDisplay integrations show that as 0 %.
+    """
+    coordinator = getattr(loaded_display(hass, device_id), "coordinator", None)
+    advertisement = getattr(getattr(coordinator, "data", None), "advertisement", None)
+    return getattr(advertisement, "battery_mv", None) == 0
+
+
 class DisplayBatteries:
     """
     Follows the battery sensor of each display.
@@ -55,6 +67,9 @@ class DisplayBatteries:
         """Know no battery until the start."""
         self._hass = hass
         self._batteries: dict[str, Battery] = {}
+        self._guarded = GuardedReadings(hass)
+        # The displays on a cable, as far as known. Their sensors may still be there.
+        self._wired: set[str] = set()
         self._listeners = Listeners[str]("Could not tell of a battery")
 
     def start(self) -> None:
@@ -63,7 +78,7 @@ class DisplayBatteries:
         self._look()
 
     def get(self, device_id: str) -> Battery | None:
-        """Return the battery of a display, or None if it has no battery sensor."""
+        """Return the battery of a display, or None if it has none or no sensor."""
         return self._batteries.get(device_id)
 
     def async_listen(self, listener: Callable[[str], None]) -> CALLBACK_TYPE:
@@ -77,19 +92,26 @@ class DisplayBatteries:
         self._batteries = {
             device_id: self._read(device_id, entity_id)
             for device_id, entity_id in sensors.items()
+            if not self._is_wired(device_id)
         }
         for device_id in {**before, **self._batteries}:
             if before.get(device_id) != self._batteries.get(device_id):
                 self._listeners.tell(device_id)
 
+    def _is_wired(self, device_id: str) -> bool:
+        """Return whether a cable feeds a display. Only a loaded one can tell."""
+        if loaded_display(self._hass, device_id) is not None:
+            if self._guarded.read(power_source, device_id) == "external":
+                self._wired.add(device_id)
+            else:
+                self._wired.discard(device_id)
+        return device_id in self._wired
+
     def _read(self, device_id: str, entity_id: str) -> Battery:
         level = _read_level(self._hass.states.get(entity_id))
-        # After a cable took the place of the battery, its sensor is still registered.
-        if power_source(self._hass, device_id) == "external":
-            return Battery(level, is_low=False)
         last = self._batteries.get(device_id)
         was_low = last is not None and last.is_low
-        if level is None:
+        if level is None or self._guarded.read(_is_unmeasured, device_id):
             return Battery(None, is_low=was_low)
         limit = CHARGED_LEVEL - 1 if was_low else LOW_LEVEL
         return Battery(level, is_low=level <= limit)

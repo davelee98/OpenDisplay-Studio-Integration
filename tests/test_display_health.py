@@ -23,11 +23,11 @@ from pytest_homeassistant_custom_component.common import (
     async_fire_time_changed,
 )
 
-from custom_components.opendisplay_studio import display_readings
+from custom_components.opendisplay_studio import display_contacts
 from custom_components.opendisplay_studio.const import DOMAIN
 from custom_components.opendisplay_studio.display_readings import capabilities
 
-from .test_display_battery import add_entity
+from .test_display_battery import Unusable, add_entity
 from .test_send_dashboard import add_display, entry_of
 
 if TYPE_CHECKING:
@@ -101,9 +101,8 @@ def heard(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any
     known: dict[str, Any] = {}
 
     def last(_hass: HomeAssistant, address: str, *, connectable: bool) -> Any:
-        # Or one that only a listening proxy hears would not count.
-        assert not connectable
-        return known.get(address)
+        # Some proxies only listen, so nobody can connect through them.
+        return None if connectable else known.get(address)
 
     bluetooth = SimpleNamespace(async_last_service_info=last)
     monkeypatch.setitem(sys.modules, "homeassistant.components.bluetooth", bluetooth)
@@ -161,16 +160,98 @@ async def test_a_display_that_bluetooth_never_heard(
     assert (told["signal"], told["lastContactAt"]) == (None, None)
 
 
-async def test_a_signal_that_the_adapter_does_not_know(
-    hass: HomeAssistant, page: Page, heard: dict[str, Any]
+def seen_by_opendisplay(hass: HomeAssistant, device_id: str, seen: float) -> None:
+    """Let OpenDisplay remember when it last heard a display, 0.0 for never."""
+    coordinator = SimpleNamespace(last_seen=seen)
+    entry_of(hass, device_id).runtime_data.coordinator = coordinator
+
+
+class TestSilence:
+    """Bluetooth forgets a display that it has not heard for some minutes."""
+
+    async def test_the_last_contact_stays_after_a_display_falls_silent(
+        self, hass: HomeAssistant, page: Page, heard: dict[str, Any]
+    ) -> None:
+        hall = add_display(hass, "Hall")
+        heard["Hall"] = last = advertisement(seconds_ago=90)
+        [told] = (await page.open())["displays"]
+        assert told["signal"] == -67
+
+        del heard["Hall"]
+        seen_by_opendisplay(hass, hall, last.time)
+        [health] = await page.a_minute_later()
+
+        assert health["displays"] == [{**told, "signal": None}]
+        # OpenDisplay loads the display again, and has forgotten it too.
+        seen_by_opendisplay(hass, hall, 0.0)
+        assert await page.a_minute_later() == []
+
+    async def test_a_page_that_is_opened_afterwards(
+        self, hass: HomeAssistant, page: Page, heard: dict[str, Any]
+    ) -> None:
+        hall = add_display(hass, "Hall")
+        assert not heard
+        seen_by_opendisplay(hass, hall, monotonic() - 3600)
+
+        [told] = (await page.open())["displays"]
+
+        at = datetime.fromisoformat(told["lastContactAt"])
+        an_hour_ago = datetime.now(UTC) - timedelta(hours=1)
+        assert abs(an_hour_ago - at) < timedelta(seconds=20)
+        assert told["signal"] is None
+
+    async def test_an_older_contact_never_takes_the_place_of_a_newer_one(
+        self, hass: HomeAssistant, page: Page, heard: dict[str, Any]
+    ) -> None:
+        """OpenDisplay does not hear what a proxy hears that only listens."""
+        hall = add_display(hass, "Hall")
+        heard["Hall"] = advertisement(seconds_ago=90)
+        [told] = (await page.open())["displays"]
+
+        del heard["Hall"]
+        seen_by_opendisplay(hass, hall, monotonic() - 3600)
+        [health] = await page.a_minute_later()
+
+        assert health["displays"][0]["lastContactAt"] == told["lastContactAt"]
+
+    async def test_never(
+        self, hass: HomeAssistant, page: Page, heard: dict[str, Any]
+    ) -> None:
+        hall = add_display(hass, "Hall")
+        assert not heard
+        seen_by_opendisplay(hass, hall, 0.0)
+
+        [told] = (await page.open())["displays"]
+
+        assert told["lastContactAt"] is None
+
+
+async def test_what_the_adapter_only_remembers_is_no_contact(
+    hass: HomeAssistant,
+    studio: OpenDisplayStudioData,
+    page: Page,
+    heard: dict[str, Any],
 ) -> None:
-    add_display(hass, "Hall")
-    heard["Hall"] = advertisement(signal=-127)
+    """After a restart it knows displays from before, as if heard just now."""
+    hall = add_display(hass, "Hall")
+    heard["Hall"] = remembered = advertisement(signal=-127)
+    seen_by_opendisplay(hass, hall, remembered.time)
+    # As at the start of Home Assistant.
+    studio.bluetooth_contacts.start()
 
+    # Bluetooth gives up, and OpenDisplay takes that for the last contact.
+    del heard["Hall"]
     [told] = (await page.open())["displays"]
+    assert (told["signal"], told["lastContactAt"]) == (None, None)
 
-    assert told["signal"] is None
-    assert told["lastContactAt"]
+    # It is the same while Bluetooth still has it.
+    heard["Hall"] = remembered
+    assert await page.a_minute_later() == []
+
+    heard["Hall"] = advertisement(signal=-70)
+    [health] = await page.a_minute_later()
+    assert health["displays"][0]["signal"] == -70
+    assert health["displays"][0]["lastContactAt"]
 
 
 async def test_a_display_that_is_not_loaded_keeps_what_is_still_known(
@@ -308,6 +389,50 @@ class TestCapabilities:
             "hasClimateSensor": None,
         }
 
+    @pytest.mark.parametrize(
+        ("sensors", "expected"),
+        [
+            ([], False),
+            (["SHT40"], True),
+            (["AHT20"], True),
+            (["AXP2101_PMIC", "TEMPERATURE"], True),
+            (["HUMIDITY"], True),
+            (["AXP2101_PMIC", "BQ27220"], False),
+            # A type that this version of the library has no name for.
+            ([7, "BQ27220"], None),
+            ([7, "SHT40"], True),
+        ],
+    )
+    async def test_which_sensors_measure_the_climate(
+        self, hass: HomeAssistant, sensors: list[Any], expected: object
+    ) -> None:
+        hall = add_display(hass, "Hall")
+        entry_of(hass, hall).runtime_data.device_config.sensors = [
+            SimpleNamespace(
+                sensor_type_enum=SimpleNamespace(name=kind)
+                if isinstance(kind, str)
+                else kind
+            )
+            for kind in sensors
+        ]
+
+        told = capabilities(hass, hall)
+
+        assert told is not None
+        assert told["hasClimateSensor"] is expected
+
+    async def test_a_configuration_without_a_panel(self, hass: HomeAssistant) -> None:
+        hall = add_display(hass, "Hall")
+        config = entry_of(hass, hall).runtime_data.device_config
+        config.displays = []
+        config.leds = [object()]
+
+        told = capabilities(hass, hall)
+
+        assert told is not None
+        assert (told["width"], told["height"], told["colors"]) == (None, None, None)
+        assert told["hasLight"] is True
+
     async def test_nobody_knows_them_while_it_is_not_loaded(
         self, hass: HomeAssistant
     ) -> None:
@@ -315,6 +440,33 @@ class TestCapabilities:
 
         assert capabilities(hass, hall) is None
         assert capabilities(hass, "nowhere") is None
+
+
+async def test_one_display_that_cannot_be_read_does_not_harm_the_others(
+    hass: HomeAssistant, page: Page, caplog: pytest.LogCaptureFixture
+) -> None:
+    for name in ("Hall", "Den", "Attic"):
+        device_id = add_display(hass, name)
+        battery_of_attic = add_entity(hass, device_id, f"{name}-battery", "57")
+        config = entry_of(hass, device_id).runtime_data.device_config
+        if name == "Hall":
+            config.displays = []
+        elif name == "Den":
+            entry_of(hass, device_id).runtime_data.device_config = Unusable()
+
+    displays = (await page.open())["displays"]
+
+    battery = {"level": 57, "isLow": False}
+    assert [told["battery"] for told in displays] == [battery] * 3
+    hall, den, attic = [told["capabilities"] for told in displays]
+    assert (hall["width"], den, attic["width"]) == (None, None, 800)
+    assert displays[1]["model"] == '7.5" BWR'
+    logged = caplog.text.count("Could not read")
+    assert logged
+    # Not once more with each change.
+    hass.states.async_set(battery_of_attic, "56")
+    await page.a_minute_later()
+    assert caplog.text.count("Could not read") == logged
 
 
 async def test_displays_that_were_never_reached(
@@ -393,7 +545,7 @@ async def test_a_hundred_advertisements_are_one_message(
     [health] = await page.a_minute_later()
     assert health["displays"][0]["signal"] == -80
     # The same advertisement is no news, although the two clocks drift apart.
-    drifted = f"{display_readings.__name__}.monotonic"
+    drifted = f"{display_contacts.__name__}.monotonic"
     monkeypatch.setattr(drifted, lambda: monotonic() + 0.001)
     assert await page.a_minute_later() == []
 
