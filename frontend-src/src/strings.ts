@@ -338,6 +338,26 @@ export const strings = {
     change: "Change display",
   },
 
+  /** Finding out which way up a display hangs, with a card that has a number in each corner. */
+  orientation: {
+    title: "Which way up the display hangs",
+    start: "Find out which way up",
+    offer: (device: string): string =>
+      `Studio sends a card with a number in each corner to ${device}.`,
+    replaces:
+      "It replaces the picture on the display and stays there until you send a dashboard.",
+    send: "Send card",
+    sendAgain: "Send again",
+    sending: "Sending…",
+    question: "Look at your display. Which number is at the top left?",
+    asleep: "A display that is asleep can take some minutes to show the card.",
+    answered:
+      "The rotation is set. The card stays on the display until you send a dashboard.",
+    notAvailable:
+      "The display is not available, so Studio cannot send a card to find out which way up it hangs.",
+    failed: "Could not send the card to the display",
+  },
+
   /** Why a YAML file cannot be read; the lines are counted from 1. */
   yamlFile: {
     invalid: (line: number): string =>

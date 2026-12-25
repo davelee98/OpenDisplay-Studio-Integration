@@ -350,6 +350,26 @@ export const polish: StringsOverride = {
     change: "Zmień wyświetlacz",
   },
 
+  orientation: {
+    title: "Jak wisi wyświetlacz",
+    start: "Sprawdź, gdzie jest góra",
+    offer: (device: string): string =>
+      `Studio wyśle na ${device} kartę z cyfrą w każdym rogu.`,
+    replaces:
+      "Karta zastąpi obraz na wyświetlaczu i pozostanie na nim, dopóki nie wyślesz dashboardu.",
+    send: "Wyślij kartę",
+    sendAgain: "Wyślij ponownie",
+    sending: "Wysyłanie…",
+    question: "Spójrz na wyświetlacz. Która cyfra jest w lewym górnym rogu?",
+    asleep:
+      "Jeśli wyświetlacz śpi, karta może pojawić się dopiero po kilku minutach.",
+    answered:
+      "Obrót jest ustawiony. Karta pozostanie na wyświetlaczu, dopóki nie wyślesz dashboardu.",
+    notAvailable:
+      "Wyświetlacz jest niedostępny, więc Studio nie może wysłać karty, aby sprawdzić, gdzie jest góra.",
+    failed: "Nie udało się wysłać karty na wyświetlacz",
+  },
+
   yamlFile: {
     invalid: (line: number): string =>
       `To nie jest poprawny YAML. Sprawdź wiersz ${line}.`,

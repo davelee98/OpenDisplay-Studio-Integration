@@ -1964,8 +1964,9 @@ writing anything (`VISION.md`, V2).
   - [x] Colors the new display lacks, and the names of elements left outside (16.7b). Apply asks
     about both in a second step of the dialog, only when there is something to tell. One undo step
     brings the colors back too.
-- [ ] **16.8 Which way up.** Studio sends a card with a number in each corner to the display, asks
-  which one is at the top left, and sets the rotation.
+- [x] **16.8 Which way up.** Studio sends a card with a number in each corner to the display, asks
+  which one is at the top left, and sets the rotation. The card stays on the display until the user
+  sends a dashboard, and the dialog says so.
 - [x] **16.9 Ready-made Basic layouts.** When a Basic dashboard is made, and later in the `Layout`
   tab, layouts to pick from: one large area on top, two columns, three rows and others.
   - Ten layouts, listed once in `ready-made-layouts.json`, as the grid and regions the user could
@@ -2027,6 +2028,7 @@ or a Home Assistant automation of the user's own.
     replaced it, also when OpenDisplay does not confirm deliveries. If it does answer, only
     `delivered` counts, and only while its image entity can tell of later pictures. The
     response says `unchanged` for a skip.
+  - The card of 16.8 replaces the picture, so the next send of a dashboard always goes out.
   - The digest is kept in memory only. After a restart each display gets its next picture once.
   - If Studio observes that another sender changed the display, stop using the previous
     digest to skip sends until the display accepts a new Studio picture. Keep delivery history.
