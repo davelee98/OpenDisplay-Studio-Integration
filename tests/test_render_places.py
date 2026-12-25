@@ -51,6 +51,7 @@ PLACES = 2
 # The work for a picture that is done in a thread.
 THREAD_JOBS = (
     (compiler, "arrange"),
+    (compiler, "free_container"),
     (compiler, "prepare_primitives"),
     (compiler, "_run_widget"),
     (compiler, "_placeholder_elements"),
@@ -200,7 +201,7 @@ async def test_edits_a_send_and_the_media_source_share_two_places(
     ]
 
     async with asyncio.timeout(60):
-        pictures, sent, media = await asyncio.gather(
+        pictures, sent, media, freed = await asyncio.gather(
             asyncio.gather(
                 *(
                     async_render_dashboard(hass, dashboard, for_device=False)
@@ -209,6 +210,7 @@ async def test_edits_a_send_and_the_media_source_share_two_places(
             ),
             send(hass, stored["id"]),
             media_picture(hass, stored["id"]),
+            call("free_container", dashboard=drawn[0], container_id="box"),
         )
         last = await call("compose_preview", dashboard=full_design(studio, "last"))
         await studio.thumbnails.async_draw(hass, stored["id"])
@@ -217,6 +219,7 @@ async def test_edits_a_send_and_the_media_source_share_two_places(
     assert jobs.most == PLACES
     assert len({rendered.picture.png for rendered in pictures}) == len(drawn)
     assert last["success"]
+    assert freed["success"]
     assert sent["results"] == {hall: UNCONFIRMED}
     assert uploads.pictures[hall] == media
 

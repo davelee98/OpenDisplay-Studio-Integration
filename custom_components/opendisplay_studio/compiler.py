@@ -14,6 +14,7 @@ import yaml  # type: ignore[import-untyped]
 from homeassistant.util import dt as dt_util
 from odl_layout import LayoutError  # type: ignore[import-untyped]
 
+from .absolute_layout import FreedContainer, free_container
 from .automatic_layout import Arrangement, arrange, has_automatic_containers
 from .data_providers.resolver import HOME, DataResolver, RequestKey, provider_params
 from .element_check import checked_elements
@@ -507,6 +508,30 @@ async def _async_inputs(
     installed = await InstalledFonts.for_items(hass, resolution.items)
     items = with_installed_fonts(resolution.items, installed, warnings)
     return resolution, installed, items
+
+
+async def async_free_container(
+    hass: HomeAssistant,
+    dashboard: dict[str, Any],
+    container: dict[str, Any],
+    registry: WidgetRegistry,
+    run_job: RunJob,
+) -> FreedContainer:
+    """
+    Return a container of a valid dashboard with its elements where they are now.
+
+    Only fonts and templates decide that, so no data is loaded and nothing is stored.
+    `run_job` runs the calculation, which also draws every text and icon in it.
+    """
+    _, _, items = await _async_inputs(hass, dashboard, [])
+    display = _display_context(dashboard["display"], ())
+    try:
+        freed: FreedContainer = await run_job(
+            free_container, container, items, registry, display
+        )
+    except LayoutError as err:
+        raise DashboardCompileError(str(err)) from err
+    return freed
 
 
 async def _async_load_contents(

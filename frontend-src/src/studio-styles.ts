@@ -85,8 +85,17 @@ export const chromeStyles = css`
   }
 `;
 
-/** The text of a hint over the editor. A long one scrolls, and Close stays in sight. */
+/** A hint over the editor. A long text scrolls, and Close stays in sight. */
 export const hintStyles = css`
+  .hint {
+    pointer-events: auto;
+    border-radius: 8px;
+    background: var(--studio-surface);
+    box-shadow: 0 8px 24px rgba(28, 38, 48, 0.14);
+  }
+  ha-alert.hint {
+    max-width: 560px;
+  }
   .hint-text {
     max-height: 4.5em;
     overflow-y: auto;

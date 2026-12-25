@@ -30,6 +30,8 @@
   line lies far outside yours. It arrives at the edge with its size. Before, the import was refused.
 - Show the last 4 weeks, 3 months, 12 months or 5 years in History chart. It uses Home
   Assistant's long-term statistics, with one value for each day, week or month.
+- Show how much a meter counted as bars in History chart: energy, gas, water or rain per hour, day,
+  week, month or year. Turn on "Amounts as bars". A temperature stays a line over them.
 - Send a Ready dashboard from an automation with the action `opendisplay_studio.send_dashboard`.
   Pick the dashboard by name. It goes to its own display, or to one or more others of the same
   size.
@@ -80,9 +82,11 @@
 - Compare up to four entities in History chart. Temperature and humidity can share the same
   hours with a scale on each side. Different line styles work on black and white displays.
 - Draw containers that arrange their elements themselves, in a row, a column, a grid or a
-  masonry. For now you make them in the YAML tab or import them in a dashboard file. A hidden
-  element makes room for the others, and a hint names what does not fit.
-- Change the layout, gaps, padding, alignment and columns of such a container in its
+  masonry. A hidden element makes room for the others, and a hint names what does not fit.
+- Choose the layout of a container in its properties. The elements go in the order in which they
+  lie on the display and start with the size they have. Back to Absolute, they stay
+  where they are and look the same where that is possible, and Studio names the others.
+- Change the gaps, padding, alignment and columns of such a container in its
   properties. Settings that only YAML can write are shown as custom and stay until you replace
   them, and Studio asks before another layout drops one.
 - Change the size of an element in such a container in its properties: in pixels, in percent or

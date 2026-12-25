@@ -238,8 +238,10 @@ outlines and drop targets on the backend image using measured item bounds.
   registry. Press `?` for shortcuts and Escape to abandon a gesture.
 - Containers store children relative to their top-left corner and can draw a background.
   Moving a container moves its subtree. Reparenting preserves the visual position. Children
-  may extend beyond the container and remain visible. Groups omit the background, select as
-  a unit and scale their contents when resized. Enter or double-click to edit members.
+  may extend beyond the container and remain visible. A container can also arrange its elements
+  in a row, a column, a grid or a masonry, and become absolute again with every element where it
+  is. Groups omit the background, select as a unit and scale their contents when resized. Enter
+  or double-click to edit members.
 - The 16 primitive definitions cover text (`text`, `multiline`), symbols (`icon`,
   `icon_sequence`, `qrcode`), images (`dlimg`), drawing (`line`, `rectangle`,
   `rectangle_pattern`, `circle`, `ellipse`, `arc`, `polygon`), data (`progress_bar`, `plot`)
@@ -283,7 +285,7 @@ include frame visibility, corner radius, foreground, background and font.
 | Sensor list | Show several entity readings in rows |
 | Status list | Show doors, lights, locks and similar entities with their state in words, or only the active ones |
 | Sensor chart | Combine one reading and its historical line chart |
-| History chart | Compare up to four entities over hours, weeks, months or years as step charts with two scales and a legend |
+| History chart | Compare up to four entities over hours, weeks, months or years as step charts with two scales and a legend, and the amounts of meters as bars |
 | Battery | Show a charge percentage and filled battery symbol |
 | Battery overview | List many batteries with a bar and percentage, the lowest first, with a warning for low ones |
 | Gauge | Place a value on a half dial with a marker or arc |

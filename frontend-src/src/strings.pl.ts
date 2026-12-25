@@ -624,17 +624,40 @@ export const polish: StringsOverride = {
   layoutRules: {
     layout: "Układ",
     choices: {
+      absolute: "Bezwzględny",
       row: "Wiersz",
       column: "Kolumna",
       grid: "Siatka",
       masonry: "Masonry",
     },
     help: {
+      absolute: "Każdy element zostaje tam, gdzie go położysz.",
       row: "Elementy obok siebie, od lewej do prawej.",
       column: "Elementy jeden pod drugim, od góry do dołu.",
       grid: "Elementy w kolumnach, wiersz po wierszu.",
       masonry: "Elementy w kolumnach, każdy tam, gdzie najpierw jest miejsce.",
     },
+    refused: (name: string, layout: string): string => {
+      const names: Record<string, string> = {
+        row: "wierszu",
+        column: "kolumnie",
+        grid: "siatce",
+        masonry: "układzie masonry",
+      };
+      return `Element ${name} nie może być w ${names[layout] ?? layout}.`;
+    },
+    refusedBecause: (field: string, label: string): string => {
+      if (field === "type") return "Ten typ potrzebuje stałego miejsca.";
+      if (field === "rotation") return "Element jest obrócony.";
+      if (field === "visible") {
+        return "Jego widoczność nie jest pojedynczym wyrażeniem.";
+      }
+      return `Wyrażenie ustala wartość pola ${label}.`;
+    },
+    groupFirst: "Najpierw go zgrupuj.",
+    changeFailed: "Nie udało się zmienić układu",
+    looksDifferent: (names: string): string =>
+      `Te elementy mogą teraz wyglądać inaczej: ${names}`,
     gap: "Odstęp",
     padding: "Margines wewnętrzny",
     gaps: "Osobne odstępy",

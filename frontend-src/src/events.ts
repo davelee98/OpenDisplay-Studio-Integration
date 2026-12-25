@@ -4,7 +4,7 @@ import type { DashboardFileFormat } from "./dashboard-file";
 import type { DashboardFormData, DashboardSettings } from "./dashboards";
 import type { AgreedReview } from "./display-review";
 import type { CellRectangle } from "./grid-layout";
-import type { LayoutChoice } from "./layout-controls";
+import type { ContainerLayout } from "./layout-controls";
 import type { LayoutRuleValues } from "./layout-schema";
 import type { ReadyMadeLayout } from "./ready-made-layouts";
 import type {
@@ -204,7 +204,7 @@ export interface OdsEventMap {
   /** One rule of an automatic layout, of a container or of an element; `null` takes it out. */
   "layout-rule-change": { key: keyof LayoutRuleValues; value: unknown };
   /** Another layout for the elements of a container. */
-  "layout-choose": { choice: LayoutChoice };
+  "layout-choose": { choice: ContainerLayout };
   "container-background-change": { value: Record<string, unknown> };
   /** `template` is the new expression, `null` for back to the literal, `undefined` to start one. */
   "expression-change": { key: string; template: string | null | undefined };

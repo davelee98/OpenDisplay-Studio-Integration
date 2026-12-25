@@ -15,13 +15,6 @@ export class OdsDeliveryStatus extends LitElement {
         display: flex;
         justify-content: center;
       }
-      ha-alert {
-        max-width: 560px;
-        border-radius: 8px;
-        background: var(--studio-surface);
-        box-shadow: 0 8px 24px rgba(28, 38, 48, 0.14);
-        pointer-events: auto;
-      }
     `,
   ];
 
@@ -31,6 +24,7 @@ export class OdsDeliveryStatus extends LitElement {
     if (!this.message) return nothing;
     return html`
       <ha-alert
+        class="hint"
         alert-type=${this.message.type}
         dismissable
         @alert-dismissed-clicked=${() => emit(this, "delivery-status-close")}

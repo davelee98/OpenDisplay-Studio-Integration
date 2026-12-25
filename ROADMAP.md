@@ -1770,14 +1770,15 @@ Verify L3.5 after both import and Apply, including an Inklet edit followed by YA
 Extend the L3.5 checks as each visual control lands. Keep unsupported operations and
 YAML-only rules protected across all editing paths.
 
-- [ ] **L5.1 Inspector (G08, option A).** Add the [common controls](LAYOUT.md#step-5-studio-editor).
+- [x] **L5.1 Inspector (G08, option A).** Add the [common controls](LAYOUT.md#step-5-studio-editor).
   For automatically placed children, show resolved X and Y as read-only. Offer Reset to
   Auto per editable dimension. Preserve YAML-only rules on unrelated edits and require
   explicit replacement before discarding a custom rule.
   - [x] **L5.1a** The layout, spacing and alignment of a container that is already automatic,
     its custom rules, and the place and size of the outermost one.
   - [x] **L5.1b** The size and spans of its elements, and the switch "Fill the rest" (`grow: 1`).
-  - [ ] **L5.1c** Making an absolute container automatic, and back.
+  - [x] **L5.1c** Making an absolute container automatic, and back. The elements keep the order,
+    the sizes and then the places they have on the display.
 - [ ] **L5.2 Layout-aware canvas and tree.** Keep existing Absolute and Basic behavior.
   Use backend `itemBounds` for selection, insertion targets and resolved frames.
   - In Flexbox, Grid and Masonry, drag to reorder siblings or insert new children in
@@ -2380,8 +2381,15 @@ acceptance of phase 9.
   as bars with 18.8. An entity without statistics is named in the legend, and its recorded states
   never stand in for them. The answers are kept for 5 minutes, because Home Assistant works them out
   from every hour.
-- [ ] **18.8 Bar charts.** The History chart Inklet (9.10) can draw bars, such as rain or energy per
+- [x] **18.8 Bar charts.** The History chart Inklet (9.10) can draw bars, such as rain or energy per
   day.
+  *Done as the option "Amounts as bars".* A meter shows what it counted, and any other sensor stays
+  a line over the bars, because a bar from zero says nothing about a temperature. The time of one bar
+  follows "Time shown": an hour up to 48 hours, a day up to 4 weeks, a week for 3 months, a month for
+  12 months and a year for 5 years. So there are never more than 48 bars per meter. The amounts are
+  those of Home Assistant's statistics, for hours too, because only they count a replaced meter
+  correctly. The legend says what a bar means, such as "Electricity kWh per day". The bars of up to
+  four meters differ in black and white. A time without numbers has dots at zero instead of a line.
 - [ ] **18.9 Energy overview.** Solar, grid, battery and home, now and today. It starts with the
   sources of Home Assistant's energy dashboard.
 - [x] **18.10 Countdown.** Days until a date, or until the next event of a calendar.

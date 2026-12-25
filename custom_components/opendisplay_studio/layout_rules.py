@@ -42,6 +42,11 @@ def layout_mode(item: dict[str, Any]) -> str | None:
     return mode
 
 
+def is_child_rule(key: str) -> bool:
+    """Return whether a rule asks something of the container around an item."""
+    return "child" in LAYOUT_PROPERTIES[key]["roles"]
+
+
 def validate_layout_rules(
     rules: object, *, is_container: bool, parent_mode: str | None
 ) -> dict[str, Any]:

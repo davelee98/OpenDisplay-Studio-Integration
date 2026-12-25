@@ -21,7 +21,10 @@ import {
 import { MockPictures } from "./dev-dashboard-pictures";
 import { MockDeliveries } from "./dev-delivery";
 import "./dev-entity-picker";
-import { mockAutomaticFrames } from "./dev-automatic-layout";
+import {
+  mockAutomaticFrames,
+  mockFreedContainer,
+} from "./dev-automatic-layout";
 import { offeredStarters } from "./dev-starters";
 import {
   asAdvanced,
@@ -39,7 +42,7 @@ import { createId } from "./ids";
 import { loadPrimitiveDefinitions } from "./primitive-definitions";
 import { primitiveBounds } from "./primitive-shape";
 import { createPrimitive } from "./primitives";
-import { allItems, isAutomatic } from "./tree";
+import { allItems, findItem, isAutomatic } from "./tree";
 import { optionDefaults, widgetsAwaitingSources } from "./widget-fields";
 import { loadWidgetDefinitions } from "./widget-definitions";
 import type {
@@ -1623,6 +1626,13 @@ const hass: HomeAssistant = {
           pipeline: 9.2,
         },
       } as T;
+    }
+    if (message.type === "opendisplay_studio/free_container") {
+      const dashboard = message.dashboard as Dashboard;
+      const container = findItem(dashboard.items, String(message.container_id));
+      if (container?.kind !== "container") throw notFound();
+      const bounds = itemBounds(dashboard);
+      return mockFreedContainer(container, bounds, storedBounds) as T;
     }
     if (message.type === "opendisplay_studio/create_dashboard") {
       const sent = message.dashboard as Dashboard;

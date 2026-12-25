@@ -65,6 +65,7 @@ import {
   catalogCascadePosition,
   changeLayout,
   changeLayoutRule,
+  makeAbsolute,
   createPrimitiveItem,
   renameItem,
   createWidgetItem,
@@ -173,7 +174,11 @@ import { snapToGrid, workingArea } from "./geometry";
 import { dashboardFromStarter, isMadeFor, starterFailure } from "./starters";
 import { DashboardPictures } from "./dashboard-pictures";
 import { DeliveryWatch, NOTICE_MS } from "./delivery-watch";
-import { planLayoutChange, type LayoutChoice } from "./layout-controls";
+import {
+  planLayoutChange,
+  type ContainerLayout,
+  type LayoutChoice,
+} from "./layout-controls";
 import { FocusSource } from "./focus-source";
 import { History } from "./history";
 import { removeMisplacedRules } from "./misplaced-rules";
@@ -393,10 +398,17 @@ interface PendingLayout extends LayoutChange {
   leftOut: WidgetItem[];
 }
 
+/** What a container that became absolute could not keep. The user closes this hint. */
+interface LayoutNote {
+  containerId: string;
+  /** The names of the elements that look different now. */
+  names: string[];
+}
+
 /** The layout the user chose for a container of an advanced dashboard. */
 interface LayoutQuestion {
   itemId: string;
-  choice: LayoutChoice;
+  choice: ContainerLayout;
 }
 
 /**
@@ -494,12 +506,11 @@ export class OdsApp extends LitElement {
         gap: 8px;
         pointer-events: none;
       }
+      .layout-note {
+        justify-self: center;
+      }
       .narrow-warning {
         display: none;
-        pointer-events: auto;
-        border-radius: 8px;
-        background: var(--studio-surface);
-        box-shadow: 0 8px 24px rgba(28, 38, 48, 0.14);
       }
       @media (max-width: 900px) {
         .layout {
@@ -582,6 +593,11 @@ export class OdsApp extends LitElement {
   @state() private pendingLayout?: PendingLayout;
   /** Another layout for a container, while asked about the settings it would drop. */
   @state() private pendingLayoutChoice?: LayoutQuestion;
+  /** Counts what ends a layout change that still waits for its answer. */
+  private layoutRound = 0;
+  /** The picture that was shown when the widgets were loaded again, drawn by the old ones. */
+  private previewBeforeReload?: ComposePreviewResponse;
+  @state() private layoutNote?: LayoutNote;
   @state() private leftCollapsed = false;
   @state() private rightCollapsed = false;
   @state() private inspectorWidth = 350;
@@ -1361,6 +1377,7 @@ export class OdsApp extends LitElement {
     this.inspector?.cancelDrag();
     this.pendingLayout = undefined;
     this.pendingLayoutChoice = undefined;
+    this.dropLayoutChange();
     this.pendingDeleteIds = [];
     this.dropSettings();
     this.itemsReplaced = true;
@@ -1656,7 +1673,10 @@ export class OdsApp extends LitElement {
     dashboard: Dashboard
   ): Promise<ComposePreviewResponse | undefined> {
     const { preview } = this;
-    if (preview && isPictureOf(preview.composedFrom, dashboard)) return preview;
+    const isUsable = preview !== this.previewBeforeReload;
+    if (preview && isUsable && isPictureOf(preview.composedFrom, dashboard)) {
+      return preview;
+    }
     try {
       return await api.composePreview(hass, dashboard);
     } catch {
@@ -1758,6 +1778,7 @@ export class OdsApp extends LitElement {
     if (JSON.stringify(next) === JSON.stringify(before)) return;
     if (history) this.recordHistory(before);
     this.current = next;
+    this.layoutRound += 1;
     this.dirty = true;
     if (preview) this.schedulePreview();
   }
@@ -1792,11 +1813,18 @@ export class OdsApp extends LitElement {
     const before = this.current.display;
     // Undo takes back what the user did, not that the dashboard was saved since then.
     this.current = asVersion(snapshot, this.current);
+    this.layoutRound += 1;
+    this.dropPassedNote(this.current);
     this.dirty = true;
     this.keepExistingSelection(snapshot);
     this.syncHistory();
     if (hasSameCanvas(before, snapshot.display)) this.schedulePreview();
     else this.showNewCanvas();
+  }
+  /** Undo that made a container automatic again has passed the change the hint is about. */
+  private dropPassedNote({ items }: Dashboard): void {
+    const container = findItem(items, this.layoutNote?.containerId ?? "");
+    if (container && isAutomatic(container)) this.layoutNote = undefined;
   }
   private undo = (): void => {
     if (this.current) this.restore(this.history.undo(this.current));
@@ -2032,7 +2060,8 @@ export class OdsApp extends LitElement {
     placement: PastePlacement
   ): Promise<void> {
     const { openingRound: round, widgetVersions: versions } = this;
-    await this.askToConvert(versions.outdated([data]));
+    const isAnswered = await this.askToConvert(versions.outdated([data]));
+    if (!isAnswered) this.error = strings.library.conversionFailed;
     // The undo step of a drag, and Escape, go back to where the drag began.
     await this.canvas?.changeEnded;
     // Settings that were asked for before the paste can have opened since then.
@@ -3005,6 +3034,7 @@ export class OdsApp extends LitElement {
     this.closeYaml();
     this.dropSettings();
     this.pictures.leave();
+    if (view === "dashboards" || view === "settings") this.dropLayoutChange();
     this.view = view;
   }
 
@@ -3213,6 +3243,8 @@ export class OdsApp extends LitElement {
   private onLayoutChoose(event: OdsEvent<"layout-choose">): void {
     const item = this.selectedItem;
     if (!item || !isContainer(item)) return;
+    // Only the last choice counts, whichever answer comes first.
+    this.layoutRound += 1;
     const { choice } = event.detail;
     const question = { itemId: item.id, choice };
     if (planLayoutChange(item, choice).discarded.length > 0) {
@@ -3223,8 +3255,91 @@ export class OdsApp extends LitElement {
   }
 
   private applyLayoutChoice({ itemId, choice }: LayoutQuestion): void {
-    if (!this.policy.allows("rules", [itemId])) return;
-    this.mutate((next) => changeLayout(next, itemId, choice));
+    const { hass, current } = this;
+    if (!hass || !current || !this.policy.allows("rules", [itemId])) return;
+    this.layoutRound += 1;
+    const container = findItem(current.items, itemId);
+    if (choice === "absolute") {
+      void this.freeContainer(hass, current, itemId);
+    } else if (container && isAutomatic(container)) {
+      this.setContainerLayout((next) =>
+        changeLayout(next, itemId, choice, this.primitives)
+      );
+    } else {
+      void this.arrangeContainer(hass, current, itemId, choice);
+    }
+  }
+
+  /** Changes a layout. What the hint says is about the change before it. */
+  private setContainerLayout(
+    mutator: (dashboard: Dashboard) => void,
+    note?: LayoutNote
+  ): void {
+    this.mutate(mutator);
+    this.layoutNote = note;
+  }
+
+  /** Forgets a layout change that waits for its answer, and what the last one left. */
+  private dropLayoutChange(): void {
+    this.layoutRound += 1;
+    this.layoutNote = undefined;
+  }
+
+  /** Whether an answer still counts: not once the user has done something else since. */
+  private isStillAsked(asked: Dashboard, round: number): boolean {
+    // The user did not do it when widgets were converted meanwhile, and nothing moves.
+    const now = this.widgetVersions.convert(asked);
+    return (
+      round === this.layoutRound &&
+      this.isBeingEdited(asked.id) &&
+      !this.yamlDraft &&
+      this.current !== undefined &&
+      isPictureOf(now, this.current)
+    );
+  }
+
+  /** Makes a container arrange its elements, from where the picture of them has them. */
+  private async arrangeContainer(
+    hass: HomeAssistant,
+    asked: Dashboard,
+    itemId: string,
+    choice: LayoutChoice
+  ): Promise<void> {
+    this.error = "";
+    const round = this.layoutRound;
+    const picture = await this.pictureOf(hass, asked);
+    if (!this.isStillAsked(asked, round)) return;
+    if (!picture) {
+      this.error = strings.layoutRules.changeFailed;
+      return;
+    }
+    this.setContainerLayout((next) =>
+      changeLayout(next, itemId, choice, this.primitives, picture.itemBounds)
+    );
+  }
+
+  /** Makes a container absolute once the backend has said where its elements are. */
+  private async freeContainer(
+    hass: HomeAssistant,
+    asked: Dashboard,
+    itemId: string
+  ): Promise<void> {
+    this.error = "";
+    const round = this.layoutRound;
+    try {
+      const freed = await api.freeContainer(hass, asked, itemId);
+      if (!this.isStillAsked(asked, round)) return;
+      const names = allItems(asked.items)
+        .filter(({ id }) => freed.changed.includes(id))
+        .map(({ name }) => name);
+      this.setContainerLayout(
+        (next) => makeAbsolute(next, freed.container),
+        names.length > 0 ? { containerId: itemId, names } : undefined
+      );
+    } catch (error) {
+      if (!this.isStillAsked(asked, round)) return;
+      this.error = messageFrom(error, strings.layoutRules.changeFailed);
+    }
   }
 
   private acceptLayoutChoice(): void {
@@ -3285,6 +3400,9 @@ export class OdsApp extends LitElement {
       this.dashboards = result.dashboards;
       this.brokenDashboards = result.brokenDashboards;
       this.pictures.askAgain();
+      // What was asked before is about the widgets of before.
+      this.layoutRound += 1;
+      this.previewBeforeReload = this.preview;
       this.showNotice(
         strings.library.widgetsReloaded(
           result.widgets.length,
@@ -3302,15 +3420,18 @@ export class OdsApp extends LitElement {
     this.widgets = widgets;
   }
 
-  /** What the backend answers is in the undo steps too, before anybody goes back to them. */
-  private async askToConvert(widgets: WidgetConfig[]): Promise<void> {
+  /**
+   * Returns whether everything was answered. What the backend answers is in the undo steps
+   * too, before anybody goes back to them.
+   */
+  private async askToConvert(widgets: WidgetConfig[]): Promise<boolean> {
     const { hass, widgetVersions: versions } = this;
-    if (!hass) return;
+    if (!hass) return false;
     const isAnswered = await versions.ask(widgets, (part) =>
       api.migrateWidgets(hass, part)
     );
     this.history.update((step) => versions.convert(step));
-    if (!isAnswered) this.error = strings.library.conversionFailed;
+    return isAnswered;
   }
 
   /**
@@ -3323,12 +3444,19 @@ export class OdsApp extends LitElement {
   private async convertWidgets(): Promise<void> {
     const { hass, current, widgetVersions: versions } = this;
     if (!hass || !current) return;
-    this.current = versions.convert(current);
-    if (this.beingSaved === current) this.beingSaved = this.current;
-    const unasked = versions.unasked([this.current, ...this.history.steps]);
+    const converted = versions.convert(current);
+    if (converted !== current) {
+      this.current = converted;
+      if (this.beingSaved === current) this.beingSaved = converted;
+      // Without a picture of what is open now, an element with no place in it stays locked.
+      void this.composePreview();
+    }
+    const unasked = versions.unasked([converted, ...this.history.steps]);
     if (unasked.length === 0) return;
-    await this.askToConvert(unasked);
+    const isAnswered = await this.askToConvert(unasked);
     await this.convertWidgets();
+    // After that, because a new picture clears the error of the last one.
+    if (!isAnswered) this.error = strings.library.conversionFailed;
   }
 
   private showNotice(message: string): void {
@@ -3817,6 +3945,29 @@ export class OdsApp extends LitElement {
     void this.focusPage();
   }
 
+  private closeLayoutNote(): void {
+    this.layoutNote = undefined;
+    void this.focusPage();
+  }
+
+  /** Names what looks different, as long as the container is there. */
+  private renderLayoutNote(): TemplateResult | typeof nothing {
+    const { layoutNote: note, current } = this;
+    if (!note || !findItem(current?.items ?? [], note.containerId)) {
+      return nothing;
+    }
+    return html`
+      <ha-alert alert-type="info" class="hint layout-note">
+        <div class="hint-text" role="group" tabindex="0">
+          ${strings.layoutRules.looksDifferent(note.names.join(", "))}
+        </div>
+        <ha-button slot="action" @click=${this.closeLayoutNote}>
+          ${strings.common.close}
+        </ha-button>
+      </ha-alert>
+    `;
+  }
+
   private noteLostVersion({ id, name }: DashboardReference): void {
     this.versionsLostOf = new Map(this.versionsLostOf).set(id, name);
   }
@@ -3879,7 +4030,7 @@ export class OdsApp extends LitElement {
       return nothing;
     }
     return html`
-      <div class="narrow-warning">
+      <div class="hint narrow-warning">
         <ha-alert
           alert-type="warning"
           dismissable
@@ -3897,7 +4048,7 @@ export class OdsApp extends LitElement {
     `;
   }
 
-  /** What lies over every tab of the editor. The status stays when the tab changes. */
+  /** What lies over every tab of the editor, one below the other. */
   private renderHints(): TemplateResult {
     return html`
       <div class="hints" style=${this.layoutStyle()}>
@@ -3905,7 +4056,7 @@ export class OdsApp extends LitElement {
           .message=${this.deliveries.message(this.hass)}
           @delivery-status-close=${this.closeDeliveryStatus}
         ></ods-delivery-status>
-        ${this.renderNarrowWarning()}
+        ${this.renderLayoutNote()} ${this.renderNarrowWarning()}
       </div>
     `;
   }

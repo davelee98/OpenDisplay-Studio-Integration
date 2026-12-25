@@ -114,11 +114,11 @@ describe("editing automatic layouts in Design", () => {
         ]),
       ]),
     ];
-    expect(editsOf(items, "wrapper")).toEqual(PLACED);
+    expect(editsOf(items, "wrapper")).toEqual([...PLACED, "rules"]);
     expect(editsOf(items, "outer")).toEqual([...PLACED, "rules"]);
     expect(editsOf(items, "label")).toEqual(["fields", "request"]);
     expect(editsOf(items, "nested")).toEqual(["fields", "rules", "request"]);
-    expect(editsOf(items, "absolute")).toEqual(["fields", "request"]);
+    expect(editsOf(items, "absolute")).toEqual(["fields", "rules", "request"]);
     // It has a place of its own again, but in a container that has none.
     expect(editsOf(items, "deep")).toEqual([]);
     // Its own place counts, but the stored size of the container around it may not.
@@ -135,10 +135,13 @@ describe("editing automatic layouts in Design", () => {
       grouped: true,
     });
     expect(editsOf([group], "group")).toEqual(["place", "align", "fields"]);
-    expect(editsOf([group], "box")).toEqual(PLACED);
+    expect(editsOf([group], "box")).toEqual([...PLACED, "rules"]);
   });
 
-  it("allows everything but layout rules in an absolute dashboard", () => {
+  it("offers a layout for every container but a group", () => {
+    const box = containerItem("box", [textItem()]);
+    expect(editsOf([box], "box")).toEqual([...PLACED, "rules"]);
+    expect(editsOf([box], "text")).toEqual(PLACED);
     const group = containerItem("group", [textItem()], { grouped: true });
     expect(editsOf([group], "group")).toEqual(PLACED);
     expect(editsOf([group], "text")).toEqual(PLACED);

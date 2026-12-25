@@ -645,13 +645,41 @@ export const strings = {
 
   layoutRules: {
     layout: "Layout",
-    choices: { row: "Row", column: "Column", grid: "Grid", masonry: "Masonry" },
+    choices: {
+      absolute: "Absolute",
+      row: "Row",
+      column: "Column",
+      grid: "Grid",
+      masonry: "Masonry",
+    },
     help: {
+      absolute: "Every element stays where you put it.",
       row: "Elements side by side, from left to right.",
       column: "Elements below each other, from top to bottom.",
       grid: "Elements in columns, row by row.",
       masonry: "Elements in columns, each where there is room first.",
     },
+    refused: (name: string, layout: string): string => {
+      const names: Record<string, string> = {
+        row: "a row",
+        column: "a column",
+        grid: "a grid",
+        masonry: "a masonry",
+      };
+      return `${name} cannot be in ${names[layout] ?? layout}.`;
+    },
+    refusedBecause: (field: string, label: string): string => {
+      if (field === "type") return "Its type needs a fixed place.";
+      if (field === "rotation") return "It is rotated.";
+      if (field === "visible") {
+        return "Its visibility is not a single expression.";
+      }
+      return `An expression sets its ${label}.`;
+    },
+    groupFirst: "Group it first.",
+    changeFailed: "The layout could not be changed",
+    looksDifferent: (names: string): string =>
+      `These elements can look different now: ${names}`,
     gap: "Gap",
     padding: "Padding",
     gaps: "Row and column gaps",

@@ -29,7 +29,7 @@ if TYPE_CHECKING:
 
     from homeassistant.core import HomeAssistant
 
-type PeriodLength = Literal["day", "week", "month"]
+type PeriodLength = Literal["hour", "day", "week", "month", "year"]
 type StatisticKind = Literal["change", "max", "mean", "min", "state", "sum"]
 
 # New statistics are written once an hour.
@@ -39,7 +39,7 @@ MAX_ENTRIES: Final = 64
 
 @dataclass(frozen=True, slots=True)
 class StatisticsPeriod:
-    """One day, week or month in Home Assistant's time zone."""
+    """One hour, or one day, week, month or year in Home Assistant's time zone."""
 
     start: datetime
     end: datetime

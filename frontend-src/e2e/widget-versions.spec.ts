@@ -189,6 +189,19 @@ test("an open dashboard goes on with the new version, also past the reload", asy
   expect(await storedNotices(page)).toEqual([version2("Garage open")]);
 });
 
+test("the picture is drawn again after the conversion", async ({ page }) => {
+  await openWithNotice(page);
+  await onCommand(page, MIGRATE, "late");
+  await update(page);
+  await expect.poll(() => callCount(page, MIGRATE)).toBe(1);
+  expect(await openNotices(page)).not.toEqual([version2("Door open")]);
+
+  // Nothing else is changed, so no edit asks for a picture.
+  await finishCommands(page);
+  await expect.poll(() => openNotices(page)).toEqual([version2("Door open")]);
+  await expect(undo(page)).toBeDisabled();
+});
+
 test("the steps that redo brings back are converted too", async ({ page }) => {
   await openWithNotice(page);
   await message(page).fill("Window open");
@@ -782,5 +795,56 @@ test.describe("undo after the package is gone again", () => {
     await undo(page).click();
 
     await expectNewForm(page);
+  });
+});
+
+test.describe("a container that stops arranging a widget of the old version", () => {
+  const FREE = "opendisplay_studio/free_container";
+  const layout = (page: Page) =>
+    page.getByRole("combobox", { name: "Layout", exact: true });
+  const makeAbsoluteLate = async (page: Page) => {
+    await onCommand(page, FREE, "late");
+    await layout(page).selectOption("Absolute");
+    await expect.poll(() => callCount(page, FREE)).toBe(1);
+  };
+
+  test.beforeEach(async ({ page }) => {
+    await openWithNotice(page);
+    await row(page, "Box").click();
+    await layout(page).selectOption("Row");
+    await expect(layout(page)).toHaveValue("row");
+  });
+
+  test("ends when a reload brings the new version", async ({ page }) => {
+    await makeAbsoluteLate(page);
+    await update(page);
+    await expect.poll(() => openNotices(page)).toEqual([version2("Door open")]);
+    await finishCommands(page, FREE);
+    await page.waitForTimeout(100);
+
+    await expect(layout(page)).toHaveValue("row");
+    await undo(page).click();
+    await expect(undo(page)).toBeDisabled();
+  });
+
+  test("goes on when only the conversion comes in between", async ({
+    page,
+  }) => {
+    await onCommand(page, MIGRATE, "late");
+    await update(page);
+    await expect.poll(() => callCount(page, MIGRATE)).toBe(1);
+    await makeAbsoluteLate(page);
+    await finishCommands(page, MIGRATE);
+    await expect.poll(() => openNotices(page)).toEqual([version2("Door open")]);
+    await finishCommands(page, FREE);
+
+    await expect(layout(page)).toHaveValue("absolute");
+    await expect.poll(() => openNotices(page)).toEqual([version2("Door open")]);
+    await undo(page).click();
+    await expect(layout(page)).toHaveValue("row");
+    await undo(page).click();
+    await expect(undo(page)).toBeDisabled();
+    await row(page, "Hall notice").click();
+    await expect(headline(page)).toHaveValue("Door open");
   });
 });

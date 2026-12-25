@@ -83,6 +83,8 @@
     "src/types.ts",
     "src/layout-schema.ts",
     "src/automatic-placement.ts",
+    "src/becoming-automatic.ts",
+    "src/becoming-automatic.test.ts",
     "src/design-policy.ts",
     "src/misplaced-rules.ts",
     "src/layout-controls.ts",

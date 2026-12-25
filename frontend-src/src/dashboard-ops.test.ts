@@ -5,6 +5,7 @@ import {
   changeLayoutRule,
   createPrimitiveItem,
   createWidgetItem,
+  makeAbsolute,
   moveLayer,
   removeItem,
   setDisplayBackground,
@@ -475,8 +476,79 @@ describe("the layout of a container", () => {
     const dashboard = dashboardWith([grid]);
     const before = structuredClone(grid);
     changeLayoutRule(dashboard, "grid", "gap", 9);
-    changeLayout(dashboard, "grid", "row");
+    changeLayout(dashboard, "grid", "row", primitiveDefinitions);
+    makeAbsolute(dashboard, { ...grid, x: 0, children: [] });
     expect(dashboard.items).toEqual([before]);
+  });
+
+  it("arranges the elements of an absolute container as they lie on the display", () => {
+    const clock = { ...widgetItem("clock"), layoutRules: { grow: 1 } };
+    clock.frame = { x: 60, y: 0, width: 30, height: 20 };
+    const box = containerItem("box", [clock, textItem("label")]);
+    const dashboard = dashboardWith([box]);
+    changeLayout(dashboard, "box", "row", primitiveDefinitions);
+    expect(dashboard.items).toEqual([
+      {
+        ...box,
+        layoutRules: { display: "flex", gap: 8, padding: 8 },
+        children: [
+          textItem("label"),
+          { ...clock, layoutRules: { grow: 1, w: 30, h: 20 } },
+        ],
+      },
+    ]);
+  });
+
+  it("changes nothing if an element cannot be arranged, nor in a group", () => {
+    const pattern = primitiveItem("rectangle_pattern", "pattern");
+    const dashboard = dashboardWith([
+      containerItem("box", [widgetItem(), pattern]),
+      containerItem("group", [textItem()], { grouped: true }),
+    ]);
+    const before = structuredClone(dashboard);
+    changeLayout(dashboard, "box", "row", primitiveDefinitions);
+    changeLayout(dashboard, "group", "row", primitiveDefinitions);
+    expect(dashboard).toEqual(before);
+  });
+
+  it("keeps the shown size of a container that another one arranges", () => {
+    const inner = containerItem("inner", []);
+    const row = containerItem("row", [inner], {
+      layoutRules: { display: "flex" },
+    });
+    const dashboard = dashboardWith([row]);
+    const bounds = { inner: { x: 0, y: 0, width: 90, height: 60 } };
+    changeLayout(dashboard, "inner", "column", primitiveDefinitions, bounds);
+    expect(findItem(dashboard.items, "inner")?.layoutRules).toEqual({
+      display: "flex",
+      direction: "column",
+      gap: 8,
+      padding: 8,
+      w: 90,
+      h: 60,
+    });
+  });
+
+  it("takes the places of the elements when a container becomes absolute", () => {
+    const clock = { ...widgetItem("clock"), layoutRules: { w: 40, grow: 1 } };
+    const row = containerItem("row", [clock], {
+      layoutRules: { display: "flex", gap: 8, w: "50%" },
+    });
+    const dashboard = dashboardWith([containerItem("outer", [row])]);
+    const frame = { x: 8, y: 8, width: 40, height: 104 };
+    const freed = { ...row, width: 150, children: [{ ...clock, frame }] };
+    makeAbsolute(dashboard, freed);
+    // Every change drops the rules that have no meaning where an element is now.
+    expect(findItem(dashboard.items, "row")).toEqual({
+      ...row,
+      width: 150,
+      layoutRules: { w: "50%" },
+      children: [{ ...clock, frame }],
+    });
+
+    delete row.layoutRules;
+    makeAbsolute(dashboard, { ...freed, children: [] });
+    expect(findItem(dashboard.items, "row")).toMatchObject({ children: [] });
   });
 
   it("changes the rule of an arranged element, unless it is locked", () => {
@@ -500,7 +572,7 @@ describe("the layout of a container", () => {
     const dashboard = dashboardWith([arranging("one"), arranging("two")]);
     const before = structuredClone(dashboard.items);
     changeLayoutRule(dashboard, "one", "gap", 9);
-    changeLayout(dashboard, "one", "masonry");
+    changeLayout(dashboard, "one", "masonry", primitiveDefinitions);
     expect(dashboard.items).toEqual([
       {
         ...before[0],
