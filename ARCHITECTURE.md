@@ -127,9 +127,9 @@ date.
 
 `pauses.py` (`Pauses`) keeps which displays are paused in `opendisplay_studio.pauses`:
 `{"until": <time>}` for each, with null for a pause without an end. It is one more `EntryKind` of
-`display_entries.py`. The end is a moment in UTC. Once it has passed the pause is over, but it is not
-taken out of the file, so a clock that is wrong for a minute after the start ends no pause for good.
-One timer looks at the next end, and at least every 15 minutes while any end is stored.
+`display_entries.py`. The end is a moment in UTC. Once it has passed the pause is over, but it is
+not taken out of the file, so a clock that is wrong for a minute after the start ends no pause for
+good. One timer looks at the next end, and at least every 15 minutes while any end is stored.
 
 `decide` answers `Paused` to everybody but a person, before the interval and the quiet hours:
 
@@ -141,11 +141,12 @@ One timer looks at the next end, and at least every 15 minutes while any end is 
 - A drawing that goes on ends at the check before its upload. An upload goes on, and so does a
   picture that waits in OpenDisplay.
 
-`opendisplay_studio/pause_display` takes `device_id` and `minutes`, 1 to 43200 or null for no end. It
-is no time, because the clock of the browser may be wrong. `opendisplay_studio/resume_display` takes
-`device_id`. Both are for administrators only and answer `{pause: {until}}`, or `{pause: null}`. The
-errors are `display_unknown`, `invalid_pause` and `save_unconfirmed`. If the file cannot be read, no
-display counts as paused, and `subscribe_displays` has the `pausesError` `pauses_unreadable`.
+`opendisplay_studio/pause_display` takes `device_id` and `minutes`, 1 to 43200 or null for no end.
+It is no time, because the clock of the browser may be wrong. `opendisplay_studio/resume_display`
+takes `device_id`. Both are for administrators only and answer `{pause: {until}}`, or
+`{pause: null}`. The errors are `display_unknown`, `invalid_pause` and `save_unconfirmed`. If the file cannot
+be read, no display counts as paused, and `subscribe_displays` has the `pausesError`
+`pauses_unreadable`.
 
 ### Automatic refreshing
 
@@ -213,19 +214,19 @@ gone, the page says so. The elements are `ods-settings-displays` with
 `ods-display-card`, `ods-update-offer` after a send and `ods-guide-updates` in the guide.
 
 The `reason` is one of `minimum_interval`, `uploading`, `queued_picture`, `automation`,
-`quiet_hours`, `paused`, `other_display`, `retry`, `starting`, `display_unavailable`, `display_size`,
-`dashboard_missing`, `dashboard_draft` or `dashboard_broken`.
+`quiet_hours`, `paused`, `other_display`, `retry`, `starting`, `display_unavailable`,
+`display_size`, `dashboard_missing`, `dashboard_draft` or `dashboard_broken`.
 
 ### Entities
 
-`select.py`, `button.py` and `sensor.py` have one entity each and `switch.py` two for every display that
-OpenDisplay has set up, also while it is not loaded. `display_entities.py` has what they share. An
-entity is on the device of OpenDisplay only because its `device_entry` is set. `device_info` would
-make that device one of Studio too, which Home Assistant no longer allows. Their unique ids are
-`<device id>-dashboard`, `-send_now`, `-automatic_refreshing`, `-paused` and `-last_update`.
+`select.py`, `button.py` and `sensor.py` have one entity each and `switch.py` two for every display
+that OpenDisplay has set up, also while it is not loaded. `display_entities.py` has what they share.
+An entity is on the device of OpenDisplay only because its `device_entry` is set. `device_info`
+would make that device one of Studio too, which Home Assistant no longer allows. Their unique ids
+are `<device id>-dashboard`, `-send_now`, `-automatic_refreshing`, `-paused` and `-last_update`.
 
-They store nothing. Each reads the schedule, the pause, the dashboards and the deliveries again at every
-change and writes a new state only if it shows something else. Home Assistant would keep the
+They store nothing. Each reads the schedule, the pause, the dashboards and the deliveries again at
+every change and writes a new state only if it shows something else. Home Assistant would keep the
 entities of a removed display, so `async_remove_lost_entities` removes them, also at the start. It
 looks one step after the change: Home Assistant itself has not told the entities yet before.
 
@@ -300,10 +301,11 @@ count as a failure with the text for each (`KINDS`), and two things for each dis
   would have come for it. The picture of another sender ends the wait, and so does one whose end
   nobody told.
 
-Only the time counts in which Studio ran and the display was not paused. It comes from `monotonic()`,
-so a clock that jumps changes nothing. `DisplayClock` stands still in a pause. The time on the wall is only for the text. If the next attempt begins after more than 24
-such hours (8 days without refreshing), the count begins again. What was reported stays with
-refreshing, and ends after the 8 days without.
+Only the time counts in which Studio ran and the display was not paused. It comes from
+`monotonic()`, so a clock that jumps changes nothing. `DisplayClock` stands still in a pause. The
+time on the wall is only for the text. If the next attempt begins after more than 24 such hours (8
+days without refreshing), the count begins again. What was reported stays with refreshing, and ends
+after the 8 days without.
 
 Both are stored as `failing` and `waiting` beside the last sends of the display, with `quiet`, the
 time since anybody tried. They hold seconds before the write and not times, so what passes until the

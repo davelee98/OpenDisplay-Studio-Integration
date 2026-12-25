@@ -546,6 +546,19 @@ class TestWhatHasBegun:
             await quiet.until(61)
             assert uploads.displays == []
 
+    @pytest.mark.usefixtures("uploads")
+    async def test_a_refresh_that_comes_too_late_is_no_entry(
+        self, quiet: Quiet, log: Log
+    ) -> None:
+        x = await quiet.home.save("X")
+        await quiet.pause()
+        refresh = SendRequest("refresh", force=False, context=None)
+
+        sent = await async_send_dashboard(quiet.hass, x, [quiet.hall], refresh)
+
+        assert sent.outcomes == {quiet.hall: Paused(at(HOUR))}
+        assert await log.results() == []
+
     async def test_an_upload_goes_on(
         self, quiet: Quiet, sleeping: SleepingDisplays, log: Log
     ) -> None:
@@ -803,19 +816,23 @@ class TestADisplayThatCannotBeUpdated:
         assert problems.kind == "cannot_update_failed"
 
     async def test_a_display_that_is_held_back_is_paused_too(
-        self, quiet: Quiet, problems: Problems
+        self, quiet: Quiet, uploads: Uploads, problems: Problems
     ) -> None:
         """Its dashboard could not go out now, but nobody wants it to."""
+        uploads.errors.clear()
         await quiet.show_normal()
         await quiet.pause(3 * A_DAY)
         problems.set_loaded(False)
 
         await quiet.until(3 * A_DAY - 1)
         assert problems.issue() is None
+        await quiet.until(3 * A_DAY + 0.1)
         await quiet.until(3 * A_DAY + 23 * HOUR)
         assert problems.issue() is None
         await quiet.until(3 * A_DAY + 25 * HOUR)
         assert problems.kind == "cannot_update_not_loaded"
+        end = dt_util.as_local(at(3 * A_DAY)).strftime("%Y-%m-%d %H:%M")
+        assert problems.placeholders["since"] == end
 
     async def test_a_message_that_is_shown_stays_until_it_works(
         self, quiet: Quiet, problems: Problems, uploads: Uploads

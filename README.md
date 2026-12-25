@@ -829,8 +829,8 @@ with `force` or with **Send now**. Turn the switch off, and Studio goes on. If s
 meanwhile, the display then gets one picture with the data of now. The shortest interval and quiet
 hours still count.
 
-- **What you send yourself still goes out at once**: from the editor, and with **Dashboard** or **Send
-  now** in Home Assistant. The pause goes on.
+- **What you send yourself still goes out at once**: from the editor, and with **Dashboard** or
+  **Send now** in Home Assistant. The pause goes on.
 - **Automations get the answer `paused`** from the action `opendisplay_studio.send_dashboard`. It is
   no error, and what they asked for is not sent later. Last sends shows "Not sent: the display is
   paused". A script that you start yourself counts as you, so it still sends.
@@ -848,8 +848,8 @@ pause the display in the living room while you are away.
 
 Home Assistant shows none of these entities to its voice assistants by itself. Choose them under
 **Settings → Voice assistants → Expose**. Then you can turn **Automatic refreshing** and **Pause
-Studio updates** on and off and ask for **Last update**. Home Assistant has no sentence that chooses from a list or presses a
-button. Put that into a script, expose the script, and say its name.
+Studio updates** on and off and ask for **Last update**. Home Assistant has no sentence that chooses
+from a list or presses a button. Put that into a script, expose the script, and say its name.
 
 A voice satellite, such as a speaker in the kitchen, does not tell who spoke. So Studio treats it as
 an automation: the choice counts at once, and the picture waits for its time. In the app or the
@@ -868,11 +868,11 @@ again, when you choose another usual dashboard for the display or turn **Automat
 off. It stays while the dashboard is a Draft, because nothing is sent then. You can ignore it like
 any other message there.
 
-Only the time counts in which Home Assistant ran and the display was not
-[paused](#pause-a-display). If it is off for some hours each night, the message comes later. The 24 hours begin again if Studio did not try for more than 24 of them, or for
-8 days without automatic refreshing. A message that is already there stays, but without automatic
-refreshing it goes away after those 8 days too, with the next attempt or the next start of Home
-Assistant.
+Only the time counts in which Home Assistant ran and the display was not [paused](#pause-a-display).
+If it is off for some hours each night, the message comes later. The 24 hours begin again if Studio
+did not try for more than 24 of them, or for 8 days without automatic refreshing. A message that is
+already there stays, but without automatic refreshing it goes away after those 8 days too, with the
+next attempt or the next start of Home Assistant.
 
 For a sleeping display, only the time counts in which a picture really waits for it. A restart of
 Home Assistant ends that wait, and the time goes on with the next picture.
