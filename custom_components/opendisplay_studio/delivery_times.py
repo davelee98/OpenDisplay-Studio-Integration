@@ -12,6 +12,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, LOGGER
 from .delivery_record import as_moment
+from .send_failures import DisplayFailures, restored_failures, running_time
 from .send_history import restored
 from .send_log import SendLog
 
@@ -62,7 +63,9 @@ class DeliveryTimes:
         self._times: dict[str, datetime] = {}
         self._is_save_planned = False
         self._saved_at: datetime | None = None
-        self.send_log = SendLog(self._plan_save)
+        self.send_log = SendLog(self.plan_save)
+        # Kept by `UpdateProblems`.
+        self.failures: dict[str, DisplayFailures] = {}
 
     async def async_load(self) -> None:
         """Read what was stored."""
@@ -84,12 +87,17 @@ class DeliveryTimes:
             device_id: moment for device_id, moment in times.items() if moment
         }
         self._load_sends(entries)
-        # A display that never got a picture has only sends.
+        self._load_failures(entries)
+        # A display that never got a picture has no time.
         unreadable = [
             device_id
             for device_id, entry in entries.items()
             if device_id not in self._times
-            and not (isinstance(entry, dict) and entry.keys() == {"sends"})
+            and not (
+                isinstance(entry, dict)
+                and "sends" in entry
+                and "lastDeliveredAt" not in entry
+            )
         ]
         if displays is not entries or unreadable:
             LOGGER.warning(
@@ -111,11 +119,27 @@ class DeliveryTimes:
                 self.send_log.restore(device_id, readable)
             if any(send.as_dict() not in stored for send in readable):
                 # The restart ended it, and that has a time now.
-                self._plan_save()
+                self.plan_save()
         if damaged:
             LOGGER.warning(
                 "%d of the last sends to displays could not be read. Studio no longer "
                 "shows them",
+                damaged,
+            )
+
+    def _load_failures(self, entries: dict[str, Any]) -> None:
+        """Read since when displays could not be updated, and leave out the damaged."""
+        damaged = 0
+        ran = running_time()
+        for device_id, entry in entries.items():
+            failures = restored_failures(entry if isinstance(entry, dict) else {}, ran)
+            if failures is None:
+                damaged += 1
+            elif failures.failing or failures.waiting:
+                self.failures[device_id] = failures
+        if damaged:
+            LOGGER.warning(
+                "The failures of %d displays could not be read. Studio counts anew",
                 damaged,
             )
 
@@ -140,14 +164,15 @@ class DeliveryTimes:
         last = self.last(delivery.device_id)
         if last is None or delivery.counts_from > last:
             self._times[delivery.device_id] = delivery.counts_from
-            self._plan_save()
+            self.plan_save()
 
     @callback
     def note_stop(self) -> None:
         """Let Home Assistant write the sends without a result too, when it stops."""
-        self._plan_save()
+        self.plan_save()
 
-    def _plan_save(self) -> None:
+    @callback
+    def plan_save(self) -> None:
         """Write the file soon, or later if that was done a short time ago."""
         if self._is_save_planned:
             return
@@ -164,7 +189,9 @@ class DeliveryTimes:
         self._is_save_planned = False
         self._saved_at = dt_util.utcnow()
         devices = dr.async_get(self._hass)
-        device_ids = dict.fromkeys([*self._times, *self.send_log.displays()])
+        device_ids = dict.fromkeys(
+            [*self._times, *self.send_log.displays(), *self.failures]
+        )
         return {
             "displays": {
                 device_id: self._entry(device_id)
@@ -181,8 +208,10 @@ class DeliveryTimes:
             for send in self.send_log.sends(device_id)
             if self._hass.is_stopping or not send.is_open
         ]
+        failures = self.failures.get(device_id, DisplayFailures())
         return {
             **({"lastDeliveredAt": moment.isoformat()} if moment else {}),
             # In the order in which they began.
             "sends": [send.as_dict() for send in reversed(sends)],
+            **failures.as_dict(running_time()),
         }

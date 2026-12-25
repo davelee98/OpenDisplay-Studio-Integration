@@ -1,6 +1,9 @@
 import type { StringsOverride } from "./i18n";
 import { timeAgo } from "./time-ago";
 
+/** The switch of a display. Other texts name it. */
+const keepUpToDate = "Aktuell halten";
+
 /**
  * The German text of the panel. Anything missing here is shown in English, so a
  * translator can finish it without breaking anything.
@@ -264,7 +267,7 @@ export const german: StringsOverride = {
     broken: (name: string): string => `${name} (defekt)`,
     otherSize: (name: string): string => `${name} (andere Größe)`,
     deleted: "Ein gelöschtes Dashboard",
-    automatic: "Aktuell halten",
+    automatic: keepUpToDate,
     lastUpdate: "Letzte Aktualisierung",
     never: "Noch keine von Studio",
     next: "Nächste Aktualisierung",
@@ -332,6 +335,72 @@ export const german: StringsOverride = {
         "Diese Einstellungen passen nicht zusammen. Es wurde nichts geändert.",
       save_unconfirmed:
         "Studio konnte nicht prüfen, ob das gespeichert wurde. Lade die Seite neu, um zu sehen, was gespeichert ist.",
+    },
+    sends: {
+      title: "Zuletzt gesendet",
+      loading: "Die letzten Sendungen werden geladen…",
+      none: "Studio hat noch nichts an dieses Display gesendet",
+      loadFailed:
+        "Home Assistant sagt Studio gerade nicht, was zuletzt gesendet wurde. Studio fragt von selbst erneut.",
+      showAll: (count: number): string => `Alle ${count} anzeigen`,
+      showFewer: "Weniger anzeigen",
+      card: "Die Karte mit den Zahlen",
+      because: (text: string, why: string): string => `${text}, weil ${why}`,
+      sending: "Wird gesendet",
+      updated: "Aktualisiert",
+      sent: "Gesendet",
+      asleep: "Das Display schläft und bekommt das Bild, sobald es aufwacht",
+      unconfirmed: "OpenDisplay meldet nicht, ob es angekommen ist",
+      notSent: (why: string): string => `Nicht gesendet: ${why}`,
+      samePicture: "Das Bild ist dasselbe",
+      alreadyWaiting: "Dasselbe Bild wartete schon auf das Display",
+      dropped: (why: string): string => `Nicht beim Display angekommen: ${why}`,
+      failed: (why: string): string => `Fehlgeschlagen: ${why}`,
+      stopped: "Vor dem Senden abgebrochen",
+      stoppedBy: (why: string): string => `Vor dem Senden abgebrochen: ${why}`,
+      unknownResult: "Studio weiß nicht, was daraus geworden ist",
+      unknownReason: "Studio weiß nicht, warum",
+      saidWords: (words: string): string => `OpenDisplay meldet „${words}“`,
+      tried: "Versucht",
+      waited: (since: string): string => `Wartete seit ${since}`,
+      often: (count: number, since: string): string =>
+        `${count}-mal seit ${since}`,
+      lastBecause: (often: string, why: string): string =>
+        `${often}, zuletzt, weil ${why}`,
+      entityChanged: (name: string): string => `sich ${name} geändert hat`,
+      anEntityChanged: "sich eine Entität geändert hat",
+      causes: {
+        person: "jemand das wollte",
+        orientation_card: "jemand wissen wollte, wo beim Display oben ist",
+        automation: "eine Automation das wollte",
+        content_time: "etwas darin von der Zeit abhängt",
+        longest_interval: "der längste Abstand um war",
+        saved: "das Dashboard gespeichert wurde",
+        reloaded: "die Widgets neu geladen wurden",
+        start:
+          "Studio gerade gestartet war oder das Display gerade gefunden hatte",
+        chosen: `dieses Dashboard gewählt oder „${keepUpToDate}“ eingeschaltet wurde`,
+        returned: "das Display vorher ein anderes Bild gezeigt hat",
+        retry: "der letzte Versuch fehlgeschlagen ist",
+        margins: "die Ränder des Displays geändert wurden",
+      },
+      failures: {
+        dashboard_broken: "Das Dashboard ist defekt",
+        dashboard_draft: "Das Dashboard ist ein Entwurf",
+        dashboard_unknown: "Das Dashboard wurde gelöscht",
+        display_failed: "OpenDisplay konnte das Bild nicht senden",
+        display_size: "Das Dashboard hat eine andere Größe als das Display",
+        display_unavailable:
+          "Home Assistant konnte das Display nicht erreichen",
+        home_assistant_stopped: "Home Assistant wurde beendet",
+        not_loaded: "Studio war ausgeschaltet",
+        picture_not_read: "OpenDisplay konnte das Bild nicht lesen",
+        render_failed: "Studio konnte das Dashboard nicht zeichnen",
+        upload_failed:
+          "Das Bild konnte nicht gesendet werden. Warum, steht im Protokoll von Home Assistant",
+        upload_stopped:
+          "OpenDisplay wurde währenddessen ausgeschaltet oder neu geladen",
+      },
     },
     changeFailed:
       "Die Einstellungen des Displays konnten nicht geändert werden",

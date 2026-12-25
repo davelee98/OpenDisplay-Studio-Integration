@@ -41,6 +41,7 @@ from custom_components.opendisplay_studio.send_action import (
     async_register_send_action,
 )
 from custom_components.opendisplay_studio.send_rules import Send
+from custom_components.opendisplay_studio.update_problems import UpdateProblems
 from custom_components.opendisplay_studio.websocket import async_register_commands
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
 
@@ -89,6 +90,7 @@ async def studio(hass: HomeAssistant) -> OpenDisplayStudioData:
         schedules=ScheduleStore(hass),
         display_settings=DisplaySettingsStore(hass),
         auto_refresh=AutoRefresh(hass),
+        update_problems=UpdateProblems(hass),
     )
     await data.dashboards.async_load()
     hass.data[DOMAIN] = data

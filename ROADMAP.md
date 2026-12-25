@@ -2145,16 +2145,33 @@ that display can be chosen. Studio uses Home Assistant's own triggers.
     A dashboard has the same name on every display, with a number if another one has that name.
   - They never make a display due themselves, but an entity that follows them can, see 15.1. A
     Device card leaves them out.
-- [ ] **15.5 Why it changed.** For each display Studio shows the last sends: when, which
+- [x] **15.5 Why it changed.** For each display Studio shows the last sends: when, which
   dashboard, what caused it, and whether it was sent, skipped or failed, with the reason.
-  - *(done in the backend)* The last 20 sends of each display, which survive a restart, a command
-    for the panel, and their numbers in the problem report. Still open: the list in the panel.
+  - The last 20 sends of each display, which survive a restart, a command for the panel, and their
+    numbers in the problem report.
+  - The card of the display lists five, and all on request, each with one sentence. An entity has its
+    name, or its ID if it is gone.
   - One entry for each send of Studio, from the drawing on, whoever asked for it. Waiting is no
     entry but the state of the display (15.1). Sends in a row that changed nothing, for the same
     reason, are one entry with a count. Other senders are not in the list.
-- [ ] **15.10 A display that cannot be updated.** When sends to a display have failed for 24 hours,
+- [x] **15.10 A display that cannot be updated.** When sends to a display have failed for 24 hours,
   a repair issue in Home Assistant names the display and the reason. It goes away after the next
   send that works. Test both transitions with simulated time.
+  - The 24 hours begin with the first send that failed since a picture last got there. Only the time
+    counts in which Studio ran, on a clock that never jumps. The issue comes with a failure after
+    that time, never with a timer.
+  - A failure is also a picture that a sleeping display never came for, an upload that never ends,
+    and a picture that is due while the display is not loaded or its dashboard is broken, deleted or
+    of another size. A Draft, quiet hours, waiting and a stop of Home Assistant are none.
+  - A single send that fails on a display without refreshing never makes an issue.
+  - A failure counts on only if the next attempt begins within 24 hours after it, or within 8 days
+    without refreshing, and time in which Home Assistant was off is not part of that either. Later
+    the count begins again. An issue that is there already stays, but without refreshing it ends
+    after those 8 days too.
+  - A sleeping display: only the time counts in which a picture really waited, also with several
+    that replaced each other. 24 hours of that are a failure. The time between a picture that
+    OpenDisplay forgot in a restart and the next one does not count.
+  - Another dashboard, or turning the refreshing on or off, removes it and begins the count again.
 
 **Milestone complete when** a first-time user can send a starter with their own data and
 see whether delivery is confirmed, queued or unconfirmed. With simulated time, check that a

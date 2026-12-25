@@ -21,6 +21,7 @@ import {
 import { MockPictures } from "./dev-dashboard-pictures";
 import { MockDeliveries } from "./dev-delivery";
 import { MockDisplays } from "./dev-displays";
+import { MockSends } from "./dev-sends";
 import "./dev-entity-picker";
 import {
   mockAutomaticFrames,
@@ -1459,16 +1460,19 @@ const displays = new MockDisplays(
   () => displayDevices,
   () => dashboards
 );
+const lastSends = new MockSends();
+const subscriptions = new Map([
+  ["opendisplay_studio/subscribe_displays", displays.subscribe],
+  ["opendisplay_studio/subscribe_sends", lastSends.subscribe],
+]);
 const subscribeMessage: HomeAssistant["connection"]["subscribeMessage"] = (
   callback,
   message,
   options
 ) => {
-  const source =
-    message.type === "opendisplay_studio/subscribe_displays"
-      ? displays.subscribe
-      : deliveries.subscribeMessage;
-  return source(callback, message, options);
+  const subscribe =
+    subscriptions.get(String(message.type)) ?? deliveries.subscribeMessage;
+  return subscribe(callback, message, options);
 };
 
 /** The displays that no picture gets to, or all of them. */
@@ -1844,6 +1848,8 @@ declare global {
         MockDisplays,
         "change" | "loseSchedules" | "refuse" | "listening"
       >;
+      /** What the backend remembers of the last sends to each display. */
+      lastSends: Pick<MockSends, "set" | "refuse" | "beLate" | "listening">;
     };
   }
 }
@@ -1907,6 +1913,7 @@ window.__ODS_E2E__ = {
   },
   deliveryListeners: (deviceId) => deliveries.listening(deviceId),
   displays,
+  lastSends,
 };
 
 // Home Assistant assigns `hass` after the custom panel has connected and then

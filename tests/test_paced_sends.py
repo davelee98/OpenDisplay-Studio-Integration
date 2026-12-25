@@ -148,13 +148,17 @@ async def home(
 
 @pytest.fixture
 def call(
+    hass: HomeAssistant,
     studio: OpenDisplayStudioData,
+    hass_access_token: str,
     hass_ws_client: Callable[..., Coroutine[Any, Any, Any]],
 ) -> Call:
     """Connect anew each time: Home Assistant ends a connection when the time jumps."""
+    login = hass.auth.async_validate_access_token(hass_access_token)
+    assert login
 
     async def send(command: str, **fields: Any) -> dict[str, Any]:
-        client = await hass_ws_client()
+        client = await hass_ws_client(hass, hass.auth.async_create_access_token(login))
         await client.send_json_auto_id(
             {"type": f"opendisplay_studio/{command}", **fields}
         )

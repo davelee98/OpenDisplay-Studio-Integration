@@ -180,7 +180,8 @@ The panel gets all of this with two commands, both for administrators only:
   `display_unavailable`, `display_size`, `dashboard_unknown`, `dashboard_draft`, `dashboard_broken`,
   `invalid_schedule` and `save_unconfirmed`.
 
-In the panel, `display-watch.ts` follows the first command for every element that needs it, and
+In the panel, `display-watch.ts` follows the first command for every element that needs it. It is a
+`LiveWatch` (`live-watch.ts`), which asks again after a refusal and ends with its element.
 `display-schedules.ts` is pure and says what a card offers and which change is stored.
 `schedule-changes.ts` shows a change before its answer. If one fails after its place in the panel is
 gone, the page says so. The elements are `ods-settings-displays` with
@@ -222,7 +223,8 @@ because the caller may be stopped before. A picture that waits for a sleeping di
 result from its own `Delivery`, so a late arrival never changes another entry. A send that has to
 wait after the drawing is taken out again, since it begins anew later, and so is one whose drawing
 the reload of Studio stopped. `log_refused` is for a request of an automation, an entity or, with
-`send_to_displays`, a person that is refused before the drawing. The log only takes notes: an error in it is logged and changes no send.
+`send_to_displays`, a person that is refused before the drawing. The log only takes notes: an error
+in it is logged and changes no send.
 
 `send_history.py` is pure. It has the causes, results and reasons, puts sends in a row together that
 did not change the display and are alike (`count`), and reads what was stored. A stored entry that
@@ -253,6 +255,40 @@ the list is empty. Each has:
   `render_failed` if it could not be drawn. `REASONS` in `send_history.py` has them all.
 - `words`: what OpenDisplay said, only with `display_failed`, without addresses and at most 200
   characters.
+
+In the panel, `ods-last-sends` in the card of the display follows this command with a `LiveWatch`.
+`last-sends.ts` is pure, makes the sentences and sorts the sends by the time shown, while the command
+tells them in the order in which they began. A cause, result or reason needs a type in `types.ts`
+and a text in each `strings` file. One that the page does not know leaves a plain sentence.
+
+### A display that cannot be updated
+
+`update_problems.py` (`UpdateProblems`) has a repair issue `cannot_update_<device ID>` for each
+display that could not be updated for 24 hours. It hears the final result of each send from the log,
+and from `DisplayRefresher` what is due but held back, and changes no send. It has no timer: each
+failure is an occasion to look at the time. `send_failures.py` is pure. It has the reasons that
+count as a failure with the text for each (`KINDS`), and two things for each display:
+
+- `Failing`: the failures since a picture last got there. The first one begins the 24 hours.
+- `Waiting`: how long pictures have waited for the sleeping display. If a newer one always replaces
+  them, none expires, so 24 hours of that are a failure too. The time between a picture that was
+  `lost` in a restart and the next one does not count, because nobody knows whether the display
+  would have come for it. The picture of another sender ends the wait, and so does one whose end
+  nobody told.
+
+Only the time counts in which Studio ran. It comes from `monotonic()`, so a clock that jumps changes
+nothing. The time on the wall is only for the text. If the next attempt begins after more than 24
+such hours (8 days without refreshing), the count begins again. What was reported stays with
+refreshing, and ends after the 8 days without.
+
+Both are stored as `failing` and `waiting` beside the last sends of the display, with `quiet`, the
+time since anybody tried. They hold seconds before the write and not times, so what passes until the
+next start does not count. A crash loses what came after the last write. At the start the issues are
+made again from it, because Home Assistant keeps none that is not persistent. While a display is
+held back, the file is written once an hour, or when more than these times is new.
+
+A failure that began before the last delivery is no failure. What ends one is a delivery that counts
+for the interval, or a picture that the display shows already.
 
 ### Deliveries
 

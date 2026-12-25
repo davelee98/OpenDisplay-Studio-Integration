@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from contextlib import suppress
 from datetime import datetime
+from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
@@ -35,6 +37,7 @@ from custom_components.opendisplay_studio.diagnostics import (
     async_get_config_entry_diagnostics,
 )
 from custom_components.opendisplay_studio.rendering import OdlRenderError
+from custom_components.opendisplay_studio.send_history import CAUSES, REASONS, RESULTS
 from custom_components.opendisplay_studio.sending import (
     SendRequest,
     async_send_dashboard,
@@ -71,6 +74,7 @@ if TYPE_CHECKING:
 
     type Sends = list[dict[str, Any]]
 
+TYPES = Path(__file__).parents[1] / "frontend-src" / "src" / "types.ts"
 home = paced.home
 call = paced.call
 kept = refreshing.kept
@@ -1132,3 +1136,20 @@ async def test_the_problem_report_only_counts(hass: HomeAssistant, home: Home) -
     told = json.dumps(report)
     assert "rivate" not in told
     assert x["id"] not in told
+
+
+def test_the_panel_knows_every_word() -> None:
+    source = TYPES.read_text("utf-8")
+
+    def words_of(*names: str) -> set[str]:
+        unions = [re.search(rf"export type {name} =([^;]+);", source) for name in names]
+        return {
+            word
+            for union in unions
+            if union
+            for word in re.findall(r'"(\w+)"', union[1])
+        }
+
+    assert words_of("SendCause") == CAUSES
+    assert words_of("SendResult") == RESULTS
+    assert words_of("SendFailure", "DropReason", "SendUnchangedReason") == REASONS

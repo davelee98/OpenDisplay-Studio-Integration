@@ -632,7 +632,9 @@ this on, and nothing turns on by itself:
   [Control a display from Home Assistant](#control-a-display-from-home-assistant).
 
 **Displays** has a card for each display. It has the switch **Keep up to date**, and shows when the last
-picture arrived, what waits and why. Under **More** you find:
+picture arrived, what waits and why. **Last sends** answers why a display changed, or why it did not:
+each of the last 20 sends of Studio has a sentence such as "Updated because Outside temperature
+changed" or "Not sent: the picture is the same". Under **More** you find:
 
 | Setting | At first | What it does |
 |---|---|---|
@@ -842,6 +844,28 @@ A voice satellite, such as a speaker in the kitchen, does not tell who spoke. So
 an automation: the choice counts at once, and the picture waits for its time. In the app or the
 browser Home Assistant knows you, and the picture goes out at once.
 
+### When a display is not updated
+
+If a display could not be updated for 24 hours, a message appears under **Settings → Repairs** in
+Home Assistant. It names the display, since when nothing got there, and the last reason, such as
+what OpenDisplay said, a display that never wakes up, or a dashboard that is broken or deleted. It
+also says what you can check. A single picture that you send by hand and that fails is no reason for
+a message, and neither is a Draft or a restart of Home Assistant.
+
+The message goes away by itself once a picture gets there. It also goes away, and the 24 hours begin
+again, when you choose another usual dashboard for the display or turn **Automatic refreshing** on or
+off. It stays while the dashboard is a Draft, because nothing is sent then. You can ignore it like
+any other message there.
+
+Only the time counts in which Home Assistant ran. If it is off for some hours each night, the
+message comes later. The 24 hours begin again if Studio did not try for more than 24 of them, or for
+8 days without automatic refreshing. A message that is already there stays, but without automatic
+refreshing it goes away after those 8 days too, with the next attempt or the next start of Home
+Assistant.
+
+For a sleeping display, only the time counts in which a picture really waits for it. A restart of
+Home Assistant ends that wait, and the time goes on with the next picture.
+
 ## Working with the canvas
 
 | Do this | To get this |
@@ -1020,7 +1044,8 @@ Home Assistant adds a part of its own around `data`:
 
 - your time zone and the kind of installation
 - the operating system and its version, and the type of processor
-- what Studio's `manifest.json` says, how long Studio took to start, and its open repair issues
+- what Studio's `manifest.json` says, how long Studio took to start, and its open repair issues.
+  An issue about a display has the internal ID of that display, but not its name
 - every custom integration you use, with its version, requirements and a link to its
   documentation. **The link of a private integration can show who you are.**
 - the id of the Studio entry, which is also in the name of the file

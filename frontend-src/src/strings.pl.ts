@@ -16,6 +16,9 @@ const plural = (
   return isFew ? few : many;
 };
 
+/** The switch of a display. Other texts name it. */
+const keepUpToDate = "Aktualizuj automatycznie";
+
 /**
  * The Polish text of the panel. Anything missing here is shown in English, so a
  * translator can finish it without breaking anything.
@@ -270,7 +273,7 @@ export const polish: StringsOverride = {
     broken: (name: string): string => `${name} (uszkodzony)`,
     otherSize: (name: string): string => `${name} (inny rozmiar)`,
     deleted: "Usunięty dashboard",
-    automatic: "Aktualizuj automatycznie",
+    automatic: keepUpToDate,
     lastUpdate: "Ostatnia aktualizacja",
     never: "Jeszcze żadnej ze Studio",
     next: "Następna aktualizacja",
@@ -336,6 +339,73 @@ export const polish: StringsOverride = {
         "Te ustawienia do siebie nie pasują. Nic nie zostało zmienione.",
       save_unconfirmed:
         "Studio nie mogło sprawdzić, czy to zostało zapisane. Odśwież stronę, aby zobaczyć, co jest zapisane.",
+    },
+    sends: {
+      title: "Ostatnio wysłane",
+      loading: "Wczytywanie ostatnio wysłanych…",
+      none: "Studio jeszcze nic nie wysłało na ten wyświetlacz",
+      loadFailed:
+        "Home Assistant nie podaje teraz Studio, co ostatnio wysłano. Studio zapyta ponownie samo.",
+      showAll: (count: number): string => `Pokaż wszystkie (${count})`,
+      showFewer: "Pokaż mniej",
+      card: "Karta z cyframi",
+      because: (text: string, why: string): string =>
+        `${text}, ponieważ ${why}`,
+      sending: "Wysyłanie trwa",
+      updated: "Zaktualizowano",
+      sent: "Wysłano",
+      asleep: "Wyświetlacz śpi i dostanie obraz, gdy się obudzi",
+      unconfirmed: "OpenDisplay nie podaje, czy obraz dotarł",
+      notSent: (why: string): string => `Nie wysłano: ${why}`,
+      samePicture: "obraz jest taki sam",
+      alreadyWaiting: "ten sam obraz już czekał na wyświetlacz",
+      dropped: (why: string): string =>
+        `Obraz nie dotarł na wyświetlacz: ${why}`,
+      failed: (why: string): string => `Niepowodzenie: ${why}`,
+      stopped: "Przerwano przed wysłaniem",
+      stoppedBy: (why: string): string => `Przerwano przed wysłaniem: ${why}`,
+      unknownResult: "Studio nie wie, co się z tym stało",
+      unknownReason: "Studio nie wie dlaczego",
+      saidWords: (words: string): string => `OpenDisplay podaje „${words}”`,
+      tried: "Próbowano",
+      waited: (since: string): string => `Obraz czekał od ${since}`,
+      often: (count: number, since: string): string =>
+        `${count} razy od ${since}`,
+      lastBecause: (often: string, why: string): string =>
+        `${often}, ostatnio dlatego, że ${why}`,
+      entityChanged: (name: string): string => `zmieniła się encja ${name}`,
+      anEntityChanged: "zmieniła się encja",
+      causes: {
+        person: "ktoś o to poprosił",
+        orientation_card: "ktoś chciał wiedzieć, gdzie wyświetlacz ma górę",
+        automation: "zażądała tego automatyzacja",
+        content_time: "coś na nim zależy od czasu",
+        longest_interval: "minął najdłuższy odstęp",
+        saved: "zapisano dashboard",
+        reloaded: "ponownie wczytano widżety",
+        start: "Studio właśnie się uruchomiło lub znalazło wyświetlacz",
+        chosen: `wybrano ten dashboard lub włączono „${keepUpToDate}”`,
+        returned: "wyświetlacz pokazywał wcześniej inny obraz",
+        retry: "ostatnia próba się nie powiodła",
+        margins: "zmieniono marginesy wyświetlacza",
+      },
+      failures: {
+        dashboard_broken: "dashboard jest uszkodzony",
+        dashboard_draft: "dashboard jest szkicem",
+        dashboard_unknown: "dashboard został usunięty",
+        display_failed: "OpenDisplay nie mogło wysłać obrazu",
+        display_size: "dashboard ma inny rozmiar niż wyświetlacz",
+        display_unavailable:
+          "Home Assistant nie miał połączenia z wyświetlaczem",
+        home_assistant_stopped: "Home Assistant został zatrzymany",
+        not_loaded: "Studio było wyłączone",
+        picture_not_read: "OpenDisplay nie mogło odczytać obrazu",
+        render_failed: "Studio nie mogło narysować dashboardu",
+        upload_failed:
+          "nie udało się wysłać obrazu. Dziennik Home Assistant podaje dlaczego",
+        upload_stopped:
+          "OpenDisplay zostało w tym czasie wyłączone lub wczytane ponownie",
+      },
     },
     changeFailed: "Nie udało się zmienić ustawień wyświetlacza",
     noAnswer:

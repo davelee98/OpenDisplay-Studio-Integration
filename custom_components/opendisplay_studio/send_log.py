@@ -28,7 +28,7 @@ if TYPE_CHECKING:
     from .send_history import Cause, Result
 
 
-def _harmless[**Arguments](
+def harmless[**Arguments](
     method: Callable[Arguments, None],
 ) -> Callable[Arguments, None]:
     """Let nobody who sends hear of an error of the log."""
@@ -58,10 +58,17 @@ class SendLog:
         # Those that wait for their display in OpenDisplay.
         self._queued: dict[Delivery, LoggedSend] = {}
         self._listeners = Listeners[str]("Could not tell of a send in the log")
+        self._end_listeners = Listeners[LoggedSend]("Could not tell how a send ended")
 
     def async_listen(self, listener: Callable[[str], None]) -> CALLBACK_TYPE:
         """Call `listener` with the ID of a display after each change to its sends."""
         return self._listeners.add(listener)
+
+    def async_listen_to_ends(
+        self, listener: Callable[[LoggedSend], None]
+    ) -> CALLBACK_TYPE:
+        """Call `listener` with each send once its result is final."""
+        return self._end_listeners.add(listener)
 
     def sends(self, device_id: str) -> list[LoggedSend]:
         """Return the last sends to a display, the newest first."""
@@ -95,12 +102,12 @@ class SendLog:
         self._add(send)
         return send
 
-    @_harmless
+    @harmless
     def _add(self, send: LoggedSend) -> None:
         self._histories.setdefault(send.device_id, SendHistory()).add(send)
         self._listeners.tell(send.device_id)
 
-    @_harmless
+    @harmless
     def end(
         self,
         send: LoggedSend,
@@ -112,7 +119,7 @@ class SendLog:
         if send.result == "sending":
             self._end(send, result, reason, words)
 
-    @_harmless
+    @harmless
     def withdraw(self, send: LoggedSend) -> None:
         """Forget a send that has to wait after all. It begins again later."""
         history = self._histories.get(send.device_id)
@@ -120,7 +127,7 @@ class SendLog:
             history.remove(send)
             self._listeners.tell(send.device_id)
 
-    @_harmless
+    @harmless
     def follow(self, send: LoggedSend, delivery: Delivery) -> None:
         """Note how an upload ended, and wait for the picture if OpenDisplay does."""
         if delivery.status == "queued":
@@ -151,6 +158,7 @@ class SendLog:
         if history is not None:
             history.tidy()
             self._tell_result(send.device_id)
+        self._end_listeners.tell(send)
 
     def _tell_result(self, device_id: str) -> None:
         self._note_result()
