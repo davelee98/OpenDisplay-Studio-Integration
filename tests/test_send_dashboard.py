@@ -141,11 +141,9 @@ def add_display(
     """Add an OpenDisplay display and return its device ID."""
     display = (*size, ColorScheme.BWR) if loaded else None
     add_device(hass, name, display, rotation_enum=turned_by)
-    [device] = [
-        device
-        for device in dr.async_get(hass).devices.values()
-        if (dr.CONNECTION_BLUETOOTH, name) in device.connections
-    ]
+    entry = hass.config_entries.async_entry_for_domain_unique_id("opendisplay", name)
+    assert entry is not None
+    [device] = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
     return device.id
 
 
@@ -664,10 +662,14 @@ async def test_the_action_sends_what_is_saved_and_the_editor_its_working_copy(
 
 
 def entry_of(hass: HomeAssistant, device_id: str) -> Any:
-    device = dr.async_get(hass).async_get(device_id)
-    assert device is not None
-    [entry_id] = device.config_entries
-    return hass.config_entries.async_get_entry(entry_id)
+    registry = dr.async_get(hass)
+    [entry] = [
+        entry
+        for entry in hass.config_entries.async_entries("opendisplay")
+        for device in dr.async_entries_for_config_entry(registry, entry.entry_id)
+        if device.id == device_id
+    ]
+    return entry
 
 
 class NoFlow(ConfigFlow):
