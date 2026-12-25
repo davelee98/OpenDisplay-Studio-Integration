@@ -89,6 +89,36 @@
       "message": "The settings of the display \"{display}\" could not be saved: {reason}"
     }
   },
+  "issues": {
+    "cannot_update_failed": {
+      "title": "The display \"{display}\" cannot be updated",
+      "description": "The display \"{display}\" has not been updated since {since}. OpenDisplay says: {words}\n\nCheck that the display is charged and near enough to Home Assistant or a Bluetooth proxy. [The page of the display]({page}) has more about it."
+    },
+    "cannot_update_no_dashboard": {
+      "title": "The display \"{display}\" cannot be updated",
+      "description": "The display \"{display}\" has not been updated since {since}. The dashboard that it should show was deleted. Choose another one in OpenDisplay Studio, or in your automation. [The page of the display]({page}) shows what it has now."
+    },
+    "cannot_update_not_drawn": {
+      "title": "The display \"{display}\" cannot be updated",
+      "description": "The display \"{display}\" has not been updated since {since}. The dashboard that it should show cannot be drawn. Open that dashboard in OpenDisplay Studio to see what is wrong. The log of Home Assistant has the details. The display itself may be fine, see [its page]({page})."
+    },
+    "cannot_update_not_loaded": {
+      "title": "The display \"{display}\" cannot be updated",
+      "description": "The display \"{display}\" has not been updated since {since}. OpenDisplay could not load it. Check that the display is charged and near enough to Home Assistant or a Bluetooth proxy. Then reload it on [the page of the display]({page})."
+    },
+    "cannot_update_not_reached": {
+      "title": "The display \"{display}\" cannot be updated",
+      "description": "The display \"{display}\" has not been updated since {since}. OpenDisplay kept a picture for it, but the display did not get it. Check that the display is charged and near enough to Home Assistant or a Bluetooth proxy. [The page of the display]({page}) has more about it."
+    },
+    "cannot_update_unknown": {
+      "title": "The display \"{display}\" cannot be updated",
+      "description": "The display \"{display}\" has not been updated since {since}. Sending the picture fails, and the log of Home Assistant says why. Check that the display is charged and near enough to Home Assistant or a Bluetooth proxy. If it is, reload it on [the page of the display]({page})."
+    },
+    "cannot_update_wrong_size": {
+      "title": "The display \"{display}\" cannot be updated",
+      "description": "The display \"{display}\" has not been updated since {since}. The dashboard that it should show has another size than the display. Change the display of the dashboard in OpenDisplay Studio, or choose another dashboard. [The page of the display]({page}) has more about it."
+    }
+  },
   "services": {
     "reload_widgets": {
       "name": "Reload widgets",

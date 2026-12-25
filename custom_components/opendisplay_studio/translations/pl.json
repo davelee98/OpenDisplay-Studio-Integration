@@ -89,6 +89,36 @@
       "message": "Nie udało się zapisać ustawień wyświetlacza „{display}”: {reason}"
     }
   },
+  "issues": {
+    "cannot_update_failed": {
+      "title": "Nie można zaktualizować wyświetlacza „{display}”",
+      "description": "Wyświetlacz „{display}” nie był aktualizowany od {since}. OpenDisplay podaje: {words}\n\nSprawdź, czy wyświetlacz jest naładowany i czy znajduje się wystarczająco blisko Home Assistant lub proxy Bluetooth. Więcej informacji jest na [stronie wyświetlacza]({page})."
+    },
+    "cannot_update_no_dashboard": {
+      "title": "Nie można zaktualizować wyświetlacza „{display}”",
+      "description": "Wyświetlacz „{display}” nie był aktualizowany od {since}. Dashboard, który ma pokazywać, został usunięty. Wybierz inny w OpenDisplay Studio albo w swojej automatyzacji. Co pokazuje teraz, widać na [stronie wyświetlacza]({page})."
+    },
+    "cannot_update_not_drawn": {
+      "title": "Nie można zaktualizować wyświetlacza „{display}”",
+      "description": "Wyświetlacz „{display}” nie był aktualizowany od {since}. Nie można narysować dashboardu, który ma pokazywać. Otwórz ten dashboard w OpenDisplay Studio, aby zobaczyć, co jest nie tak. Szczegóły podaje dziennik Home Assistant. Sam wyświetlacz może być sprawny, zobacz [jego stronę]({page})."
+    },
+    "cannot_update_not_loaded": {
+      "title": "Nie można zaktualizować wyświetlacza „{display}”",
+      "description": "Wyświetlacz „{display}” nie był aktualizowany od {since}. OpenDisplay nie mógł go załadować. Sprawdź, czy wyświetlacz jest naładowany i czy znajduje się wystarczająco blisko Home Assistant lub proxy Bluetooth. Następnie załaduj go ponownie na [stronie wyświetlacza]({page})."
+    },
+    "cannot_update_not_reached": {
+      "title": "Nie można zaktualizować wyświetlacza „{display}”",
+      "description": "Wyświetlacz „{display}” nie był aktualizowany od {since}. OpenDisplay przechowywał dla niego obraz, ale wyświetlacz go nie otrzymał. Sprawdź, czy wyświetlacz jest naładowany i czy znajduje się wystarczająco blisko Home Assistant lub proxy Bluetooth. Więcej informacji jest na [stronie wyświetlacza]({page})."
+    },
+    "cannot_update_unknown": {
+      "title": "Nie można zaktualizować wyświetlacza „{display}”",
+      "description": "Wyświetlacz „{display}” nie był aktualizowany od {since}. Wysyłanie obrazu się nie udaje, a przyczynę podaje dziennik Home Assistant. Sprawdź, czy wyświetlacz jest naładowany i czy znajduje się wystarczająco blisko Home Assistant lub proxy Bluetooth. Jeśli tak, załaduj go ponownie na [stronie wyświetlacza]({page})."
+    },
+    "cannot_update_wrong_size": {
+      "title": "Nie można zaktualizować wyświetlacza „{display}”",
+      "description": "Wyświetlacz „{display}” nie był aktualizowany od {since}. Dashboard, który ma pokazywać, ma inny rozmiar niż wyświetlacz. Zmień wyświetlacz dashboardu w OpenDisplay Studio albo wybierz inny dashboard. Więcej informacji jest na [stronie wyświetlacza]({page})."
+    }
+  },
   "services": {
     "reload_widgets": {
       "name": "Przeładuj widżety",
