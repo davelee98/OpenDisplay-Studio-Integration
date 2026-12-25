@@ -179,6 +179,18 @@ describe("the place in a layout under the pointer", () => {
     expect(besideAt(256, 150)).toBe("item-4");
   });
 
+  it("follows the rows of the picture when a grid needs more than it asks for", () => {
+    const layout = layoutNamed("grid with fewer rows than it needs");
+    const container = containerOf(layout);
+    const frames = framesOf(layout);
+    const { x, y, height } = frames["item-3"];
+    // Two rows alone would share the height, and the second one would begin lower.
+    expect(slotAt(container, textItem("new"), frames, x + 1, y + 2)).toEqual({
+      beside: { id: "item-2", edge: "after" },
+      marker: { x, y, length: height, isVertical: true },
+    });
+  });
+
   const box = { x: 100, y: 40, width: 200, height: 100 };
   const emptyWith = (
     layoutRules: ContainerItem["layoutRules"],

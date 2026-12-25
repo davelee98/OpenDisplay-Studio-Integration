@@ -59,6 +59,7 @@ const vertical = ({ y, height }: ItemBounds): Span => ({
   end: y + height,
 });
 const middle = ({ start, end }: Span): number => (start + end) / 2;
+const extentOf = ({ start, end }: Span): number => end - start;
 
 /** The stretch around all of the others. */
 const around = (spans: Span[]): Span => ({
@@ -72,7 +73,7 @@ const markerAt = (
   position: number,
   across: Span
 ): Marker => {
-  const length = across.end - across.start;
+  const length = extentOf(across);
   return isVertical
     ? { x: position, y: across.start, length, isVertical }
     : { x: across.start, y: position, length, isVertical };
@@ -256,7 +257,10 @@ const cellsOf = (items: StudioItem[], columns: number): Cell[] => {
   });
 };
 
-/** Where the rows of a grid are, as far as the picture shows them or a rule sets them. */
+/**
+ * Where the rows of a grid are, as far as the picture shows them or a rule sets them. The
+ * picture comes first: in a grid that needs more rows than its rule has, all get less height.
+ */
 const rowsOf = (
   { rules, inside, gaps }: Scene,
   pictured: Placed[],
@@ -278,14 +282,14 @@ const rowsOf = (
     return starting.length > 0 ? around(starting).start : undefined;
   };
   return Array.from({ length: count }, (_, row) => {
-    if (fixed[row]) return fixed[row];
     const start = startOf(row);
-    if (start === undefined) return undefined;
+    if (start === undefined) return fixed[row];
     const next = startOf(row + 1);
     if (next !== undefined) return { start, end: next - gaps.height };
     const ending = framesOf((cell) => cell.row + cell.rowSpan === row + 1);
     // Rows share the height of the container, also when no element fills the last one.
-    const whole = fixed.length > 0 ? start : vertical(inside).end;
+    const rest = fixed.length > 0 ? start : vertical(inside).end;
+    const whole = fixed[row] ? start + extentOf(fixed[row]) : rest;
     return { start, end: Math.max(whole, ...ending.map(({ end }) => end)) };
   });
 };

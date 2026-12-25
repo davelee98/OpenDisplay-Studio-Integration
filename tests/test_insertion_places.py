@@ -100,6 +100,10 @@ LAYOUTS: dict[str, tuple[Item, list[Item]]] = {
         },
         THREE,
     ),
+    "grid with fewer rows than it needs": (
+        {"display": "grid", "columns": 2, "rows": 2, "gap": 8},
+        children(*[(100, 60)] * 5),
+    ),
     "masonry": (MASONRY, CARDS),
     "masonry of two columns": ({**MASONRY, "columns": 2, "row_gap": 14}, CARDS),
     "masonry with an empty column": (MASONRY, CARDS[:2]),
