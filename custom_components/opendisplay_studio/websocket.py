@@ -40,6 +40,7 @@ from .versions import VersionNotFoundError, VersionNotKeptError, VersionsUnreada
 from .web_addresses import MAX_WEB_ADDRESSES
 from .websocket_automatic import async_register_automatic_commands
 from .websocket_basic import async_register_basic_commands
+from .websocket_delivery import async_register_delivery_commands, describe_delivery
 from .websocket_failures import report_failed_drawing
 from .websocket_fonts import async_describe_fonts, async_register_font_commands
 from .websocket_starters import async_register_starter_commands
@@ -510,7 +511,7 @@ async def websocket_send_to_device(
         sent = await async_send_dashboard(
             hass, dashboard, [device_id], connection.context(msg), force=True
         )
-        sent.raise_error_of(device_id)
+        delivery = sent.delivery_to(device_id)
     except DashboardValidationError as err:
         _error(connection, msg, err)
         return
@@ -521,7 +522,13 @@ async def websocket_send_to_device(
         LOGGER.warning("Could not send the dashboard to the device: %s", err)
         connection.send_error(msg["id"], "send_failed", str(err))
         return
-    connection.send_result(msg["id"], {"sourcePrompts": _source_prompts(sent.rendered)})
+    connection.send_result(
+        msg["id"],
+        {
+            "sourcePrompts": _source_prompts(sent.rendered),
+            "delivery": delivery and describe_delivery(delivery),
+        },
+    )
 
 
 @websocket_api.websocket_command(
@@ -725,6 +732,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
     async_register_font_commands(hass)
     async_register_automatic_commands(hass)
     async_register_basic_commands(hass)
+    async_register_delivery_commands(hass)
     async_register_starter_commands(hass)
     async_register_thumbnail_commands(hass)
     websocket_api.async_register_command(hass, websocket_export_dashboard)

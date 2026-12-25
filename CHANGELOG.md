@@ -29,6 +29,10 @@
   dashboard goes out of date, such as the end of a meeting. An automation can send it again then.
   The widgets for calendars, to-do lists, waste collection, weather, the sun and the date report
   a time.
+- The answer of `opendisplay_studio.send_dashboard` says for each display whether the picture was
+  `delivered` or is `queued` for a display that is asleep, and until when it waits. This needs
+  OpenDisplay from HACS; otherwise the answer stays `unconfirmed`. Once a queued picture has
+  arrived, repeats of it are skipped too.
 - For authors of Inklets: say when an Inklet changes with a function `NEXT_CHANGE` in
   `renderer.py`, or `next_change` of a provider. The SDK has `earliest`, `next_midnight` and
   `next_hour`, and `widget_devkit check` tests the result.
