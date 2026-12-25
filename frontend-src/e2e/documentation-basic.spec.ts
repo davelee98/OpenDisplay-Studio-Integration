@@ -1,23 +1,26 @@
-import { test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { libraryItem, openGallery } from "./helpers";
 
 /**
- * Takes the pictures of the README's section on the basic editor, plain pictures of the
- * panel as it is. It writes into `docs/images` and only runs when asked:
+ * Takes the README's pictures of the basic editor and of the list of dashboards, plain
+ * pictures of the panel as it is. It writes into `docs/images` and only runs when asked:
  * `CAPTURE_DOCS=1 WIDGET_PICTURES=<file> npx playwright test e2e/documentation-basic.spec.ts`
- * where the file holds the widgets as the real renderer draws them (widget id → data URL).
+ * where the file holds the widgets and dashboards as the real renderer draws them, as data
+ * URLs by widget id and by name.
  * `scripts/basic_pictures.py` writes that file and turns the pictures into WebP.
  */
 test.skip(!process.env.CAPTURE_DOCS, "writes the pictures of the README");
 
 const IMAGES = path.join(import.meta.dirname, "..", "..", "docs", "images");
 
-const widgetPictures = (): Record<string, string> => {
+const drawnPictures = (
+  kind: "pictures" | "dashboards"
+): Record<string, string> => {
   const file = process.env.WIDGET_PICTURES;
   if (!file) return {};
-  return JSON.parse(readFileSync(file, "utf8")).pictures;
+  return JSON.parse(readFileSync(file, "utf8"))[kind];
 };
 
 const picture = async (page: Page, name: string, area?: Locator) => {
@@ -147,7 +150,7 @@ const SAMPLES: SampleDashboard[] = [
 ];
 
 test.beforeEach(async ({ page }) => {
-  const pictures = widgetPictures();
+  const pictures = drawnPictures("pictures");
   await page.addInitScript((value) => {
     window.__ODS_PROMO__ = { widgetPictures: value };
   }, pictures);
@@ -156,33 +159,42 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("the list of dashboards", async ({ page }) => {
-  await page.addInitScript((samples) => {
-    const dashboards = samples.map((sample, index) => ({
-      id: `sample-${index}`,
-      schemaVersion: 1,
-      name: sample.name,
-      mode: sample.mode,
-      status: sample.status,
-      language: "en",
-      display: {
-        profileId: "custom",
-        width: sample.size[0],
-        height: sample.size[1],
-        palette: sample.palette,
-        background: sample.background,
-        padding: 0,
-        snapSize: 5,
-        rotation: sample.rotation ?? 0,
-        deviceId: null,
-      },
-      items: [],
-      createdAt: "2026-09-20T10:00:00+00:00",
-      updatedAt: `2026-09-${24 - index}T10:00:00+00:00`,
-    }));
-    window.__ODS_PROMO__ = { dashboards: dashboards as never };
-  }, SAMPLES);
+  const drawn = drawnPictures("dashboards");
+  const samplePictures = Object.fromEntries(
+    SAMPLES.map(({ name }, index) => [`sample-${index}`, drawn[name]])
+  );
+  await page.addInitScript(
+    ([samples, images]) => {
+      const dashboards = samples.map((sample, index) => ({
+        id: `sample-${index}`,
+        schemaVersion: 1,
+        name: sample.name,
+        mode: sample.mode,
+        status: sample.status,
+        language: "en",
+        display: {
+          profileId: "custom",
+          width: sample.size[0],
+          height: sample.size[1],
+          palette: sample.palette,
+          background: sample.background,
+          padding: 0,
+          snapSize: 5,
+          rotation: sample.rotation ?? 0,
+          deviceId: null,
+        },
+        items: [],
+        createdAt: "2026-09-20T10:00:00+00:00",
+        updatedAt: `2026-09-${24 - index}T10:00:00+00:00`,
+      }));
+      window.__ODS_PROMO__ = { dashboards: dashboards as never, images };
+    },
+    [SAMPLES, samplePictures] as const
+  );
   await page.reload();
-  await page.getByText("Night clock").waitFor();
+  await expect(page.locator("ods-dashboard-card image")).toHaveCount(
+    SAMPLES.length
+  );
 
   await picture(page, "gallery");
 });

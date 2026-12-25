@@ -1,19 +1,12 @@
 /** What the user has to know before a dashboard file is imported, in words. */
 
 import { strings } from "./strings";
-import type { ImportReport } from "./types";
-
-export interface ImportNote {
-  title: string;
-  help: string;
-  /** The names it is about, such as the fonts that are missing. */
-  names: string[];
-}
+import type { ImportReport, Note } from "./types";
 
 /** The notes of a report, in the order the dialog shows them. */
-export const importNotes = (report: ImportReport): ImportNote[] => {
+export const importNotes = (report: ImportReport): Note[] => {
   const text = strings.importDialog;
-  const notes: ImportNote[] = [];
+  const notes: Note[] = [];
   if (report.gridLost) notes.push({ ...text.gridLost, names: [] });
   if (report.missingWidgets.length > 0) {
     notes.push({ ...text.missingWidgets, names: report.missingWidgets });

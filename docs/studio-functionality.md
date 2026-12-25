@@ -18,7 +18,15 @@ editing WebSocket commands require an administrator. The integration loads the r
 A physical display is optional for design and Media Source use.
 
 - The gallery opens, creates, renames, duplicates, configures and deletes dashboards. Cards show
-  display proportions, mode and status. Duplicating creates a separate Draft with a new ID.
+  mode, status and the display with the picture of the saved dashboard. Duplicating creates a
+  separate Draft with a new ID.
+- The backend draws the pictures of the cards as the dashboards are designed, upright, with the
+  data of now and without example data. It draws one at a time and only for cards on the screen.
+  Until its new picture is there, or when that cannot be drawn, a card keeps the older one. A card
+  without one shows a drawing of the display.
+  Pictures are kept in memory only, so a restart draws them again. A picture is drawn again after
+  a save or a reload of the widgets, and when the list is opened and it is older than five
+  minutes. Changes that are not saved do not show, and nothing is sent to a display.
 - A stored dashboard that no longer validates, for example because a package update removed an
   option, stays in the gallery as Broken with the reason. Its record is never changed. It
   cannot be opened, renamed, duplicated, sent or used as a Media Source. It can be exported
@@ -53,9 +61,22 @@ A physical display is optional for design and Media Source use.
 - Another size, palette or padding goes through `change_display`. The backend fits the elements
   as an import does and stores nothing. In Basic it sets the frames from the regions, and refuses
   a layout that does not fit. In Advanced, elements keep their place, but one farther outside
-  than a dashboard can store moves nearer, and one that is too large gets smaller. Colors the
-  new palette lacks stay in the elements. A background it lacks becomes white, and comes back when
-  the user picks a display that has it before leaving the dialog.
+  than a dashboard can store moves nearer, and one that is too large gets smaller. A background
+  the new palette lacks becomes white, and comes back when the user picks a display that has it
+  before leaving the dialog.
+- Apply shows a second step when the change has something to tell, with Back, Cancel and Apply.
+  Without anything to tell, the change is made at once. The second step has:
+  - each color the elements use and the new palette lacks, with the nearest color to begin with, as
+    in the import. Only another palette asks. Colors written in a text, as in `[red]Hot[/red]`, count when
+    the text has Color markup. Colors in templates and those of an Inklet that is
+    not installed stay;
+  - in Advanced, the elements that were wholly on the display and are now cut or gone, and those
+    that were partly on it and are now gone. Hidden elements count too. Of a container that is gone,
+    only the container is named. Studio goes by the current preview and waits for it. If that cannot
+    be drawn, it says that it cannot tell. It does not know a rotation that a template gives;
+  - in Advanced, the elements whose place or size a dashboard for the new display cannot store.
+- The chosen colors are part of the same undo step. If the elements change while the second step is
+  open, for example when a save ends, Studio shows it again for the elements as they are then.
 - When Dashboard settings are applied while an Inklet has been updated, its options come back in
   their [new form](inklet-spec.md#migrations), in the same undo step.
 - **Send to device** uses the settings as they are in the editor. The action
@@ -516,9 +537,8 @@ See [rendering](../custom_components/opendisplay_studio/delivery.py),
   one display length beyond either edge. Templates allow 2,048 characters.
 - Schema version 1 has no migrations. Records that fail validation are kept as
   [broken dashboards](#setup-and-dashboard-management). Keep HA backups before upgrades.
-  Gallery cards depict the display housing. Rendered dashboard thumbnails, multiple screens per
-  dashboard and visual controls for the order of elements in automatic layouts remain
-  outside this implementation.
+  Multiple screens per dashboard and visual controls for the order of elements in automatic
+  layouts remain outside this implementation.
 
 The [widget SDK](widget-sdk.md) covers manifests, translations, optional providers and pure
 renderers. The SDK provides layout, text fitting, dial, formatting and ODL helpers. Run

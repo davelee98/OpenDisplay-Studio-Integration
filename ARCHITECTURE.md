@@ -11,7 +11,9 @@ parallel HTML/CSS implementation.
 
 Another display for the open dashboard and an imported file go through the same
 steps in `display_change.py`: fit the elements, validate, find and map colors.
-The answer is content for the editor, and nothing is stored.
+The answer is content for the editor, and nothing is stored. For another display,
+`display-review.ts` finds what the user has to know first, from that answer and the
+item bounds of the current preview.
 
 For both preview and Media Source resolution, the backend performs the same
 steps:
@@ -48,6 +50,17 @@ takes a dashboard, saved or not, stores and sends nothing, and answers `imageUrl
 names of the Inklets without a source as `sourcePrompts`. It draws in the same way as a
 send, but upright: the rotation of the dashboard is not applied. `compose_preview` is
 only for the editor, because it adds a margin and example data.
+
+The command `opendisplay_studio/dashboard_picture` gives a card of the list its picture. It takes a
+`dashboard_id` and answers `picture`, a small PNG as a `data:` address or null, `display` with the
+`width`, `height` and `rotation` it was drawn for, and `isCurrent`. The panel ignores a picture for
+another display than the one it knows. With `draw` it first draws the saved dashboard through
+`async_render_dashboard`, unless the picture is current: of the saved version, drawn with the
+loaded widgets less than five minutes ago. `thumbnails.py` keeps the pictures in memory only, at
+most 8 MB, and apart from the `RenderCache`, where a long list would drop the pictures that
+displays are about to fetch. It draws one at a time, so at least one of the two render places stays
+free for editors and displays. In the panel, `dashboard-pictures.ts` asks for the cards on the
+screen and stops when the list is left.
 
 Starter dashboards are ordinary dashboard files in `starters/`, in English, with named
 slots instead of entities. `starters/index.json` has their order, icons and descriptions

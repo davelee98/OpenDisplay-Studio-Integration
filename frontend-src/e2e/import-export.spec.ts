@@ -183,6 +183,22 @@ test("colors the dashboard's palette lacks are mapped, and the rest are kept", a
     .toBe("black");
 });
 
+test("a gray of the file has its name and its own picker", async ({ page }) => {
+  await libraryItem(page, "Rectangle").click();
+  const exported = await exportFile(page);
+  const rectangle = exported.dashboard.items.at(-1)?.primitive;
+  if (!rectangle) throw new Error("The exported rectangle is missing");
+  rectangle.fill = "#555555";
+  Object.assign(exported.dashboard.display, { palette: "grayscale16" });
+  await importFile(page, JSON.stringify(exported));
+
+  const row = dialog(page).locator("[data-source-color='#555555']");
+  await expect(row).toContainText("Gray 5");
+  await expect(
+    row.getByRole("button", { name: "Replacement for Gray 5" })
+  ).toBeVisible();
+});
+
 test("after a color is chosen, keys still do not reach the dashboard", async ({
   page,
 }) => {

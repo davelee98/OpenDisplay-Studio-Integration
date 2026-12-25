@@ -821,6 +821,43 @@ test.describe("the size of an element in a container", () => {
     await expect(button(page, "Undo")).toBeDisabled();
   });
 
+  test("a size goes on from the new frames after the display has changed", async ({
+    page,
+  }) => {
+    await open(page, labels.name, "value");
+    const width = number(page, "Width");
+    await commit(width, "120");
+    await unit(page, "width").selectOption("%");
+    await expect(width).toHaveValue("40");
+
+    await page.getByRole("button", { name: /^Dashboard settings/ }).click();
+    const settings = page.getByRole("dialog", { name: "Dashboard settings" });
+    await settings.getByRole("spinbutton", { name: "Width" }).fill("100");
+    await settings.getByRole("button", { name: "Apply", exact: true }).click();
+    // A display takes twice its size, so the container is 200 instead of 300 wide.
+    const review = page.getByRole("dialog", { name: "On the new display" });
+    await expect(review).toContainText("Line");
+    await review.getByRole("button", { name: "Apply", exact: true }).click();
+    await expect(review).toHaveCount(0);
+
+    await expect(page.locator(".workspace-meta")).toContainText("100 × 300 px");
+    await row(page, "value").click();
+    await expect(width).toHaveValue("40");
+    await expect(number(page, "X")).toHaveValue("70");
+    await expect(number(page, "Height")).toHaveAttribute("placeholder", "100");
+    await unit(page, "width").selectOption("px");
+    await expect(width).toHaveValue("80");
+    expect(await storedRules(page, "value")).toEqual({ w: 80 });
+
+    await button(page, "Undo").click();
+    await expect(width).toHaveValue("40");
+    await button(page, "Undo").click();
+    await expect(page.locator(".workspace-meta")).toContainText("400 × 300 px");
+    await expect(width).toHaveValue("40");
+    await unit(page, "width").selectOption("px");
+    await expect(width).toHaveValue("120");
+  });
+
   test("the step buttons and arrow keys start from the size it has", async ({
     page,
   }) => {

@@ -2,11 +2,19 @@
 
 ## Unreleased
 
+- See what is on each dashboard in the list of dashboards. Every card shows the picture of its saved
+  dashboard, drawn with the data of now. The pictures appear one after another, only for the cards
+  on the screen. Nothing new is stored.
 - Change the display of a dashboard at any time. The new button in the header shows its size and
   device and opens Dashboard settings: pick another device, a predefined display or a custom size.
   Everything in the dialog is one step you can undo, stored with Save. Older dashboards can be
   linked to a device this way. When a display was turned or has another size now, its dashboards
   say that they no longer fit.
+- Before a dashboard gets another display, Studio asks which colors to use for those the new display
+  lacks, as the import does. In an Advanced dashboard it also names the elements that the new display
+  cuts, leaves outside or has to move. You can go back or cancel without changing anything.
+- Colors written in a text, such as `[red]Hot[/red]`, are now part of that question, also when you
+  import a file.
 - Import a dashboard made for a larger display even when a rectangle, ellipse, plot, progress bar or
   line lies far outside yours. It arrives at the edge with its size. Before, the import was refused.
 - Show the last 4 weeks, 3 months, 12 months or 5 years in History chart. It uses Home

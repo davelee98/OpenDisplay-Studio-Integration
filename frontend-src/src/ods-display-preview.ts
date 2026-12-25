@@ -75,6 +75,8 @@ export class OdsDisplayPreview extends LitElement {
   @property() public background = "white";
   @property() public accent = "#202124";
   @property({ attribute: false }) public box: Size = DEFAULT_BOX;
+  /** The address of what the display shows; without one, a drawing stands in for it. */
+  @property() public picture = "";
   /** Whether a change of `rotation` is shown as a turn instead of a jump. */
   @property({ type: Boolean }) public turns = false;
 
@@ -159,6 +161,21 @@ export class OdsDisplayPreview extends LitElement {
     `;
   }
 
+  /** The picture, upright. Being small, it is up to a pixel off the shape: it is cut to fit. */
+  private renderPicture(view: Size): SVGTemplateResult {
+    return svg`
+      <image
+        class="picture"
+        href=${this.picture}
+        x=${-view.width / 2}
+        y=${-view.height / 2}
+        width=${view.width}
+        height=${view.height}
+        preserveAspectRatio="xMidYMid slice"
+      ></image>
+    `;
+  }
+
   private renderHousing(shape: DisplayShape): SVGTemplateResult {
     const { housing, screen, bezel } = shape;
     return svg`
@@ -207,6 +224,9 @@ export class OdsDisplayPreview extends LitElement {
     const size = strings.common.sizeInPixels(this.width, this.height);
     const label = `${size} · ${this.rotation}°`;
     const middle = `${box.width / 2} ${box.height / 2}`;
+    const content = this.picture
+      ? this.renderPicture(view)
+      : this.renderSkeleton(view);
     const placement = `translate(${middle}) rotate(${this.angle}) scale(${scale})`;
     return html`
       <svg
@@ -217,7 +237,7 @@ export class OdsDisplayPreview extends LitElement {
       >
         <g transform=${placement}>
           ${this.renderHousing(shape)}
-          <g transform="rotate(${-this.angle})">${this.renderSkeleton(view)}</g>
+          <g transform="rotate(${-this.angle})">${content}</g>
         </g>
       </svg>
     `;
