@@ -115,6 +115,30 @@ See [region operations](../frontend-src/src/grid-layout.ts),
 [widget placement](../frontend-src/src/basic-ops.ts) and
 [layout validation](../custom_components/opendisplay_studio/basic_layout.py).
 
+### Starter dashboards
+
+Studio has eight ready-made dashboards, as files with named [slots](#the-dashboard-file) instead of
+entities. The command `opendisplay_studio/list_starters` returns those that suit a display, in the
+language of the user. The dialog for a new dashboard does not offer them yet.
+
+| Starter | Mode | Shows | Offered for |
+|---|---|---|---|
+| My day | Basic | Agenda, weather today, date | 400 × 300, 792 × 272, 480 × 648 and larger |
+| Weather | Basic | Weather today, sun and moon, next hours | the same as My day |
+| Family board | Basic | Calendar, to-do list, waste collection | 648 × 480, 480 × 648 and larger |
+| Climate at home | Basic | Indoor temperature and humidity, outdoor temperature over a day | the same as My day, also 300 × 400 |
+| Door sign | Basic | Room status | every predefined display except 152 × 522; also 296 × 128 and 250 × 122 |
+| Waste collection | Basic | The next collections | the same as Door sign |
+| Home overview | Advanced | Date, weather, agenda, climate, doors and lights | 800 × 480 |
+| House check | Advanced | Batteries, doors and lights, outdoor temperature, more sensors | 800 × 480 |
+
+A Basic starter is offered when each region has at least the `minSize` of its Inklet, whichever way
+up the display is. Climate at home also needs a width of 300 pixels, because names and readings are
+cut off below that. An Advanced one has fixed frames, so it needs a display of its own size.
+
+See [the starters](../custom_components/opendisplay_studio/starters.py) and
+[their files](../custom_components/opendisplay_studio/starters/).
+
 ### Advanced
 
 Add primitives, widgets and containers from the library. The canvas and searchable structure
@@ -355,6 +379,14 @@ them empty.
       { "item": "today", "source": "weather" },
       { "item": "week", "source": "weather" }
     ]
+  },
+  {
+    "id": "humidity",
+    "label": "Indoor humidity",
+    "fills": [{ "item": "bathroom", "source": "entities" }],
+    "selector": {
+      "entity": { "filter": { "domain": "sensor", "device_class": "humidity" } }
+    }
   }
 ]
 ```
@@ -363,6 +395,10 @@ them empty.
 - `fills`: at least one source. `item` is the `id` of a widget in the file, and `source` a key of
   its manifest with an `entity` selector.
 - Such a source is empty in the file, and only one slot fills it. There can be 50 slots.
+- `selector`: optional, for a source that takes more kinds of entities than the label asks for. It
+  has an `entity` with a `filter`, or a list of filters of which one has to match. A filter can
+  have `domain`, `device_class` and `unit_of_measurement`. An answer has to fit it as well as the
+  selectors of all sources. Versions of Studio before this setting refuse a file that has one.
 - A slot takes as many entities as the source with the lowest limit: `max` when the selector has
   `multiple`, otherwise one.
 - A widget that is not installed is not filled. A slot with no other widget is not asked for.
