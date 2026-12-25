@@ -1,6 +1,7 @@
 import { applyReadyMade } from "./basic-ops";
 import type { CellRectangle, GridCut } from "./grid-layout";
 import layouts from "./ready-made-layouts.json";
+import { isAdjusted } from "./region-splits";
 import { strings } from "./strings";
 import type { Dashboard, GridLayout } from "./types";
 
@@ -47,13 +48,15 @@ const cutKey = (regions: CellRectangle[]): string =>
 
 /**
  * The ready-made layout the grid is cut like, whatever its gap. The number of cells is part
- * of a layout: a finer grid that only looks the same is one of the user's own.
+ * of a layout: a finer grid that only looks the same is one of the user's own. So is a grid
+ * with lines that were moved or regions that were split.
  */
 export const matchingLayout = (
   layout: GridLayout
 ): ReadyMadeLayout | undefined =>
   READY_MADE_LAYOUTS.find(
     (readyMade) =>
+      !isAdjusted(layout) &&
       readyMade.columns === layout.columns &&
       readyMade.rows === layout.rows &&
       cutKey(readyMade.regions) === cutKey(layout.regions)

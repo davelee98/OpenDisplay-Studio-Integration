@@ -1,3 +1,11 @@
+import {
+  isSplit,
+  keptRegion,
+  partsOf,
+  regionIdsOf,
+  takeBackSplit,
+  withoutLostSplits,
+} from "./region-splits";
 import type { GridLayout, GridRegion, LayoutFrames } from "./types";
 
 export interface CellPosition {
@@ -11,11 +19,9 @@ export type CellRectangle = Pick<
   "row" | "column" | "rowSpan" | "columnSpan"
 >;
 
-export type Direction = "left" | "right" | "up" | "down";
-
 const LETTERS = 26;
 
-/** The name a region is shown by: A, B … Z, then AA, AB …, in reading order. */
+/** The name a region is shown by: A, B … Z, then AA, AB …, by its place in `regionIdsOf`. */
 export const regionLetter = (index: number): string => {
   const letter = String.fromCharCode(65 + (index % LETTERS));
   return index < LETTERS
@@ -39,7 +45,7 @@ const isJoined = (region: GridRegion): boolean =>
   region.rowSpan > 1 || region.columnSpan > 1;
 
 /** From top to bottom, and from left to right. */
-export const readingOrder = (first: GridRegion, second: GridRegion): number =>
+const readingOrder = (first: GridRegion, second: GridRegion): number =>
   first.row - second.row || first.column - second.column;
 
 export const cellsOf = (region: CellRectangle): CellPosition[] => {
@@ -66,25 +72,6 @@ export const regionAt = (
     )
   );
 
-/**
- * The region next to another one: the one past its edge in its first row, or in its first
- * column for up and down. Along these steps every region can be reached from every other.
- */
-export const neighbourOf = (
-  layout: GridLayout,
-  region: CellRectangle,
-  direction: Direction
-): GridRegion | undefined => {
-  const { row, column, rowSpan, columnSpan } = region;
-  const cells: Record<Direction, CellPosition> = {
-    left: { row, column: column - 1 },
-    right: { row, column: column + columnSpan },
-    up: { row: row - 1, column },
-    down: { row: row + rowSpan, column },
-  };
-  return regionAt(layout, cells[direction]);
-};
-
 /** The rectangle of cells between two corners, whichever way they are given. */
 export const rectangleBetween = (
   from: CellPosition,
@@ -96,16 +83,13 @@ export const rectangleBetween = (
   columnSpan: Math.abs(from.column - to.column) + 1,
 });
 
-const regionIds = (regions: GridRegion[]): Set<string> =>
-  new Set(regions.map((region) => region.id));
-
 /**
  * The regions of the layout, and a one-cell region in each cell none of them covers. A new
  * one gets none of the `used` ids: the id tells whether a region is still the same.
  */
 const fillGaps = (
   layout: GridLayout,
-  used = regionIds(layout.regions)
+  used = new Set(regionIdsOf(layout))
 ): GridRegion[] => {
   const regions = [...layout.regions];
   for (let row = 0; row < layout.rows; row += 1) {
@@ -168,8 +152,8 @@ export const regionsIn = (
     .sort(readingOrder);
 
 /**
- * Whether the rectangle can become one region: it must take in more than one region and
- * cut none of them in two.
+ * Whether the rectangle can become one region: it must take in more than one region, or all
+ * parts of one that was split, and cut no region of the grid in two.
  */
 export const canMerge = (
   layout: GridLayout,
@@ -184,14 +168,14 @@ export const canMerge = (
   const covered = regionsIn(layout, rectangle);
   return (
     isInside(rectangle, grid) &&
-    covered.length > 1 &&
+    partsOf(layout, covered).size > 1 &&
     covered.every((region) => isInside(region, rectangle))
   );
 };
 
 /**
- * Joins the regions inside a rectangle. The new region keeps the id of the first of them
- * that holds a widget, or else of the first one.
+ * Joins the regions inside a rectangle, with everything they were split into. The new region
+ * keeps the id of the first of them that holds a widget, or else of the first one.
  */
 export const mergeRegions = (
   layout: GridLayout,
@@ -199,18 +183,29 @@ export const mergeRegions = (
   occupied: ReadonlySet<string>
 ): GridLayout => {
   const covered = regionsIn(layout, rectangle);
-  const kept = covered.find((region) => occupied.has(region.id)) ?? covered[0];
-  const regions = layout.regions
-    .filter((region) => !covered.includes(region))
-    .concat({ id: kept.id, ...rectangle });
-  return { ...layout, regions: inCreationOrder(regions) };
+  const id = keptRegion(layout, partsOf(layout, covered), occupied);
+  const others = layout.regions.filter((region) => !covered.includes(region));
+  const next = withoutLostSplits({ ...layout, regions: others });
+  const regions = inCreationOrder([...others, { id, ...rectangle }]);
+  return { ...next, regions };
 };
 
-/** Cuts a region back into cells; the first cell keeps the id and so the widget. */
-export const splitRegion = (
+/** Whether a region of the grid can be broken up: it was split, or joined from cells. */
+export const canBreakUp = (layout: GridLayout, block: GridRegion): boolean =>
+  isSplit(layout, block) || isJoined(block);
+
+/**
+ * Breaks up what a region was made by. If it came from a split, that is taken back. Else it is
+ * cut back into cells; the first cell keeps the id and so the widget.
+ */
+export const breakUpRegion = (
   layout: GridLayout,
-  regionId: string
-): GridLayout => {
+  regionId: string,
+  occupied: ReadonlySet<string>
+): GridLayout =>
+  takeBackSplit(layout, regionId, occupied) ?? cutIntoCells(layout, regionId);
+
+const cutIntoCells = (layout: GridLayout, regionId: string): GridLayout => {
   const region = layout.regions.find((candidate) => candidate.id === regionId);
   if (!region) {
     return layout;
@@ -228,8 +223,9 @@ export const splitRegion = (
 };
 
 /**
- * Gives the grid another size. Regions that still lie inside it stay; the ones the new
- * edge would cut are taken away, and every cell left uncovered becomes a region.
+ * Gives the grid another size. Regions that still lie inside it stay, with what they were
+ * split into; the ones the new edge would cut are taken away, and every cell left uncovered
+ * becomes a region. Columns or rows are equal again when their number changes.
  */
 export const resizeGrid = (
   layout: GridLayout,
@@ -238,8 +234,16 @@ export const resizeGrid = (
 ): GridLayout => {
   const whole = { row: 0, column: 0, rowSpan: rows, columnSpan: columns };
   const kept = layout.regions.filter((region) => isInside(region, whole));
-  const resized = { ...layout, columns, rows, regions: kept };
-  return { ...resized, regions: fillGaps(resized, regionIds(layout.regions)) };
+  const resized = withoutLostSplits({
+    ...layout,
+    columns,
+    rows,
+    regions: kept,
+  });
+  if (columns !== layout.columns) delete resized.columnSizes;
+  if (rows !== layout.rows) delete resized.rowSizes;
+  const used = new Set(regionIdsOf(layout));
+  return { ...resized, regions: fillGaps(resized, used) };
 };
 
 /** How a grid is cut, without the gap and the names of the regions. */
@@ -249,12 +253,15 @@ export interface GridCut {
   regions: CellRectangle[];
 }
 
-/** Cuts the grid anew. Every region is a new one, also where one of the same size was. */
+/**
+ * Cuts the grid anew, with equal lines and no splits. Every region is a new one, also where
+ * one of the same size was.
+ */
 export const cutGrid = (
   layout: GridLayout,
   { columns, rows, regions }: GridCut
 ): GridLayout => {
-  const used = regionIds(layout.regions);
+  const used = new Set(regionIdsOf(layout));
   const cut = regions.map((region) => ({
     id: unusedRegionId(used),
     ...region,

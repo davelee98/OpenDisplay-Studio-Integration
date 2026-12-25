@@ -127,7 +127,7 @@ export const strings = {
       "Couldn’t confirm the save. Your edits are still here. Try again.",
     saveFailed: "Could not save the dashboard",
     layoutDoesNotFit:
-      "The layout does not fit the display. With these gaps and this padding, a widget would lie too far outside it. Use fewer columns or rows, or a smaller Gap or Outer padding.",
+      "The layout does not fit the display. With these gaps and this padding, a widget would lie too far outside it, or a region would have no room. Use fewer columns, rows or split regions, or a smaller Gap or Outer padding.",
     modeIsFixed:
       "A dashboard stays Basic or Advanced. Create a new dashboard for the other editor.",
     dashboardChanged:

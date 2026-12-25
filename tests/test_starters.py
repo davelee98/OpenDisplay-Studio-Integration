@@ -695,6 +695,21 @@ class TestLoading:
 
         assert list(self.offered(folder)) == STARTER_IDS
 
+    def test_a_split_without_room_on_a_display_only_keeps_its_starter_back(
+        self, folder: Path
+    ) -> None:
+        file = json.loads((folder / "my-day.json").read_text())
+        dashboard = file["dashboard"]
+        dashboard["display"] |= {"width": 4096, "height": 4096}
+        whole = dashboard["layout"]["regions"][0]["id"]
+        narrow = {"region": whole, "newRegion": "narrow", "direction": "columns"}
+        dashboard["layout"]["splits"] = [{**narrow, "sizes": [2000, 1]}]
+        (folder / "my-day.json").write_text(json.dumps(file))
+
+        assert list(self.offered(folder)) == [
+            one for one in STARTER_IDS if one != "my-day"
+        ]
+
     @pytest.mark.parametrize("content", ["[", "[]", "null", None])
     def test_a_broken_language_falls_back_to_english(
         self, folder: Path, caplog: pytest.LogCaptureFixture, content: str | None

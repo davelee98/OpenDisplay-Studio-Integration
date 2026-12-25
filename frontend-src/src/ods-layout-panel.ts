@@ -2,6 +2,7 @@ import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { emit, type OdsEvent } from "./events";
 import { clamp } from "./math";
+import { regionIdsOf } from "./region-splits";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles } from "./studio-styles";
 import type { Dashboard, GridLayout, LayoutLimits } from "./types";
@@ -156,7 +157,7 @@ export class OdsLayoutPanel extends LitElement {
       <div class="section">
         <h3>${strings.basic.regionsHeading}</h3>
         <span class="count">
-          ${strings.basic.regionCount(this.layout.regions.length)}
+          ${strings.basic.regionCount(regionIdsOf(this.layout).length)}
         </span>
         <p>${strings.basic.regionsHint}</p>
       </div>

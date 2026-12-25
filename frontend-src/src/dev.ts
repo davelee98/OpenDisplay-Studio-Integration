@@ -28,6 +28,7 @@ import {
 import { offeredStarters } from "./dev-starters";
 import {
   asAdvanced,
+  hasRoomFor,
   layoutFits,
   mockLayoutFrames,
   withRegionFrames,
@@ -1415,7 +1416,14 @@ const deleteMockFont = (message: Record<string, unknown>): Promise<unknown> => {
 };
 
 /** What the backend tells the panel a grid may be; the same numbers as `basic_layout.py`. */
-const LAYOUT_LIMITS = { minLines: 1, maxLines: 12, defaultGap: 8, maxGap: 64 };
+const LAYOUT_LIMITS = {
+  minLines: 1,
+  maxLines: 12,
+  defaultGap: 8,
+  maxGap: 64,
+  maxSize: 100_000,
+  maxSplits: 144,
+};
 
 /** `?lang=pl` shows the panel in another language, to look at a translation. */
 const language =
@@ -1489,7 +1497,8 @@ const hass: HomeAssistant = {
         layout: GridLayout;
       };
       const display = { ...demoDashboard.display, width, height, padding };
-      return mockLayoutFrames({ ...demoDashboard, display, layout }) as T;
+      if (!hasRoomFor({ layout, display })) return refuseLayout();
+      return mockLayoutFrames({ layout, display }) as T;
     }
     if (message.type === "opendisplay_studio/list_fonts") {
       return { fonts: describeFonts() } as T;
