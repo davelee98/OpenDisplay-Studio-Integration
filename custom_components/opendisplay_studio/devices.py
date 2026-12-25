@@ -283,8 +283,6 @@ async def async_upload(
             context=context,
             return_response=can_answer,
         )
-        # Home Assistant's own OpenDisplay integration never answers. The picture of the
-        # one from HACS may also be queued, or replaced by a newer one.
         has_arrived = answer is None or answer.get("status") == "delivered"
     except (Exception, asyncio.CancelledError) as error:  # noqa: BLE001
         upload.error = error
@@ -293,9 +291,12 @@ async def async_upload(
     upload.is_cancelled = task is not None and task.cancelling() > 0
     # An unload waits for this task, so the display cannot be loaded again before this.
     upload.is_unloaded = loaded_display(hass, device_id) is not loaded
-    sent_pictures.finish(
-        upload,
-        image_states(hass, device_id),
-        has_arrived=has_arrived and not upload.is_cancelled,
+    states = image_states(hass, device_id)
+    # Home Assistant's own OpenDisplay integration never answers. The one from HACS
+    # does, and a picture that it queued before can land on this one later. Only its
+    # image entity tells.
+    is_certain = (
+        has_arrived and not upload.is_cancelled and bool(states or not can_answer)
     )
+    sent_pictures.finish(upload, states, has_arrived=is_certain)
     return upload

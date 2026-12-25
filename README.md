@@ -505,9 +505,11 @@ actions:
       force: true
 ```
 
-After a restart of Home Assistant each display gets its picture once more. With OpenDisplay
-from HACS, a display that is asleep gets every send for now. If something else in Home Assistant
-sends to the display, repeats can go out for five more minutes.
+After a restart of Home Assistant each display gets its picture once more. If something else in
+Home Assistant sends to the display, repeats can go out for five more minutes.
+
+With OpenDisplay from HACS, skipping needs the image entity that it has for each display. It is
+enabled unless you disabled it. A display that is asleep gets every send for now.
 
 If sending to a display fails, Studio still tries the others. The action then fails and
 names each display whose failure was reported. Otherwise the response says `unconfirmed`

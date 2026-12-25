@@ -247,13 +247,15 @@ call it.
   because it compares the pixels, together with how the picture is uploaded and the display's size,
   colors and rotation. `force: true` sends it anyway, as **Send to device** always does.
 - Only a picture whose upload ended without an error counts, and only if nothing newer replaced it.
-  OpenDisplay from HACS must also answer `delivered`. A picture it queues for a sleeping display does
-  not count, so such a display gets every send.
+- OpenDisplay from HACS must also answer `delivered`. A picture it queues for a sleeping display does
+  not count, so such a display gets every send. The image entity that it has for each display must be
+  enabled and available: only that one tells when a queued picture, or that of another sender, lands
+  later. Without it, every send goes out.
 - Another `opendisplay.upload_image` or `opendisplay.drawcustom` ends the comparison for the displays
   it names, or for all of them if it names an area or a label. So does a new picture on the image
-  entity that OpenDisplay from HACS has for a display. Without a working image entity nothing tells
-  when the picture of such a call lands, which can be after a later one of Studio. Studio then sends
-  repeats too, until the call is five minutes old. Studio sends nothing because of that; the next
+  entity of OpenDisplay from HACS. With the OpenDisplay integration of Home Assistant itself nothing
+  tells when the picture of such a call lands, which can be after a later one of Studio. Studio then
+  sends repeats too, until the call is five minutes old. Studio sends nothing because of that; the next
   send goes out. Studio cannot see an upload from a phone or another Home Assistant, or a display that
   shows its start screen after a battery change. `force` helps there.
 - Studio keeps this in memory only. After a restart of HA each display gets its next picture once.

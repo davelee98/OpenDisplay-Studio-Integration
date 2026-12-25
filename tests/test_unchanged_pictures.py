@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from copy import deepcopy
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, override
 
 import pytest
 from homeassistant.core import SupportsResponse
@@ -38,7 +38,7 @@ from .test_send_dashboard import (
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine
 
-    from homeassistant.core import HomeAssistant
+    from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse
 
     from custom_components.opendisplay_studio import OpenDisplayStudioData
 
@@ -91,17 +91,35 @@ def watched(hass: HomeAssistant, action: None) -> None:
     async_watch_other_senders(hass)
 
 
-@pytest.fixture(params=[None, "delivered"], ids=["core", "hacs"])
+class HacsUploads(Uploads):
+    """OpenDisplay from HACS: it answers, and its image entity tells of each picture."""
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        super().__init__(hass, "delivered")
+        # Whether the image entities are enabled and available.
+        self.has_image_entities = True
+
+    @override
+    async def _upload(self, call: ServiceCall) -> ServiceResponse:
+        answer = await super()._upload(call)
+        if self.has_image_entities:
+            entity_id = add_image_entity(call.hass, call.data["device_id"])
+            call.hass.states.async_set(entity_id, f"picture {len(self.calls)}")
+        return answer
+
+
+@pytest.fixture(params=[Uploads, HacsUploads], ids=["core", "hacs"])
 def uploads(
     hass: HomeAssistant, watched: None, request: pytest.FixtureRequest
 ) -> Uploads:
-    """Both OpenDisplay integrations: one says nothing, the other `delivered`."""
-    return Uploads(hass, request.param)
+    """Both OpenDisplay integrations. Home Assistant's own one says nothing."""
+    stand_in: Uploads = request.param(hass)
+    return stand_in
 
 
 @pytest.fixture
-def hacs(hass: HomeAssistant, watched: None) -> Uploads:
-    return Uploads(hass, "delivered")
+def hacs(hass: HomeAssistant, watched: None) -> HacsUploads:
+    return HacsUploads(hass)
 
 
 @pytest.fixture
@@ -138,7 +156,7 @@ def add_image_entity(hass: HomeAssistant, device_id: str) -> str:
     return (
         er.async_get(hass)
         .async_get_or_create(
-            "image", "opendisplay", "hall-display_content", device_id=device_id
+            "image", "opendisplay", f"{device_id}-content", device_id=device_id
         )
         .entity_id
     )
@@ -348,7 +366,7 @@ class TestAPictureThatMayNotHaveArrived:
         self,
         hass: HomeAssistant,
         studio: OpenDisplayStudioData,
-        hacs: Uploads,
+        hacs: HacsUploads,
         hall: str,
         answer: str,
     ) -> None:
@@ -380,7 +398,7 @@ class TestAPictureThatMayNotHaveArrived:
         self,
         hass: HomeAssistant,
         studio: OpenDisplayStudioData,
-        hacs: Uploads,
+        hacs: HacsUploads,
         hall: str,
         problem: str,
     ) -> None:
@@ -553,27 +571,48 @@ class TestAnotherSender:
         assert await status(hass, dashboard["id"]) == "unconfirmed"
         assert await status(hass, dashboard["id"]) == "unchanged"
 
-    @pytest.mark.parametrize("state", ["2026-12-24T10:00:00+00:00", "unknown"])
     async def test_an_image_entity_tells_if_a_slow_call_landed(
         self,
         hass: HomeAssistant,
         studio: OpenDisplayStudioData,
-        hacs: Uploads,
+        hacs: HacsUploads,
         hall: str,
-        state: str,
     ) -> None:
-        hass.states.async_set(add_image_entity(hass, hall), state)
         dashboard = await save(studio, deviceId=hall)
         await outside(
             hass, "upload_image", device_id=hall, image=media("local/cat.png")
         )
         hacs.calls.clear()
 
-        await send(hass, dashboard["id"])
+        assert await status(hass, dashboard["id"]) == "unconfirmed"
+        assert await status(hass, dashboard["id"]) == "unchanged"
 
-        tells = state != "unknown"
-        again = await status(hass, dashboard["id"])
-        assert again == ("unchanged" if tells else "unconfirmed")
+    @pytest.mark.parametrize("state", [None, "unknown", "unavailable"])
+    async def test_without_its_image_entity_the_hacs_version_gets_every_send(
+        self,
+        hass: HomeAssistant,
+        hacs: HacsUploads,
+        clock: Clock,
+        hall: str,
+        state: str | None,
+    ) -> None:
+        """A picture queued before can still land on a newer one, at any time."""
+        hacs.has_image_entities = False
+        entity_id = add_image_entity(hass, hall)
+        if state is not None:
+            hass.states.async_set(entity_id, state)
+        dashboard_id = await save_reading(hass.data[DOMAIN], deviceId=hall)
+        hass.states.async_set(SENSOR, "queued")
+        hacs.status = "queued"
+        await send(hass, dashboard_id)
+        clock.now += 3600
+
+        hass.states.async_set(SENSOR, "newer")
+        hacs.status = "delivered"
+        assert await status(hass, dashboard_id) == "unconfirmed"
+        # The queued picture lands here, and nothing tells.
+        assert await status(hass, dashboard_id) == "unconfirmed"
+        assert len(hacs.calls) == 3
 
     async def test_studios_own_address_used_again(
         self,
@@ -594,7 +633,7 @@ class TestAnotherSender:
         self,
         hass: HomeAssistant,
         studio: OpenDisplayStudioData,
-        hacs: Uploads,
+        hacs: HacsUploads,
         hall: str,
     ) -> None:
         """It was called before, so only the image entity tells."""
@@ -602,17 +641,14 @@ class TestAnotherSender:
         other = er.async_get(hass).async_get_or_create(
             "sensor", "opendisplay", "hall-battery", device_id=hall
         )
-        hass.states.async_set(entity_id, "2026-12-24T10:00:00+00:00")
         dashboard = await save(studio, deviceId=hall)
         await send(hass, dashboard["id"])
 
         hass.states.async_set(other.entity_id, "50")
-        hass.states.async_set(
-            entity_id, "2026-12-24T10:00:00+00:00", {"last_error": "timeout"}
-        )
+        hass.states.async_set(entity_id, "picture 1", {"last_error": "timeout"})
         assert await status(hass, dashboard["id"]) == "unchanged"
 
-        hass.states.async_set(entity_id, "2026-12-24T10:01:00+00:00")
+        hass.states.async_set(entity_id, "picture of another sender")
         assert await status(hass, dashboard["id"]) == "unconfirmed"
         assert await status(hass, dashboard["id"]) == "unchanged"
         assert hacs.displays == [hall, hall]

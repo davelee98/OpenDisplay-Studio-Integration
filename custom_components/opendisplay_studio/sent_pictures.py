@@ -28,8 +28,8 @@ if TYPE_CHECKING:
 
 # The actions of OpenDisplay that put another picture on a display.
 DRAWING_ACTIONS: Final = frozenset(["upload_image", "drawcustom"])
-# How long the call of another sender may take until its picture is on the display.
-# Home Assistant tells when a call begins, but not when it ends.
+# How long the call of another sender may take until its picture is on the display, with
+# Home Assistant's own OpenDisplay integration. Nothing tells when such a call ends.
 OTHER_SENDER_SECONDS: Final = 300
 
 
@@ -116,8 +116,8 @@ class SentPictures:
         """
         Note that an upload ended, and remember its picture if nothing can follow it.
 
-        Without an image entity nobody tells when the picture of another sender lands.
-        One that was called before this upload may take longer than it.
+        The call of another sender may have begun before this upload and end after it.
+        The image entity of OpenDisplay from HACS tells then. Without one, time decides.
         """
         display = self._displays[upload.device_id]
         display.open_uploads.remove(upload)
