@@ -19,6 +19,11 @@
       "pattern": "^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?$",
       "maxLength": 64
     },
+    "minStudioVersion": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?$",
+      "maxLength": 64
+    },
     "description": {
       "type": "string",
       "minLength": 1

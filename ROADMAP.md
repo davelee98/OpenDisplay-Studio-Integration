@@ -2165,11 +2165,19 @@ the same display.
 
 ### Phase 14 continued — Display output and multiple destinations
 
-- [ ] **14.6 No margin where it is not needed.** A picture for a display is drawn with the
-  editor's margin and then cut, because an element that hangs out of the display or is turned
-  would otherwise be drawn differently. When no element does either, draw it at the size of
-  the display. Measure the gain first and drop this step if it is small. The test that
-  compares preview and output at every rotation must keep passing.
+- **14.6** was drawing a picture without the editor's margin when nothing hangs out of the display
+  or is turned. *Dropped after measuring:* the median gain is below 2 ms, 0 to 4 %. The check
+  whether the margin is needed would cost time too, and a wrong answer would give the display
+  another picture than the preview. The number is not used again. Medians of 200 drawings of each
+  dashboard on a PC with 20 threads, for a dashboard with a photo, calendar, weather, chart, list
+  and cards, and for the one with the largest gain:
+
+  | Dashboard | With the margin | Without it | Gain |
+  |---|---|---|---|
+  | 800x480, full | 56.4 ms | 55.9 ms | 0.5 ms (1 %) |
+  | 1600x1200, full | 94.6 ms | 93.1 ms | 1.6 ms (2 %) |
+  | 1600x1200, climate | 44.9 ms | 43.1 ms | 1.8 ms (4 %) |
+
 - [ ] **14.8 Choosing where to send.** The button in the editor sends to the dashboard's own
   display, and its menu to any others of the same size, one or several. It reports the result for
   each.
@@ -2443,12 +2451,15 @@ make Inklets, and every package uses the same contract (`VISION.md`, V3). Finish
   Home Assistant's permissions.
   Require explicit administrator confirmation for that exact upload before installation,
   replacement, import or execution. A changed upload requires fresh confirmation.
+  Refuse an upload that needs a newer Studio (20.2) before it replaces the installed package.
   - Test a new package without an author and an update. Both require confirmation.
     Cancel, dismiss or submit an invalid manifest and
     verify that the installed catalog stays unchanged and no uploaded code runs. Confirm
     a valid upload and check that it becomes available through the normal loader.
-- [ ] **20.2 The Studio version an Inklet needs.** `widget.yml` can name the oldest one. If Studio
+- [x] **20.2 The Studio version an Inklet needs.** `widget.yml` can name the oldest one. If Studio
   is older, the package is reported and skipped, with the version it needs.
+  *Done* as `minStudioVersion`. It is checked before the rest of the manifest and before any code
+  runs.
 - [x] **20.3 One command to check an Inklet.** `widget_devkit check` draws every state at every size
   and reports errors, cut-off text, drawing outside the frame and missing translations.
   *Done.* The command checks all 16 sizes from minimum to default, the large size and every

@@ -94,6 +94,7 @@ parameters under `data`.
 | `id` | string | Yes | | Kebab-case: `^[a-z0-9]+(?:-[a-z0-9]+)*$`. Unique across all packages |
 | `name` | string | Yes | | Not empty. Used when no translation has `name` |
 | `version` | string | Yes | | `MAJOR.MINOR.PATCH`, with an optional `-suffix`. At most 64 characters, as in [the stored item](#the-stored-item) |
+| `minStudioVersion` | string | No | | The oldest Studio that can load the package, such as `0.4.0`. Same form and limit as `version`. See [Failure behaviour](#failure-behaviour) |
 | `description` | string | Yes | | Not empty. Shown and searched in the Library |
 | `icon` | string | Yes | | Not empty. Used as an `ha-icon` name, such as `mdi:calendar-text`; not checked |
 | `category` | string | No | `General` | Not empty. Groups the Library |
@@ -1013,6 +1014,7 @@ Sources: [`widgets/__init__.py`][registry], [`compiler.py`][compiler], [`resolve
 | What goes wrong | Result |
 |---|---|
 | A package fails to load, for any reason, also when its code raises `SystemExit` or `CancelledError` | It is skipped, listed in `widgetErrors` and logged. Others load |
+| `minStudioVersion` is newer than Studio | The same, with the message `needs OpenDisplay Studio <version> or newer; this is <version>`. It comes before every other check of the manifest, and no code of the package runs. A beta is older than its release: `0.4.0-beta.1` does not satisfy `0.4.0` |
 | The package is not installed | The item is kept and drawn as a hatched frame with its type. Warning `widget_not_installed` |
 | A provider raises anything, `SystemExit` included, or a wrong `IncompleteData` | The pick gets its last data, at most 24 hours old, or else the provider's placeholder. Warning `source_failed` with the source, the error and the `age` of the data in seconds. Without `age` there was none. An error other than `HomeAssistantError`, `KeyError` or `ValueError` is logged with its traceback, once like that of a renderer; the others are in the log at the debug level |
 | A provider hangs | The same after 10 s, with the message "no answer within 10 s" |
@@ -1134,7 +1136,7 @@ Sources: [`widgets/__init__.py`][registry], [`websocket.py`][websocket],
 | `sources` | From the manifest, with translated labels |
 | `options` | From the manifest, with translated labels, a `default` for every field, and `select` choices as `{value, label}` |
 
-`data`, `renderer`, `provider` and `api` are not sent.
+`data`, `renderer`, `provider`, `api` and `minStudioVersion` are not sent.
 
 **Controls.** `widgetFieldAsPrimitive` describes an option or `perSource` field like a field of a
 primitive, so both use the same controls:
