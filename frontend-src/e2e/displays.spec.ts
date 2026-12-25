@@ -449,6 +449,18 @@ test.describe("when something is wrong", () => {
     ).toContainText("Studio cannot read its file");
   });
 
+  test("a file with the pauses that cannot be read leaves the settings", async ({
+    page,
+  }) => {
+    await openDisplays(page);
+    await page.evaluate(() => window.__ODS_E2E__.displays.losePauses());
+
+    await expect(
+      page.locator("ods-settings-displays").getByRole("alert")
+    ).toContainText("so none is paused");
+    await expect(card(page)).toBeVisible();
+  });
+
   test("no answer is told, and Studio asks again", async ({ page }) => {
     await page.clock.install({ time: NOW });
     await openWithDashboards(page, [DAY]);

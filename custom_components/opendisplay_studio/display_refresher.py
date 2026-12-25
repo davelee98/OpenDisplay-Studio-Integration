@@ -11,7 +11,7 @@ from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 
 from .compiler import DashboardCompileError
-from .const import DOMAIN, LOGGER
+from .const import DOMAIN, LOGGER, LONGEST_TIMER
 from .delivery_record import Delivery
 from .devices import display_name
 from .refresh_entities import ShownEntities
@@ -19,7 +19,7 @@ from .refresh_rules import BEGINNINGS, RefreshState
 from .rendering import OdlRenderError
 from .send_checks import check_display, ready_dashboard
 from .send_history import Cause
-from .send_rules import SENDING_LIMIT, Wait, is_stuck
+from .send_rules import SENDING_LIMIT, Paused, Send, Wait, is_stuck
 from .sending import (
     UNCHANGED,
     SendRequest,
@@ -50,12 +50,11 @@ if TYPE_CHECKING:
         "display_unavailable",
     ]
     type RefreshReason = (
-        WaitReason | HoldReason | Literal["other_display", "retry", "starting"]
+        WaitReason
+        | HoldReason
+        | Literal["other_display", "paused", "retry", "starting"]
     )
 
-# The clock can jump, and Home Assistant sets its timers only once. So nothing waits for
-# longer than this without a look at the clock.
-LONGEST_TIMER: Final = timedelta(minutes=15)
 # A display that was away for this long is tried again as soon as it is back. One that
 # is only loaded again may do so because of the picture, and must not begin a loop.
 AWAY_TIME: Final = timedelta(minutes=1)
@@ -230,6 +229,9 @@ class DisplayRefresher:
                 self._device_id, begun_at, "not_ended"
             )
             self._note_failure("The last attempt did not end in time")
+        if self._studio.pauses.current(self._device_id) is not None:
+            # Nothing is tried in a pause, and after it nothing waits for that.
+            self._state.forget_failures()
         reason = self._hold_reason(now)
         if reason is not None:
             self._wait(reason)
@@ -244,7 +246,10 @@ class DisplayRefresher:
             self._look_at(min(due.at, self._entities.next_away_at() or due.at))
             return
         decision = decision_for(self._hass, self._device_id, "refresh")
-        if isinstance(decision, Wait):
+        if isinstance(decision, Paused):
+            # `Pauses` tells when that changes.
+            self._wait("paused", decision.until)
+        elif isinstance(decision, Wait):
             self._wait(decision.reason, decision.until)
             self._look_at(decision.until)
         elif (turn := self._studio.pending_sends.turns.taken_until()) is not None:
@@ -260,7 +265,7 @@ class DisplayRefresher:
         if due_at > now:
             self._look_at(due_at)
             return
-        if not isinstance(decision_for(self._hass, self._device_id, "refresh"), Wait):
+        if isinstance(decision_for(self._hass, self._device_id, "refresh"), Send):
             self._studio.update_problems.note_failure(self._device_id, now, reason)
         # Nobody else would notice how long this goes on.
         self._look_at(now + LONGEST_TIMER)

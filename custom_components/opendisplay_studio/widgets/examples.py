@@ -14,6 +14,7 @@ from custom_components.opendisplay_studio.color_mapping import (
 )
 from custom_components.opendisplay_studio.element_check import checked_elements
 from custom_components.opendisplay_studio.odl import WidgetContext
+from custom_components.opendisplay_studio.prepared_primitives import with_exact_text
 from custom_components.opendisplay_studio.primitives import DEFAULT_PRIMITIVES
 from custom_components.opendisplay_studio.sdk.layout_overflow import (
     render_with_overflows,
@@ -64,7 +65,9 @@ def example_elements(
         # Example data must never request live images or recorder history.
         if any(element["type"] in {"dlimg", "plot"} for element in elements):
             return []
-        return [element for element in elements if inside(context.box, element)]
+        return with_exact_text(
+            element for element in elements if inside(context.box, element)
+        )
     except BaseException as error:  # noqa: BLE001 - a package may even raise SystemExit
         LOGGER.warning(
             "Cannot draw example for %s: %s", package.folder, type(error).__name__

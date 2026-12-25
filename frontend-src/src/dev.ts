@@ -21,6 +21,7 @@ import {
 import { MockPictures } from "./dev-dashboard-pictures";
 import { MockDeliveries } from "./dev-delivery";
 import { MockDisplays } from "./dev-displays";
+import { framedAnswer, framedPicture } from "./dev-margins";
 import { MockSends } from "./dev-sends";
 import "./dev-entity-picker";
 import {
@@ -71,6 +72,7 @@ import type {
   RenderWarning,
   SavedDashboard,
   StarterRequest,
+  SentToDisplays,
 } from "./types";
 
 const primitiveDefinitions = loadPrimitiveDefinitions();
@@ -259,7 +261,7 @@ if (!customElements.get("ha-button")) {
       connectedCallback(): void {
         const disabled = this.hasAttribute("disabled");
         this.setAttribute("role", "button");
-        this.setAttribute("aria-disabled", String(disabled));
+        if (disabled) this.setAttribute("aria-disabled", "true");
         this.setAttribute("tabindex", disabled ? "-1" : "0");
         this.style.cssText =
           "display:inline-flex;align-items:center;min-height:38px;padding:0 14px;border:1px solid #8a949b;border-radius:20px;background:#fff;cursor:pointer;font:500 14px Roboto,sans-serif";
@@ -1459,6 +1461,15 @@ const displays = new MockDisplays(
   () => displayDevices,
   () => dashboards
 );
+
+/** The picture as its display gets it, and where the dashboard is if a frame hides something. */
+const drawnOnDisplay = (dashboard: Dashboard) => {
+  const { display } = dashboard;
+  const imageUrl = preview(dashboard);
+  const framed = framedAnswer(display, displays.marginsOf(display.deviceId));
+  if (!framed) return { imageUrl };
+  return { imageUrl: framedPicture(imageUrl, display, framed.fit), ...framed };
+};
 const lastSends = new MockSends();
 const subscriptions = new Map([
   ["opendisplay_studio/subscribe_displays", displays.subscribe],
@@ -1474,7 +1485,27 @@ const subscribeMessage: HomeAssistant["connection"]["subscribeMessage"] = (
   return subscribe(callback, message, options);
 };
 
-let sendsAreRefused = false;
+/** The displays that no picture gets to, or all of them. */
+let refusedDisplays: string[] | "all" = [];
+const refusesSend = (deviceId: unknown): boolean =>
+  refusedDisplays === "all" || refusedDisplays.includes(String(deviceId));
+const REFUSED = "The display refused it";
+
+/** What the backend answers to a send: one result for each display, and what it asks for. */
+const sentTo = (dashboard: Dashboard, deviceIds: string[]): SentToDisplays => ({
+  results: deviceIds.map((deviceId) => {
+    if (refusesSend(deviceId)) return { deviceId, error: REFUSED };
+    const delivery = deliveries.send(deviceId, {
+      dashboardId: dashboard.id,
+      dashboardName: dashboard.name,
+    });
+    return { deviceId, delivery, isReplaced: false };
+  }),
+  sourcePrompts: widgetsAwaitingSources(
+    dashboard.items,
+    installedWidgets(hass.language)
+  ).map((item) => item.name),
+});
 
 const hass: HomeAssistant = {
   language,
@@ -1548,7 +1579,7 @@ const hass: HomeAssistant = {
       const dashboard = message.dashboard as Dashboard;
       if (!layoutFits(dashboard)) return refuseLayout();
       return {
-        imageUrl: preview(dashboard),
+        imageUrl: drawnOnDisplay(dashboard).imageUrl,
         sourcePrompts: widgetsAwaitingSources(
           dashboard.items,
           installedWidgets(hass.language)
@@ -1556,23 +1587,19 @@ const hass: HomeAssistant = {
       } as T;
     }
     if (message.type === "opendisplay_studio/send_to_device") {
-      if (sendsAreRefused) {
-        return refuse("send_failed", "The display refused it");
-      }
       const dashboard = message.dashboard as Dashboard;
-      const prompts = widgetsAwaitingSources(
-        dashboard.items,
-        installedWidgets(hass.language)
-      );
-      const delivery = deliveries.send(String(dashboard.display.deviceId), {
-        dashboardId: dashboard.id,
-        dashboardName: dashboard.name,
-      });
-      return {
-        sourcePrompts: prompts.map((item) => item.name),
-        isReplaced: false,
-        delivery,
-      } as T;
+      const { results, sourcePrompts } = sentTo(dashboard, [
+        String(dashboard.display.deviceId),
+      ]);
+      const [{ delivery, isReplaced, error }] = results;
+      if (error) return refuse("send_failed", error);
+      return { sourcePrompts, delivery, isReplaced } as T;
+    }
+    if (message.type === "opendisplay_studio/send_to_displays") {
+      return sentTo(
+        message.dashboard as Dashboard,
+        message.device_ids as string[]
+      ) as T;
     }
     if (message.type === "opendisplay_studio/send_orientation_card") {
       if (!displayDevices.some(({ id }) => id === message.device_id)) {
@@ -1632,6 +1659,9 @@ const hass: HomeAssistant = {
     if (message.type === "opendisplay_studio/set_display_schedule") {
       return displays.setSchedule(message) as T;
     }
+    if (message.type === "opendisplay_studio/set_display_margins") {
+      return displays.setMargins(message) as T;
+    }
     if (message.type === "opendisplay_studio/reload_widgets") {
       loadedPackages = new Set(installedPackages);
       pictures.reload();
@@ -1666,7 +1696,7 @@ const hass: HomeAssistant = {
         )
         .join("\n");
       return {
-        imageUrl: preview(dashboard),
+        ...drawnOnDisplay(dashboard),
         margin: promo?.margin ?? 0,
         yaml: promo?.yamls?.[dashboard.id] ?? yaml,
         exampleItems: widgetsAwaitingSources(
@@ -1822,7 +1852,8 @@ declare global {
       /** Another window sends a dashboard of this name to the display. */
       sendElsewhere: (deviceId: string, name: string) => void;
       /** From now on every send to a display fails. */
-      refuseSends: () => void;
+      /** From now on these displays get no picture, or none does. */
+      refuseSends: (deviceIds?: string[]) => void;
       acceptSends: () => void;
       deliveryListeners: (deviceId: string) => number;
       /** What the backend knows about the displays and what they show by themselves. */
@@ -1887,11 +1918,11 @@ window.__ODS_E2E__ = {
     deliveries.end(deviceId, "dropped", reason),
   sendElsewhere: (deviceId, name) =>
     void deliveries.send(deviceId, { dashboardId: name, dashboardName: name }),
-  refuseSends: () => {
-    sendsAreRefused = true;
+  refuseSends: (deviceIds) => {
+    refusedDisplays = deviceIds ?? "all";
   },
   acceptSends: () => {
-    sendsAreRefused = false;
+    refusedDisplays = [];
   },
   deliveryListeners: (deviceId) => deliveries.listening(deviceId),
   displays,

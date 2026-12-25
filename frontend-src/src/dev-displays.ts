@@ -1,10 +1,12 @@
 import { refusal } from "./dev-refusal";
+import { roomProblem } from "./display-margins";
 import type {
   Dashboard,
   DisplayDevice,
   DisplaySchedule,
   DisplaysNews,
   HomeAssistant,
+  Margins,
   ScheduledDisplay,
   UsualDashboard,
 } from "./types";
@@ -28,6 +30,7 @@ export class MockDisplays {
   private readonly devices: () => DisplayDevice[];
   private readonly dashboards: () => Dashboard[];
   private isUnreadable = false;
+  private arePausesLost = false;
   private isRefusing = false;
 
   constructor(devices: () => DisplayDevice[], dashboards: () => Dashboard[]) {
@@ -59,6 +62,12 @@ export class MockDisplays {
   /** The file with the schedules cannot be read. */
   public loseSchedules(): void {
     this.isUnreadable = true;
+    this.tell();
+  }
+
+  /** The file with the pauses cannot be read. */
+  public losePauses(): void {
+    this.arePausesLost = true;
     this.tell();
   }
 
@@ -97,6 +106,28 @@ export class MockDisplays {
     }
     this.change(deviceId, { schedule, error: undefined });
     return { schedule };
+  }
+
+  public marginsOf(deviceId: string | null): Margins | undefined {
+    return this.news().displays.find((one) => one.deviceId === deviceId)
+      ?.margins;
+  }
+
+  public setMargins(message: Record<string, unknown>): { margins: Margins } {
+    const deviceId = String(message.device_id);
+    const margins = message.margins as Margins;
+    const display = this.news().displays.find(
+      (one) => one.deviceId === deviceId
+    );
+    if (!display?.width || !display.height || !display.isLoaded) {
+      throw refusal("display_unavailable", "Not loaded");
+    }
+    const { width, height, limits } = display;
+    if (roomProblem(margins, { width, height }, limits.hiddenShare)) {
+      throw refusal("invalid_margins", "They hide too much");
+    }
+    this.change(deviceId, { margins, marginsError: undefined });
+    return { margins };
   }
 
   /** A test can say itself what another browser made of the dashboard. */
@@ -141,12 +172,18 @@ export class MockDisplays {
           minimumMinutes: [1, 1440],
           longestMinutes: [5, 10_080],
           batteryMinutes: 15,
+          hiddenShare: 0.5,
         },
+        margins: { top: 0, right: 0, bottom: 0, left: 0 },
         pending: null,
+        pause: null,
         ...known,
         dashboard: this.usual(known, device),
       };
     });
+    if (this.arePausesLost) {
+      return { displays, pausesError: "pauses_unreadable" };
+    }
     if (!this.isUnreadable) return { displays };
     return {
       displays: displays.map((display) => ({

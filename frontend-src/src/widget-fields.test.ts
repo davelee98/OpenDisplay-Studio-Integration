@@ -9,7 +9,7 @@ import { loadWidgetDefinitions } from "./widget-definitions";
 import {
   widgetsAwaitingSources,
   formSelector,
-  visibleOptions,
+  shownOptions,
   idsFromPicks,
   isMultiple,
   optionDefaults,
@@ -18,6 +18,7 @@ import {
   withPickFields,
   widgetFieldAsPrimitive,
 } from "./widget-fields";
+import type { Dashboard, WidgetOptions, WidgetOptionSection } from "./types";
 
 const agenda = widgetDefinition("agenda");
 const calendars = agenda.sources[0];
@@ -39,6 +40,7 @@ describe("the built-in widget definitions", () => {
       "Clock and date",
       "Countdown",
       "Device card",
+      "Energy overview",
       "Gauge",
       "Hero weather",
       "History chart",
@@ -64,6 +66,7 @@ describe("the built-in widget definitions", () => {
       "Zegar i data",
       "Odliczanie",
       "Karta urządzenia",
+      "Przegląd energii",
       "Wskaźnik",
       "Pogoda w skrócie",
       "Wykres historii",
@@ -312,13 +315,94 @@ describe("an optional color option", () => {
   });
 });
 
-it("hides only the clock switch once the dashboard chooses", () => {
-  const sections = widgetDefinition("clock").options;
-  const fields = sections.flatMap((section) => section.fields);
-  expect(visibleOptions(sections, undefined)).toEqual(sections);
-  expect(
-    visibleOptions(sections, "12").flatMap((section) => section.fields)
-  ).toEqual(fields.filter((field) => field.key !== "use24h"));
+describe("the options that show", () => {
+  const boolean = { boolean: {} };
+  const sections: WidgetOptionSection[] = [
+    {
+      section: "View",
+      fields: [
+        {
+          key: "view",
+          label: "View",
+          selector: { select: { options: ["list", "day", "week"] } },
+          default: "list",
+        },
+        { key: "use24h", label: "Clock", selector: boolean, default: true },
+      ],
+    },
+    {
+      section: "List",
+      fields: [
+        {
+          key: "bar",
+          label: "Title bar",
+          selector: boolean,
+          default: true,
+          showWhen: { view: ["list"] },
+        },
+        {
+          key: "barText",
+          label: "Text of the title bar",
+          selector: { text: {} },
+          default: "",
+          showWhen: { bar: [true] },
+        },
+      ],
+    },
+    {
+      section: "Hours",
+      fields: [
+        {
+          key: "firstHour",
+          label: "First hour",
+          selector: { number: {} },
+          default: 7,
+          showWhen: { view: ["day", "week"] },
+        },
+      ],
+    },
+  ];
+  const shown = (
+    values: WidgetOptions,
+    timeFormat?: Dashboard["timeFormat"]
+  ): string[] => [...shownOptions(sections, values, timeFormat)];
+
+  it("depend on the value of another option", () => {
+    const values = { bar: true, barText: "", firstHour: 7, use24h: true };
+
+    expect(shown({ ...values, view: "list" })).toEqual([
+      "view",
+      "use24h",
+      "bar",
+      "barText",
+    ]);
+    for (const view of ["day", "week"]) {
+      expect(shown({ ...values, view })).toEqual([
+        "view",
+        "use24h",
+        "firstHour",
+      ]);
+    }
+  });
+
+  it("go along with the option that they need", () => {
+    expect(shown({ view: "list", bar: false })).not.toContain("barText");
+    expect(shown({ view: "day", bar: true })).not.toContain("barText");
+  });
+
+  it("count a missing value as its default", () => {
+    expect(shown({})).toEqual(["view", "use24h", "bar", "barText"]);
+  });
+
+  it("leave out the clock switch once the dashboard chooses", () => {
+    expect(shown({}, "12")).toEqual(["view", "bar", "barText"]);
+    const clock = widgetDefinition("clock").options;
+    expect(shownOptions(clock, { format: "time" })).toContain("use24h");
+    expect(shownOptions(clock, { format: "time" }, "24")).not.toContain(
+      "use24h"
+    );
+    expect(shownOptions(clock, { format: "date" })).not.toContain("use24h");
+  });
 });
 
 it("names only visible widgets that still need a source after sending", () => {

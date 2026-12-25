@@ -909,7 +909,7 @@ test("the accent color stays the background when the display is turned", async (
 
   await expect
     .poll(async () => (await previewed(page)).display)
-    .toMatchObject({ rotation: 90, background: "accent" });
+    .toMatchObject({ rotation: 270, background: "accent" });
 });
 
 test.describe("what the new display lacks", () => {

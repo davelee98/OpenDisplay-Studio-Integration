@@ -1,7 +1,7 @@
 api: 1
 id: school-timetable
 name: School timetable
-version: 1.0.0
+version: 1.1.0
 description: A school week of one calendar as a table of days and lesson slots.
 icon: mdi:calendar-week
 category: Calendar
@@ -69,6 +69,7 @@ options:
         label: Grid line color
         optional: true
         selector: { opendisplay_color: {} }
+        showWhen: { showGrid: true }
       - key: showFooter
         label: Show footer
         default: true
@@ -81,6 +82,7 @@ options:
         label: Corner radius
         default: 6
         selector: { number: { min: 0, max: 24, mode: box } }
+        showWhen: { showFrame: true }
       - key: color
         label: Color
         default: black

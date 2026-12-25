@@ -258,6 +258,8 @@ export const strings = {
       "Home Assistant does not tell Studio about the displays right now. Studio asks again by itself.",
     unreadable:
       "Studio cannot read its file with the settings of the displays, so it keeps none of them up to date and nothing can be changed here. The file is left as it is. Restore opendisplay_studio.schedules from a backup and restart Home Assistant.",
+    pausesUnreadable:
+      "Studio cannot read its file with the pauses of the displays, so none is paused, and none can be paused or resumed. The file is left as it is. Restore opendisplay_studio.pauses from a backup and restart Home Assistant.",
     damaged:
       "The stored settings of this display cannot be used, so Studio does not keep it up to date. Choose them again.",
     unreachable: "Not reachable now",
@@ -293,6 +295,35 @@ export const strings = {
     maybeBatteryWarning: (sparing: string): string =>
       "Home Assistant does not know how this display gets its power. " +
       `A shortest interval below ${sparing} empties a battery sooner.`,
+    marginsUnusable: (isLoaded: boolean): string => {
+      const problem =
+        "Studio cannot use the stored pixels that the frame of this display hides, so it keeps none free.";
+      const remedy = isLoaded
+        ? "Open More, enter them again and save."
+        : "Once Home Assistant reaches the display, open More, enter them again and save.";
+      return `${problem} ${remedy}`;
+    },
+    margins: {
+      title: "Hidden by the frame",
+      how: "Enter how many pixels the frame covers at each edge. Turn the drawing with the arrows until it hangs like your display.",
+      effect:
+        "Dashboards on this display become a little smaller, so that nothing is hidden.",
+      noAnswer:
+        "No answer came, so Studio does not know whether this was saved. If it was, this message disappears once Home Assistant is back. If it stays, save again.",
+      unreachable:
+        "Home Assistant has to reach the display before you can change this.",
+      top: "Top",
+      right: "Right",
+      bottom: "Bottom",
+      left: "Left",
+      tooWide: (most: number): string =>
+        `Left and right can be at most ${most} pixels together.`,
+      tooHigh: (most: number): string =>
+        `Top and bottom can be at most ${most} pixels together.`,
+      refused: "These pixels do not fit the display. Nothing changed.",
+      save: "Save",
+      saving: "Saving…",
+    },
     quietHours: "Quiet hours",
     quietFrom: "From",
     quietTo: "To",
@@ -312,6 +343,7 @@ export const strings = {
         "The display is asleep, and a picture that was sent before waits for it. That one goes first.",
       automation: "A picture that an automation asked for goes first.",
       quiet_hours: "The display has quiet hours now.",
+      paused: "The display is paused.",
       other_display: "Studio is updating another display first.",
       retry: "The last try did not work. Studio tries again.",
       starting:
@@ -360,6 +392,7 @@ export const strings = {
       notSent: (why: string): string => `Not sent: ${why}`,
       samePicture: "the picture is the same",
       alreadyWaiting: "the same picture was already waiting for the display",
+      paused: "the display is paused",
       dropped: (why: string): string => `Did not reach the display: ${why}`,
       failed: (why: string): string => `Failed: ${why}`,
       stopped: "Stopped before it was sent",
@@ -419,6 +452,7 @@ export const strings = {
         `The usual dashboard of ${display} is “${name}”. The button puts this one in its place.`,
       keep: (display: string): string =>
         `Keep ${display} up to date with this dashboard`,
+      keepSeveral: "Keep these displays up to date with this dashboard",
       ask: "Studio can send this dashboard again whenever something in it changes.",
       returns: (display: string, name: string): string =>
         `${display} is kept up to date with “${name}”, which returns at the next update.`,
@@ -814,6 +848,21 @@ export const strings = {
     help: "Keyboard shortcuts",
   },
 
+  /** Sending the open dashboard to other displays than its own. */
+  sendMenu: {
+    others: "Send to other displays",
+    choose: "Send to…",
+    heading: "Send to",
+    send: (count: number): string =>
+      count > 1 ? `Send to ${count} displays` : "Send",
+    sameWayRound:
+      "The dashboard is turned the same way for all displays. " +
+      "Duplicate it for a display that hangs another way round.",
+    otherColors: "These have other colors than the dashboard:",
+    otherSizes: "Displays of another size are not listed.",
+    unavailable: (names: string): string => `Cannot be reached now: ${names}`,
+  },
+
   library: {
     sections: {
       text: "Text",
@@ -1096,6 +1145,8 @@ export const strings = {
   canvas: {
     rendering: "Rendering…",
     menuLabel: "Canvas actions",
+    hiddenBy: (display: string): string =>
+      display ? `Hidden by the frame of ${display}` : "Hidden by the frame",
     enterGroupHint: "Enter / double-click to edit",
     previewAlt: "Authoritative rendered display preview",
     hidden: "Hidden",

@@ -41,9 +41,13 @@ export class OdsPopover extends LitElement {
         padding: 10px 12px 12px;
         border: 1px solid var(--studio-border);
         border-radius: 12px;
+        /* The browser gives a part in the top layer its own black. */
+        color: var(--studio-text);
         background: var(--studio-surface);
         box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
         user-select: none;
+        /* The bar with the button may keep its own texts in one line. */
+        white-space: normal;
       }
       header {
         display: flex;
@@ -83,6 +87,7 @@ export class OdsPopover extends LitElement {
   @property({ type: Number }) public width = 220;
 
   @query(".popover") private panel?: HTMLElement;
+  @query(".close") private closeButton?: HTMLElement;
 
   private readonly floating = new FloatingPart(this, () => this.close());
 
@@ -116,6 +121,11 @@ export class OdsPopover extends LitElement {
     this.floating.keepFocus();
     this.close();
   };
+
+  /** For an owner whose content has nothing left that can have the focus. */
+  public focus(options?: FocusOptions): void {
+    this.closeButton?.focus(options);
+  }
 
   private close(): void {
     emit(this, "popover-close");

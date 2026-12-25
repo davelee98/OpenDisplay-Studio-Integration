@@ -44,7 +44,9 @@ A physical display is optional for design and Media Source use.
   discovery takes the first display of each loaded OpenDisplay entry. It supplies size and
   palette and associates a device ID for sending. A display configured at 90° or 270° is listed
   with its width and height swapped, because OpenDisplay turns every picture for it. Check the
-  orientation in the display preview.
+  orientation in the display preview. It is drawn as the display hangs. The rotation says how far the
+  picture is turned clockwise, so a display that hangs turned to the right has 270°, and one that
+  hangs turned to the left 90°.
 - **Find out which way up**, below that preview in both dialogs, sends a card to the linked display
   and asks which number is at its top left. The numbers 1 to 4 go clockwise, so they stand for 0°,
   90°, 180° and 270°. The answer replaces the rotation in the dialog and is applied with the rest of
@@ -65,7 +67,7 @@ A physical display is optional for design and Media Source use.
 - `list_devices` also answers the `margins` of each device: how many pixels its frame hides at the
   top, right, bottom and left. They belong to the display and not to a dashboard. Every dashboard
   gets smaller there, without stretching, so that all of it can be seen. The previews, the pictures
-  of the list, the Media Source and sending all do this. There is no field for them in the panel yet.
+  of the list, the Media Source and sending all do this.
 - Display settings include background, padding, rotation, snap size and Media Source orientation.
   The eight palette choices span monochrome, red and/or yellow, Spectra 6, seven colors and
   4- or 16-level grayscale. A new dashboard takes the colors of its device, and a profile offers
@@ -112,6 +114,8 @@ A physical display is optional for design and Media Source use.
   one that does not arrive is a refusal too. States that change do not draw it again.
 - In a narrow window the toolbar drops what is needed least: the number of layers, then the texts
   of **Try another display**, of the padding, and of Pan and Grid. On a phone it scrolls sideways.
+- In a narrow window the bar at the top drops its texts too, first the name of Studio, then the
+  texts of the display and the state. It has two rows when there is no more room, and more on a phone.
 - **Send to device** uses the settings as they are in the editor. The action
   `opendisplay_studio.send_dashboard` keeps the display of the last save.
 - Picking another device takes its colors, which can still be changed. A profile offers its own
@@ -362,7 +366,7 @@ include frame visibility, corner radius, foreground, background and font.
 
 | Widget | Input and result |
 |---|---|
-| Agenda | Merge calendars into upcoming events with optional grouping, time and location |
+| Agenda | Merge calendars into upcoming events with optional grouping, time and location, and count those without a place |
 | Calendar | Show calendar events by day, as an agenda, by the hour or in a week grid |
 | To-do list | Merge to-do lists into one, the first due on top, with a warning for what is overdue |
 | Clock and date | Show the time of the last refresh, the date or both, in the dashboard's language |
@@ -375,6 +379,7 @@ include frame visibility, corner radius, foreground, background and font.
 | Hero weather | Show the temperature as one large number, with the condition and today's lowest and highest |
 | Hourly weather chart | Show the temperature of the next hours as a curve, with the amount or the chance of rain as bars |
 | Sun and moon | Show sunrise, sunset, day length and the phase of the moon for the home |
+| Energy overview | Show solar, grid, battery and home, now and today, from the sources of the energy dashboard |
 | Sensor card | Fit one entity reading to a tile |
 | Device card | Show one device with its name, area and automatically selected readings |
 | Sensor list | Show several entity readings in rows |
@@ -387,8 +392,8 @@ include frame visibility, corner radius, foreground, background and font.
 | Thermometer | Place a temperature needle on a round dial |
 
 The compiler resolves HA Jinja expressions, flattens the tree and requests data for visible
-widgets. Shared providers cover entity state, history and long-term statistics, device readings, calendar events, to-do items and
-weather forecasts. Equivalent requests are shared within a render. Python widget renderers receive
+widgets. Shared providers cover entity state, history and long-term statistics, device readings, calendar events, to-do items,
+weather forecasts and the energy of the home. Equivalent requests are shared within a render. Python widget renderers receive
 data, time, language, display and frame information and return ODL. The compiler warns when
 the content of a widget does not fit or the widget is below its minimum size. It drops
 elements whose integer anchor lies outside the widget frame. It does not check the entire
@@ -458,6 +463,7 @@ See the [steps](../frontend-src/src/guide.ts) and what is
 |---|---|
 | Design | Working PNG with a margin of 40% of the shorter side, capped at 256 px |
 | Send to device | Current design, including unsaved edits or a Draft, sent to the linked display |
+| Send to other displays | The same, sent to the displays ticked in the menu |
 | Find out which way up | A black and white card with a number in each corner, no part of any dashboard |
 | Action `opendisplay_studio.send_dashboard` | Saved Ready dashboard with live data, sent to its linked display or to the displays chosen in the action |
 | Save as Ready | Browsable image rendered from saved content and live data on each request |
@@ -482,6 +488,17 @@ output above. An Inklet that is not done after 30 seconds counts as failed too:
   updated version, or after a restart of HA.
 - While four different Inklets hang, no Inklet is drawn. Texts, shapes, pictures and plots still are.
 
+**Send to device** has a small arrow, **Send to other displays**, when another display has the size of
+the dashboard. A dashboard without a display has the button **Send to…** instead, if one fits.
+
+- The menu lists its own display first, whatever its size is now, then the others by name. Its own
+  display is ticked, or the only one there is. The ticks stay until another dashboard is opened or
+  its display changes. They are not stored.
+- It names the displays whose colors differ from those of the dashboard, says that others of another
+  size are not listed, and names those that OpenDisplay could not load.
+- The dashboard is turned the same way for all displays. For one that hangs another way round,
+  duplicate the dashboard.
+
 For periodic delivery, call the action `opendisplay_studio.send_dashboard` in an HA automation.
 It takes the ID of a Ready dashboard as `dashboard_id`; the automation editor lists them by name.
 Optional `device_id` names one or more displays to use instead of the linked one. Any HA user can
@@ -490,6 +507,8 @@ call it.
 - The dashboard is drawn once for each different frame, always with the same data. Displays whose
   frames hide the same pixels, or nothing, get the same picture. It goes to one display after the
   other, as **Send to device** would send it.
+- The menu of the editor sends in the same way, but as a person: at once, also a Draft or changes
+  that are not saved.
 - A Draft, a broken or unknown dashboard, an empty list of displays, or no display at all is
   refused and nothing is sent.
 - An automation updates a display at most once in its minimum interval: 15 minutes on battery, solar
@@ -505,6 +524,12 @@ call it.
   saved dashboard again, checks it as for a new call, and draws it with the data of then. If it is a
   Draft, deleted, too large or too small by then, or the display is not available, nothing is sent,
   and the reason is in the log only. It is not tried again.
+- A display that is [paused](#entities-of-a-display) gets nothing from a call, also with `force`.
+  The answer is `paused`, with `resumes_at` if the pause has an end. Nothing is remembered, and what
+  waited for the display when the pause began is dropped. An upload that has begun goes on, and a
+  picture that waits in OpenDisplay may arrive. A dashboard that is being drawn is not sent. A
+  person sends as always. That neither ends the pause nor moves its end. A display that is not
+  loaded, or that the dashboard does not fit, is an error as without a pause.
 - Calls for several displays that waited go out one after the other. An upload, or the drawing of a
   send by a person, that has not ended after 15 minutes no longer holds calls back. The log names
   the display once, and the next call replaces that upload.
@@ -540,18 +565,18 @@ call it.
   [card of the display](#keeping-displays-up-to-date) shows them.
 - When a display could not be updated for 24 hours, a repair issue in HA names it, the time and the
   last reason. The time counts from the first send that failed since a picture last got there. Only
-  the time in which HA ran counts, and the same file has it, so a restart does not begin it again.
-  It does begin again if the next attempt comes more than 24 such hours after the last failure, or
-  8 days without refreshing. An issue that is there already stays, but without refreshing it ends
-  after those 8 days too. An issue comes only with a failure: an upload that fails or never ends, a
-  picture that expires, or a refresh that is due while the display is not loaded or its dashboard
-  is broken, deleted or of another size. Studio looks at a display that is held back like that
-  every 15 minutes. Without refreshing it takes more than one failure. For a display that sleeps,
-  the time in which pictures wait for it is added up, also over restarts, and 24 hours of that are
-  a failure. The time in which none waits does not count. The issue goes away when a picture gets
-  there, when the display shows the right picture already, or when it is removed, ignored or
-  disabled. Another dashboard, or turning the refreshing on or off, removes it too. It stays while
-  the dashboard is a Draft.
+  the time in which HA ran and the display was not paused counts, and the same file has it, so a
+  restart does not begin it again. It does begin again if the next attempt comes more than 24 such
+  hours after the last failure, or 8 days without refreshing. An issue that is there already stays,
+  but without refreshing it ends after those 8 days too. An issue comes only with a failure: an
+  upload that fails or never ends, a picture that expires, or a refresh that is due while the
+  display is not loaded or its dashboard is broken, deleted or of another size. Studio looks at a
+  display that is held back like that every 15 minutes. Without refreshing it takes more than one
+  failure. For a display that sleeps, the time in which pictures wait for it is added up, also over
+  restarts, and 24 hours of that are a failure. The time in which none waits does not count. The
+  issue goes away when a picture gets there, when the display shows the right picture already, or
+  when it is removed, ignored or disabled. Another dashboard, or turning the refreshing on or off,
+  removes it too. It stays while the dashboard is a Draft.
 - Other displays need the size of the turned picture. The linked display is exempt. Colors may
   differ.
 - The upload has the `ditherMode` and `refreshMode` of the dashboard, for every display alike and for
@@ -609,6 +634,8 @@ call it.
   - `unchanged`: the display was skipped.
   - `replaced`: the picture was not sent, because a later send from Studio had already begun, or a
     later call already waits.
+  - `paused`: the user paused the display. The dashboard is not sent, now or later. `resumes_at`
+    says when the pause ends, as ISO 8601 text, if it has an end.
   - `waiting`: the dashboard is sent later. `send_at` says when, as ISO 8601 text, as far as it is
     known now. During an upload that is the interval from now on. Another delivery moves the time,
     and if the upload fails, the dashboard goes at once. While the picture of a person waits for a
@@ -627,6 +654,11 @@ call it.
   nothing:
   - After **Send to device** it says for five seconds that the picture is on the display, or that
     OpenDisplay does not report whether it arrived.
+  - After a send from the menu each display has its own line with its name in front. The lines of
+    several displays appear together after the last upload, and stay until you close them. The line
+    of a picture that waits says later what became of it. One other display alone has a line that
+    goes as after **Send to device**. A line goes earlier when another picture reached that display,
+    because it would no longer be true. All lines end when you send again or open another dashboard.
   - If a newer send to the same display had already begun, this one is left out. The hint says so,
     and names the newer dashboard if it is another one.
   - A picture that waits is shown until its wait ends, with the latest time at which it can go out.
@@ -652,8 +684,8 @@ call it.
   which an Inklet on the display is known to look different, as ISO 8601 text with the offset of
   Home Assistant's time zone, or `null`. States, templates, weather and new events can change the
   picture earlier. Agenda, Calendar, School timetable, Room status, Countdown, To-do list, Waste
-  collection, Weather, Hourly weather chart, Hero weather, Sun and moon and the date in Clock and
-  date report a time. The others change only with a state. The time is there for skipped displays
+  collection, Weather, Hourly weather chart, Hero weather, Sun and moon, Energy overview and the date
+  in Clock and date report a time. The others change only with a state. The time is there for skipped displays
   too, also when every display was skipped. It is `null` when every display has to wait. When the
   action fails there is no answer, and so no time.
 - The error of a failed upload names the display, also when only one was chosen. For the action and
@@ -769,14 +801,21 @@ not loaded. Ignored and disabled displays have none, and those of a removed disp
   unavailable while the display is not loaded or has no dashboard.
 - The `switch` **Automatic refreshing** is the `automatic` of the schedule. The first choice of a
   dashboard turns it on. It cannot be turned on without one.
+- The `switch` **Pause Studio updates** pauses the display without an end, and is on during any
+  pause. Turning it on again takes the end of a pause away. It is always available, and automations
+  may use it. During a pause Studio does not refresh the display and tries nothing again. After it,
+  the display is looked at once: what changed is one picture, if the interval and the quiet hours
+  allow it, and if nothing changed, nothing is sent before the longest interval is over. The pause
+  is stored in `opendisplay_studio.pauses` and survives a restart. If that file cannot be read, no
+  display counts as paused, and the tab **Displays** says so.
 - The `sensor` **Last update** has the time from which the minimum interval counts.
 - HA decides who may use them, so any user who may control entities can. A person is a call with a
   user that nothing else caused. The sends of a person go at once. Those of an automation wait as
   calls of the action do. A program with its own token and a script that a person started count as a
   person. A voice satellite has no user, so it counts as an automation. Assist in the app or the
   browser has one.
-- HA exposes none of them to voice assistants by itself. Its sentences can turn the switch on and off
-  and ask for the sensor. There is none for a `select` or a `button`; a script does that.
+- HA exposes none of them to voice assistants by itself. Its sentences can turn the switches on and
+  off and ask for the sensor. There is none for a `select` or a `button`; a script does that.
 - They never cause a refresh themselves, also not of a dashboard that shows them. Another entity that
   follows them can, such as a template sensor of **Last update**: the display is then due after each
   send, at the pace of the minimum interval. Device card leaves them out.
@@ -876,12 +915,28 @@ why. The cards follow every change, whoever makes it.
 | **Shortest interval** (More) | 1 minute to 1 day. The default is 15 minutes, or 1 minute with a cable. Below 15 minutes on battery or unknown power the card warns. One above the longest interval raises that too |
 | **Longest interval** (More) | 5 minutes to 7 days, at first 1 hour. After it Studio checks the dashboard and sends it if the display shows anything else, also over the picture of another sender |
 | **Quiet hours** (More) | None at first. They hold only the updates that Studio makes by itself |
+| **Hidden by the frame** (More) | The pixels that the frame covers at each edge, none at first. They are stored with **Save** |
+
+The four fields of **Hidden by the frame** are around a drawing of the display as it hangs. It is
+turned like the usual dashboard, or like the dashboards made for the display if they agree. The arrows
+turn the drawing with its hidden edges and the numbers in the fields, not the display or a dashboard.
+Turned to the right, the left edge of the display is at the top. Whichever way it is turned, Studio
+stores the edges of the display itself. The frame can hide at most half of each side. The fields are
+disabled while the display is not loaded. If what is stored does not count, because it is damaged or
+does not fit a smaller display, the card says so. If no answer comes to a save, the card says that too,
+until the display has the numbers.
+
+On the canvas the hidden edges are hatched around the dashboard. What hangs out of the
+dashboard shows through. Positions and sizes stay those of the
+dashboard, so everything is edited as on a display without a frame. After a save the open dashboard
+gets a new picture. It does not become unsaved, and there is nothing to undo.
 
 After **Send to device** the editor offers to keep the display up to date with the dashboard, in one
 button. It is there only while the open dashboard is Ready, saved and exactly what was sent. If the
 display is kept up to date with another dashboard, the editor says that this one returns at the next
 update, also after a send of a Draft, until it is back. Otherwise it names the usual dashboard that the
-button replaces.
+button replaces. After a send to several displays there is one button for all of them, without those
+that failed. The dashboard that returns is named in the line of its display.
 
 Each of the **Last sends** has the name of the dashboard as it was then, the time at which it ended,
 or began if it still goes on, and a sentence that says why the display was updated, or why not. They
@@ -890,14 +945,14 @@ are in the order of these times:
 - An update names its cause, such as the entity that changed. One without a name, or that is gone, is
   shown with its ID.
 - A send that changed nothing says why: the picture is the same, a newer one took its place, the
-  display did not wake up in time, or it failed. Below that it says why it was tried. What
-  OpenDisplay says about a failure is shown in its own words, in English.
+  display did not wake up in time, it is paused, or it failed. Below that it says why it was tried.
+  What OpenDisplay says about a failure is shown in its own words, in English.
 - Such sends in a row are one row, with their number and since when.
 - A picture for a sleeping display keeps its row until it arrives. The row then says since when it
   waited.
 
-What waits for an interval or for quiet hours is under **Next update** and not in this list. Pictures
-of other senders are not in it either.
+What waits for an interval, for quiet hours or for the end of a pause is under **Next update** and
+not in this list. Pictures of other senders are not in it either.
 
 If the stored settings of a display cannot be used, its card says so, and the first change starts
 from the defaults. If the whole file cannot be read, the tab says so instead of showing displays without settings,

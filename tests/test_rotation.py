@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 from io import BytesIO
+from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, cast
 
@@ -28,6 +30,12 @@ from .test_items import dashboard as dashboard_with
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
+
+# The corner of the display that shows the top left of a dashboard. The drawings of the
+# panel are tested with the same file.
+TURNED_CORNERS = json.loads(
+    (Path(__file__).parent / "fixtures" / "turned_corners.json").read_text("utf-8")
+)
 
 SQUARE = {
     "id": "square",
@@ -103,12 +111,12 @@ class TestValidation:
 
 class TestTurningThePicture:
     @pytest.mark.parametrize(
-        ("rotation", "size", "corner"),
+        ("rotation", "size"),
         [
-            (0, (480, 800), "top-left"),
-            (90, (800, 480), "top-right"),
-            (180, (480, 800), "bottom-right"),
-            (270, (800, 480), "bottom-left"),
+            (0, (480, 800)),
+            (90, (800, 480)),
+            (180, (480, 800)),
+            (270, (800, 480)),
         ],
     )
     async def test_the_picture_for_a_device_is_turned_clockwise(
@@ -116,7 +124,6 @@ class TestTurningThePicture:
         hass: HomeAssistant,
         rotation: int,
         size: tuple[int, int],
-        corner: str,
     ) -> None:
         use_services(hass)
 
@@ -124,6 +131,7 @@ class TestTurningThePicture:
             hass, design(rotation=rotation), for_device=True
         )
 
+        corner = TURNED_CORNERS[str(rotation)]
         assert black_corner(rendered.picture.png) == (size, corner)
 
     async def test_the_editor_picture_shows_what_hangs_out_of_the_display(
