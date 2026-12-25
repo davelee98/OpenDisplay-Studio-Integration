@@ -343,6 +343,9 @@ class TestHowLongAFailureCounts:
             (True, [("failed", 0, 0), ("waits", 1, 1), ("expired", 1, 25.1)], 0),
             # Several that replaced each other count from the first one on.
             (True, [("waits", 0, 0), ("waits", 20, 20), ("waits", 24, 24)], 0),
+            (True, [("waits", 0, 0), ("waits", 1, 1)], None),
+            # The time runs from the end of the last wait, not of the first one.
+            (True, [("waits", 0, 0), ("waits", 20, 20), ("waits", 60, 60)], 0),
             # OpenDisplay forgot them, and nobody asked again for long.
             (False, [("waits", 0, 0), ("waits", 1, 1), ("waits", 400, 400)], None),
         ],
@@ -364,6 +367,7 @@ class TestHowLongAFailureCounts:
                 reason = "expired" if kind == "expired" else "upload_failed"
                 failures.note_failure(now, begun_at, pause, reason)
 
+        assert send_failures.restored_failures(failures.as_dict()) == failures
         expected = None if since is None else at(since * HOUR)
         assert (failures.failing and failures.failing.since) == expected
 
@@ -380,6 +384,25 @@ class TestHowLongAFailureCounts:
         off_since = None if off_for is None else at((5 - off_for) * HOUR)
         failures.note_start(at(5 * HOUR), off_since)
         assert (failures.first_waiting is not None) is is_kept
+
+    def test_what_is_worth_a_write(self) -> None:
+        failures = send_failures.DisplayFailures()
+        written = []
+        for minute, reason in [
+            (0, "display_unavailable"),
+            # The second one is news, since a single one may not count.
+            (15, "display_unavailable"),
+            (30, "display_unavailable"),
+            (45, "dashboard_broken"),
+            (60, "dashboard_broken"),
+            (105, "dashboard_broken"),
+        ]:
+            pause = send_failures.REFRESHING_PAUSE
+            failures.note_failure(at(minute), at(minute), pause, reason)
+            if failures.needs_storing(at(minute)):
+                written.append(minute)
+
+        assert written == [0, 15, 45, 105]
 
 
 class TestWhatKeepsAPictureBack:
@@ -479,11 +502,11 @@ async def test_a_display_that_is_held_back_is_seldom_written(
     Uploads(hass)
     times = problems.kept.studio.delivery_times
     data = times._data
-    written = []
+    written: list[dict[str, Any]] = []
 
     def count() -> dict[str, Any]:
-        written.append(problems.kept.minute)
-        return data()
+        written.append(data())
+        return written[-1]
 
     monkeypatch.setattr(times, "_data", count)
     await problems.kept.show(await problems.kept.save())
@@ -495,10 +518,13 @@ async def test_a_display_that_is_held_back_is_seldom_written(
     assert 10 <= len(written) <= 20
     written.clear()
 
-    await problems.until(A_DAY + 2 * HOUR)
+    # The message itself is stored at once, so a crash does not take it away.
+    while problems.issue() is None:
+        await problems.until(problems.kept.minute + 1)
+    await problems.until(problems.kept.minute + 16)
 
     assert problems.issue() is not None
-    stored = data()["displays"][problems.hall]
+    stored = written[-1]["displays"][problems.hall]
     assert stored["failing"]["reported"] is True
     assert len(written) <= 5
 
@@ -990,6 +1016,19 @@ class TestAfterARestart:
         await problems.be_off(A_DAY + 65, A_DAY + 10 * HOUR)
         assert problems.issue() is not None
         await problems.until(A_DAY + 13 * HOUR)
+        assert problems.issue() is not None
+
+    @pytest.mark.usefixtures("uploads")
+    async def test_a_message_stays_while_the_dashboard_is_a_draft(
+        self, problems: Problems
+    ) -> None:
+        dashboard = await problems.kept.save()
+        await problems.kept.show(dashboard)
+        await problems.until(A_DAY + 65)
+        await problems.kept.change(dashboard, status="draft")
+        await problems.until(4 * A_DAY)
+        await problems.restart()
+
         assert problems.issue() is not None
 
     @pytest.mark.usefixtures("uploads")
