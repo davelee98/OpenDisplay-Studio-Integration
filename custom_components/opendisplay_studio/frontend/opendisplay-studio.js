@@ -18681,7 +18681,7 @@ q([R({ attribute: !1 })], hx.prototype, "addresses", void 0), q([R({ attribute: 
 //#region src/ods-import-entities.ts
 var gx = "entity", _x = class extends I {
 	constructor(...e) {
-		super(...e), this.missingWidgets = [], this.entities = {}, this.slots = {}, this.schemas = /* @__PURE__ */ new Map();
+		super(...e), this.missingWidgets = [], this.entities = {}, this.slots = {}, this.busy = !1, this.schemas = /* @__PURE__ */ new Map();
 	}
 	static {
 		this.styles = [W, N`
@@ -18760,6 +18760,7 @@ var gx = "entity", _x = class extends I {
         .data=${t === void 0 ? {} : { [gx]: t }}
         .schema=${e}
         .computeLabel=${(e) => e.label}
+        .disabled=${this.busy}
         @value-changed=${(e) => {
 			e.stopPropagation();
 			let t = e.detail.value[gx];
@@ -18889,7 +18890,7 @@ var gx = "entity", _x = class extends I {
     `;
 	}
 };
-q([R({ attribute: !1 })], _x.prototype, "hass", void 0), q([R({ attribute: !1 })], _x.prototype, "questions", void 0), q([R({ attribute: !1 })], _x.prototype, "missingWidgets", void 0), q([R({ attribute: !1 })], _x.prototype, "entities", void 0), q([R({ attribute: !1 })], _x.prototype, "slots", void 0), _x = q([L("ods-import-entities")], _x);
+q([R({ attribute: !1 })], _x.prototype, "hass", void 0), q([R({ attribute: !1 })], _x.prototype, "questions", void 0), q([R({ attribute: !1 })], _x.prototype, "missingWidgets", void 0), q([R({ attribute: !1 })], _x.prototype, "entities", void 0), q([R({ attribute: !1 })], _x.prototype, "slots", void 0), q([R({ type: Boolean })], _x.prototype, "busy", void 0), _x = q([L("ods-import-entities")], _x);
 //#endregion
 //#region src/ods-import-dialog.ts
 var Y = class extends I {
@@ -19042,6 +19043,7 @@ var Y = class extends I {
         .missingWidgets=${this.report?.missingWidgets ?? []}
         .entities=${this.chosenEntities}
         .slots=${this.chosenSlots}
+        .busy=${this.busy}
         @import-entity-choose=${this.onChooseEntity}
         @import-slot-choose=${this.onChooseForSlot}
       ></ods-import-entities>
@@ -20102,6 +20104,9 @@ var X = class extends I {
 	}
 	focus() {
 		this.page && Pp(this.page);
+	}
+	clearSearch() {
+		this.searchText = "";
 	}
 	async focusCard(e) {
 		await this.updateComplete;
@@ -24715,15 +24720,15 @@ var rC = "", iC = (e) => {
 		return this.hass ? eh(this.hass, e) : Promise.resolve([]);
 	}
 	takeOffers() {
-		let { starter: e } = this, { starters: t = [] } = this.offers, n = ug(t, e, this.withoutEmpty);
-		this.gone = e && n?.id !== e.id ? e.name : "", this.requestUpdate(), n !== e && U(this, "starter-pick", { starter: n });
+		let { starters: e = [] } = this.offers, t = this.wanted ?? this.starter, n = ug(e, t, this.withoutEmpty);
+		this.gone = t && n?.id !== t.id ? t.name : "", this.requestUpdate(), n !== this.starter && U(this, "starter-pick", { starter: n });
 	}
 	onChoose(e) {
 		e.stopPropagation();
 		let { value: t } = e.detail;
 		this.gone = "";
 		let n = this.offers.starters?.find(({ id: e }) => e === t);
-		U(this, "starter-pick", { starter: n });
+		this.wanted = n, U(this, "starter-pick", { starter: n });
 	}
 	get notice() {
 		let e = O.starters;
@@ -24770,7 +24775,7 @@ var sC = () => {
 	}];
 }, cC = class extends I {
 	constructor(...e) {
-		super(...e), this.dashboards = [], this.devices = [], this.saving = !1;
+		super(...e), this.dashboards = [], this.devices = [], this.saving = !1, this.showsAdvanced = !1;
 	}
 	static {
 		this.styles = [
@@ -24801,6 +24806,11 @@ var sC = () => {
       }
     `
 		];
+	}
+	willUpdate(e) {
+		if (!e.has("dashboard")) return;
+		let { display: t } = this.dashboard, n = e.get("dashboard")?.display;
+		(!n || !vf(n, t)) && (this.showsAdvanced = !1), Nf(t) && (this.showsAdvanced = !0);
 	}
 	formChanged(e) {
 		U(this, "new-dashboard-change", { value: e.detail.value });
@@ -24873,14 +24883,20 @@ var sC = () => {
     `;
 	}
 	renderRest() {
+		return P`
+      ${this.starter ? F : P`
+              ${this.renderModes()} ${this.renderLayouts()}
+            `}
+      ${this.renderAdvanced()} ${this.renderNameHint()}
+    `;
+	}
+	renderNameHint() {
 		let { starter: e, dashboard: t } = this;
-		return e ? t.name.trim() ? F : P`
+		return !e || t.name.trim() ? F : P`
       <p class="hint">
         ${O.starters.nameHint(dg(e, t, this.dashboards))}
       </p>
-    ` : P`
-        ${this.renderModes()} ${this.renderLayouts()} ${this.renderAdvanced()}
-      `;
+    `;
 	}
 	renderLayouts() {
 		let { layout: e, display: t } = this.dashboard;
@@ -24893,17 +24909,15 @@ var sC = () => {
     ` : F;
 	}
 	renderAdvanced() {
-		let { display: e, mode: t } = this.dashboard;
-		if (Nf(e)) {
-			let t = Mf(e);
-			return P`
-        ${this.renderForm(ep(!0))}
-        ${t ? P`
-                <ha-alert alert-type="error">${t}</ha-alert>
-              ` : F}
-      `;
-		}
-		return t === "basic" ? F : this.renderForm(ep());
+		let { showsAdvanced: e } = this, { display: t, mode: n } = this.dashboard;
+		if (!(!this.starter && n === "advanced") && !e) return F;
+		let r = Nf(t) ? Mf(t) : "";
+		return P`
+      ${this.renderForm(ep(e))}
+      ${r ? P`
+              <ha-alert alert-type="error">${r}</ha-alert>
+            ` : F}
+    `;
 	}
 	render() {
 		return P`
@@ -25414,7 +25428,7 @@ var lC = (e, t) => l(e.items, t).map((e) => e.id), uC = "opendisplay_studio.clip
 			if (!nm(e)) throw e;
 		}
 		try {
-			this.showLists(await Mm(e));
+			this.showLists(await Mm(e)), this.gallery?.clearSearch();
 		} catch {
 			throw Error(O.app.mayBeCreatedListOld);
 		}

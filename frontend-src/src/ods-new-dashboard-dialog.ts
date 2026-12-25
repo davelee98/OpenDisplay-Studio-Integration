@@ -1,4 +1,11 @@
-import { css, html, LitElement, nothing, type TemplateResult } from "lit";
+import {
+  css,
+  html,
+  LitElement,
+  nothing,
+  type PropertyValues,
+  type TemplateResult,
+} from "lit";
 import { customElement, property } from "lit/decorators.js";
 import {
   advancedFields,
@@ -7,6 +14,7 @@ import {
   dashboardFormLabel,
   dashboardIsValid,
   displayIsValid,
+  hasSameCanvas,
   nameFields,
   paddingProblem,
   type DashboardFormData,
@@ -87,6 +95,21 @@ export class OdsNewDashboardDialog extends LitElement {
   /** What the dashboard begins with; without one it is empty. */
   @property({ attribute: false }) public starter?: Starter;
   @property({ type: Boolean }) public saving = false;
+
+  /**
+   * Whether padding and snapping are open because one of them is or was wrong. They stay while
+   * it is corrected, so that the field keeps the focus, until the display has another size.
+   */
+  private showsAdvanced = false;
+
+  protected willUpdate(changed: PropertyValues<this>): void {
+    if (!changed.has("dashboard")) return;
+    const { display } = this.dashboard;
+    const before = changed.get("dashboard")?.display;
+    const isResized = !before || !hasSameCanvas(before, display);
+    if (isResized) this.showsAdvanced = false;
+    if (advancedIsWrong(display)) this.showsAdvanced = true;
+  }
 
   private formChanged(
     event: CustomEvent<{ value: Partial<DashboardFormData> }>
@@ -175,14 +198,22 @@ export class OdsNewDashboardDialog extends LitElement {
   }
 
   /** A starter has an editor and a layout, so only an empty dashboard is asked for them. */
-  private renderRest(): TemplateResult | typeof nothing {
+  private renderRest(): TemplateResult {
+    return html`
+      ${
+        this.starter
+          ? nothing
+          : html`
+              ${this.renderModes()} ${this.renderLayouts()}
+            `
+      }
+      ${this.renderAdvanced()} ${this.renderNameHint()}
+    `;
+  }
+
+  private renderNameHint(): TemplateResult | typeof nothing {
     const { starter, dashboard } = this;
-    if (!starter) {
-      return html`
-        ${this.renderModes()} ${this.renderLayouts()} ${this.renderAdvanced()}
-      `;
-    }
-    if (dashboard.name.trim()) return nothing;
+    if (!starter || dashboard.name.trim()) return nothing;
     return html`
       <p class="hint">
         ${strings.starters.nameHint(nameWith(starter, dashboard, this.dashboards))}
@@ -204,26 +235,25 @@ export class OdsNewDashboardDialog extends LitElement {
   }
 
   /**
-   * Padding and snapping belong to the editor that places elements by hand. When one of them
-   * is wrong both editors show it, because nothing can be made until it is right.
+   * Padding and snapping belong to the editor that places elements by hand. Once one of them
+   * was wrong they are always shown, because nothing can be made until it is right.
    */
   private renderAdvanced(): TemplateResult | typeof nothing {
+    const { showsAdvanced } = this;
     const { display, mode } = this.dashboard;
-    if (advancedIsWrong(display)) {
-      const problem = paddingProblem(display);
-      return html`
-        ${this.renderForm(advancedFields(true))}
-        ${
-          problem
-            ? html`
-                <ha-alert alert-type="error">${problem}</ha-alert>
-              `
-            : nothing
-        }
-      `;
-    }
-    if (mode === "basic") return nothing;
-    return this.renderForm(advancedFields());
+    const isOffered = !this.starter && mode === "advanced";
+    if (!isOffered && !showsAdvanced) return nothing;
+    const problem = advancedIsWrong(display) ? paddingProblem(display) : "";
+    return html`
+      ${this.renderForm(advancedFields(showsAdvanced))}
+      ${
+        problem
+          ? html`
+              <ha-alert alert-type="error">${problem}</ha-alert>
+            `
+          : nothing
+      }
+    `;
   }
 
   protected render(): TemplateResult {

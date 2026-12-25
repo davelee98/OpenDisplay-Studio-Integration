@@ -1161,6 +1161,7 @@ export class OdsApp extends LitElement {
     }
     try {
       this.showLists(await api.bootstrap(hass));
+      this.gallery?.clearSearch();
     } catch {
       throw new Error(strings.app.mayBeCreatedListOld);
     }

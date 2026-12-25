@@ -44,6 +44,17 @@ const choose = async (page: Page, slot: string, entity: string) => {
   await expect(step(page).getByRole("option")).toHaveCount(0);
 };
 
+/** Replaces what is in a field key by key, and only as long as it keeps the focus. */
+const typeInto = async (page: Page, field: Locator, text: string) => {
+  await field.focus();
+  await field.press("ControlOrMeta+a");
+  for (const key of text) {
+    await expect(field).toBeFocused();
+    await page.keyboard.press(key);
+  }
+  await expect(field).toHaveValue(text);
+};
+
 /** What went wrong, in the dialog of the new dashboard. */
 const failure = (page: Page) =>
   page.locator("ods-new-dashboard-dialog > ha-alert");
@@ -567,6 +578,136 @@ test("a starter that is picked stays while a size is typed", async ({
 
   await expect(createButton(dialog)).toBeEnabled();
   await expect(starter(dialog, "My day")).toBeChecked();
+});
+
+/** A picked starter, on a custom size with a padding that small widths have no room for. */
+const pickWithPadding = async (page: Page): Promise<Locator> => {
+  const dialog = await newDashboard(page);
+  await dialog.getByText("Advanced display options").click();
+  await dialog.getByRole("spinbutton", { name: /padding/i }).fill("40");
+  await dialog.getByRole("radio", { name: /Custom size/ }).click();
+  await starter(dialog, "My day").click();
+  return dialog;
+};
+
+test("a starter comes back after a width that was typed digit by digit", async ({
+  page,
+}) => {
+  const dialog = await pickWithPadding(page);
+  const width = dialog.getByRole("spinbutton", { name: "Width" });
+  await typeInto(page, width, "79");
+  await expect(starter(dialog, "Empty dashboard")).toBeChecked();
+  await expect(createButton(dialog)).toBeDisabled();
+  await width.press("2");
+
+  await expect(starter(dialog, "My day")).toBeChecked();
+  await expect(dialog).not.toContainText("does not fit this display");
+  await expect(createButton(dialog)).toBeEnabled();
+});
+
+test("a starter does not come back after an empty dashboard was picked", async ({
+  page,
+}) => {
+  const dialog = await pickWithPadding(page);
+  const width = dialog.getByRole("spinbutton", { name: "Width" });
+  await typeInto(page, width, "79");
+  await starter(dialog, "Empty dashboard").click();
+  await typeInto(page, width, "792");
+
+  await expect(starter(dialog, "My day")).toBeVisible();
+  await expect(starter(dialog, "Empty dashboard")).toBeChecked();
+});
+
+for (const mode of ["Basic", "Advanced"]) {
+  test(`a wrong padding is corrected with the keyboard in ${mode}`, async ({
+    page,
+  }) => {
+    const dialog = await newDashboard(page);
+    const padding = dialog.getByRole("spinbutton", { name: /padding/i });
+    const device = dialog.getByRole("combobox", { name: "Device" });
+    await dialog.getByText("Advanced display options").click();
+    await padding.fill("100");
+    await dialog
+      .getByRole("radiogroup", { name: "Editor" })
+      .getByRole("radio", { name: new RegExp(mode) })
+      .click();
+    await device.selectOption("kitchen");
+    await expect(dialog).toContainText("Choose 63 pixels or less.");
+
+    await typeInto(page, padding, "20");
+    await expect(padding).toBeFocused();
+    await expect(dialog).not.toContainText("63 pixels");
+    await typeInto(page, padding, "70");
+    await expect(dialog).toContainText("Choose 63 pixels or less.");
+    await typeInto(page, padding, "8");
+
+    if (mode === "Advanced") return;
+    await device.selectOption("hallway");
+    await expect(padding).toHaveCount(0);
+  });
+}
+
+test("the padding stays when a starter comes back while it is corrected", async ({
+  page,
+}) => {
+  const dialog = await newDashboard(page);
+  const padding = dialog.getByRole("spinbutton", { name: /padding/i });
+  await dialog.getByText("Advanced display options").click();
+  await padding.fill("100");
+  await starter(dialog, "Door sign").click();
+  await dialog
+    .getByRole("combobox", { name: "Device" })
+    .selectOption("kitchen");
+  await expect(starter(dialog, "Empty dashboard")).toBeChecked();
+  await typeInto(page, padding, "1");
+  await expect(starter(dialog, "Door sign")).toBeChecked();
+  await expect(padding).toBeFocused();
+  await padding.press("0");
+
+  await expect(padding).toHaveValue("10");
+  await expect(createButton(dialog)).toBeEnabled();
+});
+
+test("a search does not hide the dashboard to look for after a lost answer", async ({
+  page,
+}) => {
+  const search = page.getByRole("searchbox", { name: "Search dashboards" });
+  await search.fill("Hallway");
+  const dialog = await newDashboard(page);
+  await dialog.getByRole("textbox", { name: "Dashboard name" }).fill("Bare");
+  await onCommand(page, CREATE, "lose");
+  await createButton(dialog).click();
+  await expect(failure(page)).toContainText("may already be in the list");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+
+  await expect(search).toHaveValue("");
+  await expect(
+    page.getByRole("button", { name: "Open dashboard Bare" })
+  ).toBeVisible();
+});
+
+test("the sources cannot change while the dashboard is made, and stay after a failure", async ({
+  page,
+}) => {
+  await askForSources(page, "My day");
+  await choose(page, "Weather", "weather.home");
+  await onCommand(page, CREATE, "late-refusal");
+  await press(page, "Create dashboard");
+  const picker = step(page)
+    .getByRole("group", { name: "Weather", exact: true })
+    .getByRole("button", { name: "Your entity", exact: true });
+  await expect(picker).toBeDisabled();
+  await expect(step(page).getByRole("button", { name: "Clear" })).toHaveCount(
+    0
+  );
+
+  await finishUntil(
+    page,
+    CREATE,
+    step(page).getByText("may already be in the list")
+  );
+  await expect(picker.first()).toBeEnabled();
+  await expect(picker.first()).toHaveText("weather.home");
 });
 
 test("the hint has the name that the dashboard gets", async ({ page }) => {

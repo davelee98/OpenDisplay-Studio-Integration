@@ -275,6 +275,7 @@ export class OdsImportDialog extends LitElement {
         .missingWidgets=${this.report?.missingWidgets ?? []}
         .entities=${this.chosenEntities}
         .slots=${this.chosenSlots}
+        .busy=${this.busy}
         @import-entity-choose=${this.onChooseEntity}
         @import-slot-choose=${this.onChooseForSlot}
       ></ods-import-entities>

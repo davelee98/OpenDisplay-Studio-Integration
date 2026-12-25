@@ -47,7 +47,7 @@ const emptyTile = (): ChoiceTile => ({
 /**
  * The starters that fit a display, and an empty dashboard before them. It asks for them
  * again when the display changes, and reports with `starter-pick` what is picked now: also
- * the new file of the same starter, and what it falls back to when that one is gone.
+ * the new file of the same starter, and what it falls back to while that one does not fit.
  */
 @customElement("ods-starter-picker")
 export class OdsStarterPicker extends LitElement {
@@ -78,6 +78,8 @@ export class OdsStarterPicker extends LitElement {
 
   /** The name of the starter that was picked and does not fit the display any more. */
   @state() private gone = "";
+  /** The starter that the user picked, also while it is not offered: it can come back. */
+  private wanted?: Starter;
   private readonly offers = new StarterOffers(
     (request) => this.ask(request),
     () => this.takeOffers()
@@ -100,12 +102,12 @@ export class OdsStarterPicker extends LitElement {
   }
 
   private takeOffers(): void {
-    const { starter: before } = this;
     const { starters = [] } = this.offers;
-    const starter = pickFrom(starters, before, this.withoutEmpty);
-    this.gone = before && starter?.id !== before.id ? before.name : "";
+    const wanted = this.wanted ?? this.starter;
+    const starter = pickFrom(starters, wanted, this.withoutEmpty);
+    this.gone = wanted && starter?.id !== wanted.id ? wanted.name : "";
     this.requestUpdate();
-    if (starter !== before) emit(this, "starter-pick", { starter });
+    if (starter !== this.starter) emit(this, "starter-pick", { starter });
   }
 
   private onChoose(event: OdsEvent<"tile-choose">): void {
@@ -113,6 +115,7 @@ export class OdsStarterPicker extends LitElement {
     const { value } = event.detail;
     this.gone = "";
     const starter = this.offers.starters?.find(({ id }) => id === value);
+    this.wanted = starter;
     emit(this, "starter-pick", { starter });
   }
 

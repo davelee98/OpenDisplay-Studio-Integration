@@ -198,7 +198,8 @@ display of the dialog, also its device and rotation. The name may stay empty: th
 starter, or "My day copy" when "My day" is in use. The dialog says which one.
 
 When a display is changed while the sources are read, no step opens for the old one. A padding that
-leaves no room on the display removes the starters and is shown with its error. When no answer comes
+leaves no room on the display removes the starters and is shown with its error. A starter that the
+user picked comes back when it fits again, unless something else was picked. When no answer comes
 after **Create dashboard**, the dashboard may be stored or not. Studio then loads the list again and
 asks the user to look there first, because a second try could make it twice.
 
