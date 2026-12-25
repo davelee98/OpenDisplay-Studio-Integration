@@ -12,6 +12,7 @@ from custom_components.opendisplay_studio.widgets.manifest import (
     FIELD_SCHEMA,
     KEY_PATTERN,
     MANIFEST_SCHEMA,
+    MAX_VERSION_LENGTH,
     SIZE_SCHEMA,
     VERSION_PATTERN,
     WIDGET_API,
@@ -35,6 +36,7 @@ LEAF_RULES: dict[Any, dict[str, Any]] = {
     MANIFEST_SCHEMA.schema["version"]: {
         "type": "string",
         "pattern": VERSION_PATTERN.pattern,
+        "maxLength": MAX_VERSION_LENGTH,
     },
     FIELD_SCHEMA["key"]: {"type": "string", "pattern": KEY_PATTERN.pattern},
     FIELD_SCHEMA["selector"]: {

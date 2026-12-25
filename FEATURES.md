@@ -71,7 +71,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Rules instead of templates | Only alert colors in some Inklets; anything else needs a template | Simple rules, such as "red above 25" or "show only when the door is open" (R 19.6) |
 | Data for Inklets | Entity state, entity history, devices and their entities, calendars, to-do lists and weather | Keep |
 | Attributes | Sensor Inklets show only the main value of an entity | They can also show an attribute, such as the target temperature of a thermostat (R 18.2) |
-| Long-term charts | Recorded history only, which Home Assistant deletes after 10 days by default | Also Home Assistant's long-term statistics (R 18.7) |
+| Long-term charts | History chart also shows 4 weeks, 3 months, 12 months or 5 years from Home Assistant's long-term statistics, for sensors with a state class. Sensor chart and plots use recorded history, which Home Assistant deletes after 10 days by default | Keep |
 | Example data | Both editors label examples until a source is chosen. The display shows a prompt. After sending, Studio names the Inklets that need sources | Keep |
 | **Inklets** | | |
 | Sensors | Sensor card, list, status list, chart, gauge, thermometer, battery, battery overview, device card and a history chart for up to four entities with two scales | Add table (R 9.13) |
@@ -95,7 +95,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Installing | Copy a folder to `/config`, then reload without a restart | Manage packages in Settings (R 10.4). Upload and installation ship together with the confirmation in R 20.1. |
 | Notice before installing | Uploading is not possible yet | Show the declared author, name and version. Explain that the code runs with Home Assistant's permissions. Require an administrator to confirm before installing or running any uploaded code, including updates (R 20.1). |
 | Inklets from other integrations | Not possible | Another Home Assistant integration can supply Inklets. They appear in the library by themselves, equal to the built-in ones, and are updated with that integration (V3 in the [vision](VISION.md), R 20.4) |
-| Updates | The version is stored, but old options are not converted | Packages convert old options themselves (R 8.3.4) |
+| Updates | A package can convert the options and sources of older dashboards itself. The stored dashboard changes only when the user saves it, and the original is kept as an earlier version. If a conversion fails, the dashboard is kept and shown as broken with the reason | A dashboard that is open in the editor while the packages are reloaded is converted too (R 8.3.4) |
 | Studio version an Inklet needs | Only a fixed format number is checked | An Inklet can name the Studio version it needs, and Studio says so when it is too old (R 20.2) |
 | Options of an Inklet | The dashboard clock hides individual time switches | An option can appear only when it matters, such as chart settings only when the chart is on (R 18.1) |
 | Development tools | Local preview with simulated states, generated ODL YAML and layout warnings for each size, golden-image tests and a [VS Code example](docs/widget-sdk.md#use-vs-code) with YAML schemas and single-state debugging | Keep |

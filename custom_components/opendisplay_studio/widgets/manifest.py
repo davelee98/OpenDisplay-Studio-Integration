@@ -13,6 +13,8 @@ from custom_components.opendisplay_studio.safe_values import UNKNOWN
 WIDGET_API: Final = 1
 WIDGET_ID_PATTERN: Final = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 VERSION_PATTERN: Final = re.compile(r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$")
+# A dashboard stores the version with each item, so both have the same limit.
+MAX_VERSION_LENGTH: Final = 64
 KEY_PATTERN: Final = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 DEFAULT_CATEGORY: Final = "General"
 OPTION_REFERENCE_PREFIX: Final = "@options."
@@ -48,6 +50,17 @@ def _pattern(pattern: re.Pattern[str], message: str) -> Callable[[object], str]:
         return value
 
     return check
+
+
+def package_version(value: object) -> str:
+    """Return a version that a package and a dashboard can have, or raise `Invalid`."""
+    if not isinstance(value, str) or VERSION_PATTERN.fullmatch(value) is None:
+        message = "must be a semantic version"
+        raise vol.Invalid(message)
+    if len(value) > MAX_VERSION_LENGTH:
+        message = f"must have at most {MAX_VERSION_LENGTH} characters"
+        raise vol.Invalid(message)
+    return value
 
 
 def _api(value: object) -> int:
@@ -111,9 +124,7 @@ MANIFEST_SCHEMA: Final = vol.Schema(
         vol.Required("api"): _api,
         vol.Required("id"): _pattern(WIDGET_ID_PATTERN, "must be kebab-case"),
         vol.Required("name"): vol.All(str, vol.Length(min=1)),
-        vol.Required("version"): _pattern(
-            VERSION_PATTERN, "must be a semantic version"
-        ),
+        vol.Required("version"): package_version,
         vol.Required("description"): vol.All(str, vol.Length(min=1)),
         vol.Required("icon"): vol.All(str, vol.Length(min=1)),
         vol.Optional("category", default=DEFAULT_CATEGORY): vol.All(

@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
+import threading
 from base64 import b64encode
 from io import BytesIO
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import AsyncMock
 
@@ -37,18 +40,19 @@ from custom_components.opendisplay_studio.rendering import (
     OdlRenderError,
     OdlRenderService,
 )
+from custom_components.opendisplay_studio.widget_reload import async_reload_widgets
 from custom_components.opendisplay_studio.widgets import (
     BUILTIN_WIDGET_DIRECTORY,
+    DEFAULT_REGISTRY,
     WidgetRegistry,
 )
 
 from .test_images import WEB, png
 from .test_items import container, dashboard, text
-from .test_widgets import HELLO_MANIFEST, package, widget_item
+from .test_widgets import HELLO_MANIFEST, HELLO_RENDERER, package, widget_item
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine
-    from pathlib import Path
 
     from homeassistant.core import HomeAssistant, ServiceCall
     from pytest_homeassistant_custom_component.test_util.aiohttp import (
@@ -799,3 +803,112 @@ class TestLoading:
         (error,) = registry.errors
         assert error.folder == "exits"
         assert error.message.startswith("SystemExit")
+
+
+@pytest.mark.usefixtures("storage")
+class TestLoadingInStudio:
+    @pytest.mark.parametrize("file", ["renderer.py", "provider.py", "migrations.py"])
+    @pytest.mark.parametrize(
+        ("statement", "message"),
+        [
+            ("import asyncio; raise asyncio.CancelledError", "CancelledError"),
+            ("raise KeyboardInterrupt", "KeyboardInterrupt"),
+            ("class Panic(BaseException): pass\nraise Panic('rust')", "Panic: rust"),
+        ],
+        ids=["cancels", "interrupts", "panics"],
+    )
+    async def test_a_package_that_raises_no_exception_stops_only_itself(
+        self,
+        hass: HomeAssistant,
+        call: Call,
+        file: str,
+        statement: str,
+        message: str,
+    ) -> None:
+        await hass.async_add_executor_job(install_bad, hass, file, statement)
+
+        for command in ("reload_widgets", "bootstrap"):
+            result = (await call(command))["result"]
+
+            assert result["widgetErrors"] == [{"folder": "bad", "message": message}]
+            installed = {widget["id"] for widget in result["widgets"]}
+            assert installed == {*DEFAULT_REGISTRY.widget_types, "good"}
+
+    async def test_an_error_that_cannot_be_sent_does_not_stop_the_answers(
+        self, hass: HomeAssistant, call: Call
+    ) -> None:
+        statement = "raise ValueError('half \\ud83d')"
+        await hass.async_add_executor_job(install_bad, hass, "renderer.py", statement)
+
+        for command in ("reload_widgets", "bootstrap"):
+            response = await call(command)
+
+            assert response["success"], response
+            assert response["result"]["widgetErrors"] == [
+                {"folder": "bad", "message": "half ?"}
+            ]
+
+    async def test_an_error_that_interrupts_when_described_is_reported(
+        self, hass: HomeAssistant, call: Call
+    ) -> None:
+        await hass.async_add_executor_job(
+            install_bad, hass, "renderer.py", INTERRUPTING_ERROR
+        )
+
+        result = (await call("reload_widgets"))["result"]
+
+        assert [error["folder"] for error in result["widgetErrors"]] == ["bad"]
+
+    async def test_a_reload_that_is_cancelled_ends_and_changes_nothing(
+        self,
+        hass: HomeAssistant,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        before = hass.data[DOMAIN].widgets
+        started = asyncio.Event()
+        finish = threading.Event()
+        load = WidgetRegistry.from_directories
+
+        def slowly(*roots: Path) -> WidgetRegistry:
+            hass.loop.call_soon_threadsafe(started.set)
+            finish.wait(10)
+            return load(*roots)
+
+        monkeypatch.setattr(WidgetRegistry, "from_directories", slowly)
+        reload = asyncio.create_task(async_reload_widgets(hass))
+        await started.wait()
+
+        reload.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await reload
+
+        finish.set()
+        await hass.async_block_till_done()
+        assert hass.data[DOMAIN].widgets is before
+
+
+INTERRUPTING_ERROR = """
+class Hostile(type):
+    def __getattribute__(cls, name):
+        if name == "__module__":
+            raise KeyboardInterrupt
+        return super().__getattribute__(name)
+
+
+class HostileError(Exception, metaclass=Hostile):
+    pass
+
+
+raise HostileError
+"""
+
+
+def install_bad(hass: HomeAssistant, file: str, code: str) -> None:
+    """Install a package that works after one whose `file` runs `code`."""
+    root = Path(hass.config.path(DOMAIN, "widgets"))
+    for name in ("bad", "good"):
+        manifest = HELLO_MANIFEST.format(widget_id=name)
+        if name == "bad" and file == "provider.py":
+            manifest += "provider: provider.py\n"
+        package(root, name, manifest, HELLO_RENDERER.format(greeting="Hi"))
+    (root / "bad" / file).write_text(code, "utf-8")

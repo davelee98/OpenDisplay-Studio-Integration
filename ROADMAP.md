@@ -694,9 +694,15 @@ RENDERER = render
   (compact / regular / large); renders a readable placeholder when a required
   source is missing ("Choose calendars"); may return warnings. Time budget per
   render: 200 ms (measured, warning above).
-- [ ] **8.3.4 Config migrations.** *(not started)* When the stored `version` is older than the
-  package, `migrations.py` (`MIGRATIONS = {"1.x→2.0": fn}`) upgrades the stored
-  options before rendering and on save.
+- [ ] **8.3.4 Config migrations.** *(8.3.4a, the backend, is done. Pending is 8.3.4b, the editor:
+  after a reload of the packages, convert the open dashboard, its undo steps and the clipboard.
+  Until then, no built-in Inklet may rename or remove an option.)* When the stored `version` is
+  older than the package, `migrations.py` upgrades the stored options and sources before rendering
+  and on save. `MIGRATIONS = {"2.0.0": fn}` names each function by the version it leads to.
+  `fn(config)` gets copies of `options` and `sources` and returns them. All that are newer than the
+  stored version run, the oldest first. Loading and rendering never change the stored dashboard. A
+  save keeps the original as an earlier version. A migration that fails leaves its dashboard
+  broken and unchanged. See [the specification](docs/inklet-spec.md#migrations).
 
 ### 8.4 Dynamic loading and reload
 
@@ -1931,11 +1937,12 @@ A beginner gets from an installed Studio to a filled dashboard on the wall in a 
 writing anything (`VISION.md`, V2).
 
 - [x] **16.5 Language, time and numbers.** The language of a dashboard can be changed at any time,
-  and 12 or 24 hours is chosen once for all its Inklets. The switches of single Inklets go away
-  through 8.3.4, or keep working until then. Numbers are written the way of that language, such as
-  21,5 in German and Polish. New dashboards use the Home Assistant profile clock. Older
-  dashboards keep their individual switches until someone chooses a time format in Dashboard
-  settings. The dashboard choice hides the switches and leaves the stored options intact.
+  and 12 or 24 hours is chosen once for all its Inklets. The switches of single Inklets keep
+  working until a step of their own removes them. A migration (8.3.4) sees one Inklet and not the
+  dashboard, so that step first decides what a dashboard without a time format gets. Numbers are
+  written the way of that language, such as 21,5 in German and Polish. New dashboards use the Home
+  Assistant profile clock. Older dashboards keep their individual switches until someone chooses a
+  time format in Dashboard settings. The dashboard choice hides the switches and leaves the stored options intact.
 - [x] **16.6 Example data.** An Inklet without a source shows example data in the editor, clearly
   marked. It comes from its `states.yml`. A display and the Media Source never get example data, but
   the message as today. The editors overlay an Example data label. Sending needs no extra
@@ -2342,8 +2349,14 @@ acceptance of phase 9.
   the curve and not behind it, so both are told apart in black and white. The bars show the amount,
   or the chance of rain when the forecast has no amount, or only 0 although it may rain. An hour
   without data never looks dry.
-- [ ] **18.7 Long-term statistics.** The history provider also reads Home Assistant's long-term
+- [x] **18.7 Long-term statistics.** The history provider also reads Home Assistant's long-term
   statistics, for charts over weeks, months and years.
+  *Done as "Time shown" in the History chart:* hours as before, or the last 4 weeks, 3 months,
+  12 months or 5 years. A long time has one value per day, per week for 12 months and per month for
+  5 years. It is the average, or for a meter its reading at the end of the period. Amounts used come
+  as bars with 18.8. An entity without statistics is named in the legend, and its recorded states
+  never stand in for them. The answers are kept for 5 minutes, because Home Assistant works them out
+  from every hour.
 - [ ] **18.8 Bar charts.** The History chart Inklet (9.10) can draw bars, such as rain or energy per
   day.
 - [ ] **18.9 Energy overview.** Solar, grid, battery and home, now and today. It starts with the

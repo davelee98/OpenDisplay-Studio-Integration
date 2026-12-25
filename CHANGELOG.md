@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Show the last 4 weeks, 3 months, 12 months or 5 years in History chart. It uses Home
+  Assistant's long-term statistics, with one value for each day, week or month.
 - Send a Ready dashboard from an automation with the action `opendisplay_studio.send_dashboard`.
   Pick the dashboard by name. It goes to its own display, or to one or more others of the same
   size.
@@ -14,6 +16,9 @@
 - Choose the language and a 12- or 24-hour clock for all widgets in Dashboard settings.
   New dashboards start with the clock in your Home Assistant profile. German and Polish
   dashboards use a comma for decimals.
+- For authors of Inklets: rename, remove or change options and sources in a new version. A
+  `migrations.py` converts older dashboards. Studio changes a stored dashboard only when it is
+  saved, and keeps the original as an earlier version.
 - See labeled example data before picking a widget's sources in either editor. After sending,
   Studio names widgets that show a prompt on the display until you choose sources.
 - Add Device card. Pick one device to see its state, temperature, humidity, power and battery

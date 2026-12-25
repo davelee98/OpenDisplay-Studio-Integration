@@ -1,21 +1,51 @@
-"""Scales with round numbers, and the hours to write below a chart."""
+"""Scales with round numbers, spans of time, and the marks to write below a chart."""
 
 from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import dataclass
-from datetime import datetime, tzinfo
+from datetime import date, datetime, time, timedelta, tzinfo
 from itertools import count
 from math import ceil, floor, ulp
-from typing import Final
+from typing import Final, Literal
 
 from custom_components.opendisplay_studio.sdk import (
     WidgetContext,
     format_time,
+    month_name,
+    short_date,
     weekday_name,
 )
 
 HALF_HOUR: Final = 1800
+MONTHS_PER_YEAR: Final = 12
+
+
+@dataclass(frozen=True, slots=True)
+class LongSpan:
+    """A span that is longer than Home Assistant keeps every state."""
+
+    days: int
+    # A chart has one value for each of these.
+    period: Literal["day", "week", "month"]
+    # Whether the marks are Mondays. The others are the first days of months.
+    marks_weeks: bool = False
+
+
+# The value of an option for a span that is counted in hours.
+HOURS: Final = "hours"
+LONG_SPANS: Final = {
+    "4-weeks": LongSpan(28, "day", marks_weeks=True),
+    "3-months": LongSpan(91, "day"),
+    "12-months": LongSpan(365, "week"),
+    "5-years": LongSpan(1826, "month"),
+}
+
+
+def span_start(span: str, now: datetime) -> datetime:
+    """Return the local midnight at which a long span that ends now begins."""
+    first = now.date() - timedelta(days=LONG_SPANS[span].days)
+    return datetime.combine(first, time.min, now.tzinfo)
 
 
 def round_numbers() -> Iterator[int]:
@@ -93,3 +123,53 @@ def hour_label(context: WidgetContext, hour: FullHour) -> str:
         return weekday_name(hour.local.date(), context.language)
     label = format_time(hour.local, use_24h=context.options["use24h"])
     return label.replace(":00 ", " ")
+
+
+type Marks = list[tuple[float, str]]
+
+
+def date_marks(
+    span: str, start: float, end: float, zone: tzinfo | None, language: str
+) -> Iterator[Marks]:
+    """
+    Return the dates to write below a long span, from the closest marks to the widest.
+
+    Each is the moment of a local midnight with its label: a Monday such as "Sep 7", or
+    the first of a month such as "Oct", which is the year in January.
+    """
+    first = datetime.fromtimestamp(start, zone).date()
+    last = datetime.fromtimestamp(end, zone).date()
+    days = [first + timedelta(days=index) for index in range((last - first).days + 1)]
+    if LONG_SPANS[span].marks_weeks:
+        mondays = [day for day in days if day.weekday() == 0]
+        # The even weeks first, then the odd ones where an even one is cut off.
+        choices = [
+            mondays,
+            *(
+                [day for day in mondays if day.toordinal() // 7 % 2 == remainder]
+                for remainder in (0, 1)
+            ),
+        ]
+        labels = {day: short_date(day, language) for day in mondays}
+    else:
+        months = [day for day in days if day.day == 1]
+        choices = [
+            [day for day in months if _month_number(day) % step == 0]
+            for step in (1, 2, 3, 6, MONTHS_PER_YEAR, 2 * MONTHS_PER_YEAR)
+        ]
+        labels = {
+            day: str(day.year)
+            if day.month == 1
+            else month_name(day.month, language, "short")
+            for day in months
+        }
+    for choice in choices:
+        yield [
+            (datetime.combine(day, time.min, zone).timestamp(), labels[day])
+            for day in choice
+        ]
+
+
+def _month_number(day: date) -> int:
+    """Count the months, so that every step has a mark in January."""
+    return day.year * MONTHS_PER_YEAR + day.month - 1

@@ -97,22 +97,27 @@ class ExampleStates:
             return []
 
     def select(self, options: State) -> State | None:
-        """Prefer matching provider inputs, then English, then file order."""
+        """
+        Prefer the most matching provider inputs, then English, then file order.
+
+        Among as many matches, an input that the manifest names earlier counts more.
+        """
         if not self.candidates:
             return None
         defaults = option_defaults(self.manifest)
 
-        def parameters(values: State) -> list[State]:
-            return [
-                provider_params(self.manifest, name, values)
+        def parameters(values: State) -> State:
+            return {
+                f"{name}.{key}": value
                 for name in self.manifest["data"]
-            ]
+                for key, value in provider_params(self.manifest, name, values).items()
+            }
 
         wanted = parameters(options)
 
-        def rank(state: State) -> tuple[bool, bool]:
-            return parameters(
-                {**defaults, **state.get("options", {})}
-            ) != wanted, state["language"] != "en"
+        def rank(state: State) -> tuple[int, list[bool], bool]:
+            given = parameters({**defaults, **state["options"]})
+            different = [given[key] != value for key, value in wanted.items()]
+            return sum(different), different, state["language"] != "en"
 
         return min(self.candidates, key=rank)
