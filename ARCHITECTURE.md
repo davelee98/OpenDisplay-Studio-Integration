@@ -97,7 +97,10 @@ is logged and left out, and a broken text falls back to English. A starter suits
 display only with the built-in Inklets it is made of. The command
 `opendisplay_studio/list_starters` returns those, each with its file for this display
 and language. `read_dashboard_file` then asks for the slots and fills them, as for a
-file of the user, so there is no second import path.
+file of the user, so there is no second import path. `starters/pictures/` has a picture of
+each, drawn once by `scripts/starter_pictures.py`, so that offering them draws nothing. In
+the panel, `ods-starter-picker` shows them and `starters.ts` asks for them, ignores late
+answers and makes an unsaved dashboard of a starter and the chosen entities.
 
 The frontend receives the PNG, generated YAML, authoritative item bounds,
 warnings, and timings. The YAML is written only for this preview. The editing

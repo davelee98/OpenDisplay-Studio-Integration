@@ -184,7 +184,24 @@ See [region operations](../frontend-src/src/grid-layout.ts),
 
 Studio has eight ready-made dashboards, as files with named [slots](#the-dashboard-file) instead of
 entities. The command `opendisplay_studio/list_starters` returns those that suit a display, in the
-language of the user. The dialog for a new dashboard does not offer them yet.
+language of the dashboard.
+
+The New dashboard dialog offers them after the display, with an empty dashboard first. Each has its
+name, what it shows, its editor and a picture with example data. The editor, the layout and the
+padding are asked for only for an empty dashboard. When the display changes, the panel asks again. If
+the picked starter no longer fits, the choice goes back to an empty dashboard and the dialog says so.
+
+**Create dashboard** with a starter opens the entity step of the import. Its questions have the names
+of the slots. **Skip** leaves all of them empty. A refused choice or a failed save keeps the step with
+everything in it, and **Cancel** goes back to the dialog. The new dashboard is a Draft with the whole
+display of the dialog, also its device and rotation. The name may stay empty: the dashboard then has that of the
+starter, or "My day copy" when "My day" is in use. The dialog says which one.
+
+When a display is changed while the sources are read, no step opens for the old one. A padding that
+leaves no room on the display removes the starters and is shown with its error. A starter that the
+user picked comes back when it fits again, unless something else was picked. When no answer comes
+after **Create dashboard**, the dashboard may be stored or not. Studio then loads the list again and
+asks the user to look there first, because a second try could make it twice.
 
 | Starter | Mode | Shows | Offered for |
 |---|---|---|---|
@@ -202,7 +219,8 @@ up the display is. Climate at home also needs a width of 300 pixels, because nam
 cut off below that. An Advanced one has fixed frames, so it needs a display of its own size.
 
 See [the starters](../custom_components/opendisplay_studio/starters.py) and
-[their files](../custom_components/opendisplay_studio/starters/).
+[their files](../custom_components/opendisplay_studio/starters/). After changing a starter, or an
+Inklet that is in one, run `python -m scripts.starter_pictures`.
 
 ### Advanced
 
