@@ -64,7 +64,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Adjusting a photo | Not possible | Brightness, contrast and color strength, set for each picture (R 17.8) |
 | Uploading a photo | The photo must already be in Home Assistant, or have a web address | Upload it from Studio. It is saved in Home Assistant's media folder (R 17.6) |
 | SVG drawings | Not possible | Paste an SVG drawing as an element, drawn in the backend without a browser, within the [SVG limits](#svg-limits) (R 17.10) |
-| Bar charts | Charts draw lines only | Bars too, such as rain or energy per day (R 18.8) |
+| Bar charts | History chart shows the amounts of up to four meters as bars, such as rain or energy per hour, day, week, month or year, also beside the line of a temperature | Keep |
 | Expressions | HA templates in primitive fields and in the visibility of any item; not in Inklet options | Keep. Templates in Inklet options, first of all in the text of Section title, may become a step of their own |
 | Writing a template | A plain text box | Entities are suggested while typing (R 19.4) |
 | Result of a template | Only the drawn picture, or a warning | The result is shown next to the field while editing (R 19.5) |

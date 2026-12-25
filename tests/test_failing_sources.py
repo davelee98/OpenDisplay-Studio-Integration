@@ -1033,6 +1033,42 @@ class TestAnEntity:
         assert scale
         assert not any(line.endswith("kW") for line in scale)
 
+    @pytest.mark.parametrize("hangs", [False, True])
+    async def test_shows_the_bars_of_before(
+        self, hass: HomeAssistant, books: Books, *, hangs: bool
+    ) -> None:
+        del books
+
+        async def hang(*_: Any) -> None:
+            await asyncio.Event().wait()
+
+        today = dt_util.start_of_local_day()
+        yesterday = StatisticsPeriod(today - timedelta(days=1), today, {"change": 5})
+        answer = {"sensor.energy": EntityStatistics("kWh", (yesterday,))}
+        failing = hang if hangs else AsyncMock(side_effect=RuntimeError("locked"))
+        chart = widget_item(
+            "history-chart",
+            sources={"entities": [{"id": "sensor.energy", "label": "Energy"}]},
+            options={"span": "4-weeks", "bars": True},
+            frame={"x": 0, "y": 0, "width": 800, "height": 400},
+        )
+        meter = {"state_class": "total_increasing", "unit_of_measurement": "kWh"}
+        hass.states.async_set("sensor.energy", "1500", meter)
+        with patch(STATISTICS, failing), patch(PART_LIMIT, 0.01):
+            alone, _ = await drawn(hass, chart)
+        assert "Unavailable" in alone
+        with patch(STATISTICS, AsyncMock(return_value=answer)):
+            fresh, warnings = await drawn(hass, chart)
+        assert "Energy kWh per day" in fresh
+        assert not warnings
+
+        with patch(STATISTICS, failing), patch(PART_LIMIT, 0.01):
+            lines, (warning,) = await drawn(hass, chart)
+
+        assert "Energy kWh per day" in lines
+        assert "5kWh" in lines
+        assert warning["age"] == 0
+
     @pytest.mark.parametrize("function", ["async_get_translations", "async_get_icons"])
     async def test_shows_its_state_without_the_words_or_icons_for_it(
         self, hass: HomeAssistant, books: Books, function: str

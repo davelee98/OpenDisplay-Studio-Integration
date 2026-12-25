@@ -1321,7 +1321,7 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`device-card`][w-device] | `device`, 1 | 240 × 160 | 160 × 80 | `device_entities` | `title`, `showArea`, `maxRows`, `decimals`, `showIcon`, `showDividers` |
 | [`gauge`][w-gauge] | `entities`, 1 | 240 × 160 | 96 × 64 | `entity_state` | `style` (`needle`, `arc`), `min`, `max`, `ranges` |
 | [`hero-weather`][w-hero] | `weather`, 1 | 320 × 200 | 160 × 80 | `weather_forecast` | `decimals`, `accentColor` |
-| [`history-chart`][w-history] | `entities`, 1–4 | 400 × 200 | 200 × 100 | `entity_history` | `span` (`hours`, `4-weeks`, `3-months`, `12-months`, `5-years`), `hours`, `low`, `high`, `showLegend`, `use24h` |
+| [`history-chart`][w-history] | `entities`, 1–4 | 400 × 200 | 200 × 100 | `entity_history` | `span` (`hours`, `4-weeks`, `3-months`, `12-months`, `5-years`), `hours`, `bars`, `low`, `high`, `showLegend`, `use24h` |
 | [`hourly-weather-chart`][w-hourly] | `weather`, 1 | 400 × 200 | 200 × 100 | `weather_forecast` | `hours`, `rain`, `use24h`, `accentColor` |
 | [`room-status`][w-room] | `calendar`, 1 | 240 × 160 | 160 × 80 | `calendar_events` | `title`, `showTitles`, `busyColor`, `ignore` |
 | [`school-timetable`][w-school] | `calendars`, 1 | 800 × 480 | 360 × 200 | `calendar_events` | `days`, `weekend`, `aliases`, `stripText`, `highlightColor` |
@@ -1337,7 +1337,7 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`weather`][w-weather] | `weather`, 1 | 360 × 200 | 160 × 100 | `weather_forecast` | `forecastType`, `forecastItems`, `showWind` |
 
 Clock and date, Section title and Sun and moon have no source. Each other one has one, marked `required` except in
-Countdown, which can use a typed date instead. All are version 1.0.0 except Sensor card, which is 2.0.0, and History chart, which is 1.1.0.
+Countdown, which can use a typed date instead. All are version 1.0.0 except Sensor card, which is 2.0.0, and History chart, which is 1.2.0.
 All have English, German and Polish translations.
 
 ### Limits and known gaps

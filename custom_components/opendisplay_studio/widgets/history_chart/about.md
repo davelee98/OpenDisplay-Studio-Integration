@@ -17,12 +17,38 @@ short peak is not visible. A meter, such as energy in kWh, has no average. It sh
 reading at the end of each day, week or month. **Hours to show** has no effect then. The
 legend always shows the current value.
 
-These charts use Home Assistant’s long-term statistics, which it keeps for good. Only sensors
-with a state class have them. Helpers, such as a number you set yourself, have none, and the
-legend says so. A new sensor appears after its first full hour.
+Turn on **Amounts as bars** to see how much a meter counted instead of its reading: energy,
+gas, water or rain. The time of one bar follows **Time shown**:
+
+| Time shown | One bar is |
+|---|---|
+| 1 to 48 hours | an hour |
+| 49 to 168 hours | a day |
+| Last 4 weeks | a day |
+| Last 3 months | a week |
+| Last 12 months | a month |
+| Last 5 years | a year |
+
+The legend says what a bar means, such as “Electricity kWh per day”. Any other sensor, such as
+a temperature, stays a line over the bars, so you can compare heating with the weather. With
+only a temperature, the switch changes nearly nothing. The bars of several meters stand side by
+side: filled, striped, finely striped and outlined in the order you pick them.
+
+- The last day, week, month or year is not over, so its bar is still low. An hour gets its bar
+  after it has ended.
+- A solid line at zero means that nothing was used. Dots mean that Home Assistant has no
+  numbers. What was used in that time is part of the next bar.
+- When you replace a meter, its first reading can count as used on one day. Home Assistant
+  does the same in its energy dashboard. Correct it there under **Developer tools**,
+  **Statistics**.
+
+Bars and these longer times use Home Assistant’s long-term statistics, which it keeps for
+good. Only sensors with a state class have them. Helpers, such as a number you set yourself,
+have none, and the legend says so. A new sensor appears after its first full hour.
 
 If the recorder stops answering, a clock warns you when the chart uses earlier data.
-Each affected line stops at the last successful read or an earlier outage.
+Each affected line stops at the last successful read or an earlier outage, and no new bars
+appear.
 
 Both scales adjust to the data. Set either limit to extend them, for example down to zero.
 Values beyond the limits remain visible.

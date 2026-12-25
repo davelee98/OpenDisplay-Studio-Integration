@@ -1101,6 +1101,56 @@ async def test_the_editor_and_the_display_show_the_same_statistics(
         assert picture.getpixel(middle) == (0, 0, 0)
 
 
+@pytest.mark.parametrize("rotation", [0, 90, 180, 270])
+@pytest.mark.usefixtures("warsaw")
+async def test_the_editor_and_the_display_show_the_same_bars(
+    hass: HomeAssistant, studio: Any, rotation: int
+) -> None:
+    hass.states.async_set(ENTITY, "126", METER)
+    await import_amounts(hass, days(date(2026, 9, 10), [1, 2, 0, None, 3, 2, 4] * 3))
+    chart = widget_item(
+        "history-chart",
+        frame={"x": 0, "y": 0, "width": 400, "height": 200},
+        sources={"entities": [{"id": ENTITY}]},
+        options={"span": "4-weeks", "bars": True},
+    )
+    value = {**dashboard([chart]), "id": "hall", "status": "ready"}
+    value["display"] = {**value["display"], "rotation": rotation}
+    checked = validate_dashboard(value, studio.widgets)
+
+    preview = await async_render_dashboard(hass, checked, for_device=False)
+    received = Image.open(BytesIO(await media_picture(hass, checked))).convert("RGB")
+
+    assert preview.compiled.warnings == []
+    texts = [e["value"] for e in preview.compiled.elements if e["type"] == "text"]
+    assert f"{ENTITY} kWh per day" in texts
+    shown = Image.open(BytesIO(preview.picture.png)).convert("RGB")
+    # The picture for the display was turned clockwise.
+    assert received.rotate(rotation, expand=True).tobytes() == shown.tobytes()
+
+
+@pytest.mark.usefixtures("warsaw")
+async def test_a_stored_chart_without_the_option_draws_the_readings(
+    hass: HomeAssistant, studio: Any
+) -> None:
+    hass.states.async_set(ENTITY, "126", METER)
+    await import_amounts(hass, days(date(2026, 9, 10), [1] * 21))
+    chart = widget_item(
+        "history-chart",
+        sources={"entities": [{"id": ENTITY}]},
+        options={"span": "4-weeks"},
+    )
+    chart["widget"]["version"] = "1.1.0"
+    checked = validate_dashboard(
+        {**dashboard([chart]), "id": "hall", "status": "ready"}, studio.widgets
+    )
+
+    rendered = await async_render_dashboard(hass, checked, for_device=False)
+
+    texts = [e["value"] for e in rendered.compiled.elements if e["type"] == "text"]
+    assert f"{ENTITY} 126 kWh" in texts
+
+
 @pytest.mark.parametrize(
     ("span", "example"),
     [

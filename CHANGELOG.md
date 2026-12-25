@@ -22,6 +22,8 @@
   line lies far outside yours. It arrives at the edge with its size. Before, the import was refused.
 - Show the last 4 weeks, 3 months, 12 months or 5 years in History chart. It uses Home
   Assistant's long-term statistics, with one value for each day, week or month.
+- Show how much a meter counted as bars in History chart: energy, gas, water or rain per hour, day,
+  week, month or year. Turn on "Amounts as bars". A temperature stays a line over them.
 - Send a Ready dashboard from an automation with the action `opendisplay_studio.send_dashboard`.
   Pick the dashboard by name. It goes to its own display, or to one or more others of the same
   size.

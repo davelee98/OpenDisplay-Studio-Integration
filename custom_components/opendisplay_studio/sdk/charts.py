@@ -146,13 +146,17 @@ def round_scale(
     raise AssertionError  # pragma: no cover - there is always a larger step
 
 
-def decimal_scale(lowest: float, highest: float, most_steps: int) -> list[float]:
-    """Include tenths in the series of round steps for numeric sensors."""
-    # Once tenths cannot be distinguished, use the range to zero. Multiplying
-    # by ten could overflow or collapse adjacent ticks to the same float.
-    if ulp(max(abs(lowest), abs(highest))) >= 0.1:
+def decimal_scale(
+    lowest: float, highest: float, most_steps: int, decimals: int = 1
+) -> list[float]:
+    """Include tenths in the series of round steps, or as many decimals as given."""
+    parts = 10**decimals
+    # Once these steps cannot be distinguished, use the range to zero. Multiplying
+    # could overflow or collapse adjacent ticks to the same float.
+    if ulp(max(abs(lowest), abs(highest))) >= 1 / parts:
         return [min(lowest, 0.0), max(highest, 0.0)]
-    return [tick / 10 for tick in round_scale(lowest * 10, highest * 10, most_steps)]
+    ticks = round_scale(lowest * parts, highest * parts, most_steps)
+    return [tick / parts for tick in ticks]
 
 
 @dataclass(frozen=True, slots=True)

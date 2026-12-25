@@ -12,3 +12,8 @@ docs:
   - {title: Without a legend, state: one-temperature, size: default, options: {showLegend: false}}
   - {title: A year with two scales, state: year-two-scales, size: default, palette: spectra6}
   - {title: Four weeks, state: four-weeks, size: default, palette: spectra6}
+  - {title: Energy on each day as bars, state: energy-four-weeks, size: default}
+  - title: Heating as bars and the outdoor temperature as a line
+    state: energy-and-temperature
+    size: default
+    palette: spectra6
