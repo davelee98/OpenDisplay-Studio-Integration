@@ -37,6 +37,10 @@ A physical display is optional for design and Media Source use.
   palette and associates a device ID for sending. A display configured at 90° or 270° is listed
   with its width and height swapped, because OpenDisplay turns every picture for it. Check the
   orientation in the display preview.
+- `list_devices` answers those displays as `devices`. As `unavailable` it answers the names of
+  displays that are set up but not loaded, such as one that was asleep when HA started or whose
+  setup failed. HA cannot send to these. Ignored and disabled entries are in neither list. The
+  panel does not show these names yet.
 - Display settings include background, padding, rotation, snap size and Media Source orientation.
   The eight palette choices span monochrome, red and/or yellow, Spectra 6, seven colors and
   4- or 16-level grayscale. Profiles can restrict the choices.
@@ -245,6 +249,12 @@ See [compiler](../custom_components/opendisplay_studio/compiler.py),
 | YAML | The dashboard as an editable text, without identity, status and device. Apply puts it in the open dashboard as one undo step |
 | ODL | Read-only ODL YAML with absolute coordinates, primitive templates and expanded widgets |
 | Export | Version 2 file, as JSON or YAML, with name, mode, language, optional time format, display settings (device ID omitted), item tree and, in Basic, the whole grid |
+
+The backend can also show what a send would give, before anything is sent. The command
+`preview_sending` draws an open or saved dashboard with live data and the source prompts, without
+examples and without a margin. The picture is upright; turned by the dashboard's rotation, it is
+the one the display gets if the data has not changed. The panel does not use the command yet.
+Web addresses are taken out of the reason when any picture cannot be drawn, also in the HA log.
 
 For periodic delivery, call the action `opendisplay_studio.send_dashboard` in an HA automation.
 It takes the ID of a Ready dashboard as `dashboard_id`; the automation editor lists them by name.

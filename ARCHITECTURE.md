@@ -26,15 +26,22 @@ editor calls it with its working copy, and the action `opendisplay_studio.send_d
 (`send_action.py`) with a saved Ready dashboard. Each upload has a task of its own,
 because OpenDisplay cancels the task of an older upload when a newer one arrives.
 
+The command `opendisplay_studio/preview_sending` shows that picture before it is sent. It
+takes a dashboard, saved or not, stores and sends nothing, and answers `imageUrl` and the
+names of the Inklets without a source as `sourcePrompts`. It draws in the same way as a
+send, but upright: the rotation of the dashboard is not applied. `compose_preview` is
+only for the editor, because it adds a margin and example data.
+
 Starter dashboards are ordinary dashboard files in `starters/`, in English, with named
 slots instead of entities. `starters/index.json` has their order, icons and descriptions
 and, for one that needs it, the smallest display. `starters/translations/` has all texts
 in the other languages. `starters.py` reads them outside the event loop, checks each as
-an import would, and keeps them until the Inklets are loaded again. One that is broken is
-logged and left out, and a broken text falls back to English. A starter suits a display
-only with the built-in Inklets it is made of. The command `opendisplay_studio/list_starters` returns those, each with its file
-for this display and language. `read_dashboard_file` then asks for the slots and fills
-them, as for a file of the user, so there is no second import path.
+an import would, and keeps them until the Inklets are loaded again. One that is broken
+is logged and left out, and a broken text falls back to English. A starter suits a
+display only with the built-in Inklets it is made of. The command
+`opendisplay_studio/list_starters` returns those, each with its file for this display
+and language. `read_dashboard_file` then asks for the slots and fills them, as for a
+file of the user, so there is no second import path.
 
 The frontend receives the PNG, generated YAML, authoritative item bounds,
 warnings, and timings. The YAML is written only for this preview. The editing
