@@ -400,6 +400,29 @@ A dashboard stays Basic or Advanced. Its status and device are not in the text. 
 change the size of the display, Studio says that the dashboard is no longer linked to its
 device. Comments are not kept.
 
+### Dithering and refresh mode
+
+Colors that a display lacks are made of dots, which is called dithering. Two settings under
+`display` say how OpenDisplay does that, and how the display changes to the new picture. For now
+they are only in the YAML tab:
+
+```yaml
+display:
+  ditherMode: atkinson
+  refreshMode: fast
+```
+
+- `ditherMode`: `none`, `burkes`, `ordered`, `floyd_steinberg`, `atkinson`, `stucki`, `sierra`,
+  `sierra_lite`, `jarvis_judice_ninke` or `dizzy`. `none` uses the nearest color instead of dots.
+- `refreshMode`: `full`, `fast` or `partial`. `full` removes all traces of the old picture. The
+  others flash less but can leave traces, and not every display supports them.
+
+Leave a line out to use the default of OpenDisplay. That also happens if your OpenDisplay does
+not offer the value: only the one from HACS has `dizzy` and `partial`. The settings count when
+Studio sends the dashboard, from the editor or with the action below. They stay when you move the
+dashboard to another display. The picture in the editor does not show them. An automation that
+uploads the Media Source with `opendisplay.upload_image` chooses its own in that action.
+
 ## Change the display and other settings
 
 The button beside the name of an open dashboard shows its size and device. It opens
@@ -512,8 +535,9 @@ actions:
 
 You can call the action as often as you like, for example every few minutes. A display that
 already shows exactly this picture is skipped, which saves its battery, and the response says
-`unchanged` for it. Studio cannot see everything that changes a display, such as an upload from
-a phone. Add `force: true` to send the picture anyway:
+`unchanged` for it. When the settings that OpenDisplay gets change, it is sent once more. Studio
+cannot see everything that changes a display, such as an upload from a phone. Add `force: true`
+to send the picture anyway:
 
 ```yaml
 actions:

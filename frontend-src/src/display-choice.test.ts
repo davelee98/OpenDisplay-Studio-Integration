@@ -8,6 +8,7 @@ import {
   needsNewItems,
   offeredPalettes,
   sourceOf,
+  withDeviceSize,
 } from "./display-choice";
 import { displayFromForm, PRESET_PROFILES } from "./dashboards";
 import { DISPLAY_PROFILES } from "./display-profiles";
@@ -185,6 +186,32 @@ describe("the display a dashboard has now", () => {
       width: 480,
       height: 800,
     });
+  });
+});
+
+describe("how the picture is sent", () => {
+  const settings = { ditherMode: "atkinson", refreshMode: "fast" } as const;
+  const before = displayWith(settings);
+
+  it.each<[string, (display: Display) => Display]>([
+    ["another device", (display) => displayFromDevice(display, deviceWith())],
+    [
+      "another size of its device",
+      (display) => withDeviceSize(display, deviceWith()),
+    ],
+    [
+      "a predefined display",
+      (display) => displayFromProfile(display, profileOf("solum-2-6")),
+    ],
+    ["a size of one's own", asCustom],
+    ["the display it had", (display) => keptDisplay(displayWith(), display)],
+    ["a typed size", (display) => displayFromForm(display, { width: 640 })],
+    ["a turn", (display) => displayFromForm(display, { rotation: "90" })],
+  ])("stays with %s, and is not made up", (_name, change) => {
+    expect(change(before)).toMatchObject(settings);
+    const plain = change(displayWith());
+    expect(plain).not.toHaveProperty("ditherMode");
+    expect(plain).not.toHaveProperty("refreshMode");
   });
 });
 
