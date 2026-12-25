@@ -325,6 +325,26 @@ export const german: StringsOverride = {
       `Der äußere Abstand lässt auf diesem Display keinen Platz. Wähle höchstens ${largest} Pixel.`,
   },
 
+  sending: {
+    title: "Senden",
+    help: "Gilt, wenn Studio das Dashboard sendet. Eine Automation, die die Media Source hochlädt, hat eigene Einstellungen.",
+    byDefault: "Standard von OpenDisplay",
+    notOffered: (name: string): string =>
+      `${name} (von deinem OpenDisplay nicht angeboten)`,
+    ditherMode: "Dithering",
+    ditherModeHelp:
+      "Wie Farben, die das Display nicht hat, aus Punkten entstehen. „Keine“ nimmt die nächstliegende Farbe. Die Vorschau zeigt es nicht.",
+    ditherModes: { none: "Keine", ordered: "Geordnet" },
+    refreshMode: "Aktualisierungsmodus",
+    refreshModeHelp:
+      "„Vollständig“ entfernt alle Reste des alten Bildes. „Schnell“ und „Teilweise“ flackern weniger, können aber Reste hinterlassen, und nicht jedes Display unterstützt sie.",
+    refreshModes: {
+      full: "Vollständig",
+      fast: "Schnell",
+      partial: "Teilweise",
+    },
+  },
+
   displayReview: {
     title: "Auf dem neuen Display",
     subtitle:
@@ -457,6 +477,8 @@ export const german: StringsOverride = {
         ? `Widgets neu geladen — ${loaded} geladen`
         : `Widgets neu geladen — ${loaded} geladen, ${failed} fehlgeschlagen`,
     reloadFailed: "Die Widgets konnten nicht neu geladen werden",
+    conversionFailed:
+      "Die Widgets konnten nicht auf ihre neue Version gebracht werden. Nichts ist verloren: Lade die Widgets neu, um es noch einmal zu versuchen.",
     noMatches: "Keine passenden Elemente",
     entryHint: (description: string): string =>
       `${description} Zum Hinzufügen klicken oder ziehen.`,
@@ -526,6 +548,9 @@ export const german: StringsOverride = {
     exampleHint:
       "Beispieldaten. Wähle eigene Quellen aus. Bis dahin zeigt das Display einen Hinweis.",
     dataSources: "Datenquellen",
+    widgetNotConverted: (type: string): string =>
+      `Das Widget ${type} hat eine neue Version. ` +
+      "Du kannst seine Einstellungen ändern, sobald es umgestellt ist.",
     widgetMissing: (type: string): string =>
       `Das Widget ${type} ist nicht installiert. ` +
       "Es behält seine Einstellungen und wird wieder gezeichnet, sobald das Paket zurückkehrt.",

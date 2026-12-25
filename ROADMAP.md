@@ -694,15 +694,14 @@ RENDERER = render
   (compact / regular / large); renders a readable placeholder when a required
   source is missing ("Choose calendars"); may return warnings. Time budget per
   render: 200 ms (measured, warning above).
-- [ ] **8.3.4 Config migrations.** *(8.3.4a, the backend, is done. Pending is 8.3.4b, the editor:
-  after a reload of the packages, convert the open dashboard, its undo steps and the clipboard.
-  Until then, no built-in Inklet may rename or remove an option.)* When the stored `version` is
-  older than the package, `migrations.py` upgrades the stored options and sources before rendering
+- [x] **8.3.4 Config migrations.** When the stored `version` is older than the package, `migrations.py` upgrades the stored options and sources before rendering
   and on save. `MIGRATIONS = {"2.0.0": fn}` names each function by the version it leads to.
   `fn(config)` gets copies of `options` and `sources` and returns them. All that are newer than the
   stored version run, the oldest first. Loading and rendering never change the stored dashboard. A
   save keeps the original as an earlier version. A migration that fails leaves its dashboard
-  broken and unchanged. See [the specification](docs/inklet-spec.md#migrations).
+  broken and unchanged. After a reload from the panel, the editor converts the open dashboard, its
+  undo steps and the clipboard with the same migrations, without an undo step or an unsaved change.
+  See [the specification](docs/inklet-spec.md#migrations).
 
 ### 8.4 Dynamic loading and reload
 
@@ -2002,7 +2001,7 @@ it without help.
 Studio makes sending a dashboard simple and cheap for the battery. **When** to send is phase 15,
 or a Home Assistant automation of the user's own.
 
-- [ ] **14.1 Dithering and refresh mode.** Two optional display settings of a dashboard, with
+- [x] **14.1 Dithering and refresh mode.** Two optional display settings of a dashboard, with
   the choices of `opendisplay.upload_image`. Left unset, the defaults of that action apply,
   as today. Sending passes them on. Once Studio dithers itself
   ([color spec](docs/color-spec.md)), it applies the dithering method and passes on only the

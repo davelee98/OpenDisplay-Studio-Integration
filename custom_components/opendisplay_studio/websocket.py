@@ -36,6 +36,7 @@ from .rendering import OdlRenderError, OdlRenderService
 from .sdk.locale import dashboard_languages
 from .sending import async_send_dashboard, without_addresses
 from .source_slots import MAX_SLOTS
+from .upload_settings import async_offered_choices
 from .versions import VersionNotFoundError, VersionNotKeptError, VersionsUnreadableError
 from .web_addresses import MAX_WEB_ADDRESSES
 from .websocket_basic import async_register_basic_commands
@@ -45,6 +46,7 @@ from .websocket_fonts import async_describe_fonts, async_register_font_commands
 from .websocket_orientation import async_register_orientation_commands
 from .websocket_starters import async_register_starter_commands
 from .websocket_thumbnails import async_register_thumbnail_commands
+from .websocket_widgets import async_register_widget_commands
 from .widget_reload import async_reload_widgets
 from .widgets import WidgetRegistry
 
@@ -560,17 +562,19 @@ async def websocket_reload_widgets(
     {vol.Required("type"): "opendisplay_studio/list_devices"}
 )
 @websocket_api.require_admin
-def websocket_list_devices(
+@websocket_api.async_response
+async def websocket_list_devices(
     hass: HomeAssistant,
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
-    """Return the devices a dashboard can be sized for, and those out of reach."""
+    """Return the devices a dashboard can be sized for, and how it can be sent."""
     connection.send_result(
         msg["id"],
         {
             "devices": list_display_devices(hass),
             "unavailable": list_unavailable_displays(hass),
+            "uploadSettings": await async_offered_choices(hass),
         },
     )
 
@@ -735,6 +739,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
     async_register_starter_commands(hass)
     async_register_orientation_commands(hass)
     async_register_thumbnail_commands(hass)
+    async_register_widget_commands(hass)
     websocket_api.async_register_command(hass, websocket_export_dashboard)
     websocket_api.async_register_command(hass, websocket_export_broken_dashboard)
     websocket_api.async_register_command(hass, websocket_prepare_import)

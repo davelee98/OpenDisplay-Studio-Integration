@@ -17,6 +17,8 @@ import {
   pasteTarget,
   COPY_OFFSET,
   type ClipboardData,
+  type PastePlacement,
+  type PasteTarget,
 } from "./clipboard";
 import { nudgeItems } from "./nudge";
 import { itemLocks } from "./locks";
@@ -213,6 +215,7 @@ import type {
   DashboardDesign,
   DashboardPicture,
   DisplayDevice,
+  OfferedSettings,
   HomeAssistant,
   ImportChoices,
   EntityQuestions,
@@ -228,6 +231,7 @@ import type {
   Starter,
   StudioItem,
   WidgetLoadError,
+  WidgetConfig,
   WidgetDefinition,
   WidgetItem,
 } from "./types";
@@ -243,6 +247,7 @@ import {
   type YamlDraft,
   type YamlProblem,
 } from "./yaml-draft";
+import { WidgetVersions } from "./widget-versions";
 import type { OdsCanvas } from "./ods-canvas";
 import type { OdsGallery } from "./ods-gallery";
 import type { OdsHeader } from "./ods-header";
@@ -328,6 +333,9 @@ const nudgeVector = (
   if (direction === "up") return { dx: 0, dy: -step };
   return { dx: 0, dy: step };
 };
+
+/** After a change of these, the open dashboard can have widgets of an older version. */
+const CONVERSION_TRIGGERS: PropertyKey[] = ["current", "widgets"];
 
 const PREVIEW_DELAY_MS = 220;
 const NOTICE_MS = 5000;
@@ -580,10 +588,13 @@ export class OdsApp extends LitElement {
   @state() private settingsDialog?: SettingsDialog;
   /**
    * Counts the times a dialog with the devices was asked for, or the settings were closed.
-   * An opening from before that is void.
+   * An opening from before that is void. The view and the elements cannot be replaced
+   * without closing them, so a paste that waits is void too.
    */
   private openingRound = 0;
   @state() private displayDevices: DisplayDevice[] = [];
+  /** What the installed OpenDisplay offers for sending; `undefined` if it is not known. */
+  @state() private uploadSettings?: OfferedSettings;
   /** How often the devices were asked for, and which of the answers is shown. */
   private devicesAsked = 0;
   private devicesShown = 0;
@@ -624,6 +635,9 @@ export class OdsApp extends LitElement {
   private layoutFailedFor?: Dashboard;
   private bootstrapStarted = false;
   private readonly history = new History<Dashboard>();
+  private readonly widgetVersions = new WidgetVersions();
+  /** The open dashboard as it was sent to be saved, while the save is on its way. */
+  private beingSaved?: Dashboard;
   private readonly pictures = new DashboardPictures(
     (dashboardId, draw) => this.askForPicture(dashboardId, draw),
     () => this.requestUpdate()
@@ -650,6 +664,9 @@ export class OdsApp extends LitElement {
   }
   protected willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("hass") && this.hass) applyLanguage(this.hass.language);
+    if ([...changed.keys()].some((key) => CONVERSION_TRIGGERS.includes(key))) {
+      void this.convertWidgets();
+    }
     this.pictures.update(this.dashboards);
   }
   protected updated(changed: PropertyValues<this>): void {
@@ -688,7 +705,7 @@ export class OdsApp extends LitElement {
       const data = await api.bootstrap(hass);
       this.dashboards = data.dashboards;
       this.brokenDashboards = data.brokenDashboards;
-      this.widgets = data.widgets;
+      this.useWidgets(data.widgets);
       this.widgetErrors = data.widgetErrors;
       this.primitives = data.primitives;
       rememberFonts(data.fonts);
@@ -755,14 +772,16 @@ export class OdsApp extends LitElement {
     this.devicesAsked += 1;
     const round = this.devicesAsked;
     let devices: DisplayDevice[] = [];
+    let uploadSettings: OfferedSettings | undefined;
     try {
-      devices = await api.listDevices(this.hass);
+      ({ devices, uploadSettings } = await api.listDevices(this.hass));
     } catch {
       // Without the OpenDisplay integration there are the other ways to choose a display.
     }
     if (round < this.devicesShown) return;
     this.devicesShown = round;
     this.displayDevices = devices;
+    this.uploadSettings = uploadSettings;
   }
 
   private onDashboardCreate(): void {
@@ -890,6 +909,7 @@ export class OdsApp extends LitElement {
     const { hass, current: sent } = this;
     if (!hass || !sent) return;
     this.saving = true;
+    this.beingSaved = sent;
     try {
       const { dashboard: saved, versionLost } = await api.updateDashboard(
         hass,
@@ -899,11 +919,12 @@ export class OdsApp extends LitElement {
       if (versionLost) this.noteLostVersion(saved);
       this.renewOpenDraft(saved);
       this.showLists(withStored(this.lists, saved));
-      this.takeSaved(sent, saved);
+      this.takeSaved(saved);
       this.closeConflict();
     } catch (error) {
       await this.failToStore(hass, sent.id, error);
     } finally {
+      this.beingSaved = undefined;
       this.saving = false;
     }
   }
@@ -917,10 +938,10 @@ export class OdsApp extends LitElement {
   }
 
   /** What was changed while the save was on its way stays, as unsaved changes. */
-  private takeSaved(sent: Dashboard, saved: Dashboard): void {
+  private takeSaved(saved: Dashboard): void {
     const { current } = this;
     if (current?.id !== saved.id) return;
-    if (current === sent) {
+    if (current === this.beingSaved) {
       this.current = structuredClone(saved);
       this.dirty = false;
       return;
@@ -1665,6 +1686,7 @@ export class OdsApp extends LitElement {
         .hass=${this.hass}
         .dashboard=${current}
         .devices=${this.displayDevices}
+        .uploadSettings=${this.uploadSettings}
         .languages=${this.dashboardLanguages}
         .busy=${dialog.busy}
         .error=${dialog.error}
@@ -1729,7 +1751,8 @@ export class OdsApp extends LitElement {
     }
   }
   private recordHistory(dashboard: Dashboard): void {
-    this.history.record(dashboard);
+    // What a drag began with can be from before the conversion.
+    this.history.record(this.widgetVersions.convert(dashboard));
     this.syncHistory();
   }
   private clearHistory(): void {
@@ -1875,6 +1898,13 @@ export class OdsApp extends LitElement {
     return this.selectedItems.at(-1);
   }
 
+  private get selectedDefinition(): WidgetDefinition | undefined {
+    const item = this.selectedItem;
+    return item?.kind === "widget"
+      ? this.widgetVersions.definitionOf(item.widget)
+      : undefined;
+  }
+
   private runCommand(id: CommandId, item?: StudioItem): void {
     const command = commandById(id);
     const context = this.commandContext(item);
@@ -1943,9 +1973,7 @@ export class OdsApp extends LitElement {
   }
 
   private pasteWith(
-    placement: () =>
-      | { delta: { x: number; y: number } }
-      | { anchor: { x: number; y: number } },
+    placement: () => PastePlacement,
     forcedTarget?: { parentId?: string }
   ): void {
     const dashboard = this.current;
@@ -1953,11 +1981,43 @@ export class OdsApp extends LitElement {
     if (!dashboard || !data) return;
     const target = forcedTarget ?? pasteTarget(dashboard, this.selection);
     if (!this.policy.allows("insert", [], target.parentId)) return;
+    if (this.widgetVersions.outdated([data]).length > 0) {
+      void this.pasteConverted(data, target, placement());
+      return;
+    }
+    this.insert(this.widgetVersions.convert(data), target, placement());
+  }
+
+  private insert(
+    data: ClipboardData,
+    target: PasteTarget,
+    placement: PastePlacement
+  ): void {
     let created: string[] = [];
     this.mutate((next) => {
-      created = pasteItems(next, data, target, placement());
+      created = pasteItems(next, data, target, placement);
     });
     if (created.length > 0) this.setSelection(created);
+  }
+
+  /** Pastes what older versions of widgets made, if all of it can be converted. */
+  private async pasteConverted(
+    data: ClipboardData,
+    target: PasteTarget,
+    placement: PastePlacement
+  ): Promise<void> {
+    const { openingRound: round, widgetVersions: versions } = this;
+    await this.askToConvert(versions.outdated([data]));
+    // The undo step of a drag, and Escape, go back to where the drag began.
+    await this.canvas?.changeEnded;
+    // Settings that were asked for before the paste can have opened since then.
+    if (round !== this.openingRound || this.settingsDialog) return;
+    if (versions.outdated([data]).length > 0) {
+      this.error = versions.failure(data) ?? strings.library.conversionFailed;
+      return;
+    }
+    if (!this.policy.allows("insert", [], target.parentId)) return;
+    this.insert(versions.convert(data), target, placement);
   }
 
   private duplicate(itemIds: string[]): void {
@@ -3178,9 +3238,7 @@ export class OdsApp extends LitElement {
   ): void {
     const item = this.selectedItem;
     if (item?.kind !== "widget") return;
-    const definition = this.widgets.find(
-      (widget) => widget.id === item.widget.type
-    );
+    const definition = this.widgetVersions.definitionOf(item.widget);
     if (!definition) return;
     const options = optionsFromForm(event.detail.value, definition);
     this.mutate((next) => setWidgetOptions(next, item.id, options));
@@ -3197,7 +3255,7 @@ export class OdsApp extends LitElement {
     if (!this.hass) return;
     try {
       const result = await api.reloadWidgets(this.hass);
-      this.widgets = result.widgets;
+      this.useWidgets(result.widgets);
       this.widgetErrors = result.widgetErrors;
       this.dashboards = result.dashboards;
       this.brokenDashboards = result.brokenDashboards;
@@ -3212,6 +3270,40 @@ export class OdsApp extends LitElement {
     } catch (error) {
       this.error = messageFrom(error, strings.library.reloadFailed);
     }
+  }
+
+  private useWidgets(widgets: WidgetDefinition[]): void {
+    this.widgetVersions.useCatalog(widgets);
+    this.widgets = widgets;
+  }
+
+  /** What the backend answers is in the undo steps too, before anybody goes back to them. */
+  private async askToConvert(widgets: WidgetConfig[]): Promise<void> {
+    const { hass, widgetVersions: versions } = this;
+    if (!hass) return;
+    const isAnswered = await versions.ask(widgets, (part) =>
+      api.migrateWidgets(hass, part)
+    );
+    this.history.update((step) => versions.convert(step));
+    if (!isAnswered) this.error = strings.library.conversionFailed;
+  }
+
+  /**
+   * Brings the open dashboard to the versions of the widgets that are installed. The user
+   * did not do this, so it is no undo step and no unsaved change. It runs before each update
+   * that shows other content, because a cancelled drag or a late answer can bring back an old
+   * form. What is edited while the backend answers does not get that answer, and is asked
+   * about again.
+   */
+  private async convertWidgets(): Promise<void> {
+    const { hass, current, widgetVersions: versions } = this;
+    if (!hass || !current) return;
+    this.current = versions.convert(current);
+    if (this.beingSaved === current) this.beingSaved = this.current;
+    const unasked = versions.unasked([this.current, ...this.history.steps]);
+    if (unasked.length === 0) return;
+    await this.askToConvert(unasked);
+    await this.convertWidgets();
   }
 
   private showNotice(message: string): void {
@@ -3572,6 +3664,7 @@ export class OdsApp extends LitElement {
         .hass=${this.hass}
         .dashboard=${dashboard}
         .widgets=${this.widgets}
+        .widgetDefinition=${this.selectedDefinition}
         .primitives=${this.primitives}
         .preview=${this.preview}
         .policy=${this.policy}

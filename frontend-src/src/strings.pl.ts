@@ -336,6 +336,22 @@ export const polish: StringsOverride = {
       `Za duży margines zewnętrzny dla tego wyświetlacza. Wybierz najwyżej ${largest} px.`,
   },
 
+  sending: {
+    title: "Wysyłanie",
+    help: "Obowiązuje, gdy Studio wysyła dashboard. Automatyzacja, która przesyła Media Source, ma własne ustawienia.",
+    byDefault: "Ustawienie domyślne OpenDisplay",
+    notOffered: (name: string): string =>
+      `${name} (nieoferowane przez Twój OpenDisplay)`,
+    ditherMode: "Dithering",
+    ditherModeHelp:
+      "Jak z kropek powstają kolory, których wyświetlacz nie ma. „Brak” używa najbliższego koloru. Podgląd tego nie pokazuje.",
+    ditherModes: { none: "Brak", ordered: "Uporządkowany" },
+    refreshMode: "Tryb odświeżania",
+    refreshModeHelp:
+      "„Pełny” usuwa wszystkie ślady starego obrazu. „Szybki” i „Częściowy” mniej migają, ale mogą zostawiać ślady i nie każdy wyświetlacz je obsługuje.",
+    refreshModes: { full: "Pełny", fast: "Szybki", partial: "Częściowy" },
+  },
+
   displayReview: {
     title: "Na nowym wyświetlaczu",
     subtitle:
@@ -465,6 +481,8 @@ export const polish: StringsOverride = {
         ? `Widżety przeładowane — załadowano: ${loaded}`
         : `Widżety przeładowane — załadowano: ${loaded}, błędy: ${failed}`,
     reloadFailed: "Nie udało się przeładować widżetów",
+    conversionFailed:
+      "Nie udało się dostosować widżetów do ich nowej wersji. Nic nie przepadło: przeładuj widżety, aby spróbować ponownie.",
     noMatches: "Brak pasujących elementów",
     entryHint: (description: string): string =>
       `${description} Kliknij lub przeciągnij, aby dodać.`,
@@ -534,6 +552,9 @@ export const polish: StringsOverride = {
     exampleHint:
       "Dane przykładowe. Wybierz własne źródła. Do tego czasu wyświetlacz pokazuje komunikat.",
     dataSources: "Źródła danych",
+    widgetNotConverted: (type: string): string =>
+      `Widżet ${type} ma nową wersję. ` +
+      "Możesz zmienić jego ustawienia, gdy zostanie do niej dostosowany.",
     widgetMissing: (type: string): string =>
       `Widżet ${type} nie jest zainstalowany. ` +
       "Zachowuje ustawienia i zostanie narysowany, gdy pakiet wróci.",

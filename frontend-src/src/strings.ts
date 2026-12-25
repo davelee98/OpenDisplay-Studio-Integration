@@ -1,4 +1,5 @@
 import { timeAgo } from "./time-ago";
+import type { DitherMode, RefreshMode } from "./types";
 
 /**
  * Every piece of text the panel shows, in English. Elements and helpers import from here;
@@ -324,6 +325,38 @@ export const strings = {
       `The outer padding leaves no room on this display. Choose ${largest} pixels or less.`,
   },
 
+  /** How OpenDisplay takes the picture. The names of the methods are those it uses. */
+  sending: {
+    title: "Sending",
+    help: "Used when Studio sends the dashboard. An automation that uploads the Media Source has its own settings.",
+    byDefault: "Default of OpenDisplay",
+    notOffered: (name: string): string =>
+      `${name} (not offered by your OpenDisplay)`,
+    ditherMode: "Dithering",
+    ditherModeHelp:
+      "How colors the display lacks are made of dots. None uses the nearest color. The preview does not show it.",
+    ditherModes: {
+      none: "None",
+      burkes: "Burkes",
+      ordered: "Ordered",
+      floyd_steinberg: "Floyd-Steinberg",
+      atkinson: "Atkinson",
+      stucki: "Stucki",
+      sierra: "Sierra",
+      sierra_lite: "Sierra Lite",
+      jarvis_judice_ninke: "Jarvis, Judice & Ninke",
+      dizzy: "Dizzy",
+    } satisfies Record<DitherMode, string>,
+    refreshMode: "Refresh mode",
+    refreshModeHelp:
+      "Full removes all traces of the old picture. Fast and partial flash less but can leave traces, and not every display supports them.",
+    refreshModes: {
+      full: "Full",
+      fast: "Fast",
+      partial: "Partial",
+    } satisfies Record<RefreshMode, string>,
+  },
+
   /** What the user is asked and told before a dashboard gets another display. */
   displayReview: {
     title: "On the new display",
@@ -456,6 +489,8 @@ export const strings = {
         ? `Widgets reloaded — ${loaded} loaded`
         : `Widgets reloaded — ${loaded} loaded, ${failed} failed`,
     reloadFailed: "Could not reload the widgets",
+    conversionFailed:
+      "Could not bring the widgets to their new version. Nothing is lost: reload the widgets to try again.",
     noMatches: "No matching elements",
     entryHint: (description: string): string =>
       `${description} Click or drag to add.`,
@@ -537,6 +572,9 @@ export const strings = {
     exampleHint:
       "Example data. Choose your own sources. Until then, the display shows a message.",
     dataSources: "Data sources",
+    widgetNotConverted: (type: string): string =>
+      `The widget ${type} has a new version. ` +
+      "You can change its settings once it is converted.",
     widgetMissing: (type: string): string =>
       `The widget ${type} is not installed. ` +
       "It keeps its settings and draws again once the package returns.",

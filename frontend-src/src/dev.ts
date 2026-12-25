@@ -28,6 +28,11 @@ import {
   mockLayoutFrames,
   withRegionFrames,
 } from "./dev-layout";
+import {
+  migratedWidget,
+  noticeWidget,
+  withInstalledVersions,
+} from "./dev-widget-versions";
 import { hasSameContent } from "./dashboards";
 import { createId } from "./ids";
 import { loadPrimitiveDefinitions } from "./primitive-definitions";
@@ -46,11 +51,13 @@ import type {
   Dashboard,
   Display,
   DisplayDevice,
+  OfferedSettings,
   FontInfo,
   LeafItem,
   Primitive,
   PrimitiveItem,
   StudioItem,
+  WidgetConfig,
   WidgetItem,
   GridLayout,
   RenderWarning,
@@ -105,6 +112,22 @@ let displayDevices: DisplayDevice[] = [
     colors: ["black", "white"],
   },
 ];
+
+/** The values that the OpenDisplay integration of Home Assistant itself offers. */
+const uploadSettings: OfferedSettings = {
+  ditherMode: [
+    "none",
+    "burkes",
+    "ordered",
+    "floyd_steinberg",
+    "atkinson",
+    "stucki",
+    "sierra",
+    "sierra_lite",
+    "jarvis_judice_ninke",
+  ],
+  refreshMode: ["full", "fast"],
+};
 
 /** A primitive as the panel creates it, with the given fields changed. */
 const primitiveOf = (
@@ -327,7 +350,7 @@ const defineForm = (): void => {
       private formSchema: DemoFormSchema[] = [];
       private labelFor?: (entry: DemoFormSchema) => string;
       private helperFor?: (entry: DemoFormSchema) => string;
-      private openSections = new Set<string>();
+      private openSections = new Set<string | undefined>();
       private hassValue: unknown;
       constructor() {
         super();
@@ -365,6 +388,12 @@ const defineForm = (): void => {
       }
       private draw(): void {
         if (!this.isConnected) return;
+        // Read here, because the event of a section comes only after the next drawing.
+        this.openSections = new Set(
+          [...this.querySelectorAll<HTMLElement>("details[open]")].map(
+            ({ dataset }) => dataset.section
+          )
+        );
         const fragment = document.createDocumentFragment();
         this.renderFields(this.formSchema, fragment);
         this.replaceChildren(fragment);
@@ -383,6 +412,7 @@ const defineForm = (): void => {
           } else if (entry.type === "expandable" && entry.schema) {
             const details = document.createElement("details");
             const key = entry.name ?? entry.title ?? entry.label ?? "advanced";
+            details.dataset.section = key;
             details.open =
               Boolean(entry.expanded) || this.openSections.has(key);
             details.style.cssText =
@@ -399,13 +429,10 @@ const defineForm = (): void => {
             details.append(summary);
             const content = document.createElement("div");
             content.style.cssText = "padding-top:12px";
+            const description = this.helperFor?.(entry);
+            if (description) content.append(this.renderHelper(description));
             this.renderFields(entry.schema, content);
             details.append(content);
-            details.addEventListener("toggle", () =>
-              details.open
-                ? this.openSections.add(key)
-                : this.openSections.delete(key)
-            );
             target.append(details);
           } else if (entry.name && entry.selector) {
             target.append(this.renderField(entry));
@@ -714,7 +741,7 @@ const demoDashboard: Dashboard = {
       hidden: false,
       widget: {
         type: "sensor-card",
-        version: "1.0.0",
+        version: sensorCardDefinition.version,
         sources: { entities: [{ id: "sensor.kitchen_temperature" }] },
         options: optionDefaults(sensorCardDefinition),
       },
@@ -1125,7 +1152,9 @@ const storeUpdate = (
 
 /** The dashboards as the backend sorts them out: those that can be used, and the others. */
 const mockLibrary = () => ({
-  dashboards: dashboards.filter(({ id }) => !dashboardErrors.has(id)),
+  dashboards: dashboards
+    .filter(({ id }) => !dashboardErrors.has(id))
+    .map((item) => withInstalledVersions(item, installedWidgets("en"))),
   brokenDashboards: dashboards.flatMap(
     ({ id, name, updatedAt }): BrokenDashboard[] => {
       const error = dashboardErrors.get(id);
@@ -1135,7 +1164,7 @@ const mockLibrary = () => ({
 });
 
 /** Packages an e2e test "installs" in the user folder; a reload picks them up. */
-type MockPackage = "hello" | "broken" | "rooms";
+type MockPackage = "hello" | "broken" | "rooms" | "notice" | "notice-2";
 const installedPackages = new Set<MockPackage>();
 let loadedPackages = new Set<MockPackage>();
 
@@ -1164,10 +1193,20 @@ const roomsWidget = (): WidgetDefinition => ({
   })),
 });
 
+const noticeWidgets = (): WidgetDefinition[] => {
+  if (loadedPackages.has("notice-2")) {
+    return [noticeWidget(helloWidget(), "2.0.0")];
+  }
+  return loadedPackages.has("notice")
+    ? [noticeWidget(helloWidget(), "1.0.0")]
+    : [];
+};
+
 const installedWidgets = (language: string): WidgetDefinition[] => [
   ...loadWidgetDefinitions(language),
   ...(loadedPackages.has("hello") ? [helloWidget()] : []),
   ...(loadedPackages.has("rooms") ? [roomsWidget()] : []),
+  ...noticeWidgets(),
 ];
 
 const widgetErrors = (): WidgetLoadError[] =>
@@ -1479,7 +1518,7 @@ const hass: HomeAssistant = {
       return { starters: offeredStarters(request) } as T;
     }
     if (message.type === "opendisplay_studio/list_devices") {
-      return { devices: displayDevices } as T;
+      return { devices: displayDevices, uploadSettings } as T;
     }
     if (message.type === "opendisplay_studio/reload_widgets") {
       loadedPackages = new Set(installedPackages);
@@ -1489,6 +1528,12 @@ const hass: HomeAssistant = {
         widgetErrors: widgetErrors(),
         ...mockLibrary(),
       } as T;
+    }
+    if (message.type === "opendisplay_studio/migrate_widgets") {
+      const widgets = (message.widgets as WidgetConfig[]).map((widget) =>
+        migratedWidget(widget, installedWidgets("en"))
+      );
+      return { widgets } as T;
     }
     if (message.type === "opendisplay_studio/export_broken_dashboard") {
       const { dashboard_id } = message;
@@ -1549,7 +1594,10 @@ const hass: HomeAssistant = {
     }
     if (message.type === "opendisplay_studio/update_dashboard") {
       const stored = storedDashboard(String(message.dashboard_id));
-      const dashboard = structuredClone(message.dashboard as Dashboard);
+      const dashboard = withInstalledVersions(
+        message.dashboard as Dashboard,
+        installedWidgets("en")
+      );
       if (dashboard.updatedAt !== stored.updatedAt) {
         return refuse("dashboard_changed", "the dashboard was saved since");
       }
