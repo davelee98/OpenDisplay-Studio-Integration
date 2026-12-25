@@ -36,7 +36,11 @@ from custom_components.opendisplay_studio.data_providers.entity_history import (
     EntityHistoryProvider,
 )
 from custom_components.opendisplay_studio.delivery import async_render_dashboard
-from custom_components.opendisplay_studio.sdk.charts import LONG_SPANS, span_start
+from custom_components.opendisplay_studio.sdk.charts import (
+    LONG_SPANS,
+    bar_window,
+    span_start,
+)
 
 from .test_items import dashboard
 from .test_media_rotation import media_picture
@@ -438,6 +442,341 @@ async def test_hours_ignore_the_statistics(hass: HomeAssistant) -> None:
 
     assert plain == named
     assert "state_unit" not in named
+
+
+METER = {"state_class": "total_increasing", "unit_of_measurement": "kWh"}
+
+
+async def import_amounts(
+    hass: HomeAssistant,
+    rows: Mapping[datetime, float],
+    *,
+    unit: str = "kWh",
+    unit_class: str | None = "energy",
+    replaced_after: datetime | None = None,
+) -> None:
+    """Store what a meter counted in each of the hours, as Home Assistant adds it up."""
+    metadata: StatisticMetaData = {
+        "has_sum": True,
+        "mean_type": NO_MEAN,
+        "name": None,
+        "source": "recorder",
+        "statistic_id": ENTITY,
+        "unit_class": unit_class,
+        "unit_of_measurement": unit,
+    }
+    hours = []
+    total = reading = 0.0
+    for moment, amount in sorted(rows.items()):
+        total += amount
+        # The reading of a new meter begins again, and the sum goes on.
+        reading = amount if moment == replaced_after else reading + amount
+        hours.append(StatisticData(start=moment, state=reading, sum=total))
+    statistics.async_import_statistics(hass, metadata, hours)
+    await async_wait_recording_done(hass)
+
+
+async def fetch_amounts(
+    hass: HomeAssistant, span: str = "4-weeks", hours: int = 24
+) -> dict[str, Any]:
+    params = {"amounts": True, "hours": hours, "runs": True, "span": span}
+    result = await EntityHistoryProvider().async_fetch(hass, ENTITY, params, "en")
+    assert isinstance(result, dict)
+    return result
+
+
+def amounts_of(result: dict[str, Any], zone: ZoneInfo = WARSAW) -> list[Any]:
+    return [
+        (f"{entry['start'].astimezone(zone):%m-%d %H:%M}", round(entry["value"], 3))
+        for entry in result["amounts"]
+    ]
+
+
+class TestAmounts:
+    """What a meter counted in each hour, day, week, month or year."""
+
+    @pytest.fixture(autouse=True)
+    def meter(self, warsaw: FrozenDateTimeFactory, hass: HomeAssistant) -> None:
+        del warsaw
+        hass.states.async_set(ENTITY, "126", METER)
+
+    @pytest.mark.parametrize("state_class", ["total", "total_increasing"])
+    async def test_each_hour_has_its_amount(
+        self, hass: HomeAssistant, state_class: str
+    ) -> None:
+        hass.states.async_set(ENTITY, "126", {**METER, "state_class": state_class})
+        await import_amounts(
+            hass, {NOW - 25 * HOUR: 50, NOW - 24 * HOUR: 2, NOW - HOUR: 0.5}
+        )
+
+        result = await fetch_amounts(hass, "hours")
+
+        # The hours between have no rows, so nobody knows what was used in them.
+        assert amounts_of(result) == [("09-29 12:00", 2), ("09-30 11:00", 0.5)]
+        first = result["amounts"][0]
+        assert first["end"] - first["start"] == HOUR
+        assert first["start"].tzinfo is not None
+        assert result["points"] == result["runs"] == []
+        assert result["unit"] == result["state_unit"] == "kWh"
+        assert result["state"] == "126"
+
+    @pytest.mark.parametrize(
+        ("span", "hours", "first", "second"),
+        [
+            ("hours", 72, "2026-09-27", "2026-09-28"),
+            ("4-weeks", 24, "2026-09-02", "2026-09-03"),
+            ("3-months", 24, "2026-06-29", "2026-07-06"),
+            ("12-months", 24, "2025-09-01", "2025-10-01"),
+            ("5-years", 24, "2021-01-01", "2022-01-01"),
+        ],
+    )
+    async def test_each_period_has_its_amount(
+        self, hass: HomeAssistant, span: str, hours: int, first: str, second: str
+    ) -> None:
+        start = datetime.fromisoformat(first).replace(tzinfo=WARSAW)
+        after = datetime.fromisoformat(second).replace(tzinfo=WARSAW)
+        # In the first hour of October, Home Assistant has no row for that month yet.
+        await import_amounts(
+            hass, {start - HOUR: 900, start: 1, after - HOUR: 2, after + HOUR: 4}
+        )
+
+        result = await fetch_amounts(hass, span, hours)
+
+        assert bar_window(span, hours, NOW).start == start
+        one, two = result["amounts"]
+        assert one == {"start": start, "end": after, "value": 3}
+        assert (two["start"], two["value"]) == (after, 4)
+
+    async def test_the_first_amount_ever_counts_from_zero(
+        self, hass: HomeAssistant
+    ) -> None:
+        await import_amounts(hass, {NOW - 2 * HOUR: 3, NOW - HOUR: 1})
+
+        assert amounts_of(await fetch_amounts(hass, "hours")) == [
+            ("09-30 10:00", 3),
+            ("09-30 11:00", 1),
+        ]
+
+    async def test_a_new_meter_goes_on_counting(self, hass: HomeAssistant) -> None:
+        rows = days(date(2026, 9, 27), [1, 1, 1, 1])
+        new = hours_of(date(2026, 9, 29))[5]
+        await import_amounts(hass, rows, replaced_after=new)
+
+        result = await fetch_amounts(hass)
+
+        assert amounts_of(result) == [
+            ("09-27 00:00", 24),
+            ("09-28 00:00", 24),
+            ("09-29 00:00", 24),
+            ("09-30 00:00", 12),
+        ]
+
+    async def test_a_gap_a_day_of_nothing_and_a_correction(
+        self, hass: HomeAssistant
+    ) -> None:
+        """What was used in a gap is in the first period after it."""
+        rows = days(date(2026, 9, 25), [1, 0, None, 2])
+        rows[hours_of(date(2026, 9, 29))[0]] = -3
+        await import_amounts(hass, rows)
+
+        assert amounts_of(await fetch_amounts(hass)) == [
+            ("09-25 00:00", 24),
+            ("09-26 00:00", 0),
+            ("09-28 00:00", 48),
+            ("09-29 00:00", -3),
+        ]
+
+    @pytest.mark.parametrize(
+        ("changed", "length"), [(date(2026, 3, 29), 23), (date(2026, 10, 25), 25)]
+    )
+    async def test_a_day_of_a_clock_change_has_all_its_hours(
+        self,
+        warsaw: FrozenDateTimeFactory,
+        hass: HomeAssistant,
+        changed: date,
+        length: int,
+    ) -> None:
+        before = hours_of(changed - timedelta(days=1))
+        after = hours_of(changed + timedelta(days=1))
+        await import_amounts(
+            hass, dict.fromkeys([*before, *hours_of(changed), *after], 1)
+        )
+        warsaw.move_to(after[-1] + HOUR)
+
+        amounts = (await fetch_amounts(hass))["amounts"]
+
+        assert [entry["value"] for entry in amounts] == [24, length, 24]
+        assert amounts[1]["end"] - amounts[1]["start"] == length * HOUR
+
+    async def test_days_are_cut_at_a_midnight_between_two_full_hours(
+        self, hass: HomeAssistant
+    ) -> None:
+        zone = ZoneInfo("Asia/Kathmandu")
+        await hass.config.async_set_time_zone("Asia/Kathmandu")
+        first = datetime(2026, 9, 28, 18, 0, tzinfo=ZoneInfo("UTC"))
+        await import_amounts(hass, {first: 1, first + HOUR: 2, first + 2 * HOUR: 4})
+
+        assert amounts_of(await fetch_amounts(hass), zone) == [
+            ("09-28 00:00", 1),
+            ("09-29 00:00", 6),
+        ]
+        by_hour = await fetch_amounts(hass, "hours", 48)
+        assert amounts_of(by_hour, zone)[0] == ("09-28 23:45", 1)
+
+    async def test_the_year_begins_on_new_years_day(
+        self, warsaw: FrozenDateTimeFactory, hass: HomeAssistant
+    ) -> None:
+        old = datetime(2026, 12, 31, 23, tzinfo=WARSAW)
+        await import_amounts(hass, {old: 5, old + HOUR: 7})
+        warsaw.move_to(old + 3 * HOUR)
+
+        years = (await fetch_amounts(hass, "5-years"))["amounts"]
+
+        assert [
+            (entry["start"].astimezone(WARSAW).year, entry["value"]) for entry in years
+        ] == [(2026, 5), (2027, 7)]
+
+    async def test_stored_watt_hours_are_shown_in_the_unit_of_the_meter(
+        self, hass: HomeAssistant
+    ) -> None:
+        await import_amounts(hass, {NOW - HOUR: 1500}, unit="Wh")
+
+        result = await fetch_amounts(hass)
+
+        assert amounts_of(result) == [("09-30 00:00", 1.5)]
+        assert result["unit"] == "kWh"
+
+    async def test_amounts_that_cannot_be_converted_keep_their_own_unit(
+        self, hass: HomeAssistant
+    ) -> None:
+        hass.states.async_set(ENTITY, "2", {**METER, "unit_of_measurement": "m³"})
+        await import_amounts(hass, {NOW - HOUR: 1500}, unit="Wh")
+
+        result = await fetch_amounts(hass)
+
+        assert result["amounts"][0]["value"] == 1500
+        assert (result["unit"], result["state_unit"]) == ("Wh", "m³")
+
+    async def test_an_unavailable_meter_keeps_its_amounts(
+        self, hass: HomeAssistant
+    ) -> None:
+        await import_amounts(hass, {NOW - HOUR: 2})
+        hass.states.async_set(ENTITY, "unavailable", METER)
+
+        result = await fetch_amounts(hass)
+
+        assert not result["available"]
+        assert amounts_of(result) == [("09-30 00:00", 2)]
+
+    async def test_a_meter_without_rows_has_no_amounts(
+        self, hass: HomeAssistant
+    ) -> None:
+        result = await fetch_amounts(hass)
+
+        assert result["amounts"] == result["runs"] == []
+        assert result["unit"] == "kWh"
+
+    @pytest.mark.parametrize("span", ["hours", "4-weeks"])
+    async def test_a_removed_meter_is_missing(
+        self, hass: HomeAssistant, span: str
+    ) -> None:
+        await import_amounts(hass, {NOW - HOUR: 2})
+        hass.states.async_remove(ENTITY)
+
+        result = await fetch_amounts(hass, span)
+
+        assert result == EntityHistoryProvider().placeholder(ENTITY)
+
+    @pytest.mark.parametrize("span", ["4-weeks", "3-months", "12-months", "5-years"])
+    async def test_a_temperature_stays_a_line(
+        self, hass: HomeAssistant, span: str
+    ) -> None:
+        """Its line begins where the axis of the bars does."""
+        hass.states.async_set(
+            ENTITY, "21", {"state_class": "measurement", "unit_of_measurement": "°C"}
+        )
+        await import_rows(hass, days(date(2026, 9, 28), [18, 20, 22]))
+
+        result = await fetch_amounts(hass, span)
+
+        assert result == await fetch(hass, span)
+        early = bar_window(span, 24, NOW).start
+        await import_rows(hass, {early: 15})
+        hass.data.pop(long_term_statistics.ANSWERS)
+        first = (await fetch_amounts(hass, span))["runs"][0][0]
+        assert first["datetime"] <= early
+        assert first["value"] == 15
+
+    async def test_a_helper_stays_a_line(
+        self, warsaw: FrozenDateTimeFactory, hass: HomeAssistant
+    ) -> None:
+        hass.states.async_set("input_number.target", "21", {})
+        await async_wait_recording_done(hass)
+        warsaw.move_to(NOW + HOUR)
+
+        result = await EntityHistoryProvider().async_fetch(
+            hass, "input_number.target", {"amounts": True, "runs": True}, "en"
+        )
+
+        assert isinstance(result, dict)
+        assert "amounts" not in result
+        assert result["runs"]
+
+    async def test_two_renders_in_an_hour_read_once(
+        self, warsaw: FrozenDateTimeFactory, hass: HomeAssistant
+    ) -> None:
+        await import_amounts(hass, {NOW - 2 * HOUR: 2, NOW - HOUR: 3})
+
+        with patch(READ, side_effect=statistics.statistics_during_period) as spy:
+            await fetch_amounts(hass, "hours", 2)
+            warsaw.move_to(NOW + timedelta(minutes=50))
+            assert len((await fetch_amounts(hass, "hours", 2))["amounts"]) == 2
+            assert spy.call_count == 1
+            warsaw.move_to(NOW + timedelta(minutes=61))
+            assert amounts_of(await fetch_amounts(hass, "hours", 2)) == [
+                ("09-30 11:00", 3)
+            ]
+            assert spy.call_count == 2
+
+    async def test_a_failed_read_leaves_the_amounts_out(
+        self, hass: HomeAssistant
+    ) -> None:
+        with patch(READ, side_effect=RuntimeError("locked")):
+            failed = await EntityHistoryProvider().async_fetch(
+                hass, ENTITY, {"amounts": True}, "en"
+            )
+
+        assert isinstance(failed, IncompleteData)
+        assert failed.missing_keys == ("amounts", "runs", "unit")
+        assert "amounts" not in failed.value
+        assert "runs" not in failed.value
+        assert failed.value["state"] == "126"
+
+
+async def test_a_line_beside_bars_of_days_begins_at_midnight(
+    warsaw: FrozenDateTimeFactory, hass: HomeAssistant
+) -> None:
+    """72 hours ago was noon, and the first bar is the whole of that day."""
+    for value, hours in (("15", 80), ("16", 74)):
+        warsaw.move_to(NOW - timedelta(hours=hours))
+        set_state(hass, value)
+        await async_wait_recording_done(hass)
+    warsaw.move_to(NOW)
+
+    beside = await fetch_amounts(hass, "hours", 72)
+    params = {"hours": 72, "runs": True}
+    alone = await EntityHistoryProvider().async_fetch(hass, ENTITY, params, "en")
+
+    assert isinstance(alone, dict)
+    assert "amounts" not in beside
+    assert [point["value"] for point in beside["runs"][0]] == [15, 16]
+    assert [point["value"] for point in alone["runs"][0]] == [16]
+
+
+async def test_without_a_recorder_there_are_no_amounts(hass: HomeAssistant) -> None:
+    hass.states.async_set(ENTITY, "126", METER)
+
+    assert (await fetch_amounts(hass))["amounts"] == []
 
 
 class TestReading:

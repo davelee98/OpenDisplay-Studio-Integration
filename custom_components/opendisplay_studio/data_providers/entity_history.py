@@ -18,6 +18,7 @@ from custom_components.opendisplay_studio.contained_reading import (
 )
 from custom_components.opendisplay_studio.history import async_fetch_records
 from custom_components.opendisplay_studio.long_term_statistics import (
+    EntityStatistics,
     StatisticsPeriod,
     StatisticsQuery,
     async_read_statistics,
@@ -25,6 +26,9 @@ from custom_components.opendisplay_studio.long_term_statistics import (
 from custom_components.opendisplay_studio.sdk.charts import (
     HOURS,
     LONG_SPANS,
+    SECONDS_PER_HOUR,
+    BarWindow,
+    bar_window,
     span_start,
 )
 
@@ -36,7 +40,8 @@ if TYPE_CHECKING:
 
 DEFAULT_HOURS: Final = 24
 MAX_POINTS: Final = 240
-SECONDS_PER_HOUR: Final = 3600
+# The state classes of sensors that count up. The others have an average.
+METER_CLASSES: Final = frozenset({"total", "total_increasing"})
 
 
 def normalize_points(
@@ -109,13 +114,12 @@ def _thin(samples: list[Sample]) -> list[Sample]:
     return kept
 
 
-def _history(hass: HomeAssistant, entity_id: str, hours: int) -> dict[str, Any]:
+def _history(hass: HomeAssistant, entity_id: str, start: datetime) -> dict[str, Any]:
     """Read and reduce the recorder rows together, outside the event loop."""
     from homeassistant.components.recorder import history  # noqa: PLC0415
 
-    end = dt_util.utcnow()
     records = history.get_significant_states(
-        hass, end - timedelta(hours=hours), end, [entity_id], no_attributes=True
+        hass, start, dt_util.utcnow(), [entity_id], no_attributes=True
     )
     samples: list[Sample] = []
     numeric: list[tuple[datetime, float]] = []
@@ -144,14 +148,30 @@ def _history(hass: HomeAssistant, entity_id: str, hours: int) -> dict[str, Any]:
     return {"points": _averages(numeric, MAX_POINTS), "runs": runs}
 
 
-async def _with_runs(hass: HomeAssistant, entity_id: str, hours: int) -> dict[str, Any]:
+async def _with_runs(
+    hass: HomeAssistant, entity_id: str, start: datetime
+) -> dict[str, Any]:
     if "recorder" not in hass.config.components:
         return {"points": [], "runs": []}
     from homeassistant.components.recorder import get_instance  # noqa: PLC0415
 
     return await get_instance(hass).async_add_executor_job(
-        _history, hass, entity_id, hours
+        _history, hass, entity_id, start
     )
+
+
+def _hours_ago(hours: int) -> datetime:
+    return dt_util.utcnow() - timedelta(hours=hours)
+
+
+async def _with_states(
+    hass: HomeAssistant, entity_id: str, current: dict[str, Any], start: datetime
+) -> dict[str, Any] | IncompleteData:
+    """Add the recorded states since `start`."""
+    history = await async_read_part(lambda: _with_runs(hass, entity_id, start))
+    if isinstance(history, ReadError):
+        return IncompleteData({**current, "points": [], "runs": []}, "runs", history)
+    return {**current, **history}
 
 
 # The newest hour is written just after it ends, so a younger gap is no outage.
@@ -187,12 +207,20 @@ def _runs_of_periods(
     return runs
 
 
+def _is_meter(hass: HomeAssistant, entity_id: str) -> bool:
+    """Tell whether Home Assistant adds up what the entity counts."""
+    # A sensor keeps its state class while it is unavailable.
+    state = hass.states.get(entity_id)
+    return state is not None and state.attributes.get("state_class") in METER_CLASSES
+
+
 class EntityHistoryProvider(EntityStateProvider):
     """
     The state of an entity, plus its numeric history.
 
     It covers the last `hours` hours, or one of the long spans of the charts with the
-    long-term statistics of Home Assistant.
+    long-term statistics of Home Assistant. With `amounts` a meter has what it counted
+    in each period instead, and the others begin where the bars of such a meter do.
     """
 
     name = "entity_history"
@@ -206,46 +234,80 @@ class EntityHistoryProvider(EntityStateProvider):
         language: str,
     ) -> dict[str, Any] | IncompleteData:
         current = self.current(hass, source_id, language)
-        if (span := params.get("span", HOURS)) != HOURS:
-            return await self._with_statistics(hass, source_id, current, span)
+        span = params.get("span", HOURS)
+        if span != HOURS and span not in LONG_SPANS:
+            message = f"unknown span {span!r}"
+            raise ValueError(message)
         hours = int(params.get("hours", DEFAULT_HOURS))
+        window = None
+        if params.get("amounts"):
+            if current["missing"]:
+                # Nobody knows any more whether it was a meter.
+                return current
+            window = bar_window(span, hours, dt_util.now())
+            if _is_meter(hass, source_id):
+                return await self._with_amounts(hass, source_id, current, window)
+        if span != HOURS:
+            start = window.start if window else span_start(span, dt_util.now())
+            return await self._with_statistics(hass, source_id, current, span, start)
         if params.get("runs"):
-            history = await async_read_part(lambda: _with_runs(hass, source_id, hours))
-            if isinstance(history, ReadError):
-                return IncompleteData(
-                    {**current, "points": [], "runs": []}, "runs", history
-                )
-            return {**current, **history}
+            start = window.start if window else _hours_ago(hours)
+            return await _with_states(hass, source_id, current, start)
         points = await async_read_part(lambda: _points(hass, source_id, hours))
         if isinstance(points, ReadError):
             return IncompleteData({**current, "points": []}, "points", points)
         return {**current, "points": points}
 
+    async def _with_amounts(
+        self,
+        hass: HomeAssistant,
+        source_id: str,
+        current: dict[str, Any],
+        window: BarWindow,
+    ) -> dict[str, Any] | IncompleteData:
+        """Add what a meter counted in each period of the bars."""
+        query = StatisticsQuery(
+            frozenset({source_id}), window.start, window.period, frozenset({"change"})
+        )
+        found = await self._read_statistics(hass, source_id, query)
+        data = {**current, "state_unit": current["unit"], "points": []}
+        if isinstance(found, ReadError):
+            # Without `amounts`: an empty list says that there are no statistics.
+            return IncompleteData(data, ("amounts", "runs", "unit"), found)
+        data |= {"runs": [], "amounts": []}
+        if source_id not in found:
+            return data
+        statistics = found[source_id]
+        amounts = [
+            {
+                "start": period.start,
+                "end": period.end,
+                "value": period.values["change"],
+            }
+            for period in statistics.periods
+            if "change" in period.values
+        ]
+        return {**data, "unit": statistics.unit or "", "amounts": amounts}
+
     async def _with_statistics(
-        self, hass: HomeAssistant, source_id: str, current: dict[str, Any], span: str
+        self,
+        hass: HomeAssistant,
+        source_id: str,
+        current: dict[str, Any],
+        span: str,
+        start: datetime,
     ) -> dict[str, Any] | IncompleteData:
         """Add one value for each day, week or month of a long span."""
-        if span not in LONG_SPANS:
-            message = f"unknown span {span!r}"
-            raise ValueError(message)
         if current["missing"]:
             # Home Assistant keeps the statistics of an entity that was removed.
             return current
-        now = dt_util.now()
-
-        def log_late_failure(error: BaseException) -> None:
-            log = hass.data[DOMAIN].widgets.failure_log
-            read_error(error).log_source(log, self.name, source_id)
-
         query = StatisticsQuery(
             frozenset({source_id}),
-            span_start(span, now),
+            start,
             LONG_SPANS[span].period,
             frozenset({"mean", "state"}),
         )
-        found = await async_read_part(
-            lambda: async_read_statistics(hass, query, log_late_failure)
-        )
+        found = await self._read_statistics(hass, source_id, query)
         # The values can have another unit than the state, so both are given.
         data = {**current, "state_unit": current["unit"], "points": []}
         if isinstance(found, ReadError):
@@ -257,8 +319,21 @@ class EntityHistoryProvider(EntityStateProvider):
         return {
             **data,
             "unit": statistics.unit or "",
-            "runs": _runs_of_periods(statistics.periods, now),
+            "runs": _runs_of_periods(statistics.periods, dt_util.now()),
         }
+
+    async def _read_statistics(
+        self, hass: HomeAssistant, source_id: str, query: StatisticsQuery
+    ) -> dict[str, EntityStatistics] | ReadError:
+        """Read in time for the rest, and log a failure that comes later."""
+
+        def log_late_failure(error: BaseException) -> None:
+            log = hass.data[DOMAIN].widgets.failure_log
+            read_error(error).log_source(log, self.name, source_id)
+
+        return await async_read_part(
+            lambda: async_read_statistics(hass, query, log_late_failure)
+        )
 
     @override
     def placeholder(self, source_id: str) -> dict[str, Any]:

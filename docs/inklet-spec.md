@@ -498,7 +498,7 @@ provider. The panel shows nothing for `homeData`.
 | `entity_state` | none | The state object |
 | `device_entities` | none | The device, area and entity registries and current states |
 | `entity_status` | none | The state object, and Home Assistant's translations and icons |
-| `entity_history` | `hours`, default 24; `runs`, default `false`; `span`, default `hours` | The state object, and the recorder's states or long-term statistics |
+| `entity_history` | `hours`, default 24; `runs`, default `false`; `span`, default `hours`; `amounts`, default `false` | The state object, and the recorder's states or long-term statistics |
 | `calendar_events` | `days`, default 14; `week`: empty, `current` or `next` | The action `calendar.get_events` |
 | `todo_items` | `completed`, default `false` | The state object and the action `todo.get_items` |
 | `weather_forecast` | `type`, default `daily`; `optional`, default `false` | The state object and the action `weather.get_forecasts` |
@@ -575,6 +575,31 @@ gives the local midnight at which one begins:
 The statistics are kept for 5 minutes ([`long_term_statistics.py`][long-term-statistics]). Home
 Assistant adds to them once an hour and works out the periods from every hour at each read. Requests
 for the same statistics share one read, also when the one that started it has given up waiting.
+
+With `amounts: true` a meter, which is an entity with the `state_class` `total` or
+`total_increasing`, has what it counted in each period instead of its readings:
+
+- `amounts` is a list of `{"start": datetime, "end": datetime, "value": float}`, oldest first. It
+  comes from the long-term statistics for `span: hours` too, so a meter that began again counts on.
+  An hour is there only after it has ended.
+- A period without statistics is missing, and the next one has what was used in it. An amount can be
+  negative. A meter without statistics has `[]`.
+- `points` and `runs` are `[]`. `unit` and `state_unit` are as above.
+- On a read failure `amounts`, `runs` and `unit` can be old. Without older data `amounts` and `runs`
+  are left out.
+
+Any other entity has no `amounts`. Its `runs` are as above, but begin with the first period of the
+bars. A removed entity gives the placeholder, for hours too. `bar_window` of `sdk/charts.py` has the
+length of a bar, and the start and end of the axis:
+
+| `span` | One bar is | Axis starts at |
+|---|---|---|
+| `hours`, up to 48 | an hour, in UTC | that many hours before the hour that runs |
+| `hours`, from 49 | a day | the local midnight of the day in which the hours began |
+| `4-weeks` | a day | 28 days before today |
+| `3-months` | a week | the Monday of the week 91 days ago |
+| `12-months` | a month | the first of the month 365 days ago |
+| `5-years` | a year | 1 January of the year 1826 days ago |
 
 **`calendar_events`** ([source][calendar-events]) returns `id`, `missing`, `icon` (the entity's own,
 or `None`) and `events`. The range starts at today's midnight. With `week: current` it starts on
@@ -1325,7 +1350,7 @@ All have English, German and Polish translations.
 | Text option | 4096 characters |
 | Entries of a list option | 100, or 12 ranges by default |
 | Renderer time before a warning | 200 ms |
-| Points of history | 240 averaged, optionally 480 in runs. For a long span one per day, week or month |
+| Points of history | 240 averaged, optionally 480 in runs. For a long span one per day, week or month. At most 48 amounts of hours or 29 of days |
 | Long-term statistics | The latest 64 answers, for 5 minutes |
 | Time for one source | 10 s |
 | Last data | 256 requests, shown for at most 24 hours |
