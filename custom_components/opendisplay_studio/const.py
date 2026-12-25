@@ -25,6 +25,28 @@ STORAGE_KEY = f"{DOMAIN}.dashboards"
 STORAGE_VERSION = 1
 SCHEMA_VERSION = 1
 
+# What `opendisplay.upload_image` can be told about dithering and refreshing, in its own
+# words. A dashboard may have all of them, whichever OpenDisplay is installed. The types
+# `DitherMode` and `RefreshMode` of the panel have the same values.
+DITHER_MODES: Final = (
+    "none",
+    "burkes",
+    "ordered",
+    "floyd_steinberg",
+    "atkinson",
+    "stucki",
+    "sierra",
+    "sierra_lite",
+    "jarvis_judice_ninke",
+    "dizzy",
+)
+REFRESH_MODES: Final = ("full", "fast", "partial")
+# The values of each display setting that is left out while the user has not chosen one.
+OPTIONAL_DISPLAY_CHOICES: Final = {
+    "ditherMode": DITHER_MODES,
+    "refreshMode": REFRESH_MODES,
+}
+
 LOGGER = logging.getLogger(__package__)
 
 # Media Source identifiers of the form `sent-<token>` name a picture the editor sent.

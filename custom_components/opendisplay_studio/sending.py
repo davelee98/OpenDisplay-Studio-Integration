@@ -14,12 +14,14 @@ from homeassistant.exceptions import HomeAssistantError
 from .const import DOMAIN, LOGGER
 from .delivery import RenderedDashboard, async_render_dashboard
 from .devices import (
+    Drawing,
     async_upload,
     display_name,
     image_states,
     picture_key,
     png_digest,
 )
+from .upload_settings import async_accepted_settings
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -72,13 +74,6 @@ class UploadFailure(NamedTuple):
 HOME_ASSISTANT_STOPPED: Final = UploadFailure("home_assistant_stopped")
 
 
-class Drawing(NamedTuple):
-    """The picture to send. Its digest is made once for all displays."""
-
-    png: bytes
-    digest: str
-
-
 class Success(Enum):
     """How a send to a display ended when nothing went wrong."""
 
@@ -123,18 +118,22 @@ async def async_send_dashboard(
     One display that fails never stops the others. They wait for each other because a
     Bluetooth adapter has few connections. An error while drawing is raised, and then
     nothing is sent. No upload starts once Home Assistant is stopping.
+
+    The dashboard says how OpenDisplay dithers the picture and refreshes the display, as
+    far as the installed one offers that.
     """
     shutdown = Shutdown(hass)
+    settings = await async_accepted_settings(hass, dashboard)
     rendered = await async_render_dashboard(hass, dashboard, for_device=True)
     png = rendered.picture.png
-    drawing = Drawing(png, png_digest(png))
+    drawing = Drawing(png, png_digest(png), settings)
     outcomes: dict[str, Outcome] = {}
     for device_id in device_ids:
         try:
             settled = (
                 None
                 if force
-                else await _async_settled(hass, device_id, drawing.digest, shutdown)
+                else await _async_settled(hass, device_id, drawing, shutdown)
             )
             outcomes[device_id] = settled or await _async_upload(
                 hass, device_id, drawing, context, shutdown
@@ -147,7 +146,7 @@ async def async_send_dashboard(
 
 
 async def _async_settled(
-    hass: HomeAssistant, device_id: str, digest: str, shutdown: Shutdown
+    hass: HomeAssistant, device_id: str, drawing: Drawing, shutdown: Shutdown
 ) -> Outcome | None:
     """
     Return how a send ends without an upload of its own, or None if it needs one.
@@ -158,7 +157,7 @@ async def _async_settled(
     not its task, so an automation that is stopped here never stops that upload.
     """
     sent_pictures: SentPictures = hass.data[DOMAIN].sent_pictures
-    picture = picture_key(hass, device_id, digest)
+    picture = picture_key(hass, device_id, drawing)
     waited_for: Upload | None = None
     while True:
         if sent_pictures.is_shown(device_id, picture, image_states(hass, device_id)):
@@ -229,9 +228,7 @@ async def _async_upload_failure(
     This never raises. OpenDisplay waits for this task when it unloads, and an error
     would make that unload fail. After a stop of the automation nobody would read it.
     """
-    upload = await async_upload(
-        hass, device_id, drawing.png, digest=drawing.digest, context=context
-    )
+    upload = await async_upload(hass, device_id, drawing, context=context)
     return _failure_of(hass, upload, shutdown)
 
 

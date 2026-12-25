@@ -25,6 +25,8 @@ that picture to one display after the other through `opendisplay.upload_image`. 
 editor calls it with its working copy, and the action `opendisplay_studio.send_dashboard`
 (`send_action.py`) with a saved Ready dashboard. Each upload has a task of its own,
 because OpenDisplay cancels the task of an older upload when a newer one arrives.
+`upload_settings.py` alone turns the dithering and refresh mode of the dashboard into data of
+that action, and leaves out what the installed OpenDisplay does not offer.
 
 `sent_pictures.py` remembers, in memory only, a digest of the last picture each display
 accepted, so that the action can skip a repeat. `async_upload` in `devices.py` keeps it up to

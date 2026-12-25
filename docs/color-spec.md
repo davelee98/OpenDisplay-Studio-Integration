@@ -85,6 +85,7 @@ only one copy of a package, and the two OpenDisplay integrations need different 
 |---|---|---|
 | From HACS | `epaper-dithering` 7.1 or newer, below 8 | 4.1.0 to 4.3.0 |
 | Ships with Home Assistant | `epaper-dithering` 5.0.6 exactly, through `py-opendisplay` 7.2.3 | 2026.7.2 |
+| Ships with Home Assistant | `epaper-dithering` 6.0.0 exactly, through `py-opendisplay` 7.15.0 | 2026.8.2 |
 
 - Studio does not ask for the library in its own `manifest.json`. That could replace the copy the
   built-in integration needs.
