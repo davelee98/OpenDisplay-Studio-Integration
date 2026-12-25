@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { libraryItem, openGallery } from "./helpers";
+import { libraryItem, openGallery, openWithWidgets } from "./helpers";
 
 /**
  * Takes the README's pictures of the basic editor, the list of dashboards and the guide,
@@ -342,6 +342,31 @@ test("the new dashboard dialog, with the display turned", async ({ page }) => {
   // Wait for the turn to settle: it leans back, swings round and comes to rest.
   await page.waitForTimeout(1200);
   await picture(page, "new-dashboard", dialog);
+});
+
+test("a dashboard that is tried on another display", async ({ page }) => {
+  await openWithWidgets(page, "");
+  await page.evaluate((image) => {
+    const promo = window.__ODS_PROMO__;
+    const [{ id }] = window.__ODS_E2E__
+      .dashboards()
+      .filter(({ name }) => name === "Hall");
+    if (promo) promo.images = { [id]: image };
+  }, drawnPictures("dashboards").Tried);
+  await page
+    .getByRole("button", { name: "Try another display", exact: true })
+    .click();
+  const trial = page.getByRole("dialog", { name: "Try on another display" });
+  await trial.getByRole("radio", { name: /Predefined display/ }).click();
+  await trial
+    .getByRole("combobox", { name: "Display", exact: true })
+    .selectOption("solum-4-2");
+  await expect(trial.locator(".resolution")).toContainText("400 × 300 px");
+  await expect(trial.locator(".preview-stage")).toHaveAttribute(
+    "aria-busy",
+    "false"
+  );
+  await picture(page, "display-trial", trial.locator(".dialog"));
 });
 
 test("the last step of the guide", async ({ page }) => {

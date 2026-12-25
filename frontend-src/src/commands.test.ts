@@ -41,6 +41,7 @@ const actions = (): CommandActions => ({
   rename: vi.fn(),
   save: vi.fn(),
   toggleCode: vi.fn(),
+  tryDisplay: vi.fn(),
   zoom: vi.fn(),
   nudge: vi.fn(),
   showShortcuts: vi.fn(),
@@ -425,5 +426,26 @@ describe("the align and distribute commands", () => {
 
     expect(view.label).toBe("Align left edges");
     expect(view.icon).toBe("mdi:align-horizontal-left");
+  });
+});
+
+describe("trying another display", () => {
+  it("is possible in either editor, whatever is selected", () => {
+    const arranged = containerItem("row", [textItem("in-row")], {
+      layoutRules: { display: "flex" },
+    });
+    const command = commandById("try-display");
+    const contexts: CommandContext[] = [
+      idle,
+      { ...idle, basic: true },
+      { ...idle, targets: [arranged], policy: designPolicy([arranged]) },
+    ];
+    const effects = actions();
+
+    for (const context of contexts) {
+      expect(command.isEnabled(context)).toBe(true);
+      command.run(context, effects);
+    }
+    expect(effects.tryDisplay).toHaveBeenCalledTimes(contexts.length);
   });
 });

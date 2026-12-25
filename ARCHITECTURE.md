@@ -14,7 +14,8 @@ Another display for the open dashboard and an imported file go through the same
 steps in `display_change.py`: fit the elements, validate, find and map colors.
 The answer is content for the editor, and nothing is stored. For another display,
 `display-review.ts` finds what the user has to know first, from that answer and the
-item bounds of the current preview.
+item bounds of the current preview. `display-trial.ts` goes the same way with a copy, for a
+display that is only tried, and asks `preview_sending` for the picture.
 
 Only the backend converts Inklets to a new version, in `items.py`. When the packages are
 reloaded, the editor sends those of the open dashboard and its undo and redo steps to

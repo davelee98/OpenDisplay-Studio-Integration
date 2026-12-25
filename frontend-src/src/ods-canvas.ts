@@ -217,12 +217,26 @@ export class OdsCanvas extends LitElement {
       .workspace-meta {
         display: flex;
         align-items: center;
-        gap: 16px;
+        gap: 10px;
         padding: 0 16px;
+        overflow-x: auto;
         border-bottom: 1px solid var(--studio-border);
         color: var(--studio-muted);
         background: var(--studio-surface);
         font: 11px var(--code-font-family, monospace);
+        white-space: nowrap;
+        container-type: inline-size;
+      }
+      /* The structure panel shows the number of layers too, so it goes first. */
+      @container (max-width: 960px) {
+        .layer-count {
+          display: none;
+        }
+      }
+      @container (max-width: 720px) {
+        .try-display span {
+          display: none;
+        }
       }
       .tool-toggle {
         display: inline-flex;
@@ -708,8 +722,7 @@ export class OdsCanvas extends LitElement {
           gap: 8px;
           padding: 0 8px;
         }
-        .workspace-meta > span:nth-child(2),
-        .workspace-meta > span:nth-child(3) {
+        .workspace-meta > .detail {
           display: none;
         }
       }
@@ -2385,15 +2398,38 @@ export class OdsCanvas extends LitElement {
     `;
   }
 
+  /** The size of the display, and beside it the way to see the dashboard on another one. */
+  private renderSize(): TemplateResult {
+    const { width, height } = this.dashboard.display;
+    const { label, icon } = commandView(
+      commandById("try-display"),
+      this.historyContext
+    );
+    return html`
+      <span>${strings.common.sizeInPixels(width, height)}</span>
+      <button
+        class="tool-toggle try-display"
+        aria-label=${label}
+        title=${label}
+        @click=${() => this.runCommand("try-display")}
+      >
+        <ha-icon icon=${icon}></ha-icon>
+        <span>${label}</span>
+      </button>
+    `;
+  }
+
   /** Free placement: layers, pan, the snap grid and snapping. */
   private renderToolbar(): TemplateResult {
     const dashboard = this.dashboard;
-    const { width, height, padding } = dashboard.display;
+    const { padding } = dashboard.display;
     return html`
       <div class="workspace-meta">
-        <span>${strings.common.sizeInPixels(width, height)}</span>
-        <span>${strings.canvas.layers(countItems(dashboard.items))}</span>
-        <span>${strings.canvas.padding(padding)}</span>
+        ${this.renderSize()}
+        <span class="detail layer-count">
+          ${strings.canvas.layers(countItems(dashboard.items))}
+        </span>
+        <span class="detail">${strings.canvas.padding(padding)}</span>
         ${this.renderHistoryControls()} ${this.renderPanToggle()}
         ${this.renderGridToggle()} ${this.renderSnapToggle()}
         ${this.renderZoomReadout()}
@@ -2403,11 +2439,11 @@ export class OdsCanvas extends LitElement {
 
   /** Regions: the size, undo and redo, pan and zoom; there is nothing to snap to. */
   private renderBasicToolbar(): TemplateResult {
-    const { width, height, padding } = this.dashboard.display;
+    const { padding } = this.dashboard.display;
     return html`
       <div class="workspace-meta">
-        <span>${strings.common.sizeInPixels(width, height)}</span>
-        <span>${strings.canvas.padding(padding)}</span>
+        ${this.renderSize()}
+        <span class="detail">${strings.canvas.padding(padding)}</span>
         ${this.renderHistoryControls()} ${this.renderPanToggle()}
         ${this.renderZoomReadout()}
       </div>
