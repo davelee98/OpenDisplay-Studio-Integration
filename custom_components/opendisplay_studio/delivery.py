@@ -73,17 +73,18 @@ async def async_render_dashboard(
     started = monotonic()
     data = hass.data[DOMAIN]
     registry = data.widgets
+    run_job = data.renderer.async_run_job
     compiled = await async_compile_dashboard(
         hass,
         dashboard,
         registry,
         with_code=with_margin,
         examples=examples and not for_device,
-        run_job=data.renderer.async_run_job,
+        run_job=run_job,
     )
     display = dashboard["display"]
     margin = preview_margin(display)
-    drawing = ContainedDrawing(dashboard, compiled, registry, margin)
+    drawing = ContainedDrawing(dashboard, compiled, registry, margin, run_job)
     accent_color = accent_color_for_palette(display["palette"])
     pivots = (
         await async_find_pivots(

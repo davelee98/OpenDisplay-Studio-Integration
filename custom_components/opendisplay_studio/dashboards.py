@@ -11,7 +11,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, NamedTuple
 from uuid import uuid4
 
-from homeassistant.core import CoreState, HomeAssistant
+from homeassistant.core import CALLBACK_TYPE, CoreState, HomeAssistant
 from homeassistant.helpers.storage import Store
 
 from .basic_layout import apply_layout, as_advanced, in_regions, validate_layout
@@ -23,6 +23,7 @@ from .const import (
     STORAGE_VERSION,
 )
 from .items import element_label, validate_items
+from .listeners import Listeners
 from .palette import PALETTE_COLORS
 from .primitives import DEFAULT_PRIMITIVES, PrimitiveRegistry
 from .validation import (
@@ -290,15 +291,15 @@ class DashboardStore:
         self._data: dict[str, Any] = {}
         self._records: dict[str, _Record] = {}
         self._lock = asyncio.Lock()
-        self._on_change: Callable[[], None] | None = None
+        self._listeners = Listeners[()]("Could not tell of changed dashboards")
 
-    def notify_on_change(self, on_change: Callable[[], None]) -> None:
-        """Call `on_change` after each save and each check of the dashboards."""
-        self._on_change = on_change
+    def notify_on_change(self, on_change: Callable[[], None]) -> CALLBACK_TYPE:
+        """
+        Call `on_change` after each save and each check of the dashboards.
 
-    def _changed(self) -> None:
-        if self._on_change is not None:
-            self._on_change()
+        Returns what stops this.
+        """
+        return self._listeners.add(on_change)
 
     async def async_load(self) -> None:
         """Load every stored dashboard; one that fails validation is kept as broken."""
@@ -339,7 +340,7 @@ class DashboardStore:
                     record_id,
                     record.error,
                 )
-        self._changed()
+        self._listeners.tell()
 
     def broken(self) -> list[BrokenDashboard]:
         """Return what identifies each dashboard that cannot be used, and why."""
@@ -557,4 +558,4 @@ class DashboardStore:
         if stored != data:
             raise SaveUnconfirmedError("the dashboards file differs from the save")
         self._records = records
-        self._changed()
+        self._listeners.tell()

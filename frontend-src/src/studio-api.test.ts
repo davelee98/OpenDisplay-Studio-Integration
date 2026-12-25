@@ -52,6 +52,7 @@ describe("studio API", () => {
   it("sends a dashboard and tells what became of its picture", async () => {
     const reply = {
       sourcePrompts: ["Agenda"],
+      isReplaced: false,
       delivery: {
         uploadId: 1,
         dashboardId: "hall",

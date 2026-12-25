@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from typing import TYPE_CHECKING, Final, Literal
+from typing import TYPE_CHECKING, Final, Literal, NamedTuple
 
 from homeassistant.util import dt as dt_util
 
@@ -40,6 +40,13 @@ def is_same_moment(one: datetime | None, other: datetime | None) -> bool:
     return one is not None and other is not None and abs(one - other) <= SAME_MOMENT
 
 
+class UploadFailure(NamedTuple):
+    """Why an upload failed: the key of a text, and what OpenDisplay said about it."""
+
+    translation_key: str
+    reason: str = ""
+
+
 @dataclass(eq=False, slots=True)
 class Delivery:
     """A picture that Studio sent to a display, and what became of it."""
@@ -59,6 +66,8 @@ class Delivery:
 
     status: Status = "sending"
     reason: DropReason | None = None
+    # What the user is told if the upload failed.
+    failure: UploadFailure | None = None
     started_at: datetime = field(default_factory=dt_util.utcnow)
     answered_at: datetime | None = None
     # When OpenDisplay queued the picture, if one of its entities told.

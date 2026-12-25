@@ -53,7 +53,11 @@ const waitForConnection = (): (() => void) => {
   return () => connect();
 };
 const settle = () => vi.advanceTimersByTimeAsync(0);
-const answer = (delivery: Delivery) => ({ delivery, sourcePrompts: [] });
+const answer = (delivery: Delivery) => ({
+  delivery,
+  sourcePrompts: [],
+  isReplaced: false,
+});
 
 beforeEach(() => {
   vi.useFakeTimers();

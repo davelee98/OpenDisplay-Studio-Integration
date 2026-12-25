@@ -939,7 +939,7 @@ export interface SentDashboard {
   sourcePrompts: string[];
   delivery: Delivery;
   /** A newer send had begun, so this one was left out and `delivery` is that of the newer. */
-  isReplaced?: boolean;
+  isReplaced: boolean;
 }
 
 export interface HomeAssistant {

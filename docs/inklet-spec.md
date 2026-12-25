@@ -772,8 +772,9 @@ An older Studio ignores both functions, so `api` stays 1.
 
 #### Threads and imports
 
-**Threads.** Each renderer runs in a worker thread, one after another within a dashboard. Several
-dashboards can render at the same time, so module-level state is not safe.
+**Threads.** Each renderer runs in a worker thread, one after another within a dashboard. Two
+dashboards can render at the same time, so module-level state is not safe. All pictures of Studio
+share two places for such work, and an Inklet keeps one until it returns.
 
 **Imports.** These names work in every package: `opendisplay_studio`, `opendisplay_studio.sdk`,
 `opendisplay_studio.odl` and `opendisplay_studio.data_providers`. Built-ins use
@@ -1003,7 +1004,7 @@ Sources: [`widgets/__init__.py`][registry], [`compiler.py`][compiler], [`resolve
 | `odl-renderer` rejects one of its elements, such as an unknown icon | The same, for the whole Inklet. The rejected elements stay visible in the ODL tab |
 | A picture of a `dlimg` element cannot be loaded or decoded | Only that picture is left out. Warning `image_failed` with the address and the reason |
 | The data it needs cannot be asked for, because a parameter is not hashable | The same |
-| A renderer never returns | The render waits. A thread cannot be stopped |
+| A renderer never returns | The render waits, and one of the two places for all pictures stays taken until Home Assistant starts again. A second such run stops all pictures: previews, sends and the Media Source. Closing the editor or opening the dashboard again does not free a place. After 30 s the log has a warning that names the Inklet, once for each run. A thread cannot be stopped |
 | Rendering takes longer than 200 ms | Warning `widget_slow`. The result is used |
 | Elements start outside the frame | They are dropped. One warning `elements_dropped` per Inklet, unless a `content_overflow` on the same axis explains it |
 | Content does not fit, or the Inklet is below `minSize` | It is drawn. Warning `content_overflow` or `below_minimum_size` with the axis and the pixels |
@@ -1165,7 +1166,11 @@ Sources: [`compiler.py`][compiler], [`preview-refresh.ts`][preview-refresh].
 - The panel also composes every minute, but only when a **template** reads the clock. An Inklet
   cannot ask for that. Times such as "in 2 days", a lesson in progress or the clock stay as drawn
   until something else causes a render.
-- Entities that a renderer uses by itself, for example in a `plot` or `dlimg`, are not dependencies.
+- The entities of a `plot` and the camera or image entity of a `dlimg` are dependencies too, also if
+  the renderer names them by itself, if the element was left out because it has no data yet, and if
+  the Inklet lies outside the display. Those of an element that starts outside the frame of its
+  Inklet are not: the renderer decides where it goes, so a new state of them never brings it back.
+  If an Inklet fails, its sources still count.
 - The Media Source renders on every request, so nothing there depends on this.
 - The preview does not use [`next_change_at`](#when-it-changes).
 
@@ -1344,9 +1349,10 @@ All have English, German and Polish translations.
 - **A migration that never returns stops Home Assistant.** It runs in the event loop without a time
   limit, when Studio starts and at each reload. After a restart it stops it again, until the folder
   of the package is removed. A slow one delays everything else in Home Assistant.
-- **A renderer that never returns holds the whole dashboard up**, and so does a provider that blocks
-  the event loop. Pictures, sources and history are read one after the other, each kind for at most
-  10 s, so a render can wait 30 s. See [Failure behaviour](#failure-behaviour).
+- **A renderer that never returns holds its dashboard up, and all pictures of Studio when it runs a
+  second time**, until Home Assistant restarts. So does a provider that blocks the event loop.
+  Pictures, sources and history are read one after the other, each kind for at most 10 s, so a
+  render can wait 30 s. See [Failure behaviour](#failure-behaviour).
 - **An optional option cannot return to Auto in the panel.** `optionsFromForm` drops `null`
   ([`widget-fields.ts`][widget-fields]), so clearing Text size or resetting its section keeps the
   old value. Read from the code, not tried in a browser.

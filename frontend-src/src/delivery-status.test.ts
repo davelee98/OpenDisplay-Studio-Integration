@@ -78,6 +78,7 @@ describe("the answer to a send", () => {
     const state = afterAnswer(told(news(delivery(1, "delivered"))), {
       delivery: delivery(1, "delivered"),
       sourcePrompts: [],
+      isReplaced: false,
     });
 
     expect(shown(state)).toEqual({
@@ -89,7 +90,11 @@ describe("the answer to a send", () => {
   it("does not claim more than OpenDisplay reported", () => {
     const state = afterAnswer(
       {},
-      { delivery: delivery(1, "unconfirmed"), sourcePrompts: [] }
+      {
+        delivery: delivery(1, "unconfirmed"),
+        sourcePrompts: [],
+        isReplaced: false,
+      }
     );
 
     expect(shown(state)).toEqual({
@@ -99,7 +104,10 @@ describe("the answer to a send", () => {
   });
 
   it("is shown for a queued picture when there is no news", () => {
-    const state = afterAnswer({}, { delivery: queued(1), sourcePrompts: [] });
+    const state = afterAnswer(
+      {},
+      { delivery: queued(1), sourcePrompts: [], isReplaced: false }
+    );
 
     expect(state.answer?.delivery).toEqual(queued(1));
     expect(text(state)).toBe(WAITING);
@@ -109,6 +117,7 @@ describe("the answer to a send", () => {
     const state = afterAnswer(told(news(queued(1), [queued(1)])), {
       delivery: queued(1),
       sourcePrompts: [],
+      isReplaced: false,
     });
 
     expect(state.answer).toBeUndefined();
@@ -118,7 +127,7 @@ describe("the answer to a send", () => {
   it("does not bring back a wait that ended before the answer", () => {
     const state = afterAnswer(
       told(news(queued(1), [queued(1)]), news(arrived(1), [], arrived(1))),
-      { delivery: queued(1), sourcePrompts: ["Agenda"] }
+      { delivery: queued(1), sourcePrompts: ["Agenda"], isReplaced: false }
     );
 
     expect(text(state)).toBe(
@@ -129,7 +138,7 @@ describe("the answer to a send", () => {
   it("does not bring back the closed end of its wait", () => {
     const state = afterAnswer(
       told(news(queued(1), [queued(1)]), news(arrived(1), [], arrived(1))),
-      { delivery: queued(1), sourcePrompts: [] }
+      { delivery: queued(1), sourcePrompts: [], isReplaced: false }
     );
 
     expect(
@@ -142,6 +151,7 @@ describe("the answer to a send", () => {
     const state = afterAnswer(told(news(delivery(2, "delivered"), [older])), {
       delivery: delivery(2, "delivered"),
       sourcePrompts: [],
+      isReplaced: false,
     });
 
     expect(text(state)).toBe("The picture is on the display");
@@ -158,6 +168,7 @@ describe("a send that a newer one replaced", () => {
     afterAnswer(state, {
       delivery: newer,
       sourcePrompts: [],
+      isReplaced: false,
       isReplaced: true,
     });
 
@@ -228,7 +239,7 @@ describe("the answer to a send that OpenDisplay still works on", () => {
   it("does not claim that OpenDisplay keeps quiet", () => {
     const state = afterAnswer(
       {},
-      { delivery: delivery(1, "sending"), sourcePrompts: [] }
+      { delivery: delivery(1, "sending"), sourcePrompts: [], isReplaced: false }
     );
 
     expect(shown(state)).toBeUndefined();
@@ -240,6 +251,7 @@ describe("an answer and the news about the same upload", () => {
     const state = afterAnswer(told(news(arrived(1), [], arrived(1))), {
       delivery: arrived(1),
       sourcePrompts: [],
+      isReplaced: false,
     });
 
     expect(text(state)).toBe("The picture is on the display");
@@ -249,13 +261,20 @@ describe("an answer and the news about the same upload", () => {
     const closed = afterClose(told(news(queued(1), [queued(1)])));
     const answered = afterAnswer(
       afterNews(closed, news(delivery(2, "delivered"), [queued(1)])),
-      { delivery: delivery(2, "delivered"), sourcePrompts: [] }
+      {
+        delivery: delivery(2, "delivered"),
+        sourcePrompts: [],
+        isReplaced: false,
+      }
     );
 
     expect(shown(afterClose(answered))).toBeUndefined();
   });
 
-  const early = afterAnswer({}, { delivery: queued(1), sourcePrompts: [] });
+  const early = afterAnswer(
+    {},
+    { delivery: queued(1), sourcePrompts: [], isReplaced: false }
+  );
 
   it("are one picture when the answer came before the first news", () => {
     expect(text(afterNews(early, news(queued(1), [queued(1)])))).toBe(WAITING);
@@ -273,7 +292,11 @@ describe("an answer and the news about the same upload", () => {
     ).toBeUndefined();
   });
 
-  const delivered = { delivery: delivery(2, "delivered"), sourcePrompts: [] };
+  const delivered = {
+    delivery: delivery(2, "delivered"),
+    sourcePrompts: [],
+    isReplaced: false,
+  };
   const onDisplay = afterAnswer(
     told(news(delivery(2, "delivered"), [queued(1)])),
     delivered
@@ -322,13 +345,20 @@ describe("news that nobody renews", () => {
   it("are not shown, and no answer is held back for them", () => {
     expect(shown(silent())).toBeUndefined();
     expect(
-      text(afterAnswer(silent(), { delivery: queued(2), sourcePrompts: [] }))
+      text(
+        afterAnswer(silent(), {
+          delivery: queued(2),
+          sourcePrompts: [],
+          isReplaced: false,
+        })
+      )
     ).toBe(WAITING);
     expect(
       text(
         afterAnswer(afterListeningEnded(told(news(arrived(2), [queued(1)]))), {
           delivery: queued(3),
           sourcePrompts: [],
+          isReplaced: false,
         })
       )
     ).toBe(WAITING);
@@ -359,17 +389,28 @@ describe("missing sources", () => {
     afterAnswer(told(news(status, status.settledAt ? [] : [status])), {
       delivery: status,
       sourcePrompts: ["Agenda", "Weather"],
+      isReplaced: false,
     });
   const PROMPTS = "The display asks for sources for: Agenda, Weather";
 
   it("are added to every state of the picture that has them", () => {
     expect(
-      text(afterAnswer({}, { ...sent2("delivered"), sourcePrompts: ["A"] }))
+      text(
+        afterAnswer(
+          {},
+          { ...sent2("delivered"), sourcePrompts: ["A"], isReplaced: false }
+        )
+      )
     ).toBe(
       "The picture is on the display. The display asks for sources for: A"
     );
     expect(
-      text(afterAnswer({}, { ...sent2("unconfirmed"), sourcePrompts: ["A"] }))
+      text(
+        afterAnswer(
+          {},
+          { ...sent2("unconfirmed"), sourcePrompts: ["A"], isReplaced: false }
+        )
+      )
     ).toBe(
       "Sent. OpenDisplay does not report whether it arrived. The display asks for sources for: A"
     );

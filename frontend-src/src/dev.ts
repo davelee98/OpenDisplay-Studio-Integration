@@ -1509,6 +1509,7 @@ const hass: HomeAssistant = {
       });
       return {
         sourcePrompts: prompts.map((item) => item.name),
+        isReplaced: false,
         delivery,
       } as T;
     }
