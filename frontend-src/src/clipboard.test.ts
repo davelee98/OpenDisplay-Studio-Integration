@@ -611,7 +611,15 @@ describe("nudgeItems", () => {
   it("moves the selection by the step", () => {
     const dashboard = dashboardWith([textItem("a"), textItem("b")]);
 
-    const moved = nudgeItems(dashboard, ["a", "b"], 1, 0, area, anyone);
+    const moved = nudgeItems(
+      dashboard,
+      ["a", "b"],
+      1,
+      0,
+      area,
+      anyone,
+      primitiveDefinitions
+    );
 
     expect(moved).toBe(true);
     expect(textAt(dashboard.items[0])?.x).toBe(11);
@@ -621,7 +629,7 @@ describe("nudgeItems", () => {
   it("lets an element hang out of the working area, by its own size at most", () => {
     const dashboard = dashboardWith([rectangleItem("r")]);
 
-    nudgeItems(dashboard, ["r"], -500, 0, area, anyone);
+    nudgeItems(dashboard, ["r"], -500, 0, area, anyone, primitiveDefinitions);
 
     const rectangle = dashboard.items[0];
     expect(
@@ -644,7 +652,8 @@ describe("nudgeItems", () => {
       5,
       0,
       area,
-      (item) => item.id !== "pinned"
+      (item) => item.id !== "pinned",
+      primitiveDefinitions
     );
 
     expect(textAt(dashboard.items[0])?.x).toBe(10);
@@ -655,6 +664,8 @@ describe("nudgeItems", () => {
   it("does nothing, and says so, when nothing can move", () => {
     const dashboard = dashboardWith([{ ...textItem("a"), locked: true }]);
 
-    expect(nudgeItems(dashboard, ["a"], 1, 1, area, anyone)).toBe(false);
+    expect(
+      nudgeItems(dashboard, ["a"], 1, 1, area, anyone, primitiveDefinitions)
+    ).toBe(false);
   });
 });
