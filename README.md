@@ -454,6 +454,19 @@ A dashboard stays Basic or Advanced. Its status and device are not in the text. 
 change the size of the display, Studio says that the dashboard is no longer linked to its
 device. Comments are not kept.
 
+### Send to other displays
+
+**Send to device** sends the open dashboard to its own display, also a Draft or changes that you
+have not saved. If you have other displays of the same size, a small arrow beside the button opens a
+list. Tick one or more and press **Send**. A dashboard that belongs to no display has the button
+**Send to…** instead.
+
+Studio then tells you the result for each display: whether the picture is there, waits until the
+display wakes up, or could not be sent.
+
+The dashboard is turned the same way for every display. If one hangs another way round, duplicate the
+dashboard and turn the copy. Colors that a display lacks are made of dots.
+
 ### Dithering and refresh mode
 
 Colors that a display lacks are made of dots, which is called dithering. Two settings say how
@@ -517,7 +530,8 @@ Polish widgets show decimal numbers with a comma, for example 21,5 °C.
 ## Move a design between dashboards
 
 **Export** saves the open dashboard as a JSON or a YAML file. Both hold the same
-and you can import both; YAML is easier to read and to change by hand.
+and you can import both; YAML is easier to read and to change by hand. In the editor, Export
+and Import are the two icons before **Send to device**.
 
 **Import** in the list of dashboards makes a new dashboard from such a file, as a
 draft with the name, language, time format if set, display settings and, for a Basic dashboard, the

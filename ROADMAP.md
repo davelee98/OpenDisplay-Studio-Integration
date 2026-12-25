@@ -906,7 +906,7 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
   minimum and maximum, groups and copying (5.2, 6), rows and grids (L5), backgrounds
   (4.7).
 
-  - [ ] **9.13a** Agenda says how many events it leaves out.
+  - [x] **9.13a** Agenda says how many events it leaves out.
   - [x] **9.13b** Table: rows with a name and up to four entities, column titles, a
     total.
   - [ ] **9.13c** Sensor card: a second line and colors by state.
@@ -1220,6 +1220,13 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
     the approved adjustment to keep the Polish Weather comma above the next line.
     On Linux with Home Assistant 2026.10.4 all 665 fixtures matched Studio `566d811`
     exactly with layout `15a6d46`, Taffy `c99ac12` and renderer `b045241`.
+  - **Step 9.13a (PR #112).** The maintainer approved changes to 23 legacy fixtures on
+    2026-12-25, all of Agenda and all because it now counts the events it leaves out:
+    documentation 1 to 7 and 10 to 13, and `ten-events` and `two-children` at three sizes
+    in both palettes. Documentation 10 also shows another example, with up to ten events.
+    Baseline `f0c69bf` applies the count and that example to `76e9089` with released
+    libraries. On Linux with Home Assistant 2026.12.3 all 665 fixtures matched Studio
+    `157fdc4` exactly with layout `619cd17`, Taffy `01e4f08` and renderer `b045241`.
   - Thereafter require exact legacy geometry, ODL element lists, image dimensions and
     decoded pixels per platform. Ignore PNG compression and metadata. Require review
     and approval for later intentional changes. Keep new Taffy fixtures separate.
@@ -2268,9 +2275,12 @@ the same display.
   | 1600x1200, full | 94.6 ms | 93.1 ms | 1.6 ms (2 %) |
   | 1600x1200, climate | 44.9 ms | 43.1 ms | 1.8 ms (4 %) |
 
-- [ ] **14.8 Choosing where to send.** The button in the editor sends to the dashboard's own
+- [x] **14.8 Choosing where to send.** The button in the editor sends to the dashboard's own
   display, and its menu to any others of the same size, one or several. It reports the result for
   each.
+  - The dashboard is turned the same way for all displays, and the menu says so. One that hangs
+    another way round gets a dashboard of its own.
+  - A dashboard that is linked to no display can be sent from the same menu.
 
 ### Phase 15 continued — Rules, lists and display management
 

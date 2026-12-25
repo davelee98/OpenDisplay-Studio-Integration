@@ -75,7 +75,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Example data | Both editors label examples until a source is chosen. The display shows a prompt. After sending, Studio names the Inklets that need sources | Keep |
 | **Inklets** | | |
 | Sensors | Sensor card, list, status list, chart, gauge, thermometer, battery, battery overview, device card, a table with up to four values in each row and a history chart for up to four entities with two scales | Keep |
-| Calendar and tasks | Agenda, calendar, to-do list, school timetable and waste collection | Show "+N more" in Agenda as Calendar and To-do list already do (R 9.13) |
+| Calendar and tasks | Agenda, calendar, to-do list, school timetable and waste collection. The first three count what has no place, as "+N more" | Keep |
 | Day and week against the hours | Two views of Calendar show one day or a week, with events as blocks at their time, overlapping ones side by side and all-day events on top. The user sets the first and last hour, and what lies outside them is named or counted. A line for the time of the last refresh is off by default | Keep |
 | Room or person status | Free or busy, until when, and what is next, from a calendar. Titles are hidden by default. Also for a home office door | Keep |
 | Weather | One Inklet with current conditions and a forecast, and a large one with the temperature, the condition and today's lowest and highest | Place conditions and forecast separately ([reusable parts](LAYOUT_BACKLOG.md#make-inklets-work-together)) |
@@ -89,7 +89,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Inklet size in an automatic layout | The layout uses the package default for dimensions left open. If the package is removed, its placeholder uses the saved default, or 100 px per open dimension in older files | Keep |
 | Fitting the frame | Each Inklet decides for itself | Main value first, then whole rows; never a cut-off number ([content that fits](LAYOUT_BACKLOG.md#make-inklets-work-together)) |
 | Text size | A text size option in some Inklets | A text scale for every Inklet, separate from canvas zoom (B34) |
-| Reusable compositions | Copy and paste, or duplicate a group | Save a group as a template, drop it from the library and share it as a file (R 9.13) |
+| Reusable compositions | Copy and paste, or duplicate a group | Save a group as a template, drop it from the library and share it as a file (R 9.13f, 9.13g) |
 | Editing beyond the options | Not possible | Convert an instance to a static snapshot of editable dashboard elements (R 8.5.4). Its package stays unchanged |
 | **Inklet packages** | | |
 | Installing | Copy a folder to `/config`, then reload without a restart | Manage packages in Settings (R 10.4). Upload and installation ship together with the confirmation in R 20.1. |
@@ -121,7 +121,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | **Delivery** | | |
 | Media Source | Fixed address, rendered on every request | Keep |
 | Send to device | From the editor, also a Draft or unsaved edits. Automations send saved Ready dashboards with the action `opendisplay_studio.send_dashboard` and pick them by name. Dithering and refresh mode are those of the dashboard, or the defaults of OpenDisplay. A send from the editor never changes what the display shows by itself. After one of a saved Ready dashboard, one button offers to keep the display up to date with it, and the editor says when another dashboard returns | Keep |
-| Choosing where to send | The editor sends to the one display the dashboard is linked to. The action sends to it too, or to one or more others of the same size, and names each display whose failure was reported | To any display of the right size, or to several at once, from the editor too (R 14.8) |
+| Choosing where to send | The button in the editor sends to the display the dashboard is linked to. A menu beside it sends to one or more others of the same size, also when the dashboard is linked to none, and tells the result for each. The dashboard is turned the same way for all of them. The action sends to the linked display too, or to others of the same size, and names each display whose failure was reported | Keep |
 | Waiting for a display | With OpenDisplay from HACS, the answer of the action says whether the picture was delivered or waits for a sleeping display. The editor says so too, and later whether a waiting picture arrived, or why it was dropped. It names a waiting picture of another dashboard. Home Assistant's own OpenDisplay integration reports nothing, so there the editor says that nobody can tell | Keep |
 | Refreshing | The settings have a tab Displays with the normal dashboard of each display and a switch that keeps it up to date. Studio combines changes and renders the latest data when due. Each display has a [minimum refresh interval](#studio-refresh-and-pause), which is 15 minutes or one minute on USB at first, and a longest one, which is one hour at first and goes from 5 minutes to 7 days. Quiet hours hold only automatic content refresh, and there are none until the user sets them. The card of a display says when the last picture arrived, what waits and why. Studio never replaces a picture that a person sent and that still waits for a sleeping display | Keep. Trial the intervals on hardware (R 15.1) |
 | Switching dashboards | The user writes an HA automation | Rules by time or HA trigger work during quiet hours. Timed switches and returns happen when due, even inside the refresh interval (R 15.2, 15.3) |
@@ -149,7 +149,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Building dashboards with AI | Not possible | An assistant can propose a new dashboard or edits through Home Assistant's AI tools. Optional and off by default. Studio has no AI, keys or cloud service of its own (R 22.1). |
 | Staying in control | Not possible | Review changes in Studio. Only a user can apply them. New dashboards start as Drafts. Existing dashboards keep their saved content until the user saves. Applying edits is one undo step (R 22.2). |
 | **Editor** | | |
-| Canvas | Snap, guides, align, distribute, rotate, zoom and keyboard shortcuts. In a container that arranges its elements, the arrow keys change their order | Add touch panning and zooming, and a column grid to snap to (R 2.10, 9.13) |
+| Canvas | Snap, guides, align, distribute, rotate, zoom and keyboard shortcuts. In a container that arranges its elements, the arrow keys change their order | Add touch panning and zooming, and a column grid to snap to (R 2.10, 9.13e) |
 | Rotating | Primitives only | Also Inklets and containers with everything in them, in Advanced. Quarter turns come first: one click turns by 90 degrees, and dragging snaps to them. Any other angle is possible too (R 19.7) |
 | Selecting and sizing | Shift or Ctrl and click, or a selection box | Also select all, and make widths or heights equal (R 19.1) |
 | Editing several elements at once | Only their position and size | Also the settings they share, such as color or font (R 19.2) |

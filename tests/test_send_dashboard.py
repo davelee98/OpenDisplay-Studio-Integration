@@ -111,20 +111,6 @@ def uploads(hass: HomeAssistant, action: None) -> Uploads:
     return Uploads(hass)
 
 
-@pytest.fixture
-def renders(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    """The names of the dashboards that were drawn to be sent."""
-    drawn: list[str] = []
-    draw = sending.async_render_for_displays
-
-    async def count(hass: HomeAssistant, dashboard: Any, **options: Any) -> Any:
-        drawn.append(dashboard["name"])
-        return await draw(hass, dashboard, **options)
-
-    monkeypatch.setattr(sending, "async_render_for_displays", count)
-    return drawn
-
-
 def add_display(
     hass: HomeAssistant,
     name: str,

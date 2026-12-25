@@ -25,7 +25,7 @@ where it fits. The plan and the widgets they call for are in ROADMAP phase 9
    *group* of a background, a weather widget, a few sensor-card widgets and a title.
    A group is moved, duplicated and copied as one (ROADMAP 5.2 and 6), so a
    composition is built once and reused. Saving a group as a reusable *template*
-   (ROADMAP 9.13) lets a person share such a composition without code.
+   (ROADMAP 9.13f and 9.13g) lets a person share such a composition without code.
 3. **Backgrounds are primitives, not widget options.** An illustration behind a
    block is an `image` primitive (ROADMAP phase 4) at the back of a group, so any
    widget can sit on any background ("no forced widget backgrounds" in sheet 01).
@@ -43,20 +43,20 @@ option of an existing widget, not a new one.
 
 | Need in the mockups | Where it lives |
 |---|---|
-| Hero weather: big temperature, condition, min/max, illustration | Weather (9.3) with a hero layout, or 9.4; illustration is a background primitive |
-| Metric strip / small metrics: icon, label, value, unit in a row | Sensor card, layout `strip` (option), or a group of sensor cards |
-| Status card: icon, label, big value, secondary text, min/max range, state colour, "all good" line | Sensor card options: secondary text, sparkline, colour by state |
+| Hero weather: big temperature, condition, min/max, illustration | Hero weather (9.4, done); illustration is an `image` primitive at the back |
+| Metric strip / small metrics: icon, label, value, unit in a row | A group or a row of sensor cards |
+| Status card: icon, label, big value, secondary text, min/max range, state colour, "all good" line | Sensor card; the second line and colours by state are planned in 9.13c. Sensor chart has the sparkline and min/max |
 | Entity tile shapes (square, wide, tall; with/without icon, name, unit) | Already the adaptive Sensor card |
-| Entity list (rows, separators, max rows) | Sensor card layout `list` (done) and Status list (9.7) |
-| Progress bar and gauge (bar, ring, thresholds, orientation) | New: **Gauge card** (9.13) |
-| Agenda / events with icons and "+N more events" | Agenda (9.2), options: category icons, overflow line |
+| Entity list (rows, separators, max rows) | Sensor list (done) and Status list (9.7) |
+| Progress bar and gauge (bar, ring, thresholds, orientation) | Gauge and Thermometer (done): ring, arc and thresholds; bars are planned in 9.13d |
+| Agenda / events with icons and "+N more events" | Agenda (9.2, done): an icon for each calendar and a last line with the number left out (9.13a) |
 | Clock and date, sunrise / sunset, uptime | Clock & date (9.6) |
 | Section title, divider / spacer | Section title (9.5); divider is the `line` primitive |
 | History sparkline and 24 h chart with min / max / avg | History chart (9.10) compares recorded values as steps. Sensor chart shows a single reading with its minimum and maximum. |
-| Energy bars (per hour), monthly consumption bars | Bars are planned for History chart in 18.8. |
+| Energy bars (per hour), monthly consumption bars | History chart with amounts as bars (18.8, done) |
 | Table (room status, power by room) | Table (9.13b, done) |
 | Batteries with progress bars | Battery overview (9.9) |
 | Device list with state | Status list (9.7) |
-| Icon value (2×1) | Sensor card, layout `single` without name |
-| Background images | `image` primitive (phase 4), group background |
-| 12 × 8 grid with margin and gutter for snapping | Editor grid preset (9.13) |
+| Icon value (2×1) | Sensor card without name |
+| Background images | `image` primitive (phase 4, done) at the back of a group |
+| 12 × 8 grid with margin and gutter for snapping | Column grid in the editor (9.13e) |

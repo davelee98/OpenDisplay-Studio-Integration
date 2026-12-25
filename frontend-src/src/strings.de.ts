@@ -422,6 +422,7 @@ export const german: StringsOverride = {
         "Der Knopf setzt dieses hier an seine Stelle.",
       keep: (display: string): string =>
         `${display} mit diesem Dashboard aktuell halten`,
+      keepSeveral: "Diese Displays mit diesem Dashboard aktuell halten",
       ask: "Studio kann dieses Dashboard erneut senden, sobald sich darin etwas ändert.",
       returns: (display: string, name: string): string =>
         `${display} wird mit „${name}“ aktuell gehalten. ` +
@@ -804,6 +805,20 @@ export const german: StringsOverride = {
     sendingToDevice: "Wird gesendet…",
     save: "Speichern",
     saving: "Wird gespeichert…",
+  },
+
+  sendMenu: {
+    others: "An andere Displays senden",
+    choose: "Senden an…",
+    heading: "Senden an",
+    send: (count: number): string =>
+      count > 1 ? `An ${count} Displays senden` : "Senden",
+    sameWayRound:
+      "Das Dashboard ist für alle Displays gleich herum gedreht. " +
+      "Dupliziere es für ein Display, das anders herum hängt.",
+    otherColors: "Diese haben andere Farben als das Dashboard:",
+    otherSizes: "Displays mit einer anderen Größe stehen nicht in der Liste.",
+    unavailable: (names: string): string => `Gerade nicht erreichbar: ${names}`,
   },
 
   library: {

@@ -30,12 +30,12 @@ interface Subject {
 /** A send from this page, whose end may come when something else is open. */
 export interface PendingSend {
   isWanted: () => boolean;
-  answer: (answer: SentDashboard) => void;
+  answer: (answer: SentDashboard, stays?: boolean) => void;
 }
 
 /**
- * Follows the pictures for the display of the open dashboard. The owner says which dashboard
- * that is, when it sends, and when the editor goes.
+ * Follows the pictures for one display, as a rule that of the open dashboard. The owner says
+ * which dashboard that is, when it sends, and when the editor goes.
  */
 export class DeliveryWatch {
   private subject?: Subject;
@@ -57,8 +57,11 @@ export class DeliveryWatch {
   }
 
   /** Takes the open dashboard as it is now, and listens to the news about its display. */
-  public follow(hass?: HomeAssistant, dashboard?: Dashboard): void {
-    const deviceId = dashboard?.display.deviceId;
+  public follow(
+    hass?: HomeAssistant,
+    dashboard?: Dashboard,
+    deviceId = dashboard?.display.deviceId
+  ): void {
     const subject =
       dashboard && deviceId
         ? { dashboardId: dashboard.id, deviceId }
@@ -73,7 +76,8 @@ export class DeliveryWatch {
   public pause(): void {
     if (!this.subscription.isStarted) return;
     this.subscription.stop();
-    this.hideAnswer();
+    // One without a timer stays until it is closed.
+    if (this.answerTimer) this.hideAnswer();
   }
 
   /** A send begins. What it leads to counts only while the same dashboard is open. */
@@ -85,8 +89,8 @@ export class DeliveryWatch {
     this.change(afterSendBegan(this.state));
     return {
       isWanted,
-      answer: (answer) => {
-        if (isWanted()) this.showAnswer(answer);
+      answer: (answer, stays = false) => {
+        if (isWanted()) this.showAnswer(answer, stays);
       },
     };
   }
@@ -115,14 +119,17 @@ export class DeliveryWatch {
     this.state = {};
   }
 
-  private showAnswer(answer: SentDashboard): void {
+  /** Shows it for a few seconds, or until it is closed. */
+  private showAnswer(answer: SentDashboard, stays: boolean): void {
     this.hideAnswer();
     this.change(afterAnswer(this.state, answer));
+    if (stays) return;
     this.answerTimer = setTimeout(() => this.hideAnswer(), NOTICE_MS);
   }
 
   private hideAnswer(): void {
-    if (this.answerTimer) clearTimeout(this.answerTimer);
+    clearTimeout(this.answerTimer);
+    this.answerTimer = undefined;
     if (this.state.answer) this.change({ ...this.state, answer: undefined });
   }
 
