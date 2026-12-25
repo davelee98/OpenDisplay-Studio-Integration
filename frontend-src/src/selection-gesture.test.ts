@@ -13,6 +13,7 @@ import {
   circleItem,
   containerItem,
   dashboardWith,
+  primitiveDefinitions,
   rectangleItem,
   textItem,
   widgetItem,
@@ -32,7 +33,12 @@ const rectangleLeft = (item: StudioItem | undefined): number | undefined => {
 describe("moveSelection", () => {
   it("moves one item by the distance dragged, snapped to the grid", () => {
     const dashboard = dashboardWith([rectangleItem("box")], { snapSize: 10 });
-    const targets = moveTargets(dashboard, ["box"], nothingMeasured);
+    const targets = moveTargets(
+      dashboard,
+      ["box"],
+      nothingMeasured,
+      primitiveDefinitions
+    );
 
     const [moved] = moveSelection(targets, "box", 33, 0, dashboard, true);
 
@@ -43,7 +49,12 @@ describe("moveSelection", () => {
     const dashboard = dashboardWith([rectangleItem("a"), circleItem("b")], {
       snapSize: 10,
     });
-    const targets = moveTargets(dashboard, ["a", "b"], nothingMeasured);
+    const targets = moveTargets(
+      dashboard,
+      ["a", "b"],
+      nothingMeasured,
+      primitiveDefinitions
+    );
 
     const moved = moveSelection(targets, "a", 33, 0, dashboard, true);
 
@@ -58,7 +69,12 @@ describe("moveSelection", () => {
 
   it("stops the main item one length outside the working area, and the others with it", () => {
     const dashboard = dashboardWith([rectangleItem("a"), rectangleItem("b")]);
-    const targets = moveTargets(dashboard, ["a", "b"], nothingMeasured);
+    const targets = moveTargets(
+      dashboard,
+      ["a", "b"],
+      nothingMeasured,
+      primitiveDefinitions
+    );
 
     const moved = moveSelection(targets, "a", -500, 0, dashboard, false);
 
@@ -71,7 +87,12 @@ describe("moveSelection", () => {
       rectangleItem("a"),
       { ...rectangleItem("b"), locked: true },
     ]);
-    const targets = moveTargets(dashboard, ["a", "b"], nothingMeasured);
+    const targets = moveTargets(
+      dashboard,
+      ["a", "b"],
+      nothingMeasured,
+      primitiveDefinitions
+    );
 
     const moved = moveSelection(targets, "a", 10, 0, dashboard, false);
 
@@ -83,7 +104,12 @@ describe("moveSelection", () => {
     const dashboard = dashboardWith([
       containerItem("box", [rectangleItem("inside")], { x: 100, y: 50 }),
     ]);
-    const targets = moveTargets(dashboard, ["inside"], nothingMeasured);
+    const targets = moveTargets(
+      dashboard,
+      ["inside"],
+      nothingMeasured,
+      primitiveDefinitions
+    );
 
     const [moved] = moveSelection(targets, "inside", 15, 0, dashboard, false);
 
@@ -94,7 +120,12 @@ describe("moveSelection", () => {
     const dashboard = dashboardWith([
       containerItem("box", [rectangleItem("inside")], { x: 100, y: 50 }),
     ]);
-    const targets = moveTargets(dashboard, ["box"], nothingMeasured);
+    const targets = moveTargets(
+      dashboard,
+      ["box"],
+      nothingMeasured,
+      primitiveDefinitions
+    );
 
     const [moved] = moveSelection(targets, "box", 20, 10, dashboard, false);
 
@@ -106,7 +137,12 @@ describe("moveSelection", () => {
 
   it("does nothing when the main item is not among the targets", () => {
     const dashboard = dashboardWith([rectangleItem("a")]);
-    const targets = moveTargets(dashboard, ["a"], nothingMeasured);
+    const targets = moveTargets(
+      dashboard,
+      ["a"],
+      nothingMeasured,
+      primitiveDefinitions
+    );
 
     expect(moveSelection(targets, "missing", 5, 5, dashboard, false)).toEqual(
       []
@@ -333,7 +369,12 @@ describe("snapping a circle to the centre of the canvas", () => {
       width: 480,
       height: 800,
     });
-    const targets = moveTargets(dashboard, ["c"], () => undefined);
+    const targets = moveTargets(
+      dashboard,
+      ["c"],
+      () => undefined,
+      primitiveDefinitions
+    );
     const snap = snapTargetsFor(dashboard, ["c"], "c", () => undefined);
 
     // The circle starts centred on (100, 100); drag its centre to about the canvas centre.

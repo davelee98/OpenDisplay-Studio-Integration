@@ -15,6 +15,7 @@ import {
   dashboardIsValid,
   drawingFields,
   generalFields,
+  nameProblem,
   paddingProblem,
   settingsOf,
   type DashboardFormData,
@@ -261,6 +262,7 @@ export class OdsDashboardSettings extends LitElement {
     const { display, language } = this.draft;
     return html`
       ${this.renderForm(generalFields(this.languages, language), true)}
+      ${this.renderError(nameProblem(this.draft.name))}
       <span class="form-label">${strings.dashboardSettings.display}</span>
       <ods-display-picker
         .hass=${this.hass}

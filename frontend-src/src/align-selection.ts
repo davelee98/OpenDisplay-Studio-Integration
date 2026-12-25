@@ -1,7 +1,17 @@
 import { boundingBox, type Measure } from "./container-ops";
-import { itemBounds, translateItem, workingArea } from "./geometry";
+import {
+  itemBounds,
+  keepInReach,
+  translateItem,
+  workingArea,
+} from "./geometry";
 import { absoluteBox, locate } from "./tree";
-import type { Dashboard, ItemBounds, StudioItem } from "./types";
+import type {
+  Dashboard,
+  ItemBounds,
+  PrimitiveDefinition,
+  StudioItem,
+} from "./types";
 
 /**
  * Aligning and spacing out a selection, as the Align panel of a vector editor does.
@@ -214,10 +224,16 @@ export const planDistribute = (
   return nonZero(moves);
 };
 
-/** Carry out planned moves. */
-export const applyMoves = (dashboard: Dashboard, moves: Move[]): void => {
+/** Carry out planned moves, each as far as the place of its item can be stored. */
+export const applyMoves = (
+  dashboard: Dashboard,
+  moves: Move[],
+  definitions: PrimitiveDefinition[]
+): void => {
   for (const move of moves) {
     const found = locate(dashboard.items, move.id);
-    if (found) translateItem(found.item, move.dx, move.dy);
+    if (!found) continue;
+    translateItem(found.item, move.dx, move.dy);
+    keepInReach(found.item, dashboard.display, definitions);
   }
 };
