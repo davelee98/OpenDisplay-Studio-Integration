@@ -25,6 +25,7 @@ from custom_components.opendisplay_studio.devices import (
 )
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
 
+from .test_devices import mark_as_loaded
 from .test_items import dashboard as dashboard_with
 from .test_rotation import black_corner, design, use_services
 
@@ -56,6 +57,7 @@ def add_display(hass: HomeAssistant, config: GlobalConfig) -> None:
     entry = MockConfigEntry(domain="opendisplay", title="Hall")
     entry.add_to_hass(hass)
     entry.runtime_data = SimpleNamespace(device_config=config)
+    mark_as_loaded(hass, entry)
 
 
 def dashboard_for(device: dict[str, Any], rotation: int) -> dict[str, Any]:

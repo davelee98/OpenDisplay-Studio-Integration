@@ -17,7 +17,7 @@ from .compiler import DashboardCompileError
 from .const import DOMAIN, LOGGER
 from .devices import display_name, list_display_devices, sent_picture_size
 from .rendering import OdlRenderError
-from .sending import async_send_dashboard
+from .sending import async_send_dashboard, without_addresses
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -116,7 +116,7 @@ async def _async_uploads(
     try:
         return await async_send_dashboard(hass, dashboard, device_ids, call.context)
     except (DashboardCompileError, OdlRenderError) as err:
-        LOGGER.error("Could not render %s: %s", dashboard["id"], err)
+        LOGGER.error("Could not render %s: %s", dashboard["id"], without_addresses(err))
         raise HomeAssistantError(
             translation_domain=DOMAIN, translation_key="render_failed"
         ) from err

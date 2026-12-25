@@ -32,6 +32,12 @@ drawn, its package is asked in the same thread. `next_change.py` contains whatev
 raise or return. The earliest time of the Inklets on the display is in the answer of the
 action. What a template shows does not count.
 
+The command `opendisplay_studio/preview_sending` shows that picture before it is sent. It
+takes a dashboard, saved or not, stores and sends nothing, and answers `imageUrl` and the
+names of the Inklets without a source as `sourcePrompts`. It draws in the same way as a
+send, but upright: the rotation of the dashboard is not applied. `compose_preview` is
+only for the editor, because it adds a margin and example data.
+
 The frontend receives the PNG, generated YAML, authoritative item bounds,
 warnings, and timings. The YAML is written only for this preview. The editing
 overlay uses those bounds for selection and only applies an optimistic local
