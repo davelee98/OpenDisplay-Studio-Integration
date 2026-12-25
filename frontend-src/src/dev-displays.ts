@@ -28,6 +28,7 @@ export class MockDisplays {
   private readonly devices: () => DisplayDevice[];
   private readonly dashboards: () => Dashboard[];
   private isUnreadable = false;
+  private arePausesLost = false;
   private isRefusing = false;
 
   constructor(devices: () => DisplayDevice[], dashboards: () => Dashboard[]) {
@@ -59,6 +60,12 @@ export class MockDisplays {
   /** The file with the schedules cannot be read. */
   public loseSchedules(): void {
     this.isUnreadable = true;
+    this.tell();
+  }
+
+  /** The file with the pauses cannot be read. */
+  public losePauses(): void {
+    this.arePausesLost = true;
     this.tell();
   }
 
@@ -143,10 +150,14 @@ export class MockDisplays {
           batteryMinutes: 15,
         },
         pending: null,
+        pause: null,
         ...known,
         dashboard: this.usual(known, device),
       };
     });
+    if (this.arePausesLost) {
+      return { displays, pausesError: "pauses_unreadable" };
+    }
     if (!this.isUnreadable) return { displays };
     return {
       displays: displays.map((display) => ({

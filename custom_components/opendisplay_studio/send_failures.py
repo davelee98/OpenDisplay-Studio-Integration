@@ -1,8 +1,9 @@
 """
 Since when a display could not be updated, and why.
 
-Only the time counts in which Studio ran. So a stop of Home Assistant and a clock that
-jumps change nothing, and `ran` stands for the time on such a clock everywhere here.
+Only the time counts in which Studio ran and the display was not paused. So a pause, a
+stop of Home Assistant and a clock that jumps change nothing, and `ran` stands for the
+time on such a clock everywhere here, see `DisplayClock`.
 
 It knows nothing of Home Assistant, so it can be tested as a table. What to do about it
 is decided in `update_problems.py`.
@@ -53,6 +54,28 @@ KINDS: Final = {
 def running_time() -> timedelta:
     """Return the time on a clock that never jumps. Each start has another one."""
     return timedelta(seconds=monotonic())
+
+
+@dataclass(slots=True)
+class DisplayClock:
+    """Runs like `running_time`, but stands still while the display is paused."""
+
+    # How long the pauses took that are over.
+    paused: timedelta = ZERO
+    stopped_at: timedelta | None = None
+
+    def read(self) -> timedelta:
+        """Return the time that counts."""
+        ran = running_time() if self.stopped_at is None else self.stopped_at
+        return ran - self.paused
+
+    def set_paused(self, *, is_paused: bool) -> None:
+        """Stand still from now on, or run on."""
+        if is_paused and self.stopped_at is None:
+            self.stopped_at = running_time()
+        elif not is_paused and self.stopped_at is not None:
+            self.paused += running_time() - self.stopped_at
+            self.stopped_at = None
 
 
 class Failing(NamedTuple):

@@ -31,6 +31,7 @@ from custom_components.opendisplay_studio.http_fonts import (
     FontFileView,
     IconFontView,
 )
+from custom_components.opendisplay_studio.pauses import Pauses
 from custom_components.opendisplay_studio.pending_sends import (
     PendingSends,
     async_pace_sends,
@@ -89,6 +90,7 @@ async def studio(hass: HomeAssistant) -> OpenDisplayStudioData:
         pending_sends=PendingSends(hass),
         schedules=ScheduleStore(hass),
         display_settings=DisplaySettingsStore(hass),
+        pauses=Pauses(hass),
         auto_refresh=AutoRefresh(hass),
         update_problems=UpdateProblems(hass),
     )

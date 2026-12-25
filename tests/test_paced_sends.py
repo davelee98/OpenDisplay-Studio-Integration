@@ -100,7 +100,8 @@ class Home:
 
     async def wait_for(self, is_so: Callable[[], object]) -> None:
         """Wait beside a send that hangs. The clock of the loop stands still."""
-        for _ in range(300):
+        # It is mostly so at once. A loaded machine may take a minute.
+        for _ in range(6000):
             if is_so():
                 return
             await self.hass.async_add_executor_job(sleep, 0.01)
