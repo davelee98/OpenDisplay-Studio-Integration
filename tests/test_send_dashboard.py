@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any, override
 
 import pytest
 import voluptuous as vol
-from homeassistant.components.media_source import MediaSourceItem
+from homeassistant.components.media_source import MediaSourceItem, Unresolvable
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import Context, CoreState, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
@@ -631,6 +631,55 @@ def everything_said(*errors: HomeAssistantError) -> str:
     )
 
 
+@pytest.mark.usefixtures("action")
+@pytest.mark.parametrize(
+    ("way", "error"),
+    [
+        ("preview_sending", OdlRenderError),
+        ("preview_sending", ValueError),
+        ("compose_preview", OdlRenderError),
+        ("compose_preview", ValueError),
+        ("send_to_device", OdlRenderError),
+        ("action", OdlRenderError),
+        ("media source", OdlRenderError),
+    ],
+)
+async def test_a_picture_that_cannot_be_drawn_keeps_the_address_secret(  # noqa: PLR0913
+    hass: HomeAssistant,
+    studio: OpenDisplayStudioData,
+    call: Call,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    *,
+    way: str,
+    error: type[Exception],
+) -> None:
+    """The editor, the action and the Media Source report it in ways of their own."""
+
+    async def fail(**_options: Any) -> None:
+        raise error(DOWNLOAD) from OSError(DOWNLOAD)
+
+    dashboard = await save(studio, deviceId=add_display(hass, "Hall"))
+    monkeypatch.setattr(studio.renderer, "async_render", fail)
+
+    if way == "action":
+        with pytest.raises(HomeAssistantError) as caught:
+            await send(hass, dashboard["id"])
+        said = str(caught.value)
+    elif way == "media source":
+        with pytest.raises(Unresolvable) as unresolvable:
+            await media_picture(hass, dashboard["id"])
+        said = str(unresolvable.value)
+    else:
+        said = (await call(way, dashboard=dashboard))["error"]["message"]
+        assert "401, message='Unauthorized'" in said
+
+    assert "t0ken" not in said + caplog.text
+    # An administrator finds the reason in the log, except for a refused send.
+    if way != "send_to_device":
+        assert "401, message='Unauthorized'" in caplog.text
+
+
 def device_of_another_integration(hass: HomeAssistant) -> str:
     """Return the ID of a device that is no display."""
     entry = MockConfigEntry(domain="sun", title="Sun")
@@ -749,6 +798,7 @@ class LatestWins:
         entries = [entry_of(hass, device_id) for device_id in device_ids]
         configurations = {entry: entry.runtime_data.device_config for entry in entries}
         for entry in entries:
+            entry.mock_state(hass, ConfigEntryState.NOT_LOADED)
             assert await hass.config_entries.async_setup(entry.entry_id)
 
     async def _upload(self, call: ServiceCall) -> None:

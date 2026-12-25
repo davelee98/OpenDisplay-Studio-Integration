@@ -31,6 +31,12 @@ accepted, so that the action can skip a repeat. `async_upload` in `devices.py` k
 date for every sender in Studio. A listener for calls of OpenDisplay's own actions notices what
 other senders draw. A picture is remembered only if nothing else can still arrive after it.
 
+The command `opendisplay_studio/preview_sending` shows that picture before it is sent. It
+takes a dashboard, saved or not, stores and sends nothing, and answers `imageUrl` and the
+names of the Inklets without a source as `sourcePrompts`. It draws in the same way as a
+send, but upright: the rotation of the dashboard is not applied. `compose_preview` is
+only for the editor, because it adds a margin and example data.
+
 The frontend receives the PNG, generated YAML, authoritative item bounds,
 warnings, and timings. The YAML is written only for this preview. The editing
 overlay uses those bounds for selection and only applies an optimistic local

@@ -17,6 +17,9 @@ from .const import DOMAIN, SENT_PREFIX
 from .palette import PALETTE_BY_COLOR_SCHEME, PALETTE_COLORS
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
+
+    from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import Context, HomeAssistant
 
     from .sent_pictures import SentPictures, Upload
@@ -61,19 +64,50 @@ def sent_picture_size(dashboard: dict[str, Any]) -> tuple[int, int]:
     return _turned(display["width"], display["height"], display["rotation"])
 
 
-def display_device(entry: Any, registry: dr.DeviceRegistry) -> dict[str, Any] | None:
+def _entry_device(
+    entry: ConfigEntry, registry: dr.DeviceRegistry
+) -> dr.DeviceEntry | None:
+    """Return the device of an entry; it has none before it was loaded once."""
+    devices = dr.async_entries_for_config_entry(registry, entry.entry_id)
+    return devices[0] if devices else None
+
+
+def _entry_name(entry: ConfigEntry, device: Any) -> str:
+    """
+    Return the name of an entry's device, or the title of the entry if it has none.
+
+    The registry of Home Assistant 2026.10 has a second type of device with the same
+    names. Older versions do not know that type, so it is not named here.
+    """
+    return str((device and (device.name_by_user or device.name)) or entry.title)
+
+
+def _loaded_data(entry: ConfigEntry) -> Any:
+    """
+    Return what OpenDisplay keeps for an entry while it is loaded, else None.
+
+    The data can still be there after a failed setup and during an unload, but Home
+    Assistant sends pictures only to a loaded entry.
+    """
+    if entry.state is not ConfigEntryState.LOADED:
+        return None
+    return getattr(entry, "runtime_data", None)
+
+
+def display_device(
+    entry: ConfigEntry, registry: dr.DeviceRegistry
+) -> dict[str, Any] | None:
     """Describe the display of a loaded entry, or return `None` if it is not loaded."""
-    runtime = getattr(entry, "runtime_data", None)
+    runtime = _loaded_data(entry)
     if runtime is None:
         return None
     display = runtime.device_config.displays[0]
-    devices = dr.async_entries_for_config_entry(registry, entry.entry_id)
-    device = devices[0] if devices else None
+    device = _entry_device(entry, registry)
     width, height = _size(display)
     palette = _palette(display.color_scheme_enum)
     return {
         "id": device.id if device else entry.entry_id,
-        "name": (device and (device.name_by_user or device.name)) or entry.title,
+        "name": _entry_name(entry, device),
         "manufacturer": device.manufacturer if device else None,
         "model": device.model if device else None,
         "width": width,
@@ -96,19 +130,44 @@ def list_display_devices(hass: HomeAssistant) -> list[dict[str, Any]]:
     )
 
 
+def list_unavailable_displays(hass: HomeAssistant) -> list[str]:
+    """
+    Return the names of the displays that are set up but not loaded by OpenDisplay.
+
+    A display that sleeps while Home Assistant starts is one of them. Those that the
+    user ignored or disabled are left out.
+    """
+    registry = dr.async_get(hass)
+    entries = hass.config_entries.async_entries(
+        OPENDISPLAY_DOMAIN, include_ignore=False, include_disabled=False
+    )
+    names = (
+        _entry_name(entry, _entry_device(entry, registry))
+        for entry in entries
+        if display_device(entry, registry) is None
+    )
+    return sorted(names, key=str.casefold)
+
+
+def _display_entries(hass: HomeAssistant, device_id: str) -> Iterator[ConfigEntry]:
+    """Go through the entries of a device that belong to OpenDisplay."""
+    device = dr.async_get(hass).async_get(device_id)
+    for entry_id in device.config_entries if device else ():
+        entry = hass.config_entries.async_get_entry(entry_id)
+        if entry is not None and entry.domain == OPENDISPLAY_DOMAIN:
+            yield entry
+
+
 def display_name(hass: HomeAssistant, device_id: str) -> str | None:
     """
     Return the name of an OpenDisplay display, also of one that is not loaded.
 
     None means that OpenDisplay has no display with this ID.
     """
-    device = dr.async_get(hass).async_get(device_id)
-    if device is None:
+    entry = next(_display_entries(hass, device_id), None)
+    if entry is None:
         return None
-    entries = map(hass.config_entries.async_get_entry, device.config_entries)
-    if not any(entry and entry.domain == OPENDISPLAY_DOMAIN for entry in entries):
-        return None
-    return device.name_by_user or device.name or device_id
+    return _entry_name(entry, dr.async_get(hass).async_get(device_id))
 
 
 def loaded_display(hass: HomeAssistant, device_id: str) -> object | None:
@@ -117,16 +176,8 @@ def loaded_display(hass: HomeAssistant, device_id: str) -> object | None:
 
     It is another object after the entry was loaded again.
     """
-    device = dr.async_get(hass).async_get(device_id)
-    for entry_id in device.config_entries if device else ():
-        entry = hass.config_entries.async_get_entry(entry_id)
-        if (
-            entry is not None
-            and entry.domain == OPENDISPLAY_DOMAIN
-            and entry.state is ConfigEntryState.LOADED
-        ):
-            return cast("object", getattr(entry, "runtime_data", None))
-    return None
+    loaded = map(_loaded_data, _display_entries(hass, device_id))
+    return next((data for data in loaded if data is not None), None)
 
 
 def png_digest(png: bytes) -> str:
