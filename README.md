@@ -505,8 +505,9 @@ The elements follow the order of the tree, where the first one is on top. Select
 or drag its row in the tree. An element from the library or the clipboard goes after the selected
 one, or to the end if the container itself is selected. If the container cannot arrange an
 element, Studio says why and changes nothing. Drag a row out of the container to place the
-element yourself: it stays where it is on the display. Studio asks first if a setting that only
-YAML can write would be lost. Elements in such a container cannot be dragged on the canvas yet.
+element yourself: it starts where it was on the display. The others close the gap, so if you put it
+into an absolute container that is in the same row, it moves along with that container. Studio asks
+before a move or a paste loses a setting that only YAML can write. Elements in such a container cannot be dragged on the canvas yet.
 
 Studio tells you before the import when the file uses widgets or fonts that you do
 not have. You can import it anyway and install them later.

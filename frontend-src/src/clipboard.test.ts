@@ -371,6 +371,45 @@ describe("copies in an automatic container", () => {
     });
   });
 
+  it("stay where the backend accepts them, each on its own", () => {
+    const dashboard = dashboardWith([
+      containerItem("plain", [], { x: 20, y: 30 }),
+    ]);
+    const { width, height } = dashboard.display;
+    const child = textItem("child");
+    const far = containerItem("far", [child], { x: width * 5, y: 40 });
+    const label = textItem("label");
+    label.primitive = { ...label.primitive, x: width * 5, y: height * 5 };
+    const data = { items: [far, label, widgetItem("near")] };
+    for (const parentId of [undefined, "plain"]) {
+      const target = { parentId };
+      const pastedIds = pasteItems(dashboard, data, target, {
+        delta: { x: 0, y: 0 },
+      });
+      const [box, text, near] = pastedIds.map(
+        (id) => locate(dashboard.items, id)?.item
+      );
+      const origin = parentId ? { x: 20, y: 30 } : { x: 0, y: 0 };
+      expect(box).toMatchObject({ x: width * 2, y: 40 - origin.y });
+      // What is in a container keeps its place there.
+      const [inside] = box?.kind === "container" ? box.children : [];
+      expect(textAt(inside)).toEqual(textAt(child));
+      expect(textAt(text).x).toBeLessThanOrEqual(width * 2);
+      expect(textAt(text).y).toBeLessThanOrEqual(height * 2);
+      expect(near).toMatchObject({
+        frame: { x: 10 - origin.x, y: 10 - origin.y },
+      });
+    }
+  });
+
+  it("do not leave what the backend accepts when one is duplicated", () => {
+    const start = dashboardWith([]);
+    const x = start.display.width * 2;
+    start.items.push(containerItem("edge", [], { x, y: 0 }));
+    const [id] = duplicateItems(start, ["edge"]);
+    expect(locate(start.items, id)?.item).toMatchObject({ x, y: COPY_OFFSET });
+  });
+
   it("move one place along the list, which starts with the first element", () => {
     const dashboard = layouts();
     const order = () => ids(listed(dashboard, "row"));

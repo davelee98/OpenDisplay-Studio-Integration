@@ -1798,7 +1798,8 @@ YAML-only rules protected across all editing paths.
   - [x] **L5.2a** Commands, tree and keyboard: delete, cut, copy, paste, duplicate, add from
     the library and change the order in an automatic container, and move elements into and out
     of it in the tree. An element that a layout cannot arrange is refused with the reason.
-    Taking one out keeps the frame it had, and asks before a setting from YAML is lost.
+    Taking one out keeps the frame it had. A move or a paste asks before a setting from YAML
+    is lost.
   - [ ] **L5.2b** Dragging on the canvas with an insertion marker.
   - [ ] **L5.2c** Handles on the axes that can be controlled.
 

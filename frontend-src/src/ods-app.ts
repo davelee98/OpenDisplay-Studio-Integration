@@ -8,12 +8,14 @@ import {
   askForPlaces,
   insertAt,
   insertionRefusal,
+  isInLayout,
   moveInTree,
   moveNeedsPlaces,
   moveRefusal,
   newArrival,
   refusalText,
   rulesLostBy,
+  rulesLostIn,
   type Places,
   type Refusal,
   type TreeMove,
@@ -415,13 +417,39 @@ interface PendingLayout extends LayoutChange {
   leftOut: WidgetItem[];
 }
 
-/** What a container that became absolute could not keep. The user closes this hint. */
+/** What elements could not keep outside of a layout. The user closes this hint. */
 interface LayoutNote {
-  containerId: string;
-  /** Set when the note is about this one element, which was taken out of the container. */
-  itemId?: string;
   /** The names of the elements that look different now. */
   names: string[];
+  /** Whether the change that it is about is still in the dashboard. */
+  isCurrent: (items: StudioItem[]) => boolean;
+}
+
+/** A move or a paste, while asked about the settings from YAML that it would drop. */
+interface SettingsQuestion {
+  heading: string;
+  body: string;
+  confirmLabel: string;
+  discarded: LayoutPlan["discarded"];
+  /** What the user is told when the dashboard has changed under the question. */
+  failure: string;
+  asked: AskedAbout;
+  goOn: () => void;
+}
+
+/** The clipboard with places, for a container that does not arrange its elements. */
+interface PlacedClipboard {
+  data: ClipboardData;
+  /** Where the layouts around that container have put things. */
+  bounds?: Places["bounds"];
+  /** The ids on the clipboard of elements that look different outside of their layout. */
+  changed: Set<string>;
+}
+
+/** The dashboard that something was asked about, and the round of changes it was in. */
+interface AskedAbout {
+  dashboard: Dashboard;
+  round: number;
 }
 
 /** The layout the user chose for a container of an advanced dashboard. */
@@ -612,12 +640,16 @@ export class OdsApp extends LitElement {
   @state() private pendingLayout?: PendingLayout;
   /** Another layout for a container, while asked about the settings it would drop. */
   @state() private pendingLayoutChoice?: LayoutQuestion;
-  /** An element on its way to another container, while asked the same about its settings. */
-  @state() private pendingMove?: TreeMove;
-  /** Why a container did not take an element, until the user does something else. */
+  /** Elements on their way to another container, while asked the same about their settings. */
+  @state() private pendingSettings?: SettingsQuestion;
+  /** Why elements did not get where the user wanted them, until the user does something else. */
   @state() private refusal = "";
   /** Counts what ends a layout change that still waits for its answer. */
   private layoutRound = 0;
+  /** Counts undo and redo, which end a paste that still waits. */
+  private restoreRound = 0;
+  /** What pastes that wait were asked about. One that lands does not end the others. */
+  private pasteAsked?: AskedAbout;
   /** The picture that was shown when the widgets were loaded again, drawn by the old ones. */
   private previewBeforeReload?: ComposePreviewResponse;
   @state() private layoutNote?: LayoutNote;
@@ -1400,7 +1432,7 @@ export class OdsApp extends LitElement {
     this.inspector?.cancelDrag();
     this.pendingLayout = undefined;
     this.pendingLayoutChoice = undefined;
-    this.pendingMove = undefined;
+    this.pendingSettings = undefined;
     this.dropLayoutChange();
     this.pendingDeleteIds = [];
     this.dropSettings();
@@ -1839,6 +1871,8 @@ export class OdsApp extends LitElement {
     // Undo takes back what the user did, not that the dashboard was saved since then.
     this.current = asVersion(snapshot, this.current);
     this.layoutRound += 1;
+    this.restoreRound += 1;
+    this.refusal = "";
     this.dropPassedNote(this.current);
     this.dirty = true;
     this.keepExistingSelection(snapshot);
@@ -1846,16 +1880,9 @@ export class OdsApp extends LitElement {
     if (hasSameCanvas(before, snapshot.display)) this.schedulePreview();
     else this.showNewCanvas();
   }
-  /** Undo that made a container automatic again has passed the change the hint is about. */
+  /** Undo has passed the change that the hint is about, which redo does not bring back. */
   private dropPassedNote({ items }: Dashboard): void {
-    const { containerId = "", itemId } = this.layoutNote ?? {};
-    const container = findItem(items, containerId);
-    if (!container || !isAutomatic(container) || !isContainer(container)) {
-      return;
-    }
-    if (!itemId || container.children.some(({ id }) => id === itemId)) {
-      this.layoutNote = undefined;
-    }
+    if (!this.layoutNote?.isCurrent(items)) this.layoutNote = undefined;
   }
   private undo = (): void => {
     if (this.current) this.restore(this.history.undo(this.current));
@@ -2040,7 +2067,7 @@ export class OdsApp extends LitElement {
   }
 
   private paste(): void {
-    this.pasteWith(() => ({ delta: { x: COPY_OFFSET, y: COPY_OFFSET } }));
+    this.pasteWith({ delta: { x: COPY_OFFSET, y: COPY_OFFSET } });
   }
 
   /** Paste Here puts the copies at the pointer, in the container under it. */
@@ -2048,36 +2075,61 @@ export class OdsApp extends LitElement {
     const point = this.menu?.point;
     const dashboard = this.current;
     if (!point || !dashboard) return;
-    this.pasteWith(() => ({ anchor: point }), {
-      parentId: this.containerUnder(point),
-    });
+    this.pasteWith(
+      { anchor: point },
+      {
+        parentId: this.containerUnder(point),
+      }
+    );
   }
 
   private pasteWith(
-    placement: () => PastePlacement,
+    placement: PastePlacement,
     forcedTarget?: { parentId?: string }
   ): void {
     const dashboard = this.current;
     const data = this.clipboard ?? readClipboard();
     if (!dashboard || !data) return;
     const target = forcedTarget ?? pasteTarget(dashboard, this.selection);
+    if (this.isRefused(data.items, target.parentId)) return;
+    const { parentId } = target;
+    const parent = parentId ? findItem(dashboard.items, parentId) : undefined;
+    const text = strings.structure;
+    this.askAboutSettings({
+      heading: text.pasteTitle,
+      body: text.pasteBody,
+      confirmLabel: strings.commands.paste,
+      discarded: rulesLostIn(data.items, parent),
+      failure: text.pasteFailed,
+      asked: { dashboard, round: this.layoutRound },
+      goOn: () => this.pasteAt(dashboard, data, target, placement),
+    });
+  }
+
+  private pasteAt(
+    dashboard: Dashboard,
+    data: ClipboardData,
+    target: PasteTarget,
+    placement: PastePlacement
+  ): void {
     if (
       this.widgetVersions.outdated([data]).length > 0 ||
       pasteNeedsPlaces(dashboard, data, target)
     ) {
-      void this.pasteLater(data, target, placement());
+      void this.pasteLater(dashboard, data, target, placement);
       return;
     }
-    this.insert(this.widgetVersions.convert(data), target, placement());
+    this.insert(this.widgetVersions.convert(data), target, placement);
   }
 
+  /** Puts the elements in the dashboard, selects them and returns their ids. */
   private insert(
     data: ClipboardData,
     target: PasteTarget,
     placement: PastePlacement,
     bounds?: Record<string, ItemBounds>
-  ): void {
-    if (this.isRefused(data.items, target.parentId)) return;
+  ): string[] {
+    if (this.isRefused(data.items, target.parentId)) return [];
     let created: string[] = [];
     this.mutate((next) => {
       const parent = findItem(next.items, target.parentId ?? "");
@@ -2087,6 +2139,7 @@ export class OdsApp extends LitElement {
           : pasteItems(next, data, target, placement, bounds);
     });
     if (created.length > 0) this.setSelection(created);
+    return created;
   }
 
   /** Whether a container does not take the elements, and says why. */
@@ -2130,11 +2183,15 @@ export class OdsApp extends LitElement {
    * of it can be converted, and what an automatic layout has placed.
    */
   private async pasteLater(
+    dashboard: Dashboard,
     data: ClipboardData,
     target: PasteTarget,
     placement: PastePlacement
   ): Promise<void> {
     const { openingRound: round, widgetVersions: versions } = this;
+    const { restoreRound: restores } = this;
+    const asked = this.askAboutPaste(dashboard);
+    const needsPlaces = pasteNeedsPlaces(dashboard, data, target);
     const outdated = versions.outdated([data]);
     if (outdated.length > 0 && !(await this.askToConvert(outdated))) {
       this.error = strings.library.conversionFailed;
@@ -2143,31 +2200,73 @@ export class OdsApp extends LitElement {
     // The undo step of a drag, and Escape, go back to where the drag began.
     await this.canvas?.changeEnded;
     // Settings that were asked for before the paste can have opened since then.
-    if (round !== this.openingRound || this.settingsDialog) return;
+    if (round !== this.openingRound || this.settingsDialog) {
+      // Nobody waits for a paste in a dashboard that was left.
+      const isSameEditing = asked.round === this.layoutRound;
+      if (isSameEditing && this.isBeingEdited(dashboard.id)) {
+        this.refusal = strings.structure.pasteFailed;
+      }
+      return;
+    }
     if (versions.outdated([data]).length > 0) {
       this.error = versions.failure(data) ?? strings.library.conversionFailed;
       return;
     }
-    if (!placed) {
-      this.error = strings.structure.pasteFailed;
+    // Places are about the dashboard as it was. A converted widget only must not follow an undo.
+    const isWanted = needsPlaces
+      ? this.isStillAsked(asked.dashboard, asked.round)
+      : restores === this.restoreRound;
+    if (!placed || !isWanted) {
+      this.refusal = strings.structure.pasteFailed;
       return;
     }
-    this.insert(
+    const created = this.insert(
       versions.convert(placed.data),
       target,
       placement,
       placed.bounds
     );
+    if (this.current) asked.dashboard = this.current;
+    asked.round = this.layoutRound;
+    this.noteDifferent(
+      created.filter((_id, index) => placed.changed.has(data.items[index].id))
+    );
+  }
+
+  /** What a paste is asked about: the same as those that wait, unless something else changed. */
+  private askAboutPaste(dashboard: Dashboard): AskedAbout {
+    const { pasteAsked: before } = this;
+    if (before && this.isStillAsked(before.dashboard, before.round)) {
+      return before;
+    }
+    const asked = { dashboard, round: this.layoutRound };
+    this.pasteAsked = asked;
+    return asked;
+  }
+
+  /** Names the pasted elements that look different now than they did in their layout. */
+  private noteDifferent(ids: string[]): void {
+    if (ids.length === 0) return;
+    const nameOf = (id: string): string[] => {
+      const item = findItem(this.current?.items ?? [], id);
+      return item ? [item.name] : [];
+    };
+    this.layoutNote = {
+      names: ids.flatMap(nameOf),
+      isCurrent: (items) => ids.some((id) => findItem(items, id)),
+    };
   }
 
   /** The clipboard as an absolute container takes it, and where the layouts around that are. */
   private async placedForPaste(
     data: ClipboardData,
     target: PasteTarget
-  ): Promise<{ data: ClipboardData; bounds?: Places["bounds"] } | undefined> {
+  ): Promise<PlacedClipboard | undefined> {
     const { hass, current } = this;
     if (!hass || !current) return undefined;
-    if (!pasteNeedsPlaces(current, data, target)) return { data };
+    if (!pasteNeedsPlaces(current, data, target)) {
+      return { data, changed: new Set() };
+    }
     const { source } = data;
     const ids = data.items.map(({ id }) => id);
     const [taken, around] = await Promise.all([
@@ -2178,6 +2277,7 @@ export class OdsApp extends LitElement {
     return {
       data: taken ? withPlaces(data, taken) : data,
       bounds: around?.bounds,
+      changed: new Set(taken?.freed.flatMap(({ changed }) => changed)),
     };
   }
 
@@ -2797,7 +2897,9 @@ export class OdsApp extends LitElement {
     const { x, y } = catalogCascadePosition(this.current, this.snapEnabled);
     const { parentId, afterId } = pasteTarget(this.current, this.selection);
     const parent = findItem(this.current.items, parentId ?? "");
-    if (parent && isAutomatic(parent)) {
+    // A debug grid covers the display, so it does not belong in a container.
+    const isDebugGrid = value === `primitive:${DEBUG_GRID_TYPE}`;
+    if (parent && isAutomatic(parent) && !isDebugGrid) {
       const added = this.createFromCatalog(value, x, y, this.current);
       if (added) this.addToLayout(added, parent.id, afterId);
       return;
@@ -3376,8 +3478,22 @@ export class OdsApp extends LitElement {
     if (this.refuse(moveRefusal(current, move, this.primitives))) return;
     // Only the last move counts, whichever answer comes first.
     this.layoutRound += 1;
-    if (rulesLostBy(current.items, move).length > 0) this.pendingMove = move;
-    else this.applyMove(move);
+    const text = strings.structure;
+    this.askAboutSettings({
+      heading: text.moveTitle(findItem(current.items, move.itemId)?.name ?? ""),
+      body: text.moveBody,
+      confirmLabel: text.move,
+      discarded: rulesLostBy(current.items, move),
+      failure: text.moveFailed,
+      asked: { dashboard: current, round: this.layoutRound },
+      goOn: () => this.applyMove(move),
+    });
+  }
+
+  /** Asks first when a move or a paste drops settings that only YAML can give back. */
+  private askAboutSettings(question: SettingsQuestion): void {
+    if (question.discarded.length > 0) this.pendingSettings = question;
+    else question.goOn();
   }
 
   private applyMove(move: TreeMove): void {
@@ -3396,41 +3512,42 @@ export class OdsApp extends LitElement {
     asked: Dashboard,
     move: TreeMove
   ): Promise<void> {
-    this.error = "";
     const { itemId } = move;
     const round = this.layoutRound;
     const places = await this.placesOf(hass, asked, [itemId]);
     if (!this.isStillAsked(asked, round)) return;
     if (!places) {
-      this.error = strings.structure.moveFailed;
+      this.refusal = strings.structure.moveFailed;
       return;
     }
     const mutator = (next: Dashboard): void =>
       moveInTree(next, move, this.primitives, places);
-    const { item, parent } = locate(asked.items, itemId) ?? {};
+    const item = findItem(asked.items, itemId);
     const looksDifferent = places.freed.some(({ changed }) =>
       changed.includes(itemId)
     );
-    if (item && parent && looksDifferent) {
-      const names = [item.name];
+    if (item && looksDifferent) {
       this.setContainerLayout(mutator, {
-        containerId: parent.id,
-        itemId,
-        names,
+        names: [item.name],
+        isCurrent: (items) =>
+          findItem(items, itemId) !== undefined && !isInLayout(items, itemId),
       });
     } else {
       this.mutate(mutator);
     }
   }
 
-  private acceptMove(): void {
-    const move = this.pendingMove;
-    this.pendingMove = undefined;
-    if (move) this.applyMove(move);
+  private acceptLostSettings(): void {
+    const question = this.pendingSettings;
+    this.pendingSettings = undefined;
+    if (!question) return;
+    const { asked, goOn, failure } = question;
+    if (this.isStillAsked(asked.dashboard, asked.round)) goOn();
+    else this.refusal = failure;
   }
 
-  private cancelMove(): void {
-    this.pendingMove = undefined;
+  private cancelLostSettings(): void {
+    this.pendingSettings = undefined;
   }
 
   private canEditFields(keys: string[]): boolean {
@@ -3557,9 +3674,13 @@ export class OdsApp extends LitElement {
       const names = allItems(asked.items)
         .filter(({ id }) => freed.changed.includes(id))
         .map(({ name }) => name);
+      const isCurrent = (items: StudioItem[]): boolean => {
+        const container = findItem(items, itemId);
+        return container !== undefined && !isAutomatic(container);
+      };
       this.setContainerLayout(
         (next) => makeAbsolute(next, freed.container),
-        names.length > 0 ? { containerId: itemId, names } : undefined
+        names.length > 0 ? { names, isCurrent } : undefined
       );
     } catch (error) {
       if (!this.isStillAsked(asked, round)) return;
@@ -3797,21 +3918,18 @@ export class OdsApp extends LitElement {
     );
   }
 
-  private renderMoveDialog(): TemplateResult | typeof nothing {
-    const { pendingMove: move } = this;
-    const items = this.current?.items ?? [];
-    const item = move && findItem(items, move.itemId);
-    if (!item) return nothing;
-    const text = strings.structure;
+  private renderSettingsQuestion(): TemplateResult | typeof nothing {
+    const { pendingSettings: question } = this;
+    if (!question) return nothing;
     return html`
       <ods-confirm-dialog
         eyebrow=${strings.inspector.layout}
-        heading=${text.moveTitle(item.name)}
-        body=${text.moveBody}
-        .names=${this.discardedNames(rulesLostBy(items, move))}
-        confirmLabel=${text.move}
-        @confirm-accept=${this.acceptMove}
-        @confirm-cancel=${this.cancelMove}
+        heading=${question.heading}
+        body=${question.body}
+        .names=${this.discardedNames(question.discarded)}
+        confirmLabel=${question.confirmLabel}
+        @confirm-accept=${this.acceptLostSettings}
+        @confirm-cancel=${this.cancelLostSettings}
       ></ods-confirm-dialog>
     `;
   }
@@ -4101,7 +4219,7 @@ export class OdsApp extends LitElement {
   private renderDialogs(): TemplateResult {
     return html`
       ${this.renderDeleteDialog()} ${this.renderLayoutDialog()}
-      ${this.renderLayoutChoiceDialog()} ${this.renderMoveDialog()}
+      ${this.renderLayoutChoiceDialog()} ${this.renderSettingsQuestion()}
       ${this.renderMenu()}
     `;
   }
@@ -4219,12 +4337,10 @@ export class OdsApp extends LitElement {
     void this.focusPage();
   }
 
-  /** Names what looks different, as long as the container is there. */
+  /** Names what looks different, as long as it is there. */
   private renderLayoutNote(): TemplateResult | typeof nothing {
     const { layoutNote: note, current } = this;
-    if (!note || !findItem(current?.items ?? [], note.containerId)) {
-      return nothing;
-    }
+    if (!note?.isCurrent(current?.items ?? [])) return nothing;
     return html`
       <ha-alert alert-type="info" class="hint layout-note">
         <div class="hint-text" role="group" tabindex="0">

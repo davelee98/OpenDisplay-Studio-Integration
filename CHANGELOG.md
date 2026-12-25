@@ -94,7 +94,8 @@
   rows, and in a row or a column it can fill the rest.
 - Change the order of the elements in such a container with the arrow keys or in the tree, where
   the first element is on top. Add, copy, cut, paste and delete elements there too. An element that
-  you drag out of it in the tree stays where it is on the display.
+  you drag out of it in the tree starts where it was on the display. Studio asks before a move or a
+  paste loses a setting that only YAML can write.
 - Move any layer in the tree with `Alt` and an up or down arrow.
 - For authors of Inklets: `python -m scripts.widget_devkit check` says what is wrong with an
   Inklet: errors, text that is cut off, drawing outside the frame and missing translations, each

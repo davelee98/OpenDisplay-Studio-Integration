@@ -58,7 +58,12 @@ const frameOf = (page: Page, id: string): Promise<number[]> =>
     )
   );
 
-/** The picture of a change is asked for a moment later, which clears an earlier message. */
+const notPasted = (page: Page): Locator =>
+  page.getByText("The elements could not be pasted");
+const looksDifferent = (page: Page, name: string): Locator =>
+  page.getByText(`These elements can look different now: ${name}`);
+
+/** The picture of a change is asked for a moment later. A message has to outlast that. */
 const pictureIsAskedFor = async (page: Page): Promise<void> => {
   const items = await storedItems(page);
   await expect
@@ -226,6 +231,22 @@ const mixed = board("Mixed", [
   },
 ]);
 
+/** A text that the row makes narrower than it is. */
+const narrow = board("Narrow", [
+  container("row", "Row", 40, { display: "flex" }, [
+    {
+      id: "label",
+      name: "Label",
+      kind: "primitive",
+      locked: false,
+      hidden: false,
+      layoutRules: { w: 20 },
+      primitive: { type: "text", value: "Living room", x: 5, y: 5, size: 20 },
+    },
+    inklet("clock", "Clock", { w: 60 }),
+  ]),
+]);
+
 /** Tall enough for every row of the tree. */
 test.use({ viewport: { width: 1440, height: 1300 } });
 
@@ -241,6 +262,7 @@ test.beforeEach(async ({ page }) => {
         ])
       ),
       mixed,
+      narrow,
     ]
   );
   await openGallery(page);
@@ -481,10 +503,12 @@ test("an answer about an element that has changed since is ignored, and a failur
   await expect(status(page)).toHaveText("Clock: 2 of 3");
   await expect(row(page, "clock")).toHaveAttribute("data-depth", "1");
 
-  await pictureIsAskedFor(page);
   await onCommand(page, FREE, "drop");
   await dropRow(page, "clock", page.locator(".root-row"), "middle");
-  await expect(page.getByText("The element could not be moved")).toBeVisible();
+  const failure = page.getByText("The element could not be moved");
+  await expect(failure).toBeVisible();
+  await pictureIsAskedFor(page);
+  await expect(failure).toBeVisible();
   expect(await namesOf(page, "row")).toEqual(["Date", "Clock", "Label"]);
 });
 
@@ -548,13 +572,12 @@ test("cut out and paste at the top level keeps the frame", async ({ page }) => {
   expect(await frameOf(page, id)).toEqual([x + 8, y + 8, width, height]);
   expect((await storedItems(page)).at(-1)).not.toHaveProperty("layoutRules");
 
-  await pictureIsAskedFor(page);
   await onCommand(page, FREE, "drop");
   await page.keyboard.press("Escape");
   await page.keyboard.press("Control+v");
-  await expect(
-    page.getByText("The elements could not be pasted")
-  ).toBeVisible();
+  await expect(notPasted(page)).toBeVisible();
+  await pictureIsAskedFor(page);
+  await expect(notPasted(page)).toBeVisible();
   // It still goes into a layout, which does not need its place.
   await row(page, "grid").click();
   await page.keyboard.press("Control+v");
@@ -576,4 +599,127 @@ test("a whole layout is copied and deleted like any other container", async ({
   await button(page, "Delete element").click();
   await expect.poll(() => callCount(page, PREVIEW)).toBeGreaterThan(before);
   expect(await storedItems(page)).toHaveLength(4);
+});
+
+for (const [target, kept] of [
+  ["plain", undefined],
+  ["grid", { w: 50 }],
+] as const) {
+  test(`a paste into the ${target} container asks before it loses settings from YAML`, async ({
+    page,
+  }) => {
+    await openDashboard(page, "Mixed");
+    const dialog = page.locator("ods-confirm-dialog");
+    const { length } = await childrenOf(page, target);
+    await outline(page, "date").click();
+    await page.keyboard.press("Control+c");
+    await row(page, target).click();
+    await page.keyboard.press("Control+v");
+    await expect(dialog.getByRole("listitem")).toHaveText(["Date: Grow 2"]);
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(button(page, "Undo")).toBeDisabled();
+    expect(await callCount(page, FREE)).toBe(0);
+
+    // Cancel has kept the clipboard.
+    await page.keyboard.press("Control+v");
+    await dialog.getByRole("button", { name: "Paste", exact: true }).click();
+    await expect
+      .poll(async () => (await childrenOf(page, target)).length)
+      .toBe(length + 1);
+    const pasted = (await childrenOf(page, target)).at(-1);
+    expect(pasted?.layoutRules).toEqual(kept);
+    await button(page, "Undo").click();
+    await expect(button(page, "Undo")).toBeDisabled();
+  });
+}
+
+test("a paste that waits does not land after an undo, and says so", async ({
+  page,
+}) => {
+  await openDashboard(page, "Mixed");
+  await outline(page, "clock").click();
+  await page.keyboard.press("Control+x");
+  await onCommand(page, FREE, "wait");
+  await page.keyboard.press("Control+v");
+  await button(page, "Undo").click();
+  await expect(row(page, "clock")).toHaveCount(1);
+  await finishCommands(page, FREE);
+  await expect(notPasted(page)).toBeVisible();
+  expect(await rows(page)).toHaveLength(8);
+  await expect(button(page, "Undo")).toBeDisabled();
+});
+
+test("two pastes that wait both land", async ({ page }) => {
+  await openDashboard(page, "Mixed");
+  await outline(page, "clock").click();
+  await page.keyboard.press("Control+x");
+  await onCommand(page, FREE, "wait");
+  await page.keyboard.press("Control+v");
+  await page.keyboard.press("Control+v");
+  await finishCommands(page, FREE);
+  await expect(page.locator(".layer-row")).toHaveCount(9);
+  await expect(notPasted(page)).toHaveCount(0);
+});
+
+test("a debug grid goes to the top level, whatever is selected", async ({
+  page,
+}) => {
+  await openDashboard(page, "Mixed");
+  await outline(page, "clock").click();
+  await libraryItem(page, "Debug grid").click();
+  await expect(page.locator(".layer-row.active")).toHaveAttribute(
+    "data-depth",
+    "0"
+  );
+  expect((await storedItems(page)).at(-1)).toMatchObject({
+    primitive: { type: "debug_grid" },
+  });
+});
+
+test("an element that can look different outside of its layout is named", async ({
+  page,
+}) => {
+  await openDashboard(page, "Narrow");
+  await outline(page, "label").click();
+  await page.keyboard.press("Control+c");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Control+v");
+  const pasted = page.locator(".layer-row.active");
+  await expect(pasted).toHaveAttribute("data-depth", "0");
+  const name = await pasted.locator("strong").innerText();
+  await expect(looksDifferent(page, name)).toBeVisible();
+  await button(page, "Undo").click();
+  await expect(looksDifferent(page, name)).toHaveCount(0);
+
+  await dropRow(page, "label", page.locator(".root-row"), "middle");
+  await expect(looksDifferent(page, "Label")).toBeVisible();
+  await button(page, "Undo").click();
+  await expect(looksDifferent(page, "Label")).toHaveCount(0);
+});
+
+test("nothing is duplicated in a locked container", async ({ page }) => {
+  await openDashboard(page, "Row");
+  await row(page, "box").click();
+  await page.getByRole("button", { name: "Lock Box" }).click();
+  const before = await rows(page);
+  await row(page, "two").click();
+  await page.keyboard.press("Control+d");
+  await expect(page.getByText("Box is locked.")).toBeVisible();
+  expect(await rows(page)).toEqual(before);
+});
+
+test("a key after an undo is an undo step of its own", async ({ page }) => {
+  await openDashboard(page, "Row");
+  await outline(page, "one").click();
+  // The clock stands still, so all of it is within one burst.
+  await page.evaluate(() => {
+    const now = Date.now();
+    Date.now = () => now;
+  });
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Control+z");
+  await page.keyboard.press("ArrowRight");
+  expect(await namesOf(page, "box")).toEqual(["Two", "One", "Three", "Four"]);
+  await button(page, "Undo").click();
+  expect(await namesOf(page, "box")).toEqual(["One", "Two", "Three", "Four"]);
 });

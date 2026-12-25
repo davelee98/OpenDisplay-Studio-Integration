@@ -281,7 +281,9 @@ and the tree change which elements an automatic container has, and their order (
 the place. An element that comes in keeps its rules if it was in an automatic container, except
 those that the new layout does not have. Otherwise it gets the size it was drawn with, and a new
 Inklet the size of its package. An element that goes out to an absolute parent keeps the frame
-that the backend gave it. Dragging on the canvas still protects the entire selection if it would
+that the backend gave it, as far as a stored place may be from the display. That frame is relative
+to the new parent, which can shift itself if it is in the same layout and the gap closes. A move
+and a paste ask first if they would drop a rule that only YAML can write. Dragging on the canvas still protects the entire selection if it would
 change an automatic layout, including by moving a container around it or dropping an element into
 it. The panel can move such a container, but
 not resize a group with an automatic layout in it, because that would scale the elements.

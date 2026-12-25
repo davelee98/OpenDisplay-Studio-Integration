@@ -246,7 +246,10 @@ export const itemOnDisplay = (
 };
 
 /** Moves an element back to where the backend accepts it. A layout can place it anywhere. */
-const keepInReach = (item: StudioItem, display: Dashboard["display"]): void => {
+export const keepInReach = (
+  item: StudioItem,
+  display: Dashboard["display"]
+): void => {
   limitStoredPlace(item, display);
   if (item.kind !== "primitive") return;
   const { x, y, width, height } = itemBounds(item);
@@ -291,7 +294,20 @@ export const moveRefusal = (
   return insertionRefusal(dashboard, [item], to.id, definitions);
 };
 
-/** The settings from YAML that mean nothing in the container an element is moved to. */
+/** The settings from YAML that mean nothing to elements in a container, or at the top level. */
+export const rulesLostIn = (
+  arriving: StudioItem[],
+  container: StudioItem | undefined
+): LayoutPlan["discarded"] => {
+  const mode = container && modeOf(container);
+  return arriving.flatMap((item) =>
+    customRules(item)
+      .filter(({ key }) => isMisplacedRule(key, mode))
+      .map((rule) => ({ item: item.name, rule }))
+  );
+};
+
+/** The settings that a move in the tree would lose. */
 export const rulesLostBy = (
   items: StudioItem[],
   move: TreeMove
@@ -299,10 +315,7 @@ export const rulesLostBy = (
   const item = locate(items, move.itemId)?.item;
   const change = newParent(items, move);
   if (!item || !change?.from) return [];
-  const mode = change.to && modeOf(change.to);
-  return customRules(item)
-    .filter(({ key }) => isMisplacedRule(key, mode))
-    .map((rule) => ({ item: item.name, rule }));
+  return rulesLostIn([item], change.to);
 };
 
 /** Whether a move has to know first where a layout has put things. */

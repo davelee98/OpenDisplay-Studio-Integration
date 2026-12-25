@@ -544,6 +544,9 @@ export const german: StringsOverride = {
     moveBody:
       "Diese Einstellungen stammen aus YAML und haben am neuen Platz keine Bedeutung. Sie werden entfernt.",
     move: "Verschieben",
+    pasteTitle: "Ohne diese Einstellungen einfügen?",
+    pasteBody:
+      "Sie stammen aus YAML und haben am neuen Platz keine Bedeutung. Die eingefügten Elemente haben sie nicht.",
     moveFailed: "Das Element konnte nicht verschoben werden",
     pasteFailed: "Die Elemente konnten nicht eingefügt werden",
     root: (count: number): string =>

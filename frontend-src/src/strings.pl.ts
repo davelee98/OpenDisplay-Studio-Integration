@@ -543,6 +543,9 @@ export const polish: StringsOverride = {
     moveBody:
       "Te ustawienia pochodzą z YAML i nie mają znaczenia w nowym miejscu. Zostaną usunięte.",
     move: "Przenieś",
+    pasteTitle: "Wkleić bez tych ustawień?",
+    pasteBody:
+      "Pochodzą z YAML i nie mają znaczenia w nowym miejscu. Wklejone elementy nie będą ich miały.",
     moveFailed: "Nie udało się przenieść elementu",
     pasteFailed: "Nie udało się wkleić elementów",
     root: (count: number): string =>

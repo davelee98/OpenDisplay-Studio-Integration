@@ -3,6 +3,7 @@ import {
   insertAt,
   isInLayout,
   itemOnDisplay,
+  keepInReach,
   needPlaces,
   type Places,
 } from "./automatic-children";
@@ -176,6 +177,8 @@ export const pasteItems = (
   const copies = data.items.map((source) => {
     const copy = structuredClone(source);
     translateItem(copy, delta.x - origin.x, delta.y - origin.y);
+    // Each on its own, as in the tree: one that a layout has pushed far out moves alone.
+    keepInReach(copy, dashboard.display);
     renew(copy, pool);
     return copy;
   });
@@ -231,6 +234,7 @@ export const duplicateItems = (
     const copy = structuredClone(found.item);
     if (!isInLayout(dashboard.items, id)) {
       translateItem(copy, COPY_OFFSET, COPY_OFFSET);
+      keepInReach(copy, dashboard.display);
     }
     renew(copy, pool);
     found.siblings.splice(found.siblings.indexOf(found.item) + 1, 0, copy);

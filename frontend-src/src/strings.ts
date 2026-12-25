@@ -584,6 +584,9 @@ export const strings = {
     moveBody:
       "These settings were made in YAML and have no meaning in the new place. They will be removed.",
     move: "Move",
+    pasteTitle: "Paste without these settings?",
+    pasteBody:
+      "They were made in YAML and have no meaning in the new place. The pasted elements will not have them.",
     moveFailed: "The element could not be moved",
     pasteFailed: "The elements could not be pasted",
     collapseRow: (name: string): string => `Collapse ${name}`,
