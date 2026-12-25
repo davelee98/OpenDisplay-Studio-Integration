@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The start and end angle of an arc can have a fraction, such as 22.5 degrees, also from a template.
 - Keep dashboards clear of the frame around a display. Enter how many pixels the frame hides at each
   edge, in the settings under Displays, and every dashboard on that display gets a little smaller, so
   that nothing is behind the frame. Text stays as sharp as before. The editor shows the hidden edges

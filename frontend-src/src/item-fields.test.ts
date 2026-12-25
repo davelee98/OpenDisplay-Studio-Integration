@@ -273,6 +273,18 @@ describe("fieldFormSchema", () => {
     expect(series.object.fields.value_scale.selector.number.step).toBe("any");
   });
 
+  it.each(["start_angle", "end_angle"])(
+    "lets the %s of an arc have a fraction",
+    (key) => {
+      const arc = primitiveItem("arc", "arc");
+      const { grid } = layoutFields(arc, dashboard, primitiveDefinitions);
+      const decimal = grid.filter((field) => field.decimal);
+
+      expect(keys(decimal)).toContain(key);
+      expect(keys(decimal)).not.toContain("radius");
+    }
+  );
+
   it.each(["yaxis", "xaxis"])(
     "calls the renderer's `lines` grid of %s Solid",
     (key) => {

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Coroutine, Iterable
+from collections.abc import Callable, Coroutine, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from functools import partial
@@ -16,6 +16,15 @@ from odl_layout import LayoutError  # type: ignore[import-untyped]
 
 from .absolute_layout import FreedContainer, free_container
 from .automatic_layout import Arrangement, arrange, has_automatic_containers
+from .converted_widget import (
+    NO_SOURCES,
+    NOTHING,
+    ConversionError,
+    DrawnWidget,
+    UndrawableElementsError,
+    check_template,
+    converted_widget,
+)
 from .data_providers.resolver import HOME, DataResolver, RequestKey, provider_params
 from .element_check import checked_elements
 from .expressions import (
@@ -547,6 +556,97 @@ async def async_free_container(
     except LayoutError as err:
         raise DashboardCompileError(str(err)) from err
     return freed
+
+
+async def async_convert_widget(  # noqa: PLR0913
+    hass: HomeAssistant,
+    dashboard: dict[str, Any],
+    item: dict[str, Any],
+    registry: WidgetRegistry,
+    type_names: Mapping[str, str],
+    *,
+    run_job: RunJob,
+    run_limited: RunLimited,
+) -> dict[str, Any]:
+    """
+    Return the group of elements that looks like an Inklet of a valid dashboard now.
+
+    The Inklet is compiled as for a picture, always with real data. Nothing is stored.
+    Raises `ConversionError` when it cannot look the same, and `DashboardCompileError`
+    when it cannot be drawn.
+    """
+    check_template(item)
+    warnings: list[RenderWarning] = []
+    _, installed, items = await _async_inputs(hass, dashboard, warnings)
+    failures = ItemFailures(registry.failure_log, dashboard.get("id"), warnings)
+    resolver = DataResolver(
+        registry.providers, registry.last_data, registry.failure_log
+    )
+    display = _display_context(dashboard["display"], font_directories(hass))
+    arrangement = await _async_arrange(items, registry, display, run_job)
+    placed = _shown_widget(item, items, arrangement)
+    if item["widget"]["type"] not in registry.widget_types:
+        raise ConversionError(NOTHING, "its widget is not installed", item)
+    settings = _WidgetSettings(installed, dashboard.get("timeFormat"))
+    job = _plan_widgets([placed], registry, resolver, settings, failures).get(
+        item["id"]
+    )
+    if job is not None and job.awaiting_source:
+        raise ConversionError(NO_SOURCES, "it has no sources yet", item)
+    await resolver.async_resolve(hass, dashboard["language"])
+    if job is not None and (gone := _sources_gone(hass, job, resolver)):
+        names = ", ".join(gone)
+        message = f"Home Assistant does not have {names}"
+        raise ConversionError(NO_SOURCES, message, item, sources=names)
+    bounds = _bounds(placed, {})
+    drawn = await _async_widget_elements(
+        run_limited,
+        job,
+        resolver,
+        (bounds, display, dashboard["language"], dt_util.now()),
+        registry,
+        failures,
+    )
+    if drawn is None:
+        reason = warnings[-1].details["message"]
+        raise DashboardCompileError(f"{item['name']}: {reason}")
+    frame = Box(**placed.item["frame"])
+    widget = DrawnWidget(item, bounds, frame, drawn, items, arrangement)
+    try:
+        group: dict[str, Any] = await run_job(
+            converted_widget, widget, registry, display, type_names
+        )
+    except (LayoutError, UndrawableElementsError) as err:
+        raise DashboardCompileError(f"{item['name']}: {err}") from err
+    return group
+
+
+def _sources_gone(
+    hass: HomeAssistant, job: _WidgetJob, resolver: DataResolver
+) -> list[str]:
+    """Return the chosen sources of an Inklet that do not exist, each one once."""
+    gone: dict[str, None] = {}
+    for source in job.package.manifest["sources"]:
+        picks = [pick["id"] for pick in job.picks.get(source["key"], [])]
+        if "entity" in source["selector"]:
+            gone |= dict.fromkeys(pick for pick in picks if not hass.states.get(pick))
+        requests = job.requests.get(source["key"], [])
+        gone |= dict.fromkeys(key[1] for key in requests if resolver.is_missing(key))
+    return list(gone)
+
+
+def _shown_widget(
+    item: dict[str, Any], items: list[dict[str, Any]], arrangement: Arrangement
+) -> Placed:
+    """Return where an Inklet is, or refuse one that is not drawn."""
+    if (error := arrangement.failures.get(item["id"])) is not None:
+        raise DashboardCompileError(f"{item['name']}: {error}") from error
+    for placed in flatten_items(arrangement.place(items)):
+        if placed.item["id"] == item["id"] and not placed.hidden:
+            if _bounds(placed, {}).is_empty:
+                break
+            return placed
+    raise ConversionError(NOTHING, "it is not shown now", item)
 
 
 async def _async_load_contents(

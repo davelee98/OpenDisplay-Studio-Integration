@@ -90,7 +90,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Fitting the frame | Each Inklet decides for itself | Main value first, then whole rows; never a cut-off number ([content that fits](LAYOUT_BACKLOG.md#make-inklets-work-together)) |
 | Text size | A text size option in some Inklets | A text scale for every Inklet, separate from canvas zoom (B34) |
 | Reusable compositions | Copy and paste, or duplicate a group | Save a group as a template, drop it from the library and share it as a file (R 9.13f, 9.13g) |
-| Editing beyond the options | Not possible | Convert an instance to a static snapshot of editable dashboard elements (R 8.5.4). Its package stays unchanged |
+| Editing beyond the options | Not possible in the panel. The backend can already turn an Inklet into elements that look the same | Convert an instance to a static snapshot of editable dashboard elements from its menu (R 8.5.4b). Its package stays unchanged |
 | **Inklet packages** | | |
 | Installing | Copy a folder to `/config`, then reload without a restart | Manage packages in Settings (R 10.4). Upload and installation ship together with the confirmation in R 20.1. |
 | Notice before installing | Uploading is not possible yet | Show the declared author, name and version. Explain that the code runs with Home Assistant's permissions. Require an administrator to confirm before installing or running any uploaded code, including updates (R 20.1). |
