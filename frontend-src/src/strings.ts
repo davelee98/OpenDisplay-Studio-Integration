@@ -72,6 +72,7 @@ export const strings = {
     },
     save: "Save dashboard",
     toggleCode: "Switch between design and ODL",
+    tryDisplay: "Try another display",
     zoomIn: "Zoom in",
     zoomOut: "Zoom out",
     zoomReset: "Reset zoom",
@@ -649,6 +650,33 @@ export const strings = {
       `Use ${size(width, height)}`,
     misfit: "This dashboard no longer fits its display",
     change: "Change display",
+  },
+
+  /** Looking at the open dashboard on another display, which changes nothing. */
+  displayTrial: {
+    title: "Try on another display",
+    hint: "Only a preview. Your dashboard does not change.",
+    keep: "To keep a display, choose it in Dashboard settings.",
+    drawing: "Drawing…",
+    wrongSize: "Enter a width and a height from 64 to 4096 pixels.",
+    colors: {
+      title: "Colors this display lacks are shown as the nearest ones",
+      help: "Colors in templates stay as they are.",
+    },
+    outside: {
+      title: "These elements are cut or not visible on this display",
+      help: "Studio does not scale or move them.",
+      helpWithMoved:
+        "Studio scales and moves only the elements in the next list.",
+    },
+    cannotTell: {
+      title: "Studio cannot tell which elements are cut or not visible",
+      help: "Look at the edges of the picture.",
+    },
+    moved: {
+      title: "These elements cannot keep their place or size on this display",
+      help: "They are too far outside or too large and are shown nearer or smaller.",
+    },
   },
 
   /** Finding out which way up a display hangs, with a card that has a number in each corner. */

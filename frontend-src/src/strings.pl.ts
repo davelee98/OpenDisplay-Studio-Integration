@@ -47,6 +47,7 @@ export const polish: StringsOverride = {
     rename: "Zmień nazwę",
     save: "Zapisz dashboard",
     toggleCode: "Przełącz między projektem a ODL",
+    tryDisplay: "Wypróbuj inny wyświetlacz",
     zoomIn: "Powiększ",
     zoomOut: "Pomniejsz",
     zoomReset: "Resetuj powiększenie",
@@ -632,6 +633,33 @@ export const polish: StringsOverride = {
       `Użyj ${width} × ${height}`,
     misfit: "Ten dashboard nie pasuje już do swojego wyświetlacza",
     change: "Zmień wyświetlacz",
+  },
+
+  displayTrial: {
+    title: "Wypróbuj na innym wyświetlaczu",
+    hint: "To tylko podgląd. Twój dashboard się nie zmieni.",
+    keep: "Aby zachować wyświetlacz, wybierz go w ustawieniach dashboardu.",
+    drawing: "Rysowanie…",
+    wrongSize: "Podaj szerokość i wysokość od 64 do 4096 pikseli.",
+    colors: {
+      title:
+        "Kolory, których ten wyświetlacz nie ma, są pokazane jako najbliższe",
+      help: "Kolory w szablonach się nie zmieniają.",
+    },
+    outside: {
+      title: "Te elementy są na tym wyświetlaczu ucięte lub niewidoczne",
+      help: "Studio ich nie skaluje ani nie przesuwa.",
+      helpWithMoved: "Studio zmienia tylko elementy z następnej listy.",
+    },
+    cannotTell: {
+      title: "Studio nie wie, które elementy są ucięte lub niewidoczne",
+      help: "Sprawdź krawędzie obrazu.",
+    },
+    moved: {
+      title:
+        "Te elementy nie mogą zachować na tym wyświetlaczu położenia lub rozmiaru",
+      help: "Są za daleko na zewnątrz lub za duże, więc widać je bliżej lub mniejsze.",
+    },
   },
 
   orientation: {

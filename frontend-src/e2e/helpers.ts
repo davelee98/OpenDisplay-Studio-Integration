@@ -276,7 +276,9 @@ export const watchRequests = (page: Page): string[] => {
 /** Choose a JSON file in the editor; a dialog then asks about it. */
 export const importFile = async (page: Page, content: string) => {
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Import", exact: true }).click();
+  await page
+    .getByRole("button", { name: /^(Import|Importieren|Importuj)$/ })
+    .click();
   await (
     await chooser
   ).setFiles({
@@ -516,4 +518,34 @@ export const SCHEDULE = {
   minimumMinutes: null,
   longestMinutes: null,
   quietHours: null,
+};
+
+/** A red rectangle that the display of the kitchen cuts, beside the Inklet it cuts. */
+export const withRedRectangle = async (page: Page) => {
+  await openKitchen(page);
+  await page.evaluate(() => {
+    const panel = document.querySelector("ods-app") as unknown as {
+      current: { items: object[] };
+    };
+    const primitive = {
+      type: "rectangle",
+      x_start: 200,
+      y_start: 20,
+      x_end: 399,
+      y_end: 60,
+      fill: "red",
+      outline: "black",
+      width: 1,
+    };
+    const kept = { ...primitive, x_start: 10, x_end: 30, outline: "red" };
+    const item = { kind: "primitive", locked: false, hidden: false };
+    panel.current = {
+      ...panel.current,
+      items: [
+        ...panel.current.items,
+        { ...item, id: "bar", name: "Bar", primitive },
+        { ...item, id: "kept", name: "Kept", primitive: kept },
+      ],
+    };
+  });
 };

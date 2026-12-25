@@ -14,6 +14,7 @@ from custom_components.opendisplay_studio.delivery import async_render_dashboard
 from custom_components.opendisplay_studio.rendering import OdlRenderError
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
 
+from .test_basic_layout import basic
 from .test_items import dashboard as dashboard_with
 from .test_rotation import SQUARE
 from .test_widgets import widget_item
@@ -100,6 +101,45 @@ async def test_turned_for_the_display_it_is_the_picture_that_is_sent(
     assert turned.size == received.size
     assert turned.tobytes() == received.tobytes()
     assert preview["sourcePrompts"] == sent["sourcePrompts"] == ["Family"]
+
+
+def in_regions() -> dict[str, Any]:
+    clock = {**widget_item("clock", item_id="clock"), "region": "a"}
+    return basic([clock]) | {"display": design()["display"]}
+
+
+def turned(width: int, height: int, palette: str, rotation: int) -> dict[str, Any]:
+    """The settings for a display of this size once it is turned."""
+    if rotation in (90, 270):
+        width, height = height, width
+    size = {"width": width, "height": height}
+    return {**size, "palette": palette, "rotation": rotation, "deviceId": "other"}
+
+
+@pytest.mark.freeze_time("2026-12-24 08:30:00")
+@pytest.mark.parametrize("dashboard", [design(), in_regions()], ids=["free", "basic"])
+@pytest.mark.parametrize("rotation", [0, 90, 180, 270])
+@pytest.mark.parametrize("panel", [(296, 128, "bw"), (1600, 1200, "spectra6")])
+async def test_tried_on_another_display_it_is_the_picture_that_one_would_get(  # noqa: PLR0913, PLR0917
+    call: Call,
+    uploads: list[Image.Image],
+    dashboard: dict[str, Any],
+    rotation: int,
+    panel: tuple[int, int, str],
+    studio: OpenDisplayStudioData,
+) -> None:
+    display = {**dashboard["display"], **turned(*panel, rotation)}
+    changed = await call("change_display", dashboard=dashboard, display=display)
+    tried = {**dashboard, "display": display, **changed["result"]["content"]}
+
+    preview = (await call("preview_sending", dashboard=tried))["result"]
+    shown = shown_picture(studio, preview)
+    assert uploads == []
+    await call("send_to_device", dashboard=tried)
+
+    [received] = uploads
+    assert received.size == panel[:2]
+    assert shown.rotate(-rotation, expand=True).tobytes() == received.tobytes()
 
 
 @pytest.mark.freeze_time("2026-12-24 08:30:00")

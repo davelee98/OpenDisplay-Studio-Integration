@@ -43,6 +43,7 @@ export type CommandId =
   | "rename"
   | "save"
   | "toggle-code"
+  | "try-display"
   | "zoom-in"
   | "zoom-out"
   | "zoom-reset"
@@ -103,6 +104,7 @@ export interface CommandActions {
   rename(itemId: string): void;
   save(): void;
   toggleCode(): void;
+  tryDisplay(): void;
   zoom(how: "in" | "out" | "reset"): void;
   /** Moves the items by one step in a direction; `snapped` steps by the snap size. */
   nudge(itemIds: string[], direction: Direction, snapped: boolean): void;
@@ -531,6 +533,15 @@ const EDITOR_COMMANDS: Command[] = [
     run: (_context, actions) => actions.toggleCode(),
   },
   {
+    id: "try-display",
+    group: "view",
+    label: () => strings.commands.tryDisplay,
+    icon: () => "mdi:monitor-eye",
+    shortcuts: [],
+    isEnabled: () => true,
+    run: (_context, actions) => actions.tryDisplay(),
+  },
+  {
     id: "zoom-in",
     group: "view",
     label: () => strings.commands.zoomIn,
@@ -583,6 +594,7 @@ const BASIC_COMMAND_IDS: ReadonlySet<CommandId> = new Set<CommandId>([
   "deselect",
   "save",
   "toggle-code",
+  "try-display",
   "zoom-in",
   "zoom-out",
   "zoom-reset",
