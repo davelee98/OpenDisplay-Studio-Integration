@@ -17,6 +17,7 @@ from typing import Any, Final
 from homeassistant.generated.languages import LANGUAGES
 
 from .basic_layout import MAX_LINES
+from .const import OPTIONAL_DISPLAY_CHOICES
 from .dashboards import MODES, TIME_FORMATS
 from .fonts import BUNDLED_FONTS
 from .items import CONTAINER_KIND, ITEM_EXPRESSIONS, MAX_DEPTH
@@ -46,6 +47,7 @@ DISPLAY_KEYS: Final = frozenset(
     {
         *("profileId", "width", "height", "palette", "background", "padding"),
         *("snapSize", "rotation", "deviceId", "mediaAsDesigned"),
+        *OPTIONAL_DISPLAY_CHOICES,
     }
 )
 ITEM_KEYS: Final = frozenset(
@@ -167,6 +169,11 @@ class DashboardOutliner:
                 display, ("palette",), lambda value: choice(value, PALETTE_COLORS)
             ),
             **_switches(display, ("mediaAsDesigned",)),
+            **{
+                key: choice(display[key], choices)
+                for key, choices in OPTIONAL_DISPLAY_CHOICES.items()
+                if key in display
+            },
             **_unknown_keys(display, DISPLAY_KEYS),
         }
         if profile is not None:
