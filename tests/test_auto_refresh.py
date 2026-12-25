@@ -669,13 +669,39 @@ class TestARefreshThatNeverEnds:
         assert kept.drawn == ["X"]
 
         await self.later(kept, 15.3)
-        # The time in which more may change begins then.
-        await self.later(kept, 15.5)
+        assert kept.waits() == ("retry", at(16.3))
+        await self.later(kept, 16.4)
         await kept.home.wait_for(lambda: len(uploads.started) == 2)
         uploads.finish(hall)
-        await kept.until(16)
+        await kept.until(17)
 
         assert uploads.arrived == [hall]
+
+    async def test_it_leaves_time_for_the_others(self, kept: Kept) -> None:
+        uploads = LatestWins(kept.hass)
+        hall, kitchen = kept.home.hall, add_display(kept.hass, "Kitchen")
+        uploads.finish(kitchen)
+        chosen = {"dashboardId": (await kept.save())["id"], "minimumMinutes": 1}
+        await kept.studio.schedules.async_change(hall, "Hall", chosen)
+        await kept.studio.schedules.async_change(kitchen, "Kitchen", chosen)
+
+        turns = kept.studio.pending_sends.turns
+
+        def rests() -> bool:
+            """Return whether only the upload that hangs goes on."""
+            return len(uploads.started) == len(kept.drawn) and (
+                turns.taken_until() is None or uploads.started[-1] == hall
+            )
+
+        for minute in range(1, 181):
+            kept.measure(minute)
+            await self.later(kept, minute)
+            await kept.home.wait_for(rests)
+
+        # It hangs for 15 minutes each time, with 1, 5, 15, 30 and 60 between.
+        assert uploads.started.count(hall) == 5
+        assert uploads.started.count(kitchen) > 100
+        uploads.finish(hall)
 
     async def test_a_drawing_that_was_due_without_a_change(
         self, kept: Kept, uploads: Uploads
@@ -689,7 +715,7 @@ class TestARefreshThatNeverEnds:
 
         kept.home.held.clear()
         await self.later(kept, 35.3)
-        await self.later(kept, 35.5)
+        await self.later(kept, 36.4)
         await kept.home.wait_for(lambda: len(kept.drawn) == 3)
         await kept.home.settle()
 

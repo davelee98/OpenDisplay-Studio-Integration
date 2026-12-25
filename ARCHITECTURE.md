@@ -103,9 +103,10 @@ what other entities follow: a template sensor or another integration that shows 
 seen" can make the display due after each send, at the pace of the shortest interval. An entity that
 is `unavailable` counts after five minutes.
 
-A refresh that has not ended after 15 minutes counts as stuck, and the display is due again. A
-picture for a sleeping display that expires or gets lost is a failure and is tried again. One that
-another picture replaced is not, so the picture of another sender stays until the next refresh.
+A refresh that has not ended after 15 minutes counts as a failure. The longer and longer waits after
+failures leave the turns to the other displays when one display hangs each time. A picture for a
+sleeping display that expires or gets lost is a failure too. One that another picture replaced is
+not, so the picture of another sender stays until the next refresh.
 
 The panel gets all of this with two commands, both for administrators only:
 

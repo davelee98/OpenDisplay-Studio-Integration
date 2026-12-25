@@ -214,9 +214,9 @@ class DisplayRefresher:
             if not is_stuck(now, self._begun_at):
                 self._look_at(self._begun_at + SENDING_LIMIT)
                 return
-            # It never ended, so the display may not have it.
+            # Waiting longer each time leaves the turns to the other displays.
             self._begun_at = None
-            self._state.note_change(now)
+            self._note_failure("The last attempt did not end in time")
         reason = self._hold_reason(now)
         if reason is not None:
             self._wait(reason)

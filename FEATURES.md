@@ -185,7 +185,8 @@ It never replays missed sends.
 
 While a picture that a person sent waits for a sleeping display, no automation replaces it, not even
 with `force`. After its arrival the interval runs, and then the latest request goes out. Automatic
-refreshing waits for the picture and the request of an automation as well. It replaces only its own.
+refreshing never replaces the picture of a person or of the Studio action there, and lets the
+request of an automation go first. A picture of another sender stays until the next refresh.
 
 After a person or an automation sent another dashboard, the normal one returns with the next
 refresh: after the minimum interval if something changed, at the latest after the longest one.
