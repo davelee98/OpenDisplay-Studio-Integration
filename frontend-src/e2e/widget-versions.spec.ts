@@ -504,29 +504,33 @@ test.describe("a stored clipboard of an older version", () => {
     });
   }
 
-  test("is not pasted behind settings that were asked for before", async ({
-    page,
-  }) => {
-    await openLater(page, "Door open");
-    await onCommand(page, MIGRATE, "late");
-    await onCommand(page, DEVICES, "late");
-    const asked = await callCount(page, DEVICES);
-    await page.getByRole("button", { name: /^Dashboard set/ }).click();
-    await expect.poll(() => callCount(page, DEVICES)).toBe(asked + 1);
-    await page.keyboard.press("ControlOrMeta+v");
-    await expect.poll(() => callCount(page, MIGRATE)).toBe(1);
-    await finishCommands(page, DEVICES);
-    await expect(
-      page.getByRole("dialog", { name: "Dashboard settings" })
-    ).toBeVisible();
+  const dialogs: Array<[string, RegExp, string]> = [
+    ["settings", /^Dashboard set/, "Dashboard settings"],
+    ["a trial", /^Try another display$/, "Try on another display"],
+  ];
+  for (const [name, opener, title] of dialogs) {
+    test(`is not pasted behind ${name} that was asked for before`, async ({
+      page,
+    }) => {
+      await openLater(page, "Door open");
+      await onCommand(page, MIGRATE, "late");
+      await onCommand(page, DEVICES, "late");
+      const asked = await callCount(page, DEVICES);
+      await page.getByRole("button", { name: opener }).click();
+      await expect.poll(() => callCount(page, DEVICES)).toBe(asked + 1);
+      await page.keyboard.press("ControlOrMeta+v");
+      await expect.poll(() => callCount(page, MIGRATE)).toBe(1);
+      await finishCommands(page, DEVICES);
+      await expect(page.getByRole("dialog", { name: title })).toBeVisible();
 
-    await finishCommands(page, MIGRATE);
-    await page.waitForTimeout(100);
+      await finishCommands(page, MIGRATE);
+      await page.waitForTimeout(100);
 
-    await expect(
-      page.locator("ods-header ha-button").filter({ hasText: "Save" })
-    ).toBeDisabled();
-  });
+      await expect(
+        page.locator("ods-header ha-button").filter({ hasText: "Save" })
+      ).toBeDisabled();
+    });
+  }
 
   /** Pastes with the answer held back, and presses the pointer on the widget. */
   const pasteAndGrab = async (page: Page) => {

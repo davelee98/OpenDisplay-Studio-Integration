@@ -217,12 +217,53 @@ export class OdsCanvas extends LitElement {
       .workspace-meta {
         display: flex;
         align-items: center;
-        gap: 16px;
+        gap: 10px;
         padding: 0 16px;
+        /* A scrollbar would take its height from the buttons. */
+        overflow-x: auto;
+        scrollbar-width: none;
+        scroll-padding-inline: 8px;
         border-bottom: 1px solid var(--studio-border);
         color: var(--studio-muted);
         background: var(--studio-surface);
         font: 11px var(--code-font-family, monospace);
+        white-space: nowrap;
+        container-type: inline-size;
+      }
+      /*
+       * Each width is what the longest language needs for all that is still shown. The layers
+       * go first, because the structure panel counts them too.
+       */
+      @container (max-width: 950px) {
+        .layer-count {
+          display: none;
+        }
+      }
+      @container (max-width: 870px) {
+        .free .try-display span {
+          display: none;
+        }
+      }
+      @container (max-width: 715px) {
+        .free .padding {
+          display: none;
+        }
+      }
+      @container (max-width: 620px) {
+        .free .icon-if-narrow span,
+        .basic .try-display span {
+          display: none;
+        }
+      }
+      @container (max-width: 480px) {
+        .basic .padding {
+          display: none;
+        }
+      }
+      @container (max-width: 390px) {
+        .basic .icon-if-narrow span {
+          display: none;
+        }
       }
       .tool-toggle {
         display: inline-flex;
@@ -707,10 +748,6 @@ export class OdsCanvas extends LitElement {
         .workspace-meta {
           gap: 8px;
           padding: 0 8px;
-        }
-        .workspace-meta > span:nth-child(2),
-        .workspace-meta > span:nth-child(3) {
-          display: none;
         }
       }
     `,
@@ -2320,11 +2357,13 @@ export class OdsCanvas extends LitElement {
   private renderPanToggle(): TemplateResult {
     const classes = classMap({
       "tool-toggle": true,
+      "icon-if-narrow": true,
       active: this.panMode,
     });
     return html`
       <button
         class=${classes}
+        aria-label=${strings.canvas.pan}
         aria-pressed=${this.panMode}
         title=${strings.canvas.panTitle}
         @click=${this.togglePan}
@@ -2338,11 +2377,13 @@ export class OdsCanvas extends LitElement {
   private renderGridToggle(): TemplateResult {
     const classes = classMap({
       "tool-toggle": true,
+      "icon-if-narrow": true,
       active: this.gridVisible,
     });
     return html`
       <button
         class=${classes}
+        aria-label=${strings.canvas.grid}
         aria-pressed=${this.gridVisible}
         title=${strings.canvas.gridTitle}
         @click=${this.toggleGrid}
@@ -2385,15 +2426,48 @@ export class OdsCanvas extends LitElement {
     `;
   }
 
+  /** The size of the display, and beside it the way to see the dashboard on another one. */
+  private renderSize(): TemplateResult {
+    const { width, height } = this.dashboard.display;
+    const { label, icon } = commandView(
+      commandById("try-display"),
+      this.historyContext
+    );
+    return html`
+      <span>${strings.common.sizeInPixels(width, height)}</span>
+      <button
+        class="tool-toggle try-display"
+        aria-label=${label}
+        title=${label}
+        @click=${() => this.runCommand("try-display")}
+      >
+        <ha-icon icon=${icon}></ha-icon>
+        <span>${label}</span>
+      </button>
+    `;
+  }
+
+  /**
+   * The browser leaves a button that is cut where it is. One that is pressed stays there too,
+   * because it must not move away from the pointer.
+   */
+  private readonly showFocused = ({ target }: Event): void => {
+    if (!(target instanceof HTMLElement)) return;
+    if (!target.matches(":focus-visible")) return;
+    target.scrollIntoView({ block: "nearest", inline: "nearest" });
+  };
+
   /** Free placement: layers, pan, the snap grid and snapping. */
   private renderToolbar(): TemplateResult {
     const dashboard = this.dashboard;
-    const { width, height, padding } = dashboard.display;
+    const { padding } = dashboard.display;
     return html`
-      <div class="workspace-meta">
-        <span>${strings.common.sizeInPixels(width, height)}</span>
-        <span>${strings.canvas.layers(countItems(dashboard.items))}</span>
-        <span>${strings.canvas.padding(padding)}</span>
+      <div class="workspace-meta" @focusin=${this.showFocused}>
+        ${this.renderSize()}
+        <span class="layer-count">
+          ${strings.canvas.layers(countItems(dashboard.items))}
+        </span>
+        <span class="padding">${strings.canvas.padding(padding)}</span>
         ${this.renderHistoryControls()} ${this.renderPanToggle()}
         ${this.renderGridToggle()} ${this.renderSnapToggle()}
         ${this.renderZoomReadout()}
@@ -2403,11 +2477,11 @@ export class OdsCanvas extends LitElement {
 
   /** Regions: the size, undo and redo, pan and zoom; there is nothing to snap to. */
   private renderBasicToolbar(): TemplateResult {
-    const { width, height, padding } = this.dashboard.display;
+    const { padding } = this.dashboard.display;
     return html`
-      <div class="workspace-meta">
-        <span>${strings.common.sizeInPixels(width, height)}</span>
-        <span>${strings.canvas.padding(padding)}</span>
+      <div class="workspace-meta" @focusin=${this.showFocused}>
+        ${this.renderSize()}
+        <span class="padding">${strings.canvas.padding(padding)}</span>
         ${this.renderHistoryControls()} ${this.renderPanToggle()}
         ${this.renderZoomReadout()}
       </div>
@@ -2565,7 +2639,7 @@ export class OdsCanvas extends LitElement {
 
   protected render(): TemplateResult {
     return html`
-      <main class="workspace ${this.isBasic ? "basic" : ""}">
+      <main class="workspace ${this.isBasic ? "basic" : "free"}">
         ${this.isBasic ? this.renderBasicToolbar() : this.renderToolbar()}
         ${this.isBasic ? nothing : this.renderArrangeBar()}
         ${this.renderStage()}

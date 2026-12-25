@@ -55,6 +55,7 @@ const independentOfGeometry = new Set<Operation>([
   "deselect",
   "save",
   "toggle-code",
+  "try-display",
   "zoom-in",
   "zoom-out",
   "zoom-reset",

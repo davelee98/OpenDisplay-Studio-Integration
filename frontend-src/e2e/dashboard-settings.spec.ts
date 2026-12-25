@@ -10,6 +10,7 @@ import {
   openGallery,
   openKitchen,
   openWithWidgets,
+  withRedRectangle,
 } from "./helpers";
 
 /**
@@ -914,36 +915,6 @@ test("the accent color stays the background when the display is turned", async (
 test.describe("what the new display lacks", () => {
   const button = (dialog: Locator, name: string) =>
     dialog.getByRole("button", { name, exact: true });
-
-  /** A red rectangle that the display of the kitchen cuts, beside the Inklet it cuts. */
-  const withRedRectangle = async (page: Page) => {
-    await openKitchen(page);
-    await page.evaluate(() => {
-      const panel = document.querySelector("ods-app") as unknown as {
-        current: { items: object[] };
-      };
-      const primitive = {
-        type: "rectangle",
-        x_start: 200,
-        y_start: 20,
-        x_end: 399,
-        y_end: 60,
-        fill: "red",
-        outline: "black",
-        width: 1,
-      };
-      const kept = { ...primitive, x_start: 10, x_end: 30, outline: "red" };
-      const item = { kind: "primitive", locked: false, hidden: false };
-      panel.current = {
-        ...panel.current,
-        items: [
-          ...panel.current.items,
-          { ...item, id: "bar", name: "Bar", primitive },
-          { ...item, id: "kept", name: "Kept", primitive: kept },
-        ],
-      };
-    });
-  };
 
   const chooseKitchen = async (page: Page) => {
     const dialog = await openSettings(page);

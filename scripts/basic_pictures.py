@@ -45,7 +45,7 @@ from scripts.widget_devkit.scenario import (
 
 IMAGES = Path("docs/images")
 # Those that the browser test takes, besides the ones of the Basic editor.
-OTHER_PICTURES = ("gallery", "guide", "new-dashboard")
+OTHER_PICTURES = ("display-trial", "gallery", "guide", "new-dashboard")
 DISPLAY = (800, 480)
 PALETTE = "spectra6"
 COLUMNS = 3
@@ -120,6 +120,16 @@ SAMPLES = {
         (800, 480),
         "bw",
         (Part("hourly-weather-chart", "chance-of-rain", 0, 0, 800, 480),),
+    ),
+    # Not in the list: a basic dashboard that is tried on a smaller display.
+    "Tried": Sample(
+        (400, 300),
+        "bwry",
+        (
+            Part("calendar", "upcoming", 8, 8, 234, 284),
+            Part("thermometer", "outdoor", 250, 8, 142, 138),
+            Part("gauge", "normal", 250, 154, 142, 138),
+        ),
     ),
 }
 

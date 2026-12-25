@@ -1,5 +1,7 @@
 import type { HomeAssistant, PreviewDependencies } from "./types";
 
+/** Wait this long after the last change by the user before composing again. */
+export const PREVIEW_DELAY_MS = 220;
 /** Wait this long after the last state change before composing again. */
 export const STATE_REFRESH_DELAY_MS = 500;
 /** A template that reads the clock is at most a minute out of date. */
