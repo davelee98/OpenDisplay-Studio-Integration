@@ -448,7 +448,7 @@ test("an element that gets a size back can be clicked again", async ({
   await expect(page.locator(".selection-size")).toHaveText("200 × 60");
 });
 
-test("arranged elements are not dragged, nudged by pixels or grouped", async ({
+test("arranged elements are not nudged by pixels, resized or grouped", async ({
   page,
 }) => {
   const wide = outline(page, "wide");
@@ -457,7 +457,6 @@ test("arranged elements are not dragged, nudged by pixels or grouped", async ({
   await expect(page.locator(".resize-handle")).toHaveCount(0);
   await page.keyboard.press("Shift+ArrowRight");
   await page.keyboard.press("Control+g");
-  await wide.dragTo(outline(page, "free"));
   await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
   await expect(
     page.getByRole("button", { name: "Save", exact: true })
@@ -465,20 +464,20 @@ test("arranged elements are not dragged, nudged by pixels or grouped", async ({
   expect(await callCount(page, PREVIEW)).toBe(before);
 });
 
-test("an absolute item cannot be dropped into an automatic container", async ({
+test("a locked automatic container takes nothing that is dropped", async ({
   page,
 }) => {
-  const free = outline(page, "free");
-  const before = await frameOf(page, "free");
-  await free.dragTo(outline(page, "wide"));
-  expect(await frameOf(page, "free")).toEqual(before);
-  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
-  await expect(
-    page.getByRole("button", { name: "Save", exact: true })
-  ).toBeDisabled();
-  await free.click();
-  await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("button", { name: "Undo" })).toBeEnabled();
+  await row(page, "row").hover();
+  await page.getByRole("button", { name: "Lock Row" }).click();
+  const start = await pagePoint(page, 15, 15);
+  const end = await pagePoint(page, 101, 130);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(end.x, end.y, { steps: 4 });
+  await expect(page.locator(".insertion-marker")).toHaveCount(0);
+  await page.mouse.up();
+  await expect(row(page, "free")).toHaveAttribute("data-depth", "0");
+  await expect.poll(() => frameOf(page, "free")).toEqual([85, 115, 30, 30]);
 });
 
 test("editing a nested Inklet keeps automatic rules through history and reopening", async ({
@@ -566,7 +565,7 @@ test("an element is deleted, also while a fresh preview is pending", async ({
   await expect(row(page, "wide")).toHaveCount(1);
 });
 
-test("a cancelled pointer cannot discard the next unsaved edit on a rejected drop", async ({
+test("a cancelled pointer cannot discard the next unsaved edit on a drop into a layout", async ({
   page,
 }) => {
   const free = outline(page, "free");
@@ -590,8 +589,12 @@ test("a cancelled pointer cannot discard the next unsaved edit on a rejected dro
   await name.fill("New name");
   await name.press("Enter");
   await free.dragTo(outline(page, "wide"));
+  await expect(row(page, "free")).toHaveAttribute("data-depth", "2");
   await expect(name).toHaveValue("New name");
   await expect(save).toBeEnabled();
+  await undo.click();
+  await expect(row(page, "free")).toHaveAttribute("data-depth", "0");
+  await expect(name).toHaveValue("New name");
   await undo.click();
   await expect(name).toHaveValue(dashboard.name);
   await expect(undo).toBeDisabled();

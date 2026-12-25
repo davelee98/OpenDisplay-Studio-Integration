@@ -18,17 +18,23 @@ const FIELD_EDITS = [
 ] as const;
 export type FieldEdit = (typeof FIELD_EDITS)[number];
 /**
- * Everything else that can change a layout: moving and resizing on the canvas (`drag`) and
- * letting go of an element there (`drop`), another order or container in the tree
- * (`structure`), and the commands.
+ * Everything else that can change a layout: moving (`drag`) and resizing (`resize`) on the
+ * canvas, another order or container in the tree (`structure`), and the commands.
  */
-type Operation = CommandId | FieldEdit | "drag" | "drop" | "structure";
+type Operation = CommandId | FieldEdit | "drag" | "resize" | "structure";
 
 export interface DesignPolicy {
-  allows(operation: Operation, ids: string[], destination?: string): boolean;
+  allows(operation: Operation, ids: string[]): boolean;
   withoutFrame(id: string): boolean;
   /** Whether an element is directly in an automatic container, where its order is its place. */
   isInOrder(id: string): boolean;
+  /**
+   * Whether an automatic container at any depth above it decides where an element is. Then it
+   * does not follow the pointer, and a new place shows once the backend has drawn it.
+   */
+  isArranged(id: string): boolean;
+  /** Whether an element is not in an automatic layout, and has none in it. */
+  isAbsolute(id: string): boolean;
 }
 
 /** What changes no place that is stored: a layout makes room, or closes the gap. */
@@ -72,6 +78,15 @@ const steps = new Set<Operation>([
   "nudge-down",
 ]);
 
+/** What moves an element by pixels with the keyboard, as dragging does with the pointer. */
+const nudges = new Set<Operation>([
+  ...steps,
+  "nudge-left-snap",
+  "nudge-right-snap",
+  "nudge-up-snap",
+  "nudge-down-snap",
+]);
+
 const isFieldEdit = (operation: Operation): operation is FieldEdit =>
   FIELD_EDITS.some((edit) => edit === operation);
 
@@ -96,18 +111,19 @@ export const fieldEdit = (key: string): FieldEdit =>
 export const ruleEdit = (key: string): FieldEdit =>
   isChildRule(key) ? "request" : "rules";
 
-/** On the canvas, a wrapper moves or scales its automatic descendants. An unrelated sibling
- * in the same absolute wrapper is still editable, and new siblings can be added.
+/** On the canvas, resizing a wrapper would scale its automatic descendants, so it has no
+ * handles. An unrelated sibling in the same absolute wrapper is still editable.
  *
  * The outermost automatic container is placed by its own stored numbers, also inside an
- * absolute container. The properties panel can change those; the canvas cannot move it yet. */
+ * absolute container. It moves like any other element, and so does what is around it. The
+ * elements in it go to another place one at a time. */
 export const designPolicy = (
   items: StudioItem[],
   bounds?: Record<string, ItemBounds>,
   matchesPreview: () => boolean = () => true
 ): DesignPolicy => {
   const protectedIds = new Set<string>();
-  const protectedParents = new Set<string>();
+  const arrangedIds = new Set<string>();
   const inOrder = new Set<string>();
   /** Being locked keeps an element in its place, also when the order decides that. */
   const fixed = new Set<string>();
@@ -124,8 +140,8 @@ export const designPolicy = (
   const placed = withOffsets(items);
   for (const { item, parent, arranged, concealed } of placed.reverse()) {
     const automatic = isAutomatic(item);
+    if (arranged) arrangedIds.add(item.id);
     if (arranged || automatic) {
-      protectedParents.add(item.id);
       protectedIds.add(item.id);
       if (concealed) {
         missing.add(item.id);
@@ -157,11 +173,20 @@ export const designPolicy = (
     if (!isContainer(item) || isGroup(item)) refused.rules.add(item.id);
   }
 
-  const withoutFrame = (id: string): boolean => missing.has(id);
+  const isArranged = (id: string): boolean => arrangedIds.has(id);
+  const isAbsolute = (id: string): boolean => !protectedIds.has(id);
+  const canDrag = (ids: string[]): boolean => {
+    if (!ids.some(isArranged)) return true;
+    // Without a frame there is nothing on the canvas to take hold of.
+    const isHeld = (id: string): boolean => fixed.has(id) || missing.has(id);
+    return ids.length === 1 && !ids.some(isHeld);
+  };
   return {
-    withoutFrame,
+    withoutFrame: (id) => missing.has(id),
     isInOrder: (id) => inOrder.has(id),
-    allows(operation, ids, destination) {
+    isArranged,
+    isAbsolute,
+    allows(operation, ids) {
       if (isFieldEdit(operation)) {
         return ids.every((id) => !refused[operation].has(id));
       }
@@ -173,8 +198,9 @@ export const designPolicy = (
       if (reordering.has(operation) || isSteppingInOrder) {
         return ids.every((id) => !fixed.has(id));
       }
-      if (destination && protectedParents.has(destination)) return false;
-      return ids.every((id) => !protectedIds.has(id));
+      if (operation === "drag") return canDrag(ids);
+      if (nudges.has(operation)) return !ids.some(isArranged);
+      return ids.every(isAbsolute);
     },
   };
 };

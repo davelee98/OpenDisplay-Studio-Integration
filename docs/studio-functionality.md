@@ -273,6 +273,9 @@ outlines and drop targets on the backend image using measured item bounds.
 - Pan, zoom, fit the display, snap to the grid, drag, resize and nudge by 1 px or the snap
   step. Rotate individual primitives except the canvas-wide debug grid. Shift snaps turns
   to 15° increments. Whole-display rotation is separate.
+- Drag an element within, into, out of or between containers that arrange their elements. A
+  marker shows its place, and nothing else changes until the drop. The arrow keys, the tree and
+  cut and paste do the same without a pointer.
 - Select multiple items, align edges or centers and distribute gaps horizontally or vertically.
   The reference can be the selection, parent container or display working area.
 - Rename, hide, lock, reorder, cut, copy, paste at a position, duplicate and delete. The last
@@ -773,7 +776,7 @@ See [rendering](../custom_components/opendisplay_studio/delivery.py),
   one display length beyond either edge. Templates allow 2,048 characters.
 - Schema version 1 has no migrations. Records that fail validation are kept as
   [broken dashboards](#setup-and-dashboard-management). Keep HA backups before upgrades.
-  Multiple screens per dashboard and dragging elements of automatic layouts on the canvas remain
+  Multiple screens per dashboard and resizing elements of automatic layouts on the canvas remain
   outside this implementation.
 
 The [widget SDK](widget-sdk.md) covers manifests, translations, optional providers and pure
