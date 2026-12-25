@@ -14,6 +14,7 @@ from custom_components.opendisplay_studio.sdk import (
     compose,
     fit_text,
     line_height,
+    next_midnight,
     show_old_data,
     text_width,
 )
@@ -250,4 +251,11 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
     )
 
 
+def next_change(context: WidgetContext) -> datetime | None:
+    """Return midnight when a bin has a date, because the days to it are counted."""
+    has_date = any(bin_.days is not None for bin_ in _bins(context))
+    return next_midnight(context) if has_date else None
+
+
 RENDERER = render
+NEXT_CHANGE = next_change

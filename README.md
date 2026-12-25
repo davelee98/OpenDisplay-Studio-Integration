@@ -419,17 +419,30 @@ display:
 
 Leave a line out to use the default of OpenDisplay. That also happens if your OpenDisplay does
 not offer the value: only the one from HACS has `dizzy` and `partial`. The settings count when
-Studio sends the dashboard, from the editor or with the action below. The picture in the editor
-does not show them. An automation that uploads the Media Source with `opendisplay.upload_image`
-chooses its own in that action.
+Studio sends the dashboard, from the editor or with the action below. They stay when you move the
+dashboard to another display. The picture in the editor does not show them. An automation that
+uploads the Media Source with `opendisplay.upload_image` chooses its own in that action.
+
+## Change the display and other settings
+
+The button beside the name of an open dashboard shows its size and device. It opens
+**Dashboard settings**, which are also in the menu of a dashboard in the list. There you
+can move the dashboard to another device, a predefined display or a size of your own, turn
+it and choose its colours. **Apply** changes the dashboard in one step you can undo, and
+**Save** stores it.
+
+A Basic dashboard adapts its regions to the new display. In an Advanced one, elements keep
+their place, so check what is outside a smaller display.
+
+If someone turned the display or changed its size, the open dashboard says that it no longer
+fits. Select **Change display**, then the button with the new size.
+
+Dashboard settings also let you change the language of its widgets or choose a 12- or
+24-hour clock. New dashboards start with the clock in your Home Assistant profile. Older
+dashboards keep each widget's clock until you choose one for the dashboard. German and
+Polish widgets show decimal numbers with a comma, for example 21,5 °C.
 
 ## Move a design between dashboards
-
-Open **Dashboard settings** from a dashboard's menu to change the language of
-its widgets or choose a 12- or 24-hour clock. New dashboards start with the clock
-in your Home Assistant profile. Older dashboards keep each widget's clock until
-you choose one for the dashboard. German and Polish widgets show decimal numbers
-with a comma, for example 21,5 °C.
 
 **Export** saves the open dashboard as a JSON or a YAML file. Both hold the same
 and you can import both; YAML is easier to read and to change by hand.
@@ -573,8 +586,10 @@ actions:
 `next_change_at` is a time with its time zone, such as `2026-12-24T15:00:00+01:00`, or `null`
 when no widget knows one. It is no promise that nothing changes before: a sensor, a template,
 the weather or a new event can change the picture at any moment. After a slow upload it can be
-in the past, and then the display is already out of date. For now the Room status, the
-Countdown and Sun and moon report a time.
+in the past, and then the display is already out of date. The calendars, Room status, Countdown,
+School timetable, To-do list, Waste collection, the weather widgets, Sun and moon and the date
+in Clock and date report a time. The time in Clock and date does not count: it says when the
+picture was made.
 
 ## Working with the canvas
 

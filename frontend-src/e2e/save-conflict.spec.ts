@@ -152,6 +152,29 @@ test.describe("a newer version", () => {
     ).toBeVisible();
   });
 
+  test("met after a look at the list is still about the dashboard that was saved", async ({
+    page,
+  }) => {
+    page.on("dialog", (question) => question.accept());
+    await openKitchen(page);
+    await rename(page, "Mine");
+    await saveElsewhere(page, { name: "Theirs" });
+    await onCommand(page, UPDATE, "wait");
+    await save(page);
+    await page.getByRole("button", { name: "Dashboards", exact: true }).click();
+    const menu = await openDashboardMenu(page, "Office status");
+    await menu
+      .getByRole("menuitem", { name: "Dashboard settings", exact: true })
+      .click();
+    await finishCommands(page);
+    await choose(page, "Save mine as a copy");
+
+    await expect.poll(() => callCount(page, CREATE)).toBe(1);
+    expect(await lastCall(page, CREATE)).toMatchObject({
+      dashboard: { name: "Mine" },
+    });
+  });
+
   test("with the same name gives the copy another one", async ({ page }) => {
     await openKitchen(page);
     await page.getByRole("button", { name: "Set Ready" }).click();
@@ -642,9 +665,8 @@ test.describe("the list of dashboards", () => {
     await dialog
       .getByRole("combobox", { name: "Time format" })
       .selectOption("24");
-    await dialog.getByRole("button", { name: "Save changes" }).click();
+    await dialog.getByRole("button", { name: "Apply" }).click();
     await expect(dialog).toHaveCount(0);
-    await openDashboard(page, "Kitchen display");
     await save(page);
     await expect(saveButton(page)).toBeDisabled();
     expect(await lastCall(page, UPDATE)).toMatchObject({
@@ -730,7 +752,7 @@ test.describe("the list of dashboards", () => {
       .toContainEqual({ id: "demo", name: "Renamed", status: "ready" });
   });
 
-  test("settings of an older version start again from the newer one", async ({
+  test("settings of an older version ask when they are saved", async ({
     page,
   }) => {
     await openGallery(page);
@@ -738,17 +760,40 @@ test.describe("the list of dashboards", () => {
     const dialog = page.getByRole("dialog", { name: "Dashboard settings" });
     await dialog.getByLabel("Name").fill("Mine");
     await saveElsewhere(page, { name: "Theirs" });
-    const saveSettings = dialog.getByRole("button", { name: "Save changes" });
-    await saveSettings.click();
-
-    await expect(dialog).toContainText("your change was not saved");
-    await expect(dialog.getByLabel("Name")).toHaveValue("Theirs");
-    expect(await storedName(page)).toBe("Theirs");
-
-    await dialog.getByLabel("Name").fill("Mine");
-    await saveSettings.click();
+    await dialog.getByRole("button", { name: "Apply" }).click();
     await expect(dialog).toHaveCount(0);
-    expect(await storedName(page)).toBe("Mine");
+    await saveButton(page).click();
+
+    await expect(page.locator("ods-conflict-dialog")).toHaveCount(1);
+    expect(await storedName(page)).toBe("Theirs");
+    await expect(nameField(page)).toHaveValue("Mine");
+  });
+
+  test("a save that ends while the settings are open keeps both", async ({
+    page,
+  }) => {
+    await openKitchen(page);
+    await page.getByRole("button", { name: "Set Ready" }).click();
+    await onCommand(page, UPDATE, "wait");
+    await save(page);
+    await page
+      .locator("ods-header")
+      .getByRole("button", { name: "Dashboard settings" })
+      .click();
+    const dialog = page.getByRole("dialog", { name: "Dashboard settings" });
+    await dialog.getByRole("combobox", { name: "Language" }).selectOption("pl");
+    await finishCommands(page);
+    await expect(saveButton(page)).toBeDisabled();
+    await dialog.getByRole("button", { name: "Apply" }).click();
+    await expect(saveButton(page)).toBeEnabled();
+    await saveButton(page).click();
+    await expect.poll(() => callCount(page, UPDATE)).toBe(1);
+    await finishCommands(page);
+
+    await expect(saveButton(page)).toBeDisabled();
+    expect(await lastCall(page, UPDATE)).toMatchObject({
+      dashboard: { status: "ready", language: "pl" },
+    });
   });
 
   test("a rename finds out that the newer version is broken", async ({

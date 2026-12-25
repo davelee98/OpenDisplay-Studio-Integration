@@ -1,4 +1,3 @@
-import { leavesWorkingArea } from "./dashboards";
 import { codeFrom, messageFrom } from "./error-message";
 import { strings } from "./strings";
 import * as api from "./studio-api";
@@ -97,64 +96,21 @@ export const asVersion = (
   { id, createdAt, updatedAt }: Dashboard
 ): Dashboard => ({ ...content, id, createdAt, updatedAt });
 
-/** What describes one display together; a size of one with the rotation of another is none. */
-const SHAPE_KEYS = [
-  "width",
-  "height",
-  "rotation",
-  "deviceId",
-  "profileId",
-] as const;
-
-/** The display settings that are different, with the whole shape when a part of it is. */
-const changedDisplay = (
-  before: Dashboard["display"],
-  after: Dashboard["display"]
-): Partial<Dashboard["display"]> => {
-  const known = new Map<string, unknown>(Object.entries(before));
-  const isOther = ([key, value]: [string, unknown]): boolean =>
-    known.get(key) !== value;
-  const shape = SHAPE_KEYS.map((key) => [key, after[key]] as [string, unknown]);
-  return Object.fromEntries([
-    ...Object.entries(after).filter(isOther),
-    ...(shape.some(isOther) ? shape : []),
-  ]);
-};
-
-/** The open display with what was changed, and with a padding that the new size has room for. */
-const withDisplayChanged = (
-  open: Dashboard["display"],
-  before: Dashboard["display"],
-  saved: Dashboard["display"]
-): Dashboard["display"] => {
-  const merged = { ...open, ...changedDisplay(before, saved) };
-  // The size is that of the open or of the saved display, so the padding of one of them fits.
-  const padding = [merged, open, saved]
-    .map((display) => display.padding)
-    .find((value) => leavesWorkingArea(merged, value));
-  return { ...merged, padding: padding ?? 0 };
-};
-
 /**
- * The open dashboard, with unsaved changes, after its name or display was saved from the
- * gallery: what was changed there is taken over and everything else stays as it is.
+ * The open dashboard, with unsaved changes, after it was renamed in the gallery: a new name
+ * is taken over and everything else stays as it is.
  */
-export const withSettingsSaved = (
+export const withNameSaved = (
   open: Dashboard,
   before: Dashboard,
   saved: Dashboard
 ): Dashboard => ({
   ...asVersion(open, saved),
   name: saved.name === before.name ? open.name : saved.name,
-  language: saved.language === before.language ? open.language : saved.language,
-  ...(saved.timeFormat === before.timeFormat
-    ? {}
-    : { timeFormat: saved.timeFormat }),
-  display: withDisplayChanged(open.display, before.display, saved.display),
 });
 
 /**
- * What was typed in a dialog over the list, on top of the version that was saved meanwhile.
+ * The name that was typed in the list, on top of the version that was saved meanwhile.
  * Only a draft made from `before` tells what was typed; any other stays as it is.
  */
 export const renewedDraft = (
@@ -163,5 +119,5 @@ export const renewedDraft = (
   saved: Dashboard
 ): Dashboard =>
   draft.updatedAt === before.updatedAt
-    ? asVersion(withSettingsSaved(saved, before, draft), saved)
+    ? asVersion(withNameSaved(saved, before, draft), saved)
     : draft;

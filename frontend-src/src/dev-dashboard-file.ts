@@ -13,11 +13,14 @@ import {
   webAddresses,
   withoutWebAddresses,
 } from "./dev-web-addresses";
+import { clamp } from "./math";
 import { PALETTE_COLORS, PALETTE_IDS } from "./palettes";
 import type {
   Dashboard,
   DashboardDesign,
   DashboardImport,
+  Display,
+  DisplayChange,
   EntityQuestions,
   ImportChoices,
   ImportPlan,
@@ -89,6 +92,23 @@ const recolored = <T>(value: T, map: Record<string, string>): T =>
       ? (map[entry] ?? entry)
       : entry
   ) as T;
+
+/** The colors of the elements that a palette lacks and that are not mapped yet. */
+const colorsToMap = (
+  items: StudioItem[],
+  palette: PaletteId,
+  colorMap: Record<string, string>
+): ImportPlan["colorsToMap"] => {
+  const [suggestion] = PALETTE_COLORS[palette];
+  return [...textsIn(items, COLOR_KEYS)]
+    .filter(
+      (color) =>
+        EVERY_COLOR.has(color) &&
+        !PALETTE_COLORS[palette].includes(color) &&
+        !(color in colorMap)
+    )
+    .map((source) => ({ source, suggestion }));
+};
 
 const widgetTypes = (items: StudioItem[]): string[] =>
   items.flatMap((item) => {
@@ -243,6 +263,38 @@ export const readNewDashboard = (
   };
 };
 
+/** A widget within what the display takes; the harness changes no other element. */
+const withinReach = (item: StudioItem, display: Display): StudioItem => {
+  if (item.kind !== "widget") return item;
+  const { width, height } = display;
+  const frame = {
+    x: clamp(item.frame.x, -width, 2 * width),
+    y: clamp(item.frame.y, -height, 2 * height),
+    width: Math.min(item.frame.width, 2 * width),
+    height: Math.min(item.frame.height, 2 * height),
+  };
+  return { ...item, frame };
+};
+
+/** What the backend makes of a dashboard for another display. */
+export const changedDisplay = (
+  dashboard: Dashboard,
+  display: Display
+): DisplayChange => {
+  const placed = withRegionFrames({ ...dashboard, display });
+  const items = placed.items.map((item) => withinReach(item, display));
+  const isMoved = (item: StudioItem, index: number): boolean =>
+    JSON.stringify(item) !== JSON.stringify(dashboard.items[index]);
+  return {
+    content: { items },
+    colorsToMap: colorsToMap(items, display.palette, {}),
+    moved:
+      dashboard.mode === "basic"
+        ? []
+        : items.filter(isMoved).map(({ name }) => name),
+  };
+};
+
 /** What the backend makes of a file for the open dashboard. */
 export const preparedImport = (
   file: unknown,
@@ -257,11 +309,6 @@ export const preparedImport = (
   const placed = withRegionFrames({ ...design, display: open.display });
   const imported = importedItems(placed.items, slots, choices, installed);
   const items = recolored(imported.items, colorMap);
-  const palette: PaletteId = open.display.palette;
-  const lacking = [...textsIn(design.items, COLOR_KEYS)].filter(
-    (color) =>
-      EVERY_COLOR.has(color) && !PALETTE_COLORS[palette].includes(color)
-  );
   return {
     content: {
       ...(language === undefined ? {} : { language }),
@@ -269,9 +316,7 @@ export const preparedImport = (
       ...(layout === undefined ? {} : { layout }),
       items,
     },
-    colorsToMap: lacking
-      .filter((color) => !(color in colorMap))
-      .map((source) => ({ source, suggestion: PALETTE_COLORS[palette][0] })),
+    colorsToMap: colorsToMap(design.items, open.display.palette, colorMap),
     sourcePalette: design.display.palette,
     adjusted: false,
     report: reportOn(items, false, installed),

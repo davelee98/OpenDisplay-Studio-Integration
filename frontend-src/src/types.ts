@@ -390,6 +390,9 @@ export interface Dashboard {
   updatedAt: string;
 }
 
+/** What a dashboard is drawn for: a device, a predefined display or a size of its own. */
+export type Display = Dashboard["display"];
+
 export interface DisplayProfile {
   id: string;
   manufacturer: string;
@@ -694,6 +697,15 @@ export interface ImportPlan {
   adjusted: boolean;
   report: ImportReport;
   entities: EntityQuestions;
+}
+
+/** What the backend makes of a dashboard for another display. */
+export interface DisplayChange {
+  content: Pick<Dashboard, "items">;
+  /** The colors its elements use that the palette lacks, each with the nearest color. */
+  colorsToMap: Array<{ source: string; suggestion: string }>;
+  /** The names of the elements that were made smaller or moved nearer. */
+  moved: string[];
 }
 
 interface AboutItem {

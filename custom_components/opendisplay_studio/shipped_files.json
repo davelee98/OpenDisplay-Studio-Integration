@@ -28,6 +28,7 @@
   "delivery.py",
   "devices.py",
   "diagnostics.py",
+  "display_change.py",
   "element_check.py",
   "entity_choices.py",
   "entity_places.py",

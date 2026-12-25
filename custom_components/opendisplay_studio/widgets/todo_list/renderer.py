@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
 from custom_components.opendisplay_studio.sdk import (
     LIST_GAP,
@@ -11,6 +11,7 @@ from custom_components.opendisplay_studio.sdk import (
     Look,
     WidgetContext,
     compose,
+    earliest,
     fits_counter,
     format_relative_day,
     format_time,
@@ -19,6 +20,7 @@ from custom_components.opendisplay_studio.sdk import (
     list_rows,
     list_text_size,
     most_important,
+    next_midnight,
     show_old_data,
     without_line_breaks,
 )
@@ -26,6 +28,9 @@ from custom_components.opendisplay_studio.widgets.todo_list.tasks import (
     Task,
     tasks_of,
 )
+
+if TYPE_CHECKING:
+    from datetime import datetime
 
 OPEN_ICON: Final = "checkbox-blank-outline"
 COMPLETED_ICON: Final = "checkbox-marked"
@@ -238,17 +243,39 @@ def _message(context: WidgetContext, unreadable: int) -> str:
     )
 
 
+def _tasks(context: WidgetContext) -> list[Task]:
+    return tasks_of(context.sources["lists"], context.data["lists"], context.now)
+
+
 @show_old_data
 def render(context: WidgetContext) -> list[dict[str, Any]]:
     """Draw the tasks of all picked lists, or say why there are none."""
     look = Look.of(context)
-    lists = context.data["lists"]
-    unreadable = sum(data["missing"] for data in lists)
-    tasks = tasks_of(context.sources["lists"], lists, context.now)
+    unreadable = sum(data["missing"] for data in context.data["lists"])
+    tasks = _tasks(context)
     if not tasks:
         message = _message(context, unreadable)
         return compose(context, look.message(context.box, message))
     return compose(context, _list(context, look, tasks, unreadable))
 
 
+def next_change(context: WidgetContext) -> datetime | None:
+    """
+    Return when the next task of today is late, or midnight when one has a due date.
+
+    By midnight "tomorrow" has another meaning, and what was due today is late.
+    """
+    can_change = [
+        task
+        for task in _tasks(context)
+        if task.due
+        and (context.options["showDue"] or not (task.completed or task.late))
+    ]
+    if not can_change:
+        return None
+    late = [task.late_today(context.now) for task in can_change]
+    return earliest(context, [*late, next_midnight(context)])
+
+
 RENDERER = render
+NEXT_CHANGE = next_change

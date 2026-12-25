@@ -10,13 +10,16 @@ things where they want.
 from __future__ import annotations
 
 from copy import deepcopy
-from typing import Any, TypeGuard
+from typing import Any, Final, TypeGuard
 
 from custom_components.opendisplay_studio.primitives import (
     PrimitiveRegistry,
     resolve_limit,
 )
 from custom_components.opendisplay_studio.validation import reach, size_limit
+
+# The two ends of a primitive that is given by its corners, along each axis.
+CORNERS: Final = (("x_start", "x_end"), ("y_start", "y_end"))
 
 
 def _is_number(value: object) -> TypeGuard[int]:
@@ -58,6 +61,44 @@ def _fit_fields(
                     _fit_fields(field["nested"], entry, width, height)
 
 
+def _fit_primitive(
+    definition: dict[str, Any], primitive: dict[str, Any], width: int, height: int
+) -> None:
+    before = dict(primitive)
+    _fit_fields(definition["fields"], primitive, width, height)
+    if definition["geometry"] not in ("box", "line"):
+        return
+    collapsed = [
+        (start, end, extent)
+        for (start, end), extent in zip(CORNERS, (width, height), strict=True)
+        if _is_number(primitive.get(start)) and primitive[start] == primitive.get(end)
+    ]
+    # A line may be level or upright, but it needs two points.
+    if definition["geometry"] == "line" and len(collapsed) < len(CORNERS):
+        return
+    for start, end, extent in collapsed:
+        _restore_length(before, primitive, (start, end), extent)
+
+
+def _restore_length(
+    before: dict[str, Any], fitted: dict[str, Any], ends: tuple[str, str], extent: int
+) -> None:
+    """
+    Give an element its length back when all of it was beyond the allowed positions.
+
+    Both of its ends came to the same limit, and without a length it would be refused.
+    """
+    start, end = ends
+    length = before[end] - before[start]
+    length = _clamp(length, (-size_limit(extent), size_limit(extent)))
+    first, last = reach(extent)
+    # The end that stays at the limit is the one that is farther out.
+    if (fitted[end] == last) == (length > 0):
+        fitted[start] = _clamp(fitted[end] - length, (first, last))
+    else:
+        fitted[end] = _clamp(fitted[start] + length, (first, last))
+
+
 def _fit_box(box: dict[str, Any], width: int, height: int) -> None:
     """Fit the position and size of a widget frame or a container."""
     for key, extent in (("x", width), ("y", height)):
@@ -75,8 +116,8 @@ def _fit(
         if item["kind"] == "primitive":
             if not primitives.field_keys(str(item["primitive"].get("type"))):
                 continue  # the validator names the unknown type
-            fields = primitives.definition(item["primitive"]["type"])["fields"]
-            _fit_fields(fields, item["primitive"], width, height)
+            definition = primitives.definition(item["primitive"]["type"])
+            _fit_primitive(definition, item["primitive"], width, height)
         elif item["kind"] == "widget":
             _fit_box(item["frame"], width, height)
         else:

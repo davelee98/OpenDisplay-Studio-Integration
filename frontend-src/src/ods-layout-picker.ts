@@ -1,6 +1,7 @@
 import { css, html, LitElement, svg, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
+import { moveFocus } from "./arrow-focus";
 import type { Size } from "./display-shape";
 import { emit } from "./events";
 import type { CellRectangle } from "./grid-layout";
@@ -123,35 +124,9 @@ export class OdsLayoutPicker extends LitElement {
     this.focusedId = "";
   }
 
-  /** How far a key moves the focus; left and right change places in a right-to-left page. */
-  private stepOf(key: string): number {
-    const forward = getComputedStyle(this).direction === "rtl" ? -1 : 1;
-    const steps: Record<string, number> = {
-      ArrowRight: forward,
-      ArrowLeft: -forward,
-      ArrowDown: 1,
-      ArrowUp: -1,
-    };
-    return steps[key] ?? 0;
-  }
-
   private onKeyDown(event: KeyboardEvent): void {
-    // With one of these the key is a shortcut of the browser or the panel.
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
-    const buttons = [...this.renderRoot.querySelectorAll("button")];
-    const index = buttons.findIndex((button) => button.matches(":focus"));
-    const step = this.stepOf(event.key);
-    let target: HTMLButtonElement | undefined;
-    if (event.key === "Home") {
-      target = buttons[0];
-    } else if (event.key === "End") {
-      target = buttons.at(-1);
-    } else if (step !== 0) {
-      target = buttons[(index + step + buttons.length) % buttons.length];
-    }
-    if (!target) return;
-    event.preventDefault();
-    target.focus();
+    const { currentTarget: list } = event;
+    if (list instanceof Element) moveFocus(event, list);
   }
 
   private pick(layout: ReadyMadeLayout): void {

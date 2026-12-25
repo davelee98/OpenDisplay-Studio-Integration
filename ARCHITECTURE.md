@@ -9,6 +9,10 @@ The frontend edits that document through Home Assistant WebSocket commands. It
 does not persist dashboards in `localStorage` and does not render widgets with a
 parallel HTML/CSS implementation.
 
+Another display for the open dashboard and an imported file go through the same
+steps in `display_change.py`: fit the elements, validate, find and map colors.
+The answer is content for the editor, and nothing is stored.
+
 For both preview and Media Source resolution, the backend performs the same
 steps:
 

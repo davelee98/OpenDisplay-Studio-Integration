@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Change the display of a dashboard at any time. The new button in the header shows its size and
+  device and opens Dashboard settings: pick another device, a predefined display or a custom size.
+  Everything in the dialog is one step you can undo, stored with Save. Older dashboards can be
+  linked to a device this way. When a display was turned or has another size now, its dashboards
+  say that they no longer fit.
+- Import a dashboard made for a larger display even when a rectangle, ellipse, plot, progress bar or
+  line lies far outside yours. It arrives at the edge with its size. Before, the import was refused.
 - Show the last 4 weeks, 3 months, 12 months or 5 years in History chart. It uses Home
   Assistant's long-term statistics, with one value for each day, week or month.
 - Send a Ready dashboard from an automation with the action `opendisplay_studio.send_dashboard`.
@@ -12,7 +19,8 @@
   editor always sends.
 - The answer of `opendisplay_studio.send_dashboard` has `next_change_at`, the time at which the
   dashboard goes out of date, such as the end of a meeting. An automation can send it again then.
-  Room status, Countdown and Sun and moon report a time.
+  The widgets for calendars, to-do lists, waste collection, weather, the sun and the date report
+  a time.
 - For authors of Inklets: say when an Inklet changes with a function `NEXT_CHANGE` in
   `renderer.py`, or `next_change` of a provider. The SDK has `earliest`, `next_midnight` and
   `next_hour`, and `widget_devkit check` tests the result.

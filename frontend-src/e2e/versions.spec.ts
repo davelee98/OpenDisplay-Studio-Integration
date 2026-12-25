@@ -479,18 +479,16 @@ test("the focus returns to the card the dialog was opened from", async ({
   await expect(actionsOf(page, "Kitchen display")).toBeFocused();
 });
 
-for (const entry of ["Delete", "Dashboard settings"]) {
-  test(`the focus returns to the card after ${entry} is cancelled`, async ({
-    page,
-  }) => {
-    await openGallery(page);
-    const menu = await openDashboardMenu(page, "Kitchen display");
-    await menu.getByRole("menuitem", { name: entry }).click();
-    await page.getByRole("button", { name: "Cancel" }).click();
+test("the focus returns to the card after Delete is cancelled", async ({
+  page,
+}) => {
+  await openGallery(page);
+  const menu = await openDashboardMenu(page, "Kitchen display");
+  await menu.getByRole("menuitem", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "Cancel" }).click();
 
-    await expect(actionsOf(page, "Kitchen display")).toBeFocused();
-  });
-}
+  await expect(actionsOf(page, "Kitchen display")).toBeFocused();
+});
 
 test("the focus returns to a broken dashboard, and to it once it is repaired", async ({
   page,

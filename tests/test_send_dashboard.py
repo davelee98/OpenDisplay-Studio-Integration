@@ -285,6 +285,31 @@ class TestWhereItGoes:
         assert uploads.displays == [hall, hall]
 
 
+async def test_other_settings_are_for_the_editor_until_they_are_saved(
+    hass: HomeAssistant, studio: OpenDisplayStudioData, uploads: Uploads, call: Call
+) -> None:
+    hall, desk = add_display(hass, "Hall"), add_display(hass, "Desk", SMALL)
+    dashboard = await save(studio, deviceId=hall)
+    width, height = SMALL
+    display = {
+        **dashboard["display"],
+        "deviceId": desk,
+        "width": width,
+        "height": height,
+    }
+    fitted = await call("change_display", dashboard=dashboard, display=display)
+    unsaved = {**dashboard, "display": display, **fitted["result"]["content"]}
+
+    assert (await call("preview_sending", dashboard=unsaved))["success"]
+    assert (await call("send_to_device", dashboard=unsaved))["success"]
+    await send(hass, dashboard["id"])
+
+    assert uploads.displays == [desk, hall]
+    for device_id, size in ((desk, SMALL), (hall, LANDSCAPE)):
+        with Image.open(BytesIO(uploads.pictures[device_id])) as picture:
+            assert picture.size == size
+
+
 class TestWhoCallsIt:
     async def test_a_user_who_is_no_admin_may_and_the_upload_names_the_cause(
         self,

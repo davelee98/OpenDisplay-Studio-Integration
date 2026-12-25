@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
 from custom_components.opendisplay_studio.sdk import (
     Look,
@@ -16,9 +16,13 @@ from custom_components.opendisplay_studio.sdk import (
     largest_size,
     line_height,
     line_width,
+    next_midnight,
     show_old_data,
     widest_digits,
 )
+
+if TYPE_CHECKING:
+    from datetime import datetime
 
 MIN_TEXT: Final = 10
 MAX_TEMPERATURE: Final = 400
@@ -347,4 +351,21 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
     return compose(context, root)
 
 
+def next_change(context: WidgetContext) -> datetime | None:
+    """Return midnight when the lowest or highest of today or a later day is known."""
+    if not context.sources["weather"]:
+        return None
+    data = context.data["weather"][0]
+    if _content(context, data) is None:
+        return None
+    today = context.now.date()
+    is_known = any(
+        item["templow"] is not None or item["temperature"] is not None
+        for item in data["forecast"]
+        if item["datetime"] is not None and item["datetime"].date() >= today
+    )
+    return next_midnight(context) if is_known else None
+
+
 RENDERER = render
+NEXT_CHANGE = next_change

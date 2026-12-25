@@ -1951,6 +1951,10 @@ writing anything (`VISION.md`, V2).
 - [ ] **16.7 Changing the display.** The display of a dashboard can be chosen or changed at any
   time. Colors that the new one lacks go through the color step of the import. In a Basic dashboard
   the regions adapt. In an Advanced one, elements keep their place and Studio names those outside.
+  - [x] Choosing the display (16.7a). Dashboard settings of the open dashboard, from its header or
+    its card, change the display, name, language and time format as one undo step. A dashboard
+    whose linked display has another size says so and offers the settings.
+  - [ ] Colors the new display lacks, and the names of elements left outside (16.7b).
 - [ ] **16.8 Which way up.** Studio sends a card with a number in each corner to the display, asks
   which one is at the top left, and sets the rotation.
 - [x] **16.9 Ready-made Basic layouts.** When a Basic dashboard is made, and later in the `Layout`
@@ -2020,7 +2024,7 @@ or a Home Assistant automation of the user's own.
     The outside update never resets the interval, changes the pause or triggers a corrective
     send by itself. When the change cannot be observed, a manual send or `force` can restore
     the picture. Neither requires Studio to manage OpenDisplay's queue.
-- [ ] **14.4 When the content goes out of date.** Providers and renderers may give the time at
+- [x] **14.4 When the content goes out of date.** Providers and renderers may give the time at
   which what they show changes, for example when the next event starts or ends. The earliest
   one is returned by 14.2 as `next_change_at`, or nothing when no Inklet knows.
 - **14.5** was an automation blueprint. Phase 15 replaces it; the number is not used again.

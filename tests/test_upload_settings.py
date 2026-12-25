@@ -193,6 +193,21 @@ class TestFiles:
 
         assert "display" not in content
 
+    async def test_another_display_can_be_chosen_with_them(self, call: Call) -> None:
+        plain = validate_dashboard(design(), DEFAULT_REGISTRY)
+        answers = []
+        for settings in ({}, BOTH):
+            old = {**plain, "display": {**plain["display"], **settings}}
+            display = {**old["display"], "width": 296, "height": 128}
+            answers.append(await call("change_display", dashboard=old, display=display))
+            content = answers[-1]["result"]["content"]
+            value = validate_dashboard(
+                {**old, "display": display, **content}, DEFAULT_REGISTRY
+            )
+            assert value["display"] == display
+
+        assert answers[0]["result"] == answers[1]["result"]
+
     async def test_the_yaml_tab_reads_them(self, call: Call) -> None:
         file = stored_file("version-2-advanced")
         file["dashboard"]["display"] |= BOTH
