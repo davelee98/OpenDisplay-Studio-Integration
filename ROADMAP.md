@@ -2162,10 +2162,10 @@ that display can be chosen. Studio uses Home Assistant's own triggers.
     and a picture that is due while the display is not loaded or its dashboard is broken, deleted or
     of another size. A Draft, quiet hours, waiting and a stop of Home Assistant are none.
   - A single send that fails on a display without refreshing never makes an issue.
-  - A failure counts on only if the next attempt begins within 24 hours after it, or within 7 days
+  - A failure counts on only if the next attempt begins within 24 hours after it, or within 8 days
     without refreshing, and time in which Home Assistant was off is not part of that either. Later
     the count begins again. An issue that is there already stays, but without refreshing it ends
-    after those 7 days too.
+    after those 8 days too.
   - A sleeping display: only the time counts in which a picture really waited, also with several
     that replaced each other. 24 hours of that are a failure. The time between a picture that
     OpenDisplay forgot in a restart and the next one does not count.

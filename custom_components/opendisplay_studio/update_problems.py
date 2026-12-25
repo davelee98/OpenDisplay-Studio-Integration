@@ -71,15 +71,19 @@ class UpdateProblems:
         async_dispatcher_connect(
             self._hass, SIGNAL_CONFIG_ENTRY_CHANGED, self._note_entry
         )
-        ran = running_time()
-        for device_id, failures in list(self._failures.items()):
-            is_automatic = self._is_automatic(device_id)
-            if not is_automatic and failures.is_over(ran, is_automatic=False):
-                # Nobody asks for pictures any more, so nothing would ever end it.
-                self._forget(device_id)
-            else:
-                # The display may have been removed meanwhile.
-                self._look_again(device_id)
+        for device_id in list(self._failures):
+            self._begin(device_id)
+
+    @harmless
+    def _begin(self, device_id: str) -> None:
+        """Show again what was stored for a display, unless that is over."""
+        is_over = self._failures[device_id].is_over(running_time(), is_automatic=False)
+        if is_over and not self._is_automatic(device_id):
+            # Nobody asks for pictures any more, so nothing would ever end it.
+            self._forget(device_id)
+        else:
+            # The display may have been removed meanwhile.
+            self._look_again(device_id)
 
     def _is_automatic(self, device_id: str) -> bool:
         return device_id in self._studio.schedules.automatic()
@@ -139,13 +143,13 @@ class UpdateProblems:
             self._forget(send.device_id)
 
     @callback
-    def _note_delivery(self, delivery: Delivery, _has_ended_waiting: bool) -> None:  # noqa: FBT001
+    def _note_delivery(self, delivery: Delivery, has_ended_waiting: bool) -> None:  # noqa: FBT001
         """Take in that a picture got there, or waits for the sleeping display."""
         device_id = delivery.device_id
         if delivery.counts_from is not None:
             self._forget(device_id)
-        elif delivery.reason == "replaced":
-            self._note_replaced(delivery)
+        elif has_ended_waiting:
+            self._note_end_of_wait(delivery)
         elif delivery.status == "queued" and delivery.expires_at is not None:
             failures = self._failures.setdefault(device_id, DisplayFailures())
             has_failed = failures.note_waiting(
@@ -159,15 +163,21 @@ class UpdateProblems:
                 # The failures before it may be too long ago.
                 self._show(device_id)
 
-    def _note_replaced(self, delivery: Delivery) -> None:
+    def _note_end_of_wait(self, delivery: Delivery) -> None:
         """
-        Do not count on a picture whose place was taken by another sender.
+        Do not count on if the display may show the picture of another sender.
 
-        Nobody tells Studio when the display wakes up for that one.
+        That took the place of the last one that waited, or nobody told how the wait
+        ended. The log tells of the other ends.
         """
-        failures = self._failures.get(delivery.device_id)
-        latest = self._studio.sent_pictures.latest(delivery.device_id)
-        if failures is not None and latest is delivery:
+        device_id = delivery.device_id
+        is_unknown = delivery.reason == "replaced" or delivery.status == "unconfirmed"
+        failures = self._failures.get(device_id)
+        if (
+            is_unknown
+            and failures is not None
+            and not self._studio.sent_pictures.waiting(device_id)
+        ):
             failures.waiting = None
 
     @callback
@@ -230,11 +240,13 @@ class UpdateProblems:
 
     def _text(self, device_id: str, failing: Failing) -> dict[str, Any]:
         """Return which text the user gets, and what is filled in."""
-        # The clock may have gone back since then.
-        since = dt_util.as_local(min(failing.since, dt_util.utcnow()))
+        since, now = failing.since, dt_util.utcnow()
+        if since > now:
+            # The clock was wrong. This is right but for a time without Home Assistant.
+            since = now - (running_time() - failing.begun)
         placeholders = {
             "display": display_name(self._hass, device_id) or device_id,
-            "since": since.strftime("%Y-%m-%d %H:%M"),
+            "since": dt_util.as_local(since).strftime("%Y-%m-%d %H:%M"),
             "page": f"/config/devices/device/{device_id}",
         }
         if failing.words:

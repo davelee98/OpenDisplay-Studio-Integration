@@ -832,8 +832,8 @@ any other message there.
 
 Only the time counts in which Home Assistant ran. If it is off for some hours each night, the
 message comes later. The 24 hours begin again if Studio did not try for more than 24 of them, or for
-7 days without automatic refreshing. A message that is already there stays, but without automatic
-refreshing it goes away after those 7 days too, with the next attempt or the next start of Home
+8 days without automatic refreshing. A message that is already there stays, but without automatic
+refreshing it goes away after those 8 days too, with the next attempt or the next start of Home
 Assistant.
 
 For a sleeping display, only the time counts in which a picture really waits for it. A restart of

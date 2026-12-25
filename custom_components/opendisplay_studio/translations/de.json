@@ -108,7 +108,7 @@
     },
     "cannot_update_not_reached": {
       "title": "Das Display „{display}“ kann nicht aktualisiert werden",
-      "description": "Das Display „{display}“ wurde seit {since} nicht aktualisiert. OpenDisplay hat ein Bild dafür aufgehoben, aber das Display ist nicht aufgewacht, um es zu holen. Prüfe, ob das Display aufgeladen ist und nahe genug bei Home Assistant oder einem Bluetooth-Proxy hängt. Mehr dazu steht auf [der Seite des Displays]({page})."
+      "description": "Das Display „{display}“ wurde seit {since} nicht aktualisiert. OpenDisplay hat ein Bild dafür aufgehoben, aber das Display hat es nicht bekommen. Prüfe, ob das Display aufgeladen ist und nahe genug bei Home Assistant oder einem Bluetooth-Proxy hängt. Mehr dazu steht auf [der Seite des Displays]({page})."
     },
     "cannot_update_unknown": {
       "title": "Das Display „{display}“ kann nicht aktualisiert werden",

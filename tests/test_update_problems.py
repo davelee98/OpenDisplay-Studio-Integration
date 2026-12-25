@@ -54,6 +54,7 @@ from .test_send_dashboard import (
     HacsUploadError,
     LatestWins,
     Uploads,
+    add_display,
     break_dashboard,
     entry_of,
 )
@@ -74,6 +75,16 @@ kept = refreshing.kept
 HOUR = 60
 A_DAY = 24 * HOUR
 COMPONENT = Path(__file__).parent.parent / "custom_components/opendisplay_studio"
+
+# As it is stored for a display.
+A_FAILURE = {
+    "since": at(-2 * A_DAY).isoformat(),
+    "lasts": 2 * A_DAY * 60.0,
+    "reason": "upload_failed",
+    "words": None,
+    "repeated": True,
+    "reported": True,
+}
 
 
 class Problems:
@@ -131,6 +142,10 @@ class Problems:
         studio = self.kept.studio
         studio.auto_refresh.stop()
         studio.pending_sends.close()
+        # Nothing goes on from before.
+        for delivery in studio.sent_pictures.all_waiting():
+            delivery.settle("dropped", dt_util.utcnow())
+        studio.sent_pictures._displays.clear()
         if not is_crash:
             old = studio.delivery_times
             await old._store.async_save(old._data())
@@ -375,7 +390,7 @@ class Minutes:
         self.quiet = 0 if self.waits else self.quiet + minutes
 
     def begin(self) -> None:
-        if self.quiet > (A_DAY if self.is_automatic else 7 * A_DAY):
+        if self.quiet > (A_DAY if self.is_automatic else 8 * A_DAY):
             self.waited = 0
             if not (self.is_told and self.is_automatic):
                 self.forget_failures()
@@ -464,14 +479,14 @@ class TestHowLongAFailureCounts:
             (True, [("failed", 0), ("failed", 24)], 0, True),
             # The next attempt has to come soon enough.
             (True, [("failed", 0), ("failed", 24.1)], 24.1, False),
-            (False, [("failed", 0), ("failed", 7 * 24)], 0, True),
-            (False, [("failed", 0), ("failed", 7 * 24 + 1)], 7 * 24 + 1, False),
+            (False, [("failed", 0), ("failed", 8 * 24)], 0, True),
+            (False, [("failed", 0), ("failed", 8 * 24 + 1)], 8 * 24 + 1, False),
             # What the user was told stays, but not for good without refreshing.
             (True, [("failed", 0), ("failed", 24), ("failed", 99)], 0, True),
             (True, [("failed", 0), ("failed", 24), ("waits", 99)], 0, True),
-            (False, [("failed", 0), ("failed", 24), ("waits", 192)], 0, True),
-            (False, [("failed", 0), ("failed", 24), ("failed", 193)], 193, False),
-            (False, [("failed", 0), ("failed", 24), ("waits", 193)], None, False),
+            (False, [("failed", 0), ("failed", 24), ("waits", 216)], 0, True),
+            (False, [("failed", 0), ("failed", 24), ("failed", 217)], 217, False),
+            (False, [("failed", 0), ("failed", 24), ("waits", 217)], None, False),
             # A picture that waits is an attempt.
             (True, [("failed", 0), ("waits", 1), ("failed", 24.9)], 0, True),
             (True, [("failed", 0), ("waits", 1), ("expired", 25)], 0, True),
@@ -683,7 +698,7 @@ async def test_a_display_that_is_held_back_is_seldom_written(
     await problems.until(3 * HOUR)
     written.clear()
     await problems.until(23 * HOUR)
-    # The time of the last failure tells after a crash how long nobody looked.
+    # Nothing is new, but a crash should not lose more than an hour.
     assert 10 <= len(written) <= 20
     written.clear()
 
@@ -767,6 +782,57 @@ class TestASleepingDisplay:
         await kept.settle()
 
         assert len(sleeping.uploads) == 3
+        assert problems.issue() is None
+
+    async def test_another_sender_after_a_newer_upload_that_failed(
+        self, hass: HomeAssistant, problems: Problems, sleeping: SleepingDisplays
+    ) -> None:
+        """The older picture still waited, and that wait is over."""
+        x, y = await problems.kept.save("X"), await problems.kept.save("Y")
+        await problems.send_by_hand(x)
+        await problems.until(5)
+        sleeping.error = HacsUploadError("BLE timeout")
+        await problems.send_by_hand(y)
+        sleeping.error = None
+        await problems.until(10)
+        cat = media("local/cat.png")
+        await outside(hass, "upload_image", device_id=problems.hall, image=cat)
+        await problems.until(20)
+        sleeping.wake(problems.hall)
+        sleeping.asleep.add(problems.hall)
+        await problems.until(3 * A_DAY)
+        await problems.send_by_hand(x)
+
+        assert sleeping.waiting
+        assert problems.issue() is None
+
+    @pytest.mark.parametrize("is_automatic", [False, True])
+    async def test_a_picture_whose_end_nobody_told(
+        self,
+        hass: HomeAssistant,
+        problems: Problems,
+        sleeping: SleepingDisplays,
+        is_automatic: bool,  # noqa: FBT001
+    ) -> None:
+        """Without its entities, nobody sees that another sender replaced it."""
+        for kind in ("image", "binary_sensor"):
+            sleeping.remove_entity(problems.hall, kind)
+        dashboard = await problems.kept.save()
+        if is_automatic:
+            await problems.kept.show(dashboard, longestMinutes=2 * A_DAY)
+        else:
+            await problems.send_by_hand(dashboard)
+        await problems.until(10)
+        cat = media("local/cat.png")
+        await outside(hass, "upload_image", device_id=problems.hall, image=cat)
+        await problems.until(20)
+        sleeping.wake(problems.hall)
+        sleeping.asleep.add(problems.hall)
+        await problems.until(2 * A_DAY + HOUR)
+        if not is_automatic:
+            await problems.send_by_hand(dashboard)
+
+        assert sleeping.waiting
         assert problems.issue() is None
 
     async def test_the_same_picture_in_vain_again_and_again(
@@ -928,7 +994,7 @@ class TestWithoutRefreshing:
             sleeping.waiting.clear()
             await problems.restart()
 
-    async def test_a_picture_that_waits_a_week_after_the_last_failure(
+    async def test_a_picture_that_waits_long_after_the_last_failure(
         self, problems: Problems, sleeping: SleepingDisplays
     ) -> None:
         dashboard = await problems.kept.save()
@@ -936,13 +1002,22 @@ class TestWithoutRefreshing:
         for hour in range(26):
             await problems.until(hour * HOUR)
             await problems.send_by_hand(dashboard)
-        await problems.until(9 * A_DAY)
+        await problems.until(10 * A_DAY)
         assert problems.issue() is not None
         sleeping.error = None
         await problems.send_by_hand(dashboard)
 
         assert sleeping.waiting
         assert problems.issue() is None
+
+    @pytest.mark.usefixtures("uploads")
+    async def test_an_automation_once_a_week(self, problems: Problems) -> None:
+        """It fails a few seconds later each time."""
+        dashboard = await problems.kept.save()
+        for week in range(3):
+            await problems.until(week * (7 * A_DAY + 0.5))
+            await problems.send_by_hand(dashboard)
+            assert (problems.issue() is not None) is (week > 0)
 
     @pytest.mark.parametrize(("days", "is_told"), [(6, True), (19, False)])
     async def test_two_failures_far_from_each_other(
@@ -980,7 +1055,7 @@ class TestWithoutRefreshing:
         assert problems.issue() is not None
 
     @pytest.mark.usefixtures("uploads")
-    @pytest.mark.parametrize(("days", "is_told"), [(6, True), (8, False)])
+    @pytest.mark.parametrize(("days", "is_told"), [(7, True), (9, False)])
     async def test_an_automation_that_was_stopped(
         self,
         problems: Problems,
@@ -1307,36 +1382,18 @@ class TestAfterARestart:
     @pytest.mark.parametrize(
         "entry",
         [
-            # As it was stored before the first release.
-            {
-                "failing": {
-                    "since": at(-2 * A_DAY).isoformat(),
-                    "last": at(-5).isoformat(),
-                    "reason": "upload_failed",
-                    "words": None,
-                    "repeated": True,
-                    "reported": True,
-                }
-            },
+            # Neither has the times that count.
+            {"failing": {**A_FAILURE, "lasts": None}, "quiet": 0},
             {"waiting": {"since": at(-99).isoformat(), "until": at(0).isoformat()}},
             {"waiting": {"since": at(-99).isoformat(), "waited": -1}, "quiet": 0},
-            {"waiting": {"since": at(-99).isoformat(), "waited": 1}, "quiet": "soon"},
+            {"failing": {**A_FAILURE, "words": 5}, "quiet": 0},
+            {"failing": {**A_FAILURE, "reason": "magic"}, "quiet": 0},
             {
-                "failing": {
-                    "since": at(-99).isoformat(),
-                    "lasts": 99,
-                    "reason": "display_failed",
-                    "words": 5,
-                    "repeated": True,
-                    "reported": True,
-                },
+                "failing": {**A_FAILURE, "since": "0001-01-01T00:00:00+00:00"},
                 "quiet": 0,
             },
-            {"failing": 1},
-            {"failing": {"since": "soon"}},
-            {"failing": {"since": at(0).isoformat(), "reason": "magic"}},
-            {"failing": {"since": at(0).isoformat(), "reason": "expired"}},
-            {"waiting": {"since": at(0).isoformat()}},
+            {"failing": {**A_FAILURE, "lasts": 86399999990000.0}, "quiet": 0},
+            {"failing": A_FAILURE, "quiet": 86399999000000.0},
         ],
     )
     async def test_what_cannot_be_read(
@@ -1354,6 +1411,33 @@ class TestAfterARestart:
 
         assert problems.issue() is None
         assert caplog.text.count("The failures of 1 displays could not be read") == 1
+
+    async def test_an_error_with_one_display(
+        self,
+        problems: Problems,
+        hass_storage: dict[str, Any],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """The others get their message, and Studio starts."""
+        broken = add_display(problems.hass, "Den")
+        displays = {
+            device_id: {"sends": [], "failing": A_FAILURE, "quiet": 0}
+            for device_id in (broken, problems.hall)
+        }
+        data = {"version": 1, "data": {"displays": displays}}
+        hass_storage[DELIVERIES_KEY] = data
+        kind = type(problems.kept.studio.update_problems)
+        show = kind._show
+
+        def fail_for_one(self: Any, device_id: str) -> None:
+            if device_id == broken:
+                raise ValueError("odd")
+            show(self, device_id)
+
+        monkeypatch.setattr(kind, "_show", fail_for_one)
+        await problems.restart(is_crash=True)
+
+        assert problems.kind == "cannot_update_unknown"
 
 
 class TestAClockThatJumps:
@@ -1441,8 +1525,20 @@ class TestAClockThatJumps:
         hass_storage[DELIVERIES_KEY] = {"version": 1, "data": data}
         await problems.restart(is_crash=True)
 
-        now = dt_util.as_local(dt_util.utcnow()).strftime("%Y-%m-%d %H:%M")
-        assert problems.placeholders["since"] == now
+        a_day_ago = dt_util.as_local(dt_util.utcnow()) - timedelta(days=1)
+        shown = a_day_ago.strftime("%Y-%m-%d %H:%M")
+        assert problems.placeholders["since"] == shown
+
+    @pytest.mark.usefixtures("uploads")
+    async def test_wrong_for_one_failure(self, problems: Problems) -> None:
+        problems.note_failure(0, "upload_failed")
+        await problems.until(20 * HOUR)
+        problems.note_failure(-1000 * A_DAY, "upload_failed")
+        await problems.until(A_DAY + 5)
+        problems.note_failure(A_DAY + 5, "upload_failed")
+
+        first = dt_util.as_local(at(0)).strftime("%Y-%m-%d %H:%M")
+        assert problems.placeholders["since"] == first
 
 
 def test_every_text_is_there() -> None:

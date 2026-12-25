@@ -265,12 +265,13 @@ count as a failure with the text for each (`KINDS`), and two things for each dis
 - `Waiting`: how long pictures have waited for the sleeping display. If a newer one always replaces
   them, none expires, so 24 hours of that are a failure too. The time between a picture that was
   `lost` in a restart and the next one does not count, because nobody knows whether the display
-  would have come for it. The picture of another sender ends the wait.
+  would have come for it. The picture of another sender ends the wait, and so does one whose end
+  nobody told.
 
 Only the time counts in which Studio ran. It comes from `monotonic()`, so a clock that jumps changes
 nothing. The time on the wall is only for the text. If the next attempt begins after more than 24
-such hours (7 days without refreshing), the count begins again. What was reported stays with
-refreshing, and ends after the 7 days without.
+such hours (8 days without refreshing), the count begins again. What was reported stays with
+refreshing, and ends after the 8 days without.
 
 Both are stored as `failing` and `waiting` beside the last sends of the display, with `quiet`, the
 time since anybody tried. They hold seconds before the write and not times, so what passes until the

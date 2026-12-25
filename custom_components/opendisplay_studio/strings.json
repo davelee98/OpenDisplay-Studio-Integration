@@ -108,7 +108,7 @@
     },
     "cannot_update_not_reached": {
       "title": "The display \"{display}\" cannot be updated",
-      "description": "The display \"{display}\" has not been updated since {since}. OpenDisplay kept a picture for it, but the display did not wake up to get it. Check that the display is charged and near enough to Home Assistant or a Bluetooth proxy. [The page of the display]({page}) has more about it."
+      "description": "The display \"{display}\" has not been updated since {since}. OpenDisplay kept a picture for it, but the display did not get it. Check that the display is charged and near enough to Home Assistant or a Bluetooth proxy. [The page of the display]({page}) has more about it."
     },
     "cannot_update_unknown": {
       "title": "The display \"{display}\" cannot be updated",

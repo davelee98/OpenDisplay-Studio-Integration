@@ -11,25 +11,26 @@ is decided in `update_problems.py`.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from time import monotonic
-from typing import TYPE_CHECKING, Any, Final, NamedTuple
+from typing import Any, Final, NamedTuple
 
 from .send_history import stored_moment
-
-if TYPE_CHECKING:
-    from datetime import datetime
 
 ZERO: Final = timedelta()
 # After this time the user is told. It is a minute less than a day, because OpenDisplay
 # measures the day that a picture waits with another clock.
 LASTING: Final = timedelta(hours=24) - timedelta(minutes=1)
 # A failure says nothing about the time after it. If nobody tried again for this long,
-# the next one begins anew: with refreshing, and without.
+# the next one begins anew: with refreshing, and without. An automation may send once a
+# week, and never to the second.
 REFRESHING_PAUSE: Final = timedelta(hours=24)
-OTHER_PAUSE: Final = timedelta(days=7)
+OTHER_PAUSE: Final = timedelta(days=8)
 # How often the times are stored if nothing else is new.
 STORING_INTERVAL: Final = timedelta(hours=1)
+# What is stored beyond that is damaged. A clock that was never set shows 1970.
+LONGEST_DURATION: Final = timedelta(days=100 * 365)
+EARLIEST: Final = datetime.fromtimestamp(0, UTC)
 # What counts as a failure, and which text explains it. The keys are those of the log
 # and of `HoldReason`. A Draft is none, and neither is a stop of Home Assistant.
 KINDS: Final = {
@@ -100,7 +101,7 @@ class DisplayFailures:
     # When a send last failed, or a picture last stopped waiting.
     tried: timedelta = ZERO
     # What `needs_storing` last said yes to, and when.
-    _stored: tuple[Failing | None, bool] | None = field(default=None, compare=False)
+    _stored: Failing | None = field(default=None, compare=False)
     _stored_at: timedelta = field(default=ZERO, compare=False)
 
     def note_lost(self, ran: timedelta) -> None:
@@ -149,15 +150,15 @@ class DisplayFailures:
         failing = Failing(begun_at, ran, reason, words)
         if KINDS[reason] == "not_reached" and self.waiting is not None:
             failing = failing._replace(
-                since=min(begun_at, self.waiting.since),
+                since=self.waiting.since,
                 begun=ran - self.waiting.waited_until(ran),
             )
             self.waiting = None
         if before is not None:
+            # The time on the wall may be wrong, so it does not tell which was first.
+            first = min(before, failing, key=lambda each: each.begun)
             failing = failing._replace(
-                since=min(failing.since, before.since),
-                begun=min(failing.begun, before.begun),
-                is_repeated=True,
+                since=first.since, begun=first.begun, is_repeated=True
             )
         self.failing = failing
         self.tried = ran
@@ -193,10 +194,10 @@ class DisplayFailures:
 
     def needs_storing(self, ran: timedelta) -> bool:
         """Return whether a failure is worth a write. The caller has to do it then."""
-        news = (self.failing, self.waiting is None)
-        if news == self._stored and ran - self._stored_at < STORING_INTERVAL:
+        is_recent = ran - self._stored_at < STORING_INTERVAL
+        if self.failing == self._stored and is_recent:
             return False
-        self._stored, self._stored_at = news, ran
+        self._stored, self._stored_at = self.failing, ran
         return True
 
     def as_dict(self, ran: timedelta) -> dict[str, Any]:
@@ -245,9 +246,16 @@ def restored_failures(entry: dict[str, Any], ran: timedelta) -> DisplayFailures 
 
 def _duration(value: Any) -> timedelta:
     duration = timedelta(seconds=value)
-    if duration < ZERO:
+    if not ZERO <= duration <= LONGEST_DURATION:
         raise ValueError("no duration")
     return duration
+
+
+def _date(value: Any) -> datetime:
+    date = stored_moment(value)
+    if date < EARLIEST:
+        raise ValueError("no date")
+    return date
 
 
 def _failing(value: Any, ran: timedelta) -> Failing:
@@ -255,7 +263,7 @@ def _failing(value: Any, ran: timedelta) -> Failing:
     if reason not in KINDS or not (words is None or isinstance(words, str)):
         raise ValueError("no reason that Studio knows")
     return Failing(
-        stored_moment(value["since"]),
+        _date(value["since"]),
         ran - _duration(value["lasts"]),
         reason,
         words,
@@ -265,4 +273,4 @@ def _failing(value: Any, ran: timedelta) -> Failing:
 
 
 def _waiting(value: Any) -> Waiting:
-    return Waiting(stored_moment(value["since"]), _duration(value["waited"]), None)
+    return Waiting(_date(value["since"]), _duration(value["waited"]), None)

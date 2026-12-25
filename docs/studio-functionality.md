@@ -530,8 +530,8 @@ call it.
   last reason. The time counts from the first send that failed since a picture last got there. Only
   the time in which HA ran counts, and the same file has it, so a restart does not begin it again.
   It does begin again if the next attempt comes more than 24 such hours after the last failure, or
-  7 days without refreshing. An issue that is there already stays, but without refreshing it ends
-  after those 7 days too. An issue comes only with a failure: an upload that fails or never ends, a
+  8 days without refreshing. An issue that is there already stays, but without refreshing it ends
+  after those 8 days too. An issue comes only with a failure: an upload that fails or never ends, a
   picture that expires, or a refresh that is due while the display is not loaded or its dashboard
   is broken, deleted or of another size. Studio looks at a display that is held back like that
   every 15 minutes. Without refreshing it takes more than one failure. For a display that sleeps,
