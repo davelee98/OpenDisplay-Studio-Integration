@@ -1,0 +1,45 @@
+[
+  {
+    "id": "my-day",
+    "icon": "mdi:calendar-today",
+    "description": "Your next events, today's weather and the date, for a hallway or a kitchen."
+  },
+  {
+    "id": "weather",
+    "icon": "mdi:weather-partly-cloudy",
+    "description": "The weather now and in the next hours, with sun and moon. One question to answer."
+  },
+  {
+    "id": "family",
+    "icon": "mdi:account-group",
+    "description": "The family's calendar, to-dos and bins, for a kitchen."
+  },
+  {
+    "id": "climate",
+    "icon": "mdi:home-thermometer",
+    "description": "Indoor temperature and humidity, plus outdoor temperature over the last 24 hours.",
+    "minSize": {
+      "width": 300
+    }
+  },
+  {
+    "id": "door-sign",
+    "icon": "mdi:door",
+    "description": "Free or busy, and until when, for a home office or a meeting room."
+  },
+  {
+    "id": "bins",
+    "icon": "mdi:trash-can-outline",
+    "description": "Which bin goes out next, for a small display by the door."
+  },
+  {
+    "id": "home",
+    "icon": "mdi:home",
+    "description": "Weather, events, the climate inside, and open doors and lights, for a wall in the hallway."
+  },
+  {
+    "id": "house-check",
+    "icon": "mdi:home-search",
+    "description": "Batteries to replace, open doors and lights, and your sensors, for a utility room."
+  }
+]

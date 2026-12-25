@@ -1,0 +1,51 @@
+{
+  "format": "opendisplay-studio-dashboard",
+  "version": 2,
+  "dashboard": {
+    "name": "Door sign",
+    "mode": "basic",
+    "language": "en",
+    "display": {
+      "width": 296,
+      "height": 160,
+      "palette": "bw"
+    },
+    "layout": {
+      "columns": 1,
+      "rows": 1,
+      "gap": 8,
+      "regions": [
+        {
+          "id": "main",
+          "row": 0,
+          "column": 0,
+          "rowSpan": 1,
+          "columnSpan": 1
+        }
+      ]
+    },
+    "items": [
+      {
+        "id": "room",
+        "kind": "widget",
+        "name": "Room status",
+        "region": "main",
+        "widget": {
+          "type": "room-status"
+        }
+      }
+    ]
+  },
+  "slots": [
+    {
+      "id": "calendar",
+      "label": "Calendar of the room or person",
+      "fills": [
+        {
+          "item": "room",
+          "source": "calendar"
+        }
+      ]
+    }
+  ]
+}

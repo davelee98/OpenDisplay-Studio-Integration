@@ -1,0 +1,103 @@
+{
+  "format": "opendisplay-studio-dashboard",
+  "version": 2,
+  "dashboard": {
+    "name": "Family board",
+    "mode": "basic",
+    "language": "en",
+    "display": {
+      "width": 800,
+      "height": 480,
+      "palette": "bw"
+    },
+    "layout": {
+      "columns": 2,
+      "rows": 3,
+      "gap": 8,
+      "regions": [
+        {
+          "id": "main",
+          "row": 0,
+          "column": 0,
+          "rowSpan": 2,
+          "columnSpan": 2
+        },
+        {
+          "id": "left",
+          "row": 2,
+          "column": 0,
+          "rowSpan": 1,
+          "columnSpan": 1
+        },
+        {
+          "id": "right",
+          "row": 2,
+          "column": 1,
+          "rowSpan": 1,
+          "columnSpan": 1
+        }
+      ]
+    },
+    "items": [
+      {
+        "id": "calendar",
+        "kind": "widget",
+        "name": "Family calendar",
+        "region": "main",
+        "widget": {
+          "type": "calendar"
+        }
+      },
+      {
+        "id": "tasks",
+        "kind": "widget",
+        "name": "To-do list",
+        "region": "left",
+        "widget": {
+          "type": "todo-list"
+        }
+      },
+      {
+        "id": "bins",
+        "kind": "widget",
+        "name": "Waste collection",
+        "region": "right",
+        "widget": {
+          "type": "waste-collection"
+        }
+      }
+    ]
+  },
+  "slots": [
+    {
+      "id": "calendars",
+      "label": "Family calendars",
+      "fills": [
+        {
+          "item": "calendar",
+          "source": "calendars"
+        }
+      ]
+    },
+    {
+      "id": "lists",
+      "label": "To-do lists",
+      "fills": [
+        {
+          "item": "tasks",
+          "source": "lists"
+        }
+      ]
+    },
+    {
+      "id": "bins",
+      "label": "Waste collection calendars",
+      "fills": [
+        {
+          "item": "bins",
+          "source": "bins"
+        }
+      ]
+    }
+  ]
+}
