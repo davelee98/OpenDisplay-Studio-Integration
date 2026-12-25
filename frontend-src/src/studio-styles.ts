@@ -283,6 +283,63 @@ export const fieldStyles = css`
   }
 `;
 
+/** The layout of the settings in a section of the properties: fields, help and more fields. */
+export const settingsStyles = css`
+  .disclosure {
+    margin-top: 10px;
+  }
+  .disclosure > summary {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    list-style: none;
+    color: var(--studio-muted);
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .disclosure > summary::-webkit-details-marker {
+    display: none;
+  }
+  .disclosure > summary::before {
+    content: "";
+    flex: none;
+    border: 4px solid transparent;
+    border-left: 5px solid currentColor;
+    border-right: 0;
+    transition: transform 0.12s;
+  }
+  .disclosure[open] > summary::before {
+    transform: rotate(90deg);
+  }
+  .value-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 8px;
+    margin-top: 10px;
+  }
+  .value-fields:first-child {
+    margin-top: 0;
+  }
+  .value-field {
+    min-width: 0;
+  }
+  .value-field.wide {
+    grid-column: span 2;
+  }
+  .text-button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--primary-color);
+    font-size: 11px;
+  }
+  .field-help {
+    color: var(--studio-muted);
+    font-size: 10px;
+    line-height: 1.45;
+  }
+`;
+
 /** The look of a view that is one large text: the YAML and the ODL of the dashboard. */
 export const codePanelStyles = css`
   .code-workspace {

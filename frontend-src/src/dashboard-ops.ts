@@ -1,4 +1,4 @@
-import { designPolicy } from "./design-policy";
+import { designPolicy, fieldEdit } from "./design-policy";
 import { seedExpression, VISIBLE_KEY } from "./expressions";
 import { optionDefaults } from "./widget-fields";
 import { scaleChildren } from "./scale";
@@ -6,6 +6,8 @@ import { defaultItemName } from "./item-names";
 import {
   allItems,
   findItem,
+  isAutomatic,
+  isContainer,
   locate,
   moveItem,
   moveRelative,
@@ -14,6 +16,7 @@ import {
 import {
   constrainItem,
   itemBounds,
+  limitStoredPlace,
   outwardRange,
   snapToGrid,
   translateItem,
@@ -28,8 +31,15 @@ import {
   reanchored,
   type CornerPrimitive,
 } from "./primitive-shape";
+import {
+  planLayoutChange,
+  setLayoutRule,
+  type LayoutChoice,
+} from "./layout-controls";
+import type { LayoutRuleValues } from "./layout-schema";
 import { createPrimitive, resolveLimit, sizeLimit } from "./primitives";
 import type {
+  ContainerItem,
   Dashboard,
   ItemBounds,
   Primitive,
@@ -152,7 +162,7 @@ const applyNumber = (
   if (item.kind === "container") {
     const before = { width: item.width, height: item.height };
     setBoxField(item, key, value, area, dashboard.display);
-    if (item.grouped) {
+    if (item.grouped && fieldEdit(key) === "size") {
       scaleChildren(
         item,
         item.width / Math.max(1, before.width),
@@ -181,7 +191,8 @@ const applyNumber = (
 /**
  * Edit one numeric layout field of an item, keeping it inside the working area. Inside
  * a container the item stores relative coordinates, so the edit is made where the item
- * really is on the display and converted back.
+ * really is on the display and converted back. The place of an automatic container is
+ * stored as it was typed, within what the backend accepts.
  */
 export const setItemNumber = (
   dashboard: Dashboard,
@@ -193,6 +204,12 @@ export const setItemNumber = (
   const found = locate(dashboard.items, itemId);
   if (!found || found.item.locked) return;
   const { item, offset } = found;
+  if (isContainer(item) && isAutomatic(item) && (key === "x" || key === "y")) {
+    // The offset of the containers around it may be one that an automatic layout ignores.
+    item[key] = value;
+    limitStoredPlace(item, dashboard.display);
+    return;
+  }
   translateItem(item, offset.x, offset.y);
   applyNumber(
     item,
@@ -202,6 +219,7 @@ export const setItemNumber = (
     definitions
   );
   translateItem(item, -offset.x, -offset.y);
+  limitStoredPlace(item, dashboard.display);
 };
 
 /** A stored position is relative to the container; limits are checked on the display. */
@@ -230,9 +248,10 @@ export const setDisplayNumber = (
     );
   }
   if (key === "snapSize") dashboard.display.snapSize = clamp(value, 1, 256);
+  // The padding moves what the mouse can move, and leaves automatic layouts where they are.
   const policy = designPolicy(dashboard.items);
   for (const item of dashboard.items) {
-    if (policy.allows("move", [item.id])) constrainItem(item, dashboard);
+    if (policy.allows("drag", [item.id])) constrainItem(item, dashboard);
   }
 };
 
@@ -472,6 +491,36 @@ export const catalogCascadePosition = (
       snapEnabled
     ),
   };
+};
+
+/** The container a rule is set on, unless it is locked. */
+const unlockedContainer = (
+  dashboard: Dashboard,
+  itemId: string
+): ContainerItem | undefined => {
+  const item = findItem(dashboard.items, itemId);
+  return item && isContainer(item) && !item.locked ? item : undefined;
+};
+
+/** Changes one rule of how a container arranges its elements; `null` takes it out. */
+export const changeLayoutRule = (
+  dashboard: Dashboard,
+  itemId: string,
+  key: keyof LayoutRuleValues,
+  value: unknown
+): void => {
+  const container = unlockedContainer(dashboard, itemId);
+  if (container) setLayoutRule(container, key, value);
+};
+
+export const changeLayout = (
+  dashboard: Dashboard,
+  itemId: string,
+  choice: LayoutChoice
+): void => {
+  const container = unlockedContainer(dashboard, itemId);
+  if (!container) return;
+  container.layoutRules = planLayoutChange(container, choice).rules;
 };
 
 /** The current literal of a field, which a new expression starts from. */

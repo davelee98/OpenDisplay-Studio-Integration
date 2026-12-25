@@ -273,12 +273,25 @@ on stale files, another schema version or a schema change it does not support. A
 the check when the installed library has the schema and is skipped otherwise. The released
 0.1.1 has none.
 
-**In the editor.** Until L5, use dashboard YAML to change automatic placement, size
-and child order. Design protects the entire selection if an edit would change an
-automatic layout, including by moving a container around it or dropping an element
-into it. Inklet settings, visibility and names stay editable. An element without a
+**In the editor.** The properties panel changes how an automatic container arranges its
+elements (L5.1a), and the place and size of the outermost one. The other settings of an
+automatic layout still need dashboard YAML: the size and order of the elements, and making a
+container automatic or absolute. The canvas, the tree and the commands protect the entire
+selection if an edit would change an automatic layout, including by moving a container
+around it or dropping an element into it. The panel can move such a container, but not resize
+a group with an automatic layout in it, because that would scale the elements. Inklet
+settings, visibility and names stay editable. An element without a
 frame can still be selected, copied and deleted in the tree. A zero-sized placement
 has a frame and keeps the same protections as any other placed element.
+
+The panel sets one rule at a time and leaves the others as they were written. Choosing the
+value that applies anyway, or emptying a field, removes the rule. Only Columns, which a Grid
+and a Masonry need, goes back to 2 instead. Two things are named as
+custom: a value that a control cannot show, such as `columns: [2fr, 1fr]` or a `padding` per
+side, and a rule without a control, such as `rows` or `aspect_ratio`. A button beside each
+replaces or removes it. Another layout keeps the gaps, the padding and the sizes, and asks
+first if it would drop a custom setting of the container or of an element in it
+(`layout-controls.ts`).
 
 The L3.5 editor tests use the Studio preview harness. They check that JSON import,
 editing an Inklet, undo, redo, saving and reopening preserve the layout rules and
@@ -383,10 +396,9 @@ Show this notice beside the ODL only when the dashboard uses automatic layout.
 > Positions reflect the current layout. Use dashboard YAML or Media Source to retain
 > automatic reflow.
 
-During Stage 3, [L3.5](ROADMAP.md#milestone-0--lean-taffy) keeps automatic geometry
-read-only in Design. Users can select items, configure Inklets and edit unrelated
-absolute items. Use YAML and Apply to change automatic layout until Stage 4 enables
-the supported visual controls through the same checks.
+Stage 4 enables the visual controls of an automatic layout step by step. Until a setting
+has one, [L3.5](ROADMAP.md#milestone-0--lean-taffy) keeps it read-only in Design. Use YAML
+and Apply to change it.
 
 Open YAML from the current dashboard, including unsaved Design changes. Typing changes
 only a temporary draft. If a user tries to leave with pending changes, let them apply,
@@ -419,7 +431,9 @@ The table defines the visual subset for new Advanced containers. Track and
 area designers, drag-to-span and interactive gap resizing are outside this scope.
 
 Follow [L5.1 and L5.2](ROADMAP.md#milestone-0--lean-taffy) for inspector and canvas
-behavior. In automatic containers, edit child order and supported sizing rules.
+behavior. The controls for a container that is already automatic are there (L5.1a); those for
+its elements (L5.1b) and for making a container automatic (L5.1c) follow. In automatic
+containers, edit child order and supported sizing rules.
 Use the backend's resolved positions for the overlay. An insertion marker previews
 the order during a drag. The backend computes the new frames on drop.
 

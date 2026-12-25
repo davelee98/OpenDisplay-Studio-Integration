@@ -3,6 +3,8 @@ import type { CommandId } from "./commands";
 import type { DashboardFileFormat } from "./dashboard-file";
 import type { DashboardFormData, DashboardSettings } from "./dashboards";
 import type { CellRectangle } from "./grid-layout";
+import type { LayoutChoice } from "./layout-controls";
+import type { LayoutRuleValues } from "./layout-schema";
 import type { ReadyMadeLayout } from "./ready-made-layouts";
 import type {
   ImportChoices,
@@ -182,6 +184,10 @@ export interface OdsEventMap {
   "widget-picks-change": { sourceKey: string; picks: WidgetPick[] };
   "widgets-reload": undefined;
   "primitive-change": { value: Record<string, unknown> };
+  /** One rule of how a container arranges its elements; `null` takes it out. */
+  "layout-rule-change": { key: keyof LayoutRuleValues; value: unknown };
+  /** Another layout for the elements of a container. */
+  "layout-choose": { choice: LayoutChoice };
   "container-background-change": { value: Record<string, unknown> };
   /** `template` is the new expression, `null` for back to the literal, `undefined` to start one. */
   "expression-change": { key: string; template: string | null | undefined };

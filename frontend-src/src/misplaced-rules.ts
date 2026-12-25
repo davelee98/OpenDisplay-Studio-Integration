@@ -38,6 +38,13 @@ const RULES_BY_MODE: Record<Mode, object> = {
 };
 const CHILD_RULES = { ...FLEX_RULES, ...GRID_RULES };
 
+/**
+ * Whether a rule asks something of the container around an item that it cannot give. How an
+ * item arranges its own elements is never misplaced. `mode` is the `display` around it.
+ */
+export const isMisplacedRule = (rule: string, mode?: Mode): boolean =>
+  rule in CHILD_RULES && !(mode && rule in RULES_BY_MODE[mode]);
+
 const modeOf = (item: StudioItem): Mode | undefined =>
   isContainer(item) && item.layoutRules && "display" in item.layoutRules
     ? item.layoutRules.display
@@ -54,14 +61,13 @@ export const removeMisplacedRules = (
   items: StudioItem[],
   parentMode?: Mode
 ): void => {
-  const allowed = parentMode ? RULES_BY_MODE[parentMode] : {};
   for (const item of items) {
     const mode = modeOf(item);
     if (!parentMode && !mode) {
       delete item.layoutRules;
     }
     for (const rule of Object.keys(item.layoutRules ?? {})) {
-      if (rule in CHILD_RULES && !(rule in allowed)) {
+      if (isMisplacedRule(rule, parentMode)) {
         Reflect.deleteProperty(item.layoutRules ?? {}, rule);
       }
     }

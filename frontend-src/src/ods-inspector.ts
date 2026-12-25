@@ -1,4 +1,4 @@
-import { type DesignPolicy } from "./design-policy";
+import { fieldEdit, type DesignPolicy } from "./design-policy";
 import {
   css,
   html,
@@ -23,10 +23,10 @@ import { changedFields, defaultValues } from "./section-defaults";
 import { itemLocks } from "./locks";
 import { backgroundFields, backgroundFormData } from "./container-fields";
 import { selectionBox } from "./selection-gesture";
-import { findItem } from "./tree";
+import { findItem, isAutomatic } from "./tree";
 import { clamp } from "./math";
 import { trackPointerGesture } from "./pointer-gesture";
-import { baseStyles, chromeStyles } from "./studio-styles";
+import { baseStyles, chromeStyles, settingsStyles } from "./studio-styles";
 import type {
   ComposePreviewResponse,
   Dashboard,
@@ -56,6 +56,7 @@ import {
 import { warningText } from "./warning-text";
 import "./ods-expression-field";
 import "./ods-anchor-picker";
+import "./ods-layout-rules";
 import "./ods-property-field";
 import "./ods-value-field";
 import type { OdsStructure } from "./ods-structure";
@@ -85,6 +86,7 @@ export class OdsInspector extends LitElement {
   static styles = [
     baseStyles,
     chromeStyles,
+    settingsStyles,
     css`
       :host {
         display: contents;
@@ -227,49 +229,8 @@ export class OdsInspector extends LitElement {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 6px;
       }
-      .disclosure {
-        margin-top: 10px;
-      }
-      .disclosure > summary {
-        display: flex;
-        align-items: center;
-        gap: 7px;
-        list-style: none;
-        color: var(--studio-muted);
-        font-size: 11px;
-        cursor: pointer;
-      }
-      .disclosure > summary::-webkit-details-marker {
-        display: none;
-      }
-      .disclosure > summary::before {
-        content: "";
-        flex: none;
-        border: 4px solid transparent;
-        border-left: 5px solid currentColor;
-        border-right: 0;
-        transition: transform 0.12s;
-      }
-      .disclosure[open] > summary::before {
-        transform: rotate(90deg);
-      }
       .disclosure > ods-anchor-picker {
         margin-top: 6px;
-      }
-      .value-fields {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 10px 8px;
-        margin-top: 10px;
-      }
-      .value-fields:first-child {
-        margin-top: 0;
-      }
-      .value-field {
-        min-width: 0;
-      }
-      .value-field.wide {
-        grid-column: span 2;
       }
       .stack-field {
         display: grid;
@@ -293,22 +254,10 @@ export class OdsInspector extends LitElement {
       .section-body > .text-button {
         margin-top: 10px;
       }
-      .text-button {
-        padding: 0;
-        border: 0;
-        background: none;
-        color: var(--primary-color);
-        font-size: 11px;
-      }
       .field-grid + .field-grid,
       .field-grid + .stack-field,
       .stack-field + .field-grid {
         margin-top: 10px;
-      }
-      .field-help {
-        color: var(--studio-muted);
-        font-size: 10px;
-        line-height: 1.45;
       }
       .metrics {
         display: grid;
@@ -625,6 +574,7 @@ export class OdsInspector extends LitElement {
     field: LayoutField,
     item: StudioItem
   ): TemplateResult {
+    const editable = this.policy.allows(fieldEdit(field.key), [item.id]);
     const control = html`
       <ods-property-field
         .label=${field.label}
@@ -633,7 +583,7 @@ export class OdsInspector extends LitElement {
         .value=${field.value}
         .min=${field.min}
         .max=${field.max}
-        .disabled=${item.locked}
+        .disabled=${item.locked || !editable}
         @field-change=${(event: OdsEvent<"field-change">) =>
           this.onItemFieldChange(event, field)}
       ></ods-property-field>
@@ -735,27 +685,35 @@ export class OdsInspector extends LitElement {
     `;
   }
 
-  private renderLayoutNotice(ids: string[]): TemplateResult {
+  /** Why an element, or a selection, cannot be moved: an automatic layout decides. */
+  private renderLayoutNotice(text: string, ids: string[]): TemplateResult {
     return html`
-      <div class="locked-notice">${strings.inspector.automaticLayout}</div>
-      ${
-        ids.some(this.policy.withoutFrame)
-          ? html`
-              <div class="locked-notice">${strings.inspector.unplaced}</div>
-            `
-          : nothing
-      }
+      <div class="locked-notice">${text}</div>
+      ${this.renderUnplacedNotice(ids)}
     `;
   }
 
-  private renderLayoutSection(item: StudioItem): TemplateResult {
-    if (!this.policy.allows("move", [item.id])) {
-      return html`
-        <details class="inspector-section" open>
-          <summary>${strings.inspector.layout}</summary>
-          ${this.renderLayoutNotice([item.id])} ${this.renderVisibility(item)}
-        </details>
-      `;
+  private renderUnplacedNotice(ids: string[]): TemplateResult | typeof nothing {
+    if (!ids.some(this.policy.withoutFrame)) return nothing;
+    return html`
+      <div class="locked-notice">${strings.inspector.unplaced}</div>
+    `;
+  }
+
+  /** How a container arranges its elements; an absolute one has nothing to show here. */
+  private renderLayoutRules(item: StudioItem): TemplateResult | typeof nothing {
+    if (item.kind !== "container" || !isAutomatic(item)) return nothing;
+    return html`
+      <ods-layout-rules .item=${item}></ods-layout-rules>
+    `;
+  }
+
+  /** The place and size an element has itself, unless an automatic layout gives it both. */
+  private renderPlacement(item: StudioItem): TemplateResult {
+    if (!this.policy.allows("place", [item.id])) {
+      return this.renderLayoutNotice(strings.inspector.automaticLayout, [
+        item.id,
+      ]);
     }
     const { grid, extra } = layoutFields(
       item,
@@ -764,15 +722,34 @@ export class OdsInspector extends LitElement {
       this.showCorners
     );
     return html`
+      ${this.renderUnplacedNotice([item.id])}
+      <div class="field-grid">
+        ${grid.map((field) => this.renderLayoutField(field, item))}
+      </div>
+      ${
+        this.policy.allows("size", [item.id])
+          ? nothing
+          : html`
+              <p class="field-help">${strings.inspector.automaticInGroup}</p>
+            `
+      }
+      ${extra.map((field) => this.renderLayoutField(field, item))}
+      ${item.kind === "primitive" ? this.renderValueFields(item, "layout") : nothing}
+      ${this.renderCornerToggle(item)}
+      ${
+        this.policy.allows("align", [item.id])
+          ? this.renderAlignInParent(item)
+          : nothing
+      }
+    `;
+  }
+
+  private renderLayoutSection(item: StudioItem): TemplateResult {
+    return html`
       <details class="inspector-section" open>
         <summary>${strings.inspector.layout}</summary>
         <div class="section-body">
-          <div class="field-grid">
-            ${grid.map((field) => this.renderLayoutField(field, item))}
-          </div>
-          ${extra.map((field) => this.renderLayoutField(field, item))}
-          ${item.kind === "primitive" ? this.renderValueFields(item, "layout") : nothing}
-          ${this.renderCornerToggle(item)} ${this.renderAlignInParent(item)}
+          ${this.renderPlacement(item)} ${this.renderLayoutRules(item)}
           ${this.renderVisibility(item)}
         </div>
       </details>
@@ -1247,7 +1224,7 @@ export class OdsInspector extends LitElement {
         "mdi:select-multiple"
       )}
       ${this.renderSelectionWarnings()}
-      ${this.policy.allows("move", this.selectedItemIds) ? nothing : this.renderLayoutNotice(this.selectedItemIds)}
+      ${this.policy.allows("drag", this.selectedItemIds) ? nothing : this.renderLayoutNotice(strings.inspector.automaticSelection, this.selectedItemIds)}
       ${
         box
           ? html`
