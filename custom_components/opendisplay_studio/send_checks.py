@@ -1,0 +1,73 @@
+"""What has to be right before an automation can send a dashboard to a display."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+
+from .const import DOMAIN
+from .devices import display_name, list_display_devices, sent_picture_size
+
+if TYPE_CHECKING:
+    from homeassistant.core import HomeAssistant
+
+    from .dashboards import Dashboard, DashboardStore
+
+
+def refusal(translation_key: str, **placeholders: str) -> ServiceValidationError:
+    """Return the error for something that the caller of the action has to change."""
+    return ServiceValidationError(
+        translation_domain=DOMAIN,
+        translation_key=translation_key,
+        translation_placeholders=placeholders,
+    )
+
+
+def ready_dashboard(store: DashboardStore, dashboard_id: str) -> Dashboard:
+    """Return the saved dashboard, or raise why an automation cannot send it."""
+    if store.is_broken(dashboard_id):
+        raise refusal("dashboard_broken")
+    dashboard = store.get(dashboard_id)
+    if dashboard is None:
+        raise refusal("dashboard_unknown", dashboard_id=dashboard_id)
+    if dashboard["status"] != "ready":
+        raise refusal("dashboard_draft", dashboard=dashboard["name"])
+    return dashboard
+
+
+def unfit_displays(
+    hass: HomeAssistant, dashboard: Dashboard, device_ids: list[str]
+) -> dict[str, HomeAssistantError]:
+    """Return why the dashboard cannot be sent to some displays, before drawing it."""
+    loaded = {device["id"]: device for device in list_display_devices(hass)}
+    width, height = sent_picture_size(dashboard)
+    unfit: dict[str, HomeAssistantError] = {}
+    for device_id in device_ids:
+        device = loaded.get(device_id)
+        if device is None:
+            name = display_name(hass, device_id)
+            unfit[device_id] = (
+                refusal("display_unknown", device_id=device_id)
+                if name is None
+                else refusal("display_unavailable", display=name)
+            )
+        elif (
+            # The editor sends to the dashboard's own display whatever its size is.
+            device_id != dashboard["display"]["deviceId"]
+            and (device["width"], device["height"]) != (width, height)
+        ):
+            unfit[device_id] = refusal(
+                "display_size",
+                display=device["name"],
+                display_size=f"{device['width']} x {device['height']}",
+                dashboard=dashboard["name"],
+                picture_size=f"{width} x {height}",
+            )
+    return unfit
+
+
+def check_display(hass: HomeAssistant, dashboard: Dashboard, device_id: str) -> None:
+    """Raise why the dashboard cannot be sent to one display, if it cannot."""
+    for error in unfit_displays(hass, dashboard, [device_id]).values():
+        raise error

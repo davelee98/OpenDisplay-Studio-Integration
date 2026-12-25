@@ -273,6 +273,7 @@ class TestWhereItGoes:
         plain = await save(studio, width=width, height=height, rotation=rotation)
         assert uploads.pictures[hall] == await media_picture(hass, plain["id"])
 
+    @pytest.mark.usefixtures("unpaced")
     async def test_the_own_display_gets_it_whatever_its_size(
         self, hass: HomeAssistant, studio: OpenDisplayStudioData, uploads: Uploads
     ) -> None:
@@ -775,6 +776,7 @@ def device_of_another_integration(hass: HomeAssistant) -> str:
     return device.id
 
 
+@pytest.mark.usefixtures("unpaced")
 async def test_the_action_sends_what_is_saved_and_the_editor_its_working_copy(
     hass: HomeAssistant,
     hass_storage: dict[str, Any],

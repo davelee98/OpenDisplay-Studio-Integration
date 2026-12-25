@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any, Final, Literal, cast
 
 import voluptuous as vol
 from homeassistant.core import SupportsResponse, callback
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.service import async_set_service_schema
 from homeassistant.util import dt as dt_util
@@ -15,11 +15,13 @@ from homeassistant.util.yaml import load_yaml_dict
 
 from .compiler import DashboardCompileError
 from .const import DOMAIN, LOGGER
-from .devices import display_name, list_display_devices, sent_picture_size
 from .rendering import OdlRenderError
+from .send_checks import ready_dashboard, refusal, unfit_displays
 from .sending import (
     UNCHANGED,
+    Postponed,
     Replaced,
+    SendRequest,
     async_send_dashboard,
     without_addresses,
 )
@@ -45,29 +47,8 @@ SEND_DASHBOARD_SCHEMA: Final = vol.Schema(
 )
 
 
-def _refusal(translation_key: str, **placeholders: str) -> ServiceValidationError:
-    """Return the error for something that the caller of the action has to change."""
-    return ServiceValidationError(
-        translation_domain=DOMAIN,
-        translation_key=translation_key,
-        translation_placeholders=placeholders,
-    )
-
-
 def _store(hass: HomeAssistant) -> DashboardStore:
     return cast("DashboardStore", hass.data[DOMAIN].dashboards)
-
-
-def _ready_dashboard(store: DashboardStore, dashboard_id: str) -> Dashboard:
-    """Return the saved dashboard, or raise why an automation cannot send it."""
-    if store.is_broken(dashboard_id):
-        raise _refusal("dashboard_broken")
-    dashboard = store.get(dashboard_id)
-    if dashboard is None:
-        raise _refusal("dashboard_unknown", dashboard_id=dashboard_id)
-    if dashboard["status"] != "ready":
-        raise _refusal("dashboard_draft", dashboard=dashboard["name"])
-    return dashboard
 
 
 def _chosen_displays(call: ServiceCall, dashboard: Dashboard) -> list[str]:
@@ -75,53 +56,26 @@ def _chosen_displays(call: ServiceCall, dashboard: Dashboard) -> list[str]:
     if "device_id" in call.data:
         chosen = list(dict.fromkeys(call.data["device_id"]))
         if not chosen:
-            raise _refusal("no_display_chosen")
+            raise refusal("no_display_chosen")
         return chosen
     own_display = dashboard["display"]["deviceId"]
     if own_display is None:
-        raise _refusal("no_own_display", dashboard=dashboard["name"])
+        raise refusal("no_own_display", dashboard=dashboard["name"])
     return [own_display]
-
-
-def _unfit_displays(
-    hass: HomeAssistant, dashboard: Dashboard, device_ids: list[str]
-) -> dict[str, HomeAssistantError]:
-    """Return why the dashboard cannot be sent to some displays, before drawing it."""
-    loaded = {device["id"]: device for device in list_display_devices(hass)}
-    width, height = sent_picture_size(dashboard)
-    unfit: dict[str, HomeAssistantError] = {}
-    for device_id in device_ids:
-        device = loaded.get(device_id)
-        if device is None:
-            name = display_name(hass, device_id)
-            unfit[device_id] = (
-                _refusal("display_unknown", device_id=device_id)
-                if name is None
-                else _refusal("display_unavailable", display=name)
-            )
-        elif (
-            # The editor sends to the dashboard's own display whatever its size is.
-            device_id != dashboard["display"]["deviceId"]
-            and (device["width"], device["height"]) != (width, height)
-        ):
-            unfit[device_id] = _refusal(
-                "display_size",
-                display=device["name"],
-                display_size=f"{device['width']} x {device['height']}",
-                dashboard=dashboard["name"],
-                picture_size=f"{width} x {height}",
-            )
-    return unfit
 
 
 async def _async_uploads(
     hass: HomeAssistant, dashboard: Dashboard, device_ids: list[str], call: ServiceCall
 ) -> SentDashboard:
     """Send the dashboard and return its picture and how that ended for each display."""
+    request = SendRequest(
+        origin="automation",
+        force=call.data["force"],
+        context=call.context,
+        asked=hass.data[DOMAIN].sent_pictures.number_request(),
+    )
     try:
-        return await async_send_dashboard(
-            hass, dashboard, device_ids, call.context, force=call.data["force"]
-        )
+        return await async_send_dashboard(hass, dashboard, device_ids, request)
     except (DashboardCompileError, OdlRenderError) as err:
         LOGGER.error("Could not render %s: %s", dashboard["id"], without_addresses(err))
         raise HomeAssistantError(
@@ -129,22 +83,26 @@ async def _async_uploads(
         ) from err
 
 
-def _result(outcome: Delivery | Literal["unchanged"] | Replaced) -> dict[str, str]:
+def _local_text(moment: datetime) -> str:
+    """Return the time in Home Assistant's zone as text."""
+    return dt_util.as_local(moment).isoformat()
+
+
+def _result(
+    outcome: Delivery | Literal["unchanged"] | Replaced | Postponed,
+) -> dict[str, str]:
     """Return what the response says about a display whose upload did not fail."""
     if outcome == UNCHANGED:
         return {"status": outcome}
     if isinstance(outcome, Replaced):
         return {"status": "replaced"}
+    if isinstance(outcome, Postponed):
+        return {"status": "waiting", "send_at": _local_text(outcome.send_at)}
     if outcome.status == "queued" and outcome.expires_at is not None:
         return {"status": "queued", "expires_at": outcome.expires_at.isoformat()}
     # OpenDisplay accepted the request. Whether the display shows it may not be known.
     is_confirmed = outcome.status == "delivered"
     return {"status": "delivered" if is_confirmed else "unconfirmed"}
-
-
-def _next_change_text(moment: datetime | None) -> str | None:
-    """Return the time in Home Assistant's zone as text, or None when it is unknown."""
-    return None if moment is None else dt_util.as_local(moment).isoformat()
 
 
 def _combined_error(errors: list[HomeAssistantError]) -> HomeAssistantError:
@@ -161,18 +119,21 @@ async def _async_send(call: ServiceCall) -> ServiceResponse:
     Send a Ready dashboard to its own display, or to the displays in the call.
 
     A display that already shows this picture is skipped, unless the call has `force`.
+    One that was updated a short time ago gets the dashboard later, also with `force`.
     Every display is tried. If any of them fails, the action fails after the last one.
     """
     hass = call.hass
-    dashboard = _ready_dashboard(_store(hass), call.data["dashboard_id"])
+    dashboard = ready_dashboard(_store(hass), call.data["dashboard_id"])
     device_ids = _chosen_displays(call, dashboard)
-    outcomes: dict[str, Outcome] = {**_unfit_displays(hass, dashboard, device_ids)}
+    outcomes: dict[str, Outcome] = {**unfit_displays(hass, dashboard, device_ids)}
     fitting = [device_id for device_id in device_ids if device_id not in outcomes]
     next_change_at: str | None = None
     if fitting:
         sent = await _async_uploads(hass, dashboard, fitting, call)
         outcomes |= sent.outcomes
-        next_change_at = _next_change_text(sent.rendered.compiled.next_change_at)
+        # Nothing is drawn while every display has to wait.
+        change = sent.rendered and sent.rendered.compiled.next_change_at
+        next_change_at = _local_text(change) if change else None
     errors: list[HomeAssistantError] = []
     results: dict[str, Any] = {}
     for device_id in device_ids:
