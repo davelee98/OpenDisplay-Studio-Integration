@@ -1460,6 +1460,15 @@ const displays = new MockDisplays(
   () => displayDevices,
   () => dashboards
 );
+
+/** The picture as its display gets it, and where the dashboard is if a frame hides something. */
+const drawnOnDisplay = (dashboard: Dashboard) => {
+  const { display } = dashboard;
+  const imageUrl = preview(dashboard);
+  const framed = framedAnswer(display, displays.marginsOf(display.deviceId));
+  if (!framed) return { imageUrl };
+  return { imageUrl: framedPicture(imageUrl, display, framed.fit), ...framed };
+};
 const lastSends = new MockSends();
 const subscriptions = new Map([
   ["opendisplay_studio/subscribe_displays", displays.subscribe],
@@ -1549,7 +1558,7 @@ const hass: HomeAssistant = {
       const dashboard = message.dashboard as Dashboard;
       if (!layoutFits(dashboard)) return refuseLayout();
       return {
-        imageUrl: preview(dashboard),
+        imageUrl: drawnOnDisplay(dashboard).imageUrl,
         sourcePrompts: widgetsAwaitingSources(
           dashboard.items,
           installedWidgets(hass.language)
@@ -1669,17 +1678,8 @@ const hass: HomeAssistant = {
             : "- type: rectangle\n- type: icon\n- type: text"
         )
         .join("\n");
-      const { display } = dashboard;
-      const framed = framedAnswer(
-        display,
-        displays.marginsOf(display.deviceId)
-      );
-      const imageUrl = preview(dashboard);
       return {
-        imageUrl: framed
-          ? framedPicture(imageUrl, display, framed.fit)
-          : imageUrl,
-        ...framed,
+        ...drawnOnDisplay(dashboard),
         margin: promo?.margin ?? 0,
         yaml: promo?.yamls?.[dashboard.id] ?? yaml,
         exampleItems: widgetsAwaitingSources(

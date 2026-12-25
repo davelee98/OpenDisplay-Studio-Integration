@@ -2189,7 +2189,7 @@ Inklets, editing tools, package support, touch and optional AI assistance.
     to right. A ready-made layout has only new regions, so there every Inklet is placed in order.
   - If some do not fit, a dialog names them with the letter of their region. Cancel changes
     nothing, and a confirmed change is one undo step.
-- [ ] **16.14 Display margins.** In display settings, set the number of pixels hidden by the
+- [x] **16.14 Display margins.** In display settings, set the number of pixels hidden by the
   physical frame on the top, right, bottom and left. Each starts at zero. Show the visible area
   as the values change and refuse values that leave no room for a picture. The margins belong to
   the display and stay with its physical edges when the dashboard turns. They apply to every
@@ -2198,7 +2198,7 @@ Inklets, editing tools, package support, touch and optional AI assistance.
   Test unequal margins at all four rotations. Preview, Media Source and send must agree for the
   same display. With zero margins the pixels stay exactly as before.
   - [x] **16.14a** Keep the margins of each display, and fit every picture beside them.
-  - [ ] **16.14b** Set and show them in the panel.
+  - [x] **16.14b** Set and show them in the panel.
 - [x] **16.15 Adjustable boundaries in Basic.** In `Layout`, drag the divider between regions
   or focus it and use the arrow keys. Show the resulting sizes and offer easy stops at quarters,
   thirds and halfway. Only regions along the moved divider change size. Keep them rectangular,

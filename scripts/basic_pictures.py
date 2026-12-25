@@ -45,7 +45,13 @@ from scripts.widget_devkit.scenario import (
 
 IMAGES = Path("docs/images")
 # Those that the browser test takes, besides the ones of the Basic editor.
-OTHER_PICTURES = ("display-trial", "gallery", "guide", "new-dashboard")
+OTHER_PICTURES = (
+    "display-margins",
+    "display-trial",
+    "gallery",
+    "guide",
+    "new-dashboard",
+)
 DISPLAY = (800, 480)
 PALETTE = "spectra6"
 COLUMNS = 3

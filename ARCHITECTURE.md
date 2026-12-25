@@ -123,6 +123,12 @@ the `margins` of each display, and `marginsError` if they do not count. `compose
 `height`, both only if there is a `Fit`. Changed margins make a display due that Studio keeps up to
 date.
 
+In the panel, `ods-display-margins` has the fields and `margin-saves.ts` stores them.
+`display-margins.ts` is pure and turns the edges to a display as it hangs. On the canvas everything
+stays in pixels of the dashboard. Only the picture is larger, so that the dashboard in it is where it
+was, and `ods-frame-cover` draws the hidden edges (`framed-picture.ts`). After a save `ods-app`
+composes the open dashboard again.
+
 ### Automatic refreshing
 
 `schedules.py` has what the user decides for each display: its normal dashboard, whether Studio

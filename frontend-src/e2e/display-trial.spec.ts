@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   callCount,
+  changeDisplay,
   expectFocusStaysIn,
   finishCommands,
   lastCall,
@@ -570,4 +571,31 @@ test("on a phone the choice comes first and nothing scrolls sideways", async ({
       .locator(".dialog")
       .evaluate((element) => element.scrollWidth - element.clientWidth)
   ).toBe(0);
+});
+
+test("a display whose frame hides its edges is tried with them", async ({
+  page,
+}) => {
+  await openKitchen(page);
+  const before = await canvasPicture(page);
+  await changeDisplay(page, "kitchen", {
+    margins: { top: 28, right: 0, bottom: 0, left: 0 },
+  });
+  await openTrial(page);
+  await chooseDevice(page, "kitchen");
+  // 100 of 128 pixels are free, so the dashboard is 231 pixels wide and in the middle.
+  const place = 'x="32" y="28" width="231" height="100"';
+  await expect
+    .poll(async () => decodeURIComponent((await picture(page)) ?? ""))
+    .toContain(place);
+
+  await turnRight(page);
+  // The upper edge of the display is now at the left of the dashboard.
+  await expect
+    .poll(async () => decodeURIComponent((await picture(page)) ?? ""))
+    .toContain('x="28" y="32" width="100" height="231"');
+  await isDrawn(page);
+  await close(page);
+  expect(await canvasPicture(page)).toBe(before);
+  await expect(page.locator("ods-frame-cover")).toHaveCount(0);
 });

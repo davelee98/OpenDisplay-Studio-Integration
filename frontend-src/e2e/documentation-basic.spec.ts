@@ -375,6 +375,23 @@ test("a dashboard that is tried on another display", async ({ page }) => {
   await picture(page, "display-trial", trial.locator(".dialog"));
 });
 
+test("the pixels that the frame hides", async ({ page }) => {
+  await page.getByRole("button", { name: "Open settings" }).click();
+  await page.getByRole("tab", { name: "Displays" }).click();
+  const card = page.locator("ods-display-card").first();
+  await card.getByText("More", { exact: true }).click();
+  const fields = card.locator("ods-display-margins");
+  for (const [edge, pixels] of [
+    ["Top", "24"],
+    ["Left", "40"],
+    ["Right", "12"],
+  ]) {
+    await fields.getByRole("spinbutton", { name: edge }).fill(pixels);
+  }
+  await fields.getByRole("spinbutton", { name: "Right" }).blur();
+  await picture(page, "display-margins", fields);
+});
+
 test("the last step of the guide", async ({ page }) => {
   const drawn = drawnPictures("dashboards");
   await page.addInitScript((image) => {
