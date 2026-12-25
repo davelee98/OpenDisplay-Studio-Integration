@@ -324,6 +324,11 @@ export class OdsGallery extends LitElement {
     if (this.page) focusOnce(this.page);
   }
 
+  /** Shows every dashboard again, also one that a search would hide. */
+  public clearSearch(): void {
+    this.searchText = "";
+  }
+
   /** Puts the focus on the card of a dashboard, if there still is one. */
   public async focusCard(dashboardId: string): Promise<void> {
     await this.updateComplete;

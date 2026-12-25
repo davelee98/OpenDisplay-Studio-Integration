@@ -92,6 +92,9 @@ export class OdsImportEntities extends LitElement {
   /** The user's entities for each slot. */
   @property({ attribute: false }) public slots: Record<string, string[]> = {};
 
+  /** The choices are on their way, so none can change. */
+  @property({ type: Boolean }) public busy = false;
+
   /** One schema for the same choice, so that the pickers do not start again. */
   private schemas = new Map<string, HaFormSchema[]>();
 
@@ -138,6 +141,7 @@ export class OdsImportEntities extends LitElement {
         .data=${value === undefined ? {} : { [FIELD]: value }}
         .schema=${schema}
         .computeLabel=${(entry: { label: string }) => entry.label}
+        .disabled=${this.busy}
         @value-changed=${(event: Event & FormEvent) => {
           event.stopPropagation();
           const chosen = event.detail.value[FIELD];

@@ -263,13 +263,9 @@ export const largestPadding = ({
   height: number;
 }): number => Math.ceil(Math.min(width, height) / 2) - 1;
 
-export const dashboardIsValid = (
-  settings: Pick<Dashboard, "name" | "display">
-): boolean => {
-  const { name, display } = settings;
+export const displayIsValid = (display: Display): boolean => {
   const { width, height, padding, snapSize } = display;
   return (
-    Boolean(name.trim()) &&
     width >= 64 &&
     width <= 4096 &&
     height >= 64 &&
@@ -280,6 +276,22 @@ export const dashboardIsValid = (
     snapSize <= 256
   );
 };
+
+/** What to say when the outer padding leaves no room on the display, and nothing otherwise. */
+export const paddingProblem = (display: Display): string => {
+  const largest = largestPadding(display);
+  if (largest < 0 || leavesWorkingArea(display, display.padding)) return "";
+  return strings.dashboardSettings.paddingTooLarge(largest);
+};
+
+/** Whether only the padding or the grid is wrong, not a size that is still being typed. */
+export const advancedIsWrong = (display: Display): boolean =>
+  !displayIsValid(display) &&
+  displayIsValid({ ...display, padding: 0, snapSize: 1 });
+
+export const dashboardIsValid = (
+  settings: Pick<Dashboard, "name" | "display">
+): boolean => Boolean(settings.name.trim()) && displayIsValid(settings.display);
 
 /** The gallery list: filtered by name, then sorted; the input array is left alone. */
 export const listDashboards = <
@@ -511,11 +523,11 @@ export const advancedFields = (expanded = false): StudioFormSchema[] => [
   },
 ];
 
-export const nameFields = (): StudioFormSchema[] => [
+export const nameFields = (required = true): StudioFormSchema[] => [
   {
     name: "name",
     label: strings.fields.name,
-    required: true,
+    required,
     selector: { text: {} },
   },
 ];
