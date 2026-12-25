@@ -7,7 +7,8 @@ may go out then is decided for all sends in `send_rules.py`.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections import deque
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Final, Literal, NamedTuple
 
@@ -21,8 +22,15 @@ DRAWING_INTERVAL: Final = timedelta(minutes=1)
 # How long after a failure it is tried again, for the first ones. The last time stays.
 RETRY_TIMES: Final = tuple(timedelta(minutes=minutes) for minutes in (1, 5, 15, 30, 60))
 START: Final = Cause("start")
+RETRY: Final = Cause("retry")
 # With these the first drawing begins, whatever else is due by then.
 BEGINNINGS: Final = frozenset({"start", "chosen"})
+# How many changes during one drawing are told apart. Of more, the last ones count.
+MAX_CHANGES: Final = 100
+
+
+def _last_changes() -> deque[tuple[datetime, Cause]]:
+    return deque(maxlen=MAX_CHANGES)
 
 
 class Due(NamedTuple):
@@ -40,9 +48,9 @@ class RefreshState:
     # The first change that the picture does not show, and the last one.
     changed_at: datetime | None = None
     last_change_at: datetime | None = None
-    # What these two were, for the log.
+    # What the first one was, for the log, and what the last ones were.
     cause: Cause = START
-    last_cause: Cause = START
+    changes: deque[tuple[datetime, Cause]] = field(default_factory=_last_changes)
     # When an Inklet in the picture is known to go out of date.
     next_change_at: datetime | None = None
     # When Studio last began to draw it for this display.
@@ -56,12 +64,16 @@ class RefreshState:
         if self.changed_at is None:
             self.changed_at = now
             self.cause = cause
+        elif self.cause == RETRY:
+            # A change says more than the failure before it.
+            self.cause = cause
         self.last_change_at = now
-        self.last_cause = cause
+        if cause != RETRY:
+            self.changes.append((now, cause))
 
     def note_failure(self, now: datetime) -> None:
         """Note that the display did not get the picture."""
-        self.note_change(now, Cause("retry"))
+        self.note_change(now, RETRY)
         self.failures += 1
         self.failed_at = now
 
@@ -83,7 +95,8 @@ class RefreshState:
             self.changed_at = self.last_change_at = None
         else:
             self.changed_at = self.last_change_at
-            self.cause = self.last_cause
+            later = (cause for moment, cause in self.changes if moment >= begun_at)
+            self.cause = next(later, RETRY)
 
     def due(self, now: datetime, longest: timedelta) -> Due:
         """Return when the display is drawn next, now if it is due already."""
@@ -102,7 +115,7 @@ class RefreshState:
     def why(self, longest: timedelta) -> Cause:
         """Return what makes the display due first."""
         if self.failures:
-            return Cause("retry")
+            return RETRY
         checks = self._checks(longest)
         if not checks or (self.changed_at and self.cause.kind in BEGINNINGS):
             return self.cause

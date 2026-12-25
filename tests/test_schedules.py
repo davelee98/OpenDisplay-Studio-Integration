@@ -240,3 +240,30 @@ class TestWhyADisplayIsDue:
 
         state.forget_failures()
         assert state.why(HOUR) == OUTSIDE
+
+    def test_what_changes_after_a_failure(self) -> None:
+        state = RefreshState(drawn_at=at(-30))
+        state.note_failure(TEN)
+        state.note_change(at(1), Cause("saved"))
+        state.note_change(at(2), OUTSIDE)
+        assert state.why(HOUR) == Cause("retry")
+
+        state.forget_failures()
+
+        assert state.why(HOUR) == Cause("saved")
+        assert state.due(at(2), HOUR) == Due(at(2))
+
+    def test_the_first_of_several_changes_during_a_drawing(self) -> None:
+        state = RefreshState()
+        state.note_change(TEN, Cause("start"))
+        state.drawn_at = at(1)
+        state.note_change(at(2), OUTSIDE)
+        state.note_change(at(3), INSIDE)
+        state.note_change(at(3), Cause("saved"))
+
+        state.note_sent(at(1), None)
+        assert state.why(HOUR) == OUTSIDE
+
+        # Somebody else sent it, and began after the first change.
+        state.note_sent(at(2.5), None)
+        assert state.why(HOUR) == INSIDE
