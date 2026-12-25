@@ -38,7 +38,7 @@
 - Automations spare the battery: they update a display every 15 minutes at most, or every minute if
   it runs on USB. A call of the action that comes earlier answers `waiting` with `send_at`, and
   Studio sends the latest one with current data when the time is over. What you send from the editor
-  goes at once.
+  goes at once, and no automation replaces it while it waits for a sleeping display.
 - A display that already shows exactly this picture is skipped by that action. Set `force` to send
   the picture anyway. The button in the editor always sends.
 - The answer of `opendisplay_studio.send_dashboard` has `next_change_at`, the time at which the

@@ -572,6 +572,12 @@ call of the action counts as an automation, also with `force` or from **Develope
 you send from the editor goes out at once, and the time begins again after it. A send that waits
 is forgotten when Home Assistant restarts, and if it fails later, only the log says so.
 
+What you sent from the editor is also safe while it waits for a display that is asleep: an
+automation does not replace it, not even with `force`. It answers `waiting`. Once your picture
+arrived, the 15 minutes or the minute begin, and then the latest call goes out. If your picture
+never arrives, for example because OpenDisplay gave up, that call goes out as soon as Studio knows.
+This needs OpenDisplay from HACS.
+
 A display that already shows exactly this picture is skipped, and the response says
 `unchanged` for it. When the settings that OpenDisplay gets change, it is sent once more. Studio
 cannot see everything that changes a display, such as an upload from a phone. Add `force: true`
@@ -591,7 +597,8 @@ may arrive after the one of Studio.
 
 With OpenDisplay from HACS, skipping needs the image entity that it has for each display. It is
 enabled unless you disabled it. While a picture waits for a display that is asleep, the same one is
-not sent again, and the answer is `queued`. A different one takes its place.
+not sent again, and the answer is `queued`. A different one takes
+its place, unless a person sent the one that waits.
 
 If sending to a display fails, Studio still tries the others. The action then fails and
 names each display whose failure was reported. Add `continue_on_error: true` to let the automation
@@ -602,7 +609,7 @@ the response has a `status` for each display:
 |---|---|
 | `delivered` | OpenDisplay reported that the whole picture was sent |
 | `queued` | The display is asleep. OpenDisplay keeps the picture until the display wakes up, or until `expires_at` |
-| `waiting` | The display was updated a short time ago, or is being updated. Studio sends the dashboard later, about at `send_at`. Another update can move that time |
+| `waiting` | The display was updated a short time ago, is being updated, or is asleep and has yet to get a picture that you sent from the editor. Studio sends the dashboard later, about at `send_at`. Another update can move that time. If a picture that you sent waits for the sleeping display, `send_at` is when OpenDisplay gives that up. The dashboard mostly goes out earlier, or up to 15 minutes later if your picture arrives at the last moment |
 | `unchanged` | The display already shows this picture, so it was skipped |
 | `replaced` | A later send from Studio had already begun for this display, so this older picture was not sent |
 | `unconfirmed` | Nobody can tell. Home Assistant's own OpenDisplay integration never confirms a picture, and a newer one may have replaced it |

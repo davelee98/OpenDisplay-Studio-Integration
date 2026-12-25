@@ -11,6 +11,8 @@ from homeassistant.util import dt as dt_util
 if TYPE_CHECKING:
     from homeassistant.core import CALLBACK_TYPE
 
+    from .send_rules import Origin
+
 type Status = Literal[
     "sending", "delivered", "queued", "unconfirmed", "dropped", "failed"
 ]
@@ -60,6 +62,8 @@ class Delivery:
     # are empty for a picture of something else, the ID also for an unsaved dashboard.
     dashboard_id: str = ""
     dashboard_name: str = ""
+    # Who sent it. Automations leave the picture of a person alone while it waits.
+    origin: Origin = "automation"
     # What OpenDisplay kept for the display at the start, see `loaded_display`. It is
     # needed only until the status is final.
     loaded: object | None = None

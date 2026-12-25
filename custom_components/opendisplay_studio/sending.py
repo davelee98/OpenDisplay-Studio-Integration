@@ -208,6 +208,7 @@ def decision_for(hass: HomeAssistant, device_id: str, origin: Origin) -> Send | 
         last_delivered_at=studio.delivery_times.last(device_id),
         minimum_interval=MINIMUM_INTERVALS[power_source(hass, device_id)],
         sending_since=since,
+        person_picture_until=sent_pictures.person_picture_until(device_id),
     )
     return decide(now, origin, state)
 
@@ -311,7 +312,13 @@ async def _async_send(
     rendered = await async_render_dashboard(hass, dashboard, for_device=True)
     png = rendered.picture.png
     drawing = Drawing(
-        png, png_digest(png), settings, dashboard_id, dashboard["name"], number
+        png,
+        png_digest(png),
+        settings,
+        dashboard_id,
+        dashboard["name"],
+        number,
+        request.origin,
     )
     for device_id in due:
         try:
@@ -374,7 +381,9 @@ async def async_send_picture(
     with _person_sending(hass, [device_id]):
         number = _sent_pictures(hass).number_request()
         png = await draw()
-        drawing = Drawing(png, png_digest(png), {}, request=number)
+        drawing = Drawing(
+            png, png_digest(png), {}, request=number, origin=request.origin
+        )
         _delivery_of(
             await _async_upload(hass, device_id, drawing, request, Shutdown(hass))
         )

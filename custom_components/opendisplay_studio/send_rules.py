@@ -13,7 +13,7 @@ from typing import Final, Literal, NamedTuple
 # Who wants to send. The caller says so, and it is never guessed later. A person is
 # somebody who presses a button in Studio; an action of Home Assistant is an automation.
 type Origin = Literal["person", "automation"]
-type WaitReason = Literal["minimum_interval", "uploading"]
+type WaitReason = Literal["minimum_interval", "uploading", "person_picture"]
 type Power = Literal["external", "battery", "unknown"]
 
 # How much time lies at least between a delivery and the next automatic one.
@@ -43,6 +43,8 @@ class DisplayState(NamedTuple):
     minimum_interval: timedelta
     # Since when Studio uploads to it, or a person is about to.
     sending_since: datetime | None
+    # Until when a picture that a person sent can wait there for the display to wake up.
+    person_picture_until: datetime | None
 
 
 class Send(NamedTuple):
@@ -66,7 +68,11 @@ def decide(now: datetime, origin: Origin, display: DisplayState) -> Send | Wait:
         # the upload is the time to ask again, and if it never ends, the limit is.
         until = min(now + display.minimum_interval, since + SENDING_LIMIT)
         return Wait(until, "uploading")
-    if display.last_delivered_at is None:
-        return Send()
-    until = display.last_delivered_at + display.minimum_interval
-    return Wait(until, "minimum_interval") if until > now else Send()
+    last = display.last_delivered_at
+    allowed_at = now if last is None else last + display.minimum_interval
+    kept_until = display.person_picture_until
+    if kept_until is not None and kept_until > now:
+        # OpenDisplay keeps one picture only, so another one would replace it. Its
+        # arrival, or whatever else ends its wait, is the time to ask again.
+        return Wait(max(kept_until, allowed_at), "person_picture")
+    return Wait(allowed_at, "minimum_interval") if allowed_at > now else Send()

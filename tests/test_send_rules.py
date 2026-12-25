@@ -51,7 +51,34 @@ def test_when_a_send_may_go(
     since: datetime | None,
     decision: Send | Wait,
 ) -> None:
-    display = DisplayState(last, QUARTER, since)
+    display = DisplayState(last, QUARTER, since, None)
+
+    decided = decide(at(minute), origin, display)
+
+    assert (type(decided), decided) == (type(decision), decision)
+
+
+@pytest.mark.parametrize(
+    ("minute", "origin", "last", "since", "decision"),
+    [
+        (30, "automation", None, None, Wait(at(60), "person_picture")),
+        (59.9, "automation", TEN, None, Wait(at(60), "person_picture")),
+        (60, "automation", TEN, None, Send()),
+        # The interval of a delivery meanwhile can be longer.
+        (55, "automation", at(50), None, Wait(at(65), "person_picture")),
+        (60, "automation", at(50), None, Wait(at(65), "minimum_interval")),
+        (30, "automation", None, at(29), Wait(at(44), "uploading")),
+        (30, "person", TEN, None, Send()),
+    ],
+)
+def test_the_picture_of_a_person_that_waits_until_eleven(
+    minute: float,
+    origin: Origin,
+    last: datetime | None,
+    since: datetime | None,
+    decision: Send | Wait,
+) -> None:
+    display = DisplayState(last, QUARTER, since, at(60))
 
     decided = decide(at(minute), origin, display)
 
@@ -61,7 +88,7 @@ def test_when_a_send_may_go(
 def test_an_upload_holds_back_a_short_interval_no_longer() -> None:
     minute = timedelta(minutes=1)
     for now, until in ((5, 6), (14.5, 15)):
-        decided = decide(at(now), "automation", DisplayState(None, minute, TEN))
+        decided = decide(at(now), "automation", DisplayState(None, minute, TEN, None))
         assert decided == Wait(at(until), "uploading")
 
 

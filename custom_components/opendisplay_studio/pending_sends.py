@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, NamedTuple, cast
+from datetime import timedelta
+from typing import TYPE_CHECKING, Final, NamedTuple, cast
 
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import callback
@@ -13,7 +14,7 @@ from homeassistant.util import dt as dt_util
 
 from .compiler import DashboardCompileError
 from .const import DOMAIN, LOGGER
-from .devices import display_name
+from .devices import display_name, loaded_display
 from .rendering import OdlRenderError
 from .send_checks import check_display, ready_dashboard
 from .send_rules import SENDING_LIMIT, Wait, is_stuck
@@ -33,6 +34,9 @@ if TYPE_CHECKING:
 
     from . import OpenDisplayStudioData
     from .delivery_record import Delivery
+
+# How long OpenDisplay may take to load a display again.
+RELOAD_TIME: Final = timedelta(minutes=1)
 
 
 @dataclass(slots=True)
@@ -142,32 +146,46 @@ class PendingSends:
     @callback
     def note_change(self, delivery: Delivery, _has_ended_waiting: bool) -> None:  # noqa: FBT001
         """Decide again about a display when something happened to its picture."""
-        self.look_again(delivery.device_id)
+        device_id = delivery.device_id
+        if (
+            delivery.reason == "lost"
+            and device_id in self._pending
+            and loaded_display(self._hass, device_id) is None
+        ):
+            # OpenDisplay is perhaps only loaded again. A send that begins now fails.
+            self._look_again_at(device_id, dt_util.utcnow() + RELOAD_TIME)
+            return
+        self.look_again(device_id)
 
     @callback
     def look_again(self, device_id: str) -> None:
         """Send what waits for a display if it may go now, else wait for its time."""
-        if cancel_timer := self._timers.pop(device_id, None):
-            cancel_timer()
+        self._stop_timer(device_id)
         pending = self._pending.get(device_id)
         if pending is None:
             return
         decision = decision_for(self._hass, device_id, "automation")
         if isinstance(decision, Wait):
             pending.send_at = decision.until
-            again_at = decision.until
+            self._look_again_at(device_id, decision.until)
         elif (turn := self._next_turn()) is not None:
-            again_at = turn
+            self._look_again_at(device_id, turn)
         else:
             self._begin(device_id, pending)
-            return
+
+    def _stop_timer(self, device_id: str) -> None:
+        if cancel_timer := self._timers.pop(device_id, None):
+            cancel_timer()
+
+    def _look_again_at(self, device_id: str, moment: datetime) -> None:
+        self._stop_timer(device_id)
 
         @callback
         def is_due(_now: datetime) -> None:
             self._timers.pop(device_id, None)
             self.look_again(device_id)
 
-        wait = again_at - dt_util.utcnow()
+        wait = moment - dt_util.utcnow()
         self._timers[device_id] = async_call_later(self._hass, wait, is_due)
 
     def _begin(self, device_id: str, pending: PendingSend) -> None:

@@ -65,9 +65,12 @@ connections. Whatever has not ended after `SENDING_LIMIT` holds nothing up any m
 its place among those that wait when it comes in, but the number that orders the pictures only when
 it is taken up, so a picture sent in between does not make it an older one. While a person sends to
 a display, from the request on, automations wait: else one that begins during the drawing would have
-the higher number. `delivery_times.py` stores when a picture last got to each display, in a file of
-its own that is written 10 seconds later and at a normal stop. What waits ends with the config entry
-of Studio or with Home Assistant.
+the higher number. Each `Delivery` keeps the origin of its send, so automations also wait while
+OpenDisplay holds the picture of a person for a sleeping display. The end of that wait is a change
+of the delivery like any other. Its latest end is known, so nothing waits for good.
+`delivery_times.py` stores when a picture last got to each display, in a file of its own that is
+written 10 seconds later and at a normal stop. What waits ends with the config entry of Studio or
+with Home Assistant.
 
 `sent_pictures.py` also keeps the newest picture sent to each display and the one that OpenDisplay
 from HACS still holds for a sleeping display, each as a `Delivery` (`delivery_record.py`) with its

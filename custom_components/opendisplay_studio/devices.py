@@ -23,7 +23,7 @@ if TYPE_CHECKING:
     from homeassistant.core import Context, HomeAssistant
 
     from .delivery_record import Delivery
-    from .send_rules import Power
+    from .send_rules import Origin, Power
     from .sent_pictures import SentPictures, Upload
 
 OPENDISPLAY_DOMAIN: Final = "opendisplay"
@@ -47,6 +47,8 @@ class Drawing(NamedTuple):
     dashboard_name: str = ""
     # When it was asked for, see `SentPictures.number_request`.
     request: int = 0
+    # Who sends it, as the caller says.
+    origin: Origin = "automation"
 
 
 def _palette(color_scheme: Any) -> str:

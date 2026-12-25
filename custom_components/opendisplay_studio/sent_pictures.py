@@ -97,7 +97,10 @@ class Upload:
             # know when to stop waiting for news.
             delivery.settle("unconfirmed", now)
             is_done = not self.is_cancelled and self.error is None
-            if is_done and told not in ("queued", "superseded"):
+            # That queue still keeps the picture of a person for a while: as long as if
+            # OpenDisplay had accepted it without saying more.
+            is_kept = told == "queued" and delivery.origin == "person"
+            if is_done and (is_kept or told not in ("queued", "superseded")):
                 delivery.counts_from = now
 
 
@@ -256,6 +259,19 @@ class SentPictures:
         uploads = (upload.delivery.started_at for upload in display.open_uploads)
         return max([*uploads, *display.persons], default=None)
 
+    def person_picture_until(self, device_id: str) -> datetime | None:
+        """
+        Return until when the picture of a person can wait for a display, or None.
+
+        Its wait ends earlier once anything tells of it. After this time nothing would.
+        """
+        ends = (
+            delivery.expires_at + EXPIRY_MARGIN
+            for delivery in self.waiting(device_id)
+            if delivery.origin == "person" and delivery.expires_at is not None
+        )
+        return max(ends, default=None)
+
     def is_new_that_stuck(self, device_id: str, since: datetime) -> bool:
         """Return true once for each send that never ends."""
         display = self._displays[device_id]
@@ -318,6 +334,7 @@ class SentPictures:
             display.generation,
             dashboard_id=drawing.dashboard_id,
             dashboard_name=drawing.dashboard_name,
+            origin=drawing.origin,
             loaded=loaded,
         )
         upload = Upload(delivery)
