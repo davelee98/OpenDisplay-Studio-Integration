@@ -882,12 +882,15 @@ why. The cards follow every change, whoever makes it.
 
 The four fields of **Hidden by the frame** are around a drawing of the display as it hangs. It is
 turned like the usual dashboard, or like the dashboards made for the display if they agree. The arrows
-turn the drawing and its fields, not the display or a dashboard. Whichever way it is turned, Studio
+turn the drawing with its hidden edges and the numbers in the fields, not the display or a dashboard.
+Turned to the right, the left edge of the display is at the top. Whichever way it is turned, Studio
 stores the edges of the display itself. The frame can hide at most half of each side. The fields are
 disabled while the display is not loaded. If what is stored does not count, because it is damaged or
-does not fit a smaller display, the card says so.
+does not fit a smaller display, the card says so. If no answer comes to a save, the card says that too,
+until the display has the numbers.
 
-On the canvas the hidden edges are hatched around the dashboard. Positions and sizes stay those of the
+On the canvas the hidden edges are hatched around the dashboard. What hangs out of the
+dashboard shows through. Positions and sizes stay those of the
 dashboard, so everything is edited as on a display without a frame. After a save the open dashboard
 gets a new picture. It does not become unsaved, and there is nothing to undo.
 

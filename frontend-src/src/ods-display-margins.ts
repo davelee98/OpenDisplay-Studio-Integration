@@ -169,10 +169,12 @@ export class OdsDisplayMargins extends LitElement {
   }
 
   /** Stored margins that cannot be used can be saved again as they are shown. */
+  private get isUnsaved(): boolean {
+    return this.draft !== undefined || Boolean(this.display.marginsError);
+  }
+
   private get canSave(): boolean {
-    const { display, draft } = this;
-    if (!this.size || this.problem) return false;
-    return draft !== undefined || Boolean(display.marginsError);
+    return Boolean(this.size) && !this.problem && this.isUnsaved;
   }
 
   private onInput(edge: Edge, event: Event): void {
@@ -247,7 +249,7 @@ export class OdsDisplayMargins extends LitElement {
     `;
   }
 
-  private renderDrawing(size: Size, margins: Margins): TemplateResult {
+  private renderDrawing(size: Size): TemplateResult {
     const canvas = canvasSize(size, this.rotation);
     return html`
       <ods-display-preview
@@ -256,7 +258,7 @@ export class OdsDisplayMargins extends LitElement {
         .width=${canvas.width}
         .height=${canvas.height}
         .rotation=${this.rotation}
-        .covered=${margins}
+        .covered=${this.margins}
         .box=${DRAWING}
       ></ods-display-preview>
     `;
@@ -272,7 +274,7 @@ export class OdsDisplayMargins extends LitElement {
         aria-label=${strings.displays.margins.title}
       >
         ${this.renderField("top", seen)} ${this.renderField("left", seen)}
-        ${size ? this.renderDrawing(size, seen) : nothing}
+        ${size ? this.renderDrawing(size) : nothing}
         ${this.renderField("right", seen)}
         ${size ? this.renderTurn(-1) : nothing}
         ${this.renderField("bottom", seen)}
@@ -282,7 +284,8 @@ export class OdsDisplayMargins extends LitElement {
   }
 
   private renderProblem(): TemplateResult | typeof nothing {
-    const text = this.problem || this.save.failure;
+    const failure = this.isUnsaved ? this.save.failure : "";
+    const text = this.problem || failure;
     if (!text) return nothing;
     return html`
       <ha-alert alert-type="error">${text}</ha-alert>

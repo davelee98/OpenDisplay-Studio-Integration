@@ -7,11 +7,11 @@ import {
   type TemplateResult,
 } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { fittedBox } from "./display-margins";
 import {
   displayShape,
   fitScale,
   inkView,
+  turnedBounds,
   type DisplayShape,
   type Size,
 } from "./display-shape";
@@ -89,7 +89,7 @@ export class OdsDisplayPreview extends LitElement {
   @property({ attribute: false }) public box: Size = DEFAULT_BOX;
   /** The address of what the display shows; without one, a drawing stands in for it. */
   @property() public picture = "";
-  /** What the frame hides, at the edges of the canvas. */
+  /** What the frame hides, at the edges of the display itself. */
   @property({ attribute: false }) public covered?: Margins;
   /** Whether a change of `rotation` is shown as a turn instead of a jump. */
   @property({ type: Boolean }) public turns = false;
@@ -190,24 +190,30 @@ export class OdsDisplayPreview extends LitElement {
     `;
   }
 
-  /** The hidden edges, and the dashboard as small as it is beside them. */
+  /**
+   * The hidden edges, and the dashboard as small as it is beside them. The edges are those of
+   * the display and turn with it, while the dashboard stays upright in the middle between them.
+   */
   private renderCovered(
+    { screen, pixel }: DisplayShape,
     view: Size,
     covered: Margins,
     content: SVGTemplateResult
   ): SVGTemplateResult {
-    const scale = view.width / this.width;
     const { top, right, bottom, left } = covered;
     const seen = {
-      x: left * scale - view.width / 2,
-      y: top * scale - view.height / 2,
-      width: Math.max(0, this.width - left - right) * scale,
-      height: Math.max(0, this.height - top - bottom) * scale,
+      x: left * pixel - screen.width / 2,
+      y: top * pixel - screen.height / 2,
+      width: Math.max(0, screen.width - (left + right) * pixel),
+      height: Math.max(0, screen.height - (top + bottom) * pixel),
     };
-    const place = fittedBox(this, covered);
-    const middleX = (place.x + (place.width - this.width) / 2) * scale;
-    const middleY = (place.y + (place.height - this.height) / 2) * scale;
-    const factor = place.width / this.width;
+    const taken = turnedBounds(view, this.angle);
+    const factor = Math.min(
+      seen.width / taken.width,
+      seen.height / taken.height
+    );
+    const middle = `${seen.x + seen.width / 2} ${seen.y + seen.height / 2}`;
+    const placement = `translate(${middle}) rotate(${-this.angle}) scale(${factor})`;
     return svg`
       <defs>
         <pattern
@@ -222,10 +228,10 @@ export class OdsDisplayPreview extends LitElement {
         </pattern>
       </defs>
       <rect
-        x=${-view.width / 2}
-        y=${-view.height / 2}
-        width=${view.width}
-        height=${view.height}
+        x=${-screen.width / 2}
+        y=${-screen.height / 2}
+        width=${screen.width}
+        height=${screen.height}
         fill="url(#hatch)"
       ></rect>
       <rect
@@ -236,9 +242,7 @@ export class OdsDisplayPreview extends LitElement {
         height=${seen.height}
         fill=${this.background}
       ></rect>
-      <g transform="translate(${middleX} ${middleY}) scale(${factor})">
-        ${content}
-      </g>
+      <g transform=${placement}>${content}</g>
     `;
   }
 
@@ -294,8 +298,8 @@ export class OdsDisplayPreview extends LitElement {
       ? this.renderPicture(view)
       : this.renderSkeleton(view);
     const content = this.covered
-      ? this.renderCovered(view, this.covered, picture)
-      : picture;
+      ? this.renderCovered(shape, view, this.covered, picture)
+      : svg`<g transform="rotate(${-this.angle})">${picture}</g>`;
     const placement = `translate(${middle}) rotate(${this.angle}) scale(${scale})`;
     return html`
       <svg
@@ -304,10 +308,7 @@ export class OdsDisplayPreview extends LitElement {
         role="img"
         aria-label=${label}
       >
-        <g transform=${placement}>
-          ${this.renderHousing(shape)}
-          <g transform="rotate(${-this.angle})">${content}</g>
-        </g>
+        <g transform=${placement}>${this.renderHousing(shape)} ${content}</g>
       </svg>
     `;
   }

@@ -62,7 +62,9 @@ export class OdsSettingsDisplays extends LitElement {
   private readonly marginSaves = new MarginSaves(() => this.requestUpdate());
 
   protected willUpdate(): void {
-    this.changes.noteDisplays(this.watch.news?.displays ?? []);
+    const displays = this.watch.news?.displays ?? [];
+    this.changes.noteDisplays(displays);
+    this.marginSaves.noteDisplays(displays);
   }
 
   private async onChange(

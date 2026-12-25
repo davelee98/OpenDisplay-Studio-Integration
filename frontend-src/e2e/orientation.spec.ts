@@ -72,7 +72,7 @@ const nextFrame = (page: Page) =>
 /** The corners of a display, clockwise. */
 const CORNERS = ["top-left", "top-right", "bottom-right", "bottom-left"];
 
-/** The corner of the display that shows the top left of a dashboard, as `tests/test_rotation.py` proves. */
+/** What shows the top left of a dashboard, as `tests/test_rotation.py` proves with pixels. */
 const TURNED_CORNERS = JSON.parse(
   readFileSync(
     path.join(import.meta.dirname, "../../tests/fixtures/turned_corners.json"),

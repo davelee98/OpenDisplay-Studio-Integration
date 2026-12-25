@@ -284,13 +284,21 @@ export const german: StringsOverride = {
     maybeBatteryWarning: (sparing: string): string =>
       "Home Assistant weiß nicht, woher dieses Display seinen Strom hat. " +
       `Ein kürzester Abstand unter ${sparing} leert eine Batterie schneller.`,
-    marginsUnusable:
-      "Studio kann die gespeicherten Pixel nicht verwenden, die der Rahmen dieses Displays verdeckt. Deshalb hält es keine frei. Öffne „Mehr“, gib sie neu ein und speichere.",
+    marginsUnusable: (isLoaded: boolean): string => {
+      const problem =
+        "Studio kann die gespeicherten Pixel nicht verwenden, die der Rahmen dieses Displays verdeckt. Deshalb hält es keine frei.";
+      const remedy = isLoaded
+        ? "Öffne „Mehr“, gib sie neu ein und speichere."
+        : "Sobald Home Assistant das Display erreicht, öffne „Mehr“, gib sie neu ein und speichere.";
+      return `${problem} ${remedy}`;
+    },
     margins: {
       title: "Vom Rahmen verdeckt",
       how: "Gib ein, wie viele Pixel der Rahmen an jeder Kante verdeckt. Drehe die Zeichnung mit den Pfeilen, bis sie so hängt wie dein Display.",
       effect:
         "Dashboards auf diesem Display werden etwas kleiner, damit nichts verdeckt ist.",
+      noAnswer:
+        "Es kam keine Antwort. Deshalb weiß Studio nicht, ob das gespeichert wurde. Wenn ja, verschwindet diese Meldung, sobald Home Assistant wieder da ist. Bleibt sie stehen, speichere noch einmal.",
       unreachable:
         "Home Assistant muss das Display erst erreichen, bevor du das ändern kannst.",
       top: "Oben",

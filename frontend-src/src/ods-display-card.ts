@@ -175,7 +175,7 @@ export class OdsDisplayCard extends LitElement {
         display.marginsError
           ? html`
               <ha-alert alert-type="warning">
-                ${strings.displays.marginsUnusable}
+                ${strings.displays.marginsUnusable(display.isLoaded)}
               </ha-alert>
             `
           : nothing

@@ -1,7 +1,7 @@
-import { expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { MarginSaves } from "./margin-saves";
 import { strings } from "./strings";
-import type { HomeAssistant } from "./types";
+import type { HomeAssistant, Margins, ScheduledDisplay } from "./types";
 
 const MARGINS = { top: 7, right: 13, bottom: 21, left: 2 };
 
@@ -32,6 +32,9 @@ it("keeps why it did not work until the next try", async () => {
 
   expect(await saves.send(refusing, "hall", MARGINS)).toBe(refused);
   expect(saves.of("hall")).toEqual({ isSaving: false, failure: refused });
+  const news = { deviceId: "hall", margins: MARGINS } as ScheduledDisplay;
+  saves.noteDisplays([news]);
+  expect(saves.of("hall").failure).toBe(refused);
   const again = saves.send(
     hassWith(async () => undefined),
     "hall",
@@ -41,11 +44,30 @@ it("keeps why it did not work until the next try", async () => {
   await again;
 });
 
-it("points to the card if no answer came", async () => {
-  const saves = new MarginSaves(vi.fn());
+describe("without an answer", () => {
   const silent = hassWith(() => Promise.reject({ code: 3 }));
-  const { noAnswer, noAnswerOnCard } = strings.displays;
+  const hall = (margins: Margins, marginsError?: string) =>
+    ({ deviceId: "hall", margins, marginsError }) as ScheduledDisplay;
 
-  expect(await saves.send(silent, "hall", MARGINS)).toBe(noAnswer);
-  expect(saves.of("hall").failure).toBe(noAnswerOnCard);
+  it("nobody knows whether the margins were stored", async () => {
+    const saves = new MarginSaves(vi.fn());
+    const { noAnswer, margins } = strings.displays;
+
+    expect(await saves.send(silent, "hall", MARGINS)).toBe(noAnswer);
+    expect(saves.of("hall").failure).toBe(margins.noAnswer);
+    saves.noteDisplays([
+      hall({ ...MARGINS, top: 0 }),
+      hall(MARGINS, "damaged"),
+    ]);
+    expect(saves.of("hall").failure).toBe(margins.noAnswer);
+  });
+
+  it("it is over once the display has them", async () => {
+    const saves = new MarginSaves(vi.fn());
+    await saves.send(silent, "hall", MARGINS);
+
+    saves.noteDisplays([hall(MARGINS)]);
+
+    expect(saves.of("hall")).toEqual({ isSaving: false, failure: "" });
+  });
 });

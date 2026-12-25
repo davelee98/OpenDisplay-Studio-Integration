@@ -126,8 +126,12 @@ test.describe("the pixels that the frame hides", () => {
     });
     // The top of an upright dashboard that is turned by 90 degrees is the right edge.
     await expect(field(page, "Top")).toHaveValue("30");
-    const upright = await boxOf(drawn(page));
-    expect(upright.height).toBeGreaterThan(upright.width);
+    await expect
+      .poll(async () => {
+        const { width, height } = await boxOf(drawn(page));
+        return height > width;
+      })
+      .toBe(true);
 
     await field(page, "Right").fill("12");
     await turn(page, "left");
@@ -242,6 +246,39 @@ test.describe("the pixels that the frame hides", () => {
     await expect(saveButton(page)).toBeEnabled();
   });
 
+  test("are not in doubt any more once the display has them", async ({
+    page,
+  }) => {
+    await openCard(page);
+    await onCommand(page, SET, "lose");
+    await field(page, "Top").fill("15");
+    await saveButton(page).click();
+
+    await expect.poll(() => callCount(page, SET)).toBe(1);
+    await expect(saveButton(page)).toBeDisabled();
+    await expect(field(page, "Top")).toHaveValue("15");
+    await expect(fields(page).locator("ha-alert")).toHaveCount(0);
+
+    await field(page, "Top").fill("16");
+    await expect(saveButton(page)).toBeEnabled();
+    await expect(fields(page).locator("ha-alert")).toHaveCount(0);
+  });
+
+  test("stay in doubt while the display does not have them", async ({
+    page,
+  }) => {
+    await openCard(page);
+    await onCommand(page, SET, "drop");
+    await field(page, "Top").fill("15");
+    await saveButton(page).click();
+
+    await expect(fields(page)).toContainText("If it stays, save again.");
+    await expect(field(page, "Top")).toHaveValue("15");
+    // The number that is stored needs no save, so nothing is said of the one before.
+    await field(page, "Top").fill("0");
+    await expect(fields(page).locator("ha-alert")).toHaveCount(0);
+  });
+
   test("are told of in the page if the tab was left", async ({ page }) => {
     await openCard(page);
     await onCommand(page, SET, "late-refusal");
@@ -287,6 +324,54 @@ test.describe("the pixels that the frame hides", () => {
     await saveButton(page).click();
     await expect(warning).toHaveCount(0);
     expect(await callCount(page, SET)).toBe(1);
+  });
+
+  test("have to wait for the display if Studio cannot use them", async ({
+    page,
+  }) => {
+    await openCard(page);
+    await changeDisplay(page, "hallway", {
+      isLoaded: false,
+      width: null,
+      height: null,
+      marginsError: "Hall: margins.top must be a whole number",
+    });
+    const warning = page.locator("ods-display-card ha-alert");
+    await expect(warning).toContainText(
+      "Once Home Assistant reaches the display, open More"
+    );
+  });
+
+  test("stay at their edge of the display while it turns", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await openCard(page);
+    await field(page, "Left").fill("200");
+    await field(page, "Top").fill("100");
+    // How much of the area of the display is drawn as visible, and if that is ever outside.
+    const watched = fields(page).evaluate(async (host) => {
+      const svg = host.shadowRoot
+        ?.querySelector("ods-display-preview")
+        ?.shadowRoot?.querySelector("svg");
+      const part = (name: string) =>
+        svg?.querySelector(name) as SVGGraphicsElement;
+      const area = (name: string) => {
+        const { a, b, c, d } = part(name).getCTM() as DOMMatrix;
+        const { width, height } = part(name).getBBox();
+        return width * height * Math.abs(a * d - b * c);
+      };
+      const shares: number[] = [];
+      const started = performance.now();
+      while (performance.now() - started < 1000) {
+        await new Promise(requestAnimationFrame);
+        shares.push(area(".visible") / area(".screen"));
+      }
+      return { shares, count: shares.length };
+    });
+    await turn(page, "right");
+    const { shares, count } = await watched;
+    expect(count).toBeGreaterThan(5);
+    // 600 of 800 and 380 of 480 pixels.
+    for (const share of shares) expect(share).toBeCloseTo(0.594, 2);
   });
 });
 
@@ -425,6 +510,16 @@ test.describe("the canvas of a display whose frame hides its edges", () => {
     await expect(picture(page)).toBeVisible();
     await expect(cover(page)).toHaveCount(0);
     expect(await boxOf(picture(page))).toEqual(await boxOf(canvas(page)));
+  });
+
+  test("lets what hangs out of the dashboard show through", async ({
+    page,
+  }) => {
+    await openFramed(page);
+    const gaps = await cover(page)
+      .locator(".hidden")
+      .evaluate((part) => getComputedStyle(part).backgroundImage);
+    expect(gaps).toContain("rgba(0, 0, 0, 0)");
   });
 
   test("gets a new picture after they were saved, and nothing is unsaved", async ({

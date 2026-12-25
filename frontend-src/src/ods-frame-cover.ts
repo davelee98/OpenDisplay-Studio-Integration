@@ -32,7 +32,7 @@ export class OdsFrameCover extends LitElement {
       outline: calc(1px * var(--ui, 1)) solid var(--studio-muted);
       pointer-events: none;
     }
-    /* Two colors, so that it shows on every picture. */
+    /* The gaps are clear: what hangs out of the dashboard shows through, as elsewhere. */
     .hidden {
       position: absolute;
       inset: 0;
@@ -40,7 +40,7 @@ export class OdsFrameCover extends LitElement {
         -45deg,
         color-mix(in srgb, var(--studio-muted) 55%, var(--studio-surface)) 0
           calc(2px * var(--ui, 1)),
-        var(--studio-surface) calc(2px * var(--ui, 1)) calc(6px * var(--ui, 1))
+        transparent calc(2px * var(--ui, 1)) calc(6px * var(--ui, 1))
       );
     }
     .name {

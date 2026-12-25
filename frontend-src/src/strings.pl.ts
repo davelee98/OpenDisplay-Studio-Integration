@@ -290,13 +290,21 @@ export const polish: StringsOverride = {
     maybeBatteryWarning: (sparing: string): string =>
       "Home Assistant nie wie, skąd ten wyświetlacz ma zasilanie. " +
       `Najkrótszy odstęp poniżej ${sparing} szybciej wyczerpuje baterię.`,
-    marginsUnusable:
-      "Studio nie może użyć zapisanej liczby pikseli, które zakrywa ramka tego wyświetlacza, więc nie zostawia żadnych wolnych. Otwórz „Więcej”, wpisz je ponownie i zapisz.",
+    marginsUnusable: (isLoaded: boolean): string => {
+      const problem =
+        "Studio nie może użyć zapisanej liczby pikseli, które zakrywa ramka tego wyświetlacza, więc nie zostawia żadnych wolnych.";
+      const remedy = isLoaded
+        ? "Otwórz „Więcej”, wpisz je ponownie i zapisz."
+        : "Gdy Home Assistant połączy się z wyświetlaczem, otwórz „Więcej”, wpisz je ponownie i zapisz.";
+      return `${problem} ${remedy}`;
+    },
     margins: {
       title: "Zakryte przez ramkę",
       how: "Wpisz, ile pikseli zakrywa ramka przy każdej krawędzi. Obracaj rysunek strzałkami, aż będzie wisiał tak jak Twój wyświetlacz.",
       effect:
         "Dashboardy na tym wyświetlaczu będą trochę mniejsze, aby nic nie było zakryte.",
+      noAnswer:
+        "Nie było odpowiedzi, więc Studio nie wie, czy to zostało zapisane. Jeśli tak, ten komunikat zniknie, gdy Home Assistant znów będzie dostępny. Jeśli zostanie, zapisz ponownie.",
       unreachable:
         "Home Assistant musi najpierw połączyć się z wyświetlaczem, zanim to zmienisz.",
       top: "Góra",
