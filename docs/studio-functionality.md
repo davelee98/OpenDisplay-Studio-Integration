@@ -296,6 +296,11 @@ call it.
   refused and nothing is sent.
 - Other displays need the size of the turned picture. The linked display is exempt. Colors may
   differ.
+- The upload has the `ditherMode` and `refreshMode` of the dashboard, for every display alike and for
+  **Send to device** too. If one is not set, or the installed OpenDisplay does not offer its value,
+  that one is left out and the default of OpenDisplay applies. Studio reads what is offered from the
+  description of `opendisplay.upload_image`, and notes a value it leaves out in the debug log. An
+  action without a description gets every value.
 - A display that already shows exactly this picture is skipped. Studio still draws the dashboard,
   because it compares the pixels, together with how the picture is uploaded and the display's size,
   colors and rotation. `force: true` sends it anyway, as **Send to device** always does.
@@ -431,7 +436,7 @@ A file is one object, written as JSON or as YAML:
 | `format` | `"opendisplay-studio-dashboard"` |
 | `version` | `2`; version 1 is still read |
 | `exportedAt` | When it was exported; not read |
-| `dashboard` | `name`, `mode`, `language`, optional `timeFormat` (`"12"` or `"24"`), `display`, `items` and, for a Basic one, `layout` |
+| `dashboard` | `name`, `mode`, `language`, optional `timeFormat` (`"12"` or `"24"`), `display`, `items` and, for a Basic one, `layout`. `display` has an optional `ditherMode` and `refreshMode` only if they are set |
 | `slots` | Optional: sources its maker leaves for the user to fill |
 
 `slots` is for files made for others, such as a starter without entities of its own. Export never

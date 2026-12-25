@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 from hashlib import sha256
-from typing import TYPE_CHECKING, Any, Final, cast
+from typing import TYPE_CHECKING, Any, Final, NamedTuple, cast
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
@@ -17,7 +17,7 @@ from .const import DOMAIN, LOGGER, SENT_PREFIX
 from .palette import PALETTE_BY_COLOR_SCHEME, PALETTE_COLORS
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Iterator, Mapping
 
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import Context, HomeAssistant
@@ -27,9 +27,19 @@ if TYPE_CHECKING:
 OPENDISPLAY_DOMAIN: Final = "opendisplay"
 UPLOAD_ACTION: Final = "upload_image"
 # The picture is already turned as the dashboard says, so OpenDisplay adds only the
-# display's own rotation.
+# display's own rotation. What the dashboard chooses comes on top.
 UPLOAD_SETTINGS: Final[dict[str, Any]] = {"rotation": 0}
 QUARTER_TURNS: Final = (90, 270)
+
+
+class Drawing(NamedTuple):
+    """The picture to send, the same for all displays."""
+
+    png: bytes
+    # Made once, see `png_digest`.
+    digest: str
+    # What the dashboard adds to `UPLOAD_SETTINGS`: only what is really passed on.
+    settings: Mapping[str, str]
 
 
 def _palette(color_scheme: Any) -> str:
@@ -185,7 +195,7 @@ def png_digest(png: bytes) -> str:
     return sha256(png).hexdigest()
 
 
-def picture_key(hass: HomeAssistant, device_id: str, digest: str) -> str:
+def picture_key(hass: HomeAssistant, device_id: str, drawing: Drawing) -> str:
     """
     Return what tells a picture on a display from another.
 
@@ -199,7 +209,8 @@ def picture_key(hass: HomeAssistant, device_id: str, digest: str) -> str:
         display = runtime.device_config.displays[0]
         rotation = getattr(display, "rotation_enum", None)
         traits = [*_size(display), _palette(display.color_scheme_enum), rotation]
-    return json.dumps([digest, UPLOAD_SETTINGS, traits], sort_keys=True, default=str)
+    settings = {**UPLOAD_SETTINGS, **drawing.settings}
+    return json.dumps([drawing.digest, settings, traits], sort_keys=True, default=str)
 
 
 def image_states(hass: HomeAssistant, device_id: str) -> tuple[str, ...]:
@@ -231,11 +242,20 @@ async def async_send_to_device(
     device_id: str,
     png: bytes,
     *,
+    settings: Mapping[str, str] | None = None,
     context: Context | None = None,
 ) -> None:
-    """Upload a picture to an OpenDisplay device, and raise the error if that fails."""
+    """
+    Upload a picture to an OpenDisplay device, and raise the error if that fails.
+
+    `settings` is data for the action that its caller knows to be offered. Without it
+    the defaults of OpenDisplay apply.
+    """
     upload = await async_upload(
-        hass, device_id, png, digest=png_digest(png), context=context
+        hass,
+        device_id,
+        Drawing(png, png_digest(png), settings or {}),
+        context=context,
     )
     if upload.error is not None:
         raise upload.error
@@ -244,9 +264,8 @@ async def async_send_to_device(
 async def async_upload(
     hass: HomeAssistant,
     device_id: str,
-    png: bytes,
+    drawing: Drawing,
     *,
-    digest: str,
     context: Context | None,
 ) -> Upload:
     """
@@ -257,7 +276,7 @@ async def async_upload(
     and remembers what the display accepted for whoever wants to skip a repeat. It
     never raises, not even when it is cancelled.
     """
-    token = hass.data[DOMAIN].cache.put(png, sent=True)
+    token = hass.data[DOMAIN].cache.put(drawing.png, sent=True)
     address = f"media-source://{DOMAIN}/{SENT_PREFIX}{token}"
     services = hass.services
     can_answer = (
@@ -267,13 +286,19 @@ async def async_upload(
     )
     loaded = loaded_display(hass, device_id)
     sent_pictures: SentPictures = hass.data[DOMAIN].sent_pictures
-    picture = picture_key(hass, device_id, digest)
+    picture = picture_key(hass, device_id, drawing)
     upload = sent_pictures.start(device_id, picture, address)
+    data = {
+        "device_id": device_id,
+        "image": {"media_content_id": address, "media_content_type": "image/png"},
+        **UPLOAD_SETTINGS,
+        **drawing.settings,
+    }
     states: tuple[str, ...] = ()
     is_certain = False
     try:
         has_arrived = await _async_call_upload(
-            hass, upload, address, context, can_answer=can_answer
+            hass, upload, data, context, can_answer=can_answer
         )
         # An unload waits for this task, so the display cannot be loaded again before.
         upload.is_unloaded = loaded_display(hass, device_id) is not loaded
@@ -294,7 +319,7 @@ async def async_upload(
 async def _async_call_upload(
     hass: HomeAssistant,
     upload: Upload,
-    address: str,
+    data: dict[str, Any],
     context: Context | None,
     *,
     can_answer: bool,
@@ -305,14 +330,7 @@ async def _async_call_upload(
         answer = await hass.services.async_call(
             OPENDISPLAY_DOMAIN,
             UPLOAD_ACTION,
-            {
-                "device_id": upload.device_id,
-                "image": {
-                    "media_content_id": address,
-                    "media_content_type": "image/png",
-                },
-                **UPLOAD_SETTINGS,
-            },
+            data,
             blocking=True,
             context=context,
             return_response=can_answer,

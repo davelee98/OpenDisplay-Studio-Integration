@@ -126,6 +126,7 @@ test.describe("in an Advanced dashboard", () => {
     file.dashboard.name = "Bathroom";
     file.dashboard.language = "pl";
     file.dashboard.timeFormat = "12";
+    file.dashboard.display.ditherMode = "atkinson";
     file.dashboard.items.push(items[0]);
     await editor(page).fill(JSON.stringify(file, null, 2));
     await apply(page);
@@ -140,11 +141,15 @@ test.describe("in an Advanced dashboard", () => {
       language: "pl",
       timeFormat: "12",
       updatedAt: stored.updatedAt,
+      display: { ditherMode: "atkinson" },
     });
     expect(await storedDashboards(page)).toContainEqual(stored);
 
     await button(page, "Undo").click();
     await expect(layers(page)).toHaveCount(before);
+    await expect
+      .poll(async () => (await lastCall(page, PREVIEW))?.dashboard?.display)
+      .not.toHaveProperty("ditherMode");
     await expect(nameField(page)).toHaveValue("Kitchen display");
     await expect(button(page, "Undo")).toBeDisabled();
     await button(page, "Redo").click();
