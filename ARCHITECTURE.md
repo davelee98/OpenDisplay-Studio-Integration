@@ -47,6 +47,12 @@ accepted, so that the action can skip a repeat. `async_upload` in `devices.py` k
 date for every sender in Studio. A listener for calls of OpenDisplay's own actions notices what
 other senders draw. A picture is remembered only if nothing else can still arrive after it.
 
+The same class numbers the requests to send as they come in, before anything is drawn. Right before
+an upload, `sending.py` asks whether a later request has already begun one to that display, and then
+sends nothing. So a slow drawing, or a slow upload to another display, never lets an older picture
+replace a newer one. A later request that cannot be drawn does not count, and other senders have no
+number.
+
 The same class keeps the newest picture sent to each display and the one that OpenDisplay from HACS
 still holds for a sleeping display, each as a `Delivery` (`delivery_record.py`) with its status.
 `delivery_news.py` follows a waiting one: it matches the events of OpenDisplay by the time at which
@@ -55,7 +61,8 @@ loaded entry to notice what comes without an event. It only listens. Its timer a
 the entity end with the wait. The command `opendisplay_studio/subscribe_delivery`
 (`websocket_delivery.py`) tells the panel the newest picture for a display and the waiting ones, now
 and at each change. `ended` has one whose wait ended just now. The command `send_to_device` answers
-the state of its own picture as `delivery`. Nothing of this is stored: OpenDisplay forgets its queue
+the state of its own picture as `delivery`, or that of the newest one if a later request replaced
+it. Nothing of this is stored: OpenDisplay forgets its queue
 in a restart too.
 
 A compiled dashboard also knows when its content goes out of date (`next_change_at`).
@@ -97,6 +104,12 @@ warnings, and timings. The YAML is written only for this preview. The editing
 overlay uses those bounds for selection and only applies an optimistic local
 position while a pointer gesture is active.
 
-Rendering is protected by a bounded semaphore. Timings cover queue wait, data
+Rendering is protected by a bounded semaphore with two places, for all previews, sends, thumbnails
+and Media Source requests together. Each calculation of a picture takes one place for itself: the
+automatic layouts, the primitives, each Inklet, each placeholder, the drawing with its encoding, and
+the thumbnail (`OdlRenderService.async_run_job`). They are served in order, so a dashboard with many
+Inklets lets other pictures go on in between. No job starts another one and waits for it, because
+both places could be taken by such jobs. Providers, the recorder and the loading of pictures need no
+place. Timings cover queue wait, data
 resolution, compilation, ODL rendering, PNG encoding, and the complete
 pipeline. No separate Renderer App or browser process is involved.

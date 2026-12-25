@@ -23,9 +23,10 @@ from homeassistant.const import (
 from homeassistant.core import callback
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN, LOGGER
+from .const import DOMAIN
 from .delivery_record import Delivery, as_moment
 from .devices import OPENDISPLAY_DOMAIN
+from .listeners import Listeners
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -118,6 +119,8 @@ class _Display:
     called_by_others_at: float = -inf
     # The newest picture, and those that OpenDisplay keeps until the display wakes up.
     latest: Delivery | None = None
+    # The number of the latest request whose upload has begun.
+    latest_request: int = 0
     waiting: list[Delivery] = field(default_factory=list)
     delivered_at: datetime | None = None
     # Events that no waiting picture explains, while an upload has no answer yet.
@@ -139,7 +142,10 @@ class SentPictures:
         self._displays: defaultdict[str, _Display] = defaultdict(_Display)
         self._all_called_by_others_at = -inf
         self._own_address: str | None = None
-        self._listeners: list[Listener] = []
+        self._listeners: Listeners[Delivery, bool] = Listeners(
+            "Could not tell of a sent picture"
+        )
+        self._request_count = 0
 
     @callback
     def async_listen(self, listener: Listener) -> CALLBACK_TYPE:
@@ -149,12 +155,29 @@ class SentPictures:
         A finished one has a `settled_at`. The second argument is true if its wait just
         ended. Returns what stops this.
         """
-        self._listeners.append(listener)
+        return self._listeners.add(listener)
 
-        def stop() -> None:
-            self._listeners.remove(listener)
+    def number_request(self) -> int:
+        """
+        Return the number of a request to send, which goes up with each.
 
-        return stop
+        Whoever wants to send asks for it at once. Drawing the picture and uploads to
+        other displays can take minutes, and a later request may be done before.
+        """
+        self._request_count += 1
+        return self._request_count
+
+    def newer_than(self, request: int, device_id: str) -> Delivery | None:
+        """
+        Return the newest picture for a display if a later request sent it.
+
+        A later request counts once its upload has begun, however that ends. One that
+        cannot be drawn never keeps an earlier picture away.
+        """
+        display = self._displays.get(device_id)
+        if display is None or display.latest_request <= request:
+            return None
+        return display.latest
 
     def latest(self, device_id: str) -> Delivery | None:
         """Return the newest picture sent to a display."""
@@ -229,6 +252,7 @@ class SentPictures:
         upload = Upload(delivery)
         display.open_uploads.append(upload)
         display.latest = delivery
+        display.latest_request = max(display.latest_request, drawing.request)
         self._tell(delivery)
         return upload
 
@@ -349,12 +373,7 @@ class SentPictures:
         self.settle(delivery, "dropped", news.at, reason)
 
     def _tell(self, delivery: Delivery, *, has_ended_waiting: bool = False) -> None:
-        """Tell the listeners. One that fails must not disturb a send."""
-        for listener in list(self._listeners):
-            try:
-                listener(delivery, has_ended_waiting)
-            except Exception:  # noqa: BLE001
-                LOGGER.exception("Could not tell of a sent picture")
+        self._listeners.tell(delivery, has_ended_waiting)
 
     def is_own_call(self, address: object) -> bool:
         """Return whether a call is the upload that just began. It is so only once."""
