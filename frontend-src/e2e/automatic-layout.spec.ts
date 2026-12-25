@@ -130,13 +130,63 @@ const dashboard: Dashboard = {
   updatedAt: "2026-09-18T10:00:00+00:00",
 };
 
+/** A Grid with settings that only YAML can write, and an Inklet with options and a template. */
+const sensors: Dashboard = {
+  ...dashboard,
+  id: "sensors",
+  name: "Sensor grid",
+  items: [
+    {
+      ...box("grid", "Sensors", {
+        display: "grid",
+        columns: ["2fr", "1fr"],
+        rows: ["1fr", "2fr"],
+        gap: 4,
+        padding: [8, 16],
+      }),
+      x: 20,
+      y: 30,
+      width: 300,
+      height: 200,
+      children: [
+        {
+          id: "title",
+          name: "Title",
+          kind: "widget",
+          locked: false,
+          hidden: false,
+          expressions: {
+            visible: "{{ is_state('sun.sun', 'above_horizon') }}",
+          },
+          layoutRules: { span: 2 },
+          widget: {
+            type: "section-title",
+            version: "1.0.0",
+            sources: {},
+            options: { text: "Climate" },
+            fallbackSize: { width: 280, height: 48 },
+          },
+          layout: { padding: 3 },
+          frame: { x: 0, y: 0, width: 80, height: 24 },
+        },
+        box("cell", "Cell", { aspect_ratio: 2 }),
+      ],
+    },
+  ],
+};
+
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript((stored) => {
-    window.__ODS_PROMO__ = { dashboards: [stored] };
-  }, dashboard);
+  await page.addInitScript(
+    (stored) => {
+      window.__ODS_PROMO__ = { dashboards: stored };
+    },
+    [dashboard, sensors]
+  );
   await openGallery(page);
   await openDashboard(page, dashboard.name);
 });
+
+const NOTICE = /is in an automatic layout/;
 
 test("draws the outlines where the backend placed the elements", async ({
   page,
@@ -215,15 +265,13 @@ test("an element that gets a size back can be clicked again", async ({
   await expect(page.locator(".selection-size")).toHaveText("200 × 60");
 });
 
-test("automatic geometry stays read-only across the tree, keyboard and canvas", async ({
+test("arranged elements stay read-only across the tree, keyboard and canvas", async ({
   page,
 }) => {
   const wide = outline(page, "wide");
   await wide.click();
   const before = await callCount(page, PREVIEW);
-  await expect(
-    page.getByText(/automatic layout, size and order/)
-  ).toBeVisible();
+  await expect(page.getByText(NOTICE)).toBeVisible();
   await expect(
     page.locator(".resize-handle, .properties input[data-field=x]")
   ).toHaveCount(0);
@@ -283,9 +331,7 @@ test("editing a nested Inklet keeps automatic rules through history and reopenin
     .click();
   await expect(page.locator("ods-import-dialog")).toHaveCount(0);
   await row(page, "heading").click();
-  await expect(
-    page.getByText(/automatic layout, size and order/)
-  ).toBeVisible();
+  await expect(page.getByText(NOTICE)).toBeVisible();
   const input = page
     .locator("ods-inspector")
     .getByLabel("Text", { exact: true });
@@ -385,4 +431,192 @@ test("a cancelled pointer cannot discard the next unsaved edit on a rejected dro
   await undo.click();
   await expect(name).toHaveValue(dashboard.name);
   await expect(undo).toBeDisabled();
+});
+
+test.describe("the layout of a container", () => {
+  const rules = (page: Page) => page.locator("ods-layout-rules");
+  const field = (page: Page, name: string) =>
+    rules(page).getByRole("spinbutton", { name, exact: true });
+  const choice = (page: Page, group: string, name: string) =>
+    rules(page)
+      .getByRole("group", { name: group, exact: true })
+      .getByRole("button", { name, exact: true });
+  const button = (page: Page, name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const dialog = (page: Page) => page.locator("ods-confirm-dialog");
+  const storedItems = async (page: Page) =>
+    parse((await exportAs(page, "YAML")).text).dashboard.items;
+  const commit = async (input: Locator, value: string) => {
+    await input.fill(value);
+    await input.press("Enter");
+  };
+  /** The Grid of the dashboard with other rules; everything else stays as it was. */
+  const withRules = (layoutRules: Record<string, unknown>) => {
+    const [grid] = sensors.items as ContainerItem[];
+    return { ...structuredClone(grid), layoutRules };
+  };
+  const RULES = {
+    display: "grid",
+    columns: ["2fr", "1fr"],
+    rows: ["1fr", "2fr"],
+    gap: 4,
+    padding: [8, 16],
+  };
+
+  test.beforeEach(async ({ page }) => {
+    await button(page, "Dashboards").click();
+    await openDashboard(page, sensors.name);
+    await row(page, "grid").click();
+  });
+
+  test("a new gap keeps every other setting through history, saving and export", async ({
+    page,
+  }) => {
+    const before = await frameOf(page, "cell");
+    await expect(field(page, "Gap")).toHaveValue("4");
+    await commit(field(page, "Gap"), "20");
+    await expect(field(page, "Gap")).toBeFocused();
+    await expect.poll(() => frameOf(page, "cell")).not.toEqual(before);
+    await button(page, "Undo").click();
+    await expect(field(page, "Gap")).toHaveValue("4");
+    await expect(button(page, "Undo")).toBeDisabled();
+    await button(page, "Redo").click();
+    await button(page, "Save").click();
+    await expect(button(page, "Save")).toBeDisabled();
+    await button(page, "Dashboards").click();
+    await openDashboard(page, sensors.name);
+    await row(page, "grid").click();
+    await expect(field(page, "Gap")).toHaveValue("20");
+    expect(await storedItems(page)).toEqual([withRules({ ...RULES, gap: 20 })]);
+  });
+
+  test("opening and selecting writes nothing", async ({ page }) => {
+    await expect(choice(page, "Layout", "Grid")).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    await expect(button(page, "Undo")).toBeDisabled();
+    await expect(button(page, "Save")).toBeDisabled();
+    expect(await storedItems(page)).toEqual(sensors.items);
+  });
+
+  test("custom settings are shown and only given up on purpose", async ({
+    page,
+  }) => {
+    const columns = rules(page).getByLabel("Columns", { exact: true });
+    await expect(columns).toHaveValue("Custom: 2fr 1fr");
+    await expect(columns).toBeDisabled();
+    await expect(
+      rules(page).getByLabel("Padding", { exact: true })
+    ).toHaveValue("Custom: 8 16");
+
+    await button(page, "Use 2 equal columns").click();
+    await expect(field(page, "Columns")).toHaveValue("2");
+    await expect(field(page, "Columns")).toBeFocused();
+    await button(page, "Undo").click();
+    await expect(columns).toHaveValue("Custom: 2fr 1fr");
+    await button(page, "Redo").click();
+    await button(page, "Use 8 px on all sides").click();
+    await expect(field(page, "Padding")).toHaveValue("8");
+    await button(page, "Remove Rows").click();
+    await expect(choice(page, "Layout", "Grid")).toBeFocused();
+    await expect(rules(page).getByText("Set in YAML")).toHaveCount(0);
+    expect(await storedItems(page)).toEqual([
+      withRules({ display: "grid", columns: 2, gap: 4, padding: 8 }),
+    ]);
+  });
+
+  test("another layout asks before it drops custom settings", async ({
+    page,
+  }) => {
+    await choice(page, "Layout", "Row").click();
+    await expect(dialog(page).getByRole("listitem")).toHaveText([
+      "Sensors: Columns 2fr 1fr",
+      "Sensors: Rows 1fr 2fr",
+    ]);
+    await dialog(page).getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(choice(page, "Layout", "Grid")).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    await expect(button(page, "Undo")).toBeDisabled();
+
+    await choice(page, "Layout", "Row").click();
+    await dialog(page).getByRole("button", { name: "Change layout" }).click();
+    await expect(choice(page, "Layout", "Row")).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    const [grid] = await storedItems(page);
+    expect(grid.layoutRules).toEqual({
+      display: "flex",
+      gap: 4,
+      padding: [8, 16],
+    });
+    // The span has no meaning in a row; the ratio has.
+    expect(grid.children[0].layoutRules).toEqual({});
+    expect(grid.children[1].layoutRules).toEqual({ aspect_ratio: 2 });
+
+    // Nothing custom is lost between a row and a column, so there is no question.
+    await choice(page, "Layout", "Column").click();
+    await expect(dialog(page)).toHaveCount(0);
+    await choice(page, "Horizontal", "Center").click();
+    await choice(page, "Vertical", "Spread").click();
+    await rules(page).getByRole("switch", { name: "Wrap" }).check();
+    expect((await storedItems(page))[0].layoutRules).toEqual({
+      display: "flex",
+      direction: "column",
+      gap: 4,
+      padding: [8, 16],
+      align: "center",
+      justify: "space-between",
+      wrap: true,
+    });
+    for (let step = 0; step < 5; step += 1) {
+      await button(page, "Undo").click();
+    }
+    await expect(button(page, "Undo")).toBeDisabled();
+    expect(await storedItems(page)).toEqual(sensors.items);
+  });
+
+  test("gaps of their own replace the common one", async ({ page }) => {
+    await rules(page).getByText("Row and column gaps").click();
+    await expect(field(page, "Row gap")).toHaveAttribute("placeholder", "4");
+    await commit(field(page, "Row gap"), "2.5");
+    await expect(rules(page).getByText(/Gap has no effect/)).toHaveCount(0);
+    await commit(field(page, "Column gap"), "6");
+    await expect(rules(page).getByText(/Gap has no effect/)).toBeVisible();
+    await commit(field(page, "Row gap"), "");
+    await commit(field(page, "Column gap"), "");
+    await expect(field(page, "Column gap")).toBeVisible();
+    expect(await storedItems(page)).toEqual(sensors.items);
+  });
+
+  test("the outermost container has a place and a size, and locking stops both", async ({
+    page,
+  }) => {
+    const number = (key: string) =>
+      page.locator(`.properties input[data-field="${key}"]`);
+    await commit(number("x"), "40");
+    await commit(number("width"), "250");
+    await expect.poll(() => frameOf(page, "grid")).toEqual([40, 30, 250, 200]);
+    expect(await storedItems(page)).toEqual([
+      { ...structuredClone(sensors.items[0]), x: 40, width: 250 },
+    ]);
+    await expect(page.locator(".resize-handle")).toHaveCount(0);
+
+    await button(page, "Lock Sensors").click();
+    await expect(number("x")).toBeDisabled();
+    await expect(field(page, "Gap")).toBeDisabled();
+    await expect(choice(page, "Layout", "Row")).toBeDisabled();
+    await expect(button(page, "Use 2 equal columns")).toBeDisabled();
+    await expect(button(page, "Remove Rows")).toBeDisabled();
+  });
+
+  test("an arranged element has no layout to change yet", async ({ page }) => {
+    await row(page, "cell").click();
+    await expect(page.getByText(NOTICE)).toBeVisible();
+    await expect(rules(page)).toHaveCount(0);
+  });
 });

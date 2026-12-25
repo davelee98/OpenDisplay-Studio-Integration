@@ -1,5 +1,6 @@
 import {
   designPolicy,
+  fieldEdit,
   layerDestination,
   type DesignPolicy,
 } from "./design-policy";
@@ -59,6 +60,8 @@ import { customElement, property, query, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
 import {
   catalogCascadePosition,
+  changeLayout,
+  changeLayoutRule,
   createPrimitiveItem,
   renameItem,
   createWidgetItem,
@@ -156,6 +159,7 @@ import {
 } from "./grid-layout";
 import { matchingLayout, withFittingLayout } from "./ready-made-layouts";
 import { snapToGrid, workingArea } from "./geometry";
+import { planLayoutChange, type LayoutChoice } from "./layout-controls";
 import { FocusSource } from "./focus-source";
 import { History } from "./history";
 import { removeMisplacedRules } from "./misplaced-rules";
@@ -348,6 +352,12 @@ interface PendingLayout extends LayoutChange {
   leftOut: WidgetItem[];
 }
 
+/** The layout the user chose for a container of an advanced dashboard. */
+interface LayoutQuestion {
+  itemId: string;
+  choice: LayoutChoice;
+}
+
 /**
  * The panel shell. It owns the dashboards, the open dashboard, the selection and the history;
  * every child element reports intent through events and this element applies it.
@@ -519,6 +529,8 @@ export class OdsApp extends LitElement {
   @state() private pendingDeleteIds: string[] = [];
   /** A change of the layout that waits, because it has no region for some widgets. */
   @state() private pendingLayout?: PendingLayout;
+  /** Another layout for a container, while asked about the settings it would drop. */
+  @state() private pendingLayoutChoice?: LayoutQuestion;
   @state() private leftCollapsed = false;
   @state() private rightCollapsed = false;
   @state() private inspectorWidth = 350;
@@ -1127,6 +1139,7 @@ export class OdsApp extends LitElement {
     this.canvas?.cancelDrag();
     this.inspector?.cancelDrag();
     this.pendingLayout = undefined;
+    this.pendingLayoutChoice = undefined;
     this.pendingDeleteIds = [];
     this.itemsReplaced = true;
     this.clearSelection();
@@ -2713,7 +2726,7 @@ export class OdsApp extends LitElement {
     const { items } = event.detail;
     if (
       !this.policy.allows(
-        "move",
+        "drag",
         items.map((item) => item.id)
       )
     ) {
@@ -2750,7 +2763,7 @@ export class OdsApp extends LitElement {
     if (drop) {
       const { itemId } = drop;
       const parent = this.containerUnder(drop, [itemId]);
-      if (!this.policy.allows("move", [itemId], parent)) {
+      if (!this.policy.allows("structure", [itemId], parent)) {
         this.restoreGesture(before);
         return;
       }
@@ -2782,14 +2795,14 @@ export class OdsApp extends LitElement {
   private onLayersReorder(event: OdsEvent<"layers-reorder">): void {
     const { itemId, targetId, edge } = event.detail;
     const parent = layerDestination(this.current?.items ?? [], targetId, edge);
-    if (!this.policy.allows("move", [itemId], parent)) return;
+    if (!this.policy.allows("structure", [itemId], parent)) return;
     this.mutate((next) => moveLayer(next, itemId, targetId, edge));
   }
 
   private canEditFields(keys: string[]): boolean {
     const item = this.selectedItem;
     if (!item) return false;
-    if (this.policy.allows("move", this.selection)) return true;
+    if (this.policy.allows("fields", this.selection)) return true;
     const appearance =
       item.kind === "primitive"
         ? primitiveFields(item, this.primitives, "appearance")
@@ -2801,11 +2814,47 @@ export class OdsApp extends LitElement {
   }
 
   private onItemNumberChange(event: OdsEvent<"item-number-change">): void {
-    if (!this.policy.allows("move", this.selection)) return;
     const { key, value } = event.detail;
+    if (!this.policy.allows(fieldEdit(key), this.selection)) return;
     this.mutate((next) =>
       setItemNumber(next, this.selectedItemId, key, value, this.primitives)
     );
+  }
+
+  private onLayoutRuleChange(event: OdsEvent<"layout-rule-change">): void {
+    if (!this.policy.allows("rules", this.selection)) return;
+    const { key, value } = event.detail;
+    this.mutate((next) =>
+      changeLayoutRule(next, this.selectedItemId, key, value)
+    );
+  }
+
+  /** Asks first when the change drops settings that only YAML can give back. */
+  private onLayoutChoose(event: OdsEvent<"layout-choose">): void {
+    const item = this.selectedItem;
+    if (!item || !isContainer(item)) return;
+    const { choice } = event.detail;
+    const question = { itemId: item.id, choice };
+    if (planLayoutChange(item, choice).discarded.length > 0) {
+      this.pendingLayoutChoice = question;
+    } else {
+      this.applyLayoutChoice(question);
+    }
+  }
+
+  private applyLayoutChoice({ itemId, choice }: LayoutQuestion): void {
+    if (!this.policy.allows("rules", [itemId])) return;
+    this.mutate((next) => changeLayout(next, itemId, choice));
+  }
+
+  private acceptLayoutChoice(): void {
+    const question = this.pendingLayoutChoice;
+    this.pendingLayoutChoice = undefined;
+    if (question) this.applyLayoutChoice(question);
+  }
+
+  private cancelLayoutChoice(): void {
+    this.pendingLayoutChoice = undefined;
   }
 
   private onExpressionChange(event: OdsEvent<"expression-change">): void {
@@ -2887,7 +2936,7 @@ export class OdsApp extends LitElement {
   }
 
   private onAlignInParent(event: OdsEvent<"align-in-parent">): void {
-    if (!this.policy.allows("move", this.selection)) return;
+    if (!this.policy.allows("align", this.selection)) return;
     const id = this.selectedItemId;
     const measured = this.preview?.itemBounds[id];
     this.mutate((next) =>
@@ -2952,6 +3001,27 @@ export class OdsApp extends LitElement {
         confirmLabel=${strings.app.deleteElement}
         @confirm-accept=${this.confirmDeleteItem}
         @confirm-cancel=${this.cancelDeleteItem}
+      ></ods-confirm-dialog>
+    `;
+  }
+
+  private renderLayoutChoiceDialog(): TemplateResult | typeof nothing {
+    const { pendingLayoutChoice: question, current } = this;
+    const item = question && findItem(current?.items ?? [], question.itemId);
+    if (!item || !isContainer(item)) return nothing;
+    const text = strings.layoutRules;
+    const { discarded } = planLayoutChange(item, question.choice);
+    return html`
+      <ods-confirm-dialog
+        eyebrow=${strings.inspector.layout}
+        heading=${text.changeTitle(item.name)}
+        body=${text.changeBody}
+        .names=${discarded.map(({ item: name, rule }) =>
+          text.discarded(name, text.rules[rule.key], rule.text)
+        )}
+        confirmLabel=${text.change}
+        @confirm-accept=${this.acceptLayoutChoice}
+        @confirm-cancel=${this.cancelLayoutChoice}
       ></ods-confirm-dialog>
     `;
   }
@@ -3216,6 +3286,8 @@ export class OdsApp extends LitElement {
         @inspector-resize=${this.onInspectorResize}
         @layers-reorder=${this.onLayersReorder}
         @item-number-change=${this.onItemNumberChange}
+        @layout-rule-change=${this.onLayoutRuleChange}
+        @layout-choose=${this.onLayoutChoose}
         @display-number-change=${this.onDisplayNumberChange}
         @display-background-change=${this.onDisplayBackgroundChange}
         @widget-options-change=${this.onWidgetOptionsChange}
@@ -3234,7 +3306,7 @@ export class OdsApp extends LitElement {
   private renderDialogs(): TemplateResult {
     return html`
       ${this.renderDeleteDialog()} ${this.renderLayoutDialog()}
-      ${this.renderMenu()}
+      ${this.renderLayoutChoiceDialog()} ${this.renderMenu()}
     `;
   }
 

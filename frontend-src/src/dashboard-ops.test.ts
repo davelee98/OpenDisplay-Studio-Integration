@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   catalogCascadePosition,
+  changeLayout,
+  changeLayoutRule,
   createPrimitiveItem,
   createWidgetItem,
   moveLayer,
@@ -25,6 +27,7 @@ import {
   primitiveDefinitions,
   widgetDefinition,
 } from "./test-support";
+import type { ContainerItem } from "./types";
 
 const sensor = widgetDefinition("sensor-card");
 
@@ -407,5 +410,47 @@ describe("setPrimitiveField", () => {
     setPrimitiveField(dashboard, "t", "color", "red");
 
     expect(dashboard.items[0]).toMatchObject({ primitive: { color: "black" } });
+  });
+});
+
+describe("the layout of a container", () => {
+  const arranging = (id: string): ContainerItem =>
+    containerItem(id, [widgetItem()], {
+      x: 10,
+      layoutRules: { display: "grid", columns: ["2fr", "1fr"], gap: 4 },
+    });
+
+  it("moves a group with an automatic layout in it without touching the layout", () => {
+    const group = containerItem("group", [arranging("grid")], {
+      grouped: true,
+    });
+    const dashboard = dashboardWith([group]);
+    const before = structuredClone(group.children);
+    setItemNumber(dashboard, "group", "x", 40, primitiveDefinitions);
+    expect(group.x).toBe(40);
+    expect(group.children).toEqual(before);
+  });
+
+  it("changes nothing of a locked container", () => {
+    const grid = { ...arranging("grid"), locked: true };
+    const dashboard = dashboardWith([grid]);
+    const before = structuredClone(grid);
+    changeLayoutRule(dashboard, "grid", "gap", 9);
+    changeLayout(dashboard, "grid", "row");
+    expect(dashboard.items).toEqual([before]);
+  });
+
+  it("changes only the container it is about", () => {
+    const dashboard = dashboardWith([arranging("one"), arranging("two")]);
+    const before = structuredClone(dashboard.items);
+    changeLayoutRule(dashboard, "one", "gap", 9);
+    changeLayout(dashboard, "one", "masonry");
+    expect(dashboard.items).toEqual([
+      {
+        ...before[0],
+        layoutRules: { display: "masonry", columns: 2, gap: 9 },
+      },
+      before[1],
+    ]);
   });
 });

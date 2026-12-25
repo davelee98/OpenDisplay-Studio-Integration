@@ -984,7 +984,7 @@ export class OdsCanvas extends LitElement {
     moving: string[]
   ): void {
     const locks = itemLocks(target, this.primitives);
-    if (!this.policy.allows("move", moving)) return;
+    if (!this.policy.allows("drag", moving)) return;
     if (target.locked || locks.position.length > 0) return;
     this.stopGesture?.();
     const before = structuredClone(this.dashboard);
@@ -1239,7 +1239,7 @@ export class OdsCanvas extends LitElement {
     this.dropContainerId =
       container &&
       container.id !== parent?.id &&
-      this.policy.allows("move", moving, container.id)
+      this.policy.allows("structure", moving, container.id)
         ? container.id
         : "";
   }
@@ -1671,7 +1671,7 @@ export class OdsCanvas extends LitElement {
     if (!selected || item.locked || this.selectedItemIds.length !== 1) {
       return false;
     }
-    return this.policy.allows("move", [item.id]);
+    return this.policy.allows("drag", [item.id]);
   }
 
   private showsGroupHint(item: StudioItem, selected: boolean): boolean {
@@ -1706,7 +1706,7 @@ export class OdsCanvas extends LitElement {
       entered: item.id === this.enteredGroupId,
       "holds-selection": holdsSelection,
       "drop-target": item.id === this.dropContainerId,
-      locked: item.locked || !this.policy.allows("move", [item.id]),
+      locked: item.locked || !this.policy.allows("drag", [item.id]),
       hidden: item.hidden,
       turned: rotationOf(item) !== 0,
     };
