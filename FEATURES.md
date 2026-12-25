@@ -138,7 +138,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Display health dashboard | No overview of all displays | The Displays page shows which displays need attention, their battery and signal, the last confirmed picture, pending or failed sends and the next scheduled change (R 15.13) |
 | Display groups and mirroring | Displays cannot share a schedule | Name a group of compatible displays and keep them on the same dashboard or sequence with one shared schedule. Each display can pause and catch up independently (R 15.14) |
 | Copying schedules | No schedules in Studio | Copy a schedule to another compatible display. Review what will change first. Afterwards each schedule can be edited independently (R 15.15) |
-| Why a display changed | Studio keeps the last 20 sends of each display with cause, result and reason, also after a restart, but the panel does not show them yet | The panel shows them (R 15.5) |
+| Why a display changed | The card of each display shows the last 20 sends of Studio, also after a restart: when, which dashboard, and in one sentence why it was updated or why not | Keep |
 | Resend a picture | Sending again draws the dashboard with current data | Preview a picture in delivery history and resend that exact picture to the same display while it is still available (R 15.16) |
 | What comes next | Not possible | For each display, the timed changes for the rest of the day (R 15.8) |
 | Pause Studio updates | Not possible | Pause automated and triggered Studio sends for a set time or until resumed. Manual sends override the pause without ending it. Other senders remain independent (R 15.9). |

@@ -18,9 +18,22 @@ export const clockOf = (hass: HomeAssistant): Clock => ({
   now: new Date(),
 });
 
+/** Making one takes much longer than using it, and lists need the same few again and again. */
+const formats = new Map<string, Intl.DateTimeFormat>();
+
+const formatFor = (
+  language: string,
+  options: Intl.DateTimeFormatOptions
+): Intl.DateTimeFormat => {
+  const key = JSON.stringify([language, options]);
+  const format = formats.get(key) ?? new Intl.DateTimeFormat(language, options);
+  formats.set(key, format);
+  return format;
+};
+
 /** Counts the days, as they are in a time zone. */
 const dayNumber = (moment: Date, timeZone?: string): number => {
-  const parts = new Intl.DateTimeFormat("en", {
+  const parts = formatFor("en", {
     timeZone,
     year: "numeric",
     month: "numeric",
@@ -41,7 +54,7 @@ export const momentText = (
   if (Number.isNaN(date.getTime())) return "";
   const days = Math.abs(dayNumber(date, timeZone) - dayNumber(now, timeZone));
   const isFar = days > 6;
-  return new Intl.DateTimeFormat(language, {
+  return formatFor(language, {
     timeZone,
     ...(days > 0 && { weekday: "short" }),
     ...(isFar && { day: "numeric", month: "short" }),

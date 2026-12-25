@@ -512,6 +512,17 @@ export const changeDisplay = (
     [deviceId, changes] as const
   );
 
+/** The log of the last sends to a display, whoever sent. The newest comes first. */
+export const setLastSends = (
+  page: Page,
+  deviceId: string,
+  sends: Array<Record<string, unknown>>
+) =>
+  page.evaluate(
+    ([id, entries]) => window.__ODS_E2E__.lastSends.set(id, entries),
+    [deviceId, sends] as const
+  );
+
 export const SCHEDULE = {
   dashboardId: null,
   automatic: false,
