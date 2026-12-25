@@ -40,8 +40,9 @@ class ScheduleStore:
     """
     Keeps what the user decided for each display.
 
-    An entry that cannot be used is kept as it is and does nothing until the user saves
-    a valid one. A file that cannot be read is never written over.
+    An entry that cannot be used is kept as it is and does nothing until the user
+    changes something for the display. That starts from the defaults. A file that cannot
+    be read is never written over.
     """
 
     def __init__(self, hass: HomeAssistant) -> None:
@@ -92,6 +93,11 @@ class ScheduleStore:
             self._errors[device_id] = str(err)
             LOGGER.warning("A schedule cannot be used and is kept unchanged: %s", err)
 
+    @property
+    def is_readable(self) -> bool:
+        """Whether the file could be read. If not, no schedule can be changed."""
+        return self._is_readable
+
     def get(self, device_id: str) -> Schedule | None:
         """Return the schedule of a display; None without one that can be used."""
         return self._schedules.get(device_id)
@@ -139,7 +145,8 @@ class ScheduleStore:
                 message = "the schedules file could not be read"
                 raise SaveUnconfirmedError(message)
             displays = self._data["displays"]
-            entry = with_changes(displays.get(device_id), changes)
+            stored = None if device_id in self._errors else displays.get(device_id)
+            entry = with_changes(stored, changes)
             schedule = parse_schedule(name, entry)
             # The default can grow. The user can still change everything else then.
             is_changed = "minimumMinutes" in changes or "longestMinutes" in changes

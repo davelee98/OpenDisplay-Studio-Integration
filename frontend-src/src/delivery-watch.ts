@@ -9,24 +9,22 @@ import {
   type DeliveryMessage,
   type DeliveryState,
 } from "./delivery-status";
+import { LiveSubscription } from "./live-subscription";
 import * as api from "./studio-api";
-import type { Dashboard, HomeAssistant, SentDashboard } from "./types";
+import type {
+  Dashboard,
+  DeliveryNews,
+  HomeAssistant,
+  SentDashboard,
+} from "./types";
 
 /** How long the editor says that something was done. */
 export const NOTICE_MS = 5000;
-
-type Connection = HomeAssistant["connection"];
 
 /** The open dashboard and its display. What is known counts for these alone. */
 interface Subject {
   dashboardId: string;
   deviceId: string;
-}
-
-/** What Home Assistant was asked for, and what ends it once that is granted. */
-interface Subscription {
-  isWanted: boolean;
-  end?: () => void;
 }
 
 /** A send from this page, whose end may come when something else is open. */
@@ -42,10 +40,15 @@ export interface PendingSend {
 export class DeliveryWatch {
   private subject?: Subject;
   private state: DeliveryState = {};
-  /** The connection of the editor, as long as it is shown. */
-  private connection?: Connection;
-  /** Without one, nobody listens. */
-  private subscription?: Subscription;
+  private readonly subscription = new LiveSubscription<DeliveryNews>({
+    ask: (connection, tell) =>
+      this.subject &&
+      api.subscribeDelivery(connection, this.subject.deviceId, tell),
+    tell: (news) => this.change(afterNews(this.state, news)),
+    // What was told last does not count any more. Sending works without the news, and its
+    // answer is shown.
+    ended: () => this.change(afterListeningEnded(this.state)),
+  });
   private answerTimer?: ReturnType<typeof setTimeout>;
   private readonly onChange: () => void;
 
@@ -61,24 +64,15 @@ export class DeliveryWatch {
         ? { dashboardId: dashboard.id, deviceId }
         : undefined;
     if (!this.isAbout(subject)) this.leave();
-    if (!hass || !subject || this.connection) return;
+    if (!hass || !subject || this.subscription.isStarted) return;
     this.subject = subject;
-    this.connection = hass.connection;
-    this.connection.addEventListener("disconnected", this.forgetSubscription);
-    this.connection.addEventListener("ready", this.subscribe);
-    this.subscribe();
+    this.subscription.start(hass.connection);
   }
 
   /** Stops while the editor is not shown. What was seen waiting is not forgotten. */
   public pause(): void {
-    if (!this.connection) return;
-    this.connection.removeEventListener(
-      "disconnected",
-      this.forgetSubscription
-    );
-    this.connection.removeEventListener("ready", this.subscribe);
-    this.connection = undefined;
-    this.stopListening();
+    if (!this.subscription.isStarted) return;
+    this.subscription.stop();
     this.hideAnswer();
   }
 
@@ -87,7 +81,7 @@ export class DeliveryWatch {
     const { subject } = this;
     const isWanted = (): boolean => this.isAbout(subject);
     // It may have been refused because Home Assistant was still starting.
-    if (!this.subscription) this.subscribe();
+    this.subscription.askAgain();
     this.change(afterSendBegan(this.state));
     return {
       isWanted,
@@ -120,42 +114,6 @@ export class DeliveryWatch {
     this.subject = undefined;
     this.state = {};
   }
-
-  /** Ends the subscription, also one that Home Assistant has not granted yet. */
-  private stopListening(): void {
-    const { subscription } = this;
-    this.forgetSubscription();
-    subscription?.end?.();
-  }
-
-  /** Without a subscription, what was told last does not count any more. */
-  private forgetSubscription = (): void => {
-    if (this.subscription) this.subscription.isWanted = false;
-    this.subscription = undefined;
-    this.change(afterListeningEnded(this.state));
-  };
-
-  private subscribe = (): void => {
-    if (!this.connection || !this.subject) return;
-    // One asked for without a connection may still be granted once there is one.
-    this.stopListening();
-    const subscription: Subscription = { isWanted: true };
-    this.subscription = subscription;
-    api
-      .subscribeDelivery(this.connection, this.subject.deviceId, (news) => {
-        if (subscription.isWanted) this.change(afterNews(this.state, news));
-      })
-      .then((unsubscribe) => {
-        // The connection may be gone, and the subscription with it.
-        const end = (): void => void unsubscribe().catch(() => undefined);
-        if (subscription.isWanted) subscription.end = end;
-        else end();
-      })
-      .catch(() => {
-        // Sending works without the news, and its answer is shown.
-        if (subscription.isWanted) this.forgetSubscription();
-      });
-  };
 
   private showAnswer(answer: SentDashboard): void {
     this.hideAnswer();

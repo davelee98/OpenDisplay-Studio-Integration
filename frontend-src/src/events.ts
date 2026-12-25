@@ -16,7 +16,9 @@ import type {
   DashboardMode,
   DashboardVersion,
   Display,
+  DisplaySchedule,
   GridLayout,
+  QuietHours,
   Rotation,
   Starter,
   StudioItem,
@@ -78,6 +80,11 @@ export interface OdsEventMap {
   "broken-dashboard-export": { dashboard: BrokenDashboard };
   "broken-dashboard-versions": { dashboard: BrokenDashboard };
   "broken-dashboard-delete": { dashboard: BrokenDashboard };
+  // what the displays show by themselves
+  /** Something was changed for one display; what is left out stays as it is. */
+  "schedule-change": { changes: Partial<DisplaySchedule> };
+  "quiet-hours-change": { hours: QuietHours | null };
+  "update-offer-close": undefined;
   // settings of the open dashboard
   "dashboard-settings-open": undefined;
   "dashboard-settings-apply": {
@@ -105,6 +112,8 @@ export interface OdsEventMap {
   // the guided start
   "guide-open": undefined;
   "guide-close": undefined;
+  /** The display is kept up to date after all, although no answer said so. */
+  "guide-kept": undefined;
   "guide-action": { action: GuideAction };
   // header
   "show-dashboards": undefined;

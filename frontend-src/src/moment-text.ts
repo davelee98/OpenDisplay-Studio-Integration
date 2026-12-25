@@ -1,0 +1,52 @@
+import { profileTimeFormat, profileTimeZone } from "./dashboards";
+import type { HomeAssistant } from "./types";
+
+/** Says when something was or will be, in the language and with the clock of the user. */
+
+export interface Clock {
+  language: string;
+  locale: HomeAssistant["locale"];
+  /** That of the browser, if there is none. */
+  timeZone?: string;
+  now: Date;
+}
+
+export const clockOf = (hass: HomeAssistant): Clock => ({
+  language: hass.language,
+  locale: hass.locale,
+  timeZone: profileTimeZone(hass),
+  now: new Date(),
+});
+
+/** Counts the days, as they are in a time zone. */
+const dayNumber = (moment: Date, timeZone?: string): number => {
+  const parts = new Intl.DateTimeFormat("en", {
+    timeZone,
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+  }).formatToParts(moment);
+  const part = (name: string): number =>
+    Number(parts.find(({ type }) => type === name)?.value);
+  const day = Date.UTC(part("year"), part("month") - 1, part("day"));
+  return day / (24 * 60 * 60 * 1000);
+};
+
+/** The time alone for today, else with the day of the week, or the date if that is far. */
+export const momentText = (
+  moment: string | undefined,
+  { language, locale, timeZone, now }: Clock
+): string => {
+  const date = new Date(moment ?? "");
+  if (Number.isNaN(date.getTime())) return "";
+  const days = Math.abs(dayNumber(date, timeZone) - dayNumber(now, timeZone));
+  const isFar = days > 6;
+  return new Intl.DateTimeFormat(language, {
+    timeZone,
+    ...(days > 0 && { weekday: "short" }),
+    ...(isFar && { day: "numeric", month: "short" }),
+    hour: "numeric",
+    minute: "2-digit",
+    hourCycle: profileTimeFormat(locale) === "12" ? "h12" : "h23",
+  }).format(date);
+};
