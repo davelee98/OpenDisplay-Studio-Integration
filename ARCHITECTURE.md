@@ -127,6 +127,24 @@ The `reason` is one of `minimum_interval`, `uploading`, `queued_picture`, `autom
 `quiet_hours`, `other_display`, `retry`, `starting`, `display_unavailable`, `display_size`,
 `dashboard_missing`, `dashboard_draft` or `dashboard_broken`.
 
+### Entities
+
+`select.py`, `button.py`, `switch.py` and `sensor.py` have one entity each for every display that
+OpenDisplay has set up, also while it is not loaded. `display_entities.py` has what they share. An
+entity is on the device of OpenDisplay only because its `device_entry` is set. `device_info` would
+make that device one of Studio too, which Home Assistant no longer allows. Their unique ids are
+`<device id>-dashboard`, `-send_now`, `-automatic_refreshing` and `-last_update`.
+
+They store nothing. Each reads the schedule, the dashboards and the deliveries again at every
+change and writes a new state only if it shows something else. Home Assistant would keep the
+entities of a removed display, so `async_remove_lost_entities` removes them, also at the start. It
+looks one step after the change: Home Assistant itself has not told the entities yet before.
+
+`origin_of` in `send_rules.py` says whether a person or an automation uses an entity. The send then
+goes the same way as that of the action. `schedule_changes.py` checks and stores a choice for the
+entities and for the panel. `dashboard_names.py` numbers equal names by the age of all stored
+dashboards, so that an option means the same dashboard on each display.
+
 ### Deliveries
 
 `sent_pictures.py` also keeps the newest picture sent to each display and the one that OpenDisplay

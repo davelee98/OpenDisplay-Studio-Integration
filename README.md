@@ -667,6 +667,51 @@ School timetable, To-do list, Waste collection, the weather widgets, Sun and moo
 in Clock and date report a time. The time in Clock and date does not count: it says when the
 picture was made.
 
+## Control a display from Home Assistant
+
+Studio adds four entities to the device that OpenDisplay has for each display. Use them on your Home
+Assistant dashboards, in automations and scenes, and by voice:
+
+| Entity | What it does |
+|---|---|
+| **Dashboard** | Shows the normal dashboard of the display. Choose another one, and Studio sends it |
+| **Send now** | Sends the normal dashboard again with current data, even if the picture is the same |
+| **Automatic refreshing** | Keeps the display up to date: Studio sends the dashboard again when something in it changed, and checks it at least every hour. Turned on when you first choose a dashboard |
+| **Last update** | When a picture from Studio last got to the display |
+
+The list has the Ready dashboards that fit the display. A dashboard that is made for the display is
+always there; the others need its size, which Studio knows once OpenDisplay has loaded the display.
+If the chosen dashboard becomes a Draft or breaks, it stays in the list, and choosing it says why it
+cannot be sent. If you delete it, the state is unknown until you choose another one.
+
+This automation shows another dashboard in the evening:
+
+```yaml
+triggers:
+  - trigger: time
+    at: "18:00:00"
+actions:
+  - action: select.select_option
+    target:
+      entity_id: select.hallway_display_dashboard
+    data:
+      option: Family board
+```
+
+**An automation chooses by name.** If you rename the dashboard, change the automation too. The action
+`opendisplay_studio.send_dashboard` uses an ID that stays. Two dashboards with the same name are
+listed as "Weather" and "Weather (2)", the older one first, on every display.
+
+**What you do goes out at once. An automation waits** for the 15 minutes, or the minute on USB, like
+the action. The new choice itself always counts at once. A program with its own access token, such as
+Node-RED, and a script that you start yourself look like a person to Studio, so they do not wait. Mind
+the battery there, or let them call the action.
+
+Everybody who may control the entities in Home Assistant can use them, not only administrators. A
+display that OpenDisplay has not loaded keeps its entities, but **Send now** is unavailable then. A
+dashboard that you choose meanwhile is remembered, and you get an error because it could not be sent.
+With **Automatic refreshing** on, Studio sends it when the display is there.
+
 ## Working with the canvas
 
 | Do this | To get this |

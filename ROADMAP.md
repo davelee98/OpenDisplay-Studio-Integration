@@ -2083,7 +2083,8 @@ that display can be chosen. Studio uses Home Assistant's own triggers.
   (14.4), and after a longest interval. Quiet hours hold only automatic content refresh.
   - *(done in the backend)* The schedule of each display and the refreshing itself, with two
     commands for the panel. Still open: the switch and the settings in the panel, the connection
-    with 16.13, and the trial of the intervals on hardware. Until then nobody can turn it on.
+    with 16.13, and the trial of the intervals on hardware. Until then only the entities of 15.4
+    turn it on.
   - The longest interval is one hour, or 5 minutes to 7 days as the user chooses per display. There
     are no quiet hours until the user sets them. The normal dashboard returns after another one at
     the next refresh: after the minimum interval if something changed, at the latest after the
@@ -2117,10 +2118,16 @@ that display can be chosen. Studio uses Home Assistant's own triggers.
     I/O. Test ten rapid edits during a scheduled refresh and a Media Source request.
     Verify that the latest preview, scheduled refresh and Media Source request all
     finish and that no more than two CPU jobs run at once.
-- [ ] **15.4 Entities.** On the device of each display: a `select` for the dashboard, a button to
+- [x] **15.4 Entities.** On the device of each display: a `select` for the dashboard, a button to
   send now, a switch for automatic refreshing and a sensor with the time of the last update, so
   that dashboards, automations and voice can use them. Choosing a dashboard with the `select`
   changes the normal dashboard.
+  - It sends that dashboard too. A person sends at once and an automation waits for its interval.
+    An action with a user and without a parent context is by a person. Programs with their own
+    token and scripts that a person started count as a person.
+  - They are on the device of OpenDisplay, also while that is not loaded, and go with the display.
+    A dashboard has the same name on every display, with a number if another one has that name.
+  - They never make a display due, and a Device card leaves them out.
 - [ ] **15.5 Why it changed.** For each display Studio shows the last sends: when, which
   dashboard, what caused it, and whether it was sent, skipped or failed, with the reason.
 - [ ] **15.10 A display that cannot be updated.** When sends to a display have failed for 24 hours,

@@ -668,6 +668,30 @@ check it, and that part stays, even when another part is replaced. That is so fo
 512 KB of templates, nothing is asked. The dialog says so, the entities of the file stay, and its
 slots stay empty.
 
+### Entities of a display
+
+Each display that OpenDisplay has set up gets four entities of Studio on its device, also while it is
+not loaded. Ignored and disabled displays have none, and those of a removed display are removed.
+
+- The `select` **Dashboard** offers the Ready dashboards made for the display or for its size. While
+  the display is not loaded, that is the last size known since the start of HA. A chosen dashboard
+  that is a Draft, broken or of another size now stays in the list, and choosing it gives the reason.
+  A deleted one is `unknown`. Choosing stores the normal dashboard first and then sends it. If the
+  send fails, the choice stays and the call fails with the reason.
+- Of dashboards with the same name all but the oldest have a number, such as "Weather (2)". All stored
+  dashboards count, so an option means the same one on each display. A rename or a deletion changes
+  the options.
+- The `button` **Send now** sends the normal dashboard, even if the display shows that picture. It is
+  unavailable while the display is not loaded or has no dashboard.
+- The `switch` **Automatic refreshing** is the `automatic` of the schedule. The first choice of a
+  dashboard turns it on. It cannot be turned on without one.
+- The `sensor` **Last update** has the time from which the minimum interval counts.
+- HA decides who may use them, so any user who may control entities can. A person is a call with a
+  user that nothing else caused. The sends of a person go at once. Those of an automation wait as
+  calls of the action do. A program with its own token and a script that a person started count as a
+  person.
+- They never cause a refresh, also not of a dashboard that shows them. Device card leaves them out.
+
 ### The dashboard file
 
 A file is one object, written as JSON or as YAML:
