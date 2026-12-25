@@ -197,6 +197,101 @@ describe("neighbourOf", () => {
   });
 });
 
+describe("lines that are almost at the same place", () => {
+  /** Column A on the left is split into A and D, beside the cells B, tiny ones and C. */
+  const besideColumn = (
+    rowSizes: number[],
+    sizes: [number, number]
+  ): GridLayout => {
+    const rows = rowSizes.length;
+    const cells = ["B", "tiny", "tinier"].slice(0, rows - 1).concat("C");
+    return {
+      ...evenLayout(2, rows, 8),
+      rowSizes,
+      regions: [
+        { id: "A", ...rectangle(0, 0, rows, 1) },
+        ...cells.map((id, row) => ({ id, ...rectangle(row, 1, 1, 1) })),
+      ],
+      splits: [split("A", "D", "rows", sizes)],
+    };
+  };
+
+  /** The same with columns for rows. */
+  const turned = (layout: GridLayout): GridLayout => ({
+    columns: layout.rows,
+    rows: layout.columns,
+    gap: layout.gap,
+    columnSizes: layout.rowSizes,
+    regions: layout.regions.map(({ id, row, column, rowSpan, columnSpan }) => ({
+      id,
+      ...rectangle(column, row, columnSpan, rowSpan),
+    })),
+    splits: layout.splits?.map((one) => ({ ...one, direction: "columns" })),
+  });
+
+  it.each([
+    [
+      [50000, 50001],
+      [1, 1],
+    ],
+    [
+      [50001, 50000],
+      [1, 1],
+    ],
+    [
+      [500, 501],
+      [1, 1],
+    ],
+  ] as Array<[number[], [number, number]]>)(
+    "count as one line: rows %j beside a split %j",
+    (rowSizes, sizes) => {
+      const layout = besideColumn(rowSizes, sizes);
+
+      expect(neighbourOf(layout, "C", "left")).toBe("D");
+      expect(neighbourOf(layout, "D", "right")).toBe("C");
+      expect(inReadingOrder(layout)).toEqual(["A", "B", "D", "C"]);
+      expect(neighbourOf(turned(layout), "C", "up")).toBe("D");
+      expect(neighbourOf(turned(layout), "D", "down")).toBe("C");
+    }
+  );
+
+  it("do not hide very small regions between them", () => {
+    const layout = besideColumn([50000, 2, 1, 50000], [50002, 50001]);
+
+    expect(neighbourOf(layout, "B", "down")).toBe("tiny");
+    expect(neighbourOf(layout, "tiny", "down")).toBe("tinier");
+    expect(neighbourOf(layout, "tinier", "down")).toBe("C");
+    expect(neighbourOf(layout, "C", "up")).toBe("tinier");
+    expect(neighbourOf(layout, "tinier", "up")).toBe("tiny");
+    expect(neighbourOf(turned(layout), "tiny", "right")).toBe("tinier");
+    expect(inReadingOrder(layout)).toEqual([
+      "A",
+      "B",
+      "tiny",
+      "D",
+      "tinier",
+      "C",
+    ]);
+  });
+
+  it("join the nearest line when a very small region is between them", () => {
+    // The split is one share above the lower edge of the small region, two below the upper.
+    const layout = besideColumn([50000, 3, 50000], [50002, 50001]);
+
+    expect(neighbourOf(layout, "D", "right")).toBe("C");
+    expect(neighbourOf(layout, "C", "left")).toBe("D");
+    expect(neighbourOf(layout, "tiny", "left")).toBe("A");
+    expect(inReadingOrder(layout)).toEqual(["A", "B", "tiny", "D", "C"]);
+  });
+
+  it("are two lines when anybody can see it", () => {
+    const layout = besideColumn([48, 52], [1, 1]);
+
+    expect(neighbourOf(layout, "C", "left")).toBe("A");
+    expect(inReadingOrder(layout)).toEqual(["A", "B", "C", "D"]);
+  });
+});
+
 describe("joining regions of a layout with splits", () => {
   const layout = grid(
     split("region-2", "right"),

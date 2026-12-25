@@ -7,7 +7,7 @@ import type { GridLayout, GridRegion, RegionSplit } from "./types";
 
 export type Direction = "left" | "right" | "up" | "down";
 
-/** Where a region is, as a share of all columns and rows, so without the gaps. */
+/** Where a region is: as a share of all columns and rows, or counted in shared lines. */
 interface RegionPlace {
   left: number;
   top: number;
@@ -15,8 +15,11 @@ interface RegionPlace {
   bottom: number;
 }
 
-/** Less than the share of any region that has a pixel, and more than a rounding error. */
-const TINY = 1e-9;
+/**
+ * Edges nearer to each other than this share of the display look like one line. They can differ
+ * though they are drawn at the same pixel: shares leave out rounding and gaps.
+ */
+const ONE_LINE = 0.01;
 
 const splitsOf = (layout: GridLayout): RegionSplit[] => layout.splits ?? [];
 
@@ -112,11 +115,8 @@ const splitPlace = (
   ];
 };
 
-/**
- * Where the regions are, by their ids. It only tells their order and which are next to each
- * other; the backend decides where they are on the display.
- */
-const regionPlaces = (layout: GridLayout): Map<string, RegionPlace> => {
+/** Where the regions are, by their ids, as shares of the display. */
+const sharesOf = (layout: GridLayout): Map<string, RegionPlace> => {
   const columns = lineEdges(lineSizes(layout, "columns"));
   const rows = lineEdges(lineSizes(layout, "rows"));
   const places = new Map(
@@ -139,10 +139,63 @@ const regionPlaces = (layout: GridLayout): Map<string, RegionPlace> => {
   return places;
 };
 
-const byPlace = (first: RegionPlace, second: RegionPlace): number => {
-  const down = first.top - second.top;
-  return Math.abs(down) > TINY ? down : first.left - second.left;
+/**
+ * Counts the lines that edges lie on, and returns the number of the line for each edge. Edges
+ * that look like one line are one, the nearest ones first. The two edges of a region never are,
+ * so that no region gets lost, however small it is.
+ */
+const numberLines = (regions: Array<[number, number]>): Map<number, number> => {
+  const edges = [...new Set(regions.flat())].sort((a, b) => a - b);
+  let lines = edges.map((edge) => [edge]);
+  const distanceToNext = (index: number): number =>
+    edges[index + 1] - edges[index];
+  const nearestFirst = edges
+    .slice(1)
+    .map((_, index) => index)
+    .sort((a, b) => distanceToNext(a) - distanceToNext(b));
+  for (const index of nearestFirst) {
+    const at = lines.findIndex((line) => line.includes(edges[index]));
+    const joined = [...lines[at], ...lines[at + 1]];
+    const isOneLine = joined[joined.length - 1] - joined[0] < ONE_LINE;
+    const hidesRegion = regions.some(
+      ([start, end]) => joined.includes(start) && joined.includes(end)
+    );
+    if (isOneLine && !hidesRegion) {
+      lines = [...lines.slice(0, at), joined, ...lines.slice(at + 2)];
+    }
+  }
+  return new Map(
+    lines.flatMap((line, number) => line.map((edge) => [edge, number]))
+  );
 };
+
+/**
+ * Where the regions are, by their ids, counted in lines. It only tells their order and which are
+ * next to each other; the backend decides where they are on the display.
+ */
+const regionPlaces = (layout: GridLayout): Map<string, RegionPlace> => {
+  const shares = [...sharesOf(layout)];
+  const across = numberLines(
+    shares.map(([, { left, right }]) => [left, right])
+  );
+  const down = numberLines(shares.map(([, { top, bottom }]) => [top, bottom]));
+  const lineOf = (lines: Map<number, number>, edge: number): number =>
+    lines.get(edge) ?? 0;
+  return new Map(
+    shares.map(([id, { left, top, right, bottom }]) => [
+      id,
+      {
+        left: lineOf(across, left),
+        top: lineOf(down, top),
+        right: lineOf(across, right),
+        bottom: lineOf(down, bottom),
+      },
+    ])
+  );
+};
+
+const byPlace = (first: RegionPlace, second: RegionPlace): number =>
+  first.top - second.top || first.left - second.left;
 
 /** The ids of all regions from top to bottom, and from left to right. */
 export const inReadingOrder = (layout: GridLayout): string[] =>
@@ -163,11 +216,12 @@ export const neighbourOf = (
   const place = places.get(regionId);
   if (!place) return undefined;
   const { left, top, right, bottom } = place;
+  // Between two lines there is always one region.
   const points: Record<Direction, [number, number]> = {
-    left: [left - TINY, top + TINY],
-    right: [right + TINY, top + TINY],
-    up: [left + TINY, top - TINY],
-    down: [left + TINY, bottom + TINY],
+    left: [left - 0.5, top + 0.5],
+    right: [right + 0.5, top + 0.5],
+    up: [left + 0.5, top - 0.5],
+    down: [left + 0.5, bottom + 0.5],
   };
   const [x, y] = points[direction];
   const next = [...places].find(
