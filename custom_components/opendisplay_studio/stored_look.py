@@ -1,18 +1,20 @@
 """
-Find what a primitive must store to look the same without its automatic container.
+Find what a primitive must store to look like an element that was drawn otherwise.
 
-An automatic container draws a text with the exact layout of the renderer and an icon by
-the corner of its square. A stored primitive can ask for neither: its text is wrapped by
-other rules, and its anchor belongs to the ink. So the renderer draws both here, and the
-stored place is moved until the pixels lie on each other.
+An automatic container and many Inklets draw a text with the exact layout of the
+renderer and an icon by the corner of its square. A stored primitive can ask for
+neither: its text is wrapped by other rules, and its anchor belongs to the ink. So the
+renderer draws both here, and the stored place is moved until the pixels lie on each
+other.
 """
 
 from __future__ import annotations
 
 import asyncio
 from collections.abc import Collection
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from hashlib import sha256
+from math import ceil
 from typing import Any, Final
 
 from odl_layout import TextMeasurer  # type: ignore[import-untyped]
@@ -37,7 +39,7 @@ WIDTH_SEARCH: Final = 40
 # How many of these are measured for one request, so that it does not hold up pictures.
 MOST_SEARCHED_WIDTHS: Final = 500
 # Their picture depends on a file, the web or a history, which are not loaded for this.
-_WITH_DATA: Final = frozenset({"dlimg", "plot"})
+WITH_DATA: Final = frozenset({"dlimg", "plot"})
 # What decides the lines of a text, beside the exact layout that some anchors need.
 _LINE_FIELDS: Final = (
     *("value", "font", "size", "max_width", "truncate", "parse_colors"),
@@ -65,6 +67,8 @@ class _Ink:
     # Tells pictures apart. It is None when there is nothing to see, and then the box is
     # the one that was measured.
     look: object
+    # The renderer failed on the element, so there is nothing to see either.
+    is_failed: bool = False
 
 
 class LookFinder:
@@ -84,7 +88,7 @@ class LookFinder:
         self._fitter = TextFitter(self._fonts)
         self._texts = TextMeasurer(self._fonts)
         self._known_lines: dict[tuple[object, ...], tuple[str, ...]] = {}
-        self._known_ink: dict[str, _Ink | None] = {}
+        self._known_ink: dict[str, _Ink] = {}
         self._searches_left = MOST_SEARCHED_WIDTHS
 
     def prepared(self, stored: _Element) -> _Element:
@@ -95,6 +99,10 @@ class LookFinder:
         """Return whether a prepared element shows anything: the renderer may fail."""
         return self._ink(element).look is not None
 
+    def is_failing(self, element: _Element) -> bool:
+        """Return whether the renderer fails on a prepared element."""
+        return self._ink(element).is_failed
+
     def looks_same(self, before: _Element | None, after: _Element | None) -> bool:
         """
         Return whether two prepared elements are drawn alike; None is not drawn at all.
@@ -104,7 +112,7 @@ class LookFinder:
         """
         if before == after:
             return True
-        if after is None or after["type"] in _WITH_DATA:
+        if after is None or after["type"] in WITH_DATA:
             return False
         ink = None if before is None else self._ink(before)
         now = self._ink(after)
@@ -127,7 +135,7 @@ class LookFinder:
     def _find(
         self, stored: _Element, arranged: _Element, driven: Collection[str]
     ) -> _StoredLook:
-        lines = self._exact_lines(arranged)
+        lines = self._lines(arranged)
         closest: _StoredLook | None = None
         anchors = [{}] if "anchor" in driven else _anchors(stored)
         frame = None if "max_width" in driven else arranged.get("max_width")
@@ -145,11 +153,27 @@ class LookFinder:
             closest = self._placed(stored, candidate, arranged)
         return closest
 
+    def pictures(self, elements: list[_Element]) -> list[bytes]:
+        """
+        Return the pixels of prepared elements on the display, once on each background.
+
+        What needs data is left out. Raises what the renderer raises when it fails.
+        """
+        drawn = [element for element in elements if element["type"] not in WITH_DATA]
+        pictures = asyncio.run(self._async_pictures(drawn, self._display))
+        return [picture.tobytes() for picture in pictures]
+
     # -- line breaks --------------------------------------------------------
 
-    def _exact_lines(self, element: _Element) -> tuple[str, ...]:
+    def _lines(self, element: _Element) -> tuple[str, ...]:
+        """Return the lines of an element as it is drawn; only a text has some."""
         if element["type"] != "text":
             return ()
+        if element.get("exact_layout"):
+            return self._exact_lines(element)
+        return self._measured_lines(element)
+
+    def _exact_lines(self, element: _Element) -> tuple[str, ...]:
         return tuple(self._texts.fit(element).metrics.lines)
 
     def _measured_lines(self, element: _Element) -> tuple[str, ...]:
@@ -228,7 +252,7 @@ class LookFinder:
         measured = primitive_box(element, self._display)
         # Also for what hangs out a little, such as the smooth edges of letters.
         letters = 2 * (element.get("size", 0) + element.get("stroke_width", 0))
-        margin = letters + element.get("width", 1) + 2
+        margin = ceil(letters + element.get("width", 1)) + 2
         # The renderer moves each part of a colored text by its own anchor. So a part
         # can be drawn as far as the whole width beside the text.
         beside = margin + (measured.width if element.get("parse_colors") else 0)
@@ -243,23 +267,24 @@ class LookFinder:
         if key not in self._known_ink:
             self._known_ink[key] = self._drawn_ink(moved, size)
         ink = self._known_ink[key]
-        if ink is None:
-            return _Ink(measured, None)
-        return _Ink(ink.box.moved(-dx, -dy), ink.look)
+        if ink.look is None:
+            return replace(ink, box=measured)
+        return replace(ink, box=ink.box.moved(-dx, -dy))
 
-    def _drawn_ink(self, element: _Element, size: tuple[int, int]) -> _Ink | None:
-        """Draw an element on a picture; None when nothing can be seen."""
+    def _drawn_ink(self, element: _Element, size: tuple[int, int]) -> _Ink:
+        """Draw an element on a picture, and find its pixels."""
+        nowhere = Box(0, 0, 0, 0)
         try:
-            pictures = asyncio.run(self._async_pictures(element, size))
+            pictures = asyncio.run(self._async_pictures([element], size))
         except TypeError, ValueError, OSError:
-            return None
+            return _Ink(nowhere, None, is_failed=True)
         boxes = [
             box
             for picture, background in zip(pictures, _BACKGROUNDS, strict=True)
             if (box := _ink_box(picture, background)) is not None
         ]
         if not boxes:
-            return None
+            return _Ink(nowhere, None)
         lefts, tops, rights, bottoms = zip(*boxes, strict=True)
         left, top, right, bottom = min(lefts), min(tops), max(rights), max(bottoms)
         look = sha256()
@@ -268,13 +293,13 @@ class LookFinder:
         return _Ink(Box(left, top, right - left, bottom - top), look.digest())
 
     async def _async_pictures(
-        self, element: _Element, size: tuple[int, int]
+        self, elements: list[_Element], size: tuple[int, int]
     ) -> list[Image.Image]:
-        """Draw an element once on each background."""
+        """Draw elements once on each background."""
         pictures = [
             await generate_image(
                 *size,
-                [element],
+                elements,
                 background=background,
                 accent_color=self._accent_color,
                 font_dirs=self._fonts,

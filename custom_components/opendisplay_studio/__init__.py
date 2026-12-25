@@ -27,6 +27,8 @@ from .const import (
 from .dashboards import DashboardStore
 from .delivery_news import async_watch_deliveries
 from .delivery_times import DeliveryTimes
+from .display_battery import DisplayBatteries
+from .display_contacts import BluetoothContacts
 from .display_entities import async_remove_lost_entities
 from .display_settings import DisplaySettingsStore
 from .fonts import FONT_FOLDER, FontLibrary
@@ -63,6 +65,8 @@ class OpenDisplayStudioData:
     schedules: ScheduleStore
     display_settings: DisplaySettingsStore
     pauses: Pauses
+    display_batteries: DisplayBatteries
+    bluetooth_contacts: BluetoothContacts
     auto_refresh: AutoRefresh
     update_problems: UpdateProblems
     # The last size of each display by its device ID, also while it is not loaded.
@@ -120,6 +124,8 @@ async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
         schedules=schedules,
         display_settings=display_settings,
         pauses=pauses,
+        display_batteries=DisplayBatteries(hass),
+        bluetooth_contacts=BluetoothContacts(hass),
         auto_refresh=AutoRefresh(hass),
         update_problems=UpdateProblems(hass),
     )
@@ -130,6 +136,8 @@ async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
     async_register_reload_service(hass)
     async_watch_other_senders(hass)
     async_watch_deliveries(hass)
+    hass.data[DOMAIN].display_batteries.start()
+    hass.data[DOMAIN].bluetooth_contacts.start()
     await async_pace_sends(hass)
     await async_register_send_action(hass)
     await async_register_panel(hass)
