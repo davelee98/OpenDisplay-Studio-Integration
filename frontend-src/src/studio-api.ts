@@ -3,6 +3,7 @@ import type {
   ComposePreviewResponse,
   Dashboard,
   DashboardImport,
+  DashboardPicture,
   DashboardVersion,
   DisplayChange,
   DisplayDevice,
@@ -106,12 +107,14 @@ export const updateDashboard = (
 /** The elements of a dashboard for the display it has here; nothing is stored. */
 export const changeDisplay = (
   hass: HomeAssistant,
-  dashboard: Dashboard
+  dashboard: Dashboard,
+  colorMap?: Record<string, string>
 ): Promise<DisplayChange> =>
   hass.callWS<DisplayChange>({
     type: "opendisplay_studio/change_display",
     dashboard,
     display: dashboard.display,
+    ...(colorMap && { colorMap }),
   });
 
 /** What is stored for a dashboard now, whatever the panel knows about it. */
@@ -149,6 +152,18 @@ export const previewVersion = async (
   });
   return result.imageUrl;
 };
+
+/** The picture of a saved dashboard for its card. Without `draw`, only one there is already. */
+export const dashboardPicture = (
+  hass: HomeAssistant,
+  dashboardId: string,
+  draw: boolean
+): Promise<DashboardPicture> =>
+  hass.callWS<DashboardPicture>({
+    type: "opendisplay_studio/dashboard_picture",
+    dashboard_id: dashboardId,
+    draw,
+  });
 
 /** Saves an earlier version again, in place of the version the user knows about. */
 export const restoreVersion = async (

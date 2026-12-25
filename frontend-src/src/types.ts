@@ -702,6 +702,14 @@ export interface ImportPlan {
   entities: EntityQuestions;
 }
 
+/** Something the user has to know before going on. */
+export interface Note {
+  title: string;
+  help: string;
+  /** The names it is about, such as the fonts that are missing. */
+  names: string[];
+}
+
 /** What the backend makes of a dashboard for another display. */
 export interface DisplayChange {
   content: Pick<Dashboard, "items">;
@@ -817,6 +825,19 @@ export interface SavedDashboard {
   dashboard: Dashboard;
   /** The replaced version could not be stored, so it is not in the earlier versions. */
   versionLost: boolean;
+}
+
+/** What makes a picture suit a display. */
+export type PictureShape = Pick<Display, "width" | "height" | "rotation">;
+
+/** The small picture of a saved dashboard, if the backend has one. */
+export interface DashboardPicture {
+  /** A `data:` address. */
+  picture: string | null;
+  /** The display it was drawn for, which another panel may have changed meanwhile. */
+  display: PictureShape | null;
+  /** Whether it shows the saved version with data of the last minutes. */
+  isCurrent: boolean;
 }
 
 /** An earlier version of a dashboard, which its `updatedAt` identifies. */

@@ -279,15 +279,16 @@ const withinReach = (item: StudioItem, display: Display): StudioItem => {
 /** What the backend makes of a dashboard for another display. */
 export const changedDisplay = (
   dashboard: Dashboard,
-  display: Display
+  display: Display,
+  colorMap: Record<string, string> = {}
 ): DisplayChange => {
   const placed = withRegionFrames({ ...dashboard, display });
   const items = placed.items.map((item) => withinReach(item, display));
   const isMoved = (item: StudioItem, index: number): boolean =>
     JSON.stringify(item) !== JSON.stringify(dashboard.items[index]);
   return {
-    content: { items },
-    colorsToMap: colorsToMap(items, display.palette, {}),
+    content: { items: recolored(items, colorMap) },
+    colorsToMap: colorsToMap(items, display.palette, colorMap),
     moved:
       dashboard.mode === "basic"
         ? []

@@ -54,12 +54,12 @@ display in the preview and the canvas turns with it, so a portrait display just 
   <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/new-dashboard.webp" alt="The new dashboard dialog: a device, a name and a preview of the display that the arrows turn" width="560">
 </p>
 
-All your dashboards live in one list, with their size, colours and state
-(Draft or Ready). Ready dashboards get a stable image address; send them to a
+All your dashboards live in one list, each with a picture of what is on it, its size,
+colours and state (Draft or Ready). Ready dashboards get a stable image address; send them to a
 device with one click, or [from an automation](#send-a-dashboard-from-an-automation).
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/gallery.webp" alt="The list of dashboards: each is drawn as its display and marked Basic or Advanced" width="900">
+  <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/gallery.webp" alt="The list of dashboards: each shows its picture on its display and is marked Basic or Advanced" width="900">
 </p>
 
 ## Two editors: Basic and Advanced
@@ -432,7 +432,10 @@ it and choose its colours. **Apply** changes the dashboard in one step you can u
 **Save** stores it.
 
 A Basic dashboard adapts its regions to the new display. In an Advanced one, elements keep
-their place, so check what is outside a smaller display.
+their place. Before anything changes, Studio lists the colours the new display lacks, and you
+pick one of its own for each. In an Advanced dashboard it also names the elements that the new
+display cuts or no longer shows. Select **Back** to choose again, or **Apply** to go on. One undo
+brings back the display, the elements and their colours.
 
 If someone turned the display or changed its size, the open dashboard says that it no longer
 fits. Select **Change display**, then the button with the new size.

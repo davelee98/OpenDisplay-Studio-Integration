@@ -21,6 +21,11 @@ import {
   type DashboardFormData,
   type DashboardSettings,
 } from "./dashboards";
+import {
+  reviewNotes,
+  startMapping,
+  type DisplayReview,
+} from "./display-review";
 import { emit, type OdsEvent } from "./events";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles } from "./studio-styles";
@@ -31,12 +36,17 @@ import type {
   HomeAssistant,
   StudioFormSchema,
 } from "./types";
+import "./ods-color-mapping";
 import "./ods-display-picker";
+import "./ods-note";
+
+type Step = "settings" | "review";
 
 /**
  * The settings of the open dashboard. What the user changes stays in the dialog until Apply;
- * the owner then changes the dashboard and closes the dialog, or says why it cannot. Nothing
- * can be edited while it is `busy` with that, because the edit would not be part of it.
+ * the owner then changes the dashboard and closes the dialog, or says why it cannot. When the
+ * new display needs a decision, the owner gives a `review`, which is a second step. Nothing can
+ * be edited while it is `busy` with that, because the edit would not be part of it.
  */
 @customElement("ods-dashboard-settings")
 export class OdsDashboardSettings extends LitElement {
@@ -52,6 +62,9 @@ export class OdsDashboardSettings extends LitElement {
         grid-template-columns: minmax(0, 1fr);
         gap: 16px;
         padding: 18px 22px 22px;
+      }
+      .content:focus {
+        outline: none;
       }
       .content[inert] {
         opacity: 0.6;
@@ -75,7 +88,13 @@ export class OdsDashboardSettings extends LitElement {
   /** Why the last Apply failed. */
   @property() public error = "";
 
+  /** What the user has to know or decide before the settings are applied. */
+  @property({ attribute: false }) public review?: DisplayReview;
+
   @state() private draft!: DashboardSettings;
+  @state() private step: Step = "settings";
+  /** The colors the user picked, also while going back to the settings. */
+  @state() private pickedColors: Record<string, string> = {};
   /** The display when the dialog was opened. */
   private now!: Display;
 
@@ -90,9 +109,16 @@ export class OdsDashboardSettings extends LitElement {
   }
 
   protected willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("review")) this.step = this.review ? "review" : "settings";
     if (this.hasUpdated || !changed.has("dashboard")) return;
     this.draft = settingsOf(this.dashboard);
     this.now = this.draft.display;
+  }
+
+  protected updated(changed: Map<string, unknown>): void {
+    // The button that had the focus acts on another step now, which is to be read first.
+    if (changed.get("step") === undefined) return;
+    this.renderRoot.querySelector<HTMLElement>(".content")?.focus();
   }
 
   private onKeyDown = (event: KeyboardEvent): void => {
@@ -106,7 +132,27 @@ export class OdsDashboardSettings extends LitElement {
   }
 
   private apply(): void {
-    emit(this, "dashboard-settings-apply", { settings: this.draft });
+    const agreed = this.step === "review" && this.review;
+    emit(this, "dashboard-settings-apply", {
+      settings: this.draft,
+      ...(agreed && {
+        agreed: { of: agreed.of, colorMap: this.colorMapFor(agreed) },
+      }),
+    });
+  }
+
+  private back(): void {
+    this.step = "settings";
+  }
+
+  private colorMapFor({ colors }: DisplayReview): Record<string, string> {
+    return startMapping(colors, this.pickedColors, this.draft.display.palette);
+  }
+
+  private onColorPick(event: OdsEvent<"color-mapping-change">): void {
+    event.stopPropagation();
+    const { source, color } = event.detail;
+    this.pickedColors = { ...this.pickedColors, [source]: color };
   }
 
   private formChanged(
@@ -152,6 +198,19 @@ export class OdsDashboardSettings extends LitElement {
     return strings.dashboardSettings.paddingTooLarge(largest);
   }
 
+  private renderBack(): TemplateResult {
+    return html`
+      <ha-button
+        slot="secondaryAction"
+        appearance="plain"
+        .disabled=${this.busy}
+        @click=${this.back}
+      >
+        ${strings.displayReview.back}
+      </ha-button>
+    `;
+  }
+
   private renderFooter(): TemplateResult {
     return html`
       <ha-dialog-footer slot="footer">
@@ -162,6 +221,7 @@ export class OdsDashboardSettings extends LitElement {
         >
           ${strings.common.cancel}
         </ha-button>
+        ${this.step === "review" ? this.renderBack() : nothing}
         <ha-button
           slot="primaryAction"
           appearance="filled"
@@ -174,9 +234,54 @@ export class OdsDashboardSettings extends LitElement {
     `;
   }
 
-  protected render(): TemplateResult {
+  private renderColors(review: DisplayReview): TemplateResult | typeof nothing {
+    if (review.colors.length === 0) return nothing;
+    const { title, help } = strings.displayReview.colors;
+    return html`
+      <ods-color-mapping
+        .hass=${this.hass}
+        .colors=${review.colors}
+        .mapping=${this.colorMapFor(review)}
+        .sourcePalette=${review.of.display.palette}
+        .display=${this.draft.display}
+        .heading=${title}
+        .help=${help}
+        @color-mapping-change=${this.onColorPick}
+      ></ods-color-mapping>
+    `;
+  }
+
+  private renderReview(review: DisplayReview): TemplateResult {
+    return html`
+      ${this.renderColors(review)}
+      ${reviewNotes(review).map(
+        (note) => html`
+          <ods-note .note=${note}></ods-note>
+        `
+      )}
+    `;
+  }
+
+  private renderSettings(): TemplateResult {
     const { display, language } = this.draft;
-    const text = strings.dashboardSettings;
+    return html`
+      ${this.renderForm(generalFields(this.languages, language), true)}
+      <span class="form-label">${strings.dashboardSettings.display}</span>
+      <ods-display-picker
+        .hass=${this.hass}
+        .display=${display}
+        .devices=${this.devices}
+        .now=${this.now}
+        @display-change=${this.displayChanged}
+      ></ods-display-picker>
+      ${this.renderForm(drawingFields(display))}
+      ${this.renderError(this.paddingProblem)}
+    `;
+  }
+
+  protected render(): TemplateResult {
+    const review = this.step === "review" ? this.review : undefined;
+    const text = review ? strings.displayReview : strings.dashboardSettings;
     return html`
       <ha-dialog
         .open=${true}
@@ -186,19 +291,9 @@ export class OdsDashboardSettings extends LitElement {
         header-subtitle=${text.subtitle}
         @closed=${this.close}
       >
-        <div class="content" ?inert=${this.busy}>
+        <div class="content" tabindex="-1" ?inert=${this.busy}>
           ${this.renderError(this.error)}
-          ${this.renderForm(generalFields(this.languages, language), true)}
-          <span class="form-label">${text.display}</span>
-          <ods-display-picker
-            .hass=${this.hass}
-            .display=${display}
-            .devices=${this.devices}
-            .now=${this.now}
-            @display-change=${this.displayChanged}
-          ></ods-display-picker>
-          ${this.renderForm(drawingFields(display))}
-          ${this.renderError(this.paddingProblem)}
+          ${review ? this.renderReview(review) : this.renderSettings()}
         </div>
         ${this.renderFooter()}
       </ha-dialog>

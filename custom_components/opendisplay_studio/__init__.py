@@ -28,6 +28,7 @@ from .panel import async_register_panel
 from .rendering import OdlRenderService
 from .send_action import async_register_send_action
 from .sent_pictures import SentPictures, async_watch_other_senders
+from .thumbnails import Thumbnails
 from .websocket import async_register_commands
 from .widget_reload import async_load_registry, async_register_reload_service
 from .widgets import WidgetRegistry
@@ -43,6 +44,7 @@ class OpenDisplayStudioData:
     renderer: OdlRenderService
     widgets: WidgetRegistry
     sent_pictures: SentPictures = field(default_factory=SentPictures)
+    thumbnails: Thumbnails = field(default_factory=Thumbnails)
 
 
 type OpenDisplayStudioConfigEntry = ConfigEntry[None]

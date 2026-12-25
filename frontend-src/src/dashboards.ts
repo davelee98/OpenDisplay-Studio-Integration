@@ -351,6 +351,15 @@ export const hasSameContent = (
   JSON.stringify({ ...before, updatedAt: "" }) ===
   JSON.stringify({ ...after, updatedAt: "" });
 
+/** Whether a picture shows a dashboard as it is now; its name and status are not in it. */
+export const isPictureOf = (
+  composedFrom: Dashboard,
+  dashboard: Dashboard
+): boolean => {
+  const { name, status } = dashboard;
+  return hasSameContent({ ...composedFrom, name, status }, dashboard);
+};
+
 /** A new draft with the design of a file; it is named as a copy when its name is in use. */
 export const dashboardFromFile = (
   design: DashboardDesign,

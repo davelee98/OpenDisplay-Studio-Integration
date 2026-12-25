@@ -302,6 +302,31 @@ export const strings = {
       `The outer padding leaves no room on this display. Choose ${largest} pixels or less.`,
   },
 
+  /** What the user is asked and told before a dashboard gets another display. */
+  displayReview: {
+    title: "On the new display",
+    subtitle: "Nothing has changed yet. Check this, then apply or go back.",
+    colors: {
+      title: "The new display has other colors",
+      help: "Choose one of its colors for each color it lacks. Colors in templates stay as they are.",
+    },
+    outside: {
+      title: "These elements are cut or no longer visible",
+      help: "Studio does not scale or move them. You can do so after you apply.",
+      helpWithMoved:
+        "Studio scales and moves only the elements in the next list. You can adjust the rest later.",
+    },
+    cannotTell: {
+      title: "Studio cannot tell which elements are cut or no longer visible",
+      help: "The preview could not be drawn. Check the edges after you apply.",
+    },
+    moved: {
+      title: "These elements cannot keep their place or size",
+      help: "They are too far outside or too large for the new display and get nearer or smaller.",
+    },
+    back: "Back",
+  },
+
   /** Choosing the display of a dashboard that has one already. */
   displayPicker: {
     missingDevice: "The display it has now, not available",
@@ -979,6 +1004,7 @@ export const strings = {
     none: "None",
     accent: "Accent",
     gray: (level: number): string => `Gray ${level}`,
+    replacementFor: (color: string): string => `Replacement for ${color}`,
     names: {
       black: "Black",
       white: "White",

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   colorHex,
   colorLabel,
+  sourceColorLabel,
   PALETTE_COLORS,
   PALETTE_IDS,
   PALETTE_SWATCHES,
@@ -61,6 +62,14 @@ describe("the palettes", () => {
     expect(colorHex("red", "bwr")).toBe("#ff0000");
     expect(colorHex("#555555", "grayscale4")).toBe("#555555");
     expect(colorHex("red", "bw")).toBeUndefined();
+  });
+
+  it("name a stored gray by its level in the palette it comes from", () => {
+    expect(sourceColorLabel("#555555", "grayscale4")).toBe("Gray 1");
+    expect(sourceColorLabel("#555555", "grayscale16")).toBe("Gray 5");
+    expect(sourceColorLabel("#ff8000", null)).toBe("Orange");
+    expect(sourceColorLabel("red", "bw")).toBe("Red");
+    expect(sourceColorLabel("#123456", "bw")).toBe("#123456");
   });
 
   it("name the grays by level", () => {

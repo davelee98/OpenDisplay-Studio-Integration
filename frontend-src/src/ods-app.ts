@@ -105,14 +105,13 @@ import {
   profileTimeFormat,
   hasSameCanvas,
   hasSameContent,
+  isPictureOf,
   versionTime,
-  type DashboardSettings,
 } from "./dashboards";
 import {
   displayFromDevice,
   displayFromProfile,
   misfitDevice,
-  needsNewItems,
 } from "./display-choice";
 import {
   chooseFile,
@@ -164,6 +163,7 @@ import {
 } from "./grid-layout";
 import { matchingLayout, withFittingLayout } from "./ready-made-layouts";
 import { snapToGrid, workingArea } from "./geometry";
+import { DashboardPictures } from "./dashboard-pictures";
 import { planLayoutChange, type LayoutChoice } from "./layout-controls";
 import { FocusSource } from "./focus-source";
 import { History } from "./history";
@@ -182,6 +182,7 @@ import {
   type Move,
 } from "./align-selection";
 import { hasEntityQuestions } from "./entity-questions";
+import { settledChange, type DisplayReview } from "./display-review";
 import { hasSomethingToTell } from "./import-notes";
 import {
   afterConflict,
@@ -202,8 +203,10 @@ import type {
   PreviewState,
   BrokenDashboard,
   DashboardVersion,
+  ComposePreviewResponse,
   Dashboard,
   DashboardDesign,
+  DashboardPicture,
   DisplayDevice,
   HomeAssistant,
   ImportChoices,
@@ -356,6 +359,7 @@ type PendingImport = NewImport | ReplacingImport | YamlReview;
 interface SettingsDialog {
   busy: boolean;
   error: string;
+  review?: DisplayReview;
 }
 
 /** A change of the layout of a basic dashboard, which returns the widgets it leaves out. */
@@ -611,6 +615,10 @@ export class OdsApp extends LitElement {
   private readonly widgetVersions = new WidgetVersions();
   /** The open dashboard as it was sent to be saved, while the save is on its way. */
   private beingSaved?: Dashboard;
+  private readonly pictures = new DashboardPictures(
+    (dashboardId, draw) => this.askForPicture(dashboardId, draw),
+    () => this.requestUpdate()
+  );
 
   private get selectedItemId(): string {
     return this.selection.at(-1) ?? "";
@@ -636,6 +644,7 @@ export class OdsApp extends LitElement {
     if ([...changed.keys()].some((key) => CONVERSION_TRIGGERS.includes(key))) {
       void this.convertWidgets();
     }
+    this.pictures.update(this.dashboards);
   }
   protected updated(changed: PropertyValues<this>): void {
     if (changed.has("hass")) {
@@ -654,6 +663,7 @@ export class OdsApp extends LitElement {
     if (this.noticeTimer) window.clearTimeout(this.noticeTimer);
     window.removeEventListener("keydown", this.onKeyDown);
     window.removeEventListener("beforeunload", this.onBeforeUnload);
+    this.pictures.leave();
   }
 
   // --- loading -------------------------------------------------------------------------------
@@ -688,6 +698,16 @@ export class OdsApp extends LitElement {
     } finally {
       this.loading = false;
     }
+  }
+
+  private async askForPicture(
+    dashboardId: string,
+    draw: boolean
+  ): Promise<DashboardPicture> {
+    if (!this.hass) {
+      return { picture: null, display: null, isCurrent: false };
+    }
+    return api.dashboardPicture(this.hass, dashboardId, draw);
   }
 
   // --- dashboards (gallery) --------------------------------------------------------------------
@@ -1473,50 +1493,54 @@ export class OdsApp extends LitElement {
     this.header?.focusSettings();
   }
 
-  /**
-   * What the display of the settings makes of the elements. A save that ends meanwhile may
-   * bring back other elements, which have to be asked about again. Gives `undefined` once
-   * nobody wants the answer.
-   */
-  private async contentFor(
+  /** The picture of a dashboard as it is now; `undefined` when it cannot be drawn. */
+  private async pictureOf(
     hass: HomeAssistant,
-    settings: DashboardSettings,
-    isWanted: () => boolean
-  ): Promise<Partial<Dashboard> | undefined> {
-    const { current } = this;
-    if (!current || !isWanted()) return undefined;
-    if (!needsNewItems(current.display, settings.display)) return {};
-    const { content } = await api.changeDisplay(hass, {
-      ...current,
-      ...settings,
-    });
-    const { current: now } = this;
-    if (now && isWanted() && hasSameContent(current, now)) return content;
-    return this.contentFor(hass, settings, isWanted);
+    dashboard: Dashboard
+  ): Promise<ComposePreviewResponse | undefined> {
+    const { preview } = this;
+    if (preview && isPictureOf(preview.composedFrom, dashboard)) return preview;
+    try {
+      return await api.composePreview(hass, dashboard);
+    } catch {
+      return undefined;
+    }
   }
 
   /** Changes the dashboard as it is now, in one undo step; a refusal changes nothing. */
   private async applySettings(
     event: OdsEvent<"dashboard-settings-apply">
   ): Promise<void> {
-    const { settings } = event.detail;
+    const { settings, agreed } = event.detail;
     const { hass, current } = this;
     if (!hass || !current || !this.settingsDialog) return;
     if (this.settingsDialog.busy) return;
-    const dialog: SettingsDialog = { busy: true, error: "" };
+    const { review } = this.settingsDialog;
+    const dialog: SettingsDialog = { busy: true, error: "", review };
     this.settingsDialog = dialog;
     try {
       const isWanted = (): boolean =>
         this.settingsDialog === dialog && this.isBeingEdited(current.id);
-      const content = await this.contentFor(hass, settings, isWanted);
-      if (!content) return;
-      this.changeDocument((next) => Object.assign(next, settings, content));
+      const change = await settledChange(hass, settings, {
+        now: () => (isWanted() ? this.current : undefined),
+        draw: (dashboard) => this.pictureOf(hass, dashboard),
+        agreed,
+      });
+      if (!change) return;
+      if (change.review) {
+        this.settingsDialog = { busy: false, error: "", review: change.review };
+        return;
+      }
+      this.changeDocument((next) =>
+        Object.assign(next, settings, change.content)
+      );
       void this.closeDashboardSettings();
     } catch (error) {
       if (this.settingsDialog !== dialog) return;
       this.settingsDialog = {
         busy: false,
         error: messageFrom(error, strings.app.settingsFailed),
+        review,
       };
     }
   }
@@ -1532,6 +1556,7 @@ export class OdsApp extends LitElement {
         .languages=${this.dashboardLanguages}
         .busy=${dialog.busy}
         .error=${dialog.error}
+        .review=${dialog.review}
         @dashboard-settings-apply=${this.applySettings}
         @dashboard-settings-close=${this.closeDashboardSettings}
       ></ods-dashboard-settings>
@@ -1674,14 +1699,8 @@ export class OdsApp extends LitElement {
       preview !== this.policyCache.preview
     ) {
       // Renaming and changing Draft/Ready do not request a new preview.
-      const matchesPreview = (): boolean => {
-        if (!preview) return false;
-        const { name, status } = current;
-        return hasSameContent(
-          { ...preview.composedFrom, name, status },
-          current
-        );
-      };
+      const matchesPreview = (): boolean =>
+        preview !== undefined && isPictureOf(preview.composedFrom, current);
       const policy = designPolicy(
         current.items,
         preview?.itemBounds,
@@ -2813,6 +2832,7 @@ export class OdsApp extends LitElement {
     this.importRound += 1;
     this.closeYaml();
     this.dropSettings();
+    this.pictures.leave();
     this.view = view;
   }
 
@@ -2821,6 +2841,12 @@ export class OdsApp extends LitElement {
       this.galleryFailure = undefined;
       this.show("dashboards");
     });
+  }
+
+  /** The list can still report its cards while the editor takes its place. */
+  private onDashboardsSeen(event: OdsEvent<"dashboards-seen">): void {
+    if (this.view !== "dashboards") return;
+    this.pictures.see(event.detail.dashboardIds);
   }
 
   private openSettings(): void {
@@ -3085,6 +3111,7 @@ export class OdsApp extends LitElement {
       this.widgetErrors = result.widgetErrors;
       this.dashboards = result.dashboards;
       this.brokenDashboards = result.brokenDashboards;
+      this.pictures.askAgain();
       this.showNotice(
         strings.library.widgetsReloaded(
           result.widgets.length,
@@ -3292,7 +3319,8 @@ export class OdsApp extends LitElement {
         ></ods-import-dialog>
       `;
     }
-    const { colorsToMap, adjusted, report, entities } = importing.plan;
+    const { colorsToMap, sourcePalette, adjusted, report, entities } =
+      importing.plan;
     // A basic dashboard always has a grid to replace.
     const replaces = current.mode === "basic" || current.items.length > 0;
     return html`
@@ -3302,6 +3330,7 @@ export class OdsApp extends LitElement {
         .report=${report}
         .entities=${entities}
         .colors=${colorsToMap}
+        .sourcePalette=${sourcePalette}
         .adjusted=${adjusted}
         .replaces=${replaces ? current.mode : undefined}
         @import-confirm=${this.onImportConfirm}
@@ -3369,6 +3398,7 @@ export class OdsApp extends LitElement {
       <ods-gallery
         .dashboards=${this.dashboards}
         .brokenDashboards=${this.brokenDashboards}
+        .pictures=${this.pictures.shown}
         .hass=${this.hass}
         .error=${this.newDashboardOpen || this.importing ? "" : this.error}
         .failure=${this.galleryFailure}
@@ -3380,6 +3410,7 @@ export class OdsApp extends LitElement {
         @dashboard-new-from-file=${this.importNewDashboard}
         @settings-open=${this.openSettings}
         @dashboard-open=${this.onDashboardOpen}
+        @dashboards-seen=${this.onDashboardsSeen}
         @dashboard-menu-action=${this.onDashboardMenuAction}
         @dashboard-rename-input=${this.onRenameInput}
         @dashboard-rename-commit=${this.saveRename}

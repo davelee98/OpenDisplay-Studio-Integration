@@ -945,7 +945,10 @@ fixture.
 
 ## Phase 10 — Finishing
 
-- [ ] **10.1 Dashboard thumbnails** in the gallery from the last rendered PNG.
+- [x] **10.1 Dashboard thumbnails.** Each card of the gallery shows the picture of its saved
+  dashboard, drawn by the backend with real data. Studio draws a missing picture when its card is
+  seen, one at a time, and keeps it in memory only. It draws a picture again after a save or a
+  reload of the widgets, and when the gallery is opened and the picture is older than 5 minutes.
 - [ ] **10.2 Keep documentation current (G23, option A).** Update the relevant sections
   of `docs/design/DESIGN_SPECS.md`, `ARCHITECTURE.md`, `WIDGET_CONTRACT.md` and `README.md`
   as each step lands. Remove outdated descriptions and link to the owning repository
@@ -1951,13 +1954,15 @@ writing anything (`VISION.md`, V2).
   the message as today. The editors overlay an Example data label. Sending needs no extra
   confirmation and names Inklets that still need sources. Example names and events prefer
   English. The dashboard language controls the Inklet's own words, dates and numbers.
-- [ ] **16.7 Changing the display.** The display of a dashboard can be chosen or changed at any
+- [x] **16.7 Changing the display.** The display of a dashboard can be chosen or changed at any
   time. Colors that the new one lacks go through the color step of the import. In a Basic dashboard
   the regions adapt. In an Advanced one, elements keep their place and Studio names those outside.
   - [x] Choosing the display (16.7a). Dashboard settings of the open dashboard, from its header or
     its card, change the display, name, language and time format as one undo step. A dashboard
     whose linked display has another size says so and offers the settings.
-  - [ ] Colors the new display lacks, and the names of elements left outside (16.7b).
+  - [x] Colors the new display lacks, and the names of elements left outside (16.7b). Apply asks
+    about both in a second step of the dialog, only when there is something to tell. One undo step
+    brings the colors back too.
 - [ ] **16.8 Which way up.** Studio sends a card with a number in each corner to the display, asks
   which one is at the top left, and sets the rotation.
 - [x] **16.9 Ready-made Basic layouts.** When a Basic dashboard is made, and later in the `Layout`
