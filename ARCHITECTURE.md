@@ -37,6 +37,17 @@ names of the Inklets without a source as `sourcePrompts`. It draws in the same w
 send, but upright: the rotation of the dashboard is not applied. `compose_preview` is
 only for the editor, because it adds a margin and example data.
 
+Starter dashboards are ordinary dashboard files in `starters/`, in English, with named
+slots instead of entities. `starters/index.json` has their order, icons and descriptions
+and, for one that needs it, the smallest display. `starters/translations/` has all texts
+in the other languages. `starters.py` reads them outside the event loop, checks each as
+an import would, and keeps them until the Inklets are loaded again. One that is broken
+is logged and left out, and a broken text falls back to English. A starter suits a
+display only with the built-in Inklets it is made of. The command
+`opendisplay_studio/list_starters` returns those, each with its file for this display
+and language. `read_dashboard_file` then asks for the slots and fills them, as for a
+file of the user, so there is no second import path.
+
 The frontend receives the PNG, generated YAML, authoritative item bounds,
 warnings, and timings. The YAML is written only for this preview. The editing
 overlay uses those bounds for selection and only applies an optimistic local
