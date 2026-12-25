@@ -13,10 +13,10 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from .const import DOMAIN
-from .devices import display_name, list_known_displays, power_source
+from .devices import list_known_displays, power_source
+from .schedule_changes import async_change_schedule
 from .schedule_store import default_minimum
 from .schedules import LONGEST_INTERVAL
-from .send_checks import check_choice, ready_dashboard, refusal
 from .stored_file import SaveUnconfirmedError
 from .validation import DashboardValidationError
 
@@ -160,8 +160,7 @@ async def websocket_set_display_schedule(
     device_id = msg["device_id"]
     changes: dict[str, Any] = {key: msg[key] for key in SCHEDULE_KEYS if key in msg}
     try:
-        name = _checked_name(hass, device_id, changes)
-        await _studio(hass).schedules.async_change(device_id, name, changes)
+        await async_change_schedule(hass, device_id, changes)
     except ServiceValidationError as err:
         connection.send_error(msg["id"], str(err.translation_key), str(err))
     except DashboardValidationError as err:
@@ -171,18 +170,6 @@ async def websocket_set_display_schedule(
     else:
         schedule = _studio(hass).schedules.get(device_id)
         connection.send_result(msg["id"], {"schedule": schedule and schedule.as_dict()})
-
-
-def _checked_name(hass: HomeAssistant, device_id: str, changes: dict[str, Any]) -> str:
-    """Return the name of the display, or raise why it cannot show the dashboard."""
-    name = display_name(hass, device_id)
-    if name is None:
-        raise refusal("display_unknown", device_id=device_id)
-    dashboard_id = changes.get("dashboardId")
-    if isinstance(dashboard_id, str):
-        dashboard = ready_dashboard(_studio(hass).dashboards, dashboard_id)
-        check_choice(hass, dashboard, device_id)
-    return name
 
 
 def async_register_display_commands(hass: HomeAssistant) -> None:

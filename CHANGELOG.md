@@ -48,6 +48,12 @@
   it runs on USB. A call of the action that comes earlier answers `waiting` with `send_at`, and
   Studio sends the latest one with current data when the time is over. What you send from the editor
   goes at once, and no automation replaces it while it waits for a sleeping display.
+- Control each display from Home Assistant. Its device has four new entities: choose its dashboard,
+  send it now, turn automatic refreshing on or off, and see when it was last updated. Use them on
+  Home Assistant dashboards and in automations. What you choose there goes out at once. By voice you
+  can switch the refreshing, and use scripts for the rest. A voice satellite waits like an automation.
+- A display with automatic refreshing on stays up to date by itself: Studio sends its dashboard
+  again when something in it changed, and checks it at least every hour.
 - A display that already shows exactly this picture is skipped by that action. Set `force` to send
   the picture anyway. The button in the editor always sends.
 - The answer of `opendisplay_studio.send_dashboard` has `next_change_at`, the time at which the

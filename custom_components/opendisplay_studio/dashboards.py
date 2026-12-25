@@ -22,6 +22,8 @@ from .const import (
     STORAGE_KEY,
     STORAGE_VERSION,
 )
+from .dashboard_names import DashboardSummary
+from .devices import sent_picture_size
 from .items import element_label, validate_items
 from .listeners import Listeners
 from .palette import PALETTE_COLORS
@@ -244,6 +246,20 @@ class _Record:
         mode = self.stored.get("mode", "advanced")
         return mode if isinstance(mode, str) and mode in MODES else None
 
+    def summary(self, record_id: str) -> DashboardSummary:
+        """Return what a list needs to know, without a copy of the dashboard."""
+        name, created_at = self.text("name").strip(), self.text("createdAt")
+        if self.dashboard is None:
+            return DashboardSummary(record_id, name, created_at, "broken")
+        return DashboardSummary(
+            record_id,
+            name,
+            created_at,
+            self.dashboard["status"],
+            self.dashboard["display"]["deviceId"],
+            sent_picture_size(self.dashboard),
+        )
+
     def check(self, record_id: str, registry: WidgetRegistry) -> None:
         """
         Validate the stored record; one that fails is broken until it passes again.
@@ -367,6 +383,15 @@ class DashboardStore:
         """Return whether a dashboard is stored but cannot be used."""
         record = self._records.get(dashboard_id)
         return record is not None and record.dashboard is None
+
+    def has(self, dashboard_id: str) -> bool:
+        """Return whether a dashboard is stored, even if it cannot be used."""
+        return dashboard_id in self._records
+
+    def summaries(self) -> tuple[DashboardSummary, ...]:
+        """Return what a list needs to know about every stored dashboard."""
+        records = self._records.items()
+        return tuple(record.summary(record_id) for record_id, record in records)
 
     def list(self, *, ready_only: bool = False) -> list[Dashboard]:
         """Return the dashboards that can be used, by name."""

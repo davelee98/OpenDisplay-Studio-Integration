@@ -6,6 +6,7 @@ from datetime import UTC, datetime, time, timedelta
 from typing import Any
 
 import pytest
+from homeassistant.core import Context
 
 from custom_components.opendisplay_studio.schedules import QuietHours
 from custom_components.opendisplay_studio.send_rules import (
@@ -16,6 +17,7 @@ from custom_components.opendisplay_studio.send_rules import (
     Send,
     Wait,
     decide,
+    origin_of,
 )
 
 TEN = datetime(2026, 12, 24, 10, tzinfo=UTC)
@@ -145,3 +147,17 @@ def test_an_upload_holds_back_a_short_interval_no_longer() -> None:
 )
 def test_the_interval_of_a_power_source(power: Power, minutes: int) -> None:
     assert MINIMUM_INTERVALS[power] == timedelta(minutes=minutes)
+
+
+@pytest.mark.parametrize(
+    ("context", "origin"),
+    [
+        (None, "automation"),
+        (Context(), "automation"),
+        (Context(user_id="somebody"), "person"),
+        (Context(user_id="somebody", parent_id="1"), "automation"),
+        (Context(parent_id="1"), "automation"),
+    ],
+)
+def test_who_uses_an_entity(context: Context | None, origin: Origin) -> None:
+    assert origin_of(context) == origin
