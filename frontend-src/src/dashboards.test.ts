@@ -24,6 +24,7 @@ import {
   sizeFields,
   freshDashboard,
   listDashboards,
+  rotationForNumber,
 } from "./dashboards";
 import { applyLanguage } from "./i18n";
 import { dashboardWith, textItem } from "./test-support";
@@ -462,5 +463,17 @@ describe("dashboard language and time format", () => {
     expect(dashboardFromForm(saved, { timeFormat: undefined }).timeFormat).toBe(
       "12"
     );
+  });
+});
+
+describe("which way up a display hangs", () => {
+  // `tests/test_orientation_card.py` proves these four with pixels.
+  it.each([
+    [1, 0],
+    [2, 90],
+    [3, 180],
+    [4, 270],
+  ] as const)("the number %i at the top left means %i°", (number, rotation) => {
+    expect(rotationForNumber(number)).toBe(rotation);
   });
 });

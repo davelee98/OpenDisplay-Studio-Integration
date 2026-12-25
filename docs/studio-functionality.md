@@ -37,6 +37,16 @@ A physical display is optional for design and Media Source use.
   palette and associates a device ID for sending. A display configured at 90° or 270° is listed
   with its width and height swapped, because OpenDisplay turns every picture for it. Check the
   orientation in the display preview.
+- **Find out which way up**, below that preview in both dialogs, sends a card to the linked display
+  and asks which number is at its top left. The numbers 1 to 4 go clockwise, so they stand for 0°,
+  90°, 180° and 270°. The answer replaces the rotation in the dialog and is applied with the rest of
+  it. The card has the size that the display has now, not that of the dashboard, and is never turned.
+  - Studio sends it only when the user presses **Send card** or **Send again**. It stays on the
+    display until a dashboard is sent, and that send always goes out.
+  - A display that is not loaded gets the reason instead of the button. With OpenDisplay from HACS,
+    a card can wait for a display that is asleep, so the dialog says that it can take some minutes.
+  - The command is `send_orientation_card` with a `device_id`. It answers `no_device`,
+    `render_failed` or `send_failed` when no card was sent. Nothing is stored.
 - `list_devices` answers those displays as `devices`. As `unavailable` it answers the names of
   displays that are set up but not loaded, such as one that was asleep when HA started or whose
   setup failed. HA cannot send to these. Ignored and disabled entries are in neither list. The
@@ -279,6 +289,7 @@ See [compiler](../custom_components/opendisplay_studio/compiler.py),
 |---|---|
 | Design | Working PNG with a margin of 40% of the shorter side, capped at 256 px |
 | Send to device | Current design, including unsaved edits or a Draft, sent to the linked display |
+| Find out which way up | A black and white card with a number in each corner, no part of any dashboard |
 | Action `opendisplay_studio.send_dashboard` | Saved Ready dashboard with live data, sent to its linked display or to the displays chosen in the action |
 | Save as Ready | Browsable image rendered from saved content and live data on each request |
 | YAML | The dashboard as an editable text, without identity, status and device. Apply puts it in the open dashboard as one undo step |

@@ -7,6 +7,9 @@
   Everything in the dialog is one step you can undo, stored with Save. Older dashboards can be
   linked to a device this way. When a display was turned or has another size now, its dashboards
   say that they no longer fit.
+- Find out which way up your display hangs. Studio sends a card with a number in each corner, you
+  say which one is at the top left, and Studio sets the rotation. The button is in New dashboard
+  and in Dashboard settings. The card stays on the display until you send a dashboard.
 - Before a dashboard gets another display, Studio asks which colors to use for those the new display
   lacks, as the import does. In an Advanced dashboard it also names the elements that the new display
   cuts, leaves outside or has to move. You can go back or cancel without changing anything.
