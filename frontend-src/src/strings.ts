@@ -607,7 +607,7 @@ export const strings = {
     workingAreaHelp:
       "Padding defines the editable safe area. Snap aligns movement and resizing to pixel increments.",
     automaticLayout:
-      "This element is in an automatic layout. Change its place and size in the YAML tab.",
+      "This element is in an automatic layout. Drag it on the canvas to move it. Change its size in the YAML tab.",
     automaticSelection:
       "An automatic layout is selected. Select one element to change its layout, or use the YAML tab.",
     automaticInGroup:
@@ -722,7 +722,7 @@ export const strings = {
     span: "Columns wide",
     rowSpan: "Rows high",
     placedByContainer:
-      "The container decides the place. To change the order, drag the element in the structure, or select it on the canvas and press an arrow key.",
+      "The container decides the place. To change the order, drag the element on the canvas or in the structure, or select it on the canvas and press an arrow key.",
     limits: "Smallest and largest size",
     minWidth: "Smallest width",
     maxWidth: "Largest width",

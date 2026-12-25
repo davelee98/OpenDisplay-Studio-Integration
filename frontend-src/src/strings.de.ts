@@ -599,7 +599,7 @@ export const german: StringsOverride = {
     workingAreaHelp:
       "Der Rand legt den sicheren Bearbeitungsbereich fest. Das Einrasten richtet Bewegen und Skalieren an ganzen Pixeln aus.",
     automaticLayout:
-      "Dieses Element ist in einer automatischen Anordnung. Platz und Größe änderst du im Tab YAML.",
+      "Dieses Element ist in einer automatischen Anordnung. Zieh es auf der Arbeitsfläche, um es zu verschieben. Die Größe änderst du im Tab YAML.",
     automaticSelection:
       "Eine automatische Anordnung ist ausgewählt. Wähle ein einzelnes Element, um seine Anordnung zu ändern, oder nutze den Tab YAML.",
     automaticInGroup:
@@ -702,7 +702,7 @@ export const german: StringsOverride = {
     span: "Spalten breit",
     rowSpan: "Zeilen hoch",
     placedByContainer:
-      "Der Container bestimmt den Platz. Um die Reihenfolge zu ändern, zieh das Element in der Struktur, oder wähle es auf der Arbeitsfläche aus und drücke eine Pfeiltaste.",
+      "Der Container bestimmt den Platz. Um die Reihenfolge zu ändern, zieh das Element auf der Arbeitsfläche oder in der Struktur, oder wähle es auf der Arbeitsfläche aus und drücke eine Pfeiltaste.",
     limits: "Kleinste und größte Größe",
     minWidth: "Kleinste Breite",
     maxWidth: "Größte Breite",

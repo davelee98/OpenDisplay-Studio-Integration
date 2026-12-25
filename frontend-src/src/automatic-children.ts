@@ -295,6 +295,8 @@ export interface TreeMove {
   itemId: string;
   targetId: string;
   edge: "before" | "after" | "inside";
+  /** How far it was dragged on the canvas, which counts where nothing arranges it. */
+  by?: Offset;
 }
 
 /** The container a move goes to, when it is not the one the element is in already. */
@@ -389,7 +391,8 @@ const moveToPlace = (
   const item = itemOnDisplay(items, move.itemId, places);
   if (!item) return;
   const origin = displayOrigin(items, containerId, places.bounds);
-  translateItem(item, -origin.x, -origin.y);
+  const { by = { x: 0, y: 0 } } = move;
+  translateItem(item, by.x - origin.x, by.y - origin.y);
   keepInReach(item, dashboard.display, definitions);
   removeFromTree(dashboard, item.id);
   insertItem(dashboard, item, containerId, indexFor(items, move));
@@ -412,6 +415,12 @@ export const moveInTree = (
     moveIntoLayout(dashboard, move, change.to.id, definitions);
   } else if (change && places) {
     moveToPlace(dashboard, move, change.to?.id, places, definitions);
+  } else if (!change && move.by) {
+    // It stays in its absolute container, which a layout has placed.
+    const item = locate(items, move.itemId)?.item;
+    if (!item) return;
+    translateItem(item, move.by.x, move.by.y);
+    keepInReach(item, dashboard.display, definitions);
   } else {
     moveLayer(dashboard, move.itemId, move.targetId, move.edge);
     const item = change && locate(items, move.itemId)?.item;

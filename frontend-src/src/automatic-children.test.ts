@@ -364,6 +364,50 @@ describe("taking an element out of an automatic container", () => {
     });
   });
 
+  it("goes as far as it was dragged on the canvas", () => {
+    const by = { x: -60, y: 100 };
+    const top = start();
+    move(
+      top,
+      { itemId: "clock", targetId: "", edge: "inside", by },
+      freedRow([clockThere])
+    );
+    expect(top.items.map(({ id }) => id)).toEqual(["row", "plain", "clock"]);
+    expect(frameOf(top, "clock")).toEqual({ ...bounds.clock, x: 120, y: 160 });
+
+    const plain = start();
+    move(
+      plain,
+      { itemId: "clock", targetId: "plain", edge: "inside", by },
+      freedRow([clockThere])
+    );
+    expect(childrenOf(plain, "plain")).toEqual(["a", "clock"]);
+    expect(frameOf(plain, "clock")).toMatchObject({ x: 100, y: 130 });
+  });
+
+  it("moves in an absolute container that a layout has placed", () => {
+    const dashboard = start();
+    const { x_start, y_start } = rectangleItem("deep").primitive;
+    const by = { x: 9, y: -4 };
+    const drag: TreeMove = {
+      itemId: "deep",
+      targetId: "fixed",
+      edge: "inside",
+      by,
+    };
+    expect(moveNeedsPlaces(dashboard.items, drag)).toBe(false);
+    move(dashboard, drag);
+    expect(findItem(dashboard.items, "deep")).toMatchObject({
+      primitive: { x_start: Number(x_start) + 9, y_start: Number(y_start) - 4 },
+    });
+    // The backend accepts a place up to one display before it.
+    move(dashboard, { ...drag, by: { x: -5000, y: 0 } });
+    const { width } = dashboard.display;
+    expect(findItem(dashboard.items, "deep")).toMatchObject({
+      primitive: { x_start: -width },
+    });
+  });
+
   it("comes back to where a place can be stored", () => {
     const dashboard = start();
     const far = { ...clockThere, frame: { ...bounds.clock, y: 900 } };

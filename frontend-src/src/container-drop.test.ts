@@ -8,6 +8,7 @@ import {
   insertOnDisplay,
   reparentByDrop,
   setContainerBackground,
+  settleDrop,
 } from "./container-ops";
 import { moveLayer, renameItem, setItemNumber } from "./dashboard-ops";
 import {
@@ -218,6 +219,23 @@ describe("reparentByDrop", () => {
     reparentByDrop(dashboard, "a", "panel");
 
     expect(dashboard).toEqual(before);
+  });
+});
+
+describe("settleDrop", () => {
+  it("brings an item back to where its place in the container can be stored", () => {
+    const dashboard = dashboardWith([
+      containerItem("far", [containerItem("inner")], { x: -400, y: 0 }),
+      { ...containerItem("dragged"), x: 800, y: 20 },
+    ]);
+
+    settleDrop(dashboard, "dragged", "inner", primitiveDefinitions);
+
+    // At 1100 the backend would refuse to save it; it takes two displays.
+    expect(locate(dashboard.items, "dragged")?.item).toMatchObject({
+      x: 800,
+      y: -30,
+    });
   });
 });
 

@@ -598,7 +598,7 @@ export const polish: StringsOverride = {
     workingAreaHelp:
       "Margines wyznacza bezpieczny obszar edycji. Przyciąganie wyrównuje ruch i zmianę rozmiaru do pełnych pikseli.",
     automaticLayout:
-      "Ten element jest w automatycznym układzie. Miejsce i rozmiar zmienisz w karcie YAML.",
+      "Ten element jest w automatycznym układzie. Przeciągnij go na obszarze roboczym, żeby go przenieść. Rozmiar zmienisz w karcie YAML.",
     automaticSelection:
       "Zaznaczono automatyczny układ. Zaznacz jeden element, żeby zmienić jego układ, albo użyj karty YAML.",
     automaticInGroup:
@@ -699,7 +699,7 @@ export const polish: StringsOverride = {
     span: "Szerokość w kolumnach",
     rowSpan: "Wysokość w wierszach",
     placedByContainer:
-      "O miejscu decyduje kontener. Żeby zmienić kolejność, przeciągnij element w strukturze albo zaznacz go na obszarze roboczym i naciśnij klawisz strzałki.",
+      "O miejscu decyduje kontener. Żeby zmienić kolejność, przeciągnij element na obszarze roboczym lub w strukturze albo zaznacz go na obszarze roboczym i naciśnij klawisz strzałki.",
     limits: "Rozmiar minimalny i maksymalny",
     minWidth: "Szerokość minimalna",
     maxWidth: "Szerokość maksymalna",

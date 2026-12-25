@@ -320,10 +320,10 @@ export class OdsLibrary extends LitElement {
     const source = (event.currentTarget as HTMLElement).getBoundingClientRect();
     const grabX = event.clientX - source.left;
     const grabY = event.clientY - source.top;
-    this.stopGesture = trackPointerGesture({
+    const stopWatching = this.watchEscape();
+    const stopTracking = trackPointerGesture({
       origin: event,
       threshold: DRAG_THRESHOLD,
-      onActivate: () => emit(this, "catalog-drag", { active: true }),
       onMove: (move) => {
         move.preventDefault();
         const origin = this.panelOrigin();
@@ -336,26 +336,59 @@ export class OdsLibrary extends LitElement {
           width: source.width,
           height: source.height,
         };
+        const { clientX, clientY } = move;
+        emit(this, "catalog-drag", { active: true, value, clientX, clientY });
       },
       onEnd: (end, activated) => {
+        stopWatching();
         this.ghost = undefined;
         if (!activated) return;
         emit(this, "catalog-drag", { active: false });
-        this.suppressClick = true;
+        this.ignoreClick();
         emit(this, "catalog-drop", {
           value,
           clientX: end.clientX,
           clientY: end.clientY,
         });
-        window.setTimeout(() => {
-          this.suppressClick = false;
-        }, 0);
       },
       onCancel: () => {
-        this.ghost = undefined;
-        emit(this, "catalog-drag", { active: false });
+        stopWatching();
+        this.endDrag();
       },
     });
+    this.stopGesture = () => {
+      stopWatching();
+      stopTracking();
+    };
+  }
+
+  private endDrag(): void {
+    this.ghost = undefined;
+    emit(this, "catalog-drag", { active: false });
+  }
+
+  /** The click that follows when the pointer is let go does not add an element. */
+  private ignoreClick(): void {
+    this.suppressClick = true;
+    window.setTimeout(() => {
+      this.suppressClick = false;
+    }, 0);
+  }
+
+  /** Escape ends a drag, as it does on the canvas. */
+  private watchEscape(): () => void {
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== "Escape" || !this.ghost) return;
+      event.preventDefault();
+      event.stopPropagation();
+      this.stopGesture?.();
+      this.endDrag();
+      window.addEventListener("pointerup", () => this.ignoreClick(), {
+        once: true,
+      });
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
   }
 
   private toggleSection(id: string): void {
