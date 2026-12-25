@@ -392,9 +392,6 @@ test("hiding an element removes its outline before the new picture is there", as
   await expect(outline(page, "wide")).toHaveCount(0);
   await expect(row(page, "wide")).toHaveClass(/active/);
   await expect(page.getByText(/hidden or has no frame/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Delete Wide" })).toHaveCount(
-    1
-  );
   await expect(page.locator(".resize-handle, .rotate-handle")).toHaveCount(0);
 
   await expect(async () => {
@@ -407,11 +404,6 @@ test("hiding an element removes its outline before the new picture is there", as
 
   await page.getByRole("button", { name: "Show Wide" }).click();
   await expect(outline(page, "wide")).toHaveCount(0);
-  await page.keyboard.press("Delete");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Delete Wide" })).toHaveCount(
-    0
-  );
   await expect(async () => {
     await finishCommands(page);
     await expect(outline(page, "wide")).toBeVisible({ timeout: 100 });
@@ -448,33 +440,15 @@ test("an element that gets a size back can be clicked again", async ({
   await expect(page.locator(".selection-size")).toHaveText("200 × 60");
 });
 
-test("arranged elements keep their place across the tree, keyboard and canvas", async ({
+test("arranged elements are not dragged, nudged by pixels or grouped", async ({
   page,
 }) => {
   const wide = outline(page, "wide");
   await wide.click();
   const before = await callCount(page, PREVIEW);
   await expect(page.locator(".resize-handle")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Delete Wide" })).toHaveCount(
-    0
-  );
-  await page.keyboard.press("Control+c");
-  await wide.click({ button: "right" });
-  for (const name of [/^Duplicate/, /^Delete/, /^Paste/, /^Cut/]) {
-    await expect(page.getByRole("menuitem", { name })).toBeDisabled();
-  }
-  await page.keyboard.press("Escape");
-  for (const key of [
-    "ArrowRight",
-    "Control+d",
-    "Control+v",
-    "Control+x",
-    "Delete",
-  ]) {
-    await page.keyboard.press(key);
-  }
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await row(page, "wide").dragTo(page.locator(".root-row"));
+  await page.keyboard.press("Shift+ArrowRight");
+  await page.keyboard.press("Control+g");
   await wide.dragTo(outline(page, "free"));
   await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
   await expect(
@@ -551,14 +525,11 @@ test("editing a nested Inklet keeps automatic rules through history and reopenin
   ]);
 });
 
-test("a mixed selection cannot move or duplicate its absolute member", async ({
-  page,
-}) => {
+test("a mixed selection cannot move its absolute member", async ({ page }) => {
   const free = outline(page, "free");
   await outline(page, "wide").click();
   await free.click({ modifiers: ["Shift"] });
   await expect(page.locator(".layer-row.active")).toHaveCount(2);
-  await page.keyboard.press("Control+d");
   await page.keyboard.press("ArrowRight");
   await free.dragTo(page.locator(".canvas"), {
     targetPosition: { x: 130, y: 60 },
@@ -567,7 +538,7 @@ test("a mixed selection cannot move or duplicate its absolute member", async ({
   expect(await frameOf(page, "free")).toEqual([0, 0, 30, 30]);
 });
 
-test("delete confirmation checks placement again while a fresh preview is pending", async ({
+test("an element is deleted, also while a fresh preview is pending", async ({
   page,
 }) => {
   await row(page, "wide").click();
@@ -579,6 +550,11 @@ test("delete confirmation checks placement again while a fresh preview is pendin
   // A command already in flight shows the item while confirmation is open.
   await page.getByRole("button", { name: "Show Wide" }).dispatchEvent("click");
   await page.getByRole("button", { name: "Delete element" }).click();
+  await expect(row(page, "wide")).toHaveCount(0);
+  await finishCommands(page);
+  // "Rest" gets the whole row now, and one undo brings the other back.
+  await expect.poll(() => frameOf(page, "rest")).toEqual([100, 100, 200, 60]);
+  await button(page, "Undo").click();
   await expect(row(page, "wide")).toHaveCount(1);
 });
 

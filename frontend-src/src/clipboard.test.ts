@@ -3,20 +3,24 @@ import {
   COPY_OFFSET,
   copyItems,
   duplicateItems,
+  pasteIntoLayout,
   pasteItems,
+  pasteNeedsPlaces,
   pasteTarget,
+  withPlaces,
 } from "./clipboard";
 import { nudgeItems } from "./nudge";
 import {
   circleItem,
   containerItem,
   dashboardWith,
+  primitiveDefinitions,
   rectangleItem,
   textItem,
   widgetItem,
 } from "./test-support";
 import { allItems, bringToFront, locate, sendToBack, stepItems } from "./tree";
-import type { Dashboard, StudioItem } from "./types";
+import type { ContainerItem, Dashboard, StudioItem } from "./types";
 
 const ids = (items: StudioItem[]) => items.map((item) => item.id);
 
@@ -251,6 +255,139 @@ describe("duplicateItems", () => {
 
     expect(copies).toHaveLength(2);
     expect(dashboard.items).toHaveLength(5);
+  });
+});
+
+describe("copies in an automatic container", () => {
+  const FLEX = { display: "flex" } as const;
+  const GRID = { display: "grid", columns: 2 } as const;
+  const listed = (dashboard: Dashboard, id: string): StudioItem[] => {
+    const item = locate(dashboard.items, id)?.item;
+    return item?.kind === "container" ? item.children : [];
+  };
+  const layouts = (): Dashboard =>
+    dashboardWith([
+      containerItem(
+        "row",
+        [
+          { ...textItem("a"), layoutRules: { w: 40, grow: 2 } },
+          { ...textItem("hidden"), hidden: true },
+          textItem("b"),
+        ],
+        { layoutRules: FLEX }
+      ),
+      containerItem("grid", [textItem("c")], { layoutRules: GRID }),
+      containerItem("plain", [], { x: 20, y: 30 }),
+      widgetItem("clock"),
+    ]);
+  const pasted = (dashboard: Dashboard, copied: string[], selected: string) => {
+    const target = pasteTarget(dashboard, [selected]);
+    const data = copyItems(dashboard, copied);
+    expect(pasteNeedsPlaces(dashboard, data, target)).toBe(false);
+    return pasteIntoLayout(dashboard, data, target, primitiveDefinitions);
+  };
+
+  it("go after the original without an offset, and keep its rules", () => {
+    const dashboard = layouts();
+    const [id] = duplicateItems(dashboard, ["a"]);
+    const row = listed(dashboard, "row");
+    expect(ids(row)).toEqual(["a", id, "hidden", "b"]);
+    expect(row[1]).toMatchObject({ layoutRules: { w: 40, grow: 2 } });
+    expect(textAt(row[1])).toEqual({ x: 10, y: 10 });
+  });
+
+  it("go after the selected element, or last into the selected container", () => {
+    const dashboard = layouts();
+    const [first] = pasted(dashboard, ["a"], "hidden");
+    expect(ids(listed(dashboard, "row"))).toEqual(["a", "hidden", first, "b"]);
+    expect(locate(dashboard.items, first)?.item.layoutRules).toEqual({
+      w: 40,
+      grow: 2,
+    });
+    const [last] = pasted(dashboard, ["a"], "grid");
+    expect(ids(listed(dashboard, "grid"))).toEqual(["c", last]);
+  });
+
+  it("get their drawn size when they come from outside", () => {
+    const dashboard = layouts();
+    const [inRow] = pasted(dashboard, ["clock"], "row");
+    const [inGrid] = pasted(dashboard, ["clock"], "grid");
+    const rules = (id: string) => locate(dashboard.items, id)?.item.layoutRules;
+    expect(rules(inRow)).toEqual({ w: 200, h: 100 });
+    expect(rules(inGrid)).toEqual({ h: 100 });
+  });
+
+  it("are all left out when one of them cannot be there", () => {
+    const dashboard = layouts();
+    const driven = { ...textItem("driven"), expressions: { x: "{{ 1 }}" } };
+    dashboard.items.push(driven);
+    const before = structuredClone(dashboard);
+    expect(pasted(dashboard, ["clock", "driven"], "row")).toEqual([]);
+    expect(dashboard).toEqual(before);
+  });
+
+  it("need the place of the original to go anywhere else", () => {
+    const dashboard = layouts();
+    const data = copyItems(dashboard, ["b", "clock"]);
+    const top = { parentId: undefined };
+    const plain = { parentId: "plain" };
+    expect(pasteNeedsPlaces(dashboard, data, top)).toBe(true);
+    expect(pasteNeedsPlaces(dashboard, data, plain)).toBe(true);
+    const free = copyItems(dashboard, ["clock"]);
+    expect(pasteNeedsPlaces(dashboard, free, plain)).toBe(false);
+
+    const placed = withPlaces(data, {
+      bounds: { row: { x: 100, y: 50, width: 200, height: 120 } },
+      freed: [
+        {
+          container: containerItem("row", [textItem("b")]) as ContainerItem,
+          changed: [],
+        },
+      ],
+    });
+    expect(textAt(placed.items[0])).toEqual({ x: 110, y: 60 });
+    expect(placed.items[1]).toMatchObject({ frame: { x: 10, y: 10 } });
+    expect(placed.source).toBeUndefined();
+    const delta = { x: COPY_OFFSET, y: COPY_OFFSET };
+    const [id] = pasteItems(dashboard, placed, plain, { delta });
+    expect(textAt(locate(dashboard.items, id)?.item)).toEqual({ x: 98, y: 38 });
+  });
+
+  it("land in an absolute container where a layout has put that", () => {
+    const inside = containerItem("inside", [], { x: 3, y: 4 });
+    const dashboard = dashboardWith([
+      containerItem("row", [inside], { layoutRules: FLEX }),
+      textItem("a"),
+    ]);
+    const data = copyItems(dashboard, ["a"]);
+    const target = { parentId: "inside" };
+    expect(pasteNeedsPlaces(dashboard, data, target)).toBe(true);
+    const bounds = { inside: { x: 200, y: 60, width: 20, height: 20 } };
+    const delta = { x: 0, y: 0 };
+    const [id] = pasteItems(dashboard, data, target, { delta }, bounds);
+    expect(textAt(locate(dashboard.items, id)?.item)).toEqual({
+      x: 10 - 200,
+      y: 10 - 60,
+    });
+  });
+
+  it("move one place along the list, which starts with the first element", () => {
+    const dashboard = layouts();
+    const order = () => ids(listed(dashboard, "row"));
+    stepItems(dashboard, ["b"], "up");
+    expect(order()).toEqual(["a", "b", "hidden"]);
+    stepItems(dashboard, ["a", "b"], "down");
+    expect(order()).toEqual(["hidden", "a", "b"]);
+    stepItems(dashboard, ["a", "b"], "down");
+    expect(order()).toEqual(["hidden", "a", "b"]);
+    // One selection in both kinds of lists goes the same way in the tree.
+    stepItems(dashboard, ["b", "plain"], "up");
+    expect(order()).toEqual(["hidden", "b", "a"]);
+    expect(ids(dashboard.items)).toEqual(["row", "grid", "clock", "plain"]);
+    bringToFront(dashboard, ["hidden"]);
+    expect(order()).toEqual(["b", "a", "hidden"]);
+    sendToBack(dashboard, ["a"]);
+    expect(order()).toEqual(["a", "b", "hidden"]);
   });
 });
 

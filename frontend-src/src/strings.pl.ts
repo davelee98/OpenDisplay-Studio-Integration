@@ -72,6 +72,10 @@ export const polish: StringsOverride = {
     sendToBack: "Przenieś pod spód",
     moveUp: "Przenieś wyżej",
     moveDown: "Przenieś niżej",
+    moveUpInOrder: "Przenieś wyżej",
+    moveDownInOrder: "Przenieś niżej",
+    moveToStart: "Przenieś na początek",
+    moveToEnd: "Przenieś na koniec",
     align: {
       left: "Wyrównaj do lewej",
       center: "Wyśrodkuj w poziomie",
@@ -489,6 +493,14 @@ export const polish: StringsOverride = {
   },
 
   structure: {
+    position: (name: string, place: number, count: number): string =>
+      `${name}: ${place} z ${count}`,
+    moveTitle: (name: string): string => `Przenieść: ${name}?`,
+    moveBody:
+      "Te ustawienia pochodzą z YAML i nie mają znaczenia w nowym miejscu. Zostaną usunięte.",
+    move: "Przenieś",
+    moveFailed: "Nie udało się przenieść elementu",
+    pasteFailed: "Nie udało się wkleić elementów",
     root: (count: number): string =>
       `Główny poziom (${count} ${plural(count, "widget", "widgety", "widgetów")})`,
     rootName: "Główny poziom",
@@ -539,7 +551,7 @@ export const polish: StringsOverride = {
     workingAreaHelp:
       "Margines wyznacza bezpieczny obszar edycji. Przyciąganie wyrównuje ruch i zmianę rozmiaru do pełnych pikseli.",
     automaticLayout:
-      "Ten element jest w automatycznym układzie. Miejsce, rozmiar i kolejność zmienisz w karcie YAML.",
+      "Ten element jest w automatycznym układzie. Miejsce i rozmiar zmienisz w karcie YAML.",
     automaticSelection:
       "Zaznaczono automatyczny układ. Zaznacz jeden element, żeby zmienić jego układ, albo użyj karty YAML.",
     automaticInGroup:
@@ -611,6 +623,11 @@ export const polish: StringsOverride = {
       return `Wyrażenie ustala wartość pola ${label}.`;
     },
     groupFirst: "Najpierw go zgrupuj.",
+    groupOutside: "Dodaj go poza kontenerem i tam najpierw go zgrupuj.",
+    lockedContainer: (name: string): string =>
+      `Kontener ${name} jest zablokowany. Odblokuj go, żeby coś do niego dodać.`,
+    tooDeep: (name: string, levels: number): string =>
+      `Element ${name} nie może tam być. Kontenery mają najwyżej ${levels} poziomów.`,
     changeFailed: "Nie udało się zmienić układu",
     looksDifferent: (names: string): string =>
       `Te elementy mogą teraz wyglądać inaczej: ${names}`,
@@ -635,7 +652,7 @@ export const polish: StringsOverride = {
     span: "Szerokość w kolumnach",
     rowSpan: "Wysokość w wierszach",
     placedByContainer:
-      "O miejscu decyduje kontener. Kolejność zmienisz w karcie YAML.",
+      "O miejscu decyduje kontener. Żeby zmienić kolejność, przeciągnij element w strukturze albo zaznacz go na obszarze roboczym i naciśnij klawisz strzałki.",
     limits: "Rozmiar minimalny i maksymalny",
     minWidth: "Szerokość minimalna",
     maxWidth: "Szerokość maksymalna",

@@ -7,6 +7,7 @@ import {
   type TemplateResult,
 } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { placementText } from "./automatic-children";
 import { refusedElement } from "./becoming-automatic";
 import { emit, type OdsEvent } from "./events";
 import {
@@ -131,20 +132,16 @@ export class OdsLayoutRules extends LitElement {
   }
 
   private get refused(): ReturnType<typeof refusedElement> {
-    return refusedElement(this.item, this.primitives);
+    return refusedElement(this.item.children, this.primitives);
   }
 
   /** Which element is in the way of the chosen layout. It goes once that is settled. */
   private renderRefusal(): TemplateResult | typeof nothing {
     const { refused, refusedLayout: layout } = this;
     if (!refused || !layout || isAutomatic(this.item)) return nothing;
-    const { name, label, blocker } = refused;
-    const text = strings.layoutRules;
     return html`
       <p class="field-help refusal" role="alert">
-        ${text.refused(name, layout)}
-        ${text.refusedBecause(blocker.field, label)}
-        ${blocker.wrapperHelps ? text.groupFirst : nothing}
+        ${placementText(refused, layout)}
       </p>
     `;
   }

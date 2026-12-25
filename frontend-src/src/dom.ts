@@ -131,3 +131,12 @@ export const focusedElement = (): HTMLElement | undefined => {
   }
   return focused instanceof HTMLElement ? focused : undefined;
 };
+
+/**
+ * Takes the focus from a row of a tree. A press on the canvas leaves the focus where it was, but
+ * the arrow keys that follow are meant for what was pressed and not for the tree.
+ */
+export const leaveTree = (): void => {
+  const focused = focusedElement();
+  if (focused?.matches("[role='treeitem']")) focused.blur();
+};

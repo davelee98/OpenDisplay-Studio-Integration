@@ -1,3 +1,11 @@
+import {
+  displayOrigin,
+  insertAt,
+  isInLayout,
+  itemOnDisplay,
+  needPlaces,
+  type Places,
+} from "./automatic-children";
 import { boundingBox } from "./container-ops";
 import { itemBounds, translateItem } from "./geometry";
 import { createId } from "./ids";
@@ -7,11 +15,17 @@ import {
   allItems,
   ancestors,
   inDrawingOrder,
+  isAutomatic,
   isContainer,
   locate,
   type Offset,
 } from "./tree";
-import type { Dashboard, ItemBounds, StudioItem } from "./types";
+import type {
+  Dashboard,
+  ItemBounds,
+  PrimitiveDefinition,
+  StudioItem,
+} from "./types";
 
 /** How far a pasted or duplicated copy is moved from the original, in pixels. */
 export const COPY_OFFSET = 8;
@@ -22,6 +36,12 @@ export const COPY_OFFSET = 8;
  */
 export interface ClipboardData {
   items: StudioItem[];
+  /**
+   * The dashboard they were taken from, when an automatic layout placed one of them. The
+   * items are as they are stored in it then, which does not say where they are on the
+   * display. `withPlaces` finds that out, and only an absolute container needs it.
+   */
+  source?: Dashboard;
 }
 
 /** The selected items that are not inside another selected item, in drawing order. */
@@ -37,14 +57,30 @@ const topmost = (dashboard: Dashboard, ids: string[]): string[] =>
 export const copyItems = (
   dashboard: Dashboard,
   ids: string[]
-): ClipboardData => ({
-  items: topmost(dashboard, ids).flatMap((id) => {
+): ClipboardData => {
+  const copied = topmost(dashboard, ids);
+  const items = copied.flatMap((id) => {
     const found = locate(dashboard.items, id);
     if (!found) return [];
     const copy = structuredClone(found.item);
-    translateItem(copy, found.offset.x, found.offset.y);
+    if (!isInLayout(dashboard.items, id)) {
+      translateItem(copy, found.offset.x, found.offset.y);
+    }
     return [copy];
-  }),
+  });
+  return needPlaces(dashboard.items, copied)
+    ? { items, source: structuredClone(dashboard) }
+    : { items };
+};
+
+/** The clipboard with its elements where they were on the display they were taken from. */
+export const withPlaces = (
+  { items, source }: ClipboardData,
+  places: Places
+): ClipboardData => ({
+  items: source
+    ? items.flatMap(({ id }) => itemOnDisplay(source.items, id, places) ?? [])
+    : items,
 });
 
 /** Gives an element, and everything in it, new ids and the next default names. */
@@ -60,7 +96,7 @@ const renew = (item: StudioItem, pool: StudioItem[]): void => {
 /** Where a paste goes: into a container, or next to an element, or at the top level. */
 export interface PasteTarget {
   parentId?: string;
-  /** Put the copies directly above this element. */
+  /** Put the copies directly after this element. */
   afterId?: string;
 }
 
@@ -82,13 +118,30 @@ export const pasteTarget = (
   return { parentId: found.parent?.id, afterId: found.item.id };
 };
 
-const originOf = (
+const listOf = (
   dashboard: Dashboard,
   parentId: string | undefined
-): Offset => {
-  const found = parentId ? locate(dashboard.items, parentId) : undefined;
-  if (!found || !isContainer(found.item)) return { x: 0, y: 0 };
-  return { x: found.offset.x + found.item.x, y: found.offset.y + found.item.y };
+): StudioItem[] => {
+  const parent = parentId ? locate(dashboard.items, parentId)?.item : undefined;
+  return parent && isContainer(parent) ? parent.children : dashboard.items;
+};
+
+/** Where the copies go in the list of the target. */
+const indexFor = (list: StudioItem[], { afterId }: PasteTarget): number => {
+  const after = list.findIndex(({ id }) => id === afterId);
+  return after >= 0 ? after + 1 : list.length;
+};
+
+/** Whether a paste has to know first where a layout has put things. */
+export const pasteNeedsPlaces = (
+  dashboard: Dashboard,
+  data: ClipboardData,
+  { parentId }: PasteTarget
+): boolean => {
+  if (!parentId) return data.source !== undefined;
+  const parent = locate(dashboard.items, parentId)?.item;
+  if (parent && isAutomatic(parent)) return false;
+  return data.source !== undefined || needPlaces(dashboard.items, [parentId]);
 };
 
 /** How far the copies are moved, or where on the display their box starts. */
@@ -103,12 +156,14 @@ export const clipboardBox = (data: ClipboardData): ItemBounds | undefined =>
 /**
  * Pastes the clipboard. The copies are moved by `delta` (or so that their box starts at
  * `anchor`), get new ids and names, and are selected by the caller from the returned ids.
+ * `bounds` is where the layouts of the dashboard have put things.
  */
 export const pasteItems = (
   dashboard: Dashboard,
   data: ClipboardData,
   target: PasteTarget,
-  placement: PastePlacement
+  placement: PastePlacement,
+  bounds: Record<string, ItemBounds> = {}
 ): string[] => {
   const box = clipboardBox(data);
   if (!box) return [];
@@ -116,30 +171,54 @@ export const pasteItems = (
     "anchor" in placement
       ? { x: placement.anchor.x - box.x, y: placement.anchor.y - box.y }
       : placement.delta;
-  const origin = originOf(dashboard, target.parentId);
+  const origin = displayOrigin(dashboard.items, target.parentId, bounds);
   const pool = allItems(dashboard.items);
-  const parent = target.parentId
-    ? locate(dashboard.items, target.parentId)?.item
-    : undefined;
-  const list =
-    parent && isContainer(parent) ? parent.children : dashboard.items;
-  const after = target.afterId
-    ? list.findIndex((item) => item.id === target.afterId)
-    : -1;
-  let at = after >= 0 ? after + 1 : list.length;
-  return data.items.map((source) => {
+  const copies = data.items.map((source) => {
     const copy = structuredClone(source);
     translateItem(copy, delta.x - origin.x, delta.y - origin.y);
     renew(copy, pool);
-    list.splice(at, 0, copy);
-    at += 1;
-    return copy.id;
+    return copy;
   });
+  const list = listOf(dashboard, target.parentId);
+  list.splice(indexFor(list, target), 0, ...copies);
+  return copies.map(({ id }) => id);
 };
 
 /**
- * Duplicates the selection: each copy goes directly above its original, in the same
- * container, moved by `COPY_OFFSET`. Returns the ids of the copies.
+ * Pastes the clipboard into a container that arranges its elements. The copies have no place
+ * of their own there, but keep what they asked for in another such container. Nothing is
+ * pasted when the container cannot take one of them.
+ */
+export const pasteIntoLayout = (
+  dashboard: Dashboard,
+  { items, source }: ClipboardData,
+  target: PasteTarget,
+  definitions: PrimitiveDefinition[]
+): string[] => {
+  if (!target.parentId) return [];
+  const pool = allItems(dashboard.items);
+  const arrivals = items.map((original) => {
+    const item = structuredClone(original);
+    renew(item, pool);
+    const hasSize =
+      source !== undefined && isInLayout(source.items, original.id);
+    return { item, hasSize };
+  });
+  const index = indexFor(listOf(dashboard, target.parentId), target);
+  const refusal = insertAt(
+    dashboard,
+    arrivals,
+    target.parentId,
+    index,
+    definitions
+  );
+  return refusal ? [] : arrivals.map(({ item }) => item.id);
+};
+
+/**
+ * Duplicates the selection: each copy goes directly after its original, in the same
+ * container, and is moved by `COPY_OFFSET` where the elements have places of their own.
+ * Returns the ids of the copies.
  */
 export const duplicateItems = (
   dashboard: Dashboard,
@@ -150,7 +229,9 @@ export const duplicateItems = (
     const found = locate(dashboard.items, id);
     if (!found) return [];
     const copy = structuredClone(found.item);
-    translateItem(copy, COPY_OFFSET, COPY_OFFSET);
+    if (!isInLayout(dashboard.items, id)) {
+      translateItem(copy, COPY_OFFSET, COPY_OFFSET);
+    }
     renew(copy, pool);
     found.siblings.splice(found.siblings.indexOf(found.item) + 1, 0, copy);
     return [copy.id];

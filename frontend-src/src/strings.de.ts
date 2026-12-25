@@ -56,6 +56,10 @@ export const german: StringsOverride = {
     sendToBack: "In den Hintergrund",
     moveUp: "Eine Ebene nach vorn",
     moveDown: "Eine Ebene nach hinten",
+    moveUpInOrder: "Nach oben verschieben",
+    moveDownInOrder: "Nach unten verschieben",
+    moveToStart: "An den Anfang verschieben",
+    moveToEnd: "Ans Ende verschieben",
     align: {
       left: "Linksbündig ausrichten",
       center: "Horizontal zentrieren",
@@ -485,6 +489,14 @@ export const german: StringsOverride = {
   },
 
   structure: {
+    position: (name: string, place: number, count: number): string =>
+      `${name}: ${place} von ${count}`,
+    moveTitle: (name: string): string => `${name} verschieben?`,
+    moveBody:
+      "Diese Einstellungen stammen aus YAML und haben am neuen Platz keine Bedeutung. Sie werden entfernt.",
+    move: "Verschieben",
+    moveFailed: "Das Element konnte nicht verschoben werden",
+    pasteFailed: "Die Elemente konnten nicht eingefügt werden",
     root: (count: number): string =>
       `Stammebene (${count} ${count === 1 ? "Widget" : "Widgets"})`,
     rootName: "Stammebene",
@@ -535,7 +547,7 @@ export const german: StringsOverride = {
     workingAreaHelp:
       "Der Rand legt den sicheren Bearbeitungsbereich fest. Das Einrasten richtet Bewegen und Skalieren an ganzen Pixeln aus.",
     automaticLayout:
-      "Dieses Element ist in einer automatischen Anordnung. Platz, Größe und Reihenfolge änderst du im Tab YAML.",
+      "Dieses Element ist in einer automatischen Anordnung. Platz und Größe änderst du im Tab YAML.",
     automaticSelection:
       "Eine automatische Anordnung ist ausgewählt. Wähle ein einzelnes Element, um seine Anordnung zu ändern, oder nutze den Tab YAML.",
     automaticInGroup:
@@ -607,6 +619,12 @@ export const german: StringsOverride = {
       return `Ein Ausdruck bestimmt den Wert von ${label}.`;
     },
     groupFirst: "Gruppiere es zuerst.",
+    groupOutside:
+      "Füge es außerhalb des Containers hinzu und gruppiere es dort zuerst.",
+    lockedContainer: (name: string): string =>
+      `${name} ist gesperrt. Entsperre den Container, um etwas hineinzulegen.`,
+    tooDeep: (name: string, levels: number): string =>
+      `${name} passt dort nicht hin. Container gehen höchstens ${levels} Ebenen tief.`,
     changeFailed: "Die Anordnung konnte nicht geändert werden",
     looksDifferent: (names: string): string =>
       `Diese Elemente können jetzt anders aussehen: ${names}`,
@@ -632,7 +650,7 @@ export const german: StringsOverride = {
     span: "Spalten breit",
     rowSpan: "Zeilen hoch",
     placedByContainer:
-      "Der Container bestimmt den Platz. Die Reihenfolge änderst du im Tab YAML.",
+      "Der Container bestimmt den Platz. Um die Reihenfolge zu ändern, zieh das Element in der Struktur, oder wähle es auf der Arbeitsfläche aus und drücke eine Pfeiltaste.",
     limits: "Kleinste und größte Größe",
     minWidth: "Kleinste Breite",
     maxWidth: "Größte Breite",

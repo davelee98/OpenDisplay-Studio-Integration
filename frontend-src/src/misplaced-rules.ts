@@ -48,7 +48,8 @@ export const isChildRule = (rule: string): boolean => rule in CHILD_RULES;
 export const isMisplacedRule = (rule: string, mode?: Mode): boolean =>
   isChildRule(rule) && !(mode && rule in RULES_BY_MODE[mode]);
 
-const modeOf = (item: StudioItem): Mode | undefined =>
+/** The `display` of a container that arranges its elements. */
+export const modeOf = (item: StudioItem): Mode | undefined =>
   isContainer(item) && item.layoutRules && "display" in item.layoutRules
     ? item.layoutRules.display
     : undefined;
