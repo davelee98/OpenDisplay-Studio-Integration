@@ -1,9 +1,10 @@
 """
 Where automatic layouts put an element that is added or moved.
 
-The editor shows the place before the element is there. Its tests compare that with the
-frames in the fixture (`insertion-slot.test.ts`), and this one checks that they are still
-what the layout engine makes. `python -m tests.test_insertion_places` writes them again.
+The editor shows the place before the element is there. Its tests compare that with
+the frames in the fixture (`insertion-slot.test.ts`). This one checks that they are
+still what the layout engine makes. `python -m tests.test_insertion_places` writes
+them again.
 """
 
 from __future__ import annotations
