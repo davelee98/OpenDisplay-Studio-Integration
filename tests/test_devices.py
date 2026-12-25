@@ -7,13 +7,30 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from homeassistant.config_entries import (
+    SOURCE_IGNORE,
+    ConfigEntryDisabler,
+    ConfigEntryState,
+    ConfigFlow,
+)
+from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    MockModule,
+    mock_config_flow,
+    mock_integration,
+    mock_platform,
+)
 
 from custom_components.opendisplay_studio.devices import list_display_devices
 
 if TYPE_CHECKING:
+    from collections.abc import Callable, Coroutine
+
     from homeassistant.core import HomeAssistant
+
+    type Call = Callable[..., Coroutine[Any, Any, dict[str, Any]]]
 
 
 class ColorScheme(Enum):
@@ -118,3 +135,72 @@ async def test_without_the_integration_there_are_no_devices(
     hass: HomeAssistant,
 ) -> None:
     assert list_display_devices(hass) == []
+
+
+class TestDisplaysThatCannotBeReached:
+    """The answer names what is set up but not loaded, apart from the devices."""
+
+    async def test_they_are_named_and_the_devices_stay_as_they_are(
+        self, hass: HomeAssistant, call: Call
+    ) -> None:
+        add_device(hass, "Hall", (800, 480, ColorScheme.BWR))
+        add_device(hass, "office", None)
+        add_device(hass, "AA:BB", None, "Kitchen")
+        # Set up, but never reached: OpenDisplay adds the device only after that.
+        MockConfigEntry(domain="opendisplay", title="Attic").add_to_hass(hass)
+
+        result = (await call("list_devices"))["result"]
+
+        assert result["unavailable"] == ["Attic", "Kitchen", "office"]
+        assert result["devices"] == list_display_devices(hass)
+        assert [device["name"] for device in result["devices"]] == ["Hall"]
+
+    async def test_ignored_and_disabled_ones_are_left_out(
+        self, hass: HomeAssistant, call: Call
+    ) -> None:
+        for options in (
+            {"source": SOURCE_IGNORE},
+            {"disabled_by": ConfigEntryDisabler.USER},
+        ):
+            MockConfigEntry(domain="opendisplay", **options).add_to_hass(hass)
+
+        result = (await call("list_devices"))["result"]
+
+        assert result == {"devices": [], "unavailable": []}
+
+    async def test_a_display_that_stops_answering_changes_its_place(
+        self, hass: HomeAssistant, call: Call
+    ) -> None:
+        add_device(hass, "Hall", (800, 480, ColorScheme.BWR))
+        [entry] = hass.config_entries.async_entries("opendisplay")
+        configuration = entry.runtime_data
+        asleep = False
+
+        async def set_up(_hass: HomeAssistant, entry: Any) -> bool:
+            if asleep:
+                raise ConfigEntryNotReady
+            entry.runtime_data = configuration
+            return True
+
+        async def unload(_hass: HomeAssistant, _entry: Any) -> bool:
+            return True
+
+        mock_integration(
+            hass,
+            MockModule(
+                "opendisplay", async_setup_entry=set_up, async_unload_entry=unload
+            ),
+        )
+        mock_platform(hass, "opendisplay.config_flow", None)
+        with mock_config_flow("opendisplay", ConfigFlow):
+            assert await hass.config_entries.async_setup(entry.entry_id)
+            awake = (await call("list_devices"))["result"]
+            asleep = True
+            await hass.config_entries.async_reload(entry.entry_id)
+            assert entry.state is ConfigEntryState.SETUP_RETRY
+            gone = (await call("list_devices"))["result"]
+            await hass.config_entries.async_unload(entry.entry_id)
+
+        assert [device["name"] for device in awake["devices"]] == ["Hall"]
+        assert awake["unavailable"] == []
+        assert gone == {"devices": [], "unavailable": ["Hall"]}

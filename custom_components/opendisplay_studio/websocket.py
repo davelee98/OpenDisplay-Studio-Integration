@@ -29,7 +29,7 @@ from .dashboards import (
     validate_dashboard,
 )
 from .delivery import RenderedDashboard, async_render_dashboard
-from .devices import list_display_devices
+from .devices import list_display_devices, list_unavailable_displays
 from .entity_choices import MAX_ENTITIES
 from .entity_places import entity_configs
 from .home_entities import HomeEntities, checked_config
@@ -507,8 +507,14 @@ def websocket_list_devices(
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
-    """Return the OpenDisplay devices a new dashboard can be sized for."""
-    connection.send_result(msg["id"], {"devices": list_display_devices(hass)})
+    """Return the devices a dashboard can be sized for, and those out of reach."""
+    connection.send_result(
+        msg["id"],
+        {
+            "devices": list_display_devices(hass),
+            "unavailable": list_unavailable_displays(hass),
+        },
+    )
 
 
 @websocket_api.websocket_command(

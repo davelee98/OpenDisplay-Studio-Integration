@@ -37,6 +37,9 @@ A physical display is optional for design and Media Source use.
   palette and associates a device ID for sending. A display configured at 90° or 270° is listed
   with its width and height swapped, because OpenDisplay turns every picture for it. Check the
   orientation in the display preview.
+- `list_devices` answers those displays as `devices`. As `unavailable` it answers the names of
+  displays that are set up but not loaded, such as one that was asleep when HA started. Ignored
+  and disabled entries are in neither list. The panel does not show these names yet.
 - Display settings include background, padding, rotation, snap size and Media Source orientation.
   The eight palette choices span monochrome, red and/or yellow, Spectra 6, seven colors and
   4- or 16-level grayscale. Profiles can restrict the choices.

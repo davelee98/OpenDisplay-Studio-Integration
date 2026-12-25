@@ -49,19 +49,29 @@ def sent_picture_size(dashboard: dict[str, Any]) -> tuple[int, int]:
     return _turned(display["width"], display["height"], display["rotation"])
 
 
+def _entry_device(entry: Any, registry: dr.DeviceRegistry) -> dr.DeviceEntry | None:
+    """Return the device of an entry; it has none before it was loaded once."""
+    devices = dr.async_entries_for_config_entry(registry, entry.entry_id)
+    return devices[0] if devices else None
+
+
+def _entry_name(entry: Any, device: dr.DeviceEntry | None) -> str:
+    """Return the name of an entry's device, or the title of an entry without one."""
+    return str((device and (device.name_by_user or device.name)) or entry.title)
+
+
 def display_device(entry: Any, registry: dr.DeviceRegistry) -> dict[str, Any] | None:
     """Describe the display of a loaded entry, or return `None` if it is not loaded."""
     runtime = getattr(entry, "runtime_data", None)
     if runtime is None:
         return None
     display = runtime.device_config.displays[0]
-    devices = dr.async_entries_for_config_entry(registry, entry.entry_id)
-    device = devices[0] if devices else None
+    device = _entry_device(entry, registry)
     width, height = _size(display)
     palette = _palette(display.color_scheme_enum)
     return {
         "id": device.id if device else entry.entry_id,
-        "name": (device and (device.name_by_user or device.name)) or entry.title,
+        "name": _entry_name(entry, device),
         "manufacturer": device.manufacturer if device else None,
         "model": device.model if device else None,
         "width": width,
@@ -82,6 +92,25 @@ def list_display_devices(hass: HomeAssistant) -> list[dict[str, Any]]:
         (device for device in described if device is not None),
         key=lambda device: str(device["name"]).casefold(),
     )
+
+
+def list_unavailable_displays(hass: HomeAssistant) -> list[str]:
+    """
+    Return the names of the displays that are set up but not loaded by OpenDisplay.
+
+    A display that sleeps while Home Assistant starts is one of them. Those that the
+    user ignored or disabled are left out.
+    """
+    registry = dr.async_get(hass)
+    entries = hass.config_entries.async_entries(
+        OPENDISPLAY_DOMAIN, include_ignore=False, include_disabled=False
+    )
+    names = (
+        _entry_name(entry, _entry_device(entry, registry))
+        for entry in entries
+        if display_device(entry, registry) is None
+    )
+    return sorted(names, key=str.casefold)
 
 
 def display_name(hass: HomeAssistant, device_id: str) -> str | None:
