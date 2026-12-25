@@ -625,6 +625,28 @@ test.describe("the layout of a container", () => {
     expect(await isValid(field(page, "Columns"))).toBe(false);
   });
 
+  test("the step buttons go one step past the display, as far as typing does", async ({
+    page,
+  }) => {
+    const { width, height } = DISPLAY;
+    const edges = [
+      ["x", width],
+      ["y", height],
+      ["width", width],
+      ["height", height],
+    ] as const;
+    for (const [key, edge] of edges) {
+      const number = page.locator(`input[data-field="${key}"]`);
+      const control = page
+        .locator(".properties ods-property-field")
+        .filter({ has: number });
+      await commit(number, String(edge));
+      await number.hover();
+      await control.getByRole("button", { name: "Increase" }).click();
+      await expect(number).toHaveValue(String(edge + 1));
+    }
+  });
+
   test("the outermost container has a place and a size, and locking stops both", async ({
     page,
   }) => {
