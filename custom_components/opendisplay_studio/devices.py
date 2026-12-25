@@ -152,6 +152,22 @@ def list_display_devices(hass: HomeAssistant) -> list[dict[str, Any]]:
     )
 
 
+def _set_up_displays(
+    hass: HomeAssistant,
+) -> Iterator[tuple[ConfigEntry, dr.DeviceEntry | None]]:
+    """
+    Go through the displays that OpenDisplay has set up, with their devices.
+
+    One that never was loaded has no device yet. Those that the user ignored or disabled
+    are left out.
+    """
+    registry = dr.async_get(hass)
+    for entry in hass.config_entries.async_entries(
+        OPENDISPLAY_DOMAIN, include_ignore=False, include_disabled=False
+    ):
+        yield entry, _entry_device(entry, registry)
+
+
 def list_unavailable_displays(hass: HomeAssistant) -> list[str]:
     """
     Return the names of the displays that are set up but not loaded by OpenDisplay.
@@ -160,14 +176,22 @@ def list_unavailable_displays(hass: HomeAssistant) -> list[str]:
     user ignored or disabled are left out.
     """
     registry = dr.async_get(hass)
-    entries = hass.config_entries.async_entries(
-        OPENDISPLAY_DOMAIN, include_ignore=False, include_disabled=False
-    )
     names = (
-        _entry_name(entry, _entry_device(entry, registry))
-        for entry in entries
+        _entry_name(entry, device)
+        for entry, device in _set_up_displays(hass)
         if display_device(entry, registry) is None
     )
+    return sorted(names, key=str.casefold)
+
+
+def list_display_ids(hass: HomeAssistant) -> list[str]:
+    """Return the device ID of every display of `list_known_displays`."""
+    return [device.id for _, device in _set_up_displays(hass) if device is not None]
+
+
+def list_never_reached(hass: HomeAssistant) -> list[str]:
+    """Return the names of the displays that are set up, but never were loaded."""
+    names = (entry.title for entry, device in _set_up_displays(hass) if device is None)
     return sorted(names, key=str.casefold)
 
 
@@ -180,10 +204,7 @@ def list_known_displays(hass: HomeAssistant) -> list[dict[str, Any]]:
     """
     registry = dr.async_get(hass)
     known = []
-    for entry in hass.config_entries.async_entries(
-        OPENDISPLAY_DOMAIN, include_ignore=False, include_disabled=False
-    ):
-        device = _entry_device(entry, registry)
+    for entry, device in _set_up_displays(hass):
         if device is None:
             continue
         loaded = display_device(entry, registry)

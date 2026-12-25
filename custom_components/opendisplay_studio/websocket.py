@@ -49,6 +49,7 @@ from .websocket_delivery import (
 from .websocket_displays import async_register_display_commands
 from .websocket_failures import report_failed_drawing
 from .websocket_fonts import async_describe_fonts, async_register_font_commands
+from .websocket_health import async_register_health_commands
 from .websocket_orientation import async_register_orientation_commands
 from .websocket_rules import async_register_rule_commands
 from .websocket_sends import async_register_send_commands
@@ -750,6 +751,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
     async_register_basic_commands(hass)
     async_register_delivery_commands(hass)
     async_register_display_commands(hass)
+    async_register_health_commands(hass)
     async_register_starter_commands(hass)
     async_register_orientation_commands(hass)
     async_register_rule_commands(hass)

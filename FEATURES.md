@@ -90,7 +90,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Fitting the frame | Each Inklet decides for itself | Main value first, then whole rows; never a cut-off number ([content that fits](LAYOUT_BACKLOG.md#make-inklets-work-together)) |
 | Text size | A text size option in some Inklets | A text scale for every Inklet, separate from canvas zoom (B34) |
 | Reusable compositions | Copy and paste, or duplicate a group | Save a group as a template, drop it from the library and share it as a file (R 9.13f, 9.13g) |
-| Editing beyond the options | Not possible | Convert an instance to a static snapshot of editable dashboard elements (R 8.5.4). Its package stays unchanged |
+| Editing beyond the options | Not possible in the panel. The backend can already turn an Inklet into elements that look the same | Convert an instance to a static snapshot of editable dashboard elements from its menu (R 8.5.4b). Its package stays unchanged |
 | **Inklet packages** | | |
 | Installing | Copy a folder to `/config`, then reload without a restart | Manage packages in Settings (R 10.4). Upload and installation ship together with the confirmation in R 20.1. |
 | Notice before installing | Uploading is not possible yet | Show the declared author, name and version. Explain that the code runs with Home Assistant's permissions. Require an administrator to confirm before installing or running any uploaded code, including updates (R 20.1). |
@@ -135,7 +135,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Controls in HA | Entities on the device of each display: a list to choose its normal dashboard, which also sends it, a button to send now, a switch for automatic refreshing, one that pauses the display and the time of the last update. What a person does goes out at once, and an automation waits for the interval | Keep |
 | Short messages | Not possible | An action shows a short text on a display for a set time. Then the display goes back to what it should show (R 15.12) |
 | Low battery | Only with a battery Inklet the user sets up | A small mark is added to the picture when the battery of that display is low. It can be turned off (R 15.11) |
-| Display health dashboard | No overview of all displays | The Displays page shows which displays need attention, their battery and signal, the last confirmed picture, pending or failed sends and the next scheduled change (R 15.13) |
+| Display health dashboard | No overview of all displays | The Displays page shows which displays need attention, their battery and signal, whether they can be reached and when they were last heard, their firmware and what they have, the last confirmed picture, pending or failed sends and the next scheduled change (R 15.13) |
 | Display groups and mirroring | Displays cannot share a schedule | Name a group of compatible displays and keep them on the same dashboard or sequence with one shared schedule. Each display can pause and catch up independently (R 15.14) |
 | Copying schedules | No schedules in Studio | Copy a schedule to another compatible display. Review what will change first. Afterwards each schedule can be edited independently (R 15.15) |
 | Why a display changed | The card of each display shows the last 20 sends of Studio, also after a restart: when, which dashboard, and in one sentence why it was updated or why not | Keep |

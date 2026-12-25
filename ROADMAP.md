@@ -751,9 +751,21 @@ RENDERER = render
 - [x] **8.5.2 Resize** is limited by `minSize`; the live size badge shows it.
 - [x] **8.5.3 Widgets are leaves** in the structure tree and can live inside containers and groups
   like primitives.
-- [ ] **8.5.4 Convert to elements** (context menu, later step): replace a widget
-  with a container holding the ODL primitives it currently produces — a static
-  snapshot the user can edit freely. Confirm first; undoable.
+- [ ] **8.5.4 Convert to elements.** The context menu of an Inklet in an Advanced dashboard replaces
+  it with a group of the elements it draws now. They have fixed values and look the same to the
+  pixel at the dashboard's own size. Studio asks first and names the number of elements; one undo
+  brings the Inklet back. It refuses, with the reason, when a source is missing or gone, when the
+  dashboard would have over 256 elements, when an element cannot be stored or when it takes too
+  long. Example data is never converted.
+  - [x] **a) Backend.** The command `opendisplay_studio/convert_widget` returns the group, or the
+    reason why it cannot look the same. *Done:* the pictures of all built-in Inklets are compared in
+    every state and with every value of every option. On a display with margins the elements are
+    scaled, and a text that got another anchor can then be a pixel off. An arc keeps angles with a
+    fraction, also when typed in its properties. An arc or a level or upright line that is wider
+    than an element can be becomes several beside each other. In a container that arranges its
+    elements, the group stores the size or the rules with which every place stays, or the Inklet is
+    not converted.
+  - [ ] **b) Editor.** The menu entry, the question and the undo step.
 
 ### 8.6 Tooling
 
@@ -2389,6 +2401,12 @@ the same display.
   - Test two displays together. Queue a new picture on one, then drop it. Its last confirmed
     picture must stay in place. Pause the other and check that missing battery data raises
     no low-battery warning.
+  - [x] **15.13a** What Home Assistant knows about each display, for the panel: battery and
+    whether it is low (from 15 % down, until 20 %), whether it can be reached, signal and last
+    contact by Bluetooth, firmware and what the display has. Unknown is told as unknown.
+  - [ ] **15.13b** What was confirmed, what waits and what failed.
+  - [ ] **15.13c** An overview and the details of a display.
+  - [ ] **15.13d** The condition in both, and a way in from the list of dashboards.
 
 - [ ] **15.14 Display groups and mirroring.** On the `Displays` page, name a group of displays
   of the same size and choose one member's schedule to share. Show which displays will change

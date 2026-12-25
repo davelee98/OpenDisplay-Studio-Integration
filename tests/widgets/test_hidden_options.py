@@ -44,6 +44,12 @@ FIELDS = {
 }
 SAMPLES = {
     "boolean": [True, False],
+    "date": ["2026-06-17", "2027-02-28"],
+    "icon": ["mdi:home", "mdi:star"],
+    "opendisplay_ranges": [
+        [],
+        [{"from": None, "color": "yellow"}, {"from": 20, "color": "red"}],
+    ],
     "text": ["", "Something else"],
     "opendisplay_color": ["black", "red", "white"],
     "opendisplay_font": [DEFAULT_FONT, "rbm.ttf"],
@@ -67,7 +73,7 @@ def values_of(field: dict[str, Any]) -> list[Any]:
     if kind == "select":
         return list(config["options"])
     if kind == "number":
-        return [config["min"], config["max"]]
+        return [config.get("min", -10), config.get("max", 200)]
     return SAMPLES[kind]
 
 
