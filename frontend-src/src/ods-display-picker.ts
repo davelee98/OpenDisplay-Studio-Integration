@@ -28,11 +28,13 @@ import {
   misfitDevice,
   offeredPalettes,
   presetProfile,
+  profileName,
   sourceOf,
   withDeviceSize,
 } from "./display-choice";
 import { PALETTE_COLORS, PALETTE_LABELS } from "./display-profiles";
 import type { Size } from "./display-shape";
+import { displayName, type TrialPicture } from "./display-trial";
 import { emit, type OdsEvent } from "./events";
 import type { ChoiceTile } from "./ods-choice-tiles";
 import { strings } from "./strings";
@@ -56,6 +58,10 @@ interface PickerOption {
 
 /** The field the display is drawn in, a little roomier than the one on a card. */
 const PREVIEW_BOX: Size = { width: 420, height: 150 };
+/** The same while the display is tried. The arrows stay beside it, or on a phone above it. */
+const TRIAL_BOX: Size = { width: 680, height: 380 };
+const NARROW_TRIAL_BOX: Size = { width: 300, height: 220 };
+const narrowWindow = window.matchMedia("(max-width: 600px)");
 
 const sourceTiles = (): (ChoiceTile & { value: DashboardSource })[] => {
   const text = strings.newDashboard;
@@ -90,13 +96,14 @@ const deviceOptions = (devices: DisplayDevice[]): PickerOption[] =>
 const profileOptions = (): PickerOption[] =>
   PRESET_PROFILES.map((profile) => ({
     value: profile.id,
-    label: `${profile.manufacturer} · ${profile.name}`,
+    label: profileName(profile),
   }));
 
 /**
  * Chooses a display: a device, a predefined display or a size of one's own, with its colors
  * and the way it is turned. It knows nothing of a dashboard and reports every change with
  * `display-change`. A field of its owner can go beside the choice, in the slot `beside`.
+ * With a `trial` it shows a picture on the display, and offers nothing that sends a card.
  */
 @customElement("ods-display-picker")
 export class OdsDisplayPicker extends LitElement {
@@ -193,9 +200,66 @@ export class OdsDisplayPicker extends LitElement {
         display: inline-flex;
         gap: 3px;
       }
+      .trial .preview-stage {
+        height: min(400px, 48vh);
+      }
+      .trial ods-display-preview {
+        box-sizing: border-box;
+        padding-block: 10px;
+        transition: opacity 120ms;
+      }
+      .trial [aria-busy="true"] {
+        opacity: 0.4;
+      }
+      /* What is dimmed would lie over them. */
+      .trial .turn,
+      .drawing {
+        z-index: 1;
+      }
+      /* A name can be long, and nothing of what is tried may be hidden. */
+      .trial .preview-meta {
+        flex-wrap: wrap;
+        height: auto;
+        min-height: 36px;
+        padding-block: 8px;
+        overflow-wrap: anywhere;
+      }
+      .drawing {
+        position: absolute;
+        inset-inline: 0;
+        bottom: 12px;
+        width: fit-content;
+        margin: 0 auto;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: var(--studio-surface);
+        color: var(--studio-text);
+        font-size: 11px;
+      }
+      /* It stays on the page, so that a screen reader tells of a text that appears in it. */
+      .drawing:empty {
+        padding: 0;
+      }
+      .problem {
+        box-sizing: border-box;
+        height: 100%;
+        display: grid;
+        place-content: center;
+        margin: 0;
+        padding: 60px 24px 24px;
+        overflow: auto;
+        text-align: center;
+        overflow-wrap: anywhere;
+      }
       @media (max-width: 600px) {
         .fields {
           grid-template-columns: 1fr;
+        }
+        .trial .preview-stage {
+          height: 290px;
+        }
+        .trial ods-display-preview {
+          padding-top: 60px;
         }
       }
     `,
@@ -206,6 +270,8 @@ export class OdsDisplayPicker extends LitElement {
   @property({ attribute: false }) public devices: DisplayDevice[] = [];
   /** The display of a dashboard that has one already; it can always be chosen again. */
   @property({ attribute: false }) public now?: Display;
+  /** What the display shows, when it is only tried. */
+  @property({ attribute: false }) public trial?: TrialPicture;
 
   /** Which list is shown; without devices it says more than the display does. */
   @state() private source: DashboardSource = "custom";
@@ -221,6 +287,18 @@ export class OdsDisplayPicker extends LitElement {
   };
   /** The background this picker reported last; with another one the user picked it. */
   private reportedBackground = "";
+
+  connectedCallback(): void {
+    super.connectedCallback();
+    narrowWindow.addEventListener("change", this.windowResized);
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    narrowWindow.removeEventListener("change", this.windowResized);
+  }
+
+  private readonly windowResized = (): void => this.requestUpdate();
 
   protected willUpdate(changed: PropertyValues<this>): void {
     if (!changed.has("display")) return;
@@ -478,30 +556,67 @@ export class OdsDisplayPicker extends LitElement {
     `;
   }
 
+  private get previewBox(): Size {
+    if (!this.trial) return PREVIEW_BOX;
+    return narrowWindow.matches ? NARROW_TRIAL_BOX : TRIAL_BOX;
+  }
+
+  /** The display as it is chosen, or why it cannot be tried. */
+  private renderDrawing(): TemplateResult {
+    const { display, trial } = this;
+    if (trial?.problem) {
+      return html`
+        <p class="problem" role="alert">${trial.problem}</p>
+      `;
+    }
+    return html`
+      <ods-display-preview
+        turns
+        .width=${display.width}
+        .height=${display.height}
+        .rotation=${display.rotation}
+        .background=${display.background}
+        .accent=${dashboardAccent(display.palette)}
+        .box=${this.previewBox}
+        .picture=${trial?.picture ?? ""}
+        aria-busy=${Boolean(trial?.isDrawing)}
+      ></ods-display-preview>
+    `;
+  }
+
+  private renderDrawingNote(): TemplateResult | typeof nothing {
+    const { trial } = this;
+    if (!trial) return nothing;
+    const text = trial.isDrawing ? strings.displayTrial.drawing : "";
+    return html`
+      <span class="drawing" role="status">${text}</span>
+    `;
+  }
+
+  /** What is chosen. While it is tried, that has the name of the display too. */
+  private get summary(): string {
+    const { width, height, rotation } = this.display;
+    const name = this.trial ? displayName(this.display, this.devices) : "";
+    const size = strings.common.sizeInPixels(width, height);
+    return [name, size, `${rotation}°`].filter(Boolean).join(" · ");
+  }
+
   /** The display as it will be, which the arrows turn a quarter at a time. */
   private renderPreview(): TemplateResult {
-    const { display } = this;
+    const { trial } = this;
     const text = strings.newDashboard;
     return html`
-      <section class="preview" aria-label=${text.previewLabel}>
+      <section
+        class="preview ${trial ? "trial" : ""}"
+        aria-label=${text.previewLabel}
+      >
         <div class="preview-stage">
           ${this.renderTurnButton(-1, text.turnLeft, "mdi:rotate-left")}
           ${this.renderTurnButton(1, text.turnRight, "mdi:rotate-right")}
-          <ods-display-preview
-            turns
-            .width=${display.width}
-            .height=${display.height}
-            .rotation=${display.rotation}
-            .background=${display.background}
-            .accent=${dashboardAccent(display.palette)}
-            .box=${PREVIEW_BOX}
-          ></ods-display-preview>
+          ${this.renderDrawing()} ${this.renderDrawingNote()}
         </div>
         <div class="preview-meta">
-          <span class="resolution" aria-live="polite">
-            ${strings.common.sizeInPixels(display.width, display.height)} ·
-            ${display.rotation}°
-          </span>
+          <span class="resolution" aria-live="polite">${this.summary}</span>
           ${this.renderPaletteSummary()}
         </div>
       </section>
@@ -511,7 +626,7 @@ export class OdsDisplayPicker extends LitElement {
   /** Only a display that Home Assistant knows can show which way up it hangs. */
   private renderOrientation(): TemplateResult | typeof nothing {
     const { deviceId } = this.display;
-    if (!deviceId) return nothing;
+    if (!deviceId || this.trial) return nothing;
     return html`
       <ods-orientation
         .hass=${this.hass}

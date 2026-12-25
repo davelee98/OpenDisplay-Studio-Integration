@@ -100,6 +100,18 @@ A physical display is optional for design and Media Source use.
   open, for example when a save ends, Studio shows it again for the elements as they are then.
 - When Dashboard settings are applied while an Inklet has been updated, its options come back in
   their [new form](inklet-spec.md#migrations), in the same undo step.
+- **Try another display** in the toolbar of both editors shows the open dashboard on any display,
+  unsaved edits included. The dialog works on a copy: the document, undo, the link to the display
+  and the canvas stay as they are, and nothing is saved or sent. It has the choice of a display of
+  Dashboard settings without the card that finds out which way up. Each choice goes through
+  `change_display` like Apply does, with the nearest color for each one the display lacks, and
+  `preview_sending` draws the result as the display would get it: upright, with real data and
+  without examples. Below the picture are the names that the second step of Dashboard settings
+  gives, and the Inklets that have no source yet. A refusal takes the place of the picture. The
+  next choice replaces one that is still being drawn. A picture is shown once it has arrived, and
+  one that does not arrive is a refusal too. States that change do not draw it again.
+- In a narrow window the toolbar drops what is needed least: the number of layers, then the texts
+  of **Try another display**, of the padding, and of Pan and Grid. On a phone it scrolls sideways.
 - **Send to device** uses the settings as they are in the editor. The action
   `opendisplay_studio.send_dashboard` keeps the display of the last save.
 - Picking another device takes its colors, which can still be changed. A profile offers its own

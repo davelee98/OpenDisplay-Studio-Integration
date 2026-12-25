@@ -96,6 +96,7 @@ export interface OdsEventMap {
     agreed?: AgreedReview;
   };
   "dashboard-settings-close": undefined;
+  "display-trial-close": undefined;
   /** A color was picked for one that the display lacks. */
   "color-mapping-change": { source: string; color: string };
   /** Another display was chosen, or something about it was changed. */
