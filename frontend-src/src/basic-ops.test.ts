@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   applyReadyMade,
+  breakUpRegionIn,
   mergeRegionsIn,
   moveWidget,
   placeWidget,
   regionForNewWidget,
   resizeGridIn,
-  splitRegionIn,
   widgetInRegion,
   widgetsOf,
   withMode,
@@ -30,9 +30,7 @@ const layoutOf = (dashboard: Dashboard): GridLayout => {
 };
 
 const fill = (dashboard: Dashboard, regionId: string): void => {
-  const region = layoutOf(dashboard).regions.find((r) => r.id === regionId);
-  if (!region) throw new Error("No such region");
-  placeWidget(dashboard, widgetDefinition("sensor-card"), region, FRAME);
+  placeWidget(dashboard, widgetDefinition("sensor-card"), regionId, FRAME);
 };
 
 describe("withMode", () => {
@@ -69,7 +67,7 @@ describe("placeWidget", () => {
     const widget = placeWidget(
       dashboard,
       widgetDefinition("sensor-card"),
-      first,
+      first.id,
       FRAME
     );
 
@@ -84,9 +82,13 @@ describe("regionForNewWidget", () => {
     const dashboard = basicDashboard();
     const layout = layoutOf(dashboard);
 
-    const region = regionForNewWidget(dashboard, layout, layout.regions[2].id);
+    const regionId = regionForNewWidget(
+      dashboard,
+      layout,
+      layout.regions[2].id
+    );
 
-    expect(region?.id).toBe(layout.regions[2].id);
+    expect(regionId).toBe(layout.regions[2].id);
   });
 
   it("falls back to the first free region when the chosen one is taken", () => {
@@ -94,9 +96,13 @@ describe("regionForNewWidget", () => {
     const layout = layoutOf(dashboard);
     fill(dashboard, layout.regions[0].id);
 
-    const region = regionForNewWidget(dashboard, layout, layout.regions[0].id);
+    const regionId = regionForNewWidget(
+      dashboard,
+      layout,
+      layout.regions[0].id
+    );
 
-    expect(region?.id).toBe(layout.regions[1].id);
+    expect(regionId).toBe(layout.regions[1].id);
   });
 
   it("finds nothing when every region holds a widget", () => {
@@ -242,13 +248,13 @@ describe("mergeRegionsIn", () => {
   });
 });
 
-describe("splitRegionIn", () => {
+describe("breakUpRegionIn", () => {
   it("keeps the widget in the first cell of the region it was cut from", () => {
     const dashboard = basicDashboard();
     mergeRegionsIn(dashboard, WHOLE);
     fillCells(dashboard, "0,0");
 
-    splitRegionIn(dashboard, layoutOf(dashboard).regions[0].id);
+    breakUpRegionIn(dashboard, layoutOf(dashboard).regions[0].id);
 
     expect(layoutOf(dashboard).regions).toHaveLength(4);
     expect(places(dashboard)).toEqual({ "0,0": "0,0" });
@@ -377,4 +383,97 @@ describe("applyReadyMade", () => {
       }
     }
   );
+});
+
+describe("a layout with splits", () => {
+  /** Two by two regions; the first is cut into upper and lower, the last into left and right. */
+  const splitDashboard = (): Dashboard => {
+    const dashboard = basicDashboard();
+    dashboard.layout = {
+      ...layoutOf(dashboard),
+      splits: [
+        {
+          region: "region-1",
+          newRegion: "lower",
+          direction: "rows",
+          sizes: [1, 1],
+        },
+        {
+          region: "region-4",
+          newRegion: "right",
+          direction: "columns",
+          sizes: [1, 1],
+        },
+      ],
+    };
+    return dashboard;
+  };
+
+  const fillRegions = (dashboard: Dashboard, ...regionIds: string[]): void => {
+    for (const regionId of regionIds) {
+      fill(dashboard, regionId);
+      dashboard.items[dashboard.items.length - 1].name = regionId;
+    }
+  };
+
+  const regionsOf = (
+    dashboard: Dashboard
+  ): Record<string, string | undefined> =>
+    Object.fromEntries(
+      widgetsOf(dashboard).map(({ name, region }) => [name, region])
+    );
+
+  it("takes new and moved widgets in its new regions", () => {
+    const dashboard = splitDashboard();
+    fillRegions(dashboard, "region-1", "region-2", "region-3", "region-4");
+    const [first] = widgetsOf(dashboard);
+
+    expect(regionForNewWidget(dashboard, layoutOf(dashboard), "")).toBe(
+      "lower"
+    );
+    moveWidget(dashboard, first.id, "right");
+
+    expect(first.region).toBe("right");
+  });
+
+  it("keeps the widget of a part when its region is broken up", () => {
+    const dashboard = splitDashboard();
+    fillRegions(dashboard, "lower", "region-2");
+
+    expect(breakUpRegionIn(dashboard, "region-1")).toEqual([]);
+
+    expect(layoutOf(dashboard).regions[0].id).toBe("lower");
+    expect(regionsOf(dashboard)).toEqual({
+      lower: "lower",
+      "region-2": "region-2",
+    });
+  });
+
+  it("moves the second widget of a region that is broken up to a free one", () => {
+    const dashboard = splitDashboard();
+    fillRegions(dashboard, "lower", "region-1", "region-2");
+
+    expect(breakUpRegionIn(dashboard, "region-1")).toEqual([]);
+
+    expect(regionsOf(dashboard)).toEqual({
+      "region-1": "region-1",
+      "region-2": "region-2",
+      lower: "region-3",
+    });
+  });
+
+  it("names the widget that has no place when a full dashboard loses a part", () => {
+    const dashboard = splitDashboard();
+    fillRegions(
+      dashboard,
+      ...["region-1", "region-2", "region-3", "region-4", "lower", "right"]
+    );
+
+    expect(names(breakUpRegionIn(dashboard, "region-1"))).toEqual(["lower"]);
+    expect(names(mergeRegionsIn(dashboard, TOP_ROW))).toEqual(["region-2"]);
+    expect(names(applyReadyMade(dashboard, readyMade("two-rows")))).toEqual([
+      "region-4",
+      "right",
+    ]);
+  });
 });

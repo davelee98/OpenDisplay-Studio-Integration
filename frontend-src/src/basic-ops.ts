@@ -1,18 +1,17 @@
 import { createWidgetItem } from "./dashboard-ops";
 import {
+  breakUpRegion,
   cutGrid,
   evenLayout,
   mergeRegions,
-  readingOrder,
   resizeGrid,
-  splitRegion,
   type CellRectangle,
   type GridCut,
 } from "./grid-layout";
+import { inReadingOrder, regionIdsOf } from "./region-splits";
 import type {
   Dashboard,
   GridLayout,
-  GridRegion,
   ItemFrame,
   WidgetDefinition,
   WidgetItem,
@@ -60,10 +59,10 @@ export const regionForNewWidget = (
   dashboard: Dashboard,
   layout: GridLayout,
   chosenRegionId: string
-): GridRegion | undefined => {
+): string | undefined => {
   const occupied = occupiedRegionIds(dashboard);
-  const free = layout.regions.filter((region) => !occupied.has(region.id));
-  return free.find((region) => region.id === chosenRegionId) ?? free[0];
+  const free = regionIdsOf(layout).filter((id) => !occupied.has(id));
+  return free.includes(chosenRegionId) ? chosenRegionId : free[0];
 };
 
 /**
@@ -73,11 +72,11 @@ export const regionForNewWidget = (
 export const placeWidget = (
   dashboard: Dashboard,
   definition: WidgetDefinition,
-  region: GridRegion,
+  regionId: string,
   frame?: ItemFrame
 ): WidgetItem => {
   const widget = createWidgetItem(definition, 0, 0, dashboard);
-  widget.region = region.id;
+  widget.region = regionId;
   if (frame) widget.frame = { ...frame };
   dashboard.items.push(widget);
   return widget;
@@ -93,8 +92,8 @@ export const moveWidget = (
   regionId: string
 ): void => {
   const widget = widgetsOf(dashboard).find((item) => item.id === itemId);
-  const exists = dashboard.layout?.regions.some(({ id }) => id === regionId);
-  if (!widget || !exists) return;
+  const { layout } = dashboard;
+  if (!widget || !layout || !regionIdsOf(layout).includes(regionId)) return;
   const other = widgetInRegion(dashboard, regionId);
   if (other) other.region = widget.region;
   widget.region = regionId;
@@ -105,9 +104,7 @@ const widgetsInReadingOrder = (
   dashboard: Dashboard,
   layout: GridLayout
 ): WidgetItem[] =>
-  layout.regions
-    .toSorted(readingOrder)
-    .flatMap((region) => widgetInRegion(dashboard, region.id) ?? []);
+  inReadingOrder(layout).flatMap((id) => widgetInRegion(dashboard, id) ?? []);
 
 /**
  * The one rule for what happens to the widgets when the layout changes. A widget stays where
@@ -120,17 +117,15 @@ const changeLayout = (
   layout: GridLayout,
   next: GridLayout
 ): WidgetItem[] => {
-  const remaining = new Set(next.regions.map((region) => region.id));
+  const remaining = new Set(regionIdsOf(next));
   const occupied = occupiedRegionIds(dashboard);
-  const free = next.regions
-    .filter((region) => !occupied.has(region.id))
-    .sort(readingOrder);
+  const free = inReadingOrder(next).filter((id) => !occupied.has(id));
   const moving = widgetsInReadingOrder(dashboard, layout).filter(
     (widget) => !remaining.has(widget.region ?? "")
   );
   const leftOut = moving.slice(free.length);
   moving.slice(0, free.length).forEach((widget, index) => {
-    widget.region = free[index].id;
+    widget.region = free[index];
   });
   dashboard.items = dashboard.items.filter(
     (item) => item.kind !== "widget" || !leftOut.includes(item)
@@ -151,11 +146,16 @@ export const mergeRegionsIn = (
   return changeLayout(dashboard, layout, next);
 };
 
-/** Cuts a region back into cells, which leaves a region for every widget. */
-export const splitRegionIn = (dashboard: Dashboard, regionId: string): void => {
+/** Breaks up a region; returns the widgets of its parts that no region is left for. */
+export const breakUpRegionIn = (
+  dashboard: Dashboard,
+  regionId: string
+): WidgetItem[] => {
   const { layout } = dashboard;
-  if (!layout) return;
-  changeLayout(dashboard, layout, splitRegion(layout, regionId));
+  if (!layout) return [];
+  const occupied = occupiedRegionIds(dashboard);
+  const next = breakUpRegion(layout, regionId, occupied);
+  return changeLayout(dashboard, layout, next);
 };
 
 /** Gives the grid another size; returns the widgets that no region is left for. */

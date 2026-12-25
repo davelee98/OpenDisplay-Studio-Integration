@@ -532,6 +532,47 @@ async def test_the_outline_of_a_basic_dashboard_has_its_regions(
     assert [item["region"] for item in outline["items"]] == [1, 2]
 
 
+async def test_a_problem_report_tells_the_sizes_and_the_region_that_was_split_off(
+    hass: HomeAssistant, entry: ConfigEntry, storage: dict[str, Any]
+) -> None:
+    names = [marker() for _ in range(4)]
+    layout = {
+        "columns": 2,
+        "rows": 1,
+        "gap": 8,
+        "columnSizes": [2, 3],
+        "regions": [
+            {"id": names[n], "row": 0, "column": n, "rowSpan": 1, "columnSpan": 1}
+            for n in range(2)
+        ],
+        "splits": [
+            {
+                "region": whole,
+                "newRegion": new,
+                "direction": direction,
+                "sizes": [1, 1],
+            }
+            for whole, new, direction in (
+                (names[0], names[2], "rows"),
+                (names[2], names[3], "columns"),
+            )
+        ],
+    }
+    card = private_widget("sensor-card", region=names[3])
+    await load(hass, storage, private_dashboard([card], mode="basic", layout=layout))
+
+    report = await async_get_config_entry_diagnostics(hass, entry)
+
+    [outline] = report["dashboards"]["list"]
+    assert outline["layout"]["columnSizes"] == [2, 3]
+    assert outline["layout"]["splits"] == [
+        {"region": 1, "direction": "rows", "sizes": [1, 1]},
+        {"region": 3, "direction": "columns", "sizes": [1, 1]},
+    ]
+    assert outline["items"][0]["region"] == 4
+    assert not any(name in json.dumps(report) for name in names)
+
+
 async def test_a_broken_dashboard_shows_the_failed_check_and_its_layout_rules(
     hass: HomeAssistant, entry: ConfigEntry, storage: dict[str, Any]
 ) -> None:

@@ -27,7 +27,12 @@ class DashboardValidationError(ValueError):
 
 
 class LayoutDoesNotFitError(DashboardValidationError):
-    """The grid of a basic dashboard puts a widget too far outside the display."""
+    """
+    The layout of a basic dashboard has too little room on the display.
+
+    Its grid puts a widget too far outside, or sizes or splits leave a column, a row or
+    a part of a region without a pixel, even where there is no widget.
+    """
 
     code = "layout_does_not_fit"
 

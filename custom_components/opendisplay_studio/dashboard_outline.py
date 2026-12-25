@@ -16,7 +16,7 @@ from typing import Any, Final
 
 from homeassistant.generated.languages import LANGUAGES
 
-from .basic_layout import MAX_LINES
+from .basic_layout import CUTS, MAX_LINES, MAX_SPLITS, SIZES
 from .const import OPTIONAL_DISPLAY_CHOICES
 from .dashboards import MODES, TIME_FORMATS
 from .fonts import BUNDLED_FONTS
@@ -131,7 +131,7 @@ class DashboardOutliner:
             return {"structure": UNKNOWN}
         items = dashboard.get("items")
         layout = _object(dashboard.get("layout"))
-        regions = _entries(layout.get("regions"))[:MAX_REGIONS]
+        region_ids = _region_ids(layout)
         result: Outline = {
             **_numbers(dashboard, ("schemaVersion",)),
             **_present(dashboard, ("mode",), lambda value: choice(value, MODES)),
@@ -145,20 +145,39 @@ class DashboardOutliner:
             "display": self._display(_object(dashboard.get("display"))),
         }
         if "layout" in dashboard:
-            result["layout"] = {
-                **_numbers(layout, ("columns", "rows", "gap")),
-                "regions": [
-                    _numbers(_object(region), REGION)
-                    for region in regions
-                    if self.allowance.take()
-                ],
-            }
+            result["layout"] = self._layout(layout, region_ids)
         return {
             **result,
             "itemCount": count_items(items),
-            "items": self._items(items, regions, depth=1),
+            "items": self._items(items, region_ids, depth=1),
             **_unknown_keys(dashboard, DASHBOARD_KEYS),
         }
+
+    def _layout(self, layout: Mapping[str, Any], region_ids: list[Any]) -> Outline:
+        """Describe the grid; a split tells which region it cuts by its number."""
+        regions = _entries(layout.get("regions"))[:MAX_REGIONS]
+        described: Outline = {
+            **_numbers(layout, ("columns", "rows", "gap")),
+            **_present(layout, tuple(SIZES.values()), _line_sizes),
+            "regions": [
+                _numbers(_object(region), REGION)
+                for region in regions
+                if self.allowance.take()
+            ],
+        }
+        if "splits" in layout:
+            described["splits"] = [
+                {
+                    "region": _region_number(split.get("region"), region_ids),
+                    **_present(
+                        split, ("direction",), lambda value: choice(value, CUTS)
+                    ),
+                    **_present(split, ("sizes",), _line_sizes),
+                }
+                for split in map(_object, _entries(layout["splits"])[:MAX_SPLITS])
+                if self.allowance.take()
+            ]
+        return described
 
     def _display(self, display: Mapping[str, Any]) -> Outline:
         device = display.get("deviceId")
@@ -184,14 +203,16 @@ class DashboardOutliner:
             result["sentTo"] = number or UNKNOWN
         return result
 
-    def _items(self, items: object, regions: list[Any], *, depth: int) -> list[Outline]:
+    def _items(
+        self, items: object, region_ids: list[Any], *, depth: int
+    ) -> list[Outline]:
         return [
-            self._item(_object(item), regions, depth)
+            self._item(_object(item), region_ids, depth)
             for item in _entries(items)
             if self.allowance.take()
         ]
 
-    def _item(self, item: dict[str, Any], regions: list[Any], depth: int) -> Outline:
+    def _item(self, item: dict[str, Any], region_ids: list[Any], depth: int) -> Outline:
         kind = choice(item.get("kind"), KINDS)
         result: Outline = {"kind": kind}
         fields: frozenset[str] = frozenset()
@@ -205,7 +226,7 @@ class DashboardOutliner:
         elif kind == "widget":
             result |= self._widget(item)
             if "region" in item:
-                result["region"] = _region_number(item["region"], regions)
+                result["region"] = _region_number(item["region"], region_ids)
         elif kind == CONTAINER_KIND:
             result |= _numbers(item, FRAME) | _switches(item, ("grouped",))
             result["hasBackground"] = item.get("background") is not None
@@ -219,7 +240,7 @@ class DashboardOutliner:
             result["unknownItemKeys"] = unknown["unknownKeys"]
         if "children" in item:
             result["children"] = (
-                self._items(item["children"], regions, depth=depth + 1)
+                self._items(item["children"], region_ids, depth=depth + 1)
                 if depth <= MAX_DEPTH
                 else {"tooDeep": count_items(item["children"])}
             )
@@ -292,10 +313,24 @@ FIELD_READERS: Final[dict[str, Callable[[Any], Any]]] = {
 }
 
 
-def _region_number(region: object, regions: list[Any]) -> int | str:
-    """Return the place of an item's region in the list of the layout, from 1."""
-    ids = [_object(entry).get("id") for entry in regions]
-    return ids.index(region) + 1 if region in ids else UNKNOWN
+def _line_sizes(value: object) -> list[int | str]:
+    """Return the sizes of columns, rows or the parts of a split."""
+    return [whole_number(size) for size in _entries(value)[:MAX_LINES]]
+
+
+def _region_ids(layout: Mapping[str, Any]) -> list[Any]:
+    """Return the ids of the regions in the order of their letters in the panel."""
+    regions = _entries(layout.get("regions"))[:MAX_REGIONS]
+    splits = _entries(layout.get("splits"))[:MAX_SPLITS]
+    return [
+        *(_object(region).get("id") for region in regions),
+        *(_object(split).get("newRegion") for split in splits),
+    ]
+
+
+def _region_number(region: object, region_ids: list[Any]) -> int | str:
+    """Return the place of a region among those of the layout, from 1."""
+    return region_ids.index(region) + 1 if region in region_ids else UNKNOWN
 
 
 def _templates(item: Mapping[str, Any], fields: frozenset[str]) -> Outline:

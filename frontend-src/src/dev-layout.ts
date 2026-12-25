@@ -1,8 +1,19 @@
-import type { Dashboard, ItemFrame, LayoutFrames } from "./types";
+import { isAdjusted, lineSizes } from "./region-splits";
+import type {
+  CutDirection,
+  Dashboard,
+  GridLayout,
+  GridRegion,
+  ItemFrame,
+  LayoutDivider,
+  LayoutFrames,
+  LineDivider,
+} from "./types";
 
 /**
- * The harness's stand-in for the backend's grid: the same split as the SDK's `grid()`, so
- * what the panel shows in the harness has the numbers the real backend gives.
+ * The harness's stand-in for the backend's layout: the same split as the SDK's `rows()` and
+ * `columns()`, so what the panel shows in the harness has the numbers the real backend gives.
+ * `tests/fixtures/basic_frames.json` holds both to the same ones.
  */
 
 /** Python rounds halves to the even number; so does the backend's split. */
@@ -15,60 +26,228 @@ const roundHalfEven = (value: number): number => {
 
 const splitLine = (
   total: number,
-  count: number,
+  sizes: number[],
   gap: number
 ): Array<{ offset: number; length: number }> => {
+  const count = sizes.length;
   const available = Math.max(count, total - gap * (count - 1));
+  const sizeSum = sizes.reduce((sum, size) => sum + size, 0);
   const spans: Array<{ offset: number; length: number }> = [];
+  let used = 0;
   let start = 0;
-  for (let index = 0; index < count; index += 1) {
-    const end = roundHalfEven((available * (index + 1)) / count);
+  sizes.forEach((size, index) => {
+    used += size;
+    const end = roundHalfEven((available * used) / sizeSum);
     spans.push({
       offset: start + gap * index,
       length: Math.max(1, end - start),
     });
     start = end;
-  }
+  });
   return spans;
 };
 
-export const mockLayoutFrames = (
-  dashboard: Pick<Dashboard, "layout" | "display">
-): LayoutFrames => {
-  const layout = dashboard.layout;
-  if (!layout) return { cells: [], regions: [] };
-  const { width, height, padding } = dashboard.display;
-  const columns = splitLine(width - 2 * padding, layout.columns, layout.gap);
-  const rows = splitLine(height - 2 * padding, layout.rows, layout.gap);
-  const cells: ItemFrame[] = rows.flatMap((row) =>
-    columns.map((column) => ({
-      x: padding + column.offset,
-      y: padding + row.offset,
-      width: column.length,
-      height: row.length,
-    }))
-  );
-  const regions = layout.regions.map((region) => {
-    const first = cells[region.row * layout.columns + region.column];
-    const last =
-      cells[
-        (region.row + region.rowSpan - 1) * layout.columns +
-          region.column +
-          region.columnSpan -
-          1
-      ];
-    return {
-      id: region.id,
-      x: first.x,
-      y: first.y,
-      width: last.x + last.width - first.x,
-      height: last.y + last.height - first.y,
-    };
-  });
-  return { cells, regions };
+const cutBox = (
+  box: ItemFrame,
+  direction: CutDirection,
+  sizes: number[],
+  gap: number
+): ItemFrame[] => {
+  if (direction === "columns") {
+    return splitLine(box.width, sizes, gap).map(({ offset, length }) => ({
+      ...box,
+      x: box.x + offset,
+      width: length,
+    }));
+  }
+  return splitLine(box.height, sizes, gap).map(({ offset, length }) => ({
+    ...box,
+    y: box.y + offset,
+    height: length,
+  }));
 };
 
-/** Whether every widget starts at most one display length behind the display, as in the backend. */
+/** The box from one frame to another one, which is below it, to its right or both. */
+const boxAround = (first: ItemFrame, last: ItemFrame): ItemFrame => ({
+  x: first.x,
+  y: first.y,
+  width: last.x + last.width - first.x,
+  height: last.y + last.height - first.y,
+});
+
+const lengthOf = (box: ItemFrame, direction: CutDirection): number =>
+  direction === "columns" ? box.width : box.height;
+
+/** What all dividers of the same parts have in common. */
+const sharedPlace = (
+  direction: CutDirection,
+  parts: ItemFrame[]
+): Pick<LayoutDivider, "direction" | "start" | "available"> => ({
+  direction,
+  start: direction === "columns" ? parts[0].x : parts[0].y,
+  available: parts.reduce((sum, part) => sum + lengthOf(part, direction), 0),
+});
+
+/** Whether parts have, with the gaps between them, the length that they were cut from. */
+const fills = (
+  whole: ItemFrame,
+  direction: CutDirection,
+  parts: ItemFrame[],
+  gap: number
+): boolean =>
+  sharedPlace(direction, parts).available + gap * (parts.length - 1) ===
+  lengthOf(whole, direction);
+
+const gapBetween = (
+  direction: CutDirection,
+  before: ItemFrame,
+  after: ItemFrame
+): ItemFrame => {
+  const around = boxAround(before, after);
+  if (direction === "columns") {
+    const x = before.x + before.width;
+    return { ...around, x, width: after.x - x };
+  }
+  const y = before.y + before.height;
+  return { ...around, y, height: after.y - y };
+};
+
+interface Cell {
+  frame: ItemFrame;
+  region?: GridRegion;
+}
+
+/** The gaps on a line of the grid; `tracks` are the rows of cells that a column line cuts. */
+const linePieces = (
+  tracks: Cell[][],
+  direction: CutDirection,
+  line: number
+): ItemFrame[] => {
+  const pieces: ItemFrame[] = [];
+  let first: ItemFrame | undefined;
+  for (const track of tracks) {
+    const [before, after] = [track[line - 1], track[line]];
+    if (before.region === after.region) {
+      first = undefined;
+      continue;
+    }
+    // The piece of the track before goes on.
+    if (first) pieces.pop();
+    first ??= before.frame;
+    pieces.push(gapBetween(direction, first, after.frame));
+  }
+  return pieces;
+};
+
+const lineDividers = (
+  tracks: Cell[][],
+  direction: CutDirection
+): LineDivider[] => {
+  const parts = tracks[0].map(({ frame }) => frame);
+  const shared = sharedPlace(direction, parts);
+  return parts
+    .map((_, line) => ({
+      line,
+      ...shared,
+      pieces: line > 0 ? linePieces(tracks, direction, line) : [],
+    }))
+    .filter(({ pieces }) => pieces.length > 0);
+};
+
+const covers = (region: GridRegion, row: number, column: number): boolean =>
+  row >= region.row &&
+  row < region.row + region.rowSpan &&
+  column >= region.column &&
+  column < region.column + region.columnSpan;
+
+const gridCells = (layout: GridLayout, area: ItemFrame): Cell[][] =>
+  cutBox(area, "rows", lineSizes(layout, "rows"), layout.gap).map((line, row) =>
+    cutBox(line, "columns", lineSizes(layout, "columns"), layout.gap).map(
+      (frame, column) => ({
+        frame,
+        region: layout.regions.find((region) => covers(region, row, column)),
+      })
+    )
+  );
+
+const regionFrame = (
+  cells: Cell[][],
+  { row, column, rowSpan, columnSpan }: GridRegion
+): ItemFrame =>
+  boxAround(
+    cells[row][column].frame,
+    cells[row + rowSpan - 1][column + columnSpan - 1].frame
+  );
+
+/** Where a layout is, and whether each part has the room that the backend asks for. */
+const placeLayout = (
+  layout: GridLayout,
+  display: Dashboard["display"]
+): LayoutFrames & { hasRoom: boolean } => {
+  const { gap } = layout;
+  const { width, height, padding } = display;
+  const area = {
+    x: padding,
+    y: padding,
+    width: width - 2 * padding,
+    height: height - 2 * padding,
+  };
+  const rows = gridCells(layout, area);
+  const columns = rows[0].map((_, column) => rows.map((row) => row[column]));
+  const regions = new Map(
+    layout.regions.map((region) => [region.id, regionFrame(rows, region)])
+  );
+  const dividers: LayoutDivider[] = [
+    ...lineDividers(rows, "columns"),
+    ...lineDividers(columns, "rows"),
+  ];
+  const [topRow, firstColumn] = [rows[0], columns[0]].map((cells) =>
+    cells.map(({ frame }) => frame)
+  );
+  let hasRoom =
+    !isAdjusted(layout) ||
+    (fills(area, "columns", topRow, gap) &&
+      fills(area, "rows", firstColumn, gap));
+  for (const { region, newRegion, direction, sizes } of layout.splits ?? []) {
+    const whole = regions.get(region);
+    if (!whole) continue;
+    const parts = cutBox(whole, direction, sizes, gap);
+    const [before, after] = parts;
+    hasRoom &&= fills(whole, direction, parts, gap);
+    regions.set(region, before).set(newRegion, after);
+    dividers.push({
+      newRegion,
+      ...sharedPlace(direction, parts),
+      pieces: [gapBetween(direction, before, after)],
+    });
+  }
+  return {
+    cells: rows.flat().map(({ frame }) => frame),
+    regions: [...regions].map(([id, frame]) => ({ id, ...frame })),
+    dividers,
+    hasRoom,
+  };
+};
+
+type Design = Pick<Dashboard, "layout" | "display">;
+
+export const mockLayoutFrames = (design: Design): LayoutFrames => {
+  const { layout, display } = design;
+  if (!layout) return { cells: [], regions: [], dividers: [] };
+  const { cells, regions, dividers } = placeLayout(layout, display);
+  return { cells, regions, dividers };
+};
+
+/** Whether the backend accepts a layout with moved lines or splits on a display. */
+export const hasRoomFor = (design: Design): boolean => {
+  const { layout, display } = design;
+  return !layout || placeLayout(layout, display).hasRoom;
+};
+
+/**
+ * Whether the backend accepts a dashboard: every widget starts at most one display length
+ * behind the display, and moved lines and splits leave each part some room.
+ */
 export const layoutFits = (
   dashboard: Pick<Dashboard, "layout" | "display" | "items">
 ): boolean => {
@@ -76,15 +255,17 @@ export const layoutFits = (
   const used = new Set(
     dashboard.items.map((item) => ("region" in item ? item.region : undefined))
   );
-  return mockLayoutFrames(dashboard)
-    .regions.filter(({ id }) => used.has(id))
-    .every(
-      (frame) =>
-        frame.x <= 2 * width &&
-        frame.y <= 2 * height &&
-        frame.width <= 2 * width &&
-        frame.height <= 2 * height
-    );
+  const isNear = (frame: ItemFrame): boolean =>
+    frame.x <= 2 * width &&
+    frame.y <= 2 * height &&
+    frame.width <= 2 * width &&
+    frame.height <= 2 * height;
+  return (
+    hasRoomFor(dashboard) &&
+    mockLayoutFrames(dashboard)
+      .regions.filter(({ id }) => used.has(id))
+      .every(isNear)
+  );
 };
 
 /** The advanced dashboard that looks like a basic one, as the backend makes it. */

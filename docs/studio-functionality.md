@@ -160,6 +160,46 @@ keeps your changes. Choose opposite corners to merge whole regions into a rectan
 Every cell belongs to exactly one region. Double-clicking a merged region splits it back into
 cells. The backend computes pixel frames for the preview and saved dashboard.
 
+**Lines that were moved, and split regions.** The YAML of a Basic dashboard can give columns and
+rows different sizes and split a region in two. The editor shows both, but cannot make them yet.
+
+```yaml
+layout:
+  columns: 2
+  rows: 2
+  gap: 8
+  columnSizes: [1, 3]   # a quarter and three quarters
+  rowSizes: [2, 1]
+  regions: [...]        # as in any grid
+  splits:
+    - region: region-1
+      newRegion: region-5
+      direction: columns
+      sizes: [1, 1]
+```
+
+- Sizes are shares of the space without the gaps, as whole numbers from 1 to 100000. Without
+  `columnSizes` or `rowSizes` the columns or rows are equal. On another display the shares stay.
+- `region` keeps the left or top part and `newRegion` gets the other one, with the usual gap
+  between them. `columns` puts the parts side by side, `rows` one above the other. Splits are done
+  in their order, up to 144 of them, so a later one can cut a part again. A widget goes into
+  a new region as into any other.
+- Studio stores and exports these settings as they were written. A layout that has them must leave
+  every column, row and part at least one pixel, also where no widget is. Otherwise it is refused
+  as one that does not fit the display.
+- Joining takes a split region as a whole. Opposite corners of one join its parts again. Joining
+  keeps the other splits and all sizes.
+- Double-clicking a split region takes back the last split of its first part, with later splits of
+  the two halves. The region keeps the first widget in them.
+- Another number of columns or rows makes these equal again. The regions that stay keep their
+  splits. A ready-made layout drops sizes and splits.
+
+The `layout_frames` command answers the `cells`, `regions` and `dividers` of a layout on a display.
+A divider is a `line` of the grid or belongs to the split that made `newRegion`. It has its
+`direction`, the first pixel (`start`) and the number of pixels (`available`) that the sizes share
+out, and `pieces`, the gaps where it lies between regions. It answers `layout_does_not_fit` when
+sizes or splits have no room, and `invalid_layout` for any other mistake.
+
 In Widgets, drop a widget into an empty region or click to use the selected free region,
 falling back to the first free one. Edit its sources and appearance on the right. Regions
 determine position and size. There is no free placement, structure tree or arrange bar.
@@ -176,9 +216,11 @@ that order. If there are too few regions, a dialog names the widgets that would 
 anything changes. The change is one undo step.
 
 See [region operations](../frontend-src/src/grid-layout.ts),
+[split regions](../frontend-src/src/region-splits.ts),
 [ready-made layouts](../frontend-src/src/ready-made-layouts.ts),
-[widget placement](../frontend-src/src/basic-ops.ts) and
-[layout validation](../custom_components/opendisplay_studio/basic_layout.py).
+[widget placement](../frontend-src/src/basic-ops.ts),
+[layout validation](../custom_components/opendisplay_studio/basic_layout.py) and
+[dividers](../custom_components/opendisplay_studio/layout_dividers.py).
 
 ### Starter dashboards
 
