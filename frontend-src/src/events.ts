@@ -4,6 +4,7 @@ import type { DashboardFileFormat } from "./dashboard-file";
 import type { DashboardFormData, DashboardSettings } from "./dashboards";
 import type { AgreedReview } from "./display-review";
 import type { DropPlace } from "./drop-place";
+import type { AskedSize } from "./layout-resize";
 import type { CellRectangle } from "./grid-layout";
 import type { GuideAction } from "./guide";
 import type { ContainerLayout } from "./layout-controls";
@@ -16,7 +17,9 @@ import type {
   DashboardMode,
   DashboardVersion,
   Display,
+  DisplaySchedule,
   GridLayout,
+  QuietHours,
   Rotation,
   Starter,
   StudioItem,
@@ -78,6 +81,11 @@ export interface OdsEventMap {
   "broken-dashboard-export": { dashboard: BrokenDashboard };
   "broken-dashboard-versions": { dashboard: BrokenDashboard };
   "broken-dashboard-delete": { dashboard: BrokenDashboard };
+  // what the displays show by themselves
+  /** Something was changed for one display; what is left out stays as it is. */
+  "schedule-change": { changes: Partial<DisplaySchedule> };
+  "quiet-hours-change": { hours: QuietHours | null };
+  "update-offer-close": undefined;
   // settings of the open dashboard
   "dashboard-settings-open": undefined;
   "dashboard-settings-apply": {
@@ -105,6 +113,8 @@ export interface OdsEventMap {
   // the guided start
   "guide-open": undefined;
   "guide-close": undefined;
+  /** The display is kept up to date after all, although no answer said so. */
+  "guide-kept": undefined;
   "guide-action": { action: GuideAction };
   // header
   "show-dashboards": undefined;
@@ -163,6 +173,8 @@ export interface OdsEventMap {
   };
   /** An element of a layout was let go, `by` pixels of the display from its place. */
   "item-drop": { itemId: string; place: DropPlace; by: Offset };
+  /** A handle of an element of a layout was let go; without a `size` nobody knows it yet. */
+  "layout-resize": { itemId: string; size?: AskedSize };
   "item-rename": { itemId: string; name: string };
   /** A right click: on an element of the canvas, on a row of the tree, or on empty canvas. */
   "context-menu": {

@@ -57,6 +57,26 @@ describe("scaleChildren", () => {
     expect(primitiveOf(group.children[1]).width).toBe(1);
   });
 
+  it("scales the box of an automatic container and leaves the rest to its layout", () => {
+    const child = { ...widgetItem(), layoutRules: { w: 40, h: 30 } };
+    const row = containerItem("row", [child, textItem("t")], {
+      layoutRules: { display: "flex", gap: 8 },
+    });
+    const { x, y, width, height } = row;
+    const before = structuredClone(row);
+    const group = containerItem("g", [row], { grouped: true });
+
+    scale(group, 2, 0.5);
+
+    expect(row).toEqual({
+      ...before,
+      x: x * 2,
+      y: y / 2,
+      width: width * 2,
+      height: height / 2,
+    });
+  });
+
   it("keeps an outline of zero at zero", () => {
     const flat = rectangleItem("r", { width: 0 });
     const group = containerItem("g", [flat], { grouped: true });

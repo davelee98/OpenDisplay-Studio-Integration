@@ -308,6 +308,7 @@ import "./ods-shortcuts-dialog";
 import "./ods-basic-steps";
 import "./ods-gallery";
 import "./ods-guide-dialog";
+import "./ods-update-offer";
 import "./ods-layout-panel";
 import "./ods-settings";
 import "./ods-header";
@@ -622,6 +623,8 @@ export class OdsApp extends LitElement {
   @state() private widgetErrors: WidgetLoadError[] = [];
   @state() private notice = "";
   @state() private sending = false;
+  /** The picture sent last from the editor, and whether its dashboard was saved and Ready. */
+  @state() private sent?: { dashboard: Dashboard; isSavedReady: boolean };
   /** A dashboard file waiting for the user to confirm its import. */
   @state() private importing?: PendingImport;
   /** The edited YAML of the open dashboard, until it is applied or discarded. */
@@ -773,12 +776,15 @@ export class OdsApp extends LitElement {
     store: (dashboard) => this.addNew(dashboard),
     edit: (dashboard) => this.openDashboard(dashboard),
     startEmpty: (display) => void this.openNewDashboard(display),
-    tell: (news) => {
-      this.guideNews = [...this.guideNews, news];
-    },
+    tell: (news) => this.tellNews(news),
     closed: () => void this.keepFocus(),
     changed: () => this.requestUpdate(),
   });
+
+  /** Says in the page what became of something once its own place is gone. */
+  private readonly tellNews = (news: GuideNews): void => {
+    this.guideNews = [...this.guideNews, news];
+  };
 
   private get selectedItemId(): string {
     return this.selection.at(-1) ?? "";
@@ -1447,12 +1453,18 @@ export class OdsApp extends LitElement {
   }
 
   private async sendToDevice(): Promise<void> {
-    if (!this.hass || !this.current) return;
+    const { hass, current: dashboard } = this;
+    if (!hass || !dashboard) return;
+    const isSavedReady = !this.dirty && dashboard.status === "ready";
     this.sending = true;
+    this.sent = undefined;
     this.error = "";
     const send = this.deliveries.beginSend();
     try {
-      send.answer(await api.sendToDevice(this.hass, this.current));
+      const answer = await api.sendToDevice(hass, dashboard);
+      send.answer(answer);
+      const isWanted = send.isWanted() && !answer.isReplaced;
+      if (isWanted) this.sent = { dashboard, isSavedReady };
     } catch (error) {
       if (!send.isWanted()) return;
       this.error = messageFrom(error, strings.app.sendFailed);
@@ -2172,7 +2184,7 @@ export class OdsApp extends LitElement {
       heading: text.pasteTitle,
       body: text.pasteBody,
       confirmLabel: strings.commands.paste,
-      discarded: rulesLostIn(data.items, parent),
+      discarded: rulesLostIn(data.items, parent, data.source?.items),
       failure: text.pasteFailed,
       asked: this.askAboutPaste(dashboard),
       goOn: () => this.pasteAt(dashboard, data, target, placement),
@@ -3579,7 +3591,10 @@ export class OdsApp extends LitElement {
     this.closeYaml();
     this.dropSettings();
     this.pictures.leave();
-    if (view === "dashboards" || view === "settings") this.dropLayoutChange();
+    if (view === "dashboards" || view === "settings") {
+      this.dropLayoutChange();
+      this.sent = undefined;
+    }
     this.view = view;
   }
 
@@ -3759,6 +3774,16 @@ export class OdsApp extends LitElement {
   private onItemDrop(event: OdsEvent<"item-drop">): void {
     const { itemId, place, by } = event.detail;
     this.dropElement(itemId, place, by);
+  }
+
+  private onLayoutResize(event: OdsEvent<"layout-resize">): void {
+    const { itemId, size } = event.detail;
+    if (!this.policy.allows("resize", [itemId])) return;
+    if (!size) {
+      this.explainUnknownPlace();
+      return;
+    }
+    this.mutate((next) => changeLayoutRule(next, itemId, size.key, size.value));
   }
 
   /** Takes an element to where it was let go on the canvas, `by` pixels from where it was. */
@@ -4413,6 +4438,7 @@ export class OdsApp extends LitElement {
         .devices=${this.displayDevices}
         .unavailable=${this.unavailableDisplays}
         @guide-action=${this.onGuideAction}
+        @guide-kept=${() => this.guide.noteKept()}
         @guide-close=${this.closeGuide}
         @display-change=${this.onGuideDisplay}
         @starter-pick=${this.onGuideStarter}
@@ -4461,9 +4487,11 @@ export class OdsApp extends LitElement {
 
   private renderSettings(): TemplateResult {
     return html`
+      ${this.renderGuideNews()}
       <ods-settings
         .hass=${this.hass}
         .dashboards=${this.dashboards}
+        .tell=${this.tellNews}
         .widgets=${this.widgets}
         .widgetErrors=${this.widgetErrors}
         @settings-close=${this.showGallery}
@@ -4525,6 +4553,7 @@ export class OdsApp extends LitElement {
         @items-transform=${this.onItemsTransform}
         @item-transform-end=${this.onItemTransformEnd}
         @item-drop=${this.onItemDrop}
+        @layout-resize=${this.onLayoutResize}
         @gesture-cancel=${this.onGestureCancel}
         @primitive-field-change=${this.onPrimitiveFieldChange}
         @snap-toggle=${this.toggleSnap}
@@ -4729,6 +4758,26 @@ export class OdsApp extends LitElement {
     void this.focusPage();
   }
 
+  private closeUpdateOffer(): void {
+    this.sent = undefined;
+    void this.focusPage();
+  }
+
+  /** After a send: what the display shows from now on. */
+  private renderUpdateOffer(): TemplateResult | typeof nothing {
+    const { sent, current } = this;
+    if (!sent || sent.dashboard.id !== current?.id) return nothing;
+    return html`
+      <ods-update-offer
+        .hass=${this.hass}
+        .sent=${sent.dashboard}
+        .tell=${this.tellNews}
+        .canKeep=${sent.isSavedReady && sent.dashboard === current}
+        @update-offer-close=${this.closeUpdateOffer}
+      ></ods-update-offer>
+    `;
+  }
+
   private closeLayoutNote(): void {
     this.layoutNote = undefined;
     void this.focusPage();
@@ -4838,6 +4887,7 @@ export class OdsApp extends LitElement {
           .message=${this.deliveries.message(this.hass)}
           @delivery-status-close=${this.closeDeliveryStatus}
         ></ods-delivery-status>
+        ${this.renderUpdateOffer()}
         ${this.guideNews.map((news) => this.renderGuideHint(news))}
         ${this.renderRefusal()} ${this.renderLayoutNote()}
         ${this.renderNarrowWarning()}

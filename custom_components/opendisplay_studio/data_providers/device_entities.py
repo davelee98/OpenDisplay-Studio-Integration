@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from functools import partial
-from typing import TYPE_CHECKING, Any, override
+from typing import TYPE_CHECKING, Any, Final, override
 
 from homeassistant.const import EntityCategory
 from homeassistant.generated.languages import LANGUAGES
@@ -12,6 +12,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.translation import async_get_translations
 
+from custom_components.opendisplay_studio.const import DOMAIN
 from custom_components.opendisplay_studio.contained_reading import (
     ReadError,
     async_read_part,
@@ -22,6 +23,32 @@ from .entity_status import NO_DEVICE_CLASS, SHARED, EntityStatusProvider
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
+
+
+def _is_left_out(entry: er.RegistryEntry) -> bool:
+    """Return whether a card never shows an entity: a setting, a control or our own."""
+    return (
+        entry.hidden_by is not None
+        or entry.entity_category == EntityCategory.CONFIG
+        or entry.platform == DOMAIN
+        or entry.domain in CONTROLS
+    )
+
+
+# The domains whose entities somebody uses, or that tell of an update.
+CONTROLS: Final = frozenset(
+    {
+        "button",
+        "date",
+        "datetime",
+        "event",
+        "number",
+        "select",
+        "text",
+        "time",
+        "update",
+    }
+)
 
 
 def _device(hass: HomeAssistant, source_id: str) -> dict[str, Any] | None:
@@ -91,19 +118,7 @@ class DeviceEntitiesProvider(DataProvider):
         entity_ids = []
         error: Exception | None = None
         for entry in sorted(entries, key=lambda entity: entity.entity_id):
-            if entry.hidden_by or entry.entity_category == EntityCategory.CONFIG:
-                continue
-            if entry.entity_id.partition(".")[0] in {
-                "button",
-                "event",
-                "text",
-                "date",
-                "datetime",
-                "time",
-                "number",
-                "select",
-                "update",
-            }:
+            if _is_left_out(entry):
                 continue
             # The first state after startup or an integration reload must refresh
             # the preview, even when there was nothing to draw this time.

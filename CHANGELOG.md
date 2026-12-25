@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Let Studio keep your displays up to date. Choose the usual dashboard of a display in the new tab
+  Displays of the settings, and Studio sends it again when something in it changes. You need no
+  automation. The tab shows the last update and what waits and why. You can set the shortest and the
+  longest interval and quiet hours. After you send a saved Ready dashboard, the editor offers the
+  same with one button.
 - Give the regions of a Basic dashboard the sizes you want. On the Layout tab, drag the line between
   two regions, or select it with the Tab key and use the arrow keys. The regions show their size in
   pixels. The line is pulled to easy parts, such as a third or a half, and stops where a widget
@@ -11,9 +16,9 @@
   split. When a region is too small, Studio says how much room it needs.
 - Get to your first dashboard in three steps. When you have none yet, a guide lets you pick your
   display, what it shows and your own calendars and sensors, and shows the picture with your data
-  before you send it. One press saves the dashboard and sends it. You can skip any step or keep a
-  draft. When no display is found, the guide helps you to add one and names those that Home Assistant
-  cannot reach. "Guide me" in New dashboard opens it again.
+  before you send it. One press saves the dashboard, sends it and keeps the display up to date with
+  it. You can skip any step or keep a draft. When no display is found, the guide helps you to add
+  one and names those that Home Assistant cannot reach. "Guide me" in New dashboard opens it again.
 - Begin with a ready-made dashboard. New dashboard offers those that fit your display, such as My
   day, Weather, Family board or Home overview, each with a picture of example data. Pick one, choose
   your own calendars, sensors and lists, and it opens as a draft. You can leave any of them empty.
@@ -51,6 +56,12 @@
   it runs on USB. A call of the action that comes earlier answers `waiting` with `send_at`, and
   Studio sends the latest one with current data when the time is over. What you send from the editor
   goes at once, and no automation replaces it while it waits for a sleeping display.
+- Control each display from Home Assistant. Its device has four new entities: choose its dashboard,
+  send it now, turn automatic refreshing on or off, and see when it was last updated. Use them on
+  Home Assistant dashboards and in automations. What you choose there goes out at once. By voice you
+  can switch the refreshing, and use scripts for the rest. A voice satellite waits like an automation.
+- A display with automatic refreshing on stays up to date by itself: Studio sends its dashboard
+  again when something in it changed, and checks it at least every hour.
 - A display that already shows exactly this picture is skipped by that action. Set `force` to send
   the picture anyway. The button in the editor always sends.
 - The answer of `opendisplay_studio.send_dashboard` has `next_change_at`, the time at which the
@@ -118,6 +129,10 @@
 - Drag the elements of such a container on the canvas: to another place in it, into it, out of it or
   into another one, also from the library. A line shows where the element goes, and everything else
   stays as it is until you let go. The container itself can be dragged and nudged too.
+- Resize an element in such a container with a handle on its right or lower side, where the layout
+  leaves the size to it. The container itself has all handles, and so has a group around it.
+- A size in pixels that you set by hand along a row or a column holds exactly, also when there is too
+  little space. The other elements make room.
 - Move any layer in the tree with `Alt` and an up or down arrow.
 - For authors of Inklets: `python -m scripts.widget_devkit check` says what is wrong with an
   Inklet: errors, text that is cut off, drawing outside the frame and missing translations, each

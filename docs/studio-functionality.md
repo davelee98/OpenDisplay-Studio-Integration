@@ -318,7 +318,8 @@ outlines and drop targets on the backend image using measured item bounds.
   in a row, a column, a grid or a masonry, and become absolute again with every element where it
   is. In such a container the first child is on top of the tree. The commands, the arrow keys and
   the tree change the order of its children and move them in and out, and an element that cannot
-  be arranged is refused with the reason. Groups omit the background, select as a unit and scale their contents when resized. Enter
+  be arranged is refused with the reason. Its children have a handle for the width and one for the
+  height, where the layout leaves them to the child. Groups omit the background, select as a unit and scale their contents when resized. Enter
   or double-click to edit members.
 - The 16 primitive definitions cover text (`text`, `multiline`), symbols (`icon`,
   `icon_sequence`, `qrcode`), images (`dlimg`), drawing (`line`, `rectangle`,
@@ -410,9 +411,11 @@ which hands over its display.
 2. **Pick what it shows.** The starters that suit the display, with the first one selected, then its
    sources. **Start with an empty dashboard** opens the New dashboard dialog with this display.
 3. **Send it.** The picture of `preview_sending`, the display it goes to, the widgets without a
-   source, and that Studio sends the picture once.
-   - **Send to** the display stores the dashboard as Ready, linked to the display, and then sends what
-     was stored. The guide then says what the answer to the send tells, as the editor does.
+   source, that Studio [keeps the display up to date](#keeping-displays-up-to-date) with it, and the
+   usual dashboard that it replaces.
+   - **Send to** the display stores the dashboard as Ready, linked to the display, makes it the usual
+     one of the display with the updates on, and then sends what was stored. The guide then says what
+     the answer to the send tells, as the editor does.
    - **Keep as draft** stores a Draft and opens it. Nothing is sent. Without a display it is the only
      choice.
 
@@ -423,6 +426,7 @@ which hands over its display.
 | No answer comes to the save | The guide ends, and nothing is sent. Studio loads the list again and asks the user to look there first, because a second try could store it twice |
 | No answer comes to the send | The guide says that the dashboard is saved and that the picture may be on its way. **Try again** only sends |
 | The dashboard is saved and cannot be sent | It stays, as Ready. **Try again** only sends |
+| The display cannot be kept up to date with it | The picture is sent all the same. The guide says why, and **Try again** repeats only what failed |
 | The guide is closed while it saves or sends | Both go on. The page then says how it ended, until the user closes the message |
 | The picture cannot be drawn | Nothing can be sent. The dashboard can be kept as a Draft |
 
@@ -504,11 +508,12 @@ call it.
   picture is on the display, or was accepted and nobody can tell more. While that picture waits for a
   sleeping display, the call stays, and goes out if the picture never arrives. A send of another
   dashboard leaves the call too, and it goes after the interval that this send began.
-- What waits is lost when HA restarts or the Studio entry is unloaded. The time of the last update
-  of each display is stored in `opendisplay_studio.deliveries`, so a restart does not shorten the
-  interval. If it cannot be read, the display may be updated at once. The file is written 10
-  seconds after a result, but at most every 15 minutes, and when HA stops. A crash can lose the last
-  quarter of an hour.
+- What waits is lost when HA restarts. It outlives a reload of the Studio entry, which HA also does
+  by itself half a minute after one of the entities was enabled. If the entry is unloaded for more
+  than a minute, it is lost too. The time of the last update of each display is stored in
+  `opendisplay_studio.deliveries`, so a restart does not shorten the interval. If it cannot be read,
+  the display may be updated at once. The file is written 10 seconds after a result, but at most
+  every 15 minutes, and when HA stops. A crash can lose the last quarter of an hour.
 - The same file has the last 20 sends of each display: when, which dashboard, why, and how it ended.
   Each send of Studio that is drawn is one entry, also that of a person, and so is one that is
   refused because the display is not available or has another size, or because a dashboard that
@@ -711,6 +716,39 @@ check it, and that part stays, even when another part is replaced. That is so fo
 512 KB of templates, nothing is asked. The dialog says so, the entities of the file stay, and its
 slots stay empty.
 
+### Entities of a display
+
+Each display that OpenDisplay has set up gets four entities of Studio on its device, also while it is
+not loaded. Ignored and disabled displays have none, and those of a removed display are removed.
+
+- The `select` **Dashboard** offers the Ready dashboards made for the display or for its size. While
+  the display is not loaded, that is the last size known since the start of HA, for the list and for
+  the check of a choice alike. So whatever the list offers can be stored. A chosen dashboard
+  that is a Draft, broken or of another size now stays in the list, and choosing it gives the reason.
+  A deleted one is `unknown`. Choosing stores the usual dashboard first and then sends it. If the
+  send fails, or the display is not loaded, the choice stays and the call fails with the reason.
+- What an automation asks of **Dashboard** and **Send now** means the usual dashboard. If it waits,
+  or is being drawn, and another dashboard is chosen meanwhile, here or in the panel, it is dropped.
+  A call of the action names its dashboard and stays.
+- Of dashboards with the same name all but the oldest have a number, such as "Weather (2)". All stored
+  dashboards count, so an option means the same one on each display. A rename, a deletion or a
+  new one of the same name changes the options, so another dashboard can get the same number.
+- The `button` **Send now** sends the usual dashboard, even if the display shows that picture. It is
+  unavailable while the display is not loaded or has no dashboard.
+- The `switch` **Automatic refreshing** is the `automatic` of the schedule. The first choice of a
+  dashboard turns it on. It cannot be turned on without one.
+- The `sensor` **Last update** has the time from which the minimum interval counts.
+- HA decides who may use them, so any user who may control entities can. A person is a call with a
+  user that nothing else caused. The sends of a person go at once. Those of an automation wait as
+  calls of the action do. A program with its own token and a script that a person started count as a
+  person. A voice satellite has no user, so it counts as an automation. Assist in the app or the
+  browser has one.
+- HA exposes none of them to voice assistants by itself. Its sentences can turn the switch on and off
+  and ask for the sensor. There is none for a `select` or a `button`; a script does that.
+- They never cause a refresh themselves, also not of a dashboard that shows them. Another entity that
+  follows them can, such as a template sensor of **Last update**: the display is then due after each
+  send, at the pace of the minimum interval. Device card leaves them out.
+
 ### The dashboard file
 
 A file is one object, written as JSON or as YAML:
@@ -789,6 +827,40 @@ See [rendering](../custom_components/opendisplay_studio/delivery.py),
 [import](../custom_components/opendisplay_studio/dashboard_import.py),
 [another display](../custom_components/opendisplay_studio/display_change.py) and
 [mode checks](../custom_components/opendisplay_studio/dashboards.py).
+
+### Keeping displays up to date
+
+The tab **Displays** of the settings has a card for each display that Home Assistant has reached at
+least once. A change is stored at once. If that fails, the card shows the stored value again and says
+why. The cards follow every change, whoever makes it.
+
+| On the card | What it says or does |
+|---|---|
+| **Usual dashboard** | The dashboard that Studio keeps on the display. It offers Ready dashboards of the size of the display. A chosen one that was deleted, is a Draft, is broken or has another size stays named as such |
+| **Keep up to date** | Turned on when a dashboard is chosen for the first time. Off, the dashboard stays chosen |
+| **Last update** | When a picture of Studio last arrived |
+| **Next update** | When the next one goes out and what it waits for. If nothing waits: when something in the dashboard changes, with the longest interval |
+| **Shortest interval** (More) | 1 minute to 1 day. The default is 15 minutes, or 1 minute with a cable. Below 15 minutes on battery or unknown power the card warns. One above the longest interval raises that too |
+| **Longest interval** (More) | 5 minutes to 7 days, at first 1 hour. After it Studio checks the dashboard and sends it if the display shows anything else, also over the picture of another sender |
+| **Quiet hours** (More) | None at first. They hold only the updates that Studio makes by itself |
+
+After **Send to device** the editor offers to keep the display up to date with the dashboard, in one
+button. It is there only while the open dashboard is Ready, saved and exactly what was sent. If the
+display is kept up to date with another dashboard, the editor says that this one returns at the next
+update, also after a send of a Draft, until it is back. Otherwise it names the usual dashboard that the
+button replaces.
+
+If the stored settings of a display cannot be used, its card says so, and the first change starts
+from the defaults. If the whole file cannot be read, the tab says so instead of showing displays without settings,
+and nothing can be changed. The file `.storage/opendisplay_studio.schedules` is left as it is.
+
+A change of an entity in the dashboard, a time that a widget knows, and the longest interval make an
+update due. Entities of OpenDisplay that follow a send, such as the battery or "Last seen", do not.
+A template sensor or another integration that follows them can still cause updates, at the pace of the
+shortest interval.
+
+See the [rules of the cards](../frontend-src/src/display-schedules.ts) and the
+[way it works in the backend](../ARCHITECTURE.md#automatic-refreshing).
 
 ## Administration, limits and extension points
 

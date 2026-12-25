@@ -787,10 +787,13 @@ test.describe("Checkpoint 3", () => {
       }
       await expect(layers(page)).toHaveCount(11);
 
-      // Design protects the automatic geometry on the canvas (L3.5).
+      // Design protects the automatic place on the canvas (L3.5). The
+      // container fills the rest of the row, so only its height can be dragged (L5.2c).
       await page.locator('.layer-row[data-item-id="rest"]').click();
       await expect(page.getByText(/container decides the place/)).toBeVisible();
-      await expect(page.locator(".resize-handle")).toHaveCount(0);
+      const handle = page.locator(".resize-handle");
+      await expect(handle).toHaveCount(1);
+      await expect(handle).toHaveAttribute("data-resize-handle", "s");
       await page.keyboard.press("ArrowRight");
 
       await page.locator('.layer-row[data-item-id="heading"]').click();

@@ -11,11 +11,13 @@ import {
   MaybeStoredError,
   messageFrom,
 } from "./error-message";
+import { scheduleFailure } from "./display-schedules";
 import {
   beginGuide,
   hasStarter,
   isConfirming,
   isOffered,
+  isSendMissing,
   NO_CHOICES,
   previousStep,
   withDevices,
@@ -88,6 +90,21 @@ const newsAbout = (
   return result
     ? { type: result.type, text: text.resultOf(name, result.text) }
     : { type: "error", text: text.savedNotSent(name, error) };
+};
+
+const notKeptText = (device: string, keepError: string): string =>
+  strings.displays.guide.notKept(device, keepError);
+
+/** The display got the picture, or not, and is not kept up to date with the dashboard. */
+const withKeepError = (
+  news: GuideNews,
+  device: string,
+  keepError: string
+): GuideNews => {
+  if (!keepError) return news;
+  const type = news.type === "error" ? "error" : "warning";
+  const text = news.text.replace(/\.$/, "");
+  return { type, text: `${text}. ${notKeptText(device, keepError)}` };
 };
 
 /** What the guide needs of the panel, which owns the dashboards and the displays. */
@@ -224,6 +241,11 @@ export class GuideSession {
         void this.draw();
         break;
     }
+  }
+
+  /** No answer came to that, but the backend tells that it is stored. */
+  public noteKept(): void {
+    if (this.guide?.keepError) this.change({ isKept: true, keepError: "" });
   }
 
   public useDisplay(display: Display): void {
@@ -387,13 +409,48 @@ export class GuideSession {
   }
 
   /**
-   * The one confirmation: stores the dashboard as Ready and linked to its display, then sends
-   * what was stored. To try again only sends. What else the confirmation turns on for the
-   * display belongs between the two.
+   * The one confirmation: stores the dashboard as Ready and linked to its display, keeps the
+   * display up to date with it, and sends what was stored. To try again only does what did
+   * not work before.
    */
   private async sendFirstDashboard(guide: Guide): Promise<void> {
     const stored = guide.stored ?? (await this.store(guide, "ready"));
-    if (stored) await this.send(guide.id, stored);
+    if (!stored) return;
+    const keepError = guide.isKept
+      ? ""
+      : await this.keepUpToDate(guide.id, stored);
+    if (isSendMissing(guide)) await this.send(guide.id, stored, keepError);
+    else if (this.isShown(guide.id)) this.change({ work: undefined });
+    else if (keepError) {
+      this.owner.tell(this.newsAboutKeeping(stored, keepError));
+    }
+  }
+
+  private newsAboutKeeping(stored: Dashboard, keepError: string): GuideNews {
+    const text = notKeptText(this.deviceNameOf(stored), keepError);
+    return { type: "warning", text: strings.guide.resultOf(stored.name, text) };
+  }
+
+  private deviceNameOf({ display }: Dashboard): string {
+    const devices = this.owner.devices();
+    return devices.find(({ id }) => id === display.deviceId)?.name ?? "";
+  }
+
+  /** Makes it the usual dashboard of its display. Says why that did not work. */
+  private async keepUpToDate(id: number, stored: Dashboard): Promise<string> {
+    const hass = this.owner.hass();
+    const { deviceId } = stored.display;
+    if (!hass || !deviceId) return "";
+    if (this.isShown(id)) this.change({ work: "storing" });
+    let keepError = "";
+    try {
+      const changes = { dashboardId: stored.id, automatic: true };
+      await api.setDisplaySchedule(hass, deviceId, changes);
+    } catch (reason) {
+      keepError = scheduleFailure(reason);
+    }
+    if (this.isShown(id)) this.change({ isKept: !keepError, keepError });
+    return keepError;
   }
 
   private async keepAsDraft(guide: Guide): Promise<void> {
@@ -443,7 +500,11 @@ export class GuideSession {
     else if (this.guide?.id === id) this.guide = undefined;
   }
 
-  private async send(id: number, stored: Dashboard): Promise<void> {
+  private async send(
+    id: number,
+    stored: Dashboard,
+    keepError: string
+  ): Promise<void> {
     const hass = this.owner.hass();
     if (!hass) return;
     const isFresh = { result: undefined, isSendUnsure: false, error: "" };
@@ -456,7 +517,11 @@ export class GuideSession {
     } catch (reason) {
       outcome = outcomeOf(reason);
     }
-    if (this.isShown(id)) this.change({ work: undefined, ...outcome });
-    else this.owner.tell(newsAbout(stored, outcome));
+    if (this.isShown(id)) {
+      this.change({ work: undefined, ...outcome });
+      return;
+    }
+    const news = newsAbout(stored, outcome);
+    this.owner.tell(withKeepError(news, this.deviceNameOf(stored), keepError));
   }
 }

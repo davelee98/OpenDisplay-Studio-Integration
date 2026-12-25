@@ -18,6 +18,8 @@ import {
   updatePrimitiveFields,
 } from "./dashboard-ops";
 import { itemBounds } from "./geometry";
+import { planLayoutChange, type LayoutChoice } from "./layout-controls";
+import { removeMisplacedRules } from "./misplaced-rules";
 import {
   circleItem,
   containerItem,
@@ -31,7 +33,7 @@ import {
 } from "./test-support";
 import { alignInParent } from "./align";
 import { findItem } from "./tree";
-import type { ContainerItem } from "./types";
+import type { ContainerItem, StudioItem } from "./types";
 
 const sensor = widgetDefinition("sensor-card");
 
@@ -566,6 +568,70 @@ describe("the layout of a container", () => {
     expect(findItem(dashboard.items, "locked")).not.toHaveProperty(
       "layoutRules"
     );
+  });
+
+  describe("a size that is set by hand", () => {
+    const inLayout = (
+      display: ContainerItem["layoutRules"],
+      layoutRules?: StudioItem["layoutRules"]
+    ) => {
+      const item = { ...widgetItem("clock"), layoutRules };
+      const row = containerItem("box", [item], { layoutRules: display });
+      const dashboard = dashboardWith([row]);
+      const rules = () => findItem(dashboard.items, "clock")?.layoutRules;
+      const set = (key: "w" | "h", value: unknown) => {
+        changeLayoutRule(dashboard, "clock", key, value);
+        return rules();
+      };
+      const arrange = (choice: LayoutChoice) => {
+        const container = findItem(dashboard.items, "box");
+        if (container?.kind !== "container") throw new Error("No box");
+        const { discarded } = planLayoutChange(container, choice);
+        changeLayout(dashboard, "box", choice, primitiveDefinitions);
+        removeMisplacedRules(dashboard.items);
+        return { discarded, rules: rules() };
+      };
+      return { set, arrange };
+    };
+    const ROW = { display: "flex" } as const;
+    const COLUMN = { display: "flex", direction: "column" } as const;
+
+    it("holds along the direction, and not across it", () => {
+      expect(inLayout(ROW).set("w", 90)).toEqual({ w: 90, shrink: 0 });
+      expect(inLayout(ROW).set("h", 90)).toEqual({ h: 90 });
+      expect(inLayout(COLUMN).set("h", 90)).toEqual({ h: 90, shrink: 0 });
+      expect(inLayout(COLUMN).set("w", 90)).toEqual({ w: 90 });
+      const authored = inLayout(ROW, { shrink: 0.5 });
+      expect(authored.set("w", 90)).toEqual({ w: 90, shrink: 0 });
+    });
+
+    it.each(["grid", "masonry"] as const)("changes nothing in a %s", (mode) => {
+      const rules = { display: mode, columns: 2 };
+      expect(inLayout(rules).set("w", 90)).toEqual({ w: 90 });
+      expect(inLayout(rules).set("h", 90)).toEqual({ h: 90 });
+    });
+
+    it.each([null, "auto", "50%"])("gives way again with %s", (value) => {
+      const size = value === "50%" ? { w: value } : {};
+      const held = inLayout(ROW, { w: 90, h: 30, shrink: 0 });
+      expect(held.set("h", null)).toEqual({ w: 90, shrink: 0 });
+      expect(held.set("w", value) ?? {}).toEqual(size);
+      // Any other value is not from the hand.
+      const authored = inLayout(ROW, { w: 90, shrink: 0.5 });
+      expect(authored.set("w", value)).toEqual({ ...size, shrink: 0.5 });
+    });
+
+    it("does not hold the other side after a change of the direction", () => {
+      const held = { w: 90, h: 30, shrink: 0 };
+      for (const choice of ["column", "grid", "masonry"] as const) {
+        const changed = inLayout(ROW, held).arrange(choice);
+        // Nothing from YAML is lost, so there is no question.
+        expect(changed).toEqual({ discarded: [], rules: { w: 90, h: 30 } });
+      }
+      expect(inLayout(ROW, held).arrange("row").rules).toEqual(held);
+      const authored = { w: "50%", shrink: 0 } as const;
+      expect(inLayout(ROW, authored).arrange("column").rules).toEqual(authored);
+    });
   });
 
   it("changes only the container it is about", () => {

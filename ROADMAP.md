@@ -1780,7 +1780,7 @@ YAML-only rules protected across all editing paths.
   - [x] **L5.1b** The size and spans of its elements, and the switch "Fill the rest" (`grow: 1`).
   - [x] **L5.1c** Making an absolute container automatic, and back. The elements keep the order,
     the sizes and then the places they have on the display.
-- [ ] **L5.2 Layout-aware canvas and tree.** Keep existing Absolute and Basic behavior.
+- [x] **L5.2 Layout-aware canvas and tree.** Keep existing Absolute and Basic behavior.
   Use backend `itemBounds` for selection, insertion targets and resolved frames.
   - In Flexbox, Grid and Masonry, drag to reorder siblings or insert new children in
     document order. Show an insertion marker without snap guides or continuous layout
@@ -1805,10 +1805,19 @@ YAML-only rules protected across all editing paths.
     between automatic containers, and from the library. Until the drop only the outline follows
     the pointer. The marker is at the nearest place that the element can get, and there is none
     where it would stay. The outermost automatic container moves like any other element.
-  - [ ] **L5.2c** Handles on the axes that can be controlled.
+  - [x] **L5.2c** Handles on the axes that can be controlled: on the right and at the bottom, in
+    Masonry only at the bottom, and none on a side that `grow` fills or for an element that a
+    handle would not make larger or smaller, such as a text, which wraps. A drag writes one side
+    in whole pixels when it ends. Along a row or a column, pixels set by hand hold exactly
+    (`shrink: 0`), with the handle and in the properties, and the others make room. The
+    outermost automatic container, and what is around it, is resized like any other. A group
+    scales the box of a layout in it, and its rules stay as they are.
 
 **Checkpoint 4** — In Design, create and edit all three automatic layouts with Inklets.
 Verify backend previews, selection bounds and undo without requiring hand-written YAML.
+*Checked* in Playwright, from an empty dashboard for a Row, a Grid and a Masonry
+(`resizing-in-layouts.spec.ts`), with a stand-in for the backend. *Still open:* once by hand in
+a real Home Assistant.
 
 ### Stage 5 — Release verification
 
@@ -2009,8 +2018,9 @@ Finish **10.1** (gallery thumbnails) before the starter dashboards.
   Show any existing schedule changes before confirmation. Skipping send keeps a Draft without
   scheduling it. Without a display, explain how to add one and offer a size and Draft instead.
   Test both skips and compare the final preview with the sent PNG for a skipped source.
-  - Until 15.1 the confirmation saves, links and sends. The last step says that Studio sends the
-    picture once. 15.1 completes the confirmation.
+  - *(completed in 15.1)* The confirmation saves, links, selects the dashboard for the display,
+    turns refreshing on and sends. The last step names the normal dashboard that is replaced. If
+    only the selecting fails, the picture still goes out, and **Try again** repeats what failed.
   - The guide opens by itself once. After it was closed it stays closed in that browser, and the
     empty list has a large button for it. New dashboard has one too.
 
@@ -2080,14 +2090,16 @@ Schedules are stored beside the dashboards in the HA `Store`. Each display has o
 **normal dashboard**, shown when no rule applies. Only a Ready dashboard made for the size of
 that display can be chosen. Studio uses Home Assistant's own triggers.
 
-- [ ] **15.1 Automatic refreshing.** A switch per display, on when a dashboard is first chosen
+- [x] **15.1 Automatic refreshing.** A switch per display, on when a dashboard is first chosen
   for it. Connect the confirmation in 16.13 here. Test that after one initial send and a
   restart the linked Ready dashboard is still selected and a changed entity updates the display
   without further setup. Studio refreshes when an entity it uses changes, at `next_change_at`
   (14.4), and after a longest interval. Quiet hours hold only automatic content refresh.
-  - *(done in the backend)* The schedule of each display and the refreshing itself, with two
-    commands for the panel. Still open: the switch and the settings in the panel, the connection
-    with 16.13, and the trial of the intervals on hardware. Until then nobody can turn it on.
+  - The settings have a tab Displays with a card per display: the normal dashboard (called "usual
+    dashboard" in the panel), the switch, the last update, what waits and why, and under "More" the
+    intervals and quiet hours. After a send of a saved Ready dashboard the editor offers one button
+    that keeps the display up to date with it. Nothing turns on by itself.
+  - Still to do when hardware is at hand: the trial of the intervals below.
   - The longest interval is one hour, or 5 minutes to 7 days as the user chooses per display. There
     are no quiet hours until the user sets them. The normal dashboard returns after another one at
     the next refresh: after the minimum interval if something changed, at the latest after the
@@ -2095,8 +2107,8 @@ that display can be chosen. Studio uses Home Assistant's own triggers.
   - Entities of OpenDisplay and Studio that a send itself can change never cause a refresh. Of
     OpenDisplay only its SHT40 sensors, buttons and touch do. Battery and chip temperature are shown
     at the next refresh. This does not cover a template sensor or another integration that follows
-    the battery or "Last seen". Such an entity can cause refreshes at the pace of the minimum
-    interval.
+    the battery, "Last seen" or "Last update". Such an entity can cause refreshes at the pace of the
+    minimum interval.
   - **Minimum refresh interval.** Set it per physical display, even within groups. Trial
     defaults are 15 minutes on battery or unknown power and one minute on external power.
     Validate them on hardware. Warn about frequent battery refreshes. Explain that both
@@ -2121,10 +2133,18 @@ that display can be chosen. Studio uses Home Assistant's own triggers.
     I/O. Test ten rapid edits during a scheduled refresh and a Media Source request.
     Verify that the latest preview, scheduled refresh and Media Source request all
     finish and that no more than two CPU jobs run at once.
-- [ ] **15.4 Entities.** On the device of each display: a `select` for the dashboard, a button to
+- [x] **15.4 Entities.** On the device of each display: a `select` for the dashboard, a button to
   send now, a switch for automatic refreshing and a sensor with the time of the last update, so
   that dashboards, automations and voice can use them. Choosing a dashboard with the `select`
   changes the normal dashboard.
+  - It sends that dashboard too. A person sends at once and an automation waits for its interval.
+    An action with a user and without a parent context is by a person. Programs with their own
+    token and scripts that a person started count as a person, and a voice satellite, which has no
+    user, as an automation. A request that waits is dropped when another dashboard is chosen.
+  - They are on the device of OpenDisplay, also while that is not loaded, and go with the display.
+    A dashboard has the same name on every display, with a number if another one has that name.
+  - They never make a display due themselves, but an entity that follows them can, see 15.1. A
+    Device card leaves them out.
 - [ ] **15.5 Why it changed.** For each display Studio shows the last sends: when, which
   dashboard, what caused it, and whether it was sent, skipped or failed, with the reason.
   - *(done in the backend)* The last 20 sends of each display, which survive a restart, a command

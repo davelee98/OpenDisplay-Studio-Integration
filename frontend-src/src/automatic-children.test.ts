@@ -306,6 +306,25 @@ describe("moving within and between automatic containers", () => {
     expect(into("plain")).toEqual({ lost, rules: undefined });
   });
 
+  it("lets a size that holds go where it is not along the direction", () => {
+    const held = { w: 90, h: 30, shrink: 0 };
+    const into = (targetId: string) => {
+      const dashboard = dashboardWith([
+        layout("row", [withRules(widgetItem("clock"), { ...held })]),
+        layout("other", []),
+        layout("column", [], LAYOUTS.column),
+        layout("grid", [], LAYOUTS.grid),
+      ]);
+      const to: TreeMove = { itemId: "clock", targetId, edge: "inside" };
+      expect(rulesLostBy(dashboard.items, to)).toEqual([]);
+      move(dashboard, to);
+      return rulesOf(dashboard, "clock");
+    };
+    expect(into("other")).toEqual(held);
+    expect(into("column")).toEqual({ w: 90, h: 30 });
+    expect(into("grid")).toEqual({ w: 90, h: 30 });
+  });
+
   it("leaves an Inklet without a size without one", () => {
     const dashboard = dashboardWith([
       layout("row", [widgetItem("clock")]),

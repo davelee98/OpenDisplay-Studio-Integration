@@ -9,6 +9,8 @@ import type {
   DisplayChange,
   FreedContainer,
   DisplayList,
+  DisplaySchedule,
+  DisplaysNews,
   FontInfo,
   HomeAssistant,
   SavedDashboard,
@@ -267,6 +269,30 @@ export const subscribeDelivery = (
     { type: "opendisplay_studio/subscribe_delivery", device_id: deviceId },
     { resubscribe: false }
   );
+
+/** Tells of all displays and of what they show by themselves, as `subscribeDelivery` does. */
+export const subscribeDisplays = (
+  connection: HomeAssistant["connection"],
+  tell: (news: DisplaysNews) => void
+): Promise<() => Promise<void>> =>
+  connection.subscribeMessage<DisplaysNews>(
+    tell,
+    { type: "opendisplay_studio/subscribe_displays" },
+    { resubscribe: false }
+  );
+
+/** Changes what a display shows by itself. What is left out stays as it is. */
+export const setDisplaySchedule = async (
+  hass: HomeAssistant,
+  deviceId: string,
+  changes: Partial<DisplaySchedule>
+): Promise<void> => {
+  await hass.callWS({
+    type: "opendisplay_studio/set_display_schedule",
+    device_id: deviceId,
+    ...changes,
+  });
+};
 
 /** The file for a dashboard as the panel has it, saved or not. */
 export const exportDashboard = async (
