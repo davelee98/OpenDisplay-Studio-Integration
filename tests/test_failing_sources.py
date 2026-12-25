@@ -25,6 +25,10 @@ from custom_components.opendisplay_studio.data_providers.last_data import (
     LastData,
 )
 from custom_components.opendisplay_studio.delivery import async_render_dashboard
+from custom_components.opendisplay_studio.long_term_statistics import (
+    EntityStatistics,
+    StatisticsPeriod,
+)
 from custom_components.opendisplay_studio.widget_reload import async_reload_widgets
 from custom_components.opendisplay_studio.widgets import (
     BUILTIN_WIDGET_DIRECTORY,
@@ -56,6 +60,10 @@ INSTALLED = "custom_components.opendisplay_studio.widget_reload.installed_widget
 ENTITY_RECORDS = (
     "custom_components.opendisplay_studio.data_providers.entity_history"
     ".async_fetch_records"
+)
+STATISTICS = (
+    "custom_components.opendisplay_studio.data_providers.entity_history"
+    ".async_read_statistics"
 )
 READ_BOOK = "read_book"
 START = datetime.fromisoformat("2026-05-04T10:00:00+00:00")
@@ -305,6 +313,7 @@ class TestAFailingSource:
         [
             (["no dictionary"], "tags", ValueError("offline")),
             ({"title": "new"}, ["tags"], ValueError("offline")),
+            ({"title": "new"}, ("tags", 1), ValueError("offline")),
             ({"title": "new"}, "tags", "offline"),
         ],
     )
@@ -980,6 +989,49 @@ class TestAnEntity:
         assert "35" in lines
         assert "Min 17" in lines
         assert warning["age"] == 0
+
+    @pytest.mark.parametrize("hangs", [False, True])
+    async def test_shows_its_value_beside_the_statistics_of_before(
+        self, hass: HomeAssistant, books: Books, *, hangs: bool
+    ) -> None:
+        """The curve also keeps its scale when the sensor has got another unit."""
+        del books
+
+        async def hang(*_: Any) -> None:
+            await asyncio.Event().wait()
+
+        start = dt_util.start_of_local_day() - timedelta(days=2)
+        days = (
+            StatisticsPeriod(start, start + timedelta(days=1), {"mean": 1200}),
+            StatisticsPeriod(
+                start + timedelta(days=1), dt_util.start_of_local_day(), {"mean": 1700}
+            ),
+        )
+        answer = {"sensor.power": EntityStatistics("W", days)}
+        failing = hang if hangs else AsyncMock(side_effect=RuntimeError("locked"))
+        chart = widget_item(
+            "history-chart",
+            sources={"entities": [{"id": "sensor.power", "label": "Power"}]},
+            options={"span": "4-weeks"},
+            frame={"x": 0, "y": 0, "width": 800, "height": 400},
+        )
+        hass.states.async_set("sensor.power", "1500", {"unit_of_measurement": "W"})
+        with patch(STATISTICS, AsyncMock(return_value=answer)):
+            fresh, warnings = await drawn(hass, chart)
+        assert "Power 1500 W" in fresh
+        assert not warnings
+        hass.states.async_set("sensor.power", "1.8", {"unit_of_measurement": "kW"})
+
+        with patch(STATISTICS, failing), patch(PART_LIMIT, 0.01):
+            lines, (warning,) = await drawn(hass, chart)
+
+        assert "Power 1.8 kW" in lines
+        assert warning["age"] == 0
+        scale = [
+            line for line in lines if line.endswith("W") and line != "Power 1.8 kW"
+        ]
+        assert scale
+        assert not any(line.endswith("kW") for line in scale)
 
     @pytest.mark.parametrize("function", ["async_get_translations", "async_get_icons"])
     async def test_shows_its_state_without_the_words_or_icons_for_it(

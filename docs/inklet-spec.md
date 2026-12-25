@@ -54,6 +54,7 @@ Sources: [`widgets/__init__.py`][registry], [`widget_reload.py`][reload],
 | `translations/en.json` | Yes | Loader | English labels and runtime strings; may be `{}` |
 | `translations/<language>.json` | No | Loader | Other languages |
 | `provider.py` | Only when the manifest names it with `provider` | Loader | Exports `PROVIDER`, an instance of `DataProvider` |
+| `migrations.py` | No | Loader | Exports `MIGRATIONS`, which [converts older dashboards](#migrations) |
 | `preview.png` | No | Loader | Picture in Settings: a PNG of at most 400 × 240 px and 200 KB (200 × 1024 bytes) |
 | `states.yml` | No; a test requires it for built-ins | Editor, devkit, tests, docs | Simulated states |
 | `preview.yml` | No | Devkit, docs | Sizes, palette and documentation pictures |
@@ -92,7 +93,7 @@ parameters under `data`.
 | `api` | integer | Yes | | Must be `1`, the only widget API |
 | `id` | string | Yes | | Kebab-case: `^[a-z0-9]+(?:-[a-z0-9]+)*$`. Unique across all packages |
 | `name` | string | Yes | | Not empty. Used when no translation has `name` |
-| `version` | string | Yes | | `MAJOR.MINOR.PATCH`, with an optional `-suffix` |
+| `version` | string | Yes | | `MAJOR.MINOR.PATCH`, with an optional `-suffix`. At most 64 characters, as in [the stored item](#the-stored-item) |
 | `description` | string | Yes | | Not empty. Shown and searched in the Library |
 | `icon` | string | Yes | | Not empty. Used as an `ha-icon` name, such as `mdi:calendar-text`; not checked |
 | `category` | string | No | `General` | Not empty. Groups the Library |
@@ -299,6 +300,60 @@ the language.
 - **Choices written as `{value, label}`** lose their label. The panel shows the raw object as text
   unless a translation exists *(tested)*. Use plain values with translations instead.
 
+### Migrations
+
+Sources: [`widgets/migrations.py`][migrations], [`items.py`][items].
+
+A new version of a package can rename, remove or change its options and sources. An optional
+`migrations.py` beside the renderer converts what dashboards stored with an older version. The
+loader finds it by its name. `widget.yml` has no key for it.
+
+```python
+def to_2_0_0(config):
+    options = config["options"]
+    if "size" in options:
+        options["textSize"] = options.pop("size")
+    return config
+
+
+MIGRATIONS = {"2.0.0": to_2_0_0}
+```
+
+**Which ones run.** A key is the version that has the new form. Studio runs every migration that is
+newer than the stored `version`, the oldest first. An item without a `version` is one of the
+installed version, so none runs. A stored text that is no version counts as the oldest. Versions
+have the order of semantic versioning: `2.0.0-beta` is older than `2.0.0`.
+
+**What a migration gets.** `config` is a dictionary with two others, `options` and `sources`, as the
+dashboard stored them. They are not checked yet: a key can be missing, or hold anything. They are
+copies, so a migration may edit them.
+
+**What it returns.** `config` with exactly these two keys, holding plain values: text, numbers,
+`True`, `False`, `None`, lists and dictionaries with text as keys. A value that Home Assistant
+cannot store and send, such as a set or a whole number over 64 bits, makes the migration fail.
+Studio then checks both against the manifest, and fills missing options with their defaults.
+
+**Rules**
+
+- It is a pure function like a renderer: no Home Assistant, files, network or clock.
+- It is fast and always returns. It runs in the event loop without a time limit, each time an item
+  in the old form is checked. See [Limits and known gaps](#limits-and-known-gaps).
+- It copes with options that already have the new form, as in the example. Two things store an old
+  `version` beside new options: Studio kept the `version` when options were saved again before
+  migrations existed, and a save with an older package writes the older version.
+- A value that changes its meaning gets a new key. Never reuse an old key for another meaning, not
+  even for another unit. `options["size"] *= 2` would double a value that is already new.
+- It sees one item, not the dashboard. Only `options` and `sources` can change.
+
+**When the result is stored.** Loading, reloading and drawing convert a copy in memory. The stored
+dashboard keeps every byte until the user saves it. That save keeps the original as an earlier
+version.
+
+**Files and YAML.** An imported file and the edited YAML of the open dashboard are converted in the
+same way when they are read.
+
+**When it fails.** See [Failure behaviour](#failure-behaviour).
+
 ### The stored item
 
 Sources: [`items.py`][items], [`dashboards.py`][dashboards], [`basic_layout.py`][basic-layout].
@@ -340,10 +395,13 @@ After validation `options` holds every declared option, not only these two.
 **Position.** An Inklet is a leaf; it cannot have children. It can be at the root or in a container
 or group, where `x` and `y` are relative to the container.
 
-**Version.** The panel stores the package version when it creates the item. Nothing reads it again:
-it is never compared with the installed version or updated, and there are no migrations.
+**Version.** The panel stores the package version when it creates the item. If the package is
+installed, a check compares both and runs the [migrations](#migrations) in between. The checked
+item then always has the installed version, also when there was no migration or the stored version
+is newer. The next save stores it.
 
-**When the package is not installed**, `sources` and `options` are kept as they are, without checks.
+**When the package is not installed**, `version`, `sources` and `options` are kept as they are,
+without checks. When it returns, its migrations run.
 
 **Basic dashboards.** Every item must be an Inklet with a `region`: the id of one region of the
 dashboard's `layout`. A region holds at most one Inklet. The backend replaces `frame` with the
@@ -397,7 +455,7 @@ could read a source except for a part returns an `IncompleteData`:
 | Field | Meaning |
 |---|---|
 | `value` | The data, a dictionary, with an empty value for the part. It is fresh |
-| `missing_key` | The key of the part. It comes from the last data if there is any. `None` uses nothing old |
+| `missing_key` | The key of the part, or a tuple of keys that belong together. They come from the last data if it has all of them. `None` uses nothing old |
 | `error` | The exception. The warning is the same as for a source that failed |
 | `is_required` | `True` gives the placeholder when there is no last data for the key. Default `False` |
 
@@ -435,7 +493,7 @@ provider. The panel shows nothing for `homeData`.
 | `entity_state` | none | The state object |
 | `device_entities` | none | The device, area and entity registries and current states |
 | `entity_status` | none | The state object, and Home Assistant's translations and icons |
-| `entity_history` | `hours`, default 24, `runs`, default false | The state object and the recorder |
+| `entity_history` | `hours`, default 24; `runs`, default `false`; `span`, default `hours` | The state object, and the recorder's states or long-term statistics |
 | `calendar_events` | `days`, default 14; `week`: empty, `current` or `next` | The action `calendar.get_events` |
 | `todo_items` | `completed`, default `false` | The state object and the action `todo.get_items` |
 | `weather_forecast` | `type`, default `daily`; `optional`, default `false` | The state object and the action `weather.get_forecasts` |
@@ -485,6 +543,33 @@ empty final run marks an outage that has not ended. For more than 480 points, ea
 120 equal time intervals keeps its first, lowest, highest and last sample in time order.
 The recorder job does this reduction before returning. Without a recorder, `runs` is
 empty. On a read failure only `runs` can be old in this mode, and `points` is empty.
+
+A longer `span` reads Home Assistant's long-term statistics instead of states. `hours` and `runs`
+are then ignored. The spans are in `LONG_SPANS` of [`sdk/charts.py`][sdk-charts], and `span_start`
+gives the local midnight at which one begins:
+
+| `span` | Days before today | One value per |
+|---|---|---|
+| `4-weeks` | 28 | day |
+| `3-months` | 91 | day |
+| `12-months` | 365 | week, from Monday |
+| `5-years` | 1826 | month |
+
+- `runs` has the form above: a point at the start of each period and one at the end of a run, never
+  later than now. The first period can begin before the span does. A missing period starts a new
+  run. An empty last run means that the last period ended over 2 hours ago.
+- A value is the mean of the period. An entity without a mean, such as a meter, has its last reading
+  in the period.
+- `unit` is the unit of the values, and `state_unit` the one of the state. They differ only when Home
+  Assistant cannot convert what it stored.
+- `points` is `[]`. So is `runs` without a recorder and for an entity without statistics: Home
+  Assistant has them only for sensors with a state class.
+- On a read failure `runs` and `unit` can be old. Without older data `runs` is left out, so an empty
+  list always means that there are no statistics. Another `span` raises `ValueError`.
+
+The statistics are kept for 5 minutes ([`long_term_statistics.py`][long-term-statistics]). Home
+Assistant adds to them once an hour and works out the periods from every hour at each read. Requests
+for the same statistics share one read, also when the one that started it has given up waiting.
 
 **`calendar_events`** ([source][calendar-events]) returns `id`, `missing`, `icon` (the entity's own,
 or `None`) and `events`. The range starts at today's midnight. With `week: current` it starts on
@@ -831,7 +916,7 @@ Sources: [`widgets/__init__.py`][registry], [`compiler.py`][compiler], [`resolve
 
 | What goes wrong | Result |
 |---|---|
-| A package fails to load, for any reason | It is skipped, listed in `widgetErrors` and logged. Others load |
+| A package fails to load, for any reason, also when its code raises `SystemExit` or `CancelledError` | It is skipped, listed in `widgetErrors` and logged. Others load |
 | The package is not installed | The item is kept and drawn as a hatched frame with its type. Warning `widget_not_installed` |
 | A provider raises anything, `SystemExit` included, or a wrong `IncompleteData` | The pick gets its last data, at most 24 hours old, or else the provider's placeholder. Warning `source_failed` with the source, the error and the `age` of the data in seconds. Without `age` there was none. An error other than `HomeAssistantError`, `KeyError` or `ValueError` is logged with its traceback, once like that of a renderer; the others are in the log at the debug level |
 | A provider hangs | The same after 10 s, with the message "no answer within 10 s" |
@@ -848,6 +933,10 @@ Sources: [`widgets/__init__.py`][registry], [`compiler.py`][compiler], [`resolve
 | Elements start outside the frame | They are dropped. One warning `elements_dropped` per Inklet, unless a `content_overflow` on the same axis explains it |
 | Content does not fit, or the Inklet is below `minSize` | It is drawn. Warning `content_overflow` or `below_minimum_size` with the axis and the pixels |
 | Nothing is picked | No error. `context.sources[key]` and `context.data[key]` are `[]`, and the renderer has to draw a message |
+| `migrations.py` does not run, has no dictionary `MIGRATIONS`, or a key in it is no version, longer than 64 characters or newer than the package, or a value is no function | The package fails to load, as above |
+| A migration raises anything, `SystemExit` included, or returns something that is no `config` | Like invalid options. The error names the item, the Inklet, both versions and the migration. The traceback is logged once |
+| Migrated sources or options are invalid | Like invalid options. The error names the item, the Inklet and both versions |
+| An item from a newer version than the installed one | It is used if its sources and options fit. Otherwise like invalid options, and the error names the newer version |
 | Stored sources or options are invalid | `DashboardValidationError`. Saving or preview is refused. At startup and after a reload the dashboard is kept unchanged and shown as broken |
 
 **The placeholder** is a frame with "<name> could not be drawn" in the language of the dashboard, cut
@@ -893,8 +982,8 @@ All use `async_reload_widgets`, which builds a new registry in the executor and 
 Reloading the config entry does not reload packages.
 
 **Per package**, in order: read `widget.yml`, check the manifest, check the folder name, load the
-renderer, load the provider, load translations, read `preview.png`, check that the `data` of every
-source exists, check that the id is free.
+renderer, load the provider, load translations, read `preview.png`, load `migrations.py`, check that
+the `data` of every source exists, check that the id is free.
 
 **Module names.** A user package's file is run from source under
 `opendisplay_studio_widget_<folder>_<file>_<digest>`, where the digest covers all `*.py` files of
@@ -903,7 +992,11 @@ Python keeps its modules: a reload picks up a changed `widget.yml`, translation 
 changed Python code only after a restart.
 
 **Stored dashboards** are checked again after a reload. One that no longer validates is shown as
-broken and keeps its stored record. One that validates again returns by itself.
+broken and keeps its stored record. One that validates again returns by itself. Items from an older
+version are [converted](#migrations) in memory. A reload never writes a dashboard.
+
+A dashboard that is open in the editor during a reload keeps the old form until its next save
+(ROADMAP 8.3.4).
 
 ### What the panel receives and shows
 
@@ -988,7 +1081,8 @@ the integration's Python packages, but no running Home Assistant.
 can show a labeled example. The first preview that needs it reads the package's `states.yml`
 off the event loop. Reloading packages clears the cached states. Each candidate needs picks
 for all required sources and corresponding provider data in the same order. Studio prefers
-matching provider parameters, then English, then file order. The state supplies picks,
+the most matching provider parameters, then English, then file order. Among as many matches, a
+parameter that the manifest names earlier counts more. The state supplies picks,
 data and time. The dashboard supplies the language, options, palette and frame.
 
 Only the picture in the editor uses the example. Its item ID appears in `exampleItems`.
@@ -1103,7 +1197,7 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`device-card`][w-device] | `device`, 1 | 240 × 160 | 160 × 80 | `device_entities` | `title`, `showArea`, `maxRows`, `decimals`, `showIcon`, `showDividers` |
 | [`gauge`][w-gauge] | `entities`, 1 | 240 × 160 | 96 × 64 | `entity_state` | `style` (`needle`, `arc`), `min`, `max`, `ranges` |
 | [`hero-weather`][w-hero] | `weather`, 1 | 320 × 200 | 160 × 80 | `weather_forecast` | `decimals`, `accentColor` |
-| [`history-chart`][w-history] | `entities`, 1–4 | 400 × 200 | 200 × 100 | `entity_history` | `hours`, `low`, `high`, `showLegend`, `use24h` |
+| [`history-chart`][w-history] | `entities`, 1–4 | 400 × 200 | 200 × 100 | `entity_history` | `span` (`hours`, `4-weeks`, `3-months`, `12-months`, `5-years`), `hours`, `low`, `high`, `showLegend`, `use24h` |
 | [`hourly-weather-chart`][w-hourly] | `weather`, 1 | 400 × 200 | 200 × 100 | `weather_forecast` | `hours`, `rain`, `use24h`, `accentColor` |
 | [`room-status`][w-room] | `calendar`, 1 | 240 × 160 | 160 × 80 | `calendar_events` | `title`, `showTitles`, `busyColor`, `ignore` |
 | [`school-timetable`][w-school] | `calendars`, 1 | 800 × 480 | 360 × 200 | `calendar_events` | `days`, `weekend`, `aliases`, `stripText`, `highlightColor` |
@@ -1119,7 +1213,7 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`weather`][w-weather] | `weather`, 1 | 360 × 200 | 160 × 100 | `weather_forecast` | `forecastType`, `forecastItems`, `showWind` |
 
 Clock and date, Section title and Sun and moon have no source. Each other one has one, marked `required` except in
-Countdown, which can use a typed date instead. All are version 1.0.0 except Sensor card, which is 2.0.0.
+Countdown, which can use a typed date instead. All are version 1.0.0 except Sensor card, which is 2.0.0, and History chart, which is 1.1.0.
 All have English, German and Polish translations.
 
 ### Limits and known gaps
@@ -1132,15 +1226,21 @@ All have English, German and Polish translations.
 | Text option | 4096 characters |
 | Entries of a list option | 100, or 12 ranges by default |
 | Renderer time before a warning | 200 ms |
-| Points of history | 240 averaged, optionally 480 in runs |
+| Points of history | 240 averaged, optionally 480 in runs. For a long span one per day, week or month |
+| Long-term statistics | The latest 64 answers, for 5 minutes |
 | Time for one source | 10 s |
 | Last data | 256 requests, shown for at most 24 hours |
 
-- **A package update can break dashboards.** An option or source removed from a manifest makes stored
-  items that still have it invalid. The whole dashboard is then [kept as broken][dashboards-record]
-  and cannot be shown, edited or sent until the option returns. The same happens when limits or
-  choices become stricter.
-- **Version numbers have no effect**, and there are no migrations.
+- **A package update without a migration can break dashboards.** An option or source removed from a
+  manifest makes stored items that still have it invalid, unless a [migration](#migrations) converts
+  them. The whole dashboard is then [kept as broken][dashboards-record] and cannot be shown, edited
+  or sent until the option returns. The same happens when limits or choices become stricter.
+- **An older package cannot read newer options.** There is no migration back.
+- **A package update can meet an open editor.** A dashboard changed there after the reload still has
+  old options with the old version, so a migration can overwrite the change (ROADMAP 8.3.4).
+- **A migration that never returns stops Home Assistant.** It runs in the event loop without a time
+  limit, when Studio starts and at each reload. After a restart it stops it again, until the folder
+  of the package is removed. A slow one delays everything else in Home Assistant.
 - **A renderer that never returns holds the whole dashboard up**, and so does a provider that blocks
   the event loop. Pictures, sources and history are read one after the other, each kind for at most
   10 s, so a render can wait 30 s. See [Failure behaviour](#failure-behaviour).
@@ -1335,10 +1435,12 @@ _To be written._
 [loader-91]: ../custom_components/opendisplay_studio/widgets/__init__.py#L91
 [lists]: ../custom_components/opendisplay_studio/sdk/lists.py
 [locale]: ../custom_components/opendisplay_studio/sdk/locale.py
+[long-term-statistics]: ../custom_components/opendisplay_studio/long_term_statistics.py
 [look]: ../custom_components/opendisplay_studio/sdk/look.py
 [look-39]: ../custom_components/opendisplay_studio/sdk/look.py#L39
 [manifest]: ../custom_components/opendisplay_studio/widgets/manifest.py
 [media-source]: ../custom_components/opendisplay_studio/media_source.py
+[migrations]: ../custom_components/opendisplay_studio/widgets/migrations.py
 [odl]: ../custom_components/opendisplay_studio/odl.py
 [options]: ../custom_components/opendisplay_studio/widgets/options.py
 [palettes]: ../custom_components/opendisplay_studio/palettes.json
@@ -1365,6 +1467,7 @@ _To be written._
 [scenario-38]: ../scripts/widget_devkit/scenario.py#L38
 [sdk]: ../custom_components/opendisplay_studio/sdk/__init__.py
 [sdk-80]: ../custom_components/opendisplay_studio/sdk/__init__.py#L80
+[sdk-charts]: ../custom_components/opendisplay_studio/sdk/charts.py
 [sdk-layout]: ../custom_components/opendisplay_studio/sdk/layout.py
 [sdkdoc-60]: widget-sdk.md#L60
 [settings-130]: ../frontend-src/src/ods-settings-widgets.ts#L130

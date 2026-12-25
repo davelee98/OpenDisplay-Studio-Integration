@@ -16,6 +16,7 @@ from custom_components.opendisplay_studio.widgets import (
     DEFAULT_REGISTRY,
     WidgetRegistry,
 )
+from custom_components.opendisplay_studio.widgets.options import option_defaults
 
 from .test_items import container, dashboard
 from .test_media_rotation import media_picture
@@ -318,3 +319,24 @@ async def test_send_reports_only_prompts_intersecting_the_display(call):
     }
     response = await call("send_to_device", dashboard=value)
     assert response["result"]["sourcePrompts"] == ["visible", "partial"]
+
+
+@pytest.mark.parametrize(
+    ("options", "view"),
+    [
+        ({"view": "week", "firstDay": "sunday"}, "week"),
+        # Weeks from the start of a month are also in the example of another view.
+        ({"view": "week", "monthMode": "month"}, "week"),
+        ({"view": "day", "monthMode": "month"}, "day"),
+        ({"view": "weeks", "monthMode": "month"}, "weeks"),
+        ({"view": "upcoming", "lookahead": 30}, "upcoming"),
+    ],
+)
+def test_the_closest_example_of_a_calendar_has_its_view(options, view):
+    package = DEFAULT_REGISTRY.package("calendar")
+    defaults = option_defaults(package.manifest)
+
+    example = package.examples.select({**defaults, **options})
+
+    assert {**defaults, **example["options"]}["view"] == view
+    assert example["language"] == "en"

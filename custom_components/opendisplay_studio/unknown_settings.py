@@ -22,6 +22,8 @@ from custom_components.opendisplay_studio.validation import fail
 # background of a group when the container is no group.
 OPTIONAL_KEYS: Final = frozenset({"expressions"})
 OPTIONAL_CONTAINER_KEYS: Final = OPTIONAL_KEYS | {"savedBackground"}
+# What a migration of an Inklet can rename. Validation refuses unknown keys in both.
+MIGRATED_KEYS: Final = frozenset({"options", "sources"})
 
 
 def refuse_unknown_settings(raw_file: Any, design: dict[str, Any]) -> None:
@@ -47,11 +49,20 @@ def _check_items(
             for key, value in raw.items()
             if key != "children" and (key in known or key not in optional)
         }
+        if known["kind"] == "widget":
+            settings["widget"] = _without_migrated(raw["widget"], known["widget"])
         _check(settings, known, label)
         if is_container:
             _check_unused_backgrounds(raw, known, label)
             children = raw.get("children", [])
             _check_items(children, known["children"], f"{label}.children")
+
+
+def _without_migrated(raw: dict[str, Any], known: dict[str, Any]) -> dict[str, Any]:
+    """Leave out what cannot be compared once a widget has another version."""
+    if raw.get("version", known["version"]) == known["version"]:
+        return raw
+    return {key: value for key, value in raw.items() if key not in MIGRATED_KEYS}
 
 
 def _check_unused_backgrounds(

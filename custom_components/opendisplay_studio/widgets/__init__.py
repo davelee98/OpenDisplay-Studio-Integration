@@ -23,6 +23,7 @@ from custom_components.opendisplay_studio.data_providers.last_data import LastDa
 from custom_components.opendisplay_studio.item_failures import (
     FailureLog,
     error_text,
+    message_of,
 )
 from custom_components.opendisplay_studio.odl import WidgetContext
 from custom_components.opendisplay_studio.safe_values import (
@@ -31,6 +32,12 @@ from custom_components.opendisplay_studio.safe_values import (
 )
 
 from .manifest import MANIFEST_KEYS, ManifestError, parse_manifest
+from .migrations import (
+    MIGRATIONS_FILE,
+    MIGRATIONS_NAME,
+    Migration,
+    read_migrations,
+)
 from .options import option_defaults
 from .preview import read_preview
 from .states import ExampleStates
@@ -61,6 +68,8 @@ class WidgetPackage:
     examples: ExampleStates
     # `preview.png` of the folder as a data URL; None when it has none.
     preview: str | None = None
+    # What converts the options and sources of older versions, the oldest first.
+    migrations: tuple[Migration, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,7 +122,7 @@ def _load_module(directory: Path, file_name: str, *, builtin: bool) -> Any:
     try:
         code = compile(path.read_text(encoding="utf-8"), str(path), "exec")
         exec(code, module.__dict__)  # noqa: S102 - packages are code an administrator installed
-    except Exception, SystemExit:
+    except BaseException:
         sys.modules.pop(name, None)
         raise
     return module
@@ -154,6 +163,15 @@ def _load_provider(
     return {f"{manifest['id']}:{provider.name}": provider}
 
 
+def _load_migrations(
+    directory: Path, manifest: dict[str, Any], *, builtin: bool
+) -> tuple[Migration, ...]:
+    if not (directory / MIGRATIONS_FILE).is_file():
+        return ()
+    module = _load_module(directory, MIGRATIONS_FILE, builtin=builtin)
+    return read_migrations(getattr(module, MIGRATIONS_NAME, None), manifest["version"])
+
+
 def _read_manifest(directory: Path) -> dict[str, Any]:
     raw = yaml.safe_load((directory / "widget.yml").read_text(encoding="utf-8"))
     manifest = parse_manifest(raw, directory.name)
@@ -184,6 +202,7 @@ def _load_package(
         folder=directory.name,
         examples=ExampleStates(directory, manifest),
         preview=read_preview(directory),
+        migrations=_load_migrations(directory, manifest, builtin=builtin),
     )
 
 
@@ -211,15 +230,12 @@ def _label_choices(option: dict[str, Any], label: Callable[[str, str], str]) -> 
     ]
 
 
-def _load_message(error: Exception | SystemExit) -> str:
-    """Say why a package did not load; an exit code alone is no reason."""
-    if isinstance(error, SystemExit):
+def _load_message(error: BaseException) -> str:
+    """Say why a package did not load, in a text that can be sent to the panel."""
+    if not isinstance(error, Exception):
+        # Such as an exit code, which alone is no reason.
         return error_text(error)
-    try:
-        return str(error) or type(error).__name__
-    # A package can define an error that cannot be read, or that exits when it is.
-    except BaseException:  # noqa: BLE001
-        return type(error).__name__
+    return message_of(error) or type(error).__name__
 
 
 class WidgetRegistry:
@@ -255,14 +271,19 @@ class WidgetRegistry:
         try:
             manifest = _read_manifest(directory)
             files = {
-                directory / manifest[role]: role
-                for role in ("provider", "renderer")
-                if role in manifest
+                directory / MIGRATIONS_FILE: "migrations",
+                **{
+                    directory / manifest[role]: role
+                    for role in ("provider", "renderer")
+                    if role in manifest
+                },
             }
             package = _load_package(directory, manifest, builtin=builtin)
             self._check_providers(package)
-        # `sys.exit()` in a package would end the setup of Studio.
-        except (Exception, SystemExit) as err:  # noqa: BLE001 - one broken package must not stop the rest
+        # A package can raise anything, also `sys.exit()` or the panic of a library
+        # written in Rust, which would end the setup of Studio. Nothing here is awaited,
+        # so a cancellation of the setup or of a reload cannot arrive here.
+        except BaseException as err:  # noqa: BLE001 - one broken package must not stop the rest
             self._report(directory.name, err, files, builtin=builtin)
             return
         widget_id = package.manifest["id"]
@@ -279,7 +300,7 @@ class WidgetRegistry:
     def _report(
         self,
         folder: str,
-        error: Exception | SystemExit,
+        error: BaseException,
         files: dict[Path, str],
         *,
         builtin: bool,

@@ -3,10 +3,18 @@
   "description": "Porównaj zapisane wartości maksymalnie czterech encji.",
   "sources.entities": "Encje",
   "sources.entities.color": "Kolor linii",
+  "options.span": "Pokazywany okres",
+  "options.span.hours": "Godziny, ustawione poniżej",
+  "options.span.4-weeks": "Ostatnie 4 tygodnie",
+  "options.span.3-months": "Ostatnie 3 miesiące",
+  "options.span.12-months": "Ostatnie 12 miesięcy",
+  "options.span.5-years": "Ostatnie 5 lat",
   "options.low": "Rozszerz skalę w dół do",
   "options.high": "Rozszerz skalę w górę do",
   "options.showLegend": "Pokaż legendę",
   "runtime.first_two_units": "Tylko dwie pierwsze jednostki",
   "runtime.no_history": "Brak historii",
+  "runtime.no_long_term_statistics": "Brak statystyk długoterminowych",
+  "runtime.no_statistics": "brak statystyk",
   "runtime.unavailable": "Niedostępna"
 }
