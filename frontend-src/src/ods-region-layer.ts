@@ -14,6 +14,7 @@ import { emit } from "./events";
 import type { BasicStep } from "./events";
 import type { FocusSource } from "./focus-source";
 import {
+  canBreakUp,
   canMerge,
   rectangleBetween,
   regionLetter,
@@ -22,12 +23,12 @@ import {
   type CellRectangle,
 } from "./grid-layout";
 import { trackPointerGesture } from "./pointer-gesture";
+import { isSplit, regionIdsOf } from "./region-splits";
 import { strings } from "./strings";
 import { baseStyles } from "./studio-styles";
 import type {
   Dashboard,
   GridLayout,
-  GridRegion,
   ItemFrame,
   LayoutFrames,
   WidgetItem,
@@ -290,10 +291,11 @@ export class OdsRegionLayer extends LitElement {
     const { frames, layout } = this;
     if (!frames || !layout) return false;
     const placedIds = new Set(frames.regions.map((region) => region.id));
+    const ids = regionIdsOf(layout);
     return (
       frames.cells.length === layout.columns * layout.rows &&
-      placedIds.size === layout.regions.length &&
-      layout.regions.every((region) => placedIds.has(region.id))
+      placedIds.size === ids.length &&
+      ids.every((id) => placedIds.has(id))
     );
   }
 
@@ -384,13 +386,13 @@ export class OdsRegionLayer extends LitElement {
     emit(this, "regions-merge", { rectangle });
   }
 
-  /** Double-clicking a joined region cuts it back into cells. */
+  /** Double-clicking a joined or split region breaks it up. */
   private onCellDoubleClick(cell: CellPosition, layout: GridLayout): void {
     if (!this.framesMatchLayout()) return;
     const region = regionAt(layout, cell);
-    if (region && this.isInJoinedRegion(cell, layout)) {
+    if (region && canBreakUp(layout, region)) {
       this.stopJoining();
-      emit(this, "region-split", { regionId: region.id });
+      emit(this, "region-break-up", { regionId: region.id });
     }
   }
 
@@ -478,8 +480,8 @@ export class OdsRegionLayer extends LitElement {
 
   private onSlotClick(regionId: string): void {
     if (this.suppressClick) return;
-    const exists = this.layout?.regions.some(({ id }) => id === regionId);
-    if (!exists) return;
+    const { layout } = this;
+    if (!layout || !regionIdsOf(layout).includes(regionId)) return;
     emit(this, "region-select", { regionId });
   }
 
@@ -510,26 +512,37 @@ export class OdsRegionLayer extends LitElement {
     `;
   }
 
-  /** A region of the layout: its letter, and how many cells wide and high it is. */
+  /** How many cells wide and high a region is; the parts of a split one have no cells. */
+  private renderRegionSize(
+    layout: GridLayout,
+    regionId: string
+  ): TemplateResult | typeof nothing {
+    const region = layout.regions.find(({ id }) => id === regionId);
+    if (!region || isSplit(layout, region)) return nothing;
+    return html`
+      <span class="size">
+        ${strings.basic.regionSize(region.columnSpan, region.rowSpan)}
+      </span>
+    `;
+  }
+
+  /** A region of the layout: its letter and its size. */
   private renderOutline(
     frames: LayoutFrames,
-    region: GridRegion,
+    layout: GridLayout,
+    regionId: string,
     index: number
   ): TemplateResult | typeof nothing {
-    const frame = frames.regions.find(
-      (candidate) => candidate.id === region.id
-    );
+    const frame = frames.regions.find(({ id }) => id === regionId);
     if (!frame) return nothing;
-    const selected = region.id === this.selectedRegionId;
+    const selected = regionId === this.selectedRegionId;
     return html`
       <div
         class="outline ${selected ? "selected" : ""}"
         style=${styleMap(boxStyle(frame))}
       >
         <span class="letter">${regionLetter(index)}</span>
-        <span class="size">
-          ${strings.basic.regionSize(region.columnSpan, region.rowSpan)}
-        </span>
+        ${this.renderRegionSize(layout, regionId)}
       </div>
     `;
   }
@@ -538,10 +551,14 @@ export class OdsRegionLayer extends LitElement {
     frames: LayoutFrames,
     layout: GridLayout
   ): TemplateResult {
+    const placed = this.placed?.layout;
     return html`
-      ${this.placed?.layout?.regions.map((region, index) =>
-        this.renderOutline(frames, region, index)
-      )}
+      ${
+        placed &&
+        regionIdsOf(placed).map((id, index) =>
+          this.renderOutline(frames, placed, id, index)
+        )
+      }
       ${frames.cells.map((frame, index) =>
         this.renderCell(frame, index, layout)
       )}

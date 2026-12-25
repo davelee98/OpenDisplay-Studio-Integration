@@ -191,7 +191,8 @@ export interface OdsEventMap {
   "region-move": { itemId: string; regionId: string };
   /** Two cells were chosen; the regions between them are to become one. */
   "regions-merge": { rectangle: CellRectangle };
-  "region-split": { regionId: string };
+  /** A region is to become what it was made of: cells, or the region that was split. */
+  "region-break-up": { regionId: string };
   /** One of the ready-made layouts was picked, for the open dashboard or a new one. */
   "ready-made-pick": { layout: ReadyMadeLayout };
   "grid-change": { columns?: number; rows?: number; gap?: number };

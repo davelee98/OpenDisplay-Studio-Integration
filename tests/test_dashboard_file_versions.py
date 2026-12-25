@@ -54,6 +54,7 @@ NOTHING_TO_REPORT = {
 PAIRS = [
     "version-2-advanced",
     "version-2-basic",
+    "version-2-moved-and-split",
     "version-2-texts",
     "automatic-layouts",
     "missing-inklet",

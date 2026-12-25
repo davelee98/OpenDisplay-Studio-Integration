@@ -8,8 +8,9 @@ import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
 
-from .basic_layout import grid_cells, region_frame, validate_layout, working_area
-from .validation import DashboardValidationError
+from .basic_layout import place_layout, validate_layout
+from .layout_dividers import layout_dividers
+from .validation import DashboardValidationError, LayoutDoesNotFitError
 
 
 @websocket_api.websocket_command(
@@ -29,30 +30,29 @@ async def websocket_layout_frames(
     msg: dict[str, Any],
 ) -> None:
     """
-    Return where the cells and the regions of a layout are on the display.
+    Return where the cells, regions and dividers of a layout are on the display.
 
     The panel draws the layout from these boxes and never lays a grid out itself, so
     what it shows is what the renderer will draw.
     """
     try:
         layout = validate_layout(msg["layout"])
+        placed = place_layout(layout, msg)
+    except LayoutDoesNotFitError as err:
+        connection.send_error(msg["id"], err.code, str(err))
+        return
     except DashboardValidationError as err:
         connection.send_error(msg["id"], "invalid_layout", str(err))
         return
-    area = working_area(msg["width"], msg["height"], msg["padding"])
-    columns = layout["columns"]
-    cells = grid_cells(area, columns, layout["rows"], layout["gap"])
     connection.send_result(
         msg["id"],
         {
-            "cells": [
-                {"x": cell.x, "y": cell.y, "width": cell.width, "height": cell.height}
-                for cell in cells
-            ],
+            "cells": placed.cells,
             "regions": [
-                {"id": region["id"], **region_frame(cells, columns, region)}
-                for region in layout["regions"]
+                {"id": region_id, **frame}
+                for region_id, frame in placed.regions.items()
             ],
+            "dividers": layout_dividers(layout, placed),
         },
     )
 
