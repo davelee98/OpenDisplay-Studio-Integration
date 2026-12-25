@@ -32,10 +32,9 @@ export const isInPopup = (event: Event): boolean =>
     .composedPath()
     .some((target) => target instanceof HTMLElement && target.matches(POPUPS));
 
+const PRESSED_WITH_ENTER = ["button", "summary", "[role='button']"];
 const PRESSED_WITH_SPACE = [
-  "button",
-  "summary",
-  "[role='button']",
+  ...PRESSED_WITH_ENTER,
   "[role='checkbox']",
   "[role='menuitem']",
   "[role='menuitemcheckbox']",
@@ -45,7 +44,24 @@ const PRESSED_WITH_SPACE = [
   "[role='switch']",
   "[role='tab']",
   "[role='treeitem']",
-].join();
+];
+
+const comesFrom = (event: Event, controls: string[]): boolean => {
+  const [target] = event.composedPath();
+  return target instanceof HTMLElement && target.matches(controls.join());
+};
+
+/**
+ * True when Enter presses the button that has the focus, if that was reached with the
+ * keyboard. After a click on a button, Enter belongs to the page, as Space does.
+ */
+export const usesEnter = (
+  event: KeyboardEvent,
+  focusFromPointer: boolean
+): boolean =>
+  event.key === "Enter" &&
+  !focusFromPointer &&
+  comesFrom(event, PRESSED_WITH_ENTER);
 
 /**
  * True when Space belongs to the control that has the focus: a field, or a button that was
@@ -55,12 +71,7 @@ export const usesSpace = (event: Event, focusFromPointer: boolean): boolean => {
   if (event.defaultPrevented || isTypingTarget(event) || isInPopup(event)) {
     return true;
   }
-  const [target] = event.composedPath();
-  return (
-    target instanceof HTMLElement &&
-    target.matches(PRESSED_WITH_SPACE) &&
-    !focusFromPointer
-  );
+  return !focusFromPointer && comesFrom(event, PRESSED_WITH_SPACE);
 };
 
 /** True on macOS and iOS, where shortcuts use ⌘ instead of Ctrl. */

@@ -127,6 +127,10 @@ export const profileTimeFormat = (
     : "24";
 };
 
+/** The time zone of the Home Assistant profile; `undefined` is that of the browser. */
+export const profileTimeZone = (hass: HomeAssistant): string | undefined =>
+  hass.locale?.time_zone === "server" ? hass.config?.time_zone : undefined;
+
 export const freshDashboard = (
   language: string,
   profileId = "custom",

@@ -12,6 +12,11 @@ const fakeHass = (reply: unknown = {}) => {
       messages.push(message);
       return Promise.resolve(reply as T);
     },
+    connection: {
+      subscribeMessage: async () => async () => undefined,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    },
   };
   return { hass, messages };
 };
@@ -41,6 +46,26 @@ describe("studio API", () => {
         dashboard: draft,
         as_advanced: true,
       },
+    ]);
+  });
+
+  it("sends a dashboard and tells what became of its picture", async () => {
+    const reply = {
+      sourcePrompts: ["Agenda"],
+      isReplaced: false,
+      delivery: {
+        uploadId: 1,
+        dashboardId: "hall",
+        dashboardName: "Hall",
+        status: "delivered",
+      },
+    };
+    const { hass, messages } = fakeHass(reply);
+    const dashboard = dashboardWith([]);
+
+    expect(await api.sendToDevice(hass, dashboard)).toBe(reply);
+    expect(messages).toEqual([
+      { type: "opendisplay_studio/send_to_device", dashboard },
     ]);
   });
 

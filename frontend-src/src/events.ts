@@ -114,6 +114,8 @@ export interface OdsEventMap {
   /** A section was reset: these fields go back to their defaults, in one step. */
   "primitive-fields-reset": { values: Record<string, unknown> };
   "send-to-device": undefined;
+  /** The hint about a sent picture was closed. */
+  "delivery-status-close": undefined;
   "dashboard-export": { format: DashboardFileFormat };
   "dashboard-import": undefined;
   "import-confirm": { choices: ImportChoices };

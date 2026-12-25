@@ -5,12 +5,14 @@ import type {
   DashboardImport,
   DashboardPicture,
   DashboardVersion,
+  DeliveryNews,
   DisplayChange,
   FreedContainer,
   DisplayDevice,
   FontInfo,
   HomeAssistant,
   SavedDashboard,
+  SentDashboard,
   IconCatalog,
   GridLayout,
   ImportChoices,
@@ -234,16 +236,29 @@ export const sendOrientationCard = async (
 };
 
 /** Renders the dashboard as the device shows it and uploads it to the device. */
-export const sendToDevice = async (
+export const sendToDevice = (
   hass: HomeAssistant,
   dashboard: Dashboard
-): Promise<string[]> => {
-  const result = await hass.callWS<{ sourcePrompts: string[] }>({
+): Promise<SentDashboard> =>
+  hass.callWS<SentDashboard>({
     type: "opendisplay_studio/send_to_device",
     dashboard: structuredClone(dashboard),
   });
-  return result.sourcePrompts;
-};
+
+/**
+ * Tells what became of the pictures for a display. Returns what ends this. The caller renews
+ * it after the connection was lost, because Home Assistant does not say when that fails.
+ */
+export const subscribeDelivery = (
+  connection: HomeAssistant["connection"],
+  deviceId: string,
+  tell: (news: DeliveryNews) => void
+): Promise<() => Promise<void>> =>
+  connection.subscribeMessage<DeliveryNews>(
+    tell,
+    { type: "opendisplay_studio/subscribe_delivery", device_id: deviceId },
+    { resubscribe: false }
+  );
 
 /** The file for a dashboard as the panel has it, saved or not. */
 export const exportDashboard = async (
