@@ -64,7 +64,8 @@ describe("setItemNumber", () => {
     expect(itemBounds(dashboard.items[0]).height).toBe(500);
 
     setItemNumber(dashboard, "r", "height", 5000, primitiveDefinitions);
-    expect(itemBounds(dashboard.items[0]).height).toBe(600);
+    // From y 30 to y 600, the last place that can be stored.
+    expect(itemBounds(dashboard.items[0]).height).toBe(571);
   });
 
   it("changes the circle radius and the QR module size", () => {
@@ -103,7 +104,7 @@ describe("display settings", () => {
       const free = containerItem("free", [], frame);
       const dashboard = dashboardWith([row, wrapper, free]);
       const before = structuredClone([row, wrapper]);
-      setDisplayNumber(dashboard, key, 10);
+      setDisplayNumber(dashboard, key, 10, primitiveDefinitions);
       expect(dashboard.display[key]).toBe(10);
       expect([row, wrapper]).toEqual(before);
       expect(free.x).toBe(key === "padding" ? 10 : 0);
@@ -112,7 +113,7 @@ describe("display settings", () => {
 
   it("clamps padding to half of the smaller side", () => {
     const dashboard = dashboardWith();
-    setDisplayNumber(dashboard, "padding", 9999);
+    setDisplayNumber(dashboard, "padding", 9999, primitiveDefinitions);
     expect(dashboard.display.padding).toBe(149);
   });
 
@@ -135,7 +136,7 @@ describe("display settings", () => {
   it("keeps the device when only the padding changes", () => {
     const dashboard = dashboardWith([], { deviceId: "d1" });
 
-    setDisplayNumber(dashboard, "padding", 10);
+    setDisplayNumber(dashboard, "padding", 10, primitiveDefinitions);
 
     expect(dashboard.display.deviceId).toBe("d1");
   });
@@ -358,7 +359,7 @@ describe("resetPrimitiveFields", () => {
       expressions: { color: "{{ 'red' }}", size: "{{ 30 }}" },
     };
     const dashboard = dashboardWith([item]);
-    setPrimitiveField(dashboard, "t", "size", 40);
+    setPrimitiveField(dashboard, "t", "size", 40, primitiveDefinitions);
 
     resetPrimitiveFields(dashboard, "t", { size: 20, color: "black" });
 
@@ -399,7 +400,7 @@ describe("setPrimitiveField", () => {
   it("sets a stored value, which the definitions have already allowed", () => {
     const dashboard = dashboardWith([textItem("t")]);
 
-    setPrimitiveField(dashboard, "t", "color", "red");
+    setPrimitiveField(dashboard, "t", "color", "red", primitiveDefinitions);
 
     expect(dashboard.items[0]).toMatchObject({ primitive: { color: "red" } });
   });
@@ -409,7 +410,14 @@ describe("setPrimitiveField", () => {
     const measured = { x: 0, y: 0, width: 100, height: 40 };
     const before = itemBounds(dashboard.items[0], measured);
 
-    setPrimitiveField(dashboard, "t", "anchor", "mm", measured);
+    setPrimitiveField(
+      dashboard,
+      "t",
+      "anchor",
+      "mm",
+      primitiveDefinitions,
+      measured
+    );
 
     expect(itemBounds(dashboard.items[0], measured)).toEqual(before);
     expect(dashboard.items[0]).toMatchObject({ primitive: { anchor: "mm" } });
@@ -422,7 +430,14 @@ describe("setPrimitiveField", () => {
     const dashboard = dashboardWith([row]);
     const measured = { x: 0, y: 0, width: 1000, height: 40 };
 
-    setPrimitiveField(dashboard, "t", "anchor", "rb", measured);
+    setPrimitiveField(
+      dashboard,
+      "t",
+      "anchor",
+      "rb",
+      primitiveDefinitions,
+      measured
+    );
 
     expect(findItem(dashboard.items, "t")).toMatchObject({
       primitive: { anchor: "rb", x: 10, y: 10 },
@@ -434,7 +449,14 @@ describe("setPrimitiveField", () => {
     const dashboard = dashboardWith([item]);
     const measured = { x: 0, y: 0, width: 100, height: 40 };
 
-    setPrimitiveField(dashboard, "t", "anchor", "mm", measured);
+    setPrimitiveField(
+      dashboard,
+      "t",
+      "anchor",
+      "mm",
+      primitiveDefinitions,
+      measured
+    );
 
     expect(dashboard.items[0]).toMatchObject({
       primitive: { anchor: "mm", x: 10, y: 10 },
@@ -444,7 +466,7 @@ describe("setPrimitiveField", () => {
   it("does nothing to a locked element", () => {
     const dashboard = dashboardWith([{ ...textItem("t"), locked: true }]);
 
-    setPrimitiveField(dashboard, "t", "color", "red");
+    setPrimitiveField(dashboard, "t", "color", "red", primitiveDefinitions);
 
     expect(dashboard.items[0]).toMatchObject({ primitive: { color: "black" } });
   });
@@ -700,7 +722,7 @@ describe("the layout of a container", () => {
     const large = containerItem("box", [], { width: 800 });
     const outer = containerItem("outer", [large], { width: 100 });
     const dashboard = dashboardWith([outer]);
-    alignInParent(dashboard, "box", "rt");
+    alignInParent(dashboard, "box", "rt", primitiveDefinitions);
     expect(large.x).toBe(-400);
   });
 });

@@ -13,6 +13,7 @@ import { findItem } from "./tree";
 import {
   containerItem,
   dashboardWith,
+  primitiveDefinitions,
   rectangleItem,
   textItem,
   widgetItem,
@@ -57,7 +58,11 @@ const align = (
   target: AlignTarget = "selection",
   ids = idsOf(dashboard)
 ): Dashboard => {
-  applyMoves(dashboard, planAlign(dashboard, ids, edge, options(target)));
+  applyMoves(
+    dashboard,
+    planAlign(dashboard, ids, edge, options(target)),
+    primitiveDefinitions
+  );
   return dashboard;
 };
 
@@ -69,7 +74,8 @@ const distribute = (
 ): Dashboard => {
   applyMoves(
     dashboard,
-    planDistribute(dashboard, ids, direction, options(target))
+    planDistribute(dashboard, ids, direction, options(target)),
+    primitiveDefinitions
   );
   return dashboard;
 };
@@ -227,7 +233,8 @@ describe("align to the selection", () => {
 
     applyMoves(
       dashboard,
-      planAlign(dashboard, ["a", "b", "c"], "left", pinned)
+      planAlign(dashboard, ["a", "b", "c"], "left", pinned),
+      primitiveDefinitions
     );
 
     expect(lefts(dashboard)).toEqual([10, 70, 70]);
@@ -245,7 +252,8 @@ describe("align to the selection", () => {
         ["t", "r"],
         "right",
         options("selection", { measure })
-      )
+      ),
+      primitiveDefinitions
     );
 
     // The text is 100 wide, so its right edge reaches the rectangle's at 350.
@@ -296,7 +304,8 @@ describe("align to the parent", () => {
 
     applyMoves(
       dashboard,
-      planAlign(dashboard, ["a", "b"], "right", options("parent"))
+      planAlign(dashboard, ["a", "b"], "right", options("parent")),
+      primitiveDefinitions
     );
 
     // Children store coordinates inside their container: 200 - 20 and 100 - 40.
@@ -316,7 +325,8 @@ describe("align to the parent", () => {
 
     applyMoves(
       dashboard,
-      planAlign(dashboard, ["c", "a"], "left", options("parent"))
+      planAlign(dashboard, ["c", "a"], "left", options("parent")),
+      primitiveDefinitions
     );
 
     // Only the container moved, to the working area's left edge; the child went with it.
@@ -464,7 +474,8 @@ describe("distribute", () => {
 
     applyMoves(
       dashboard,
-      planDistribute(dashboard, ["a", "b", "c"], "horizontal", options())
+      planDistribute(dashboard, ["a", "b", "c"], "horizontal", options()),
+      primitiveDefinitions
     );
 
     const inside = (id: string) => boundsOf(dashboard, id).x;
@@ -535,7 +546,8 @@ describe("distribute to the parent", () => {
         ["a", "b", "d"],
         "horizontal",
         options("parent")
-      )
+      ),
+      primitiveDefinitions
     );
 
     expect([
@@ -747,7 +759,11 @@ describe("align one item", () => {
     });
     const dashboard = board([container]);
 
-    applyMoves(dashboard, planAlign(dashboard, ["a"], "center", options()));
+    applyMoves(
+      dashboard,
+      planAlign(dashboard, ["a"], "center", options()),
+      primitiveDefinitions
+    );
 
     const moved = findItem(dashboard.items, "a");
     expect(moved && itemBounds(moved).x).toBe(80);

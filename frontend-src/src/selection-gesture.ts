@@ -1,13 +1,23 @@
 import { boundingBox } from "./container-ops";
 import {
   itemBounds,
+  snapToGrid,
   transformItem,
   translateItem,
   workingArea,
   type ResizeItemOptions,
 } from "./geometry";
+import { clamp } from "./math";
+import {
+  editablePoints,
+  movePoint,
+  withEditablePoints,
+  type Point,
+} from "./polygon-points";
 import { remeasured } from "./primitive-shape";
+import { positionRange } from "./primitives";
 import type { ResizeHandle } from "./resize";
+import { isStorable, roomFor, stepWithin, type Room } from "./stored-limits";
 import {
   absoluteBox,
   arrangedBox,
@@ -31,7 +41,13 @@ import {
   type SpacingMark,
   type StickyState,
 } from "./snapping";
-import type { Dashboard, ItemBounds, StudioItem } from "./types";
+import type {
+  Dashboard,
+  ItemBounds,
+  PrimitiveDefinition,
+  PrimitiveItem,
+  StudioItem,
+} from "./types";
 
 /** The box of an item on the display, from its fields or, where it is driven, the backend's. */
 const displayBoxOf = (
@@ -72,13 +88,16 @@ export interface MoveTarget {
   /** Where the origin of the container it is in lies on the display. */
   offset: Offset;
   measured?: ItemBounds;
+  /** How far it can go before the backend refuses its place. */
+  room: Room;
 }
 
 /** The targets of a drag: each selected item with where it sits. */
 export const moveTargets = (
   dashboard: Dashboard,
   ids: string[],
-  measure: MeasuredBounds
+  measure: MeasuredBounds,
+  definitions: PrimitiveDefinition[]
 ): MoveTarget[] =>
   ids.flatMap((id) => {
     const found = locate(dashboard.items, id);
@@ -88,9 +107,40 @@ export const moveTargets = (
         original: structuredClone(found.item),
         offset: found.offset,
         measured: measure(found.item),
+        room: roomFor(found.item, dashboard.display, definitions),
       },
     ];
   });
+
+/**
+ * One point of a polygon or a line dragged by `by` display pixels, as far as it can be stored;
+ * the others stay where they are. Nothing where the two ends of a line would meet.
+ */
+export const dragPoint = (
+  item: PrimitiveItem,
+  index: number,
+  by: Offset,
+  dashboard: Dashboard,
+  options: ResizeItemOptions
+): PrimitiveItem | undefined => {
+  const { offset = { x: 0, y: 0 }, snapEnabled, definitions = [] } = options;
+  const { display } = dashboard;
+  const points = editablePoints(item.primitive);
+  if (!points) return undefined;
+  const [x, y] = points[index];
+  const placed = (value: number, shift: number): number =>
+    snapToGrid(value + shift, dashboard, snapEnabled) - shift;
+  const target: Point = [
+    clamp(placed(x + by.x, offset.x), ...positionRange(display.width)),
+    clamp(placed(y + by.y, offset.y), ...positionRange(display.height)),
+  ];
+  const primitive = withEditablePoints(
+    item.primitive,
+    movePoint(points, index, target)
+  );
+  const moved = { ...item, primitive };
+  return isStorable(moved, display, definitions) ? moved : undefined;
+};
 
 /** The box around the targets as they were when the drag began, on the display. */
 const targetsBox = (targets: MoveTarget[]): ItemBounds =>
@@ -203,7 +253,9 @@ const parentBox = (
  * The selection `dx`/`dy` display pixels into a drag. The main item snaps to the grid
  * and stays in the working area; every other item moves by exactly as much as it did,
  * so a selection keeps its shape. With `snap`, the selection is pulled to the lines of its
- * siblings and parent that come within reach, which takes the place of the grid there.
+ * siblings and parent that come within reach, which takes the place of the grid there. A
+ * selection stops where a place in it could not be stored. An element alone can still leave its
+ * container, whose limits are not those of the next one, so `settleDrop` limits it at the end.
  */
 export const moveSelection = (
   targets: MoveTarget[],
@@ -239,16 +291,13 @@ export const moveSelection = (
     if (pull.dx !== 0) actualX = dx + pull.dx;
     if (pull.dy !== 0) actualY = dy + pull.dy;
   }
-  return targets.map((target) => {
-    if (
-      target.original.id === primaryId &&
-      actualX === after.x - before.x &&
-      actualY === after.y - before.y
-    ) {
-      return moved;
-    }
-    const copy = structuredClone(target.original);
-    if (!copy.locked) translateItem(copy, actualX, actualY);
+  const rooms = targets
+    .filter(({ original }) => targets.length > 1 && !original.locked)
+    .map(({ room }) => room);
+  const { x, y } = stepWithin({ x: actualX, y: actualY }, rooms);
+  return targets.map(({ original }) => {
+    const copy = structuredClone(original);
+    if (!copy.locked) translateItem(copy, x, y);
     return copy;
   });
 };
