@@ -16,6 +16,8 @@ export const german: StringsOverride = {
     close: "Schließen",
     apply: "Übernehmen",
     applying: "Wird übernommen…",
+    nameTooLong: (most: number): string =>
+      `Der Name ist zu lang. Er kann höchstens ${most} Zeichen haben.`,
   },
 
   commands: {
@@ -249,6 +251,8 @@ export const german: StringsOverride = {
       "Home Assistant sagt Studio gerade nichts über die Displays. Studio fragt von selbst erneut.",
     unreadable:
       "Studio kann seine Datei mit den Einstellungen der Displays nicht lesen. Deshalb hält es keins aktuell, und hier lässt sich nichts ändern. Die Datei bleibt, wie sie ist. Stelle opendisplay_studio.schedules aus einem Backup wieder her und starte Home Assistant neu.",
+    pausesUnreadable:
+      "Studio kann seine Datei mit den Pausen der Displays nicht lesen. Deshalb ist keins pausiert, und es lässt sich keins pausieren oder fortsetzen. Die Datei bleibt, wie sie ist. Stelle opendisplay_studio.pauses aus einem Backup wieder her und starte Home Assistant neu.",
     damaged:
       "Die gespeicherten Einstellungen dieses Displays sind unbrauchbar. Deshalb hält Studio es nicht aktuell. Wähle sie neu.",
     unreachable: "Gerade nicht erreichbar",
@@ -303,6 +307,7 @@ export const german: StringsOverride = {
         "Das Display schläft, und ein früher gesendetes Bild wartet darauf. Das geht zuerst.",
       automation: "Zuerst geht ein Bild, das eine Automation angefordert hat.",
       quiet_hours: "Das Display hat gerade Ruhezeit.",
+      paused: "Das Display ist pausiert.",
       other_display: "Studio aktualisiert zuerst ein anderes Display.",
       retry:
         "Der letzte Versuch ist fehlgeschlagen. Studio versucht es erneut.",
@@ -354,6 +359,7 @@ export const german: StringsOverride = {
       notSent: (why: string): string => `Nicht gesendet: ${why}`,
       samePicture: "Das Bild ist dasselbe",
       alreadyWaiting: "Dasselbe Bild wartete schon auf das Display",
+      paused: "Das Display ist pausiert",
       dropped: (why: string): string => `Nicht beim Display angekommen: ${why}`,
       failed: (why: string): string => `Fehlgeschlagen: ${why}`,
       stopped: "Vor dem Senden abgebrochen",
@@ -1000,6 +1006,16 @@ export const german: StringsOverride = {
       `${name} ist gesperrt. Entsperre den Container, um etwas hineinzulegen.`,
     tooDeep: (name: string, levels: number): string =>
       `${name} passt dort nicht hin. Container gehen höchstens ${levels} Ebenen tief.`,
+    groupTooDeep: (levels: number): string =>
+      `Diese Elemente lassen sich nicht gruppieren. ` +
+      `Container gehen höchstens ${levels} Ebenen tief.`,
+    groupTooLarge:
+      "Diese Elemente liegen zu weit auseinander. Eine Gruppe kann höchstens doppelt so breit und doppelt so hoch wie das Display sein.",
+    groupTooFar:
+      "Die Gruppe würde zu weit außerhalb des Displays beginnen. Schiebe die Elemente zuerst näher.",
+    ungroupedTooFar: (name: string): string =>
+      `${name} läge zu weit außerhalb des Displays. ` +
+      "Schiebe die Gruppe näher an das Display und hebe die Gruppierung dann auf.",
     changeFailed: "Die Anordnung konnte nicht geändert werden",
     looksDifferent: (names: string): string =>
       `Diese Elemente können jetzt anders aussehen: ${names}`,

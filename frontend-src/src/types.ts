@@ -491,6 +491,8 @@ export interface WidgetFieldDefinition {
   default?: WidgetValue | null;
   /** An optional option may be left unset, which means automatic. */
   optional?: boolean;
+  /** The one option that this one depends on, with the values it is shown for. */
+  showWhen?: Record<string, WidgetValue[]>;
 }
 export interface WidgetSourceDefinition extends WidgetFieldDefinition {
   required: boolean;
@@ -1064,6 +1066,7 @@ export type WaitingReason =
   | "queued_picture"
   | "automation"
   | "quiet_hours"
+  | "paused"
   | "other_display"
   | "retry"
   | "starting"
@@ -1120,6 +1123,8 @@ export interface ScheduledDisplay {
     dashboardId: string;
     sendAt?: string;
   } | null;
+  /** While it is set, only a person can send. It has no end if it is to be resumed. */
+  pause: { until: string | null } | null;
   /** When a picture of Studio last got there. */
   lastDeliveredAt?: string;
   /** Whose picture was sent last, if it got there and that is known. */
@@ -1131,6 +1136,8 @@ export interface DisplaysNews {
   displays: ScheduledDisplay[];
   /** The stored schedules cannot be read, so none is known and none can be changed. */
   error?: "schedules_unreadable";
+  /** The stored pauses cannot be read, so no display is paused and none can be. */
+  pausesError?: "pauses_unreadable";
 }
 
 /** Why Studio sent something to a display. */
@@ -1159,7 +1166,8 @@ export type SendResult =
   | "replaced"
   | "dropped"
   | "failed"
-  | "cancelled";
+  | "cancelled"
+  | "paused";
 
 /** Why a send failed. */
 export type SendFailure =

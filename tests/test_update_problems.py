@@ -119,13 +119,10 @@ class Problems:
             each()
         await self.kept.until(minute)
 
-    async def go_to(self, minute: float) -> None:
-        """Let a time come beside an upload that hangs."""
+    def go_to(self, minute: float) -> None:
+        """Let a time come beside something that hangs. Nothing waits for the end."""
         self.kept.home.clock.move_to(at(minute))
         async_fire_time_changed(self.hass, at(minute))
-        for _ in range(5):
-            await self.hass.async_add_executor_job(lambda: None)
-            await asyncio.sleep(0)
 
     def note_failure(self, minute: float, reason: str) -> None:
         problems = self.kept.studio.update_problems
@@ -290,13 +287,19 @@ class TestADisplayThatIsKeptUpToDate:
             problems.hall, "Hall", {"dashboardId": dashboard["id"]}
         )
 
-        await problems.go_to(0.2)
-        await displays.next_start()
-        for quarter in range(1, 4 * 24):
-            await problems.go_to(quarter * 15 + 0.2)
+        async def go_to(minute: float) -> None:
+            """Let a time come, and the upload begin that Studio tries then."""
+            problems.go_to(minute)
+            # An older upload counts as stuck by now, so without a reason to wait Studio
+            # has just begun a new attempt.
+            if kept.waits() is None:
+                await displays.next_start()
+
+        for quarter in range(4 * 24):
+            await go_to(quarter * 15 + 0.2)
         assert problems.issue() is None
         for quarter in range(4 * 24, 4 * 27):
-            await problems.go_to(quarter * 15 + 0.2)
+            await go_to(quarter * 15 + 0.2)
 
         assert problems.kind == "cannot_update_unknown"
         displays.finish(problems.hall)
@@ -314,8 +317,7 @@ class TestADisplayThatIsKeptUpToDate:
             problems.hall, "Hall", {"dashboardId": dashboard["id"]}
         )
         for quarter in range(4 * 26):
-            home.clock.move_to(at(quarter * 15 + 0.2))
-            async_fire_time_changed(hass, at(quarter * 15 + 0.2))
+            problems.go_to(quarter * 15 + 0.2)
             await asyncio.sleep(0)
 
         assert not uploads.calls
@@ -916,11 +918,13 @@ class TestWithoutRefreshing:
     ) -> None:
         displays = LatestWins(hass)
         dashboard = await problems.kept.save()
-        asked = [hass.async_create_task(problems.kept.home.ask(dashboard))]
-        await displays.next_start()
-        for quarter in range(1, 4 * 25):
-            await problems.go_to(quarter * 15 + 0.2)
+        asked = []
+        for quarter in range(4 * 25):
+            problems.go_to(quarter * 15 + 0.2)
             asked.append(hass.async_create_task(problems.kept.home.ask(dashboard)))
+            await displays.next_start()
+        # The newer upload ended the last but one.
+        await asked[-2]
         assert problems.kind == "cannot_update_unknown"
 
         displays.finish(problems.hall)

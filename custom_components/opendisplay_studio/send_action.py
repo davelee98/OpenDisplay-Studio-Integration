@@ -17,6 +17,7 @@ from .compiler import DashboardCompileError
 from .const import DOMAIN, LOGGER
 from .rendering import OdlRenderError
 from .send_checks import ready_dashboard, refusal, unfit_displays
+from .send_rules import Paused
 from .sending import (
     UNCHANGED,
     Postponed,
@@ -91,13 +92,16 @@ def _local_text(moment: datetime) -> str:
 
 
 def _result(
-    outcome: Delivery | Literal["unchanged"] | Replaced | Postponed,
+    outcome: Delivery | Literal["unchanged"] | Replaced | Postponed | Paused,
 ) -> dict[str, str]:
     """Return what the response says about a display whose upload did not fail."""
     if outcome == UNCHANGED:
         return {"status": outcome}
     if isinstance(outcome, Replaced):
         return {"status": "replaced"}
+    if isinstance(outcome, Paused):
+        end = outcome.until
+        return {"status": "paused", **({"resumes_at": _local_text(end)} if end else {})}
     if isinstance(outcome, Postponed):
         return {"status": "waiting", "send_at": _local_text(outcome.send_at)}
     if outcome.status == "queued" and outcome.expires_at is not None:
@@ -122,6 +126,7 @@ async def _async_send(call: ServiceCall) -> ServiceResponse:
 
     A display that already shows this picture is skipped, unless the call has `force`.
     One that was updated a short time ago gets the dashboard later, also with `force`.
+    One that is paused does not get it at all.
     Every display is tried. If any of them fails, the action fails after the last one.
     """
     hass = call.hass

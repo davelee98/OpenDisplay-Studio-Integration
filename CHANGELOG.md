@@ -7,6 +7,13 @@
   result for each. A dashboard without a display can be sent this way too.
 - The buttons at the top of the editor no longer cover the tabs in a window of medium width. Export
   and Import are icons now, and on a phone every button is on the screen.
+- See only the options that matter. An Inklet hides an option while it changes nothing: Calendar
+  shows the settings of the view you chose, and History chart asks for hours only when it shows
+  hours. A hidden option keeps its value and comes back with it. Your own widgets can do the same
+  with `showWhen` in `widget.yml`.
+- See the energy of your home at a glance. The new widget Energy overview shows solar, grid, battery
+  and home, now and today. It takes the sources of Home Assistant's energy dashboard, so there is
+  nothing to pick.
 - Studio can keep how many pixels the frame of a display hides at each edge. Every dashboard then
   gets smaller on that display, so that nothing is behind the frame. Text stays as sharp as before.
   The fields to enter the numbers follow in the panel.
@@ -71,10 +78,14 @@
   it runs on USB. A call of the action that comes earlier answers `waiting` with `send_at`, and
   Studio sends the latest one with current data when the time is over. What you send from the editor
   goes at once, and no automation replaces it while it waits for a sleeping display.
-- Control each display from Home Assistant. Its device has four new entities: choose its dashboard,
-  send it now, turn automatic refreshing on or off, and see when it was last updated. Use them on
-  Home Assistant dashboards and in automations. What you choose there goes out at once. By voice you
-  can switch the refreshing, and use scripts for the rest. A voice satellite waits like an automation.
+- Control each display from Home Assistant. Its device has five new entities: choose its dashboard,
+  send it now, turn automatic refreshing on or off, pause it, and see when it was last updated. Use
+  them on Home Assistant dashboards and in automations. What you choose there goes out at once. By
+  voice you can switch the refreshing, and use scripts for the rest. A voice satellite waits like an
+  automation.
+- Pause a display with the switch "Pause Studio updates". Its picture then stays: Studio sends
+  nothing by itself, and automations that use Studio get the answer `paused`. What you send yourself
+  still goes out at once. The pause survives a restart, until you turn the switch off.
 - A display with automatic refreshing on stays up to date by itself: Studio sends its dashboard
   again when something in it changed, and checks it at least every hour.
 - A display that already shows exactly this picture is skipped by that action. Set `force` to send
@@ -146,6 +157,10 @@
   stays as it is until you let go. The container itself can be dragged and nudged too.
 - Resize an element in such a container with a handle on its right or lower side, where the layout
   leaves the size to it. The container itself has all handles, and so has a group around it.
+- Places, sizes and names no longer make Save fail. Moving, resizing, aligning and number fields
+  stop at the farthest place that can be saved, also in containers and groups. When elements lie too
+  far out or too far apart for a group, or containers would be nested too deep, the editor says so
+  and changes nothing. A name can have at most 100 characters in every field.
 - A size in pixels that you set by hand along a row or a column holds exactly, also when there is too
   little space. The other elements make room.
 - Move any layer in the tree with `Alt` and an up or down arrow.
@@ -214,6 +229,9 @@
   now load at the same time, each for at most 10 seconds.
 - Enlarge a picture that is smaller than its frame when it is set to cover or crop, and draw a
   line break in the times of a history plot as a space. Both stopped the whole dashboard.
+- For authors of Inklets: `sdk.text` draws several lines for a text with line breaks or one that is
+  wider than its `max_width`. Before, a long name or state replaced the whole Inklet by an error. An
+  older Studio still does that.
 
 ## 0.3.0
 

@@ -1,0 +1,185 @@
+# Simulated states of this widget. The preview tool and the tests draw each one.
+
+sunny:
+  name: A sunny day
+  language: en
+  now: "2026-06-21T13:20:00+02:00"
+  options: {}
+  sources: {}
+  data:
+    energy:
+      - configured: true
+        kinds: [solar, grid, battery]
+        now: {solar: 2400.0, grid: -300.0, battery: -1100.0, home: 1000.0}
+        battery_level: 64.0
+        today: {date: "2026-06-21", solar: 12.4, used: 3.1, returned: 5.2, charged: 4.0, discharged: 2.2, home: 8.5}
+
+night:
+  name: At night, the battery runs the home
+  language: en
+  now: "2026-06-21T23:20:00+02:00"
+  options: {}
+  sources: {}
+  data:
+    energy:
+      - configured: true
+        kinds: [solar, grid, battery]
+        now: {solar: 0.0, grid: 12.0, battery: 338.0, home: 350.0}
+        battery_level: 38.0
+        today: {date: "2026-06-21", solar: 21.7, used: 3.4, returned: 9.8, charged: 6.1, discharged: 3.9, home: 13.1}
+
+no-battery:
+  name: Solar without a battery, in German
+  language: de
+  now: "2026-06-21T13:20:00+02:00"
+  options: {}
+  sources: {}
+  data:
+    energy:
+      - configured: true
+        kinds: [solar, grid]
+        now: {solar: 2400.0, grid: -1400.0, home: 1000.0}
+        battery_level: null
+        today: {date: "2026-06-21", solar: 12.4, used: 3.1, returned: 7.0, home: 8.5}
+
+german:
+  name: All four in German
+  language: de
+  now: "2026-06-21T13:20:00+02:00"
+  options: {}
+  sources: {}
+  data:
+    energy:
+      - configured: true
+        kinds: [solar, grid, battery]
+        now: {solar: 2400.0, grid: -300.0, battery: -1100.0, home: 1000.0}
+        battery_level: 64.0
+        today: {date: "2026-06-21", solar: 12.4, used: 3.1, returned: 5.2, charged: 4.0, discharged: 2.2, home: 8.5}
+
+polish:
+  name: All four in Polish, in the evening
+  language: pl
+  now: "2026-06-21T20:20:00+02:00"
+  options: {}
+  sources: {}
+  data:
+    energy:
+      - configured: true
+        kinds: [solar, grid, battery]
+        now: {solar: 120.0, grid: 480.0, battery: 1100.0, home: 1700.0}
+        battery_level: 87.0
+        today: {date: "2026-06-21", solar: 18.6, used: 3.1, returned: 5.2, charged: 4.0, discharged: 2.2, home: 14.7}
+
+only-grid:
+  name: Only a meter of the grid
+  language: en
+  now: "2026-06-21T13:20:00+02:00"
+  options: {}
+  sources: {}
+  data:
+    energy:
+      - configured: true
+        kinds: [grid]
+        now: {grid: 640.0, home: 640.0}
+        battery_level: null
+        today: {date: "2026-06-21", used: 6.8, home: 6.8}
+
+no-power-sensors:
+  name: No sensors for the power now
+  language: en
+  now: "2026-06-21T13:20:00+02:00"
+  options: {}
+  sources: {}
+  data:
+    energy:
+      - configured: true
+        kinds: [solar, grid, battery]
+        now: {}
+        battery_level: 64.0
+        today: {date: "2026-06-21", solar: 12.4, used: 3.1, returned: 5.2, charged: 4.0, discharged: 2.2, home: 8.5}
+
+only-now:
+  name: Only the power now, the battery does not say how full it is
+  language: en
+  now: "2026-06-21T13:20:00+02:00"
+  options: {showToday: false}
+  sources: {}
+  data:
+    energy:
+      - configured: true
+        kinds: [solar, grid, battery]
+        now: {solar: 2400.0, grid: 700.0, battery: 0.0, home: 3100.0}
+        battery_level: null
+        today: {date: "2026-06-21", solar: 12.4, used: 3.1, returned: 5.2, charged: 4.0, discharged: 2.2, home: 8.5}
+
+large-numbers:
+  name: A farm with large numbers
+  language: en
+  now: "2026-06-21T13:20:00+02:00"
+  options: {decimals: "2"}
+  sources: {}
+  data:
+    energy:
+      - configured: true
+        kinds: [solar, grid, battery]
+        now: {solar: 248800.0, grid: -188400.0, battery: 28800.0, home: 89200.0}
+        battery_level: 100.0
+        today: {date: "2026-06-21", solar: 1888.8, used: 288.8, returned: 1448.8, charged: 188.8, discharged: 128.8, home: 668.8}
+
+after-midnight:
+  name: Just after midnight, there is nothing for today yet
+  language: en
+  now: "2026-06-22T00:20:00+02:00"
+  options: {}
+  sources: {}
+  data:
+    energy:
+      - configured: true
+        kinds: [solar, grid, battery]
+        now: {solar: 0.0, grid: 210.0, battery: 0.0, home: 210.0}
+        battery_level: 4.0
+        today: {date: "2026-06-22", solar: null, used: null, returned: null, charged: null, discharged: null, home: null}
+
+unknown-power:
+  name: One solar inverter does not answer
+  language: en
+  now: "2026-06-21T13:20:00+02:00"
+  options: {}
+  sources: {}
+  data:
+    energy:
+      - configured: true
+        kinds: [solar, grid]
+        now: {solar: null, grid: 640.0, home: null}
+        battery_level: null
+        today: {date: "2026-06-21", solar: 12.4, used: 3.1, returned: 5.2, home: 10.3}
+
+old-data:
+  name: The energy of today is from an earlier time
+  language: en
+  now: "2026-06-21T13:20:00+02:00"
+  options: {}
+  sources: {}
+  old_data:
+    energy: ["2026-06-21T12:06:00+02:00"]
+  data:
+    energy:
+      - configured: true
+        kinds: [solar, grid, battery]
+        now: {solar: 2400.0, grid: -300.0, battery: -1100.0, home: 1000.0}
+        battery_level: 64.0
+        today: {date: "2026-06-21", solar: 10.1, used: 3.1, returned: 4.6, charged: 3.0, discharged: 2.2, home: 7.8}
+
+missing-sources:
+  name: The energy dashboard is not set up
+  language: en
+  now: "2026-06-21T13:20:00+02:00"
+  options: {}
+  sources: {}
+  data:
+    energy:
+      - configured: false
+        kinds: []
+        now: {}
+        battery_level: null
+        today: null

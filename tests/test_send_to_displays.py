@@ -254,6 +254,34 @@ async def test_an_automation_waits_until_the_last_display_has_it(
     assert uploads.displays[:2] == [hall, kitchen]
 
 
+@pytest.mark.parametrize("minutes", [None, 60])
+@pytest.mark.usefixtures("action")
+async def test_a_paused_display_gets_what_a_person_sends_like_the_others(
+    hass: HomeAssistant, studio: OpenDisplayStudioData, call: Call, minutes: int | None
+) -> None:
+    uploads = Uploads(hass, "delivered")
+    hall, kitchen = add_display(hass, "Hall"), add_display(hass, "Kitchen")
+    stored = await save(studio)
+    await studio.pauses.async_pause(hall, "Hall", minutes)
+    pause = studio.pauses.current(hall)
+
+    response = await call(
+        "send_to_displays", dashboard=stored, device_ids=[hall, kitchen]
+    )
+
+    assert statuses_of(response) == {hall: "delivered", kitchen: "delivered"}
+    assert uploads.displays == [hall, kitchen]
+    for device_id in (hall, kitchen):
+        [logged] = studio.send_log.sends(device_id)
+        assert (logged.cause.kind, logged.result) == ("person", "delivered")
+    # The pause goes on, so an automation still gets nothing to the display.
+    assert pause is not None
+    assert studio.pauses.current(hall) == pause
+    answer = await send(hass, stored["id"], hall)
+    assert answer["results"][hall]["status"] == "paused"
+    assert uploads.displays == [hall, kitchen]
+
+
 async def test_a_dashboard_that_cannot_be_sent_at_all_is_an_error(
     hass: HomeAssistant,
     uploads: Uploads,

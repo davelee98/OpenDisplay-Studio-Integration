@@ -31,6 +31,8 @@ export const polish: StringsOverride = {
     close: "Zamknij",
     apply: "Zastosuj",
     applying: "Stosowanie…",
+    nameTooLong: (most: number): string =>
+      `Nazwa jest za długa. Może mieć najwyżej ${most} znaków.`,
     auto: "Auto",
   },
 
@@ -255,6 +257,8 @@ export const polish: StringsOverride = {
       "Home Assistant nie podaje teraz Studio informacji o wyświetlaczach. Studio zapyta ponownie samo.",
     unreadable:
       "Studio nie może odczytać swojego pliku z ustawieniami wyświetlaczy. Dlatego żadnego nie aktualizuje i niczego nie można tu zmienić. Plik pozostaje bez zmian. Przywróć opendisplay_studio.schedules z kopii zapasowej i uruchom ponownie Home Assistant.",
+    pausesUnreadable:
+      "Studio nie może odczytać swojego pliku ze wstrzymanymi wyświetlaczami. Dlatego żaden nie jest wstrzymany i żadnego nie można wstrzymać ani wznowić. Plik pozostaje bez zmian. Przywróć opendisplay_studio.pauses z kopii zapasowej i uruchom ponownie Home Assistant.",
     damaged:
       "Zapisanych ustawień tego wyświetlacza nie da się użyć, dlatego Studio go nie aktualizuje. Wybierz je ponownie.",
     unreachable: "Teraz bez połączenia",
@@ -309,6 +313,7 @@ export const polish: StringsOverride = {
         "Wyświetlacz śpi, a czeka na niego obraz wysłany wcześniej. Ten trafi tam najpierw.",
       automation: "Najpierw trafi tam obraz zlecony przez automatyzację.",
       quiet_hours: "Na wyświetlaczu trwa cicha pora.",
+      paused: "Wyświetlacz jest wstrzymany.",
       other_display: "Studio najpierw aktualizuje inny wyświetlacz.",
       retry: "Ostatnia próba się nie powiodła. Studio spróbuje ponownie.",
       starting:
@@ -359,6 +364,7 @@ export const polish: StringsOverride = {
       notSent: (why: string): string => `Nie wysłano: ${why}`,
       samePicture: "obraz jest taki sam",
       alreadyWaiting: "ten sam obraz już czekał na wyświetlacz",
+      paused: "wyświetlacz jest wstrzymany",
       dropped: (why: string): string =>
         `Obraz nie dotarł na wyświetlacz: ${why}`,
       failed: (why: string): string => `Niepowodzenie: ${why}`,
@@ -993,6 +999,15 @@ export const polish: StringsOverride = {
       `Kontener ${name} jest zablokowany. Odblokuj go, żeby coś do niego dodać.`,
     tooDeep: (name: string, levels: number): string =>
       `Element ${name} nie może tam być. Kontenery mają najwyżej ${levels} poziomów.`,
+    groupTooDeep: (levels: number): string =>
+      `Nie można zgrupować tych elementów. Kontenery mają najwyżej ${levels} poziomów.`,
+    groupTooLarge:
+      "Te elementy leżą za daleko od siebie. Grupa może być najwyżej dwa razy szersza i dwa razy wyższa niż wyświetlacz.",
+    groupTooFar:
+      "Grupa zaczynałaby się za daleko poza wyświetlaczem. Najpierw przysuń elementy bliżej.",
+    ungroupedTooFar: (name: string): string =>
+      `Element ${name} znalazłby się za daleko poza wyświetlaczem. ` +
+      "Przesuń grupę bliżej wyświetlacza, a potem ją rozgrupuj.",
     changeFailed: "Nie udało się zmienić układu",
     looksDifferent: (names: string): string =>
       `Te elementy mogą teraz wyglądać inaczej: ${names}`,
