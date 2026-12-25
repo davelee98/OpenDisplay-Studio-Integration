@@ -12,7 +12,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, LOGGER
 from .delivery_record import as_moment
-from .send_failures import DisplayFailures, restored_failures
+from .send_failures import DisplayFailures, restored_failures, running_time
 from .send_history import restored
 from .send_log import SendLog
 
@@ -35,12 +35,6 @@ SAVE_INTERVAL: Final = timedelta(minutes=15)
 def _stored_time(entry: object) -> datetime | None:
     """Return the time in a stored entry, or None if it has none that can be read."""
     text = entry.get("lastDeliveredAt") if isinstance(entry, dict) else None
-    return as_moment(text) if isinstance(text, str) else None
-
-
-def _stored_at(data: object) -> datetime | None:
-    """Return when the file was written, or None if it does not say so."""
-    text = data.get("storedAt") if isinstance(data, dict) else None
     return as_moment(text) if isinstance(text, str) else None
 
 
@@ -70,9 +64,6 @@ class DeliveryTimes:
         self._is_save_planned = False
         self._saved_at: datetime | None = None
         self.send_log = SendLog(self.plan_save)
-        # When the file was written that was read at the start. Home Assistant ran
-        # until then at least.
-        self.stored_at: datetime | None = None
         # Kept by `UpdateProblems`.
         self.failures: dict[str, DisplayFailures] = {}
 
@@ -89,7 +80,6 @@ class DeliveryTimes:
             return
         if data is None:
             return
-        self.stored_at = _stored_at(data)
         displays = data.get("displays") if isinstance(data, dict) else None
         entries = displays if isinstance(displays, dict) else {}
         times = {device_id: _stored_time(entry) for device_id, entry in entries.items()}
@@ -140,11 +130,12 @@ class DeliveryTimes:
     def _load_failures(self, entries: dict[str, Any]) -> None:
         """Read since when displays could not be updated, and leave out the damaged."""
         damaged = 0
+        ran = running_time()
         for device_id, entry in entries.items():
-            failures = restored_failures(entry if isinstance(entry, dict) else {})
+            failures = restored_failures(entry if isinstance(entry, dict) else {}, ran)
             if failures is None:
                 damaged += 1
-            elif failures != DisplayFailures():
+            elif failures.failing or failures.waiting:
                 self.failures[device_id] = failures
         if damaged:
             LOGGER.warning(
@@ -196,18 +187,17 @@ class DeliveryTimes:
     def _data(self) -> dict[str, Any]:
         """Return what is written now, without displays that were removed."""
         self._is_save_planned = False
-        now = self._saved_at = dt_util.utcnow()
+        self._saved_at = dt_util.utcnow()
         devices = dr.async_get(self._hass)
         device_ids = dict.fromkeys(
             [*self._times, *self.send_log.displays(), *self.failures]
         )
         return {
-            "storedAt": now.isoformat(),
             "displays": {
                 device_id: self._entry(device_id)
                 for device_id in device_ids
                 if devices.async_get(device_id) is not None
-            },
+            }
         }
 
     def _entry(self, device_id: str) -> dict[str, Any]:
@@ -223,5 +213,5 @@ class DeliveryTimes:
             **({"lastDeliveredAt": moment.isoformat()} if moment else {}),
             # In the order in which they began.
             "sends": [send.as_dict() for send in reversed(sends)],
-            **failures.as_dict(),
+            **failures.as_dict(running_time()),
         }

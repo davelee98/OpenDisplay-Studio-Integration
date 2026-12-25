@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import asyncio
 import json
+import random
 import re
+import time
+from datetime import timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -324,73 +327,232 @@ class TestADisplayThatIsKeptUpToDate:
         assert not uploads.calls
 
 
+def tell(
+    failures: send_failures.DisplayFailures,
+    ran: timedelta,
+    *,
+    is_automatic: bool,
+) -> None:
+    """Note after a failure that the user was told, if it is time."""
+    if failures.is_worth_telling(ran, is_automatic=is_automatic):
+        assert failures.failing is not None
+        failures.failing = failures.failing._replace(is_reported=True)
+
+
+def stored_and_read(
+    failures: send_failures.DisplayFailures, ran: timedelta, start: timedelta
+) -> send_failures.DisplayFailures:
+    """Return what is left after a restart, on the clock of the next start."""
+    entry = json.loads(json.dumps(failures.as_dict(ran)))
+    restored = send_failures.restored_failures(entry, start)
+    assert restored is not None
+    return restored
+
+
+class Minutes:
+    """What the user should be told. It only adds up minutes in which Studio ran."""
+
+    def __init__(self, *, is_automatic: bool) -> None:
+        self.is_automatic = is_automatic
+        self.forget()
+
+    def forget(self) -> None:
+        """Begin again after a picture that got there."""
+        self.waits = False
+        self.waited = self.quiet = 0
+        self.forget_failures()
+
+    def forget_failures(self) -> None:
+        # Since the first failure.
+        self.lasts: int | None = None
+        self.sends = 0
+        self.is_told = False
+
+    def let_pass(self, minutes: int) -> None:
+        if self.lasts is not None:
+            self.lasts += minutes
+        self.waited += minutes if self.waits else 0
+        self.quiet = 0 if self.waits else self.quiet + minutes
+
+    def begin(self) -> None:
+        if self.quiet > (A_DAY if self.is_automatic else 7 * A_DAY):
+            self.waited = 0
+            if not (self.is_told and self.is_automatic):
+                self.forget_failures()
+        self.quiet = 0
+
+    def fail(self, *, lasts: int = 0, sends: int = 1) -> None:
+        self.begin()
+        self.lasts = max(self.lasts or 0, lasts)
+        self.sends += sends
+        if self.lasts >= A_DAY and (self.is_automatic or self.sends > 1):
+            self.is_told = True
+
+    def wait(self) -> bool:
+        self.begin()
+        self.waits = True
+        has_failed = self.waited >= A_DAY
+        if has_failed:
+            self.expire(sends=2)
+        return has_failed
+
+    def expire(self, *, sends: int = 1) -> None:
+        self.fail(lasts=self.waited, sends=sends)
+        self.waited = 0
+
+
+def compare_a_course(chance: random.Random, *, is_automatic: bool) -> bool:
+    """Return whether the user was told in a random course, as the model says too."""
+    failures = send_failures.DisplayFailures()
+    model = Minutes(is_automatic=is_automatic)
+    ran = timedelta()
+    was_told = False
+    usual = chance.choice([30, 6 * HOUR, 20 * HOUR])
+    kinds = chance.choice(
+        ["failed", "waits", "failed waits", "waits waits lost", "waits restart"]
+    ).split()
+    for _ in range(25):
+        longest = 9 * A_DAY if chance.random() < 0.03 else 2 * usual
+        minutes = 10 * chance.randint(0, longest // 10)
+        kind = chance.choice([*kinds, *kinds, "restart", "lost", "expired"])
+        kind = "delivered" if chance.random() < 0.06 else kind
+        ran += timedelta(minutes=minutes)
+        model.let_pass(minutes)
+
+        has_failed = kind == "failed" or (kind == "expired" and model.waits)
+        if has_failed:
+            reason = "upload_failed" if kind == "failed" else kind
+            failures.note_failure(ran, at(0), reason, is_automatic=is_automatic)
+        if kind == "failed":
+            model.fail()
+        elif has_failed:
+            model.expire()
+            model.waits = False
+        elif kind == "waits":
+            has_failed = failures.note_waiting(ran, at(0), is_automatic=is_automatic)
+            assert has_failed is model.wait()
+        elif kind == "delivered":
+            failures = send_failures.DisplayFailures(tried=ran)
+            model.forget()
+        elif kind == "lost":
+            failures.note_lost(ran)
+            model.waits = False
+        elif kind == "restart":
+            # The clock of the next start shows anything.
+            start = timedelta(minutes=chance.randint(0, 9999))
+            failures = stored_and_read(failures, ran, start)
+            ran = start
+            model.waits = False
+        if has_failed:
+            tell(failures, ran, is_automatic=is_automatic)
+
+        failing = failures.failing
+        assert (failing is None) is (model.lasts is None)
+        assert bool(failing and failing.is_reported) is model.is_told
+        was_told = was_told or model.is_told
+    return was_told
+
+
 class TestHowLongAFailureCounts:
-    """The rules alone, in hours. The display was never updated."""
+    """The rules alone, in hours in which Studio ran."""
 
     @pytest.mark.parametrize(
-        ("is_automatic", "steps", "since"),
+        ("is_automatic", "steps", "since", "is_told"),
         [
-            # The next attempt has to begin soon enough.
-            (True, [("failed", 0, 0), ("failed", 24, 24)], 0),
-            (True, [("failed", 0, 0), ("failed", 24.1, 24.1)], 24.1),
-            (False, [("failed", 0, 0), ("failed", 7 * 24, 7 * 24)], 0),
-            (False, [("failed", 0, 0), ("failed", 7 * 24 + 1, 7 * 24 + 1)], 7 * 24 + 1),
+            (True, [("failed", 0)], 0, False),
+            (True, [("failed", 0), ("failed", 23.9)], 0, False),
+            (True, [("failed", 0), ("failed", 24)], 0, True),
+            # The next attempt has to come soon enough.
+            (True, [("failed", 0), ("failed", 24.1)], 24.1, False),
+            (False, [("failed", 0), ("failed", 7 * 24)], 0, True),
+            (False, [("failed", 0), ("failed", 7 * 24 + 1)], 7 * 24 + 1, False),
             # What the user was told stays, but not for good without refreshing.
-            (True, [("failed", 0, 0), ("told", 0, 0), ("failed", 99, 99)], 0),
-            (True, [("failed", 0, 0), ("told", 0, 0), ("waits", 99, 99)], 0),
-            (False, [("failed", 0, 0), ("told", 0, 0), ("failed", 168, 168)], 0),
-            (False, [("failed", 0, 0), ("told", 0, 0), ("failed", 169, 169)], 169),
-            # The end of the attempt does not matter, only that of the last failure.
-            (True, [("failed", 0, 0), ("failed", 1, 40)], 0),
-            (True, [("failed", 0, 20), ("failed", 40, 40)], 0),
+            (True, [("failed", 0), ("failed", 24), ("failed", 99)], 0, True),
+            (True, [("failed", 0), ("failed", 24), ("waits", 99)], 0, True),
+            (False, [("failed", 0), ("failed", 24), ("waits", 192)], 0, True),
+            (False, [("failed", 0), ("failed", 24), ("failed", 193)], 193, False),
+            (False, [("failed", 0), ("failed", 24), ("waits", 193)], None, False),
             # A picture that waits is an attempt.
-            (True, [("failed", 0, 0), ("waits", 1, 1), ("failed", 24.9, 24.9)], 0),
-            (True, [("failed", 0, 0), ("waits", 1, 1), ("expired", 1, 25.1)], 0),
-            # Several that replaced each other count from the first one on.
-            (True, [("waits", 0, 0), ("waits", 20, 20), ("waits", 24, 24)], 0),
-            (True, [("waits", 0, 0), ("waits", 1, 1)], None),
-            # The time runs from the end of the last wait, not of the first one.
-            (True, [("waits", 0, 0), ("waits", 20, 20), ("waits", 60, 60)], 0),
-            # OpenDisplay forgot them, and nobody asked again for long.
-            (False, [("waits", 0, 0), ("waits", 1, 1), ("waits", 400, 400)], None),
+            (True, [("failed", 0), ("waits", 1), ("failed", 24.9)], 0, True),
+            (True, [("failed", 0), ("waits", 1), ("expired", 25)], 0, True),
+            # A day of waiting is a failure, with one picture or with many.
+            (True, [("waits", 0), ("expired", 24)], 0, True),
+            (True, [("waits", 0), ("expired", 23.99)], 0, True),
+            (False, [("waits", 0), ("expired", 24)], 0, False),
+            (True, [("waits", 0), ("failed", 5), ("expired", 24)], 0, True),
+            (True, [("waits", 0), ("waits", 23)], None, False),
+            (False, [("waits", 0), ("waits", 20), ("waits", 24)], 0, True),
+            # The time in which none waits does not count.
+            (True, [("waits", 0), ("lost", 1), ("waits", 24)], None, False),
+            (True, [("waits", 0), ("lost", 12), ("waits", 14), ("waits", 24)], None, 0),
+            (True, [("waits", 0), ("lost", 12), ("waits", 14), ("waits", 26)], 0, True),
+            (
+                False,
+                [("waits", 0), ("lost", 1), ("waits", 99), ("waits", 121)],
+                None,
+                0,
+            ),
+            (
+                False,
+                [("waits", 0), ("lost", 1), ("waits", 99), ("waits", 122)],
+                0,
+                True,
+            ),
+            (
+                False,
+                [("waits", 0), ("lost", 9), ("waits", 999), ("waits", 1022)],
+                None,
+                0,
+            ),
+            (
+                True,
+                [("waits", 0), ("lost", 1), ("failed", 9), ("failed", 26)],
+                9,
+                False,
+            ),
         ],
     )
+    @pytest.mark.parametrize("is_restarted", [False, True])
     def test_since_when(
         self,
         is_automatic: bool,  # noqa: FBT001
-        steps: list[tuple[str, float, float]],
+        steps: list[tuple[str, float]],
         since: float | None,
+        is_told: bool,  # noqa: FBT001
+        is_restarted: bool,  # noqa: FBT001
     ) -> None:
         failures = send_failures.DisplayFailures()
-        for kind, begun, noticed in steps:
-            begun_at, now = at(begun * HOUR), at(noticed * HOUR)
+        begin = timedelta(hours=5)
+        for kind, hour in steps:
+            ran, now = begin + timedelta(hours=hour), at(hour * HOUR)
+            has_failed = kind in ("failed", "expired")
             if kind == "waits":
-                until = at((begun + 24) * HOUR)
-                failures.note_waiting(now, begun_at, until, is_automatic=is_automatic)
-            elif kind == "told":
-                assert failures.failing is not None
-                failures.failing = failures.failing._replace(is_reported=True)
+                has_failed = failures.note_waiting(ran, now, is_automatic=is_automatic)
+            elif kind == "lost":
+                failures.note_lost(ran)
             else:
                 reason = "expired" if kind == "expired" else "upload_failed"
-                failures.note_failure(now, begun_at, reason, is_automatic=is_automatic)
+                failures.note_failure(ran, now, reason, is_automatic=is_automatic)
+            if has_failed:
+                tell(failures, ran, is_automatic=is_automatic)
+            # A picture that waits would not outlive it.
+            is_waiting = failures.waiting and failures.waiting.resumed is not None
+            if is_restarted and not is_waiting:
+                failures = stored_and_read(failures, ran, timedelta(hours=1))
+                begin = timedelta(hours=1 - hour)
 
-        assert send_failures.restored_failures(failures.as_dict()) == failures
+        failing = failures.failing
         expected = None if since is None else at(since * HOUR)
-        assert (failures.failing and failures.failing.since) == expected
+        assert (failing and failing.since) == expected
+        assert bool(failing and failing.is_reported) is bool(is_told)
 
-    @pytest.mark.parametrize(
-        ("off_for", "is_kept"), [(0.9, True), (1.1, False), (None, False)]
-    )
-    def test_what_waited_before_a_start(
-        self,
-        off_for: float | None,
-        is_kept: bool,  # noqa: FBT001
-    ) -> None:
-        failures = send_failures.DisplayFailures()
-        failures.note_waiting(at(0), at(0), at(A_DAY), is_automatic=False)
-        off_since = None if off_for is None else at((5 - off_for) * HOUR)
-        failures.note_start(at(5 * HOUR), off_since)
-        assert (failures.first_waiting is not None) is is_kept
+    def test_many_courses(self) -> None:
+        """Compare them with a model that only adds up minutes."""
+        chance = random.Random(15)  # noqa: S311 - it has to be the same each time
+        told = 0
+        for _ in range(1000):
+            told += compare_a_course(chance, is_automatic=chance.random() < 0.5)
+        assert 200 < told < 800
 
     def test_what_is_worth_a_write(self) -> None:
         failures = send_failures.DisplayFailures()
@@ -404,9 +566,9 @@ class TestHowLongAFailureCounts:
             (60, "dashboard_broken"),
             (105, "dashboard_broken"),
         ]:
-            now = at(minute)
-            failures.note_failure(now, now, reason, is_automatic=True)
-            if failures.needs_storing(at(minute)):
+            ran = timedelta(minutes=minute)
+            failures.note_failure(ran, at(minute), reason, is_automatic=True)
+            if failures.needs_storing(ran):
                 written.append(minute)
 
         assert written == [0, 15, 45, 105]
@@ -719,6 +881,69 @@ class TestWithoutRefreshing:
 
         assert problems.kind == "cannot_update_not_reached"
 
+    @pytest.mark.parametrize("is_restart", [False, True])
+    async def test_two_pictures_that_opendisplay_forgot(
+        self,
+        problems: Problems,
+        sleeping: SleepingDisplays,
+        is_restart: bool,  # noqa: FBT001
+    ) -> None:
+        """Nobody knows whether the display woke up in the days after that."""
+        x, y = await problems.kept.save("X"), await problems.kept.save("Y")
+        await problems.send_by_hand(x)
+        await problems.until(5)
+        await problems.send_by_hand(y)
+        await problems.until(15)
+        sleeping.waiting.clear()
+        if is_restart:
+            await problems.restart()
+        else:
+            sleeping.tell_waiting(problems.hall)
+        await problems.until(5 * A_DAY)
+        await problems.send_by_hand(x)
+
+        assert problems.issue() is None
+
+    @pytest.mark.usefixtures("uploads")
+    async def test_an_automation_once_a_day_and_nights_without_home_assistant(
+        self, problems: Problems
+    ) -> None:
+        dashboard = await problems.kept.save()
+        for day in range(3):
+            await problems.until(day * A_DAY)
+            await problems.send_by_hand(dashboard)
+            assert (problems.issue() is not None) is (day == 2)
+            night = day * A_DAY + 15 * HOUR
+            await problems.be_off(night, night + 2 * HOUR)
+
+    async def test_an_automation_once_a_day_and_a_display_that_sleeps_for_good(
+        self, problems: Problems, sleeping: SleepingDisplays
+    ) -> None:
+        x, y = await problems.kept.save("X"), await problems.kept.save("Y")
+        for day in range(3):
+            await problems.until(day * A_DAY)
+            await problems.send_by_hand((x, y)[day % 2])
+            assert (problems.issue() is not None) is (day == 2)
+            await problems.until(day * A_DAY + 15 * HOUR)
+            sleeping.waiting.clear()
+            await problems.restart()
+
+    async def test_a_picture_that_waits_a_week_after_the_last_failure(
+        self, problems: Problems, sleeping: SleepingDisplays
+    ) -> None:
+        dashboard = await problems.kept.save()
+        sleeping.error = HacsUploadError("BLE timeout")
+        for hour in range(26):
+            await problems.until(hour * HOUR)
+            await problems.send_by_hand(dashboard)
+        await problems.until(9 * A_DAY)
+        assert problems.issue() is not None
+        sleeping.error = None
+        await problems.send_by_hand(dashboard)
+
+        assert sleeping.waiting
+        assert problems.issue() is None
+
     @pytest.mark.parametrize(("days", "is_told"), [(6, True), (19, False)])
     async def test_two_failures_far_from_each_other(
         self,
@@ -950,25 +1175,6 @@ class TestAfterARestart:
 
         assert problems.kind == "cannot_update_not_reached"
 
-    async def test_home_assistant_was_off_for_long(
-        self,
-        problems: Problems,
-        sleeping: SleepingDisplays,
-        hass_storage: dict[str, Any],
-    ) -> None:
-        """Nobody knows whether the display woke up meanwhile."""
-        await problems.kept.show(await problems.kept.save())
-        await problems.until(5)
-        sleeping.waiting.clear()
-        waiting = {"since": at(-3 * A_DAY).isoformat(), "until": at(-5).isoformat()}
-        data = {"displays": {problems.hall: {"sends": [], "waiting": waiting}}}
-        hass_storage[DELIVERIES_KEY] = {"version": 1, "data": data}
-
-        await problems.restart(is_crash=True)
-
-        assert sleeping.waiting
-        assert problems.issue() is None
-
     async def test_a_picture_waited_before_home_assistant_was_off(
         self, problems: Problems, sleeping: SleepingDisplays
     ) -> None:
@@ -985,34 +1191,59 @@ class TestAfterARestart:
         assert sleeping.waiting
         assert problems.issue() is None
 
-    async def test_an_upload_failed_before_home_assistant_was_off(
-        self, problems: Problems, uploads: Uploads
+    @pytest.mark.usefixtures("uploads")
+    @pytest.mark.parametrize("end", [23.75 * HOUR, 5 * A_DAY])
+    async def test_only_the_time_counts_in_which_home_assistant_ran(
+        self, problems: Problems, end: float
     ) -> None:
         await problems.kept.show(await problems.kept.save())
-        await problems.be_off(0.5, 3 * A_DAY)
-        before = len(uploads.calls)
-        await problems.until(4 * A_DAY - 10)
-
-        assert len(uploads.calls) > before
-        assert problems.issue() is None
-        await problems.until(4 * A_DAY + 65)
-        assert problems.issue() is not None
-
-    async def test_the_first_failure_after_a_night_says_nothing(
-        self, problems: Problems, uploads: Uploads
-    ) -> None:
-        """OpenDisplay may only just begin to look for its displays."""
-        await problems.kept.show(await problems.kept.save())
-        await problems.until(14 * HOUR)
-        before = len(uploads.calls)
-        await problems.be_off(14 * HOUR, A_DAY + 5)
-        await problems.until(A_DAY + 5.5)
-        assert len(uploads.calls) == before + 1
-        assert problems.issue() is None
-
-        await problems.until(A_DAY + 65)
         since = dt_util.as_local(at(0.1)).strftime("%Y-%m-%d %H:%M")
+        await problems.be_off(0.5, end)
+        await problems.until(end + A_DAY - 5)
+        assert problems.issue() is None
+        await problems.until(end + A_DAY + 65)
         assert problems.placeholders["since"] == since
+
+    @pytest.mark.parametrize("changes_every", [None, A_DAY, HOUR])
+    async def test_a_display_that_sleeps_for_good_and_a_restart_each_night(
+        self, problems: Problems, sleeping: SleepingDisplays, changes_every: int | None
+    ) -> None:
+        kept = problems.kept
+        await kept.show(await kept.save())
+
+        def pass_time() -> None:
+            if changes_every:
+                # Once a day that is three hours after the restart.
+                kept.measure((kept.minute + 4 * HOUR) // changes_every)
+            waiting = sleeping.waiting.get(problems.hall)
+            if waiting and dt_util.utcnow().timestamp() >= waiting.expires_at:
+                sleeping.drop(problems.hall)
+
+        for day in range(3):
+            assert day < 2 or problems.kind == "cannot_update_not_reached"
+            night = day * A_DAY + 17 * HOUR
+            await problems.until(night, pass_time)
+            assert day > 0 or problems.issue() is None
+            sleeping.waiting.clear()
+            await problems.be_off(night, night + 3)
+
+    async def test_a_draft_after_a_restart(
+        self, problems: Problems, sleeping: SleepingDisplays
+    ) -> None:
+        """A picture waited for half an hour, and then nothing was wanted."""
+        kept = problems.kept
+        dashboard = await kept.save()
+        await kept.show(dashboard)
+        await problems.until(30)
+        dashboard = await kept.change(dashboard, status="draft")
+        sleeping.waiting.clear()
+        await problems.restart()
+        await problems.until(30 * HOUR)
+        await kept.change(dashboard, status="ready")
+        await problems.until(30 * HOUR + 2)
+
+        assert sleeping.waiting
+        assert problems.issue() is None
 
     @pytest.mark.usefixtures("uploads")
     @pytest.mark.parametrize("end", [A_DAY + 10 * HOUR, 9 * A_DAY])
@@ -1035,7 +1266,7 @@ class TestAfterARestart:
         await problems.kept.show(dashboard)
         await problems.until(A_DAY + 65)
         await problems.kept.change(dashboard, status="draft")
-        await problems.until(4 * A_DAY)
+        await problems.until(9 * A_DAY)
         await problems.restart()
 
         assert problems.issue() is not None
@@ -1076,6 +1307,31 @@ class TestAfterARestart:
     @pytest.mark.parametrize(
         "entry",
         [
+            # As it was stored before the first release.
+            {
+                "failing": {
+                    "since": at(-2 * A_DAY).isoformat(),
+                    "last": at(-5).isoformat(),
+                    "reason": "upload_failed",
+                    "words": None,
+                    "repeated": True,
+                    "reported": True,
+                }
+            },
+            {"waiting": {"since": at(-99).isoformat(), "until": at(0).isoformat()}},
+            {"waiting": {"since": at(-99).isoformat(), "waited": -1}, "quiet": 0},
+            {"waiting": {"since": at(-99).isoformat(), "waited": 1}, "quiet": "soon"},
+            {
+                "failing": {
+                    "since": at(-99).isoformat(),
+                    "lasts": 99,
+                    "reason": "display_failed",
+                    "words": 5,
+                    "repeated": True,
+                    "reported": True,
+                },
+                "quiet": 0,
+            },
             {"failing": 1},
             {"failing": {"since": "soon"}},
             {"failing": {"since": at(0).isoformat(), "reason": "magic"}},
@@ -1098,6 +1354,95 @@ class TestAfterARestart:
 
         assert problems.issue() is None
         assert caplog.text.count("The failures of 1 displays could not be read") == 1
+
+
+class TestAClockThatJumps:
+    """Home Assistant can start with an old clock, and set it right a little later."""
+
+    @pytest.fixture
+    def jump(
+        self, problems: Problems, monkeypatch: pytest.MonkeyPatch
+    ) -> Callable[[float], None]:
+        """Let the clock on the wall jump. In a test the other one follows it."""
+        jumped = 0.0
+
+        def jump(minutes: float) -> None:
+            nonlocal jumped
+            jumped += minutes * 60
+            problems.kept.minute += minutes
+            problems.kept.home.clock.move_to(at(problems.kept.minute))
+
+        monkeypatch.setattr(
+            send_failures, "monotonic", lambda: time.monotonic() - jumped
+        )
+        return jump
+
+    @pytest.mark.usefixtures("uploads")
+    async def test_ahead_after_a_failure(
+        self, problems: Problems, jump: Callable[[float], None]
+    ) -> None:
+        await problems.kept.show(await problems.kept.save())
+        await problems.until(20)
+        jump(30 * HOUR)
+        await problems.until(30 * HOUR + A_DAY - 5)
+        assert problems.issue() is None
+        await problems.until(30 * HOUR + A_DAY + 65)
+        assert problems.issue() is not None
+
+    async def test_ahead_while_a_picture_waits(
+        self,
+        problems: Problems,
+        sleeping: SleepingDisplays,
+        jump: Callable[[float], None],
+    ) -> None:
+        await problems.kept.show(await problems.kept.save())
+        await problems.until(5)
+        jump(30 * HOUR)
+        sleeping.drop(problems.hall)
+        await problems.kept.home.settle()
+        problems.kept.measure(1)
+        await problems.until(31 * HOUR)
+
+        assert problems.hall in problems.kept.studio.delivery_times.failures
+        assert problems.issue() is None
+
+    async def test_back_after_a_picture_was_stored(
+        self,
+        problems: Problems,
+        sleeping: SleepingDisplays,
+        hass_storage: dict[str, Any],
+    ) -> None:
+        """The clock was a year ahead then."""
+        kept = problems.kept
+        await kept.show(await kept.save())
+        future = at(365 * A_DAY).isoformat()
+        waiting = {"since": future, "waited": 60}
+        entry = {"sends": [], "waiting": waiting, "quiet": 0}
+        data = {"displays": {problems.hall: entry}}
+        hass_storage[DELIVERIES_KEY] = {"version": 1, "data": data}
+        sleeping.waiting.clear()
+        await problems.restart(is_crash=True)
+        await problems.until(A_DAY + 65, lambda: kept.measure(kept.minute))
+
+        assert problems.kind == "cannot_update_not_reached"
+        now = dt_util.as_local(dt_util.utcnow()).strftime("%Y-%m-%d %H:%M")
+        assert problems.placeholders["since"] <= now
+
+    async def test_back_after_a_message(
+        self, problems: Problems, hass_storage: dict[str, Any]
+    ) -> None:
+        failures = send_failures.DisplayFailures()
+        failures.note_failure(
+            timedelta(), at(365 * A_DAY), "upload_failed", is_automatic=True
+        )
+        tell(failures, timedelta(days=1), is_automatic=True)
+        entry = {"sends": [], **failures.as_dict(timedelta(days=1))}
+        data = {"displays": {problems.hall: entry}}
+        hass_storage[DELIVERIES_KEY] = {"version": 1, "data": data}
+        await problems.restart(is_crash=True)
+
+        now = dt_util.as_local(dt_util.utcnow()).strftime("%Y-%m-%d %H:%M")
+        assert problems.placeholders["since"] == now
 
 
 def test_every_text_is_there() -> None:

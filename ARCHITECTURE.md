@@ -209,25 +209,28 @@ the list is empty. Each has:
 `update_problems.py` (`UpdateProblems`) has a repair issue `cannot_update_<device ID>` for each
 display that could not be updated for 24 hours. It hears the final result of each send from the log,
 and from `DisplayRefresher` what is due but held back, and changes no send. It has no timer: each
-failure is an occasion to look at the time. `send_failures.py` is pure. It has the reasons that count
-as a failure with the text for each (`KINDS`), the begin of the failures, and the first of the
-pictures that replaced each other while a display was asleep. None of those ever expires, so the end
-of the first one counts for them all, unless another sender took its place.
+failure is an occasion to look at the time. `send_failures.py` is pure. It has the reasons that
+count as a failure with the text for each (`KINDS`), and two things for each display:
 
-That is stored as `failing` and `waiting` beside the last sends of the display. At the start the
-issues are made again from it, because Home Assistant keeps none that is not persistent. A failure
-that began before the last delivery is no failure. What ends one is a delivery that counts for the
-interval, or a picture that the display shows already. A picture that was `lost` in a restart counts
-on if the display is refreshed, or if it had taken the place of another one, since then a new one
-follows soon.
+- `Failing`: the failures since a picture last got there. The first one begins the 24 hours.
+- `Waiting`: how long pictures have waited for the sleeping display. If a newer one always replaces
+  them, none expires, so 24 hours of that are a failure too. The time between a picture that was
+  `lost` in a restart and the next one does not count, because nobody knows whether the display
+  would have come for it. The picture of another sender ends the wait.
 
-A failure says nothing about the time after it. `failing` has the time of the last one, and if the
-next attempt begins more than 24 hours after it (7 days without refreshing), the count begins again.
-What was reported stays with refreshing, and ends after the 7 days without. `storedAt` in the file
-tells how long Home Assistant was off. After more than an hour `waiting` is dropped, and the first
-failure makes no issue. So a display that never wakes up is not reported if Home Assistant is off
-that long every night. While a display is held back, the file is written once an hour, or when more
-than the time of the last failure is new.
+Only the time counts in which Studio ran. It comes from `monotonic()`, so a clock that jumps changes
+nothing. The time on the wall is only for the text. If the next attempt begins after more than 24
+such hours (7 days without refreshing), the count begins again. What was reported stays with
+refreshing, and ends after the 7 days without.
+
+Both are stored as `failing` and `waiting` beside the last sends of the display, with `quiet`, the
+time since anybody tried. They hold seconds before the write and not times, so what passes until the
+next start does not count. A crash loses what came after the last write. At the start the issues are
+made again from it, because Home Assistant keeps none that is not persistent. While a display is
+held back, the file is written once an hour, or when more than these times is new.
+
+A failure that began before the last delivery is no failure. What ends one is a delivery that counts
+for the interval, or a picture that the display shows already.
 
 ### Deliveries
 

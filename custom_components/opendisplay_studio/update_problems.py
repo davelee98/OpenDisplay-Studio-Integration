@@ -19,7 +19,7 @@ from homeassistant.util import dt as dt_util
 from .const import DOMAIN
 from .devices import OPENDISPLAY_DOMAIN, display_name, list_known_displays
 from .schedules import Schedule
-from .send_failures import KINDS, DisplayFailures, Failing
+from .send_failures import KINDS, DisplayFailures, Failing, running_time
 from .send_log import harmless
 
 if TYPE_CHECKING:
@@ -71,12 +71,10 @@ class UpdateProblems:
         async_dispatcher_connect(
             self._hass, SIGNAL_CONFIG_ENTRY_CHANGED, self._note_entry
         )
-        now = dt_util.utcnow()
+        ran = running_time()
         for device_id, failures in list(self._failures.items()):
-            failures.note_start(now, studio.delivery_times.stored_at)
-            self._forget_lost(device_id)
             is_automatic = self._is_automatic(device_id)
-            if not is_automatic and failures.is_over(now, is_automatic=False):
+            if not is_automatic and failures.is_over(ran, is_automatic=False):
                 # Nobody asks for pictures any more, so nothing would ever end it.
                 self._forget(device_id)
             else:
@@ -108,7 +106,7 @@ class UpdateProblems:
             return
         failures = self._failures.setdefault(device_id, DisplayFailures())
         failures.note_failure(
-            dt_util.utcnow(),
+            running_time(),
             begun_at,
             reason,
             words,
@@ -118,13 +116,13 @@ class UpdateProblems:
 
     def _report(self, device_id: str, failures: DisplayFailures) -> None:
         """Tell the user if it is time, and store what is new."""
-        now = dt_util.utcnow()
+        ran = running_time()
         is_reported = failures.is_worth_telling(
-            now, is_automatic=self._is_automatic(device_id)
+            ran, is_automatic=self._is_automatic(device_id)
         )
         if failures.failing is not None and is_reported:
             failures.failing = failures.failing._replace(is_reported=True)
-        if failures.needs_storing(now):
+        if failures.needs_storing(ran):
             self._studio.delivery_times.plan_save()
         self._show(device_id)
 
@@ -132,7 +130,8 @@ class UpdateProblems:
     def _note_end(self, send: LoggedSend) -> None:
         """Take in the result of a send, whoever asked for it."""
         if send.reason == "lost":
-            self._forget_lost(send.device_id)
+            if (failures := self._failures.get(send.device_id)) is not None:
+                failures.note_lost(running_time())
         elif send.result in ("failed", "dropped") and send.reason is not None:
             self.note_failure(send.device_id, send.at, send.reason, send.words)
         elif send.result == "unchanged" and send.reason is None:
@@ -149,13 +148,16 @@ class UpdateProblems:
             self._note_replaced(delivery)
         elif delivery.status == "queued" and delivery.expires_at is not None:
             failures = self._failures.setdefault(device_id, DisplayFailures())
-            if failures.note_waiting(
-                dt_util.utcnow(),
+            has_failed = failures.note_waiting(
+                running_time(),
                 delivery.started_at,
-                delivery.expires_at,
                 is_automatic=self._is_automatic(device_id),
-            ):
+            )
+            if has_failed:
                 self._report(device_id, failures)
+            else:
+                # The failures before it may be too long ago.
+                self._show(device_id)
 
     def _note_replaced(self, delivery: Delivery) -> None:
         """
@@ -166,7 +168,7 @@ class UpdateProblems:
         failures = self._failures.get(delivery.device_id)
         latest = self._studio.sent_pictures.latest(delivery.device_id)
         if failures is not None and latest is delivery:
-            failures.first_waiting = None
+            failures.waiting = None
 
     @callback
     def _note_choice(self) -> None:
@@ -202,16 +204,6 @@ class UpdateProblems:
         displays = list_known_displays(self._hass)
         return any(display["deviceId"] == device_id for display in displays)
 
-    def _forget_lost(self, device_id: str) -> None:
-        """
-        Do not count on a picture that OpenDisplay forgot when it was loaded again.
-
-        The refreshing always sends another one soon, and then the wait goes on.
-        """
-        failures = self._failures.get(device_id)
-        if failures is not None and not self._is_automatic(device_id):
-            failures.note_lost()
-
     def _forget(self, device_id: str) -> None:
         """Begin again: the display was updated, or that is no longer wanted."""
         if self._failures.pop(device_id, None) is not None:
@@ -239,7 +231,8 @@ class UpdateProblems:
 
     def _text(self, device_id: str, failing: Failing) -> dict[str, Any]:
         """Return which text the user gets, and what is filled in."""
-        since = dt_util.as_local(failing.since)
+        # The clock may have gone back since then.
+        since = dt_util.as_local(min(failing.since, dt_util.utcnow()))
         placeholders = {
             "display": display_name(self._hass, device_id) or device_id,
             "since": since.strftime("%Y-%m-%d %H:%M"),
