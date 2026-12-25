@@ -168,13 +168,13 @@ import {
 } from "./events";
 import {
   applyReadyMade,
+  breakUpRegionIn,
   mergeRegionsIn,
   moveWidget,
   placeWidget,
   regionForNewWidget,
   resizeGridIn,
   setGapIn,
-  splitRegionIn,
   widgetInRegion,
   widgetsOf,
   withMode,
@@ -182,11 +182,15 @@ import {
 import {
   regionAt,
   regionIdAtPoint,
-  neighbourOf,
   regionLetter,
   type CellPosition,
-  type Direction,
 } from "./grid-layout";
+import {
+  blockOf,
+  neighbourOf,
+  regionIdsOf,
+  type Direction,
+} from "./region-splits";
 import { matchingLayout, withFittingLayout } from "./ready-made-layouts";
 import { snapToGrid, workingArea } from "./geometry";
 import { dashboardFromStarter, isMadeFor, starterFailure } from "./starters";
@@ -348,7 +352,7 @@ const DEBUG_GRID_TYPE = "debug_grid";
 
 /** The letter a region has on the canvas. */
 const letterOfRegion = (layout: GridLayout, regionId?: string): string =>
-  regionLetter(layout.regions.findIndex(({ id }) => id === regionId));
+  regionLetter(regionIdsOf(layout).indexOf(regionId ?? ""));
 
 /** The move a nudge makes: `step` pixels in a direction. */
 const nudgeVector = (
@@ -3003,14 +3007,14 @@ export class OdsApp extends LitElement {
     const [kind, type] = value.split(":");
     const definition = this.widgets.find((widget) => widget.id === type);
     if (!dashboard || !layout || kind !== "widget" || !definition) return;
-    const region = regionForNewWidget(dashboard, layout, chosenRegionId);
-    if (!region) {
+    const regionId = regionForNewWidget(dashboard, layout, chosenRegionId);
+    if (!regionId) {
       this.showNotice(strings.basic.noEmptyRegion);
       return;
     }
-    const frame = this.layoutFrames?.regions.find((r) => r.id === region.id);
-    this.mutate((next) => placeWidget(next, definition, region, frame));
-    this.selectRegion(region.id);
+    const frame = this.layoutFrames?.regions.find(({ id }) => id === regionId);
+    this.mutate((next) => placeWidget(next, definition, regionId, frame));
+    this.selectRegion(regionId);
     void this.composePreview();
   }
 
@@ -3030,12 +3034,11 @@ export class OdsApp extends LitElement {
     layout: GridLayout,
     direction: Direction
   ): void {
-    const region = layout.regions.find(
-      ({ id }) =>
-        this.current && widgetInRegion(this.current, id)?.id === itemId
-    );
-    const neighbour = region && neighbourOf(layout, region, direction);
-    if (neighbour) this.moveToRegion(itemId, neighbour.id);
+    const widget =
+      this.current && widgetsOf(this.current).find(({ id }) => id === itemId);
+    const from = widget?.region;
+    const neighbour = from && neighbourOf(layout, from, direction);
+    if (neighbour) this.moveToRegion(itemId, neighbour);
   }
 
   /** Puts a widget into another region, where it stays selected, and says what moved. */
@@ -3110,7 +3113,8 @@ export class OdsApp extends LitElement {
       (widget) => widget.id === this.selectedItemId
     );
     const regionId = selected?.region ?? this.selectedRegionId;
-    const remains = dashboard.layout?.regions.some(({ id }) => id === regionId);
+    const { layout } = dashboard;
+    const remains = layout && regionIdsOf(layout).includes(regionId);
     this.selectRegion(remains ? regionId : "");
   }
 
@@ -3122,9 +3126,13 @@ export class OdsApp extends LitElement {
     });
   }
 
-  private onRegionSplit(event: OdsEvent<"region-split">): void {
-    this.mutate((next) => splitRegionIn(next, event.detail.regionId));
-    this.selectRegion(event.detail.regionId);
+  private onRegionBreakUp(event: OdsEvent<"region-break-up">): void {
+    const { regionId } = event.detail;
+    const layout = this.current?.layout;
+    this.changeLayout({
+      change: (next) => breakUpRegionIn(next, regionId),
+      selectAt: layout && blockOf(layout, regionId),
+    });
   }
 
   private onGridChange(event: OdsEvent<"grid-change">): void {
@@ -4174,7 +4182,7 @@ export class OdsApp extends LitElement {
         @region-select=${this.onRegionSelect}
         @region-move=${this.onRegionMove}
         @regions-merge=${this.onRegionsMerge}
-        @region-split=${this.onRegionSplit}
+        @region-break-up=${this.onRegionBreakUp}
       ></ods-canvas>
     `;
   }

@@ -424,7 +424,7 @@ dividers. Keep that legacy behavior unchanged.
       (R 19.11). Share the dashboard format and backend validation with R 19.10.
 - [ ] A failed import leaves the dashboard unchanged. Round-trip both modes through
       both formats. Compare documents and pixels, including empty Basic regions.
-      Extend these tests to saved proportions and splits when R 16.15–16.16 land.
+      They cover the sizes and splits of Basic layouts (R 16.15a).
 
 ### Dashboard YAML and rendered ODL
 

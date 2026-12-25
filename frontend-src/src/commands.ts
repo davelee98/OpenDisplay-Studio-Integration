@@ -6,7 +6,7 @@ import {
   type AlignTarget,
   type DistributeAxis,
 } from "./align-selection";
-import type { Direction } from "./grid-layout";
+import type { Direction } from "./region-splits";
 import { strings } from "./strings";
 import type { StudioItem } from "./types";
 

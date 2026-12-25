@@ -320,17 +320,61 @@ export interface GridRegion {
   columnSpan: number;
 }
 
+/** What is cut into parts: `columns` are side by side, `rows` one above the other. */
+export type CutDirection = "columns" | "rows";
+
+/**
+ * A region cut in two, without a line through the rest of the grid. `region` keeps the left or
+ * top part. The other one is `newRegion`, which a later split can cut again.
+ */
+export interface RegionSplit {
+  region: string;
+  newRegion: string;
+  direction: CutDirection;
+  /** The shares of the two parts, as whole numbers. */
+  sizes: [number, number];
+}
+
 export interface GridLayout {
   columns: number;
   rows: number;
   gap: number;
+  /** The shares of the columns, as whole numbers; without them all are equal. */
+  columnSizes?: number[];
+  rowSizes?: number[];
   regions: GridRegion[];
+  /** Done in this order. All regions are those above and the new one of each split. */
+  splits?: RegionSplit[];
 }
 
-/** Where the cells and the regions of a layout are on the display, as the backend lays them. */
+interface DividerPlace {
+  /** What is beside the divider: columns to its left and right, or rows above and below. */
+  direction: CutDirection;
+  /** The first pixel that the sizes share out. */
+  start: number;
+  /** How many pixels they share out, without the gaps between them. */
+  available: number;
+  /** The gaps between regions. Where a merged region reaches over a line there is none. */
+  pieces: ItemFrame[];
+}
+
+/** A line of the grid, before the column or row with the index `line`. */
+export interface LineDivider extends DividerPlace {
+  line: number;
+}
+
+/** The line between the two parts of the split that made `newRegion`. */
+export interface SplitDivider extends DividerPlace {
+  newRegion: string;
+}
+
+export type LayoutDivider = LineDivider | SplitDivider;
+
+/** Where the parts of a layout are on the display, as the backend lays them. */
 export interface LayoutFrames {
   cells: ItemFrame[];
   regions: Array<ItemFrame & { id: string }>;
+  dividers: LayoutDivider[];
 }
 
 /** What the backend accepts of a grid; the panel never declares these itself. */
@@ -339,6 +383,9 @@ export interface LayoutLimits {
   maxLines: number;
   defaultGap: number;
   maxGap: number;
+  /** The largest share of a column, a row or a part of a split. */
+  maxSize: number;
+  maxSplits: number;
 }
 
 /** The words of `opendisplay.upload_image`. `const.py` has the same ones. */

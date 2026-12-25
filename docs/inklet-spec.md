@@ -405,8 +405,9 @@ is newer. The next save stores it.
 without checks. When it returns, its migrations run.
 
 **Basic dashboards.** Every item must be an Inklet with a `region`: the id of one region of the
-dashboard's `layout`. A region holds at most one Inklet. The backend replaces `frame` with the
-region's rectangle on every validation. An advanced dashboard with a `region` is rejected.
+dashboard's `layout`, also one that a split made. A region holds at most one Inklet. The backend
+replaces `frame` with the region's rectangle on every validation. An advanced dashboard with a
+`region` is rejected.
 
 **Import.** [`item_fit.py`][item-fit] first moves and shrinks frames into the allowed range.
 [`color_mapping.py`][color-mapping] then replaces colors the palette lacks, in

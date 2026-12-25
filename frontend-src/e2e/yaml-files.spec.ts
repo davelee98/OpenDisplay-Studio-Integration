@@ -142,7 +142,11 @@ test("keys in the list of formats do not reach the dashboard", async ({
   await expect(formats(page)).toBeVisible();
 });
 
-for (const name of ["version-2-basic", "version-2-texts"]) {
+for (const name of [
+  "version-2-basic",
+  "version-2-moved-and-split",
+  "version-2-texts",
+]) {
   test(`the gallery makes the same dashboard of ${name} in YAML`, async ({
     page,
   }) => {
