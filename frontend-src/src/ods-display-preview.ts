@@ -15,7 +15,12 @@ import {
   type DisplayShape,
   type Size,
 } from "./display-shape";
-import { shortestTurn, TURN_DURATION_MS, turnAngleAt } from "./rotation-motion";
+import {
+  hangingAngle,
+  shortestTurn,
+  TURN_DURATION_MS,
+  turnAngleAt,
+} from "./rotation-motion";
 import { strings } from "./strings";
 import type { Margins, Rotation } from "./types";
 
@@ -23,7 +28,7 @@ import type { Margins, Rotation } from "./types";
 const DEFAULT_BOX: Size = { width: 240, height: 92 };
 
 /**
- * A drawing of a display in the proportions of its resolution and turned as it is set up: the
+ * A drawing of a display in the proportions of its resolution and turned as it hangs: the
  * light and the button sit where they are on the housing, so a turned display shows. With
  * `turns` a change of `rotation` turns it: a lean back, a swing past, and a settle.
  */
@@ -89,7 +94,7 @@ export class OdsDisplayPreview extends LitElement {
   /** Whether a change of `rotation` is shown as a turn instead of a jump. */
   @property({ type: Boolean }) public turns = false;
 
-  /** Where the display is turned to now, which is not `rotation` while it is moving. */
+  /** How far to the right the display is turned now, also while it is moving. */
   @state() private angle = 0;
   /** Where the turn ends; it is not wrapped, so the display never turns the long way. */
   private target = 0;
@@ -97,8 +102,8 @@ export class OdsDisplayPreview extends LitElement {
 
   connectedCallback(): void {
     super.connectedCallback();
-    this.angle = this.rotation;
-    this.target = this.rotation;
+    this.angle = hangingAngle(this.rotation);
+    this.target = this.angle;
   }
 
   disconnectedCallback(): void {
@@ -115,7 +120,7 @@ export class OdsDisplayPreview extends LitElement {
   private turnTo(rotation: Rotation): void {
     cancelAnimationFrame(this.frame);
     const from = this.angle;
-    this.target += shortestTurn(this.target, rotation);
+    this.target += shortestTurn(this.target, hangingAngle(rotation));
     if (!this.turns || prefersReducedMotion()) {
       this.angle = this.target;
       return;

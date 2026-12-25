@@ -1089,7 +1089,9 @@ display is still ODL drawn by `odl-renderer`.
 - [x] **12.3 Display preview.** One drawing of a display (`ods-display-preview`) for the
   cards and the dialog: the proportions of the resolution, the housing turned as the display
   is set up, its light and button where they are on the device. In the dialog a change of
-  rotation is animated: a lean back, a swing past and a settle (`rotation-motion.ts`).
+  rotation is animated: a lean back, a swing past and a settle (`rotation-motion.ts`). The housing
+  turns against the rotation, because a picture that is turned clockwise is upright on a display
+  that hangs turned to the left.
 - [x] **12.4 Layout tab.** The left panel has the grid (columns, rows, gap, outer padding).
   One click on a cell and one on another make a region of the cells between them; a region
   that would cut another in two is refused. A double click removes a region. Regions are

@@ -133,9 +133,9 @@ const tryBothDisplays = async (page: Page) => {
   await chooseDevice(page, "kitchen");
   for (const [rotation, width, height] of [
     [0, 296, 128],
-    [90, 128, 296],
-    [180, 296, 128],
     [270, 128, 296],
+    [180, 296, 128],
+    [90, 128, 296],
   ]) {
     await expect(summary(page)).toHaveText(
       `Kitchen e-paper · ${width} × ${height} px · ${rotation}°`
@@ -154,9 +154,9 @@ const tryBothDisplays = async (page: Page) => {
   await chooseProfile(page, "eink-spectra6-13-3");
   for (const [rotation, width, height] of [
     [0, 1200, 1600],
-    [90, 1600, 1200],
-    [180, 1200, 1600],
     [270, 1600, 1200],
+    [180, 1200, 1600],
+    [90, 1600, 1200],
   ]) {
     await expect
       .poll(async () => (await drawing(page)).display)
@@ -304,7 +304,7 @@ test("only the picture of the last choice is shown", async ({ page }) => {
   await page.waitForTimeout(200);
 
   expect(await picture(page)).toBe(last);
-  await expect(summary(page)).toContainText("128 × 296 px · 90°");
+  await expect(summary(page)).toContainText("128 × 296 px · 270°");
 });
 
 test("a picture is new only once it has arrived", async ({ page }) => {
@@ -422,7 +422,7 @@ test("a refusal takes the place of the picture and keeps the choice", async ({
   await expect(summary(page)).toContainText("Kitchen e-paper");
   // The arrows are still there, and the display it has can be chosen again.
   await turnRight(page);
-  await expect(summary(page)).toContainText("90°");
+  await expect(summary(page)).toContainText("270°");
   await chooseDevice(page, "hallway");
   await expect(trial(page).locator(".problem")).toBeVisible();
 });
@@ -590,10 +590,10 @@ test("a display whose frame hides its edges is tried with them", async ({
     .toContain(place);
 
   await turnRight(page);
-  // The upper edge of the display is now at the left of the dashboard.
+  // The upper edge of the display is now at the right of the dashboard.
   await expect
     .poll(async () => decodeURIComponent((await picture(page)) ?? ""))
-    .toContain('x="28" y="32" width="100" height="231"');
+    .toContain('x="0" y="32" width="100" height="231"');
   await isDrawn(page);
   await close(page);
   expect(await canvasPicture(page)).toBe(before);

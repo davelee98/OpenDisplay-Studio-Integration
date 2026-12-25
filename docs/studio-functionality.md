@@ -44,7 +44,9 @@ A physical display is optional for design and Media Source use.
   discovery takes the first display of each loaded OpenDisplay entry. It supplies size and
   palette and associates a device ID for sending. A display configured at 90° or 270° is listed
   with its width and height swapped, because OpenDisplay turns every picture for it. Check the
-  orientation in the display preview.
+  orientation in the display preview. It is drawn as the display hangs. The rotation says how far the
+  picture is turned clockwise, so a display that hangs turned to the right has 270°, and one that
+  hangs turned to the left 90°.
 - **Find out which way up**, below that preview in both dialogs, sends a card to the linked display
   and asks which number is at its top left. The numbers 1 to 4 go clockwise, so they stand for 0°,
   90°, 180° and 270°. The answer replaces the rotation in the dialog and is applied with the rest of

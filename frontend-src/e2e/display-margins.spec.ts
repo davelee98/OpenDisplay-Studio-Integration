@@ -24,6 +24,9 @@ const DAY = storedDashboard("day", "My day");
 const TALL = storedDashboard("tall", "Tall", {
   display: { ...DAY.display, ...PORTRAIT },
 });
+const UNLINKED = storedDashboard("free", "Free", {
+  display: { ...DAY.display, deviceId: null },
+});
 const BASIC = storedDashboard("basic", "Rooms", {
   mode: "basic",
   layout: {
@@ -76,6 +79,11 @@ const openCard = async (
     .click();
 };
 
+const turn = (page: Page, side: "left" | "right") =>
+  fields(page)
+    .getByRole("button", { name: `Turn 90° to the ${side}` })
+    .click();
+
 const boxOf = async (part: Locator) => {
   const box = await part.boundingBox();
   if (!box) throw new Error("It is not visible");
@@ -122,9 +130,10 @@ test.describe("the pixels that the frame hides", () => {
     expect(upright.height).toBeGreaterThan(upright.width);
 
     await field(page, "Right").fill("12");
-    await page.getByRole("button", { name: "Turn 90° to the left" }).click();
-    await expect(field(page, "Right")).toHaveValue("30");
-    await expect(field(page, "Bottom")).toHaveValue("12");
+    await turn(page, "left");
+    // What was at the top is at the left now, and what was at the right is at the top.
+    await expect(field(page, "Left")).toHaveValue("30");
+    await expect(field(page, "Top")).toHaveValue("12");
     await saveButton(page).click();
 
     expect((await lastCall(page, SET))?.margins).toEqual({
@@ -132,6 +141,40 @@ test.describe("the pixels that the frame hides", () => {
       right: 30,
       bottom: 12,
       left: 0,
+    });
+  });
+
+  test("move with the drawing when it is turned", async ({ page }) => {
+    await openCard(page);
+    await field(page, "Top").fill("100");
+    await turn(page, "right");
+
+    await expect(field(page, "Right")).toHaveValue("100");
+    await expect(field(page, "Top")).toHaveValue("0");
+    // The display is still turning for a moment.
+    await expect
+      .poll(async () => {
+        const all = await boxOf(fields(page).locator("svg .screen"));
+        const seen = await boxOf(drawn(page));
+        const left = seen.x - all.x;
+        const right = all.width - seen.width - left;
+        return { left: Math.round(left), isRightHidden: right > 5 };
+      })
+      .toEqual({ left: 0, isRightHidden: true });
+  });
+
+  test("are stored for the edges of the display itself", async ({ page }) => {
+    await openCard(page, { dashboards: [UNLINKED] });
+    await turn(page, "right");
+    await field(page, "Top").fill("40");
+    await saveButton(page).click();
+
+    // The left edge of a display is at the top once it is turned to the right.
+    expect((await lastCall(page, SET))?.margins).toEqual({
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 40,
     });
   });
 

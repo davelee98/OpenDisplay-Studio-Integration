@@ -6,6 +6,10 @@
   edge, in the settings under Displays, and every dashboard on that display gets a little smaller, so
   that nothing is behind the frame. Text stays as sharp as before. The editor shows the hidden edges
   around the dashboard.
+- Fix the arrows that turn a display. "Turn 90° to the right" now means a display that hangs turned to
+  the right. Before, a display turned a quarter that way showed the dashboard upside down. The light
+  and the button in the drawing are now where they are on the display. Dashboards you already have
+  and their rotation do not change.
 - Let Studio keep your displays up to date. Choose the usual dashboard of a display in the new tab
   Displays of the settings, and Studio sends it again when something in it changes. You need no
   automation. The tab shows the last update, what waits and why, and the last sends to each display,

@@ -8,6 +8,8 @@ import {
   openGallery,
   openKitchen,
 } from "./helpers";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 
 /**
  * Finding out which way up a display hangs: Studio sends a card with a number in each
@@ -66,6 +68,39 @@ const nextFrame = (page: Page) =>
     () =>
       new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)))
   );
+
+/** The corners of a display, clockwise. */
+const CORNERS = ["top-left", "top-right", "bottom-right", "bottom-left"];
+
+/** The corner of the display that shows the top left of a dashboard, as `tests/test_rotation.py` proves. */
+const TURNED_CORNERS = JSON.parse(
+  readFileSync(
+    path.join(import.meta.dirname, "../../tests/fixtures/turned_corners.json"),
+    "utf8"
+  )
+) as Record<string, string>;
+
+/** Where the light is in the drawing. On the display itself it is at the bottom left. */
+const lightCorner = async (dialog: Locator) => {
+  const drawing = dialog.locator("ods-display-preview");
+  const housing = await drawing.locator(".housing").boundingBox();
+  const light = await drawing.locator(".light").boundingBox();
+  if (!housing || !light) throw new Error("The display is not drawn");
+  const isLeft = light.x < housing.x + housing.width / 2;
+  const isUpper = light.y < housing.y + housing.height / 2;
+  return `${isUpper ? "top" : "bottom"}-${isLeft ? "left" : "right"}`;
+};
+
+/** The corner of the light if the top left of the dashboard is upright on the display. */
+const lightCornerFor = (rotation: number) => {
+  const steps =
+    CORNERS.indexOf("bottom-left") -
+    CORNERS.indexOf(TURNED_CORNERS[String(rotation)]);
+  return CORNERS[(steps + CORNERS.length) % CORNERS.length];
+};
+
+const turn = (dialog: Locator, side: "left" | "right") =>
+  dialog.getByRole("button", { name: `Turn 90° to the ${side}` }).click();
 
 const ask = async (dialog: Locator) => {
   await start(dialog).click();
@@ -306,6 +341,30 @@ for (const mode of ["Advanced", "Basic"]) {
     await expect(undo).toBeDisabled();
   });
 }
+
+test("the arrow turns the display as the card finds it", async ({ page }) => {
+  const dialog = await newDashboard(page);
+  await turn(dialog, "right");
+  // The number 4 is at the bottom left of the card. Turned to the right, it is at the top left.
+  const turned = "480 × 800 px · 270°";
+  await expect(preview(dialog)).toContainText(turned);
+  await turn(dialog, "left");
+  await expect(preview(dialog)).toContainText("0°");
+
+  await ask(dialog);
+  await number(dialog, 4).click();
+
+  await expect(preview(dialog)).toContainText(turned);
+});
+
+test("the housing is drawn as the display hangs", async ({ page }) => {
+  const dialog = await newDashboard(page);
+  for (const rotation of [0, 270, 180, 90]) {
+    await expect(preview(dialog)).toContainText(`px · ${rotation}°`);
+    await expect.poll(() => lightCorner(dialog)).toBe(lightCornerFor(rotation));
+    await turn(dialog, "right");
+  }
+});
 
 test("works with the keyboard, and the focus never leaves the part", async ({
   page,
