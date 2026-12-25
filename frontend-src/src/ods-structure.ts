@@ -1,4 +1,4 @@
-import { layerDestination, type DesignPolicy } from "./design-policy";
+import type { DesignPolicy } from "./design-policy";
 import {
   css,
   html,
@@ -556,8 +556,7 @@ export class OdsStructure extends LitElement {
       (move.clientY - rect.top) / rect.height,
       isContainer(target)
     );
-    const parent = layerDestination(this.items, target.id, zone);
-    if (!this.policy.allows("structure", [draggedId], parent)) return undefined;
+    if (!this.policy.allows("structure", [draggedId])) return undefined;
     return { itemId: target.id, zone };
   }
 

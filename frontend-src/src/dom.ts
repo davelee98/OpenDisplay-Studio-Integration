@@ -149,5 +149,7 @@ export const focusedElement = (): HTMLElement | undefined => {
  */
 export const leaveTree = (): void => {
   const focused = focusedElement();
-  if (focused?.matches("[role='treeitem']")) focused.blur();
+  const row = "[role='treeitem']";
+  // A press on the eye or the lock of a row leaves the focus there.
+  if (focused?.matches(`${row}, ${row} button`)) focused.blur();
 };

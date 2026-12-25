@@ -327,6 +327,22 @@ export const arrangedBox = (
 ): ItemBounds | undefined =>
   placed.concealed ? undefined : measure(placed.item, true);
 
+/** Where on the display the places in a container begin; those of the top level at 0, 0. */
+export const displayOrigin = (
+  items: StudioItem[],
+  containerId: string | undefined,
+  bounds: Record<string, ItemBounds>
+): Offset => {
+  const found = containerId ? locate(items, containerId) : undefined;
+  if (!found || !isContainer(found.item)) return { x: 0, y: 0 };
+  const frame = ancestors(items, found.item.id).some(isAutomatic)
+    ? bounds[found.item.id]
+    : undefined;
+  if (frame) return { x: frame.x, y: frame.y };
+  const { x, y } = displayOrigin(items, found.parent?.id, bounds);
+  return { x: x + found.item.x, y: y + found.item.y };
+};
+
 /** A container's box on the display. */
 const containerBox = (
   placed: Placed,
@@ -343,9 +359,31 @@ const containerBox = (
 };
 
 /**
+ * A box without the edges that face the elements beside it in an automatic container. There a
+ * pointer means the space beside it, or two containers in a row could not trade places.
+ */
+const withoutEdges = (
+  box: ItemBounds,
+  parent: ContainerItem | undefined,
+  edge: number
+): ItemBounds => {
+  const rules = parent?.layoutRules;
+  if (!rules || !("display" in rules)) return box;
+  const isColumn = "direction" in rules && rules.direction === "column";
+  if (rules.display === "masonry" || isColumn) {
+    const inset = Math.min(edge, box.height / 4);
+    return { ...box, y: box.y + inset, height: box.height - 2 * inset };
+  }
+  const inset = Math.min(edge, box.width / 4);
+  return { ...box, x: box.x + inset, width: box.width - 2 * inset };
+};
+
+/**
  * The container an item dropped at (x, y) would go into: the deepest, topmost one under
- * the point. Not the items being dragged or anything inside them, not a locked or hidden
- * container, and not a group unless it is entered.
+ * the point. Not the items being dragged or anything inside them, not a hidden container,
+ * and not a group unless it is entered. A locked one takes nothing, but what a locked
+ * automatic container has in it can change its order. `edge` is how much at the sides of a
+ * container counts as beside it in the automatic one around it.
  */
 export const containerAt = (
   items: StudioItem[],
@@ -353,7 +391,8 @@ export const containerAt = (
   y: number,
   dragged: string[],
   enteredGroupId: string | undefined,
-  measure: MeasuredBounds
+  measure: MeasuredBounds,
+  edge = 0
 ): ContainerItem | undefined => {
   const entered = new Set(
     enteredGroupId
@@ -363,10 +402,14 @@ export const containerAt = (
   const candidates = withOffsets(items).filter((placed) => {
     const box = containerBox(placed, measure);
     if (!box || !isContainer(placed.item)) return false;
-    if (placed.item.hidden || placed.item.locked) return false;
+    if (placed.concealed) return false;
+    const isOwnLayout =
+      isAutomatic(placed.item) &&
+      placed.item.children.some(({ id }) => dragged.includes(id));
+    if (placed.item.locked && !isOwnLayout) return false;
     if (placed.item.grouped && !entered.has(placed.item.id)) return false;
     if (dragged.some((id) => isWithin(items, placed.item.id, id))) return false;
-    return contains(box, x, y);
+    return contains(withoutEdges(box, placed.parent, edge), x, y);
   });
   const found = candidates[candidates.length - 1]?.item;
   return found && isContainer(found) ? found : undefined;

@@ -267,10 +267,10 @@ export const setDisplayNumber = (
     );
   }
   if (key === "snapSize") dashboard.display.snapSize = clamp(value, 1, 256);
-  // The padding moves what the mouse can move, and leaves automatic layouts where they are.
+  // The padding moves what has a place of its own, and leaves automatic layouts alone.
   const policy = designPolicy(dashboard.items);
   for (const item of dashboard.items) {
-    if (policy.allows("drag", [item.id])) constrainItem(item, dashboard);
+    if (policy.isAbsolute(item.id)) constrainItem(item, dashboard);
   }
 };
 

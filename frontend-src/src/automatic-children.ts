@@ -3,8 +3,10 @@ import {
   refusedElement,
   type RefusedElement,
 } from "./becoming-automatic";
+import { reparentByDrop } from "./container-ops";
 import { moveLayer } from "./dashboard-ops";
 import { layerDestination } from "./design-policy";
+import { VISIBLE_KEY } from "./expressions";
 import { translateItem } from "./geometry";
 import {
   containerLayoutOf,
@@ -18,6 +20,7 @@ import { positionRange } from "./primitives";
 import { strings } from "./strings";
 import {
   ancestors,
+  displayOrigin,
   insertItem,
   isAutomatic,
   isContainer,
@@ -49,7 +52,7 @@ export const MAX_DEPTH = 8;
 
 type Bounds = Record<string, ItemBounds>;
 
-/** Why an automatic container does not take an element. */
+/** Why a container does not take an element. */
 export type Refusal =
   | { reason: "locked"; container: string }
   | { reason: "depth"; name: string }
@@ -67,9 +70,19 @@ const containerOf = (
 const levelsOf = (item: StudioItem): number =>
   isContainer(item) ? 1 + Math.max(0, ...item.children.map(levelsOf)) : 0;
 
+/** Why elements cannot be in a container with this layout. */
+const placementRefusal = (
+  items: StudioItem[],
+  layout: ContainerLayout,
+  definitions: PrimitiveDefinition[]
+): Refusal | undefined => {
+  const element = refusedElement(items, definitions, layout !== "absolute");
+  return element && { reason: "placement", element, layout };
+};
+
 /**
- * Why `arriving` cannot go into a container, or `undefined` when all of them can. Only a
- * container that arranges its elements refuses any.
+ * Why `arriving` cannot go into a container, or `undefined` when all of them can. One that
+ * does not arrange its elements refuses only what no container can have.
  */
 export const insertionRefusal = (
   dashboard: Dashboard,
@@ -79,29 +92,57 @@ export const insertionRefusal = (
 ): Refusal | undefined => {
   const { items } = dashboard;
   const container = containerOf(items, containerId);
-  if (!container || !isAutomatic(container)) return undefined;
-  if (container.locked) return { reason: "locked", container: container.name };
-  const element = refusedElement(arriving, definitions);
-  if (element) {
-    const layout = containerLayoutOf(container.layoutRules ?? {});
-    return { reason: "placement", element, layout };
+  if (!container) return undefined;
+  const isArranged = isAutomatic(container);
+  if (isArranged && container.locked) {
+    return { reason: "locked", container: container.name };
   }
+  const layout = containerLayoutOf(container.layoutRules ?? {});
+  const refusal = placementRefusal(arriving, layout, definitions);
+  if (refusal || !isArranged) return refusal;
   const depth = ancestors(items, container.id).length + 1;
   const tooDeep = arriving.find((item) => depth + levelsOf(item) > MAX_DEPTH);
   return tooDeep && { reason: "depth", name: tooDeep.name };
 };
 
-/** Why a layout cannot take an element, and what helps; `isNew` for one from the library. */
+/**
+ * Why elements cannot be wrapped in a new group, or `undefined` when they can. A container
+ * alone becomes a group itself, so it gets nothing around it.
+ */
+export const groupRefusal = (
+  { items }: Dashboard,
+  ids: string[],
+  definitions: PrimitiveDefinition[]
+): Refusal | undefined => {
+  const members = ids.flatMap((id) => locate(items, id)?.item ?? []);
+  if (members.length === 1 && isContainer(members[0])) return undefined;
+  return placementRefusal(members, "absolute", definitions);
+};
+
+/** What is in the way of an element. An absolute container takes a single expression. */
+const placementReason = (
+  { label, blocker: { field } }: RefusedElement,
+  layout: ContainerLayout
+): string => {
+  const { notSingle, refusedBecause } = strings.layoutRules;
+  const hasOwnReason = field === "points" || field === VISIBLE_KEY;
+  return layout === "absolute" && !hasOwnReason
+    ? notSingle(label)
+    : refusedBecause(field, label);
+};
+
+/** Why a container cannot take an element, and what helps; `isNew` for one from the library. */
 export const placementText = (
-  { name, label, blocker }: RefusedElement,
+  element: RefusedElement,
   layout: ContainerLayout,
   isNew = false
 ): string => {
   const text = strings.layoutRules;
+  const { name, blocker } = element;
   const help = isNew ? text.groupOutside : text.groupFirst;
   const sentences = [
     text.refused(name, layout),
-    text.refusedBecause(blocker.field, label),
+    placementReason(element, layout),
     ...(blocker.wrapperHelps ? [help] : []),
   ];
   return sentences.join(" ");
@@ -213,22 +254,6 @@ export const askForPlaces = async (
   return drawn && { bounds: drawn.itemBounds, freed };
 };
 
-/** Where on the display the places in a container begin; those of the top level at 0, 0. */
-export const displayOrigin = (
-  items: StudioItem[],
-  containerId: string | undefined,
-  bounds: Bounds
-): Offset => {
-  const found = containerId ? locate(items, containerId) : undefined;
-  if (!found || !isContainer(found.item)) return { x: 0, y: 0 };
-  const frame = isArranged(items, found.item.id)
-    ? bounds[found.item.id]
-    : undefined;
-  if (frame) return { x: frame.x, y: frame.y };
-  const { x, y } = displayOrigin(items, found.parent?.id, bounds);
-  return { x: x + found.item.x, y: y + found.item.y };
-};
-
 /** A copy of an element that stores where it is on the display. */
 export const itemOnDisplay = (
   items: StudioItem[],
@@ -288,6 +313,21 @@ export const keepInReach = (
     wayBack(storedCoordinates(item, "y", definitions), height)
   );
 
+/**
+ * Leaves an item that was moved by hand in the container it was dropped on. Its place in there
+ * can be too far away to be stored, and then it comes back as far as it has to.
+ */
+export const settleDrop = (
+  dashboard: Dashboard,
+  id: string,
+  parentId: string | undefined,
+  definitions: PrimitiveDefinition[]
+): void => {
+  reparentByDrop(dashboard, id, parentId);
+  const item = locate(dashboard.items, id)?.item;
+  if (item) keepInReach(item, dashboard.display, definitions);
+};
+
 // --- moving in the tree ------------------------------------------------------------------
 
 /** A row that is dropped beside another one, or into it; an empty target is the top level. */
@@ -295,6 +335,8 @@ export interface TreeMove {
   itemId: string;
   targetId: string;
   edge: "before" | "after" | "inside";
+  /** How far it was dragged on the canvas, which counts where nothing arranges it. */
+  by?: Offset;
 }
 
 /** The container a move goes to, when it is not the one the element is in already. */
@@ -389,7 +431,8 @@ const moveToPlace = (
   const item = itemOnDisplay(items, move.itemId, places);
   if (!item) return;
   const origin = displayOrigin(items, containerId, places.bounds);
-  translateItem(item, -origin.x, -origin.y);
+  const { by = { x: 0, y: 0 } } = move;
+  translateItem(item, by.x - origin.x, by.y - origin.y);
   keepInReach(item, dashboard.display, definitions);
   removeFromTree(dashboard, item.id);
   insertItem(dashboard, item, containerId, indexFor(items, move));
@@ -407,11 +450,18 @@ export const moveInTree = (
 ): void => {
   const { items } = dashboard;
   if (move.targetId && isWithin(items, move.targetId, move.itemId)) return;
+  if (moveRefusal(dashboard, move, definitions)) return;
   const change = newParent(items, move);
   if (change?.to && isAutomatic(change.to)) {
     moveIntoLayout(dashboard, move, change.to.id, definitions);
   } else if (change && places) {
     moveToPlace(dashboard, move, change.to?.id, places, definitions);
+  } else if (!change && move.by) {
+    // It stays in its absolute container, which a layout has placed.
+    const item = locate(items, move.itemId)?.item;
+    if (!item) return;
+    translateItem(item, move.by.x, move.by.y);
+    keepInReach(item, dashboard.display, definitions);
   } else {
     moveLayer(dashboard, move.itemId, move.targetId, move.edge);
     const item = change && locate(items, move.itemId)?.item;
