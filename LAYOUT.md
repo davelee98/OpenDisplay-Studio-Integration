@@ -601,6 +601,9 @@ Development on `studio_v2`:
 - `odl-layout` now requires exactly `odl-taffy==0.1.0` and installs it from PyPI, without
   the earlier Git source. `studio_v2` of `odl-taffy` has the same version. A later version
   has to change in both repositories together, or pip refuses to combine them.
+- [Taffy pull request 4][taffy-sync] merged as `01e4f084078f92123b4f9f603a56960b88642910`
+  and [layout pull request 16][layout-pin] directly after it as
+  `619cd171dd3404a86ab6df8f2156c581572326da`. Their source trees are the ones tested here.
 - On Linux x86-64 the layout library passed its tests with the wheel from PyPI on Python
   3.11 to 3.14: 1,310 passed and 262 were skipped, because they need the unpublished
   renderer. With renderer `b045241` all 1,572 passed on Python 3.14.
@@ -611,9 +614,11 @@ Development on `studio_v2`:
 L6.0 still requires the layout and renderer candidates and the joint verification of the
 complete set. L6.1 verifies the published wheels before Studio changes its pins.
 
+[layout-pin]: https://github.com/OpenDisplay/odl-layout/pull/16
 [taffy-pypi]: https://pypi.org/project/odl-taffy/0.1.0/
 [taffy-pr]: https://github.com/OpenDisplay/odl-taffy/pull/3
 [taffy-publish]: https://github.com/OpenDisplay/odl-taffy/actions/runs/51805798379
+[taffy-sync]: https://github.com/OpenDisplay/odl-taffy/pull/4
 [taffy-run]: https://github.com/OpenDisplay/odl-taffy/actions/runs/51638581269
 
 ### Testing
