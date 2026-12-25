@@ -211,6 +211,14 @@ test.describe("the switch", () => {
     await openDisplays(page);
     await changeDisplay(page, "hallway", { schedule: KEPT });
     await expect(automatic(page)).toBeChecked();
+    await changeDisplay(page, "hallway", {
+      schedule: { ...KEPT, dashboardId: "weather", automatic: false },
+    });
+    await expect(chosen(dashboardField(page))).toHaveText("Weather");
+    await expect(automatic(page)).not.toBeChecked();
+    await changeDisplay(page, "hallway", { schedule: KEPT });
+    await expect(chosen(dashboardField(page))).toHaveText("My day");
+    await expect(automatic(page)).toBeChecked();
     await changeDisplay(page, "hallway", { schedule: SCHEDULE });
 
     await expect(automatic(page)).not.toBeChecked();
