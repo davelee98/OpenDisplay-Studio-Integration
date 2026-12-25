@@ -425,11 +425,15 @@ class DataProvider(ABC):
     name: str
 
     async def async_fetch(self, hass, source_id, params, language) -> Any: ...
+    def entities_read(self, source_id, value) -> set[str]: ...
+    def next_change(self, source_id, value) -> datetime | None: ...
     def placeholder(self, source_id) -> Any: ...
 ```
 
 `async_fetch` is abstract and may return an `IncompleteData` instead of the data. The default `placeholder` returns `{"id": source_id, "missing": True}`.
-`language` is that of the dashboard.
+`language` is that of the dashboard. `entities_read` is described under
+[Preview refresh](#preview-refresh-and-dependencies), and `next_change` under
+[When it changes](#when-it-changes).
 
 **Requests.** A request is the provider name, the source id and the sorted parameters. Equal
 requests are fetched once per render, for all Inklets together, and all requests run concurrently
@@ -640,6 +644,7 @@ returns the location. It is for `homeData`, needs no pick and has no placeholder
 | `moon.phase` | `new_moon`, `waxing_crescent`, `first_quarter`, `waxing_gibbous`, `full_moon`, `waning_gibbous`, `last_quarter` or `waning_crescent`. New moon, full moon and the quarters name the whole local day in which they fall |
 | `moon.angle` | How far the moon is past new moon now, in degrees from 0 to 360 |
 | `southern` | `True` south of the equator, where the moon is seen the other way round |
+| `until` | The start of the next local day, in UTC. The provider reports it as its [next change](#when-it-changes) |
 
 ### Renderer contract
 
@@ -702,6 +707,55 @@ inside and runs out is drawn as it is, because ODL has no clipping.
 | Finish within 200 ms | No. A warning after the fact; the result is used |
 | Draw a readable message when a required source is empty | No; a test does so for built-ins |
 | Adapt to small and large frames | No |
+
+#### When it changes
+
+Sources: [`next_change.py`][next-change], [`sdk/changes.py`][sdk-changes].
+
+`next_change_at` in the answer of the action `opendisplay_studio.send_dashboard` is the earliest time
+at which an Inklet is known to look different without new data. Two optional functions report it.
+Both return an aware `datetime`, or `None` for "not known", never a guess:
+
+```python
+# renderer.py, beside RENDERER
+def next_change(context: WidgetContext) -> datetime | None:
+    return earliest(context, (event["end"] for event in shown_events(context)))
+
+
+NEXT_CHANGE = next_change
+
+
+# provider.py, for a value that goes out of date by itself; the default returns None
+class Pictures(DataProvider):
+    def next_change(self, source_id, value) -> datetime | None:
+        return value["until"]
+```
+
+- `NEXT_CHANGE` runs after a successful render, in the same thread and with the same `context`. It
+  has to be pure, like the renderer. It is not called for an Inklet that waits for its source.
+- The provider is asked in the event loop, once per request, right after reading and before any
+  Inklet sees the value. For [data about the home](#data-about-the-home) `source_id` is empty.
+  It is asked about old data too, but never about a placeholder or a value with `missing: True`.
+- Only Inklets count that are drawn and lie at least partly on the display, with their providers.
+  Hidden and failed ones, those without a needed source and example data do not.
+- A time that is not later than the start of the drawing, before the sources were read, is ignored.
+  The earliest of the others is rounded up to a whole second. Times are compared in UTC.
+- It is no promise that nothing changes before. States, templates (also with `now()`), weather and
+  new events can change the picture at any moment. After a slow upload it can be in the past.
+- What only tells when the picture was made, such as the time in Clock and date, does not count.
+
+| Inklet | Reports |
+|---|---|
+| Room status | The end of the busy time that runs, or the start of the next one, but at the latest midnight. With titles also each start and end within the busy time |
+| Countdown | Midnight, or before it the end of the event that is counted to |
+| Sun and moon | Midnight, from its provider |
+
+A calendar without events reports midnight too, because the next day comes into its range. The other
+built-ins report nothing yet (ROADMAP 14.4).
+
+An older Studio ignores both functions, so `api` stays 1.
+
+#### Threads and imports
 
 **Threads.** Each renderer runs in a worker thread, one after another within a dashboard. Several
 dashboards can render at the same time, so module-level state is not safe.
@@ -787,7 +841,7 @@ displayed text. Keep the raw reading for comparisons. For times, pass
 Without it the widget keeps its own setting.
 
 **Dates, times and icons** ([`sdk/formatting.py`][formatting], [`sdk/locale.py`][locale],
-[`sdk/events.py`][events])
+[`sdk/events.py`][events], [`sdk/changes.py`][sdk-changes])
 
 | Export | Example or meaning |
 |---|---|
@@ -803,6 +857,9 @@ Without it the widget keeps its own setting.
 | `long_date(day, language)` | `28 September` |
 | `day_heading(day, language, style)` | `numeric`: `12.08`. `full`: `Wednesday, 12 August`. Anything else: `Wed, Aug 12` |
 | `state_word(raw_state, language)` | The word for a state such as `on` or `not_home`, or `None` |
+| `earliest(context, moments)` | The first of the moments after `context.now`, in UTC, or `None`. Skips `None`. See [When it changes](#when-it-changes) |
+| `next_midnight(context)` | The start of the next local day, in UTC. Where the clock skips midnight, the moment when it does |
+| `next_hour(context)` | The next full hour on the local clock, in UTC |
 | `last_day_of(start, end)` | Last day an event covers. An end at midnight belongs to the day before |
 | `lines_of(text)` | The entries of a text option with one per line |
 | `mentions_any(title, description, phrases)` | Whether an event contains one of the phrases, in any case |
@@ -925,6 +982,8 @@ Sources: [`widgets/__init__.py`][registry], [`compiler.py`][compiler], [`resolve
 | An entity does not exist | The shared state, history and weather providers return a placeholder without a warning |
 | A renderer raises anything, `SystemExit` included | A placeholder in its frame. Warning `widget_failed` with the error |
 | A renderer returns something that is not a list or other iterable of ODL elements, or one with a position that is no number, a value that is not plain, or without what Studio reads itself, such as the `url` of a picture ([`element_check.py`][element-check]) | The same |
+| `NEXT_CHANGE` or `next_change` of a provider raises anything, `SystemExit` included, or returns something that is no `datetime` with a time zone, or a time that Home Assistant's zone cannot write | That function reports nothing. The Inklet is drawn, without a warning. Logged once like the error of a renderer |
+| `renderer.py` exports a `NEXT_CHANGE` that is no function | The package fails to load, as above |
 | `odl-renderer` rejects one of its elements, such as an unknown icon | The same, for the whole Inklet. The rejected elements stay visible in the ODL tab |
 | A picture of a `dlimg` element cannot be loaded or decoded | Only that picture is left out. Warning `image_failed` with the address and the reason |
 | The data it needs cannot be asked for, because a parameter is not hashable | The same |
@@ -1070,6 +1129,7 @@ Sources: [`compiler.py`][compiler], [`preview-refresh.ts`][preview-refresh].
   until something else causes a render.
 - Entities that a renderer uses by itself, for example in a `plot` or `dlimg`, are not dependencies.
 - The Media Source renders on every request, so nothing there depends on this.
+- The preview does not use [`next_change_at`](#when-it-changes).
 
 ### Development and testing
 
@@ -1108,7 +1168,7 @@ For each source in `old_data`, list one entry per pick in order. Use the ISO 860
 of the last reading for old data and `null` for a fresh reading.
 
 At any depth, text under the keys `now`, `start`, `end`, `due` and `datetime` becomes a
-`datetime`. From [Weather][weather-states]:
+`datetime`. Under `until` only a time with a zone does; any other text stays as it is. From [Weather][weather-states]:
 
 ```yaml
 missing-sources:
@@ -1153,7 +1213,10 @@ grid of 4 × 4 from the minimum to the default size, twice the default (at most 
 - anything drawn more than 3 px past an edge of the frame, and elements that start outside it;
 - a label without English text (also of a category or of a choice that is no number), a key that
   another language of the package lacks, and a runtime string that the renderer asks for and nobody
-  defined. An empty text counts as missing.
+  defined. An empty text counts as missing;
+- for each state, a [`NEXT_CHANGE` or `next_change`](#when-it-changes) of the package that raises, that
+  returns something other than a `datetime` with a time zone or `None`, or a time not later than the
+  state's `now`. A provider is not asked about a pick with a time in `old_data`, or with `missing: true`.
 
 Below the minimum size only errors count. The exit code is 0 without a problem, 1 with one and 2 when
 no package was found. Known defects of built-ins are listed in
@@ -1441,6 +1504,7 @@ _To be written._
 [manifest]: ../custom_components/opendisplay_studio/widgets/manifest.py
 [media-source]: ../custom_components/opendisplay_studio/media_source.py
 [migrations]: ../custom_components/opendisplay_studio/widgets/migrations.py
+[next-change]: ../custom_components/opendisplay_studio/next_change.py
 [odl]: ../custom_components/opendisplay_studio/odl.py
 [options]: ../custom_components/opendisplay_studio/widgets/options.py
 [palettes]: ../custom_components/opendisplay_studio/palettes.json
@@ -1468,6 +1532,7 @@ _To be written._
 [sdk]: ../custom_components/opendisplay_studio/sdk/__init__.py
 [sdk-80]: ../custom_components/opendisplay_studio/sdk/__init__.py#L80
 [sdk-charts]: ../custom_components/opendisplay_studio/sdk/charts.py
+[sdk-changes]: ../custom_components/opendisplay_studio/sdk/changes.py
 [sdk-layout]: ../custom_components/opendisplay_studio/sdk/layout.py
 [sdkdoc-60]: widget-sdk.md#L60
 [settings-130]: ../frontend-src/src/ods-settings-widgets.ts#L130

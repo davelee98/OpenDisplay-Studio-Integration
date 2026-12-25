@@ -272,6 +272,52 @@ a user makes the widget smaller than its `minSize`.
 Draw a readable message when a required source is missing (`context.t("choose_calendars")`)
 and design for the smallest and a large frame, not only the default.
 
+### Say when it changes
+
+A display shows the same picture for hours. If your widget depends on the time, such as an
+event that ends, tell Studio when it will look different. An automation can then refresh the
+display at that moment. Write a second function in `renderer.py` and export it as `NEXT_CHANGE`:
+
+```python
+from opendisplay_studio.sdk import earliest, next_midnight
+
+
+def next_change(context):
+    ends = [event["end"] for event in shown_events(context)]
+    return earliest(context, [*ends, next_midnight(context)])
+
+
+NEXT_CHANGE = next_change
+```
+
+- It gets the same `context` as your renderer, and must be as pure. Choose the events with the
+  same code as the renderer (`shown_events` here), so that the time and the picture agree.
+- Return a `datetime` with a time zone, or `None` when you do not know. Never guess, and do not
+  return a time only to refresh often. When a source is missing, return `None`.
+- `earliest` picks the first moment after `context.now`, or `None`. It skips `None` and what has
+  passed. `next_midnight` is for a date or a word such as "tomorrow", and `next_hour` for
+  content per hour. Use them instead of adding 24 hours: a day can have 23 or 25.
+- A time that says when the picture was made, such as "updated 14:05", does not count.
+- When the function raises or returns something else, your widget is still drawn. Studio
+  writes the mistake to the log, and `widget_devkit check` finds it.
+
+Does the data itself go out of date, such as a picture of the day? Then say so in your
+provider, which knows the source:
+
+```python
+class Pictures(DataProvider):
+    name = "pictures"
+
+    async def async_fetch(self, hass, source_id, params, language): ...
+
+    def next_change(self, source_id, value):
+        return value["until"]
+```
+
+`value` is what `async_fetch` returned. In `states.yml` write such a time under the key `until`,
+`start`, `end`, `due` or `datetime`, so that it becomes a `datetime`. Studio takes the earliest
+of all times it is told. A widget without any of this works as before.
+
 ## 4. Install and reload
 
 Copy the folder to `/config/opendisplay_studio/widgets/`, then press **Reload widgets**
@@ -435,8 +481,8 @@ python -m scripts.widget_devkit check --root examples/widgets
 
 It draws every state in every language you translated. It checks a grid of 16 sizes from
 the minimum to the default, twice the default size (up to 800 × 480) and all sizes in
-`preview.yml`. It reports errors, cut-off text, drawing outside the frame and missing
-translations. Here is an example.
+`preview.yml`. It reports errors, cut-off text, drawing outside the frame, missing
+translations and a wrong [next change](#say-when-it-changes). Here is an example.
 
 ```text
 hello-world
