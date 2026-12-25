@@ -139,6 +139,20 @@ def unpaced(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(sending, "decide", lambda *_: Send())
 
 
+@pytest.fixture
+def renders(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """The names of the dashboards that were drawn to be sent."""
+    drawn: list[str] = []
+    draw = sending.async_render_for_displays
+
+    async def count(hass: HomeAssistant, dashboard: Any, **options: Any) -> Any:
+        drawn.append(dashboard["name"])
+        return await draw(hass, dashboard, **options)
+
+    monkeypatch.setattr(sending, "async_render_for_displays", count)
+    return drawn
+
+
 class NoFlow(ConfigFlow):
     """Home Assistant loads an entry only if its integration has a flow."""
 
