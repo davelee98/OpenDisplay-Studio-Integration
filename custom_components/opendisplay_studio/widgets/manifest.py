@@ -9,6 +9,9 @@ from typing import Any, Final
 import voluptuous as vol
 
 from custom_components.opendisplay_studio.safe_values import UNKNOWN
+from custom_components.opendisplay_studio.validation import DashboardValidationError
+
+from .options import normalize_value, option_fields
 
 WIDGET_API: Final = 1
 WIDGET_ID_PATTERN: Final = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -18,6 +21,9 @@ MAX_VERSION_LENGTH: Final = 64
 KEY_PATTERN: Final = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 DEFAULT_CATEGORY: Final = "General"
 OPTION_REFERENCE_PREFIX: Final = "@options."
+SHOW_WHEN: Final = "showWhen"
+# A dashboard can set the clock for all its widgets, whatever this option says.
+CLOCK_OPTION: Final = "use24h"
 
 
 class ManifestError(ValueError):
@@ -34,6 +40,19 @@ def _selector(value: object) -> dict[str, Any]:
         message = "must hold exactly one Home Assistant selector"
         raise vol.Invalid(message)
     return value
+
+
+def _show_when(value: object) -> dict[str, list[Any]]:
+    """Return the option that has to be set, with its values always as a list."""
+    if not isinstance(value, dict) or len(value) != 1:
+        message = "must name exactly one option and its value"
+        raise vol.Invalid(message)
+    key, wanted = next(iter(value.items()))
+    values = wanted if isinstance(wanted, list) else [wanted]
+    if not values:
+        message = "must name at least one value"
+        raise vol.Invalid(message)
+    return {_key(key): values}
 
 
 def _key(value: object) -> str:
@@ -107,6 +126,8 @@ OPTION_SCHEMA: Final = vol.Schema(
         vol.Optional("default"): object,
         # An optional option may be left unset, which a renderer reads as "automatic".
         vol.Optional("optional", default=False): bool,
+        # The option that this one depends on, and the values it is shown for.
+        vol.Optional(SHOW_WHEN): _show_when,
     }
 )
 
@@ -212,6 +233,7 @@ def parse_manifest(raw: object, folder: str) -> dict[str, Any]:
         message = f"{folder}/widget.yml: {_path(first) or 'manifest'}: {first.msg}"
         raise ManifestError(message, _safe_path(first, raw)) from err
     _check_references(manifest, folder)
+    _check_conditions(manifest, folder)
     return manifest
 
 
@@ -244,6 +266,47 @@ def _check_references(manifest: dict[str, Any], folder: str) -> None:
                     f"unknown option {value}"
                 )
                 raise ManifestError(message, "data")
+
+
+def _condition_problem(key: str, fields: dict[str, dict[str, Any]]) -> str | None:
+    """Return what is wrong with the option that `key` depends on, if anything is."""
+    needed, values = next(iter(fields[key][SHOW_WHEN].items()))
+    if needed not in fields:
+        return f"unknown option {needed}"
+    if needed == key:
+        return f"{key} cannot depend on itself"
+    if needed == CLOCK_OPTION:
+        return (
+            f"{CLOCK_OPTION} can be set by the dashboard, so nothing can depend on it"
+        )
+    try:
+        for value in values:
+            normalize_value(fields[needed]["selector"], value, needed)
+    except DashboardValidationError as err:
+        return str(err)
+    seen = {key}
+    step: str | None = needed
+    while step is not None and step not in seen:
+        seen.add(step)
+        step = next(iter(fields.get(step, {}).get(SHOW_WHEN, {})), None)
+    if step == key:
+        return f"{key} depends on itself through other options"
+    return None
+
+
+def _check_conditions(manifest: dict[str, Any], folder: str) -> None:
+    """Reject an option that could never show, or that no one can tell when to show."""
+    places = {
+        field["key"]: f"options[{section_index}].fields[{index}].{SHOW_WHEN}"
+        for section_index, section in enumerate(manifest["options"])
+        for index, field in enumerate(section["fields"])
+        if SHOW_WHEN in field
+    }
+    fields = option_fields(manifest)
+    for key, place in places.items():
+        if problem := _condition_problem(key, fields):
+            message = f"{folder}/widget.yml: {place}: {problem}"
+            raise ManifestError(message, place)
 
 
 def is_awaiting_source(manifest: dict[str, Any], picks: dict[str, Any]) -> bool:

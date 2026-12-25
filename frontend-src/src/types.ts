@@ -491,6 +491,8 @@ export interface WidgetFieldDefinition {
   default?: WidgetValue | null;
   /** An optional option may be left unset, which means automatic. */
   optional?: boolean;
+  /** The one option that this one depends on, with the values it is shown for. */
+  showWhen?: Record<string, WidgetValue[]>;
 }
 export interface WidgetSourceDefinition extends WidgetFieldDefinition {
   required: boolean;

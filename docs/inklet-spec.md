@@ -206,6 +206,7 @@ Section names are only labels and translation keys.
 | `selector` | map with exactly one entry | Yes | | Sets the control, validation and neutral default |
 | `default` | anything | No | see below | Value of a new item, and of a stored item without the option |
 | `optional` | boolean | No | `false` | The option may be `null`, which a renderer reads as "automatic" |
+| `showWhen` | map with exactly one entry | No | | Another option and the value, or the list of values, for which the panel shows this one |
 
 **Default.** An option with `optional: true` and no `default` starts as `None`. Any other option
 starts with its declared default, or else the neutral one below.
@@ -246,8 +247,32 @@ stretches of a scale. From [Gauge][gauge-yml]:
       selector: { opendisplay_ranges: { max: 8 } }
 ```
 
-**Not supported.** There are no conditions: a field cannot be shown or hidden depending on another.
-A `select` with `multiple: true` does not work, because the backend compares the whole value with
+**Options that hide.** With `showWhen` the panel shows an option only while another one has a
+certain value. From [Calendar][calendar-yml]:
+
+```yaml
+- key: showTitleBar
+  showWhen: { view: upcoming }
+- key: titleBarText
+  showWhen: { showTitleBar: true }
+- key: firstHour
+  showWhen: { view: [day, week] }
+```
+
+- It names one option of the same package. An option is hidden too while the one it needs is
+  hidden, so the text above needs the view `upcoming` as well. A section without a visible option
+  is not shown.
+- Only the panel hides. The value stays in the dashboard, in its YAML and in exports, is checked,
+  and reaches the provider and the renderer. The option must therefore change nothing while it is
+  hidden. A generated test proves that for the built-ins.
+- Resetting a section also resets its hidden options.
+- The package does not load when the option does not exist, a value is not valid for it, the
+  options depend on each other in a circle, or `showWhen` names `use24h`, which a dashboard can
+  set itself.
+- The manifest that the panel gets always has a list of values. A `perSource` field cannot have
+  `showWhen`.
+
+**Not supported.** `showWhen` has no "and", "or" between options, or "larger than". A `select` with `multiple: true` does not work, because the backend compares the whole value with
 each choice. Options cannot hold expressions.
 
 **Validation.** An unknown option is an error, a missing one takes its default. The result holds
@@ -1348,7 +1373,7 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`weather`][w-weather] | `weather`, 1 | 360 × 200 | 160 × 100 | `weather_forecast` | `forecastType`, `forecastItems`, `showWind` |
 
 Clock and date, Section title and Sun and moon have no source. Each other one has one, marked `required` except in
-Countdown, which can use a typed date instead. All are version 1.0.0 except Sensor card, which is 2.0.0, and History chart, which is 1.2.0.
+Countdown, which can use a typed date instead. All are version 1.1.0 except Sensor card, which is 2.1.0, History chart, which is 1.3.0, and Room status, which is 1.0.0.
 All have English, German and Polish translations.
 
 ### Limits and known gaps
@@ -1390,7 +1415,7 @@ All have English, German and Polish translations.
 - **A user package cannot split its code** into helper files.
 - **Not every overflow is reported.** See [Content that does not fit](#content-that-does-not-fit).
 - **No clock refresh** of the preview for Inklets that show times, such as Clock and date.
-- **Options take no expressions** and have no conditions.
+- **Options take no expressions.** An option can depend on one other option, not on several.
 - **`minSize` is not enforced**: Basic regions and typed sizes can go below it, with a warning.
 
 ---
@@ -1563,6 +1588,7 @@ _To be written._
 [fitting]: ../custom_components/opendisplay_studio/sdk/fitting.py
 [font-usage]: ../custom_components/opendisplay_studio/font_usage.py
 [formatting]: ../custom_components/opendisplay_studio/sdk/formatting.py
+[calendar-yml]: ../custom_components/opendisplay_studio/widgets/calendar/widget.yml
 [gauge-yml]: ../custom_components/opendisplay_studio/widgets/gauge/widget.yml
 [golden-tests]: ../tests/widgets
 [ha-manifest]: ../custom_components/opendisplay_studio/manifest.json

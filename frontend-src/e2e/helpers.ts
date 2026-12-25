@@ -549,3 +549,17 @@ export const withRedRectangle = async (page: Page) => {
     };
   });
 };
+
+/** A section of the settings of an element. */
+export const settingsSection = (page: Page, name: RegExp) =>
+  page.locator("details.inspector-section", {
+    has: page.locator("summary", { hasText: name }),
+  });
+
+export const openSection = async (page: Page, name: RegExp) => {
+  const section = settingsSection(page, name);
+  await section.scrollIntoViewIfNeeded();
+  if ((await section.getAttribute("open")) === null) {
+    await section.locator("summary").click();
+  }
+};

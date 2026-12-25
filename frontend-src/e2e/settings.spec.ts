@@ -5,6 +5,7 @@ import {
   openDashboard,
   openGallery,
   openKitchen,
+  openSection,
 } from "./helpers";
 
 /**
@@ -303,16 +304,6 @@ test("the widgets tab lists every widget and picks up a package after a reload",
 });
 
 /** A section of the inspector, opened and scrolled to. */
-const openSection = async (page: Page, name: RegExp) => {
-  const section = page.locator("details.inspector-section", {
-    has: page.locator("summary", { hasText: name }),
-  });
-  await section.scrollIntoViewIfNeeded();
-  if ((await section.getAttribute("open")) === null) {
-    await section.locator("summary").click();
-  }
-};
-
 test("a widget has a font and a text size that is automatic until a size is typed", async ({
   page,
 }) => {

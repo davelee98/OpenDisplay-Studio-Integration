@@ -1,7 +1,7 @@
 api: 1
 id: gauge
 name: Gauge
-version: 1.0.0
+version: 1.1.0
 description: The value of a sensor on a half dial, with a marker or a filled arc.
 icon: mdi:gauge
 category: Sensors
@@ -39,12 +39,14 @@ options:
         label: Show unit
         default: true
         selector: { boolean: {} }
+        showWhen: { showValue: true }
       - key: decimals
         label: Decimals
         default: "1"
         selector:
           select:
             options: [auto, "0", "1", "2", "3"]
+        showWhen: { showValue: true }
       - key: style
         label: Style
         default: needle
@@ -85,6 +87,7 @@ options:
         label: Corner radius
         default: 6
         selector: { number: { min: 0, max: 24, mode: box } }
+        showWhen: { showFrame: true }
       - key: color
         label: Color
         default: black

@@ -1,7 +1,7 @@
 api: 1
 id: agenda
 name: Agenda
-version: 1.0.0
+version: 1.1.0
 description: Upcoming events from one or more calendars on one list.
 icon: mdi:calendar-text
 category: Calendar
@@ -71,6 +71,7 @@ options:
         label: 24 h clock
         default: true
         selector: { boolean: {} }
+        showWhen: { showTime: true }
   - section: appearance
     fields:
       - key: showFrame
@@ -81,6 +82,7 @@ options:
         label: Corner radius
         default: 6
         selector: { number: { min: 0, max: 24, mode: box } }
+        showWhen: { showFrame: true }
       - key: color
         label: Color
         default: black

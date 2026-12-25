@@ -213,18 +213,36 @@ export const withPickFields = (
   });
 };
 
-/** A dashboard clock overrides every local switch, including in user packages. */
-export const visibleOptions = (
+/**
+ * The keys of the options that matter with these values; the others keep their values but are
+ * not shown. An option also goes away with the one that it needs. A dashboard clock overrides
+ * every local switch, including in user packages.
+ */
+export const shownOptions = (
   sections: WidgetOptionSection[],
-  timeFormat: Dashboard["timeFormat"]
-): WidgetOptionSection[] => {
-  if (!timeFormat) return sections;
-  return sections
-    .map((section) => ({
-      ...section,
-      fields: section.fields.filter((field) => field.key !== "use24h"),
-    }))
-    .filter((section) => section.fields.length);
+  values: WidgetOptions,
+  timeFormat?: Dashboard["timeFormat"]
+): Set<string> => {
+  const fields = new Map(
+    sections.flatMap((section) =>
+      section.fields.map((field) => [field.key, field])
+    )
+  );
+  const isShown = (field: WidgetFieldDefinition): boolean => {
+    if (timeFormat && field.key === "use24h") return false;
+    return Object.entries(field.showWhen ?? {}).every(([key, wanted]) => {
+      const needed = fields.get(key);
+      const value = values[key] ?? needed?.default;
+      return (
+        needed !== undefined &&
+        isShown(needed) &&
+        wanted.some((one) => one === value)
+      );
+    });
+  };
+  return new Set(
+    [...fields.values()].filter(isShown).map((field) => field.key)
+  );
 };
 
 /** The device receives the source prompt even if the editor has an example. */

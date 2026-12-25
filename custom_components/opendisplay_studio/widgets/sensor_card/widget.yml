@@ -1,7 +1,7 @@
 api: 1
 id: sensor-card
 name: Sensor card
-version: 2.0.0
+version: 2.1.0
 description: The value of one entity as a tile that follows the shape of its frame.
 icon: mdi:gauge
 category: Sensors
@@ -52,6 +52,7 @@ options:
         label: Show separator
         default: true
         selector: { boolean: {} }
+        showWhen: { showIcon: true }
       - key: align
         label: Alignment
         default: auto
@@ -88,6 +89,7 @@ options:
         label: Corner radius
         default: 6
         selector: { number: { min: 0, max: 24, mode: box } }
+        showWhen: { showFrame: true }
       - key: color
         label: Color
         default: black

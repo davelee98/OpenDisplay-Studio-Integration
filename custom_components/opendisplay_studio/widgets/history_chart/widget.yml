@@ -1,7 +1,7 @@
 api: 1
 id: history-chart
 name: History chart
-version: 1.2.0
+version: 1.3.0
 description: Compare the recorded values of up to four entities.
 icon: mdi:chart-timeline-variant
 category: Sensors
@@ -43,6 +43,7 @@ options:
         label: Hours to show
         default: 24
         selector: { number: { min: 1, max: 168, mode: box } }
+        showWhen: { span: hours }
       - key: bars
         label: Amounts as bars
         default: false
@@ -63,6 +64,7 @@ options:
         label: 24 h clock
         default: true
         selector: { boolean: {} }
+        showWhen: { span: hours }
   - section: appearance
     fields:
       - key: showFrame
@@ -73,6 +75,7 @@ options:
         label: Corner radius
         default: 6
         selector: { number: { min: 0, max: 24, mode: box } }
+        showWhen: { showFrame: true }
       - key: color
         label: Color
         default: black

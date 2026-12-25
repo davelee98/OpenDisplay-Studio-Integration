@@ -185,7 +185,7 @@ describe("creating items from the catalog", () => {
       kind: "widget",
       widget: {
         type: "sensor-card",
-        version: "2.0.0",
+        version: sensor.version,
         sources: { entities: [] },
         options: { showIcon: true, decimals: "auto" },
       },

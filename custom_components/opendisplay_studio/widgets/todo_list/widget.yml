@@ -1,7 +1,7 @@
 api: 1
 id: todo-list
 name: To-do list
-version: 1.0.0
+version: 1.1.0
 description: What is left to do on one or more to-do lists, the first due on top.
 icon: mdi:format-list-checks
 category: Calendar
@@ -46,6 +46,7 @@ options:
         label: 24 h clock
         default: true
         selector: { boolean: {} }
+        showWhen: { showDue: true }
       - key: emptyText
         label: Text when nothing is left to do
         default: ""
@@ -68,6 +69,7 @@ options:
         label: Corner radius
         default: 6
         selector: { number: { min: 0, max: 24, mode: box } }
+        showWhen: { showFrame: true }
       - key: color
         label: Color
         default: black

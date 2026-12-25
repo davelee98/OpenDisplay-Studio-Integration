@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- See only the options that matter. An Inklet hides an option while it changes nothing: Calendar
+  shows the settings of the view you chose, and History chart asks for hours only when it shows
+  hours. A hidden option keeps its value and comes back with it. Your own widgets can do the same
+  with `showWhen` in `widget.yml`.
 - Studio can keep how many pixels the frame of a display hides at each edge. Every dashboard then
   gets smaller on that display, so that nothing is behind the frame. Text stays as sharp as before.
   The fields to enter the numbers follow in the panel.

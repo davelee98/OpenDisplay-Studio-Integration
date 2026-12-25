@@ -62,7 +62,7 @@ widgets do. To write your own widget see [the widget SDK](../widget-sdk.md).
 | Option | Key | What it does |
 |---|---|---|
 | Show frame | `showFrame` | Draws the frame and the background. Turn it off to place the content straight onto the dashboard. |
-| Corner radius | `cornerRadius` | How round the corners of the frame are. |
+| Corner radius | `cornerRadius` | How round the corners of the frame are. Hidden without the frame where it changes nothing. |
 | Color | `color` | The color of everything drawn: text, icons, lines and the frame. |
 | Background | `background` | What is filled behind it. |
 | Font | `font` | Any font that comes with OpenDisplay Studio or that you installed in Settings. |
@@ -127,6 +127,38 @@ def _sources_table(definition: dict[str, Any]) -> list[str]:
     return lines
 
 
+def _condition_of(option: dict[str, Any]) -> str:
+    """Return the option and the values that make the panel show this one."""
+    for needed, values in option.get("showWhen", {}).items():
+        wanted = " or ".join(
+            ("on" if value else "off") if isinstance(value, bool) else f"`{value}`"
+            for value in values
+        )
+        return f"`{needed}` is {wanted}"
+    return ""
+
+
+def _options_table(fields: list[dict[str, Any]]) -> list[str]:
+    """Return a table of options; the last column only if one of them can be hidden."""
+    rows = [
+        [
+            option["label"],
+            f"`{option['key']}`",
+            _type_of(option["selector"]),
+            _default_of(option["default"]),
+            _condition_of(option),
+        ]
+        for option in fields
+    ]
+    titles = ["Option", "Key", "Values", "Default", "Shows only when"]
+    columns = 5 if any(row[-1] for row in rows) else 4
+    return [
+        f"| {' | '.join(titles[:columns])} |",
+        "|" + "---|" * columns,
+        *(f"| {' | '.join(row[:columns])} |" for row in rows),
+    ]
+
+
 def _options_tables(definition: dict[str, Any]) -> list[str]:
     """One table per section; the options every widget has are left to the top."""
     lines: list[str] = []
@@ -138,13 +170,7 @@ def _options_tables(definition: dict[str, Any]) -> list[str]:
         ]
         if not fields:
             continue
-        lines += ["", f"**{section['section']}**", ""]
-        lines += ["| Option | Key | Values | Default |", "|---|---|---|---|"]
-        for option in fields:
-            lines.append(
-                f"| {option['label']} | `{option['key']}` "
-                f"| {_type_of(option['selector'])} | {_default_of(option['default'])} |"
-            )
+        lines += ["", f"**{section['section']}**", "", *_options_table(fields)]
     return lines
 
 

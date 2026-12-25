@@ -1,7 +1,7 @@
 api: 1
 id: calendar
 name: Calendar
-version: 1.0.0
+version: 1.1.0
 description: Events of one or more calendars as upcoming days, an agenda, by the hour or in weeks.
 icon: mdi:calendar-month
 category: Calendar
@@ -54,20 +54,24 @@ options:
         label: Show descriptions
         default: true
         selector: { boolean: {} }
+        showWhen: { view: [upcoming, agenda, day, week] }
       - key: showLocation
         label: Show places
         default: false
         selector: { boolean: {} }
+        showWhen: { view: [upcoming, agenda, day, week] }
       - key: dateFormat
         label: Date format
         default: short
         selector:
           select:
             options: [short, full, numeric]
+        showWhen: { view: [upcoming, agenda, day, week] }
       - key: hidePast
         label: Hide events that have ended
         default: true
         selector: { boolean: {} }
+        showWhen: { view: [upcoming, agenda, day, week] }
       - key: highlightToday
         label: Highlight today
         default: true
@@ -78,38 +82,46 @@ options:
         label: Days to show (upcoming)
         default: 3
         selector: { number: { min: 1, max: 7, mode: box } }
+        showWhen: { todayOnly: false }
       - key: todayOnly
         label: Today only (upcoming)
         default: false
         selector: { boolean: {} }
+        showWhen: { view: upcoming }
       - key: lookahead
         label: Days to look ahead
         default: 14
         selector: { number: { min: 1, max: 60, mode: box } }
+        showWhen: { view: [upcoming, agenda] }
       - key: columns
         label: Columns (upcoming)
         default: auto
         selector:
           select:
             options: [auto, "1", "2", "3"]
+        showWhen: { view: upcoming }
       - key: showIndex
         label: Number the events (upcoming)
         default: true
         selector: { boolean: {} }
+        showWhen: { view: upcoming }
       - key: showTitleBar
         label: Show the title bar (upcoming)
         default: true
         selector: { boolean: {} }
+        showWhen: { view: upcoming }
       - key: titleBarText
         label: Title bar text (empty for the default)
         default: ""
         selector: { text: {} }
+        showWhen: { showTitleBar: true }
       - key: alignment
         label: Vertical alignment (upcoming)
         default: top
         selector:
           select:
             options: [top, center, bottom]
+        showWhen: { view: upcoming }
       - key: zoom
         label: Larger text
         default: false
@@ -124,15 +136,18 @@ options:
         label: First hour
         default: 7
         selector: { number: { min: 0, max: 23, mode: box } }
+        showWhen: { view: [day, week] }
       - key: lastHour
         label: Last hour
         default: 21
         selector: { number: { min: 1, max: 24, mode: box } }
+        showWhen: { view: [day, week] }
       # The label tells the user that the line stands still between two refreshes.
       - key: showNow
         label: Line at the time of the last refresh
         default: false
         selector: { boolean: {} }
+        showWhen: { view: [day, week] }
   - section: weeks
     fields:
       - key: weeks
@@ -141,12 +156,14 @@ options:
         selector:
           select:
             options: [auto, "1", "2", "3", "4", "5", "6"]
+        showWhen: { view: weeks }
       - key: monthMode
         label: Weeks start from
         default: rolling
         selector:
           select:
             options: [rolling, month]
+        showWhen: { view: weeks }
       - key: firstDay
         label: First day of the week
         default: monday
@@ -154,18 +171,22 @@ options:
           select:
             options:
               [monday, tuesday, wednesday, thursday, friday, saturday, sunday]
+        showWhen: { view: [week, weeks] }
       - key: weekNumbers
         label: Show week numbers
         default: false
         selector: { boolean: {} }
+        showWhen: { view: weeks }
       - key: monthHeader
         label: Show the month
         default: false
         selector: { boolean: {} }
+        showWhen: { view: weeks }
       - key: shadeWeekends
         label: Shade weekends
         default: true
         selector: { boolean: {} }
+        showWhen: { view: [week, weeks] }
   - section: filters
     fields:
       - key: ignore
@@ -186,6 +207,7 @@ options:
         label: Corner radius
         default: 6
         selector: { number: { min: 0, max: 24, mode: box } }
+        showWhen: { showFrame: true }
       - key: color
         label: Color
         default: black

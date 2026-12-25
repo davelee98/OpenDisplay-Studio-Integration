@@ -379,6 +379,30 @@ as broken, with the reason. Nothing is lost: repair the package and reload the w
 that is open while you press **Reload widgets** is converted too, with its undo steps. The exact
 rules are in the [Inklet specification](inklet-spec.md#migrations).
 
+### Hide an option that does nothing
+
+An option can show only while another one has a certain value. Name that option and the value, or
+several values:
+
+```yaml
+- key: hours
+  label: Hours to show
+  default: 24
+  selector: { number: { min: 1, max: 168, mode: box } }
+  showWhen: { span: hours }
+- key: showWeekday
+  label: Show weekday
+  default: true
+  selector: { boolean: {} }
+  showWhen: { format: [both, date] }
+```
+
+Only the settings panel hides it. The option keeps its value, and your renderer still gets it. So
+hide only what your renderer ignores then: nobody can see a hidden option that changes the picture.
+An option hides too while the one it needs is hidden.
+
+A package with `showWhen` needs a Studio newer than 0.3.0. An older one skips it, see below.
+
 ### Name the Studio version you need
 
 If your widget uses something that only a newer Studio has, name the oldest version that works in

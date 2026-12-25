@@ -1,7 +1,7 @@
 api: 1
 id: sensor-chart
 name: Sensor chart
-version: 1.0.0
+version: 1.1.0
 description: The value of one entity with its history as a line chart.
 icon: mdi:chart-line
 category: Sensors
@@ -92,6 +92,7 @@ options:
         label: Corner radius
         default: 6
         selector: { number: { min: 0, max: 24, mode: box } }
+        showWhen: { showFrame: true }
       - key: color
         label: Color
         default: black

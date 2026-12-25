@@ -1,7 +1,7 @@
 api: 1
 id: battery-overview
 name: Battery overview
-version: 1.0.0
+version: 1.1.0
 description: All your batteries in one list, the ones to charge or replace first.
 icon: mdi:battery-heart-variant
 category: Sensors
@@ -64,6 +64,7 @@ options:
         label: Corner radius
         default: 6
         selector: { number: { min: 0, max: 24, mode: box } }
+        showWhen: { showFrame: true }
       - key: color
         label: Color
         default: black

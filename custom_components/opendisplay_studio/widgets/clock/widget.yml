@@ -1,7 +1,7 @@
 api: 1
 id: clock
 name: Clock and date
-version: 1.0.0
+version: 1.1.0
 description: The time and date when the display was last refreshed.
 icon: mdi:clock-outline
 category: Calendar
@@ -25,10 +25,12 @@ options:
         label: 24 h clock
         default: true
         selector: { boolean: {} }
+        showWhen: { format: [both, time] }
       - key: showWeekday
         label: Show weekday
         default: true
         selector: { boolean: {} }
+        showWhen: { format: [both, date] }
       - key: size
         label: Size
         default: auto
@@ -45,6 +47,7 @@ options:
         label: Corner radius
         default: 6
         selector: { number: { min: 0, max: 24, mode: box } }
+        showWhen: { showFrame: true }
       - key: color
         label: Color
         default: black

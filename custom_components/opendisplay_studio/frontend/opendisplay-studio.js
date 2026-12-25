@@ -6740,10 +6740,13 @@ var po = 60, mo = 3600, ho = (e, t) => {
 		}
 		return r;
 	});
-}, ol = (e, t) => t ? e.map((e) => ({
-	...e,
-	fields: e.fields.filter((e) => e.key !== "use24h")
-})).filter((e) => e.fields.length) : e, sl = (e, t, n) => S(t, $t(e.min, n, t), $t(e.max, n, t)), cl = (e, t, n, r, i, a) => {
+}, ol = (e, t, n) => {
+	let r = new Map(e.flatMap((e) => e.fields.map((e) => [e.key, e]))), i = (e) => n && e.key === "use24h" ? !1 : Object.entries(e.showWhen ?? {}).every(([e, n]) => {
+		let a = r.get(e), o = t[e] ?? a?.default;
+		return a !== void 0 && i(a) && n.some((e) => e === o);
+	});
+	return new Set([...r.values()].filter(i).map((e) => e.key));
+}, sl = (e, t, n) => S(t, $t(e.min, n, t), $t(e.max, n, t)), cl = (e, t, n, r, i, a) => {
 	let o = e.primitive, s = a?.fields.find((e) => e.key === t);
 	if (s?.shape === "coordinate") {
 		let i = C(e), a = { ...o }, c = Number(Reflect.get(a, t)), l = s.axis === "x", u = (l ? i.x : i.y) - c, [d, f] = _n(l ? r.x : r.y, l ? r.width : r.height, l ? i.width : i.height);
@@ -28975,14 +28978,16 @@ var TO = 340, EO = 560, DO = () => ({
       </summary>
     `;
 	}
-	renderOptionSection(e, t, n) {
-		let r = cO(t.fields.filter((e) => e.default !== void 0), e.widget.options);
+	renderOptionSection({ widget: { options: e } }, t, { shown: n, open: r }) {
+		let i = ({ key: e }) => n.has(e);
+		if (!t.fields.some(i)) return P;
+		let a = cO(t.fields.filter((e) => e.default !== void 0), e);
 		return N`
-      <details class="inspector-section" ?open=${n}>
-        ${this.renderResettableSummary(t.section, r.length > 0, () => H(this, "widget-options-change", { value: lO(r) }))}
+      <details class="inspector-section" ?open=${r}>
+        ${this.renderResettableSummary(t.section, a.some(i), () => H(this, "widget-options-change", { value: lO(a) }))}
         <div class="section-body">
           <div class="value-fields">
-            ${t.fields.map((t) => this.renderWidgetField(t, e.widget.options[t.key], (e, t) => this.setWidgetOption(e, t)))}
+            ${t.fields.map((t) => i(t) ? this.renderWidgetField(t, e[t.key], (e, t) => this.setWidgetOption(e, t)) : P)}
           </div>
         </div>
       </details>
@@ -29008,10 +29013,15 @@ var TO = 340, EO = 560, DO = () => ({
 	}
 	renderWidgetSettings(e) {
 		let { widgetDefinition: t } = this;
-		return t ? N`
+		if (!t) return this.renderUnknownSettings(e);
+		let { options: n } = t, { timeFormat: r } = this.dashboard, i = ol(n, e.widget.options, r);
+		return N`
       ${this.renderSources(e, t)}
-      ${ol(t.options, this.dashboard.timeFormat).map((t, n) => this.renderOptionSection(e, t, n === 0))}
-    ` : this.renderUnknownSettings(e);
+      ${n.map((t, n) => this.renderOptionSection(e, t, {
+			shown: i,
+			open: n === 0
+		}))}
+    `;
 	}
 	fieldSpan(e) {
 		return e.shape === "number" ? "" : "wide";
