@@ -5,7 +5,9 @@ import {
   allItems,
   ancestors,
   commonParent,
+  displayOrigin,
   inDrawingOrder,
+  insertItem,
   isAutomatic,
   isContainer,
   locate,
@@ -161,23 +163,17 @@ const shift = translateItem;
 /**
  * Puts a new item, whose coordinates are display coordinates, into a container (the top
  * level when `parentId` is undefined) as its last child and keeps it where it is on screen.
+ * `bounds` says where a layout has put that container.
  */
 export const insertOnDisplay = (
   dashboard: Dashboard,
   item: StudioItem,
-  parentId: string | undefined
+  parentId: string | undefined,
+  bounds: Record<string, ItemBounds> = {}
 ): void => {
-  const found = parentId ? locate(dashboard.items, parentId) : undefined;
-  if (!found || !isContainer(found.item)) {
-    dashboard.items.push(item);
-    return;
-  }
-  shift(
-    item,
-    -(found.offset.x + found.item.x),
-    -(found.offset.y + found.item.y)
-  );
-  found.item.children.push(item);
+  const { x, y } = displayOrigin(dashboard.items, parentId, bounds);
+  shift(item, -x, -y);
+  insertItem(dashboard, item, parentId);
 };
 
 /**

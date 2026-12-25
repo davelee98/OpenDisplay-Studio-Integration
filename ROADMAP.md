@@ -1800,7 +1800,10 @@ YAML-only rules protected across all editing paths.
     of it in the tree. An element that a layout cannot arrange is refused with the reason.
     Taking one out keeps the frame it had. A move or a paste asks before a setting from YAML
     is lost.
-  - [ ] **L5.2b** Dragging on the canvas with an insertion marker.
+  - [x] **L5.2b** Dragging on the canvas with an insertion marker, within, into, out of and
+    between automatic containers, and from the library. Until the drop only the outline follows
+    the pointer. The marker is at the nearest place that the element can get, and there is none
+    where it would stay. The outermost automatic container moves like any other element.
   - [ ] **L5.2c** Handles on the axes that can be controlled.
 
 **Checkpoint 4** — In Design, create and edit all three automatic layouts with Inklets.
@@ -2081,6 +2084,18 @@ that display can be chosen. Studio uses Home Assistant's own triggers.
   restart the linked Ready dashboard is still selected and a changed entity updates the display
   without further setup. Studio refreshes when an entity it uses changes, at `next_change_at`
   (14.4), and after a longest interval. Quiet hours hold only automatic content refresh.
+  - *(done in the backend)* The schedule of each display and the refreshing itself, with two
+    commands for the panel. Still open: the switch and the settings in the panel, the connection
+    with 16.13, and the trial of the intervals on hardware. Until then nobody can turn it on.
+  - The longest interval is one hour, or 5 minutes to 7 days as the user chooses per display. There
+    are no quiet hours until the user sets them. The normal dashboard returns after another one at
+    the next refresh: after the minimum interval if something changed, at the latest after the
+    longest one.
+  - Entities of OpenDisplay and Studio that a send itself can change never cause a refresh. Of
+    OpenDisplay only its SHT40 sensors, buttons and touch do. Battery and chip temperature are shown
+    at the next refresh. This does not cover a template sensor or another integration that follows
+    the battery or "Last seen". Such an entity can cause refreshes at the pace of the minimum
+    interval.
   - **Minimum refresh interval.** Set it per physical display, even within groups. Trial
     defaults are 15 minutes on battery or unknown power and one minute on external power.
     Validate them on hardware. Warn about frequent battery refreshes. Explain that both
@@ -2165,7 +2180,8 @@ Inklets, editing tools, package support, touch and optional AI assistance.
   - Dragging stops at the smallest size of an Inklet, or at 24 px, and says why. What is smaller
     already can grow, but not shrink.
   - An arrow key moves the line by 1 px, and with Shift to the next stop, or after the last one to
-    the limit. The place in an equal grid is a stop too. The picture is drawn again when the line is let go.
+    the limit. The place in an equal grid is a stop too. The picture is drawn again when the line is
+    let go.
 - [ ] **16.16 Split any Basic region.** In `Layout`, select a region, even a single cell,
   and choose `Side by side` or `One above the other`. Start with two equal parts separated by
   the usual gap. The left or top part keeps the original region's id and Inklet. The other starts

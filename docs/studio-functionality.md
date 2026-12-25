@@ -290,6 +290,9 @@ outlines and drop targets on the backend image using measured item bounds.
 - Pan, zoom, fit the display, snap to the grid, drag, resize and nudge by 1 px or the snap
   step. Rotate individual primitives except the canvas-wide debug grid. Shift snaps turns
   to 15° increments. Whole-display rotation is separate.
+- Drag an element within, into, out of or between containers that arrange their elements. A
+  marker shows its place, and nothing else changes until the drop. The arrow keys, the tree and
+  cut and paste do the same without a pointer.
 - Select multiple items, align edges or centers and distribute gaps horizontally or vertically.
   The reference can be the selection, parent container or display working area.
 - Rename, hide, lock, reorder, cut, copy, paste at a position, duplicate and delete. The last
@@ -528,6 +531,11 @@ call it.
   the four numbers. A later send also counts if it was `unchanged` or waits for the same picture. One
   that could not be drawn does not count. Other senders do not either. If the upload of the later
   picture failed, the editor shows that error, and the action still says `replaced`.
+- Some calls of the action end as `waiting` instead. That happens if a person sent another dashboard
+  while this one was drawn. It also happens if that person sent the same one and it has not arrived
+  yet, or its upload failed, or if the later picture is that of an older call that had waited. This
+  call then goes out as soon as the display may be updated, in place of an older call that waits. It
+  is dropped if the same dashboard arrives from the person.
 - Every display is tried. If one is unknown, unavailable or of another size, or its upload reports
   a failure, the action ends with an error that names each such display and why. An upload that
   stops because OpenDisplay is unloaded or reloaded counts as failed.
@@ -776,7 +784,7 @@ See [rendering](../custom_components/opendisplay_studio/delivery.py),
   one display length beyond either edge. Templates allow 2,048 characters.
 - Schema version 1 has no migrations. Records that fail validation are kept as
   [broken dashboards](#setup-and-dashboard-management). Keep HA backups before upgrades.
-  Multiple screens per dashboard and dragging elements of automatic layouts on the canvas remain
+  Multiple screens per dashboard and resizing elements of automatic layouts on the canvas remain
   outside this implementation.
 
 The [widget SDK](widget-sdk.md) covers manifests, translations, optional providers and pure

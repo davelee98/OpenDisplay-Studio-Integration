@@ -1,5 +1,12 @@
 import { type DesignPolicy } from "./design-policy";
-import { css, html, LitElement, nothing, type TemplateResult } from "lit";
+import {
+  css,
+  html,
+  LitElement,
+  nothing,
+  type PropertyValues,
+  type TemplateResult,
+} from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
 import { keyed } from "lit/directives/keyed.js";
@@ -11,10 +18,14 @@ import {
   type CommandContext,
   type CommandId,
 } from "./commands";
+import { canvasFrames } from "./canvas-frames";
+import { isPictureOf } from "./dashboards";
 import { isAdditiveClick, isMacPlatform, leaveTree, usesSpace } from "./dom";
+import { dropPlaceAt, type DropPlace } from "./drop-place";
 import { emit, type BasicStep, type OdsEvent } from "./events";
 import type { FocusSource } from "./focus-source";
-import { snapToGrid, workingArea } from "./geometry";
+import { outwardRange, snapToGrid, workingArea } from "./geometry";
+import type { Marker } from "./insertion-slot";
 import {
   boxBetween,
   marqueeSelection,
@@ -29,7 +40,6 @@ import {
   selectionBox,
 } from "./selection-gesture";
 import {
-  containerAt,
   countItems,
   findItem,
   isContainer,
@@ -37,6 +47,7 @@ import {
   selectionTarget,
   withOffsets,
   type MeasuredBox,
+  type Offset,
   type Placed,
 } from "./tree";
 import { trackPointerGesture } from "./pointer-gesture";
@@ -96,6 +107,8 @@ import "./ods-zoom-bar";
 
 const GESTURE_THRESHOLD = 3;
 const MIDDLE_BUTTON = 1;
+/** So close to its side, in pixels of the screen, a container in a layout is not entered. */
+const EDGE_OF_CONTAINER = 8;
 
 /** A box in display pixels as percentages of the display, so it scales with the canvas. */
 const percentBox = (
@@ -374,6 +387,33 @@ export class OdsCanvas extends LitElement {
         --border: var(--line-strong);
         border: var(--border) solid #00aef0;
         background: rgba(3, 169, 244, 0.14);
+      }
+      /* Two colors, so that it shows on every picture. */
+      .insertion-marker {
+        position: absolute;
+        z-index: 8;
+        border-radius: calc(2px * var(--ui, 1));
+        background: var(--studio-accent);
+        box-shadow: 0 0 0 calc(1.5px * var(--ui, 1)) var(--studio-surface);
+        pointer-events: none;
+      }
+      .insertion-marker.vertical {
+        width: calc(4px * var(--ui, 1));
+        min-height: calc(12px * var(--ui, 1));
+        transform: translateX(-50%);
+      }
+      .insertion-marker.horizontal {
+        height: calc(4px * var(--ui, 1));
+        min-width: calc(12px * var(--ui, 1));
+        transform: translateY(-50%);
+      }
+      .drag-ghost {
+        position: absolute;
+        z-index: 7;
+        border: var(--line-strong) dashed var(--studio-accent);
+        background: color-mix(in srgb, var(--studio-accent) 18%, transparent);
+        box-shadow: 0 0 0 var(--line) var(--studio-surface);
+        pointer-events: none;
       }
       .group-hint {
         position: absolute;
@@ -688,6 +728,14 @@ export class OdsCanvas extends LitElement {
   @query("ods-region-layer") private regionLayer?: OdsRegionLayer;
   /** The container a dragged element would drop into. */
   @state() private dropContainerId = "";
+  /** Where a dragged element would go in a container that arranges its elements. */
+  @state() private marker?: Marker;
+  /** An element of a layout that is dragged. It stays in its place; its outline moves. */
+  @state() private ghost?: { itemId: string; by: Offset };
+  /** The dashboard as it was when the drag of such an element began. */
+  private ghostStart?: Dashboard;
+  /** Shows again what letting go of the dragged element would do. */
+  private updateDropPlace?: () => void;
   /** The box being dragged out on empty canvas, on the display. */
   @state() private marquee?: ItemBounds;
   /** The lines the moved items share with their siblings and parent. */
@@ -715,6 +763,15 @@ export class OdsCanvas extends LitElement {
     window.addEventListener("blur", this.releaseSpace);
   }
 
+  protected willUpdate(changed: PropertyValues<this>): void {
+    if (this.ghostStart && changed.has("dashboard")) {
+      // Something else changed it, so the element may not even be there any more.
+      if (!isPictureOf(this.ghostStart, this.dashboard)) this.cancelDrag();
+    }
+    // The elements can be somewhere else now, under a pointer that does not move.
+    if (changed.has("preview")) this.updateDropPlace?.();
+  }
+
   disconnectedCallback(): void {
     super.disconnectedCallback();
     this.removeEventListener("pointerdown", leaveTree, true);
@@ -724,10 +781,42 @@ export class OdsCanvas extends LitElement {
     this.stopGesture?.();
   }
 
-  /** Ends what the pointer is changing, as Escape does. */
-  public cancelDrag(): void {
+  /** Ends what the pointer is changing, as Escape does. Returns whether it changed items. */
+  public cancelDrag(): boolean {
+    const isChanging = this.cancelChange !== undefined;
     this.cancelChange?.();
     this.regionLayer?.cancelDrag();
+    return isChanging;
+  }
+
+  /** What letting go of an element at a point of the display would do. */
+  public dropPlaceAt(item: StudioItem, point: Offset): DropPlace {
+    const scale = (this.canvas?.getBoundingClientRect().width ?? 0) || 1;
+    return dropPlaceAt(
+      {
+        dashboard: this.dashboard,
+        preview: this.preview,
+        definitions: this.primitives,
+        enteredGroupId: this.enteredGroupId || undefined,
+        measure: this.measure,
+        edge: (EDGE_OF_CONTAINER * this.dashboard.display.width) / scale,
+      },
+      item,
+      point
+    );
+  }
+
+  /**
+   * Shows where letting go would take an element: the container it goes to, and the place in
+   * it if that arranges its elements. Without a place, nothing is shown any more.
+   */
+  public showDropPlace(place?: DropPlace, itemId = ""): void {
+    this.marker = place?.kind === "layout" ? place.slot.marker : undefined;
+    const parent = locate(this.dashboard.items, itemId)?.parent;
+    const isGoingIn =
+      place?.kind === "layout" ||
+      (place?.kind === "absolute" && place.containerId !== parent?.id);
+    this.dropContainerId = isGoingIn ? (place.containerId ?? "") : "";
   }
 
   /** The display pixel under a screen point, or undefined outside the canvas. */
@@ -890,7 +979,10 @@ export class OdsCanvas extends LitElement {
     item: StudioItem,
     arranged = false
   ): MeasuredBox | undefined => {
-    if (arranged) return this.preview?.itemBounds[item.id];
+    if (arranged) {
+      const { itemBounds: pictured } = this.preview ?? {};
+      return pictured && canvasFrames(this.dashboard.items, pictured)[item.id];
+    }
     const measured = this.measureSize(item);
     if (measured && this.isPlacedByExpression(item)) {
       return { ...measured, absolute: true };
@@ -993,13 +1085,19 @@ export class OdsCanvas extends LitElement {
     const locks = itemLocks(target, this.primitives);
     if (!this.policy.allows("drag", moving)) return;
     if (target.locked || locks.position.length > 0) return;
+    if (this.policy.isArranged(target.id)) {
+      this.beginDragInLayout(event, target);
+      return;
+    }
     this.stopGesture?.();
     const before = structuredClone(this.dashboard);
-    const stopWatching = this.watchEscape(before, () => {
-      this.dropContainerId = "";
+    const clear = (): void => {
+      this.updateDropPlace = undefined;
+      this.showDropPlace();
       this.guides = [];
       this.spacing = [];
-    });
+    };
+    const stopWatching = this.watchEscape(clear, before);
     const sticky: StickyState = {};
     const targets = moveTargets(this.dashboard, moving, this.measure);
     const snap = snapTargetsFor(
@@ -1008,12 +1106,12 @@ export class OdsCanvas extends LitElement {
       target.id,
       this.measure
     );
-    let last = { clientX: event.clientX, clientY: event.clientY };
+    let last = event;
     const stopTracking = trackPointerGesture({
       origin: event,
       threshold: GESTURE_THRESHOLD,
       onMove: (move) => {
-        last = { clientX: move.clientX, clientY: move.clientY };
+        last = move;
         const { dx, dy } = this.displayDelta(event, move);
         // Ctrl or Cmd held turns off every kind of snapping, as the Snap toggle does.
         const snapping = this.snapEnabled && !move.ctrlKey && !move.metaKey;
@@ -1031,19 +1129,18 @@ export class OdsCanvas extends LitElement {
         this.spacing =
           snapping && snap ? movedSpacing(targets, items, snap) : [];
         emit(this, "items-transform", { items });
-        this.updateDropContainer(last, moving);
+        if (moving.length === 1) {
+          this.updateDropPlace = () => this.showPlaceOfMoved(last, target);
+          this.updateDropPlace();
+        }
       },
       onEnd: (_end, activated) => {
         stopWatching();
-        this.dropContainerId = "";
-        this.guides = [];
-        this.spacing = [];
+        clear();
         if (!activated) return;
-        const point = this.clampedPointAt(last.clientX, last.clientY);
-        const drop =
-          moving.length === 1 && point
-            ? { itemId: target.id, x: point.x, y: point.y }
-            : undefined;
+        const place =
+          moving.length === 1 ? this.dropPlaceUnder(last, target) : undefined;
+        const drop = place && { itemId: target.id, place };
         emit(this, "item-transform-end", { before, drop });
       },
       onCancel: this.cancelChange,
@@ -1055,15 +1152,96 @@ export class OdsCanvas extends LitElement {
   }
 
   /**
-   * Escape and pointer cancellation end the same gesture. The pointer listeners go, the dashboard
-   * is put back as it was before the gesture, and no history step is made. It listens
-   * in the capture phase so the shell does not also treat the key as "deselect".
+   * Drags an element that an automatic layout has placed. Nothing changes until it is let go:
+   * its outline follows the pointer, and a marker shows where in a layout it would go.
    */
-  private watchEscape(before: Dashboard, cleanup: () => void): () => void {
+  private beginDragInLayout(event: PointerEvent, item: StudioItem): void {
+    this.stopGesture?.();
+    this.ghostStart = this.dashboard;
+    const clear = (): void => {
+      this.ghostStart = undefined;
+      this.ghost = undefined;
+      this.updateDropPlace = undefined;
+      this.showDropPlace();
+    };
+    const stopWatching = this.watchEscape(clear);
+    const stopTracking = trackPointerGesture({
+      origin: event,
+      threshold: GESTURE_THRESHOLD,
+      onMove: (move) => {
+        this.ghost = { itemId: item.id, by: this.reachBy(event, move, item) };
+        this.updateDropPlace = () =>
+          this.showDropPlace(this.dropPlaceUnder(move, item, true), item.id);
+        this.updateDropPlace();
+      },
+      onEnd: (end, activated) => {
+        stopWatching();
+        clear();
+        if (!activated) return;
+        const place = this.dropPlaceUnder(end, item, true);
+        const by = this.reachBy(event, end, item);
+        emit(this, "item-drop", { itemId: item.id, place, by });
+      },
+      onCancel: this.cancelChange,
+    });
+    this.stopGesture = () => {
+      stopTracking();
+      stopWatching();
+      clear();
+    };
+  }
+
+  /** How far an element follows the pointer: no farther than any other can be moved. */
+  private reachBy(
+    origin: PointerEvent,
+    move: PointerEvent,
+    item: StudioItem
+  ): Offset {
+    const { dx, dy } = this.displayDelta(origin, move);
+    const frame = this.measure(item, true);
+    if (!frame) return { x: dx, y: dy };
+    const area = workingArea(this.dashboard);
+    const { x, y, width, height } = frame;
+    return {
+      x: clamp(x + dx, ...outwardRange(area.x, area.width, width)) - x,
+      y: clamp(y + dy, ...outwardRange(area.y, area.height, height)) - y,
+    };
+  }
+
+  /**
+   * What letting go of an element does where the pointer is. With something in front of the
+   * canvas, such as a panel or a question, it does nothing to a layout. `isOfLayout` is for
+   * an element that a layout has placed.
+   */
+  private dropPlaceUnder(
+    pointer: PointerEvent,
+    item: StudioItem,
+    isOfLayout = false
+  ): DropPlace {
+    const { clientX, clientY } = pointer;
+    const point = this.clampedPointAt(clientX, clientY);
+    if (!point) return { kind: "nothing" };
+    const place = this.dropPlaceAt(item, point);
+    if (place.kind === "absolute" && !isOfLayout) return place;
+    return this.isUncoveredAt(clientX, clientY) ? place : { kind: "nothing" };
+  }
+
+  private isUncoveredAt(clientX: number, clientY: number): boolean {
+    const front = this.shadowRoot?.elementFromPoint(clientX, clientY);
+    return Boolean(front && this.stage?.contains(front));
+  }
+
+  /**
+   * Escape and pointer cancellation end the same gesture. The pointer listeners go, the dashboard
+   * is put back as it was `before` the gesture if that changes it, and no history step is
+   * made. It listens in the capture phase so the shell does not also treat the key as
+   * "deselect".
+   */
+  private watchEscape(cleanup: () => void, before?: Dashboard): () => void {
     const cancel = (): void => {
       this.stopGesture?.();
       cleanup();
-      emit(this, "gesture-cancel", { before });
+      if (before) emit(this, "gesture-cancel", { before });
     };
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key !== "Escape") return;
@@ -1090,10 +1268,10 @@ export class OdsCanvas extends LitElement {
   ): void {
     this.stopGesture?.();
     const before = structuredClone(this.dashboard);
-    const stopWatching = this.watchEscape(before, () => {
+    const stopWatching = this.watchEscape(() => {
       this.resizing = undefined;
       this.guides = [];
-    });
+    }, before);
     const original = structuredClone(item);
     const found = locate(this.dashboard.items, item.id);
     const measured = this.measure(item);
@@ -1185,7 +1363,7 @@ export class OdsCanvas extends LitElement {
   ): void {
     this.stopGesture?.();
     const before = structuredClone(this.dashboard);
-    const stopWatching = this.watchEscape(before, () => undefined);
+    const stopWatching = this.watchEscape(() => undefined, before);
     const grabbed = { x: event.clientX, y: event.clientY };
     const startRotation = rotationOf(item);
     const stopTracking = trackPointerGesture({
@@ -1229,31 +1407,15 @@ export class OdsCanvas extends LitElement {
     };
   }
 
-  /** Highlights the container the dragged element would land in. */
-  private updateDropContainer(
-    pointer: { clientX: number; clientY: number },
-    moving: string[]
-  ): void {
-    const point = this.clampedPointAt(pointer.clientX, pointer.clientY);
-    if (!point || moving.length !== 1) {
-      this.dropContainerId = "";
-      return;
+  /** Shows what letting go of an element does that is moved together with the pointer. */
+  private showPlaceOfMoved(pointer: PointerEvent, item: StudioItem): void {
+    const place = this.dropPlaceUnder(pointer, item);
+    this.showDropPlace(place, item.id);
+    if (place.kind === "layout") {
+      // The layout decides where it goes, so there is nothing to line it up with.
+      this.guides = [];
+      this.spacing = [];
     }
-    const container = containerAt(
-      this.dashboard.items,
-      point.x,
-      point.y,
-      moving,
-      this.enteredGroupId || undefined,
-      this.measure
-    );
-    const parent = locate(this.dashboard.items, moving[0] ?? "")?.parent;
-    this.dropContainerId =
-      container &&
-      container.id !== parent?.id &&
-      this.policy.allows("drop", moving, container.id)
-        ? container.id
-        : "";
   }
 
   /** Drag out a box on empty canvas to select what it touches; a plain click deselects. */
@@ -1635,7 +1797,7 @@ export class OdsCanvas extends LitElement {
     if (!original) return;
     this.stopGesture?.();
     const before = structuredClone(this.dashboard);
-    const stopWatching = this.watchEscape(before, () => undefined);
+    const stopWatching = this.watchEscape(() => undefined, before);
     const offset = locate(this.dashboard.items, item.id)?.offset ?? {
       x: 0,
       y: 0,
@@ -1683,7 +1845,7 @@ export class OdsCanvas extends LitElement {
     if (!selected || item.locked || this.selectedItemIds.length !== 1) {
       return false;
     }
-    return this.policy.allows("drag", [item.id]);
+    return this.policy.allows("resize", [item.id]);
   }
 
   private showsGroupHint(item: StudioItem, selected: boolean): boolean {
@@ -1837,6 +1999,51 @@ export class OdsCanvas extends LitElement {
       <div
         class="guide ${vertical ? "vertical" : "horizontal"}"
         style=${styleMap(style)}
+      ></div>
+    `;
+  }
+
+  /** The outline of an element of a layout, on its way with the pointer. */
+  private renderGhost(): TemplateResult | typeof nothing {
+    const { ghost } = this;
+    const placed = withOffsets(this.dashboard.items).find(
+      ({ item }) => item.id === ghost?.itemId
+    );
+    const box = placed && placedBox(placed, this.measure);
+    if (!ghost || !box) return nothing;
+    const { x, y } = ghost.by;
+    return html`
+      <div
+        class="drag-ghost"
+        aria-hidden="true"
+        style=${styleMap({
+          ...percentBox(
+            { ...box, x: box.x + x, y: box.y + y },
+            this.dashboard.display
+          ),
+          ...this.turnStyle(placed.item, box),
+        })}
+      ></div>
+    `;
+  }
+
+  private renderMarker(): TemplateResult | typeof nothing {
+    const { marker } = this;
+    if (!marker) return nothing;
+    const { width, height } = this.dashboard.display;
+    const { x, y, length, isVertical } = marker;
+    const extent = isVertical
+      ? { height: `${(length / height) * 100}%` }
+      : { width: `${(length / width) * 100}%` };
+    return html`
+      <div
+        class="insertion-marker ${isVertical ? "vertical" : "horizontal"}"
+        aria-hidden="true"
+        style=${styleMap({
+          left: `${(x / width) * 100}%`,
+          top: `${(y / height) * 100}%`,
+          ...extent,
+        })}
       ></div>
     `;
   }
@@ -2127,6 +2334,7 @@ export class OdsCanvas extends LitElement {
       ${this.renderSelectionBox()} ${this.renderMarquee()}
       ${this.guides.map((guide) => this.renderGuide(guide))}
       ${this.spacing.map((mark) => this.renderSpacing(mark))}
+      ${this.renderGhost()} ${this.renderMarker()}
     `;
   }
 

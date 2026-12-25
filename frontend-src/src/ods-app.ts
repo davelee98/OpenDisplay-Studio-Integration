@@ -7,15 +7,18 @@ import {
 import {
   askForPlaces,
   insertAt,
+  groupRefusal,
   insertionRefusal,
   isInLayout,
   moveInTree,
   moveNeedsPlaces,
   moveRefusal,
+  needPlaces,
   newArrival,
   refusalText,
   rulesLostBy,
   rulesLostIn,
+  settleDrop,
   type Places,
   type Refusal,
   type TreeMove,
@@ -48,7 +51,6 @@ import {
   createContainerItem,
   groupItems,
   insertOnDisplay,
-  reparentByDrop,
   setContainerBackground,
   ungroupItem,
 } from "./container-ops";
@@ -63,6 +65,8 @@ import {
   isGroup,
   listPosition,
   locate,
+  slotBeside,
+  type Offset,
 } from "./tree";
 import { optionsFromForm } from "./widget-fields";
 import {
@@ -190,6 +194,14 @@ import {
 } from "./region-splits";
 import { matchingLayout, withFittingLayout } from "./ready-made-layouts";
 import { snapToGrid, workingArea } from "./geometry";
+import { canvasFrames } from "./canvas-frames";
+import {
+  movedBy,
+  moveOutOfLayout,
+  moveToSlot,
+  type DropPlace,
+} from "./drop-place";
+import type { InsertionSlot } from "./insertion-slot";
 import { dashboardFromStarter, isMadeFor, starterFailure } from "./starters";
 import { DashboardPictures } from "./dashboard-pictures";
 import { DeliveryWatch, NOTICE_MS } from "./delivery-watch";
@@ -735,6 +747,8 @@ export class OdsApp extends LitElement {
   private stateTimer?: number;
   private clockTimer?: number;
   private previewRequest = 0;
+  /** Whether the last picture could not be drawn, so that waiting for it does not help. */
+  private hasPreviewFailed = false;
   /** The display that the view of the canvas was made for, by its size. */
   private viewedDisplay?: Dashboard["display"];
   private layoutRequest = 0;
@@ -1947,12 +1961,13 @@ export class OdsApp extends LitElement {
   private dropPassedNote({ items }: Dashboard): void {
     if (!this.layoutNote?.isCurrent(items)) this.layoutNote = undefined;
   }
-  private undo = (): void => {
-    if (this.current) this.restore(this.history.undo(this.current));
-  };
-  private redo = (): void => {
-    if (this.current) this.restore(this.history.redo(this.current));
-  };
+  private undo = (): void => this.travel("undo");
+  private redo = (): void => this.travel("redo");
+  /** During a drag there is no step to go back yet, so this only ends the drag. */
+  private travel(direction: "undo" | "redo"): void {
+    if (this.canvas?.cancelDrag() || !this.current) return;
+    this.restore(this.history[direction](this.current));
+  }
   // --- commands ----------------------------------------------------------------
 
   private readonly commandActions: CommandActions = {
@@ -2018,18 +2033,13 @@ export class OdsApp extends LitElement {
     return this.policyCache.policy;
   }
 
-  private containerUnder(
-    point: { x: number; y: number },
-    moving: string[] = []
-  ): string | undefined {
-    return containerAt(
-      this.current?.items ?? [],
-      point.x,
-      point.y,
-      moving,
-      this.enteredGroupId || undefined,
-      this.measured
-    )?.id;
+  private containerUnder({ x, y }: Offset): string | undefined {
+    const { current, preview } = this;
+    if (!current) return undefined;
+    const frames = canvasFrames(current.items, preview?.itemBounds ?? {});
+    const entered = this.enteredGroupId || undefined;
+    return containerAt(current.items, x, y, [], entered, ({ id }) => frames[id])
+      ?.id;
   }
 
   private commandContext(
@@ -2377,8 +2387,12 @@ export class OdsApp extends LitElement {
     this.mutateInBurst(`step ${itemIds}`, (next) =>
       stepItems(next, itemIds, direction)
     );
+    this.announcePlace(itemIds.at(-1) ?? "");
+  }
+
+  /** Says which place an element has in the list of elements, for a screen reader. */
+  private announcePlace(id: string): void {
     const items = this.current?.items ?? [];
-    const id = itemIds.at(-1) ?? "";
     const position = listPosition(items, id);
     const name = findItem(items, id)?.name;
     if (!position || name === undefined) return;
@@ -2644,6 +2658,7 @@ export class OdsApp extends LitElement {
   private async composePreview(): Promise<void> {
     if (!this.hass || !this.current) return;
     this.error = "";
+    this.hasPreviewFailed = false;
     const request = ++this.previewRequest;
     const composedFrom = structuredClone(this.current);
     try {
@@ -2655,6 +2670,7 @@ export class OdsApp extends LitElement {
       }
     } catch (error) {
       this.error = messageFrom(error, strings.app.previewFailed);
+      if (request === this.previewRequest) this.hasPreviewFailed = true;
     }
   }
   private changeTab(tab: EditorTab): void {
@@ -2909,7 +2925,8 @@ export class OdsApp extends LitElement {
 
   // --- adding elements -------------------------------------------------------
 
-  private createFromCatalog(
+  /** An element of the library centred on a display point, if this version knows it. */
+  private newItem(
     value: string,
     x: number,
     y: number,
@@ -2924,11 +2941,23 @@ export class OdsApp extends LitElement {
         ? createWidgetItem(definition, x, y, dashboard)
         : undefined;
     }
+    return createPrimitiveItem(this.primitives, type, x, y, dashboard);
+  }
+
+  private createFromCatalog(
+    value: string,
+    x: number,
+    y: number,
+    dashboard: Dashboard
+  ): StudioItem | undefined {
+    const [kind, type] = value.split(":");
     if (type === DEBUG_GRID_TYPE && this.selectExistingGrid(dashboard)) {
       return undefined;
     }
-    const item = createPrimitiveItem(this.primitives, type, x, y, dashboard);
-    if (!item) this.error = strings.app.unsupportedPrimitive(type);
+    const item = this.newItem(value, x, y, dashboard);
+    if (!item && kind === "primitive" && type) {
+      this.error = strings.app.unsupportedPrimitive(type);
+    }
     return item;
   }
 
@@ -2947,11 +2976,13 @@ export class OdsApp extends LitElement {
   private addAt(value: string, x: number, y: number, parentId?: string): void {
     const dashboard = this.current;
     if (!dashboard) return;
-    if (!this.policy.allows("drop", [], parentId)) return;
     const added = this.createFromCatalog(value, x, y, dashboard);
     if (!added) return;
-    this.mutate((next) => insertOnDisplay(next, added, parentId));
+    const { itemBounds: pictured = {} } = this.preview ?? {};
+    const bounds = canvasFrames(dashboard.items, pictured);
+    this.mutate((next) => insertOnDisplay(next, added, parentId, bounds));
     this.selectItem(added.id);
+    this.announcePlace(added.id);
     // The new element has no measured size yet; ask for it now, not after the usual delay,
     // so resizing it right away works from the real size.
     void this.composePreview();
@@ -2969,26 +3000,33 @@ export class OdsApp extends LitElement {
     const isDebugGrid = value === `primitive:${DEBUG_GRID_TYPE}`;
     if (parent && isAutomatic(parent) && !isDebugGrid) {
       const added = this.createFromCatalog(value, x, y, this.current);
-      if (added) this.addToLayout(added, parent.id, afterId);
+      if (added) {
+        this.addToLayout(
+          added,
+          parent.id,
+          afterId ? { id: afterId, edge: "after" } : undefined
+        );
+      }
       return;
     }
     this.addAt(value, x, y);
   }
 
-  /** Adds a new element to a container that arranges its elements, after the selected one. */
+  /** Adds a new element to a container that arranges its elements, the last one by default. */
   private addToLayout(
     added: StudioItem,
     containerId: string,
-    afterId?: string
+    beside?: InsertionSlot["beside"]
   ): void {
     if (this.isRefused([added], containerId, true)) return;
     const arrival = newArrival(added, this.widgets);
     this.mutate((next) => {
-      const after = afterId ? locate(next.items, afterId) : undefined;
-      const index = after && after.index + 1;
+      const index =
+        beside && slotBeside(next.items, beside.id, beside.edge)?.index;
       insertAt(next, [arrival], containerId, index, this.primitives);
     });
     this.selectItem(added.id);
+    this.announcePlace(added.id);
     void this.composePreview();
   }
   private dropFromCatalog(
@@ -3003,18 +3041,53 @@ export class OdsApp extends LitElement {
       this.addToRegion(value, this.regionAtPoint(point));
       return;
     }
+    const { x, y } = this.catalogPoint(dashboard, point);
+    const place = this.catalogPlace(value, { x, y });
+    if (!place) return;
+    if (place.kind === "refused") {
+      this.refuse(place.refusal, true);
+      return;
+    }
+    const { containerId } = place;
+    const container = findItem(dashboard.items, containerId ?? "");
+    if (!containerId || !container || !isAutomatic(container)) {
+      this.addAt(value, x, y, containerId);
+      return;
+    }
+    const added = this.createFromCatalog(value, x, y, dashboard);
+    // Without a picture of the layout nobody knows a better place than the end.
+    const beside = place.kind === "layout" ? place.slot.beside : undefined;
+    if (added) this.addToLayout(added, containerId, beside);
+  }
+
+  /** Where on the display an element of the library goes when it is let go at a point. */
+  private catalogPoint(dashboard: Dashboard, point: Offset): Offset {
     const area = workingArea(dashboard);
-    const x = clamp(
-      snapToGrid(point.x, dashboard, this.snapEnabled),
-      area.x,
-      area.x + area.width - 1
-    );
-    const y = clamp(
-      snapToGrid(point.y, dashboard, this.snapEnabled),
-      area.y,
-      area.y + area.height - 1
-    );
-    this.addAt(value, x, y, this.containerUnder({ x, y }));
+    return {
+      x: clamp(
+        snapToGrid(point.x, dashboard, this.snapEnabled),
+        area.x,
+        area.x + area.width - 1
+      ),
+      y: clamp(
+        snapToGrid(point.y, dashboard, this.snapEnabled),
+        area.y,
+        area.y + area.height - 1
+      ),
+    };
+  }
+
+  /** What letting go of an element of the library does at a point of the display. */
+  private catalogPlace(value: string, point: Offset): DropPlace | undefined {
+    const { current, canvas } = this;
+    const item = current && this.newItem(value, point.x, point.y, current);
+    if (!item || !canvas) return undefined;
+    const place = canvas.dropPlaceAt(item, point);
+    // A debug grid covers the display, so it does not belong in a layout.
+    const isDebugGrid = value === `primitive:${DEBUG_GRID_TYPE}`;
+    return isDebugGrid && place.kind !== "absolute"
+      ? { kind: "absolute" }
+      : place;
   }
 
   // --- the basic editor --------------------------------------------------------
@@ -3282,6 +3355,9 @@ export class OdsApp extends LitElement {
   // --- groups ----------------------------------------------------------------
 
   private groupSelection(itemIds: string[]): void {
+    if (!this.current) return;
+    const refusal = groupRefusal(this.current, itemIds, this.primitives);
+    if (this.refuse(refusal)) return;
     let groupId: string | undefined;
     this.mutate((next) => {
       groupId = groupItems(next, itemIds, this.measured);
@@ -3551,7 +3627,26 @@ export class OdsApp extends LitElement {
   }
 
   private onCatalogDrag(event: OdsEvent<"catalog-drag">): void {
-    this.draggingCatalog = event.detail.active;
+    const { detail } = event;
+    this.draggingCatalog = detail.active;
+    this.canvas?.showDropPlace(
+      detail.active
+        ? this.layoutPlaceAt(detail.value, detail.clientX, detail.clientY)
+        : undefined
+    );
+  }
+
+  /** The place in a layout that an element of the library gets when it is let go there. */
+  private layoutPlaceAt(
+    value: string,
+    clientX: number,
+    clientY: number
+  ): DropPlace | undefined {
+    const { current } = this;
+    const point = this.canvas?.displayPointAt(clientX, clientY);
+    if (!current || !point || this.isBasic) return undefined;
+    const place = this.catalogPlace(value, this.catalogPoint(current, point));
+    return place?.kind === "layout" ? place : undefined;
   }
 
   private onCatalogDrop(event: OdsEvent<"catalog-drop">): void {
@@ -3568,14 +3663,8 @@ export class OdsApp extends LitElement {
   /** A live move or resize: replaces the items without a history step or preview. */
   private onItemsTransform(event: OdsEvent<"items-transform">): void {
     const { items } = event.detail;
-    if (
-      !this.policy.allows(
-        "drag",
-        items.map((item) => item.id)
-      )
-    ) {
-      return;
-    }
+    // What is stored for an element of a layout does not say where it is.
+    if (items.some(({ id }) => this.policy.isArranged(id))) return;
     this.dirtyBeforeGesture ??= this.dirty;
     this.mutate(
       (next) => {
@@ -3605,23 +3694,64 @@ export class OdsApp extends LitElement {
     const { before, drop } = event.detail;
     if (!this.current || this.dirtyBeforeGesture === undefined) return;
     if (drop) {
-      const { itemId } = drop;
-      const parent = this.containerUnder(drop, [itemId]);
-      if (!this.policy.allows("drop", [itemId], parent)) {
+      const { itemId, place } = drop;
+      if (!this.isPlainDrop(place)) {
+        // A layout decides on the whole move, so it starts from where the drag began.
+        const by = movedBy(before.items, this.current.items, itemId);
         this.restoreGesture(before);
+        this.dropElement(itemId, place, by);
         return;
       }
-      if (parent !== locate(this.current.items, itemId)?.parent?.id) {
-        this.mutate(
-          (next) => reparentByDrop(next, itemId, parent),
-          false,
-          false
-        );
-      }
+      this.mutate(
+        (next) => settleDrop(next, itemId, place.containerId, this.primitives),
+        false,
+        false
+      );
     }
     this.dirtyBeforeGesture = undefined;
     this.recordHistory(before);
     this.schedulePreview();
+  }
+
+  /** Whether an element just stays where it was let go, with nothing arranged on the way. */
+  private isPlainDrop(
+    place: DropPlace
+  ): place is Extract<DropPlace, { kind: "absolute" }> {
+    if (!this.current || place.kind !== "absolute") return false;
+    const { containerId } = place;
+    return !containerId || !needPlaces(this.current.items, [containerId]);
+  }
+
+  private onItemDrop(event: OdsEvent<"item-drop">): void {
+    const { itemId, place, by } = event.detail;
+    this.dropElement(itemId, place, by);
+  }
+
+  /** Takes an element to where it was let go on the canvas, `by` pixels from where it was. */
+  private dropElement(itemId: string, place: DropPlace, by: Offset): void {
+    if (!this.current || place.kind === "nothing") return;
+    if (place.kind === "refused") {
+      this.refuse(place.refusal);
+      return;
+    }
+    if (place.kind === "unknown") {
+      this.explainUnknownPlace();
+      return;
+    }
+    const { items } = this.current;
+    const { containerId } = place;
+    this.moveElement(
+      place.kind === "layout"
+        ? moveToSlot(itemId, place.containerId, place.slot)
+        : moveOutOfLayout(items, itemId, containerId, by)
+    );
+  }
+
+  /** Says why a drop did nothing. A picture that failed is asked for again. */
+  private explainUnknownPlace(): void {
+    const { pictureLate, pictureMissing } = strings.structure;
+    this.refusal = this.hasPreviewFailed ? pictureMissing : pictureLate;
+    if (this.hasPreviewFailed) this.schedulePreview();
   }
 
   private toggleSnap(): void {
@@ -3637,8 +3767,12 @@ export class OdsApp extends LitElement {
   }
 
   private onLayersReorder(event: OdsEvent<"layers-reorder">): void {
+    this.moveElement(event.detail);
+  }
+
+  /** Moves an element in the tree or on the canvas; both decide and ask the same way. */
+  private moveElement(move: TreeMove): void {
     const { current } = this;
-    const move = event.detail;
     if (!current || !this.policy.allows("structure", [move.itemId])) return;
     if (this.refuse(moveRefusal(current, move, this.primitives))) return;
     // Only the last move counts, whichever answer comes first.
@@ -3669,6 +3803,7 @@ export class OdsApp extends LitElement {
       return;
     }
     this.mutate((next) => moveInTree(next, move, this.primitives));
+    this.announcePlace(move.itemId);
   }
 
   /** Takes an element out of a layout, or past one, once the backend has said where it is. */
@@ -3699,6 +3834,7 @@ export class OdsApp extends LitElement {
       });
     } else {
       this.mutate(mutator);
+      this.announcePlace(itemId);
     }
   }
 
@@ -4354,6 +4490,7 @@ export class OdsApp extends LitElement {
         @viewport-change=${this.onViewportChange}
         @items-transform=${this.onItemsTransform}
         @item-transform-end=${this.onItemTransformEnd}
+        @item-drop=${this.onItemDrop}
         @gesture-cancel=${this.onGestureCancel}
         @primitive-field-change=${this.onPrimitiveFieldChange}
         @snap-toggle=${this.toggleSnap}

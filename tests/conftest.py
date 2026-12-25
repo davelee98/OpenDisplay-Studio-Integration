@@ -13,6 +13,7 @@ from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import mock_config_flow
 
 from custom_components.opendisplay_studio import OpenDisplayStudioData, sending
+from custom_components.opendisplay_studio.auto_refresh import AutoRefresh
 from custom_components.opendisplay_studio.cache import RenderCache
 from custom_components.opendisplay_studio.const import DOMAIN
 from custom_components.opendisplay_studio.dashboards import DashboardStore
@@ -32,6 +33,7 @@ from custom_components.opendisplay_studio.pending_sends import (
     async_pace_sends,
 )
 from custom_components.opendisplay_studio.rendering import OdlRenderService
+from custom_components.opendisplay_studio.schedule_store import ScheduleStore
 from custom_components.opendisplay_studio.send_action import (
     async_register_send_action,
 )
@@ -81,6 +83,8 @@ async def studio(hass: HomeAssistant) -> OpenDisplayStudioData:
         widgets=DEFAULT_REGISTRY,
         delivery_times=DeliveryTimes(hass),
         pending_sends=PendingSends(hass),
+        schedules=ScheduleStore(hass),
+        auto_refresh=AutoRefresh(hass),
     )
     await data.dashboards.async_load()
     hass.data[DOMAIN] = data
