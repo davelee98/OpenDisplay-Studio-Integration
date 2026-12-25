@@ -543,12 +543,13 @@ export const polish: StringsOverride = {
     refusedBecause: (field: string, label: string): string => {
       if (field === "type") return "Ten typ potrzebuje stałego miejsca.";
       if (field === "rotation") return "Element jest obrócony.";
-      if (field === "visible")
+      if (field === "visible") {
         return "Jego widoczność nie jest pojedynczym wyrażeniem.";
+      }
       return `Wyrażenie ustala wartość pola ${label}.`;
     },
     groupFirst: "Najpierw go zgrupuj.",
-    absoluteFailed: "Nie udało się zmienić układu kontenera na bezwzględny",
+    changeFailed: "Nie udało się zmienić układu",
     looksDifferent: (names: string): string =>
       `Te elementy mogą teraz wyglądać trochę inaczej: ${names}`,
     gap: "Odstęp",

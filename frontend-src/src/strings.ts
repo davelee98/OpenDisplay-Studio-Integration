@@ -545,12 +545,13 @@ export const strings = {
     refusedBecause: (field: string, label: string): string => {
       if (field === "type") return "Its type needs a fixed place.";
       if (field === "rotation") return "It is rotated.";
-      if (field === "visible")
+      if (field === "visible") {
         return "Its visibility is not a single expression.";
+      }
       return `An expression sets its ${label}.`;
     },
     groupFirst: "Group it first.",
-    absoluteFailed: "The container could not be made absolute",
+    changeFailed: "The layout could not be changed",
     looksDifferent: (names: string): string =>
       `These elements can look a little different now: ${names}`,
     gap: "Gap",

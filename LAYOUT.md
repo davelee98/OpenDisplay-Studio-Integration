@@ -309,7 +309,8 @@ Every container except a group has the choice Layout. A new row, column, grid or
 with a gap and a padding of 8. Its elements are sorted as they lie on the display, from left to
 right in a row, from top to bottom in a column and line by line otherwise. Inklets, rectangles,
 ellipses, progress bars, plots and containers with a layout get their drawn size as `w` and `h`,
-in a Grid or Masonry only `h`; everything else is Auto (`becoming-automatic.ts`). If an element
+in a Grid or Masonry only `h`; everything else is Auto (`becoming-automatic.ts`). The places
+come from a picture of the dashboard as it is, which is drawn first if needed. If an element
 cannot be arranged, nothing changes and the panel names it and the reason.
 
 Back to Absolute, the command `free_container` returns the container with its elements stored

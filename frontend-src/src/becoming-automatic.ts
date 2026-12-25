@@ -104,7 +104,7 @@ const needsSize = (
 
 /**
  * Asks for a size in the container around an item, unless the item asks for one already. The
- * columns of a grid and a masonry decide the width.
+ * columns of a grid and a masonry decide the width. A side without room is no size to keep.
  */
 export const keepSize = (
   item: StudioItem,
@@ -113,9 +113,10 @@ export const keepSize = (
 ): void => {
   if (layout === "absolute") return;
   const hasColumns = layout === "grid" || layout === "masonry";
-  const size: LayoutRules = hasColumns
-    ? { h: height }
-    : { w: width, h: height };
+  const size: LayoutRules = {
+    ...(!hasColumns && width > 0 && { w: width }),
+    ...(height > 0 && { h: height }),
+  };
   item.layoutRules = { ...size, ...item.layoutRules };
 };
 

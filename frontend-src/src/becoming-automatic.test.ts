@@ -188,4 +188,10 @@ describe("arrangeElements", () => {
     keepSize(item, { width: 30, height: 40 }, "row");
     expect(item.layoutRules).toEqual({ w: "50%", h: 40 });
   });
+
+  it("does not keep that there was no room", () => {
+    const item = widgetItem();
+    keepSize(item, { width: 0, height: 40 }, "row");
+    expect(item.layoutRules).toEqual({ h: 40 });
+  });
 });

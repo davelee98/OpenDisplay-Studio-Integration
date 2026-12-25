@@ -535,12 +535,13 @@ export const german: StringsOverride = {
     refusedBecause: (field: string, label: string): string => {
       if (field === "type") return "Dieser Typ braucht einen festen Platz.";
       if (field === "rotation") return "Das Element ist gedreht.";
-      if (field === "visible")
+      if (field === "visible") {
         return "Seine Sichtbarkeit ist kein einzelner Ausdruck.";
+      }
       return `Ein Ausdruck bestimmt den Wert von ${label}.`;
     },
     groupFirst: "Gruppiere es zuerst.",
-    absoluteFailed: "Der Container konnte nicht absolut gemacht werden",
+    changeFailed: "Die Anordnung konnte nicht geändert werden",
     looksDifferent: (names: string): string =>
       `Diese Elemente können jetzt etwas anders aussehen: ${names}`,
     gap: "Abstand",

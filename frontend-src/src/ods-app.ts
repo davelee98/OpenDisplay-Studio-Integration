@@ -164,7 +164,11 @@ import {
 import { matchingLayout, withFittingLayout } from "./ready-made-layouts";
 import { snapToGrid, workingArea } from "./geometry";
 import { DashboardPictures } from "./dashboard-pictures";
-import { planLayoutChange, type ContainerLayout } from "./layout-controls";
+import {
+  planLayoutChange,
+  type ContainerLayout,
+  type LayoutChoice,
+} from "./layout-controls";
 import { FocusSource } from "./focus-source";
 import { History } from "./history";
 import { removeMisplacedRules } from "./misplaced-rules";
@@ -3002,31 +3006,59 @@ export class OdsApp extends LitElement {
   }
 
   private applyLayoutChoice({ itemId, choice }: LayoutQuestion): void {
-    if (!this.policy.allows("rules", [itemId])) return;
+    const { hass, current } = this;
+    if (!hass || !current || !this.policy.allows("rules", [itemId])) return;
+    const container = findItem(current.items, itemId);
     if (choice === "absolute") {
-      void this.freeContainer(itemId);
+      void this.freeContainer(hass, current, itemId);
+    } else if (container && isAutomatic(container)) {
+      this.mutate((next) =>
+        changeLayout(next, itemId, choice, this.primitives)
+      );
+    } else {
+      void this.arrangeContainer(hass, current, itemId, choice);
+    }
+  }
+
+  /** Whether an answer about elements still counts: not once they have changed since. */
+  private isStillAsked(asked: Dashboard): boolean {
+    return (
+      this.isBeingEdited(asked.id) &&
+      !this.yamlDraft &&
+      this.current !== undefined &&
+      isPictureOf(asked, this.current)
+    );
+  }
+
+  /** Makes a container arrange its elements, from where the picture of them has them. */
+  private async arrangeContainer(
+    hass: HomeAssistant,
+    asked: Dashboard,
+    itemId: string,
+    choice: LayoutChoice
+  ): Promise<void> {
+    this.error = "";
+    const picture = await this.pictureOf(hass, asked);
+    if (!this.isStillAsked(asked)) return;
+    if (!picture) {
+      this.error = strings.layoutRules.changeFailed;
       return;
     }
-    const bounds = this.preview?.itemBounds;
     this.mutate((next) =>
-      changeLayout(next, itemId, choice, this.primitives, bounds)
+      changeLayout(next, itemId, choice, this.primitives, picture.itemBounds)
     );
   }
 
   /** Makes a container absolute once the backend has said where its elements are. */
-  private async freeContainer(itemId: string): Promise<void> {
-    const { hass, current: asked } = this;
-    if (!hass || !asked) return;
-    // An answer about elements that have changed since is of no use.
-    const isWanted = (): boolean =>
-      this.isBeingEdited(asked.id) &&
-      !this.yamlDraft &&
-      this.current !== undefined &&
-      isPictureOf(asked, this.current);
+  private async freeContainer(
+    hass: HomeAssistant,
+    asked: Dashboard,
+    itemId: string
+  ): Promise<void> {
     this.error = "";
     try {
       const freed = await api.freeContainer(hass, asked, itemId);
-      if (!isWanted()) return;
+      if (!this.isStillAsked(asked)) return;
       this.mutate((next) => makeAbsolute(next, freed.container));
       const names = freed.container.children
         .filter(({ id }) => freed.changed.includes(id))
@@ -3034,8 +3066,8 @@ export class OdsApp extends LitElement {
       if (names.length === 0) return;
       this.showNotice(strings.layoutRules.looksDifferent(names.join(", ")));
     } catch (error) {
-      if (!isWanted()) return;
-      this.error = messageFrom(error, strings.layoutRules.absoluteFailed);
+      if (!this.isStillAsked(asked)) return;
+      this.error = messageFrom(error, strings.layoutRules.changeFailed);
     }
   }
 

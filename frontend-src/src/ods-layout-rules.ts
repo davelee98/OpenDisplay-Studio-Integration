@@ -53,7 +53,7 @@ export class OdsLayoutRules extends LitElement {
         margin: 4px 0 0;
       }
       .refusal {
-        color: var(--error-color);
+        color: var(--error-color, #db4437);
       }
       .value-field .text-button {
         margin-top: 4px;
