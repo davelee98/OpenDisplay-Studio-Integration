@@ -259,6 +259,8 @@ if (!customElements.get("ha-alert")) {
       connectedCallback(): void {
         this.style.cssText =
           "display:block;margin:8px;padding:10px;border-radius:8px;background:#fff3cd;color:#5d4800";
+        // The real one has a part inside with this role.
+        if (!this.hasAttribute("role")) this.setAttribute("role", "alert");
         if (this.hasAttribute("dismissable")) {
           this.append(this.closeButton());
         }
@@ -1387,6 +1389,8 @@ const deliveries = new MockDeliveries(
   !harness.has("no-subscription")
 );
 
+let sendsAreRefused = false;
+
 const hass: HomeAssistant = {
   language,
   connection: deliveries,
@@ -1451,6 +1455,9 @@ const hass: HomeAssistant = {
       } as T;
     }
     if (message.type === "opendisplay_studio/send_to_device") {
+      if (sendsAreRefused) {
+        return refuse("send_failed", "The display refused it");
+      }
       const dashboard = message.dashboard as Dashboard;
       const prompts = widgetsAwaitingSources(
         dashboard.items,
@@ -1690,6 +1697,9 @@ declare global {
       dropPicture: (deviceId: string, reason: Delivery["reason"]) => void;
       /** Another window sends a dashboard of this name to the display. */
       sendElsewhere: (deviceId: string, name: string) => void;
+      /** From now on every send to a display fails. */
+      refuseSends: () => void;
+      deliveryListeners: (deviceId: string) => number;
     };
   }
 }
@@ -1741,6 +1751,10 @@ window.__ODS_E2E__ = {
     deliveries.end(deviceId, "dropped", reason),
   sendElsewhere: (deviceId, name) =>
     void deliveries.send(deviceId, { dashboardId: name, dashboardName: name }),
+  refuseSends: () => {
+    sendsAreRefused = true;
+  },
+  deliveryListeners: (deviceId) => deliveries.listening(deviceId),
 };
 
 // Home Assistant assigns `hass` after the custom panel has connected and then

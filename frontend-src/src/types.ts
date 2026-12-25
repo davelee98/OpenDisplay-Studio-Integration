@@ -910,12 +910,21 @@ export interface SentDashboard {
 
 export interface HomeAssistant {
   callWS<T>(message: Record<string, unknown>): Promise<T>;
-  /** Home Assistant renews a subscription after the connection was lost. */
   connection: {
+    /** With `resubscribe` Home Assistant renews it after the connection was lost. */
     subscribeMessage<T>(
       callback: (message: T) => void,
-      message: Record<string, unknown>
+      message: Record<string, unknown>,
+      options?: { resubscribe: boolean }
     ): Promise<() => Promise<void>>;
+    addEventListener(
+      event: "ready" | "disconnected",
+      listener: () => void
+    ): void;
+    removeEventListener(
+      event: "ready" | "disconnected",
+      listener: () => void
+    ): void;
   };
   /** Fetches an address of Home Assistant as the logged-in user. */
   fetchWithAuth?(path: string, init?: RequestInit): Promise<Response>;
@@ -923,7 +932,10 @@ export interface HomeAssistant {
   locale?: {
     language: string;
     time_format: "12" | "24" | "system" | "language";
+    /** Whether times are those of the browser or of the server. */
+    time_zone?: "local" | "server";
   };
+  config?: { time_zone: string };
   states?: Record<
     string,
     { state: string; attributes?: Record<string, unknown> }

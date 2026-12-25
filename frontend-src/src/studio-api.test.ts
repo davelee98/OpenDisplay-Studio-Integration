@@ -12,7 +12,11 @@ const fakeHass = (reply: unknown = {}) => {
       messages.push(message);
       return Promise.resolve(reply as T);
     },
-    connection: { subscribeMessage: async () => async () => undefined },
+    connection: {
+      subscribeMessage: async () => async () => undefined,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    },
   };
   return { hass, messages };
 };

@@ -1,17 +1,21 @@
 import {
   afterAnswer,
   afterClose,
+  afterListeningEnded,
   afterNews,
   afterSendBegan,
   deliveryMessage,
   type DeliveryMessage,
   type DeliveryState,
 } from "./delivery-status";
+import { profileTimeZone } from "./dashboards";
 import * as api from "./studio-api";
 import type { Dashboard, HomeAssistant, SentDashboard } from "./types";
 
 /** How long the editor says that something was done. */
 export const NOTICE_MS = 5000;
+
+type Connection = HomeAssistant["connection"];
 
 /** The open dashboard and its display. What is known counts for these alone. */
 interface Subject {
@@ -19,13 +23,22 @@ interface Subject {
   deviceId: string;
 }
 
+/** A send from this page, whose end may come when something else is open. */
+export interface PendingSend {
+  isWanted: () => boolean;
+  answer: (answer: SentDashboard) => void;
+}
+
 /**
  * Follows the pictures for the display of the open dashboard. The owner says which dashboard
- * that is, when it sends, and when the panel goes.
+ * that is, when it sends, and when the editor goes.
  */
 export class DeliveryWatch {
   private subject?: Subject;
   private state: DeliveryState = {};
+  /** The connection of the editor, as long as it is shown. */
+  private connection?: Connection;
+  /** Ends the subscription; without one, nobody listens. */
   private unsubscribe?: () => void;
   private answerTimer?: ReturnType<typeof setTimeout>;
   private readonly onChange: () => void;
@@ -41,24 +54,37 @@ export class DeliveryWatch {
       this.subject?.dashboardId === dashboard?.id &&
       this.subject?.deviceId === (deviceId ?? undefined);
     if (!isSame) this.leave();
-    if (!hass || !dashboard || !deviceId) return;
+    if (!hass || !dashboard || !deviceId || this.connection) return;
     this.subject ??= { dashboardId: dashboard.id, deviceId };
-    if (!this.unsubscribe) this.subscribe(hass, deviceId);
+    this.connection = hass.connection;
+    this.connection.addEventListener("disconnected", this.onDisconnected);
+    this.connection.addEventListener("ready", this.subscribe);
+    this.subscribe();
   }
 
-  /** Stops listening while the panel is away. What was seen waiting is not forgotten. */
+  /** Stops while the editor is not shown. What was seen waiting is not forgotten. */
   public pause(): void {
+    if (!this.connection) return;
+    this.connection.removeEventListener("disconnected", this.onDisconnected);
+    this.connection.removeEventListener("ready", this.subscribe);
+    this.connection = undefined;
     this.unsubscribe?.();
-    this.unsubscribe = undefined;
+    this.stopListening();
     this.hideAnswer();
   }
 
-  /** A send begins. Returns what takes its answer, unless something else is open by then. */
-  public beginSend(): (answer: SentDashboard) => void {
+  /** A send begins. What it leads to counts only while the same dashboard is open. */
+  public beginSend(): PendingSend {
     const { subject } = this;
+    const isWanted = (): boolean => this.subject === subject;
+    // It may have been refused because Home Assistant was still starting.
+    if (!this.unsubscribe) this.subscribe();
     this.change(afterSendBegan(this.state));
-    return (answer) => {
-      if (this.subject === subject) this.showAnswer(answer);
+    return {
+      isWanted,
+      answer: (answer) => {
+        if (isWanted()) this.showAnswer(answer);
+      },
     };
   }
 
@@ -73,6 +99,7 @@ export class DeliveryWatch {
       dashboardId: this.subject.dashboardId,
       language: hass.language,
       locale: hass.locale,
+      timeZone: profileTimeZone(hass),
       now: new Date(),
     });
   }
@@ -83,20 +110,35 @@ export class DeliveryWatch {
     this.state = {};
   }
 
-  private subscribe(hass: HomeAssistant, deviceId: string): void {
+  private stopListening(): void {
+    this.unsubscribe = undefined;
+    this.change(afterListeningEnded(this.state));
+  }
+
+  /** The subscription went with the connection, and its number may be used again. */
+  private onDisconnected = (): void => this.stopListening();
+
+  private subscribe = (): void => {
+    if (!this.connection || !this.subject) return;
     let isWanted = true;
-    const subscription = api
-      .subscribeDelivery(hass.connection, deviceId, (news) => {
-        if (isWanted) this.change(afterNews(this.state, news));
-      })
-      // Sending works without the news, and its answer is shown.
-      .catch(() => undefined);
-    this.unsubscribe = () => {
+    const unsubscribe = (): void => {
       isWanted = false;
       // The connection may be gone, and the subscription with it.
-      void subscription.then((end) => end?.()).catch(() => undefined);
+      void subscription.then((end) => end()).catch(() => undefined);
     };
-  }
+    this.unsubscribe = unsubscribe;
+    const subscription = api.subscribeDelivery(
+      this.connection,
+      this.subject.deviceId,
+      (news) => {
+        if (isWanted) this.change(afterNews(this.state, news));
+      }
+    );
+    // Sending works without the news, and its answer is shown.
+    subscription.catch(() => {
+      if (this.unsubscribe === unsubscribe) this.stopListening();
+    });
+  };
 
   private showAnswer(answer: SentDashboard): void {
     this.hideAnswer();

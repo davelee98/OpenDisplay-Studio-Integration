@@ -33,6 +33,7 @@ interface Subscription {
 let subscriptions: Subscription[];
 let isRefused: boolean;
 let changes: number;
+let listeners: Map<string, () => void>;
 let hass: HomeAssistant;
 let watch: DeliveryWatch;
 
@@ -48,8 +49,11 @@ beforeEach(() => {
   vi.useFakeTimers();
   subscriptions = [];
   isRefused = false;
+  listeners = new Map();
   changes = 0;
   const connection: HomeAssistant["connection"] = {
+    addEventListener: (name, listener) => void listeners.set(name, listener),
+    removeEventListener: (name) => void listeners.delete(name),
     subscribeMessage: async (tell, message) => {
       const subscription: Subscription = {
         message,
@@ -113,6 +117,32 @@ describe("the subscription", () => {
     expect(text()).toBe("");
   });
 
+  it("leaves no end of a wait behind for another display", async () => {
+    watch.follow(hass, dashboardOn("hallway"));
+    subscriptions[0].tell(WAITS);
+    subscriptions[0].tell(ENDED);
+    expect(text()).toContain("The waiting picture arrived");
+
+    watch.follow(hass, dashboardOn("kitchen"));
+
+    expect(text()).toBe("");
+  });
+
+  it("tells times in the time zone of the profile", () => {
+    vi.setSystemTime(EXPIRY);
+    watch.follow(hass, dashboardOn("hallway"));
+    subscriptions[0].tell(WAITS);
+    subscriptions[0].tell(ENDED);
+    hass = {
+      ...hass,
+      locale: { language: "en", time_format: "24", time_zone: "server" },
+      config: { time_zone: "Asia/Kathmandu" },
+    };
+
+    // 18:20 UTC is five hours and 45 minutes earlier.
+    expect(text()).toContain("arrived at 00:05");
+  });
+
   it("ends while the panel is away, which then still learns what happened", async () => {
     watch.follow(hass, dashboardOn("hallway"));
     subscriptions[0].tell(WAITS);
@@ -147,10 +177,63 @@ describe("the subscription", () => {
   });
 });
 
+describe("a lost connection", () => {
+  const reconnect = () => {
+    listeners.get("disconnected")?.();
+    listeners.get("ready")?.();
+  };
+
+  it("is followed by a subscription of our own, and no old one is ended", async () => {
+    watch.follow(hass, dashboardOn("hallway"));
+    subscriptions[0].tell(WAITS);
+    listeners.get("disconnected")?.();
+    expect(text()).toBe("");
+
+    listeners.get("ready")?.();
+    expect(subscriptions).toHaveLength(2);
+    subscriptions[1].tell({ ...ENDED, ended: null });
+    await settle();
+
+    expect(text()).toContain("The waiting picture arrived");
+    // Its number may be that of another subscription in the new connection.
+    expect(subscriptions[0].isEnded).toBe(false);
+  });
+
+  it("leaves no old wait when nobody answers after a restart", async () => {
+    watch.follow(hass, dashboardOn("hallway"));
+    subscriptions[0].tell(WAITS);
+    isRefused = true;
+    reconnect();
+    await settle();
+    expect(text()).toBe("");
+
+    watch.beginSend().answer(answer(QUEUED));
+    expect(text()).toContain("The display is asleep");
+  });
+
+  it("is made up for with the next send", async () => {
+    isRefused = true;
+    watch.follow(hass, dashboardOn("hallway"));
+    await settle();
+    isRefused = false;
+    watch.beginSend();
+    subscriptions[1].tell(WAITS);
+
+    expect(text()).toContain("The display is asleep");
+  });
+
+  it("does not matter once the panel is gone", () => {
+    watch.follow(hass, dashboardOn("hallway"));
+    watch.pause();
+
+    expect(listeners.size).toBe(0);
+  });
+});
+
 describe("a send from this page", () => {
   it("shows its answer for five seconds", () => {
     watch.follow(hass, dashboardOn("hallway"));
-    watch.beginSend()(answer(picture(1, "delivered")));
+    watch.beginSend().answer(answer(picture(1, "delivered")));
     vi.advanceTimersByTime(4900);
     expect(text()).toBe("The picture is on the display");
 
@@ -160,9 +243,9 @@ describe("a send from this page", () => {
 
   it("gives the next answer its whole time", () => {
     watch.follow(hass, dashboardOn("hallway"));
-    watch.beginSend()(answer(picture(1, "delivered")));
+    watch.beginSend().answer(answer(picture(1, "delivered")));
     vi.advanceTimersByTime(3000);
-    watch.beginSend()(answer(picture(2, "unconfirmed")));
+    watch.beginSend().answer(answer(picture(2, "unconfirmed")));
     vi.advanceTimersByTime(3000);
 
     expect(text()).toContain("does not report");
@@ -172,16 +255,18 @@ describe("a send from this page", () => {
     isRefused = true;
     watch.follow(hass, dashboardOn("hallway"));
     await settle();
-    watch.beginSend()(answer(QUEUED));
+    watch.beginSend().answer(answer(QUEUED));
 
     expect(text()).toContain("The display is asleep");
   });
 
   it("does not answer in another dashboard", () => {
     watch.follow(hass, dashboardOn("hallway"));
-    const take = watch.beginSend();
+    const send = watch.beginSend();
+    expect(send.isWanted()).toBe(true);
     watch.follow(hass, dashboardOn("hallway", "other"));
-    take(answer(picture(1, "delivered")));
+    send.answer(answer(picture(1, "delivered")));
+    expect(send.isWanted()).toBe(false);
 
     expect(text()).toBe("");
   });

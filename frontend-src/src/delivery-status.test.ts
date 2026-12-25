@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   afterAnswer,
   afterClose,
+  afterListeningEnded,
   afterNews,
   afterSendBegan,
   deliveryMessage,
@@ -136,6 +137,116 @@ describe("the answer to a send", () => {
     expect(text(afterClose(state))).toBe(
       `${WAITING}. It then replaces the newer picture on the display`
     );
+  });
+});
+
+describe("an answer and the news about the same upload", () => {
+  it("does not bring back a closed hint when the answer to a newer one is closed", () => {
+    const closed = afterClose(told(news(queued(1), [queued(1)])));
+    const answered = afterAnswer(
+      afterNews(closed, news(delivery(2, "delivered"), [queued(1)])),
+      { delivery: delivery(2, "delivered"), sourcePrompts: [] }
+    );
+
+    expect(shown(afterClose(answered))).toBeUndefined();
+  });
+
+  const early = afterAnswer({}, { delivery: queued(1), sourcePrompts: [] });
+
+  it("are one picture when the answer came before the first news", () => {
+    expect(text(afterNews(early, news(queued(1), [queued(1)])))).toBe(WAITING);
+    expect(text(afterNews(early, news(arrived(1))))).toBe(
+      "The waiting picture arrived at 14:05"
+    );
+  });
+
+  it("stay closed when the first news come", () => {
+    const closed = afterClose(early);
+
+    expect(shown(closed)).toBeUndefined();
+    expect(
+      shown(afterNews(closed, news(queued(1), [queued(1)])))
+    ).toBeUndefined();
+  });
+
+  const delivered = { delivery: delivery(2, "delivered"), sourcePrompts: [] };
+  const onDisplay = afterAnswer(
+    told(news(delivery(2, "delivered"), [queued(1)])),
+    delivered
+  );
+
+  it("is no longer the one on the display once an older one arrived", () => {
+    const state = afterNews(
+      onDisplay,
+      news(delivery(2, "delivered"), [], arrived(1))
+    );
+
+    expect(text(state)).toBe("The waiting picture arrived at 14:05");
+  });
+
+  it("knows that the older one arrived before the answer did", () => {
+    const state = afterAnswer(
+      told(news(delivery(2, "delivered"), [], arrived(1))),
+      delivered
+    );
+
+    expect(text(state)).toBe("The waiting picture arrived at 14:05");
+  });
+
+  it("is no longer the one on the display once a newer one got through", () => {
+    expect(
+      shown(afterNews(onDisplay, news(delivery(3, "delivered"))))
+    ).toBeUndefined();
+  });
+
+  it("stays while nothing else reached the display", () => {
+    const states = [
+      news(delivery(2, "delivered"), [], dropped(1, "expired")),
+      news(delivery(3, "sending"), [queued(1)]),
+      news(delivery(3, "failed"), [queued(1)]),
+    ].map((message) => afterNews(onDisplay, message));
+
+    expect(states.map(text)).toEqual(
+      Array(3).fill("The picture is on the display")
+    );
+  });
+});
+
+describe("news that nobody renews", () => {
+  const silent = () => afterListeningEnded(told(news(queued(1), [queued(1)])));
+
+  it("are not shown, and no answer is held back for them", () => {
+    expect(shown(silent())).toBeUndefined();
+    expect(
+      text(afterAnswer(silent(), { delivery: queued(2), sourcePrompts: [] }))
+    ).toBe(WAITING);
+    expect(
+      text(
+        afterAnswer(afterListeningEnded(told(news(arrived(2), [queued(1)]))), {
+          delivery: queued(3),
+          sourcePrompts: [],
+        })
+      )
+    ).toBe(WAITING);
+  });
+
+  it("still tell which picture this page saw waiting", () => {
+    expect(text(afterNews(silent(), news(arrived(1))))).toBe(
+      "The waiting picture arrived at 14:05"
+    );
+  });
+
+  it("do not keep an end from another upload with the same number", () => {
+    const end = afterNews(
+      told(news(queued(1), [queued(1)])),
+      news(arrived(1), [], arrived(1))
+    );
+    const restarted = afterListeningEnded(end);
+
+    expect(text(afterNews(restarted, news(arrived(1))))).toContain("arrived");
+    expect(
+      shown(afterNews(restarted, news(delivery(1, "delivered"))))
+    ).toBeUndefined();
   });
 });
 
@@ -368,6 +479,38 @@ describe("times and languages", () => {
     });
 
     expect(message?.text).toMatch(/arrived at 2:05\sPM$/);
+  });
+
+  it("takes the hour and the day from the time zone of the profile", () => {
+    const inZone = (now: string, timeZone: string) =>
+      deliveryMessage(
+        told(
+          news(arrived(1), [
+            queued(1, { expiresAt: "2026-12-25T04:30:00+00:00" }),
+          ])
+        ),
+        {
+          dashboardId: "other",
+          language: "en",
+          locale: locale("en"),
+          timeZone,
+          now: new Date(now),
+        }
+      )?.text;
+
+    // In New York it is still Thursday, 23:30, on both sides of midnight in London.
+    expect(inZone("2026-12-24T23:50:00Z", "America/New_York")).toContain(
+      "by 23:30 at"
+    );
+    expect(inZone("2026-12-25T00:10:00Z", "America/New_York")).toContain(
+      "by 23:30 at"
+    );
+    expect(inZone("2026-12-24T23:50:00Z", "Europe/London")).toContain(
+      "by Fri 04:30 at"
+    );
+    expect(inZone("2026-12-25T00:10:00Z", "Europe/London")).toContain(
+      "by 04:30 at"
+    );
   });
 
   it("speaks German", () => {

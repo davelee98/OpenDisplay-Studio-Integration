@@ -13,8 +13,11 @@ import type {
  */
 
 export interface DeliveryState {
-  /** The last news of the backend; without it, only the answers to sends are known. */
+  /** The last news of the backend. They count only while somebody listens to the next ones. */
   news?: DeliveryNews;
+  isListening?: boolean;
+  /** The pictures that this page last saw waiting, by the news or by an answer. */
+  seenWaiting?: Delivery[];
   /** The answer to the last send from this page, which is shown for a few seconds. */
   answer?: Delivery;
   /** The picture that waited while this page looked, once its wait ended. */
@@ -35,6 +38,8 @@ interface MessageContext {
   dashboardId: string;
   language: string;
   locale: HomeAssistant["locale"];
+  /** That of the browser, if there is none. */
+  timeZone?: string;
   now: Date;
 }
 
@@ -47,17 +52,37 @@ const isSameUpload = (
   one?.uploadId === other?.uploadId &&
   one?.expiresAt === other?.expiresAt;
 
-const newestWaiting = (news: DeliveryNews | undefined): Delivery | undefined =>
-  news?.waiting.toSorted((one, other) => other.uploadId - one.uploadId)[0];
+const liveNews = ({
+  news,
+  isListening,
+}: DeliveryState): DeliveryNews | undefined => (isListening ? news : undefined);
+
+/**
+ * Whether the answer to a send still says how things are. The news know more about a wait,
+ * and a picture is on the display only until another one gets there.
+ */
+const isAnswerValid = (answer: Delivery, news?: DeliveryNews): boolean => {
+  if (!news) return true;
+  if (answer.status === "queued") return false;
+  const { latest, ended } = news;
+  const isNewerShown =
+    latest?.status === "delivered" && !isSameUpload(latest, answer);
+  return !isNewerShown && ended?.status !== "delivered";
+};
+
+const withValidAnswer = (state: DeliveryState): DeliveryState => {
+  const { answer } = state;
+  return answer && !isAnswerValid(answer, liveNews(state))
+    ? { ...state, answer: undefined }
+    : state;
+};
 
 /** A wait that ended while nobody listened: the newest picture still tells how it ended. */
 const endedUnseen = (
-  before: DeliveryNews | undefined,
-  { latest }: DeliveryNews
+  seenWaiting: Delivery[] = [],
+  latest: Delivery | null
 ): Delivery | undefined => {
-  const hasWaited = before?.waiting.some((delivery) =>
-    isSameUpload(delivery, latest)
-  );
+  const hasWaited = seenWaiting.some((seen) => isSameUpload(seen, latest));
   return latest && hasWaited && latest.status !== "queued" ? latest : undefined;
 };
 
@@ -65,34 +90,54 @@ export const afterNews = (
   state: DeliveryState,
   news: DeliveryNews
 ): DeliveryState => {
-  const isSameLatest = news.latest?.uploadId === state.news?.latest?.uploadId;
+  const { latest, waiting } = news;
   const ended =
     news.ended ??
-    endedUnseen(state.news, news) ??
-    (isSameLatest ? state.ended : undefined);
-  return { ...state, news, ended };
+    endedUnseen(state.seenWaiting, latest) ??
+    (isSameUpload(latest, state.news?.latest) ? state.ended : undefined);
+  return withValidAnswer({
+    ...state,
+    news,
+    isListening: true,
+    seenWaiting: waiting,
+    ended,
+  });
 };
+
+/** Nobody would tell now that a wait is over, so nothing is said of it any more. */
+export const afterListeningEnded = (state: DeliveryState): DeliveryState => ({
+  ...state,
+  isListening: false,
+});
 
 /** With a new send, the last one is no longer talked about. */
 export const afterSendBegan = (state: DeliveryState): DeliveryState => ({
-  news: state.news,
-  sent: state.sent,
+  ...state,
+  answer: undefined,
+  ended: undefined,
+  closed: undefined,
 });
 
 export const afterAnswer = (
   state: DeliveryState,
   { delivery, sourcePrompts }: SentDashboard
-): DeliveryState => ({
-  ...state,
-  sent: { delivery, prompts: sourcePrompts },
-  // The news know more about a wait than the answer, also that it is over already.
-  answer: delivery.status === "queued" && state.news ? undefined : delivery,
-});
+): DeliveryState =>
+  withValidAnswer({
+    ...state,
+    answer: delivery,
+    seenWaiting:
+      delivery.status === "queued" && !liveNews(state)
+        ? [delivery]
+        : state.seenWaiting,
+    sent: { delivery, prompts: sourcePrompts },
+  });
 
-/** The answer goes first, then what waits, then how the last wait ended. */
+/** The answer goes first, then the newest that waits, then how the last wait ended. */
 const shownDelivery = (state: DeliveryState): Delivery | undefined => {
   if (state.answer) return state.answer;
-  const waiting = newestWaiting(state.news);
+  const [waiting] = (liveNews(state)?.waiting ?? []).toSorted(
+    (one, other) => other.uploadId - one.uploadId
+  );
   return isSameUpload(waiting, state.closed)
     ? undefined
     : (waiting ?? state.ended);
@@ -100,23 +145,38 @@ const shownDelivery = (state: DeliveryState): Delivery | undefined => {
 
 /** The user closed the hint that is shown. */
 export const afterClose = (state: DeliveryState): DeliveryState => {
-  if (state.answer) return { ...state, answer: undefined };
-  return { ...state, closed: newestWaiting(state.news), ended: undefined };
+  const shown = shownDelivery(state);
+  const closed = shown?.status === "queued" ? shown : state.closed;
+  return state.answer
+    ? { ...state, answer: undefined, closed }
+    : { ...state, ended: undefined, closed };
+};
+
+/** Counts the days, as they are in a time zone. */
+const dayNumber = (moment: Date, timeZone?: string): number => {
+  const parts = new Intl.DateTimeFormat("en", {
+    timeZone,
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+  }).formatToParts(moment);
+  const part = (name: string): number =>
+    Number(parts.find(({ type }) => type === name)?.value);
+  const day = Date.UTC(part("year"), part("month") - 1, part("day"));
+  return day / (24 * 60 * 60 * 1000);
 };
 
 /** The time alone for today, else with the day of the week, or the date if that is far. */
 const momentText = (
   moment: string | undefined,
-  { language, locale, now }: MessageContext
+  { language, locale, timeZone, now }: MessageContext
 ): string => {
   const date = new Date(moment ?? "");
   if (Number.isNaN(date.getTime())) return "";
-  const midnight = (day: Date): number => new Date(day).setHours(0, 0, 0, 0);
-  const days = Math.abs(
-    Math.round((midnight(date) - midnight(now)) / (24 * 60 * 60 * 1000))
-  );
+  const days = Math.abs(dayNumber(date, timeZone) - dayNumber(now, timeZone));
   const isFar = days > 6;
   return new Intl.DateTimeFormat(language, {
+    timeZone,
     ...(days > 0 && { weekday: "short" }),
     ...(isFar && { day: "numeric", month: "short" }),
     hour: "numeric",
@@ -178,7 +238,7 @@ export const deliveryMessage = (
   const delivery = shownDelivery(state);
   if (!delivery) return undefined;
   const { type, text } = baseMessage(delivery, state, context);
-  const latest = state.news?.latest;
+  const latest = liveNews(state)?.latest;
   const prompts = isSameUpload(state.sent?.delivery, delivery)
     ? (state.sent?.prompts ?? [])
     : [];

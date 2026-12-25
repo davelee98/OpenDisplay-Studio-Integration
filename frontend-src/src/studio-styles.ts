@@ -85,6 +85,15 @@ export const chromeStyles = css`
   }
 `;
 
+/** The text of a hint over the editor. A long one scrolls, and Close stays in sight. */
+export const hintStyles = css`
+  .hint-text {
+    max-height: 4.5em;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+  }
+`;
+
 /** The look shared by a dashboard card and the "add dashboard" tile next to it. */
 export const tileStyles = css`
   .dashboard-card,

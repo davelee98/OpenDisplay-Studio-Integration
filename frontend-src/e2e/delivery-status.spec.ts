@@ -29,8 +29,7 @@ const open = async (page: Page, language = "en") => {
 const send = (page: Page) =>
   page.getByRole("button", { name: "Send to device" }).click();
 
-const status = (page: Page) =>
-  page.locator("ods-delivery-status").getByRole("status");
+const status = (page: Page) => page.locator("ods-delivery-status .place");
 
 const wake = (page: Page) =>
   page.evaluate((id) => window.__ODS_E2E__.wakeDisplay(id), DEVICE);
@@ -50,6 +49,10 @@ const sendElsewhere = (page: Page, name: string) =>
 
 const close = (page: Page) =>
   status(page).getByRole("button", { name: "Dismiss alert" }).click();
+
+/** How many pages listen to the news about the display. */
+const listening = (page: Page) =>
+  page.evaluate((id) => window.__ODS_E2E__.deliveryListeners(id), DEVICE);
 
 /** Where the picture of the display is on the page. */
 const canvasBox = (page: Page) =>
@@ -252,6 +255,103 @@ test("an answer that comes after another dashboard was opened is not shown", asy
     )
     .toBe(true);
   await expect(status(page)).toBeEmpty();
+});
+
+test("an error that comes after another dashboard was opened is not shown", async ({
+  page,
+}) => {
+  await openKitchen(page);
+  await onCommand(page, "opendisplay_studio/send_to_device", "wait");
+  await page.evaluate(() => window.__ODS_E2E__.refuseSends());
+  await send(page);
+  await page.getByRole("button", { name: "Dashboards", exact: true }).click();
+  await openDashboard(page, "Hallway overview");
+  await finishCommands(page);
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        window.__ODS_E2E__
+          .calls()
+          .some((call) => call.type === "opendisplay_studio/send_to_device")
+      )
+    )
+    .toBe(true);
+
+  await expect(page.getByText("The display refused it")).toHaveCount(0);
+});
+
+test("nobody listens in the list, and the outcome is told on the way back", async ({
+  page,
+}) => {
+  await open(page);
+  await send(page);
+  await expect(status(page)).toContainText(WAITING);
+  expect(await listening(page)).toBe(1);
+
+  await page.getByRole("button", { name: "Dashboards", exact: true }).click();
+  await expect.poll(() => listening(page)).toBe(0);
+  await wake(page);
+  await openDashboard(page, "Kitchen display");
+
+  await expect(status(page)).toContainText(ARRIVED);
+  expect(await listening(page)).toBe(1);
+});
+
+test("Enter on Close closes the hint and does not enter the selected group", async ({
+  page,
+}) => {
+  await open(page);
+  await libraryItem(page, "Rectangle").click();
+  await libraryItem(page, "Circle").click();
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Control+g");
+  await send(page);
+
+  await status(page).getByRole("group").focus();
+  await page.keyboard.press("Tab");
+  await expect(
+    status(page).getByRole("button", { name: "Dismiss alert" })
+  ).toBeFocused();
+  await page.keyboard.press("Enter");
+
+  await expect(status(page)).toBeEmpty();
+  await expect(page.locator(".selection.entered")).toHaveCount(0);
+  // From the page itself, the shortcut still works.
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".selection.entered")).toHaveCount(1);
+});
+
+test("a long hint scrolls and keeps Close in sight on a phone", async ({
+  page,
+}) => {
+  const name = "Upstairs landing beside the big window ".repeat(8);
+  await open(page);
+  await page.evaluate(
+    (itemName) =>
+      window.__ODS_E2E__.setWarnings([
+        { code: "elements_dropped", itemId: "temperature", itemName },
+      ]),
+    name
+  );
+  await page.getByRole("button", { name: "Dashboards", exact: true }).click();
+  await openDashboard(page, "Hallway overview");
+  await page.getByRole("button", { name: "Dashboards", exact: true }).click();
+  await openDashboard(page, "Kitchen display");
+  await sendElsewhere(page, name);
+  await page.setViewportSize({ width: 360, height: 640 });
+  await expect(status(page)).toContainText("Upstairs");
+
+  for (const hint of [status(page), page.locator(".narrow-warning")]) {
+    const box = (await hint.locator("ha-alert").boundingBox())!;
+    expect(box.height).toBeLessThan(130);
+    const button = hint.getByRole("button", { name: "Dismiss alert" });
+    await expect(button).toBeInViewport({ ratio: 1 });
+    const text = hint.getByRole("group");
+    expect(await text.evaluate((e) => e.scrollHeight > e.clientHeight)).toBe(
+      true
+    );
+    await button.click();
+  }
 });
 
 test("the status and another notice do not hide each other", async ({

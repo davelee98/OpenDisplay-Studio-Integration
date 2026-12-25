@@ -22,6 +22,15 @@ export class MockDeliveries {
     this.canSubscribe = canSubscribe;
   }
 
+  /** The connection of the harness is never lost. */
+  public readonly addEventListener = (): void => undefined;
+  public readonly removeEventListener = (): void => undefined;
+
+  /** How many pages listen to the news about a display. */
+  public listening(deviceId: string): number {
+    return this.listeners.get(deviceId)?.size ?? 0;
+  }
+
   public readonly subscribeMessage: HomeAssistant["connection"]["subscribeMessage"] =
     async (callback, message) => {
       if (!this.canSubscribe) {

@@ -121,6 +121,7 @@ import {
   isInPopup,
   isMacPlatform,
   isTypingTarget,
+  usesEnter,
 } from "./dom";
 import {
   DASHBOARD_FILE_ACCEPT,
@@ -199,7 +200,7 @@ import {
 } from "./save-conflict";
 import * as api from "./studio-api";
 import { clamp } from "./math";
-import { baseStyles, chromeStyles } from "./studio-styles";
+import { baseStyles, chromeStyles, hintStyles } from "./studio-styles";
 import { DEFAULT_VIEWPORT, type Viewport } from "./viewport";
 import type {
   PreviewState,
@@ -391,6 +392,7 @@ export class OdsApp extends LitElement {
   static styles = [
     baseStyles,
     chromeStyles,
+    hintStyles,
     css`
       :host {
         --studio-accent: var(--primary-color, #03a9f4);
@@ -659,7 +661,16 @@ export class OdsApp extends LitElement {
       void this.convertWidgets();
     }
     this.pictures.update(this.dashboards);
-    if (this.isConnected) this.deliveries.follow(this.hass, this.current);
+    this.followDeliveries();
+  }
+  /** Nobody sees the news in the list of dashboards or in the settings. */
+  private followDeliveries(): void {
+    const isEditor = this.view !== "dashboards" && this.view !== "settings";
+    if (this.isConnected && isEditor) {
+      this.deliveries.follow(this.hass, this.current);
+    } else {
+      this.deliveries.pause();
+    }
   }
   protected updated(changed: PropertyValues<this>): void {
     if (changed.has("hass")) {
@@ -1160,10 +1171,11 @@ export class OdsApp extends LitElement {
     if (!this.hass || !this.current) return;
     this.sending = true;
     this.error = "";
-    const showAnswer = this.deliveries.beginSend();
+    const send = this.deliveries.beginSend();
     try {
-      showAnswer(await api.sendToDevice(this.hass, this.current));
+      send.answer(await api.sendToDevice(this.hass, this.current));
     } catch (error) {
+      if (!send.isWanted()) return;
       this.error = messageFrom(error, strings.app.sendFailed);
     } finally {
       this.sending = false;
@@ -1806,6 +1818,7 @@ export class OdsApp extends LitElement {
       this.settingsDialog ||
       isTypingTarget(event) ||
       isInPopup(event) ||
+      usesEnter(event, this.focusSource.isPointer) ||
       this.view === "dashboards" ||
       this.view === "settings"
     ) {
@@ -3721,11 +3734,13 @@ export class OdsApp extends LitElement {
           dismissable
           @alert-dismissed-clicked=${this.closeWarnings}
         >
-          ${
-            warnings.length === 1
-              ? warningText(first)
-              : strings.warnings.several(warnings.length)
-          }
+          <div class="hint-text" role="group" tabindex="0">
+            ${
+              warnings.length === 1
+                ? warningText(first)
+                : strings.warnings.several(warnings.length)
+            }
+          </div>
         </ha-alert>
       </div>
     `;

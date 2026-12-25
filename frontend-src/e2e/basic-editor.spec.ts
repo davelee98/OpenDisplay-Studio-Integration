@@ -86,7 +86,7 @@ test("after the first cell of a region the hint asks for the second", async ({
 
   await cell(page, 1, 1).click();
 
-  await expect(page.locator("ods-region-layer").getByRole("status")).toHaveText(
+  await expect(page.getByRole("status")).toHaveText(
     "Click a second cell to finish the region."
   );
 });
@@ -101,9 +101,7 @@ test("a joined region cannot be cut by another one", async ({ page }) => {
 
   await cell(page, 1, 2).click();
   await cell(page, 1, 3).hover();
-  await expect(
-    page.locator("ods-region-layer").getByRole("status")
-  ).toContainText("cut a region in two");
+  await expect(page.getByRole("status")).toContainText("cut a region in two");
   await cell(page, 1, 3).click();
 
   await expect(regions).toHaveCount(before);

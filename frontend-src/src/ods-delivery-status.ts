@@ -2,14 +2,14 @@ import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import type { DeliveryMessage } from "./delivery-status";
 import { emit } from "./events";
-import { baseStyles } from "./studio-styles";
+import { baseStyles, hintStyles } from "./studio-styles";
 
-/**
- * Says whether a sent picture arrived, waits for a sleeping display or was dropped. */
+/** Says whether a sent picture arrived, waits for a sleeping display or was dropped. */
 @customElement("ods-delivery-status")
 export class OdsDeliveryStatus extends LitElement {
   static styles = [
     baseStyles,
+    hintStyles,
     css`
       .place {
         display: flex;
@@ -35,15 +35,16 @@ export class OdsDeliveryStatus extends LitElement {
         dismissable
         @alert-dismissed-clicked=${() => emit(this, "delivery-status-close")}
       >
-        ${this.message.text}
+        <div class="hint-text" role="group" tabindex="0">
+          ${this.message.text}
+        </div>
       </ha-alert>
     `;
   }
 
-  /** The status is always there, because only its changes are read out. */
   protected render(): TemplateResult {
     return html`
-      <div class="place" role="status">${this.renderMessage()}</div>
+      <div class="place">${this.renderMessage()}</div>
     `;
   }
 }
