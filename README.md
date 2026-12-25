@@ -109,7 +109,8 @@ number of columns and rows and the gap between the cells.
 </p>
 
 **2. Make the regions.** Click one cell, then another: the cells between them become one
-region. A region that would be cut in two is refused. Double-click a region to remove it; its cells are free again. Regions are lettered A, B, C … in the order you made them.
+region. A region that would be cut in two is refused. Double-click a joined region to get its cells
+back. Regions are lettered A, B, C … in the order you made them.
 
 <p align="center">
   <img src="docs/images/basic-join.webp" alt="Choosing the second cell of a region" width="900">
@@ -125,6 +126,14 @@ become too small. Hold <kbd>Alt</kbd> to place it freely.
 
 <p align="center">
   <img src="docs/images/basic-divider.webp" alt="The line between the first two columns dragged to a quarter; every region shows its size in pixels" width="900">
+</p>
+
+To make two regions out of one, click it and choose *Side by side* or *One above the other* on the
+left. Its widget stays in the left or top part, and the line between the parts moves only these two.
+Double-click a part to undo the split.
+
+<p align="center">
+  <img src="docs/images/basic-split.webp" alt="A region split into two parts, one above the other, with the buttons for it on the left" width="900">
 </p>
 
 **3. Fill them with widgets.** On the *Widgets* tab drag a widget into a region, or select

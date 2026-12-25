@@ -49,13 +49,6 @@ export const partsOf = (
     splitsOf(layout)
   );
 
-/** The region of the grid that a region is or was split off from. */
-export const blockOf = (
-  layout: GridLayout,
-  regionId: string
-): GridRegion | undefined =>
-  layout.regions.find((block) => partsOf(layout, [block]).has(regionId));
-
 export const isSplit = (layout: GridLayout, block: GridRegion): boolean =>
   splitsOf(layout).some(({ region }) => region === block.id);
 
@@ -193,6 +186,26 @@ const regionPlaces = (layout: GridLayout): Map<string, RegionPlace> => {
       },
     ])
   );
+};
+
+/**
+ * The region that is where another one was before the layout changed: the same one, or else
+ * the one that took it in.
+ */
+export const regionInPlaceOf = (
+  before: GridLayout,
+  after: GridLayout,
+  regionId: string
+): string | undefined => {
+  const places = sharesOf(after);
+  if (places.has(regionId)) return regionId;
+  const place = sharesOf(before).get(regionId);
+  if (!place) return undefined;
+  const x = (place.left + place.right) / 2;
+  const y = (place.top + place.bottom) / 2;
+  const takesIn = ({ left, top, right, bottom }: RegionPlace): boolean =>
+    x > left && x < right && y > top && y < bottom;
+  return [...places].find(([, other]) => takesIn(other))?.[0];
 };
 
 const byPlace = (first: RegionPlace, second: RegionPlace): number =>

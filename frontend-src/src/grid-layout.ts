@@ -6,7 +6,13 @@ import {
   takeBackSplit,
   withoutLostSplits,
 } from "./region-splits";
-import type { GridLayout, GridRegion, LayoutFrames } from "./types";
+import type {
+  CutDirection,
+  GridLayout,
+  GridRegion,
+  LayoutFrames,
+  RegionSplit,
+} from "./types";
 
 export interface CellPosition {
   row: number;
@@ -72,16 +78,23 @@ export const regionAt = (
     )
   );
 
-/** The rectangle of cells between two corners, whichever way they are given. */
-export const rectangleBetween = (
-  from: CellPosition,
-  to: CellPosition
-): CellRectangle => ({
-  row: Math.min(from.row, to.row),
-  column: Math.min(from.column, to.column),
-  rowSpan: Math.abs(from.row - to.row) + 1,
-  columnSpan: Math.abs(from.column - to.column) + 1,
-});
+/** The smallest rectangle of cells that takes in two others, whichever way they are given. */
+export const rectangleAround = (
+  first: CellRectangle,
+  second: CellRectangle
+): CellRectangle => {
+  const row = Math.min(first.row, second.row);
+  const column = Math.min(first.column, second.column);
+  const bottom = Math.max(
+    first.row + first.rowSpan,
+    second.row + second.rowSpan
+  );
+  const right = Math.max(
+    first.column + first.columnSpan,
+    second.column + second.columnSpan
+  );
+  return { row, column, rowSpan: bottom - row, columnSpan: right - column };
+};
 
 /**
  * The regions of the layout, and a one-cell region in each cell none of them covers. A new
@@ -130,7 +143,10 @@ export const evenLayout = (
   regions: fillGaps({ columns, rows, gap, regions: [] }),
 });
 
-const isInside = (region: CellRectangle, rectangle: CellRectangle): boolean =>
+export const isInside = (
+  region: CellRectangle,
+  rectangle: CellRectangle
+): boolean =>
   region.row >= rectangle.row &&
   region.column >= rectangle.column &&
   region.row + region.rowSpan <= rectangle.row + rectangle.rowSpan &&
@@ -204,6 +220,22 @@ export const breakUpRegion = (
   occupied: ReadonlySet<string>
 ): GridLayout =>
   takeBackSplit(layout, regionId, occupied) ?? cutIntoCells(layout, regionId);
+
+/**
+ * Splits a region in two equal parts, side by side or one above the other. The first part
+ * keeps its id and so the widget; the other one is new.
+ */
+export const splitRegion = (
+  layout: GridLayout,
+  region: string,
+  direction: CutDirection
+): GridLayout => {
+  const ids = new Set(regionIdsOf(layout));
+  if (!ids.has(region)) return layout;
+  const newRegion = unusedRegionId(ids);
+  const split: RegionSplit = { region, newRegion, direction, sizes: [1, 1] };
+  return { ...layout, splits: [...(layout.splits ?? []), split] };
+};
 
 const cutIntoCells = (layout: GridLayout, regionId: string): GridLayout => {
   const region = layout.regions.find((candidate) => candidate.id === regionId);

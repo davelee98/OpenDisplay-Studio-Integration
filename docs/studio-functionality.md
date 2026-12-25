@@ -176,8 +176,20 @@ right move a line between columns, up and down one between rows.
   Escape puts it back. A key that is held down is one undo step.
 - There are no lines to drag when the grid is larger than the display.
 
-**The sizes in the YAML, and split regions.** The YAML gives columns and rows different sizes. It can
-also split a region in two, which the editor shows but cannot do yet.
+**Splitting a region.** In Layout, select a region, even a single cell, and choose *Side by side* or
+*One above the other* on the left. It becomes two equal parts with the usual gap between them.
+
+- The left or top part keeps the letter, the widget and the selection. The other part is empty and
+  gets the next letter. No other region changes.
+- Each part needs 24 px. Otherwise the button is off and the reason is below it, such as "Region B
+  is 50 px wide. Side by side needs 56 px." A grid larger than the display cannot be split.
+- A widget may need more room than its part has. Then it shows the usual warning.
+- A part can be split again, and its line can be moved like the others.
+- To join, a click on a part stands for its whole region. Clicking two parts of one region makes it
+  whole again.
+
+**Sizes and splits in the YAML.** The YAML gives columns and rows different sizes and lists the
+splits:
 
 ```yaml
 layout:
@@ -203,10 +215,9 @@ layout:
 - Studio stores and exports these settings as they were written. A layout that has them must leave
   every column, row and part at least one pixel, also where no widget is. Otherwise it is refused
   as one that does not fit the display.
-- Joining takes a split region as a whole. Opposite corners of one join its parts again. Joining
-  keeps the other splits and all sizes.
-- Double-clicking a split region takes back the last split of its first part, with later splits of
-  the two halves. The region keeps the first widget in them.
+- Joining takes a split region as a whole and keeps the other splits and all sizes.
+- Double-clicking a part takes back the last split it came from, with later splits of the two
+  halves. The region keeps the first widget in them.
 - Another number of columns or rows makes these equal again. The regions that stay keep their
   splits. A ready-made layout drops sizes and splits.
 
@@ -234,6 +245,7 @@ anything changes. The change is one undo step.
 See [region operations](../frontend-src/src/grid-layout.ts),
 [split regions](../frontend-src/src/region-splits.ts),
 [moving a line](../frontend-src/src/divider-move.ts),
+[room for a split](../frontend-src/src/split-room.ts),
 [ready-made layouts](../frontend-src/src/ready-made-layouts.ts),
 [widget placement](../frontend-src/src/basic-ops.ts),
 [layout validation](../custom_components/opendisplay_studio/basic_layout.py) and
