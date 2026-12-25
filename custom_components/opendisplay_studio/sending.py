@@ -163,8 +163,8 @@ class SendRequest(NamedTuple):
 class SentDashboard:
     """A picture that was handed to OpenDisplay, and what each display said to it."""
 
-    # That of the first display. For another frame it can have another size, but it is
-    # made of the same data. None if every display has to wait: then nothing is drawn.
+    # That of the first display. Behind another frame it is smaller, with the same data.
+    # None if every display has to wait: then nothing is drawn.
     rendered: RenderedDashboard | None
     # By device ID. Each error names its display and is safe to show.
     outcomes: dict[str, Outcome]
