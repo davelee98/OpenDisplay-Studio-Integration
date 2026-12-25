@@ -2464,8 +2464,14 @@ acceptance of phase 9.
   those of Home Assistant's statistics, for hours too, because only they count a replaced meter
   correctly. The legend says what a bar means, such as "Electricity kWh per day". The bars of up to
   four meters differ in black and white. A time without numbers has dots at zero instead of a line.
-- [ ] **18.9 Energy overview.** Solar, grid, battery and home, now and today. It starts with the
+- [x] **18.9 Energy overview.** Solar, grid, battery and home, now and today. It starts with the
   sources of Home Assistant's energy dashboard.
+  *Done as `energy-overview`.* It always shows the sources of the energy dashboard, so there is
+  nothing to pick, and it says so when that is not set up. Its provider `home_energy` is shared, so
+  other Inklets can use it. Words tell the direction of the power. The home is worked out as in
+  Home Assistant, and only when everything else is known. "Today" ends with the last full hour, as
+  there. The Inklet asks to be drawn again once an hour and not with each change of the power. A
+  small frame leaves out today first, then the icons.
 - [x] **18.10 Countdown.** Days until a date, or until the next event of a calendar.
   *Done as `countdown`.* The date is entered with Home Assistant's date picker and can repeat
   every year. A picked calendar goes before the date. Days are calendar days, so the number
