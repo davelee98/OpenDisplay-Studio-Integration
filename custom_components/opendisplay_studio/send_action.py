@@ -64,16 +64,17 @@ def _chosen_displays(call: ServiceCall, dashboard: Dashboard) -> list[str]:
     return [own_display]
 
 
-async def _async_uploads(
-    hass: HomeAssistant, dashboard: Dashboard, device_ids: list[str], call: ServiceCall
+async def async_send_or_raise(
+    hass: HomeAssistant,
+    dashboard: Dashboard,
+    device_ids: list[str],
+    request: SendRequest,
 ) -> SentDashboard:
-    """Send the dashboard and return its picture and how that ended for each display."""
-    request = SendRequest(
-        origin="automation",
-        force=call.data["force"],
-        context=call.context,
-        asked=hass.data[DOMAIN].sent_pictures.number_request(),
-    )
+    """
+    Send the dashboard and return its picture and how that ended for each display.
+
+    If it cannot be drawn, this raises an error for the user.
+    """
     try:
         return await async_send_dashboard(hass, dashboard, device_ids, request)
     except (DashboardCompileError, OdlRenderError) as err:
@@ -129,7 +130,13 @@ async def _async_send(call: ServiceCall) -> ServiceResponse:
     fitting = [device_id for device_id in device_ids if device_id not in outcomes]
     next_change_at: str | None = None
     if fitting:
-        sent = await _async_uploads(hass, dashboard, fitting, call)
+        request = SendRequest(
+            origin="automation",
+            force=call.data["force"],
+            context=call.context,
+            asked=hass.data[DOMAIN].sent_pictures.number_request(),
+        )
+        sent = await async_send_or_raise(hass, dashboard, fitting, request)
         outcomes |= sent.outcomes
         # Nothing is drawn while every display has to wait.
         change = sent.rendered and sent.rendered.compiled.next_change_at

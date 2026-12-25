@@ -36,12 +36,24 @@ def ready_dashboard(store: DashboardStore, dashboard_id: str) -> Dashboard:
     return dashboard
 
 
+def fits(
+    device_id: str,
+    size: tuple[int, int] | None,
+    own_display: str | None,
+    picture_size: tuple[int, int] | None,
+) -> bool:
+    """Return whether a display of this size can show a dashboard."""
+    # The editor sends to the dashboard's own display whatever its size is.
+    return device_id == own_display or size == picture_size
+
+
 def unfit_displays(
     hass: HomeAssistant, dashboard: Dashboard, device_ids: list[str]
 ) -> dict[str, HomeAssistantError]:
     """Return why the dashboard cannot be sent to some displays, before drawing it."""
     loaded = {device["id"]: device for device in list_display_devices(hass)}
-    width, height = sent_picture_size(dashboard)
+    picture_size = sent_picture_size(dashboard)
+    own_display = dashboard["display"]["deviceId"]
     unfit: dict[str, HomeAssistantError] = {}
     for device_id in device_ids:
         device = loaded.get(device_id)
@@ -52,17 +64,15 @@ def unfit_displays(
                 if name is None
                 else refusal("display_unavailable", display=name)
             )
-        elif (
-            # The editor sends to the dashboard's own display whatever its size is.
-            device_id != dashboard["display"]["deviceId"]
-            and (device["width"], device["height"]) != (width, height)
+        elif not fits(
+            device_id, (device["width"], device["height"]), own_display, picture_size
         ):
             unfit[device_id] = refusal(
                 "display_size",
                 display=device["name"],
                 display_size=f"{device['width']} x {device['height']}",
                 dashboard=dashboard["name"],
-                picture_size=f"{width} x {height}",
+                picture_size=f"{picture_size[0]} x {picture_size[1]}",
             )
     return unfit
 

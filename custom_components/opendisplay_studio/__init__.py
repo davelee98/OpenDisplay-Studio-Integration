@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -26,6 +27,7 @@ from .const import (
 from .dashboards import DashboardStore
 from .delivery_news import async_watch_deliveries
 from .delivery_times import DeliveryTimes
+from .display_entities import async_remove_lost_entities
 from .fonts import FONT_FOLDER, FontLibrary
 from .http import RenderedImageView
 from .http_fonts import FontFileView, IconFontView
@@ -61,6 +63,7 @@ class OpenDisplayStudioData:
 
 type OpenDisplayStudioConfigEntry = ConfigEntry[None]
 
+PLATFORMS = (Platform.BUTTON, Platform.SELECT, Platform.SENSOR, Platform.SWITCH)
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
@@ -107,19 +110,23 @@ async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, _entry: OpenDisplayStudioConfigEntry
+    hass: HomeAssistant, entry: OpenDisplayStudioConfigEntry
 ) -> bool:
-    """Set up the local integration config entry."""
+    """Begin to send by itself, and add the entities of each display."""
     studio: OpenDisplayStudioData = hass.data[DOMAIN]
     studio.pending_sends.open()
     studio.auto_refresh.start()
+    async_remove_lost_entities(hass, entry)
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
 
 async def async_unload_entry(
-    hass: HomeAssistant, _entry: OpenDisplayStudioConfigEntry
+    hass: HomeAssistant, entry: OpenDisplayStudioConfigEntry
 ) -> bool:
-    """Stop what sends by itself. Nothing else belongs to the config entry."""
+    """Stop what sends by itself, and unload the entities."""
+    if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        return False
     studio: OpenDisplayStudioData = hass.data[DOMAIN]
     studio.auto_refresh.stop()
     studio.pending_sends.close()

@@ -242,6 +242,12 @@ def loaded_display(hass: HomeAssistant, device_id: str) -> object | None:
     return next((data for data in loaded if data is not None), None)
 
 
+def display_size(hass: HomeAssistant, device_id: str) -> tuple[int, int] | None:
+    """Return the size of the picture that fills a display, None if it is not loaded."""
+    runtime = cast("Any", loaded_display(hass, device_id))
+    return None if runtime is None else _size(runtime.device_config.displays[0])
+
+
 def power_source(hass: HomeAssistant, device_id: str) -> Power:
     """Return what feeds a display, as far as its configuration tells."""
     runtime = loaded_display(hass, device_id)
