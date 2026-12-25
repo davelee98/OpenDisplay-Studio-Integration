@@ -1,0 +1,51 @@
+{
+  "format": "opendisplay-studio-dashboard",
+  "version": 2,
+  "dashboard": {
+    "name": "Waste collection",
+    "mode": "basic",
+    "language": "en",
+    "display": {
+      "width": 296,
+      "height": 160,
+      "palette": "bw"
+    },
+    "layout": {
+      "columns": 1,
+      "rows": 1,
+      "gap": 8,
+      "regions": [
+        {
+          "id": "main",
+          "row": 0,
+          "column": 0,
+          "rowSpan": 1,
+          "columnSpan": 1
+        }
+      ]
+    },
+    "items": [
+      {
+        "id": "bins",
+        "kind": "widget",
+        "name": "Waste collection",
+        "region": "main",
+        "widget": {
+          "type": "waste-collection"
+        }
+      }
+    ]
+  },
+  "slots": [
+    {
+      "id": "bins",
+      "label": "Waste collection calendars",
+      "fills": [
+        {
+          "item": "bins",
+          "source": "bins"
+        }
+      ]
+    }
+  ]
+}

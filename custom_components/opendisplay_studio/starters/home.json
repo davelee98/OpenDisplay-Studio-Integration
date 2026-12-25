@@ -1,0 +1,229 @@
+{
+  "format": "opendisplay-studio-dashboard",
+  "version": 2,
+  "dashboard": {
+    "name": "Home overview",
+    "mode": "advanced",
+    "language": "en",
+    "display": {
+      "width": 800,
+      "height": 480,
+      "palette": "bw"
+    },
+    "items": [
+      {
+        "id": "date",
+        "kind": "widget",
+        "name": "Date",
+        "frame": {
+          "x": 8,
+          "y": 8,
+          "width": 312,
+          "height": 64
+        },
+        "widget": {
+          "type": "clock",
+          "options": {
+            "format": "date"
+          }
+        }
+      },
+      {
+        "id": "today",
+        "kind": "widget",
+        "name": "Weather today",
+        "frame": {
+          "x": 8,
+          "y": 80,
+          "width": 312,
+          "height": 168
+        },
+        "widget": {
+          "type": "hero-weather"
+        }
+      },
+      {
+        "id": "hours",
+        "kind": "widget",
+        "name": "Next hours",
+        "frame": {
+          "x": 8,
+          "y": 256,
+          "width": 312,
+          "height": 128
+        },
+        "widget": {
+          "type": "hourly-weather-chart"
+        }
+      },
+      {
+        "id": "agenda-title",
+        "kind": "widget",
+        "name": "Agenda title",
+        "frame": {
+          "x": 328,
+          "y": 8,
+          "width": 464,
+          "height": 32
+        },
+        "widget": {
+          "type": "section-title",
+          "options": {
+            "text": "Agenda"
+          }
+        }
+      },
+      {
+        "id": "agenda",
+        "kind": "widget",
+        "name": "Agenda",
+        "frame": {
+          "x": 328,
+          "y": 48,
+          "width": 464,
+          "height": 336
+        },
+        "widget": {
+          "type": "agenda"
+        }
+      },
+      {
+        "id": "indoor-temperature",
+        "kind": "widget",
+        "name": "Indoor temperature",
+        "frame": {
+          "x": 8,
+          "y": 392,
+          "width": 190,
+          "height": 80
+        },
+        "widget": {
+          "type": "sensor-card"
+        }
+      },
+      {
+        "id": "indoor-humidity",
+        "kind": "widget",
+        "name": "Indoor humidity",
+        "frame": {
+          "x": 206,
+          "y": 392,
+          "width": 190,
+          "height": 80
+        },
+        "widget": {
+          "type": "sensor-card"
+        }
+      },
+      {
+        "id": "states",
+        "kind": "widget",
+        "name": "Doors and lights",
+        "frame": {
+          "x": 404,
+          "y": 392,
+          "width": 388,
+          "height": 80
+        },
+        "widget": {
+          "type": "status-list"
+        }
+      }
+    ]
+  },
+  "slots": [
+    {
+      "id": "weather",
+      "label": "Weather",
+      "fills": [
+        {
+          "item": "today",
+          "source": "weather"
+        },
+        {
+          "item": "hours",
+          "source": "weather"
+        }
+      ]
+    },
+    {
+      "id": "calendars",
+      "label": "Your calendars",
+      "fills": [
+        {
+          "item": "agenda",
+          "source": "calendars"
+        }
+      ]
+    },
+    {
+      "id": "indoor-temperature",
+      "label": "Indoor temperature",
+      "fills": [
+        {
+          "item": "indoor-temperature",
+          "source": "entities"
+        }
+      ],
+      "selector": {
+        "entity": {
+          "filter": {
+            "domain": "sensor",
+            "device_class": "temperature"
+          }
+        }
+      }
+    },
+    {
+      "id": "indoor-humidity",
+      "label": "Indoor humidity",
+      "fills": [
+        {
+          "item": "indoor-humidity",
+          "source": "entities"
+        }
+      ],
+      "selector": {
+        "entity": {
+          "filter": {
+            "domain": "sensor",
+            "device_class": "humidity"
+          }
+        }
+      }
+    },
+    {
+      "id": "states",
+      "label": "Doors and lights",
+      "fills": [
+        {
+          "item": "states",
+          "source": "entities"
+        }
+      ],
+      "selector": {
+        "entity": {
+          "filter": [
+            {
+              "domain": [
+                "cover",
+                "light",
+                "lock"
+              ]
+            },
+            {
+              "domain": "binary_sensor",
+              "device_class": [
+                "door",
+                "garage_door",
+                "lock",
+                "opening",
+                "window"
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

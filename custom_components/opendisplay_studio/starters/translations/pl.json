@@ -1,0 +1,121 @@
+{
+  "my-day": {
+    "name": "Mój dzień",
+    "description": "Najbliższe wydarzenia, dzisiejsza pogoda i data, do przedpokoju lub kuchni.",
+    "items": {
+      "agenda": "Agenda",
+      "weather": "Pogoda dzisiaj",
+      "date": "Data"
+    },
+    "slots": {
+      "calendars": "Twoje kalendarze",
+      "weather": "Pogoda"
+    }
+  },
+  "weather": {
+    "name": "Pogoda",
+    "description": "Pogoda teraz i w najbliższych godzinach oraz Słońce i Księżyc. Tylko jedno pytanie.",
+    "items": {
+      "today": "Pogoda dzisiaj",
+      "sky": "Słońce i Księżyc",
+      "hours": "Najbliższe godziny"
+    },
+    "slots": {
+      "weather": "Pogoda"
+    }
+  },
+  "family": {
+    "name": "Tablica rodzinna",
+    "description": "Kalendarz, zadania i terminy wywozu śmieci całej rodziny, do kuchni.",
+    "items": {
+      "calendar": "Kalendarz rodzinny",
+      "tasks": "Lista zadań",
+      "bins": "Wywóz śmieci"
+    },
+    "slots": {
+      "calendars": "Kalendarze rodziny",
+      "lists": "Listy zadań",
+      "bins": "Kalendarze wywozu śmieci"
+    }
+  },
+  "climate": {
+    "name": "Klimat w domu",
+    "description": "Temperatura i wilgotność w domu oraz temperatura na zewnątrz w ciągu ostatnich 24 godzin.",
+    "items": {
+      "indoor-temperature": "Temperatura w domu",
+      "indoor-humidity": "Wilgotność w domu",
+      "outdoor-temperature": "Temperatura na zewnątrz"
+    },
+    "slots": {
+      "outdoor-temperature": "Temperatura na zewnątrz",
+      "indoor-temperature": "Temperatura w domu",
+      "indoor-humidity": "Wilgotność w domu"
+    }
+  },
+  "door-sign": {
+    "name": "Tabliczka na drzwi",
+    "description": "Wolne czy zajęte i do kiedy, na drzwi domowego biura lub sali spotkań.",
+    "items": {
+      "room": "Status pokoju"
+    },
+    "slots": {
+      "calendar": "Kalendarz pokoju lub osoby"
+    }
+  },
+  "bins": {
+    "name": "Wywóz śmieci",
+    "description": "Który kosz wystawić jako następny, na mały wyświetlacz przy drzwiach.",
+    "items": {
+      "bins": "Wywóz śmieci"
+    },
+    "slots": {
+      "bins": "Kalendarze wywozu śmieci"
+    }
+  },
+  "home": {
+    "name": "Przegląd domu",
+    "description": "Pogoda, wydarzenia, klimat w domu oraz otwarte drzwi i światła, na ścianę w przedpokoju.",
+    "items": {
+      "date": "Data",
+      "today": "Pogoda dzisiaj",
+      "hours": "Najbliższe godziny",
+      "agenda-title": "Tytuł agendy",
+      "agenda": "Agenda",
+      "indoor-temperature": "Temperatura w domu",
+      "indoor-humidity": "Wilgotność w domu",
+      "states": "Drzwi i światła"
+    },
+    "slots": {
+      "weather": "Pogoda",
+      "calendars": "Twoje kalendarze",
+      "indoor-temperature": "Temperatura w domu",
+      "indoor-humidity": "Wilgotność w domu",
+      "states": "Drzwi i światła"
+    },
+    "texts": {
+      "agenda-title": "Agenda"
+    }
+  },
+  "house-check": {
+    "name": "Kontrola domu",
+    "description": "Baterie do wymiany, otwarte drzwi i światła oraz czujniki, do pomieszczenia gospodarczego.",
+    "items": {
+      "batteries-title": "Tytuł baterii",
+      "states-title": "Tytuł drzwi i świateł",
+      "batteries": "Baterie",
+      "states": "Drzwi i światła",
+      "outdoor-temperature": "Temperatura na zewnątrz",
+      "sensors": "Więcej czujników"
+    },
+    "slots": {
+      "batteries": "Baterie",
+      "states": "Drzwi i światła",
+      "outdoor-temperature": "Temperatura na zewnątrz",
+      "sensors": "Więcej czujników"
+    },
+    "texts": {
+      "batteries-title": "Baterie",
+      "states-title": "Drzwi i światła"
+    }
+  }
+}

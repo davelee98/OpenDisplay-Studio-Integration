@@ -148,7 +148,7 @@ class EntityQuestions:
                 "label": slot.label,
                 "max": slot.limit,
                 "usedBy": list(dict.fromkeys(use.item_name for use in slot.uses)),
-                **offers.fitting([use.config for use in slot.uses]),
+                **offers.fitting(slot.configs),
             }
             for slot in self._slots.values()
         ]
@@ -218,7 +218,7 @@ class EntityQuestions:
                     f"{slot.label} takes at most {slot.limit} entities",
                 )
             for chosen in chosen_ids:
-                self._check_fits(chosen, [use.config for use in slot.uses])
+                self._check_fits(chosen, slot.configs)
 
     def _check_fits(self, chosen: str, configs: list[dict[str, Any]]) -> None:
         if not self._home.exists(chosen):
