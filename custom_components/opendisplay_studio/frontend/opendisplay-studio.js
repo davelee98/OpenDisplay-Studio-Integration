@@ -6193,13 +6193,14 @@ var po = 60, mo = 3600, ho = (e, t) => {
 }, Bo = {
 	grid: [],
 	extra: []
-}, Vo = "transparent", Ho = (e, t) => t.find((t) => t.type === e.primitive.type), Uo = (e, t, n, r, i, a = !1) => ({
+}, Vo = "transparent", Ho = (e, t) => t.find((t) => t.type === e.primitive.type), Uo = (e, t, n, r, i, a = !1, o = !1) => ({
 	label: e,
 	key: t,
 	value: n,
 	min: r,
 	max: i,
-	stored: a
+	stored: a,
+	decimal: o
 }), Wo = (e, t) => {
 	let { width: n, height: r } = t.display, i = A.fields;
 	return {
@@ -6237,7 +6238,7 @@ var po = 60, mo = 3600, ho = (e, t) => {
 	};
 }, qo = (e, t, n) => {
 	let r = n.display, i = e.axis === "x" ? r.width : r.height, a = e.shape === "coordinate";
-	return Uo(e.label, e.key, Number(t[e.key]), a ? 0 : $t(e.min, r, 0), a ? i : $t(e.max, r, i), !0);
+	return Uo(e.label, e.key, Number(t[e.key]), a ? 0 : $t(e.min, r, 0), a ? i : $t(e.max, r, i), !0, e.decimal);
 }, Jo = (e) => e.shape === "coordinate" || e.shape === "number", Yo = (e) => Jo(e) && !e.optional, Xo = (e, t, n) => {
 	let r = { ...e.primitive };
 	return {
@@ -28967,13 +28968,13 @@ var KO = 340, qO = 560, JO = () => ({
 	expand() {
 		H(this, "inspector-collapse", { collapsed: !1 });
 	}
-	numberFrom(e) {
-		let t = Math.round(Number(e.detail.value));
-		return Number.isFinite(t) ? t : void 0;
+	numberFrom(e, t = !1) {
+		let n = Number(e.detail.value), r = t ? n : Math.round(n);
+		return Number.isFinite(r) ? r : void 0;
 	}
 	onItemFieldChange(e, t) {
 		e.stopPropagation();
-		let n = this.numberFrom(e);
+		let n = this.numberFrom(e, t.decimal);
 		n !== void 0 && (t.stored && t.key.includes("_") ? H(this, "primitive-change", { value: { [t.key]: n } }) : H(this, "item-number-change", {
 			key: t.key,
 			value: n
@@ -29111,6 +29112,7 @@ var KO = 340, qO = 560, JO = () => ({
         .value=${e.value}
         .min=${e.min}
         .max=${e.max}
+        .decimal=${e.decimal}
         .disabled=${t.locked || !n}
         @field-change=${(t) => this.onItemFieldChange(t, e)}
       ></ods-property-field>

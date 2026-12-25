@@ -267,6 +267,7 @@ describe("editing point primitives through their definition", () => {
   it.each([
     ["arc", "start_angle", 721, 720],
     ["arc", "end_angle", -400, -360],
+    ["arc", "end_angle", 22.5, 22.5],
     ["multiline", "offset_y", 0, 1],
     ["multiline", "offset_y", 9999, 512],
     ["multiline", "offset_y", 40, 40],

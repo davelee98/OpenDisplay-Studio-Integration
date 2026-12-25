@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The start and end angle of an arc can have a fraction, such as 22.5 degrees.
 - Studio can keep how many pixels the frame of a display hides at each edge. Every dashboard then
   gets smaller on that display, so that nothing is behind the frame. Text stays as sharp as before.
   The fields to enter the numbers follow in the panel.
