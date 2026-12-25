@@ -32,6 +32,7 @@ from .display_settings import DisplaySettingsStore
 from .fonts import FONT_FOLDER, FontLibrary
 from .http import RenderedImageView
 from .http_fonts import FontFileView, IconFontView
+from .kept_pictures import KeptPictures
 from .measure import use_font_directories
 from .panel import async_register_panel
 from .pauses import Pauses
@@ -73,6 +74,11 @@ class OpenDisplayStudioData:
     def send_log(self) -> SendLog:
         """The last sends to each display, in the same file as those times."""
         return self.delivery_times.send_log
+
+    @property
+    def kept_pictures(self) -> KeptPictures:
+        """The pictures of those sends, as long as there is room for them."""
+        return self.delivery_times.kept_pictures
 
 
 type OpenDisplayStudioConfigEntry = ConfigEntry[None]
