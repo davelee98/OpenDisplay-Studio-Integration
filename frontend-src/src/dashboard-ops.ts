@@ -40,7 +40,8 @@ import {
 import {
   containerLayoutOf,
   planLayoutChange,
-  setLayoutRule,
+  releaseSize,
+  setRuleByHand,
   type ContainerLayout,
   type LayoutChoice,
 } from "./layout-controls";
@@ -531,19 +532,23 @@ const unlockedContainer = (
   return item && isContainer(item) && !item.locked ? item : undefined;
 };
 
-/** Changes one layout rule of an item that is not locked; `null` takes it out. */
+/** Changes one layout rule of an item that is not locked by hand; `null` takes it out. */
 export const changeLayoutRule = (
   dashboard: Dashboard,
   itemId: string,
   key: keyof LayoutRuleValues,
   value: unknown
 ): void => {
-  const item = findItem(dashboard.items, itemId);
-  if (item && !item.locked) setLayoutRule(item, key, value);
+  const found = locate(dashboard.items, itemId);
+  if (!found || found.item.locked) return;
+  const around = containerLayoutOf(found.parent?.layoutRules ?? {});
+  setRuleByHand(found.item, key, value, around);
 };
 
 /** Gives a container another layout and leaves its elements to that. */
 const setLayout = (container: ContainerItem, layout: ContainerLayout): void => {
+  const before = containerLayoutOf(container.layoutRules ?? {});
+  for (const child of container.children) releaseSize(child, before, layout);
   const { rules } = planLayoutChange(container, layout);
   if (rules) container.layoutRules = rules;
   else delete container.layoutRules;

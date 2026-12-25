@@ -160,7 +160,11 @@ test.beforeEach(async ({ page }) => {
     },
     [
       ...LAYOUTS.map(({ name, rules }) =>
-        board(name, [container("box", "Box", 40, rules, four())])
+        board(name, [
+          container("box", "Box", 40, rules, four(), {
+            height: name === "Column" ? 80 : 60,
+          }),
+        ])
       ),
       mixed,
       nested,

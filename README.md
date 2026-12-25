@@ -509,10 +509,15 @@ of the element in a grid, and of its column in a masonry, where a height is a sh
 container. In a grid, an element can cover several columns and rows. In a row or a column,
 **Fill the rest** gives it the space that the others leave.
 
+A width in pixels in a row and a height in pixels in a column hold exactly, also when there is too
+little space. The others make room, and if none of them can, the elements run past the edge.
+
 You can also drag the handle on its right or lower side, which sets a fixed size for that side. The
-others make room once you let go. A handle is missing where the layout decides: the width in a
-masonry, and the direction in which an element fills the rest. A text, an icon, a QR code, a line
-and a polygon have none, because they keep their size.
+layout is arranged again once you let go. In a grid the columns keep their width, so a wider element
+runs under its neighbor. A handle is missing where the layout decides: the width in a masonry, and
+the direction in which an element fills the rest. A text, an icon, a QR code, a line and a polygon
+have none, because a handle would not make them larger or smaller: a text wraps in a narrow space,
+and the others keep their size.
 
 Drag an element on the canvas to give it another place, or to take it into or out of such a
 container. A line shows where it goes; the others make room once you let go. Without a line in a

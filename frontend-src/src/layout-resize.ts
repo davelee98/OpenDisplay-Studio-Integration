@@ -1,14 +1,8 @@
 import { layoutChoiceOf, type LayoutRules } from "./layout-controls";
 import { clamp } from "./math";
 import type { ResizeHandle } from "./resize";
-import { sizeLimits } from "./size-rules";
-import type {
-  ContainerItem,
-  Display,
-  ItemBounds,
-  Primitive,
-  StudioItem,
-} from "./types";
+import { knownPixels, type SizeContext } from "./size-rules";
+import type { ContainerItem, ItemBounds, Primitive, StudioItem } from "./types";
 
 /**
  * Resizing an element that an automatic container places. It can only ask for a width and a
@@ -24,8 +18,11 @@ export interface AskedSize {
   value: number;
 }
 
-/** These stay as large as they are, whatever frame they get (`frame_primitives.py`). */
-const KEEPS_SIZE = new Set<Primitive["type"]>([
+/**
+ * Another frame does not make these larger or smaller (`frame_primitives.py`). In a narrow one, a
+ * text wraps and the others hang out.
+ */
+const OWN_SIZE = new Set<Primitive["type"]>([
   "text",
   "multiline",
   "icon",
@@ -35,15 +32,16 @@ const KEEPS_SIZE = new Set<Primitive["type"]>([
   "polygon",
 ]);
 
+/** Whether an element is as large as it is drawn, and not as large as its frame. */
+export const hasOwnSize = (item: StudioItem): boolean =>
+  item.kind === "primitive" && OWN_SIZE.has(item.primitive.type);
+
 /** The handles of an element for the sides that the layout around it leaves to it. */
 export const layoutHandles = (
   item: StudioItem,
   parent: ContainerItem
 ): LayoutHandle[] => {
-  if (item.locked) return [];
-  if (item.kind === "primitive" && KEEPS_SIZE.has(item.primitive.type)) {
-    return [];
-  }
+  if (item.locked || hasOwnSize(item)) return [];
   const layout = layoutChoiceOf(parent.layoutRules ?? {});
   // The columns decide the width.
   if (layout === "masonry") return ["s"];
@@ -55,17 +53,37 @@ export const layoutHandles = (
 };
 
 /** An element at the beginning of a drag of one of its handles. */
-interface ResizeStart {
+export interface ResizeStart {
   item: StudioItem;
   /** Where the last picture has it. */
   frame: ItemBounds;
+  /** The smallest size of its type or its package. */
   minimum: Size;
-  display: Pick<Display, "width" | "height">;
+  context: Pick<SizeContext, "whole" | "limits">;
 }
+
+/** Between which sizes the element can be dragged: no farther than its own limits let it. */
+const rangeOf = (
+  { item, frame, minimum, context }: ResizeStart,
+  side: keyof Size,
+  key: AskedSize["key"]
+): [smallest: number, largest: number] => {
+  const rules: LayoutRules = item.layoutRules ?? {};
+  const [minKey, maxKey] = [`min_${key}`, `max_${key}`] as const;
+  const least = knownPixels(minKey, rules[minKey], context) ?? 0;
+  const most = knownPixels(maxKey, rules[maxKey], context) ?? Infinity;
+  // One that is smaller than its minimum already does not jump to it.
+  const smallest = Math.min(
+    Math.max(minimum[side], Math.round(least)),
+    frame[side]
+  );
+  const largest = Math.min(context.limits[side], Math.round(most));
+  return [smallest, Math.max(smallest, largest)];
+};
 
 /** The frame of the element during the drag, and what it asks for if that is another size. */
 export const resizedInLayout = (
-  { item, frame, minimum, display }: ResizeStart,
+  start: ResizeStart,
   handle: LayoutHandle,
   dx: number,
   dy: number
@@ -74,14 +92,9 @@ export const resizedInLayout = (
     handle === "e"
       ? (["width", "w", dx] as const)
       : (["height", "h", dy] as const);
+  const { frame } = start;
   const now = frame[side];
-  // One that is smaller than its minimum already does not jump to it.
-  const smallest = Math.min(minimum[side], now);
-  const value = clamp(
-    Math.round(now + by),
-    smallest,
-    sizeLimits(item, display)[side]
-  );
+  const value = clamp(Math.round(now + by), ...rangeOf(start, side, key));
   if (value === now) return { frame };
   return { frame: { ...frame, [side]: value }, size: { key, value } };
 };

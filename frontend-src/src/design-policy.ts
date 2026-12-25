@@ -114,7 +114,8 @@ export const ruleEdit = (key: string): FieldEdit =>
 /**
  * What can be done with each element. The outermost automatic container is placed by its own
  * stored numbers, also inside an absolute container. It is moved and resized like any other
- * element, and so is what is around it. The elements in it go to another place and ask for
+ * element, and so is what is around it; only one in an absolute container that a layout has
+ * placed is resized in the panel alone. The elements in it go to another place and ask for
  * another size one at a time (`layout-resize.ts`).
  */
 export const designPolicy = (

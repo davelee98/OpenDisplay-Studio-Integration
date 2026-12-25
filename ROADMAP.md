@@ -1805,8 +1805,10 @@ YAML-only rules protected across all editing paths.
     the pointer. The marker is at the nearest place that the element can get, and there is none
     where it would stay. The outermost automatic container moves like any other element.
   - [x] **L5.2c** Handles on the axes that can be controlled: on the right and at the bottom, in
-    Masonry only at the bottom, and none on a side that `grow` fills or for an element that
-    keeps its size, such as a text. A drag writes one side in whole pixels when it ends. The
+    Masonry only at the bottom, and none on a side that `grow` fills or for an element that a
+    handle would not make larger or smaller, such as a text, which wraps. A drag writes one side
+    in whole pixels when it ends. Along a row or a column, pixels set by hand hold exactly
+    (`shrink: 0`), with the handle and in the properties, and the others make room. The
     outermost automatic container, and what is around it, is resized like any other. A group
     scales the box of a layout in it, and its rules stay as they are.
 

@@ -31,10 +31,12 @@ import {
   workingArea,
 } from "./geometry";
 import type { Marker } from "./insertion-slot";
+import { layoutChoiceOf } from "./layout-controls";
 import {
   layoutHandles,
   resizedInLayout,
   type LayoutHandle,
+  type ResizeStart,
 } from "./layout-resize";
 import {
   boxBetween,
@@ -89,6 +91,7 @@ import {
   type Position,
 } from "./rotation";
 import { baseStyles } from "./studio-styles";
+import { sizeContext } from "./size-rules";
 import { strings } from "./strings";
 import type {
   PreviewState,
@@ -753,8 +756,8 @@ export class OdsCanvas extends LitElement {
   @state() private layoutSize?: { itemId: string; frame: ItemBounds };
   /** The dashboard as it was when a drag of such an element or its handle began. */
   private layoutDragStart?: Dashboard;
-  /** Shows again what letting go of the dragged element would do. */
-  private updateDropPlace?: () => void;
+  /** Shows again what letting go of the pointer would do. */
+  private refreshDrag?: () => void;
   /** The box being dragged out on empty canvas, on the display. */
   @state() private marquee?: ItemBounds;
   /** The lines the moved items share with their siblings and parent. */
@@ -788,7 +791,7 @@ export class OdsCanvas extends LitElement {
       if (!isPictureOf(this.layoutDragStart, this.dashboard)) this.cancelDrag();
     }
     // The elements can be somewhere else now, under a pointer that does not move.
-    if (changed.has("preview")) this.updateDropPlace?.();
+    if (changed.has("preview")) this.refreshDrag?.();
   }
 
   disconnectedCallback(): void {
@@ -1123,7 +1126,7 @@ export class OdsCanvas extends LitElement {
     this.stopGesture?.();
     const before = structuredClone(this.dashboard);
     const clear = (): void => {
-      this.updateDropPlace = undefined;
+      this.refreshDrag = undefined;
       this.showDropPlace();
       this.guides = [];
       this.spacing = [];
@@ -1161,8 +1164,8 @@ export class OdsCanvas extends LitElement {
           snapping && snap ? movedSpacing(targets, items, snap) : [];
         emit(this, "items-transform", { items });
         if (moving.length === 1) {
-          this.updateDropPlace = () => this.showPlaceOfMoved(last, target);
-          this.updateDropPlace();
+          this.refreshDrag = () => this.showPlaceOfMoved(last, target);
+          this.refreshDrag();
         }
       },
       onEnd: (_end, activated) => {
@@ -1192,7 +1195,7 @@ export class OdsCanvas extends LitElement {
     const clear = (): void => {
       this.layoutDragStart = undefined;
       this.ghost = undefined;
-      this.updateDropPlace = undefined;
+      this.refreshDrag = undefined;
       this.showDropPlace();
     };
     const stopWatching = this.watchEscape(clear);
@@ -1201,9 +1204,9 @@ export class OdsCanvas extends LitElement {
       threshold: GESTURE_THRESHOLD,
       onMove: (move) => {
         this.ghost = { itemId: item.id, by: this.reachBy(event, move, item) };
-        this.updateDropPlace = () =>
+        this.refreshDrag = () =>
           this.showDropPlace(this.dropPlaceUnder(move, item, true), item.id);
-        this.updateDropPlace();
+        this.refreshDrag();
       },
       onEnd: (end, activated) => {
         stopWatching();
@@ -1302,44 +1305,35 @@ export class OdsCanvas extends LitElement {
     handle: LayoutHandle
   ): void {
     this.stopGesture?.();
-    const frame = this.measure(item, true);
-    if (!frame) return;
     this.layoutDragStart = this.dashboard;
-    const isKnown = isPictured(this, item.id);
-    const { minimumWidth, minimumHeight } = resizeConstraints(
-      item,
-      this.packageMinSize(item)
-    );
-    const start = {
-      item,
-      frame,
-      minimum: { width: minimumWidth, height: minimumHeight },
-      display: this.dashboard.display,
-    };
     const resizedAt = (move: PointerEvent) => {
+      const start = this.layoutResizeStart(item);
       const { dx, dy } = this.displayDelta(event, move);
-      return resizedInLayout(start, handle, dx, dy);
+      return start && resizedInLayout(start, handle, dx, dy);
     };
     const clear = (): void => {
       this.layoutDragStart = undefined;
       this.layoutSize = undefined;
+      this.refreshDrag = undefined;
     };
     const stopWatching = this.watchEscape(clear);
     const stopTracking = trackPointerGesture({
       origin: event,
       threshold: GESTURE_THRESHOLD,
       onMove: (move) => {
-        if (!isKnown) return;
-        this.layoutSize = { itemId: item.id, frame: resizedAt(move).frame };
+        this.refreshDrag = () => {
+          const frame = resizedAt(move)?.frame;
+          this.layoutSize = frame && { itemId: item.id, frame };
+        };
+        this.refreshDrag();
       },
       onEnd: (end, activated) => {
         stopWatching();
         clear();
         if (!activated) return;
-        const { size } = resizedAt(end);
-        // Without a picture of the layout as it is, the size it began with is not known.
-        if (!isKnown) emit(this, "layout-resize", { itemId: item.id });
-        else if (size) emit(this, "layout-resize", { itemId: item.id, size });
+        const resized = resizedAt(end);
+        if (resized && !resized.size) return;
+        emit(this, "layout-resize", { itemId: item.id, size: resized?.size });
       },
       onCancel: this.cancelChange,
     });
@@ -1347,6 +1341,32 @@ export class OdsCanvas extends LitElement {
       stopTracking();
       stopWatching();
       clear();
+    };
+  }
+
+  /**
+   * What a drag of a handle of an element in a layout starts from. Without a picture of the
+   * layout as it is, nobody knows how large the element is.
+   */
+  private layoutResizeStart(item: StudioItem): ResizeStart | undefined {
+    const frame = this.measure(item, true);
+    const parent = locate(this.dashboard.items, item.id)?.parent;
+    if (!frame || !parent || !isPictured(this, item.id)) return undefined;
+    const { minimumWidth, minimumHeight } = resizeConstraints(
+      item,
+      this.packageMinSize(item)
+    );
+    return {
+      item,
+      frame,
+      minimum: { width: minimumWidth, height: minimumHeight },
+      context: sizeContext(
+        item,
+        parent,
+        layoutChoiceOf(parent.layoutRules ?? {}),
+        this.dashboard.display,
+        this.preview?.itemBounds
+      ),
     };
   }
 

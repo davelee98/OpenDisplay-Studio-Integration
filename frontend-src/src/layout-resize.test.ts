@@ -9,6 +9,7 @@ import {
   textItem,
   widgetItem,
 } from "./test-support";
+import { sizeLimits, type SizeContext } from "./size-rules";
 import type { StudioItem } from "./types";
 
 const LAYOUTS: Record<string, LayoutRules> = {
@@ -80,8 +81,13 @@ describe("an element of a layout after a drag of a handle", () => {
     handle: "e" | "s",
     dx: number,
     dy: number,
-    from = frame
-  ) => resizedInLayout({ item, frame: from, minimum, display }, handle, dx, dy);
+    from = frame,
+    whole: SizeContext["whole"] = { width: 300, height: 200 }
+  ) => {
+    const context = { whole, limits: sizeLimits(item, display) };
+    const start = { item, frame: from, minimum, context };
+    return resizedInLayout(start, handle, dx, dy);
+  };
 
   it("asks for whole pixels on one side only", () => {
     expect(resized(widgetItem(), "e", 25, 90)).toEqual({
@@ -103,6 +109,26 @@ describe("an element of a layout after a drag of a handle", () => {
     const small = { ...frame, height: 20 };
     expect(resized(widgetItem(), "s", 0, -15, small)).toEqual({ frame: small });
     expect(resized(widgetItem(), "s", 0, 5, small).size?.value).toBe(25);
+  });
+
+  it.each<[string, LayoutRules, number, number]>([
+    ["its own", { min_w: 80, max_w: 120, min_h: 50, max_h: 70 }, 80, 120],
+    ["a share", { min_w: "25%", max_w: "50%" }, 75, 150],
+    ["a contradictory one", { min_w: 100, max_w: 90 }, 100, 100],
+    ["one below its minimum", { min_w: 5, max_w: 110 }, 60, 110],
+  ])("stays within its limits: %s", (_name, layoutRules, least, most) => {
+    const item = { ...widgetItem(), layoutRules };
+    const widthAt = (dx: number) => resized(item, "e", dx, 0).frame.width;
+    expect(widthAt(-95)).toBe(least);
+    expect(widthAt(400)).toBe(most);
+  });
+
+  it("stores nothing at a limit that it has reached", () => {
+    const item = { ...widgetItem(), layoutRules: { max_w: 100, max_h: "30%" } };
+    expect(resized(item, "e", 50, 0)).toEqual({ frame });
+    expect(resized(item, "s", 0, 50)).toEqual({ frame });
+    // In a grid nobody knows what the share is of.
+    expect(resized(item, "s", 0, 50, frame, {}).size?.value).toBe(110);
   });
 
   it("is no larger than the panel takes", () => {

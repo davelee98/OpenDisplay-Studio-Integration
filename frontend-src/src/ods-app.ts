@@ -2154,7 +2154,7 @@ export class OdsApp extends LitElement {
       heading: text.pasteTitle,
       body: text.pasteBody,
       confirmLabel: strings.commands.paste,
-      discarded: rulesLostIn(data.items, parent),
+      discarded: rulesLostIn(data.items, parent, data.source?.items),
       failure: text.pasteFailed,
       asked: this.askAboutPaste(dashboard),
       goOn: () => this.pasteAt(dashboard, data, target, placement),

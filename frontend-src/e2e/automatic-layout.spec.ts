@@ -135,7 +135,7 @@ const dashboard: Dashboard = {
             },
           ],
         },
-        box("rest", "Rest", { grow: 1 }),
+        box("rest", "Rest", { w: 0, grow: 1 }),
       ],
     },
   ],
@@ -873,7 +873,11 @@ test.describe("the size of an element in a container", () => {
     await expect(width).toBeFocused();
     await expect(unit(page, "width")).toHaveValue("px");
     await expect.poll(async () => (await frameOf(page, "value"))[2]).toBe(121);
-    expect(await storedRules(page, "value")).toEqual({ w: 120.5 });
+    expect(await storedRules(page, "value")).toEqual({
+      w: 120.5,
+      shrink: 0,
+    });
+    await expect(button(page, "Remove Shrink")).toHaveCount(0);
 
     await unit(page, "width").focus();
     await unit(page, "width").selectOption("%");
@@ -922,7 +926,7 @@ test.describe("the size of an element in a container", () => {
     await expect(number(page, "Height")).toHaveAttribute("placeholder", "100");
     await unit(page, "width").selectOption("px");
     await expect(width).toHaveValue("80");
-    expect(await storedRules(page, "value")).toEqual({ w: 80 });
+    expect(await storedRules(page, "value")).toEqual({ w: 80, shrink: 0 });
 
     await button(page, "Undo").click();
     await expect(width).toHaveValue("40");
@@ -948,7 +952,11 @@ test.describe("the size of an element in a container", () => {
       .getByRole("button", { name: "Decrease" })
       .click();
     await expect(height).toHaveValue("99");
-    expect(await storedRules(page, "value")).toEqual({ w: 81, h: 99 });
+    expect(await storedRules(page, "value")).toEqual({
+      w: 81,
+      h: 99,
+      shrink: 0,
+    });
     // An Inklet is no larger than Studio draws it.
     await commit(number(page, "Width"), "5000");
     await expect(number(page, "Width")).toHaveValue("800");
@@ -1040,16 +1048,17 @@ test.describe("the size of an element in a container", () => {
     page,
   }) => {
     await open(page, labels.name, "inner");
-    await commit(number(page, "Width"), "90");
     await commit(number(page, "Gap"), "6");
     await button(page, "Remove Shrink").click();
     await expect(layout(page)).toBeFocused();
+    await commit(number(page, "Width"), "90");
     expect(await storedRules(page, "inner")).toEqual({
       display: "grid",
       columns: 2,
       rows: 2,
       w: 90,
       gap: 6,
+      shrink: 0,
     });
     await expect(button(page, "Remove Rows")).toBeVisible();
     await expect(number(page, "Columns wide")).toHaveCount(0);

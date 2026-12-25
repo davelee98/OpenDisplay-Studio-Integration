@@ -113,7 +113,7 @@ const elements = (): StudioItem[] => [
   inklet("title", "Title", { w: 100, h: "50%" }),
   rectangle("shape", "Shape", { w: 50 }),
   text("label", "Label"),
-  inklet("locked", "Locked"),
+  inklet("locked", "Locked", { w: 20 }),
 ];
 
 const LAYOUTS: Array<[string, ContainerItem["layoutRules"], string[]]> = [
@@ -133,6 +133,26 @@ const filled = board("Filled", [
       ]),
       layoutRules: { w: 60 },
     },
+  ]),
+]);
+
+/** A row and a column whose elements ask for more than there is, and one with limits. */
+const full = board("Full", [
+  container("row", "Row", 10, { display: "flex", gap: 10 }, [
+    inklet("wide", "Wide", { w: 200 }),
+    inklet("beside", "Beside", { w: 200 }),
+    inklet("last", "Last", { w: 100 }),
+  ]),
+  container(
+    "column",
+    "Column",
+    80,
+    { display: "flex", direction: "column" },
+    [inklet("high", "High", { h: 100 }), inklet("below", "Below", { h: 100 })],
+    { height: 140 }
+  ),
+  container("limits", "Limits", 230, { display: "flex" }, [
+    inklet("limited", "Limited", { w: 100, max_w: "50%", max_h: 60 }),
   ]),
 ]);
 
@@ -186,6 +206,7 @@ test.beforeEach(async ({ page }) => {
         ])
       ),
       filled,
+      full,
       wrapped,
     ]
   );
@@ -227,7 +248,11 @@ for (const [name, , sides] of LAYOUTS) {
     await page.mouse.up();
     await expect.poll(() => callCount(page, PREVIEW)).toBe(pictures + 1);
     // The percentage gives way to pixels, and the width stays as it was written.
-    expect(await rulesOf(page, "title")).toEqual({ w: 100, h: height + 30 });
+    expect(await rulesOf(page, "title")).toEqual({
+      w: 100,
+      h: height + 30,
+      ...(name === "Column" && { shrink: 0 }),
+    });
     await button(page, "Undo").click();
     expect(await rulesOf(page, "title")).toEqual({ w: 100, h: "50%" });
     await expect(button(page, "Undo")).toBeDisabled();
@@ -244,7 +269,11 @@ test("the others make room after the drag, and Auto takes it back", async ({
     .poll(async () => (await placeOf(outline(page, "shape")))[0])
     .toBe(185);
   await expect(size(page)).toHaveText("135 × 200");
-  expect(await rulesOf(page, "title")).toEqual({ w: 135, h: "50%" });
+  expect(await rulesOf(page, "title")).toEqual({
+    w: 135,
+    h: "50%",
+    shrink: 0,
+  });
   await expect(row(page, "title")).toHaveClass(/active/);
 
   await button(page, "Reset width to Auto").click();
@@ -296,11 +325,83 @@ test("a drag that ends where it began, or with Escape, changes nothing", async (
   await expect(button(page, "Redo")).toBeDisabled();
 });
 
+for (const { direction, id, beside, side, by, start, end } of [
+  {
+    direction: "row",
+    id: "wide",
+    beside: "beside",
+    side: "e",
+    by: [20, 0],
+    start: [112, 60],
+    end: [172, 60],
+  },
+  {
+    direction: "column",
+    id: "high",
+    beside: "below",
+    side: "s",
+    by: [0, 20],
+    start: [300, 70],
+    end: [300, 130],
+  },
+] as const) {
+  test(`in a ${direction} that is too full, a size set by hand holds`, async ({
+    page,
+  }) => {
+    await openDashboard(page, "Full");
+    await row(page, id).click();
+    const sizeOf = async (item: string) =>
+      (await placeOf(outline(page, item))).slice(2);
+    expect(await sizeOf(id)).toEqual(start);
+    const room = await sizeOf(beside);
+    for (const times of [1, 2, 3]) {
+      await dragHandle(page, side, ...by);
+      const expected = start.map((length, axis) => length + times * by[axis]);
+      await expect.poll(() => sizeOf(id)).toEqual(expected);
+      await expect(size(page)).toHaveText(expected.join(" × "));
+    }
+    expect(await sizeOf(id)).toEqual(end);
+    expect(await sizeOf(beside)).not.toEqual(room);
+    const key = side === "e" ? "w" : "h";
+    const held = side === "e" ? end[0] : end[1];
+    expect(await rulesOf(page, id, direction)).toEqual({
+      [key]: held,
+      shrink: 0,
+    });
+    // It belongs to the size, so it is not listed as something from YAML.
+    await expect(button(page, "Remove Shrink")).toHaveCount(0);
+    const name = side === "e" ? "width" : "height";
+    await button(page, `Reset ${name} to Auto`).click();
+    expect(await rulesOf(page, id, direction)).toBeUndefined();
+    for (let step = 0; step < 4; step += 1) {
+      await button(page, "Undo").click();
+    }
+    await expect(button(page, "Undo")).toBeDisabled();
+  });
+}
+
+test("a drag goes no farther than the limits of the element", async ({
+  page,
+}) => {
+  await openDashboard(page, "Full");
+  await row(page, "limited").click();
+  await dragHandle(page, "s", 0, 30);
+  await expectNothingChanged(page);
+  await holdHandle(page, "e", 90, 0);
+  await expect(size(page)).toHaveText("150 × 60");
+  await page.mouse.up();
+  expect(await rulesOf(page, "limited", "limits")).toMatchObject({ w: 150 });
+});
+
 test("an Inklet keeps the smallest size of its package", async ({ page }) => {
   await openDashboard(page, "Row");
   await row(page, "title").click();
   await dragHandle(page, "e", -95, 0);
-  expect(await rulesOf(page, "title")).toEqual({ w: 80, h: "50%" });
+  expect(await rulesOf(page, "title")).toEqual({
+    w: 80,
+    h: "50%",
+    shrink: 0,
+  });
 });
 
 test("a drag says that the picture is late", async ({ page }) => {
@@ -309,7 +410,11 @@ test("a drag says that the picture is late", async ({ page }) => {
   await onCommand(page, PREVIEW, "wait");
   await dragHandle(page, "e", 20, 0);
   await expect(button(page, "Undo")).toBeEnabled();
-  expect(await rulesOf(page, "title")).toEqual({ w: 120, h: "50%" });
+  expect(await rulesOf(page, "title")).toEqual({
+    w: 120,
+    h: "50%",
+    shrink: 0,
+  });
 
   // The outline is still the one from before, so nobody knows how large it is now.
   const before = await placeOf(outline(page, "title"));
@@ -317,14 +422,40 @@ test("a drag says that the picture is late", async ({ page }) => {
   expect(await placeOf(outline(page, "title"))).toEqual(before);
   await page.mouse.up();
   await expect(page.getByText(LATE)).toBeVisible();
-  expect(await rulesOf(page, "title")).toEqual({ w: 120, h: "50%" });
+  expect(await rulesOf(page, "title")).toEqual({
+    w: 120,
+    h: "50%",
+    shrink: 0,
+  });
   await expect(async () => {
     await finishCommands(page, PREVIEW);
     await expect(size(page)).toHaveText("120 × 200", { timeout: 100 });
   }).toPass();
   await dragHandle(page, "e", 20, 0);
   await expect(page.getByText(LATE)).toHaveCount(0);
-  expect(await rulesOf(page, "title")).toEqual({ w: 140, h: "50%" });
+  expect(await rulesOf(page, "title")).toEqual({
+    w: 140,
+    h: "50%",
+    shrink: 0,
+  });
+});
+
+test("a drag goes on from a picture that arrives while it is held", async ({
+  page,
+}) => {
+  await openDashboard(page, "Row");
+  await row(page, "title").click();
+  await onCommand(page, PREVIEW, "wait");
+  await dragHandle(page, "e", 20, 0);
+  await holdHandle(page, "e", 30, 0);
+  await expect(size(page)).toHaveText("100 × 200");
+  await expect(async () => {
+    await finishCommands(page, PREVIEW);
+    await expect(size(page)).toHaveText("150 × 200", { timeout: 100 });
+  }).toPass();
+  await page.mouse.up();
+  await expect(page.getByText(LATE)).toHaveCount(0);
+  expect(await rulesOf(page, "title")).toMatchObject({ w: 150 });
 });
 
 test("a change that arrives during a drag of a handle ends it", async ({

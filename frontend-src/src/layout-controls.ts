@@ -251,8 +251,32 @@ export interface CustomRule {
 const textOf = (value: unknown): string =>
   Array.isArray(value) ? value.join(" ") : String(value);
 
-/** The settings of an item that no control can show, such as columns of unequal width. */
-export const customRules = (item: StudioItem): CustomRule[] => {
+/** The side of an element that lies along the direction of a row or a column. */
+const sideAlong = (layout?: ContainerLayout): "w" | "h" | undefined => {
+  if (layout === "row") return "w";
+  return layout === "column" ? "h" : undefined;
+};
+
+/**
+ * Whether an element holds the pixels that were set by hand in a row or a column that is too
+ * full, and the others make room. `shrink: 0` says so in the rules.
+ */
+const holdsSize = (item: StudioItem, layout?: ContainerLayout): boolean => {
+  const side = sideAlong(layout);
+  const rules = rulesOf(item);
+  return (
+    side !== undefined && typeof rules[side] === "number" && rules.shrink === 0
+  );
+};
+
+/**
+ * The settings of an item that no control can show, such as columns of unequal width. In the
+ * layout `around` it, a size that it holds has a control, so that is not one of them.
+ */
+export const customRules = (
+  item: StudioItem,
+  around?: ContainerLayout
+): CustomRule[] => {
   const rules = rulesOf(item);
   const { columns, padding } = rules;
   const found: CustomRule[] = [];
@@ -267,7 +291,8 @@ export const customRules = (item: StudioItem): CustomRule[] => {
   for (const key of YAML_ONLY) {
     const value = rules[key];
     const isFill = key === "grow" && (value === 0 || value === 1);
-    if (value !== undefined && !isFill) {
+    const isHeld = key === "shrink" && holdsSize(item, around);
+    if (value !== undefined && !isFill && !isHeld) {
       found.push({ key, text: textOf(value) });
     }
   }
@@ -303,6 +328,31 @@ export const setLayoutRule = (
   if (!item.layoutRules) return;
   Reflect.deleteProperty(item.layoutRules, key);
   if (Object.keys(item.layoutRules).length === 0) delete item.layoutRules;
+};
+
+/** Lets an element give way again that goes `from` one layout `to` another one. */
+export const releaseSize = (
+  item: StudioItem,
+  from: ContainerLayout | undefined,
+  to?: ContainerLayout
+): void => {
+  if (from !== to && holdsSize(item, from)) setLayoutRule(item, "shrink", null);
+};
+
+/**
+ * Sets a rule by hand, by a field or a handle. Pixels along a row or a column hold from then on,
+ * until that side is Auto or a percentage.
+ */
+export const setRuleByHand = (
+  item: StudioItem,
+  key: RuleKey,
+  value: unknown,
+  around?: ContainerLayout
+): void => {
+  const isAlong = key === sideAlong(around);
+  if (isAlong) releaseSize(item, around);
+  setLayoutRule(item, key, value);
+  if (isAlong && typeof value === "number") setLayoutRule(item, "shrink", 0);
 };
 
 /** What another layout makes of a container. */
@@ -363,9 +413,10 @@ export const planLayoutChange = (
     !(rules && key in rules) || (key === "columns" && choice === "masonry");
   const discarded = (
     item: StudioItem,
-    isGone: (rule: CustomRule) => boolean
+    isGone: (rule: CustomRule) => boolean,
+    around?: ContainerLayout
   ): LayoutPlan["discarded"] =>
-    customRules(item)
+    customRules(item, around)
       .filter(isGone)
       .map((rule) => ({ item: item.name, rule }));
   return {
@@ -373,7 +424,11 @@ export const planLayoutChange = (
     discarded: [
       ...discarded(container, isDropped),
       ...container.children.flatMap((child) =>
-        discarded(child, ({ key }) => isMisplacedRule(key, mode))
+        discarded(
+          child,
+          ({ key }) => isMisplacedRule(key, mode),
+          containerLayoutOf(rulesOf(container))
+        )
       ),
     ],
   };

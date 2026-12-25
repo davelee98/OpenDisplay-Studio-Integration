@@ -294,20 +294,36 @@ nothing then and says that the picture is late, or that it could not be drawn, w
 again. One from the library goes to the end, and screen readers hear its place. The 8 screen pixels
 at the sides of a nested container belong to the layout around it. An element dragged out keeps
 its frame, moved by as much as the pointer. The outermost automatic container, and an absolute
-one around it, move live with everything in them. Everything a drag does with a layout, the keyboard can do too,
-with the keys of L5.2a and cut and paste. Inklet settings, visibility and names stay editable. An element
-without a frame can still be selected, moved, copied and deleted in the tree. A zero-sized
-placement has a frame and keeps the same protections as any other placed element.
+one around it, move live with everything in them. Everything that a drag does with the place of an
+element, the keyboard can do too, with the keys of L5.2a and cut and paste. The size is a field in
+the properties. Inklet settings, visibility and names stay editable. An element without a frame can
+still be selected, moved, copied and deleted in the tree. A zero-sized placement has a frame and
+keeps the same protections as any other placed element.
 
 An element of a layout has a handle on the right for its `w` and one at the bottom for its `h`
 (L5.2c, `layout-resize.ts`). In Masonry, where the columns decide the width, there is only the one
-at the bottom. There is none along a row or column for an element with `grow`, and none for a text,
-an icon, a QR code, a line or a polygon, which keep their size in any frame. During the drag only
-the outline and the size on it change, without snapping. Then one rule is written in whole pixels,
-also in place of a percentage. The size starts from the frame of the last picture. While a new
-picture is on its way, the drag changes nothing and says so, as a drop does. The outermost
-automatic container has all handles, and its elements are arranged again after the drag. A group
-scales the box of an automatic container in it, but not its rules and elements.
+at the bottom. There is none along a row or column for an element with `grow`. A text, an icon, a QR
+code, a line and a polygon have none, because another frame does not make them larger or smaller:
+a text wraps in it, and the others are drawn as before. During the drag only the outline and the
+size on it change, without snapping, and no farther than the `min_*` and `max_*` of the element
+allow. Then the size is written in whole pixels, also in place of a percentage. It starts from the
+frame of the last picture. While a new picture is on its way, the outline waits for it; an element
+that is let go before that keeps its size, and Studio says why, as after a drop. The edge does not
+stay under the pointer after the drag if the layout centers the element or puts it at the end.
+
+A size in pixels that is set by hand along a row or a column, with the handle or in the properties,
+holds in one that is too full. For that, `shrink: 0` is written beside it, which YAML and an export
+show, and an authored `shrink` is replaced. The others give way, and if none can, the elements run
+past the edge. Auto and a percentage remove the `shrink: 0`. So does another direction or layout
+of the container, and a move or a paste into a container with another one, because it would hold the
+other side there. The properties list it as set in YAML only without such a size
+(`setRuleByHand` in `layout-controls.ts`).
+
+The outermost automatic container has all handles, and its elements are arranged again after the
+drag. The exception is one in an absolute container that a layout has placed: it has no handles, and
+its size is changed in the properties. A group scales the box of an automatic container in it, but
+not its rules and elements. The handles of a group that a layout has placed change only its box, and
+what is in it stays as it is.
 
 The panel sets one rule at a time and leaves the others as they were written. Choosing the
 value that applies anyway, or emptying a field, removes the rule. Only Columns, which a Grid
