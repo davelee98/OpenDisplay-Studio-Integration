@@ -452,6 +452,7 @@ export const strings = {
         `The usual dashboard of ${display} is “${name}”. The button puts this one in its place.`,
       keep: (display: string): string =>
         `Keep ${display} up to date with this dashboard`,
+      keepSeveral: "Keep these displays up to date with this dashboard",
       ask: "Studio can send this dashboard again whenever something in it changes.",
       returns: (display: string, name: string): string =>
         `${display} is kept up to date with “${name}”, which returns at the next update.`,
@@ -845,6 +846,21 @@ export const strings = {
     save: "Save",
     saving: "Saving…",
     help: "Keyboard shortcuts",
+  },
+
+  /** Sending the open dashboard to other displays than its own. */
+  sendMenu: {
+    others: "Send to other displays",
+    choose: "Send to…",
+    heading: "Send to",
+    send: (count: number): string =>
+      count > 1 ? `Send to ${count} displays` : "Send",
+    sameWayRound:
+      "The dashboard is turned the same way for all displays. " +
+      "Duplicate it for a display that hangs another way round.",
+    otherColors: "These have other colors than the dashboard:",
+    otherSizes: "Displays of another size are not listed.",
+    unavailable: (names: string): string => `Cannot be reached now: ${names}`,
   },
 
   library: {

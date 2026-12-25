@@ -455,6 +455,7 @@ export const polish: StringsOverride = {
         `Stały dashboard dla ${display} to „${name}”. Przycisk ustawi ten na jego miejsce.`,
       keep: (display: string): string =>
         `Aktualizuj ${display} tym dashboardem`,
+      keepSeveral: "Aktualizuj te wyświetlacze tym dashboardem",
       ask: "Studio może wysyłać ten dashboard ponownie, gdy coś się na nim zmieni.",
       returns: (display: string, name: string): string =>
         `Stały dashboard dla ${display} to „${name}”. Wróci przy następnej aktualizacji.`,
@@ -827,6 +828,22 @@ export const polish: StringsOverride = {
     sendingToDevice: "Wysyłanie…",
     save: "Zapisz",
     saving: "Zapisywanie…",
+  },
+
+  sendMenu: {
+    others: "Wyślij na inne wyświetlacze",
+    choose: "Wyślij na…",
+    heading: "Wyślij na",
+    send: (count: number): string =>
+      count > 1
+        ? `Wyślij na ${count} ${plural(count, "wyświetlacz", "wyświetlacze", "wyświetlaczy")}`
+        : "Wyślij",
+    sameWayRound:
+      "Dashboard jest obrócony tak samo dla wszystkich wyświetlaczy. " +
+      "Zduplikuj go dla wyświetlacza, który wisi inaczej.",
+    otherColors: "Te mają inne kolory niż dashboard:",
+    otherSizes: "Wyświetlaczy o innym rozmiarze nie ma na liście.",
+    unavailable: (names: string): string => `Teraz nieosiągalne: ${names}`,
   },
 
   library: {

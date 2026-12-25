@@ -114,6 +114,8 @@ A physical display is optional for design and Media Source use.
   one that does not arrive is a refusal too. States that change do not draw it again.
 - In a narrow window the toolbar drops what is needed least: the number of layers, then the texts
   of **Try another display**, of the padding, and of Pan and Grid. On a phone it scrolls sideways.
+- In a narrow window the bar at the top drops its texts too, first the name of Studio, then the
+  texts of the display and the state. It has two rows when there is no more room, and more on a phone.
 - **Send to device** uses the settings as they are in the editor. The action
   `opendisplay_studio.send_dashboard` keeps the display of the last save.
 - Picking another device takes its colors, which can still be changed. A profile offers its own
@@ -461,6 +463,7 @@ See the [steps](../frontend-src/src/guide.ts) and what is
 |---|---|
 | Design | Working PNG with a margin of 40% of the shorter side, capped at 256 px |
 | Send to device | Current design, including unsaved edits or a Draft, sent to the linked display |
+| Send to other displays | The same, sent to the displays ticked in the menu |
 | Find out which way up | A black and white card with a number in each corner, no part of any dashboard |
 | Action `opendisplay_studio.send_dashboard` | Saved Ready dashboard with live data, sent to its linked display or to the displays chosen in the action |
 | Save as Ready | Browsable image rendered from saved content and live data on each request |
@@ -485,6 +488,17 @@ output above. An Inklet that is not done after 30 seconds counts as failed too:
   updated version, or after a restart of HA.
 - While four different Inklets hang, no Inklet is drawn. Texts, shapes, pictures and plots still are.
 
+**Send to device** has a small arrow, **Send to other displays**, when another display has the size of
+the dashboard. A dashboard without a display has the button **Send to…** instead, if one fits.
+
+- The menu lists its own display first, whatever its size is now, then the others by name. Its own
+  display is ticked, or the only one there is. The ticks stay until another dashboard is opened or
+  its display changes. They are not stored.
+- It names the displays whose colors differ from those of the dashboard, says that others of another
+  size are not listed, and names those that OpenDisplay could not load.
+- The dashboard is turned the same way for all displays. For one that hangs another way round,
+  duplicate the dashboard.
+
 For periodic delivery, call the action `opendisplay_studio.send_dashboard` in an HA automation.
 It takes the ID of a Ready dashboard as `dashboard_id`; the automation editor lists them by name.
 Optional `device_id` names one or more displays to use instead of the linked one. Any HA user can
@@ -493,6 +507,8 @@ call it.
 - The dashboard is drawn once for each different frame, always with the same data. Displays whose
   frames hide the same pixels, or nothing, get the same picture. It goes to one display after the
   other, as **Send to device** would send it.
+- The menu of the editor sends in the same way, but as a person: at once, also a Draft or changes
+  that are not saved.
 - A Draft, a broken or unknown dashboard, an empty list of displays, or no display at all is
   refused and nothing is sent.
 - An automation updates a display at most once in its minimum interval: 15 minutes on battery, solar
@@ -638,6 +654,11 @@ call it.
   nothing:
   - After **Send to device** it says for five seconds that the picture is on the display, or that
     OpenDisplay does not report whether it arrived.
+  - After a send from the menu each display has its own line with its name in front. The lines of
+    several displays appear together after the last upload, and stay until you close them. The line
+    of a picture that waits says later what became of it. One other display alone has a line that
+    goes as after **Send to device**. A line goes earlier when another picture reached that display,
+    because it would no longer be true. All lines end when you send again or open another dashboard.
   - If a newer send to the same display had already begun, this one is left out. The hint says so,
     and names the newer dashboard if it is another one.
   - A picture that waits is shown until its wait ends, with the latest time at which it can go out.
@@ -914,7 +935,8 @@ After **Send to device** the editor offers to keep the display up to date with t
 button. It is there only while the open dashboard is Ready, saved and exactly what was sent. If the
 display is kept up to date with another dashboard, the editor says that this one returns at the next
 update, also after a send of a Draft, until it is back. Otherwise it names the usual dashboard that the
-button replaces.
+button replaces. After a send to several displays there is one button for all of them, without those
+that failed. The dashboard that returns is named in the line of its display.
 
 Each of the **Last sends** has the name of the dashboard as it was then, the time at which it ended,
 or began if it still goes on, and a sentence that says why the display was updated, or why not. They

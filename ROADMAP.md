@@ -2270,9 +2270,12 @@ the same display.
   | 1600x1200, full | 94.6 ms | 93.1 ms | 1.6 ms (2 %) |
   | 1600x1200, climate | 44.9 ms | 43.1 ms | 1.8 ms (4 %) |
 
-- [ ] **14.8 Choosing where to send.** The button in the editor sends to the dashboard's own
+- [x] **14.8 Choosing where to send.** The button in the editor sends to the dashboard's own
   display, and its menu to any others of the same size, one or several. It reports the result for
   each.
+  - The dashboard is turned the same way for all displays, and the menu says so. One that hangs
+    another way round gets a dashboard of its own.
+  - A dashboard that is linked to no display can be sent from the same menu.
 
 ### Phase 15 continued — Rules, lists and display management
 
