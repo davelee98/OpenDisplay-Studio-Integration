@@ -18,6 +18,7 @@ import {
   type MockInstallation,
   changedDisplay,
 } from "./dev-dashboard-file";
+import { MockPictures } from "./dev-dashboard-pictures";
 import "./dev-entity-picker";
 import { mockAutomaticFrames } from "./dev-automatic-layout";
 import {
@@ -928,6 +929,12 @@ const preview = (dashboard: Dashboard): string => {
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 };
 
+/** What the list of dashboards shows, drawn like the preview of the editor. */
+const pictures = new MockPictures(
+  preview,
+  new URLSearchParams(location.search).has("hold-pictures")
+);
+
 /** QR capacity in bytes at the renderer's error correction, for versions 1 to 10. */
 const QR_CAPACITY = [7, 14, 24, 34, 44, 58, 64, 84, 98, 119];
 
@@ -1459,6 +1466,7 @@ const hass: HomeAssistant = {
     }
     if (message.type === "opendisplay_studio/reload_widgets") {
       loadedPackages = new Set(installedPackages);
+      pictures.reload();
       return {
         widgets: installedWidgets(hass.language),
         widgetErrors: widgetErrors(),
@@ -1538,6 +1546,11 @@ const hass: HomeAssistant = {
       );
       return (brokenDashboard ? { brokenDashboard } : { dashboard }) as T;
     }
+    if (message.type === "opendisplay_studio/dashboard_picture") {
+      const dashboard = storedDashboard(String(message.dashboard_id));
+      if (dashboardErrors.has(dashboard.id)) throw notFound();
+      return pictures.answer(dashboard, message.draw === true) as T;
+    }
     if (message.type === "opendisplay_studio/list_versions") {
       const { id } = storedDashboard(String(message.dashboard_id));
       const versions = (versionsOf.get(id) ?? []).map(
@@ -1615,6 +1628,8 @@ declare global {
       /** Lets saves lose the version they replace, or keep it again. */
       loseVersions: (lost: boolean) => void;
       hassRevision: () => number;
+      /** Ends the oldest drawing for the list that `?hold-pictures` holds back. */
+      finishPicture: (error?: string) => void;
     };
   }
 }
@@ -1660,6 +1675,7 @@ window.__ODS_E2E__ = {
     versionsAreLost = lost;
   },
   hassRevision: () => hassRevision,
+  finishPicture: (error) => pictures.finish(error),
 };
 
 // Home Assistant assigns `hass` after the custom panel has connected and then

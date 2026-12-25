@@ -57,6 +57,8 @@ export interface OdsEventMap {
   "settings-open": undefined;
   "settings-close": undefined;
   "dashboard-open": { dashboard: Dashboard };
+  /** Which cards are on the screen now, in the order they are shown. */
+  "dashboards-seen": { dashboardIds: string[] };
   "dashboard-menu-toggle": { dashboardId: string };
   "dashboard-menu-action": { dashboard: Dashboard; action: DashboardAction };
   "dashboard-rename-input": { name: string };

@@ -1,5 +1,11 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
-import { customElement, property, query, state } from "lit/decorators.js";
+import {
+  customElement,
+  property,
+  query,
+  queryAll,
+  state,
+} from "lit/decorators.js";
 import { listDashboards, type DashboardSort } from "./dashboards";
 import { focusOnce, inputValue } from "./dom";
 import {
@@ -207,6 +213,9 @@ export class OdsGallery extends LitElement {
   @property({ attribute: false }) public dashboards: Dashboard[] = [];
   @property({ attribute: false }) public brokenDashboards: BrokenDashboard[] =
     [];
+  /** The address of the picture of each dashboard that has one, by id. */
+  @property({ attribute: false }) public pictures: ReadonlyMap<string, string> =
+    new Map();
   @property({ attribute: false }) public hass?: HomeAssistant;
   /** What went wrong outside the gallery, such as loading or drawing a dashboard. */
   @property() public error = "";
@@ -225,6 +234,15 @@ export class OdsGallery extends LitElement {
   @state() private brokenDashboardId = "";
 
   @query(".dashboard-library") private page?: HTMLElement;
+  @queryAll("ods-dashboard-card")
+  private cards!: NodeListOf<OdsDashboardCard>;
+
+  /** The boxes on the screen. A card can show another dashboard after a search. */
+  private readonly boxesOnScreen = new Set<Element>();
+  private readonly screen = new IntersectionObserver((entries) =>
+    this.onScreenChange(entries)
+  );
+  private seen: string[] = [];
 
   private get language(): string {
     return this.hass?.language || "en";
@@ -234,11 +252,48 @@ export class OdsGallery extends LitElement {
     super.connectedCallback();
     window.addEventListener("keydown", this.onKeyDown);
     window.addEventListener("pointerdown", this.onOutsidePointerDown);
+    // Home Assistant takes the panel off the page for a while and puts it back.
+    if (this.hasUpdated) void this.watchCards();
   }
   disconnectedCallback(): void {
     super.disconnectedCallback();
     window.removeEventListener("keydown", this.onKeyDown);
     window.removeEventListener("pointerdown", this.onOutsidePointerDown);
+    this.screen.disconnect();
+    this.boxesOnScreen.clear();
+  }
+
+  protected updated(): void {
+    void this.watchCards();
+  }
+
+  /** Observes the cards that are new, and tells when the same ones stand for others. */
+  private async watchCards(): Promise<void> {
+    const cards = [...this.cards];
+    await Promise.all(cards.map((card) => card.updateComplete));
+    if (!this.isConnected) return;
+    for (const { box } of cards) {
+      if (box) this.screen.observe(box);
+    }
+    this.reportSeen();
+  }
+
+  private onScreenChange(entries: IntersectionObserverEntry[]): void {
+    for (const { target, isIntersecting } of entries) {
+      if (isIntersecting) this.boxesOnScreen.add(target);
+      else this.boxesOnScreen.delete(target);
+      if (!target.isConnected) this.screen.unobserve(target);
+    }
+    this.reportSeen();
+  }
+
+  private reportSeen(): void {
+    const seen = [...this.cards]
+      .filter(({ box }) => box && this.boxesOnScreen.has(box))
+      .map(({ dashboard }) => dashboard.id);
+    if (seen.join() === this.seen.join()) return;
+    this.seen = seen;
+    emit(this, "dashboards-seen", { dashboardIds: seen });
   }
 
   private onOutsidePointerDown = (event: PointerEvent): void => {
@@ -341,6 +396,7 @@ export class OdsGallery extends LitElement {
       <ods-dashboard-card
         .dashboard=${dashboard}
         .language=${this.language}
+        .picture=${this.pictures.get(dashboard.id) ?? ""}
         .menuOpen=${this.menuDashboardId === dashboard.id}
         .renaming=${renaming}
         .draftName=${this.draft?.name ?? dashboard.name}
