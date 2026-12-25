@@ -36,6 +36,9 @@
   `delivered` or is `queued` for a display that is asleep, and until when it waits. This needs
   OpenDisplay from HACS; otherwise the answer stays `unconfirmed`. Once a queued picture has
   arrived, repeats of it are skipped too.
+- See in the editor whether a picture you sent is on the display. When the display is asleep, the
+  editor says until when the picture waits, and later that it arrived or why it did not. This needs
+  OpenDisplay from HACS; Home Assistant's own integration does not report it, and the editor says so.
 - For authors of Inklets: say when an Inklet changes with a function `NEXT_CHANGE` in
   `renderer.py`, or `next_change` of a provider. The SDK has `earliest`, `next_midnight` and
   `next_hour`, and `widget_devkit check` tests the result.

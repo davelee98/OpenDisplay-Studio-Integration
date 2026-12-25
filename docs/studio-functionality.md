@@ -368,8 +368,21 @@ call it.
   is dropped when its time is over, when OpenDisplay gives up, when a newer picture takes its place,
   when OpenDisplay is loaded again, or when the display is removed. One that still arrives after its
   time stays dropped, and the next send goes out. If there is no news a minute after its time is
-  over, nobody can tell what became of it. So far only the panel's connection offers this; the editor does not
-  show it yet.
+  over, nobody can tell what became of it.
+- The editor shows this for the display of the open dashboard, in a hint over the canvas that moves
+  nothing:
+  - After **Send to device** it says for five seconds that the picture is on the display, or that
+    OpenDisplay does not report whether it arrived.
+  - A picture that waits is shown until its wait ends, with the latest time at which it can go out.
+    You can close the hint. It is also there after the page is loaded again, and it names the
+    picture if that is of another dashboard, or the card of **Find out which way up**. If a newer
+    picture got through meanwhile, it says that the waiting one replaces it.
+  - The end of a wait is shown until you close it, send again or open another dashboard, but only on
+    a page that saw the picture wait. It says when the picture arrived, or why it was dropped. A
+    picture that took the place of another one is shown instead of that end.
+  - Widgets that ask for sources are named in the same hint.
+  - After a restart of Home Assistant nothing is shown, because the queue of OpenDisplay is gone too.
+    If the panel cannot listen, sending works and the answer to it is shown.
 - OpenDisplay from HACS 4.3 keeps a waiting picture when a newer one gets through directly. The old
   one then replaces the newer when the display wakes up again. Studio notices that and does not skip
   the next send, but cannot prevent it.

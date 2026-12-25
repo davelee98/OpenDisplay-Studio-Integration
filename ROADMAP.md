@@ -2038,7 +2038,7 @@ or a Home Assistant automation of the user's own.
   which what they show changes, for example when the next event starts or ends. The earliest
   one is returned by 14.2 as `next_change_at`, or nothing when no Inklet knows.
 - **14.5** was an automation blueprint. Phase 15 replaces it; the number is not used again.
-- [ ] **14.7 Waiting for a display.** `opendisplay.upload_image` answers whether a picture was
+- [x] **14.7 Waiting for a display.** `opendisplay.upload_image` answers whether a picture was
   delivered or only queued for a display that is asleep, and events report later whether it arrived
   or was dropped. The editor shows this instead of always saying "Sent to the device". A queued
   picture counts as accepted for 14.3 only when it has arrived. If the integration gives no

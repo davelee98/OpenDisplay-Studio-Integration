@@ -59,6 +59,8 @@ at the top left, and Studio sets the rotation. The card stays until you send a d
 All your dashboards live in one list, each with a picture of what is on it, its size,
 colours and state (Draft or Ready). Ready dashboards get a stable image address; send them to a
 device with one click, or [from an automation](#send-a-dashboard-from-an-automation).
+With OpenDisplay from HACS the editor tells you when a display is asleep and your picture waits for
+it, and later whether it arrived.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/gallery.webp" alt="The list of dashboards: each shows its picture on its display and is marked Basic or Advanced" width="900">
