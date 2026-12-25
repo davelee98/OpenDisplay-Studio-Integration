@@ -56,6 +56,9 @@
     },
     "home_assistant_stopped": {
       "message": "Home Assistant stopped before the picture was sent to the display \"{display}\"."
+    },
+    "not_loaded": {
+      "message": "The display \"{display}\" was updated a short time ago, and OpenDisplay Studio is not loaded, so this cannot be sent later. Enable OpenDisplay Studio again under Devices & services."
     }
   },
   "services": {
@@ -65,7 +68,7 @@
     },
     "send_dashboard": {
       "name": "Send dashboard",
-      "description": "Draws a Ready dashboard with current data and sends it to its own display, or to the displays you choose.",
+      "description": "Draws a Ready dashboard with current data and sends it to its own display, or to the displays you choose. An automation can update a display every 15 minutes, or every minute on USB. If it comes earlier, the dashboard is sent when that time is over. It never replaces a picture that a person sent from Studio while that waits for a sleeping display.",
       "fields": {
         "dashboard_id": {
           "name": "Dashboard",

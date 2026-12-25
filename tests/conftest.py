@@ -12,11 +12,12 @@ from homeassistant.helpers.translation import async_load_integrations
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import mock_config_flow
 
-from custom_components.opendisplay_studio import OpenDisplayStudioData
+from custom_components.opendisplay_studio import OpenDisplayStudioData, sending
 from custom_components.opendisplay_studio.cache import RenderCache
 from custom_components.opendisplay_studio.const import DOMAIN
 from custom_components.opendisplay_studio.dashboards import DashboardStore
 from custom_components.opendisplay_studio.data_providers.last_data import LastData
+from custom_components.opendisplay_studio.delivery_times import DeliveryTimes
 from custom_components.opendisplay_studio.fonts import (
     BUNDLED_FONTS,
     FONT_FOLDER,
@@ -26,10 +27,15 @@ from custom_components.opendisplay_studio.http_fonts import (
     FontFileView,
     IconFontView,
 )
+from custom_components.opendisplay_studio.pending_sends import (
+    PendingSends,
+    async_pace_sends,
+)
 from custom_components.opendisplay_studio.rendering import OdlRenderService
 from custom_components.opendisplay_studio.send_action import (
     async_register_send_action,
 )
+from custom_components.opendisplay_studio.send_rules import Send
 from custom_components.opendisplay_studio.websocket import async_register_commands
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
 
@@ -73,9 +79,12 @@ async def studio(hass: HomeAssistant) -> OpenDisplayStudioData:
         fonts=library,
         renderer=renderer,
         widgets=DEFAULT_REGISTRY,
+        delivery_times=DeliveryTimes(hass),
+        pending_sends=PendingSends(hass),
     )
     await data.dashboards.async_load()
     hass.data[DOMAIN] = data
+    await async_pace_sends(hass)
     async_register_commands(hass)
     return data
 
@@ -109,6 +118,17 @@ async def action(
         hass.config.components.add(domain)
     await async_load_integrations(hass, {DOMAIN, "opendisplay"})
     await async_register_send_action(hass)
+
+
+@pytest.fixture
+def unpaced(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    Let automations send at any time, as only persons may.
+
+    For tests of what happens below that decision: which picture is compared, waited for
+    or replaced. When automations may send is tested in `test_paced_sends.py`.
+    """
+    monkeypatch.setattr(sending, "decide", lambda *_: Send())
 
 
 class NoFlow(ConfigFlow):

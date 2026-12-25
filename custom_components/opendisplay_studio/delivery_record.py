@@ -11,6 +11,8 @@ from homeassistant.util import dt as dt_util
 if TYPE_CHECKING:
     from homeassistant.core import CALLBACK_TYPE
 
+    from .send_rules import Origin
+
 type Status = Literal[
     "sending", "delivered", "queued", "unconfirmed", "dropped", "failed"
 ]
@@ -60,6 +62,10 @@ class Delivery:
     # are empty for a picture of something else, the ID also for an unsaved dashboard.
     dashboard_id: str = ""
     dashboard_name: str = ""
+    # Who sent it. Automations leave the picture of a person alone while it waits.
+    origin: Origin = "automation"
+    # The number of the request to send it, see `SentPictures.number_request`.
+    request: int = 0
     # What OpenDisplay kept for the display at the start, see `loaded_display`. It is
     # needed only until the status is final.
     loaded: object | None = None
@@ -76,6 +82,9 @@ class Delivery:
     expires_at: datetime | None = None
     # When the status became final. A picture that waits has none yet.
     settled_at: datetime | None = None
+    # The time from which the minimum interval of the display counts, if this picture
+    # got there or at least OpenDisplay took it without saying more.
+    counts_from: datetime | None = None
     # What has to stop once the picture no longer waits.
     cancel_timer: CALLBACK_TYPE | None = None
     stop_tracking: CALLBACK_TYPE | None = None

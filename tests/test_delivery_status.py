@@ -45,6 +45,9 @@ if TYPE_CHECKING:
 
     type Client = Any
 
+# Which picture goes out is tested here, and not when.
+pytestmark = pytest.mark.usefixtures("unpaced")
+
 NOW = datetime(2026, 12, 24, 18, 20, 0, 123457, tzinfo=UTC)
 A_DAY = timedelta(hours=24)
 DELIVERED = "opendisplay_content_delivered"

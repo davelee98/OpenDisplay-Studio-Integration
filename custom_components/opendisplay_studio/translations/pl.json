@@ -56,6 +56,9 @@
     },
     "home_assistant_stopped": {
       "message": "Home Assistant został zatrzymany, zanim obraz został wysłany na wyświetlacz „{display}”."
+    },
+    "not_loaded": {
+      "message": "Wyświetlacz „{display}” został niedawno zaktualizowany, a OpenDisplay Studio nie jest załadowane, więc nie można wysłać tego później. Włącz ponownie OpenDisplay Studio w sekcji Urządzenia oraz usługi."
     }
   },
   "services": {
@@ -65,7 +68,7 @@
     },
     "send_dashboard": {
       "name": "Wyślij dashboard",
-      "description": "Rysuje dashboard w stanie Ready z bieżącymi danymi i wysyła go na jego własny wyświetlacz albo na wybrane wyświetlacze.",
+      "description": "Rysuje dashboard w stanie Ready z bieżącymi danymi i wysyła go na jego własny wyświetlacz albo na wybrane wyświetlacze. Automatyzacja może aktualizować wyświetlacz co 15 minut, a przy zasilaniu z USB co minutę. Jeśli uruchomi się wcześniej, dashboard zostanie wysłany, gdy ten czas minie. Nigdy nie zastępuje obrazu wysłanego przez osobę ze Studio, dopóki czeka on na uśpiony wyświetlacz.",
       "fields": {
         "dashboard_id": {
           "name": "Dashboard",
