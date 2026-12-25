@@ -210,16 +210,23 @@ export class OdsDisplayPicker extends LitElement {
   @state() private source: DashboardSource = "custom";
   /** The device chosen last, for when the user comes back to the devices. */
   private deviceId = "";
-  /** The background the user wants, also while the colors of the display lack it. */
-  private wantedBackground = "";
+  /**
+   * The background the user wants, also while the colors of the display lack it, and the
+   * palette it was given with. With that one it always stays as it is.
+   */
+  private wanted: Pick<Display, "background" | "palette"> = {
+    background: "",
+    palette: "bw",
+  };
   /** The background this picker reported last; with another one the user picked it. */
   private reportedBackground = "";
 
   protected willUpdate(changed: PropertyValues<this>): void {
     if (!changed.has("display")) return;
-    if (this.display.background !== this.reportedBackground) {
-      this.wantedBackground = this.display.background;
-      this.reportedBackground = this.display.background;
+    const { background, palette } = this.display;
+    if (background !== this.reportedBackground) {
+      this.wanted = { background, palette };
+      this.reportedBackground = background;
     }
     if (this.hasUpdated) return;
     this.source = sourceOf(this.display);
@@ -228,7 +235,11 @@ export class OdsDisplayPicker extends LitElement {
 
   /** Reports a display, with the wanted background as soon as it has that color again. */
   private change(display: Display): void {
-    const background = backgroundIn(display.palette, this.wantedBackground);
+    const { wanted } = this;
+    const background =
+      display.palette === wanted.palette
+        ? wanted.background
+        : backgroundIn(display.palette, wanted.background);
     this.reportedBackground = background;
     emit(this, "display-change", { display: { ...display, background } });
   }

@@ -177,7 +177,12 @@ export const onCommand = (
           throw { code: 3, message: "Connection lost" };
         }
         const finished = new Promise((resolve) =>
-          window.addEventListener("finish-commands", resolve, { once: true })
+          window.addEventListener("finish-commands", function listen(event) {
+            const { detail } = event as CustomEvent<string | undefined>;
+            if (detail && detail !== command) return;
+            window.removeEventListener("finish-commands", listen);
+            resolve(undefined);
+          })
         );
         if (behaviour === "late" || behaviour === "late-refusal") {
           if (lost) return hass.callWS(message);
@@ -199,8 +204,13 @@ export const onCommand = (
 export const loseVersions = (page: Page, lost: boolean) =>
   page.evaluate((value) => window.__ODS_E2E__.loseVersions(value), lost);
 
-export const finishCommands = (page: Page) =>
-  page.evaluate(() => window.dispatchEvent(new Event("finish-commands")));
+/** Lets the commands that wait go on: all of them, or those of one type. */
+export const finishCommands = (page: Page, type?: string) =>
+  page.evaluate(
+    (detail) =>
+      window.dispatchEvent(new CustomEvent("finish-commands", { detail })),
+    type
+  );
 
 /** Whether the focus is on an element of the page that is not in the dialog. */
 const focusIsBehind = (page: Page, dialogTag: string) =>

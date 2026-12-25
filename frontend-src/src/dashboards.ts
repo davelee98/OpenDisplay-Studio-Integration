@@ -5,7 +5,7 @@ import {
   PALETTE_LABELS,
   profileById,
 } from "./display-profiles";
-import { colorLabel } from "./palettes";
+import { ACCENT, colorLabel } from "./palettes";
 import { strings } from "./strings";
 import type {
   BrokenDashboard,
@@ -165,9 +165,11 @@ export const dashboardFormData = (
   ...displayFormData(settings.display),
 });
 
-/** The background, or white when the palette does not have it. */
+/** The background, or white when the palette does not have it. Each has an accent color. */
 export const backgroundIn = (palette: PaletteId, background: string): string =>
-  PALETTE_COLORS[palette].includes(background) ? background : "white";
+  background === ACCENT || PALETTE_COLORS[palette].includes(background)
+    ? background
+    : "white";
 
 /** Apply form edits to a copy of the display; a new size makes it "custom". */
 export const displayFromForm = (
@@ -186,13 +188,18 @@ export const displayFromForm = (
     ? typed
     : turnedCanvas(typed, display.rotation, rotation);
   const palette = value.palette in PALETTE_LABELS ? value.palette : "bw";
+  const areColorsKept =
+    palette === display.palette && value.background === display.background;
   return {
     ...display,
     ...(isResized ? { profileId: "custom", deviceId: null } : {}),
     ...canvas,
     rotation,
     palette,
-    background: backgroundIn(palette, value.background),
+    // A YAML may have given it a color that the palette lacks, which is not a mistake.
+    background: areColorsKept
+      ? display.background
+      : backgroundIn(palette, value.background),
     padding: Math.round(Number(value.padding) || 0),
     snapSize: Math.round(Number(value.snapSize) || 0),
     mediaAsDesigned: value.mediaAsDesigned === true,

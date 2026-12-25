@@ -1,4 +1,5 @@
 import { PALETTE_COLORS } from "./display-profiles";
+import { ACCENT } from "./palettes";
 import { strings } from "./strings";
 import { withOffsets } from "./tree";
 import type {
@@ -19,7 +20,6 @@ import type {
 const COLOR_SELECTOR = "opendisplay_color";
 const RANGES_SELECTOR = "opendisplay_ranges";
 const FONT_SELECTOR = "opendisplay_font";
-const ACCENT = "accent";
 
 /**
  * A field's selector as `ha-form` understands it: the palette colour picker is ours,

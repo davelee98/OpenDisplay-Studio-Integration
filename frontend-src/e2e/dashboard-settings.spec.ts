@@ -8,6 +8,7 @@ import {
   openDashboardMenu,
   openGallery,
   openKitchen,
+  openWithWidgets,
 } from "./helpers";
 
 /**
@@ -18,6 +19,7 @@ import {
 const CHANGE = "opendisplay_studio/change_display";
 const UPDATE = "opendisplay_studio/update_dashboard";
 const DEVICES = "opendisplay_studio/list_devices";
+const FRAMES = "opendisplay_studio/layout_frames";
 const SEND = "opendisplay_studio/send_to_device";
 const PREVIEW = "opendisplay_studio/compose_preview";
 
@@ -82,6 +84,13 @@ const view = (page: Page) =>
 
 const saveButton = (page: Page) =>
   page.locator("ods-header").getByRole("button", { name: "Save", exact: true });
+
+/** Until an answer that has just arrived is shown. */
+const nextFrame = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)))
+  );
 
 const canvasSize = (page: Page) => page.locator(".workspace-meta");
 
@@ -507,6 +516,64 @@ test.describe("while the elements are fitted", () => {
     );
   });
 
+  test("the editor behind the dialog takes no keys", async ({ page }) => {
+    await openKitchen(page);
+    await button(page, "Set Ready").click();
+    const dialog = await openSettings(page);
+    await dialog
+      .getByRole("combobox", { name: "Device" })
+      .selectOption("kitchen");
+    await onCommand(page, CHANGE, "wait");
+    await dialog.getByRole("button", { name: "Apply" }).click();
+    await expect(dialog.locator(".content")).toHaveAttribute("inert");
+    // The focus leaves the dialog when the button that has it is disabled.
+    await page.evaluate(() => {
+      let element = document.activeElement;
+      while (element?.shadowRoot?.activeElement) {
+        element = element.shadowRoot.activeElement;
+      }
+      (element as HTMLElement | null)?.blur();
+    });
+
+    await page.keyboard.press("Control+z");
+    await page.keyboard.press("Control+s");
+    await expect(button(page, "Set Draft")).toBeAttached();
+    expect(await callCount(page, UPDATE)).toBe(0);
+
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+  });
+
+  test("a copy made after a conflict does not get the settings", async ({
+    page,
+  }) => {
+    await openKitchen(page);
+    await button(page, "Set Ready").click();
+    await page.evaluate(() =>
+      window.__ODS_E2E__.saveElsewhere("demo", { name: "Theirs" })
+    );
+    await onCommand(page, UPDATE, "wait");
+    await saveButton(page).click();
+    const dialog = await openSettings(page);
+    await dialog
+      .getByRole("combobox", { name: "Device" })
+      .selectOption("kitchen");
+    await onCommand(page, CHANGE, "wait");
+    await dialog.getByRole("button", { name: "Apply" }).click();
+    await finishCommands(page, UPDATE);
+    await page
+      .locator("ods-conflict-dialog")
+      .getByRole("button", { name: /^Save mine as a copy/ })
+      .click();
+    await expect(page.locator("ods-conflict-dialog")).toHaveCount(0);
+
+    await finishCommands(page);
+    await expect(dialog).toHaveCount(0);
+    await expect.poll(() => callCount(page, CHANGE)).toBe(1);
+    await expect(canvasSize(page)).toContainText("800 × 480 px");
+    await expect(saveButton(page)).toBeDisabled();
+  });
+
   test("elements that changed meanwhile are fitted again", async ({ page }) => {
     await applyAndWait(page);
     // As when a save that was on its way brings back what the backend made of the elements.
@@ -602,12 +669,7 @@ for (const how of ["late", "late-refusal"] as const) {
     await expect(useSize).toBeVisible();
 
     await finishCommands(page);
-    await page.evaluate(
-      () =>
-        new Promise((resolve) =>
-          requestAnimationFrame(() => setTimeout(resolve))
-        )
-    );
+    await nextFrame(page);
     await expect(useSize).toBeVisible();
   });
 }
@@ -692,4 +754,101 @@ test("fits a phone in German, with the colors in German", async ({ page }) => {
     await expect(tile).toBeChecked();
     expect(await hangingOut()).toEqual([]);
   }
+});
+
+test.describe("the regions of a Basic dashboard on another display", () => {
+  const outlines = (page: Page) => page.locator("ods-region-layer .outline");
+
+  const chooseKitchen = async (page: Page) => {
+    const dialog = await openSettings(page);
+    await dialog.getByRole("radio", { name: /From device/ }).click();
+    await dialog
+      .getByRole("combobox", { name: "Device" })
+      .selectOption("kitchen");
+    await apply(page);
+  };
+
+  test("are not shown before the new ones are there", async ({ page }) => {
+    await openWithWidgets(page, "A");
+    await expect(outlines(page)).toHaveCount(4);
+    await page.evaluate(() => window.__ODS_E2E__.holdLayoutFrames());
+
+    await chooseKitchen(page);
+    await expect(canvasSize(page)).toContainText("296 × 128 px");
+    await expect(outlines(page)).toHaveCount(0);
+
+    await page.evaluate(() => window.__ODS_E2E__.releaseLayoutFrames());
+    await expect(outlines(page)).toHaveCount(4);
+  });
+
+  for (const next of ["undo", "another change"]) {
+    test(`are asked for again after a failure: ${next}`, async ({ page }) => {
+      await openWithWidgets(page, "A");
+      await onCommand(page, FRAMES, "drop");
+      await chooseKitchen(page);
+      await expect(canvasSize(page)).toContainText("296 × 128 px");
+      await expect(outlines(page)).toHaveCount(0);
+
+      if (next === "undo") await button(page, "Undo").click();
+      else await button(page, "Set Ready").click();
+      await expect(outlines(page)).toHaveCount(4);
+    });
+  }
+});
+
+test("a second click on New dashboard does not clear what was typed", async ({
+  page,
+}) => {
+  await openGallery(page);
+  await onCommand(page, DEVICES, "late");
+  const open = button(page, "New dashboard");
+  await open.click();
+  await open.click();
+  const dialog = page.getByRole("dialog", { name: "New dashboard" });
+  const name = dialog.getByRole("textbox", { name: "Dashboard name" });
+  await name.fill("Hall");
+
+  await finishCommands(page);
+  await nextFrame(page);
+  await expect(name).toHaveValue("Hall");
+});
+
+test("a New dashboard dialog that was cancelled does not come back", async ({
+  page,
+}) => {
+  await openGallery(page);
+  await onCommand(page, DEVICES, "late");
+  await button(page, "New dashboard").click();
+  await button(page, "New dashboard").click();
+  const dialog = page.getByRole("dialog", { name: "New dashboard" });
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+
+  await finishCommands(page);
+  await nextFrame(page);
+  await expect(dialog).toHaveCount(0);
+});
+
+test("the accent color stays the background when the display is turned", async ({
+  page,
+}) => {
+  await openKitchen(page);
+  await tab(page, "YAML").click();
+  const text = page.getByRole("textbox", { name: "Dashboard YAML" });
+  await text.fill(
+    (await text.inputValue()).replace("background: white", "background: accent")
+  );
+  await settingsButton(page).click();
+  await page
+    .locator("ods-confirm-dialog")
+    .getByRole("button", { name: "Apply" })
+    .click();
+  const dialog = settings(page);
+  await dialog.getByLabel("Dashboard name").fill("Other");
+  await dialog.getByRole("button", { name: "Turn 90° to the right" }).click();
+  await apply(page);
+
+  await expect
+    .poll(async () => (await previewed(page)).display)
+    .toMatchObject({ rotation: 90, background: "accent" });
 });

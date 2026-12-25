@@ -542,8 +542,11 @@ export class OdsApp extends LitElement {
   /** The layout of the new dashboard, kept while the user looks at the advanced editor. */
   private newDashboardLayout?: GridLayout;
   @state() private settingsDialog?: SettingsDialog;
-  /** Counts the times the settings were asked for or closed; an opening from before is void. */
-  private settingsRound = 0;
+  /**
+   * Counts the times a dialog with the devices was asked for, or the settings were closed.
+   * An opening from before that is void.
+   */
+  private openingRound = 0;
   @state() private displayDevices: DisplayDevice[] = [];
   /** How often the devices were asked for, and which of the answers is shown. */
   private devicesAsked = 0;
@@ -579,7 +582,10 @@ export class OdsApp extends LitElement {
   /** The display that the view of the canvas was made for, by its size. */
   private viewedDisplay?: Dashboard["display"];
   private layoutRequest = 0;
+  private layoutArea = "";
   private layoutKey = "";
+  /** The dashboard whose layout got no answer; only a change of it asks again. */
+  private layoutFailedFor?: Dashboard;
   private bootstrapStarted = false;
   private readonly history = new History<Dashboard>();
 
@@ -670,7 +676,7 @@ export class OdsApp extends LitElement {
 
   /** The devices come first, so the dialog opens with a display that fits what there is. */
   private async openNewDashboard(): Promise<void> {
-    await this.loadDisplayDevices();
+    if (!(await this.readyToOpen())) return;
     this.newDashboard = this.dashboardFromProfileSettings();
     this.newDashboardLayout = undefined;
     this.clearErrors();
@@ -680,6 +686,14 @@ export class OdsApp extends LitElement {
     this.newDashboard.display = device
       ? displayFromDevice(display, device)
       : displayFromProfile(display, PRESET_PROFILES[0]);
+  }
+
+  /** Reads the devices for a dialog. Says whether it is still the one to open after that. */
+  private async readyToOpen(): Promise<boolean> {
+    this.openingRound += 1;
+    const round = this.openingRound;
+    await this.loadDisplayDevices();
+    return round === this.openingRound;
   }
 
   /** Only an answer that is newer than the one shown counts; they can arrive in any order. */
@@ -858,6 +872,8 @@ export class OdsApp extends LitElement {
     const lists = afterConflict(this.lists, current.id, conflict);
     const others = [...lists.dashboards, ...lists.brokenDashboards];
     const name = freeName(current, others, this.language);
+    // They are about the dashboard that gives way to the copy.
+    this.dropSettings();
     this.saving = true;
     this.conflictError = "";
     try {
@@ -1410,17 +1426,14 @@ export class OdsApp extends LitElement {
   }
 
   private async showDashboardSettings(): Promise<void> {
-    this.settingsRound += 1;
-    const round = this.settingsRound;
-    await this.loadDisplayDevices();
     // The user may have left or gone on with the YAML while the devices were read.
-    if (round !== this.settingsRound || this.yamlDraft) return;
+    if (!(await this.readyToOpen()) || this.yamlDraft) return;
     this.settingsDialog = { busy: false, error: "" };
   }
 
   /** The settings go, asked for or open, because they are about what was there before. */
   private dropSettings(): void {
-    this.settingsRound += 1;
+    this.openingRound += 1;
     this.settingsDialog = undefined;
   }
 
@@ -1458,12 +1471,14 @@ export class OdsApp extends LitElement {
     event: OdsEvent<"dashboard-settings-apply">
   ): Promise<void> {
     const { settings } = event.detail;
-    const { hass } = this;
-    if (!hass || !this.settingsDialog || this.settingsDialog.busy) return;
+    const { hass, current } = this;
+    if (!hass || !current || !this.settingsDialog) return;
+    if (this.settingsDialog.busy) return;
     const dialog: SettingsDialog = { busy: true, error: "" };
     this.settingsDialog = dialog;
     try {
-      const isWanted = (): boolean => this.settingsDialog === dialog;
+      const isWanted = (): boolean =>
+        this.settingsDialog === dialog && this.isBeingEdited(current.id);
       const content = await this.contentFor(hass, settings, isWanted);
       if (!content) return;
       this.changeDocument((next) => Object.assign(next, settings, content));
@@ -1719,6 +1734,8 @@ export class OdsApp extends LitElement {
   private onKeyDown = (event: KeyboardEvent): void => {
     if (event.defaultPrevented) return;
     if (
+      // Its focus can get lost, and the editor behind the dialog must not take the keys.
+      this.settingsDialog ||
       isTypingTarget(event) ||
       isInPopup(event) ||
       this.view === "dashboards" ||
@@ -2409,9 +2426,14 @@ export class OdsApp extends LitElement {
     }
     const { width, height, padding } = dashboard.display;
     const key = JSON.stringify([width, height, padding, layout]);
-    if (key === this.layoutKey) return;
+    if (key === this.layoutKey || dashboard === this.layoutFailedFor) return;
     this.layoutKey = key;
+    this.layoutFailedFor = undefined;
     const request = (this.layoutRequest += 1);
+    // The regions stay until the new ones come, but not on a display of another size.
+    const area = [width, height, padding].join();
+    if (area !== this.layoutArea) this.layoutFrames = undefined;
+    this.layoutArea = area;
     try {
       const frames = await api.layoutFrames(
         this.hass,
@@ -2420,6 +2442,10 @@ export class OdsApp extends LitElement {
       );
       if (request === this.layoutRequest) this.layoutFrames = frames;
     } catch (error) {
+      if (request !== this.layoutRequest) return;
+      this.layoutFrames = undefined;
+      this.layoutKey = "";
+      this.layoutFailedFor = this.current;
       this.error = messageFrom(error, strings.app.previewFailed);
     }
   }
