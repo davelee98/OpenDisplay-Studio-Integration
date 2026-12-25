@@ -14,8 +14,10 @@ from hashlib import sha256
 from pathlib import Path
 from typing import Any, Final, cast
 
+import voluptuous as vol
 import yaml  # type: ignore[import-untyped]
 
+from custom_components.opendisplay_studio.const import INTEGRATION_VERSION
 from custom_components.opendisplay_studio.data_providers import (
     DataProvider,
     built_in_providers,
@@ -32,11 +34,17 @@ from custom_components.opendisplay_studio.safe_values import (
     describe_error,
 )
 
-from .manifest import MANIFEST_KEYS, ManifestError, parse_manifest
+from .manifest import (
+    MANIFEST_KEYS,
+    ManifestError,
+    package_version,
+    parse_manifest,
+)
 from .migrations import (
     MIGRATIONS_FILE,
     MIGRATIONS_NAME,
     Migration,
+    is_newer,
     read_migrations,
 )
 from .options import option_defaults
@@ -176,8 +184,31 @@ def _load_migrations(
     return read_migrations(getattr(module, MIGRATIONS_NAME, None), manifest["version"])
 
 
+def check_studio_version(raw: object) -> None:
+    """
+    Raise `ManifestError` if the content of a `widget.yml` needs a newer Studio.
+
+    This comes before every other check, because a package for a newer Studio may also
+    have keys that this one does not know. Content without a valid version passes:
+    `parse_manifest` says what is wrong with it.
+    """
+    if not isinstance(raw, dict):
+        return
+    key = "minStudioVersion"
+    try:
+        needed = package_version(raw.get(key))
+    except vol.Invalid:
+        return
+    if is_newer(needed, INTEGRATION_VERSION):
+        message = (
+            f"needs OpenDisplay Studio {needed} or newer; this is {INTEGRATION_VERSION}"
+        )
+        raise ManifestError(message, key)
+
+
 def _read_manifest(directory: Path) -> dict[str, Any]:
     raw = yaml.safe_load((directory / "widget.yml").read_text(encoding="utf-8"))
+    check_studio_version(raw)
     manifest = parse_manifest(raw, directory.name)
     if manifest["id"].replace("-", "_") != directory.name:
         message = f"{directory.name}/widget.yml: id: must match the folder name"
