@@ -340,6 +340,26 @@ export const german: StringsOverride = {
     change: "Display ändern",
   },
 
+  orientation: {
+    title: "Wo beim Display oben ist",
+    start: "Herausfinden, wo oben ist",
+    offer: (device: string): string =>
+      `Studio sendet eine Karte mit einer Zahl in jeder Ecke an ${device}.`,
+    replaces:
+      "Sie ersetzt das Bild auf dem Display und bleibt dort, bis du ein Dashboard sendest.",
+    send: "Karte senden",
+    sendAgain: "Erneut senden",
+    sending: "Wird gesendet…",
+    question: "Sieh auf dein Display. Welche Zahl steht oben links?",
+    asleep:
+      "Schläft das Display, kann es einige Minuten dauern, bis es die Karte zeigt.",
+    answered:
+      "Die Drehung ist eingestellt. Die Karte bleibt auf dem Display, bis du ein Dashboard sendest.",
+    notAvailable:
+      "Das Display ist nicht verfügbar. Studio kann daher keine Karte senden, um herauszufinden, wo oben ist.",
+    failed: "Die Karte konnte nicht an das Display gesendet werden",
+  },
+
   yamlFile: {
     invalid: (line: number): string =>
       `Das ist kein gültiges YAML. Sieh dir Zeile ${line} an.`,

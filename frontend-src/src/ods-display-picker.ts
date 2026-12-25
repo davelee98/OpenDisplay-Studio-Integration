@@ -45,6 +45,7 @@ import type {
 } from "./types";
 import "./ods-choice-tiles";
 import "./ods-display-preview";
+import "./ods-orientation";
 
 type PickerChange = CustomEvent<{ value: Record<string, string> }>;
 
@@ -439,6 +440,10 @@ export class OdsDisplayPicker extends LitElement {
     this.changeFields({ rotation: String(rotation) });
   }
 
+  private rotationFound(event: OdsEvent<"rotation-found">): void {
+    this.changeFields({ rotation: String(event.detail.rotation) });
+  }
+
   private renderTurnButton(
     direction: 1 | -1,
     label: string,
@@ -503,6 +508,22 @@ export class OdsDisplayPicker extends LitElement {
     `;
   }
 
+  /**
+   * Only a display that Home Assistant knows can show which way up it hangs. The user may
+   * have left it for a size of their own, which keeps its id until something is changed.
+   */
+  private renderOrientation(): TemplateResult | typeof nothing {
+    const { deviceId } = this.display;
+    if (this.source !== "device" || !deviceId) return nothing;
+    return html`
+      <ods-orientation
+        .hass=${this.hass}
+        .device=${this.devices.find(({ id }) => id === deviceId)}
+        @rotation-found=${this.rotationFound}
+      ></ods-orientation>
+    `;
+  }
+
   protected render(): TemplateResult {
     return html`
       <ods-choice-tiles
@@ -511,7 +532,7 @@ export class OdsDisplayPicker extends LitElement {
         .label=${strings.newDashboard.sources}
         @tile-choose=${this.sourceChosen}
       ></ods-choice-tiles>
-      ${this.renderChoice()} ${this.renderPreview()}
+      ${this.renderChoice()} ${this.renderPreview()} ${this.renderOrientation()}
     `;
   }
 }

@@ -37,6 +37,8 @@ that picture to one display after the other through `opendisplay.upload_image`. 
 editor calls it with its working copy, and the action `opendisplay_studio.send_dashboard`
 (`send_action.py`) with a saved Ready dashboard. Each upload has a task of its own,
 because OpenDisplay cancels the task of an older upload when a newer one arrives.
+`orientation_card.py` draws the card that tells which way up a display hangs, with the same
+renderer. It goes through the same upload, but with the size of the display and no settings.
 `upload_settings.py` alone turns the dithering and refresh mode of the dashboard into data of
 that action, and leaves out what the installed OpenDisplay does not offer.
 

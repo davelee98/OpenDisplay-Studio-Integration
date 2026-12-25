@@ -50,6 +50,7 @@
     "src/ods-new-dashboard-dialog.ts",
     "src/ods-dashboard-settings.ts",
     "src/ods-display-picker.ts",
+    "src/ods-orientation.ts",
     "src/ods-choice-tiles.ts",
     "src/display-choice.ts",
     "src/display-review.ts",
