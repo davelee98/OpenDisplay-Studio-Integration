@@ -946,7 +946,10 @@ fixture.
 
 ## Phase 10 — Finishing
 
-- [ ] **10.1 Dashboard thumbnails** in the gallery from the last rendered PNG.
+- [x] **10.1 Dashboard thumbnails.** Each card of the gallery shows the picture of its saved
+  dashboard, drawn by the backend with real data. Studio draws a missing picture when its card is
+  seen, one at a time, and keeps it in memory only. It draws a picture again after a save or a
+  reload of the widgets, and when the gallery is opened and the picture is older than 5 minutes.
 - [ ] **10.2 Keep documentation current (G23, option A).** Update the relevant sections
   of `docs/design/DESIGN_SPECS.md`, `ARCHITECTURE.md`, `WIDGET_CONTRACT.md` and `README.md`
   as each step lands. Remove outdated descriptions and link to the owning repository

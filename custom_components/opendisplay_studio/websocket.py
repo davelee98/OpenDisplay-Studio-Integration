@@ -34,18 +34,16 @@ from .palette import PALETTE_COLORS
 from .primitives import DEFAULT_PRIMITIVES
 from .rendering import OdlRenderError, OdlRenderService
 from .sdk.locale import dashboard_languages
-from .sending import (
-    async_send_dashboard,
-    traceback_without_addresses,
-    without_addresses,
-)
+from .sending import async_send_dashboard, without_addresses
 from .source_slots import MAX_SLOTS
 from .versions import VersionNotFoundError, VersionNotKeptError, VersionsUnreadableError
 from .web_addresses import MAX_WEB_ADDRESSES
 from .websocket_basic import async_register_basic_commands
 from .websocket_delivery import async_register_delivery_commands, describe_delivery
+from .websocket_failures import report_failed_drawing
 from .websocket_fonts import async_describe_fonts, async_register_font_commands
 from .websocket_starters import async_register_starter_commands
+from .websocket_thumbnails import async_register_thumbnail_commands
 from .widget_reload import async_reload_widgets
 from .widgets import WidgetRegistry
 
@@ -277,6 +275,7 @@ async def websocket_delete_dashboard(
     except (KeyError, SaveUnconfirmedError) as err:
         _error(connection, msg, err)
         return
+    hass.data[DOMAIN].thumbnails.forget(msg["dashboard_id"])
     connection.send_result(msg["id"], {})
 
 
@@ -310,15 +309,8 @@ async def _async_draw(
             with_margin=editor,
             examples=editor,
         )
-    except (DashboardCompileError, OdlRenderError) as err:
-        message = without_addresses(err)
-        LOGGER.warning("Live preview render failed: %s", message)
-        connection.send_error(msg["id"], "preview_failed", message)
     except Exception as err:  # noqa: BLE001
-        LOGGER.error(
-            "Unexpected live preview failure:\n%s", traceback_without_addresses(err)
-        )
-        connection.send_error(msg["id"], "preview_failed", without_addresses(err))
+        report_failed_drawing(connection, msg, err)
     return None
 
 
@@ -740,6 +732,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
     async_register_basic_commands(hass)
     async_register_delivery_commands(hass)
     async_register_starter_commands(hass)
+    async_register_thumbnail_commands(hass)
     websocket_api.async_register_command(hass, websocket_export_dashboard)
     websocket_api.async_register_command(hass, websocket_export_broken_dashboard)
     websocket_api.async_register_command(hass, websocket_prepare_import)

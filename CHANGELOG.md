@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- See what is on each dashboard in the list of dashboards. Every card shows the picture of its saved
+  dashboard, drawn with the data of now. The pictures appear one after another, only for the cards
+  on the screen. Nothing new is stored.
 - Change the display of a dashboard at any time. The new button in the header shows its size and
   device and opens Dashboard settings: pick another device, a predefined display or a custom size.
   Everything in the dialog is one step you can undo, stored with Save. Older dashboards can be

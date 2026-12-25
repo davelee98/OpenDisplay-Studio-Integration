@@ -190,9 +190,13 @@ export class OdsDashboardCard extends LitElement {
   @property() public language = "en";
   @property({ type: Boolean }) public menuOpen = false;
   @property({ type: Boolean }) public renaming = false;
+  /** The address of the picture of the dashboard, once there is one. */
+  @property() public picture = "";
   /** The name being typed while renaming. */
   @property() public draftName = "";
 
+  /** The box of the card; the element itself has none, so it cannot be seen. */
+  @query(".dashboard-card") public readonly box?: HTMLElement;
   @query(".dashboard-rename-input") private renameInput?: HTMLInputElement;
   @query(".dashboard-menu-trigger") private menuTrigger?: HTMLButtonElement;
 
@@ -265,6 +269,7 @@ export class OdsDashboardCard extends LitElement {
           .background=${display.background}
           .accent=${dashboardAccent(display.palette)}
           .box=${DISPLAY_BOX}
+          .picture=${this.picture}
         ></ods-display-preview>
         ${this.renderPaletteDots()}
         <span class="dashboard-resolution">${this.resolutionLabel()}</span>

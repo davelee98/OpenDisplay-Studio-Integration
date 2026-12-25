@@ -33,7 +33,7 @@ test.beforeEach(async ({ page }) => {
   await openGallery(page);
 });
 
-test("shows the dashboard gallery without rendering a dashboard first", async ({
+test("shows the dashboard gallery without composing a preview for the editor", async ({
   page,
 }) => {
   await expect(page.getByText("3 dashboards", { exact: true })).toBeVisible();
@@ -74,6 +74,7 @@ test("shows the dashboard gallery without rendering a dashboard first", async ({
       );
     });
   expect(newButtonAlignment).toBeLessThan(0.5);
+  await expect(page.locator("ods-dashboard-card image")).toHaveCount(3);
   await expect(page.locator("ods-app")).toHaveScreenshot(
     "dashboard-gallery.png"
   );
