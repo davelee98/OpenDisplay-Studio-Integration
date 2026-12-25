@@ -14,6 +14,7 @@ import type {
   DashboardMode,
   DashboardVersion,
   Display,
+  Rotation,
   StudioItem,
   WidgetPick,
 } from "./types";
@@ -84,6 +85,8 @@ export interface OdsEventMap {
   "color-mapping-change": { source: string; color: string };
   /** Another display was chosen, or something about it was changed. */
   "display-change": { display: Display };
+  /** The user said which way up the display hangs. */
+  "rotation-found": { rotation: Rotation };
   "tile-choose": { value: string };
   // earlier versions of a dashboard
   "version-restore": { version: DashboardVersion };

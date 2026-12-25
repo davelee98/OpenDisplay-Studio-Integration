@@ -33,6 +33,14 @@ export const turnedRotation = (
   return ROTATIONS[(index + direction + ROTATIONS.length) % ROTATIONS.length];
 };
 
+/** The numbers on the orientation card, clockwise from the top left. */
+export const CARD_NUMBERS = [1, 2, 3, 4] as const;
+export type CardNumber = (typeof CARD_NUMBERS)[number];
+
+/** The rotation for a display that has this number of the orientation card at its top left. */
+export const rotationForNumber = (number: CardNumber): Rotation =>
+  ROTATIONS[number - 1];
+
 export const isRotation = (value: number): value is Rotation =>
   ROTATIONS.some((rotation) => rotation === value);
 

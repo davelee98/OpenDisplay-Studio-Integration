@@ -48,7 +48,9 @@ display can fetch.
 
 Create a dashboard from a display Home Assistant already knows, from a list of
 common panels, or at any custom size. Rotation is part of the dashboard: turn the
-display in the preview and the canvas turns with it, so a portrait display just works.
+display in the preview and the canvas turns with it, so a portrait display just works. Not sure how yours hangs?
+**Find out which way up** sends it a card with a number in each corner. Say which number is
+at the top left, and Studio sets the rotation. The card stays until you send a dashboard.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/new-dashboard.webp" alt="The new dashboard dialog: a device, a name and a preview of the display that the arrows turn" width="560">

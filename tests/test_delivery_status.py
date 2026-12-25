@@ -9,7 +9,7 @@ from contextlib import suppress
 from copy import deepcopy
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 from unittest.mock import patch
 
 import pytest
@@ -1333,3 +1333,76 @@ class TestThePanel:
         answer = await panel.call("subscribe_delivery", device_id=hall)
 
         assert answer["error"]["code"] == "unauthorized"
+
+
+class TestAPictureOfNoDashboard:
+    """The card of `send_orientation_card` is told like any other picture."""
+
+    CARD = "send_orientation_card"
+    NO_DASHBOARD: ClassVar = {"dashboardId": "", "dashboardName": ""}
+
+    @pytest.mark.parametrize("arrives", [True, False])
+    async def test_the_panel_hears_that_it_waits_and_how_that_ends(
+        self,
+        hass: HomeAssistant,
+        displays: SleepingDisplays,
+        panel: Panel,
+        hall: str,
+        *,
+        arrives: bool,
+    ) -> None:
+        displays.asleep.add(hall)
+        assert (await panel.call(self.CARD, device_id=hall))["success"]
+        await panel.subscribe(hall)
+        state = await panel.next()
+
+        assert (
+            state["latest"].items()
+            >= {
+                **self.NO_DASHBOARD,
+                "status": "queued",
+                "expiresAt": (NOW + A_DAY).isoformat(),
+            }.items()
+        )
+        assert state["waiting"] == [state["latest"]]
+
+        if arrives:
+            displays.wake(hall)
+            told = {"status": "delivered"}
+        else:
+            displays.drop(hall)
+            told = {"status": "dropped", "reason": "not_delivered"}
+        await hass.async_block_till_done()
+        ended = (await panel.heard())[-1]
+
+        assert ended["ended"].items() >= {**self.NO_DASHBOARD, **told}.items()
+        assert ended["ended"] == ended["latest"]
+        assert ended["waiting"] == []
+
+    async def test_one_that_arrives_at_once_is_the_latest(
+        self, displays: SleepingDisplays, panel: Panel, hall: str
+    ) -> None:
+        assert (await panel.call(self.CARD, device_id=hall))["success"]
+
+        state = await panel.state(hall)
+
+        assert displays.uploads == [hall]
+        expected = {**self.NO_DASHBOARD, "status": "delivered"}
+        assert state["latest"].items() >= expected.items()
+        assert state["waiting"] == []
+
+    async def test_a_dashboard_that_waited_goes_out_again_after_it(
+        self, hass: HomeAssistant, displays: SleepingDisplays, panel: Panel, hall: str
+    ) -> None:
+        displays.asleep.add(hall)
+        dashboard = await save(hass, "X", hall)
+        assert await status(hass, dashboard) == "queued"
+
+        assert (await panel.call(self.CARD, device_id=hall))["success"]
+        [card] = (await panel.state(hall))["waiting"]
+        assert card.items() >= self.NO_DASHBOARD.items()
+
+        assert await status(hass, dashboard) == "queued"
+        [waiting] = (await panel.state(hall))["waiting"]
+        assert waiting["dashboardId"] == dashboard
+        assert displays.uploads == [hall] * 3

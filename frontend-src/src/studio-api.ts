@@ -206,6 +206,17 @@ export const listDevices = async (
   return result.devices;
 };
 
+/** Sends a card with a number in each corner to a display, to find out which way up it is. */
+export const sendOrientationCard = async (
+  hass: HomeAssistant,
+  deviceId: string
+): Promise<void> => {
+  await hass.callWS({
+    type: "opendisplay_studio/send_orientation_card",
+    device_id: deviceId,
+  });
+};
+
 /** Renders the dashboard as the device shows it and uploads it to the device. */
 export const sendToDevice = async (
   hass: HomeAssistant,

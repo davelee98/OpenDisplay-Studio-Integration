@@ -1433,6 +1433,12 @@ const hass: HomeAssistant = {
       );
       return { sourcePrompts: prompts.map((item) => item.name) } as T;
     }
+    if (message.type === "opendisplay_studio/send_orientation_card") {
+      if (!displayDevices.some(({ id }) => id === message.device_id)) {
+        throw { code: "no_device", message: "The display is not available" };
+      }
+      return null as T;
+    }
     if (message.type === "opendisplay_studio/export_dashboard") {
       const file = exportedFile(message.dashboard as Dashboard, now);
       return { file } as T;

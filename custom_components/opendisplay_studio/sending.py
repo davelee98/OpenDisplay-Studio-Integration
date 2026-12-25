@@ -163,6 +163,20 @@ async def async_send_dashboard(
     return SentDashboard(rendered, outcomes)
 
 
+async def async_send_picture(
+    hass: HomeAssistant, device_id: str, png: bytes, context: Context
+) -> None:
+    """
+    Upload a picture that is not of a dashboard, and raise the error if that fails.
+
+    It replaces what the display shows, so the next send of a dashboard always goes out.
+    """
+    drawing = Drawing(png, png_digest(png), {})
+    outcome = await _async_upload(hass, device_id, drawing, context, Shutdown(hass))
+    if isinstance(outcome, HomeAssistantError):
+        raise outcome
+
+
 async def _async_settled(
     hass: HomeAssistant, device_id: str, drawing: Drawing, shutdown: Shutdown
 ) -> Outcome | None:
