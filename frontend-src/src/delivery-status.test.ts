@@ -1,0 +1,393 @@
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  afterAnswer,
+  afterClose,
+  afterNews,
+  afterSendBegan,
+  deliveryMessage,
+  type DeliveryState,
+} from "./delivery-status";
+import { applyLanguage } from "./i18n";
+import type { Delivery, DeliveryNews, HomeAssistant } from "./types";
+
+/** Thursday, 14:05 where the browser is. */
+const NOW = new Date(2026, 11, 24, 14, 5);
+const at = (day: number, hour: number, minute: number): string =>
+  new Date(2026, 11, day, hour, minute).toISOString();
+const EXPIRY = at(25, 18, 20);
+
+const delivery = (
+  uploadId: number,
+  status: Delivery["status"],
+  changes: Partial<Delivery> = {}
+): Delivery => ({
+  uploadId,
+  dashboardId: "hall",
+  dashboardName: "Hall",
+  status,
+  ...changes,
+});
+const queued = (uploadId: number, changes: Partial<Delivery> = {}) =>
+  delivery(uploadId, "queued", { expiresAt: EXPIRY, ...changes });
+const arrived = (uploadId: number, changes: Partial<Delivery> = {}) =>
+  delivery(uploadId, "delivered", {
+    expiresAt: EXPIRY,
+    settledAt: at(24, 14, 5),
+    ...changes,
+  });
+const dropped = (
+  uploadId: number,
+  reason: Delivery["reason"],
+  changes: Partial<Delivery> = {}
+) => delivery(uploadId, "dropped", { expiresAt: EXPIRY, reason, ...changes });
+const kitchen = { dashboardId: "kitchen", dashboardName: "Kitchen" };
+const card = { dashboardId: "", dashboardName: "" };
+
+const news = (
+  latest: Delivery | null,
+  waiting: Delivery[] = [],
+  ended: Delivery | null = null
+): DeliveryNews => ({ latest, waiting, ended });
+
+/** The state after these messages, one after another. */
+const told = (...messages: DeliveryNews[]): DeliveryState =>
+  messages.reduce(afterNews, {});
+
+const locale = (
+  language: string,
+  time_format: "12" | "24" = "24"
+): HomeAssistant["locale"] => ({ language, time_format });
+
+const shown = (state: DeliveryState, language = "en", now = NOW) =>
+  deliveryMessage(state, {
+    dashboardId: "hall",
+    language,
+    locale: locale(language),
+    now,
+  });
+const text = (state: DeliveryState): string | undefined => shown(state)?.text;
+
+const WAITING =
+  "The display is asleep. The picture is waiting and goes out when it wakes up, by Fri 18:20 at the latest";
+
+afterEach(() => applyLanguage("en"));
+
+describe("the answer to a send", () => {
+  it("says that the picture is on the display", () => {
+    const state = afterAnswer(told(news(delivery(1, "delivered"))), {
+      delivery: delivery(1, "delivered"),
+      sourcePrompts: [],
+    });
+
+    expect(shown(state)).toEqual({
+      type: "success",
+      text: "The picture is on the display",
+    });
+  });
+
+  it("does not claim more than OpenDisplay reported", () => {
+    const state = afterAnswer(
+      {},
+      { delivery: delivery(1, "unconfirmed"), sourcePrompts: [] }
+    );
+
+    expect(shown(state)).toEqual({
+      type: "info",
+      text: "Sent. OpenDisplay does not report whether it arrived",
+    });
+  });
+
+  it("is shown for a queued picture when there is no news", () => {
+    const state = afterAnswer({}, { delivery: queued(1), sourcePrompts: [] });
+
+    expect(state.answer).toEqual(queued(1));
+    expect(text(state)).toBe(WAITING);
+  });
+
+  it("leaves a queued picture to the news", () => {
+    const state = afterAnswer(told(news(queued(1), [queued(1)])), {
+      delivery: queued(1),
+      sourcePrompts: [],
+    });
+
+    expect(state.answer).toBeUndefined();
+    expect(text(state)).toBe(WAITING);
+  });
+
+  it("does not bring back a wait that ended before the answer", () => {
+    const state = afterAnswer(
+      told(news(queued(1), [queued(1)]), news(arrived(1), [], arrived(1))),
+      { delivery: queued(1), sourcePrompts: ["Agenda"] }
+    );
+
+    expect(text(state)).toBe(
+      "The waiting picture arrived at 14:05. The display asks for sources for: Agenda"
+    );
+  });
+
+  it("comes before an older picture that still waits", () => {
+    const older = queued(1);
+    const state = afterAnswer(told(news(delivery(2, "delivered"), [older])), {
+      delivery: delivery(2, "delivered"),
+      sourcePrompts: [],
+    });
+
+    expect(text(state)).toBe("The picture is on the display");
+    expect(text(afterClose(state))).toBe(
+      `${WAITING}. It then replaces the newer picture on the display`
+    );
+  });
+});
+
+describe("missing sources", () => {
+  const sent = (status: Delivery) =>
+    afterAnswer(told(news(status, status.settledAt ? [] : [status])), {
+      delivery: status,
+      sourcePrompts: ["Agenda", "Weather"],
+    });
+  const PROMPTS = "The display asks for sources for: Agenda, Weather";
+
+  it("are added to every state of the picture that has them", () => {
+    expect(
+      text(afterAnswer({}, { ...sent2("delivered"), sourcePrompts: ["A"] }))
+    ).toBe(
+      "The picture is on the display. The display asks for sources for: A"
+    );
+    expect(
+      text(afterAnswer({}, { ...sent2("unconfirmed"), sourcePrompts: ["A"] }))
+    ).toBe(
+      "Sent. OpenDisplay does not report whether it arrived. The display asks for sources for: A"
+    );
+    expect(text(sent(queued(1)))).toBe(`${WAITING}. ${PROMPTS}`);
+  });
+
+  it("are not mentioned for a picture that never reached the display", () => {
+    const state = afterNews(
+      sent(queued(1)),
+      news(dropped(1, "expired"), [], dropped(1, "expired"))
+    );
+
+    expect(text(state)).not.toContain("sources");
+  });
+
+  it("are still named after a send that failed", () => {
+    expect(text(afterSendBegan(sent(queued(1))))).toBe(
+      `${WAITING}. ${PROMPTS}`
+    );
+  });
+
+  it("are not said of another picture", () => {
+    const next = queued(2, kitchen);
+    const state = afterNews(sent(queued(1)), news(next, [next]));
+
+    expect(text(state)).not.toContain("sources");
+  });
+
+  const sent2 = (status: Delivery["status"]) => ({
+    delivery: delivery(1, status),
+  });
+});
+
+describe("a picture that waits", () => {
+  it("is shown as soon as the dashboard is opened", () => {
+    expect(shown(told(news(queued(1), [queued(1)])))).toEqual({
+      type: "info",
+      text: WAITING,
+    });
+  });
+
+  it("is named if it is of another dashboard", () => {
+    const other = queued(1, kitchen);
+
+    expect(text(told(news(other, [other])))).toBe(
+      "“Kitchen” is waiting for this display. It goes out when the display wakes up, by Fri 18:20 at the latest"
+    );
+  });
+
+  it("can be the card that shows which way up the display hangs", () => {
+    const waiting = queued(1, card);
+
+    expect(text(told(news(waiting, [waiting])))).toBe(
+      "The card with the numbers is waiting for this display. It goes out when the display wakes up, by Fri 18:20 at the latest"
+    );
+  });
+
+  it("is the newest one if there are several", () => {
+    const other = queued(2, kitchen);
+
+    expect(text(told(news(other, [other, queued(1)])))).toContain("“Kitchen”");
+    expect(text(told(news(other, [queued(1), other])))).toContain("“Kitchen”");
+  });
+
+  it("stays closed until something else happens to it", () => {
+    const state = told(news(queued(1), [queued(1)]));
+    const closed = afterClose(state);
+    const sending = delivery(2, "sending");
+
+    expect(shown(closed)).toBeUndefined();
+    expect(
+      shown(afterNews(closed, news(sending, [queued(1)])))
+    ).toBeUndefined();
+    expect(text(afterSendBegan(closed))).toBe(WAITING);
+    expect(text(afterNews(closed, news(queued(2), [queued(2)])))).toBe(WAITING);
+    expect(text(afterNews(closed, news(arrived(1), [], arrived(1))))).toBe(
+      "The waiting picture arrived at 14:05"
+    );
+  });
+});
+
+describe("the end of a wait", () => {
+  const waited = told(news(queued(1), [queued(1)]));
+
+  it("says when the picture arrived, until it is closed", () => {
+    const state = afterNews(waited, news(arrived(1), [], arrived(1)));
+
+    expect(shown(state)).toEqual({
+      type: "success",
+      text: "The waiting picture arrived at 14:05",
+    });
+    expect(shown(afterClose(state))).toBeUndefined();
+  });
+
+  it.each([
+    ["expired", "it did not wake up in time"],
+    ["not_delivered", "OpenDisplay could not deliver it"],
+    ["replaced", "a newer picture took its place"],
+    ["lost", "OpenDisplay no longer has it, for example after a reload"],
+  ] as const)("says why it was dropped: %s", (reason, why) => {
+    const end = dropped(1, reason);
+
+    expect(shown(afterNews(waited, news(end, [], end)))).toEqual({
+      type: "warning",
+      text: `The waiting picture did not reach the display: ${why}`,
+    });
+  });
+
+  it("does not guess when OpenDisplay never said how it ended", () => {
+    const end = delivery(1, "unconfirmed", { expiresAt: EXPIRY });
+
+    expect(shown(afterNews(waited, news(end, [], end)))).toEqual({
+      type: "info",
+      text: "OpenDisplay did not report whether the waiting picture arrived",
+    });
+  });
+
+  it("names another dashboard and the card", () => {
+    const ends = [
+      arrived(1, kitchen),
+      dropped(1, "replaced", kitchen),
+      arrived(1, card),
+      dropped(1, "replaced", card),
+    ];
+
+    expect(ends.map((end) => text(told(news(end, [], end))))).toEqual([
+      "“Kitchen” arrived on this display at 14:05",
+      "“Kitchen” did not reach this display: a newer picture took its place",
+      "The card with the numbers arrived at 14:05",
+      "The card with the numbers did not reach the display: a newer picture took its place",
+    ]);
+  });
+
+  it("is told of a picture that waited while a newer one got through", () => {
+    const newer = delivery(2, "delivered");
+    const state = told(news(newer, [queued(1)]), news(newer, [], arrived(1)));
+
+    expect(text(state)).toBe("The waiting picture arrived at 14:05");
+  });
+
+  it("is known from the newest picture if the connection was lost", () => {
+    expect(text(afterNews(waited, news(arrived(1))))).toBe(
+      "The waiting picture arrived at 14:05"
+    );
+    expect(text(afterNews(waited, news(dropped(1, "expired"))))).toContain(
+      "did not wake up in time"
+    );
+  });
+
+  it("is not shown on a page that never saw the picture wait", () => {
+    expect(shown(told(news(arrived(1))))).toBeUndefined();
+    expect(shown(told(news(dropped(1, "expired"))))).toBeUndefined();
+  });
+
+  it("is not taken from an upload with the same number after a restart", () => {
+    const later = { expiresAt: at(26, 9, 0) };
+
+    expect(shown(afterNews(waited, news(arrived(1, later))))).toBeUndefined();
+    expect(
+      shown(afterNews(waited, news(delivery(1, "delivered"))))
+    ).toBeUndefined();
+    expect(shown(afterNews(waited, news(null)))).toBeUndefined();
+  });
+
+  it("goes with the next send, from here or anywhere else", () => {
+    const state = afterNews(waited, news(arrived(1), [], arrived(1)));
+
+    expect(shown(afterSendBegan(state))).toBeUndefined();
+    expect(
+      shown(afterNews(state, news(delivery(2, "sending"))))
+    ).toBeUndefined();
+    expect(text(afterNews(state, news(arrived(1))))).toContain("arrived");
+  });
+
+  it("gives way to the picture that took the place, and does not return", () => {
+    const state = afterNews(
+      waited,
+      news(queued(2), [queued(2)], dropped(1, "replaced"))
+    );
+
+    expect(text(state)).toBe(WAITING);
+    expect(shown(afterClose(state))).toBeUndefined();
+  });
+});
+
+describe("times and languages", () => {
+  const withEnd = (expiresAt: string) => {
+    const waiting = queued(1, { expiresAt });
+    return told(news(waiting, [waiting]));
+  };
+
+  it("leaves the day out for today, and names the date a week ahead", () => {
+    expect(text(withEnd(at(24, 18, 20)))).toContain("by 18:20 at the latest");
+    expect(text(withEnd(at(31, 14, 5)))).toMatch(/by .*31.* at the latest/);
+  });
+
+  it("names the day of an arrival that was not today", () => {
+    const state = told(news(arrived(1), [], arrived(1)));
+
+    expect(shown(state, "en", new Date(2026, 11, 25, 9, 0))?.text).toBe(
+      "The waiting picture arrived at Thu 14:05"
+    );
+  });
+
+  it("uses the clock of the Home Assistant profile", () => {
+    const message = deliveryMessage(told(news(arrived(1), [], arrived(1))), {
+      dashboardId: "hall",
+      language: "en",
+      locale: locale("en", "12"),
+      now: NOW,
+    });
+
+    expect(message?.text).toMatch(/arrived at 2:05\sPM$/);
+  });
+
+  it("speaks German", () => {
+    applyLanguage("de");
+    const end = dropped(1, "expired");
+
+    expect(shown(told(news(queued(1), [queued(1)])), "de")?.text).toBe(
+      "Das Display schläft. Das Bild wartet und wird übertragen, sobald das Display aufwacht, spätestens Fr., 18:20"
+    );
+    expect(shown(told(news(end, [], end)), "de")?.text).toBe(
+      "Das wartende Bild hat das Display nicht erreicht: Das Display ist nicht rechtzeitig aufgewacht"
+    );
+  });
+
+  it("speaks Polish", () => {
+    applyLanguage("pl");
+    const end = arrived(1, kitchen);
+
+    expect(shown(told(news(end, [], end)), "pl")?.text).toBe(
+      "Dashboard „Kitchen” dotarł na ten wyświetlacz (14:05)"
+    );
+  });
+});

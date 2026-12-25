@@ -165,6 +165,7 @@ import {
 import { matchingLayout, withFittingLayout } from "./ready-made-layouts";
 import { snapToGrid, workingArea } from "./geometry";
 import { DashboardPictures } from "./dashboard-pictures";
+import { DeliveryWatch, NOTICE_MS } from "./delivery-watch";
 import { planLayoutChange, type LayoutChoice } from "./layout-controls";
 import { FocusSource } from "./focus-source";
 import { History } from "./history";
@@ -248,6 +249,7 @@ import "./ods-code-view";
 import "./ods-yaml-view";
 import "./ods-confirm-dialog";
 import "./ods-dashboard-settings";
+import "./ods-delivery-status";
 import "./ods-conflict-dialog";
 import "./ods-versions-dialog";
 import "./ods-import-dialog";
@@ -330,7 +332,6 @@ const nudgeVector = (
 const CONVERSION_TRIGGERS: PropertyKey[] = ["current", "widgets"];
 
 const PREVIEW_DELAY_MS = 220;
-const NOTICE_MS = 5000;
 /** A dashboard file for a new dashboard, whose report the user has to see first. */
 interface NewImport {
   into: "new";
@@ -465,13 +466,19 @@ export class OdsApp extends LitElement {
           var(--primary-background-color, #f5f7f8);
       }
       /* Over the canvas, so that a hint that comes or goes does not move it. */
-      .narrow-warning {
-        display: none;
+      .hints {
         position: absolute;
         z-index: 30;
-        right: 8px;
+        inset-inline: calc(var(--toolbox-width) + 8px)
+          calc(var(--inspector-width) + 8px);
         bottom: 56px;
-        left: 8px;
+        display: grid;
+        gap: 8px;
+        pointer-events: none;
+      }
+      .narrow-warning {
+        display: none;
+        pointer-events: auto;
         border-radius: 8px;
         background: var(--studio-surface);
         box-shadow: 0 8px 24px rgba(28, 38, 48, 0.14);
@@ -479,6 +486,9 @@ export class OdsApp extends LitElement {
       @media (max-width: 900px) {
         .layout {
           grid-template-columns: minmax(0, 1fr) !important;
+        }
+        .hints {
+          inset-inline: 8px;
         }
         .narrow-warning {
           display: block;
@@ -620,6 +630,7 @@ export class OdsApp extends LitElement {
     (dashboardId, draw) => this.askForPicture(dashboardId, draw),
     () => this.requestUpdate()
   );
+  private readonly deliveries = new DeliveryWatch(() => this.requestUpdate());
 
   private get selectedItemId(): string {
     return this.selection.at(-1) ?? "";
@@ -633,6 +644,8 @@ export class OdsApp extends LitElement {
     super.connectedCallback();
     window.addEventListener("keydown", this.onKeyDown);
     this.guardYamlDraft();
+    // Home Assistant puts the same panel back after a while; it then listens again.
+    this.requestUpdate();
   }
   protected firstUpdated(): void {
     this.ensureBootstrap();
@@ -646,6 +659,7 @@ export class OdsApp extends LitElement {
       void this.convertWidgets();
     }
     this.pictures.update(this.dashboards);
+    if (this.isConnected) this.deliveries.follow(this.hass, this.current);
   }
   protected updated(changed: PropertyValues<this>): void {
     if (changed.has("hass")) {
@@ -665,6 +679,7 @@ export class OdsApp extends LitElement {
     window.removeEventListener("keydown", this.onKeyDown);
     window.removeEventListener("beforeunload", this.onBeforeUnload);
     this.pictures.leave();
+    this.deliveries.pause();
   }
 
   // --- loading -------------------------------------------------------------------------------
@@ -1145,13 +1160,9 @@ export class OdsApp extends LitElement {
     if (!this.hass || !this.current) return;
     this.sending = true;
     this.error = "";
+    const showAnswer = this.deliveries.beginSend();
     try {
-      const names = await api.sendToDevice(this.hass, this.current);
-      this.showNotice(
-        names.length
-          ? strings.app.sentWithPrompts(names.join(", "))
-          : strings.app.sentToDevice
-      );
+      showAnswer(await api.sendToDevice(this.hass, this.current));
     } catch (error) {
       this.error = messageFrom(error, strings.app.sendFailed);
     } finally {
@@ -3637,6 +3648,11 @@ export class OdsApp extends LitElement {
     `;
   }
 
+  private closeDeliveryStatus(): void {
+    this.deliveries.close();
+    void this.focusPage();
+  }
+
   private noteLostVersion({ id, name }: DashboardReference): void {
     this.versionsLostOf = new Map(this.versionsLostOf).set(id, name);
   }
@@ -3690,6 +3706,7 @@ export class OdsApp extends LitElement {
 
   /** On a narrow screen there is no properties panel to show the warnings. */
   private renderNarrowWarning(): TemplateResult | typeof nothing {
+    if (this.view !== "design") return nothing;
     const warnings = (this.preview?.warnings ?? []).filter(
       (warning) => !this.closedWarnings.includes(warningKey(warning))
     );
@@ -3714,6 +3731,19 @@ export class OdsApp extends LitElement {
     `;
   }
 
+  /** What lies over every tab of the editor. The status stays when the tab changes. */
+  private renderHints(): TemplateResult {
+    return html`
+      <div class="hints" style=${this.layoutStyle()}>
+        <ods-delivery-status
+          .message=${this.deliveries.message(this.hass)}
+          @delivery-status-close=${this.closeDeliveryStatus}
+        ></ods-delivery-status>
+        ${this.renderNarrowWarning()}
+      </div>
+    `;
+  }
+
   private renderEditorBody(dashboard: Dashboard): TemplateResult {
     return dashboard.mode === "basic"
       ? this.renderBasicDesign(dashboard)
@@ -3730,9 +3760,7 @@ export class OdsApp extends LitElement {
         ></ods-code-view>
       `;
     }
-    return html`
-      ${this.renderNarrowWarning()} ${this.renderEditorBody(dashboard)}
-    `;
+    return this.renderEditorBody(dashboard);
   }
 
   private renderEditor(dashboard: Dashboard): TemplateResult {
@@ -3760,8 +3788,8 @@ export class OdsApp extends LitElement {
         ></ods-header>
         ${this.renderError()} ${this.renderVersionLost()} ${this.renderNotice()}
         ${this.renderMisfit(dashboard)} ${this.renderTab(dashboard)}
-        ${this.renderImportDialog()} ${this.renderShortcutsDialog()}
-        ${this.renderSettingsDialog()}
+        ${this.renderHints()} ${this.renderImportDialog()}
+        ${this.renderShortcutsDialog()} ${this.renderSettingsDialog()}
       </div>
     `;
   }

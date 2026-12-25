@@ -111,9 +111,6 @@ export const german: StringsOverride = {
     loading: "OpenDisplay Studio wird geladen…",
     loadFailed: "OpenDisplay Studio konnte nicht geladen werden",
     createFailed: "Das Dashboard konnte nicht erstellt werden",
-    sentWithPrompts: (names: string) =>
-      `Gesendet. Das Display bittet um Quellen für: ${names}`,
-    sentToDevice: "An das Gerät gesendet",
     sendFailed: "Das Dashboard konnte nicht an das Gerät gesendet werden",
     saveUnconfirmed:
       "Speichern konnte nicht bestätigt werden. Deine Änderungen sind noch da. Versuche es erneut.",
@@ -174,6 +171,54 @@ export const german: StringsOverride = {
     changedAgain:
       "Das Dashboard wurde noch einmal an anderer Stelle gespeichert, daher wurde nichts überschrieben.",
     savedAsCopy: (name: string): string => `Als „${name}“ gespeichert`,
+  },
+
+  delivery: {
+    delivered: "Das Bild ist auf dem Display",
+    unconfirmed: "Gesendet. OpenDisplay meldet nicht, ob es angekommen ist",
+    asksForSources: (names: string): string =>
+      `Das Display bittet um Quellen für: ${names}`,
+    replacesNewer: "Danach ersetzt es das neuere Bild auf dem Display",
+    reasons: {
+      expired: "Das Display ist nicht rechtzeitig aufgewacht",
+      not_delivered: "OpenDisplay konnte es nicht übertragen",
+      replaced: "Ein neueres Bild hat seinen Platz eingenommen",
+      lost: "OpenDisplay hat es nicht mehr, zum Beispiel nach einem Neuladen",
+    },
+    own: {
+      waiting: (until: string): string =>
+        "Das Display schläft. " +
+        `Das Bild wartet und wird übertragen, sobald das Display aufwacht, spätestens ${until}`,
+      arrived: (time: string): string =>
+        `Das wartende Bild ist angekommen (${time})`,
+      dropped: (why: string): string =>
+        `Das wartende Bild hat das Display nicht erreicht: ${why}`,
+      unknown:
+        "OpenDisplay hat nicht gemeldet, ob das wartende Bild angekommen ist",
+    },
+    other: (name: string) => ({
+      waiting: (until: string): string =>
+        `Das Dashboard „${name}“ wartet auf dieses Display. ` +
+        `Es wird übertragen, sobald das Display aufwacht, spätestens ${until}`,
+      arrived: (time: string): string =>
+        `Das Dashboard „${name}“ ist auf diesem Display angekommen (${time})`,
+      dropped: (why: string): string =>
+        `Das Dashboard „${name}“ hat dieses Display nicht erreicht: ${why}`,
+      unknown:
+        `OpenDisplay hat nicht gemeldet, ob das Dashboard „${name}“ ` +
+        "auf diesem Display angekommen ist",
+    }),
+    card: {
+      waiting: (until: string): string =>
+        "Die Karte mit den Zahlen wartet auf dieses Display. " +
+        `Sie wird übertragen, sobald das Display aufwacht, spätestens ${until}`,
+      arrived: (time: string): string =>
+        `Die Karte mit den Zahlen ist angekommen (${time})`,
+      dropped: (why: string): string =>
+        `Die Karte mit den Zahlen hat das Display nicht erreicht: ${why}`,
+      unknown:
+        "OpenDisplay hat nicht gemeldet, ob die Karte mit den Zahlen angekommen ist",
+    },
   },
 
   versions: {

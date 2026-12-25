@@ -879,8 +879,44 @@ export interface IconCatalog {
   glyphs: Record<string, string>;
 }
 
+/** What is known about a picture that Studio sent to a display. */
+export interface Delivery {
+  /** Counts the uploads to one display, and starts again when Home Assistant does. */
+  uploadId: number;
+  /** Both are empty for a picture that is not of a dashboard. */
+  dashboardId: string;
+  dashboardName: string;
+  status:
+    "sending" | "delivered" | "queued" | "unconfirmed" | "dropped" | "failed";
+  /** Why a picture that waited never reached the display. */
+  reason?: "expired" | "not_delivered" | "replaced" | "lost";
+  /** Until when OpenDisplay keeps it for a display that is asleep. */
+  expiresAt?: string;
+  settledAt?: string;
+}
+/** What the backend tells about the pictures for a display, at first and at each change. */
+export interface DeliveryNews {
+  latest: Delivery | null;
+  /** Those that can still arrive, also when a newer one got through before. */
+  waiting: Delivery[];
+  /** The one whose wait ended just now; this is told only once. */
+  ended: Delivery | null;
+}
+/** The answer to a send: the widgets that ask for sources, and what became of the picture. */
+export interface SentDashboard {
+  sourcePrompts: string[];
+  delivery: Delivery;
+}
+
 export interface HomeAssistant {
   callWS<T>(message: Record<string, unknown>): Promise<T>;
+  /** Home Assistant renews a subscription after the connection was lost. */
+  connection: {
+    subscribeMessage<T>(
+      callback: (message: T) => void,
+      message: Record<string, unknown>
+    ): Promise<() => Promise<void>>;
+  };
   /** Fetches an address of Home Assistant as the logged-in user. */
   fetchWithAuth?(path: string, init?: RequestInit): Promise<Response>;
   language: string;

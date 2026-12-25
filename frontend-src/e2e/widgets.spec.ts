@@ -319,7 +319,7 @@ test("sending immediately names widgets that still need sources", async ({
   await addAgenda(page);
   await page.getByRole("button", { name: "Send to device" }).click();
   await expect(
-    page.getByText("Sent. The display asks for sources for: agenda_1")
+    page.getByText("The display asks for sources for: agenda_1")
   ).toBeVisible();
 });
 

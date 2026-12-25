@@ -138,7 +138,7 @@ test("links an older dashboard to a device, and sends it there", async ({
     display: { deviceId: "kitchen", width: 296, height: 128, palette: "bw" },
   });
   await button(page, "Send to device").click();
-  await expect(page.getByText("Sent to the device")).toBeVisible();
+  await expect(page.getByText("The picture is on the display")).toBeVisible();
   expect(await lastCall(page, SEND)).toMatchObject({
     dashboard: { display: { deviceId: "kitchen", width: 296, height: 128 } },
   });
@@ -270,7 +270,7 @@ test("another display keeps how the picture is sent, also after undo", async ({
     .toMatchObject({ ...sent, deviceId: "kitchen", width: 128 });
   expect(await lastCall(page, CHANGE)).toMatchObject({ display: sent });
   await button(page, "Send to device").click();
-  await expect(page.getByText("Sent to the device")).toBeVisible();
+  await expect(page.getByText("The picture is on the display")).toBeVisible();
   expect(await lastCall(page, SEND)).toMatchObject({
     dashboard: { display: { ...sent, deviceId: "kitchen" } },
   });

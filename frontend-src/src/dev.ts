@@ -19,6 +19,7 @@ import {
   changedDisplay,
 } from "./dev-dashboard-file";
 import { MockPictures } from "./dev-dashboard-pictures";
+import { MockDeliveries } from "./dev-delivery";
 import "./dev-entity-picker";
 import { mockAutomaticFrames } from "./dev-automatic-layout";
 import {
@@ -43,6 +44,7 @@ import { loadWidgetDefinitions } from "./widget-definitions";
 import type {
   BrokenDashboard,
   DashboardVersion,
+  Delivery,
   WidgetDefinition,
   WidgetLoadError,
   HomeAssistant,
@@ -1378,8 +1380,16 @@ const fetchMockFile = async (path: string): Promise<Response> => {
   return fetch(font.file);
 };
 
+/** With `?asleep` every display sleeps until a test, or somebody in the console, wakes it. */
+const harness = new URLSearchParams(window.location.search);
+const deliveries = new MockDeliveries(
+  harness.has("asleep"),
+  !harness.has("no-subscription")
+);
+
 const hass: HomeAssistant = {
   language,
+  connection: deliveries,
   fetchWithAuth: fetchMockFile,
   states: {
     "sensor.kitchen_temperature": {
@@ -1446,12 +1456,23 @@ const hass: HomeAssistant = {
         dashboard.items,
         installedWidgets(hass.language)
       );
-      return { sourcePrompts: prompts.map((item) => item.name) } as T;
+      const delivery = deliveries.send(String(dashboard.display.deviceId), {
+        dashboardId: dashboard.id,
+        dashboardName: dashboard.name,
+      });
+      return {
+        sourcePrompts: prompts.map((item) => item.name),
+        delivery,
+      } as T;
     }
     if (message.type === "opendisplay_studio/send_orientation_card") {
       if (!displayDevices.some(({ id }) => id === message.device_id)) {
         throw { code: "no_device", message: "The display is not available" };
       }
+      deliveries.send(String(message.device_id), {
+        dashboardId: "",
+        dashboardName: "",
+      });
       return null as T;
     }
     if (message.type === "opendisplay_studio/export_dashboard") {
@@ -1664,6 +1685,11 @@ declare global {
       hassRevision: () => number;
       /** Ends the oldest drawing for the list that `?hold-pictures` holds back. */
       finishPicture: (error?: string) => void;
+      /** The display wakes up and gets the picture that waits for it. */
+      wakeDisplay: (deviceId: string) => void;
+      dropPicture: (deviceId: string, reason: Delivery["reason"]) => void;
+      /** Another window sends a dashboard of this name to the display. */
+      sendElsewhere: (deviceId: string, name: string) => void;
     };
   }
 }
@@ -1710,6 +1736,11 @@ window.__ODS_E2E__ = {
   },
   hassRevision: () => hassRevision,
   finishPicture: (error) => pictures.finish(error),
+  wakeDisplay: (deviceId) => deliveries.end(deviceId, "delivered"),
+  dropPicture: (deviceId, reason) =>
+    deliveries.end(deviceId, "dropped", reason),
+  sendElsewhere: (deviceId, name) =>
+    void deliveries.send(deviceId, { dashboardId: name, dashboardName: name }),
 };
 
 // Home Assistant assigns `hass` after the custom panel has connected and then
