@@ -1532,8 +1532,9 @@ Legacy layout payloads still produce identical ODL.
     transitive binding wheel and recovery after a restart for upgrades and new installs.
     Binding PR 1 merged into `main` as `6767c68`. Layout PR 15 merged as `15a6d46`
     and binding PR 2 synced `main` to `studio_v2` as `c99ac12`. Studio CI now tracks
-    `studio_v2` for all three libraries again. At L6.0 replace
-    the development binding pin and Git source with the approved release dependency.
+    `studio_v2` for all three libraries again.
+    The published [Taffy 0.1.0](LAYOUT.md#taffy-010) has since replaced the development
+    binding pin and Git source.
 
 - [x] **L3.3b Dashboard compiler.** In Studio, resolve data before calling
   `resolve_layout()` for Flexbox, Grid and Masonry. Keep measurement

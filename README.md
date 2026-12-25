@@ -927,8 +927,9 @@ python -m venv build/taffy &&
 ```
 
 This installs only the geometry engine. Work on Studio and its layouts still needs the checkouts
-above: `odl-layout` on `studio_v2` requires the development version `odl-taffy==0.0.0.dev0`,
-which is not on PyPI, so pip refuses to combine the two. See the
+above, because it uses unpublished changes of `odl-layout` and `odl-renderer`. `odl-layout` on
+`studio_v2` requires exactly `odl-taffy==0.1.0`, so the `odl-taffy` checkout must have that version
+too. If pip reports a conflict between the two, update both checkouts. See the
 [verification record](LAYOUT.md#taffy-010) for the tested builds and the open release checks.
 
 [taffy-pypi]: https://pypi.org/project/odl-taffy/0.1.0/

@@ -596,6 +596,18 @@ Publication:
   a clean environment and its native module loaded. The other platforms have not been
   tested with the files from PyPI.
 
+Development on `studio_v2`:
+
+- `odl-layout` now requires exactly `odl-taffy==0.1.0` and installs it from PyPI, without
+  the earlier Git source. `studio_v2` of `odl-taffy` has the same version. A later version
+  has to change in both repositories together, or pip refuses to combine them.
+- On Linux x86-64 the layout library passed its tests with the wheel from PyPI on Python
+  3.11 to 3.14: 1,310 passed and 262 were skipped, because they need the unpublished
+  renderer. With renderer `b045241` all 1,572 passed on Python 3.14.
+- Studio `3bd0b0d` was tested with wheels built from both changed libraries. All 13,033
+  tests passed on Home Assistant 2026.7.0 and 2026.10.4. On 2026.12.3 all 665 approved
+  fixtures matched exactly, and all five starts of the missing wheel test passed.
+
 L6.0 still requires the layout and renderer candidates and the joint verification of the
 complete set. L6.1 verifies the published wheels before Studio changes its pins.
 
