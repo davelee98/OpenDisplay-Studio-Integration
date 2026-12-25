@@ -657,6 +657,9 @@ export const strings = {
     pasteBody:
       "They were made in YAML and have no meaning in the new place. The pasted elements will not have them.",
     moveFailed: "The element could not be moved",
+    pictureLate: "The picture is still being drawn. Try again in a moment.",
+    pictureMissing:
+      "Nobody knows where the elements are until the picture can be drawn again.",
     pasteFailed: "The elements could not be pasted",
     collapseRow: (name: string): string => `Collapse ${name}`,
     expandRow: (name: string): string => `Expand ${name}`,
@@ -676,7 +679,7 @@ export const strings = {
     workingAreaHelp:
       "Padding defines the editable safe area. Snap aligns movement and resizing to pixel increments.",
     automaticLayout:
-      "This element is in an automatic layout. Change its place and size in the YAML tab.",
+      "This element is in an automatic layout. Drag it on the canvas to move it. Change its size in the YAML tab.",
     automaticSelection:
       "An automatic layout is selected. Select one element to change its layout, or use the YAML tab.",
     automaticInGroup:
@@ -745,6 +748,7 @@ export const strings = {
     },
     refused: (name: string, layout: string): string => {
       const names: Record<string, string> = {
+        absolute: "a container",
         row: "a row",
         column: "a column",
         grid: "a grid",
@@ -760,6 +764,8 @@ export const strings = {
       }
       return `An expression sets its ${label}.`;
     },
+    notSingle: (label: string): string =>
+      `Its ${label} is not a single expression.`,
     groupFirst: "Group it first.",
     groupOutside: "Add it outside of the container and group it there first.",
     lockedContainer: (name: string): string =>
@@ -791,7 +797,7 @@ export const strings = {
     span: "Columns wide",
     rowSpan: "Rows high",
     placedByContainer:
-      "The container decides the place. To change the order, drag the element in the structure, or select it on the canvas and press an arrow key.",
+      "The container decides the place. To change the order, drag the element on the canvas or in the structure, or select it on the canvas and press an arrow key.",
     limits: "Smallest and largest size",
     minWidth: "Smallest width",
     maxWidth: "Largest width",

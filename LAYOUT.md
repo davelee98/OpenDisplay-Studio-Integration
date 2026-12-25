@@ -284,10 +284,19 @@ new Inklet the size of its package. An element that goes out to an absolute pare
 frame that the backend gave it, as far as a stored place may be from the display. That frame is
 relative to the new parent, which can shift itself if it is in the same layout and the gap
 closes. A move and a paste ask first if they would drop a rule that only YAML can write.
-Dragging on the canvas still protects the entire selection if it would change an automatic
-layout, including by moving a container around it or dropping an element into it. The panel can
-move such a container, but not resize a group with an automatic layout in it, because that
-would scale the elements. Inklet settings, visibility and names stay editable. An element
+The canvas makes the same moves as the tree, with one element at a time (L5.2b,
+`drop-place.ts`). An element that a layout has placed stays there during the drag. Its outline
+follows the pointer, and a marker shows the place it would get. `insertion-slot.ts` works the
+places out from the frames of the last picture and the rules of the container. A test compares
+them with the frames of the engine. While a new picture is on its way, there is no marker, and a
+drag that is still held gets it with the picture. A drop on the layout or out of it changes
+nothing then and says that the picture is late, or that it could not be drawn, which asks for it
+again. One from the library goes to the end, and screen readers hear its place. The 8 screen pixels
+at the sides of a nested container belong to the layout around it. An element dragged out keeps
+its frame, moved by as much as the pointer. The outermost automatic container, and an absolute
+one around it, move live with everything in them. Neither has handles, because another size of a
+group would scale the elements. Everything a drag does with a layout, the keyboard can do too,
+with the keys of L5.2a and cut and paste. Inklet settings, visibility and names stay editable. An element
 without a frame can still be selected, moved, copied and deleted in the tree. A zero-sized
 placement has a frame and keeps the same protections as any other placed element.
 
@@ -409,6 +418,8 @@ an error names the item and the field that needs the absolute container. Some
 templates are refused in every container, so there an absolute container does not help: one for
 the `points` of a polygon, and one for a coordinate or for `visible` that is not a single
 `{{ … }}` expression. The rule for `visible` also covers Inklets and containers.
+The editor says so and leaves such an element where it is when it is dragged, moved in the
+tree or pasted into a container, or grouped.
 Preserve their authored fields. For Studio lines, preserve diagonal endpoints when
 compiling absolute ODL. The existing library line adapter draws horizontal or vertical
 dividers. Keep that legacy behavior unchanged.
@@ -477,11 +488,11 @@ The table defines the visual subset for new Advanced containers. Track and
 area designers, drag-to-span and interactive gap resizing are outside this scope.
 
 Follow [L5.1 and L5.2](ROADMAP.md#milestone-0--lean-taffy) for inspector and canvas
-behavior. The controls of L5.1 and the commands, keys and tree of L5.2a are there; dragging and
-resizing on the canvas follow. In automatic containers, edit child order and supported sizing
+behavior. The controls of L5.1, the commands, keys and tree of L5.2a and dragging on the canvas
+(L5.2b) are there; resizing on the canvas follows. In automatic containers, edit child order and supported sizing
 rules.
-Use the backend's resolved positions for the overlay. An insertion marker previews
-the order during a drag. The backend computes the new frames on drop.
+Use the backend's resolved positions for the overlay. An insertion marker shows
+the place during a drag. The backend computes the new frames on drop.
 
 | Control | Visual editor |
 |---|---|

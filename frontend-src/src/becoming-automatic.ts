@@ -1,4 +1,5 @@
 import {
+  containerBlocker,
   directPlacementBlocker,
   type PlacementBlocker,
 } from "./automatic-placement";
@@ -22,7 +23,7 @@ import type {
 type Bounds = Record<string, ItemBounds>;
 type Size = Pick<ItemBounds, "width" | "height">;
 
-/** An element that a container cannot arrange, and what is in the way. */
+/** An element that a container cannot have, and what is in the way. */
 export interface RefusedElement {
   name: string;
   /** What the field in the way is called in the properties. */
@@ -30,13 +31,15 @@ export interface RefusedElement {
   blocker: PlacementBlocker;
 }
 
-/** The first of the elements that an automatic container cannot arrange. */
+/** The first of the elements that a container cannot have, by default an automatic one. */
 export const refusedElement = (
   items: StudioItem[],
-  definitions: PrimitiveDefinition[]
+  definitions: PrimitiveDefinition[],
+  isArranged = true
 ): RefusedElement | undefined => {
+  const blockerOf = isArranged ? directPlacementBlocker : containerBlocker;
   for (const item of items) {
-    const blocker = directPlacementBlocker(item, definitions);
+    const blocker = blockerOf(item, definitions);
     if (!blocker) continue;
     const { field: key } = blocker;
     const fields =

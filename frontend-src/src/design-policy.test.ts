@@ -27,7 +27,7 @@ const frame = { x: 10, y: 10, width: 80, height: 90 };
 
 describe("editing automatic layouts in Design", () => {
   it.each(["flex", "grid", "masonry"] as const)(
-    "protects %s through absolute wrappers in either direction",
+    "tells what %s arranges from what only lies around it",
     (display) => {
       const widget = widgetItem();
       const nested = containerItem("nested", [widget]);
@@ -41,18 +41,18 @@ describe("editing automatic layouts in Design", () => {
         nested: frame,
       });
       expect(policy.allows("drag", ["free"])).toBe(true);
-      expect(policy.allows("drop", [], "outer")).toBe(true);
+      expect(policy.isAbsolute("free")).toBe(true);
       for (const item of [outer, row, nested, widget]) {
-        expect(policy.allows("drag", [item.id])).toBe(false);
-        expect(policy.allows("drop", [item.id])).toBe(false);
+        expect(policy.allows("drag", [item.id])).toBe(true);
+        expect(policy.allows("resize", [item.id])).toBe(false);
+        expect(policy.isAbsolute(item.id)).toBe(false);
+        expect(policy.isArranged(item.id)).toBe(
+          item === nested || item === widget
+        );
         for (const command of OPENED) {
           expect(policy.allows(command, [item.id]), command).toBe(true);
         }
         expect(policy.isInOrder(item.id)).toBe(item === nested);
-      }
-      for (const parent of [nested, row]) {
-        expect(policy.allows("drop", ["free"], parent.id)).toBe(false);
-        expect(policy.allows("structure", ["free"], parent.id)).toBe(true);
       }
       const context = {
         targets: [widget, free, outer],
@@ -96,6 +96,25 @@ describe("editing automatic layouts in Design", () => {
       }
       expect(policy.allows("drag", [child.id])).toBe(false);
     }
+  });
+
+  it("moves what a layout arranges one at a time, and the rest together", () => {
+    const row = containerItem(
+      "row",
+      [textItem("a"), textItem("b"), { ...textItem("fixed"), locked: true }],
+      { layoutRules: { display: "flex" } }
+    );
+    const box = containerItem("box", [row]);
+    const policy = designPolicy([box, textItem("free")]);
+    expect(policy.allows("drag", ["a"])).toBe(true);
+    expect(policy.allows("drag", ["fixed"])).toBe(false);
+    expect(policy.allows("drag", ["a", "b"])).toBe(false);
+    expect(policy.allows("drag", ["a", "free"])).toBe(false);
+    for (const move of ["drag", "nudge-left", "nudge-up-snap"] as const) {
+      expect(policy.allows(move, ["box", "free"]), move).toBe(true);
+      expect(policy.allows(move, ["row", "free"]), move).toBe(true);
+    }
+    expect(policy.allows("nudge-left-snap", ["a"])).toBe(false);
   });
 
   it("keeps a locked element in its place, and only moves whole selections", () => {
