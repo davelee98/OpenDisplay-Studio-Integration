@@ -130,14 +130,19 @@ async def async_send_dashboard(
     drawing = Drawing(png, png_digest(png))
     outcomes: dict[str, Outcome] = {}
     for device_id in device_ids:
-        settled = (
-            None
-            if force
-            else await _async_settled(hass, device_id, drawing.digest, shutdown)
-        )
-        outcomes[device_id] = settled or await _async_upload(
-            hass, device_id, drawing, context, shutdown
-        )
+        try:
+            settled = (
+                None
+                if force
+                else await _async_settled(hass, device_id, drawing.digest, shutdown)
+            )
+            outcomes[device_id] = settled or await _async_upload(
+                hass, device_id, drawing, context, shutdown
+            )
+        except Exception as error:  # noqa: BLE001
+            # Something in Studio itself failed. The next displays still get it.
+            name = display_name(hass, device_id) or device_id
+            outcomes[device_id] = _outcome(hass, device_id, _failure(error, name))
     return SentDashboard(rendered, outcomes)
 
 
@@ -154,17 +159,16 @@ async def _async_settled(
     """
     sent_pictures: SentPictures = hass.data[DOMAIN].sent_pictures
     picture = picture_key(hass, device_id, digest)
-    if sent_pictures.is_shown(device_id, picture, image_states(hass, device_id)):
-        return Success.UNCHANGED
     waited_for: Upload | None = None
-    while upload := sent_pictures.running(device_id, picture):
-        await upload.ended.wait()
-        if upload.is_accepted:
+    while True:
+        if sent_pictures.is_shown(device_id, picture, image_states(hass, device_id)):
             return Success.UNCHANGED
-        if sent_pictures.is_newest(upload):
-            return None
+        upload = sent_pictures.running(device_id, picture)
+        if upload is None:
+            break
+        await upload.ended.wait()
         waited_for = upload
-    if waited_for is None:
+    if waited_for is None or sent_pictures.is_newest(waited_for):
         return None
     return _outcome(hass, device_id, _failure_of(hass, waited_for, shutdown))
 

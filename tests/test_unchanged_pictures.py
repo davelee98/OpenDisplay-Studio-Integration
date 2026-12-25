@@ -98,14 +98,30 @@ class HacsUploads(Uploads):
         super().__init__(hass, "delivered")
         # Whether the image entities are enabled and available.
         self.has_image_entities = True
+        # Whether a picture that was queued before still waits for a display.
+        self.has_queued_picture = False
 
     @override
     async def _upload(self, call: ServiceCall) -> ServiceResponse:
         answer = await super()._upload(call)
         if self.has_image_entities:
-            entity_id = add_image_entity(call.hass, call.data["device_id"])
-            call.hass.states.async_set(entity_id, f"picture {len(self.calls)}")
+            tell_of_picture(
+                call, f"picture {len(self.calls)}", pending=self.has_queued_picture
+            )
         return answer
+
+
+class HacsLatestWins(LatestWins):
+    """The same for uploads that take time: a replaced one says so."""
+
+    supports_response = SupportsResponse.OPTIONAL
+
+    @override
+    async def _upload(self, call: ServiceCall) -> ServiceResponse:
+        if not await super()._upload(call):
+            return {"status": "superseded"}
+        tell_of_picture(call, f"picture {len(self.arrived)}")
+        return {"status": "delivered"}
 
 
 @pytest.fixture(params=[Uploads, HacsUploads], ids=["core", "hacs"])
@@ -160,6 +176,16 @@ def add_image_entity(hass: HomeAssistant, device_id: str) -> str:
         )
         .entity_id
     )
+
+
+def tell_of_picture(call: ServiceCall, state: str, *, pending: bool = False) -> None:
+    """Change the image entity as OpenDisplay from HACS does for each picture."""
+    entity_id = add_image_entity(call.hass, call.data["device_id"])
+    call.hass.states.async_set(entity_id, state, {"pending": pending})
+
+
+def fail(*_arguments: Any) -> Any:
+    raise ValueError("broken http://homeassistant.local/?authSig=t0ken")
 
 
 def media(identifier: str) -> dict[str, str]:
@@ -438,6 +464,61 @@ class TestAPictureThatMayNotHaveArrived:
         assert displays.arrived == [hall]
 
 
+class TestAnErrorOfStudioItself:
+    """Studio must neither wait for ever nor leave out the other displays."""
+
+    @pytest.mark.parametrize("fails", [False, True])
+    async def test_while_it_notes_how_an_upload_ended(
+        self,
+        hass: HomeAssistant,
+        uploads: Uploads,
+        hall: str,
+        monkeypatch: pytest.MonkeyPatch,
+        *,
+        fails: bool,
+    ) -> None:
+        dashboard = await save(hass.data[DOMAIN], deviceId=hall)
+        with monkeypatch.context() as broken:
+            broken.setattr(devices, "image_states", fail)
+            if fails:
+                uploads.errors[hall] = upload_error()
+                with pytest.raises(HomeAssistantError, match="Failed to upload"):
+                    await send(hass, dashboard["id"])
+                uploads.errors.clear()
+            else:
+                assert await status(hass, dashboard["id"]) == "unconfirmed"
+
+        async with asyncio.timeout(3):
+            assert await status(hass, dashboard["id"]) == "unconfirmed"
+            assert await status(hass, dashboard["id"]) == "unchanged"
+
+    @pytest.mark.parametrize("module", [sending, devices])
+    async def test_before_an_upload(
+        self,
+        hass: HomeAssistant,
+        uploads: Uploads,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+        module: Any,
+    ) -> None:
+        bad, kitchen = add_display(hass, "Bad"), add_display(hass, "Kitchen")
+        dashboard = await save(hass.data[DOMAIN])
+        key = devices.picture_key
+
+        def fail_for_one(hass: HomeAssistant, device_id: str, digest: str) -> str:
+            return fail() if device_id == bad else key(hass, device_id, digest)
+
+        monkeypatch.setattr(module, "picture_key", fail_for_one)
+
+        with pytest.raises(HomeAssistantError, match='display "Bad"') as caught:
+            await send(hass, dashboard["id"], bad, kitchen)
+
+        assert "Kitchen" not in str(caught.value)
+        assert uploads.displays == [kitchen]
+        assert "ValueError: broken <address>" in caplog.text
+        assert "t0ken" not in f"{caught.value} {caplog.text}"
+
+
 class TestAnotherSender:
     @pytest.fixture
     def drawcustom(self, hass: HomeAssistant) -> None:
@@ -614,6 +695,23 @@ class TestAnotherSender:
         assert await status(hass, dashboard_id) == "unconfirmed"
         assert len(hacs.calls) == 3
 
+    async def test_a_picture_that_still_waits_for_the_display_can_land_later(
+        self,
+        hass: HomeAssistant,
+        studio: OpenDisplayStudioData,
+        hacs: HacsUploads,
+        hall: str,
+    ) -> None:
+        """It can also fail after it landed, and then the entity keeps its time."""
+        dashboard = await save(studio, deviceId=hall)
+        hacs.has_queued_picture = True
+        await send(hass, dashboard["id"])
+        assert await status(hass, dashboard["id"]) == "unconfirmed"
+
+        hacs.has_queued_picture = False
+        assert await status(hass, dashboard["id"]) == "unconfirmed"
+        assert await status(hass, dashboard["id"]) == "unchanged"
+
     async def test_studios_own_address_used_again(
         self,
         hass: HomeAssistant,
@@ -673,9 +771,12 @@ class TestAnotherSender:
 
 @pytest.mark.usefixtures("watched")
 class TestAtTheSameTime:
-    @pytest.fixture
-    def displays(self, hass: HomeAssistant) -> LatestWins:
-        return LatestWins(hass)
+    @pytest.fixture(params=[LatestWins, HacsLatestWins], ids=["core", "hacs"])
+    def displays(
+        self, hass: HomeAssistant, request: pytest.FixtureRequest
+    ) -> LatestWins:
+        stand_in: LatestWins = request.param(hass)
+        return stand_in
 
     @pytest.fixture
     async def twice(
@@ -844,7 +945,7 @@ class TestAtTheSameTime:
                 )
             ] * 2
         else:
-            assert results == ["unconfirmed", "unchanged"]
+            assert results == ["unconfirmed", "unconfirmed"]
 
     async def test_a_failure_is_told_although_another_sender_called(
         self,

@@ -250,7 +250,7 @@ call it.
 - OpenDisplay from HACS must also answer `delivered`. A picture it queues for a sleeping display does
   not count, so such a display gets every send. The image entity that it has for each display must be
   enabled and available: only that one tells when a queued picture, or that of another sender, lands
-  later. Without it, every send goes out.
+  later. Without it, or while a queued picture still waits, every send goes out.
 - Another `opendisplay.upload_image` or `opendisplay.drawcustom` ends the comparison for the displays
   it names, or for all of them if it names an area or a label. So does a new picture on the image
   entity of OpenDisplay from HACS. With the OpenDisplay integration of Home Assistant itself nothing

@@ -43,8 +43,6 @@ class Upload:
     # The number of the change to the display that this upload is.
     generation: int
     ended: asyncio.Event = field(default_factory=asyncio.Event)
-    # Whether the display shows this picture for sure as the upload ends.
-    is_accepted: bool = False
     is_cancelled: bool = False
     # Whether OpenDisplay unloaded the display meanwhile, or loaded it again.
     is_unloaded: bool = False
@@ -127,7 +125,6 @@ class SentPictures:
         )
         if has_arrived and self.is_newest(upload) and not may_be_followed:
             display.accepted = (upload.picture, image_states)
-            upload.is_accepted = True
         upload.ended.set()
 
     def is_own_call(self, address: object) -> bool:

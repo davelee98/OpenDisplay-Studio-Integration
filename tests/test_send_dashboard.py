@@ -734,6 +734,8 @@ class LatestWins:
     as OpenDisplay does, or ends as cancelled.
     """
 
+    supports_response = SupportsResponse.NONE
+
     def __init__(self, hass: HomeAssistant, *, swallows: bool = True) -> None:
         self._swallows = swallows
         # Lets an upload end by itself while its entry is unloaded.
@@ -748,7 +750,12 @@ class LatestWins:
         self._finished: set[str] = set()
         self._ends: list[asyncio.Event] = []
         self._tasks: dict[str, asyncio.Task[Any]] = {}
-        hass.services.async_register("opendisplay", "upload_image", self._upload)
+        hass.services.async_register(
+            "opendisplay",
+            "upload_image",
+            self._upload,
+            supports_response=self.supports_response,
+        )
 
     def finish(self, device_id: str) -> None:
         self._finished.add(device_id)
@@ -801,7 +808,8 @@ class LatestWins:
             entry.mock_state(hass, ConfigEntryState.NOT_LOADED)
             assert await hass.config_entries.async_setup(entry.entry_id)
 
-    async def _upload(self, call: ServiceCall) -> None:
+    async def _upload(self, call: ServiceCall) -> Any:
+        """Return whether the picture arrived. Only the version from HACS tells."""
         device_id = call.data["device_id"]
         task = asyncio.current_task()
         assert task is not None
@@ -820,7 +828,7 @@ class LatestWins:
             await end.wait()
         except asyncio.CancelledError:
             if self._swallows:
-                return
+                return False
             raise
         finally:
             if self._tasks.get(device_id) is task:
@@ -832,6 +840,7 @@ class LatestWins:
         if error is not None:
             raise error
         self.arrived.append(device_id)
+        return True
 
 
 @pytest.mark.parametrize("swallows", [True, False])

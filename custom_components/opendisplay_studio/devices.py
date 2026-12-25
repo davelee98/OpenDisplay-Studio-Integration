@@ -13,7 +13,7 @@ from homeassistant.core import SupportsResponse
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
-from .const import DOMAIN, SENT_PREFIX
+from .const import DOMAIN, LOGGER, SENT_PREFIX
 from .palette import PALETTE_BY_COLOR_SCHEME, PALETTE_COLORS
 
 if TYPE_CHECKING:
@@ -208,7 +208,8 @@ def image_states(hass: HomeAssistant, device_id: str) -> tuple[str, ...]:
 
     OpenDisplay from HACS has one. Its state is the time of the last picture, whoever
     sent it. This is empty if no such entity can tell: there is none, it is disabled or
-    unavailable, or it knows of no picture yet.
+    unavailable, or it knows of no picture yet. While a picture still waits for a
+    sleeping display, the entity cannot tell for sure when that one lands.
     """
     entries = er.async_entries_for_device(er.async_get(hass), device_id)
     states = (
@@ -219,7 +220,9 @@ def image_states(hass: HomeAssistant, device_id: str) -> tuple[str, ...]:
     return tuple(
         state.state
         for state in states
-        if state is not None and state.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN)
+        if state is not None
+        and state.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN)
+        and not state.attributes.get("pending")
     )
 
 
@@ -266,13 +269,44 @@ async def async_upload(
     sent_pictures: SentPictures = hass.data[DOMAIN].sent_pictures
     picture = picture_key(hass, device_id, digest)
     upload = sent_pictures.start(device_id, picture, address)
+    states: tuple[str, ...] = ()
+    is_certain = False
+    try:
+        has_arrived = await _async_call_upload(
+            hass, upload, address, context, can_answer=can_answer
+        )
+        # An unload waits for this task, so the display cannot be loaded again before.
+        upload.is_unloaded = loaded_display(hass, device_id) is not loaded
+        states = image_states(hass, device_id)
+        # Home Assistant's own OpenDisplay integration never answers. The one from HACS
+        # does, and a picture that it queued before can land on this one later. Only its
+        # image entity tells.
+        is_certain = has_arrived and bool(states or not can_answer)
+    except Exception:  # noqa: BLE001
+        # The upload itself has ended. Its picture is just not remembered.
+        LOGGER.exception("Could not note how an upload ended")
+    finally:
+        # Other sends may wait for this.
+        sent_pictures.finish(upload, states, has_arrived=is_certain)
+    return upload
+
+
+async def _async_call_upload(
+    hass: HomeAssistant,
+    upload: Upload,
+    address: str,
+    context: Context | None,
+    *,
+    can_answer: bool,
+) -> bool:
+    """Call OpenDisplay, note an error or a stop, and return if the picture arrived."""
     has_arrived = False
     try:
-        answer = await services.async_call(
+        answer = await hass.services.async_call(
             OPENDISPLAY_DOMAIN,
             UPLOAD_ACTION,
             {
-                "device_id": device_id,
+                "device_id": upload.device_id,
                 "image": {
                     "media_content_id": address,
                     "media_content_type": "image/png",
@@ -289,14 +323,4 @@ async def async_upload(
     # OpenDisplay may swallow a cancellation. The upload has stopped halfway then.
     task = asyncio.current_task()
     upload.is_cancelled = task is not None and task.cancelling() > 0
-    # An unload waits for this task, so the display cannot be loaded again before this.
-    upload.is_unloaded = loaded_display(hass, device_id) is not loaded
-    states = image_states(hass, device_id)
-    # Home Assistant's own OpenDisplay integration never answers. The one from HACS
-    # does, and a picture that it queued before can land on this one later. Only its
-    # image entity tells.
-    is_certain = (
-        has_arrived and not upload.is_cancelled and bool(states or not can_answer)
-    )
-    sent_pictures.finish(upload, states, has_arrived=is_certain)
-    return upload
+    return has_arrived and not upload.is_cancelled
