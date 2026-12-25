@@ -483,6 +483,43 @@ test("the offer tells what returns once the lines are closed", async ({
   await expect(offer(page).getByRole("button", { name: KEEP })).toBeVisible();
 });
 
+test.describe("one of two displays is paused", () => {
+  const STAYS =
+    "Kitchen e-paper is paused. This picture stays until the pause ends, or until you send another one.";
+
+  test("its line says so, and the offer promises it nothing", async ({
+    page,
+  }) => {
+    await open(page);
+    await changeDisplay(page, "kitchen", {
+      schedule: { ...SCHEDULE, dashboardId: "weather", automatic: true },
+      pause: { until: null },
+    });
+    await sendToBoth(page);
+    await expect(lines(page).nth(0)).not.toContainText("paused");
+    await expect(lines(page).nth(1)).toContainText(STAYS);
+    await expect(lines(page).nth(1)).not.toContainText("returns");
+    await expect(offer(page)).not.toContainText("paused");
+    await offer(page).getByRole("button", { name: KEEP }).click();
+
+    await expect(offer(page)).toContainText(
+      "Studio now keeps Hallway display up to date with this dashboard."
+    );
+    await expect(offer(page)).toContainText(
+      "Kitchen e-paper is paused. When the pause ends, Studio keeps it up to date with this dashboard."
+    );
+  });
+
+  test("a picture that did not get there does not stay", async ({ page }) => {
+    await open(page);
+    await changeDisplay(page, "kitchen", { pause: { until: null } });
+    await page.evaluate(() => window.__ODS_E2E__.refuseSends(["kitchen"]));
+    await sendToBoth(page);
+
+    await expect(lines(page).nth(1)).not.toContainText("paused");
+  });
+});
+
 test("a display that failed is not offered", async ({ page }) => {
   await open(page);
   await page.evaluate(() => window.__ODS_E2E__.refuseSends(["kitchen"]));

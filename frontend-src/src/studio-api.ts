@@ -14,6 +14,7 @@ import type {
   FontInfo,
   HomeAssistant,
   Margins,
+  PauseChange,
   SavedDashboard,
   SendingPreview,
   SendsNews,
@@ -332,6 +333,23 @@ export const setDisplayMargins = async (
     device_id: deviceId,
     margins,
   });
+};
+
+/** Pauses a display or ends its pause. The backend counts the minutes with its own clock. */
+export const changeDisplayPause = async (
+  hass: HomeAssistant,
+  deviceId: string,
+  change: PauseChange
+): Promise<void> => {
+  await hass.callWS(
+    change.type === "resume"
+      ? { type: "opendisplay_studio/resume_display", device_id: deviceId }
+      : {
+          type: "opendisplay_studio/pause_display",
+          device_id: deviceId,
+          minutes: change.minutes,
+        }
+  );
 };
 
 /** The file for a dashboard as the panel has it, saved or not. */

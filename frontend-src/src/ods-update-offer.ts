@@ -7,6 +7,7 @@ import {
   type TemplateResult,
 } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
+import { afterSendText } from "./display-pause";
 import {
   isKeptWith,
   replacedDashboard,
@@ -140,7 +141,7 @@ export class OdsUpdateOffer extends LitElement {
 
   private renderHint(
     type: "success" | "info",
-    text: TemplateResult | string,
+    text: TemplateResult,
     actions: TemplateResult | typeof nothing = nothing
   ): TemplateResult {
     return html`
@@ -153,6 +154,16 @@ export class OdsUpdateOffer extends LitElement {
         <div class="hint-text" role="group" tabindex="0">${text}</div>
         ${actions}
       </ha-alert>
+    `;
+  }
+
+  private renderTexts(texts: string[]): TemplateResult {
+    return html`
+      ${texts.map(
+        (text) => html`
+          <p>${text}</p>
+        `
+      )}
     `;
   }
 
@@ -173,28 +184,32 @@ export class OdsUpdateOffer extends LitElement {
     `;
   }
 
-  /** What the display is kept up to date with, or would be without the button. */
-  private otherDashboard(display: ScheduledDisplay): string | undefined {
-    const { returns, replaces } = strings.displays.offer;
-    const returning = returningDashboard(display, this.sent.id);
-    if (returning) {
-      const isTold = this.deviceIds.length > 1 && this.hasLines;
-      return isTold ? undefined : returns(display.name, returning);
-    }
+  /** What the display shows after this picture, and what the button changes there. */
+  private textsAbout(display: ScheduledDisplay): string[] {
+    const isTold = this.deviceIds.length > 1 && this.hasLines;
+    const following = afterSendText(display, this.sent.id);
     const replaced = replacedDashboard(display, this.sent.id);
-    return replaced && replaces(display.name, replaced);
+    // The one that returns is named already.
+    const isNamed = Boolean(following) && !display.pause;
+    const doesReplace = this.canKeep && replaced && !isNamed;
+    const { replaces } = strings.displays.offer;
+    return [
+      ...(following && !isTold ? [following] : []),
+      ...(doesReplace ? [replaces(display.name, replaced)] : []),
+    ];
   }
 
   private renderOffer(
     displays: ScheduledDisplay[]
   ): TemplateResult | typeof nothing {
     const isSingle = this.deviceIds.length === 1;
-    const doesReturn =
-      isSingle && returningDashboard(displays[0], this.sent.id) !== undefined;
-    if (!doesReturn && !this.canKeep) return nothing;
+    const [first] = displays;
+    const isKnown = isSingle && Boolean(afterSendText(first, this.sent.id));
+    if (!isKnown && !this.canKeep) return nothing;
+    const doesReturn = isSingle && returningDashboard(first, this.sent.id);
     const texts = [
-      ...(doesReturn ? [] : [strings.displays.offer.ask]),
-      ...displays.flatMap((display) => this.otherDashboard(display) ?? []),
+      ...(doesReturn || !this.canKeep ? [] : [strings.displays.offer.ask]),
+      ...displays.flatMap((display) => this.textsAbout(display)),
     ];
     return this.renderHint(
       "info",
@@ -204,14 +219,34 @@ export class OdsUpdateOffer extends LitElement {
             <p role="alert">${failure}</p>
           `
         )}
-        ${texts.map(
-          (text) => html`
-            <p>${text}</p>
-          `
-        )}
+        ${this.renderTexts(texts)}
       `,
       this.canKeep ? this.renderButton(displays) : nothing
     );
+  }
+
+  /** All displays are kept up to date with it: by the button, or since before. */
+  private renderKept(
+    displays: ScheduledDisplay[]
+  ): TemplateResult | typeof nothing {
+    if (!this.isAccepted) {
+      const isPaused = this.deviceIds.length === 1 && displays[0].pause;
+      if (!isPaused) return nothing;
+      const { afterSend } = strings.displays.pause;
+      return this.renderHint(
+        "info",
+        this.renderTexts([afterSend(displays[0].name)])
+      );
+    }
+    const { offer, pause } = strings.displays;
+    const paused = displays.filter((display) => display.pause);
+    const others = displays.filter((display) => !display.pause);
+    const names = others.map(({ name }) => name).join(", ");
+    const texts = [
+      ...(names ? [offer.kept(names)] : []),
+      ...paused.map(({ name }) => pause.kept(name)),
+    ];
+    return this.renderHint("success", this.renderTexts(texts));
   }
 
   protected render(): TemplateResult | typeof nothing {
@@ -222,9 +257,7 @@ export class OdsUpdateOffer extends LitElement {
       ? displays
       : displays.filter((display) => !isKeptWith(display, this.sent.id));
     if (open.length > 0) return this.renderOffer(open);
-    if (!this.isAccepted) return nothing;
-    const names = displays.map(({ name }) => name).join(", ");
-    return this.renderHint("success", strings.displays.offer.kept(names));
+    return this.renderKept(displays);
   }
 }
 

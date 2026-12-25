@@ -261,6 +261,30 @@ export const german: StringsOverride = {
       external: "Kabel",
       unknown: "Stromquelle unbekannt",
     },
+    pause: {
+      open: "Updates pausieren",
+      withoutEnd: "Bis ich fortsetze",
+      until: (time: string): string => `Pausiert bis ${time}`,
+      untilResumed: "Pausiert, bis du fortsetzt",
+      resume: "Fortsetzen",
+      effect:
+        "Das Display behält, was es zeigt. Von Hand kannst du weiter etwas senden.",
+      limits:
+        "Ein Bild, das schon unterwegs ist, kann noch ankommen. Andere Apps, die OpenDisplay nutzen, sind nicht pausiert.",
+      refused: "Diese Pause ist nicht möglich. Es wurde nichts geändert.",
+      afterSend: (display: string): string =>
+        `${display} ist pausiert. ` +
+        "Dieses Bild bleibt, bis die Pause endet oder du ein anderes sendest.",
+      willKeep: (display: string): string =>
+        `${display} ist pausiert. ` +
+        "Wenn du dieses Dashboard sendest, geht es trotzdem hinaus und bleibt, " +
+        "bis die Pause endet. " +
+        "Danach hält Studio das Display damit aktuell.",
+      kept: (display: string): string =>
+        `${display} ist pausiert. ` +
+        "Sobald die Pause endet, hält Studio es mit diesem Dashboard aktuell. " +
+        "Ändern kannst du das in den Einstellungen unter Displays.",
+    },
     dashboard: "Übliches Dashboard",
     choose: "Dashboard wählen",
     noneFits:
@@ -337,7 +361,7 @@ export const german: StringsOverride = {
         "Das Display schläft, und ein früher gesendetes Bild wartet darauf. Das geht zuerst.",
       automation: "Zuerst geht ein Bild, das eine Automation angefordert hat.",
       quiet_hours: "Das Display hat gerade Ruhezeit.",
-      paused: "Das Display ist pausiert.",
+      paused: "Nach der Pause.",
       other_display: "Studio aktualisiert zuerst ein anderes Display.",
       retry:
         "Der letzte Versuch ist fehlgeschlagen. Studio versucht es erneut.",

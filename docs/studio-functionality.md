@@ -910,10 +910,11 @@ makes it.
 
 | On the card | What it says or does |
 |---|---|
+| **Pause updates** | Asks for how long: 1 hour, 4 hours, 1 day, 1 week or until resumed. While the display is paused, the card says until when, with the day if that is not today, and has **Resume** instead. It follows a pause that the switch in Home Assistant began or ended. The button is not there if the file with the pauses cannot be read |
 | **Usual dashboard** | The dashboard that Studio keeps on the display. It offers Ready dashboards of the size of the display. A chosen one that was deleted, is a Draft, is broken or has another size stays named as such |
 | **Keep up to date** | Turned on when a dashboard is chosen for the first time. Off, the dashboard stays chosen |
 | **Last update** | When a picture of Studio last arrived |
-| **Next update** | When the next one goes out and what it waits for. If nothing waits: when something in the dashboard changes, with the longest interval |
+| **Next update** | When the next one goes out and what it waits for. If nothing waits: when something in the dashboard changes, with the longest interval. During a pause: after the pause. If only the user can solve what is wrong, such as a deleted dashboard, it says that too |
 | **Last sends** | The last sends of Studio to the display, the newest first: five, and up to 20 after **Show all**. See below |
 | **Shortest interval** (More) | 1 minute to 1 day. The default is 15 minutes, or 1 minute with a cable. Below 15 minutes on battery or unknown power the card warns. One above the longest interval raises that too |
 | **Longest interval** (More) | 5 minutes to 7 days, at first 1 hour. After it Studio checks the dashboard and sends it if the display shows anything else, also over the picture of another sender |
@@ -940,6 +941,12 @@ display is kept up to date with another dashboard, the editor says that this one
 update, also after a send of a Draft, until it is back. Otherwise it names the usual dashboard that the
 button replaces. After a send to several displays there is one button for all of them, without those
 that failed. The dashboard that returns is named in the line of its display.
+
+If the display is paused, the editor says after each send that this picture stays until the pause ends
+or another one is sent, and promises no return. The button still works: the display is kept up to
+date with the dashboard after the pause. After a send to several displays only the lines of the
+paused ones say so, unless their picture did not get there. The last step of the guide says the same
+instead of promising updates.
 
 Each of the **Last sends** has the name of the dashboard as it was then, the time at which it ended,
 or began if it still goes on, and a sentence that says why the display was updated, or why not. They

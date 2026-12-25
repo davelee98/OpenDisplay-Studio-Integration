@@ -652,13 +652,14 @@ changed" or "Not sent: the picture is the same". Under **More** you find:
 
 You can still send any other dashboard to the display. The usual one comes back at the next update:
 when something in it changes, or at the latest after the longest interval. The editor tells you so.
+To keep a picture for longer, [pause the display](#pause-a-display).
 
 Good to know:
 
 - **These limits hold only for Studio.** Other apps, and automations that send a picture with
   OpenDisplay itself, are not held back. Studio sends its dashboard over their picture, at the latest
-  after the longest interval, or once quiet hours are over. To show such a picture for longer, turn
-  off **Keep up to date**.
+  after the longest interval, or once quiet hours are over. To show such a picture for longer,
+  [pause the display](#pause-a-display).
 - **An update never causes the next one**: Studio ignores what OpenDisplay reports about the display
   itself, such as its battery or "Last seen", and shows the new values at the next update. It cannot
   know what your other entities follow. A template sensor or another integration that takes its value
@@ -862,14 +863,20 @@ again and again, as often as the shortest interval allows, which costs battery.
 
 ### Pause a display
 
-Do you want the picture on a display to stay for a while? Turn on **Pause Studio updates**. Studio
-then sends nothing there by itself, and automations that use Studio cannot send either, not even
-with `force` or with **Send now**. Turn the switch off, and Studio goes on. If something changed
+Do you want the picture on a display to stay for a while? In Studio's settings, under **Displays**,
+choose **Pause updates** on the card of the display. It can last 1 hour, 4 hours, 1 day, 1 week or
+until you resume. The card then says until when the display is paused, and **Resume** ends the pause
+early. In Home Assistant the switch **Pause Studio updates** does the same: it pauses until you turn
+it off, it is also on during a pause that you began in Studio, and turning it off ends any pause.
+
+Studio then sends nothing there by itself, and automations that use Studio cannot send either, not
+even with `force` or with **Send now**. After the pause Studio goes on. If something changed
 meanwhile, the display then gets one picture with the data of now. The shortest interval and quiet
 hours still count.
 
 - **What you send yourself still goes out at once**: from the editor, and with **Dashboard** or
-  **Send now** in Home Assistant. The pause goes on.
+  **Send now** in Home Assistant. The pause goes on, and the editor says that the picture stays until
+  it ends.
 - **Automations get the answer `paused`** from the action `opendisplay_studio.send_dashboard`. It is
   no error, and what they asked for is not sent later. Last sends shows "Not sent: the display is
   paused". The action still fails if OpenDisplay has not loaded the display, or if the dashboard has
@@ -882,7 +889,7 @@ hours still count.
 - **Only Studio is paused.** Other apps, and automations that send a picture with OpenDisplay
   itself, are not.
 
-The pause survives a restart of Home Assistant. An automation can use the switch too, for example to
+The pause survives a restart of Home Assistant. An automation can use the switch, for example to
 pause the display in the living room while you are away.
 
 ### By voice

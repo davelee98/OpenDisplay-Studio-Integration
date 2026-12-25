@@ -2362,7 +2362,10 @@ the same display.
     pause survives a restart. An automation gets `paused`, and nothing of it is sent later. A
     display that is not loaded or has another size is still an error. Time in a pause does not count
     for the 24 hours of 15.10.
-  - [ ] **15.9b** Pause and resume in the panel, on the card of the display and in the editor.
+  - [x] **15.9b** Pause and resume in the panel. The card of the display pauses for 1 hour, 4 hours,
+    1 day, 1 week or until resumed, says until when, and has a button to resume. During a pause
+    neither the card nor the editor after a send nor the guide promises an update before its end.
+    What the card says about a running rule comes with the rules (15.2).
   - [ ] The tests with rules and lists come with 15.2, 15.3 and 15.7.
 - [ ] **15.11 Low battery.** A small mark in a corner when the battery sensor of the display is at
   15 % or less. It can be turned off for each display. It is ODL like everything else, and the

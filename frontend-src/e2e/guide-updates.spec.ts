@@ -78,6 +78,23 @@ test("one confirmation stores, selects and sends", async ({ page }) => {
   expect(sent.type).toBe(SEND);
 });
 
+test("a paused display is promised no update before the pause ends", async ({
+  page,
+}) => {
+  await showSending(page);
+  await changeDisplay(page, "hallway", { pause: { until: null } });
+  await expect(updates(page)).toContainText(
+    "Hallway display is paused. When you send this dashboard, it still goes out and stays until the pause ends."
+  );
+  await expect(updates(page)).not.toContainText("sends the dashboard again");
+  await send(page);
+
+  await expect(guide(page)).toContainText("The picture is on the display");
+  await expect(updates(page)).toContainText(
+    "Hallway display is paused. When the pause ends, Studio keeps it up to date with this dashboard."
+  );
+});
+
 test("it names the usual dashboard that is replaced", async ({ page }) => {
   await showSending(page);
   await changeDisplay(page, "hallway", {

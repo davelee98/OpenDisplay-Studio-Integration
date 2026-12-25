@@ -7,34 +7,20 @@ import {
   onCommand,
   openWithDashboards,
   SCHEDULE,
-  storedDashboard,
 } from "./helpers";
+import {
+  card,
+  DAY,
+  DRAFT,
+  KEPT,
+  NOW,
+  openDisplays,
+  WEATHER,
+} from "./displays-helpers";
 
 /** The tab "Displays" of the settings: what Studio keeps up to date on each display. */
 
 const SET = "opendisplay_studio/set_display_schedule";
-const NOW = new Date("2026-12-24T18:20:00Z");
-const DAY = storedDashboard("day", "My day");
-const WEATHER = storedDashboard("weather", "Weather");
-const DRAFT = storedDashboard("draft", "Half done", { status: "draft" });
-const SMALL = storedDashboard("small", "Badge", {
-  display: { ...DAY.display, width: 296, height: 128, deviceId: "kitchen" },
-});
-const KEPT = { ...SCHEDULE, dashboardId: "day", automatic: true };
-
-interface Start {
-  dashboards?: Array<typeof DAY>;
-  devices?: string[];
-  language?: string;
-  tab?: string;
-  settings?: string;
-  card?: string;
-}
-
-const card = (page: Page, name = "Hallway display"): Locator =>
-  page.locator("ods-display-card").filter({
-    has: page.getByRole("heading", { name, exact: true }),
-  });
 
 const dashboardField = (page: Page) =>
   card(page).getByRole("combobox", { name: "Usual dashboard" });
@@ -44,25 +30,6 @@ const interval = (page: Page, which: "Shortest" | "Longest") =>
   card(page).getByRole("combobox", { name: `${which} interval` });
 const chosen = (field: Locator) => field.locator("option:checked");
 const next = (page: Page) => card(page).locator(".next dd");
-
-const openDisplays = async (
-  page: Page,
-  {
-    dashboards = [DAY, WEATHER, DRAFT, SMALL],
-    devices = ["hallway"],
-    language = "en",
-    tab = "Displays",
-    settings = "Open settings",
-  }: Start = {}
-) => {
-  await page.clock.setFixedTime(NOW);
-  await openWithDashboards(page, dashboards, {
-    devices,
-    address: `/?lang=${language}`,
-  });
-  await page.getByRole("button", { name: settings }).click();
-  await page.getByRole("tab", { name: tab }).click();
-};
 
 const openMore = async (page: Page) => {
   await openDisplays(page);

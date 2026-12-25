@@ -268,6 +268,31 @@ export const strings = {
       external: "Cable",
       unknown: "Power source unknown",
     } satisfies Record<ScheduledDisplay["power"], string>,
+    pause: {
+      open: "Pause updates",
+      withoutEnd: "Until I resume",
+      until: (time: string): string => `Paused until ${time}`,
+      untilResumed: "Paused until you resume",
+      resume: "Resume",
+      effect:
+        "The display keeps what it shows. You can still send to it by hand.",
+      limits:
+        "A picture that is already on its way may still arrive. Other apps that use OpenDisplay are not paused.",
+      refused: "This pause is not possible. Nothing changed.",
+      /** In the editor, after a send by hand. */
+      afterSend: (display: string): string =>
+        `${display} is paused. ` +
+        "This picture stays until the pause ends, or until you send another one.",
+      /** In the guide, instead of the promise that updates follow. */
+      willKeep: (display: string): string =>
+        `${display} is paused. ` +
+        "When you send this dashboard, it still goes out and stays until the pause ends. " +
+        "Then Studio keeps the display up to date with it.",
+      kept: (display: string): string =>
+        `${display} is paused. ` +
+        "When the pause ends, Studio keeps it up to date with this dashboard. " +
+        "You can change that in the settings, under Displays.",
+    },
     dashboard: "Usual dashboard",
     choose: "Choose a dashboard",
     noneFits:
@@ -343,7 +368,7 @@ export const strings = {
         "The display is asleep, and a picture that was sent before waits for it. That one goes first.",
       automation: "A picture that an automation asked for goes first.",
       quiet_hours: "The display has quiet hours now.",
-      paused: "The display is paused.",
+      paused: "After the pause.",
       other_display: "Studio is updating another display first.",
       retry: "The last try did not work. Studio tries again.",
       starting:

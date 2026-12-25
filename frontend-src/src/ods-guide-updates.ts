@@ -59,6 +59,11 @@ export class OdsGuideUpdates extends LitElement {
     return display ? isKeptWith(display, this.dashboardId) : this.isKept;
   }
 
+  /** Before the end of a pause no update is promised. */
+  private get isPaused(): boolean {
+    return Boolean(this.watch.find(this.deviceId)?.pause);
+  }
+
   /** One that is deleted needs no words, and before the answer nobody knows. */
   private renderReplaced(): TemplateResult | typeof nothing {
     const { replaces, mayReplace } = strings.displays.guide;
@@ -73,14 +78,15 @@ export class OdsGuideUpdates extends LitElement {
   }
 
   private renderPlan(): TemplateResult | typeof nothing {
-    const { guide, unreadable } = strings.displays;
+    const { guide, pause, unreadable } = strings.displays;
     if (this.watch.news?.error) return this.renderAlert(unreadable);
     // Somebody chose another one since.
     if (this.isKept) return nothing;
+    const { willKeep } = this.isPaused ? pause : guide;
     const plan = this.failure
       ? this.renderAlert(guide.notKept(this.deviceName, this.failure))
       : html`
-          <p>${guide.willKeep(this.deviceName)}</p>
+          <p>${willKeep(this.deviceName)}</p>
         `;
     return html`
       ${plan} ${this.renderReplaced()}
@@ -89,9 +95,13 @@ export class OdsGuideUpdates extends LitElement {
 
   protected render(): TemplateResult {
     const { isKeptNow } = this;
-    const kept = strings.displays.guide.kept(this.deviceName);
+    const { guide, pause } = strings.displays;
+    const { kept } = this.isPaused ? pause : guide;
     return html`
-      <p role="status" .textContent=${isKeptNow ? kept : ""}></p>
+      <p
+        role="status"
+        .textContent=${isKeptNow ? kept(this.deviceName) : ""}
+      ></p>
       ${isKeptNow ? nothing : this.renderPlan()}
     `;
   }

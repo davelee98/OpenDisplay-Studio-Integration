@@ -162,6 +162,13 @@ takes `device_id`. Both are for administrators only and answer `{pause: {until}}
 file cannot be read, no display counts as paused, and `subscribe_displays` has the `pausesError`
 `pauses_unreadable`.
 
+In the panel, `ods-display-pause` pauses and resumes, and `pause-saves.ts` stores that. Like
+`margin-saves.ts` it is a `DisplaySaves` (`display-saves.ts`): one save for each display. After no
+answer it stays in doubt until the backend tells that the display has the value. `display-pause.ts`
+is pure and has the lengths and the sentences. A pause is over when the backend says so, never by
+the clock of the browser. `nextUpdateText` has what the card says about the next update, and
+`afterSendText` what follows a send in the editor. Both know what a pause holds back.
+
 ### Automatic refreshing
 
 `schedules.py` has what the user decides for each display: its normal dashboard, whether Studio
