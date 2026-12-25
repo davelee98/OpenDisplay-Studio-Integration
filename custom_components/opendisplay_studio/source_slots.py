@@ -35,6 +35,10 @@ from .widgets import WidgetRegistry
 MAX_SLOTS: Final = 50
 MAX_ID_LENGTH: Final = 64
 MAX_LABEL_LENGTH: Final = 100
+# Home Assistant reads and compares every value of a filter, which must stay quick.
+MAX_FILTERS: Final = 10
+MAX_FILTER_VALUES: Final = 20
+MAX_FILTER_VALUE_LENGTH: Final = 64
 # What the filter of a slot can ask for. Everything else is about one home or, such as
 # a feature of a light, can load a module when it is read.
 FILTER_KEYS: Final = frozenset({"device_class", "domain", "unit_of_measurement"})
@@ -88,6 +92,24 @@ def _entries(
     return value
 
 
+def _check_filter(one: object, name: str) -> None:
+    """Refuse a filter that asks for nothing, for too much or for another thing."""
+    if not isinstance(one, dict) or not one or not one.keys() <= FILTER_KEYS:
+        fail(f"{name} can only ask for {', '.join(sorted(FILTER_KEYS))}")
+    for key, value in one.items():
+        values = value if isinstance(value, list) else [value]
+        if not 1 <= len(values) <= MAX_FILTER_VALUES or not all(
+            isinstance(text, str)
+            and text.strip()
+            and len(text) <= MAX_FILTER_VALUE_LENGTH
+            for text in values
+        ):
+            fail(
+                f"{name}.{key} must be a text of up to {MAX_FILTER_VALUE_LENGTH} "
+                f"characters, or a list of 1 to {MAX_FILTER_VALUES} of them"
+            )
+
+
 def _own_config(selector: object, name: str) -> dict[str, Any]:
     """Return the settings of a slot's selector: a filter on the kind of entity."""
     settings = selector.get(ENTITY_SELECTOR) if isinstance(selector, dict) else None
@@ -100,12 +122,10 @@ def _own_config(selector: object, name: str) -> dict[str, Any]:
         fail(f"{name} must have an entity with a filter and nothing else")
     filters = settings["filter"]
     alternatives = filters if isinstance(filters, list) else [filters]
-    if not alternatives or not all(
-        isinstance(one, dict) and one and one.keys() <= FILTER_KEYS
-        for one in alternatives
-    ):
-        allowed = ", ".join(sorted(FILTER_KEYS))
-        fail(f"{name}.entity.filter can only ask for {allowed}")
+    if not 1 <= len(alternatives) <= MAX_FILTERS:
+        fail(f"{name}.entity.filter must have 1 to {MAX_FILTERS} filters")
+    for one in alternatives:
+        _check_filter(one, f"{name}.entity.filter")
     config = checked_config(settings)
     if config is None:
         fail(f"{name}.entity.filter is not one Home Assistant can read")

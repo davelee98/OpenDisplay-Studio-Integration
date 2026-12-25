@@ -396,9 +396,10 @@ them empty.
   its manifest with an `entity` selector.
 - Such a source is empty in the file, and only one slot fills it. There can be 50 slots.
 - `selector`: optional, for a source that takes more kinds of entities than the label asks for. It
-  has an `entity` with a `filter`, or a list of filters of which one has to match. A filter can
-  have `domain`, `device_class` and `unit_of_measurement`. An answer has to fit it as well as the
-  selectors of all sources. Versions of Studio before this setting refuse a file that has one.
+  has an `entity` with a `filter`, or a list of up to 10 filters of which one has to match. A filter
+  can have `domain`, `device_class` and `unit_of_measurement`, each a text of up to 64 characters
+  or a list of 1 to 20 of them. An answer has to fit it as well as the selectors of all sources.
+  Versions of Studio before this setting refuse a file that has one.
 - A slot takes as many entities as the source with the lowest limit: `max` when the selector has
   `multiple`, otherwise one.
 - A widget that is not installed is not filled. A slot with no other widget is not asked for.

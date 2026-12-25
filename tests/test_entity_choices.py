@@ -536,7 +536,7 @@ class TestSlots:
                 {"entity": {"filter": {}, "include_entities": ["sensor.a"]}},
                 " must have an entity with a filter and nothing else",
             ),
-            ({"entity": {"filter": []}}, ".entity.filter can only ask for"),
+            ({"entity": {"filter": []}}, ".entity.filter must have 1 to 10 filters"),
             ({"entity": {"filter": {}}}, ".entity.filter can only ask for"),
             ({"entity": {"filter": "sensor"}}, ".entity.filter can only ask for"),
             (
@@ -554,8 +554,26 @@ class TestSlots:
                 ".entity.filter can only ask for",
             ),
             (
-                {"entity": {"filter": {"domain": 5}}},
-                ".entity.filter is not one Home Assistant can read",
+                {"entity": {"filter": [TEMPERATURE["entity"]["filter"]] * 11}},
+                ".entity.filter must have 1 to 10 filters",
+            ),
+            *(
+                (
+                    {"entity": {"filter": {key: wrong}}},
+                    f".entity.filter.{key} must be a text of up to 64 characters",
+                )
+                for key in ("domain", "device_class", "unit_of_measurement")
+                for wrong in (
+                    None,
+                    5,
+                    "",
+                    [],
+                    [None],
+                    ["door", " "],
+                    ["door"] * 21,
+                    "x" * 65,
+                    ["x" * 65],
+                )
             ),
         ],
     )
@@ -568,38 +586,48 @@ class TestSlots:
             prepare_new(with_slots([self.weather()], slot), here(hass))
         assert f"slots[0].selector{message}" in str(raised.value)
 
+    async def test_a_selector_at_every_limit(self, hass: HomeAssistant) -> None:
+        full = [{"domain": ["x" * 64] * 20}] * 9 + [{"domain": "weather"}]
+        slot = {**WEATHER_SLOT, "selector": {"entity": {"filter": full}}}
+        hass.states.async_set("weather.home", "sunny")
+        hass.states.async_set("sensor.hall", "1")
+
+        questions = prepare_new(with_slots([self.weather()], slot), here(hass))
+
+        assert questions["entities"]["offers"] == [["weather.home"]]
+
     async def test_an_answer_fits_the_selector_and_the_sources(
         self, hass: HomeAssistant
     ) -> None:
-        """A card takes any entity, and the slot asks for a sensor or a door."""
+        """The Inklet asks for batteries and the slot for sensors: both count."""
         for entity_id, device_class in (
-            ("sensor.heat", "temperature"),
+            ("sensor.phone", "battery"),
             ("sensor.power", "power"),
-            ("binary_sensor.door", "door"),
+            ("binary_sensor.door", "battery"),
         ):
             hass.states.async_set(entity_id, "1", {"device_class": device_class})
         slot = {
-            "id": "reading",
-            "label": "Reading",
+            "id": "batteries",
+            "label": "Batteries",
             "fills": [{"item": "w", "source": "entities"}],
         }
-        filters = [
-            {"domain": "sensor", "device_class": "temperature"},
-            {"device_class": ["door", "window"]},
-        ]
-        asks = {**slot, "selector": {"entity": {"filter": filters}}}
-        choices = Choices(slots={"reading": ["sensor.power"]})
-        items = [widget_item("sensor-card")]
+        asks = {**slot, "selector": {"entity": {"filter": {"domain": "sensor"}}}}
+        items = [widget_item("battery-overview")]
 
-        questions = prepare_new(with_slots(items, asks), here(hass))["entities"]
+        def answer(entity_id: str, asked: dict[str, Any]) -> dict[str, Any]:
+            choices = Choices(slots={"batteries": [entity_id]})
+            return prepare_new(with_slots(items, asked), here(hass), choices)
 
-        assert questions["offers"] == [["binary_sensor.door", "sensor.heat"]]
-        assert questions["slots"][0]["fits"] == [0]
-        with pytest.raises(DashboardFileError) as raised:
-            prepare_new(with_slots(items, asks), here(hass), choices)
-        assert raised.value.code == "entity_does_not_fit"
-        # Without a selector of its own, the slot takes what its card does.
-        assert prepare_new(with_slots(items, slot), here(hass), choices)
+        report = answer("sensor.phone", asks)["entities"]
+
+        fits = [set(report["offers"][n]) for n in report["slots"][0]["fits"]]
+        assert set.intersection(*fits) == {"sensor.phone"}
+        for wrong in ("sensor.power", "binary_sensor.door"):
+            with pytest.raises(DashboardFileError) as raised:
+                answer(wrong, asks)
+            assert raised.value.code == "entity_does_not_fit"
+        # Without a selector of its own, the slot takes what the Inklet does.
+        assert answer("binary_sensor.door", slot)
 
     async def test_a_source_of_a_slot_is_empty_in_the_file(
         self, hass: HomeAssistant
