@@ -667,19 +667,22 @@ class TestAnotherSender:
         assert await status(hass, dashboard["id"]) == "unconfirmed"
         assert await status(hass, dashboard["id"]) == "unchanged"
 
-    async def test_an_image_entity_tells_if_a_slow_call_landed(
+    @pytest.mark.usefixtures("hacs")
+    async def test_an_image_entity_may_miss_a_slow_call_that_landed(
         self,
         hass: HomeAssistant,
         studio: OpenDisplayStudioData,
-        hacs: HacsUploads,
+        clock: Clock,
         hall: str,
     ) -> None:
+        """It hears of a picture at the end, and never if the call is stopped before."""
+        hass.services.async_register("opendisplay", "drawcustom", lambda _call: None)
+        await outside(hass, "drawcustom", device_id=hall)
         dashboard = await save(studio, deviceId=hall)
-        await outside(
-            hass, "upload_image", device_id=hall, image=media("local/cat.png")
-        )
-        hacs.calls.clear()
 
+        clock.now += 299
+        assert await status(hass, dashboard["id"]) == "unconfirmed"
+        clock.now += 1
         assert await status(hass, dashboard["id"]) == "unconfirmed"
         assert await status(hass, dashboard["id"]) == "unchanged"
 
@@ -982,15 +985,15 @@ class TestAtTheSameTime:
     async def test_a_call_of_another_sender_during_an_upload(
         self,
         hass: HomeAssistant,
-        studio: OpenDisplayStudioData,
         displays: LatestWins,
         drawn: asyncio.Queue[None],
+        clock: Clock,
         hall: str,
     ) -> None:
         """It is newer than the upload, so a later send neither waits nor is skipped."""
         hass.states.async_set(add_image_entity(hass, hall), "2026-12-24T10:00:00+00:00")
         hass.services.async_register("opendisplay", "drawcustom", lambda _call: None)
-        dashboard = await save(studio, deviceId=hall)
+        dashboard = await save(hass.data[DOMAIN], deviceId=hall)
         first = hass.async_create_task(status(hass, dashboard["id"]))
         await drawn.get()
         await outside(hass, "drawcustom", device_id=hall)
@@ -1002,6 +1005,7 @@ class TestAtTheSameTime:
         displays.finish(hall)
         assert await second == "unconfirmed"
 
+        clock.now += 300
         assert await status(hass, dashboard["id"]) == "unconfirmed"
         assert await status(hass, dashboard["id"]) == "unchanged"
 

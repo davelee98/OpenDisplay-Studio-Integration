@@ -325,9 +325,10 @@ call it.
   later. Without it, or while a queued picture still waits, every send goes out.
 - Another `opendisplay.upload_image` or `opendisplay.drawcustom` ends the comparison for the displays
   it names, or for all of them if it names an area or a label. So does a new picture on the image
-  entity of OpenDisplay from HACS. With the OpenDisplay integration of Home Assistant itself nothing
-  tells when the picture of such a call lands, which can be after a later one of Studio. Studio then
-  sends repeats too, until the call is five minutes old. Studio sends nothing because of that; the next
+  entity of OpenDisplay from HACS. The picture of such a call can land after a later one of Studio,
+  and nothing tells that for sure: the image entity never hears of it if the call is stopped just
+  before its end. So Studio sends repeats too, until the call is five minutes old, with either
+  OpenDisplay integration. Studio sends nothing because of that; the next
   send goes out. Studio cannot see an upload from a phone or another Home Assistant, or a display that
   shows its start screen after a battery change. `force` helps there.
 - Studio keeps this in memory only. After a restart of HA each display gets its next picture once.

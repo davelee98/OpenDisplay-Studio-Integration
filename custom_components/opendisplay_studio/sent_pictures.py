@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import defaultdict
+from copy import copy
 from dataclasses import dataclass, field
 from datetime import timedelta
 from math import inf
@@ -40,8 +41,9 @@ if TYPE_CHECKING:
 
 # The actions of OpenDisplay that put another picture on a display.
 DRAWING_ACTIONS: Final = frozenset(["upload_image", "drawcustom"])
-# How long the call of another sender may take until its picture is on the display, with
-# Home Assistant's own OpenDisplay integration. Nothing tells when such a call ends.
+# How long the call of another sender may take until its picture is on the display.
+# Nothing tells when such a call ends. The image entity of OpenDisplay from HACS hears
+# of the picture only after that, and never if the call is cancelled in between.
 OTHER_SENDER_SECONDS: Final = 300
 # How far the end of a wait may be from the time that OpenDisplay told. Its timer and
 # the clock of the system do not go exactly alike.
@@ -60,6 +62,9 @@ class Upload:
     error: BaseException | None = None
     # What OpenDisplay said at the end. Only the version from HACS says anything.
     answer: Mapping[str, Any] | None = None
+    # The delivery as it was at the end, for everybody who sent this picture. The other
+    # one goes on: the picture may arrive or be dropped before they all have read it.
+    outcome: Delivery = field(init=False)
 
     @property
     def is_stopped(self) -> bool:
@@ -68,6 +73,10 @@ class Upload:
 
     def note_answer(self) -> None:
         """Give the delivery the status that follows from how the call ended."""
+        self._settle_delivery()
+        self.outcome = copy(self.delivery)
+
+    def _settle_delivery(self) -> None:
         delivery = self.delivery
         now = delivery.answered_at = dt_util.utcnow()
         told = (self.answer or {}).get("status")
@@ -234,8 +243,8 @@ class SentPictures:
         delivery = upload.delivery
         display = self._displays[delivery.device_id]
         display.open_uploads.remove(upload)
-        upload.ended.set()
         upload.note_answer()
+        upload.ended.set()
         self._note_shown(display, delivery, image_states, is_certain=has_arrived)
         if delivery.status == "delivered":
             display.delivered_at = delivery.settled_at
@@ -260,14 +269,14 @@ class SentPictures:
         Remember a picture as the one on the display, or that nobody knows which is.
 
         Only this decides about it. The call of another sender may have begun before the
-        picture was sent and end after it arrived. The image entity of OpenDisplay from
-        HACS tells then. Without one, time decides.
+        picture was sent and end after it arrived. Nothing tells that for sure, so time
+        decides.
         """
         called_at = max(display.called_by_others_at, self._all_called_by_others_at)
         may_be_followed = (
             bool(display.open_uploads)
             or any(other is not delivery for other in display.waiting)
-            or (not image_states and monotonic() - called_at < OTHER_SENDER_SECONDS)
+            or monotonic() - called_at < OTHER_SENDER_SECONDS
         )
         display.accepted = (
             (delivery.picture, image_states)

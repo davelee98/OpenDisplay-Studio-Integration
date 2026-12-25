@@ -10,6 +10,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
+from unittest.mock import patch
 
 import pytest
 from homeassistant.config_entries import ConfigEntryState
@@ -404,6 +405,41 @@ class TestWhatTheActionAnswers:
 
         assert response["results"][hall]["status"] == "queued"
         assert response["results"][kitchen] == {"status": "delivered"}
+
+    async def test_all_who_wait_for_one_upload_get_the_same_answer(
+        self, hass: HomeAssistant, displays: SleepingDisplays, hall: str
+    ) -> None:
+        """The picture may be replaced before the second one goes on."""
+        displays.asleep.add(hall)
+        displays.gate = asyncio.Event()
+        x = await save(hass, "X", hall)
+        first = hass.async_create_task(send(hass, x))
+        await displays.started.get()
+        waits = asyncio.Event()
+        running = SentPictures.running
+
+        def note_wait(self: SentPictures, *arguments: str) -> Any:
+            waits.set()
+            return running(self, *arguments)
+
+        with patch.object(SentPictures, "running", note_wait):
+            second = hass.async_create_task(send(hass, x))
+            await waits.wait()
+
+        def replace_it(delivery: Any, _: bool) -> None:  # noqa: FBT001
+            if delivery.status == "queued":
+                sent_pictures = hass.data[DOMAIN].sent_pictures
+                sent_pictures.note_other_sender([hall])
+                sent_pictures.settle(delivery, "dropped", reason="replaced")
+
+        hass.data[DOMAIN].sent_pictures.async_listen(replace_it)
+        displays.gate.set()
+
+        answers = await asyncio.gather(first, second)
+        assert [answer["results"][hall]["status"] for answer in answers] == [
+            "queued",
+            "queued",
+        ]
 
     @pytest.mark.parametrize(
         "answer",
@@ -988,7 +1024,8 @@ class TestAnotherSender:
         displays.asleep.add(hall)
         await outside(hass, hall)
         displays.asleep.clear()
-        displays.clock.tick(1)
+        # Only the waiting picture matters then, and no longer the call itself.
+        displays.clock.tick(timedelta(minutes=5))
         x = await save(hass, "X", hall)
         # While any picture waits, no picture is skipped.
         assert await status(hass, x) == "delivered"
@@ -1028,6 +1065,23 @@ class TestAnotherSender:
         reason = "replaced" if studio_first else "lost"
         assert await panel.latest(hall) == ("dropped", reason)
         assert await status(hass, x) == "delivered"
+
+    @pytest.mark.parametrize(("minutes", "expected"), [(4, "queued"), (5, "unchanged")])
+    async def test_a_slow_call_may_land_after_a_waiting_picture(
+        self, displays: SleepingDisplays, hall: str, minutes: int, expected: str
+    ) -> None:
+        """It began before the picture of Studio, and its end may never be told."""
+        hass = displays.hass
+        hass.services.async_register("opendisplay", "drawcustom", lambda _call: None)
+        await hass.services.async_call("opendisplay", "drawcustom", {"device_id": hall})
+        displays.asleep.add(hall)
+        x = await save(hass, "X", hall)
+        await send(hass, x)
+        displays.clock.tick(timedelta(minutes=minutes))
+        displays.wake(hall)
+        displays.asleep.add(hall)
+
+        assert await status(hass, x) == expected
 
     async def test_an_unknown_picture_that_arrives_makes_the_display_uncertain(
         self, hass: HomeAssistant, displays: SleepingDisplays, hall: str

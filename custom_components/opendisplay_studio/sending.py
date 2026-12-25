@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import re
-from copy import copy
 from dataclasses import dataclass
 from traceback import format_exception
 from typing import TYPE_CHECKING, Any, Final, Literal, NamedTuple
@@ -238,15 +237,10 @@ async def _async_upload_outcome(
 
 
 def _outcome_of(hass: HomeAssistant, upload: Upload, shutdown: Shutdown) -> Outcome:
-    """
-    Return what the caller gets for an upload that ended.
-
-    That is a copy: the picture may arrive or be dropped while the caller still sends to
-    other displays.
-    """
+    """Return what the caller gets for an upload that ended."""
     failure = _failure_of(hass, upload, shutdown)
     if failure is None:
-        return copy(upload.delivery)
+        return upload.outcome
     return _error(hass, upload.delivery.device_id, failure)
 
 

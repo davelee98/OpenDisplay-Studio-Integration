@@ -548,7 +548,8 @@ actions:
 ```
 
 After a restart of Home Assistant each display gets its picture once more. If something else in
-Home Assistant sends to the display, repeats can go out for five more minutes.
+Home Assistant sends to the display, repeats can go out for five more minutes, because its picture
+may arrive after the one of Studio.
 
 With OpenDisplay from HACS, skipping needs the image entity that it has for each display. It is
 enabled unless you disabled it. While a picture waits for a display that is asleep, every send goes
