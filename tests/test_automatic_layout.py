@@ -124,9 +124,9 @@ class Studio:
     async def frames(self, items: list[Item]) -> dict[str, Frame]:
         return frames(await self.compiled(items))
 
-    async def picture(self, items: list[Item]) -> Image.Image:
+    async def picture(self, items: list[Item], **display: Any) -> Image.Image:
         rendered = await async_render_dashboard(
-            self._hass, self.checked(items), for_device=True
+            self._hass, self.checked(items, **display), for_device=True
         )
         return opened(rendered.picture.png)
 
