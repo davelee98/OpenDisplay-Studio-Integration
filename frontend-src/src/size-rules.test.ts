@@ -7,9 +7,10 @@ import {
   sizeUnitOf,
   withUnit,
   type SizeKey,
+  type SizeRule,
   type SizeUnit,
 } from "./size-rules";
-import type { LayoutChoice } from "./layout-controls";
+import { layoutChoiceOf, type LayoutChoice } from "./layout-controls";
 import {
   containerItem,
   primitiveItem,
@@ -57,8 +58,11 @@ describe("the size of an element in an automatic container", () => {
     ["px", -4, 0],
     ["px", 20000, 10000],
     ["%", 12.5, "12.5%"],
-    ["%", 1200, "999%"],
-    ["%", 0.0000001, "0%"],
+    // Below 1000, with every digit that was typed and without an exponent.
+    ["%", 999.5, "999.5%"],
+    ["%", 1000, "999%"],
+    ["%", 12.34567, "12.34567%"],
+    ["%", 0.0000001, "0.0000001%"],
   ])("stores %s with %s as %s", (unit, typed, rule) => {
     expect(sizeRule("w", unit, typed, contextOf())).toBe(rule);
   });
@@ -92,13 +96,14 @@ describe("the size of an element in an automatic container", () => {
     ["w", "%", "grid", "100%"],
     ["h", "%", "grid", "100%"],
   ])("changes %s to %s in a %s without a jump", (key, unit, layout, rule) => {
-    expect(withUnit(key, unit, contextOf(textItem(), layout))).toBe(rule);
+    const context = contextOf(textItem(), layout);
+    expect(withUnit(key, unit, undefined, context)).toBe(rule);
   });
 
   it("starts from a usual size without a frame", () => {
     const hidden = contextOf(textItem("hidden"));
-    expect(withUnit("w", "px", hidden)).toBe(100);
-    expect(withUnit("w", "%", hidden)).toBe("100%");
+    expect(withUnit("w", "px", undefined, hidden)).toBe(100);
+    expect(withUnit("w", "%", undefined, hidden)).toBe("100%");
   });
 
   it.each([
@@ -111,7 +116,57 @@ describe("the size of an element in an automatic container", () => {
       ...(padding && { padding: [...padding] as [number, number] }),
     };
     const context = contextOf(textItem(), "row", layoutRules);
-    expect(withUnit("w", "%", context)).toBe(width);
-    expect(withUnit("h", "%", context)).toBe(height);
+    expect(withUnit("w", "%", undefined, context)).toBe(width);
+    expect(withUnit("h", "%", undefined, context)).toBe(height);
+  });
+
+  /** The frame is 50 by 20, whatever the rule says, as after growing or shrinking. */
+  it.each<[SizeKey, SizeUnit, SizeRule, LayoutChoice, number | string]>([
+    ["w", "%", 100, "row", "50%"],
+    ["w", "px", "40%", "row", 80],
+    ["h", "%", 30, "column", "30%"],
+    ["max_w", "%", 100, "row", "50%"],
+    ["h", "px", "50%", "masonry", 50],
+    ["w", "%", 0, "row", "0%"],
+    ["w", "%", 0.1, "row", "1%"],
+  ])("changes %s to %s from its own %s in a %s", (...row) => {
+    const [key, unit, rule, layout, result] = row;
+    const context = contextOf(textItem(), layout);
+    expect(withUnit(key, unit, rule, context)).toBe(result);
+  });
+
+  const grid = { display: "grid", padding: 10, columns: 2 } as const;
+
+  it.each<[ContainerItem["layoutRules"], object, SizeRule, string]>([
+    [grid, {}, 40, "40%"],
+    // Two columns of 95 beside a gap of 10; the gap is part of two cells.
+    [{ ...grid, gap: 10 }, {}, 38, "40%"],
+    [{ ...grid, gap: 4, column_gap: 10 }, {}, 38, "40%"],
+    [{ ...grid, gap: 10 }, { span: 2 }, 100, "50%"],
+    [{ ...grid, columns: 4 }, { span: 3 }, 75, "50%"],
+    [{ ...grid, columns: 2 }, { span: 9 }, 100, "50%"],
+    [{ ...grid, display: "masonry" }, {}, 40, "40%"],
+    // Without a known width of the column, all of it.
+    [{ ...grid, columns: ["2fr", "1fr"] }, {}, 40, "100%"],
+  ])("measures a width in %s with %s", (rules, childRules, rule, result) => {
+    const item: StudioItem = { ...textItem(), layoutRules: childRules };
+    const layout = layoutChoiceOf(rules ?? {});
+    const context = contextOf(item, layout, rules);
+    expect(withUnit("w", "%", rule, context)).toBe(result);
+    if (result !== "100%") {
+      expect(withUnit("w", "px", result, context)).toBe(rule);
+    }
+  });
+
+  it("does not know the height of the cells of a grid", () => {
+    const context = contextOf(textItem(), "grid", grid);
+    expect(withUnit("h", "%", 40, context)).toBe("100%");
+    expect(withUnit("h", "px", "40%", context)).toBe(20);
+  });
+
+  it("starts a limit from the share of the column that an element has", () => {
+    const context = contextOf(textItem(), "grid", grid);
+    expect(withUnit("min_w", "%", undefined, context)).toBe("50%");
+    expect(withUnit("w", "%", undefined, context)).toBe("100%");
   });
 });

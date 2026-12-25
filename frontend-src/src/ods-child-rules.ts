@@ -17,6 +17,7 @@ import { isChildRule } from "./misplaced-rules";
 import { LIMIT_KEYS, type SizeContext, type SizeKey } from "./size-rules";
 import { strings } from "./strings";
 import { baseStyles, settingsStyles } from "./studio-styles";
+import { isAutomatic } from "./tree";
 import type { StudioItem } from "./types";
 import "./ods-property-field";
 import "./ods-size-field";
@@ -50,8 +51,8 @@ export class OdsChildRules extends LitElement {
   @property({ attribute: false }) public context!: SizeContext;
 
   @state() private limitsOpen = false;
-  /** The button that was pressed goes away, so what comes next gets its focus. */
-  private focusNext = false;
+  /** The button that was pressed goes away, so this field gets its focus. */
+  private focusNext?: "ods-value-field" | "ods-size-field";
 
   private get rules(): LayoutRules {
     return this.item.layoutRules ?? {};
@@ -67,15 +68,18 @@ export class OdsChildRules extends LitElement {
 
   protected updated(changed: PropertyValues<this>): void {
     if (!changed.has("item") || !this.focusNext) return;
-    this.focusNext = false;
-    const next =
-      this.renderRoot.querySelector("ods-value-field") ??
-      this.renderRoot.querySelector("ods-size-field");
+    const next = this.renderRoot.querySelector(this.focusNext);
+    this.focusNext = undefined;
     void next?.focusControl();
   }
 
-  private onTakenOut(): void {
-    this.focusNext = true;
+  private onTakenOut(event: OdsEvent<"layout-rule-change">): void {
+    if (event.detail.key === "grow") {
+      this.focusNext = "ods-value-field";
+    } else if (!isAutomatic(this.item)) {
+      this.focusNext = "ods-size-field";
+    }
+    // A container with a layout of its own gets the focus there (`ods-inspector.ts`).
   }
 
   private onLimitsToggle(event: Event): void {

@@ -25,6 +25,13 @@ const outline = (page: Page, id: string): Locator =>
 const row = (page: Page, id: string): Locator =>
   page.locator(`.layer-row[data-item-id="${id}"]`);
 
+const button = (page: Page, name: string): Locator =>
+  page.getByRole("button", { name, exact: true });
+const commit = async (input: Locator, value: string): Promise<void> => {
+  await input.fill(value);
+  await input.press("Enter");
+};
+
 /** The frame of an outline on the display. */
 const frameOf = async (page: Page, id: string) => {
   const styles = await outline(page, id).evaluate(({ style }: HTMLElement) => [
@@ -228,6 +235,22 @@ const labels: Dashboard = {
           shrink: 0,
           rows: 2,
         }),
+        {
+          id: "photo",
+          name: "Photo",
+          kind: "primitive",
+          locked: false,
+          hidden: false,
+          layoutRules: { w: 20, aspect_ratio: 1 },
+          primitive: {
+            type: "dlimg",
+            url: "/media/local/image.png",
+            x: 0,
+            y: 0,
+            xsize: 20,
+            ysize: 20,
+          },
+        },
         {
           ...box("fixed", "Fixed", { grow: 2 }),
           layoutRules: { grow: 2 },
@@ -501,15 +524,9 @@ test.describe("the layout of a container", () => {
     rules(page)
       .getByRole("group", { name: group, exact: true })
       .getByRole("button", { name, exact: true });
-  const button = (page: Page, name: string) =>
-    page.getByRole("button", { name, exact: true });
   const dialog = (page: Page) => page.locator("ods-confirm-dialog");
   const storedItems = async (page: Page) =>
     parse((await exportAs(page, "YAML")).text).dashboard.items;
-  const commit = async (input: Locator, value: string) => {
-    await input.fill(value);
-    await input.press("Enter");
-  };
   /** The Grid of the dashboard with other rules; everything else stays as it was. */
   const withRules = (layoutRules: Record<string, unknown>) => {
     const [grid] = sensors.items as ContainerItem[];
@@ -735,12 +752,6 @@ test.describe("the size of an element in a container", () => {
     properties(page).getByRole("spinbutton", { name, exact: true });
   const unit = (page: Page, name: string) =>
     properties(page).getByRole("combobox", { name: `Unit of ${name}` });
-  const button = (page: Page, name: string) =>
-    page.getByRole("button", { name, exact: true });
-  const commit = async (input: Locator, value: string) => {
-    await input.fill(value);
-    await input.press("Enter");
-  };
   const storedRules = async (page: Page, id: string) => {
     const { dashboard: stored } = parse((await exportAs(page, "YAML")).text);
     const children: ContainerItem[] = stored.items[0].children;
@@ -793,6 +804,8 @@ test.describe("the size of an element in a container", () => {
     await unit(page, "width").selectOption("%");
     await expect(width).toHaveValue("40");
     await expect(unit(page, "width")).toBeFocused();
+    // The number of pixels it has is not a percentage to start from.
+    await expect(width).toHaveAttribute("placeholder", "");
     await commit(width, "12.5");
     expect(await storedRules(page, "value")).toEqual({ w: "12.5%" });
 
@@ -883,6 +896,18 @@ test.describe("the size of an element in a container", () => {
     expect(await storedRules(page, "fixed")).toBeUndefined();
   });
 
+  test("the size of a picture has names of its own", async ({ page }) => {
+    await open(page, labels.name, "photo");
+    await expect(number(page, "Width")).toHaveValue("20");
+    await commit(number(page, "Picture width"), "60");
+    await expect(number(page, "Picture width")).toHaveValue("60");
+    await expect(number(page, "Picture height")).toHaveValue("20");
+    await expect(number(page, "Width")).toHaveValue("20");
+    // There is no layout of its own to go to, so the first field is next.
+    await button(page, "Remove Aspect ratio").click();
+    await expect(number(page, "Width")).toBeFocused();
+  });
+
   test("a text keeps its font size and anchor, not its coordinates", async ({
     page,
   }) => {
@@ -906,6 +931,9 @@ test.describe("the size of an element in a container", () => {
     await commit(number(page, "Width"), "90");
     await commit(number(page, "Gap"), "6");
     await button(page, "Remove Shrink").click();
+    await expect(
+      properties(page).getByRole("button", { name: "Grid", exact: true })
+    ).toBeFocused();
     expect(await storedRules(page, "inner")).toEqual({
       display: "grid",
       columns: 2,

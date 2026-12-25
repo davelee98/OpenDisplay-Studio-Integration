@@ -1,4 +1,8 @@
-import type { LayoutChoice } from "./layout-controls";
+import {
+  MAX_PIXELS,
+  type LayoutChoice,
+  type LayoutRules,
+} from "./layout-controls";
 import type { LayoutRuleValues } from "./layout-schema";
 import { clamp } from "./math";
 import { sizeLimit } from "./primitives";
@@ -12,15 +16,16 @@ import type { ContainerItem, Display, ItemBounds, StudioItem } from "./types";
 export type SizeKey = "w" | "h" | "min_w" | "min_h" | "max_w" | "max_h";
 /** The rules that hold a size within limits. */
 export const LIMIT_KEYS = ["min_w", "max_w", "min_h", "max_h"] as const;
-type SizeRule = LayoutRuleValues[SizeKey];
+export type SizeRule = LayoutRuleValues[SizeKey];
 
 /** `auto` leaves the size to the content and the container, or sets no limit. */
 export const SIZE_UNITS = ["auto", "px", "%"] as const;
 export type SizeUnit = (typeof SIZE_UNITS)[number];
 
-/** The largest numbers the backend accepts (`layout_schema.json`). */
-const MAX_PIXELS = 10000;
-const MAX_PERCENT = 999;
+/** The backend accepts a percentage below this one (`layout_schema.json`). */
+const PERCENT_END = 1000;
+/** The most decimal places that a number can be written with. */
+const MAX_DECIMALS = 100;
 /** The size of an element that has none yet: that of an Inklet without a known one. */
 const FALLBACK_PIXELS = 100;
 
@@ -30,8 +35,8 @@ export interface SizeContext {
   layout: LayoutChoice;
   /** The frame of the last picture; without one the element is hidden or has no place. */
   frame?: ItemBounds;
-  /** What the container has inside its padding. */
-  inside?: { width: number; height: number };
+  /** What 100 % is, where it can be worked out from the container. */
+  whole: { width?: number; height?: number };
   /** The largest number of pixels for each side. */
   limits: { width: number; height: number };
 }
@@ -57,7 +62,20 @@ export const largestAmount = (
   key: SizeKey,
   unit: SizeUnit,
   { limits }: SizeContext
-): number => (unit === "%" ? MAX_PERCENT : limits[sideOf(key)]);
+): number => (unit === "%" ? PERCENT_END : limits[sideOf(key)]);
+
+const percentBelowEnd = (amount: number): number =>
+  amount < PERCENT_END ? Math.max(0, amount) : PERCENT_END - 1;
+
+/** A number without an exponent, which the backend does not accept in a percentage. */
+const decimal = (amount: number): `${number}` => {
+  const [digits, exponent] = String(amount).split("e-");
+  if (exponent === undefined) return `${amount}`;
+  const [, fraction = ""] = digits.split(".");
+  const places = fraction.length + Number(exponent);
+  // `toFixed` writes a number, but its type is any text.
+  return amount.toFixed(Math.min(places, MAX_DECIMALS)) as `${number}`;
+};
 
 /** The rule for a typed number. One typed without a unit is in pixels. */
 export const sizeRule = (
@@ -66,9 +84,8 @@ export const sizeRule = (
   amount: number,
   context: SizeContext
 ): SizeRule => {
-  const limited = clamp(amount, 0, largestAmount(key, unit, context));
-  // The backend accepts no exponent, which a very small number would be written with.
-  return unit === "%" ? `${Number(limited.toFixed(4))}%` : limited;
+  if (unit === "%") return `${decimal(percentBelowEnd(amount))}%`;
+  return clamp(amount, 0, largestAmount(key, unit, context));
 };
 
 /** The size on the display, which stands in the empty box of an automatic one. */
@@ -77,29 +94,51 @@ export const shownSize = (
   { frame }: SizeContext
 ): number | undefined => frame && Math.round(frame[sideOf(key)]);
 
-/** A percentage of the cells or of the column, which an element without a size fills. */
-const isShareOfTracks = (key: SizeKey, { layout }: SizeContext): boolean =>
+/** An element without a size fills its cells in a grid and its column in a masonry. */
+const fillsTracks = (key: SizeKey, { layout }: SizeContext): boolean =>
   layout === "grid" || (layout === "masonry" && isWidth(key));
 
-const presentShare = (key: SizeKey, context: SizeContext): number => {
+/** A whole number for a size, which does not disappear unless it was 0. */
+const rounded = (amount: number): number =>
+  amount === 0 ? 0 : Math.max(1, Math.round(amount));
+
+const percentOf = (
+  key: SizeKey,
+  rule: SizeRule | undefined,
+  context: SizeContext
+): number => {
+  const whole = context.whole[sideOf(key)];
+  if (!whole || whole < 0) return 100;
+  // The frame may have grown or shrunk, so an element with a size keeps that one.
+  if (typeof rule === "number") return rounded((100 * rule) / whole);
   const length = context.frame?.[sideOf(key)];
-  const whole = context.inside?.[sideOf(key)];
-  if (!length || !whole || isShareOfTracks(key, context)) return 100;
-  return Math.max(1, Math.round((100 * length) / whole));
+  if (!length || (!isLimit(key) && fillsTracks(key, context))) return 100;
+  return rounded((100 * length) / whole);
 };
 
-/** The rule for another unit, which keeps the size about as it is; `null` for none. */
+const pixelsOf = (
+  key: SizeKey,
+  rule: SizeRule | undefined,
+  context: SizeContext
+): number => {
+  const whole = context.whole[sideOf(key)];
+  const percent = sizeUnitOf(rule) === "%" ? sizeAmountOf(rule) : null;
+  if (whole && whole > 0 && percent !== null) {
+    return rounded((whole * percent) / 100);
+  }
+  return shownSize(key, context) || FALLBACK_PIXELS;
+};
+
+/** The rule in another unit, for about the same size; `null` for none. */
 export const withUnit = (
   key: SizeKey,
   unit: SizeUnit,
+  rule: SizeRule | undefined,
   context: SizeContext
 ): SizeRule | null => {
   if (unit === "auto") return null;
-  const amount =
-    unit === "%"
-      ? presentShare(key, context)
-      : shownSize(key, context) || FALLBACK_PIXELS;
-  return sizeRule(key, unit, amount, context);
+  const convert = unit === "%" ? percentOf : pixelsOf;
+  return sizeRule(key, unit, convert(key, rule, context), context);
 };
 
 /** The padding of a container on its left and right, and on its top and bottom. */
@@ -111,12 +150,39 @@ const paddingOf = ({ layoutRules }: ContainerItem): [number, number] => {
   return [left + right, top + bottom];
 };
 
-const insideOf = (
+/**
+ * The width of the cells of an element in equal columns. Columns of unequal width, which
+ * only YAML can write, have no width that is known here.
+ */
+const tracksWidth = (
+  item: StudioItem,
   parent: ContainerItem,
+  inside: number
+): number | undefined => {
+  const rules: LayoutRules = parent.layoutRules ?? {};
+  const { columns, gap = 0, column_gap: columnGap = gap } = rules;
+  if (typeof columns !== "number") return undefined;
+  const { span = 1 }: LayoutRules = item.layoutRules ?? {};
+  const covered = Math.min(span, columns);
+  const column = (inside - columnGap * (columns - 1)) / columns;
+  return covered * column + (covered - 1) * columnGap;
+};
+
+/** What 100 % of a width and of a height is, for an element in a container of this size. */
+const wholeOf = (
+  item: StudioItem,
+  parent: ContainerItem,
+  layout: LayoutChoice,
   { width, height }: ItemBounds
-): SizeContext["inside"] => {
+): SizeContext["whole"] => {
   const [across, down] = paddingOf(parent);
-  return { width: width - across, height: height - down };
+  const inside = width - across;
+  const hasColumns = layout === "grid" || layout === "masonry";
+  return {
+    width: hasColumns ? tracksWidth(item, parent, inside) : inside,
+    // The rows of a grid can follow their content.
+    height: layout === "grid" ? undefined : height - down,
+  };
 };
 
 /** Whether Studio draws an element as a picture, which it only does up to a limit. */
@@ -138,7 +204,7 @@ export const sizeContext = (
     layout,
     frame: own &&
       around && { ...own, x: own.x - around.x, y: own.y - around.y },
-    inside: around && insideOf(parent, around),
+    whole: around ? wholeOf(item, parent, layout, around) : {},
     limits: isPicture(item)
       ? { width: sizeLimit(display.width), height: sizeLimit(display.height) }
       : { width: MAX_PIXELS, height: MAX_PIXELS },

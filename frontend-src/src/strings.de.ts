@@ -742,6 +742,8 @@ export const german: StringsOverride = {
             "Was der Editor an ein Gerät sendet, ist immer für dieses gedreht.",
           ].join(" "),
     snapSize: "Rasterschritt",
+    pictureWidth: "Bildbreite",
+    pictureHeight: "Bildhöhe",
     innerPadding: "Innerer Rand",
   },
 

@@ -107,7 +107,7 @@ export class OdsSizeField extends LitElement {
 
   private onUnitChange(event: Event): void {
     const unit = SIZE_UNITS.find((known) => known === inputValue(event));
-    if (unit) this.change(withUnit(this.key, unit, this.context));
+    if (unit) this.change(withUnit(this.key, unit, this.value, this.context));
   }
 
   private reset(): void {
@@ -165,9 +165,8 @@ export class OdsSizeField extends LitElement {
   }
 
   protected render(): TemplateResult {
-    const size = isLimit(this.key)
-      ? undefined
-      : shownSize(this.key, this.context);
+    const isAutomatic = this.unit === "auto" && !isLimit(this.key);
+    const size = isAutomatic ? shownSize(this.key, this.context) : undefined;
     return html`
       <ods-property-field
         .label=${this.label}

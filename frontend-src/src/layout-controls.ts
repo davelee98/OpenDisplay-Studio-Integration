@@ -21,7 +21,8 @@ export type LayoutRules = Partial<LayoutRuleValues>;
 export const LAYOUT_CHOICES = ["row", "column", "grid", "masonry"] as const;
 export type LayoutChoice = (typeof LAYOUT_CHOICES)[number];
 
-const MAX_PIXELS = 10000;
+/** The largest number of pixels the backend accepts (`layout_schema.json`). */
+export const MAX_PIXELS = 10000;
 const MAX_COLUMNS = 100;
 const DEFAULT_COLUMNS = 2;
 
@@ -167,6 +168,19 @@ export const arrangementFields = (choice: LayoutChoice): RuleField[] => {
   ];
 };
 
+/** What applies without a rule that asks something of the container around an element. */
+const CHILD_DEFAULTS: Partial<LayoutRuleValues> = {
+  w: "auto",
+  h: "auto",
+  min_w: "auto",
+  min_h: "auto",
+  max_w: "auto",
+  max_h: "auto",
+  grow: 0,
+  span: 1,
+  row_span: 1,
+};
+
 const countField = (key: "span" | "row_span", label: string): RuleField => ({
   key,
   label,
@@ -174,7 +188,7 @@ const countField = (key: "span" | "row_span", label: string): RuleField => ({
   section: "layout",
   min: 1,
   max: MAX_COLUMNS,
-  default: 1,
+  default: CHILD_DEFAULTS[key],
 });
 
 /** How an element asks for the free space of a row or a column; the rule is `grow: 1`. */
@@ -183,7 +197,7 @@ const fillField = (): RuleField => ({
   label: strings.layoutRules.fill,
   shape: "boolean",
   section: "layout",
-  default: 0,
+  default: CHILD_DEFAULTS.grow,
 });
 
 /**
@@ -211,6 +225,10 @@ const YAML_ONLY = [
   "shrink",
   "align_self",
 ] as const;
+
+/** Whether a rule of an element is only listed as "Set in YAML", with a button to remove it. */
+export const isYamlOnly = (rule: string): boolean =>
+  rule !== "grow" && YAML_ONLY.some((key) => key === rule);
 
 /** A setting from YAML that no control can show. */
 export interface CustomRule {
@@ -245,19 +263,6 @@ export const customRules = (item: StudioItem): CustomRule[] => {
     }
   }
   return found;
-};
-
-/** What applies without a rule that asks something of the container around an element. */
-const CHILD_DEFAULTS: Partial<LayoutRuleValues> = {
-  w: "auto",
-  h: "auto",
-  min_w: "auto",
-  min_h: "auto",
-  max_w: "auto",
-  max_h: "auto",
-  grow: 0,
-  span: 1,
-  row_span: 1,
 };
 
 /** What applies without a rule. One that the layout needs has nothing instead. */

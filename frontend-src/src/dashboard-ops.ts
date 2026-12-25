@@ -44,6 +44,7 @@ import type {
   ItemBounds,
   Primitive,
   PrimitiveDefinition,
+  PrimitiveField,
   PrimitiveItem,
   StudioItem,
   WidgetDefinition,
@@ -51,6 +52,18 @@ import type {
   WidgetPick,
   WidgetItem,
 } from "./types";
+
+/** A number that the definition of its field accepts. */
+const withinLimits = (
+  field: PrimitiveField,
+  value: number,
+  display: Dashboard["display"]
+): number =>
+  clamp(
+    value,
+    resolveLimit(field.min, display, value),
+    resolveLimit(field.max, display, value)
+  );
 
 /**
  * Edit one numeric field a primitive stores itself: a coordinate keeps the whole
@@ -82,9 +95,7 @@ const setStoredField = (
     return;
   }
   if (field?.shape === "number" && field.section === "layout") {
-    const minimum = resolveLimit(field.min, display, value);
-    const maximum = resolveLimit(field.max, display, value);
-    Object.assign(primitive, { [key]: clamp(value, minimum, maximum) });
+    Object.assign(primitive, { [key]: withinLimits(field, value, display) });
   }
 };
 
@@ -386,10 +397,14 @@ export const updatePrimitiveFields = (
 ): void => {
   const item = findItem(dashboard.items, itemId);
   if (item?.kind !== "primitive") return;
-  const values = primitiveValuesFromForm(
-    fields,
-    definitionFor(item, definitions)
-  );
+  const definition = definitionFor(item, definitions);
+  const values = primitiveValuesFromForm(fields, definition);
+  for (const field of definition?.fields ?? []) {
+    const value = values[field.key];
+    if (field.shape === "number" && typeof value === "number") {
+      values[field.key] = withinLimits(field, value, dashboard.display);
+    }
+  }
   // Form values are typed loosely; the definition already decided what they may hold.
   item.primitive = { ...item.primitive, ...values } as Primitive;
 };

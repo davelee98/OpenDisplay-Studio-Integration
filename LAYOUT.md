@@ -288,7 +288,7 @@ The panel sets one rule at a time and leaves the others as they were written. Ch
 value that applies anyway, or emptying a field, removes the rule. Only Columns, which a Grid
 and a Masonry need, goes back to 2 instead. Two things are named as custom: a value that a
 control cannot show, such as `columns: [2fr, 1fr]` or a `padding` per side, and a rule without
-a control, such as `rows`, `aspect_ratio` or a `grow` other than 1. A button beside each
+a control, such as `rows`, `aspect_ratio` or a `grow` other than 0 and 1. A button beside each
 replaces or removes it. Another layout keeps the gaps, the padding and the sizes, and asks
 first if it would drop a custom setting of the container or of an element in it
 (`layout-controls.ts`).
@@ -296,11 +296,14 @@ first if it would drop a custom setting of the container or of an element in it
 An element directly in an automatic container shows its place inside it, which cannot be typed.
 Its width, height and their limits are Auto, pixels or a percentage. Auto shows the size of the
 last preview, and there is a button back to it. Another unit starts from about the size the
-element has. An Inklet and an image can get at most twice the display in pixels; a larger size
-from YAML stays until it is edited. The switch "Fill the rest" is `grow: 1`. The panel keeps
-the fields that still matter, such as a font size, an anchor or the inner padding of an Inklet,
-and hides coordinates, points and `rotation`. Elements in an absolute container inside an
-automatic one are read-only except for their looks (`size-rules.ts`).
+element asks for, or has with Auto. 100 % is the inside of a row or column, the cells in a Grid
+and the column in Masonry. Where that is not known, as in columns of unequal width and for a
+height in a Grid, another unit starts from 100 %. An Inklet and an image can get at most twice
+the display in pixels; a larger size from YAML stays until it is edited. The switch "Fill the
+rest" is `grow: 1`, and off is no `grow` or 0. The panel keeps the fields that still matter,
+such as a font size, an anchor or the inner padding of an Inklet, and hides coordinates, points
+and `rotation`. Elements in an absolute container inside an automatic one are read-only except
+for their looks (`size-rules.ts`).
 
 The L3.5 editor tests use the Studio preview harness. They check that JSON import,
 editing an Inklet, undo, redo, saving and reopening preserve the layout rules and
@@ -456,7 +459,7 @@ the order during a drag. The backend computes the new frames on drop.
 | Masonry | Column count |
 | Inklet | Library selection, frame, sources and package options |
 
-- [ ] Keep fractional track lists, aspect ratio, shrink and grow values other than 1 in
+- [ ] Keep fractional track lists, aspect ratio, shrink and grow values other than 0 and 1 in
       dashboard YAML. Show the resolved preview for supported file settings. When a
       simple control cannot represent a value, identify it as custom. Preserve it on
       unrelated edits. Require explicit replacement before discarding a custom rule.

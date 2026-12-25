@@ -97,7 +97,8 @@ export class OdsLayoutRules extends LitElement {
     this.change(key, value);
   }
 
-  private onTakenOut(): void {
+  /** Puts the focus in the choice of the layout, once the container has changed. */
+  public focusLayout(): void {
     this.focusNext = layoutField().key;
   }
 
@@ -222,7 +223,7 @@ export class OdsLayoutRules extends LitElement {
       <ods-yaml-rules
         .rules=${fromYaml}
         .disabled=${this.item.locked}
-        @layout-rule-change=${this.onTakenOut}
+        @layout-rule-change=${this.focusLayout}
       ></ods-yaml-rules>
     `;
   }

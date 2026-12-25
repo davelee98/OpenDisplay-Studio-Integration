@@ -21,6 +21,7 @@ import {
   circleItem,
   containerItem,
   dashboardWith,
+  primitiveItem,
   rectangleItem,
   textItem,
   widgetItem,
@@ -258,6 +259,23 @@ describe("editing point primitives through their definition", () => {
     const before = structuredClone(dashboard);
     setItemNumber(dashboard, "c", "boxsize", 5, primitiveDefinitions);
     expect(dashboard).toEqual(before);
+  });
+
+  it.each([
+    ["arc", "start_angle", 721, 720],
+    ["arc", "end_angle", -400, -360],
+    ["multiline", "offset_y", 0, 1],
+    ["multiline", "offset_y", 9999, 512],
+    ["multiline", "offset_y", 40, 40],
+  ] as const)("keeps %s.%s within its limits", (type, key, typed, stored) => {
+    const dashboard = dashboardWith([primitiveItem(type, "p")]);
+    updatePrimitiveFields(
+      dashboard,
+      "p",
+      { [key]: typed },
+      primitiveDefinitions
+    );
+    expect(dashboard.items[0]).toMatchObject({ primitive: { [key]: stored } });
   });
 
   it("stores an empty optional colour as none when the form reports transparent", () => {

@@ -747,6 +747,8 @@ export const polish: StringsOverride = {
             "To, co edytor wysyła na urządzenie, jest zawsze obrócone dla niego.",
           ].join(" "),
     snapSize: "Krok przyciągania",
+    pictureWidth: "Szerokość obrazu",
+    pictureHeight: "Wysokość obrazu",
     innerPadding: "Margines wewnętrzny",
   },
 

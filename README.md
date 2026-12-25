@@ -469,8 +469,10 @@ one, Studio asks first.
 
 Select an element in such a container to change its size. **Auto** lets the content and the
 container decide, and shows the size that comes out. Type a number for a fixed size, or
-choose **%** for a share of the container. In a grid, an element can cover several columns
-and rows. In a row or a column, **Fill the rest** gives it the space that the others leave.
+choose **%** for a share of the space: of the container in a row or a column, of the cells
+of the element in a grid, and of its column in a masonry, where a height is a share of the
+container. In a grid, an element can cover several columns and rows. In a row or a column,
+**Fill the rest** gives it the space that the others leave.
 Change the order of the elements in the YAML tab.
 
 Studio tells you before the import when the file uses widgets or fonts that you do

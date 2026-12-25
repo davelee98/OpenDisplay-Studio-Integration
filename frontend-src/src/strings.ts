@@ -748,6 +748,8 @@ export const strings = {
           ].join(" "),
     x: "X",
     y: "Y",
+    pictureWidth: "Picture width",
+    pictureHeight: "Picture height",
     innerPadding: "Inner padding",
   },
 
