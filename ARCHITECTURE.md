@@ -71,7 +71,7 @@ automations wait: else one that begins during the drawing would have the higher 
 picture of a person for a sleeping display. The end of that wait is a change of the delivery like
 any other. Its latest end is known, so nothing waits for good. `delivery_times.py` stores when a
 picture last got to each display, together with its last sends, in a file of its own. That is
-written 10 seconds after a change, at most every 15 minutes, and at a normal stop. What waits ends
+written 10 seconds after a result, at most every 15 minutes, and at a normal stop. What waits ends
 with the config entry of Studio or with Home Assistant.
 
 ### Automatic refreshing
@@ -140,12 +140,14 @@ it is logged and changes no send.
 
 `send_history.py` is pure. It has the causes, results and reasons, puts sends in a row together that
 did not change the display and are alike (`count`), and reads what was stored. A stored entry that
-is damaged is left out, and the log of Home Assistant says so. What was `queued` at a restart
-becomes `dropped` with the reason `lost`, and what was `sending` becomes `failed` with
-`home_assistant_stopped`. Why a refresh happens is worked out by `refresh_rules.py` (`why`).
+is damaged is left out, and the log of Home Assistant says so. While Home Assistant runs, the file
+has only sends with a final result: after a crash nobody could tell whether an open one got to the
+display. At a normal stop it gets the open ones too. The next start turns `queued` into `dropped`
+with the reason `lost`, and `sending` into `failed` with `home_assistant_stopped`. Why a refresh happens is worked out by `refresh_rules.py` (`why`).
 
 The command `opendisplay_studio/subscribe_sends {device_id}`, for administrators only, sends
-`{sends: [...]}` now and at each change, the newest first. Each has:
+`{sends: [...]}` now and at each change, the newest first. For a display that Studio does not know,
+the list is empty. Each has:
 
 - `id`, which stays the same as long as the entry is there
 - `at` and `endedAt`: when it began and when it ended (null while it is open). With a `count` above

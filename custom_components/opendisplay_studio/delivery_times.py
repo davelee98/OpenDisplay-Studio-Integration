@@ -24,7 +24,9 @@ DELIVERIES_KEY: Final = f"{DOMAIN}.deliveries"
 DELIVERIES_VERSION: Final = 1
 # A change is written soon, but the next ones only after a while: a display on USB can
 # be updated each minute, and the file may be on an SD card. Home Assistant also writes
-# what is left when it stops, so only a crash loses something.
+# what is left when it stops, so only a crash loses something. It must not leave
+# anything wrong behind: a send that still goes on then, or waits for its display, may
+# have got there meanwhile. So the file has a send only once it has its result.
 SAVE_DELAY: Final = timedelta(seconds=10)
 SAVE_INTERVAL: Final = timedelta(minutes=15)
 
@@ -60,8 +62,7 @@ class DeliveryTimes:
         self._times: dict[str, datetime] = {}
         self._is_save_planned = False
         self._saved_at: datetime | None = None
-        self.send_log = SendLog()
-        self.send_log.async_listen(self._note_send)
+        self.send_log = SendLog(self._plan_save)
 
     async def async_load(self) -> None:
         """Read what was stored."""
@@ -93,7 +94,8 @@ class DeliveryTimes:
         if displays is not entries or unreadable:
             LOGGER.warning(
                 "Not every time at which a display was last updated could be read. "
-                "Those displays can be updated at once"
+                "Those displays can be updated at once, and their last sends may be "
+                "gone too"
             )
 
     def _load_sends(self, entries: dict[str, Any]) -> None:
@@ -141,7 +143,8 @@ class DeliveryTimes:
             self._plan_save()
 
     @callback
-    def _note_send(self, _device_id: str) -> None:
+    def note_stop(self) -> None:
+        """Let Home Assistant write the sends without a result too, when it stops."""
         self._plan_save()
 
     def _plan_save(self) -> None:
@@ -172,7 +175,12 @@ class DeliveryTimes:
 
     def _entry(self, device_id: str) -> dict[str, Any]:
         moment = self._times.get(device_id)
-        sends = self.send_log.sends(device_id)
+        # A stop ends those that are open, see `restored`. A crash does so unseen.
+        sends = [
+            send
+            for send in self.send_log.sends(device_id)
+            if self._hass.is_stopping or not send.is_open
+        ]
         return {
             **({"lastDeliveredAt": moment.isoformat()} if moment else {}),
             # In the order in which they began.

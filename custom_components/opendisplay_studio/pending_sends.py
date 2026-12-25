@@ -308,6 +308,7 @@ async def async_pace_sends(hass: HomeAssistant) -> None:
     def stop(_event: Event) -> None:
         studio.auto_refresh.stop()
         studio.pending_sends.close()
+        studio.delivery_times.note_stop()
 
     hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, note_device)
     hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, stop)

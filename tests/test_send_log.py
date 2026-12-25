@@ -10,6 +10,11 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from homeassistant.const import (
+    EVENT_HOMEASSISTANT_FINAL_WRITE,
+    EVENT_HOMEASSISTANT_STOP,
+)
+from homeassistant.core import CoreState
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.util import dt as dt_util
@@ -851,7 +856,11 @@ class TestAfterARestart:
         assert "media-source" not in stored
 
     async def test_what_had_not_ended_is_lost(
-        self, hass: HomeAssistant, home: Home, sleeping: SleepingDisplays
+        self,
+        hass: HomeAssistant,
+        home: Home,
+        sleeping: SleepingDisplays,
+        hass_storage: dict[str, Any],
     ) -> None:
         kitchen = add_display(hass, "Kitchen")
         sleeping.add_entities(kitchen)
@@ -862,17 +871,64 @@ class TestAfterARestart:
         await home.wait_for(lambda: len(sleeping.uploads) == 2)
         home.clock.move_to(at(20))
         async_fire_time_changed(hass, at(20))
-        store = home.studio.delivery_times._store
-        await store.async_save(home.studio.delivery_times._data())
+        # A crash now loses both, because nobody can tell then what became of them.
+        assert DELIVERIES_KEY not in hass_storage
+
+        for state, event in (
+            (CoreState.stopping, EVENT_HOMEASSISTANT_STOP),
+            (CoreState.final_write, EVENT_HOMEASSISTANT_FINAL_WRITE),
+        ):
+            hass.set_state(state)
+            hass.bus.async_fire(event)
+        await home.wait_for(lambda: "sending" in json.dumps(hass_storage))
 
         log = (await self.start(hass)).send_log
-
         [queued], [sending] = log.sends(home.hall), log.sends(kitchen)
         assert (queued.result, queued.reason) == ("dropped", "lost")
         assert queued.ended_at == at(20)
         assert (sending.result, sending.reason) == ("failed", "home_assistant_stopped")
         sleeping.gate.set()
-        await hangs
+        with suppress(HomeAssistantError):
+            await hangs
+
+    async def test_a_crash_after_an_upload_that_took_long(
+        self, hass: HomeAssistant, home: Home, hass_storage: dict[str, Any]
+    ) -> None:
+        displays = LatestWins(hass)
+        sent = hass.async_create_task(home.ask(await home.save("X")))
+        await displays.next_start()
+        home.clock.move_to(at(0.5))
+        async_fire_time_changed(hass, at(0.5))
+        for _ in range(50):
+            await asyncio.sleep(0)
+        assert DELIVERIES_KEY not in hass_storage
+        displays.finish(home.hall)
+        await sent
+
+        await home.until(1)
+        times = await self.start(hass)
+
+        [send] = times.send_log.sends(home.hall)
+        assert (send.result, send.ended_at) == ("unconfirmed", at(0.5))
+        assert times.last(home.hall) is not None
+
+    async def test_a_crash_after_a_picture_that_waited(
+        self, hass: HomeAssistant, home: Home, sleeping: SleepingDisplays
+    ) -> None:
+        await home.ask(await home.save("X"))
+        # The file is written for another display.
+        await home.ask(await home.save("Y"), add_display(hass, "Kitchen"))
+        await home.until(1)
+        assert not (await self.start(hass)).send_log.sends(home.hall)
+
+        home.clock.move_to(at(2))
+        sleeping.wake(home.hall)
+        await home.until(16)
+
+        times = await self.start(hass)
+        [send] = times.send_log.sends(home.hall)
+        assert (send.result, send.ended_at) == ("delivered", at(2))
+        assert times.last(home.hall) == at(2)
 
     async def test_a_stop_of_home_assistant_ends_a_drawing(
         self, hass: HomeAssistant, home: Home, hass_storage: dict[str, Any]
@@ -985,6 +1041,34 @@ class TestTheFile:
 
         # The first change soon, and the others together.
         assert written == [at(1 + 15 * step) for step in range(8)]
+
+    async def test_a_display_that_sleeps_and_wakes_all_the_time(
+        self,
+        hass: HomeAssistant,
+        home: Home,
+        sleeping: SleepingDisplays,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        times = home.studio.delivery_times
+        written: list[datetime] = []
+
+        async def note(data: dict[str, Any]) -> None:
+            data["data_func"]()
+            written.append(dt_util.utcnow())
+
+        monkeypatch.setattr(times._store, "_async_write_data", note)
+        x = await home.save("X")
+        for minute in range(121):
+            await home.until(minute)
+            if minute:
+                sleeping.wake(home.hall)
+            sleeping.asleep.add(home.hall)
+            person = SendRequest("person", force=True, context=None)
+            await async_send_dashboard(hass, x, [home.hall], person)
+            await home.until(minute + 0.5)
+
+        assert len(sleeping.uploads) == 121
+        assert written == [at(1.5 + 15 * step) for step in range(8)]
 
     async def test_changes_without_a_pause_do_not_put_it_off(
         self, hass: HomeAssistant, home: Home, hass_storage: dict[str, Any]

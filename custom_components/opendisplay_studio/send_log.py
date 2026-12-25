@@ -46,8 +46,14 @@ def _harmless[**Arguments](
 class SendLog:
     """Remembers the last sends to each display."""
 
-    def __init__(self) -> None:
-        """Know of no send."""
+    def __init__(self, note_result: Callable[[], None]) -> None:
+        """
+        Know of no send.
+
+        `note_result` is called when there is something new to store. That a send began
+        or waits is not.
+        """
+        self._note_result = note_result
         self._histories: dict[str, SendHistory] = {}
         # Those that wait for their display in OpenDisplay.
         self._queued: dict[Delivery, LoggedSend] = {}
@@ -74,7 +80,7 @@ class SendLog:
     def forget(self, device_id: str) -> None:
         """Forget the sends to a display that was removed."""
         if self._histories.pop(device_id, None) is not None:
-            self._listeners.tell(device_id)
+            self._tell_result(device_id)
 
     def begin(
         self,
@@ -144,4 +150,8 @@ class SendLog:
         history = self._histories.get(send.device_id)
         if history is not None:
             history.tidy()
-            self._listeners.tell(send.device_id)
+            self._tell_result(send.device_id)
+
+    def _tell_result(self, device_id: str) -> None:
+        self._note_result()
+        self._listeners.tell(device_id)

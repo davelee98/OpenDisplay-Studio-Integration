@@ -1227,6 +1227,7 @@ class TestAfterARestart:
         assert times.last("hall") is None
         assert (times.last("kitchen") == TEN) is ("kitchen" in str(data))
         assert caplog.text.count("was last updated could be read") == 1
+        assert "their last sends may be gone too" in caplog.text
 
     async def test_a_file_of_a_later_version(
         self,
@@ -1631,17 +1632,19 @@ class TestSeveralThatWaited:
     ) -> None:
         displays = OneByOne(hass)
         halls = await self.due_together(hass, home, displays)
-        assert await displays.next_start() == halls[0]
-        displays.finish(halls[1])
-        displays.finish(halls[2])
+        # They are due in the same moment, so any of them may be the first.
+        hangs = await displays.next_start()
+        others = [hall for hall in halls if hall != hangs]
+        for hall in others:
+            displays.finish(hall)
 
         for minute in (29, 30):
             assert len(displays.started) == 4
             home.clock.move_to(at(minute))
             async_fire_time_changed(hass, at(minute))
-        others = [await displays.next_start() for _ in range(2)]
-        assert sorted(others) == sorted(halls[1:])
-        displays.finish(halls[0])
+        begun = [await displays.next_start() for _ in others]
+        assert sorted(begun) == sorted(others)
+        displays.finish(hangs)
         await home.settle()
 
     async def test_one_that_was_given_up_ends_without_letting_two_go(
