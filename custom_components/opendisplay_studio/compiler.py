@@ -31,10 +31,10 @@ from .flatten import (
 )
 from .font_fallback import InstalledFonts, with_installed_fonts
 from .fonts import font_directories
+from .hanging_runs import HangingRunError, RunLimit
 from .history import RecordedHistory, async_prefetch_history, plot_entities
 from .images import async_load_images, image_entities
 from .item_failures import FailureLog, ItemFailures
-from .late_notice import with_late_notice
 from .next_change import ask_next_change, first_change
 from .odl import Box, DisplayContext, WidgetContext
 from .palette import accent_color_for_palette
@@ -54,9 +54,11 @@ if TYPE_CHECKING:
 
 # Runs a function with these arguments in a thread, and returns what it returns.
 type RunJob = Callable[..., Coroutine[Any, Any, Any]]
+# The same for a function that may never return, with its `RunLimit` as first argument.
+type RunLimited = Callable[..., Coroutine[Any, Any, Any]]
 
 RENDER_BUDGET_SECONDS: Final = 0.2
-# How long an Inklet may draw until the log says that it holds a render place.
+# How long an Inklet may draw until it counts as one that never ends.
 LATE_SECONDS: Final = 30
 # Marks the elements with their item while elements are added and left out.
 ITEM_MARK: Final = "_studio_item"
@@ -324,8 +326,13 @@ def _run_widget(
         raise _WidgetRunError from err
 
 
+async def _async_run_unlimited(_limit: RunLimit, job: Any, *args: Any) -> Any:
+    """Run a function in a thread and wait for it, however long it takes."""
+    return await asyncio.to_thread(job, *args)
+
+
 async def _async_widget_elements(  # noqa: PLR0913, PLR0917
-    run_job: RunJob,
+    run_limited: RunLimited,
     job: _WidgetJob | None,
     resolver: DataResolver,
     context_parts: tuple[Box, DisplayContext, str, datetime],
@@ -336,16 +343,20 @@ async def _async_widget_elements(  # noqa: PLR0913, PLR0917
     if job is None:
         return None
     # Laying a widget out reads font files, so it runs off the event loop.
-    run_widget = with_late_notice(
-        _run_widget, LATE_SECONDS, partial(failures.log_late, job.placed.item)
+    item = job.placed.item
+    limit = RunLimit(
+        job.package.code, LATE_SECONDS, partial(failures.log_hanging, item)
     )
     try:
-        rendered, found = await run_job(
-            run_widget, job, resolver, context_parts, registry, failures
+        rendered, found = await run_limited(
+            limit, _run_widget, job, resolver, context_parts, registry, failures
         )
+    except HangingRunError as err:
+        failures.report_hanging(item, err)
+        return None
     except _WidgetRunError as err:
         error = err if err.__cause__ is None else err.__cause__
-        failures.report(job.placed.item, error)
+        failures.report(item, error)
         return None
     failures.warnings.extend(found)
     drawn: list[dict[str, Any]] = rendered
@@ -560,14 +571,16 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
     with_code: bool = True,
     examples: bool = False,
     run_job: RunJob = asyncio.to_thread,
+    run_limited: RunLimited = _async_run_unlimited,
 ) -> CompiledDashboard:
     """
     Resolve declared data once, then compile every item in z-order.
 
     Without `with_code` the text of the Code view is left out. Writing it can take a
     quarter of the time of a picture, and only the editor shows it. `run_job` runs each
-    calculation in a thread, one job for the layouts, one for the primitives and one for
-    each Inklet. So other pictures get their turn between the Inklets of this one.
+    calculation in a thread, one job for the layouts and one for the primitives.
+    `run_limited` does it for each Inklet, which is code that may never return. So other
+    pictures get their turn between the Inklets of this one.
     """
     started = monotonic()
     warnings: list[RenderWarning] = []
@@ -614,7 +627,7 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
             if job is not None:
                 job.show_example = examples
             rendered = await _async_widget_elements(
-                run_job,
+                run_limited,
                 job,
                 resolver,
                 (bounds, display, dashboard["language"], now),
