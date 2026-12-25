@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Get to your first dashboard in three steps. When you have none yet, a guide lets you pick your
+  display, what it shows and your own calendars and sensors, and shows the picture with your data
+  before you send it. One press saves the dashboard and sends it. You can skip any step or keep a
+  draft. When no display is found, the guide helps you to add one and names those that Home Assistant
+  cannot reach. "Guide me" in New dashboard opens it again.
 - Begin with a ready-made dashboard. New dashboard offers those that fit your display, such as My
   day, Weather, Family board or Home overview, each with a picture of example data. Pick one, choose
   your own calendars, sensors and lists, and it opens as a draft. You can leave any of them empty.
@@ -59,6 +64,10 @@
   has no data yet.
 - Pictures that are drawn at the same time share two places for all their work, so Home Assistant
   stays responsive while several dashboards are drawn.
+- A widget of your own that never finishes drawing no longer stops all pictures until Home Assistant
+  restarts. After 30 seconds its place says that it could not be drawn, and everything else goes on:
+  the editor, sends, the list of dashboards and Browse media. Studio starts it again when it has
+  finished after all or when you reload widgets with a corrected version.
 - For authors of Inklets: say when an Inklet changes with a function `NEXT_CHANGE` in
   `renderer.py`, or `next_change` of a provider. The SDK has `earliest`, `next_midnight` and
   `next_hour`, and `widget_devkit check` tests the result.

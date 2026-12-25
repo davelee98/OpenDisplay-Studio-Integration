@@ -5,6 +5,8 @@ import {
   offeredEntities,
   questionsWithout,
   userNames,
+  withEntityChosen,
+  withSlotChosen,
 } from "./entity-questions";
 import type { EntityQuestions } from "./types";
 
@@ -84,5 +86,27 @@ describe("the questions about the entities of a file", () => {
     ]);
     expect(templates).toEqual([]);
     expect(questionsWithout(QUESTIONS, new Set())).toEqual(QUESTIONS);
+  });
+});
+
+describe("the choices for a file", () => {
+  const choices = { entities: { "sensor.a": "sensor.x" }, slots: {} };
+
+  it("leave out an entity that stays the one of the file", () => {
+    const kept = { entities: {}, slots: {} };
+
+    for (const chosen of [undefined, "sensor.a"]) {
+      expect(withEntityChosen(choices, { id: "sensor.a", chosen })).toEqual(
+        kept
+      );
+    }
+    expect(choices.entities).toEqual({ "sensor.a": "sensor.x" });
+  });
+
+  it("have the entities of each slot, and nothing for an empty one", () => {
+    const filled = withSlotChosen(choices, { id: "1", chosen: ["sensor.b"] });
+
+    expect(filled.slots).toEqual({ 1: ["sensor.b"] });
+    expect(withSlotChosen(filled, { id: "1", chosen: [] })).toEqual(choices);
   });
 });

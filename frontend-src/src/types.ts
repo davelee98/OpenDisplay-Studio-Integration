@@ -471,6 +471,14 @@ export interface DisplayDevice {
   colors: string[];
 }
 
+/** The displays of OpenDisplay, and how a dashboard can be sent to them. */
+export interface DisplayList {
+  devices: DisplayDevice[];
+  /** The names of those that are set up and cannot be reached now. */
+  unavailable: string[];
+  uploadSettings: OfferedSettings;
+}
+
 export interface WidgetFieldDefinition {
   key: string;
   label: string;
@@ -871,6 +879,13 @@ export interface ComposePreviewResponse {
     pipeline: number;
   };
 }
+/** What a display would get now, upright and without example data. */
+export interface SendingPreview {
+  imageUrl: string;
+  /** The names of the widgets that ask for a source in the picture. */
+  sourcePrompts: string[];
+}
+
 /** A dashboard that uses a font. */
 export interface FontUse {
   id: string;

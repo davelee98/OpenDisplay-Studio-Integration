@@ -72,6 +72,17 @@ export const displayFromProfile = (
       : profile.defaultPalette,
   });
 
+/** The display to begin with: the first device there is, else a predefined display. */
+export const firstDisplay = (
+  display: Display,
+  devices: DisplayDevice[]
+): Display => {
+  const [device] = devices;
+  return device
+    ? displayFromDevice(display, device)
+    : displayFromProfile(display, PRESET_PROFILES[0]);
+};
+
 /** The same size and colors without a device or a predefined display. */
 export const asCustom = (display: Display): Display => ({
   ...display,

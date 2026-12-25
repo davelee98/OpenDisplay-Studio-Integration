@@ -82,6 +82,8 @@ class WidgetPackage:
     # What converts the options and sources of older versions, the oldest first.
     migrations: tuple[Migration, ...] = ()
     next_change: NextChange | None = None
+    # Names what this package runs; another name means that its code changed.
+    code: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -240,6 +242,12 @@ def _load_package(
         preview=read_preview(directory),
         migrations=_load_migrations(directory, manifest, builtin=builtin),
         next_change=cast("NextChange | None", next_change),
+        # Python keeps the modules of a built-in, so a reload does not change its code.
+        code=(
+            directory.name
+            if builtin
+            else f"{directory.name}:{_package_digest(directory)}"
+        ),
     )
 
 

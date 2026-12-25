@@ -174,6 +174,20 @@ export class OdsGallery extends LitElement {
       .dashboard-no-results span {
         font-size: 12px;
       }
+      .dashboard-first {
+        gap: 12px;
+        padding: 24px 16px;
+      }
+      .dashboard-first strong {
+        font-size: 18px;
+      }
+      .dashboard-first span {
+        font-size: 13px;
+      }
+      .dashboard-first ha-button {
+        --ha-button-height: 48px;
+        margin-top: 6px;
+      }
       .dashboard-delete-content {
         padding: 8px 22px 22px;
         color: var(--studio-muted);
@@ -504,6 +518,33 @@ export class OdsGallery extends LitElement {
     `;
   }
 
+  /** The way to the first dashboard, or a word about a search that found none. */
+  private renderNothing(): TemplateResult {
+    if (this.dashboards.length + this.brokenDashboards.length > 0) {
+      return html`
+        <div class="dashboard-no-results">
+          <ha-icon icon="mdi:magnify"></ha-icon>
+          <strong>${strings.gallery.noResults}</strong>
+          <span>${strings.gallery.noResultsHint}</span>
+        </div>
+      `;
+    }
+    const text = strings.guide;
+    return html`
+      <div class="dashboard-no-results dashboard-first">
+        <strong>${text.emptyTitle}</strong>
+        <span>${text.emptyHint}</span>
+        <ha-button
+          appearance="filled"
+          size="large"
+          @click=${() => emit(this, "guide-open")}
+        >
+          ${text.start}
+        </ha-button>
+      </div>
+    `;
+  }
+
   protected render(): TemplateResult {
     const dashboards = listDashboards(
       this.dashboards,
@@ -601,17 +642,7 @@ export class OdsGallery extends LitElement {
           </button>
           ${broken.map((dashboard) => this.renderBrokenCard(dashboard))}
           ${dashboards.map((dashboard) => this.renderCard(dashboard))}
-          ${
-            dashboards.length + broken.length === 0
-              ? html`
-                  <div class="dashboard-no-results">
-                    <ha-icon icon="mdi:magnify"></ha-icon>
-                    <strong>${strings.gallery.noResults}</strong>
-                    <span>${strings.gallery.noResultsHint}</span>
-                  </div>
-                `
-              : nothing
-          }
+          ${dashboards.length + broken.length === 0 ? this.renderNothing() : nothing}
         </section>
       </main>
       ${this.renderDeleteDialog()} ${this.renderBrokenDialog()}

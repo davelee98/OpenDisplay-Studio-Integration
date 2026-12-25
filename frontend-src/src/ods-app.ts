@@ -118,7 +118,6 @@ import {
   copyName,
   draftCopy,
   freeName,
-  PRESET_PROFILES,
   dashboardFromFile,
   dashboardFromForm,
   freshDashboard,
@@ -128,14 +127,11 @@ import {
   isPictureOf,
   versionTime,
 } from "./dashboards";
-import {
-  displayFromDevice,
-  displayFromProfile,
-  misfitDevice,
-} from "./display-choice";
+import { firstDisplay, misfitDevice } from "./display-choice";
 import {
   chooseFile,
   downloadFile,
+  focusedElement,
   focusOnce,
   isInPopup,
   isMacPlatform,
@@ -154,6 +150,7 @@ import {
   codeFrom,
   isSaveUnconfirmed,
   isUnanswered,
+  MaybeStoredError,
   messageFrom,
 } from "./error-message";
 import { rememberFonts } from "./font-catalog";
@@ -203,6 +200,7 @@ import {
   type LayoutPlan,
 } from "./layout-controls";
 import { FocusSource } from "./focus-source";
+import { GuideSession, wasGuideClosed, type GuideNews } from "./guide-session";
 import { History } from "./history";
 import { removeMisplacedRules } from "./misplaced-rules";
 import { strings } from "./strings";
@@ -244,6 +242,7 @@ import type {
   Dashboard,
   DashboardDesign,
   DashboardPicture,
+  Display,
   DisplayDevice,
   OfferedSettings,
   HomeAssistant,
@@ -294,6 +293,7 @@ import "./ods-context-menu";
 import "./ods-shortcuts-dialog";
 import "./ods-basic-steps";
 import "./ods-gallery";
+import "./ods-guide-dialog";
 import "./ods-layout-panel";
 import "./ods-settings";
 import "./ods-header";
@@ -680,8 +680,12 @@ export class OdsApp extends LitElement {
    */
   private openingRound = 0;
   @state() private displayDevices: DisplayDevice[] = [];
+  /** The names of the displays that are set up and cannot be reached. */
+  @state() private unavailableDisplays: string[] = [];
   /** What the installed OpenDisplay offers for sending; `undefined` if it is not known. */
   @state() private uploadSettings?: OfferedSettings;
+  /** What became of dashboards whose guide is closed. It stays until the user has read it. */
+  @state() private guideNews: GuideNews[] = [];
   /** How often the devices were asked for, and which of the answers is shown. */
   private devicesAsked = 0;
   private devicesShown = 0;
@@ -730,6 +734,21 @@ export class OdsApp extends LitElement {
     () => this.requestUpdate()
   );
   private readonly deliveries = new DeliveryWatch(() => this.requestUpdate());
+  private readonly guide = new GuideSession({
+    hass: () => this.hass,
+    dashboards: () => this.dashboards,
+    devices: () => this.displayDevices,
+    loadDevices: () => this.loadDisplayDevices(),
+    freshDashboard: () => this.dashboardFromProfileSettings(),
+    store: (dashboard) => this.addNew(dashboard),
+    edit: (dashboard) => this.openDashboard(dashboard),
+    startEmpty: (display) => void this.openNewDashboard(display),
+    tell: (news) => {
+      this.guideNews = [...this.guideNews, news];
+    },
+    closed: () => void this.keepFocus(),
+    changed: () => this.requestUpdate(),
+  });
 
   private get selectedItemId(): string {
     return this.selection.at(-1) ?? "";
@@ -817,6 +836,7 @@ export class OdsApp extends LitElement {
       this.show("dashboards");
       this.clearHistory();
       this.newDashboard = this.dashboardFromProfileSettings();
+      this.offerGuide();
     } catch (error) {
       this.error = messageFrom(error, strings.app.loadFailed);
     } finally {
@@ -845,7 +865,7 @@ export class OdsApp extends LitElement {
   }
 
   /** The devices come first, so the dialog opens with a display that fits what there is. */
-  private async openNewDashboard(): Promise<void> {
+  private async openNewDashboard(chosen?: Display): Promise<void> {
     if (!(await this.readyToOpen())) return;
     this.newDashboard = this.dashboardFromProfileSettings();
     this.newDashboardLayout = undefined;
@@ -853,10 +873,32 @@ export class OdsApp extends LitElement {
     this.clearErrors();
     this.newDashboardOpen = true;
     const { display } = this.newDashboard;
-    const [device] = this.displayDevices;
-    this.newDashboard.display = device
-      ? displayFromDevice(display, device)
-      : displayFromProfile(display, PRESET_PROFILES[0]);
+    this.newDashboard.display =
+      chosen ?? firstDisplay(display, this.displayDevices);
+  }
+
+  /** Somebody who has no dashboard yet is guided to the first one, but only once. */
+  private offerGuide(): void {
+    const isEmpty = this.dashboards.length + this.brokenDashboards.length === 0;
+    if (isEmpty && !wasGuideClosed()) void this.openGuide();
+  }
+
+  private async openGuide(chosen?: Display): Promise<void> {
+    if (!(await this.readyToOpen())) return;
+    this.closeNewDashboard();
+    this.clearErrors();
+    this.guideNews = this.guideNews.filter((news) => !news.isUntilGuideOpens);
+    this.guide.open(chosen);
+  }
+
+  private closeGuide(): void {
+    this.guide.close();
+  }
+
+  /** The focus goes back to where it was before the guide, or to the list if that is gone. */
+  private async keepFocus(): Promise<void> {
+    await this.updateComplete;
+    if (focusedElement() === document.body) this.gallery?.focus();
   }
 
   /** Reads the devices for a dialog. Says whether it is still the one to open after that. */
@@ -873,15 +915,19 @@ export class OdsApp extends LitElement {
     this.devicesAsked += 1;
     const round = this.devicesAsked;
     let devices: DisplayDevice[] = [];
+    let unavailable: string[] = [];
     let uploadSettings: OfferedSettings | undefined;
     try {
-      ({ devices, uploadSettings } = await api.listDevices(this.hass));
+      ({ devices, unavailable, uploadSettings } = await api.listDevices(
+        this.hass
+      ));
     } catch {
       // Without the OpenDisplay integration there are the other ways to choose a display.
     }
     if (round < this.devicesShown) return;
     this.devicesShown = round;
     this.displayDevices = devices;
+    this.unavailableDisplays = unavailable;
     this.uploadSettings = uploadSettings;
   }
 
@@ -949,7 +995,7 @@ export class OdsApp extends LitElement {
         this.importing = undefined;
         return;
       }
-      await this.createAndEdit(this.hass, dashboard);
+      await this.createAndEdit(dashboard);
     } catch (error) {
       this.error = starterFailure(error);
       return;
@@ -965,11 +1011,7 @@ export class OdsApp extends LitElement {
     this.saving = true;
     this.error = "";
     try {
-      const created = await this.storeNew(
-        this.hass,
-        withFittingLayout(this.newDashboard)
-      );
-      this.dashboards = [...this.dashboards, created];
+      const created = await this.addNew(withFittingLayout(this.newDashboard));
       this.current = structuredClone(created);
       this.viewedDisplay = undefined;
       this.clearSelection();
@@ -1219,7 +1261,7 @@ export class OdsApp extends LitElement {
       if (hasSomethingToTell(report) || hasEntityQuestions(entities)) {
         this.importing = { into: "new", file, report, entities };
       } else {
-        await this.createImported(this.hass, design);
+        await this.createImported(design);
       }
     } catch (error) {
       this.galleryFailure = { message: importFailure(error) };
@@ -1228,23 +1270,22 @@ export class OdsApp extends LitElement {
     }
   }
 
-  private async createImported(
-    hass: HomeAssistant,
-    design: DashboardDesign
-  ): Promise<void> {
+  private async createImported(design: DashboardDesign): Promise<void> {
     await this.createAndEdit(
-      hass,
       dashboardFromFile(design, this.dashboards, this.language)
     );
   }
 
-  private async createAndEdit(
-    hass: HomeAssistant,
-    dashboard: Dashboard
-  ): Promise<void> {
-    const created = await this.storeNew(hass, dashboard);
+  private async createAndEdit(dashboard: Dashboard): Promise<void> {
+    this.editDashboard(await this.addNew(dashboard));
+  }
+
+  /** Stores a new dashboard and shows it in the list. */
+  private async addNew(dashboard: Dashboard): Promise<Dashboard> {
+    if (!this.hass) throw new Error(strings.app.createFailed);
+    const created = await this.storeNew(this.hass, dashboard);
     this.dashboards = [...this.dashboards, created];
-    this.editDashboard(created);
+    return created;
   }
 
   /**
@@ -1264,9 +1305,9 @@ export class OdsApp extends LitElement {
       this.showLists(await api.bootstrap(hass));
       this.gallery?.clearSearch();
     } catch {
-      throw new Error(strings.app.mayBeCreatedListOld);
+      throw new MaybeStoredError(true);
     }
-    throw new Error(strings.app.mayBeCreated);
+    throw new MaybeStoredError(false);
   }
 
   /** Makes the dashboard of a file whose report the user has seen; a failure makes nothing. */
@@ -1279,7 +1320,7 @@ export class OdsApp extends LitElement {
     this.clearErrors();
     try {
       const { design } = await api.readDashboardFile(this.hass, file, choices);
-      await this.createImported(this.hass, design);
+      await this.createImported(design);
     } catch (error) {
       if (isSaveUnconfirmed(error)) {
         this.error = strings.app.saveUnconfirmed;
@@ -3295,6 +3336,39 @@ export class OdsApp extends LitElement {
     if (starter?.id !== importing.starter.id) this.importing = undefined;
   }
 
+  private onDashboardNew(): void {
+    void this.openNewDashboard();
+  }
+
+  private onGuideOpen(): void {
+    void this.openGuide();
+  }
+
+  /** From the dialog of a new dashboard, with the display that is chosen there. */
+  private onGuideInstead(): void {
+    void this.openGuide(this.newDashboard.display);
+  }
+
+  private onGuideAction(event: OdsEvent<"guide-action">): void {
+    this.guide.act(event.detail.action);
+  }
+
+  private onGuideDisplay(event: OdsEvent<"display-change">): void {
+    this.guide.useDisplay(event.detail.display);
+  }
+
+  private onGuideStarter(event: OdsEvent<"starter-pick">): void {
+    this.guide.useStarter(event.detail.starter);
+  }
+
+  private onGuideEntity(event: OdsEvent<"import-entity-choose">): void {
+    this.guide.chooseEntity(event.detail);
+  }
+
+  private onGuideSlot(event: OdsEvent<"import-slot-choose">): void {
+    this.guide.chooseForSlot(event.detail);
+  }
+
   private closeNewDashboard(): void {
     this.newDashboardOpen = false;
     this.newStarter = undefined;
@@ -4070,15 +4144,36 @@ export class OdsApp extends LitElement {
         @new-dashboard-close=${this.closeNewDashboard}
         @starter-pick=${this.onStarterPick}
         @dashboard-create=${this.onDashboardCreate}
+        @guide-open=${this.onGuideInstead}
       >
         ${this.importing ? nothing : this.renderError()}
       </ods-new-dashboard-dialog>
     `;
   }
 
+  private renderGuide(): TemplateResult | typeof nothing {
+    const guide = this.guide.shown;
+    if (!guide) return nothing;
+    return html`
+      <ods-guide-dialog
+        .hass=${this.hass}
+        .guide=${guide}
+        .devices=${this.displayDevices}
+        .unavailable=${this.unavailableDisplays}
+        @guide-action=${this.onGuideAction}
+        @guide-close=${this.closeGuide}
+        @display-change=${this.onGuideDisplay}
+        @starter-pick=${this.onGuideStarter}
+        @import-entity-choose=${this.onGuideEntity}
+        @import-slot-choose=${this.onGuideSlot}
+      ></ods-guide-dialog>
+    `;
+  }
+
   private renderGallery(): TemplateResult {
     return html`
       ${this.renderVersionLost()} ${this.renderNotice()}
+      ${this.renderGuideNews()}
       <ods-gallery
         .dashboards=${this.dashboards}
         .brokenDashboards=${this.brokenDashboards}
@@ -4090,7 +4185,8 @@ export class OdsApp extends LitElement {
         .dialog=${this.dashboardDialog}
         .draft=${this.dashboardDraft}
         .deleting=${this.deleting}
-        @dashboard-new=${this.openNewDashboard}
+        @dashboard-new=${this.onDashboardNew}
+        @guide-open=${this.onGuideOpen}
         @dashboard-new-from-file=${this.importNewDashboard}
         @settings-open=${this.openSettings}
         @dashboard-open=${this.onDashboardOpen}
@@ -4107,7 +4203,7 @@ export class OdsApp extends LitElement {
         @broken-dashboard-delete=${this.onBrokenDelete}
       ></ods-gallery>
       ${this.renderNewDashboardDialog()} ${this.renderImportDialog()}
-      ${this.renderVersionsDialog()}
+      ${this.renderVersionsDialog()} ${this.renderGuide()}
     `;
   }
 
@@ -4336,6 +4432,40 @@ export class OdsApp extends LitElement {
     `;
   }
 
+  private closeGuideNews(closed: GuideNews): void {
+    this.guideNews = this.guideNews.filter((news) => news !== closed);
+    void this.focusPage();
+  }
+
+  private renderGuideNews(): TemplateResult[] {
+    return this.guideNews.map(
+      (news) => html`
+        <ha-alert
+          class="guide-news"
+          alert-type=${news.type}
+          dismissable
+          @alert-dismissed-clicked=${() => this.closeGuideNews(news)}
+        >
+          ${news.text}
+        </ha-alert>
+      `
+    );
+  }
+
+  /** The same over the canvas, which does not move for it. */
+  private renderGuideHint(news: GuideNews): TemplateResult {
+    return html`
+      <ha-alert
+        class="guide-news hint"
+        alert-type=${news.type}
+        dismissable
+        @alert-dismissed-clicked=${() => this.closeGuideNews(news)}
+      >
+        <div class="hint-text" role="group" tabindex="0">${news.text}</div>
+      </ha-alert>
+    `;
+  }
+
   private closeDeliveryStatus(): void {
     this.deliveries.close();
     void this.focusPage();
@@ -4450,6 +4580,7 @@ export class OdsApp extends LitElement {
           .message=${this.deliveries.message(this.hass)}
           @delivery-status-close=${this.closeDeliveryStatus}
         ></ods-delivery-status>
+        ${this.guideNews.map((news) => this.renderGuideHint(news))}
         ${this.renderRefusal()} ${this.renderLayoutNote()}
         ${this.renderNarrowWarning()}
       </div>

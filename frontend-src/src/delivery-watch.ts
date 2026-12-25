@@ -5,10 +5,10 @@ import {
   afterNews,
   afterSendBegan,
   deliveryMessage,
+  messageContext,
   type DeliveryMessage,
   type DeliveryState,
 } from "./delivery-status";
-import { profileTimeZone } from "./dashboards";
 import * as api from "./studio-api";
 import type { Dashboard, HomeAssistant, SentDashboard } from "./types";
 
@@ -104,13 +104,8 @@ export class DeliveryWatch {
   /** What the editor shows now, in the language and with the clock of the user. */
   public message(hass?: HomeAssistant): DeliveryMessage | undefined {
     if (!hass || !this.subject) return undefined;
-    return deliveryMessage(this.state, {
-      dashboardId: this.subject.dashboardId,
-      language: hass.language,
-      locale: hass.locale,
-      timeZone: profileTimeZone(hass),
-      now: new Date(),
-    });
+    const context = messageContext(hass, this.subject.dashboardId);
+    return deliveryMessage(this.state, context);
   }
 
   private isAbout(subject?: Subject): boolean {
