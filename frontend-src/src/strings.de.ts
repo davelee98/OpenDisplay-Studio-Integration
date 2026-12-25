@@ -26,7 +26,7 @@ export const german: StringsOverride = {
     duplicate: "Duplizieren",
     rename: "Umbenennen",
     save: "Dashboard speichern",
-    toggleCode: "Zwischen Entwurf und Code wechseln",
+    toggleCode: "Zwischen Entwurf und ODL wechseln",
     zoomIn: "Vergrößern",
     zoomOut: "Verkleinern",
     zoomReset: "Zoom zurücksetzen",
@@ -298,7 +298,7 @@ export const german: StringsOverride = {
 
   yamlFile: {
     invalid: (line: number): string =>
-      `Die Datei ist kein gültiges YAML. Sieh dir Zeile ${line} an.`,
+      `Das ist kein gültiges YAML. Sieh dir Zeile ${line} an.`,
     otherVersion:
       "Die Datei ist nicht für YAML 1.2 gemacht, die Version, die Studio liest",
     severalDocuments:
@@ -329,7 +329,8 @@ export const german: StringsOverride = {
     name: "Dashboard-Name",
     view: "Dashboard-Ansicht",
     design: "Entwurf",
-    code: "Code",
+    yaml: "YAML",
+    code: "ODL",
     setDraft: "Als Entwurf markieren",
     setReady: "Als fertig markieren",
     sendToDevice: "An Gerät senden",
@@ -596,6 +597,27 @@ export const german: StringsOverride = {
       copied: "YAML in die Zwischenablage kopiert",
       failed: "Kein Zugriff auf die Zwischenablage",
     },
+    automaticLayout:
+      "Die Positionen entsprechen dem aktuellen Layout. Verwende das Dashboard-YAML oder die Medienquelle, damit sich das Layout weiter automatisch anpasst.",
+  },
+
+  yaml: {
+    eyebrow: "Alle Einstellungen",
+    title: "Dashboard-YAML",
+    description:
+      "Ändere alles an diesem Dashboard. „Übernehmen“ aktualisiert den Entwurf in einem Schritt, den du rückgängig machen kannst. Gespeichert wird getrennt davon. Kommentare bleiben nicht erhalten.",
+    text: "Dashboard-YAML",
+    apply: "Übernehmen",
+    applying: "Wird übernommen…",
+    pending: "Deine Änderungen sind noch nicht übernommen.",
+    leaveTitle: "YAML-Änderungen übernehmen?",
+    leaveBody: "Deine Änderungen am YAML sind noch nicht im Dashboard.",
+    discard: "Änderungen verwerfen",
+    reviewTitle: "Neue Webadressen prüfen",
+    displayUnlinked:
+      "Dieses Dashboard ist nicht mehr mit seinem Display verbunden, weil sich die Größe geändert hat.",
+    addressStays:
+      "Ein Widget verwendet von sich aus eine Webadresse, daher lässt sie sich nicht weglassen. Übernimm die Änderungen noch einmal und behalte die Adresse, oder ändere das Widget.",
   },
 
   fields: {
@@ -846,7 +868,7 @@ export const german: StringsOverride = {
     },
     webAddresses: {
       title: "Bilder aus dem Internet",
-      help: "Das Dashboard kann diese Adressen jedes Mal laden, wenn es gezeichnet wird. Ihre Server sehen das und auch die Internetadresse deines Zuhauses. Zu jeder steht der Server, der Studio an einen anderen weiterleiten kann. Lass jede Adresse weg, der du nicht vertraust. Vor dem Import wird nichts geladen.",
+      help: "Das Dashboard kann diese Adressen jedes Mal laden, wenn es gezeichnet wird. Ihre Server sehen das und auch die Internetadresse deines Zuhauses. Zu jeder steht der Server, der Studio an einen anderen weiterleiten kann. Lass jede Adresse weg, der du nicht vertraust. Bevor du bestätigst, wird nichts geladen.",
       usedBy: (names: string): string => `Verwendet von: ${names}`,
       template:
         "Das ist eine Vorlage. Sie kann Werte aus deinem Home Assistant an den Server senden.",

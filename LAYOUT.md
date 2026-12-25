@@ -361,7 +361,7 @@ dividers. Keep that legacy behavior unchanged.
       Reuse the versioned document and all import checks in R 16.1–16.4. Reject duplicate keys
       and unsupported types. Offer a new Draft or same-mode replacement. Keep Home
       Assistant Store for persistence.
-- [ ] Add the [editable YAML tab](#dashboard-yaml-and-rendered-odl) with Apply and Cancel
+- [x] Add the [editable YAML tab](#dashboard-yaml-and-rendered-odl) with Apply and Cancel
       (R 19.11). Share the dashboard format and backend validation with R 19.10.
 - [ ] A failed import leaves the dashboard unchanged. Round-trip both modes through
       both formats. Compare documents and pixels, including empty Basic regions.
@@ -369,9 +369,9 @@ dividers. Keep that legacy behavior unchanged.
 
 ### Dashboard YAML and rendered ODL
 
-Offer three tabs. **Design** edits common settings visually. **YAML** edits all supported
-dashboard settings, including rules the inspector cannot represent. **ODL** keeps the
-existing Code view read-only and shows flat ODL with absolute coordinates. Preserve
+The editor has three tabs. **Design** edits common settings visually. **YAML** edits all supported
+dashboard settings, including rules the inspector cannot represent. **ODL** is the
+former Code view. It is read-only and shows flat ODL with absolute coordinates. Preserve
 raw expressions and apply container offsets to coordinate expressions as in R 3.6.
 Never reconstruct the dashboard from ODL.
 
@@ -390,14 +390,19 @@ the supported visual controls through the same checks.
 
 Open YAML from the current dashboard, including unsaved Design changes. Typing changes
 only a temporary draft. If a user tries to leave with pending changes, let them apply,
-discard or keep editing. Never silently discard the draft.
+discard or keep editing. Never silently discard the draft. Reloading or closing the page
+shows the leave warning of the browser. The one exception is leaving through the Home
+Assistant sidebar, which does not ask yet. A follow-up will cover it together with unsaved
+Design changes.
 
 - **Apply** uses the same backend validation and source checks as R 19.10. Review web
-  addresses, including templates, before loading anything from them (R 16.3). Preserve
-  dashboard identity and mode. On success, update Design and refresh the preview as
-  one undoable change.
+  addresses that the dashboard does not have yet or that it uses in a new way, including
+  templates, before loading anything from them (R 16.3). Refuse a setting that Studio does
+  not know, which a file import ignores. Preserve dashboard identity, status and mode, and the
+  device unless the display gets another size, and say so when the device goes. On success, update Design, refresh the
+  preview as one undoable change and return to Design.
   Save remains a separate action. On failure, keep the draft and identify the location
-  or field and the problem. Leave the dashboard, preview and undo history unchanged.
+  or the element and field, and the problem. Leave the dashboard, preview and undo history unchanged.
 - **Cancel** discards only the YAML draft and returns to Design. Earlier unsaved changes
   remain intact.
 

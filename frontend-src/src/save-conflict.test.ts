@@ -198,6 +198,44 @@ describe("withSettingsSaved", () => {
       updatedAt: "friday",
     });
   });
+
+  it("never mixes the shapes of two displays", () => {
+    const wide = { ...display, width: 800, height: 480, deviceId: "hallway" };
+    const stored = named("hall", { display: { ...wide, rotation: 0 } });
+    const open = named("hall", {
+      display: { ...wide, width: 480, height: 800, rotation: 90, padding: 12 },
+    });
+    const turned = named("hall", { display: { ...wide, rotation: 180 } });
+
+    expect(withSettingsSaved(open, stored, turned).display).toEqual({
+      ...wide,
+      rotation: 180,
+      padding: 12,
+    });
+
+    const square = { width: 480, deviceId: null, profileId: "custom" };
+    const resized = named("hall", { display: { ...wide, ...square } });
+    expect(withSettingsSaved(open, stored, resized).display).toEqual({
+      ...resized.display,
+      padding: 12,
+    });
+  });
+
+  it("takes a padding only if it leaves a working area", () => {
+    const sized = (width: number, height: number, padding: number) => ({
+      ...before,
+      display: { ...display, width, height, padding },
+    });
+    const paddingOf = (open: Dashboard, stored: Dashboard, saved: Dashboard) =>
+      withSettingsSaved(open, stored, saved).display.padding;
+    const stored = sized(800, 480, 0);
+
+    expect(paddingOf(sized(100, 100, 7), stored, sized(800, 480, 60))).toBe(7);
+    expect(paddingOf(sized(100, 100, 7), stored, sized(800, 480, 50))).toBe(7);
+    expect(paddingOf(sized(100, 100, 7), stored, sized(800, 480, 49))).toBe(49);
+    // The size comes from the gallery and the padding from the editor.
+    expect(paddingOf(sized(800, 480, 60), stored, sized(100, 100, 0))).toBe(0);
+  });
 });
 
 describe("saveFailure", () => {

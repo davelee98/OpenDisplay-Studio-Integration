@@ -368,13 +368,37 @@ grouping, pasting. Drag and nudge bursts are grouped sensibly, and
 
 ## See the code
 
-The **Code** view shows the clean, flat ODL YAML that is generated from the
+The **ODL** tab shows the clean, flat ODL YAML that is generated from the
 dashboard: absolute coordinates, only valid fields, nothing else. Copy it into
-an automation if you prefer to drive a display yourself.
+an automation if you prefer to drive a display yourself. If the dashboard has a
+container that arranges its elements itself, the copied positions are those of
+this moment.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/code-view.webp" alt="The generated ODL YAML" width="900">
 </p>
+
+## Edit the dashboard as YAML
+
+You never need it, but the **YAML** tab has every setting of the open dashboard as
+text, including those the properties panel does not show. It starts with your unsaved
+changes.
+
+- **Apply** checks the text and updates **Design** in one step that you can undo.
+  Nothing is saved until you save.
+- **Cancel** discards the text and goes back to **Design**. If you go anywhere else
+  with changes in the text, Studio asks whether to apply or discard them.
+- If something is wrong, Studio names the line, or the element and the field, and keeps
+  your text, so you can correct it and apply again. The dashboard stays as it was. A
+  setting that Studio does not know is refused too, so a typing mistake is not lost.
+- If the text adds web addresses or uses one in a new way, Studio lists them first and
+  you can leave out each one.
+- If you reload or close the page with changes in the text, the browser asks first.
+  Another page of Home Assistant opens without a question.
+
+A dashboard stays Basic or Advanced. Its status and device are not in the text. If you
+change the size of the display, Studio says that the dashboard is no longer linked to its
+device. Comments are not kept.
 
 ## Move a design between dashboards
 
@@ -403,7 +427,7 @@ save.
 
 A file can have containers that arrange their elements themselves, in a row, a column, a
 grid or a masonry. Studio draws and sends them, but the editor has no controls for them
-yet, so change such a container in the file.
+yet, so change such a container in the YAML tab.
 
 Studio tells you before the import when the file uses widgets or fonts that you do
 not have. You can import it anyway and install them later.
@@ -411,7 +435,7 @@ not have. You can import it anyway and install them later.
 It also lists every web address the dashboard can load, for example of a photo, and
 you can leave out each one. A template in an address can send values from your Home
 Assistant to that server, so look at those with care. Nothing is loaded before you
-import. The code of a widget can make up an address by itself, and Studio cannot
+confirm. The code of a widget can make up an address by itself, and Studio cannot
 list that: install only widgets you trust.
 
 Every address is shown with the server it contacts, or with a note that the server is
@@ -512,7 +536,7 @@ a field and while a menu, a dialog, a picker or the list of export formats is op
 | Space out evenly | arrange bar | Make the gaps between the elements equal |
 | Nudge | arrow keys, <kbd>Shift</kbd> + arrow keys | Move by 1 px, or by the snap size. In Basic the arrow keys move the widget to the next region |
 | Save | <kbd>Ctrl</kbd> + <kbd>S</kbd> | Save the dashboard |
-| Design / Code | <kbd>Ctrl</kbd> + <kbd>E</kbd> | Switch between the canvas and the generated YAML |
+| Design / ODL | <kbd>Ctrl</kbd> + <kbd>E</kbd> | Switch between the canvas and the generated ODL |
 | Zoom in, out, reset | <kbd>Ctrl</kbd> + <kbd>=</kbd> / <kbd>-</kbd> / <kbd>0</kbd> | Change the view |
 | Keyboard shortcuts | <kbd>?</kbd> | List every shortcut |
 

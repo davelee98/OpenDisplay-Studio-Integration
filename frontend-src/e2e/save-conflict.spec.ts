@@ -191,7 +191,7 @@ test.describe("a newer version", () => {
     await rename(page, "Mine");
     await page
       .locator("ods-header")
-      .getByRole("button", { name: "Code", exact: true })
+      .getByRole("button", { name: "ODL", exact: true })
       .click();
     await saveElsewhere(page, { name: "Theirs" });
     await saveButton(page).click();

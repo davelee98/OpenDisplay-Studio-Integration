@@ -497,7 +497,7 @@ menu on an element first selects it.
   | Make group (toggle) / Ungroup | `Ctrl+G` / `Ctrl+Shift+G` |
   | Undo / Redo | `Ctrl+Z` / `Ctrl+Shift+Z`, `Ctrl+Y` |
   | Save dashboard | `Ctrl+S` |
-  | Switch to Code view (copy ODL) | `Ctrl+E` |
+  | Switch to the ODL tab (copy ODL) | `Ctrl+E` |
   | Zoom in / out / reset | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` |
   | Zoom toward cursor | `Ctrl` + wheel |
   | Pan | `Ctrl` + drag, or `Space` + drag |
@@ -993,7 +993,7 @@ fixture.
   - *(open)* Turning widgets on and off, removing a package, adding a widget to a dashboard
     straight from the list and more statistics. Upload and installation belong to 20.1.
 
-Dashboard YAML files are in 19.10 and editing them in the panel is planned in 19.11. Several
+Dashboard YAML files are in 19.10 and editing them in the panel is in 19.11. Several
 screens per dashboard remain out of scope.
 
 ---
@@ -1467,8 +1467,9 @@ validation failures. Prototype wheels load on all required Linux targets.
     `height`.
     `integration.yml` runs the check and the agreement tests with the wheel of the branch, and
     fails when a test is skipped.
-    *Still open:* apply the placement rules in YAML Apply (19.11) and
-    in Design (L3.5, L5). Check the YAML-only settings in 19.10 and L5.
+    YAML Apply uses the same validation (19.11).
+    *Still open:* apply the placement rules in Design (L5) and check the YAML-only
+    settings there.
 - [x] **L3.2 Geometry API (G05, option A).** Add `resolve_layout()` in `odl-layout`
   with the completed private native binding. Automate standalone tests and clean
   wheel installation and import checks across the L0.2 matrix on native changes.
@@ -1624,7 +1625,8 @@ Legacy layout payloads still produce identical ODL.
     through undo, redo, save and reload.
   - **Built.** The editor shares `design-policy.ts` across commands and direct edits.
     The browser tests in `automatic-layout.spec.ts` cover JSON import, a nested Inklet
-    edit and YAML export after undo, redo, save and reopening. Repeat after Apply in 19.11.
+    edit and YAML export after undo, redo, save and reopening. `dashboard-yaml.spec.ts`
+    repeats them after Apply (19.11).
 
 - [x] **16.1 Import makes a new dashboard.** `Import` is in the list of dashboards and creates one
   from the file, as a Draft, and opens it. It takes the name, display settings and items of the
@@ -1721,7 +1723,7 @@ Legacy layout payloads still produce identical ODL.
     `automatic-layouts` has every layout setting.
   - The `missing-inklet` pair keeps `widget.fallbackSize` without the package. The
     `automatic-layouts` pair checks an older file without that field (L3.4).
-- [ ] **19.11 Editable dashboard YAML tab.** After 19.10, add YAML alongside Design and
+- [x] **19.11 Editable dashboard YAML tab.** After 19.10, add YAML alongside Design and
   read-only ODL (3.6). Open the current dashboard including unsaved edits. Keep typing
   local to the draft. Apply uses the backend validation and source checks from 19.10.
   Preserve identity and mode. A valid change updates Design and the preview in one undo
@@ -1732,6 +1734,23 @@ Legacy layout payloads still produce identical ODL.
   - Show the G30 notice beside read-only ODL for dashboards with automatic layouts.
     Keep the notice out of copied ODL. Verify that typing, Cancel and failed Apply
     leave the current geometry snapshot unchanged.
+  - *Done:* the tabs are Design, YAML and ODL, the name of the former Code view. The text is
+    a YAML export without its date. Comments are not kept.
+  - Apply and Cancel both lead to Design. Leaving with changes asks to apply, discard or keep
+    editing, also for the list of dashboards and Import. A YAML mistake selects its line.
+  - Status, identity and device are not in the text and stay as they are. A display of another
+    size lets go of its device, as in Dashboard settings, and a notice says so. A name changed in the header
+    meanwhile stays, unless the text changes the name too.
+  - A refusal names the element and the field. Apply also refuses a setting that Studio does
+    not know, `status` included. Importing a file still ignores those.
+  - Web addresses that the open dashboard does not have yet, or uses in another way or
+    setting, are reviewed before anything loads them. Entities are not asked about, because
+    they are the user's own.
+  - Reloading or closing the page with changes shows the warning of the browser.
+    *Still open:* leaving through the Home Assistant sidebar does not ask, neither here nor
+    for unsaved changes in Design.
+  - *Checked:* `test_dashboard_yaml.py` and `dashboard-yaml.spec.ts` run Checkpoint 3 with the
+    fixed pair `three-layouts`, whose frames are worked out by hand.
 
 **Checkpoint 3** — Create Flexbox, Grid and Masonry layouts in Advanced dashboard YAML
 and verify the backend preview after Apply. Round-trip both modes through JSON and YAML.

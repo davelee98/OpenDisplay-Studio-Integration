@@ -28,11 +28,16 @@ from custom_components.opendisplay_studio.entity_places import EntityPlaces
 from custom_components.opendisplay_studio.home_entities import HomeEntities
 from custom_components.opendisplay_studio.import_report import import_report
 from custom_components.opendisplay_studio.item_fit import fit_items
+from custom_components.opendisplay_studio.items import element_label
 from custom_components.opendisplay_studio.palette import PALETTE_COLORS
 from custom_components.opendisplay_studio.primitives import PrimitiveRegistry
 from custom_components.opendisplay_studio.source_slots import read_slots
+from custom_components.opendisplay_studio.unknown_settings import (
+    refuse_unknown_settings,
+)
 from custom_components.opendisplay_studio.validation import fail, string
 from custom_components.opendisplay_studio.web_addresses import (
+    address_uses,
     addresses_by_id,
     without_web_addresses,
 )
@@ -81,13 +86,20 @@ def _validated(design: dict[str, Any], installation: Installation) -> dict[str, 
     return {key: dashboard[key] for key in design if key in dashboard}
 
 
-def _has_region(items: object) -> bool:
-    """Return whether an element, at any depth, refers to a region of a layout."""
-    return isinstance(items, list) and any(
-        isinstance(item, dict)
-        and ("region" in item or _has_region(item.get("children")))
-        for item in items
-    )
+def _in_region(items: object, place: str = "items") -> str | None:
+    """Return what to call the first element, at any depth, that is in a region."""
+    if not isinstance(items, list):
+        return None
+    for index, item in enumerate(items):
+        if not isinstance(item, dict):
+            continue
+        label = element_label(item, f"{place}[{index}]")
+        if "region" in item:
+            return label
+        found = _in_region(item.get("children"), f"{label}.children")
+        if found is not None:
+            return found
+    return None
 
 
 def _without_regions(items: list[Any]) -> list[dict[str, Any]]:
@@ -114,10 +126,11 @@ def _read(raw_file: object) -> tuple[DashboardFile, bool]:
     """Return what a file holds, and whether it lost the grid its widgets were in."""
     file = read_file(raw_file)
     design = file.design
-    if design["mode"] != "advanced" or not _has_region(design["items"]):
+    in_region = _in_region(design["items"]) if design["mode"] == "advanced" else None
+    if in_region is None:
         return file, False
     if file.version > 1:
-        fail("region belongs to a basic dashboard")
+        fail(f"{in_region}.region belongs to a basic dashboard")
     return file, True
 
 
@@ -173,11 +186,12 @@ def _without_left_out(
             "The file does not have a web address that was left out; import it again",
         )
     left_out = {found[choice] for choice in leave_out}
+    reviewed = {use for use in address_uses(design["items"]) if use[0] not in left_out}
     items = without_web_addresses(design["items"], left_out)
     design = _validated({**design, "items": items}, installation)
     # An option that is left out takes its default. That can be an address too: the same
-    # one, or one the user was not asked about.
-    if not addresses_by_id(design["items"]).keys() <= found.keys() - leave_out:
+    # one, or one the user was not asked about, at least not for this use.
+    if not address_uses(design["items"]) <= reviewed:
         raise DashboardFileError(
             "address_stays",
             "A widget uses a web address by default, so it cannot be left out",
@@ -186,20 +200,30 @@ def _without_left_out(
 
 
 def prepare_new(
-    raw_file: object, installation: Installation, choices: Choices = NO_CHOICES
+    raw_file: object,
+    installation: Installation,
+    choices: Choices = NO_CHOICES,
+    *,
+    open_mode: str | None = None,
 ) -> dict[str, Any]:
     """
-    Check a file for a new dashboard.
+    Check a file for a new dashboard, or the edited YAML of one open in `open_mode`.
 
     Returns its design, what the user has to know first and the entities to ask for. The
     elements stay on the display they were made for, so nothing is fitted or recolored.
-    The widgets of a grid that is lost keep the frames they were saved with.
+    The widgets of a grid that is lost keep the frames they were saved with. A setting
+    that Studio does not know is refused in the edited YAML and ignored in a file.
     """
-    file, grid_lost = _read(raw_file)
+    if open_mode is None:
+        file, grid_lost = _read(raw_file)
+    else:
+        file, grid_lost = _read_for_open(raw_file, open_mode), False
     design = file.design
     if grid_lost:
         design["items"] = _without_regions(design["items"])
     design = _validated(design, installation)
+    if open_mode is not None:
+        refuse_unknown_settings(raw_file, design)
     questions = _questions(file, design["items"], installation)
     design = _with_choices(design, questions, choices, installation)
     return {
@@ -233,6 +257,19 @@ def _check_mode(file: DashboardFile, open_mode: str) -> None:
     raise DashboardFileError(code, message)
 
 
+def _read_for_open(raw_file: object, open_mode: str) -> DashboardFile:
+    """Return what a file holds when it can take the place of the open dashboard's."""
+    file, grid_lost = _read(raw_file)
+    if grid_lost:
+        raise DashboardFileError(
+            "grid_lost",
+            "The file does not have the grid its widgets were in; import it in the "
+            "list of dashboards",
+        )
+    _check_mode(file, open_mode)
+    return file
+
+
 def prepare_import(
     raw_file: object,
     mode: str,
@@ -248,15 +285,8 @@ def prepare_import(
     to know first and the entities to ask for. In a basic dashboard the layout comes
     with the widgets, and the display of the open dashboard decides their frames.
     """
-    file, grid_lost = _read(raw_file)
+    file = _read_for_open(raw_file, mode)
     design = file.design
-    if grid_lost:
-        raise DashboardFileError(
-            "grid_lost",
-            "The file does not have the grid its widgets were in; import it in the "
-            "list of dashboards",
-        )
-    _check_mode(file, mode)
     registry, primitives = installation.widgets, installation.primitives
     source_palette = design["display"].get("palette")
     palette = display["palette"]

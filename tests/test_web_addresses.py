@@ -189,7 +189,7 @@ class TestSharedCases:
 
         found = result["report"]["webAddresses"]
         assert [
-            {key: value for key, value in entry.items() if key != "id"}
+            {key: value for key, value in entry.items() if key not in ("id", "uses")}
             for entry in found
         ] == case["found"]
         if "kept" in case:
@@ -407,6 +407,52 @@ class TestNaming:
 
     def test_an_address_that_is_only_drawn_as_text_is_not_named(self) -> None:
         assert addresses(advanced(text(value=PHOTO))) == []
+
+
+class TestUses:
+    """What an address is used for tells whether somebody agreed to it already."""
+
+    @staticmethod
+    def of(*items: dict[str, Any]) -> list[str]:
+        (found,) = addresses(advanced(*items))
+        uses: list[str] = found["uses"]
+        return uses
+
+    def test_a_template_is_another_use_than_the_same_text(self) -> None:
+        literal = image(TEMPLATE)
+        template = image("/local/a.png", expressions={"url": TEMPLATE})
+
+        assert self.of(literal) == ["image"]
+        assert self.of(template) == ["imageTemplate"]
+        assert self.of(literal, {**literal, "id": "b"}) == ["image"]
+
+    def test_each_setting_of_an_inklet_is_another_use(self) -> None:
+        settings = [
+            {"options": {"caption": PHOTO}},
+            {"options": {"address": PHOTO}},
+            {"options": {"address": {"deep": PHOTO}}},
+            {"sources": {"address": [{"id": PHOTO}]}},
+        ]
+        uses = [self.of(widget_item("ghost", **kept)) for kept in settings]
+        other = self.of(widget_item("other", **settings[0]))
+
+        assert len({use for (use,) in [*uses, other]}) == 5
+
+    def test_a_copy_or_another_place_in_a_list_is_no_other_use(self) -> None:
+        first = widget_item("ghost", options={"all": [PHOTO, "a"]})
+        second = widget_item("ghost", options={"all": ["a", PHOTO]})
+
+        assert self.of(first) == self.of(second)
+        assert self.of(first) == self.of(first, {**second, "id": "copy"})
+
+    def test_the_names_stay_short_however_long_the_settings_are(self) -> None:
+        nested: dict[str, Any] = {"a": PHOTO}
+        for _ in range(50):
+            nested = {"x" * 10_000: nested}
+
+        (use,) = self.of(widget_item("ghost", options=nested))
+
+        assert len(use) < 50
 
 
 class TestLeavingOut:

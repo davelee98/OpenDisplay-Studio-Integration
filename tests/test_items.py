@@ -111,7 +111,7 @@ class TestNames:
         assert items[1]["children"][0]["name"] == "text_2"
 
     def test_a_name_that_is_too_long_is_rejected(self) -> None:
-        with pytest.raises(DashboardValidationError, match=r"item\.name"):
+        with pytest.raises(DashboardValidationError, match=r"^t\.name"):
             validated([{**text(), "name": "x" * 101}])
 
 
@@ -159,12 +159,12 @@ class TestContainers:
     @pytest.mark.parametrize(
         ("overrides", "message"),
         [
-            ({"width": 0}, r"container\.width"),
-            ({"height": 5000}, r"container\.height"),
-            ({"x": 2 * WIDTH + 1}, r"container\.x"),
-            ({"grouped": "yes"}, r"container\.grouped"),
-            ({"background": {"fill": "pink"}}, r"background\.fill"),
-            ({"background": "white"}, r"container\.background"),
+            ({"width": 0}, r"^c\.width"),
+            ({"height": 5000}, r"^c\.height"),
+            ({"x": 2 * WIDTH + 1}, r"^c\.x"),
+            ({"grouped": "yes"}, r"^c\.grouped"),
+            ({"background": {"fill": "pink"}}, r"^c\.background\.fill"),
+            ({"background": "white"}, r"^c\.background"),
         ],
     )
     def test_invalid_containers_name_the_field(
@@ -363,5 +363,7 @@ class TestGroupedContainers:
         assert "savedBackground" not in item
 
     def test_the_remembered_background_is_validated_like_any_other(self) -> None:
-        with pytest.raises(DashboardValidationError, match="background"):
+        with pytest.raises(
+            DashboardValidationError, match=r"^c\.savedBackground\.fill"
+        ):
             validated([container(grouped=True, savedBackground={"fill": "pink"})])
