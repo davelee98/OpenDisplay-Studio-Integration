@@ -716,6 +716,14 @@ export interface DisplayChange {
   moved: string[];
 }
 
+/** What the backend makes of an automatic container that becomes absolute. */
+export interface FreedContainer {
+  /** Its elements store the place they have. It still has its layout rules. */
+  container: ContainerItem;
+  /** The ids of the elements that cannot look the same. */
+  changed: string[];
+}
+
 interface AboutItem {
   itemId: string;
   itemName: string;

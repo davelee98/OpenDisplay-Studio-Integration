@@ -25,7 +25,7 @@ import { itemLocks } from "./locks";
 import { backgroundFields, backgroundFormData } from "./container-fields";
 import { selectionBox } from "./selection-gesture";
 import { sizeContext } from "./size-rules";
-import { findItem, isAutomatic, locate } from "./tree";
+import { findItem, locate } from "./tree";
 import { clamp } from "./math";
 import { trackPointerGesture } from "./pointer-gesture";
 import { baseStyles, chromeStyles, settingsStyles } from "./studio-styles";
@@ -718,11 +718,16 @@ export class OdsInspector extends LitElement {
     `;
   }
 
-  /** How a container arranges its elements; an absolute one has nothing to show here. */
+  /** How a container arranges its elements, if it does. A group scales them instead. */
   private renderLayoutRules(item: StudioItem): TemplateResult | typeof nothing {
-    if (item.kind !== "container" || !isAutomatic(item)) return nothing;
+    if (item.kind !== "container" || !this.policy.allows("rules", [item.id])) {
+      return nothing;
+    }
     return html`
-      <ods-layout-rules .item=${item}></ods-layout-rules>
+      <ods-layout-rules
+        .item=${item}
+        .primitives=${this.primitives}
+      ></ods-layout-rules>
     `;
   }
 

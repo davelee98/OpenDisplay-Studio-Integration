@@ -10,7 +10,7 @@ import {
   openDashboard,
   openGallery,
 } from "./helpers";
-import type { ContainerItem, Dashboard } from "../src/types";
+import type { ContainerItem, Dashboard, StudioItem } from "../src/types";
 
 /**
  * The canvas over a container that arranges its children. The backend decides where they
@@ -31,6 +31,12 @@ const commit = async (input: Locator, value: string): Promise<void> => {
   await input.fill(value);
   await input.press("Enter");
 };
+
+/** Which layout the selected container has. */
+const layout = (page: Page): Locator =>
+  page
+    .locator("ods-layout-rules")
+    .getByRole("combobox", { name: "Layout", exact: true });
 
 /** The frame of an outline on the display. */
 const frameOf = async (page: Page, id: string) => {
@@ -261,12 +267,84 @@ const labels: Dashboard = {
   ],
 };
 
+const inklet = (
+  id: string,
+  name: string,
+  frame: { x: number; y: number; width: number; height: number }
+): StudioItem => ({
+  id,
+  name,
+  kind: "widget",
+  locked: false,
+  hidden: false,
+  widget: {
+    type: "section-title",
+    version: "1.0.0",
+    sources: {},
+    options: { text: name },
+    fallbackSize: { width: 280, height: 48 },
+  },
+  layout: { padding: 0 },
+  frame,
+});
+
+/** Absolute containers: an empty one, one drawn from right to left, one with a pattern. */
+const placed: Dashboard = {
+  ...dashboard,
+  id: "placed",
+  name: "Placed by hand",
+  items: [
+    { ...box("empty", "Empty", undefined), width: 100, height: 60 },
+    {
+      ...box("pair", "Pair", undefined),
+      x: 20,
+      y: 100,
+      width: 200,
+      height: 80,
+      children: [
+        inklet("second", "Second", { x: 90, y: 0, width: 50, height: 30 }),
+        inklet("first", "First", { x: 5, y: 10, width: 60, height: 40 }),
+      ],
+    },
+    {
+      ...box("wall", "Wall", undefined),
+      x: 240,
+      y: 100,
+      width: 120,
+      height: 80,
+      children: [
+        {
+          id: "pattern",
+          name: "Pattern",
+          kind: "primitive",
+          locked: false,
+          hidden: false,
+          primitive: {
+            type: "rectangle_pattern",
+            x_start: 0,
+            y_start: 0,
+            x_size: 10,
+            y_size: 10,
+            x_offset: 5,
+            y_offset: 5,
+            x_repeat: 2,
+            y_repeat: 2,
+            fill: "black",
+            outline: "black",
+            width: 1,
+          },
+        },
+      ],
+    },
+  ],
+};
+
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(
     (stored) => {
       window.__ODS_PROMO__ = { dashboards: stored };
     },
-    [dashboard, sensors, labels]
+    [dashboard, sensors, labels, placed]
   );
   await openGallery(page);
   await openDashboard(page, dashboard.name);
@@ -568,10 +646,7 @@ test.describe("the layout of a container", () => {
   });
 
   test("opening and selecting writes nothing", async ({ page }) => {
-    await expect(choice(page, "Layout", "Grid")).toHaveAttribute(
-      "aria-pressed",
-      "true"
-    );
+    await expect(layout(page)).toHaveValue("grid");
     await expect(button(page, "Undo")).toBeDisabled();
     await expect(button(page, "Save")).toBeDisabled();
     expect(await storedItems(page)).toEqual(sensors.items);
@@ -596,7 +671,7 @@ test.describe("the layout of a container", () => {
     await button(page, "Use 8 px on all sides").click();
     await expect(field(page, "Padding")).toHaveValue("8");
     await button(page, "Remove Rows").click();
-    await expect(choice(page, "Layout", "Grid")).toBeFocused();
+    await expect(layout(page)).toBeFocused();
     await expect(rules(page).getByText("Set in YAML")).toHaveCount(0);
     expect(await storedItems(page)).toEqual([
       withRules({ display: "grid", columns: 2, gap: 4, padding: 8 }),
@@ -606,25 +681,19 @@ test.describe("the layout of a container", () => {
   test("another layout asks before it drops custom settings", async ({
     page,
   }) => {
-    await choice(page, "Layout", "Row").click();
+    await layout(page).selectOption("Row");
     await expect(dialog(page).getByRole("listitem")).toHaveText([
       "Sensors: Columns 2fr 1fr",
       "Sensors: Rows 1fr 2fr",
     ]);
     await dialog(page).getByRole("button", { name: "Cancel" }).click();
     await expect(dialog(page)).toHaveCount(0);
-    await expect(choice(page, "Layout", "Grid")).toHaveAttribute(
-      "aria-pressed",
-      "true"
-    );
+    await expect(layout(page)).toHaveValue("grid");
     await expect(button(page, "Undo")).toBeDisabled();
 
-    await choice(page, "Layout", "Row").click();
+    await layout(page).selectOption("Row");
     await dialog(page).getByRole("button", { name: "Change layout" }).click();
-    await expect(choice(page, "Layout", "Row")).toHaveAttribute(
-      "aria-pressed",
-      "true"
-    );
+    await expect(layout(page)).toHaveValue("row");
     const [grid] = await storedItems(page);
     expect(grid.layoutRules).toEqual({
       display: "flex",
@@ -636,7 +705,7 @@ test.describe("the layout of a container", () => {
     expect(grid.children[1].layoutRules).toEqual({ aspect_ratio: 2 });
 
     // Nothing custom is lost between a row and a column, so there is no question.
-    await choice(page, "Layout", "Column").click();
+    await layout(page).selectOption("Column");
     await expect(dialog(page)).toHaveCount(0);
     await choice(page, "Horizontal", "Center").click();
     await choice(page, "Vertical", "Spread").click();
@@ -740,7 +809,7 @@ test.describe("the layout of a container", () => {
     await button(page, "Lock Sensors").click();
     await expect(number("x")).toBeDisabled();
     await expect(field(page, "Gap")).toBeDisabled();
-    await expect(choice(page, "Layout", "Row")).toBeDisabled();
+    await expect(layout(page)).toBeDisabled();
     await expect(button(page, "Use 2 equal columns")).toBeDisabled();
     await expect(button(page, "Remove Rows")).toBeDisabled();
   });
@@ -968,9 +1037,7 @@ test.describe("the size of an element in a container", () => {
     await commit(number(page, "Width"), "90");
     await commit(number(page, "Gap"), "6");
     await button(page, "Remove Shrink").click();
-    await expect(
-      properties(page).getByRole("button", { name: "Grid", exact: true })
-    ).toBeFocused();
+    await expect(layout(page)).toBeFocused();
     expect(await storedRules(page, "inner")).toEqual({
       display: "grid",
       columns: 2,
@@ -1002,5 +1069,186 @@ test.describe("the size of an element in a container", () => {
     await row(page, "deep").click();
     await expect(page.getByText(NOTICE)).toBeVisible();
     await expect(number(page, "Width")).toHaveCount(0);
+  });
+});
+
+test.describe("a container that starts or stops arranging its elements", () => {
+  const FREE = "opendisplay_studio/free_container";
+  const stored = async (page: Page, id: string): Promise<ContainerItem> => {
+    const { dashboard: exported } = parse((await exportAs(page, "YAML")).text);
+    const items: ContainerItem[] = exported.items;
+    const found = items.find((item) => item.id === id);
+    if (!found) throw new Error(`No container ${id}`);
+    return found;
+  };
+  const open = async (page: Page, name: string, id: string) => {
+    await button(page, "Dashboards").click();
+    await openDashboard(page, name);
+    await row(page, id).click();
+  };
+  const refusal = (page: Page) =>
+    page.locator("ods-layout-rules").getByRole("alert");
+
+  /** "Line" has settings that only YAML can write, so there is a question first. */
+  const makeLineAbsolute = async (page: Page) => {
+    await layout(page).selectOption("Absolute");
+    await page
+      .locator("ods-confirm-dialog")
+      .getByRole("button", { name: "Change layout" })
+      .click();
+  };
+
+  test("an empty one becomes a row and absolute again, one undo each", async ({
+    page,
+  }) => {
+    await open(page, placed.name, "empty");
+    const before = await stored(page, "empty");
+    const rules = page.locator("ods-layout-rules");
+    const gap = rules.getByRole("spinbutton", { name: "Gap", exact: true });
+    await expect(layout(page)).toHaveValue("absolute");
+    await expect(gap).toHaveCount(0);
+
+    await layout(page).focus();
+    await layout(page).selectOption("Row");
+    await expect(gap).toHaveValue("8");
+    await expect(layout(page)).toBeFocused();
+    const layoutRules = { display: "flex", gap: 8, padding: 8 };
+    expect(await stored(page, "empty")).toEqual({ ...before, layoutRules });
+
+    await layout(page).focus();
+    await layout(page).selectOption("Absolute");
+    await expect(gap).toHaveCount(0);
+    await expect(layout(page)).toBeFocused();
+    expect(await stored(page, "empty")).toEqual(before);
+
+    await button(page, "Undo").click();
+    await expect(layout(page)).toHaveValue("row");
+    await button(page, "Undo").click();
+    await expect(layout(page)).toHaveValue("absolute");
+    await expect(button(page, "Undo")).toBeDisabled();
+  });
+
+  test("the elements keep their order and size, and then the place they got", async ({
+    page,
+  }) => {
+    await open(page, placed.name, "pair");
+    await layout(page).selectOption("Row");
+    expect((await stored(page, "pair")).children).toMatchObject([
+      { id: "first", layoutRules: { w: 60, h: 40 } },
+      { id: "second", layoutRules: { w: 50, h: 30 } },
+    ]);
+    const frames = async () => [
+      await frameOf(page, "first"),
+      await frameOf(page, "second"),
+    ];
+    // The harness gives them the height of the row and knows no padding.
+    const arranged = [
+      [20, 100, 60, 80],
+      [88, 100, 50, 80],
+    ];
+    await expect.poll(frames).toEqual(arranged);
+
+    await layout(page).selectOption("Absolute");
+    await expect(layout(page)).toHaveValue("absolute");
+    const { children } = await stored(page, "pair");
+    expect(children.map((child) => child.layoutRules)).toEqual([
+      undefined,
+      undefined,
+    ]);
+    expect(await frames()).toEqual(arranged);
+    // They can be placed by hand again.
+    await outline(page, "first").click();
+    await page.keyboard.press("ArrowRight");
+    expect((await frameOf(page, "first"))[0]).toBeGreaterThan(arranged[0][0]);
+  });
+
+  test("an element that needs a fixed place is named, until it is in a group", async ({
+    page,
+  }) => {
+    await open(page, placed.name, "wall");
+    await layout(page).selectOption("Row");
+    await expect(refusal(page)).toHaveText(
+      /^\s*Pattern cannot be in a row\.\s+Its type needs a fixed place\.\s+Group it first\.\s*$/
+    );
+    await expect(layout(page)).toHaveValue("absolute");
+    await expect(button(page, "Undo")).toBeDisabled();
+    await row(page, "pair").click();
+    await expect(refusal(page)).toHaveCount(0);
+    await row(page, "wall").click();
+    await expect(refusal(page)).toHaveCount(0);
+
+    await row(page, "pattern").click();
+    await page.keyboard.press("Control+g");
+    // A group scales what is in it, so it has no layout.
+    await expect(page.locator("ods-layout-rules")).toHaveCount(0);
+    await row(page, "wall").click();
+    await layout(page).selectOption("Row");
+    await expect(layout(page)).toHaveValue("row");
+    await expect(refusal(page)).toHaveCount(0);
+  });
+
+  test("custom settings are given up only on purpose", async ({ page }) => {
+    await open(page, sensors.name, "grid");
+    await layout(page).selectOption("Absolute");
+    const dialog = page.locator("ods-confirm-dialog");
+    await expect(dialog.getByRole("listitem")).toHaveText([
+      "Sensors: Columns 2fr 1fr",
+      "Sensors: Padding 8 16",
+      "Sensors: Rows 1fr 2fr",
+      "Cell: Aspect ratio 2",
+    ]);
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(layout(page)).toHaveValue("grid");
+    expect(await callCount(page, FREE)).toBe(0);
+
+    await layout(page).selectOption("Absolute");
+    await dialog.getByRole("button", { name: "Change layout" }).click();
+    await expect(layout(page)).toHaveValue("absolute");
+    expect(await stored(page, "grid")).not.toHaveProperty("layoutRules");
+  });
+
+  test("an answer about elements that have changed since is ignored", async ({
+    page,
+  }) => {
+    await open(page, labels.name, "line");
+    await onCommand(page, FREE, "wait");
+    await makeLineAbsolute(page);
+    await expect(layout(page)).toHaveValue("row");
+    const gap = page
+      .locator("ods-layout-rules")
+      .getByRole("spinbutton", { name: "Gap", exact: true });
+    await commit(gap, "3");
+    await finishCommands(page, FREE);
+    await expect(gap).toHaveValue("3");
+    await expect(layout(page)).toHaveValue("row");
+    await button(page, "Undo").click();
+    await expect(button(page, "Undo")).toBeDisabled();
+
+    await makeLineAbsolute(page);
+    await finishCommands(page, FREE);
+    await expect(layout(page)).toHaveValue("absolute");
+  });
+
+  test("a failure changes nothing and says so", async ({ page }) => {
+    await open(page, labels.name, "line");
+    await onCommand(page, FREE, "refuse");
+    await makeLineAbsolute(page);
+    await expect(page.getByText("dashboard limit reached")).toBeVisible();
+    await expect(layout(page)).toHaveValue("row");
+    await expect(button(page, "Undo")).toBeDisabled();
+  });
+
+  test("elements that look different are named, and one undo brings all back", async ({
+    page,
+  }) => {
+    await open(page, labels.name, "line");
+    const before = await stored(page, "line");
+    await makeLineAbsolute(page);
+    await expect(
+      page.getByText("These elements can look a little different now: Label")
+    ).toBeVisible();
+    await button(page, "Undo").click();
+    expect(await stored(page, "line")).toEqual(before);
+    await expect(button(page, "Undo")).toBeDisabled();
   });
 });

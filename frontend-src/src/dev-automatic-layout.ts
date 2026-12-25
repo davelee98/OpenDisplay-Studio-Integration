@@ -1,5 +1,11 @@
 import type { LayoutChildRules, LayoutContainerRules } from "./layout-schema";
-import type { ContainerItem, ItemBounds, StudioItem } from "./types";
+import { itemBounds, translateItem } from "./geometry";
+import type {
+  ContainerItem,
+  FreedContainer,
+  ItemBounds,
+  StudioItem,
+} from "./types";
 
 /**
  * The harness's stand-in for the layout engine: enough to give the editor frames that
@@ -96,4 +102,37 @@ export const mockAutomaticFrames = (
   }
   const isRow = !("direction" in rules) || rules.direction === "row";
   return flexFrames(children, inside, gap, isRow, naturalSize);
+};
+
+/** Stores a container or an Inklet in a frame; the harness only moves a primitive to it. */
+const storeFrame = (item: StudioItem, frame: ItemBounds): void => {
+  if (item.kind === "widget") item.frame = frame;
+  else if (item.kind === "container") Object.assign(item, frame);
+  else {
+    const { x, y } = itemBounds(item);
+    translateItem(item, frame.x - x, frame.y - y);
+  }
+};
+
+/**
+ * An automatic container with its elements stored where `bounds` has them on the display.
+ * Only a text in a frame that is narrower than it cannot look the same here.
+ */
+export const mockFreedContainer = (
+  automatic: ContainerItem,
+  bounds: Record<string, ItemBounds>,
+  naturalSize: (item: StudioItem) => Size
+): FreedContainer => {
+  const container = structuredClone(automatic);
+  const { x, y, width, height } = bounds[container.id];
+  Object.assign(container, { width, height });
+  const changed: string[] = [];
+  for (const item of container.children) {
+    const frame = bounds[item.id];
+    if (!frame) continue;
+    storeFrame(item, { ...frame, x: frame.x - x, y: frame.y - y });
+    const isText = item.kind === "primitive" && item.primitive.type === "text";
+    if (isText && frame.width < naturalSize(item).width) changed.push(item.id);
+  }
+  return { container, changed };
 };

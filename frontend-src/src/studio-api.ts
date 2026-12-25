@@ -6,6 +6,7 @@ import type {
   DashboardPicture,
   DashboardVersion,
   DisplayChange,
+  FreedContainer,
   DisplayDevice,
   FontInfo,
   HomeAssistant,
@@ -98,6 +99,18 @@ export const changeDisplay = (
     dashboard,
     display: dashboard.display,
     ...(colorMap && { colorMap }),
+  });
+
+/** An automatic container with its elements stored where they are now; nothing is saved. */
+export const freeContainer = (
+  hass: HomeAssistant,
+  dashboard: Dashboard,
+  containerId: string
+): Promise<FreedContainer> =>
+  hass.callWS<FreedContainer>({
+    type: "opendisplay_studio/free_container",
+    dashboard,
+    container_id: containerId,
   });
 
 /** What is stored for a dashboard now, whatever the panel knows about it. */

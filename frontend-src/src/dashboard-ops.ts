@@ -8,6 +8,7 @@ import {
   findItem,
   isAutomatic,
   isContainer,
+  isGroup,
   locate,
   moveItem,
   moveRelative,
@@ -22,6 +23,11 @@ import {
   translateItem,
   workingArea,
 } from "./geometry";
+import {
+  arrangeElements,
+  keepSize,
+  refusedElement,
+} from "./becoming-automatic";
 import { createId } from "./ids";
 import { PALETTE_COLORS } from "./palettes";
 import { clamp } from "./math";
@@ -32,8 +38,10 @@ import {
   type CornerPrimitive,
 } from "./primitive-shape";
 import {
+  containerLayoutOf,
   planLayoutChange,
   setLayoutRule,
+  type ContainerLayout,
   type LayoutChoice,
 } from "./layout-controls";
 import type { LayoutRuleValues } from "./layout-schema";
@@ -535,14 +543,50 @@ export const changeLayoutRule = (
   if (item && !item.locked) setLayoutRule(item, key, value);
 };
 
+/** Gives a container another layout and leaves its elements to that. */
+const setLayout = (container: ContainerItem, layout: ContainerLayout): void => {
+  const { rules } = planLayoutChange(container, layout);
+  if (rules) container.layoutRules = rules;
+  else delete container.layoutRules;
+};
+
+/**
+ * Makes a container arrange its elements in another way. One that was absolute takes them in
+ * the order in which they lie on the display, unless one of them cannot be arranged. `bounds`
+ * is where the last picture has them.
+ */
 export const changeLayout = (
   dashboard: Dashboard,
   itemId: string,
-  choice: LayoutChoice
+  choice: LayoutChoice,
+  definitions: PrimitiveDefinition[],
+  bounds?: Record<string, ItemBounds>
 ): void => {
   const container = unlockedContainer(dashboard, itemId);
+  if (!container || isGroup(container)) return;
+  if (!isAutomatic(container)) {
+    if (refusedElement(container, definitions)) return;
+    arrangeElements(container, choice, definitions, bounds);
+    const parent = locate(dashboard.items, itemId)?.parent;
+    if (parent && isAutomatic(parent)) {
+      // Without this it would have the size of its content from now on.
+      const size = bounds?.[itemId] ?? container;
+      keepSize(container, size, containerLayoutOf(parent.layoutRules ?? {}));
+    }
+  }
+  setLayout(container, choice);
+};
+
+/** Makes a container absolute. `freed` has its elements where its layout has put them. */
+export const makeAbsolute = (
+  dashboard: Dashboard,
+  freed: ContainerItem
+): void => {
+  const container = unlockedContainer(dashboard, freed.id);
   if (!container) return;
-  container.layoutRules = planLayoutChange(container, choice).rules;
+  const { x, y, width, height, children } = freed;
+  Object.assign(container, { x, y, width, height, children });
+  setLayout(container, "absolute");
 };
 
 /** The current literal of a field, which a new expression starts from. */

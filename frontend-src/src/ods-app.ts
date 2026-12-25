@@ -63,6 +63,7 @@ import {
   catalogCascadePosition,
   changeLayout,
   changeLayoutRule,
+  makeAbsolute,
   createPrimitiveItem,
   renameItem,
   createWidgetItem,
@@ -163,7 +164,7 @@ import {
 import { matchingLayout, withFittingLayout } from "./ready-made-layouts";
 import { snapToGrid, workingArea } from "./geometry";
 import { DashboardPictures } from "./dashboard-pictures";
-import { planLayoutChange, type LayoutChoice } from "./layout-controls";
+import { planLayoutChange, type ContainerLayout } from "./layout-controls";
 import { FocusSource } from "./focus-source";
 import { History } from "./history";
 import { removeMisplacedRules } from "./misplaced-rules";
@@ -371,7 +372,7 @@ interface PendingLayout extends LayoutChange {
 /** The layout the user chose for a container of an advanced dashboard. */
 interface LayoutQuestion {
   itemId: string;
-  choice: LayoutChoice;
+  choice: ContainerLayout;
 }
 
 /**
@@ -3002,7 +3003,40 @@ export class OdsApp extends LitElement {
 
   private applyLayoutChoice({ itemId, choice }: LayoutQuestion): void {
     if (!this.policy.allows("rules", [itemId])) return;
-    this.mutate((next) => changeLayout(next, itemId, choice));
+    if (choice === "absolute") {
+      void this.freeContainer(itemId);
+      return;
+    }
+    const bounds = this.preview?.itemBounds;
+    this.mutate((next) =>
+      changeLayout(next, itemId, choice, this.primitives, bounds)
+    );
+  }
+
+  /** Makes a container absolute once the backend has said where its elements are. */
+  private async freeContainer(itemId: string): Promise<void> {
+    const { hass, current: asked } = this;
+    if (!hass || !asked) return;
+    // An answer about elements that have changed since is of no use.
+    const isWanted = (): boolean =>
+      this.isBeingEdited(asked.id) &&
+      !this.yamlDraft &&
+      this.current !== undefined &&
+      isPictureOf(asked, this.current);
+    this.error = "";
+    try {
+      const freed = await api.freeContainer(hass, asked, itemId);
+      if (!isWanted()) return;
+      this.mutate((next) => makeAbsolute(next, freed.container));
+      const names = freed.container.children
+        .filter(({ id }) => freed.changed.includes(id))
+        .map(({ name }) => name);
+      if (names.length === 0) return;
+      this.showNotice(strings.layoutRules.looksDifferent(names.join(", ")));
+    } catch (error) {
+      if (!isWanted()) return;
+      this.error = messageFrom(error, strings.layoutRules.absoluteFailed);
+    }
   }
 
   private acceptLayoutChoice(): void {
