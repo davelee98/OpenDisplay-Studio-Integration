@@ -1197,7 +1197,8 @@ Sources: [`compiler.py`][compiler], [`preview-refresh.ts`][preview-refresh].
   Inklet are not: the renderer decides where it goes, so a new state of them never brings it back.
   If an Inklet fails, its sources still count.
 - The Media Source renders on every request, so nothing there depends on this.
-- The preview does not use [`next_change_at`](#when-it-changes).
+- The preview does not use [`next_change_at`](#when-it-changes). Automatic refreshing of a display
+  uses both: the entities of the last picture and `next_change_at` decide when it is drawn again.
 
 ### Development and testing
 

@@ -107,8 +107,8 @@ To pick a device, use `selector: { device: {} }` and `data: device_entities`. Ea
 you the device name, model, area and a list of entities with their current states. See
 [Device card](../custom_components/opendisplay_studio/widgets/device_card/widget.yml).
 For a provider that reads several entities per pick, override `entities_read(source_id, value)`
-to return their ids as a set. The preview refreshes when any of those states changes. By
-default it watches the picked id.
+to return their ids as a set. The preview refreshes when any of those states changes, and so
+does a display that Studio keeps up to date. By default they watch the picked id.
 
 When a source fails or takes longer than 10 seconds, `context.data` holds what it returned
 last, up to 24 hours old. `context.old_data_from("calendars")` tells you since when: it
@@ -281,8 +281,8 @@ and design for the smallest and a large frame, not only the default.
 ### Say when it changes
 
 A display shows the same picture for hours. If your widget depends on the time, such as an
-event that ends, tell Studio when it will look different. An automation can then refresh the
-display at that moment. Write a second function in `renderer.py` and export it as `NEXT_CHANGE`:
+event that ends, tell Studio when it will look different. An automation, or the automatic
+refreshing of Studio, can then update the display at that moment. Write a second function in `renderer.py` and export it as `NEXT_CHANGE`:
 
 ```python
 from opendisplay_studio.sdk import earliest, next_midnight

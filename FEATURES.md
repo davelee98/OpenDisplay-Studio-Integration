@@ -122,7 +122,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Send to device | From the editor, also a Draft or unsaved edits. Automations send saved Ready dashboards with the action `opendisplay_studio.send_dashboard` and pick them by name. Dithering and refresh mode are those of the dashboard, or the defaults of OpenDisplay | A send from the editor never changes the schedule (phase 15) |
 | Choosing where to send | The editor sends to the one display the dashboard is linked to. The action sends to it too, or to one or more others of the same size, and names each display whose failure was reported | To any display of the right size, or to several at once, from the editor too (R 14.8) |
 | Waiting for a display | With OpenDisplay from HACS, the answer of the action says whether the picture was delivered or waits for a sleeping display. The editor says so too, and later whether a waiting picture arrived, or why it was dropped. It names a waiting picture of another dashboard. Home Assistant's own OpenDisplay integration reports nothing, so there the editor says that nobody can tell | Keep |
-| Refreshing | The user writes an HA automation. Studio updates a display for it at most every 15 minutes, or every minute on USB, and sends the latest request when that time is over. It never replaces a picture that a person sent and that still waits for a sleeping display | Studio combines changes and renders the latest data when due. Set a [minimum refresh interval](#studio-refresh-and-pause) per display. Quiet hours hold only automatic content refresh (R 15.1). |
+| Refreshing | The user writes an HA automation. Studio updates a display for it at most every 15 minutes, or every minute on USB, and sends the latest request when that time is over. It never replaces a picture that a person sent and that still waits for a sleeping display. Studio can already keep a display up to date by itself, but nothing in the panel turns that on yet | Studio combines changes and renders the latest data when due. Set a [minimum refresh interval](#studio-refresh-and-pause) and a longest one per display, which is one hour at first. Quiet hours hold only automatic content refresh (R 15.1). |
 | Switching dashboards | The user writes an HA automation | Rules by time or HA trigger work during quiet hours. Timed switches and returns happen when due, even inside the refresh interval (R 15.2, 15.3) |
 | Response to a button or touch | Not possible | A button or touch rule runs immediately unless the display is paused (R 15.2, 15.9) |
 | Next and previous dashboard | Not possible | A rule can move through a list of dashboards the user chooses, for example with the left and right buttons of the display (R 15.7) |
@@ -183,7 +183,11 @@ unconfirmed. On resume, Studio checks what is due now and respects the remaining
 It never replays missed sends.
 
 While a picture that a person sent waits for a sleeping display, no automation replaces it, not even
-with `force`. After its arrival the interval runs, and then the latest request goes out.
+with `force`. After its arrival the interval runs, and then the latest request goes out. Automatic
+refreshing waits for the picture and the request of an automation as well. It replaces only its own.
+
+After a person or an automation sent another dashboard, the normal one returns with the next
+refresh: after the minimum interval if something changed, at the latest after the longest one.
 
 **Pause Studio updates** leaves manual control available. A person choosing Send now is
 different from a button that triggers a rule. An automation cannot override pause by invoking

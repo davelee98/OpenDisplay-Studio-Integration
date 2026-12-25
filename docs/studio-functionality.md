@@ -420,6 +420,8 @@ call it.
   the four numbers. A later send also counts if it was `unchanged` or waits for the same picture. One
   that could not be drawn does not count. Other senders do not either. If the upload of the later
   picture failed, the editor shows that error, and the action still says `replaced`.
+- One such call mostly ends as `waiting` instead: a person sent another dashboard while it was drawn.
+  It goes out after the interval, in place of an older call that waits.
 - Every display is tried. If one is unknown, unavailable or of another size, or its upload reports
   a failure, the action ends with an error that names each such display and why. An upload that
   stops because OpenDisplay is unloaded or reloaded counts as failed.
