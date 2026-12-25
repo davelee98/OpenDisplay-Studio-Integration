@@ -385,6 +385,12 @@ export const german: StringsOverride = {
     maybeStored: (name: string): string =>
       `Beim Speichern von „${name}“ kam keine Antwort, und es wurde nichts gesendet. ` +
       "Sieh in der Liste der Dashboards nach. Wenn es dort ist, öffne es und mach dort weiter. Wenn nicht, beginne neu.",
+    maybeStoredListOld: (name: string): string =>
+      `Beim Speichern von „${name}“ kam keine Antwort, und es wurde nichts gesendet. ` +
+      "Auch die Liste der Dashboards konnte nicht geladen werden. Lade die Seite neu und sieh dort nach, bevor du neu beginnst.",
+    notStored: (name: string): string =>
+      `„${name}“ wurde nicht gespeichert. Öffne die Anleitung, um es erneut zu versuchen.`,
+    reason: (reason: string): string => `Der Grund: ${reason}`,
     noDisplay:
       "Studio hat kein Display gefunden. Füge deins in Home Assistant hinzu. Displays in der Nähe erscheinen dort von selbst. Suche danach erneut.",
     unavailable: (names: string): string =>

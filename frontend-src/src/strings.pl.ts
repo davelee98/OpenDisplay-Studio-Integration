@@ -389,6 +389,12 @@ export const polish: StringsOverride = {
     maybeStored: (name: string): string =>
       `Podczas zapisywania dashboardu „${name}” nie było odpowiedzi i nic nie zostało wysłane. ` +
       "Poszukaj go na liście dashboardów. Jeśli tam jest, otwórz go i kontynuuj. Jeśli go nie ma, zacznij od nowa.",
+    maybeStoredListOld: (name: string): string =>
+      `Podczas zapisywania dashboardu „${name}” nie było odpowiedzi i nic nie zostało wysłane. ` +
+      "Listy dashboardów też nie udało się wczytać. Odśwież stronę i sprawdź listę, zanim zaczniesz od nowa.",
+    notStored: (name: string): string =>
+      `Dashboard „${name}” nie został zapisany. Otwórz przewodnik, aby spróbować ponownie.`,
+    reason: (reason: string): string => `Powód: ${reason}`,
     noDisplay:
       "Studio nie znalazło wyświetlacza. Dodaj swój w Home Assistant, gdzie wyświetlacze w pobliżu pojawiają się same. Potem poszukaj ponownie.",
     unavailable: (names: string): string =>

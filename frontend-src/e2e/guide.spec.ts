@@ -462,6 +462,23 @@ test.describe("when no answer comes", () => {
     });
   }
 
+  test("to the save and the list, it names what may be stored", async ({
+    page,
+  }) => {
+    await start(page);
+    await showSending(page);
+    await onCommand(page, CREATE, "lose");
+    await onCommand(page, "opendisplay_studio/bootstrap", "refuse");
+    await press(page, "Send to Hallway display");
+
+    await expect(guide(page)).toHaveCount(0);
+    await expect(news(page)).toContainText(
+      "No answer came when “My day” was saved, and nothing was sent. " +
+        "The list of dashboards could not be loaded either. Reload the page and look there before you start again."
+    );
+    expect(await callCount(page, SEND)).toBe(0);
+  });
+
   test("to a save after the guide was closed, the next one starts from the beginning", async ({
     page,
   }) => {
@@ -810,11 +827,74 @@ test.describe("closing it", () => {
     await expect(guide(page)).toHaveCount(0);
     await finishCommands(page);
 
-    await expect(news(page)).toContainText("dashboard limit reached");
+    await expect(news(page)).toHaveAttribute("alert-type", "error");
+    await expect(news(page)).toContainText(
+      "“My day” was not saved. Open the guide to try again. The reason: dashboard limit reached"
+    );
     await emptyList(page).click();
     await expectStep(page, 3, "Send it");
+    await expect(news(page)).toHaveCount(0);
     await expect(button(page, "Send to Hallway display")).toBeEnabled();
+    await expect(guide(page).getByRole("alert")).toHaveText(
+      "dashboard limit reached"
+    );
     expect(await callCount(page, SEND)).toBe(0);
+  });
+
+  test("a save that fails then leaves no word of that after the next try", async ({
+    page,
+  }) => {
+    await start(page);
+    await showSending(page);
+    await onCommand(page, CREATE, "unconfirmed");
+    await onCommand(page, CREATE, "wait");
+    await press(page, "Send to Hallway display");
+    await expect(status(page)).toHaveText("Saving…");
+    await page.keyboard.press("Escape");
+    await expect(guide(page)).toHaveCount(0);
+    await finishCommands(page);
+    await expect(news(page)).toContainText(
+      "“My day” was not saved. Open the guide to try again."
+    );
+    await expect(news(page)).not.toContainText("edits");
+    await emptyList(page).click();
+    await expect(button(page, "Send to Hallway display")).toBeEnabled();
+    await press(page, "Send to Hallway display");
+    await expect
+      .poll(async () => {
+        await finishCommands(page);
+        return heading(page).textContent();
+      })
+      .toContain("Your dashboard is saved");
+    await press(page, "Done");
+
+    await expect(guide(page)).toHaveCount(0);
+    await expect(news(page)).toHaveCount(0);
+    expect(await stored(page)).toHaveLength(1);
+  });
+
+  test("a word about it in the editor of another dashboard moves nothing", async ({
+    page,
+  }) => {
+    await start(page, { dashboards: "demo" });
+    await openGuideFromNew(page);
+    await showSending(page);
+    await onCommand(page, CREATE, "refuse");
+    await onCommand(page, CREATE, "wait");
+    await press(page, "Send to Hallway display");
+    await expect(status(page)).toHaveText("Saving…");
+    await page.keyboard.press("Escape");
+    await openDashboard(page, "Kitchen display");
+    const canvas = page.locator("ods-canvas img").first();
+    await expect(canvas).toBeVisible();
+    await expect(page.locator("ods-app .shell")).toBeVisible();
+    const before = await canvas.boundingBox();
+    await finishCommands(page, CREATE);
+
+    await expect(news(page)).toContainText("“My day” was not saved.");
+    expect(await canvas.boundingBox()).toEqual(before);
+    await news(page).getByRole("button", { name: "Dismiss alert" }).click();
+    await expect(news(page)).toHaveCount(0);
   });
 
   test("at the last step draws it anew when it is opened again", async ({

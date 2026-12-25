@@ -506,7 +506,8 @@ export class OdsApp extends LitElement {
         gap: 8px;
         pointer-events: none;
       }
-      .layout-note {
+      .layout-note,
+      .guide-news.hint {
         justify-self: center;
       }
       .narrow-warning {
@@ -828,6 +829,7 @@ export class OdsApp extends LitElement {
     if (!(await this.readyToOpen())) return;
     this.closeNewDashboard();
     this.clearErrors();
+    this.guideNews = this.guideNews.filter((news) => !news.isUntilGuideOpens);
     this.guide.open(chosen);
   }
 
@@ -4055,6 +4057,20 @@ export class OdsApp extends LitElement {
     );
   }
 
+  /** The same over the canvas, which does not move for it. */
+  private renderGuideHint(news: GuideNews): TemplateResult {
+    return html`
+      <ha-alert
+        class="guide-news hint"
+        alert-type=${news.type}
+        dismissable
+        @alert-dismissed-clicked=${() => this.closeGuideNews(news)}
+      >
+        <div class="hint-text" role="group" tabindex="0">${news.text}</div>
+      </ha-alert>
+    `;
+  }
+
   private closeDeliveryStatus(): void {
     this.deliveries.close();
     void this.focusPage();
@@ -4171,6 +4187,7 @@ export class OdsApp extends LitElement {
           .message=${this.deliveries.message(this.hass)}
           @delivery-status-close=${this.closeDeliveryStatus}
         ></ods-delivery-status>
+        ${this.guideNews.map((news) => this.renderGuideHint(news))}
         ${this.renderLayoutNote()} ${this.renderNarrowWarning()}
       </div>
     `;
@@ -4219,10 +4236,9 @@ export class OdsApp extends LitElement {
           }}
         ></ods-header>
         ${this.renderError()} ${this.renderVersionLost()} ${this.renderNotice()}
-        ${this.renderGuideNews()} ${this.renderMisfit(dashboard)}
-        ${this.renderTab(dashboard)} ${this.renderHints()}
-        ${this.renderImportDialog()} ${this.renderShortcutsDialog()}
-        ${this.renderSettingsDialog()}
+        ${this.renderMisfit(dashboard)} ${this.renderTab(dashboard)}
+        ${this.renderHints()} ${this.renderImportDialog()}
+        ${this.renderShortcutsDialog()} ${this.renderSettingsDialog()}
       </div>
     `;
   }

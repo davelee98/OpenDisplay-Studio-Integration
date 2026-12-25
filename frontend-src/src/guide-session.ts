@@ -5,7 +5,12 @@ import {
   withEntityChosen,
   withSlotChosen,
 } from "./entity-questions";
-import { isUnanswered, MaybeStoredError, messageFrom } from "./error-message";
+import {
+  isSaveUnconfirmed,
+  isUnanswered,
+  MaybeStoredError,
+  messageFrom,
+} from "./error-message";
 import {
   beginGuide,
   hasStarter,
@@ -36,6 +41,8 @@ import type {
 export interface GuideNews {
   type: DeliveryMessage["type"] | "error";
   text: string;
+  /** The guide says it itself once it is open again. */
+  isUntilGuideOpens?: boolean;
 }
 
 /** How a send ended. */
@@ -54,11 +61,24 @@ const outcomeOf = (reason: unknown): Outcome =>
 /** Where to look for a dashboard that may be stored. */
 const newsAboutUnsure = (
   { name }: Dashboard,
-  { isListOld, message }: MaybeStoredError
-): GuideNews => ({
-  type: "warning",
-  text: isListOld ? message : strings.guide.maybeStored(name),
-});
+  { isListOld }: MaybeStoredError
+): GuideNews => {
+  const { maybeStored, maybeStoredListOld } = strings.guide;
+  const textFor = isListOld ? maybeStoredListOld : maybeStored;
+  return { type: "warning", text: textFor(name) };
+};
+
+/** After a save that surely failed. An unconfirmed one has no reason to tell. */
+const newsAboutFailedSave = (
+  { name }: Dashboard,
+  reason: unknown
+): GuideNews => {
+  const text = strings.guide;
+  const why = messageFrom(reason, strings.app.createFailed);
+  const sentences = [text.notStored(name)];
+  if (!isSaveUnconfirmed(reason)) sentences.push(text.reason(why));
+  return { type: "error", text: sentences.join(" ") };
+};
 
 const newsAbout = (
   { name }: Dashboard,
@@ -337,28 +357,33 @@ export class GuideSession {
     await this.draw();
   }
 
-  private async draw(): Promise<void> {
+  private async draw(saveError = ""): Promise<void> {
     const { prepared } = this.guide ?? {};
     if (!prepared) return;
     this.change({ picture: undefined });
-    const picture = await this.ask(
+    const drawing = this.ask(
       "drawing",
       (hass) => api.previewSending(hass, prepared),
       (error) => messageFrom(error, strings.app.previewFailed)
     );
-    if (picture) this.change({ picture });
+    if (saveError) this.change({ error: saveError });
+    const picture = await drawing;
+    if (picture) this.change({ picture, error: saveError });
   }
 
-  /** The guide was closed at the last step: the data and the names in use may be others. */
+  /**
+   * The guide was closed at the last step: the data and the names in use may be others. It
+   * still says why a save failed after that.
+   */
   private drawAgain(): void {
     const { guide } = this;
     if (guide?.step !== "send" || !guide.prepared || isConfirming(guide)) {
       return;
     }
-    const { prepared } = guide;
+    const { prepared, error } = guide;
     const name = freeName(prepared, this.owner.dashboards(), prepared.language);
     this.change({ prepared: { ...prepared, name } });
-    void this.draw();
+    void this.draw(error);
   }
 
   /**
@@ -402,8 +427,12 @@ export class GuideSession {
         return undefined;
       }
       const error = messageFrom(reason, strings.app.createFailed);
-      if (this.guide?.id === id) this.change({ work: undefined, error });
-      if (!this.isShown(id)) this.owner.tell({ type: "error", text: error });
+      const isKept = this.guide?.id === id;
+      if (isKept) this.change({ work: undefined, error });
+      if (!this.isShown(id)) {
+        const news = newsAboutFailedSave(prepared, reason);
+        this.owner.tell({ ...news, isUntilGuideOpens: isKept });
+      }
       return undefined;
     }
   }

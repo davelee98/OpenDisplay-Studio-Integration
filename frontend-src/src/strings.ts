@@ -381,6 +381,12 @@ export const strings = {
     maybeStored: (name: string): string =>
       `No answer came when “${name}” was saved, and nothing was sent. ` +
       "Look for it in the list of dashboards. If it is there, open it to go on. If not, start again.",
+    maybeStoredListOld: (name: string): string =>
+      `No answer came when “${name}” was saved, and nothing was sent. ` +
+      "The list of dashboards could not be loaded either. Reload the page and look there before you start again.",
+    notStored: (name: string): string =>
+      `“${name}” was not saved. Open the guide to try again.`,
+    reason: (reason: string): string => `The reason: ${reason}`,
     noDisplay:
       "Studio found no display. Add yours in Home Assistant, where displays nearby show up by themselves. Then look again.",
     unavailable: (names: string): string =>
