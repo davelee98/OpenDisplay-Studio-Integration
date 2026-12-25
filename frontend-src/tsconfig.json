@@ -82,6 +82,8 @@
     "src/dev-web-addresses.ts",
     "src/types.ts",
     "src/layout-schema.ts",
+    "src/automatic-children.ts",
+    "src/automatic-children.test.ts",
     "src/automatic-placement.ts",
     "src/becoming-automatic.ts",
     "src/becoming-automatic.test.ts",

@@ -18,18 +18,27 @@ const FIELD_EDITS = [
 ] as const;
 export type FieldEdit = (typeof FIELD_EDITS)[number];
 /**
- * Everything else that can change a layout: moving and resizing on the canvas (`drag`),
- * another order or container (`structure`), a new element, and the commands.
+ * Everything else that can change a layout: moving and resizing on the canvas (`drag`) and
+ * letting go of an element there (`drop`), another order or container in the tree
+ * (`structure`), and the commands.
  */
-type Operation = CommandId | FieldEdit | "drag" | "structure" | "insert";
+type Operation = CommandId | FieldEdit | "drag" | "drop" | "structure";
 
 export interface DesignPolicy {
   allows(operation: Operation, ids: string[], destination?: string): boolean;
   withoutFrame(id: string): boolean;
+  /** Whether an element is directly in an automatic container, where its order is its place. */
+  isInOrder(id: string): boolean;
 }
 
+/** What changes no place that is stored: a layout makes room, or closes the gap. */
 const independentOfGeometry = new Set<Operation>([
   "copy",
+  "cut",
+  "paste",
+  "paste-here",
+  "duplicate",
+  "delete-item",
   "rename",
   "toggle-hidden",
   "toggle-locked",
@@ -44,6 +53,23 @@ const independentOfGeometry = new Set<Operation>([
   "zoom-out",
   "zoom-reset",
   "show-shortcuts",
+]);
+
+/** What gives an element another place among those beside it. */
+const reordering = new Set<Operation>([
+  "structure",
+  "bring-to-front",
+  "send-to-back",
+  "move-up",
+  "move-down",
+]);
+
+/** The arrow keys, which move an element in the order when that is what places it. */
+const steps = new Set<Operation>([
+  "nudge-left",
+  "nudge-right",
+  "nudge-up",
+  "nudge-down",
 ]);
 
 const isFieldEdit = (operation: Operation): operation is FieldEdit =>
@@ -70,8 +96,8 @@ export const fieldEdit = (key: string): FieldEdit =>
 export const ruleEdit = (key: string): FieldEdit =>
   isChildRule(key) ? "request" : "rules";
 
-/** A wrapper moves or scales its automatic descendants. An unrelated sibling in
- * the same absolute wrapper is still editable, and new siblings can be added.
+/** On the canvas, a wrapper moves or scales its automatic descendants. An unrelated sibling
+ * in the same absolute wrapper is still editable, and new siblings can be added.
  *
  * The outermost automatic container is placed by its own stored numbers, also inside an
  * absolute container. The properties panel can change those; the canvas cannot move it yet. */
@@ -82,6 +108,9 @@ export const designPolicy = (
 ): DesignPolicy => {
   const protectedIds = new Set<string>();
   const protectedParents = new Set<string>();
+  const inOrder = new Set<string>();
+  /** Being locked keeps an element in its place, also when the order decides that. */
+  const fixed = new Set<string>();
   const missing = new Set<string>();
   const refused: Record<FieldEdit, Set<string>> = {
     place: new Set(),
@@ -101,7 +130,7 @@ export const designPolicy = (
       if (concealed) {
         missing.add(item.id);
       } else if (arranged && bounds && !bounds[item.id]) {
-        // Only compare documents when missing bounds could grant permission to delete.
+        // The picture of an element that was just added is still on its way.
         current ??= matchesPreview();
         if (current) missing.add(item.id);
       }
@@ -109,6 +138,10 @@ export const designPolicy = (
     if (protectedIds.has(item.id) && parent) protectedIds.add(parent.id);
 
     const isPlacedByParent = parent !== undefined && isAutomatic(parent);
+    if (isPlacedByParent) {
+      inOrder.add(item.id);
+      if (item.locked) fixed.add(item.id);
+    }
     if (isPlacedByParent || (arranged && !automatic)) {
       refused.place.add(item.id);
       refused.size.add(item.id);
@@ -127,24 +160,21 @@ export const designPolicy = (
   const withoutFrame = (id: string): boolean => missing.has(id);
   return {
     withoutFrame,
+    isInOrder: (id) => inOrder.has(id),
     allows(operation, ids, destination) {
       if (isFieldEdit(operation)) {
         return ids.every((id) => !refused[operation].has(id));
       }
       if (independentOfGeometry.has(operation)) return true;
-      if (destination && protectedParents.has(destination)) return false;
-      if (
-        operation === "paste" ||
-        operation === "paste-here" ||
-        operation === "insert"
-      ) {
-        return true;
+      const isSteppingInOrder =
+        steps.has(operation) &&
+        ids.length > 0 &&
+        ids.every((id) => inOrder.has(id));
+      if (reordering.has(operation) || isSteppingInOrder) {
+        return ids.every((id) => !fixed.has(id));
       }
-      return ids.every(
-        (id) =>
-          !protectedIds.has(id) ||
-          (operation === "delete-item" && withoutFrame(id))
-      );
+      if (destination && protectedParents.has(destination)) return false;
+      return ids.every((id) => !protectedIds.has(id));
     },
   };
 };

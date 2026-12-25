@@ -9,7 +9,14 @@ import {
   type CommandActions,
   type CommandContext,
 } from "./commands";
-import { circleItem, rectangleItem } from "./test-support";
+import { designPolicy } from "./design-policy";
+import {
+  circleItem,
+  containerItem,
+  rectangleItem,
+  textItem,
+} from "./test-support";
+import type { ContainerItem } from "./types";
 
 const idle: CommandContext = { canUndo: false, canRedo: false };
 
@@ -190,6 +197,25 @@ describe("commands about several items", () => {
   });
 });
 
+describe("commands about the order", () => {
+  const names = (parentRules?: ContainerItem["layoutRules"]) => {
+    const child = textItem("child");
+    const box = containerItem("box", [child], { layoutRules: parentRules });
+    const context = { ...idle, item: child, policy: designPolicy([box]) };
+    const ids = ["bring-to-front", "send-to-back", "move-up"] as const;
+    return ids.map((id) => commandById(id).label(context));
+  };
+
+  it("name the ends of the order in an automatic container, and layers elsewhere", () => {
+    expect(names({ display: "flex" })).toEqual([
+      "Move to end",
+      "Move to start",
+      "Move up",
+    ]);
+    expect(names()).toEqual(["Bring to front", "Send to back", "Move up"]);
+  });
+});
+
 describe("group commands", () => {
   it("are available only when the shell says they apply", () => {
     expect(commandById("group").isEnabled(idle)).toBe(false);
@@ -295,6 +321,18 @@ describe("shortcuts", () => {
       "⌘⇧Z"
     );
     expect(formatShortcut({ key: "Delete" }, false)).toBe("Del");
+    const alt = { key: "ArrowUp", alt: true };
+    expect(formatShortcut(alt, false)).toBe("Alt+↑");
+    expect(formatShortcut(alt, true)).toBe("⌥↑");
+  });
+
+  it("move a row with Alt, and an element on the canvas without", () => {
+    const pressed = (name: string, altKey: boolean) =>
+      commandForKey(key(name, { altKey }))?.id;
+    expect(pressed("ArrowUp", true)).toBe("move-up");
+    expect(pressed("ArrowDown", true)).toBe("move-down");
+    expect(pressed("ArrowLeft", true)).toBeUndefined();
+    expect(pressed("ArrowUp", false)).toBe("nudge-up");
   });
 
   it("gives a command without a shortcut a tooltip of just its label", () => {

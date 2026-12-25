@@ -53,8 +53,6 @@ export type ItemFlag = "locked" | "hidden";
 /** What decides whether a command can run and how it is described. */
 export interface CommandContext {
   policy?: DesignPolicy;
-  pasteParent?: string;
-  pasteHereParent?: string;
   canUndo: boolean;
   canRedo: boolean;
   /** The item the command is about: the selection, or the row whose button was used. */
@@ -112,6 +110,7 @@ export interface Shortcut {
   key: string;
   mod?: boolean;
   shift?: boolean;
+  alt?: boolean;
 }
 
 /** The heading a command has in the shortcuts dialog. */
@@ -160,6 +159,10 @@ const targetsOf = (context: CommandContext): StudioItem[] =>
 
 const hasTargets = (context: CommandContext): boolean =>
   targetsOf(context).length > 0;
+
+/** Whether the layout of a container takes the item in the order of its elements. */
+const isInOrder = ({ item, policy }: CommandContext): boolean =>
+  item !== undefined && Boolean(policy?.isInOrder(item.id));
 
 /** The items an alignment can move: a locked item stays where it is and is not counted. */
 const movableCount = (context: CommandContext): number =>
@@ -374,8 +377,12 @@ const EDITOR_COMMANDS: Command[] = [
   {
     id: "bring-to-front",
     group: "arrange",
-    label: () => strings.commands.bringToFront,
-    icon: () => "mdi:arrange-bring-to-front",
+    label: (context) =>
+      isInOrder(context)
+        ? strings.commands.moveToEnd
+        : strings.commands.bringToFront,
+    icon: (context) =>
+      isInOrder(context) ? "mdi:page-last" : "mdi:arrange-bring-to-front",
     shortcuts: [],
     isEnabled: hasTargets,
     run: (context, actions) =>
@@ -384,8 +391,12 @@ const EDITOR_COMMANDS: Command[] = [
   {
     id: "send-to-back",
     group: "arrange",
-    label: () => strings.commands.sendToBack,
-    icon: () => "mdi:arrange-send-to-back",
+    label: (context) =>
+      isInOrder(context)
+        ? strings.commands.moveToStart
+        : strings.commands.sendToBack,
+    icon: (context) =>
+      isInOrder(context) ? "mdi:page-first" : "mdi:arrange-send-to-back",
     shortcuts: [],
     isEnabled: hasTargets,
     run: (context, actions) =>
@@ -394,9 +405,12 @@ const EDITOR_COMMANDS: Command[] = [
   {
     id: "move-up",
     group: "arrange",
-    label: () => strings.commands.moveUp,
+    label: (context) =>
+      isInOrder(context)
+        ? strings.commands.moveUpInOrder
+        : strings.commands.moveUp,
     icon: () => "mdi:arrow-up",
-    shortcuts: [],
+    shortcuts: [{ key: "ArrowUp", alt: true }],
     isEnabled: hasTargets,
     run: (context, actions) =>
       withTargets(context, (ids) => actions.arrange(ids, "up")),
@@ -404,9 +418,12 @@ const EDITOR_COMMANDS: Command[] = [
   {
     id: "move-down",
     group: "arrange",
-    label: () => strings.commands.moveDown,
+    label: (context) =>
+      isInOrder(context)
+        ? strings.commands.moveDownInOrder
+        : strings.commands.moveDown,
     icon: () => "mdi:arrow-down",
-    shortcuts: [],
+    shortcuts: [{ key: "ArrowDown", alt: true }],
     isEnabled: hasTargets,
     run: (context, actions) =>
       withTargets(context, (ids) => actions.arrange(ids, "down")),
@@ -554,13 +571,10 @@ const BASIC_COMMAND_IDS: ReadonlySet<CommandId> = new Set<CommandId>([
 
 const permitted = (id: CommandId, context: CommandContext): boolean => {
   if (context.basic) return BASIC_COMMAND_IDS.has(id);
-  const destination =
-    id === "paste-here" ? context.pasteHereParent : context.pasteParent;
   return (
     context.policy?.allows(
       id,
-      targetsOf(context).map((item) => item.id),
-      id === "paste" || id === "paste-here" ? destination : undefined
+      targetsOf(context).map((item) => item.id)
     ) ?? true
   );
 };
@@ -593,7 +607,7 @@ const matches = (shortcut: Shortcut, input: KeyInput): boolean => {
     mod === Boolean(shortcut.mod) &&
     // Symbols such as "?" and "+" need Shift on most keyboards; it is part of the key.
     (input.shiftKey === Boolean(shortcut.shift) || isShiftedSymbol(shortcut)) &&
-    !input.altKey
+    input.altKey === Boolean(shortcut.alt)
   );
 };
 
@@ -629,10 +643,12 @@ const KEY_NAMES: Record<string, string> = {
 export const formatShortcut = (shortcut: Shortcut, mac: boolean): string => {
   const key = KEY_NAMES[shortcut.key] ?? shortcut.key.toUpperCase();
   if (mac) {
-    return `${shortcut.mod ? "⌘" : ""}${shortcut.shift ? "⇧" : ""}${key}`;
+    const option = shortcut.alt ? "⌥" : "";
+    return `${option}${shortcut.mod ? "⌘" : ""}${shortcut.shift ? "⇧" : ""}${key}`;
   }
   const parts = [
     shortcut.mod ? "Ctrl" : "",
+    shortcut.alt ? "Alt" : "",
     shortcut.shift ? "Shift" : "",
     key,
   ].filter(Boolean);

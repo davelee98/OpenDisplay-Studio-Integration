@@ -24,6 +24,15 @@ export const baseStyles = css`
     color: currentColor;
     line-height: 1;
   }
+  /* A message for screen readers; the picture shows the same. */
+  .only-spoken {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 `;
 
 /** Small pieces used by more than one element. */

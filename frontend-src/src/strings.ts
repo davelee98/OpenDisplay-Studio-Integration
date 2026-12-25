@@ -46,6 +46,10 @@ export const strings = {
     sendToBack: "Send to back",
     moveUp: "Move up",
     moveDown: "Move down",
+    moveUpInOrder: "Move up",
+    moveDownInOrder: "Move down",
+    moveToStart: "Move to start",
+    moveToEnd: "Move to end",
     align: {
       left: "Align left edges",
       center: "Align centers horizontally",
@@ -574,6 +578,17 @@ export const strings = {
     search: "Search layers",
     searchPlaceholder: "Search layers…",
     rename: "Element name",
+    position: (name: string, place: number, count: number): string =>
+      `${name}: ${place} of ${count}`,
+    moveTitle: (name: string): string => `Move ${name}?`,
+    moveBody:
+      "These settings were made in YAML and have no meaning in the new place. They will be removed.",
+    move: "Move",
+    pasteTitle: "Paste without these settings?",
+    pasteBody:
+      "They were made in YAML and have no meaning in the new place. The pasted elements will not have them.",
+    moveFailed: "The element could not be moved",
+    pasteFailed: "The elements could not be pasted",
     collapseRow: (name: string): string => `Collapse ${name}`,
     expandRow: (name: string): string => `Expand ${name}`,
   },
@@ -592,7 +607,7 @@ export const strings = {
     workingAreaHelp:
       "Padding defines the editable safe area. Snap aligns movement and resizing to pixel increments.",
     automaticLayout:
-      "This element is in an automatic layout. Change its place, size and order in the YAML tab.",
+      "This element is in an automatic layout. Change its place and size in the YAML tab.",
     automaticSelection:
       "An automatic layout is selected. Select one element to change its layout, or use the YAML tab.",
     automaticInGroup:
@@ -677,6 +692,11 @@ export const strings = {
       return `An expression sets its ${label}.`;
     },
     groupFirst: "Group it first.",
+    groupOutside: "Add it outside of the container and group it there first.",
+    lockedContainer: (name: string): string =>
+      `${name} is locked. Unlock it to put something into it.`,
+    tooDeep: (name: string, levels: number): string =>
+      `${name} cannot go there. Containers can be nested at most ${levels} levels deep.`,
     changeFailed: "The layout could not be changed",
     looksDifferent: (names: string): string =>
       `These elements can look different now: ${names}`,
@@ -702,7 +722,7 @@ export const strings = {
     span: "Columns wide",
     rowSpan: "Rows high",
     placedByContainer:
-      "The container decides the place. Change the order in the YAML tab.",
+      "The container decides the place. To change the order, drag the element in the structure, or select it on the canvas and press an arrow key.",
     limits: "Smallest and largest size",
     minWidth: "Smallest width",
     maxWidth: "Largest width",

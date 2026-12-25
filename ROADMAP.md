@@ -1795,6 +1795,13 @@ YAML-only rules protected across all editing paths.
   - Test all three layouts, keyboard parity, reparenting, Reset to Auto and custom
     settings. Each completed gesture is one undo step. Cancellation changes nothing.
     Verify a visual gap edit preserves YAML-only Grid tracks through save and export.
+  - [x] **L5.2a** Commands, tree and keyboard: delete, cut, copy, paste, duplicate, add from
+    the library and change the order in an automatic container, and move elements into and out
+    of it in the tree. An element that a layout cannot arrange is refused with the reason.
+    Taking one out keeps the frame it had. A move or a paste asks before a setting from YAML
+    is lost.
+  - [ ] **L5.2b** Dragging on the canvas with an insertion marker.
+  - [ ] **L5.2c** Handles on the axes that can be controlled.
 
 **Checkpoint 4** — In Design, create and edit all three automatic layouts with Inklets.
 Verify backend previews, selection bounds and undo without requiring hand-written YAML.
@@ -2541,6 +2548,7 @@ steps waiting on upstream support or a layout decision separately and leave them
 | Dark hard-coded theme | HA theme tokens | Panel lives inside HA and follows the user's theme |
 | Children clipped to parent | Not clipped; warning badge | ODL has no clipping |
 | Tree re-parent resets position to 0,0 | Preserve the resolved frame in an absolute parent. Insert in document order in an automatic parent (L5.2). | Automatic layout determines final coordinates. |
+| The last sibling is on top of the tree | In an automatic container the first element is on top of the tree. Up and Left move an element earlier, Down and Right later (L5.2a). Everywhere else the last sibling stays on top. | There the order is the place, and the tree reads like the picture |
 | Reparent to Root inserts at index 0 | Inserted after former parent | Keeps z-order predictable |
 | Import and export YAML (`Ctrl+I`, `Ctrl+E`) | Header buttons for dashboard JSON (phase 11) and YAML (19.10). `Ctrl+E` opens read-only ODL | The YAML tab applies dashboard edits explicitly (19.11). Flat ODL loses layout instructions. |
 | Preview mode (`Ctrl+P`) | — | The canvas already is the rendered preview |
