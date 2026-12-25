@@ -74,6 +74,7 @@ import {
   withEditablePoints,
   type Point,
 } from "./polygon-points";
+import { displayBox, shownArea } from "./framed-picture";
 import { remeasured } from "./primitive-shape";
 import type { Guide, SpacingMark, StickyState } from "./snapping";
 import { itemLocks } from "./locks";
@@ -98,6 +99,7 @@ import type {
   Dashboard,
   ItemBounds,
   LayoutLimits,
+  PictureFit,
   PlacedLayout,
   PrimitiveDefinition,
   PrimitiveItem,
@@ -107,16 +109,19 @@ import type {
 import {
   DEFAULT_VIEWPORT,
   fitViewport,
+  isFitted,
   panBy,
   toggleFit,
   withZoom,
   wheelViewport,
   zoomStep,
+  type ShownArea,
   type Viewport,
 } from "./viewport";
 import type { OdsRegionLayer } from "./ods-region-layer";
 import "./ods-region-layer";
 import "./ods-example-badge";
+import "./ods-frame-cover";
 import "./ods-zoom-bar";
 
 const GESTURE_THRESHOLD = 3;
@@ -719,6 +724,8 @@ export class OdsCanvas extends LitElement {
   @property({ attribute: false }) public policy!: DesignPolicy;
   @property({ attribute: false }) public dashboard!: Dashboard;
   @property({ attribute: false }) public preview?: PreviewState;
+  /** The name of the display whose frame hides the edges, if it is known. */
+  @property() public displayName = "";
   @property({ attribute: false }) public widgets: WidgetDefinition[] = [];
   @property({ attribute: false }) public primitives: PrimitiveDefinition[] = [];
   @property() public selectedItemId = "";
@@ -772,6 +779,8 @@ export class OdsCanvas extends LitElement {
   @state() private gridVisible = true;
   /** While Space is held a drag moves the view, whatever is under the pointer. */
   @state() private spaceHeld = false;
+  /** What the view was fitted to last. */
+  private fittedArea?: ShownArea;
   private stopGesture?: () => void;
   /** Ends a gesture that changes items and puts them back. */
   private cancelChange?: () => void;
@@ -794,6 +803,10 @@ export class OdsCanvas extends LitElement {
     }
     // The elements can be somewhere else now, under a pointer that does not move.
     if (changed.has("preview")) this.refreshDrag?.();
+  }
+
+  protected updated(changed: PropertyValues<this>): void {
+    if (changed.has("preview") && this.preview) this.keepFitted();
   }
 
   disconnectedCallback(): void {
@@ -885,17 +898,32 @@ export class OdsCanvas extends LitElement {
     return { width: stage.clientWidth, height: stage.clientHeight };
   }
 
+  /** The display with the edges that its frame hides, as the picture shows it. */
+  private get shownArea(): ShownArea {
+    return shownArea(this.dashboard.display, this.preview?.fit);
+  }
+
   /** Zoom so the whole display fits the stage with a margin. */
   public fitView(): void {
     const size = this.stageSize;
-    if (size) this.setViewport(fitViewport(size, this.dashboard.display));
+    this.fittedArea = this.shownArea;
+    if (size) this.setViewport(fitViewport(size, this.fittedArea));
+  }
+
+  /** Only the picture tells what the frame hides. A view that was fitted takes that in. */
+  private keepFitted(): void {
+    const { fittedArea: before, shownArea: area, stageSize: size } = this;
+    if (!before || !size) return;
+    const isSame = isFitted(fitViewport(size, before), size, area);
+    if (!isSame && isFitted(this.viewport, size, before)) this.fitView();
   }
 
   /** The Fit button: fit, or back to 100 % when the display already fits. */
   private toggleFitView(): void {
     const size = this.stageSize;
     if (size) {
-      this.setViewport(toggleFit(this.viewport, size, this.dashboard.display));
+      this.fittedArea = this.shownArea;
+      this.setViewport(toggleFit(this.viewport, size, this.fittedArea));
     }
   }
 
@@ -2432,7 +2460,7 @@ export class OdsCanvas extends LitElement {
             draggable="false"
             src=${preview.imageUrl}
             alt=${strings.canvas.previewAlt}
-            style=${styleMap(this.pictureBox(margin))}
+            style=${styleMap(this.pixelBox(preview.fit, margin))}
           />
         `
       )}
@@ -2444,7 +2472,8 @@ export class OdsCanvas extends LitElement {
           <ods-example-badge style=${styleMap(position)}></ods-example-badge>
         `;
       })}
-      ${this.renderClipFrame(margin)}
+      ${this.renderClipFrame(margin > 0 || preview.fit !== undefined)}
+      ${this.renderFrameCover(preview)}
     `;
   }
 
@@ -2452,20 +2481,42 @@ export class OdsCanvas extends LitElement {
    * The picture is larger than the display by `margin` on each side, so what hangs out of
    * the display is seen; its middle is the display.
    */
-  private pictureBox(margin: number): Record<string, string> {
+  private pixelBox(
+    fit: PictureFit | undefined,
+    margin = 0
+  ): Record<string, string> {
+    const box = displayBox(this.dashboard.display, fit, margin);
     return {
-      left: `${-margin}px`,
-      top: `${-margin}px`,
-      width: `calc(100% + ${2 * margin}px)`,
-      height: `calc(100% + ${2 * margin}px)`,
+      left: `${box.x}px`,
+      top: `${box.y}px`,
+      width: `${box.width}px`,
+      height: `${box.height}px`,
     };
   }
 
-  /** Outlines the display: what is outside the frame is cut off. */
-  private renderClipFrame(margin: number): TemplateResult | typeof nothing {
-    if (margin === 0) return nothing;
+  /** Outlines the dashboard: what is outside the frame is cut off. */
+  private renderClipFrame(isShown: boolean): TemplateResult | typeof nothing {
+    if (!isShown) return nothing;
     return html`
       <div class="clip-frame" aria-hidden="true"></div>
+    `;
+  }
+
+  private renderFrameCover({
+    fit,
+    hidden,
+  }: PreviewState): TemplateResult | typeof nothing {
+    if (!fit || !hidden) return nothing;
+    const { width, height } = this.dashboard.display;
+    return html`
+      <ods-frame-cover
+        aria-hidden="true"
+        style=${styleMap(this.pixelBox(fit))}
+        .width=${width}
+        .height=${height}
+        .margins=${hidden}
+        .name=${this.displayName}
+      ></ods-frame-cover>
     `;
   }
 

@@ -289,6 +289,28 @@ export const polish: StringsOverride = {
     maybeBatteryWarning: (sparing: string): string =>
       "Home Assistant nie wie, skąd ten wyświetlacz ma zasilanie. " +
       `Najkrótszy odstęp poniżej ${sparing} szybciej wyczerpuje baterię.`,
+    marginsUnusable:
+      "Studio nie może użyć zapisanej liczby pikseli, które zakrywa ramka tego wyświetlacza, więc nie zostawia żadnych wolnych. Otwórz „Więcej”, wpisz je ponownie i zapisz.",
+    margins: {
+      title: "Zakryte przez ramkę",
+      how: "Wpisz, ile pikseli zakrywa ramka przy każdej krawędzi. Obracaj rysunek strzałkami, aż będzie wisiał tak jak Twój wyświetlacz.",
+      effect:
+        "Dashboardy na tym wyświetlaczu będą trochę mniejsze, aby nic nie było zakryte.",
+      unreachable:
+        "Home Assistant musi najpierw połączyć się z wyświetlaczem, zanim to zmienisz.",
+      top: "Góra",
+      right: "Prawo",
+      bottom: "Dół",
+      left: "Lewo",
+      tooWide: (most: number): string =>
+        `Lewo i prawo mogą mieć razem najwyżej ${most} pikseli.`,
+      tooHigh: (most: number): string =>
+        `Góra i dół mogą mieć razem najwyżej ${most} pikseli.`,
+      refused:
+        "Te piksele nie pasują do wyświetlacza. Nic nie zostało zmienione.",
+      save: "Zapisz",
+      saving: "Zapisywanie…",
+    },
     quietHours: "Cicha pora",
     quietFrom: "Od",
     quietTo: "Do",
@@ -1023,6 +1045,8 @@ export const polish: StringsOverride = {
 
   canvas: {
     menuLabel: "Akcje płótna",
+    hiddenBy: (display: string): string =>
+      display ? `Zakryte przez ramkę: ${display}` : "Zakryte przez ramkę",
     enterGroupHint: "Enter / dwuklik, aby edytować",
     rendering: "Renderowanie…",
     previewAlt: "Podgląd wyświetlacza wyrenderowany przez backend",

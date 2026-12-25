@@ -69,35 +69,41 @@ interface Size {
   height: number;
 }
 
+/** What is shown, and how far its middle is from the middle of the display. */
+export interface ShownArea extends Size {
+  offsetX?: number;
+  offsetY?: number;
+}
+
 /** Zoom so the display fills 95 % of the stage less a margin, centred. */
-export const fitViewport = (stage: Size, display: Size): Viewport => ({
-  zoom: clamp(
-    FIT_SHARE *
-      Math.min(
-        (stage.width - FIT_MARGIN) / display.width,
-        (stage.height - FIT_MARGIN) / display.height
-      ),
-    MIN_ZOOM,
-    MAX_ZOOM
-  ),
-  panX: 0,
-  panY: 0,
-});
+export const fitViewport = (stage: Size, area: ShownArea): Viewport => {
+  const { width, height, offsetX = 0, offsetY = 0 } = area;
+  const share = Math.min(
+    (stage.width - FIT_MARGIN) / width,
+    (stage.height - FIT_MARGIN) / height
+  );
+  const zoom = clamp(FIT_SHARE * share, MIN_ZOOM, MAX_ZOOM);
+  return { zoom, panX: 0 - zoom * offsetX, panY: 0 - zoom * offsetY };
+};
 
 const sameView = (first: Viewport, second: Viewport): boolean =>
   Math.abs(first.zoom - second.zoom) < 0.005 &&
   Math.abs(first.panX - second.panX) < 1 &&
   Math.abs(first.panY - second.panY) < 1;
 
+export const isFitted = (
+  viewport: Viewport,
+  stage: Size,
+  area: ShownArea
+): boolean => sameView(viewport, fitViewport(stage, area));
+
 /** `Fit`: fit the display, or go back to 100 % when it is already fitted. */
 export const toggleFit = (
   viewport: Viewport,
   stage: Size,
-  display: Size
-): Viewport => {
-  const fitted = fitViewport(stage, display);
-  return sameView(viewport, fitted) ? DEFAULT_VIEWPORT : fitted;
-};
+  area: ShownArea
+): Viewport =>
+  isFitted(viewport, stage, area) ? DEFAULT_VIEWPORT : fitViewport(stage, area);
 
 const LINE_HEIGHT = 16;
 const PAGE_HEIGHT = 800;

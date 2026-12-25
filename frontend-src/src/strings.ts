@@ -290,6 +290,27 @@ export const strings = {
     maybeBatteryWarning: (sparing: string): string =>
       "Home Assistant does not know how this display gets its power. " +
       `A shortest interval below ${sparing} empties a battery sooner.`,
+    marginsUnusable:
+      "Studio cannot use the stored pixels that the frame of this display hides, so it keeps none free. Open More, enter them again and save.",
+    margins: {
+      title: "Hidden by the frame",
+      how: "Enter how many pixels the frame covers at each edge. Turn the drawing with the arrows until it hangs like your display.",
+      effect:
+        "Dashboards on this display become a little smaller, so that nothing is hidden.",
+      unreachable:
+        "Home Assistant has to reach the display before you can change this.",
+      top: "Top",
+      right: "Right",
+      bottom: "Bottom",
+      left: "Left",
+      tooWide: (most: number): string =>
+        `Left and right can be at most ${most} pixels together.`,
+      tooHigh: (most: number): string =>
+        `Top and bottom can be at most ${most} pixels together.`,
+      refused: "These pixels do not fit the display. Nothing changed.",
+      save: "Save",
+      saving: "Saving…",
+    },
     quietHours: "Quiet hours",
     quietFrom: "From",
     quietTo: "To",
@@ -1057,6 +1078,8 @@ export const strings = {
   canvas: {
     rendering: "Rendering…",
     menuLabel: "Canvas actions",
+    hiddenBy: (display: string): string =>
+      display ? `Hidden by the frame of ${display}` : "Hidden by the frame",
     enterGroupHint: "Enter / double-click to edit",
     previewAlt: "Authoritative rendered display preview",
     hidden: "Hidden",

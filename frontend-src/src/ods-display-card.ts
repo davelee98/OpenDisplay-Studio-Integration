@@ -13,6 +13,7 @@ import {
 } from "./display-schedules";
 import { inputValue } from "./dom";
 import { emit, type OdsEvent } from "./events";
+import type { MarginSave } from "./margin-saves";
 import { clockOf, momentText } from "./moment-text";
 import { strings } from "./strings";
 import { baseStyles, fieldStyles, settingsStyles } from "./studio-styles";
@@ -22,6 +23,7 @@ import type {
   PrimitiveField,
   ScheduledDisplay,
 } from "./types";
+import "./ods-display-margins";
 import "./ods-last-sends";
 import "./ods-quiet-hours";
 import "./ods-value-field";
@@ -105,6 +107,7 @@ export class OdsDisplayCard extends LitElement {
   @property({ attribute: false }) public dashboards: Dashboard[] = [];
   /** Why the last change was not stored. */
   @property() public failure = "";
+  @property({ attribute: false }) public marginSave!: MarginSave;
 
   private onDashboard(event: Event): void {
     const dashboardId = inputValue(event);
@@ -164,6 +167,15 @@ export class OdsDisplayCard extends LitElement {
           ? html`
               <ha-alert alert-type="warning">
                 ${strings.displays.damaged}
+              </ha-alert>
+            `
+          : nothing
+      }
+      ${
+        display.marginsError
+          ? html`
+              <ha-alert alert-type="warning">
+                ${strings.displays.marginsUnusable}
               </ha-alert>
             `
           : nothing
@@ -329,6 +341,11 @@ export class OdsDisplayCard extends LitElement {
             <span class="only">${text.studioOnly}</span>
             ${text.studioOnlyHelp}
           </p>
+          <ods-display-margins
+            .display=${this.display}
+            .dashboards=${this.dashboards}
+            .save=${this.marginSave}
+          ></ods-display-margins>
         </div>
       </details>
     `;

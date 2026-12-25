@@ -5,6 +5,7 @@ import { DisplayWatch } from "./display-watch";
 import type { OdsEvent } from "./events";
 import type { GuideNews } from "./guide-session";
 import { INTEGRATIONS_PAGE } from "./integrations-page";
+import { MarginSaves } from "./margin-saves";
 import "./ods-display-card";
 import { ScheduleChanges } from "./schedule-changes";
 import { strings } from "./strings";
@@ -51,8 +52,14 @@ export class OdsSettingsDisplays extends LitElement {
   /** Says in the page what became of a change after the tab was left. */
   @property({ attribute: false }) public tell?: (news: GuideNews) => void;
 
+  /** The frame of a display hides something else now, so its pictures are old. */
+  @property({ attribute: false }) public marginsSaved?: (
+    deviceId: string
+  ) => void;
+
   private readonly watch = new DisplayWatch(this);
   private readonly changes = new ScheduleChanges(() => this.requestUpdate());
+  private readonly marginSaves = new MarginSaves(() => this.requestUpdate());
 
   protected willUpdate(): void {
     this.changes.noteDisplays(this.watch.news?.displays ?? []);
@@ -65,6 +72,25 @@ export class OdsSettingsDisplays extends LitElement {
     const { hass, changes } = this;
     if (!hass) return;
     const failure = await changes.send(hass, display, event.detail.changes);
+    this.tellIfLeft(display, failure);
+  }
+
+  private async onMarginsSave(
+    display: ScheduledDisplay,
+    event: OdsEvent<"margins-save">
+  ): Promise<void> {
+    const { hass, marginSaves } = this;
+    if (!hass) return;
+    const { deviceId } = display;
+    const { margins } = event.detail;
+    const failure = await marginSaves.send(hass, deviceId, margins);
+    // Without an answer they may be stored, so the pictures may be old as well.
+    this.marginsSaved?.(deviceId);
+    this.tellIfLeft(display, failure);
+  }
+
+  /** The card says it as long as it is there. */
+  private tellIfLeft(display: ScheduledDisplay, failure: string): void {
     if (!failure || this.isConnected) return;
     const text = strings.displays.about(display.name, failure);
     this.tell?.({ type: "warning", text });
@@ -95,6 +121,9 @@ export class OdsSettingsDisplays extends LitElement {
           .display=${this.changes.applyTo(display)}
           .dashboards=${this.dashboards}
           .failure=${this.changes.failureOf(display.deviceId)}
+          .marginSave=${this.marginSaves.of(display.deviceId)}
+          @margins-save=${(event: OdsEvent<"margins-save">) =>
+            this.onMarginsSave(display, event)}
           @schedule-change=${(event: OdsEvent<"schedule-change">) =>
             this.onChange(display, event)}
         ></ods-display-card>

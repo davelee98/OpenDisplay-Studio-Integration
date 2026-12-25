@@ -7,6 +7,7 @@ import {
   type TemplateResult,
 } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { fittedBox } from "./display-margins";
 import {
   displayShape,
   fitScale,
@@ -16,7 +17,7 @@ import {
 } from "./display-shape";
 import { shortestTurn, TURN_DURATION_MS, turnAngleAt } from "./rotation-motion";
 import { strings } from "./strings";
-import type { Rotation } from "./types";
+import type { Margins, Rotation } from "./types";
 
 /** The field a display is drawn in when the owner does not say. */
 const DEFAULT_BOX: Size = { width: 240, height: 92 };
@@ -50,6 +51,12 @@ export class OdsDisplayPreview extends LitElement {
     .button {
       fill: #8a9096;
     }
+    .hatch-gap {
+      fill: var(--studio-surface, #fff);
+    }
+    .hatch-line {
+      fill: color-mix(in srgb, var(--studio-muted, #68727a) 55%, transparent);
+    }
     .skeleton-title {
       fill: color-mix(in srgb, var(--studio-muted, #68727a) 50%, transparent);
     }
@@ -77,6 +84,8 @@ export class OdsDisplayPreview extends LitElement {
   @property({ attribute: false }) public box: Size = DEFAULT_BOX;
   /** The address of what the display shows; without one, a drawing stands in for it. */
   @property() public picture = "";
+  /** What the frame hides, at the edges of the canvas. */
+  @property({ attribute: false }) public covered?: Margins;
   /** Whether a change of `rotation` is shown as a turn instead of a jump. */
   @property({ type: Boolean }) public turns = false;
 
@@ -176,6 +185,58 @@ export class OdsDisplayPreview extends LitElement {
     `;
   }
 
+  /** The hidden edges, and the dashboard as small as it is beside them. */
+  private renderCovered(
+    view: Size,
+    covered: Margins,
+    content: SVGTemplateResult
+  ): SVGTemplateResult {
+    const scale = view.width / this.width;
+    const { top, right, bottom, left } = covered;
+    const seen = {
+      x: left * scale - view.width / 2,
+      y: top * scale - view.height / 2,
+      width: Math.max(0, this.width - left - right) * scale,
+      height: Math.max(0, this.height - top - bottom) * scale,
+    };
+    const place = fittedBox(this, covered);
+    const middleX = (place.x + (place.width - this.width) / 2) * scale;
+    const middleY = (place.y + (place.height - this.height) / 2) * scale;
+    const factor = place.width / this.width;
+    return svg`
+      <defs>
+        <pattern
+          id="hatch"
+          width="4"
+          height="4"
+          patternUnits="userSpaceOnUse"
+          patternTransform="rotate(45)"
+        >
+          <rect class="hatch-gap" width="4" height="4"></rect>
+          <rect class="hatch-line" width="1.5" height="4"></rect>
+        </pattern>
+      </defs>
+      <rect
+        x=${-view.width / 2}
+        y=${-view.height / 2}
+        width=${view.width}
+        height=${view.height}
+        fill="url(#hatch)"
+      ></rect>
+      <rect
+        class="visible"
+        x=${seen.x}
+        y=${seen.y}
+        width=${seen.width}
+        height=${seen.height}
+        fill=${this.background}
+      ></rect>
+      <g transform="translate(${middleX} ${middleY}) scale(${factor})">
+        ${content}
+      </g>
+    `;
+  }
+
   private renderHousing(shape: DisplayShape): SVGTemplateResult {
     const { housing, screen, bezel } = shape;
     return svg`
@@ -224,9 +285,12 @@ export class OdsDisplayPreview extends LitElement {
     const size = strings.common.sizeInPixels(this.width, this.height);
     const label = `${size} · ${this.rotation}°`;
     const middle = `${box.width / 2} ${box.height / 2}`;
-    const content = this.picture
+    const picture = this.picture
       ? this.renderPicture(view)
       : this.renderSkeleton(view);
+    const content = this.covered
+      ? this.renderCovered(view, this.covered, picture)
+      : picture;
     const placement = `translate(${middle}) rotate(${this.angle}) scale(${scale})`;
     return html`
       <svg

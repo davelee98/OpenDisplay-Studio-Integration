@@ -21,6 +21,7 @@ import {
 import { MockPictures } from "./dev-dashboard-pictures";
 import { MockDeliveries } from "./dev-delivery";
 import { MockDisplays } from "./dev-displays";
+import { framedAnswer, framedPicture } from "./dev-margins";
 import { MockSends } from "./dev-sends";
 import "./dev-entity-picker";
 import {
@@ -1632,6 +1633,9 @@ const hass: HomeAssistant = {
     if (message.type === "opendisplay_studio/set_display_schedule") {
       return displays.setSchedule(message) as T;
     }
+    if (message.type === "opendisplay_studio/set_display_margins") {
+      return displays.setMargins(message) as T;
+    }
     if (message.type === "opendisplay_studio/reload_widgets") {
       loadedPackages = new Set(installedPackages);
       pictures.reload();
@@ -1665,8 +1669,17 @@ const hass: HomeAssistant = {
             : "- type: rectangle\n- type: icon\n- type: text"
         )
         .join("\n");
+      const { display } = dashboard;
+      const framed = framedAnswer(
+        display,
+        displays.marginsOf(display.deviceId)
+      );
+      const imageUrl = preview(dashboard);
       return {
-        imageUrl: preview(dashboard),
+        imageUrl: framed
+          ? framedPicture(imageUrl, display, framed.fit)
+          : imageUrl,
+        ...framed,
         margin: promo?.margin ?? 0,
         yaml: promo?.yamls?.[dashboard.id] ?? yaml,
         exampleItems: widgetsAwaitingSources(

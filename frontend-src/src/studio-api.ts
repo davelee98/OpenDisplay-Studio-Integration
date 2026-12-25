@@ -13,6 +13,7 @@ import type {
   DisplaysNews,
   FontInfo,
   HomeAssistant,
+  Margins,
   SavedDashboard,
   SendingPreview,
   SendsNews,
@@ -304,6 +305,19 @@ export const setDisplaySchedule = async (
     type: "opendisplay_studio/set_display_schedule",
     device_id: deviceId,
     ...changes,
+  });
+};
+
+/** Stores how many pixels the frame of a display hides at each edge of a picture. */
+export const setDisplayMargins = async (
+  hass: HomeAssistant,
+  deviceId: string,
+  margins: Margins
+): Promise<void> => {
+  await hass.callWS({
+    type: "opendisplay_studio/set_display_margins",
+    device_id: deviceId,
+    margins,
   });
 };
 
