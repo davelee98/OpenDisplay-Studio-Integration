@@ -13,6 +13,13 @@ the dashboard it lists its slots, each with a label and the sources of Inklets i
 `item` is the id of a widget and `source` a key of its manifest. These sources are empty
 in the file. The import asks once for each slot and stores only the sources, so a slot
 never becomes a part of a dashboard, and an export writes none.
+
+Many Inklets take any entity. A slot can say what its label asks for with a `selector`
+as in a manifest, but only with a `filter` on the kind of entity:
+
+    "selector": {"entity": {"filter": {"domain": "sensor", "device_class": "humidity"}}}
+
+An answer has to fit it as well as the selectors of the sources.
 """
 
 from __future__ import annotations
@@ -20,7 +27,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Final
 
-from .home_entities import entity_config
+from .home_entities import ENTITY_SELECTOR, checked_config, entity_config
 from .items import every_item
 from .validation import fail, string
 from .widgets import WidgetRegistry
@@ -28,6 +35,9 @@ from .widgets import WidgetRegistry
 MAX_SLOTS: Final = 50
 MAX_ID_LENGTH: Final = 64
 MAX_LABEL_LENGTH: Final = 100
+# What the filter of a slot can ask for. Everything else is about one home or, such as
+# a feature of a light, can load a module when it is read.
+FILTER_KEYS: Final = frozenset({"device_class", "domain", "unit_of_measurement"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,6 +59,14 @@ class SourceSlot:
     slot_id: str
     label: str
     uses: list[SourceUse]
+    # What the slot itself asks for, besides its uses.
+    own_config: dict[str, Any] | None = None
+
+    @property
+    def configs(self) -> list[dict[str, Any]]:
+        """The settings of every selector an answer has to fit."""
+        own = [] if self.own_config is None else [self.own_config]
+        return [*(use.config for use in self.uses), *own]
 
     @property
     def limit(self) -> int:
@@ -56,16 +74,42 @@ class SourceSlot:
         return min(use.limit for use in self.uses)
 
 
-def _entries(value: object, name: str, keys: set[str]) -> list[dict[str, Any]]:
-    """Return a list of objects with exactly these keys."""
+def _entries(
+    value: object, name: str, keys: set[str], *, optional: str | None = None
+) -> list[dict[str, Any]]:
+    """Return a list of objects with these keys and perhaps the optional one."""
     if not isinstance(value, list):
         fail(f"{name} must be a list")
     for index, entry in enumerate(value):
-        if not isinstance(entry, dict) or set(entry) != keys:
-            fail(
-                f"{name}[{index}] must have {', '.join(sorted(keys))} and nothing else"
-            )
+        if not isinstance(entry, dict) or set(entry) - {optional} != keys:
+            also = f", perhaps {optional}," if optional else ""
+            wanted = ", ".join(sorted(keys))
+            fail(f"{name}[{index}] must have {wanted}{also} and nothing else")
     return value
+
+
+def _own_config(selector: object, name: str) -> dict[str, Any]:
+    """Return the settings of a slot's selector: a filter on the kind of entity."""
+    settings = selector.get(ENTITY_SELECTOR) if isinstance(selector, dict) else None
+    if (
+        not isinstance(selector, dict)
+        or selector.keys() != {ENTITY_SELECTOR}
+        or not isinstance(settings, dict)
+        or settings.keys() != {"filter"}
+    ):
+        fail(f"{name} must have an entity with a filter and nothing else")
+    filters = settings["filter"]
+    alternatives = filters if isinstance(filters, list) else [filters]
+    if not alternatives or not all(
+        isinstance(one, dict) and one and one.keys() <= FILTER_KEYS
+        for one in alternatives
+    ):
+        allowed = ", ".join(sorted(FILTER_KEYS))
+        fail(f"{name}.entity.filter can only ask for {allowed}")
+    config = checked_config(settings)
+    if config is None:
+        fail(f"{name}.entity.filter is not one Home Assistant can read")
+    return config
 
 
 class _SlotReader:
@@ -90,7 +134,11 @@ class _SlotReader:
             self._use(fill, f"{name}.fills[{index}]")
             for index, fill in enumerate(fills)
         ]
-        return SourceSlot(slot_id, label, [use for use in uses if use is not None])
+        own_config = None
+        if "selector" in raw:
+            own_config = _own_config(raw["selector"], f"{name}.selector")
+        known_uses = [use for use in uses if use is not None]
+        return SourceSlot(slot_id, label, known_uses, own_config)
 
     def _use(self, fill: dict[str, Any], name: str) -> SourceUse | None:
         """Return a source to fill; none for an Inklet that is not installed."""
@@ -126,7 +174,7 @@ def read_slots(
     A slot is left out when none of its Inklets is installed: without a manifest nobody
     knows what fits.
     """
-    entries = _entries(raw, "slots", {"id", "label", "fills"})
+    entries = _entries(raw, "slots", {"id", "label", "fills"}, optional="selector")
     if len(entries) > MAX_SLOTS:
         fail(f"slots must contain at most {MAX_SLOTS} slots")
     reader = _SlotReader(items, registry)

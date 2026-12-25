@@ -64,6 +64,7 @@ WEATHER_SLOT = {
     "label": "Weather",
     "fills": [{"item": "w", "source": "weather"}],
 }
+TEMPERATURE = {"entity": {"filter": {"device_class": "temperature"}}}
 
 PANEL_MANIFEST = """\
 api: 1
@@ -516,6 +517,90 @@ class TestSlots:
             prepare_new(file, here(hass))
         assert message in str(raised.value)
 
+    @pytest.mark.parametrize(
+        ("selector", "message"),
+        [
+            (None, " must have an entity with a filter and nothing else"),
+            ({}, " must have an entity with a filter and nothing else"),
+            ({"device": {}}, " must have an entity with a filter and nothing else"),
+            ({"entity": {}}, " must have an entity with a filter and nothing else"),
+            (
+                {**TEMPERATURE, "device": {}},
+                " must have an entity with a filter and nothing else",
+            ),
+            (
+                {"entity": {**TEMPERATURE["entity"], "multiple": True}},
+                " must have an entity with a filter and nothing else",
+            ),
+            (
+                {"entity": {"filter": {}, "include_entities": ["sensor.a"]}},
+                " must have an entity with a filter and nothing else",
+            ),
+            ({"entity": {"filter": []}}, ".entity.filter can only ask for"),
+            ({"entity": {"filter": {}}}, ".entity.filter can only ask for"),
+            ({"entity": {"filter": "sensor"}}, ".entity.filter can only ask for"),
+            (
+                {"entity": {"filter": {"integration": "zha"}}},
+                ".entity.filter can only ask for",
+            ),
+            (
+                {
+                    "entity": {
+                        "filter": {
+                            "supported_features": ["light.LightEntityFeature.EFFECT"]
+                        }
+                    }
+                },
+                ".entity.filter can only ask for",
+            ),
+            (
+                {"entity": {"filter": {"domain": 5}}},
+                ".entity.filter is not one Home Assistant can read",
+            ),
+        ],
+    )
+    async def test_a_selector_that_makes_no_sense_is_refused(
+        self, hass: HomeAssistant, selector: Any, message: str
+    ) -> None:
+        slot = {**WEATHER_SLOT, "selector": selector}
+
+        with pytest.raises(DashboardValidationError) as raised:
+            prepare_new(with_slots([self.weather()], slot), here(hass))
+        assert f"slots[0].selector{message}" in str(raised.value)
+
+    async def test_an_answer_fits_the_selector_and_the_sources(
+        self, hass: HomeAssistant
+    ) -> None:
+        """A card takes any entity, and the slot asks for a sensor or a door."""
+        for entity_id, device_class in (
+            ("sensor.heat", "temperature"),
+            ("sensor.power", "power"),
+            ("binary_sensor.door", "door"),
+        ):
+            hass.states.async_set(entity_id, "1", {"device_class": device_class})
+        slot = {
+            "id": "reading",
+            "label": "Reading",
+            "fills": [{"item": "w", "source": "entities"}],
+        }
+        filters = [
+            {"domain": "sensor", "device_class": "temperature"},
+            {"device_class": ["door", "window"]},
+        ]
+        asks = {**slot, "selector": {"entity": {"filter": filters}}}
+        choices = Choices(slots={"reading": ["sensor.power"]})
+        items = [widget_item("sensor-card")]
+
+        questions = prepare_new(with_slots(items, asks), here(hass))["entities"]
+
+        assert questions["offers"] == [["binary_sensor.door", "sensor.heat"]]
+        assert questions["slots"][0]["fits"] == [0]
+        with pytest.raises(DashboardFileError) as raised:
+            prepare_new(with_slots(items, asks), here(hass), choices)
+        assert raised.value.code == "entity_does_not_fit"
+        # Without a selector of its own, the slot takes what its card does.
+        assert prepare_new(with_slots(items, slot), here(hass), choices)
+
     async def test_a_source_of_a_slot_is_empty_in_the_file(
         self, hass: HomeAssistant
     ) -> None:
@@ -538,7 +623,8 @@ class TestSlots:
     async def test_no_dashboard_and_no_export_has_a_slot(
         self, hass: HomeAssistant
     ) -> None:
-        file = with_slots([self.weather()], WEATHER_SLOT)
+        selector = {"entity": {"filter": {"domain": "weather"}}}
+        file = with_slots([self.weather()], {**WEATHER_SLOT, "selector": selector})
         choices = Choices(slots={"weather": ["weather.home"]})
 
         design = prepare_new(file, here(hass), choices)["design"]
