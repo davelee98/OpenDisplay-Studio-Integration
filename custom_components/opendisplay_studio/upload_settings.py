@@ -63,6 +63,12 @@ async def async_offered_settings(hass: HomeAssistant) -> dict[str, tuple[str, ..
     }
 
 
+async def async_offered_choices(hass: HomeAssistant) -> dict[str, tuple[str, ...]]:
+    """Return the values that the installed action offers for each setting."""
+    offered = await async_offered_settings(hass)
+    return {setting: offered[field] for setting, field in ACTION_FIELDS.items()}
+
+
 async def async_accepted_settings(
     hass: HomeAssistant, dashboard: dict[str, Any]
 ) -> dict[str, str]:

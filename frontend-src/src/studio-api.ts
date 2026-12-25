@@ -16,6 +16,7 @@ import type {
   ImportChoices,
   ImportPlan,
   LayoutFrames,
+  OfferedSettings,
   MigratedWidget,
   ReloadWidgetsResponse,
   StoredDashboard,
@@ -213,15 +214,11 @@ export const composePreview = (
     dashboard: structuredClone(dashboard),
   });
 
-/** The OpenDisplay devices a new dashboard can take its size and colors from. */
-export const listDevices = async (
+/** The OpenDisplay devices a dashboard can be made for, and how it can be sent to them. */
+export const listDevices = (
   hass: HomeAssistant
-): Promise<DisplayDevice[]> => {
-  const result = await hass.callWS<{ devices: DisplayDevice[] }>({
-    type: "opendisplay_studio/list_devices",
-  });
-  return result.devices;
-};
+): Promise<{ devices: DisplayDevice[]; uploadSettings: OfferedSettings }> =>
+  hass.callWS({ type: "opendisplay_studio/list_devices" });
 
 /** Sends a card with a number in each corner to a display, to find out which way up it is. */
 export const sendOrientationCard = async (

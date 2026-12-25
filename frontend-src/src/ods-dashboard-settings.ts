@@ -27,6 +27,7 @@ import {
   type DisplayReview,
 } from "./display-review";
 import { emit, type OdsEvent } from "./events";
+import { sendingFields } from "./sending-settings";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles } from "./studio-styles";
 import type {
@@ -34,6 +35,7 @@ import type {
   Display,
   DisplayDevice,
   HomeAssistant,
+  OfferedSettings,
   StudioFormSchema,
 } from "./types";
 import "./ods-color-mapping";
@@ -83,6 +85,8 @@ export class OdsDashboardSettings extends LitElement {
   @property({ attribute: false }) public hass?: HomeAssistant;
   @property({ attribute: false }) public dashboard!: Dashboard;
   @property({ attribute: false }) public devices: DisplayDevice[] = [];
+  /** What the installed OpenDisplay offers for sending; everything if it is not known. */
+  @property({ attribute: false }) public uploadSettings?: OfferedSettings;
   @property({ attribute: false }) public languages: string[] = [];
   @property({ type: Boolean }) public busy = false;
   /** Why the last Apply failed. */
@@ -276,6 +280,7 @@ export class OdsDashboardSettings extends LitElement {
       ></ods-display-picker>
       ${this.renderForm(drawingFields(display))}
       ${this.renderError(this.paddingProblem)}
+      ${this.renderForm(sendingFields(display, this.uploadSettings))}
     `;
   }
 

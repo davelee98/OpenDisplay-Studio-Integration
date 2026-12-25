@@ -194,7 +194,7 @@ class TestDisplaysThatCannotBeReached:
 
         result = (await call("list_devices"))["result"]
 
-        assert result == {"devices": [], "unavailable": []}
+        assert (result["devices"], result["unavailable"]) == ([], [])
 
     async def places(self, call: Call) -> tuple[list[str], list[str]]:
         """Return the names of the devices, and of those that cannot be reached."""
