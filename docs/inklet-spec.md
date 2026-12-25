@@ -266,14 +266,17 @@ certain value. From [Calendar][calendar-yml]:
   and reaches the provider and the renderer. The option must therefore change nothing while it is
   hidden. A generated test proves that for the built-ins.
 - Resetting a section also resets its hidden options.
-- The package does not load when the option does not exist, a value is not valid for it, the
-  options depend on each other in a circle, or `showWhen` names `use24h`, which a dashboard can
-  set itself.
+- The option it names has one of the selectors `boolean`, `select`, `number`, `text`, `date`,
+  `icon`, `opendisplay_color` and `opendisplay_font`.
+- The package does not load when the option does not exist or has another selector, a value is not
+  valid for it, the options depend on each other in a circle, or `showWhen` names `use24h`, which
+  a dashboard can set itself.
 - The manifest that the panel gets always has a list of values. A `perSource` field cannot have
   `showWhen`.
 
-**Not supported.** `showWhen` has no "and", "or" between options, or "larger than". A `select` with `multiple: true` does not work, because the backend compares the whole value with
-each choice. Options cannot hold expressions.
+**Not supported.** `showWhen` has no "and", "or" between options, or "larger than". A `select` with
+`multiple: true` does not work, because the backend compares the whole value with each choice.
+Options cannot hold expressions.
 
 **Validation.** An unknown option is an error, a missing one takes its default. The result holds
 every declared option, so a renderer may read `context.options["key"]` directly.
@@ -1373,7 +1376,8 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`weather`][w-weather] | `weather`, 1 | 360 × 200 | 160 × 100 | `weather_forecast` | `forecastType`, `forecastItems`, `showWind` |
 
 Clock and date, Section title and Sun and moon have no source. Each other one has one, marked `required` except in
-Countdown, which can use a typed date instead. All are version 1.1.0 except Sensor card, which is 2.1.0, History chart, which is 1.3.0, and Room status, which is 1.0.0.
+Countdown, which can use a typed date instead. All are version 1.1.0 except Sensor card, which is
+2.1.0, and History chart, which is 1.3.0.
 All have English, German and Polish translations.
 
 ### Limits and known gaps

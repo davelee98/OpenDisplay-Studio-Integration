@@ -53,12 +53,19 @@ test("the Calendar shows the options of its view, and the others keep their valu
   await expect(choice(page, "View")).toBeFocused();
   await expect(number(page, "Days to show (upcoming)")).toHaveCount(0);
   await expect(number(page, "Days to look ahead")).toHaveCount(0);
+  // What every view has does not stand under the heading of another view.
+  await expect(settingsSection(page, /Upcoming and agenda/)).toHaveCount(0);
+  await openSection(page, /Content/);
+  await expect(
+    settingsSection(page, /Content/).getByText("Larger text", { exact: true })
+  ).toBeVisible();
   await openSection(page, /by the hour/);
   await number(page, "First hour").fill("9");
   await number(page, "First hour").press("Tab");
   await choice(page, "View").selectOption("upcoming");
 
   await expect(settingsSection(page, /by the hour/)).toHaveCount(0);
+  await openSection(page, /Upcoming and agenda/);
   await expect(number(page, "Days to show (upcoming)")).toHaveValue("5");
   await expect
     .poll(() => optionsOf(page, "calendar"))
@@ -73,6 +80,7 @@ test("the Calendar shows the options of its view, and the others keep their valu
   await expect(number(page, "First hour")).toHaveValue("7");
   await undo(page).click();
   await expect(choice(page, "View")).toHaveValue("upcoming");
+  await openSection(page, /Upcoming and agenda/);
   await expect(number(page, "Days to show (upcoming)")).toHaveValue("5");
   await undo(page).click();
   await expect(number(page, "Days to show (upcoming)")).toHaveValue("3");

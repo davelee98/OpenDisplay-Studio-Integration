@@ -14,7 +14,7 @@ widgets do. To write your own widget see [the widget SDK](../widget-sdk.md).
 | Show frame | `showFrame` | Draws the frame and the background. Turn it off to place the content straight onto the dashboard. |
 | Corner radius | `cornerRadius` | How round the corners of the frame are. Hidden without the frame where it changes nothing. |
 | Color | `color` | The color of everything drawn: text, icons, lines and the frame. |
-| Background | `background` | What is filled behind it. |
+| Background | `background` | What is filled behind it. Hidden without the frame where it changes nothing. |
 | Font | `font` | Any font that comes with OpenDisplay Studio or that you installed in Settings. |
 
 Colors are picked from the colors of the display, so white on black is two colors, and on
@@ -325,6 +325,8 @@ for declined invitations, and the color is that of the calendar.
 | Date format | `dateFormat` | one of `short`, `full`, `numeric` | `short` | `view` is `upcoming` or `agenda` or `day` or `week` |
 | Hide events that have ended | `hidePast` | on / off | on | `view` is `upcoming` or `agenda` or `day` or `week` |
 | Highlight today | `highlightToday` | on / off | on |  |
+| Larger text | `zoom` | on / off | off |  |
+| Text size | `textSize` | number 10 to 128 | automatic |  |
 
 **Upcoming and agenda**
 
@@ -338,8 +340,6 @@ for declined invitations, and the color is that of the calendar.
 | Show the title bar (upcoming) | `showTitleBar` | on / off | on | `view` is `upcoming` |
 | Title bar text (empty for the default) | `titleBarText` | text | empty | `showTitleBar` is on |
 | Vertical alignment (upcoming) | `alignment` | one of `top`, `center`, `bottom` | `top` | `view` is `upcoming` |
-| Larger text | `zoom` | on / off | off |  |
-| Text size | `textSize` | number 10 to 128 | automatic |  |
 
 **One day or week by the hour**
 
@@ -1051,15 +1051,15 @@ None. There is nothing to pick for this widget.
 
 **Content**
 
-| Option | Key | Values | Default | Shows only when |
-|---|---|---|---|---|
-| Show icon | `showIcon` | on / off | on |  |
-| Show name | `showName` | on / off | on |  |
-| Show unit | `showUnit` | on / off | on |  |
-| Decimals | `decimals` | one of `auto`, `0`, `1`, `2`, `3` | `auto` |  |
-| Show separator | `showSeparator` | on / off | on | `showIcon` is on |
-| Alignment | `align` | one of `auto`, `left`, `center`, `right` | `auto` |  |
-| Value size | `valueSize` | one of `auto`, `small`, `medium`, `large` | `auto` |  |
+| Option | Key | Values | Default |
+|---|---|---|---|
+| Show icon | `showIcon` | on / off | on |
+| Show name | `showName` | on / off | on |
+| Show unit | `showUnit` | on / off | on |
+| Decimals | `decimals` | one of `auto`, `0`, `1`, `2`, `3` | `auto` |
+| Show separator | `showSeparator` | on / off | on |
+| Alignment | `align` | one of `auto`, `left`, `center`, `right` | `auto` |
+| Value size | `valueSize` | one of `auto`, `small`, `medium`, `large` | `auto` |
 
 **Thresholds**
 

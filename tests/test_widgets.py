@@ -273,6 +273,9 @@ class TestShowWhen:
             ({"use24h": True}, "use24h can be set by the dashboard"),
             ({"one": True}, "one cannot depend on itself"),
             ({"two": True}, "one depends on itself through other options"),
+            ({"many": "sensor.a"}, "many has no single simple value"),
+            ({"ranges": [[]]}, "ranges has no single simple value"),
+            ({"number": float("nan")}, "number can never be nan"),
         ],
     )
     def test_a_mistake_is_reported_with_its_place(
@@ -284,6 +287,9 @@ class TestShowWhen:
                 {**SWITCH, "key": "two", "showWhen": {"three": True}},
                 {**SWITCH, "key": "three", "showWhen": {"one": True}},
                 {**SWITCH, "key": "use24h"},
+                {**SWITCH, "key": "many", "selector": {"entity": {"multiple": True}}},
+                {**SWITCH, "key": "ranges", "selector": {"opendisplay_ranges": {}}},
+                {**SWITCH, "key": "number", "selector": {"number": {}}},
             )
 
         place = "options[1].fields[0].showWhen"

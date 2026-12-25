@@ -85,6 +85,7 @@ options:
         label: Background
         default: white
         selector: { opendisplay_color: {} }
+        showWhen: { showFrame: true }
       - key: font
         label: Font
         default: ppb.ttf

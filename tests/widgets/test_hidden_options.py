@@ -3,13 +3,14 @@ An option that the panel hides has no effect on the picture.
 
 The panel hides an option because of `showWhen` in `widget.yml`, but its value stays in
 the dashboard and the renderer still gets it. So a built-in may only hide what changes
-nothing. The cases come from the manifests: every state is drawn at three sizes with
+nothing. The cases come from the manifests: every state is drawn in every shape with
 each value of an option that others need, once for each of several values of all options
 that are hidden then.
 """
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterator
 from copy import deepcopy
 from datetime import datetime
@@ -30,6 +31,12 @@ from scripts.widget_devkit.scenario import context_for, with_options
 
 from .test_catalog import STATES, sizes
 
+# Wider, higher and flatter than any limit at which an Inklet changes its layout.
+SHAPES = {"square": (1, 1), "tall": (0.6, 1.7), "strip": (2.6, 0.38)}
+LONGEST_SQUARE = 400
+# More values of a hidden option take long and tell nothing new.
+ENOUGH_VALUES = 3
+
 NOW = datetime.fromisoformat("2026-06-17T10:30:00+02:00")
 FIELDS = {
     widget_id: option_fields(DEFAULT_REGISTRY.definition(widget_id))
@@ -41,6 +48,17 @@ SAMPLES = {
     "opendisplay_color": ["black", "red", "white"],
     "opendisplay_font": [DEFAULT_FONT, "rbm.ttf"],
 }
+
+
+def shapes(widget_id: str) -> list[tuple[int, int]]:
+    """Return sizes that reach every layout; the catalog only has the usual shape."""
+    usual = sizes(widget_id)
+    side = min(math.sqrt(math.prod(usual["default"])), LONGEST_SQUARE)
+    return [
+        usual["min"],
+        usual["default"],
+        *((round(side * x), round(side * y)) for x, y in SHAPES.values()),
+    ]
 
 
 def values_of(field: dict[str, Any]) -> list[Any]:
@@ -79,8 +97,20 @@ def needed_options(widget_id: str) -> list[str]:
     return list(dict.fromkeys(needed))
 
 
+def everything_on(widget_id: str) -> dict[str, Any]:
+    """Return other choices than the states make: every switch on, every last choice."""
+    choices = {}
+    for key, field in FIELDS[widget_id].items():
+        kind = next(iter(field["selector"]))
+        if kind == "boolean":
+            choices[key] = True
+        elif kind == "select":
+            choices[key] = values_of(field)[-1]
+    return choices
+
+
 def cases_with_hidden_options(
-    widget_id: str, state: dict[str, Any]
+    widget_id: str, base: dict[str, Any]
 ) -> Iterator[tuple[dict[str, Any], list[dict[str, Any]]]]:
     """Give the options of a case, and several sets of values for those hidden in it."""
     fields = FIELDS[widget_id]
@@ -88,13 +118,14 @@ def cases_with_hidden_options(
     for needed in needed_options(widget_id):
         for value in values_of(fields[needed]):
             chosen = {**making_shown(widget_id, needed), needed: value}
-            options = {**defaults, **state["options"], **chosen}
+            options = {**defaults, **base, **chosen}
             hidden = {
                 key: values_of(field)
                 for key, field in fields.items()
                 if not is_shown(widget_id, key, options)
             }
-            count = max((len(values) for values in hidden.values()), default=0)
+            most = max((len(values) for values in hidden.values()), default=0)
+            count = min(most, ENOUGH_VALUES)
             yield (
                 chosen,
                 [
@@ -102,6 +133,21 @@ def cases_with_hidden_options(
                     for i in range(count)
                 ],
             )
+
+
+def drawing(
+    widget_id: str,
+    state: dict[str, Any],
+    options: dict[str, Any],
+    size: tuple[int, int],
+) -> tuple[list[dict[str, Any]], datetime | None]:
+    """Return the elements and the time of the next picture, on which all depends."""
+    package = DEFAULT_REGISTRY.package(widget_id)
+    context = context_for(
+        DEFAULT_REGISTRY, widget_id, with_options(state, options), size
+    )
+    change = package.next_change and package.next_change(context)
+    return render_in_font(package.renderer, context), change
 
 
 CASES = [
@@ -115,28 +161,23 @@ CASES = [
 @pytest.mark.parametrize(("widget_id", "state_id"), CASES)
 def test_a_hidden_option_changes_nothing(widget_id: str, state_id: str) -> None:
     state = deepcopy(STATES[widget_id][state_id])
-    package = DEFAULT_REGISTRY.package(widget_id)
-    for chosen, hidden in cases_with_hidden_options(widget_id, state):
-        for size in sizes(widget_id).values():
-            seen = []
-            for values in hidden:
-                context = context_for(
-                    DEFAULT_REGISTRY,
-                    widget_id,
-                    with_options(state, {**chosen, **values}),
-                    size,
-                )
-                # The picture and the time of the next one depend on nothing else.
-                change = package.next_change and package.next_change(context)
-                seen.append((render_in_font(package.renderer, context), change))
-            assert all(one == seen[0] for one in seen), f"{chosen} at {size}"
+    everything = {**state["options"], **everything_on(widget_id)}
+    drawings = [
+        (state["options"], shapes(widget_id)),
+        (everything, [sizes(widget_id)["default"]]),
+    ]
+    for base, drawn in drawings:
+        for chosen, hidden in cases_with_hidden_options(widget_id, base):
+            for size in drawn:
+                seen = [
+                    drawing(widget_id, state, {**base, **chosen, **values}, size)
+                    for values in hidden
+                ]
+                assert all(one == seen[0] for one in seen), f"{chosen} at {size}"
 
 
-def test_almost_every_built_in_hides_something() -> None:
-    assert {widget_id for widget_id in FIELDS if not needed_options(widget_id)} == {
-        # Its block keeps its corners without the frame.
-        "room-status",
-    }
+def test_every_built_in_hides_something() -> None:
+    assert all(needed_options(widget_id) for widget_id in FIELDS)
 
 
 @pytest.mark.parametrize(

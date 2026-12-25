@@ -64,7 +64,7 @@ widgets do. To write your own widget see [the widget SDK](../widget-sdk.md).
 | Show frame | `showFrame` | Draws the frame and the background. Turn it off to place the content straight onto the dashboard. |
 | Corner radius | `cornerRadius` | How round the corners of the frame are. Hidden without the frame where it changes nothing. |
 | Color | `color` | The color of everything drawn: text, icons, lines and the frame. |
-| Background | `background` | What is filled behind it. |
+| Background | `background` | What is filled behind it. Hidden without the frame where it changes nothing. |
 | Font | `font` | Any font that comes with OpenDisplay Studio or that you installed in Settings. |
 
 Colors are picked from the colors of the display, so white on black is two colors, and on

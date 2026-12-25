@@ -303,7 +303,6 @@ test("the widgets tab lists every widget and picks up a package after a reload",
   ).toContainText("Yours");
 });
 
-/** A section of the inspector, opened and scrolled to. */
 test("a widget has a font and a text size that is automatic until a size is typed", async ({
   page,
 }) => {
@@ -402,7 +401,7 @@ test("the Calendar has a text size that is automatic until a size is typed", asy
 }) => {
   await openKitchen(page);
   await libraryItem(page, "Calendar").click();
-  await openSection(page, /Upcoming and agenda/);
+  await openSection(page, /Content/);
 
   const size = page.getByRole("spinbutton", { name: "Text size" });
 

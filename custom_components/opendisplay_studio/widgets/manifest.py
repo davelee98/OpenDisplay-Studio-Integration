@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Callable, Iterator
 from typing import Any, Final
@@ -11,7 +12,7 @@ import voluptuous as vol
 from custom_components.opendisplay_studio.safe_values import UNKNOWN
 from custom_components.opendisplay_studio.validation import DashboardValidationError
 
-from .options import normalize_value, option_fields
+from .options import SIMPLE_SELECTORS, normalize_value, option_fields
 
 WIDGET_API: Final = 1
 WIDGET_ID_PATTERN: Final = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -268,6 +269,20 @@ def _check_references(manifest: dict[str, Any], folder: str) -> None:
                 raise ManifestError(message, "data")
 
 
+def _value_problem(needed: str, field: dict[str, Any], values: list[Any]) -> str | None:
+    """Return why the option `needed` could never have one of the values."""
+    if next(iter(field["selector"])) not in SIMPLE_SELECTORS:
+        return f"{needed} has no single simple value, so nothing can depend on it"
+    try:
+        for value in values:
+            normalize_value(field["selector"], value, needed)
+            if isinstance(value, float) and not math.isfinite(value):
+                return f"{needed} can never be {value}"
+    except DashboardValidationError as err:
+        return str(err)
+    return None
+
+
 def _condition_problem(key: str, fields: dict[str, dict[str, Any]]) -> str | None:
     """Return what is wrong with the option that `key` depends on, if anything is."""
     needed, values = next(iter(fields[key][SHOW_WHEN].items()))
@@ -279,11 +294,8 @@ def _condition_problem(key: str, fields: dict[str, dict[str, Any]]) -> str | Non
         return (
             f"{CLOCK_OPTION} can be set by the dashboard, so nothing can depend on it"
         )
-    try:
-        for value in values:
-            normalize_value(fields[needed]["selector"], value, needed)
-    except DashboardValidationError as err:
-        return str(err)
+    if problem := _value_problem(needed, fields[needed], values):
+        return problem
     seen = {key}
     step: str | None = needed
     while step is not None and step not in seen:

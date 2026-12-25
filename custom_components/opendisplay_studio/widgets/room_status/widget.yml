@@ -1,7 +1,7 @@
 api: 1
 id: room-status
 name: Room status
-version: 1.0.0
+version: 1.1.0
 description: Whether a room or a person is free or busy, until when, and what is next, from a calendar. It is the status of the last refresh of the display.
 icon: mdi:door-open
 category: Calendar
@@ -64,6 +64,7 @@ options:
         label: Background
         default: white
         selector: { opendisplay_color: {} }
+        showWhen: { showFrame: true }
       - key: font
         label: Font
         default: ppb.ttf

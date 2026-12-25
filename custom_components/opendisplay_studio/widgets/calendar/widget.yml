@@ -76,6 +76,14 @@ options:
         label: Highlight today
         default: true
         selector: { boolean: {} }
+      - key: zoom
+        label: Larger text
+        default: false
+        selector: { boolean: {} }
+      - key: textSize
+        label: Text size
+        optional: true
+        selector: { number: { min: 10, max: 128, mode: box } }
   - section: lists
     fields:
       - key: days
@@ -122,14 +130,6 @@ options:
           select:
             options: [top, center, bottom]
         showWhen: { view: upcoming }
-      - key: zoom
-        label: Larger text
-        default: false
-        selector: { boolean: {} }
-      - key: textSize
-        label: Text size
-        optional: true
-        selector: { number: { min: 10, max: 128, mode: box } }
   - section: hours
     fields:
       - key: firstHour
