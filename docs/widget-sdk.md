@@ -282,7 +282,8 @@ and design for the smallest and a large frame, not only the default.
 
 A display shows the same picture for hours. If your widget depends on the time, such as an
 event that ends, tell Studio when it will look different. An automation, or the automatic
-refreshing of Studio, can then update the display at that moment. Write a second function in `renderer.py` and export it as `NEXT_CHANGE`:
+refreshing of Studio, can then update the display at that moment. Write a second function in
+`renderer.py` and export it as `NEXT_CHANGE`:
 
 ```python
 from opendisplay_studio.sdk import earliest, next_midnight

@@ -33,6 +33,9 @@ SCHEDULE_KEYS: Final = (
     "longestMinutes",
     "quietHours",
 )
+SCHEDULE_FIELDS: Final[dict[Any, object]] = {
+    vol.Optional(key): object for key in SCHEDULE_KEYS
+}
 
 
 def _studio(hass: HomeAssistant) -> OpenDisplayStudioData:
@@ -138,7 +141,7 @@ def websocket_subscribe_displays(
     {
         vol.Required("type"): "opendisplay_studio/set_display_schedule",
         vol.Required("device_id"): str,
-        **{vol.Optional(key): object for key in SCHEDULE_KEYS},
+        **SCHEDULE_FIELDS,
     }
 )
 @websocket_api.require_admin
