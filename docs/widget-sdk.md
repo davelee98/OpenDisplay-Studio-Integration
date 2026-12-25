@@ -141,6 +141,12 @@ stop a cached curve at the last successful read. The [provider contract](inklet-
 describes the point format. The shared `sdk.charts` module supplies `decimal_scale` for round
 numeric ticks, `full_hours` for local clock marks and `hour_label` for their labels.
 
+For weeks, months or years, give `entity_history` a `span` of `LONG_SPANS`. In `sdk.charts`,
+`span_start` tells where its axis begins and `date_marks` offers dates to write below it, from
+the closest to the widest. Write the unit of `unit` on the scale, and the one of `state_unit`
+beside the current state. `runs` is empty for an entity without statistics, and left out when
+they could not be read.
+
 ### When only a part of a source fails
 
 If you write a provider and it can read some of a source without waiting, such as a state,
@@ -314,8 +320,8 @@ rules are in the [Inklet specification](inklet-spec.md#migrations).
 
 The dashboard editor also uses these states for **Example data** when a widget needs a
 source and the user has chosen none. Put a useful example first, with a pick for each
-required source and one reading per pick. Studio prefers states matching the provider
-parameters and then English examples. It draws with the state's time and the dashboard's
+required source and one reading per pick. Studio prefers states that match the
+most provider parameters and then English examples. It draws with the state's time and the dashboard's
 options and language. Keep drawing a clear prompt with no picks. That is what appears on
 the display, in the Media Source and in the ODL tab. Reload widgets after editing the file
 to refresh the examples in Studio.

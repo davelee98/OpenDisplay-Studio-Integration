@@ -56,7 +56,7 @@ display in the preview and the canvas turns with it, so a portrait display just 
 
 All your dashboards live in one list, with their size, colours and state
 (Draft or Ready). Ready dashboards get a stable image address; send them to a
-device with one click.
+device with one click, or [from an automation](#send-a-dashboard-from-an-automation).
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/gallery.webp" alt="The list of dashboards: each is drawn as its display and marked Basic or Advanced" width="900">
@@ -463,6 +463,40 @@ the entities it has. The dialog says so.
 Files from older versions still work. They do not have the grid of a Basic
 dashboard, so such a file becomes a new Advanced dashboard with every widget where
 it was.
+
+## Send a dashboard from an automation
+
+Set the dashboard to Ready. Then add the action **OpenDisplay Studio: Send dashboard** to an
+automation and pick the dashboard by its name. Studio draws it with current data and sends it to
+its own display. This one does so every morning; Home Assistant stores the ID of the dashboard:
+
+```yaml
+triggers:
+  - trigger: time
+    at: "06:30:00"
+actions:
+  - action: opendisplay_studio.send_dashboard
+    data:
+      dashboard_id: 6f1c2a54-0d0e-4f0b-9a53-1c7f0f6f2a11
+```
+
+To use other displays instead, choose one or more of the same size:
+
+```yaml
+actions:
+  - action: opendisplay_studio.send_dashboard
+    data:
+      dashboard_id: 6f1c2a54-0d0e-4f0b-9a53-1c7f0f6f2a11
+      device_id:
+        - 0b6e3f0c5d6b4f0fa1f0a7d3c1f1b111
+        - 7d1c9a2e8f3547c1b0a2d4e6f8a1c222
+```
+
+If sending to a display fails, Studio still tries the others. The action then fails and
+names each display whose failure was reported. Otherwise the response says `unconfirmed`
+for each display: OpenDisplay accepted the request, but has not confirmed that the
+display shows the picture. Add `continue_on_error: true` to let the automation go on
+after a failure.
 
 ## Working with the canvas
 

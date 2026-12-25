@@ -29,7 +29,7 @@ from .dashboards import (
     validate_dashboard,
 )
 from .delivery import RenderedDashboard, async_render_dashboard
-from .devices import async_send_to_device, list_display_devices
+from .devices import list_display_devices
 from .entity_choices import MAX_ENTITIES
 from .entity_places import entity_configs
 from .home_entities import HomeEntities, checked_config
@@ -38,6 +38,7 @@ from .palette import PALETTE_COLORS
 from .primitives import DEFAULT_PRIMITIVES
 from .rendering import OdlRenderError, OdlRenderService
 from .sdk.locale import dashboard_languages
+from .sending import async_send_dashboard
 from .source_slots import MAX_SLOTS
 from .versions import VersionNotFoundError, VersionNotKeptError, VersionsUnreadableError
 from .web_addresses import MAX_WEB_ADDRESSES
@@ -452,8 +453,10 @@ async def websocket_send_to_device(
                 msg["id"], "no_device", "The dashboard is not made for a device"
             )
             return
-        rendered = await async_render_dashboard(hass, dashboard, for_device=True)
-        await async_send_to_device(hass, device_id, rendered.picture.png)
+        sent = await async_send_dashboard(
+            hass, dashboard, [device_id], connection.context(msg)
+        )
+        sent.raise_error_of(device_id)
     except DashboardValidationError as err:
         _error(connection, msg, err)
         return
@@ -465,7 +468,8 @@ async def websocket_send_to_device(
         connection.send_error(msg["id"], "send_failed", str(err))
         return
     connection.send_result(
-        msg["id"], {"sourcePrompts": list(rendered.compiled.source_prompts.values())}
+        msg["id"],
+        {"sourcePrompts": list(sent.rendered.compiled.source_prompts.values())},
     )
 
 
