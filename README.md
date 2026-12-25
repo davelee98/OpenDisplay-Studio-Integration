@@ -899,6 +899,7 @@ It contains, under `data`:
 - each widget (Inklet) with its version. For one that could not be loaded, also the kind of
   error and its line, or the wrong key of `widget.yml`.
 - the size and colors of each display
+- how many of the last sends ended in which way, for all displays together
 - the structure of each dashboard: its size, language, time format and Draft or Ready status,
   the kinds of
   elements, where they are, their layout rules, and which fields have a template. For a widget,
@@ -982,42 +983,24 @@ branches and uncommitted changes. Keep that report with your test results.
 
 Use a clean environment for baseline comparisons and release verification.
 
-#### Testing the Taffy candidate locally
+#### Trying the published Taffy wheel
 
-While PyPI Trusted Publishing is delayed, normal Studio development and CI can continue
-with the checkouts above. To try the unpublished `odl-taffy` 0.1.0 wheel, use a separate
-environment. The development checkout of `odl-layout` requires `odl-taffy==0.0.0.dev0`.
-
-Download the [candidate artifact][taffy-artifact] while signed in to GitHub. Alternatively,
-use the saved bundle at `../odl-candidates/odl-taffy-0.1.0/odl-taffy-0.1.0-local.zip`
-if available. Extract either archive into a new folder. From the Studio root on Linux,
-replace the example path with the folder containing
-`dist/`. These commands check all seven files and install only the matching wheel offline.
+`odl-taffy` 0.1.0 is on [PyPI][taffy-pypi]. To check that its wheel loads on your computer, install
+it in a separate environment. It needs no Rust. From the Studio root on Linux:
 
 ```bash
-candidate=/path/to/extracted-folder
-checksums="$PWD/docs/odl-taffy-0.1.0.sha256"
-(cd "$candidate/dist" && sha256sum --check "$checksums") &&
-  python -m venv "$candidate/venv" &&
-  "$candidate/venv/bin/python" -m pip install --no-index --only-binary=:all: \
-    --find-links="$candidate/dist" odl-taffy==0.1.0 &&
-  "$candidate/venv/bin/python" -c "from odl_taffy import compute"
+python -m venv build/taffy &&
+  build/taffy/bin/python -m pip install --only-binary=:all: odl-taffy==0.1.0 &&
+  build/taffy/bin/python -c "from odl_taffy import compute"
 ```
 
-Only the saved local bundle includes the matching test build of `odl-layout`. To test
-the pair, run the following in the same shell. Pip may download renderer dependencies.
+This installs only the geometry engine. Work on Studio and its layouts still needs the checkouts
+above, because it uses unpublished changes of `odl-layout` and `odl-renderer`. `odl-layout` on
+`studio_v2` requires exactly `odl-taffy==0.1.0`, so the `odl-taffy` checkout must have that version
+too. If pip reports a conflict between the two, update both checkouts. See the
+[verification record](LAYOUT.md#taffy-010) for the tested builds and the open release checks.
 
-```bash
-"$candidate/venv/bin/python" -m pip install --only-binary=odl-taffy \
-  "$candidate/test-only/odl_layout-0.1.2-py3-none-any.whl"
-"$candidate/venv/bin/python" -m pip check
-```
-
-Keep this layout wheel out of production and release uploads. It reuses version 0.1.2
-with a different dependency. See the [verification record](LAYOUT.md#taffy-010-candidate)
-for the exact builds and outstanding release checks.
-
-[taffy-artifact]: https://github.com/OpenDisplay/odl-taffy/actions/runs/51638581269/artifacts/17790055937
+[taffy-pypi]: https://pypi.org/project/odl-taffy/0.1.0/
 
 ### Checks of `studio_v2`
 

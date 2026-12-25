@@ -46,7 +46,8 @@ async def websocket_send_orientation_card(
         draw = partial(
             async_draw_orientation_card, hass, device["width"], device["height"]
         )
-        await async_send_picture(hass, device_id, draw, connection.context(msg))
+        context = connection.context(msg)
+        await async_send_picture(hass, device_id, draw, context, "orientation_card")
     except OdlRenderError as err:
         connection.send_error(msg["id"], "render_failed", without_addresses(err))
         return

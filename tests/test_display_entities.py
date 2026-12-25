@@ -54,6 +54,7 @@ from .test_send_dashboard import (
     entry_of,
     upload_error,
 )
+from .test_send_log import Log
 from .test_widgets import compile_widget, texts, widget_item
 
 if TYPE_CHECKING:
@@ -1046,6 +1047,54 @@ class TestTheLastUpdate:
         await home.settle()
 
         assert controls.state("last_update") == at(30).isoformat()
+
+
+class TestTheLogOfTheSends:
+    @pytest.mark.usefixtures("uploads")
+    @pytest.mark.parametrize("act", ["choose", "press"])
+    async def test_it_names_who_used_an_entity(
+        self, controls: Controls, act: str
+    ) -> None:
+        home, log = controls.home, Log(controls.home)
+        for name in "XY":
+            await home.save(name)
+        await controls.choose("X")
+        await controls.switch("off")
+
+        async def use(option: str, who: str) -> None:
+            await (
+                controls.choose(option, who) if act == "choose" else controls.press(who)
+            )
+
+        await use("Y", AUTOMATION)
+        # What waits is in the log only once it is drawn.
+        assert await log.causes() == [("person", None)]
+        await home.until(15)
+        await use("X", PERSON)
+
+        assert await log.causes() == [
+            ("person", None),
+            ("automation", None),
+            ("person", None),
+        ]
+        names = [send["dashboardName"] for send in await log.sends()]
+        assert names == (["X", "Y", "X"] if act == "choose" else ["X"] * 3)
+
+    @pytest.mark.usefixtures("uploads")
+    @pytest.mark.parametrize("who", [PERSON, AUTOMATION])
+    async def test_a_choice_for_a_display_that_is_not_loaded(
+        self, hass: HomeAssistant, controls: Controls, who: str
+    ) -> None:
+        home, log = controls.home, Log(controls.home)
+        await home.save("X")
+        entry_of(hass, home.hall).mock_state(hass, ConfigEntryState.SETUP_RETRY)
+
+        with pytest.raises(HomeAssistantError, match="not available"):
+            await controls.choose("X", who)
+
+        [send] = await log.sends()
+        assert (send["cause"], send["dashboardName"]) == (who, "X")
+        assert (send["result"], send["reason"]) == ("failed", "display_unavailable")
 
 
 class TestTheyNeverMakeADisplayDue:

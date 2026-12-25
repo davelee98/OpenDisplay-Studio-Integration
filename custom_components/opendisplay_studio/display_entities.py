@@ -19,7 +19,7 @@ from .schedule_changes import async_change_schedule
 from .send_action import async_send_or_raise
 from .send_checks import check_display, ready_dashboard
 from .send_rules import origin_of
-from .sending import SendRequest
+from .sending import SendRequest, log_refused
 from .stored_file import SaveUnconfirmedError
 from .validation import DashboardValidationError
 
@@ -200,7 +200,6 @@ class DisplayEntity[Shown](Entity):
         wait, as that of the action.
         """
         dashboard = ready_dashboard(self._studio.dashboards, dashboard_id)
-        check_display(self.hass, dashboard, self._device_id)
         request = SendRequest(
             origin_of(context),
             force,
@@ -208,6 +207,11 @@ class DisplayEntity[Shown](Entity):
             asked=self._studio.sent_pictures.number_request(),
             is_for_usual=True,
         )
+        try:
+            check_display(self.hass, dashboard, self._device_id)
+        except HomeAssistantError as err:
+            log_refused(self.hass, self._device_id, err, dashboard, request.why)
+            raise
         sent = await async_send_or_raise(
             self.hass, dashboard, [self._device_id], request
         )

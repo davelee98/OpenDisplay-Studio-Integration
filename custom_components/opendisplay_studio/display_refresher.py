@@ -15,9 +15,10 @@ from .const import DOMAIN, LOGGER
 from .delivery_record import Delivery
 from .devices import display_name
 from .refresh_entities import ShownEntities
-from .refresh_rules import RefreshState
+from .refresh_rules import BEGINNINGS, RefreshState
 from .rendering import OdlRenderError
 from .send_checks import check_display, ready_dashboard
+from .send_history import Cause
 from .send_rules import SENDING_LIMIT, Wait, is_stuck
 from .sending import (
     UNCHANGED,
@@ -87,6 +88,7 @@ class DisplayRefresher:
         hass: HomeAssistant,
         device_id: str,
         schedule: Schedule,
+        cause: Cause,
         tell: Callable[[], None],
     ) -> None:
         """Be due at once. `tell` hears each time that `waiting` changes."""
@@ -97,7 +99,7 @@ class DisplayRefresher:
         self._tell = tell
         self.waiting: Waiting | None = None
         self._state = RefreshState()
-        self._state.note_change(dt_util.utcnow())
+        self._state.note_change(dt_util.utcnow(), cause)
         self._entities = ShownEntities(hass, self._note_change, self.look_again)
         self._version = self._current_version()
         self._cancel_timer: CALLBACK_TYPE | None = None
@@ -143,17 +145,19 @@ class DisplayRefresher:
         """Draw anew if the dashboard was saved, or the Inklets were loaded again."""
         version = self._current_version()
         if version != self._version:
+            was_saved = version[0] != self._version[0]
             self._version = version
             self._state.forget_failures()
-            self._state.note_change(dt_util.utcnow())
+            cause = Cause("saved" if was_saved else "reloaded")
+            self._state.note_change(dt_util.utcnow(), cause)
             # What is being drawn is out of date already.
             self._stop_drawing()
         self.look_again()
 
-    def _note_change(self) -> None:
-        """Note that something changed that the picture shows."""
+    def _note_change(self, entity_id: str) -> None:
+        """Note that an entity changed that the picture shows."""
         was_changed = self._state.changed_at is not None
-        self._state.note_change(dt_util.utcnow())
+        self._state.note_change(dt_util.utcnow(), Cause("entity", entity_id))
         if not was_changed:
             self.look_again()
 
@@ -221,8 +225,8 @@ class DisplayRefresher:
         if reason is not None:
             self._wait(reason)
             return
-        if self._entities.take_away(now):
-            self._state.note_change(now)
+        if away := self._entities.take_away(now):
+            self._state.note_change(now, Cause("entity", away[0]))
         longest = self._studio.schedules.longest_interval(self._device_id)
         due = self._state.due(now, longest)
         if due.at > now:
@@ -284,17 +288,32 @@ class DisplayRefresher:
         # One that never ended may still draw.
         self._stop_drawing()
         self._wait(None)
+        cause = self._cause()
         self._begun_at = self._state.drawn_at = now
         self._look_at(now + SENDING_LIMIT)
         self._task = self._studio.pending_sends.turns.begin(
-            self._async_refresh(now),
+            self._async_refresh(now, cause),
             f"Refresh the OpenDisplay display {self._device_id}",
         )
 
-    async def _async_refresh(self, begun_at: datetime) -> None:
+    def _cause(self) -> Cause:
+        """Return why the dashboard is sent now, for the log."""
+        longest = self._studio.schedules.longest_interval(self._device_id)
+        cause = self._state.why(longest)
+        if cause.kind == "retry" or cause.kind in BEGINNINGS:
+            return cause
+        latest = self._studio.sent_pictures.latest(self._device_id)
+        was_other_shown = (
+            latest is not None
+            and latest.counts_from is not None
+            and latest.dashboard_id != self._dashboard_id
+        )
+        return Cause("returned") if was_other_shown else cause
+
+    async def _async_refresh(self, begun_at: datetime, cause: Cause) -> None:
         """Send the dashboard. The end of the turn makes this look again."""
         try:
-            await self._async_send()
+            await self._async_send(cause)
         except (HomeAssistantError, DashboardCompileError, OdlRenderError) as err:
             self._note_failure(without_addresses(err))
         except Exception as err:  # noqa: BLE001 - nobody else would hear of it
@@ -303,9 +322,9 @@ class DisplayRefresher:
             if self._begun_at is begun_at:
                 self._begun_at = None
 
-    async def _async_send(self) -> None:
+    async def _async_send(self, cause: Cause) -> None:
         dashboard = ready_dashboard(self._studio.dashboards, self._dashboard_id)
-        request = SendRequest("refresh", force=False, context=None)
+        request = SendRequest("refresh", force=False, context=None, cause=cause)
         sent = await async_send_dashboard(
             self._hass, dashboard, [self._device_id], request
         )
@@ -314,7 +333,7 @@ class DisplayRefresher:
             raise outcome
         if not self._is_shown(outcome):
             # Somebody else was faster, or it has to wait now. It stays due.
-            self._state.note_change(dt_util.utcnow())
+            self._state.note_change(dt_util.utcnow(), cause)
 
     def _note_failure(self, reason: str) -> None:
         """Try again later, and log only the first failure of a row."""
