@@ -496,14 +496,16 @@ def _may_follow(request: SendRequest, drawing: Drawing, newest: Delivery) -> boo
     Return whether a dashboard may still go out some time after a later picture.
 
     What an automation asked for waits then, if a person was faster with another
-    dashboard or failed. Else an even older request that waits already would go out
-    instead of it. That one may also have been sent meanwhile, with a higher number.
+    dashboard, or with the same one as long as nobody knows that it got there. Once it
+    did, `PendingSends` drops what waits. Else an even older request that waits already
+    would go out instead of it. That one may also have been sent meanwhile, with a
+    higher number.
     """
     if request.origin != "automation":
         return False
     if newest.origin == "person":
-        has_failed = newest.status == "failed"
-        return has_failed or newest.dashboard_id != drawing.dashboard_id
+        has_arrived = newest.counts_from is not None
+        return not has_arrived or newest.dashboard_id != drawing.dashboard_id
     return newest.request > drawing.request and newest.asked < request.asked
 
 
@@ -530,6 +532,9 @@ async def _async_upload_outcome(
     if newest is not None:
         if _may_follow(request, drawing, newest):
             return _postpone(hass, device_id, drawing.dashboard_id, request)
+        if request.origin == "automation" and newest.origin == "person":
+            # That person sent the same dashboard, so what waits is older than both.
+            _studio(hass).pending_sends.note_served(device_id, request.asked)
         failure = newest.failure
         return Replaced(newest, failure and _error(hass, device_id, failure))
     # Something may have been sent there while this picture was drawn.

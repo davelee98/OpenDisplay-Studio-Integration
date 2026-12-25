@@ -523,6 +523,47 @@ class TestAPersonsPictureForASleepingDisplay:
         await home.until(15)
         assert home.drawn == ["W", "X", "Y"]
 
+    @pytest.mark.parametrize("arrives", [True, False])
+    @pytest.mark.parametrize("force", [True, False])
+    async def test_the_same_dashboard_goes_out_only_if_it_never_arrives(  # noqa: PLR0913
+        self,
+        hass: HomeAssistant,
+        home: Home,
+        call: Call,
+        displays: SleepingDisplays,
+        *,
+        force: bool,
+        arrives: bool,
+    ) -> None:
+        """The automation came first, but its drawing took longer."""
+        x = await home.save("X")
+        live = {"value": "{{ states('sensor.temperature') }}"}
+        x["items"].append({**text("live", value="?", y=200), "expressions": live})
+        store = home.studio.dashboards
+        x = (await store.async_update(x["id"], x)).dashboard
+        hass.states.async_set("sensor.temperature", "20")
+        held = home.held["X"] = asyncio.Event()
+        asked = hass.async_create_task(home.ask(x, force=force))
+        await home.begun.get()
+        del home.held["X"]
+        assert (await by_hand(call, x))["delivery"]["status"] == "queued"
+        if not force:
+            # Else both would be the same picture, and the automation would join it.
+            hass.states.async_set("sensor.temperature", "21")
+        held.set()
+
+        assert is_waiting(await asked, home.hall) == at(self.END)
+        await home.until(30)
+        if arrives:
+            displays.wake(home.hall)
+        else:
+            displays.drop(home.hall)
+        await home.settle()
+        await home.until(60)
+
+        assert len(displays.uploads) == (1 if arrives else 2)
+        assert home.studio.pending_sends.get(home.hall) is None
+
     async def test_one_that_failed_holds_nothing_back(
         self, home: Home, call: Call, displays: SleepingDisplays
     ) -> None:
@@ -1443,6 +1484,45 @@ async def test_the_same_dashboard_goes_out_after_a_person_who_failed(
     is_waiting(await asked, home.hall)
     await home.until(20)
     assert shows(uploads, home) == await media_picture(hass, x["id"])
+
+
+@pytest.mark.parametrize("arrives", [True, False])
+@pytest.mark.parametrize("ends_first", [True, False])
+async def test_the_newer_one_wins_if_a_person_sends_it_too(
+    hass: HomeAssistant, home: Home, call: Call, *, ends_first: bool, arrives: bool
+) -> None:
+    """The older one is never what stays, whether that person fails or not."""
+    uploads = LatestWins(hass)
+    older, newer = await home.save("Older"), await home.save("Newer")
+    held = {name: asyncio.Event() for name in ("Older", "Newer")}
+    home.held = dict(held)
+    first = hass.async_create_task(home.ask(older))
+    second = hass.async_create_task(home.ask(newer, force=True))
+    await home.wait_for(lambda: len(home.drawn) == 2)
+    del home.held["Newer"]
+    person = hass.async_create_task(call("send_to_device", dashboard=newer))
+    await home.wait_for(lambda: uploads.started)
+    held["Older"].set()
+    is_waiting(await first, home.hall)
+
+    if not arrives:
+        uploads.error = upload_error()
+    if ends_first:
+        uploads.finish_one(0)
+        await person
+    held["Newer"].set()
+    status = (await second)["results"][home.hall]["status"]
+    assert status == ("replaced" if ends_first and arrives else "waiting")
+    uploads.finish(home.hall)
+    assert (await person)["success"] is arrives
+    for minute in (1, 17, 34, 60):
+        await home.until(minute)
+
+    if arrives:
+        assert len(uploads.started) == 1
+    latest = home.studio.sent_pictures.latest(home.hall)
+    assert latest is not None
+    assert latest.dashboard_id == newer["id"]
 
 
 class TestASendThatNeverEnds:
