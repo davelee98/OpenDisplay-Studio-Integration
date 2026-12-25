@@ -10,6 +10,7 @@ from homeassistant.core import SupportsResponse, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.service import async_set_service_schema
+from homeassistant.util import dt as dt_util
 from homeassistant.util.yaml import load_yaml_dict
 
 from .compiler import DashboardCompileError
@@ -19,10 +20,13 @@ from .rendering import OdlRenderError
 from .sending import async_send_dashboard, without_addresses
 
 if TYPE_CHECKING:
+    from datetime import datetime
+
     from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse
     from homeassistant.helpers.typing import VolSchemaType
 
     from .dashboards import Dashboard, DashboardStore
+    from .sending import SentDashboard
 
 SERVICE_SEND_DASHBOARD: Final = "send_dashboard"
 SERVICES_FILE: Final = Path(__file__).with_name("services.yaml")
@@ -105,22 +109,22 @@ def _unfit_displays(
     return unfit
 
 
-async def _async_failed_uploads(
+async def _async_uploads(
     hass: HomeAssistant, dashboard: Dashboard, device_ids: list[str], call: ServiceCall
-) -> dict[str, HomeAssistantError]:
-    """Send the dashboard and return the error of each display that refused it."""
+) -> SentDashboard:
+    """Send the dashboard and return its picture and what each display said to it."""
     try:
-        sent = await async_send_dashboard(hass, dashboard, device_ids, call.context)
+        return await async_send_dashboard(hass, dashboard, device_ids, call.context)
     except (DashboardCompileError, OdlRenderError) as err:
         LOGGER.error("Could not render %s: %s", dashboard["id"], without_addresses(err))
         raise HomeAssistantError(
             translation_domain=DOMAIN, translation_key="render_failed"
         ) from err
-    return {
-        device_id: error
-        for device_id, error in sent.errors.items()
-        if error is not None
-    }
+
+
+def _next_change_text(moment: datetime | None) -> str | None:
+    """Return the time in Home Assistant's zone as text, or None when it is unknown."""
+    return None if moment is None else dt_util.as_local(moment).isoformat()
 
 
 def _combined_error(errors: list[HomeAssistantError]) -> HomeAssistantError:
@@ -143,8 +147,15 @@ async def _async_send(call: ServiceCall) -> ServiceResponse:
     device_ids = _chosen_displays(call, dashboard)
     failed = _unfit_displays(hass, dashboard, device_ids)
     fitting = [device_id for device_id in device_ids if device_id not in failed]
+    next_change_at: str | None = None
     if fitting:
-        failed |= await _async_failed_uploads(hass, dashboard, fitting, call)
+        sent = await _async_uploads(hass, dashboard, fitting, call)
+        failed |= {
+            device_id: error
+            for device_id, error in sent.errors.items()
+            if error is not None
+        }
+        next_change_at = _next_change_text(sent.rendered.compiled.next_change_at)
     if failed:
         # Each error names its display.
         errors = [failed[device_id] for device_id in device_ids if device_id in failed]
@@ -152,7 +163,7 @@ async def _async_send(call: ServiceCall) -> ServiceResponse:
     results: dict[str, Any] = {
         device_id: {"status": STATUS_UNCONFIRMED} for device_id in device_ids
     }
-    return {"results": results}
+    return {"results": results, "next_change_at": next_change_at}
 
 
 def _offer_dashboards(

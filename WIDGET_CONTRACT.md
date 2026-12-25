@@ -62,6 +62,8 @@ A provider reads Home Assistant and returns plain, localized data. The built-in 
 per render.
 A provider can override `entities_read(source_id, value)` to return the set of entity ids to
 watch. The default is `{source_id}`. For a device the preview watches its entities.
+It can override `next_change(source_id, value)` to return when the value goes out of date by
+itself. The default is `None`, for "not known".
 A package may ship `provider.py` exporting `PROVIDER`; it is named
 `<widget_id>:<name>`. The entities a render reads are reported to the panel so the
 preview refreshes when one changes.
@@ -93,6 +95,12 @@ A renderer must:
 - adapt to small and large frames;
 - draw a readable placeholder when a required source is missing;
 - take under 200 ms (longer is reported as a warning).
+
+`renderer.py` may also export `NEXT_CHANGE`, a second pure function of the same context. It
+returns when the picture will look different without new data, as a `datetime` with a time zone,
+or `None` when that is not known. The action `opendisplay_studio.send_dashboard` answers with the
+earliest of these times. An error in it never harms the picture. See
+[When it changes](docs/inklet-spec.md#when-it-changes).
 
 The backend composes every widget and primitive into one ordered ODL list and renders
 the screen once with `odl-renderer`.

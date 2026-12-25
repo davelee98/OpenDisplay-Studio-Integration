@@ -273,6 +273,11 @@ call it.
 - The optional response has a `status` for each device ID under `results`. `unconfirmed` means
   that OpenDisplay accepted the request without confirming that the display shows the picture. A
   newer picture may have replaced it. New statuses can come, so do not treat an unknown one as a failure.
+- The response also has `next_change_at`, one time for the whole dashboard: the earliest one at
+  which an Inklet on the display is known to look different, as ISO 8601 text with the offset of
+  Home Assistant's time zone, or `null`. States, templates, weather and new events can change the
+  picture earlier. Room status, Countdown and Sun and moon report a time. When the action fails
+  there is no answer, and so no time.
 - The error of a failed upload names the display, also when only one was chosen. For the action and
   for **Send to device** alike it repeats what OpenDisplay says if that is translated and holds no
   web address. If OpenDisplay could not download the picture, Studio always uses its own text. The

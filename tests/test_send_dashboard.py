@@ -200,7 +200,7 @@ class TestWhereItGoes:
 
         assert uploads.displays == [hall]
         assert uploads.calls[0].data["rotation"] == 0
-        assert response == {"results": {hall: UNCONFIRMED}}
+        assert response["results"] == {hall: UNCONFIRMED}
 
     async def test_chosen_displays_replace_the_own_one_and_get_one_drawing(
         self,
@@ -219,7 +219,7 @@ class TestWhereItGoes:
 
         assert uploads.displays == [office, kitchen]
         assert renders == ["Hall view"]
-        assert response == {"results": {office: UNCONFIRMED, kitchen: UNCONFIRMED}}
+        assert response["results"] == {office: UNCONFIRMED, kitchen: UNCONFIRMED}
         assert (await call("send_to_device", dashboard=dashboard))["success"]
         assert uploads.pictures[office] == uploads.pictures[kitchen]
         assert uploads.pictures[office] == uploads.pictures[hall]
@@ -849,7 +849,7 @@ async def test_a_newer_upload_does_not_wait_for_the_other_displays(
         displays.finish(kitchen)
     response = await first
     assert displays.arrived == [hall, kitchen]
-    assert response == {"results": {hall: UNCONFIRMED, kitchen: UNCONFIRMED}}
+    assert response["results"] == {hall: UNCONFIRMED, kitchen: UNCONFIRMED}
 
 
 @pytest.mark.parametrize("swallows", [True, False])
@@ -919,7 +919,7 @@ async def test_an_upload_that_ends_by_itself_during_an_unload_has_not_failed(
 
     assert await hass.config_entries.async_reload(entry_of(hass, hall).entry_id)
 
-    assert await sender == {"results": {hall: UNCONFIRMED}}
+    assert (await sender)["results"] == {hall: UNCONFIRMED}
     assert displays.arrived == [hall]
 
 

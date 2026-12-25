@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Any, Final
 
 from custom_components.opendisplay_studio.sdk import (
@@ -23,6 +23,8 @@ class Target:
 
     day: date
     title: str
+    # When its event is over. Another event of the same day then takes its place.
+    end: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,6 +73,9 @@ def _next_event(context: WidgetContext) -> Target | NoTarget:
     calendar = context.data["calendar"][0]
     if calendar["missing"]:
         return NoTarget("calendar_missing")
+    # Times are compared in UTC, because Python compares two local ones by what the
+    # clock shows, which is wrong in the hour that comes twice.
+    now = context.now.astimezone(UTC)
     today = context.now.date()
     ignored = lines_of(context.options["ignore"])
     ahead = [
@@ -86,16 +91,16 @@ def _next_event(context: WidgetContext) -> Target | NoTarget:
         first_day = event["start"].date()
         return (
             max(first_day, today),
-            event["end"] <= context.now,
+            event["end"].astimezone(UTC) <= now,
             first_day < today,
             not event["all_day"],
-            event["start"],
+            event["start"].astimezone(UTC),
         )
 
     event = min(ahead, key=order)
     own_title = without_line_breaks(context.options["title"])
     title = own_title or without_line_breaks(event["summary"])
-    return Target(max(event["start"].date(), today), title)
+    return Target(max(event["start"].date(), today), title, event["end"])
 
 
 def find_target(context: WidgetContext) -> Target | NoTarget:
