@@ -28,7 +28,9 @@ from .test_automatic_layout import (
     primitive,
     same,
 )
+from .test_display_margins import hide
 from .test_items import container, dashboard
+from .test_send_dashboard import add_display
 from .test_widgets import HELLO_MANIFEST, package, widget_item
 
 if TYPE_CHECKING:
@@ -200,6 +202,22 @@ async def test_an_inklet_that_hangs_out_of_the_display(
     frame = {**FRAME, "x": place[0], "y": place[1]}
 
     await assert_same(call, draw, [inklet(frame=frame)])
+
+
+async def test_a_frame_that_hides_pixels_does_not_change_the_elements(
+    call: Call, draw: Studio, hass: HomeAssistant, studio: OpenDisplayStudioData
+) -> None:
+    hall = add_display(hass, "Hall")
+    without = await converted(call, [inklet()], display={"deviceId": hall})
+    before = await draw.picture([inklet()], deviceId=hall)
+    await hide(studio, hall)
+
+    group = await converted(call, [inklet()], display={"deviceId": hall})
+
+    # The picture for this display got smaller, but not the dashboard.
+    assert not same(before, await draw.picture([inklet()], deviceId=hall))
+    assert group["children"][0]["primitive"] == without["children"][0]["primitive"]
+    assert group["children"][1]["primitive"] == without["children"][1]["primitive"]
 
 
 async def test_an_inklet_in_containers_with_a_place_of_their_own(

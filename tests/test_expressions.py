@@ -12,6 +12,7 @@ from custom_components.opendisplay_studio.compiler import (
     async_compile_dashboard,
 )
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
+from custom_components.opendisplay_studio.primitives import DEFAULT_PRIMITIVES
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
 
 from .test_items import container, dashboard, text
@@ -80,6 +81,27 @@ async def test_a_template_gives_an_arc_a_part_of_a_degree(
 
     [element] = compiled.elements
     assert (element["start_angle"], element["radius"]) == (22.5, 31)
+
+
+async def test_a_whole_angle_from_a_template_stays_an_integer(
+    hass: HomeAssistant,
+) -> None:
+    arc = {**text(), "primitive": {"type": "arc", "x": 50, "y": 50}}
+
+    compiled = await compile_items(hass, [expressed(arc, end_angle="{{ 25 * 3.6 }}")])
+
+    assert repr(compiled.elements[0]["end_angle"]) == "90"
+
+
+def test_only_angles_are_not_rounded_after_a_template() -> None:
+    decimal = [
+        (definition["type"], field["key"])
+        for definition in DEFAULT_PRIMITIVES.definitions
+        for field in definition["fields"]
+        if field.get("decimal")
+    ]
+
+    assert decimal == [("arc", "start_angle"), ("arc", "end_angle")]
 
 
 async def test_an_expression_inside_a_container_is_relative_to_it(

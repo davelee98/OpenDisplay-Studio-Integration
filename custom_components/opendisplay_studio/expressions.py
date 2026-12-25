@@ -38,9 +38,10 @@ class _Failed(Exception):  # noqa: N818
 
 def _coerce(definition: dict[str, Any], value: object) -> object:
     """Bring a rendered value to what its field accepts."""
-    shape, is_decimal = definition["shape"], definition.get("decimal", False)
-    if shape in _NUMERIC_SHAPES and isinstance(value, float) and not is_decimal:
-        return round(value)
+    shape = definition["shape"]
+    if shape in _NUMERIC_SHAPES and isinstance(value, float):
+        keeps_fraction = definition.get("decimal", False) and not value.is_integer()
+        return value if keeps_fraction else round(value)
     if shape in _TEXT_SHAPES and isinstance(value, int | float):
         return str(value)
     return value
