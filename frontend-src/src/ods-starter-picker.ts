@@ -123,6 +123,7 @@ export class OdsStarterPicker extends LitElement {
   private get notice(): string {
     const text = strings.starters;
     if (this.offers.failed) return text.failed;
+    if (this.withoutEmpty && !this.offers.starters) return text.loading;
     const nothingFits = this.offers.starters?.length === 0;
     if (this.gone) {
       return nothingFits

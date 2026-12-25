@@ -46,7 +46,16 @@ display can fetch.
 
 ## Start from the display you own
 
-Create a dashboard from a display Home Assistant already knows, from a list of
+The first time you open Studio, a guide takes you to your first dashboard in three steps: pick your
+display, pick what it shows, and send it. Before you send, you see the picture as your display will
+get it, with your own data. You can skip any step, or keep a draft and send nothing. To see the guide
+again, choose **Guide me** in the dialog for a new dashboard.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/guide.webp" alt="The last step of the guide: the picture for the display, the name of the display it goes to, and the buttons Keep as draft and Send to Hallway display" width="640">
+</p>
+
+Or create a dashboard from a display Home Assistant already knows, from a list of
 common panels, or at any custom size. Rotation is part of the dashboard: turn the
 display in the preview and the canvas turns with it, so a portrait display just works. Not sure how yours hangs?
 **Find out which way up** sends it a card with a number in each corner. Say which number is
@@ -785,6 +794,8 @@ font lists of the editor.
    restart Home Assistant when requested.
 2. Click **Add OpenDisplay Studio to Home Assistant**.
 3. Open **OpenDisplay Studio** in the Home Assistant sidebar.
+4. Follow the guide: pick your display, pick a dashboard and your own calendars or sensors for it,
+   then send it. If Studio finds no display, the guide says how to add one.
 
 It works on Home Assistant OS, Supervised, Container and Core.
 

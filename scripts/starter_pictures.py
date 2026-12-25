@@ -57,8 +57,8 @@ def placed_items(starter: Starter) -> tuple[tuple[int, int], list[dict[str, Any]
     return size, items
 
 
-async def draw_starter(starter: Starter, registry: WidgetRegistry) -> Image.Image:
-    """Return a starter with example data, small enough for its place in the list."""
+async def draw_in_full(starter: Starter, registry: WidgetRegistry) -> Image.Image:
+    """Return a starter with example data, as large as its display."""
     size, items = placed_items(starter)
     picture = Image.new("L", size, "white")
     for item in items:
@@ -71,6 +71,12 @@ async def draw_starter(starter: Starter, registry: WidgetRegistry) -> Image.Imag
         )
         image, _ = await draw(context, registry.renderer(widget_type))
         picture.paste(image.convert("L"), (frame["x"], frame["y"]))
+    return picture
+
+
+async def draw_starter(starter: Starter, registry: WidgetRegistry) -> Image.Image:
+    """Return a starter with example data, small enough for its place in the list."""
+    picture = await draw_in_full(starter, registry)
     picture.thumbnail(MAX_PREVIEW_SIZE, Image.Resampling.LANCZOS)
     return picture.quantize(GRAY_LEVELS)
 

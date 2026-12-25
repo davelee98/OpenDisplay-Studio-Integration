@@ -76,6 +76,13 @@ export class OdsNewDashboardDialog extends LitElement {
         font-size: 11px;
         font-weight: 700;
       }
+      /* As high as its label, so that the button takes no room from the rest. */
+      .start {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: 14px;
+      }
       .new-dashboard-content ha-form {
         display: block;
       }
@@ -124,6 +131,10 @@ export class OdsNewDashboardDialog extends LitElement {
 
   private close(): void {
     emit(this, "new-dashboard-close");
+  }
+
+  private openGuide(): void {
+    emit(this, "guide-open");
   }
 
   private create(): void {
@@ -267,7 +278,17 @@ export class OdsNewDashboardDialog extends LitElement {
         @closed=${this.close}
       >
         <div class="new-dashboard-content">
-          <span class="form-label">${strings.newDashboard.startFrom}</span>
+          <div class="start">
+            <span class="form-label">${strings.newDashboard.startFrom}</span>
+            <ha-button
+              appearance="plain"
+              size="small"
+              .disabled=${this.saving}
+              @click=${this.openGuide}
+            >
+              ${strings.guide.guideMe}
+            </ha-button>
+          </div>
           ${this.renderPickerAndName()} ${this.renderStarters()}
           ${this.renderRest()}
           <slot></slot>
