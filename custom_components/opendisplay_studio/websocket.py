@@ -20,7 +20,6 @@ from .dashboards import (
     DashboardConflictError,
     DashboardStore,
     DashboardValidationError,
-    SaveUnconfirmedError,
     validate_dashboard,
 )
 from .delivery import RenderedDashboard, async_render_dashboard
@@ -36,6 +35,7 @@ from .rendering import OdlRenderError, OdlRenderService
 from .sdk.locale import dashboard_languages
 from .sending import SendRequest, async_send_dashboard, without_addresses
 from .source_slots import MAX_SLOTS
+from .stored_file import SaveUnconfirmedError
 from .upload_settings import async_offered_choices
 from .versions import VersionNotFoundError, VersionNotKeptError, VersionsUnreadableError
 from .web_addresses import MAX_WEB_ADDRESSES

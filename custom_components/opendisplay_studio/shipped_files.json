@@ -98,6 +98,7 @@
   "sent_pictures.py",
   "source_slots.py",
   "starters.py",
+  "stored_file.py",
   "stored_look.py",
   "template_entities.py",
   "thumbnails.py",
