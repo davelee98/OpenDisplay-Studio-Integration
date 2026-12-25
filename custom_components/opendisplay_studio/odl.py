@@ -123,7 +123,13 @@ def text(
     max_width: int | None = None,
     truncate: bool = False,
 ) -> dict[str, Any]:
-    """Build one ODL text element."""
+    """
+    Build one ODL text element.
+
+    Line breaks in `value` give several lines, and so does a `max_width` without
+    `truncate`: the text is then broken at words. Studio puts the whole block at
+    (`x`, `y`), so `anchor` counts for all lines together.
+    """
     element: dict[str, Any] = {
         "type": "text",
         "value": str(value),
