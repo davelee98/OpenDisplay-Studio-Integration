@@ -377,6 +377,11 @@ export interface LayoutFrames {
   dividers: LayoutDivider[];
 }
 
+/** What the backend answered, together with the layout that it is about. */
+export interface PlacedLayout extends LayoutFrames {
+  layout: GridLayout;
+}
+
 /** What the backend accepts of a grid; the panel never declares these itself. */
 export interface LayoutLimits {
   minLines: number;

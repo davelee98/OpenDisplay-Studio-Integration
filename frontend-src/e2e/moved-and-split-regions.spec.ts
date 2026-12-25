@@ -11,8 +11,8 @@ import {
 } from "./helpers";
 
 /**
- * The regions of a dashboard whose YAML has moved lines and split regions. Nothing makes them
- * in the editor yet, but it has to show them and to keep them where a change allows it.
+ * The regions of a dashboard whose YAML has moved lines and split regions. The editor has
+ * to show them and to keep them where a change allows it.
  */
 
 const FILE = "version-2-moved-and-split";

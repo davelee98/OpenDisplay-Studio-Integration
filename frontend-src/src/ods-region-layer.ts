@@ -6,12 +6,13 @@ import {
   type PropertyValues,
   type TemplateResult,
 } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { customElement, property, query, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { widgetInRegion } from "./basic-ops";
 import { elementAt } from "./dom";
+import { hasMovableDividers } from "./divider-move";
 import { emit } from "./events";
-import type { BasicStep } from "./events";
+import type { BasicStep, OdsEvent } from "./events";
 import type { FocusSource } from "./focus-source";
 import {
   canBreakUp,
@@ -26,15 +27,24 @@ import { trackPointerGesture } from "./pointer-gesture";
 import { isSplit, regionIdsOf } from "./region-splits";
 import { strings } from "./strings";
 import { baseStyles } from "./studio-styles";
+import "./ods-divider-layer";
+import type { OdsDividerLayer } from "./ods-divider-layer";
 import type {
   Dashboard,
   GridLayout,
   ItemFrame,
   LayoutFrames,
+  LayoutLimits,
+  PlacedLayout,
+  WidgetDefinition,
   WidgetItem,
 } from "./types";
 
 const DRAG_THRESHOLD = 4;
+
+/** The room on the screen that a size in pixels needs across, and below its letter. */
+const SIZE_WIDTH = 64;
+const LETTER_AND_SIZE_HEIGHT = 56;
 
 /** A widget on its way to another region. */
 interface WidgetDrag {
@@ -123,6 +133,17 @@ export class OdsRegionLayer extends LitElement {
       .size {
         color: var(--studio-muted);
         font: calc(10px * var(--ui, 1)) var(--code-font-family, monospace);
+        white-space: nowrap;
+      }
+      /* In a small region the size that changes counts more than the letter. */
+      .cramped .letter {
+        display: none;
+      }
+      .cramped .size {
+        line-height: 1;
+      }
+      .upright .size {
+        writing-mode: vertical-rl;
       }
       .outline.selected {
         background: var(--studio-accent-soft);
@@ -224,8 +245,12 @@ export class OdsRegionLayer extends LitElement {
   ];
 
   @property({ attribute: false }) public dashboard!: Dashboard;
-  @property({ attribute: false }) public frames?: LayoutFrames;
+  @property({ attribute: false }) public frames?: PlacedLayout;
+  @property({ attribute: false }) public limits?: LayoutLimits;
+  @property({ attribute: false }) public widgets: WidgetDefinition[] = [];
   @property() public step: BasicStep = "layout";
+  /** How many screen pixels a pixel of the display has. */
+  @property({ type: Number }) public zoom = 1;
   @property() public selectedRegionId = "";
 
   /** Where the widget moved last went, for a screen reader. */
@@ -242,6 +267,9 @@ export class OdsRegionLayer extends LitElement {
   @state() private hover?: CellPosition;
 
   @state() private drag?: WidgetDrag;
+  /** Whether the outlines show their pixels, because a divider is being moved. */
+  @state() private showsPixels = false;
+  @query("ods-divider-layer") private dividers?: OdsDividerLayer;
   private stopGesture?: () => void;
   /** A click that ends a drag selects nothing. */
   private suppressClick = false;
@@ -267,7 +295,10 @@ export class OdsRegionLayer extends LitElement {
     if (changed.has("step") || this.gridChanged(changed.get("dashboard"))) {
       this.stopJoining();
     }
-    if (changed.has("step")) this.cancelDrag();
+    if (changed.has("step")) {
+      this.cancelDrag();
+    }
+    if (!this.showsDividers) this.showsPixels = false;
     if (this.framesMatchLayout()) this.placed = this.dashboard;
   }
 
@@ -372,6 +403,8 @@ export class OdsRegionLayer extends LitElement {
     if (!this.framesMatchLayout()) return;
     const region = regionAt(layout, cell);
     if (!this.corner) {
+      // The lines go away now, and could not end their drag any more.
+      this.dividers?.cancelDrag();
       this.corner = cell;
       if (region) emit(this, "region-select", { regionId: region.id });
       return;
@@ -401,6 +434,7 @@ export class OdsRegionLayer extends LitElement {
     // After a drag the gesture goes on, so that letting go is not taken for a click.
     if (!this.drag) this.stopGesture?.();
     this.drag = undefined;
+    this.dividers?.cancelDrag();
   }
 
   private onSlotPointerDown(event: PointerEvent, itemId: string): void {
@@ -512,11 +546,31 @@ export class OdsRegionLayer extends LitElement {
     `;
   }
 
-  /** How many cells wide and high a region is; the parts of a split one have no cells. */
+  /** How the size in pixels fits into a small region: alone, and upright in a narrow one. */
+  private pixelsClass({ width, height }: ItemFrame): string {
+    if (!this.showsPixels) return "";
+    const isNarrow = width * this.zoom < SIZE_WIDTH;
+    const isShort = height * this.zoom < LETTER_AND_SIZE_HEIGHT;
+    if (isNarrow && height > width) return "cramped upright";
+    return isNarrow || isShort ? "cramped" : "";
+  }
+
+  /**
+   * How many cells wide and high a region is; the parts of a split one have no cells. While a
+   * divider is moved it is the size in pixels.
+   */
   private renderRegionSize(
     layout: GridLayout,
-    regionId: string
+    regionId: string,
+    frame: ItemFrame
   ): TemplateResult | typeof nothing {
+    if (this.showsPixels) {
+      return html`
+        <span class="size">
+          ${strings.basic.regionPixels(frame.width, frame.height)}
+        </span>
+      `;
+    }
     const region = layout.regions.find(({ id }) => id === regionId);
     if (!region || isSplit(layout, region)) return nothing;
     return html`
@@ -535,20 +589,47 @@ export class OdsRegionLayer extends LitElement {
   ): TemplateResult | typeof nothing {
     const frame = frames.regions.find(({ id }) => id === regionId);
     if (!frame) return nothing;
-    const selected = regionId === this.selectedRegionId;
+    const selected = regionId === this.selectedRegionId ? "selected" : "";
     return html`
       <div
-        class="outline ${selected ? "selected" : ""}"
+        class="outline ${selected} ${this.pixelsClass(frame)}"
         style=${styleMap(boxStyle(frame))}
       >
         <span class="letter">${regionLetter(index)}</span>
-        ${this.renderRegionSize(layout, regionId)}
+        ${this.renderRegionSize(layout, regionId, frame)}
       </div>
     `;
   }
 
+  private onDividerActive(event: OdsEvent<"divider-active">): void {
+    this.showsPixels = event.detail.active;
+  }
+
+  /** There are no dividers to move while a second cell is being chosen. */
+  private get showsDividers(): boolean {
+    const { frames, dashboard } = this;
+    if (this.step !== "layout" || this.corner || !frames) return false;
+    return hasMovableDividers(frames, dashboard.display);
+  }
+
+  private renderDividers(
+    placed: PlacedLayout
+  ): TemplateResult | typeof nothing {
+    if (!this.showsDividers) return nothing;
+    return html`
+      <ods-divider-layer
+        .dashboard=${this.dashboard}
+        .placed=${placed}
+        .widgets=${this.widgets}
+        .maxSize=${this.limits?.maxSize ?? 0}
+        .movesView=${this.movesView}
+        @divider-active=${this.onDividerActive}
+      ></ods-divider-layer>
+    `;
+  }
+
   private renderLayoutStep(
-    frames: LayoutFrames,
+    frames: PlacedLayout,
     layout: GridLayout
   ): TemplateResult {
     const placed = this.placed?.layout;
@@ -562,7 +643,7 @@ export class OdsRegionLayer extends LitElement {
       ${frames.cells.map((frame, index) =>
         this.renderCell(frame, index, layout)
       )}
-      ${this.renderStatus(layout)}
+      ${this.renderDividers(frames)} ${this.renderStatus(layout)}
     `;
   }
 

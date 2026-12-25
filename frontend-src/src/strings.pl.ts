@@ -1312,7 +1312,7 @@ export const polish: StringsOverride = {
     gap: "Odstęp",
     regionsHeading: "Regiony",
     regionsHint:
-      "Kliknij jedną komórkę, potem drugą, aby połączyć komórki między nimi w region. Kliknij region dwukrotnie, aby go usunąć.",
+      "Kliknij jedną komórkę, potem drugą, aby połączyć komórki między nimi w region. Kliknij region dwukrotnie, aby go usunąć. Przeciągnij linię między regionami, aby zmienić ich rozmiar.",
     joinStarted: "Kliknij drugą komórkę, aby zakończyć region.",
     joinInvalid: "To przecięłoby region na pół.",
     cancelJoin: "Anuluj",
@@ -1322,6 +1322,22 @@ export const polish: StringsOverride = {
       `Komórka w wierszu ${row} i kolumnie ${column}`,
     regionSize: (columns: number, rows: number): string =>
       `region ${columns}×${rows}`,
+    regionPixels: (width: number, height: number): string =>
+      `${width}×${height} px`,
+    betweenColumns: (first: number, second: number): string =>
+      `Linia między kolumnami ${first} i ${second}`,
+    betweenRows: (first: number, second: number): string =>
+      `Linia między wierszami ${first} i ${second}`,
+    betweenRegions: (first: string, second: string): string =>
+      `Linia między regionami ${first} i ${second}`,
+    leftAndRight: (left: number, right: number): string =>
+      `Z lewej ${left} px, z prawej ${right} px`,
+    aboveAndBelow: (above: number, below: number): string =>
+      `U góry ${above} px, u dołu ${below} px`,
+    widgetNeeds: (name: string, pixels: number): string =>
+      `${name}: potrzeba co najmniej ${pixels} px`,
+    partNeeds: (pixels: number): string =>
+      `Każda część potrzebuje co najmniej ${pixels} px`,
     region: (name: string): string => `Region ${name}`,
     emptyRegion: "Pusty region",
     emptyRegionHint: "Wybierz widżet z listy.",
