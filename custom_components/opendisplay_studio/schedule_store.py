@@ -44,6 +44,10 @@ class ScheduleStore(DisplayEntries[Schedule]):
         """Know no schedule."""
         super().__init__(hass, SCHEDULES)
 
+    def all(self) -> dict[str, Schedule]:
+        """Return the schedules that can be used, by device ID."""
+        return dict(self._entries)
+
     def automatic(self) -> dict[str, Schedule]:
         """Return the schedules of the displays that are kept up to date."""
         return {
