@@ -316,11 +316,18 @@ cannot be arranged, nothing changes and the panel names it and the reason.
 Back to Absolute, the command `free_container` returns the container with its elements stored
 where they are (`absolute_layout.py`). It never saves. A text gets a `max_width` only if its
 frame wraps or cuts it. The backend finds that width, the position and if needed another anchor
-by drawing the text and comparing the pixels, at most 82 widths for each anchor
-(`stored_look.py`). Where nothing gives the same pixels, mostly for texts with several colors
-and some multiline texts, the text gets the closest place, stays as it is written and is named
-in a note. An element without room keeps its stored size and goes to its frame, and a hidden one
-keeps its stored place.
+by drawing the text and comparing the pixels, at most 83 widths for each of three anchors
+(`stored_look.py`). The value beside an expression stays as it is, because the expression still
+decides. A percentage in a progress bar or the borders of a plot are turned off only if the
+renderer would fail on them.
+
+At the end the whole dashboard is arranged again with the stored result. Every element whose
+frame, content or pixels are not the same is named in a note, which stays until the user closes
+it, makes another layout change, undoes this one or leaves the dashboard. These are mostly texts
+with several colors, some multiline texts, elements in a frame of a few pixels, and containers
+that share an odd number of pixels in another way. A primitive without room was not drawn; it
+keeps its stored size, goes to its frame and is named. An Inklet and a container take the frame,
+with at least one pixel for each side. A hidden element keeps its stored place.
 
 The L3.5 editor tests use the Studio preview harness. They check that JSON import,
 editing an Inklet, undo, redo, saving and reopening preserve the layout rules and

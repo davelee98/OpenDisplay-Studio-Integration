@@ -46,7 +46,7 @@ async def websocket_free_container(
     container = next(
         (
             item
-            for item in every_item(msg["dashboard"]["items"])
+            for item in every_item(msg["dashboard"].get("items", []))
             if item["id"] == msg["container_id"] and item["kind"] == "container"
         ),
         None,

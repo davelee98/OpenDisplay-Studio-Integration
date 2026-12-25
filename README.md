@@ -468,8 +468,9 @@ A container can arrange its elements itself. Select it and choose **Row**, **Col
 or **Masonry** as its **Layout** in the properties. The elements go in the order in which they
 lie on the display and keep their size. If one of them needs a fixed place, such as a rotated
 text, Studio names it and changes nothing; put it in a group first. **Absolute** ends the
-layout, and every element stays where it is. Only a text with several colors or a multiline text
-can move or wrap a little then, and Studio names it.
+layout, and every element stays where it is. Some elements can look different then, such as a
+text with several colors, a multiline text, an element in a very small space or one whose size
+comes from an expression. Studio names each of them until you close the message.
 
 The gaps, padding, alignment and columns of such a container are in its properties too. A setting that only YAML can write, such as columns of unequal width, is
 shown as custom and stays until you replace or remove it. If another layout has no use for

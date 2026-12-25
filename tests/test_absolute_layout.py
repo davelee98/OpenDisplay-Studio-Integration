@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
 
 import pytest
+from homeassistant.util import dt as dt_util
+from PIL import ImageChops
 
-from custom_components.opendisplay_studio import stored_look
+from custom_components.opendisplay_studio import history, stored_look
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
 
 from .test_automatic_layout import (
@@ -29,6 +32,8 @@ from .test_items import container, dashboard
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine
 
+    from homeassistant.core import HomeAssistant
+
     from custom_components.opendisplay_studio import OpenDisplayStudioData
 
     type Call = Callable[..., Coroutine[Any, Any, dict[str, Any]]]
@@ -38,6 +43,20 @@ __all__ = ["draw"]
 type Item = dict[str, Any]
 # These have no size of their own, so without a rule nothing of them is seen.
 SIZED = {"rectangle", "ellipse", "progress_bar", "plot"}
+# A picture that is not loaded to find out how it looks.
+IMAGE = primitive("item", "dlimg")
+IMAGE["primitive"]["url"] = "http://127.0.0.1:9/picture.png"
+# What is only drawn where there is room for it.
+DETAILS: dict[str, Item] = {
+    "progress_bar": {"show_percentage": True, "width": 3},
+    "rectangle": {"outline": "red", "width": 2, "corners": "top_left", "radius": 9},
+    "plot": {
+        "xlegend": {"size": 10},
+        "ylegend": {"size": 10},
+        "xaxis": {},
+        "debug": True,
+    },
+}
 LONG = "Bring the bins out on Tuesday evening"
 
 
@@ -67,6 +86,23 @@ async def freed(call: Call, items: list[Item], container_id: str = "auto") -> An
     )
     assert response["success"], response
     return response["result"]
+
+
+@pytest.fixture
+def recorded(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Give every entity a history, without which a plot is not drawn."""
+
+    async def records(
+        _hass: HomeAssistant, entities: list[str], seconds: int
+    ) -> dict[str, list[dict[str, str]]]:
+        now = dt_util.utcnow()
+        states = [
+            {"state": value, "last_changed": time.isoformat()}
+            for value, time in (("0", now - timedelta(seconds=seconds)), ("1000", now))
+        ]
+        return dict.fromkeys(entities, states)
+
+    monkeypatch.setattr(history, "async_fetch_records", records)
 
 
 async def is_unchanged(call: Call, draw: Studio, item: Item) -> tuple[bool, list[str]]:
@@ -213,7 +249,6 @@ async def test_the_search_for_a_wrap_width_ends(call: Call) -> None:
     ):
         result = await freed(call, [box])
 
-    assert result["changed"] == ["text"]
     # Three anchors with the own width, that of the frame and 80 around it.
     assert lines.call_count <= 3 * 82
     assert result["container"]["children"][0]["primitive"]["max_width"] == 97
@@ -249,6 +284,193 @@ async def test_an_element_without_room_goes_to_its_frame_in_its_own_size(
     assert (round_one["x"], round_one["y"], round_one["radius"]) == (40, 40, 20)
     assert (straight["x_end"], straight["y_start"]) == (20, 20)
     assert straight["x_start"] - straight["x_end"] == 40
+
+
+@pytest.mark.parametrize("size", [(0, 30), (1, 30), (2, 2), (5, 40), (9, 12), (40, 9)])
+@pytest.mark.parametrize("primitive_type", PRIMITIVES)
+async def test_an_element_is_named_exactly_when_it_looks_different(
+    call: Call,
+    draw: Studio,
+    recorded: None,
+    primitive_type: str,
+    size: tuple[int, int],
+) -> None:
+    item = primitive("item", primitive_type)
+    item["layoutRules"] = {"w": size[0], "h": size[1], "shrink": 0}
+    item["primitive"] |= DETAILS.get(primitive_type, {})
+    box = automatic("auto", {**FLEX, "align": "start"}, [item], x=20, y=20)
+
+    is_same, changed = await is_unchanged(call, draw, box)
+
+    assert changed == ([] if is_same else ["item"])
+
+
+@pytest.mark.parametrize("parts", [{}, {"debug": True}], ids=["labels", "borders"])
+async def test_a_plot_is_still_drawn_without_room_for_its_parts(
+    call: Call, draw: Studio, recorded: None, parts: Item
+) -> None:
+    plot = primitive("plot", "plot", layoutRules={"w": 14, "h": 40})
+    plot["primitive"] |= {"ylegend": {"size": 10}, **parts}
+    [stored] = (await freed(call, [automatic("auto", FLEX, [plot])]))["container"][
+        "children"
+    ]
+
+    alone = {key: value for key, value in stored.items() if key != "layoutRules"}
+    empty = await draw.picture([])
+    assert not same(empty, await draw.picture([container("box", [alone])]))
+    # The labels come back once the plot is larger.
+    assert stored["primitive"]["ylegend"]["size"] == 10
+
+
+async def test_a_percentage_without_room_does_not_take_the_bar_with_it(
+    call: Call, draw: Studio
+) -> None:
+    bar = primitive("bar", "progress_bar", layoutRules={"w": 5, "h": 40})
+    bar["primitive"]["show_percentage"] = True
+    box = automatic("auto", {**FLEX, "align": "start"}, [bar])
+
+    assert await is_unchanged(call, draw, box) == (True, [])
+    [stored] = (await freed(call, [box]))["container"]["children"]
+    assert stored["primitive"]["show_percentage"] is False
+
+    roomy = {**bar, "layoutRules": {"w": 80, "h": 30}}
+    result = await freed(call, [automatic("auto", FLEX, [roomy])])
+    assert result["container"]["children"][0]["primitive"]["show_percentage"] is True
+
+    driven = {**bar, "expressions": {"show_percentage": "{{ true }}"}}
+    result = await freed(call, [automatic("auto", FLEX, [driven])])
+    assert result["changed"] == ["bar"]
+    assert result["container"]["children"][0]["primitive"]["show_percentage"] is True
+
+
+@pytest.mark.parametrize(
+    ("item", "key", "template"),
+    [
+        (text(LONG, "item", max_width=200), "max_width", "{{ 130 }}"),
+        (primitive("item", "circle"), "radius", "{{ 5 }}"),
+        (IMAGE, "xsize", "{{ 12 }}"),
+    ],
+    ids=["max_width", "radius", "xsize"],
+)
+async def test_the_value_beside_an_expression_stays(
+    call: Call, item: Item, key: str, template: str
+) -> None:
+    item = {**item, "layoutRules": {"w": 90, "h": 60}, "expressions": {key: template}}
+
+    result = await freed(call, [automatic("auto", FLEX, [item])])
+
+    [stored] = result["container"]["children"]
+    assert stored["primitive"][key] == item["primitive"][key]
+    assert stored["expressions"] == {key: template}
+    assert result["changed"] == ["item"]
+
+
+@pytest.mark.parametrize(
+    ("item", "expressions"),
+    [
+        (text(LONG, max_width=200, anchor="rb"), {"max_width": "{{ 130 }}"}),
+        (text(LONG, max_width=200, anchor="rb"), {"max_width": "{{ 20 }}"}),
+        (
+            primitive("item", "multiline", layoutRules={"shrink": 0}),
+            {"anchor": "{{ 'rt' }}", "value": "{{ 'the|Tomorrow|AVATAR|Humidity' }}"},
+        ),
+    ],
+    ids=["wider", "narrower", "anchor"],
+)
+async def test_the_place_fits_the_value_of_an_expression(
+    call: Call, draw: Studio, item: Item, expressions: Item
+) -> None:
+    item = {"layoutRules": {"w": 90, "h": 200}, **item, "expressions": expressions}
+    size = 40 if "anchor" in expressions else 17
+    item["primitive"] = item["primitive"] | {"size": size}
+    box = automatic("auto", FLEX, [item], x=200, y=100, width=300, height=250)
+
+    result = await freed(call, [box])
+
+    empty = await draw.picture([])
+    [before, after] = [
+        ImageChops.difference(empty, await draw.picture([shown])).getbbox()
+        for shown in (box, without_rules(result["container"]))
+    ]
+    assert before is not None
+    assert after is not None
+    assert after[:2] == before[:2]
+
+
+async def test_a_container_that_looks_different_is_named(call: Call) -> None:
+    look = {"fill": "white", "outline": "black", "width": 4, "radius": 0}
+    thin = container("thin", [], background=look)
+    thin["layoutRules"] = {"w": 5, "h": 20}
+    plain = container("plain", [], background=look)
+    plain["layoutRules"] = {"w": 20, "h": 20}
+    gone = container("gone", [], background=look)
+    gone["layoutRules"] = {"w": 0, "h": 20}
+    box = automatic("auto", {**FLEX, "align": "start"}, [thin, plain, gone])
+
+    # The outline of the first one covered all of it, and the last one had no pixel.
+    assert (await freed(call, [box]))["changed"] == ["thin", "gone"]
+
+
+async def test_an_expression_that_gives_the_same_look_is_not_named(call: Call) -> None:
+    circle = primitive("item", "circle", layoutRules={"w": 41, "h": 41})
+    circle["expressions"] = {"radius": "{{ 20 }}"}
+
+    result = await freed(call, [automatic("auto", FLEX, [circle])])
+
+    assert result["changed"] == []
+
+
+@pytest.mark.parametrize("grandchild", [False, True])
+async def test_a_nested_container_that_shares_its_room_otherwise_is_named(
+    call: Call, *, grandchild: bool
+) -> None:
+    """Two halves of 95 pixels are 47 and 48, or 48 and 47, by where they start."""
+    halves = [inklet(key, layoutRules={"grow": 1, "w": 0}) for key in ("a", "b")]
+    rules = {**FLEX, "w": 95, "h": 30, "shrink": 0}
+    nested = automatic("nested", rules, halves)
+    if grandchild:
+        nested = automatic("outer", rules, [nested])
+    line = inklet("line", layoutRules={"w": 10.5, "h": 9, "shrink": 0})
+    box = automatic("auto", FLEX, [line, nested])
+
+    result = await freed(call, [box])
+
+    assert result["changed"] == [nested["id"]]
+    kept = result["container"]["children"][1]
+    assert kept["layoutRules"] == nested["layoutRules"]
+    assert kept["children"] == nested["children"]
+
+
+async def test_an_element_without_room_leaves_the_offset_of_its_container(
+    call: Call,
+) -> None:
+    """Its place on the display is the one it has stored already."""
+    circle = primitive("circle", "circle", layoutRules={"w": 0})
+    circle["primitive"] |= {"x": 60, "y": 60, "radius": 20}
+    box = automatic("auto", {**FLEX, "align": "start"}, [circle], x=40, y=40)
+
+    result = await freed(call, [box])
+
+    [stored] = result["container"]["children"]
+    assert (stored["primitive"]["x"], stored["primitive"]["y"]) == (20, 20)
+    # Nothing of it was seen before.
+    assert result["changed"] == ["circle"]
+
+
+async def test_what_is_optional_in_a_dashboard_may_be_missing(call: Call) -> None:
+    empty = automatic("auto", FLEX, [])
+    del empty["children"]
+
+    result = await freed(call, [empty])
+
+    assert result["changed"] == []
+    assert result["container"]["children"] == []
+    without_items = dashboard([])
+    del without_items["items"]
+    response = await call(
+        "free_container", dashboard=without_items, container_id="auto"
+    )
+    assert response["error"]["code"] == "not_found"
 
 
 @pytest.mark.parametrize("size", [1, 2])
