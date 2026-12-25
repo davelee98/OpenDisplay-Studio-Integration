@@ -31,9 +31,10 @@ from .flatten import (
 )
 from .font_fallback import InstalledFonts, with_installed_fonts
 from .fonts import font_directories
-from .history import RecordedHistory, async_prefetch_history
-from .images import async_load_images
-from .item_failures import ItemFailures
+from .history import RecordedHistory, async_prefetch_history, plot_entities
+from .images import async_load_images, image_entities
+from .item_failures import FailureLog, ItemFailures
+from .late_notice import with_late_notice
 from .next_change import ask_next_change, first_change
 from .odl import Box, DisplayContext, WidgetContext
 from .palette import accent_color_for_palette
@@ -55,6 +56,8 @@ if TYPE_CHECKING:
 type RunJob = Callable[..., Coroutine[Any, Any, Any]]
 
 RENDER_BUDGET_SECONDS: Final = 0.2
+# How long an Inklet may draw until the log says that it holds a render place.
+LATE_SECONDS: Final = 30
 # Marks the elements with their item while elements are added and left out.
 ITEM_MARK: Final = "_studio_item"
 
@@ -321,7 +324,8 @@ def _run_widget(
         raise _WidgetRunError from err
 
 
-async def _async_widget_elements(
+async def _async_widget_elements(  # noqa: PLR0913, PLR0917
+    run_job: RunJob,
     job: _WidgetJob | None,
     resolver: DataResolver,
     context_parts: tuple[Box, DisplayContext, str, datetime],
@@ -331,17 +335,21 @@ async def _async_widget_elements(
     """Return what a widget draws, or None when it has no job or fails with a warning."""
     if job is None:
         return None
+    # Laying a widget out reads font files, so it runs off the event loop.
+    run_widget = with_late_notice(
+        _run_widget, LATE_SECONDS, partial(failures.log_late, job.placed.item)
+    )
     try:
-        # Laying a widget out reads font files, so it runs off the event loop.
-        rendered, found = await asyncio.to_thread(
-            _run_widget, job, resolver, context_parts, registry, failures
+        rendered, found = await run_job(
+            run_widget, job, resolver, context_parts, registry, failures
         )
     except _WidgetRunError as err:
         error = err if err.__cause__ is None else err.__cause__
         failures.report(job.placed.item, error)
         return None
     failures.warnings.extend(found)
-    return rendered
+    drawn: list[dict[str, Any]] = rendered
+    return drawn
 
 
 def _placeholder_elements(
@@ -452,15 +460,21 @@ def _place_items(
 
 
 async def _async_primitives(
-    placed_items: list[Placed], arrangement: Arrangement, display: DisplayContext
+    placed_items: list[Placed],
+    arrangement: Arrangement,
+    display: DisplayContext,
+    run_job: RunJob,
 ) -> dict[str, PreparedPrimitive]:
     """Return how each primitive is drawn, by item id."""
     absolute = [
         placed
         for placed in placed_items
-        if placed.item["id"] not in arrangement.primitives
+        if placed.item["kind"] == "primitive"
+        and placed.item["id"] not in arrangement.primitives
     ]
-    prepared = await asyncio.to_thread(
+    if not absolute:
+        return arrangement.primitives
+    prepared: dict[str, PreparedPrimitive] = await run_job(
         prepare_primitives, absolute, (display.width, display.height)
     )
     return prepared | arrangement.primitives
@@ -520,6 +534,24 @@ async def async_free_container(
     return freed
 
 
+async def _async_load_contents(
+    hass: HomeAssistant,
+    elements: list[dict[str, Any]],
+    dependencies: Resolution,
+    warnings: list[RenderWarning],
+    log: FailureLog,
+) -> tuple[list[dict[str, Any]], RecordedHistory | None]:
+    """
+    Load the pictures and the history that elements show, and note their entities.
+
+    An element without its content is left out. It can come back once its entity
+    changes, so that one is a dependency too.
+    """
+    dependencies.entities |= plot_entities(elements) | image_entities(elements)
+    loaded = await async_load_images(hass, elements, warnings)
+    return await async_prefetch_history(hass, loaded, warnings, log)
+
+
 async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
     hass: HomeAssistant,
     dashboard: dict[str, Any],
@@ -533,8 +565,9 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
     Resolve declared data once, then compile every item in z-order.
 
     Without `with_code` the text of the Code view is left out. Writing it can take a
-    quarter of the time of a picture, and only the editor shows it. `run_job` runs the
-    calculation of automatic layouts, which can take as long as a picture.
+    quarter of the time of a picture, and only the editor shows it. `run_job` runs each
+    calculation in a thread, one job for the layouts, one for the primitives and one for
+    each Inklet. So other pictures get their turn between the Inklets of this one.
     """
     started = monotonic()
     warnings: list[RenderWarning] = []
@@ -560,7 +593,7 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
     arrangement = await _async_arrange(items, registry, display, run_job)
     warnings.extend(arrangement.warnings)
     placed_items = _place_items(items, arrangement, jobs)
-    primitives = await _async_primitives(placed_items, arrangement, display)
+    primitives = await _async_primitives(placed_items, arrangement, display, run_job)
     elements: list[dict[str, Any]] = []
     widget_elements: dict[str, list[dict[str, Any]]] = {}
     example_messages: dict[str, list[dict[str, Any]]] = {}
@@ -581,6 +614,7 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
             if job is not None:
                 job.show_example = examples
             rendered = await _async_widget_elements(
+                run_job,
                 job,
                 resolver,
                 (bounds, display, dashboard["language"], now),
@@ -588,7 +622,7 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
                 failures,
             )
             if rendered is None:
-                rendered = await asyncio.to_thread(
+                rendered = await run_job(
                     _placeholder_elements, item, bounds, registry, dashboard["language"]
                 )
             else:
@@ -599,9 +633,8 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
             elements.extend(_marked(item, rendered))
         except (KeyError, TypeError, ValueError) as err:
             raise DashboardCompileError(f"Item {item['id']}: {err}") from err
-    elements = await async_load_images(hass, elements, warnings)
-    elements, history = await async_prefetch_history(
-        hass, elements, warnings, registry.failure_log
+    elements, history = await _async_load_contents(
+        hass, elements, resolution, warnings, registry.failure_log
     )
     elements, element_items = _without_marks(elements)
     compiled_done = monotonic()

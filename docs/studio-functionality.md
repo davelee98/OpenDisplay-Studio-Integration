@@ -371,9 +371,17 @@ call it.
   shows its start screen after a battery change. `force` helps there.
 - Studio keeps this in memory only. After a restart of HA each display gets its next picture once.
 - If the same picture is already on its way to a display, a second send waits for it instead of
-  starting over. If that upload fails, the second one sends. If something newer was sent to the
-  display meanwhile, the second one sends nothing and ends like the upload it waited for: with its
-  error, or with its status. Another picture, or `force`, replaces an upload at once.
+  starting over. If that upload fails, the second one sends. If several wait, only the one that came
+  in last sends, and the others end as `replaced`, or as `unchanged` if they waited for that new
+  attempt too. One whose automation was stopped while it waited does not count. If something newer
+  was sent to the display meanwhile, the second one sends nothing and ends like the upload it waited
+  for: with its error, or with its status. Another picture, or `force`, replaces an upload at once.
+- An earlier send never replaces the picture of a later one. If a later send from Studio has begun its
+  upload to a display while this dashboard was drawn or went to another display, that display does
+  not get this picture. That also holds with `force`, for **Send to device** and for the card with
+  the four numbers. A later send also counts if it was `unchanged` or waits for the same picture. One
+  that could not be drawn does not count. Other senders do not either. If the upload of the later
+  picture failed, the editor shows that error, and the action still says `replaced`.
 - Every display is tried. If one is unknown, unavailable or of another size, or its upload reports
   a failure, the action ends with an error that names each such display and why. An upload that
   stops because OpenDisplay is unloaded or reloaded counts as failed.
@@ -386,6 +394,7 @@ call it.
   - `unconfirmed`: OpenDisplay accepted the request without saying more. A newer picture may have
     replaced it. The OpenDisplay integration of Home Assistant itself never says more.
   - `unchanged`: the display was skipped.
+  - `replaced`: the picture was not sent, because a later send from Studio had already begun.
 - Studio follows a queued picture until it arrives or is dropped, with the events
   `opendisplay_content_delivered` and `opendisplay_content_expired` and the binary sensor **Update
   pending** of OpenDisplay from HACS, or its image entity if the sensor is disabled. If neither

@@ -1270,6 +1270,7 @@ class TestThePanel:
                 "status": "queued",
                 "expiresAt": (NOW + A_DAY).isoformat(),
             },
+            "isReplaced": False,
         }
 
     async def test_an_open_page_hears_of_each_change(

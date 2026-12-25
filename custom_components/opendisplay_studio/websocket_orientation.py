@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import partial
 from typing import Any
 
 import voluptuous as vol
@@ -42,8 +43,10 @@ async def websocket_send_orientation_card(
         connection.send_error(msg["id"], "no_device", "The display is not available")
         return
     try:
-        png = await async_draw_orientation_card(hass, device["width"], device["height"])
-        await async_send_picture(hass, device_id, png, connection.context(msg))
+        draw = partial(
+            async_draw_orientation_card, hass, device["width"], device["height"]
+        )
+        await async_send_picture(hass, device_id, draw, connection.context(msg))
     except OdlRenderError as err:
         connection.send_error(msg["id"], "render_failed", without_addresses(err))
         return
