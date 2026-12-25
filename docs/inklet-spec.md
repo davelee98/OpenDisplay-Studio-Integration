@@ -1376,9 +1376,11 @@ All have English, German and Polish translations.
 - **A migration that never returns stops Home Assistant.** It runs in the event loop without a time
   limit, when Studio starts and at each reload. After a restart it stops it again, until the folder
   of the package is removed. A slow one delays everything else in Home Assistant.
-- **A renderer that never returns holds its dashboard up, and all pictures of Studio when it runs a
-  second time**, until Home Assistant restarts. So does a provider that blocks the event loop.
-  Pictures, sources and history are read one after the other, each kind for at most 10 s, so a
+- **A renderer that never returns keeps its thread**, and a loop also keeps using the processor,
+  until Home Assistant restarts. It delays the first picture with it by 30 s, and then only shows a
+  placeholder.
+- **A provider that blocks the event loop holds all of Home Assistant up**, and with it every
+  picture. Pictures, sources and history are read one after the other, each kind for at most 10 s, so a
   render can wait 30 s. See [Failure behaviour](#failure-behaviour).
 - **An optional option cannot return to Auto in the panel.** `optionsFromForm` drops `null`
   ([`widget-fields.ts`][widget-fields]), so clearing Text size or resetting its section keeps the

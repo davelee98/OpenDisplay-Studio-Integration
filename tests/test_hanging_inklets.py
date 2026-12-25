@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import shutil
 import threading
 from base64 import b64decode
 from typing import TYPE_CHECKING, Any, NamedTuple
@@ -13,7 +14,7 @@ from homeassistant.core import CoreState
 from PIL import ImageChops
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.opendisplay_studio import compiler
+from custom_components.opendisplay_studio import compiler, widget_reload
 from custom_components.opendisplay_studio.const import DOMAIN
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
 from custom_components.opendisplay_studio.delivery import (
@@ -24,6 +25,10 @@ from custom_components.opendisplay_studio.widget_reload import (
     async_reload_widgets,
     installed_widgets_path,
 )
+from custom_components.opendisplay_studio.widgets import BUILTIN_WIDGET_DIRECTORY
+from custom_components.opendisplay_studio.widgets.section_title import (
+    renderer as section_title,
+)
 
 from .test_failing_inklets import picture
 from .test_items import text
@@ -33,10 +38,12 @@ from .test_widgets import HELLO_MANIFEST, package, widget_item
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine, Iterator
+    from pathlib import Path
 
     from homeassistant.core import HomeAssistant
 
     from custom_components.opendisplay_studio import OpenDisplayStudioData
+    from custom_components.opendisplay_studio.odl import WidgetContext
 
     type Call = Callable[..., Coroutine[Any, Any, dict[str, Any]]]
     type Drawing = asyncio.Task[RenderedDashboard]
@@ -60,13 +67,13 @@ import threading
 
 from opendisplay_studio.sdk import rectangle
 
-BEGUN, END, RUNS = threading.Semaphore(0), threading.Event(), []
+BEGUN, END, RUNS = threading.Semaphore(0), threading.Semaphore(0), []
 
 
 def render(context):
     RUNS.append(context.instance_id)
     BEGUN.release()
-    END.wait()
+    END.acquire()
     return [rectangle(context.box, fill="black")]
 
 
@@ -87,11 +94,15 @@ RENDERER = render
 
 
 class Inklet(NamedTuple):
-    """The events and the runs of an Inklet that draws until it is told to end."""
+    """An Inklet whose runs say that they begin, and end one by one when told to."""
 
     begun: threading.Semaphore
-    end: threading.Event
+    end: threading.Semaphore
     runs: list[str]
+
+    def end_all(self) -> None:
+        """End its runs, also those that have not begun."""
+        self.end.release(1000)
 
 
 class Hanging:
@@ -118,8 +129,12 @@ class Hanging:
         renderer: Any = self._hass.data[DOMAIN].widgets.package(name).renderer
         names = renderer.__globals__
         inklet = Inklet(names["BEGUN"], names["END"], names["RUNS"])
-        self._installed.append(inklet)
+        self.end_later(inklet)
         return inklet
+
+    def end_later(self, inklet: Inklet) -> None:
+        """End the runs of this Inklet after the test."""
+        self._installed.append(inklet)
 
     async def pass_limit(self, *inklets: Inklet) -> None:
         """Wait until these began to draw, and then let the time of all runs pass."""
@@ -135,7 +150,7 @@ class Hanging:
 
     def end(self) -> None:
         for inklet in self._installed:
-            inklet.end.set()
+            inklet.end_all()
 
 
 async def until(is_true: Callable[[], bool]) -> None:
@@ -227,12 +242,12 @@ def log_about(caplog: pytest.LogCaptureFixture, words: str) -> list[str]:
     ]
 
 
-async def let_end(studio: OpenDisplayStudioData, inklet: Inklet) -> None:
-    """End the runs of an Inklet, and wait until Studio has noticed."""
+async def let_one_end(studio: OpenDisplayStudioData, inklet: Inklet) -> None:
+    """End one run of an Inklet, and wait until Studio has noticed."""
     hanging = studio.renderer._hanging._runs
-    before = len(hanging)
-    inklet.end.set()
-    await until(lambda: len(hanging) < before)
+    before = hanging.total()
+    inklet.end.release()
+    await until(lambda: hanging.total() < before)
 
 
 def free_places(studio: OpenDisplayStudioData) -> int:
@@ -428,13 +443,69 @@ class TestItRunsAgain:
         await hanging.pass_limit(slow)
         await answer(drawing)
 
-        await let_end(studio, slow)
+        await let_one_end(studio, slow)
+        slow.end_all()
         rendered = await answer(start(hass, canvas("slow")))
 
         assert is_drawn(rendered.picture.png, "one")
         assert reasons(rendered) == {}
         assert len(slow.runs) == 2
         assert free_places(studio) == PLACES
+
+    async def test_only_when_the_last_of_its_runs_ended(
+        self,
+        hass: HomeAssistant,
+        studio: OpenDisplayStudioData,
+        hanging: Hanging,
+    ) -> None:
+        [slow] = await hanging.install("slow")
+        drawings = [start(hass, canvas("slow")) for _ in range(PLACES)]
+        await hanging.pass_limit(slow, slow)
+        for drawing in drawings:
+            await answer(drawing)
+
+        await let_one_end(studio, slow)
+        refused = await answer(start(hass, canvas("slow")))
+        await let_one_end(studio, slow)
+        slow.end_all()
+        drawn = await answer(start(hass, canvas("slow")))
+
+        assert not is_drawn(refused.picture.png, "one")
+        assert is_drawn(drawn.picture.png, "one")
+        assert len(slow.runs) == PLACES + 1
+
+    async def test_not_after_an_update_of_a_built_in_without_a_restart(
+        self,
+        hass: HomeAssistant,
+        hanging: Hanging,
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+    ) -> None:
+        """Python keeps the code of a built-in, though its files are other ones."""
+        slow = Inklet(threading.Semaphore(0), threading.Semaphore(0), [])
+        hanging.end_later(slow)
+
+        def render(context: WidgetContext) -> list[dict[str, Any]]:
+            slow.runs.append(context.instance_id)
+            slow.begun.release()
+            slow.end.acquire()
+            return []
+
+        monkeypatch.setattr(section_title, "RENDERER", render)
+        updated = tmp_path / "section_title"
+        shutil.copytree(BUILTIN_WIDGET_DIRECTORY / updated.name, updated)
+        monkeypatch.setattr(widget_reload, "BUILTIN_WIDGET_DIRECTORY", tmp_path)
+        await async_reload_widgets(hass)
+        drawing = start(hass, canvas("section-title"))
+        await hanging.pass_limit(slow)
+        await answer(drawing)
+
+        (updated / "renderer.py").write_text(DRAWS, encoding="utf-8")
+        await async_reload_widgets(hass)
+        refused = await answer(start(hass, canvas("section-title")))
+
+        assert reasons(refused)["one"].startswith(REASON)
+        assert slow.runs == ["one"]
 
     async def test_with_new_code_but_not_after_a_mere_reload(
         self, hass: HomeAssistant, hanging: Hanging
@@ -496,7 +567,7 @@ async def test_without_any_inklet_when_too_many_different_ones_hang(
     assert reasons(refused)["good"].startswith(TOO_MANY)
     assert len(log_about(caplog, "No Inklet is drawn until")) == 1
 
-    await let_end(studio, inklets[0])
+    await let_one_end(studio, inklets[0])
     again = await answer(start(hass, canvas()))
     assert_rest_is_drawn(again.picture.png)
 
@@ -508,7 +579,7 @@ async def test_slow_ones_that_end_in_time_are_drawn_side_by_side(
     drawings = [start(hass, canvas("slow")) for _ in range(PLACES)]
     for _ in drawings:
         assert await asyncio.to_thread(slow.begun.acquire, timeout=5)
-    slow.end.set()
+    slow.end_all()
 
     for drawing in drawings:
         rendered = await answer(drawing)
@@ -552,4 +623,3 @@ class TestWhileOneHangs:
             await hass.async_stop()
 
         assert hass.state is CoreState.stopped
-        assert not slow.end.is_set()
