@@ -118,9 +118,6 @@ export const strings = {
       "No answer came, so the dashboard may already be in the list. Close this and look there before you try again.",
     mayBeCreatedListOld:
       "No answer came, so the dashboard may already be stored, and the list could not be loaded. Reload the page and look there before you try again.",
-    sentWithPrompts: (names: string) =>
-      `Sent. The display asks for sources for: ${names}`,
-    sentToDevice: "Sent to the device",
     sendFailed: "Could not send the dashboard to the device",
     saveUnconfirmed:
       "Couldn’t confirm the save. Your edits are still here. Try again.",
@@ -179,6 +176,55 @@ export const strings = {
     changedAgain:
       "The dashboard was saved somewhere else once more, so nothing was overwritten.",
     savedAsCopy: (name: string): string => `Saved as “${name}”`,
+  },
+
+  delivery: {
+    delivered: "The picture is on the display",
+    unconfirmed: "Sent. OpenDisplay does not report whether it arrived",
+    asksForSources: (names: string): string =>
+      `The display asks for sources for: ${names}`,
+    replacesNewer: "It then replaces the newer picture on the display",
+    reasons: {
+      expired: "it did not wake up in time",
+      not_delivered: "OpenDisplay could not deliver it",
+      replaced: "a newer picture took its place",
+      lost: "OpenDisplay no longer has it, for example after a reload",
+    },
+    own: {
+      replaced:
+        "Not sent: a newer send of this dashboard has replaced this one",
+      waiting: (until: string): string =>
+        "The display is asleep. " +
+        `The picture is waiting and goes out when it wakes up, by ${until} at the latest`,
+      arrived: (time: string): string =>
+        `The waiting picture arrived at ${time}`,
+      dropped: (why: string): string =>
+        `The waiting picture did not reach the display: ${why}`,
+      unknown: "OpenDisplay did not report whether the waiting picture arrived",
+    },
+    other: (name: string) => ({
+      replaced: `A newer picture was sent to this display meanwhile: “${name}”`,
+      waiting: (until: string): string =>
+        `“${name}” is waiting for this display. ` +
+        `It goes out when the display wakes up, by ${until} at the latest`,
+      arrived: (time: string): string =>
+        `“${name}” arrived on this display at ${time}`,
+      dropped: (why: string): string =>
+        `“${name}” did not reach this display: ${why}`,
+      unknown: `OpenDisplay did not report whether “${name}” arrived on this display`,
+    }),
+    card: {
+      replaced: "A newer picture was sent to this display meanwhile",
+      waiting: (until: string): string =>
+        "The card with the numbers is waiting for this display. " +
+        `It goes out when the display wakes up, by ${until} at the latest`,
+      arrived: (time: string): string =>
+        `The card with the numbers arrived at ${time}`,
+      dropped: (why: string): string =>
+        `The card with the numbers did not reach the display: ${why}`,
+      unknown:
+        "OpenDisplay did not report whether the card with the numbers arrived",
+    },
   },
 
   versions: {

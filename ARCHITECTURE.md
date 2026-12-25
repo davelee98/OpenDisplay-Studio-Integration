@@ -81,6 +81,11 @@ the state of its own picture as `delivery`, or that of the newest one if a later
 it. `isReplaced` is always there and tells which, because both can be of the same dashboard. Nothing
 of this is stored: OpenDisplay forgets its queue in a restart too.
 
+In the panel, `delivery-watch.ts` subscribes for the display of the open dashboard. It pauses while
+the panel is off the page, in the list of dashboards and in the settings, and subscribes anew after
+a lost connection. `delivery-status.ts` decides with pure functions what to say: the answer
+to a send first, then what waits, then how the last wait ended. `ods-delivery-status.ts` shows it.
+
 A compiled dashboard also knows when its content goes out of date (`next_change_at`).
 After the sources are read, each provider is asked about its value, and after an Inklet is
 drawn, its package is asked in the same thread. `next_change.py` contains whatever they
