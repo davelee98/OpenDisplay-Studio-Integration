@@ -733,7 +733,7 @@ overrides pause without ending it. The [SVG limits](FEATURES.md#svg-limits) appl
 | Notice before installing | R20.1 | Other | Require consent before executing uploaded code. |
 | Inklets from other integrations | R20.4 | Other | Use the same SDK for every package. |
 | Updates | R8.3.4 | Other | Migrate options before resolving appearance. |
-| Studio version an Inklet needs | R20.2 | Other | Loader reports incompatible versions. |
+| Studio version an Inklet needs | R20.2 | Other | Loader skips the package and names the version. |
 | Options of an Inklet | R18.1 | Other | Hide controls without clearing stored choices. |
 | Development tools | R10.3 | Shared | Show emitted ODL and warnings beside devkit images. |
 | Checking an Inklet | R20.3 | Shared | Check ink, clipping and translations in every fixture. |

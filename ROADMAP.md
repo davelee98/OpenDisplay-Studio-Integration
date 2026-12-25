@@ -2440,8 +2440,10 @@ make Inklets, and every package uses the same contract (`VISION.md`, V3). Finish
     Cancel, dismiss or submit an invalid manifest and
     verify that the installed catalog stays unchanged and no uploaded code runs. Confirm
     a valid upload and check that it becomes available through the normal loader.
-- [ ] **20.2 The Studio version an Inklet needs.** `widget.yml` can name the oldest one. If Studio
+- [x] **20.2 The Studio version an Inklet needs.** `widget.yml` can name the oldest one. If Studio
   is older, the package is reported and skipped, with the version it needs.
+  *Done* as `minStudioVersion`. It is checked before the rest of the manifest and before any code
+  runs. 20.1 must refuse such an upload before it replaces the installed package.
 - [x] **20.3 One command to check an Inklet.** `widget_devkit check` draws every state at every size
   and reports errors, cut-off text, drawing outside the frame and missing translations.
   *Done.* The command checks all 16 sizes from minimum to default, the large size and every

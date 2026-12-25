@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
+from custom_components.opendisplay_studio import widgets
 from custom_components.opendisplay_studio.widgets import BUILTIN_WIDGET_DIRECTORY
 from scripts.widget_devkit.__main__ import main
 from scripts.widget_devkit.check import (
@@ -302,6 +303,18 @@ def test_a_package_that_does_not_load_is_a_problem(
         code, output = checked(tmp_path, capsys, *arguments)
         assert code == 1
         assert "renderer.py must export RENDERER" in output
+
+
+def test_an_inklet_for_a_newer_studio_is_a_problem(
+    check: Check, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(widgets, "INTEGRATION_VERSION", "0.4.0")
+    manifest = HELLO_MANIFEST.format(widget_id="hello") + "minStudioVersion: 0.5.0\n"
+
+    code, output = check(replaced={"widget.yml": manifest})
+
+    assert code == 1
+    assert "needs OpenDisplay Studio 0.5.0 or newer; this is 0.4.0" in output
 
 
 def test_a_label_without_english_text_is_a_problem(check: Check) -> None:

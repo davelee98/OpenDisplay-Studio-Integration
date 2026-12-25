@@ -13,6 +13,7 @@ from homeassistant.components.media_source import MediaSourceItem, Unresolvable
 from homeassistant.setup import async_setup_component
 
 from custom_components import opendisplay_studio
+from custom_components.opendisplay_studio import widgets
 from custom_components.opendisplay_studio.const import DOMAIN, STORAGE_KEY
 from custom_components.opendisplay_studio.dashboards import DashboardStore
 from custom_components.opendisplay_studio.media_source import (
@@ -84,13 +85,15 @@ def stored_records(storage: dict[str, Any]) -> list[Any]:
     return records
 
 
-async def install_hello(hass: HomeAssistant, *, with_option: bool) -> None:
+async def install_hello(
+    hass: HomeAssistant, *, with_option: bool, more: str = ""
+) -> None:
     def write() -> None:
         manifest = HELLO_MANIFEST.format(widget_id="hello")
         package(
             Path(hass.config.path(DOMAIN, "widgets")),
             "hello",
-            manifest + (GREETING_OPTION if with_option else ""),
+            manifest + (GREETING_OPTION if with_option else "") + more,
             HELLO_RENDERER.format(greeting="Hi"),
         )
 
@@ -201,6 +204,37 @@ async def test_reloading_the_packages_breaks_and_recovers_a_dashboard(
     reloaded = (await call("reload_widgets"))["result"]
     assert [entry["status"] for entry in reloaded["dashboards"]] == ["ready", "draft"]
     assert reloaded["brokenDashboards"] == []
+
+
+async def test_an_inklet_for_a_newer_studio_leaves_its_dashboard_alone(
+    hass: HomeAssistant,
+    call: Call,
+    storage: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(widgets, "INTEGRATION_VERSION", "0.4.0")
+    await install_hello(hass, with_option=True, more="minStudioVersion: 0.5.0\n")
+    store_records(storage, hello_dashboard())
+    before = json.dumps(storage[STORAGE_KEY])
+
+    registry = await async_reload_widgets(hass)
+    data = hass.data[DOMAIN]
+    data.dashboards = DashboardStore(hass, registry)
+    await data.dashboards.async_load()
+
+    assert [error.message for error in registry.errors] == [
+        "needs OpenDisplay Studio 0.5.0 or newer; this is 0.4.0"
+    ]
+    assert await library(call) == (["Hall"], [])
+    assert json.dumps(storage[STORAGE_KEY]) == before
+
+    monkeypatch.setattr(widgets, "INTEGRATION_VERSION", "0.5.0")
+    registry = await async_reload_widgets(hass)
+
+    assert registry.errors == []
+    assert "hello" in registry.widget_types
+    assert await library(call) == (["Hall"], [])
+    assert json.dumps(storage[STORAGE_KEY]) == before
 
 
 async def test_a_reload_gives_a_dashboard_the_options_a_package_gained(

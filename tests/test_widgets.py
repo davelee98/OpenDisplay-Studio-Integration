@@ -14,6 +14,7 @@ from homeassistant.core import ServiceCall, SupportsResponse
 from homeassistant.util import dt as dt_util
 from PIL import Image
 
+from custom_components.opendisplay_studio import widgets
 from custom_components.opendisplay_studio.compiler import (
     CompiledDashboard,
     async_compile_dashboard,
@@ -39,6 +40,8 @@ from scripts.widget_devkit.check import missing_translations
 from .test_items import dashboard
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from homeassistant.core import HomeAssistant
 
 FRAME = {"x": 20, "y": 20, "width": 360, "height": 240}
@@ -536,6 +539,121 @@ async def test_reloading_swaps_the_registry_for_every_user(
         await dashboards.async_create(
             dashboard([widget_item("hello", options={"unknown": 1})])
         )
+
+
+class TestStudioVersion:
+    """An Inklet can name the oldest version of Studio that it works with."""
+
+    @pytest.fixture
+    def load(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> Callable[..., WidgetRegistry]:
+        """Install an Inklet that needs a version, and load it with that of Studio."""
+
+        def run(
+            studio: str, needed: str, old: str = "", new: str = "", code: str = ""
+        ) -> WidgetRegistry:
+            monkeypatch.setattr(widgets, "INTEGRATION_VERSION", studio)
+            manifest = HELLO_MANIFEST.format(widget_id="demanding").replace(old, new)
+            package(
+                tmp_path,
+                "demanding",
+                f"{manifest}minStudioVersion: {needed}\n",
+                code or HELLO_RENDERER.format(greeting="Hi"),
+            )
+            return WidgetRegistry.from_directories(BUILTIN_WIDGET_DIRECTORY, tmp_path)
+
+        return run
+
+    @pytest.mark.parametrize(
+        ("old", "new"),
+        [
+            ("api: 1", "api: 1"),
+            ("api: 1", "api: 2"),
+            ("api: 1", "api: 1\nfuture: true"),
+        ],
+        ids=["same-format", "newer-api", "unknown-key"],
+    )
+    def test_a_package_for_a_newer_studio_is_skipped_before_its_code_runs(
+        self,
+        tmp_path: Path,
+        load: Callable[..., WidgetRegistry],
+        old: str,
+        new: str,
+    ) -> None:
+        package(
+            tmp_path,
+            "good",
+            HELLO_MANIFEST.format(widget_id="good"),
+            HELLO_RENDERER.format(greeting="Hi"),
+        )
+        trace = tmp_path / "ran"
+        code = (
+            "from pathlib import Path\n"
+            f"Path({str(trace)!r}).touch()\n"
+            "raise ValueError('for a newer Studio')\n"
+        )
+
+        registry = load("0.4.0", "0.5.0", old, new, code)
+
+        (error,) = registry.errors
+        assert error.as_dict() == {
+            "folder": "demanding",
+            "message": "needs OpenDisplay Studio 0.5.0 or newer; this is 0.4.0",
+        }
+        assert not trace.exists()
+        assert "demanding" not in registry.widget_types
+        assert "good" in registry.widget_types
+
+    @pytest.mark.parametrize(
+        ("studio", "needed", "loads"),
+        [
+            ("0.4.0", "0.4.0", True),
+            ("0.4.0", "0.3.9", True),
+            ("0.10.0", "0.9.0", True),
+            ("0.9.0", "0.10.0", False),
+            ("0.4.0", "0.4.0-beta.1", True),
+            ("0.4.0-beta.1", "0.4.0", False),
+            ("0.4.0-beta.1", "0.4.0-beta.1", True),
+        ],
+    )
+    def test_versions_are_compared_and_not_their_texts(
+        self,
+        load: Callable[..., WidgetRegistry],
+        studio: str,
+        needed: str,
+        *,
+        loads: bool,
+    ) -> None:
+        registry = load(studio, needed)
+
+        messages = [error.message for error in registry.errors]
+        assert ("demanding" in registry.widget_types) is loads
+        assert messages == (
+            []
+            if loads
+            else [f"needs OpenDisplay Studio {needed} or newer; this is {studio}"]
+        )
+        # What the panel gets has only what it shows.
+        for definition in registry.definitions():
+            assert "minStudioVersion" not in definition
+
+    @pytest.mark.parametrize(
+        ("needed", "problem"),
+        [
+            ("0.4", "must be a semantic version"),
+            ('""', "must be a semantic version"),
+            ("latest", "must be a semantic version"),
+            ("9.0.0-" + "a" * 64, "must have at most 64 characters"),
+        ],
+        ids=["number", "empty", "word", "long"],
+    )
+    def test_a_needed_version_that_is_none_is_refused(
+        self, load: Callable[..., WidgetRegistry], needed: str, problem: str
+    ) -> None:
+        (error,) = load("0.4.0", needed).errors
+
+        assert error.message == f"demanding/widget.yml: minStudioVersion: {problem}"
 
 
 class TestSensorCard:

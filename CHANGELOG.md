@@ -51,6 +51,8 @@
 - For authors of Inklets: rename, remove or change options and sources in a new version. A
   `migrations.py` converts older dashboards. Studio changes a stored dashboard only when it is
   saved, and keeps the original as an earlier version.
+- For authors of Inklets: name the oldest Studio version your Inklet needs with `minStudioVersion` in
+  `widget.yml`. An older Studio skips the Inklet and says which version it needs.
 - Reload widgets while a dashboard is open, and go on where you were. Studio brings the open
   dashboard, its undo steps and copied widgets to the new version, and no edit is lost.
 - See labeled example data before picking a widget's sources in either editor. After sending,
