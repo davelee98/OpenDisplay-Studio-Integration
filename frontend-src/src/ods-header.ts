@@ -1,11 +1,12 @@
-import { css, html, LitElement, nothing, type TemplateResult } from "lit";
+import { css, html, LitElement, type TemplateResult } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
 import { nameFrom } from "./dom";
 import { emit, type EditorTab } from "./events";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles } from "./studio-styles";
-import type { Dashboard } from "./types";
+import type { Dashboard, DisplayDevice } from "./types";
 import "./ods-export-button";
+import "./ods-send-button";
 
 /** The editor's top bar: breadcrumb, the tabs of the editor, status and save. */
 @customElement("ods-header")
@@ -14,23 +15,27 @@ export class OdsHeader extends LitElement {
     baseStyles,
     chromeStyles,
     css`
+      /* The bar follows the room of the page, beside the sidebar of Home Assistant or not. */
       :host {
-        display: contents;
+        display: block;
+        flex: none;
+        position: relative;
+        z-index: 5;
+        container-type: inline-size;
       }
       .topbar {
-        flex: none;
         height: calc(
           var(--header-height, 56px) + var(--safe-area-inset-top, 0px)
         );
         min-height: 0;
         display: grid;
-        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+        /* The buttons keep their width; the name of the dashboard gives way. */
+        grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
         align-items: center;
         gap: 14px;
         padding: var(--safe-area-inset-top, 0px) 14px 0;
         border-bottom: 1px solid var(--studio-border);
         background: var(--studio-surface);
-        z-index: 5;
       }
       .editor-title {
         min-width: 0;
@@ -154,19 +159,30 @@ export class OdsHeader extends LitElement {
         justify-content: flex-end;
         align-items: center;
         gap: 4px;
+        white-space: nowrap;
       }
-      @media (max-width: 1200px) {
+      .editor-actions .icon-button {
+        flex: none;
+      }
+      @container (max-width: 1420px) {
+        .studio-name,
+        .studio-name + .breadcrumb-divider {
+          display: none;
+        }
+      }
+      @container (max-width: 1260px) {
         .display-button {
           flex: none;
           width: 32px;
           justify-content: center;
           padding: 0;
         }
-        .display-button span {
+        .display-button span,
+        .editor-actions .status {
           display: none;
         }
       }
-      @media (max-width: 900px) {
+      @container (max-width: 1080px) {
         .topbar {
           height: auto;
           min-height: calc(
@@ -182,10 +198,6 @@ export class OdsHeader extends LitElement {
         }
         .editor-breadcrumb {
           grid-area: breadcrumb;
-        }
-        .studio-name,
-        .editor-actions .status {
-          display: none;
         }
         .dashboard-name {
           width: min(180px, 36vw);
@@ -204,10 +216,19 @@ export class OdsHeader extends LitElement {
           grid-area: actions;
         }
       }
-      @media (max-width: 600px) {
-        .breadcrumb-divider:first-of-type {
-          display: none;
+      @container (max-width: 820px) {
+        .topbar {
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-areas: "breadcrumb" "actions" "switch";
         }
+        .dashboard-name {
+          flex: 1;
+        }
+        .editor-actions {
+          flex-wrap: wrap;
+        }
+      }
+      @container (max-width: 600px) {
         ods-export-button {
           display: none;
         }
@@ -222,6 +243,11 @@ export class OdsHeader extends LitElement {
   @property({ type: Boolean }) public dirty = false;
   @property({ type: Boolean }) public saving = false;
   @property({ type: Boolean }) public sending = false;
+  /** For the menu of the Send button; see `ods-send-button`. */
+  @property({ attribute: false }) public devices: DisplayDevice[] = [];
+  @property({ attribute: false }) public unavailable: string[] = [];
+  @property({ attribute: false }) public sendChoice?: string[];
+  @property() public language = "en";
 
   @query(".display-button") private displayButton?: HTMLElement;
 
@@ -239,10 +265,6 @@ export class OdsHeader extends LitElement {
     return this.dashboard.status === "ready"
       ? strings.header.setDraft
       : strings.header.setReady;
-  }
-
-  private sendToDevice(): void {
-    emit(this, "send-to-device");
   }
 
   /** Shows the display of the dashboard, and opens the settings that change it. */
@@ -266,32 +288,31 @@ export class OdsHeader extends LitElement {
     `;
   }
 
+  /** Only icons, so that the bar has room for what is used more. */
   private renderFileButtons(): TemplateResult {
     return html`
       <ods-export-button></ods-export-button>
-      <ha-button
-        appearance="plain"
+      <button
+        class="icon-button"
         title=${strings.header.importTitle}
+        aria-label=${strings.header.importDashboard}
         @click=${() => emit(this, "dashboard-import")}
       >
-        <ha-icon slot="start" icon="mdi:upload"></ha-icon>
-        ${strings.header.importDashboard}
-      </ha-button>
+        <ha-icon icon="mdi:upload"></ha-icon>
+      </button>
     `;
   }
 
-  /** The button that tries the design on the device the dashboard is made for. */
-  private renderSendButton(): TemplateResult | typeof nothing {
-    if (!this.dashboard.display.deviceId) return nothing;
+  private renderSendButton(): TemplateResult {
     return html`
-      <ha-button
-        appearance="plain"
-        .disabled=${this.sending}
-        @click=${this.sendToDevice}
-      >
-        <ha-icon slot="start" icon="mdi:send"></ha-icon>
-        ${this.sending ? strings.header.sendingToDevice : strings.header.sendToDevice}
-      </ha-button>
+      <ods-send-button
+        .dashboard=${this.dashboard}
+        .devices=${this.devices}
+        .unavailable=${this.unavailable}
+        .chosen=${this.sendChoice}
+        .language=${this.language}
+        .sending=${this.sending}
+      ></ods-send-button>
     `;
   }
 

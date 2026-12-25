@@ -7,6 +7,7 @@ import type { DropPlace } from "./drop-place";
 import type { AskedSize } from "./layout-resize";
 import type { CellRectangle } from "./grid-layout";
 import type { GuideAction } from "./guide";
+import type { SendTarget } from "./send-targets";
 import type { ContainerLayout } from "./layout-controls";
 import type { LayoutRuleValues } from "./layout-schema";
 import type { ReadyMadeLayout } from "./ready-made-layouts";
@@ -133,6 +134,12 @@ export interface OdsEventMap {
   /** A section was reset: these fields go back to their defaults, in one step. */
   "primitive-fields-reset": { values: Record<string, unknown> };
   "send-to-device": undefined;
+  /** The list of displays to send to was opened. */
+  "send-menu-open": undefined;
+  /** The list was closed, and the button that opened it is gone. */
+  "send-menu-gone": undefined;
+  "send-choice-change": { deviceIds: string[] };
+  "send-to-displays": { targets: SendTarget[] };
   /** The hint about a sent picture was closed. */
   "delivery-status-close": undefined;
   "dashboard-export": { format: DashboardFileFormat };

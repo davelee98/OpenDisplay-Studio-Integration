@@ -7,11 +7,10 @@ from typing import Any, Final, cast
 import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError, ServiceNotFound
+from homeassistant.exceptions import HomeAssistantError
 
 from .basic_layout import LAYOUT_LIMITS
-from .compiler import DashboardCompileError
-from .const import DOMAIN, INTEGRATION_VERSION, LOGGER, RENDER_HTTP_PATH
+from .const import DOMAIN, INTEGRATION_VERSION, RENDER_HTTP_PATH
 from .dashboard_files import DashboardFileError, export_file
 from .dashboard_import import Choices, prepare_import, prepare_new
 from .dashboards import (
@@ -32,9 +31,8 @@ from .icons import ICON_CODEPOINTS, SORTED_ICON_NAMES
 from .margins import Fit
 from .palette import PALETTE_COLORS
 from .primitives import DEFAULT_PRIMITIVES
-from .rendering import OdlRenderError, OdlRenderService
+from .rendering import OdlRenderService
 from .sdk.locale import dashboard_languages
-from .sending import SendRequest, async_send_dashboard, without_addresses
 from .source_slots import MAX_SLOTS
 from .stored_file import SaveUnconfirmedError
 from .upload_settings import async_offered_choices
@@ -42,7 +40,12 @@ from .versions import VersionNotFoundError, VersionNotKeptError, VersionsUnreada
 from .web_addresses import MAX_WEB_ADDRESSES
 from .websocket_automatic import async_register_automatic_commands
 from .websocket_basic import async_register_basic_commands
-from .websocket_delivery import async_register_delivery_commands, describe_delivery
+from .websocket_delivery import (
+    async_register_delivery_commands,
+    async_send_for_person,
+    describe_outcome,
+    source_prompts,
+)
 from .websocket_displays import async_register_display_commands
 from .websocket_failures import report_failed_drawing
 from .websocket_fonts import async_describe_fonts, async_register_font_commands
@@ -327,11 +330,6 @@ def _picture_url(hass: HomeAssistant, rendered: RenderedDashboard) -> str:
     return RENDER_HTTP_PATH.replace("{token}", token)
 
 
-def _source_prompts(rendered: RenderedDashboard) -> list[str]:
-    """Return the names of the Inklets that ask for a source in the picture."""
-    return list(rendered.compiled.source_prompts.values())
-
-
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "opendisplay_studio/list_versions",
@@ -495,7 +493,7 @@ async def websocket_preview_sending(
         msg["id"],
         {
             "imageUrl": _picture_url(hass, rendered),
-            "sourcePrompts": _source_prompts(rendered),
+            "sourcePrompts": source_prompts(rendered),
         },
     )
 
@@ -514,42 +512,27 @@ async def websocket_send_to_device(
     msg: dict[str, Any],
 ) -> None:
     """Render the dashboard as the device shows it and upload it to the device."""
-    try:
-        dashboard = validate_dashboard(msg["dashboard"], _widgets(hass))
-        device_id = dashboard["display"]["deviceId"]
-        if device_id is None:
-            connection.send_error(
-                msg["id"], "no_device", "The dashboard is not made for a device"
-            )
-            return
-        sent = await async_send_dashboard(
-            hass,
-            dashboard,
-            [device_id],
-            SendRequest("person", force=True, context=connection.context(msg)),
+    dashboard = _valid_dashboard(hass, connection, msg)
+    if dashboard is None:
+        return
+    device_id = dashboard["display"]["deviceId"]
+    if device_id is None:
+        connection.send_error(
+            msg["id"], "no_device", "The dashboard is not made for a device"
         )
-        delivery = sent.delivery_to(device_id)
-    except DashboardValidationError as err:
-        _error(connection, msg, err)
         return
-    except (DashboardCompileError, OdlRenderError) as err:
-        connection.send_error(msg["id"], "render_failed", without_addresses(err))
+    sent = await async_send_for_person(hass, connection, msg, dashboard, [device_id])
+    if sent is None:
         return
-    except (HomeAssistantError, ServiceNotFound) as err:
-        LOGGER.warning("Could not send the dashboard to the device: %s", err)
+    try:
+        outcome = describe_outcome(sent, device_id)
+    except HomeAssistantError as err:
         connection.send_error(msg["id"], "send_failed", str(err))
         return
     # A display that got a newer picture does not ask for the sources of this one.
-    is_replaced = sent.is_replaced(device_id)
-    rendered = None if is_replaced else sent.rendered
+    rendered = None if outcome["isReplaced"] else sent.rendered
     connection.send_result(
-        msg["id"],
-        {
-            "sourcePrompts": _source_prompts(rendered) if rendered else [],
-            "delivery": delivery and describe_delivery(delivery),
-            # Then `delivery` is that newer picture, perhaps of the same dashboard.
-            "isReplaced": is_replaced,
-        },
+        msg["id"], {"sourcePrompts": source_prompts(rendered), **outcome}
     )
 
 
