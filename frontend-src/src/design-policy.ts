@@ -1,8 +1,18 @@
 import type { CommandId } from "./commands";
-import { isAutomatic, locate, withOffsets } from "./tree";
+import { isAutomatic, isGroup, locate, withOffsets } from "./tree";
 import type { ItemBounds, StudioItem } from "./types";
 
-type Operation = CommandId | "move" | "insert";
+/**
+ * What the properties panel changes of an element: where it is, its place in the container
+ * around it, its size, its other layout fields, and how it arranges its own elements.
+ */
+const FIELD_EDITS = ["place", "align", "size", "fields", "rules"] as const;
+export type FieldEdit = (typeof FIELD_EDITS)[number];
+/**
+ * Everything else that can change a layout: moving and resizing on the canvas (`drag`),
+ * another order or container (`structure`), a new element, and the commands.
+ */
+type Operation = CommandId | FieldEdit | "drag" | "structure" | "insert";
 
 export interface DesignPolicy {
   allows(operation: Operation, ids: string[], destination?: string): boolean;
@@ -27,8 +37,25 @@ const independentOfGeometry = new Set<Operation>([
   "show-shortcuts",
 ]);
 
+const isFieldEdit = (operation: Operation): operation is FieldEdit =>
+  FIELD_EDITS.some((edit) => edit === operation);
+
+const NUMBER_EDITS: Record<string, FieldEdit> = {
+  x: "place",
+  y: "place",
+  width: "size",
+  height: "size",
+};
+
+/** What a number of the properties panel changes. */
+export const fieldEdit = (key: string): FieldEdit =>
+  NUMBER_EDITS[key] ?? "fields";
+
 /** A wrapper moves or scales its automatic descendants. An unrelated sibling in
- * the same absolute wrapper is still editable, and new siblings can be added. */
+ * the same absolute wrapper is still editable, and new siblings can be added.
+ *
+ * The outermost automatic container is placed by its own stored numbers, also inside an
+ * absolute container. The properties panel can change those; the canvas cannot move it yet. */
 export const designPolicy = (
   items: StudioItem[],
   bounds?: Record<string, ItemBounds>,
@@ -37,6 +64,13 @@ export const designPolicy = (
   const protectedIds = new Set<string>();
   const protectedParents = new Set<string>();
   const missing = new Set<string>();
+  const refused: Record<FieldEdit, Set<string>> = {
+    place: new Set(),
+    align: new Set(),
+    size: new Set(),
+    fields: new Set(),
+    rules: new Set(),
+  };
   let current: boolean | undefined;
   const placed = withOffsets(items);
   for (const { item, parent, arranged, concealed } of placed.reverse()) {
@@ -53,12 +87,27 @@ export const designPolicy = (
       }
     }
     if (protectedIds.has(item.id) && parent) protectedIds.add(parent.id);
+
+    const outermost = automatic && !(parent && isAutomatic(parent));
+    if (arranged && !outermost) {
+      for (const edit of ["place", "size", "fields"] as const) {
+        refused[edit].add(item.id);
+      }
+    }
+    // The stored size of a container around it is not the size it has on the display.
+    if (arranged) refused.align.add(item.id);
+    // Scaling a group would rewrite the elements that an automatic layout in it places.
+    if (isGroup(item) && protectedIds.has(item.id)) refused.size.add(item.id);
+    if (!automatic) refused.rules.add(item.id);
   }
 
   const withoutFrame = (id: string): boolean => missing.has(id);
   return {
     withoutFrame,
     allows(operation, ids, destination) {
+      if (isFieldEdit(operation)) {
+        return ids.every((id) => !refused[operation].has(id));
+      }
       if (independentOfGeometry.has(operation)) return true;
       if (destination && protectedParents.has(destination)) return false;
       if (

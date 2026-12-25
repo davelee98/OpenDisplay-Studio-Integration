@@ -450,7 +450,9 @@ export class OdsStructure extends LitElement {
     ) {
       return;
     }
-    if (this.policy.allows("move", [item.id])) this.startDrag(event, item.id);
+    if (this.policy.allows("structure", [item.id])) {
+      this.startDrag(event, item.id);
+    }
   }
 
   /** Ends a drag, or a press that would become one, without moving the row. */
@@ -523,7 +525,7 @@ export class OdsStructure extends LitElement {
       isContainer(target)
     );
     const parent = layerDestination(this.items, target.id, zone);
-    if (!this.policy.allows("move", [draggedId], parent)) return undefined;
+    if (!this.policy.allows("structure", [draggedId], parent)) return undefined;
     return { itemId: target.id, zone };
   }
 

@@ -90,6 +90,7 @@
   "starters.py",
   "template_entities.py",
   "unknown_settings.py",
+  "upload_settings.py",
   "validation.py",
   "versions.py",
   "web_addresses.py",

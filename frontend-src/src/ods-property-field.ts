@@ -78,14 +78,14 @@ export class OdsPropertyField extends LitElement {
   @property({ attribute: false }) public value: number | null = 0;
   @property({ type: Number }) public min = 0;
   @property({ type: Number }) public max = 4096;
+  /** A number that may have a fraction; without it only whole numbers are valid. */
+  @property({ type: Boolean }) public decimal = false;
   @property({ type: Boolean }) public disabled = false;
 
   @query("input") private input?: HTMLInputElement;
 
-  /** Shows the value again when what was typed is not, or not yet, taken over. */
-  public showValue(): void {
-    if (!this.input) return;
-    this.input.value = this.value === null ? "" : String(this.value);
+  private get shownValue(): string {
+    return this.value === null ? "" : String(this.value);
   }
 
   /** Step the value by one, ten with Shift, and report it like a typed one. */
@@ -131,10 +131,11 @@ export class OdsPropertyField extends LitElement {
   }
 
   private onChange(event: Event): void {
-    emit(this, "field-change", {
-      key: this.fieldKey,
-      value: inputValue(event),
-    });
+    const value = inputValue(event);
+    // It shows a new value once its owner has it, which may ask first, limit what was typed
+    // or keep the value that is there.
+    if (this.input) this.input.value = this.shownValue;
+    emit(this, "field-change", { key: this.fieldKey, value });
   }
 
   protected render(): TemplateResult {
@@ -147,7 +148,8 @@ export class OdsPropertyField extends LitElement {
           aria-label=${this.label}
           type="number"
           placeholder=${this.placeholder}
-          .value=${this.value === null ? "" : String(this.value)}
+          .value=${this.shownValue}
+          step=${this.decimal ? "any" : 1}
           min=${this.min}
           max=${this.max}
           .disabled=${this.disabled}

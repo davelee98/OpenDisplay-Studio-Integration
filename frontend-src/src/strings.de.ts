@@ -448,7 +448,11 @@ export const german: StringsOverride = {
     workingAreaHelp:
       "Der Rand legt den sicheren Bearbeitungsbereich fest. Das Einrasten richtet Bewegen und Skalieren an ganzen Pixeln aus.",
     automaticLayout:
-      "Automatisches Layout, Größe und Reihenfolge lassen sich im Dashboard-YAML ändern.",
+      "Dieses Element ist in einer automatischen Anordnung. Platz, Größe und Reihenfolge änderst du im Tab YAML.",
+    automaticSelection:
+      "Eine automatische Anordnung ist ausgewählt. Wähle ein einzelnes Element, um seine Anordnung zu ändern, oder nutze den Tab YAML.",
+    automaticInGroup:
+      "Die Größe dieser Gruppe lässt sich nicht ändern, weil eine automatische Anordnung in ihr ist.",
     unplaced:
       "Dieses Element ist ausgeblendet oder hat keinen Rahmen. Es lässt sich auf der Arbeitsfläche weder verschieben noch skalieren.",
     layout: "Layout",
@@ -476,6 +480,63 @@ export const german: StringsOverride = {
       render: "Rendern",
       encode: "Kodieren",
       total: "Gesamt",
+    },
+  },
+
+  layoutRules: {
+    layout: "Anordnung",
+    choices: {
+      row: "Zeile",
+      column: "Spalte",
+      grid: "Raster",
+      masonry: "Masonry",
+    },
+    help: {
+      row: "Elemente nebeneinander, von links nach rechts.",
+      column: "Elemente untereinander, von oben nach unten.",
+      grid: "Elemente in Spalten, Zeile für Zeile.",
+      masonry: "Elemente in Spalten, jedes dort, wo zuerst Platz ist.",
+    },
+    gap: "Abstand",
+    padding: "Innenabstand",
+    gaps: "Abstände einzeln",
+    rowGap: "Zeilenabstand",
+    columnGap: "Spaltenabstand",
+    gapUnused:
+      "Der Abstand hat keine Wirkung, weil beide Abstände einen eigenen Wert haben.",
+    horizontal: "Horizontal",
+    vertical: "Vertikal",
+    left: "Links",
+    center: "Mitte",
+    right: "Rechts",
+    top: "Oben",
+    bottom: "Unten",
+    spread: "Verteilen",
+    stretch: "Strecken",
+    wrap: "Umbrechen",
+    columns: "Spalten",
+    custom: (value: string): string => `Eigene: ${value}`,
+    replaceColumns: (count: number): string =>
+      count === 1 ? "1 Spalte verwenden" : `${count} gleiche Spalten verwenden`,
+    replacePadding: (pixels: number): string =>
+      `Auf allen Seiten ${pixels} px verwenden`,
+    fromYaml: "In YAML eingestellt",
+    remove: "Entfernen",
+    removeRule: (rule: string): string => `${rule} entfernen`,
+    changeTitle: (name: string): string => `Anordnung von ${name} ändern?`,
+    changeBody:
+      "Diese Einstellungen stammen aus YAML und haben in der neuen Anordnung keine Bedeutung. Sie werden entfernt.",
+    change: "Anordnung ändern",
+    discarded: (name: string, rule: string, value: string): string =>
+      `${name}: ${rule} ${value}`,
+    rules: {
+      columns: "Spalten",
+      rows: "Zeilen",
+      padding: "Innenabstand",
+      aspect_ratio: "Seitenverhältnis",
+      grow: "Wachsen",
+      shrink: "Schrumpfen",
+      align_self: "Eigene Ausrichtung",
     },
   },
 

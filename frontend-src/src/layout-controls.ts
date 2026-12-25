@@ -1,0 +1,304 @@
+import type {
+  FlexContainerRules,
+  GridContainerRules,
+  LayoutRuleValues,
+} from "./layout-schema";
+import { isMisplacedRule } from "./misplaced-rules";
+import { strings } from "./strings";
+import type { ContainerItem, PrimitiveField, StudioItem } from "./types";
+
+/**
+ * What the properties panel offers for a container that arranges its elements, and what it
+ * does with settings that it has no control for. Those come from YAML and stay as they were
+ * written until the user gives them up.
+ */
+
+type RuleKey = keyof LayoutRuleValues;
+/** The rules of any item, whatever they apply to. */
+export type LayoutRules = Partial<LayoutRuleValues>;
+
+/** The layouts a container can have. A row and a column are one `display` in the rules. */
+export const LAYOUT_CHOICES = ["row", "column", "grid", "masonry"] as const;
+export type LayoutChoice = (typeof LAYOUT_CHOICES)[number];
+
+const MAX_PIXELS = 10000;
+const MAX_COLUMNS = 100;
+const DEFAULT_COLUMNS = 2;
+
+/** One layout rule with a control of its own; `default` is what applies without the rule. */
+export interface RuleField extends PrimitiveField {
+  key: RuleKey;
+}
+
+const DISPLAYS: Record<LayoutChoice, LayoutRuleValues["display"]> = {
+  row: "flex",
+  column: "flex",
+  grid: "grid",
+  masonry: "masonry",
+};
+
+/** The rules that only a row and a column have, and those that only a grid or masonry has. */
+const FLEX_RULES: Record<
+  Exclude<keyof FlexContainerRules, keyof GridContainerRules>,
+  true
+> = { direction: true, wrap: true, justify: true, align: true };
+const TRACK_RULES: Record<
+  Exclude<keyof GridContainerRules, keyof FlexContainerRules>,
+  true
+> = { columns: true, rows: true };
+
+const rulesOf = (item: StudioItem): LayoutRules => item.layoutRules ?? {};
+
+export const layoutChoiceOf = (rules: LayoutRules): LayoutChoice => {
+  if (rules.display === "grid" || rules.display === "masonry") {
+    return rules.display;
+  }
+  return rules.direction === "column" ? "column" : "row";
+};
+
+const pixels = (key: RuleKey, label: string): RuleField => ({
+  key,
+  label,
+  shape: "number",
+  section: "layout",
+  unit: "px",
+  min: 0,
+  max: MAX_PIXELS,
+  decimal: true,
+});
+
+const options = (
+  key: RuleKey,
+  label: string,
+  optionLabels: Record<string, string>,
+  usual: string
+): RuleField => ({
+  key,
+  label,
+  shape: "enum",
+  section: "layout",
+  options: Object.keys(optionLabels),
+  optionLabels,
+  default: usual,
+});
+
+/** Which layout a container has. */
+export const layoutField = (): PrimitiveField => ({
+  key: "layout",
+  label: strings.layoutRules.layout,
+  shape: "enum",
+  section: "layout",
+  options: [...LAYOUT_CHOICES],
+  optionLabels: strings.layoutRules.choices,
+});
+
+/** The space between the elements and around them. */
+export const spacingFields = (): RuleField[] => [
+  { ...pixels("gap", strings.layoutRules.gap), default: 0 },
+  { ...pixels("padding", strings.layoutRules.padding), default: 0 },
+];
+
+/** The gaps that replace the common one; an empty one shows what applies instead. */
+export const gapFields = (
+  rules: LayoutRules
+): [row: RuleField, column: RuleField] => {
+  const placeholder = String(rules.gap ?? 0);
+  const { rowGap, columnGap } = strings.layoutRules;
+  return [
+    { ...pixels("row_gap", rowGap), optional: true, placeholder },
+    { ...pixels("column_gap", columnGap), optional: true, placeholder },
+  ];
+};
+
+/** `justify` works along the direction of the elements and `align` across it. */
+const alongField = (
+  label: string,
+  start: string,
+  center: string,
+  end: string
+): RuleField =>
+  options(
+    "justify",
+    label,
+    { start, center, end, "space-between": strings.layoutRules.spread },
+    "start"
+  );
+
+const acrossField = (
+  label: string,
+  start: string,
+  center: string,
+  end: string
+): RuleField =>
+  options(
+    "align",
+    label,
+    { start, center, end, stretch: strings.layoutRules.stretch },
+    "stretch"
+  );
+
+const columnsField = (): RuleField => ({
+  key: "columns",
+  label: strings.layoutRules.columns,
+  shape: "number",
+  section: "layout",
+  required: true,
+  min: 1,
+  max: MAX_COLUMNS,
+  default: DEFAULT_COLUMNS,
+});
+
+/** Where the elements go: named as they look on the display, not by the direction. */
+export const arrangementFields = (choice: LayoutChoice): RuleField[] => {
+  if (choice === "grid" || choice === "masonry") return [columnsField()];
+  const text = strings.layoutRules;
+  const horizontal = choice === "row" ? alongField : acrossField;
+  const vertical = choice === "row" ? acrossField : alongField;
+  return [
+    horizontal(text.horizontal, text.left, text.center, text.right),
+    vertical(text.vertical, text.top, text.center, text.bottom),
+    {
+      key: "wrap",
+      label: text.wrap,
+      shape: "boolean",
+      section: "layout",
+      default: false,
+    },
+  ];
+};
+
+/** The rules without a control; `grow` has one that can only say "fill the rest". */
+const YAML_ONLY = [
+  "rows",
+  "aspect_ratio",
+  "grow",
+  "shrink",
+  "align_self",
+] as const;
+
+/** A setting from YAML that no control can show. */
+export interface CustomRule {
+  key: "columns" | "padding" | (typeof YAML_ONLY)[number];
+  /** The value as it was written. */
+  text: string;
+  /** What the control of the rule can hold instead; without it the rule has no control. */
+  replacement?: number;
+}
+
+const textOf = (value: unknown): string =>
+  Array.isArray(value) ? value.join(" ") : String(value);
+
+/** The settings of an item that no control can show, such as columns of unequal width. */
+export const customRules = (item: StudioItem): CustomRule[] => {
+  const rules = rulesOf(item);
+  const { columns, padding } = rules;
+  const found: CustomRule[] = [];
+  if (Array.isArray(columns)) {
+    const replacement = columns.length;
+    found.push({ key: "columns", text: textOf(columns), replacement });
+  }
+  if (Array.isArray(padding)) {
+    const [replacement] = padding;
+    found.push({ key: "padding", text: textOf(padding), replacement });
+  }
+  for (const key of YAML_ONLY) {
+    const value = rules[key];
+    const isFill = key === "grow" && (value === 0 || value === 1);
+    if (value !== undefined && !isFill) {
+      found.push({ key, text: textOf(value) });
+    }
+  }
+  return found;
+};
+
+/** What applies without a rule. One that the layout needs has nothing instead. */
+const defaultOf = (item: ContainerItem, key: RuleKey): unknown => {
+  const rules = rulesOf(item);
+  const fields = [
+    ...spacingFields(),
+    ...arrangementFields(layoutChoiceOf(rules)),
+  ];
+  const field = fields.find((candidate) => candidate.key === key);
+  return field?.required ? undefined : field?.default;
+};
+
+/**
+ * Sets one layout rule and leaves the others as they were written. A value that applies
+ * anyway takes the rule out, and so does no value at all.
+ */
+export const setLayoutRule = (
+  container: ContainerItem,
+  key: RuleKey,
+  value: unknown
+): void => {
+  const rules = container.layoutRules;
+  if (!rules) return;
+  const missing = value === null || value === undefined;
+  if (missing || value === defaultOf(container, key)) {
+    Reflect.deleteProperty(rules, key);
+    return;
+  }
+  Object.assign(rules, { [key]: value });
+};
+
+/** What another layout makes of a container. */
+export interface LayoutPlan {
+  rules: NonNullable<ContainerItem["layoutRules"]>;
+  /** The settings that only YAML can give back, with the name of the element they are of. */
+  discarded: Array<{ item: string; rule: CustomRule }>;
+}
+
+const columnsFor = (
+  choice: "grid" | "masonry",
+  { columns = DEFAULT_COLUMNS }: LayoutRules
+): LayoutRuleValues["columns"] =>
+  choice === "masonry" && Array.isArray(columns) ? columns.length : columns;
+
+const rulesFor = (
+  container: ContainerItem,
+  choice: LayoutChoice
+): LayoutPlan["rules"] => {
+  const rules = structuredClone(container.layoutRules ?? {});
+  const isFlex = DISPLAYS[choice] === "flex";
+  for (const key of Object.keys(isFlex ? TRACK_RULES : FLEX_RULES)) {
+    Reflect.deleteProperty(rules, key);
+  }
+  Object.assign(rules, { display: DISPLAYS[choice] });
+  if (choice === "row") Reflect.deleteProperty(rules, "direction");
+  if (choice === "column") Object.assign(rules, { direction: "column" });
+  if (choice === "masonry") Reflect.deleteProperty(rules, "rows");
+  if (choice === "grid" || choice === "masonry") {
+    Object.assign(rules, { columns: columnsFor(choice, rulesOf(container)) });
+  }
+  return rules;
+};
+
+/**
+ * The rules of a container with another layout. Gaps, padding and sizes stay. The rules of
+ * its elements that mean nothing there go when the change is made (`misplaced-rules.ts`).
+ */
+export const planLayoutChange = (
+  container: ContainerItem,
+  choice: LayoutChoice
+): LayoutPlan => {
+  const rules = rulesFor(container, choice);
+  // A masonry keeps the number of columns, but not their unequal widths.
+  const isDropped = ({ key }: CustomRule): boolean =>
+    !(key in rules) || (key === "columns" && choice === "masonry");
+  const discarded = (
+    item: StudioItem,
+    isGone: (rule: CustomRule) => boolean
+  ): LayoutPlan["discarded"] =>
+    customRules(item)
+      .filter(isGone)
+      .map((rule) => ({ item: item.name, rule }));
+  return {
+    rules,
+    discarded: [
+      ...discarded(container, isDropped),
+      ...container.children.flatMap((child) =>
+        discarded(child, ({ key }) => isMisplacedRule(key, DISPLAYS[choice]))
+      ),
+    ],
+  };
+};

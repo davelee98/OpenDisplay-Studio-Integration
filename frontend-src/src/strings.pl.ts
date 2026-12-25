@@ -457,7 +457,11 @@ export const polish: StringsOverride = {
     workingAreaHelp:
       "Margines wyznacza bezpieczny obszar edycji. Przyciąganie wyrównuje ruch i zmianę rozmiaru do pełnych pikseli.",
     automaticLayout:
-      "Automatyczny układ, rozmiar i kolejność zmienisz w pliku YAML panelu.",
+      "Ten element jest w automatycznym układzie. Miejsce, rozmiar i kolejność zmienisz w karcie YAML.",
+    automaticSelection:
+      "Zaznaczono automatyczny układ. Zaznacz jeden element, żeby zmienić jego układ, albo użyj karty YAML.",
+    automaticInGroup:
+      "Nie można zmienić rozmiaru tej grupy, bo jest w niej automatyczny układ.",
     unplaced:
       "Element jest ukryty lub nie ma ramki, więc nie można go przesunąć ani zmienić jego rozmiaru na obszarze roboczym.",
     layout: "Układ",
@@ -485,6 +489,62 @@ export const polish: StringsOverride = {
       render: "Renderowanie",
       encode: "Kodowanie",
       total: "Razem",
+    },
+  },
+
+  layoutRules: {
+    layout: "Układ",
+    choices: {
+      row: "Wiersz",
+      column: "Kolumna",
+      grid: "Siatka",
+      masonry: "Masonry",
+    },
+    help: {
+      row: "Elementy obok siebie, od lewej do prawej.",
+      column: "Elementy jeden pod drugim, od góry do dołu.",
+      grid: "Elementy w kolumnach, wiersz po wierszu.",
+      masonry: "Elementy w kolumnach, każdy tam, gdzie najpierw jest miejsce.",
+    },
+    gap: "Odstęp",
+    padding: "Margines wewnętrzny",
+    gaps: "Osobne odstępy",
+    rowGap: "Odstęp między wierszami",
+    columnGap: "Odstęp między kolumnami",
+    gapUnused: "Odstęp nie działa, bo oba odstępy mają własną wartość.",
+    horizontal: "W poziomie",
+    vertical: "W pionie",
+    left: "Do lewej",
+    center: "Środek",
+    right: "Do prawej",
+    top: "Do góry",
+    bottom: "Do dołu",
+    spread: "Rozłóż",
+    stretch: "Rozciągnij",
+    wrap: "Zawijaj",
+    columns: "Kolumny",
+    custom: (value: string): string => `Własne: ${value}`,
+    replaceColumns: (count: number): string =>
+      `Użyj ${count} ${plural(count, "kolumny", "równych kolumn", "równych kolumn")}`,
+    replacePadding: (pixels: number): string =>
+      `Użyj ${pixels} px z każdej strony`,
+    fromYaml: "Ustawione w YAML",
+    remove: "Usuń",
+    removeRule: (rule: string): string => `Usuń: ${rule}`,
+    changeTitle: (name: string): string => `Zmienić układ: ${name}?`,
+    changeBody:
+      "Te ustawienia pochodzą z YAML i nie mają znaczenia w nowym układzie. Zostaną usunięte.",
+    change: "Zmień układ",
+    discarded: (name: string, rule: string, value: string): string =>
+      `${name}: ${rule} ${value}`,
+    rules: {
+      columns: "Kolumny",
+      rows: "Wiersze",
+      padding: "Margines wewnętrzny",
+      aspect_ratio: "Proporcje",
+      grow: "Rozszerzanie",
+      shrink: "Zwężanie",
+      align_self: "Własne wyrównanie",
     },
   },
 

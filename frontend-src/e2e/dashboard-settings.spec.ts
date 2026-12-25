@@ -223,6 +223,48 @@ test("one undo takes everything back, redo brings it again, and the view fits", 
   await expect.poll(() => previewed(page)).toEqual(after);
 });
 
+test("another display keeps how the picture is sent, also after undo", async ({
+  page,
+}) => {
+  const sent = { ditherMode: "atkinson", refreshMode: "fast" };
+  await openKitchen(page);
+  await tab(page, "YAML").click();
+  const text = page.getByRole("textbox", { name: "Dashboard YAML" });
+  const yaml = await text.inputValue();
+  await text.fill(
+    yaml.replace(
+      /^( +)mediaAsDesigned: false$/m,
+      "$&\n$1ditherMode: atkinson\n$1refreshMode: fast"
+    )
+  );
+  await button(page, "Apply").click();
+  await expect
+    .poll(async () => (await previewed(page)).display)
+    .toMatchObject({ ...sent, width: 800 });
+
+  const dialog = await openSettings(page);
+  await dialog
+    .getByRole("combobox", { name: "Device" })
+    .selectOption("kitchen");
+  await dialog.getByRole("button", { name: "Turn 90° to the right" }).click();
+  await apply(page);
+
+  await expect
+    .poll(async () => (await previewed(page)).display)
+    .toMatchObject({ ...sent, deviceId: "kitchen", width: 128 });
+  expect(await lastCall(page, CHANGE)).toMatchObject({ display: sent });
+  await button(page, "Send to device").click();
+  await expect(page.getByText("Sent to the device")).toBeVisible();
+  expect(await lastCall(page, SEND)).toMatchObject({
+    dashboard: { display: { ...sent, deviceId: "kitchen" } },
+  });
+
+  await button(page, "Undo").click();
+  await expect
+    .poll(async () => (await previewed(page)).display)
+    .toMatchObject({ ...sent, width: 800 });
+});
+
 test("is stored with Save, not by the dialog", async ({ page }) => {
   await openKitchen(page);
   const dialog = await openSettings(page);

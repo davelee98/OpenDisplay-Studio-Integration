@@ -289,6 +289,11 @@ call it.
   refused and nothing is sent.
 - Other displays need the size of the turned picture. The linked display is exempt. Colors may
   differ.
+- The upload has the `ditherMode` and `refreshMode` of the dashboard, for every display alike and for
+  **Send to device** too. If one is not set, or the installed OpenDisplay does not offer its value,
+  that one is left out and the default of OpenDisplay applies. Studio reads what is offered from the
+  description of `opendisplay.upload_image`, and notes a value it leaves out in the debug log. An
+  action without a description gets every value.
 - A display that already shows exactly this picture is skipped. Studio still draws the dashboard,
   because it compares the pixels, together with how the picture is uploaded and the display's size,
   colors and rotation. `force: true` sends it anyway, as **Send to device** always does.
@@ -424,7 +429,7 @@ A file is one object, written as JSON or as YAML:
 | `format` | `"opendisplay-studio-dashboard"` |
 | `version` | `2`; version 1 is still read |
 | `exportedAt` | When it was exported; not read |
-| `dashboard` | `name`, `mode`, `language`, optional `timeFormat` (`"12"` or `"24"`), `display`, `items` and, for a Basic one, `layout` |
+| `dashboard` | `name`, `mode`, `language`, optional `timeFormat` (`"12"` or `"24"`), `display`, `items` and, for a Basic one, `layout`. `display` has an optional `ditherMode` and `refreshMode` only if they are set |
 | `slots` | Optional: sources its maker leaves for the user to fill |
 
 `slots` is for files made for others, such as a starter without entities of its own. Export never
@@ -512,7 +517,8 @@ See [rendering](../custom_components/opendisplay_studio/delivery.py),
 - Schema version 1 has no migrations. Records that fail validation are kept as
   [broken dashboards](#setup-and-dashboard-management). Keep HA backups before upgrades.
   Gallery cards depict the display housing. Rendered dashboard thumbnails, multiple screens per
-  dashboard and visual controls for automatic layouts remain outside this implementation.
+  dashboard and visual controls for the size and order of elements in automatic layouts remain
+  outside this implementation.
 
 The [widget SDK](widget-sdk.md) covers manifests, translations, optional providers and pure
 renderers. The SDK provides layout, text fitting, dial, formatting and ODL helpers. Run

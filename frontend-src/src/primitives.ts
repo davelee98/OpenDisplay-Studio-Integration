@@ -22,6 +22,15 @@ interface PrimitiveFactoryContext {
 /** The most an element may measure along a side: as far as it may reach beyond the display. */
 export const sizeLimit = (extent: number): number => 2 * extent;
 
+/**
+ * Where a stored position may lie along a side, as the backend checks it (`reach` in
+ * `validation.py`): one length of the display before it to one length after it.
+ */
+export const positionRange = (extent: number): [number, number] => [
+  -extent,
+  2 * extent,
+];
+
 /** A field limit as a number for a display of the given size, scaled by `scale`. */
 const limitFor = (
   limit: FieldLimit | undefined,

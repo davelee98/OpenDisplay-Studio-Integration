@@ -88,6 +88,25 @@ describe("applying a design to the open dashboard", () => {
     expect(next).not.toHaveProperty("timeFormat");
   });
 
+  it("adds, changes and removes how the picture is sent", () => {
+    const withDisplay = (settings: Partial<Dashboard["display"]>) => ({
+      ...design,
+      display: { ...design.display, ...settings },
+    });
+    const both = { ditherMode: "none", refreshMode: "fast" } as const;
+
+    const added = applied(open, withDisplay(both));
+    expect(added.display).toEqual({ ...display, ...both });
+    expect(dashboardYaml(added)).toContain("ditherMode: none\n");
+
+    const changed = applied(added, withDisplay({ refreshMode: "partial" }));
+    expect(changed.display).toEqual({ ...display, refreshMode: "partial" });
+
+    const removed = applied(changed, design);
+    expect(removed.display).toEqual(display);
+    expect("refreshMode" in removed.display).toBe(false);
+  });
+
   it("keeps the language when the text has none", () => {
     const next = applied(
       { ...open, language: "de" },
