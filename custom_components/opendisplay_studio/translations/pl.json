@@ -17,12 +17,65 @@
     },
     "render_failed": {
       "message": "OpenDisplay Studio nie mogło wygenerować tego ekranu."
+    },
+    "dashboard_unknown": {
+      "message": "Nie ma dashboardu o identyfikatorze {dashboard_id}. Mógł zostać usunięty. Wybierz inny w akcji."
+    },
+    "dashboard_draft": {
+      "message": "Dashboard „{dashboard}” jest wersją roboczą (Draft). Otwórz go w OpenDisplay Studio i ustaw stan Ready, aby wysłać go akcją."
+    },
+    "no_own_display": {
+      "message": "Dashboard „{dashboard}” nie jest przypisany do wyświetlacza. Wybierz w akcji co najmniej jeden wyświetlacz."
+    },
+    "no_display_chosen": {
+      "message": "Lista wyświetlaczy jest pusta. Wybierz co najmniej jeden wyświetlacz albo pomiń to pole, aby użyć wyświetlacza dashboardu."
+    },
+    "display_unknown": {
+      "message": "Nie ma wyświetlacza OpenDisplay o identyfikatorze {device_id}."
+    },
+    "display_unavailable": {
+      "message": "Wyświetlacz „{display}” jest teraz niedostępny."
+    },
+    "display_size": {
+      "message": "Wyświetlacz „{display}” wymaga obrazu {display_size} pikseli, a dashboard „{dashboard}” daje obraz {picture_size}."
+    },
+    "upload_failed": {
+      "message": "Nie udało się wysłać obrazu na wyświetlacz „{display}”. Przyczynę podaje dziennik Home Assistant."
+    },
+    "displays_failed": {
+      "message": "Nie udało się wysłać dashboardu do tych wyświetlaczy:\n{reasons}"
+    },
+    "picture_not_read": {
+      "message": "OpenDisplay nie mógł pobrać z Home Assistant obrazu dla wyświetlacza „{display}”. Przyczynę podaje dziennik Home Assistant."
+    },
+    "upload_stopped": {
+      "message": "Integracja OpenDisplay została wyłączona lub przeładowana podczas wysyłania obrazu na wyświetlacz „{display}”. Wyślij dashboard ponownie."
+    },
+    "display_failed": {
+      "message": "Wysyłanie na wyświetlacz „{display}” nie powiodło się: {reason}"
+    },
+    "home_assistant_stopped": {
+      "message": "Home Assistant został zatrzymany, zanim obraz został wysłany na wyświetlacz „{display}”."
     }
   },
   "services": {
     "reload_widgets": {
       "name": "Przeładuj widżety",
       "description": "Ładuje ponownie pakiety widżetów z folderu widżetów OpenDisplay Studio, bez restartu Home Assistant."
+    },
+    "send_dashboard": {
+      "name": "Wyślij dashboard",
+      "description": "Rysuje dashboard w stanie Ready z bieżącymi danymi i wysyła go na jego własny wyświetlacz albo na wybrane wyświetlacze.",
+      "fields": {
+        "dashboard_id": {
+          "name": "Dashboard",
+          "description": "Dashboard do wysłania. Lista zawiera tylko dashboardy w stanie Ready."
+        },
+        "device_id": {
+          "name": "Wyświetlacze",
+          "description": "Wyświetlacze, na które wysłać dashboard zamiast na jego własny. Muszą mieć ten sam rozmiar. Pomiń to pole, aby użyć własnego wyświetlacza dashboardu."
+        }
+      }
     }
   }
 }

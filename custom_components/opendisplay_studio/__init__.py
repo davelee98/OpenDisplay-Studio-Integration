@@ -26,6 +26,7 @@ from .http_fonts import FontFileView, IconFontView
 from .measure import use_font_directories
 from .panel import async_register_panel
 from .rendering import OdlRenderService
+from .send_action import async_register_send_action
 from .websocket import async_register_commands
 from .widget_reload import async_load_registry, async_register_reload_service
 from .widgets import WidgetRegistry
@@ -75,6 +76,7 @@ async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
     hass.http.register_view(IconFontView(hass))
     async_register_commands(hass)
     async_register_reload_service(hass)
+    await async_register_send_action(hass)
     await async_register_panel(hass)
     return True
 
