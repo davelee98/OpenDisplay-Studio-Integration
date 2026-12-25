@@ -33,6 +33,21 @@ const SIDES: Record<Axis, Size> = { x: "width", y: "height" };
 export const shortName = (name: string, length = MAX_NAME_LENGTH): string =>
   Array.from(name).slice(0, length).join("");
 
+/**
+ * What was typed into the field of a name, with no more characters than a name can have. What is
+ * too much is left out before the caret, where it was typed, and not at the end.
+ */
+export const typedName = (
+  value: string,
+  caret: number
+): { name: string; caret: number } => {
+  const before = Array.from(value.slice(0, caret));
+  const after = Array.from(value.slice(caret));
+  const room = Math.max(0, MAX_NAME_LENGTH - after.length);
+  const kept = before.slice(0, room).join("");
+  return { name: shortName(kept + after.join("")), caret: kept.length };
+};
+
 export const isNameTooLong = (name: string): boolean =>
   Array.from(name.trim()).length > MAX_NAME_LENGTH;
 
@@ -119,14 +134,54 @@ const hasValidNumbers = (
   });
 };
 
+const CORNERS = ["x_start", "y_start", "x_end", "y_end"] as const;
+
+/** A template for one corner says nothing about its literal, so none is compared then. */
+const hasTemplateCorner = ({ expressions = {} }: PrimitiveItem): boolean =>
+  CORNERS.some((key) => key in expressions);
+
 /** Whether a box has an inside, and a line two ends. */
-const hasExtent = ({ primitive }: PrimitiveItem): boolean => {
-  if (!isBoxPrimitive(primitive)) return true;
+const hasExtent = (item: PrimitiveItem): boolean => {
+  const { primitive } = item;
+  if (!isBoxPrimitive(primitive) || hasTemplateCorner(item)) return true;
   const width = primitive.x_end - primitive.x_start;
   const height = primitive.y_end - primitive.y_start;
   return primitive.type === "line"
     ? width !== 0 || height !== 0
     : width > 0 && height > 0;
+};
+
+/**
+ * A corner stops one pixel before the one across from it, because a box needs an inside and a
+ * line two ends. Those in `changed` give way.
+ */
+export const keepCornersApart = (
+  item: PrimitiveItem,
+  changed: string[],
+  display: Display
+): void => {
+  const { primitive } = item;
+  if (!isBoxPrimitive(primitive) || hasExtent(item)) return;
+  if (primitive.type === "line") {
+    const key = CORNERS.find((corner) => changed.includes(corner)) ?? "x_end";
+    const extent = key.startsWith("x") ? display.width : display.height;
+    const [, last] = positionRange(extent);
+    primitive[key] += primitive[key] < last ? 1 : -1;
+    return;
+  }
+  const { x_start, y_start, x_end, y_end } = primitive;
+  const apart = (axis: Axis, start: number, end: number): [number, number] => {
+    if (start < end) return [start, end];
+    const [first, last] = positionRange(display[SIDES[axis]]);
+    if (changed.includes(`${axis}_start`)) {
+      const before = Math.max(end, first + 1);
+      return [before - 1, before];
+    }
+    const after = Math.min(start, last - 1);
+    return [after, after + 1];
+  };
+  [primitive.x_start, primitive.x_end] = apart("x", x_start, x_end);
+  [primitive.y_start, primitive.y_end] = apart("y", y_start, y_end);
 };
 
 /** Whether the backend accepts the place and the size of an element and of all that is in it. */

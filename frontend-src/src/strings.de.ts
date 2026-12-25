@@ -894,6 +894,8 @@ export const german: StringsOverride = {
       `Container gehen höchstens ${levels} Ebenen tief.`,
     groupTooLarge:
       "Diese Elemente liegen zu weit auseinander. Eine Gruppe kann höchstens doppelt so breit und doppelt so hoch wie das Display sein.",
+    groupTooFar:
+      "Die Gruppe würde zu weit außerhalb des Displays beginnen. Schiebe die Elemente zuerst näher.",
     ungroupedTooFar: (name: string): string =>
       `${name} läge zu weit außerhalb des Displays. ` +
       "Schiebe die Gruppe näher an das Display und hebe die Gruppierung dann auf.",

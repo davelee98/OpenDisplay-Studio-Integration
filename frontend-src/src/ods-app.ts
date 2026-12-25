@@ -2428,7 +2428,7 @@ export class OdsApp extends LitElement {
   /** One undo step for the moves, unless there is nothing to move. */
   private applyArrangement(moves: Move[]): void {
     if (moves.length === 0) return;
-    this.mutate((next) => applyMoves(next, moves));
+    this.mutate((next) => applyMoves(next, moves, this.primitives));
   }
 
   private align(itemIds: string[], edge: AlignEdge): void {

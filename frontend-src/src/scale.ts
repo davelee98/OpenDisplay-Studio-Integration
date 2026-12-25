@@ -59,7 +59,8 @@ const scalePrimitive = (item: PrimitiveItem, context: ScaleContext): void => {
       continue;
     }
     if (field.shape === "number" && field.unit === "px") {
-      const minimum = field.min === 0 && value === 0 ? 0 : 1;
+      const least = Math.max(1, resolveLimit(field.min, context.display, 1));
+      const minimum = field.min === 0 && value === 0 ? 0 : least;
       const maximum = resolveLimit(field.max, context.display, Infinity);
       values[field.key] = clamp(
         scaled(value, uniform(context), minimum),

@@ -272,6 +272,32 @@ export type ItemGesture =
   | { mode: "move" }
   | { mode: "resize"; handle: ResizeHandle; shiftKey: boolean };
 
+type IsAllowed = (x: number, y: number) => boolean;
+
+/** Each side goes as far as it can. */
+const furthestApart = (
+  dx: number,
+  dy: number,
+  isAllowed: IsAllowed
+): [number, number] => {
+  const x = furthest(dx, (part) => isAllowed(part, 0));
+  return [x, furthest(dy, (part) => isAllowed(x, part))];
+};
+
+/** With a fixed aspect the longer way decides the size, so both get shorter together. */
+const furthestTogether = (
+  dx: number,
+  dy: number,
+  isAllowed: IsAllowed
+): [number, number] => {
+  const longest = Math.max(1, Math.abs(dx), Math.abs(dy));
+  const partOf = (part: number): [number, number] => [
+    (dx * part) / longest,
+    (dy * part) / longest,
+  ];
+  return partOf(furthest(longest, (part) => isAllowed(...partOf(part))));
+};
+
 /**
  * The item as it looks `dx`/`dy` display pixels into a gesture that started on `original`.
  * Locked items come back unchanged. Moves snap to the grid and stay inside the working area.
@@ -303,12 +329,14 @@ export const transformItem = (
   if (isAllowed(dx, dy) || !isStorable(original, display, definitions)) {
     return after(dx, dy);
   }
-  const allowedX = furthest(dx, (x) => isAllowed(x, 0));
-  const allowedY = furthest(dy, (y) => isAllowed(allowedX, y));
+  const { shiftKey } = gesture;
+  const { intrinsicAspect } = resizeConstraints(original);
+  const [x, y] =
+    shiftKey || intrinsicAspect
+      ? furthestTogether(dx, dy, isAllowed)
+      : furthestApart(dx, dy, isAllowed);
   // The grid can take an edge too far even without a move.
-  return isAllowed(allowedX, allowedY)
-    ? after(allowedX, allowedY)
-    : structuredClone(original);
+  return isAllowed(x, y) ? after(x, y) : structuredClone(original);
 };
 
 const applyGesture = (

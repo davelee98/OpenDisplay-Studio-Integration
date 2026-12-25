@@ -9,18 +9,28 @@ import {
 import { dashboardIsValid } from "./dashboards";
 import {
   renameItem,
+  resetPrimitiveFields,
+  setItemExpression,
   setDisplayNumber,
   setItemNumber,
   setPrimitiveField,
   updatePrimitiveFields,
 } from "./dashboard-ops";
+import {
+  applyMoves,
+  planAlign,
+  planDistribute,
+  type ArrangeOptions,
+} from "./align-selection";
+import { groupItems } from "./container-ops";
 import { nudgeItems } from "./nudge";
 import {
+  dragPoint,
   moveSelection,
   moveTargets,
   resizeWithSnapping,
 } from "./selection-gesture";
-import { isStorable, MAX_DEPTH } from "./stored-limits";
+import { isStorable, MAX_DEPTH, typedName } from "./stored-limits";
 import {
   containerItem,
   dashboardWith,
@@ -148,6 +158,31 @@ describe("resizing a group", () => {
     expect(itemOf(dashboard, "group")).toMatchObject({ width: 533 });
   });
 
+  it("gets no larger when it is made smaller with a fixed aspect", () => {
+    // Its left side is five pixels before the last place, and moves right as it shrinks.
+    const box = { x: 795, y: 0, width: 200, height: 200 };
+    const dashboard = dashboardWith([group([textItem()], box)]);
+    const { item } = resizeWithSnapping(
+      itemOf(dashboard, "group"),
+      "sw",
+      true,
+      { dx: 100, dy: 20 },
+      dashboard,
+      { snapEnabled: false, definitions }
+    );
+    expect(item).toMatchObject({ x: 800, width: 195, height: 195 });
+  });
+
+  it("goes on shrinking when an icon in it is as small as it can be", () => {
+    const icon = primitiveItem("icon", "i", { x: 0, y: 0, size: 10 });
+    const dashboard = dashboardWith([group([icon], { x: 0, y: 0 })]);
+    setItemNumber(dashboard, "group", "width", 20, definitions);
+    expect(itemOf(dashboard, "group")).toMatchObject({
+      width: 20,
+      children: [{ primitive: { size: 8 } }],
+    });
+  });
+
   it("keeps the padding of an Inklet within its limit", () => {
     const widget = widgetItem();
     widget.layout.padding = 100;
@@ -208,7 +243,7 @@ describe("the fields of a rectangle", () => {
     const line = { x_start: 10, y_start: 20, x_end: 50, y_end: 20 };
     const dashboard = dashboardWith([primitiveItem("line", "l", line)]);
     updatePrimitiveFields(dashboard, "l", { x_end: 10 }, definitions);
-    expect(valuesOf(dashboard, "l")).toMatchObject(line);
+    expect(valuesOf(dashboard, "l")).toMatchObject({ ...line, x_end: 11 });
     updatePrimitiveFields(dashboard, "l", { x_end: -20 }, definitions);
     expect(valuesOf(dashboard, "l")).toMatchObject({ ...line, x_end: -20 });
   });
@@ -231,7 +266,92 @@ describe("the fields of a rectangle", () => {
   });
 });
 
+describe("a corner with a template across from it", () => {
+  const board = (): Dashboard => {
+    const item = rectangleItem("r", { x_start: 20, x_end: 100 });
+    item.expressions = { x_end: "{{ 300 }}" };
+    return dashboardWith([item, textItem("t")]);
+  };
+
+  it("can be typed freely, because the backend does not compare them", () => {
+    const dashboard = board();
+    updatePrimitiveFields(dashboard, "r", { x_start: 200 }, definitions);
+    expect(valuesOf(dashboard, "r")).toMatchObject({
+      x_start: 200,
+      x_end: 100,
+    });
+  });
+
+  it("does not keep the element out of a group", () => {
+    const dashboard = board();
+    updatePrimitiveFields(dashboard, "r", { x_start: 200 }, definitions);
+    expect(groupRefusal(dashboard, ["r", "t"], definitions)).toBeUndefined();
+    const id = groupItems(dashboard, ["r", "t"]) ?? "";
+    expect(ungroupRefusal(dashboard, id, definitions)).toBeUndefined();
+  });
+
+  it.each([
+    [200, { x_start: 200, x_end: 201 }],
+    [800, { x_start: 799, x_end: 800 }],
+  ])("gives a box again from %i without the template", (x_start, corners) => {
+    const dashboard = board();
+    updatePrimitiveFields(dashboard, "r", { x_start }, definitions);
+    setItemExpression(dashboard, "r", "x_end", null);
+    expect(valuesOf(dashboard, "r")).toMatchObject(corners);
+  });
+
+  it("gives a line two ends again", () => {
+    const line = { x_start: 800, y_start: 20, x_end: 800, y_end: 20 };
+    const item = primitiveItem("line", "l", line);
+    item.expressions = { x_start: "{{ 1 }}" };
+    const dashboard = dashboardWith([item]);
+    resetPrimitiveFields(dashboard, "l", { x_start: 800 });
+    expect(valuesOf(dashboard, "l")).toMatchObject({
+      x_start: 799,
+      x_end: 800,
+    });
+  });
+});
+
 describe("other places that are worked out", () => {
+  it("stores a long element that the arrange bar aligns or spaces out", () => {
+    const long = rectangleItem("r", { x_start: -20, x_end: 700 });
+    const dashboard = dashboardWith([
+      containerItem("box", [long, widgetItem("w")], { width: 100 }),
+    ]);
+    const options: ArrangeOptions = {
+      target: "parent",
+      measure: nothingMeasured,
+      movable: () => true,
+    };
+    const align = planAlign(dashboard, ["r"], "right", options);
+    applyMoves(dashboard, align, definitions);
+    expect(valuesOf(dashboard, "r")).toMatchObject({
+      x_start: -400,
+      x_end: 320,
+    });
+
+    const ids = ["r", "w"];
+    const spread = planDistribute(dashboard, ids, "horizontal", options);
+    applyMoves(dashboard, spread, definitions);
+    expect(isStorable(dashboard.items[0], dashboard.display, definitions)).toBe(
+      true
+    );
+  });
+
+  it("does not take one end of a line to the other", () => {
+    const line = { x_start: 10, y_start: 20, x_end: 50, y_end: 20 };
+    const item = primitiveItem("line", "l", line);
+    const drag = (x: number) =>
+      dragPoint(item, 1, { x, y: 0 }, dashboardWith([item]), {
+        snapEnabled: false,
+        definitions,
+      });
+    expect(drag(-40)).toBeUndefined();
+    expect(drag(-41)).toMatchObject({ primitive: { x_end: 9 } });
+    expect(drag(9000)).toMatchObject({ primitive: { x_end: 800 } });
+  });
+
   it("stores a long element that is aligned to the other side", () => {
     const dashboard = dashboardWith([
       containerItem("box", [rectangleItem("r", { x_start: 0, x_end: 799 })], {
@@ -267,6 +387,14 @@ describe("grouping", () => {
     ]);
     expect(textOf(dashboard, ["left", "right"])).toContain("too far apart");
     expect(textOf(dashboard, ["left", "near"])).toBe("");
+  });
+
+  it("is refused with another reason when the group would begin too far out", () => {
+    // The box around a text can begin before the place that is stored for it.
+    const text = textItem("t");
+    Object.assign(text.primitive, { x: -390, anchor: "rt" });
+    const dashboard = dashboardWith([text, textItem("near")]);
+    expect(textOf(dashboard, ["t", "near"])).toContain("begin too far outside");
   });
 
   it("is refused when it would nest containers too deep", () => {
@@ -305,6 +433,16 @@ describe("names", () => {
     const dashboard = dashboardWith([textItem("t")]);
     renameItem(dashboard, "t", "🙂".repeat(120));
     expect(itemOf(dashboard, "t").name).toBe("🙂".repeat(100));
+  });
+
+  it("leave out in a field what is too much, where it was typed", () => {
+    const full = "a".repeat(98);
+    expect(typedName(`xy🙂🙂${full}`, 6)).toEqual({
+      name: `xy${full}`,
+      caret: 2,
+    });
+    expect(typedName("🙂".repeat(120), 240).name).toBe("🙂".repeat(100));
+    expect(typedName("Kitchen", 3)).toEqual({ name: "Kitchen", caret: 3 });
   });
 
   it("are too long for a dashboard with 101 characters", () => {

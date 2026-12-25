@@ -1,14 +1,23 @@
 import { boundingBox } from "./container-ops";
 import {
   itemBounds,
+  snapToGrid,
   transformItem,
   translateItem,
   workingArea,
   type ResizeItemOptions,
 } from "./geometry";
+import { clamp } from "./math";
+import {
+  editablePoints,
+  movePoint,
+  withEditablePoints,
+  type Point,
+} from "./polygon-points";
 import { remeasured } from "./primitive-shape";
+import { positionRange } from "./primitives";
 import type { ResizeHandle } from "./resize";
-import { roomFor, stepWithin, type Room } from "./stored-limits";
+import { isStorable, roomFor, stepWithin, type Room } from "./stored-limits";
 import {
   absoluteBox,
   arrangedBox,
@@ -36,6 +45,7 @@ import type {
   Dashboard,
   ItemBounds,
   PrimitiveDefinition,
+  PrimitiveItem,
   StudioItem,
 } from "./types";
 
@@ -101,6 +111,36 @@ export const moveTargets = (
       },
     ];
   });
+
+/**
+ * One point of a polygon or a line dragged by `by` display pixels, as far as it can be stored;
+ * the others stay where they are. Nothing where the two ends of a line would meet.
+ */
+export const dragPoint = (
+  item: PrimitiveItem,
+  index: number,
+  by: Offset,
+  dashboard: Dashboard,
+  options: ResizeItemOptions
+): PrimitiveItem | undefined => {
+  const { offset = { x: 0, y: 0 }, snapEnabled, definitions = [] } = options;
+  const { display } = dashboard;
+  const points = editablePoints(item.primitive);
+  if (!points) return undefined;
+  const [x, y] = points[index];
+  const placed = (value: number, shift: number): number =>
+    snapToGrid(value + shift, dashboard, snapEnabled) - shift;
+  const target: Point = [
+    clamp(placed(x + by.x, offset.x), ...positionRange(display.width)),
+    clamp(placed(y + by.y, offset.y), ...positionRange(display.height)),
+  ];
+  const primitive = withEditablePoints(
+    item.primitive,
+    movePoint(points, index, target)
+  );
+  const moved = { ...item, primitive };
+  return isStorable(moved, display, definitions) ? moved : undefined;
+};
 
 /** The box around the targets as they were when the drag began, on the display. */
 const targetsBox = (targets: MoveTarget[]): ItemBounds =>

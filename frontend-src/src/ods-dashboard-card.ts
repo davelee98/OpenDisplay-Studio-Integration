@@ -10,11 +10,10 @@ import { customElement, property, query } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { dashboardAccent, dashboardDate } from "./dashboards";
-import { inputValue } from "./dom";
+import { nameFrom } from "./dom";
 import { PALETTE_COLORS, PALETTE_LABELS } from "./display-profiles";
 import { emit, type DashboardAction, type OdsEvent } from "./events";
 import type { ContextMenuEntry } from "./ods-context-menu";
-import { MAX_NAME_LENGTH } from "./stored-limits";
 import { strings } from "./strings";
 import {
   baseStyles,
@@ -240,7 +239,8 @@ export class OdsDashboardCard extends LitElement {
   }
 
   private onRenameInput(event: Event): void {
-    emit(this, "dashboard-rename-input", { name: inputValue(event) });
+    const name = nameFrom(event);
+    if (name !== undefined) emit(this, "dashboard-rename-input", { name });
   }
 
   private onRenameKeyDown(event: KeyboardEvent): void {
@@ -288,9 +288,9 @@ export class OdsDashboardCard extends LitElement {
                 <input
                   class="dashboard-rename-input"
                   aria-label=${strings.gallery.renameField(name)}
-                  maxlength=${MAX_NAME_LENGTH}
                   .value=${this.draftName}
                   @input=${this.onRenameInput}
+                  @compositionend=${this.onRenameInput}
                   @keydown=${this.onRenameKeyDown}
                   @blur=${this.commitRename}
                 />

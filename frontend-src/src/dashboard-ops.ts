@@ -56,6 +56,7 @@ import {
 import {
   furthest,
   isStorable,
+  keepCornersApart,
   MAX_WIDGET_PADDING,
   shortName,
 } from "./stored-limits";
@@ -413,31 +414,6 @@ const limitedValue = (
   return field.shape === "number" ? withinLimits(field, value, display) : value;
 };
 
-/** A corner stops before the one across from it: a box needs an inside, a line two ends. */
-const keepCornersApart = (
-  primitive: CornerPrimitive,
-  before: CornerPrimitive
-): void => {
-  if (primitive.type === "line") {
-    const { x_start, y_start, x_end, y_end } = before;
-    if (primitive.x_start !== primitive.x_end) return;
-    if (primitive.y_start !== primitive.y_end) return;
-    Object.assign(primitive, { x_start, y_start, x_end, y_end });
-    return;
-  }
-  // The corner that was changed gives way.
-  if (primitive.x_end === before.x_end) {
-    primitive.x_start = Math.min(primitive.x_start, primitive.x_end - 1);
-  } else {
-    primitive.x_end = Math.max(primitive.x_end, primitive.x_start + 1);
-  }
-  if (primitive.y_end === before.y_end) {
-    primitive.y_start = Math.min(primitive.y_start, primitive.y_end - 1);
-  } else {
-    primitive.y_end = Math.max(primitive.y_end, primitive.y_start + 1);
-  }
-};
-
 /** Sets fields of a primitive, each within its limits. */
 const setValues = (
   item: PrimitiveItem,
@@ -451,12 +427,9 @@ const setValues = (
       limited[field.key] = limitedValue(field, limited[field.key], display);
     }
   }
-  const before = item.primitive;
   // The values are typed loosely; the definition already decided what they may hold.
-  item.primitive = { ...before, ...limited } as Primitive;
-  if (isBoxPrimitive(item.primitive) && isBoxPrimitive(before)) {
-    keepCornersApart(item.primitive, before);
-  }
+  item.primitive = { ...item.primitive, ...limited } as Primitive;
+  keepCornersApart(item, Object.keys(values), display);
 };
 
 /**
@@ -506,6 +479,7 @@ export const resetPrimitiveFields = (
   if (!item.expressions) return;
   for (const key of Object.keys(values)) delete item.expressions[key];
   if (Object.keys(item.expressions).length === 0) delete item.expressions;
+  keepCornersApart(item, Object.keys(values), dashboard.display);
 };
 
 export const updatePrimitiveFields = (
@@ -729,5 +703,9 @@ export const setItemExpression = (
     delete item.expressions;
   } else {
     item.expressions = expressions;
+  }
+  // Literals that a template stood for were not compared with each other.
+  if (item.kind === "primitive" && template === null) {
+    keepCornersApart(item, [key], dashboard.display);
   }
 };

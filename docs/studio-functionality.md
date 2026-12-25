@@ -883,10 +883,14 @@ See the [rules of the cards](../frontend-src/src/display-schedules.ts) and the
   256 items and eight container levels. Each display dimension is 64–4096 px. Snap is
   1–256 px. Padding is 0–1024 px and must leave a working area. Position limits extend
   one display length beyond either edge. Templates allow 2,048 characters.
-  The editor stops at these limits: a handle, an arrow key or a number field goes no farther, and
-  resizing a group stops when something in it reaches a limit. What cannot be stored is refused
-  with a reason and changes nothing, such as a group larger than twice the display, a ninth
-  container level, or a group whose elements would be too far out without it.
+  The editor stops at the limits for places, sizes, container levels and names: a handle, an arrow
+  key, aligning or a number field goes no farther, and resizing a group stops when something in it
+  reaches a limit. Icons and text in a group keep their smallest size when the group shrinks
+  further. A group that is too large or begins too far out, a ninth container level, and ungrouping
+  that would leave an element too far out are refused with a reason and change nothing.
+  Only Save checks the rest: an empty text or one that is too long, more than 64 icons in a
+  sequence, more than 1,273 bytes in a QR code, a template that is too long, a second debug grid,
+  and the number of items.
 - Schema version 1 has no migrations. Records that fail validation are kept as
   [broken dashboards](#setup-and-dashboard-management). Keep HA backups before upgrades.
   Multiple screens per dashboard and resizing elements of automatic layouts on the canvas remain

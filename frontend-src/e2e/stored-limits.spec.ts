@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   lastCall,
   openDashboard,
+  openDashboardMenu,
   openWithDashboards,
   storedDashboard,
 } from "./helpers";
@@ -48,6 +49,20 @@ const container = (
 
 /** The display is 800 pixels wide, so a place can be stored from -800 to 1600. */
 const items = [
+  container("Thin", 100, false, [rectangle("Wide", -20, 1420)]),
+  {
+    ...base("Line"),
+    kind: "primitive",
+    primitive: {
+      type: "line",
+      x_start: 100,
+      y_start: 440,
+      x_end: 300,
+      y_end: 440,
+      fill: "black",
+      width: 2,
+    },
+  },
   rectangle("West", -700, 720),
   rectangle("East", 780, 400),
   container("Far", 1100, false, [
@@ -62,10 +77,15 @@ const row = (page: Page, id: string) =>
 const outline = (page: Page, id: string) =>
   page.locator(`.selection[data-item-id="${id}"]`);
 
-const savedItems = async (page: Page): Promise<unknown> => {
+interface Saved {
+  items: Array<{ primitive?: Record<string, number> }>;
+}
+
+const savedItems = async (page: Page): Promise<Saved> => {
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => lastCall(page, UPDATE)).toBeTruthy();
-  return (await lastCall(page, UPDATE))?.dashboard;
+  const call = await lastCall(page, UPDATE);
+  return (call as { dashboard: Saved }).dashboard;
 };
 
 const centerOf = async (page: Page, selector: string) => {
@@ -112,6 +132,8 @@ test("a selection stops at the last place that can be stored", async ({
     items: [
       {},
       {},
+      {},
+      {},
       { children: [{ primitive: { x_start: -800, x_end: -701 } }, {}] },
       {},
     ],
@@ -131,20 +153,89 @@ test("a group stops growing when something in it could not be stored", async ({
   await expect(outline(page, "Set")).toBeVisible();
 });
 
+test("aligning stops at the last place that can be stored", async ({
+  page,
+}) => {
+  await row(page, "Wide").click();
+  await page
+    .getByRole("button", { name: "Align right edges", exact: true })
+    .click();
+
+  expect(await savedItems(page)).toMatchObject({
+    items: expect.arrayContaining([
+      expect.objectContaining({
+        children: [
+          expect.objectContaining({
+            primitive: expect.objectContaining({ x_start: -800, x_end: 619 }),
+          }),
+        ],
+      }),
+    ]),
+  });
+});
+
+test("one end of a line is not dragged onto the other", async ({ page }) => {
+  await row(page, "Line").click();
+  const start = await centerOf(page, "[data-point-handle='0']");
+  const end = await centerOf(page, "[data-point-handle='1']");
+  await page.mouse.move(end.x, end.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 40, start.y, { steps: 5 });
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.up();
+
+  const [, line] = (await savedItems(page)).items;
+  const { x_start, x_end } = line.primitive ?? {};
+  expect(x_start).toBe(100);
+  expect(x_end).toBeGreaterThan(100);
+});
+
+const FACE = "\u{1F642}";
+
 test("a name has at most 100 characters in every field", async ({ page }) => {
-  const long = "n".repeat(130);
+  const long = FACE.repeat(130);
+  const most = FACE.repeat(100);
   const name = page.getByRole("textbox", { name: "Dashboard name" });
   await name.click();
   await name.press("Control+a");
   await page.keyboard.insertText(long);
-  await expect(name).toHaveValue("n".repeat(100));
+  await expect(name).toHaveValue(most);
 
   await row(page, "West").click();
   await page.keyboard.press("F2");
-  await expect(page.locator(".layer-row .rename")).toBeFocused();
+  const layer = page.locator(".layer-row .rename");
+  await expect(layer).toBeFocused();
   await page.keyboard.insertText(long);
+  await expect(layer).toHaveValue(most);
   await page.keyboard.press("Enter");
-  await expect(row(page, "West").locator("strong")).toHaveText("n".repeat(100));
+  await expect(row(page, "West").locator("strong")).toHaveText(most);
+
+  await savedItems(page);
+  await page.getByRole("button", { name: "Dashboards", exact: true }).click();
+  const menu = await openDashboardMenu(page, most);
+  await menu.getByRole("menuitem", { name: "Rename", exact: true }).click();
+  const card = page.getByRole("textbox", { name: /^Rename dashboard/ });
+  await card.press("Control+a");
+  await page.keyboard.insertText(`${FACE.repeat(110)}!`);
+  await expect(card).toHaveValue(most);
+});
+
+test("a name that is still being composed is cut only when it is done", async ({
+  page,
+}) => {
+  const name = page.getByRole("textbox", { name: "Dashboard name" });
+  await name.fill("n".repeat(99));
+  await name.press("End");
+  const session = await page.context().newCDPSession(page);
+  const text = "\u304b\u306a";
+  await session.send("Input.imeSetComposition", {
+    text,
+    selectionStart: 2,
+    selectionEnd: 2,
+  });
+  await expect(name).toHaveValue(`${"n".repeat(99)}${text}`);
+  await session.send("Input.insertText", { text });
+  await expect(name).toHaveValue(`${"n".repeat(99)}${text[0]}`);
 });
 
 test("the settings say when a name is too long", async ({ page }) => {

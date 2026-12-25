@@ -1,6 +1,13 @@
 import { expect, it } from "vitest";
 import { alignInParent } from "./align";
 import {
+  applyMoves,
+  planAlign,
+  planDistribute,
+  type AlignEdge,
+  type ArrangeOptions,
+} from "./align-selection";
+import {
   groupRefusal,
   insertionRefusal,
   moveInTree,
@@ -18,6 +25,7 @@ import {
   createPrimitiveItem,
   renameItem,
   setDisplayNumber,
+  setItemExpression,
   setItemNumber,
   setPrimitiveField,
   updatePrimitiveFields,
@@ -25,12 +33,15 @@ import {
 import { workingArea } from "./geometry";
 import { definitionFor } from "./item-fields";
 import { nudgeItems } from "./nudge";
+import { editablePoints } from "./polygon-points";
 import { RESIZE_HANDLES } from "./resize";
 import {
+  dragPoint,
   moveSelection,
   moveTargets,
   resizeWithSnapping,
 } from "./selection-gesture";
+import { isStorable } from "./stored-limits";
 import {
   dashboardWith,
   primitiveDefinitions as definitions,
@@ -46,8 +57,21 @@ import type { Dashboard, StudioItem } from "./types";
  */
 
 const FIXTURE = "../../tests/fixtures/edited_dashboards.json";
-const DASHBOARDS = 40;
-const EDITS = 30;
+const DASHBOARDS = 30;
+const EDITS = 40;
+const SIZES = [
+  { width: 400, height: 300 },
+  { width: 296, height: 128 },
+  { width: 480, height: 800 },
+];
+const EDGES_TO_ALIGN: AlignEdge[] = [
+  "left",
+  "center",
+  "right",
+  "top",
+  "middle",
+  "bottom",
+];
 const PLACES = ["lt", "mt", "rt", "lm", "mm", "rm", "lb", "mb", "rb"];
 const COORDINATES = ["x_start", "y_start", "x_end", "y_end"];
 const EDGES = ["before", "after", "inside"] as const;
@@ -67,17 +91,30 @@ const numbersFrom = (seed: number): (() => number) => {
 };
 
 class RandomEditor {
-  private readonly dashboard = dashboardWith([], {
-    width: 400,
-    height: 300,
-    padding: 10,
-  });
+  private readonly dashboard: Dashboard;
 
-  constructor(private readonly next: () => number) {}
+  constructor(
+    private readonly next: () => number,
+    size: { width: number; height: number }
+  ) {
+    this.dashboard = dashboardWith([], { ...size, padding: 10 });
+  }
 
   public editedBy(edits: number): Dashboard {
-    for (let edit = 0; edit < edits; edit += 1) this.one(this.actions)();
+    for (let edit = 0; edit < edits; edit += 1) {
+      this.one(this.actions)();
+      this.checkAll();
+    }
     return this.dashboard;
+  }
+
+  /** The backend checks only the last state, so what the editor knows is checked in between. */
+  private checkAll(): void {
+    const { items, display } = this.dashboard;
+    const isAccepted = items.every((item) =>
+      isStorable(item, display, definitions)
+    );
+    if (!isAccepted) throw new Error(JSON.stringify(this.dashboard));
   }
 
   private readonly add = (): void => {
@@ -178,6 +215,58 @@ class RandomEditor {
     updatePrimitiveFields(this.dashboard, id, values, definitions);
   };
 
+  private readonly arrange = (): void => {
+    const ids = this.siblings();
+    const options: ArrangeOptions = {
+      target: this.one(["selection", "parent"] as const),
+      measure: () => undefined,
+      movable: () => true,
+    };
+    const axis = this.one(["horizontal", "vertical"] as const);
+    const moves =
+      this.next() < 0.5
+        ? planAlign(this.dashboard, ids, this.one(EDGES_TO_ALIGN), options)
+        : planDistribute(this.dashboard, ids, axis, options);
+    applyMoves(this.dashboard, moves, definitions);
+  };
+
+  /** A template for a coordinate, or none again; its literal can be anything until then. */
+  private readonly template = (): void => {
+    const [id] = this.selection();
+    const item = locate(this.dashboard.items, id)?.item;
+    if (item?.kind !== "primitive") return;
+    const { fields = [] } = definitionFor(item, definitions) ?? {};
+    const keys = fields.flatMap(({ shape, key }) =>
+      shape === "coordinate" ? [key] : []
+    );
+    if (keys.length === 0) return;
+    const key = this.one(keys);
+    const template = item.expressions?.[key] ? null : "{{ 100 }}";
+    setItemExpression(this.dashboard, id, key, template);
+  };
+
+  /** Sometimes exactly onto the next point. */
+  private readonly pullPoint = (): void => {
+    const [id] = this.selection();
+    const found = locate(this.dashboard.items, id);
+    if (found?.item.kind !== "primitive") return;
+    const points = editablePoints(found.item.primitive);
+    if (!points) return;
+    const index = this.between(0, points.length - 1);
+    const [x, y] = points[index];
+    const [nextX, nextY] = points[(index + 1) % points.length];
+    const by =
+      this.next() < 0.3
+        ? { x: nextX - x, y: nextY - y }
+        : { x: this.distance(), y: this.distance() };
+    const moved = dragPoint(found.item, index, by, this.dashboard, {
+      offset: found.offset,
+      snapEnabled: false,
+      definitions,
+    });
+    if (moved) replaceItem(this.dashboard, moved);
+  };
+
   private readonly movePoints = (): void => {
     const [id] = this.selection();
     const item = locate(this.dashboard.items, id)?.item;
@@ -229,7 +318,7 @@ class RandomEditor {
 
   private readonly copy = (): void => {
     const ids = this.selection();
-    if (allItems(this.dashboard.items).length > 12) return;
+    if (allItems(this.dashboard.items).length > 8) return;
     if (this.next() < 0.5) {
       duplicateItems(this.dashboard, ids, definitions);
       return;
@@ -275,6 +364,11 @@ class RandomEditor {
     this.typeNumber,
     this.typeValue,
     this.movePoints,
+    this.pullPoint,
+    this.arrange,
+    this.arrange,
+    this.template,
+    this.template,
     this.anchor,
     this.align,
     this.group,
@@ -339,7 +433,10 @@ const withFixedIds = (dashboard: Dashboard): Dashboard => {
 
 it("makes the dashboards of the fixture, which the backend accepts", async () => {
   const lines = Array.from({ length: DASHBOARDS }, (_, seed) => {
-    const editor = new RandomEditor(numbersFrom(seed));
+    const editor = new RandomEditor(
+      numbersFrom(seed),
+      SIZES[seed % SIZES.length]
+    );
     return JSON.stringify(withFixedIds(editor.editedBy(EDITS)));
   });
   await expect(`[\n${lines.join(",\n")}\n]\n`).toMatchFileSnapshot(FIXTURE);

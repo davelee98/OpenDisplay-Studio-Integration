@@ -915,6 +915,8 @@ export const strings = {
       `These elements cannot be grouped. Containers can be nested at most ${levels} levels deep.`,
     groupTooLarge:
       "These elements lie too far apart. A group can be at most twice as wide and twice as high as the display.",
+    groupTooFar:
+      "The group would begin too far outside of the display. Move its elements closer first.",
     ungroupedTooFar: (name: string): string =>
       `${name} would be too far outside of the display. ` +
       "Move the group closer to the display, then ungroup it.",

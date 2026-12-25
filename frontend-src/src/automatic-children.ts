@@ -12,7 +12,7 @@ import {
 import { moveLayer } from "./dashboard-ops";
 import { layerDestination } from "./design-policy";
 import { VISIBLE_KEY } from "./expressions";
-import { keepInReach, translateItem } from "./geometry";
+import { itemBounds, keepInReach, translateItem } from "./geometry";
 import {
   containerLayoutOf,
   customRules,
@@ -21,6 +21,7 @@ import {
   type LayoutPlan,
 } from "./layout-controls";
 import { isMisplacedRule, modeOf } from "./misplaced-rules";
+import { sizeLimit } from "./primitives";
 import { isStorable, MAX_DEPTH } from "./stored-limits";
 import { strings } from "./strings";
 import {
@@ -60,6 +61,7 @@ export type Refusal =
   | { reason: "depth"; name: string }
   | { reason: "group-depth" }
   | { reason: "group-size" }
+  | { reason: "group-place" }
   | { reason: "ungroup"; name: string }
   | { reason: "placement"; element: RefusedElement; layout: ContainerLayout };
 
@@ -140,9 +142,12 @@ export const groupRefusal = (
   if (isTooDeep(grouped.items, parent?.id, group)) {
     return { reason: "group-depth" };
   }
-  return isStorable(group, dashboard.display, definitions)
-    ? undefined
-    : { reason: "group-size" };
+  if (isStorable(group, dashboard.display, definitions)) return undefined;
+  const { width, height } = itemBounds(group);
+  const { display } = dashboard;
+  const isTooLarge =
+    width > sizeLimit(display.width) || height > sizeLimit(display.height);
+  return { reason: isTooLarge ? "group-size" : "group-place" };
 };
 
 /** Why a group cannot be dissolved: outside of it, an element would be too far away. */
@@ -201,6 +206,8 @@ export const refusalText = (refusal: Refusal, isNew = false): string => {
       return text.groupTooDeep(MAX_DEPTH);
     case "group-size":
       return text.groupTooLarge;
+    case "group-place":
+      return text.groupTooFar;
     case "ungroup":
       return text.ungroupedTooFar(refusal.name);
     case "placement":
