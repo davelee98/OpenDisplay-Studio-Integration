@@ -1242,7 +1242,7 @@ test.describe("how the dashboard is sent", () => {
 
   const sentDisplay = async (page: Page) => {
     await button(page, "Send to device").click();
-    await expect(page.getByText("Sent to the device")).toBeVisible();
+    await expect(page.getByText("The picture is on the display")).toBeVisible();
     const sent = (await lastCall(page, SEND))?.dashboard as {
       display: Record<string, unknown>;
     };
