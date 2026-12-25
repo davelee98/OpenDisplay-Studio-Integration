@@ -76,6 +76,10 @@ MOVED_AND_SPLIT = {
         {"region": "a", "newRegion": "e", "direction": "columns", "sizes": [1, 1]},
     ],
 }
+# A cell of a grid with equal lines, which was split and its line moved.
+ONE_SPLIT = two_by_two(
+    splits=[{"region": "b", "newRegion": "e", "direction": "columns", "sizes": [7, 4]}]
+)
 
 
 def in_region(region_id: str, widget_type: str, **fields: Any) -> dict[str, Any]:
@@ -130,6 +134,7 @@ LAYOUTS = {
     "one region": (ONE_REGION, "a", {"padding": 5, "palette": "bwr"}),
     "cramped": (CRAMPED, "abcd", {"padding": 3, "palette": "grayscale4"}),
     "moved and split": (MOVED_AND_SPLIT, "abcde", {"padding": 3}),
+    "one split": (ONE_SPLIT, "abcde", {"padding": 11, "palette": "bwr"}),
 }
 
 

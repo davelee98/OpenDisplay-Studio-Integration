@@ -172,6 +172,7 @@ import {
   applyReadyMade,
   breakUpRegionIn,
   mergeRegionsIn,
+  splitRegionIn,
   moveWidget,
   placeWidget,
   regionForNewWidget,
@@ -181,16 +182,11 @@ import {
   widgetsOf,
   withMode,
 } from "./basic-ops";
+import { regionAt, regionIdAtPoint, letterOfRegion } from "./grid-layout";
 import {
-  regionAt,
-  regionIdAtPoint,
-  regionLetter,
-  type CellPosition,
-} from "./grid-layout";
-import {
-  blockOf,
   neighbourOf,
   regionIdsOf,
+  regionInPlaceOf,
   type Direction,
 } from "./region-splits";
 import { matchingLayout, withFittingLayout } from "./ready-made-layouts";
@@ -216,6 +212,11 @@ import { FocusSource } from "./focus-source";
 import { GuideSession, wasGuideClosed, type GuideNews } from "./guide-session";
 import { History } from "./history";
 import { removeMisplacedRules } from "./misplaced-rules";
+import {
+  splitRefusal,
+  type SplitChoice,
+  type SplitRefusal,
+} from "./split-room";
 import { strings } from "./strings";
 import { warningKey, warningText } from "./warning-text";
 import { alignInParent } from "./align";
@@ -252,6 +253,7 @@ import type {
   BrokenDashboard,
   DashboardVersion,
   ComposePreviewResponse,
+  CutDirection,
   Dashboard,
   DashboardDesign,
   DashboardPicture,
@@ -364,10 +366,6 @@ const writeClipboard = (data: ClipboardData): void => {
 const NUDGE_BURST_MS = 300;
 const DEBUG_GRID_TYPE = "debug_grid";
 
-/** The letter a region has on the canvas. */
-const letterOfRegion = (layout: GridLayout, regionId?: string): string =>
-  regionLetter(regionIdsOf(layout).indexOf(regionId ?? ""));
-
 /** The move a nudge makes: `step` pixels in a direction. */
 const nudgeVector = (
   direction: Direction,
@@ -426,8 +424,8 @@ interface SettingsDialog {
 /** A change of the layout of a basic dashboard, which returns the widgets it leaves out. */
 interface LayoutChange {
   change: (dashboard: Dashboard) => WidgetItem[];
-  /** The cell whose region is selected afterwards; without it the selection stays. */
-  selectAt?: CellPosition;
+  /** The region that is selected afterwards; without it the selection stays. */
+  select?: (before: GridLayout, after: GridLayout) => string | undefined;
 }
 
 /** What a dragged divider would make of the layout of a dashboard. */
@@ -2014,6 +2012,7 @@ export class OdsApp extends LitElement {
     zoom: (how) => this.zoom(how),
     nudge: (itemIds, direction, snapped) =>
       this.nudge(itemIds, direction, snapped),
+    split: (direction) => this.splitSelectedRegion(direction),
     showShortcuts: () => {
       this.shortcutsOpen = true;
     },
@@ -2079,6 +2078,7 @@ export class OdsApp extends LitElement {
       dirty: this.dirty,
       basic: this.isBasic,
       fillingRegions: this.basicStep === "widgets",
+      splitting: this.splitting,
     };
   }
 
@@ -3297,12 +3297,13 @@ export class OdsApp extends LitElement {
     this.applyLayoutChange(change);
   }
 
-  private applyLayoutChange({ change, selectAt }: LayoutChange): void {
+  private applyLayoutChange({ change, select }: LayoutChange): void {
+    const before = this.current?.layout;
     this.mutate(change);
     const layout = this.current?.layout;
-    if (!this.current || !layout) return;
-    if (selectAt) {
-      this.selectRegion(regionAt(layout, selectAt)?.id ?? "");
+    if (!this.current || !layout || !before) return;
+    if (select) {
+      this.selectRegion(select(before, layout) ?? "");
     } else {
       this.keepExistingSelection(this.current);
     }
@@ -3334,16 +3335,49 @@ export class OdsApp extends LitElement {
     const { rectangle } = event.detail;
     this.changeLayout({
       change: (next) => mergeRegionsIn(next, rectangle),
-      selectAt: rectangle,
+      select: (_before, after) => regionAt(after, rectangle)?.id,
     });
   }
 
   private onRegionBreakUp(event: OdsEvent<"region-break-up">): void {
     const { regionId } = event.detail;
-    const layout = this.current?.layout;
     this.changeLayout({
       change: (next) => breakUpRegionIn(next, regionId),
-      selectAt: layout && blockOf(layout, regionId),
+      select: (before, after) => regionInPlaceOf(before, after, regionId),
+    });
+  }
+
+  /** The region that the Layout tab offers to split, once the backend has placed it. */
+  private get splitting(): SplitChoice | undefined {
+    const { current, layoutFrames, layoutLimits, selectedRegionId } = this;
+    const { layout, display } = current ?? {};
+    if (!layout || !display || !layoutFrames || !layoutLimits) return undefined;
+    if (this.basicStep !== "layout" || !selectedRegionId) return undefined;
+    const { maxSplits } = layoutLimits;
+    const refusalOf = (direction: CutDirection): SplitRefusal | undefined =>
+      splitRefusal(
+        layoutFrames,
+        display,
+        maxSplits,
+        selectedRegionId,
+        direction
+      );
+    return {
+      letter: letterOfRegion(layout, selectedRegionId),
+      refusals: { columns: refusalOf("columns"), rows: refusalOf("rows") },
+    };
+  }
+
+  private splitSelectedRegion(direction: CutDirection): void {
+    const { current, layoutFrames, selectedRegionId } = this;
+    // The room is that of the layout before, until the backend has placed this one.
+    const placed = JSON.stringify(layoutFrames?.layout);
+    if (placed !== JSON.stringify(current?.layout)) return;
+    this.changeLayout({
+      change: (next) => {
+        splitRegionIn(next, selectedRegionId, direction);
+        return [];
+      },
     });
   }
 
@@ -4629,6 +4663,8 @@ export class OdsApp extends LitElement {
                   .layout=${dashboard.layout}
                   .limits=${this.layoutLimits}
                   .display=${dashboard.display}
+                  .splitting=${this.splitting}
+                  .showsRegions=${this.layoutFrames !== undefined}
                   @ready-made-pick=${this.onReadyMadePick}
                   @grid-change=${this.onGridChange}
                   @display-number-change=${this.onDisplayNumberChange}

@@ -57,6 +57,10 @@ export const polish: StringsOverride = {
       up: "Przesuń w górę",
       down: "Przesuń w dół",
     },
+    split: {
+      columns: "Obok siebie",
+      rows: "Jeden nad drugim",
+    },
     moveToRegion: {
       left: "Przenieś do regionu po lewej",
       right: "Przenieś do regionu po prawej",
@@ -1410,6 +1414,19 @@ export const polish: StringsOverride = {
     grayscale16: "Skala szarości · 16 poziomów",
   },
 
+  /** Splitting a region of a basic dashboard in two. */
+  split: {
+    selectFirst: "Wybierz region, aby podzielić go na dwa.",
+    title: (letter: string): string => `Podziel region ${letter} na dwa`,
+    tooNarrow: (letter: string, pixels: number, needed: number): string =>
+      `Region ${letter} ma ${pixels} px szerokości. Podział obok siebie wymaga ${needed} px.`,
+    tooLow: (letter: string, pixels: number, needed: number): string =>
+      `Region ${letter} ma ${pixels} px wysokości. Podział jeden nad drugim wymaga ${needed} px.`,
+    gridTooLarge:
+      "Siatka jest większa niż wyświetlacz. Aby podzielić region, użyj mniejszej liczby kolumn lub wierszy albo mniejszego odstępu lub marginesu zewnętrznego.",
+    tooManySplits:
+      "Jest już tyle podzielonych regionów, ile Studio może zapisać.",
+  },
   basic: {
     modeTitle: "Edytor",
     basic: "Podstawowy",
@@ -1450,8 +1467,9 @@ export const polish: StringsOverride = {
     gap: "Odstęp",
     regionsHeading: "Regiony",
     regionsHint:
-      "Kliknij jedną komórkę, potem drugą, aby połączyć komórki między nimi w region. Kliknij region dwukrotnie, aby go usunąć. Przeciągnij linię między regionami, aby zmienić ich rozmiar.",
-    joinStarted: "Kliknij drugą komórkę, aby zakończyć region.",
+      "Kliknij region, aby go wybrać. Kliknij inny region, aby połączyć go z tym, albo naciśnij Escape, aby wybrać inny. Kliknij dwukrotnie połączony lub podzielony region, aby to cofnąć. Przeciągnij linię między regionami, aby zmienić ich rozmiar.",
+    joinStarted: (letter: string): string =>
+      `Kliknij inny region, aby połączyć go z ${letter}.`,
     joinInvalid: "To przecięłoby region na pół.",
     cancelJoin: "Anuluj",
     regionCount: (count: number): string =>

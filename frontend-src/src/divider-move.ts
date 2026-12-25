@@ -114,9 +114,9 @@ const lineLengths = (
 
 /**
  * Whether the grid fits the display with its gaps. One of equal lines may be larger, but the
- * backend refuses that as soon as a line of it is moved.
+ * backend refuses that as soon as a line of it is moved or a region of it is split.
  */
-export const hasMovableDividers = (
+export const gridFitsDisplay = (
   placed: PlacedLayout,
   display: Dashboard["display"]
 ): boolean =>
