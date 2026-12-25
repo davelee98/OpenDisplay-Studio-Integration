@@ -11,6 +11,9 @@ for a display that suits it. A basic one follows its layout, so it fits when eac
 is at least as large as the smallest size of its Inklet. The frames of an advanced one
 are fixed, so it fits displays of its own size. The index can also set a `minSize` of
 the display, for sizes at which everything fits but the picture is poor.
+
+`starters/pictures/<id>.png` shows each with example data. `scripts/starter_pictures.py`
+draws them.
 """
 
 from __future__ import annotations
@@ -28,11 +31,14 @@ from .dashboard_import import Installation, prepare_new
 from .fonts import BUNDLED_FONTS
 from .primitives import DEFAULT_PRIMITIVES
 from .validation import fail, integer, string
+from .widgets.preview import read_picture
 
 if TYPE_CHECKING:
     from .widgets import WidgetRegistry
 
 STARTER_DIRECTORY: Final = Path(__file__).parent / "starters"
+PICTURES: Final = "pictures"
+PICTURE_DIRECTORY: Final = STARTER_DIRECTORY / PICTURES
 DEFAULT_LANGUAGE: Final = "en"
 SIDES: Final = ("width", "height")
 # What reading a file with anything in it can raise.
@@ -60,6 +66,8 @@ class Starter:
     by_language: dict[str, _InLanguage]
     # A width, a height, both or nothing.
     min_size: dict[str, int]
+    # A data URL.
+    picture: str | None
 
     def offer(self, display: dict[str, Any], language: str) -> dict[str, Any]:
         """Return what the panel shows, with the file for this display and language."""
@@ -77,6 +85,7 @@ class Starter:
             "name": texts.name,
             "description": texts.description,
             "mode": self.design["mode"],
+            "picture": self.picture,
             "file": file,
         }
 
@@ -194,6 +203,7 @@ class _Reader:
             design,
             {**self._in_languages(starter_id, file), DEFAULT_LANGUAGE: english},
             _min_size(entry),
+            read_picture(self._directory / PICTURES / f"{starter_id}.png"),
         )
 
     def starters(self) -> tuple[Starter, ...]:

@@ -24,6 +24,7 @@ import {
   mockAutomaticFrames,
   mockFreedContainer,
 } from "./dev-automatic-layout";
+import { offeredStarters } from "./dev-starters";
 import {
   asAdvanced,
   layoutFits,
@@ -64,6 +65,7 @@ import type {
   GridLayout,
   RenderWarning,
   SavedDashboard,
+  StarterRequest,
 } from "./types";
 
 const primitiveDefinitions = loadPrimitiveDefinitions();
@@ -318,6 +320,7 @@ interface DemoFormSchema {
   type?: string;
   title?: string;
   expanded?: boolean;
+  required?: boolean;
   disabled?: boolean;
   selector?: Record<string, unknown>;
   schema?: DemoFormSchema[];
@@ -338,7 +341,11 @@ const FORM_PROPERTIES = [
   "computeHelper",
   "data",
   "schema",
+  "disabled",
 ];
+
+const isSame = (first: unknown, second: unknown): boolean =>
+  JSON.stringify(first) === JSON.stringify(second);
 
 /** Like Home Assistant, the harness has no form until a page that needs one is loaded. */
 const defineForm = (): void => {
@@ -350,6 +357,7 @@ const defineForm = (): void => {
       private formSchema: DemoFormSchema[] = [];
       private labelFor?: (entry: DemoFormSchema) => string;
       private helperFor?: (entry: DemoFormSchema) => string;
+      private isDisabled = false;
       private openSections = new Set<string | undefined>();
       private hassValue: unknown;
       constructor() {
@@ -366,21 +374,31 @@ const defineForm = (): void => {
         this.hassValue = value;
       }
       set computeLabel(value: ((entry: DemoFormSchema) => string) | undefined) {
+        if (value === this.labelFor) return;
         this.labelFor = value;
         this.draw();
       }
       set computeHelper(
         value: ((entry: DemoFormSchema) => string) | undefined
       ) {
+        if (value === this.helperFor) return;
         this.helperFor = value;
         this.draw();
       }
+      // As in the real one, a field that is typed in keeps the focus.
       set data(value: Record<string, unknown>) {
+        if (isSame(value, this.formData)) return;
         this.formData = value;
         this.draw();
       }
       set schema(value: DemoFormSchema[]) {
+        if (isSame(value, this.formSchema)) return;
         this.formSchema = value;
+        this.draw();
+      }
+      set disabled(value: boolean) {
+        if (value === this.isDisabled) return;
+        this.isDisabled = value;
         this.draw();
       }
       connectedCallback(): void {
@@ -485,7 +503,8 @@ const defineForm = (): void => {
         const numberConfig = selector.number as
           { min?: number; max?: number; step?: number } | undefined;
         input.type = controlType(isBoolean, Boolean(numberConfig));
-        input.disabled = Boolean(field.disabled);
+        input.disabled = this.isDisabled || Boolean(field.disabled);
+        input.required = Boolean(field.required);
         if (numberConfig) {
           if (numberConfig.min !== undefined) {
             input.min = String(numberConfig.min);
@@ -537,7 +556,7 @@ const defineForm = (): void => {
           hass: this.hassValue,
           label: fieldLabel,
           value: this.formData[name],
-          disabled: Boolean(field.disabled),
+          disabled: this.isDisabled || Boolean(field.disabled),
           includeEntities: config.include_entities,
           excludeEntities: config.exclude_entities,
           includeDomains: domains && [domains].flat(),
@@ -555,7 +574,7 @@ const defineForm = (): void => {
         const select = document.createElement("select");
         select.style.cssText = `${config.multiple ? "" : "height:38px;"}min-width:0;padding:0 9px;border:1px solid #aab2b8;border-radius:8px`;
         select.setAttribute("aria-label", fieldLabel);
-        select.disabled = Boolean(field.disabled);
+        select.disabled = this.isDisabled || Boolean(field.disabled);
         select.multiple = Boolean(config.multiple);
         for (const entry of config.options ?? []) {
           const option = document.createElement("option");
@@ -601,7 +620,7 @@ const defineForm = (): void => {
         area.style.cssText =
           "padding:6px 9px;border:1px solid #aab2b8;border-radius:8px;font:12px monospace";
         area.setAttribute("aria-label", fieldLabel);
-        area.disabled = Boolean(field.disabled);
+        area.disabled = this.isDisabled || Boolean(field.disabled);
         const current = this.formData[name];
         area.value = isObject
           ? JSON.stringify(current ?? {}, null, 2)
@@ -1509,6 +1528,12 @@ const hass: HomeAssistant = {
         (message.choices ?? {}) as Partial<ImportChoices>,
         message.mode as Dashboard["mode"] | undefined
       ) as T;
+    }
+    if (message.type === "opendisplay_studio/list_starters") {
+      const { width, height, padding, palette, language } =
+        message as unknown as StarterRequest;
+      const request = { width, height, padding, palette, language };
+      return { starters: offeredStarters(request) } as T;
     }
     if (message.type === "opendisplay_studio/list_devices") {
       return { devices: displayDevices, uploadSettings } as T;

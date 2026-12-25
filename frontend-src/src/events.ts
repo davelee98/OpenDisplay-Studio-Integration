@@ -15,6 +15,7 @@ import type {
   DashboardVersion,
   Display,
   Rotation,
+  Starter,
   StudioItem,
   WidgetPick,
 } from "./types";
@@ -94,6 +95,8 @@ export interface OdsEventMap {
   "new-dashboard-change": { value: Partial<DashboardFormData> };
   "new-dashboard-close": undefined;
   "new-dashboard-mode": { mode: DashboardMode };
+  /** A starter for a new dashboard; without one it is empty. */
+  "starter-pick": { starter: Starter | undefined };
   "dashboard-create": undefined;
   // header
   "show-dashboards": undefined;

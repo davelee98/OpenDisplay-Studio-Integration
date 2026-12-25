@@ -114,6 +114,10 @@ export const strings = {
     loading: "Loading OpenDisplay Studio…",
     loadFailed: "Could not load OpenDisplay Studio",
     createFailed: "Could not create the dashboard",
+    mayBeCreated:
+      "No answer came, so the dashboard may already be in the list. Close this and look there before you try again.",
+    mayBeCreatedListOld:
+      "No answer came, so the dashboard may already be stored, and the list could not be loaded. Reload the page and look there before you try again.",
     sentWithPrompts: (names: string) =>
       `Sent. The display asks for sources for: ${names}`,
     sentToDevice: "Sent to the device",
@@ -291,6 +295,24 @@ export const strings = {
     turnLeft: "Turn 90° to the left",
     turnRight: "Turn 90° to the right",
     creating: "Creating…",
+  },
+
+  /** What a new dashboard begins with: a ready-made one, or nothing. */
+  starters: {
+    title: "Content",
+    empty: "Empty dashboard",
+    emptyHint: "Add everything yourself.",
+    nothingFits: "No starter dashboard fits this display.",
+    failed:
+      "The starter dashboards could not be loaded. You can begin with an empty one.",
+    gone: (name: string): string => `“${name}” does not fit this display.`,
+    nameHint: (name: string): string =>
+      `Leave the name empty to call it “${name}”.`,
+    chooseSources: "Choose your sources",
+    sourceDoesNotFit:
+      "An entity you chose does not fit everything that uses it. Choose another one.",
+    sourceNotHere:
+      "An entity you chose is no longer in Home Assistant. Choose another one.",
   },
 
   /** The settings of the open dashboard, from its header or from its card. */
