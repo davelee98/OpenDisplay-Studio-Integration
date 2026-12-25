@@ -150,9 +150,10 @@ class PendingSends:
         if waiting is not None and waiting.dashboard_id == dashboard_id:
             force = waiting.request.force or request.force
             is_for_usual = waiting.request.is_for_usual and request.is_for_usual
-            both = {"force": force, "is_for_usual": is_for_usual}
-            waiting.request = waiting.request._replace(**both)
-            request = request._replace(**both)
+            waiting.request = waiting.request._replace(
+                force=force, is_for_usual=is_for_usual
+            )
+            request = request._replace(force=force, is_for_usual=is_for_usual)
         if waiting is not None and waiting.request.asked > request.asked:
             return None
         if is_overridden(self._hass, device_id, dashboard_id, request):
