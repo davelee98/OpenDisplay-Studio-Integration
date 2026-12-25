@@ -6,6 +6,7 @@ import asyncio
 from collections.abc import Callable, Coroutine, Iterable
 from dataclasses import dataclass, field
 from datetime import datetime
+from functools import partial
 from time import monotonic
 from typing import TYPE_CHECKING, Any, Final
 
@@ -32,6 +33,7 @@ from .fonts import font_directories
 from .history import RecordedHistory, async_prefetch_history
 from .images import async_load_images
 from .item_failures import ItemFailures
+from .next_change import ask_next_change, first_change
 from .odl import Box, DisplayContext, WidgetContext
 from .palette import accent_color_for_palette
 from .placeholders import failed_widget_elements, missing_widget_elements
@@ -42,6 +44,7 @@ from .sdk.layout_overflow import render_with_overflows
 from .widget_fit import fit_warnings, inside
 from .widgets import WidgetPackage, WidgetPackageError, WidgetRegistry
 from .widgets.examples import example_elements
+from .widgets.manifest import is_awaiting_source
 from .widgets.options import option_defaults
 
 if TYPE_CHECKING:
@@ -82,6 +85,18 @@ class CompiledDashboard:
     history: RecordedHistory | None = None
     # Turned primitives as drawn upright, by item id, to find what they turn about.
     turned: dict[str, dict[str, Any]] = field(default_factory=dict)
+    # When each Inklet goes out of date, in UTC, for those that know it.
+    next_changes: dict[str, datetime] = field(default_factory=dict)
+
+    @property
+    def next_change_at(self) -> datetime | None:
+        """
+        Return the first time at which an Inklet is known to go out of date.
+
+        It is in UTC, in whole seconds, and None when no Inklet knows. The picture can
+        still change earlier, for example with a state.
+        """
+        return min(self.next_changes.values(), default=None)
 
 
 @dataclass(slots=True)
@@ -95,13 +110,13 @@ class _WidgetJob:
     show_example: bool = False
     example: list[dict[str, Any]] = field(default_factory=list)
     requests: dict[str, list[RequestKey]] = field(default_factory=dict)
+    # What the renderer reports, once it has drawn.
+    next_change: datetime | None = None
 
     @property
     def awaiting_source(self) -> bool:
         """The normal drawing prompts for a first source."""
-        return not any(self.picks.values()) and any(
-            source["required"] for source in self.package.manifest["sources"]
-        )
+        return is_awaiting_source(self.package.manifest, self.picks)
 
 
 def _bounds(placed: Placed, primitives: dict[str, PreparedPrimitive]) -> Box:
@@ -122,6 +137,25 @@ def _on_display(bounds: Box, display: DisplayContext) -> bool:
         and bounds.y < display.height
         and bounds.bottom > 0
     )
+
+
+def _next_changes(
+    drawn: Iterable[_WidgetJob], resolver: DataResolver
+) -> dict[str, datetime]:
+    """Return when each widget or its data goes out of date, for those that know it."""
+    changes: dict[str, datetime] = {}
+    for job in drawn:
+        if job.awaiting_source:
+            continue
+        reported = [
+            resolver.next_change(request)
+            for requests in job.requests.values()
+            for request in requests
+        ]
+        change = first_change([job.next_change, *reported], resolver.started_at)
+        if change is not None:
+            changes[job.placed.item["id"]] = change
+    return changes
 
 
 def _own_elements(
@@ -272,6 +306,7 @@ def _run_widget(
     resolver: DataResolver,
     context_parts: tuple[Box, DisplayContext, str, datetime],
     registry: WidgetRegistry,
+    failures: ItemFailures,
 ) -> tuple[list[dict[str, Any]], list[RenderWarning]]:
     """
     Render a widget in this thread; anything it raises becomes a `_WidgetRunError`.
@@ -280,7 +315,7 @@ def _run_widget(
     and with it Home Assistant, and a `StopIteration` never reaches it.
     """
     try:
-        return _render_widget(job, resolver, context_parts, registry)
+        return _render_widget(job, resolver, context_parts, registry, failures)
     except BaseException as err:
         raise _WidgetRunError from err
 
@@ -298,7 +333,7 @@ async def _async_widget_elements(
     try:
         # Laying a widget out reads font files, so it runs off the event loop.
         rendered, found = await asyncio.to_thread(
-            _run_widget, job, resolver, context_parts, registry
+            _run_widget, job, resolver, context_parts, registry, failures
         )
     except _WidgetRunError as err:
         error = err if err.__cause__ is None else err.__cause__
@@ -324,6 +359,7 @@ def _render_widget(
     resolver: DataResolver,
     context_parts: tuple[Box, DisplayContext, str, datetime],
     registry: WidgetRegistry,
+    failures: ItemFailures,
 ) -> tuple[list[dict[str, Any]], list[RenderWarning]]:
     """Return what a widget draws inside its frame, and the warnings about it."""
     frame, display, language, now = context_parts
@@ -359,7 +395,13 @@ def _render_widget(
     warnings.extend(fit_warnings(item, minimum, box, elements, overflows))
     if job.show_example and job.awaiting_source:
         job.example = example_elements(job.package, context, registry)
-    return [element for element in elements if inside(box, element)], warnings
+    visible = [element for element in elements if inside(box, element)]
+    if job.package.next_change is not None and not job.awaiting_source:
+        job.next_change = ask_next_change(
+            partial(job.package.next_change, context),
+            partial(failures.log_next_change, item),
+        )
+    return visible, warnings
 
 
 def _code(
@@ -561,4 +603,14 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
         compile_ms=round((compiled_done - data_done) * 1000, 2),
         history=history,
         turned=_turned_primitives(placed_items, primitives),
+        next_changes=_next_changes(
+            [
+                jobs[item_id]
+                for item_id in widget_elements
+                # A picture or a plot that could not be read is left out by now.
+                if item_id in element_items
+                and _on_display(Box(**item_bounds[item_id]), display)
+            ],
+            resolver,
+        ),
     )

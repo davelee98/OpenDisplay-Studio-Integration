@@ -74,6 +74,10 @@
         "device_id": {
           "name": "Displays",
           "description": "The displays to send to instead of the dashboard's own one. They need the same size. Leave this out to use the dashboard's own display."
+        },
+        "force": {
+          "name": "Send even if unchanged",
+          "description": "Send the picture even to a display that already shows it. Use this if something that Home Assistant does not see changed the display."
         }
       }
     }

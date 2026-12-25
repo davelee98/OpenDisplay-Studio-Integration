@@ -74,6 +74,10 @@
         "device_id": {
           "name": "Displays",
           "description": "Die Displays, an die statt an das eigene Display des Dashboards gesendet wird. Sie müssen dieselbe Größe haben. Lasse das Feld weg, um das eigene Display des Dashboards zu verwenden."
+        },
+        "force": {
+          "name": "Auch unverändert senden",
+          "description": "Sendet das Bild auch an ein Display, das es schon zeigt. Verwende dies, wenn etwas das Display geändert hat, das Home Assistant nicht sieht."
         }
       }
     }

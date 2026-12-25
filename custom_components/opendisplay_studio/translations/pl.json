@@ -74,6 +74,10 @@
         "device_id": {
           "name": "Wyświetlacze",
           "description": "Wyświetlacze, na które wysłać dashboard zamiast na jego własny. Muszą mieć ten sam rozmiar. Pomiń to pole, aby użyć własnego wyświetlacza dashboardu."
+        },
+        "force": {
+          "name": "Wyślij także bez zmian",
+          "description": "Wysyła obraz także na wyświetlacz, który już go pokazuje. Użyj tego, jeśli wyświetlacz zmieniło coś, czego Home Assistant nie widzi."
         }
       }
     }

@@ -134,6 +134,106 @@ def test_a_text_past_the_edge_that_no_layout_knows_of_is_found(check: Check) -> 
     assert "100 x 50" in output
 
 
+def with_next_change(body: str) -> dict[str, str]:
+    """Return a renderer that is fine and also tells when it changes."""
+    code = f"""
+from datetime import datetime, timedelta
+
+
+def next_change(context):
+    {body}
+
+
+NEXT_CHANGE = next_change
+"""
+    return {"renderer.py": code + RENDERER.format(body=FINE)}
+
+
+def test_a_next_change_that_studio_can_use_passes(check: Check) -> None:
+    hook = with_next_change("return context.now + timedelta(hours=1)")
+
+    assert check(replaced=hook)[0] == 0
+    assert check(replaced=with_next_change("return None"))[0] == 0
+
+
+@pytest.mark.parametrize(
+    ("body", "problem"),
+    [
+        ("return 'soon'", "a next change must be a datetime, not str"),
+        ("return datetime(2027, 1, 1)", "a next change needs a time zone"),
+        ("return context.now", "2026-09-30 08:30:00+02:00 is not later than now"),
+        ("return 1 / 0", "ZeroDivisionError: division by zero (renderer.py, line 6)"),
+        ("raise SystemExit", "it calls sys.exit()"),
+        ("from asyncio import CancelledError; raise CancelledError", "CancelledError"),
+    ],
+)
+def test_a_wrong_next_change_is_found(check: Check, body: str, problem: str) -> None:
+    code, output = check(replaced=with_next_change(body))
+
+    assert code == 1
+    assert "renderer.py: NEXT_CHANGE, state default: " in output
+    assert problem in output
+
+
+def test_a_check_can_still_be_stopped(check: Check) -> None:
+    with pytest.raises(KeyboardInterrupt):
+        check(replaced=with_next_change("raise KeyboardInterrupt"))
+
+
+PROVIDER = """
+from opendisplay_studio.data_providers import DataProvider
+
+
+class Pages(DataProvider):
+    name = "pages"
+
+    async def async_fetch(self, hass, source_id, params, language):
+        return {}
+
+    def next_change(self, source_id, value):
+        return value["until"]
+
+
+PROVIDER = Pages()
+"""
+HOME_PROVIDER = "provider: provider.py\nhomeData:\n  page: hello:pages\n"
+
+
+@pytest.mark.parametrize(
+    ("data", "old", "problem"),
+    [
+        ('until: "2026-09-30T08:31:00+02:00"', "null", None),
+        ('until: "2026-09-30T08:29:00+02:00"', "null", "is not later than now"),
+        # A text that is no time stays one, as in packages that use the key for words.
+        ('until: "9 pm"', "null", "must be a datetime, not str"),
+        ("title: None", "null", "KeyError: 'until'"),
+        # Old data may be out of date by now, and a missing source is never asked.
+        (
+            'until: "2026-09-30T08:29:00+02:00"',
+            '"2026-09-30T08:00:00+02:00"',
+            None,
+        ),
+        ("missing: true", "null", None),
+    ],
+)
+def test_the_next_change_of_a_provider_is_checked(
+    check: Check, data: str, old: str, problem: str | None
+) -> None:
+    states = STATES.replace(
+        "data: {}", f"data: {{page: [{{{data}}}]}}\n  old_data: {{page: [{old}]}}"
+    )
+    manifest = HELLO_MANIFEST.format(widget_id="hello") + HOME_PROVIDER
+
+    code, output = check(
+        states=states, replaced={"provider.py": PROVIDER, "widget.yml": manifest}
+    )
+
+    assert code == (1 if problem else 0), output
+    if problem:
+        assert "provider.py: next_change, state default: " in output
+        assert problem in output
+
+
 @pytest.mark.parametrize(
     ("edge", "x", "y"),
     [

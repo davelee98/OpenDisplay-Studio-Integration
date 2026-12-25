@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import date
+from datetime import date, datetime
 from typing import Any, Final
 
 from custom_components.opendisplay_studio.odl import Box
@@ -13,8 +13,10 @@ from custom_components.opendisplay_studio.sdk import (
     clamp,
     compose,
     day_heading,
+    earliest,
     fit_text,
     line_height,
+    next_midnight,
     show_old_data,
     text_width,
 )
@@ -38,6 +40,8 @@ WORD_GAP_SHARE: Final = 0.12
 # letters such as "g", which a number does not have.
 DIGIT_HEIGHT_SHARE: Final = 1.1
 GAP: Final = 2
+# There is nothing to count until the user or a source changes something.
+UNCHANGING_MESSAGES: Final = {"choose_target", "invalid_date", "calendar_missing"}
 # Text measured alone wraps when its box is exactly as wide.
 SLACK: Final = 4
 DAYS_WITHOUT_YEAR: Final = 365
@@ -199,4 +203,15 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
     return compose(context, _card(context, look, target))
 
 
+def next_change(context: WidgetContext) -> datetime | None:
+    """Return the end of the event, which another one can replace, or midnight."""
+    target = find_target(context)
+    if isinstance(target, NoTarget):
+        is_unchanging = target.message in UNCHANGING_MESSAGES
+        # In an empty calendar the next day comes into its range.
+        return None if is_unchanging else next_midnight(context)
+    return earliest(context, (target.end, next_midnight(context)))
+
+
 RENDERER = render
+NEXT_CHANGE = next_change

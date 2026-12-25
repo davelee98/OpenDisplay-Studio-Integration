@@ -15,18 +15,16 @@ from typing import TYPE_CHECKING, Any, override
 import pytest
 import voluptuous as vol
 from homeassistant.components.media_source import MediaSourceItem, Unresolvable
-from homeassistant.config_entries import ConfigEntryState, ConfigFlow
-from homeassistant.core import Context, CoreState
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import Context, CoreState, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.service import async_get_all_descriptions
-from homeassistant.helpers.translation import async_load_integrations
 from homeassistant.util.yaml import load_yaml_dict
 from PIL import Image
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     MockModule,
-    mock_config_flow,
     mock_integration,
     mock_platform,
 )
@@ -37,10 +35,7 @@ from custom_components.opendisplay_studio.media_source import (
     OpenDisplayStudioMediaSource,
 )
 from custom_components.opendisplay_studio.rendering import OdlRenderError
-from custom_components.opendisplay_studio.send_action import (
-    SERVICES_FILE,
-    async_register_send_action,
-)
+from custom_components.opendisplay_studio.send_action import SERVICES_FILE
 from custom_components.opendisplay_studio.validation import DashboardValidationError
 
 from .test_devices import ColorScheme, add_device
@@ -49,9 +44,9 @@ from .test_items import text
 from .test_rotation import SQUARE
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Coroutine, Iterator
+    from collections.abc import Callable, Coroutine
 
-    from homeassistant.core import HomeAssistant, ServiceCall
+    from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse
 
     from custom_components.opendisplay_studio import OpenDisplayStudioData
 
@@ -76,39 +71,39 @@ DOWNLOAD = (
 
 
 class Uploads:
-    """Stands in for `opendisplay.upload_image` and keeps what each display got."""
+    """
+    Stands in for `opendisplay.upload_image` and keeps what each display got.
 
-    def __init__(self, hass: HomeAssistant) -> None:
+    With a `status` it answers as OpenDisplay from HACS does. Home Assistant's own
+    integration has no answer.
+    """
+
+    def __init__(self, hass: HomeAssistant, status: str | None = None) -> None:
+        self.status = status
         self.calls: list[ServiceCall] = []
         self.pictures: dict[str, bytes] = {}
         self.errors: dict[str, Exception] = {}
-        hass.services.async_register("opendisplay", "upload_image", self._upload)
+        hass.services.async_register(
+            "opendisplay",
+            "upload_image",
+            self._upload,
+            supports_response=(
+                SupportsResponse.NONE if status is None else SupportsResponse.OPTIONAL
+            ),
+        )
 
     @property
     def displays(self) -> list[str]:
         return [call.data["device_id"] for call in self.calls]
 
-    async def _upload(self, call: ServiceCall) -> None:
+    async def _upload(self, call: ServiceCall) -> ServiceResponse:
         self.calls.append(call)
         device_id = call.data["device_id"]
         if device_id in self.errors:
             raise self.errors[device_id]
         token = call.data["image"]["media_content_id"].rpartition("sent-")[2]
         self.pictures[device_id] = call.hass.data[DOMAIN].cache.get(token)
-
-
-@pytest.fixture
-async def action(
-    hass: HomeAssistant,
-    studio: OpenDisplayStudioData,
-    enable_custom_integrations: None,
-) -> None:
-    """The action, registered as at the start of Home Assistant."""
-    # The messages of errors come from the translations of the loaded integrations.
-    for domain in (DOMAIN, "opendisplay"):
-        hass.config.components.add(domain)
-    await async_load_integrations(hass, {DOMAIN, "opendisplay"})
-    await async_register_send_action(hass)
+        return None if self.status is None else {"status": self.status}
 
 
 @pytest.fixture
@@ -161,10 +156,16 @@ async def save(
 
 
 async def send(
-    hass: HomeAssistant, dashboard_id: str, *device_ids: str, **options: Any
+    hass: HomeAssistant,
+    dashboard_id: str,
+    *device_ids: str,
+    force: bool = False,
+    **options: Any,
 ) -> dict[str, Any]:
     """Call the action for an automation that keeps the response."""
     data: dict[str, Any] = {"dashboard_id": dashboard_id}
+    if force:
+        data["force"] = True
     if device_ids:
         data["device_id"] = list(device_ids)
     response = await hass.services.async_call(
@@ -200,7 +201,7 @@ class TestWhereItGoes:
 
         assert uploads.displays == [hall]
         assert uploads.calls[0].data["rotation"] == 0
-        assert response == {"results": {hall: UNCONFIRMED}}
+        assert response["results"] == {hall: UNCONFIRMED}
 
     async def test_chosen_displays_replace_the_own_one_and_get_one_drawing(
         self,
@@ -219,7 +220,7 @@ class TestWhereItGoes:
 
         assert uploads.displays == [office, kitchen]
         assert renders == ["Hall view"]
-        assert response == {"results": {office: UNCONFIRMED, kitchen: UNCONFIRMED}}
+        assert response["results"] == {office: UNCONFIRMED, kitchen: UNCONFIRMED}
         assert (await call("send_to_device", dashboard=dashboard))["success"]
         assert uploads.pictures[office] == uploads.pictures[kitchen]
         assert uploads.pictures[office] == uploads.pictures[hall]
@@ -279,7 +280,7 @@ class TestWhereItGoes:
         dashboard = await save(studio, deviceId=hall)
 
         await send(hass, dashboard["id"])
-        await send(hass, dashboard["id"], hall)
+        await send(hass, dashboard["id"], hall, force=True)
 
         assert uploads.displays == [hall, hall]
 
@@ -746,40 +747,49 @@ def entry_of(hass: HomeAssistant, device_id: str) -> Any:
     return entry
 
 
-class NoFlow(ConfigFlow):
-    """Home Assistant loads an entry only if its integration has a flow."""
-
-
-@pytest.fixture
-def loadable(action: None) -> Iterator[None]:
-    """Let tests load and unload the entries of displays with a stand-in."""
-    with mock_config_flow("opendisplay", NoFlow):
-        yield
-
-
 class LatestWins:
     """
     Cancels the task of an older upload and waits for it, as OpenDisplay does.
 
-    An upload lasts until `finish` lets it end. `swallows` tells whether it returns when
-    it is cancelled, as OpenDisplay does, or ends as cancelled.
+    Like OpenDisplay, it notes a new upload only after the older one has ended. Two that
+    replace the same upload do not see each other and run side by side.
+
+    An upload lasts until `finish` lets all of its display end, or `finish_one` the one
+    that began at that place. `swallows` tells whether it returns when it is cancelled,
+    as OpenDisplay does, or ends as cancelled.
     """
+
+    supports_response = SupportsResponse.NONE
 
     def __init__(self, hass: HomeAssistant, *, swallows: bool = True) -> None:
         self._swallows = swallows
         # Lets an upload end by itself while its entry is unloaded.
         self.unload_waits = False
-        # Raised by an upload at its end.
+        # Raised once, by the next upload that ends.
         self.error: Exception | None = None
+        # Called once, by the next upload that ends, just before others hear of it.
+        self.when_one_ends: Callable[[], object] | None = None
         self.started: list[str] = []
         self._starts: asyncio.Queue[str] = asyncio.Queue()
         self.arrived: list[str] = []
-        self._ends: dict[str, asyncio.Event] = {}
+        self._finished: set[str] = set()
+        self._ends: list[asyncio.Event] = []
         self._tasks: dict[str, asyncio.Task[Any]] = {}
-        hass.services.async_register("opendisplay", "upload_image", self._upload)
+        hass.services.async_register(
+            "opendisplay",
+            "upload_image",
+            self._upload,
+            supports_response=self.supports_response,
+        )
 
     def finish(self, device_id: str) -> None:
-        self._ends.setdefault(device_id, asyncio.Event()).set()
+        self._finished.add(device_id)
+        for started, end in zip(self.started, self._ends, strict=True):
+            if started == device_id:
+                end.set()
+
+    def finish_one(self, place: int) -> None:
+        self._ends[place].set()
 
     def cancel(self, device_id: str) -> None:
         self._tasks[device_id].cancel()
@@ -823,26 +833,39 @@ class LatestWins:
             entry.mock_state(hass, ConfigEntryState.NOT_LOADED)
             assert await hass.config_entries.async_setup(entry.entry_id)
 
-    async def _upload(self, call: ServiceCall) -> None:
+    async def _upload(self, call: ServiceCall) -> Any:
+        """Return whether the picture arrived. Only the version from HACS tells."""
         device_id = call.data["device_id"]
         task = asyncio.current_task()
         assert task is not None
         previous = self._tasks.get(device_id)
-        self._tasks[device_id] = task
         if previous is not None and not previous.done():
             previous.cancel()
             await asyncio.wait({previous})
+        self._tasks[device_id] = task
+        end = asyncio.Event()
+        if device_id in self._finished:
+            end.set()
         self.started.append(device_id)
+        self._ends.append(end)
         self._starts.put_nowait(device_id)
         try:
-            await self._ends.setdefault(device_id, asyncio.Event()).wait()
+            await end.wait()
         except asyncio.CancelledError:
             if self._swallows:
-                return
+                return False
             raise
-        if self.error is not None:
-            raise self.error
+        finally:
+            if self._tasks.get(device_id) is task:
+                del self._tasks[device_id]
+        if self.when_one_ends is not None:
+            asyncio.get_running_loop().call_soon(self.when_one_ends)
+            self.when_one_ends = None
+        error, self.error = self.error, None
+        if error is not None:
+            raise error
         self.arrived.append(device_id)
+        return True
 
 
 @pytest.mark.parametrize("swallows", [True, False])
@@ -874,7 +897,7 @@ async def test_a_newer_upload_does_not_wait_for_the_other_displays(
         displays.finish(kitchen)
     response = await first
     assert displays.arrived == [hall, kitchen]
-    assert response == {"results": {hall: UNCONFIRMED, kitchen: UNCONFIRMED}}
+    assert response["results"] == {hall: UNCONFIRMED, kitchen: UNCONFIRMED}
 
 
 @pytest.mark.parametrize("swallows", [True, False])
@@ -944,7 +967,7 @@ async def test_an_upload_that_ends_by_itself_during_an_unload_has_not_failed(
 
     assert await hass.config_entries.async_reload(entry_of(hass, hall).entry_id)
 
-    assert await sender == {"results": {hall: UNCONFIRMED}}
+    assert (await sender)["results"] == {hall: UNCONFIRMED}
     assert displays.arrived == [hall]
 
 
