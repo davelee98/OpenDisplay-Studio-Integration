@@ -297,7 +297,7 @@ async def async_pace_sends(hass: HomeAssistant) -> None:
     studio.sent_pictures.async_listen(studio.send_log.note_change)
     studio.sent_pictures.async_listen(studio.delivery_times.note)
     studio.sent_pictures.async_listen(studio.pending_sends.note_change)
-    studio.schedules.async_listen(studio.pending_sends.look_at_all)
+    studio.schedules.async_listen(lambda _: studio.pending_sends.look_at_all())
 
     @callback
     def note_device(event: Event[dr.EventDeviceRegistryUpdatedData]) -> None:
