@@ -704,7 +704,7 @@ class TestAPersonsPictureForASleepingDisplay:
         await home.settle()
         assert home.drawn == ["X", "Z"]
 
-    async def test_a_reload_of_studio_forgets_only_the_request(
+    async def test_a_reload_of_studio_forgets_nothing(
         self, hass: HomeAssistant, home: Home, call: Call, displays: SleepingDisplays
     ) -> None:
         entry = MockConfigEntry(domain=DOMAIN, version=2)
@@ -719,7 +719,9 @@ class TestAPersonsPictureForASleepingDisplay:
             await home.ask(y)
         assert await hass.config_entries.async_setup(entry.entry_id)
 
-        assert home.studio.pending_sends.get(home.hall) is None
+        waiting = home.studio.pending_sends.get(home.hall)
+        assert waiting is not None
+        assert waiting.dashboard_id == y["id"]
         assert is_waiting(await home.ask(y), home.hall) == at(self.END)
         assert displays.uploads == [home.hall]
 
@@ -1105,7 +1107,7 @@ class TestTheEnd:
         assert not home.studio.pending_sends.is_closed
         return entry
 
-    async def test_with_the_entry_and_again_after_a_reload(
+    async def test_with_the_entry_and_again_a_while_later(
         self, hass: HomeAssistant, home: Home, entry: MockConfigEntry
     ) -> None:
         uploads = Uploads(hass)

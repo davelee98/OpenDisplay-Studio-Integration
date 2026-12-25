@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Give the regions of a Basic dashboard the sizes you want. On the Layout tab, drag the line between
+  two regions, or select it with the Tab key and use the arrow keys. The regions show their size in
+  pixels. The line is pulled to easy parts, such as a third or a half, and stops where a widget
+  would become too small. On another display the proportions stay the same.
 - Get to your first dashboard in three steps. When you have none yet, a guide lets you pick your
   display, what it shows and your own calendars and sensors, and shows the picture with your data
   before you send it. One press saves the dashboard and sends it. You can skip any step or keep a
@@ -44,6 +48,12 @@
   it runs on USB. A call of the action that comes earlier answers `waiting` with `send_at`, and
   Studio sends the latest one with current data when the time is over. What you send from the editor
   goes at once, and no automation replaces it while it waits for a sleeping display.
+- Control each display from Home Assistant. Its device has four new entities: choose its dashboard,
+  send it now, turn automatic refreshing on or off, and see when it was last updated. Use them on
+  Home Assistant dashboards and in automations. What you choose there goes out at once. By voice you
+  can switch the refreshing, and use scripts for the rest. A voice satellite waits like an automation.
+- A display with automatic refreshing on stays up to date by itself: Studio sends its dashboard
+  again when something in it changed, and checks it at least every hour.
 - A display that already shows exactly this picture is skipped by that action. Set `force` to send
   the picture anyway. The button in the editor always sends.
 - The answer of `opendisplay_studio.send_dashboard` has `next_change_at`, the time at which the

@@ -72,7 +72,7 @@ picture of a person for a sleeping display. The end of that wait is a change of 
 any other. Its latest end is known, so nothing waits for good. `delivery_times.py` stores when a
 picture last got to each display, together with its last sends, in a file of its own. That is
 written 10 seconds after a result, at most every 15 minutes, and at a normal stop. What waits ends
-with the config entry of Studio or with Home Assistant.
+with Home Assistant, or when the config entry of Studio is unloaded for more than a minute.
 
 ### Automatic refreshing
 
@@ -100,9 +100,9 @@ Studio that a send itself changes may make a display due**, or it would refresh 
 its battery. So of the entities of OpenDisplay only the SHT40 sensors, buttons and touch count, and
 none of Studio. The others, such as "Last seen", battery, chip temperature and the image, are shown
 at the next refresh. This is a list of what counts, so that a new entity is safe. Studio cannot know
-what other entities follow: a template sensor or another integration that shows the battery or "Last
-seen" can make the display due after each send, at the pace of the shortest interval. An entity that
-is `unavailable` counts after five minutes.
+what other entities follow: a template sensor or another integration that shows the battery, "Last
+seen" or "Last update" can make the display due after each send, at the pace of the shortest
+interval. An entity that is `unavailable` counts after five minutes.
 
 A refresh that has not ended after 15 minutes counts as a failure. The longer and longer waits after
 failures leave the turns to the other displays when one display hangs each time. A picture for a
@@ -128,22 +128,47 @@ The `reason` is one of `minimum_interval`, `uploading`, `queued_picture`, `autom
 `quiet_hours`, `other_display`, `retry`, `starting`, `display_unavailable`, `display_size`,
 `dashboard_missing`, `dashboard_draft` or `dashboard_broken`.
 
+### Entities
+
+`select.py`, `button.py`, `switch.py` and `sensor.py` have one entity each for every display that
+OpenDisplay has set up, also while it is not loaded. `display_entities.py` has what they share. An
+entity is on the device of OpenDisplay only because its `device_entry` is set. `device_info` would
+make that device one of Studio too, which Home Assistant no longer allows. Their unique ids are
+`<device id>-dashboard`, `-send_now`, `-automatic_refreshing` and `-last_update`.
+
+They store nothing. Each reads the schedule, the dashboards and the deliveries again at every
+change and writes a new state only if it shows something else. Home Assistant would keep the
+entities of a removed display, so `async_remove_lost_entities` removes them, also at the start. It
+looks one step after the change: Home Assistant itself has not told the entities yet before.
+
+`origin_of` in `send_rules.py` says whether a person or an automation uses an entity. The send then
+goes the same way as that of the action. Its request has `is_for_usual`: `is_overridden` drops it
+when the display has another normal dashboard by then. `schedule_changes.py` checks and stores a
+choice for the entities and for the panel. `dashboard_names.py` numbers equal names by the age of
+all stored dashboards, so that an option means the same dashboard on each display.
+`last_display_size` has the size for both the options and the check, also while a display is not
+loaded.
+
+An unload of the entry only pauses `PendingSends`, because Home Assistant loads Studio again by
+itself after an entity was enabled. What waited goes on if the entry is back within a minute.
+
 ### The last sends
 
 `send_log.py` keeps the last 20 sends of each display. `sending.py` feeds it, not its callers: an
 entry begins with the drawing, and its end is noted in one place, in the task of the upload itself,
 because the caller may be stopped before. A picture that waits for a sleeping display gets its
 result from its own `Delivery`, so a late arrival never changes another entry. A send that has to
-wait after the drawing is taken out again, since it begins anew later. `log_refused` is for a
-request of an automation that is refused before the drawing. The log only takes notes: an error in
-it is logged and changes no send.
+wait after the drawing is taken out again, since it begins anew later, and so is one whose drawing
+the reload of Studio stopped. `log_refused` is for a request of an automation or an entity that is
+refused before the drawing. The log only takes notes: an error in it is logged and changes no send.
 
 `send_history.py` is pure. It has the causes, results and reasons, puts sends in a row together that
 did not change the display and are alike (`count`), and reads what was stored. A stored entry that
 is damaged is left out, and the log of Home Assistant says so. While Home Assistant runs, the file
 has only sends with a final result: after a crash nobody could tell whether an open one got to the
 display. At a normal stop it gets the open ones too. The next start turns `queued` into `dropped`
-with the reason `lost`, and `sending` into `failed` with `home_assistant_stopped`. Why a refresh happens is worked out by `refresh_rules.py` (`why`).
+with the reason `lost`, and `sending` into `failed` with `home_assistant_stopped`. Why a refresh
+happens is worked out by `refresh_rules.py` (`why`).
 
 The command `opendisplay_studio/subscribe_sends {device_id}`, for administrators only, sends
 `{sends: [...]}` now and at each change, the newest first. For a display that Studio does not know,

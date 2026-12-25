@@ -18,7 +18,7 @@ from .palette import PALETTE_BY_COLOR_SCHEME, PALETTE_COLORS
 from .validation import ROTATIONS
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator, Mapping
+    from collections.abc import Iterable, Iterator, Mapping
 
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import Context, HomeAssistant
@@ -199,10 +199,23 @@ def list_known_displays(hass: HomeAssistant) -> list[dict[str, Any]]:
     return sorted(known, key=lambda display: str(display["name"]).casefold())
 
 
+def _entry_ids(device: Any) -> Iterable[str]:
+    """
+    Return the entries that a device belongs to.
+
+    Since Home Assistant 2026.8 that is one, and from 2026.10 on asking for more is
+    deprecated. Only the ID of a device that was split then still stands for several.
+    """
+    if getattr(device, "is_composite_device", True):
+        entry_ids: set[str] = device.config_entries
+        return entry_ids
+    return (str(device.config_entry_id),)
+
+
 def _display_entries(hass: HomeAssistant, device_id: str) -> Iterator[ConfigEntry]:
     """Go through the entries of a device that belong to OpenDisplay."""
     device = dr.async_get(hass).async_get(device_id)
-    for entry_id in device.config_entries if device else ():
+    for entry_id in _entry_ids(device) if device else ():
         entry = hass.config_entries.async_get_entry(entry_id)
         if entry is not None and entry.domain == OPENDISPLAY_DOMAIN:
             yield entry
@@ -236,7 +249,7 @@ def _own_display(hass: HomeAssistant, device_id: str) -> Any:
     return None if runtime is None else runtime.device_config.displays[0]
 
 
-def loaded_size(hass: HomeAssistant, device_id: str) -> tuple[int, int] | None:
+def display_size(hass: HomeAssistant, device_id: str) -> tuple[int, int] | None:
     """Return the size of the picture that fills a display, None if it is not loaded."""
     display = _own_display(hass, device_id)
     return None if display is None else _size(display)

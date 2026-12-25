@@ -9,7 +9,6 @@ from .const import DOMAIN
 from .devices import (
     configured_rotation,
     display_name,
-    loaded_size,
     sent_picture_size,
 )
 from .display_entries import DisplayEntries, EntryKind
@@ -22,6 +21,7 @@ from .margins import (
     parse_margins,
     turned,
 )
+from .send_checks import last_display_size
 from .validation import ROTATIONS, DashboardValidationError, fail
 
 if TYPE_CHECKING:
@@ -133,7 +133,7 @@ def fit_on(
     if margins == NO_MARGINS:
         return None
     picture_size = sent_picture_size(dashboard)
-    if loaded_size(hass, device_id) not in {None, picture_size}:
+    if last_display_size(hass, device_id) not in {None, picture_size}:
         return None
     try:
         check_room(device_id, margins, picture_size)

@@ -16,6 +16,7 @@ import type {
   DashboardMode,
   DashboardVersion,
   Display,
+  GridLayout,
   Rotation,
   Starter,
   StudioItem,
@@ -193,6 +194,15 @@ export interface OdsEventMap {
   "regions-merge": { rectangle: CellRectangle };
   /** A region is to become what it was made of: cells, or the region that was split. */
   "region-break-up": { regionId: string };
+  /** The layout with a divider where the pointer has it now; without one the drag ended. */
+  "divider-drag": { layout?: GridLayout };
+  /** A divider was moved. `press` says which one a key moved, and whether it is held down. */
+  "divider-move": {
+    layout: GridLayout;
+    press?: { divider: string; isHeld: boolean };
+  };
+  /** A divider is dragged or has the focus, or none is any more. */
+  "divider-active": { active: boolean };
   /** One of the ready-made layouts was picked, for the open dashboard or a new one. */
   "ready-made-pick": { layout: ReadyMadeLayout };
   "grid-change": { columns?: number; rows?: number; gap?: number };
