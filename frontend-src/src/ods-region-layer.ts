@@ -6,12 +6,13 @@ import {
   type PropertyValues,
   type TemplateResult,
 } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { customElement, property, query, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { widgetInRegion } from "./basic-ops";
 import { elementAt } from "./dom";
+import { hasMovableDividers } from "./divider-move";
 import { emit } from "./events";
-import type { BasicStep } from "./events";
+import type { BasicStep, OdsEvent } from "./events";
 import type { FocusSource } from "./focus-source";
 import {
   canBreakUp,
@@ -26,11 +27,16 @@ import { trackPointerGesture } from "./pointer-gesture";
 import { isSplit, regionIdsOf } from "./region-splits";
 import { strings } from "./strings";
 import { baseStyles } from "./studio-styles";
+import "./ods-divider-layer";
+import type { OdsDividerLayer } from "./ods-divider-layer";
 import type {
   Dashboard,
   GridLayout,
   ItemFrame,
   LayoutFrames,
+  LayoutLimits,
+  PlacedLayout,
+  WidgetDefinition,
   WidgetItem,
 } from "./types";
 
@@ -224,7 +230,9 @@ export class OdsRegionLayer extends LitElement {
   ];
 
   @property({ attribute: false }) public dashboard!: Dashboard;
-  @property({ attribute: false }) public frames?: LayoutFrames;
+  @property({ attribute: false }) public frames?: PlacedLayout;
+  @property({ attribute: false }) public limits?: LayoutLimits;
+  @property({ attribute: false }) public widgets: WidgetDefinition[] = [];
   @property() public step: BasicStep = "layout";
   @property() public selectedRegionId = "";
 
@@ -242,6 +250,9 @@ export class OdsRegionLayer extends LitElement {
   @state() private hover?: CellPosition;
 
   @state() private drag?: WidgetDrag;
+  /** Whether the outlines show their pixels, because a divider is being moved. */
+  @state() private showsPixels = false;
+  @query("ods-divider-layer") private dividers?: OdsDividerLayer;
   private stopGesture?: () => void;
   /** A click that ends a drag selects nothing. */
   private suppressClick = false;
@@ -267,7 +278,10 @@ export class OdsRegionLayer extends LitElement {
     if (changed.has("step") || this.gridChanged(changed.get("dashboard"))) {
       this.stopJoining();
     }
-    if (changed.has("step")) this.cancelDrag();
+    if (changed.has("step")) {
+      this.cancelDrag();
+      this.showsPixels = false;
+    }
     if (this.framesMatchLayout()) this.placed = this.dashboard;
   }
 
@@ -401,6 +415,7 @@ export class OdsRegionLayer extends LitElement {
     // After a drag the gesture goes on, so that letting go is not taken for a click.
     if (!this.drag) this.stopGesture?.();
     this.drag = undefined;
+    this.dividers?.cancelDrag();
   }
 
   private onSlotPointerDown(event: PointerEvent, itemId: string): void {
@@ -512,11 +527,22 @@ export class OdsRegionLayer extends LitElement {
     `;
   }
 
-  /** How many cells wide and high a region is; the parts of a split one have no cells. */
+  /**
+   * How many cells wide and high a region is; the parts of a split one have no cells. While a
+   * divider is moved it is the size in pixels.
+   */
   private renderRegionSize(
     layout: GridLayout,
-    regionId: string
+    regionId: string,
+    frame: ItemFrame
   ): TemplateResult | typeof nothing {
+    if (this.showsPixels) {
+      return html`
+        <span class="size">
+          ${strings.basic.regionPixels(frame.width, frame.height)}
+        </span>
+      `;
+    }
     const region = layout.regions.find(({ id }) => id === regionId);
     if (!region || isSplit(layout, region)) return nothing;
     return html`
@@ -542,13 +568,35 @@ export class OdsRegionLayer extends LitElement {
         style=${styleMap(boxStyle(frame))}
       >
         <span class="letter">${regionLetter(index)}</span>
-        ${this.renderRegionSize(layout, regionId)}
+        ${this.renderRegionSize(layout, regionId, frame)}
       </div>
     `;
   }
 
+  private onDividerActive(event: OdsEvent<"divider-active">): void {
+    this.showsPixels = event.detail.active;
+  }
+
+  /** The dividers between the regions, but not while a second cell is being chosen. */
+  private renderDividers(
+    placed: PlacedLayout
+  ): TemplateResult | typeof nothing {
+    const { display } = this.dashboard;
+    if (this.corner || !hasMovableDividers(placed, display)) return nothing;
+    return html`
+      <ods-divider-layer
+        .dashboard=${this.dashboard}
+        .placed=${placed}
+        .widgets=${this.widgets}
+        .maxSize=${this.limits?.maxSize ?? 0}
+        .movesView=${this.movesView}
+        @divider-active=${this.onDividerActive}
+      ></ods-divider-layer>
+    `;
+  }
+
   private renderLayoutStep(
-    frames: LayoutFrames,
+    frames: PlacedLayout,
     layout: GridLayout
   ): TemplateResult {
     const placed = this.placed?.layout;
@@ -562,7 +610,7 @@ export class OdsRegionLayer extends LitElement {
       ${frames.cells.map((frame, index) =>
         this.renderCell(frame, index, layout)
       )}
-      ${this.renderStatus(layout)}
+      ${this.renderDividers(frames)} ${this.renderStatus(layout)}
     `;
   }
 

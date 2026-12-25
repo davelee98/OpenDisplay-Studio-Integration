@@ -74,6 +74,8 @@
     "src/basic-ops.ts",
     "src/grid-layout.ts",
     "src/region-splits.ts",
+    "src/divider-move.ts",
+    "src/ods-divider-layer.ts",
     "src/focus-source.ts",
     "src/floating-part.ts",
     "src/menu-step.ts",

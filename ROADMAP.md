@@ -2154,12 +2154,18 @@ Inklets, editing tools, package support, touch and optional AI assistance.
   without stretching it or changing its saved positions, padding or the size of the output PNG.
   Test unequal margins at all four rotations. Preview, Media Source and send must agree for the
   same display. With zero margins the pixels stay exactly as before.
-- [ ] **16.15 Adjustable boundaries in Basic.** In `Layout`, drag the divider between regions
+- [x] **16.15 Adjustable boundaries in Basic.** In `Layout`, drag the divider between regions
   or focus it and use the arrow keys. Show the resulting sizes and offer easy stops at quarters,
   thirds and halfway. Only regions along the moved divider change size. Keep them rectangular,
   keep the gap and leave each Inklet in its region. Stop before a region would collapse.
   Save the proportions so they carry over to another display size. The backend supplies the
   frames as in 12.1. One drag is one undo step. Test that old grids still give the same pixels.
+  - A line of the grid moves as a whole, also where a merged region interrupts it. That region keeps
+    its size. A region that was split (16.16) has a line of its own.
+  - Dragging stops at the smallest size of an Inklet, or at 24 px, and says why. What is smaller
+    already can grow, but not shrink.
+  - An arrow key moves the line by 1 px, and with Shift to the next stop. The place in an equal grid
+    is a stop too. The picture is drawn again when the line is let go.
 - [ ] **16.16 Split any Basic region.** In `Layout`, select a region, even a single cell,
   and choose `Side by side` or `One above the other`. Start with two equal parts separated by
   the usual gap. The left or top part keeps the original region's id and Inklet. The other starts

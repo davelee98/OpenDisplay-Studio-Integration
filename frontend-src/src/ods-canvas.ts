@@ -72,7 +72,8 @@ import type {
   PreviewState,
   Dashboard,
   ItemBounds,
-  LayoutFrames,
+  LayoutLimits,
+  PlacedLayout,
   PrimitiveDefinition,
   PrimitiveItem,
   StudioItem,
@@ -671,7 +672,8 @@ export class OdsCanvas extends LitElement {
   @property({ type: Boolean }) public canUndo = false;
   @property({ type: Boolean }) public canRedo = false;
   /** Where the cells and regions of a basic dashboard are; the backend lays them out. */
-  @property({ attribute: false }) public layoutFrames?: LayoutFrames;
+  @property({ attribute: false }) public layoutFrames?: PlacedLayout;
+  @property({ attribute: false }) public layoutLimits?: LayoutLimits;
   /** The tab of the basic editor, which decides what the regions on the canvas do. */
   @property() public basicStep: BasicStep = "layout";
   @property() public selectedRegionId = "";
@@ -2096,6 +2098,8 @@ export class OdsCanvas extends LitElement {
       <ods-region-layer
         .dashboard=${this.dashboard}
         .frames=${this.layoutFrames}
+        .limits=${this.layoutLimits}
+        .widgets=${this.widgets}
         .step=${this.basicStep}
         .selectedRegionId=${this.selectedRegionId}
         .moveMessage=${this.moveMessage}

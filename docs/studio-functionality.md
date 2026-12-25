@@ -160,8 +160,24 @@ keeps your changes. Choose opposite corners to merge whole regions into a rectan
 Every cell belongs to exactly one region. Double-clicking a merged region splits it back into
 cells. The backend computes pixel frames for the preview and saved dashboard.
 
-**Lines that were moved, and split regions.** The YAML of a Basic dashboard can give columns and
-rows different sizes and split a region in two. The editor shows both, but cannot make them yet.
+**Moving the lines between regions.** In Layout, drag a line, or focus it with Tab and use the arrow
+keys: 1 px, or with Shift the next stop. Left and right move a line between columns, up and down one
+between rows.
+
+- A line of the grid moves as a whole, and all regions beside it change. Where a merged region
+  covers it there is no line, and that region keeps its size. The line of a split region moves only
+  its parts. If a region beside a line is split the same way, only the part at the line changes.
+- Stops are 1/4, 1/3, 1/2, 2/3 and 3/4 of the width or height without the gaps, and the place in an
+  equal grid. They pull a dragged line within 8 px. Alt, Ctrl or Cmd turns that off.
+- No side becomes smaller than 24 px or than its widget needs. The line stops there and a message
+  names the widget. What is smaller already can grow.
+- While a line is dragged or has the focus, every region shows its size in pixels. The regions
+  follow the backend. The picture, the dashboard and Undo change once, when the line is let go.
+  Escape puts it back. A key that is held down is one undo step.
+- There are no lines to drag when the grid is larger than the display.
+
+**The sizes in the YAML, and split regions.** The YAML gives columns and rows different sizes. It can
+also split a region in two, which the editor shows but cannot do yet.
 
 ```yaml
 layout:
@@ -217,6 +233,7 @@ anything changes. The change is one undo step.
 
 See [region operations](../frontend-src/src/grid-layout.ts),
 [split regions](../frontend-src/src/region-splits.ts),
+[moving a line](../frontend-src/src/divider-move.ts),
 [ready-made layouts](../frontend-src/src/ready-made-layouts.ts),
 [widget placement](../frontend-src/src/basic-ops.ts),
 [layout validation](../custom_components/opendisplay_studio/basic_layout.py) and

@@ -56,6 +56,21 @@ const setNumber = async (page: Page, label: string, value: string) => {
   await field.press("Enter");
 };
 
+/** Drags the first line between columns to a quarter of the display, without letting go. */
+const holdLineAtQuarter = async (page: Page) => {
+  const line = page.getByRole("separator", {
+    name: "Line between columns 1 and 2",
+  });
+  const from = await line.locator(".piece").boundingBox();
+  const display = await page.locator("ods-region-layer").boundingBox();
+  if (!from || !display) throw new Error("The line is not visible");
+  const y = from.y + from.height / 2;
+  await page.mouse.move(from.x + from.width / 2, y);
+  await page.mouse.down();
+  await page.mouse.move(display.x + display.width / 4, y, { steps: 8 });
+  await expect(line.locator(".stop")).toHaveText("1/4");
+};
+
 const putWidgetInRegion = async (
   page: Page,
   region: number,
@@ -233,6 +248,10 @@ test("the basic editor, step by step", async ({ page }) => {
   await page.locator(".canvas-stage").click({ position: { x: 20, y: 20 } });
   await page.mouse.move(5, 5);
   await picture(page, "basic-regions");
+  await holdLineAtQuarter(page);
+  await picture(page, "basic-divider");
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
 
   await page.getByRole("button", { name: "Widgets", exact: true }).click();
   await picture(page, "basic-widgets-empty");
