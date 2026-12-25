@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from datetime import date, datetime, timedelta
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
 from custom_components.opendisplay_studio.sdk import (
     Look,
@@ -21,6 +20,9 @@ from custom_components.opendisplay_studio.sdk import (
     show_old_data,
     widest_digits,
 )
+
+if TYPE_CHECKING:
+    from datetime import datetime
 
 MIN_TEXT: Final = 10
 MAX_TEMPERATURE: Final = 400
@@ -285,10 +287,13 @@ def _details(look: Look, plan: Plan) -> list[dict[str, Any]]:
     return [node]
 
 
-def _extremes_of(data: dict[str, Any], day: date) -> tuple[object, object]:
-    """Return the lowest and highest in the forecast for a day, None when unknown."""
+def _extremes_of_today(
+    context: WidgetContext, data: dict[str, Any]
+) -> tuple[object, object]:
+    """Return the lowest and highest in the forecast for today, None when unknown."""
+    today = context.now.date()
     for item in data["forecast"]:
-        if item["datetime"] is not None and item["datetime"].date() == day:
+        if item["datetime"] is not None and item["datetime"].date() == today:
             return item["templow"], item["temperature"]
     return None, None
 
@@ -306,7 +311,7 @@ def _content(context: WidgetContext, data: dict[str, Any]) -> Content | None:
     is_unreadable = data["missing"] or condition == "unavailable"
     if is_unreadable or (data["temperature"] is None and not is_known):
         return None
-    lowest, highest = _extremes_of(data, context.now.date())
+    lowest, highest = _extremes_of_today(context, data)
     return Content(
         temperature=_degrees(context, data["temperature"]),
         icon=condition_icon(condition) if is_known else None,
@@ -347,18 +352,18 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
 
 
 def next_change(context: WidgetContext) -> datetime | None:
-    """Return midnight when the lowest or highest of today or tomorrow is known."""
+    """Return midnight when the lowest or highest of today or a later day is known."""
     if not context.sources["weather"]:
         return None
     data = context.data["weather"][0]
     if _content(context, data) is None:
         return None
     today = context.now.date()
-    extremes = (
-        *_extremes_of(data, today),
-        *_extremes_of(data, today + timedelta(days=1)),
+    is_known = any(
+        item["templow"] is not None or item["temperature"] is not None
+        for item in data["forecast"]
+        if item["datetime"] is not None and item["datetime"].date() >= today
     )
-    is_known = any(value is not None for value in extremes)
     return next_midnight(context) if is_known else None
 
 

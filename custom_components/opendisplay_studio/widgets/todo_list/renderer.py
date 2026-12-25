@@ -268,7 +268,8 @@ def next_change(context: WidgetContext) -> datetime | None:
     can_change = [
         task
         for task in _tasks(context)
-        if task.due and (context.options["showDue"] or not task.completed)
+        if task.due
+        and (context.options["showDue"] or not (task.completed or task.late))
     ]
     if not can_change:
         return None

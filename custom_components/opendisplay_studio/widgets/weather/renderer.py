@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Final
+from datetime import datetime
+from typing import Any, Final
 
 from custom_components.opendisplay_studio.odl import Box
 from custom_components.opendisplay_studio.sdk import (
@@ -25,12 +26,9 @@ from custom_components.opendisplay_studio.sdk import (
     weekday_name,
 )
 from custom_components.opendisplay_studio.sdk.changes import (
-    hour_after,
+    hour_later,
     midnight_after,
 )
-
-if TYPE_CHECKING:
-    from datetime import datetime
 
 WIDE_RATIO: Final = 1.3
 MIN_TEXT: Final = 10
@@ -51,13 +49,30 @@ def _is_hourly(context: WidgetContext) -> bool:
     return bool(context.options["forecastType"] == "hourly")
 
 
+def _hour_of(moment: datetime) -> float:
+    """
+    Return when the hour on the clock began that a moment is in.
+
+    The clock shows an hour twice when summer time ends, so it cannot tell which of two
+    hours is the earlier one.
+    """
+    return moment.replace(minute=0, second=0, microsecond=0).timestamp()
+
+
+def _end_of_hour(moment: datetime) -> datetime:
+    """Return when an entry for this moment is not in the hour of the drawing."""
+    end = hour_later(moment)
+    # The hour can begin again where the clock moves by half an hour.
+    while _hour_of(end) <= moment.timestamp():
+        end = hour_later(end)
+    return end
+
+
 def _forecast(context: WidgetContext, data: dict[str, Any]) -> list[dict[str, Any]]:
     """Return the forecast entries still ahead, at most as many as asked for."""
     now = context.now
     hourly = _is_hourly(context)
-    # The clock shows an hour twice when summer time ends, so it cannot tell which
-    # of two hours is the earlier one.
-    this_hour = now.replace(minute=0, second=0, microsecond=0).timestamp()
+    this_hour = _hour_of(now)
     upcoming = [
         item
         for item in data["forecast"]
@@ -392,12 +407,15 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
 
 
 def next_change(context: WidgetContext) -> datetime | None:
-    """Return when the hour or the day of a forecast entry is over and it drops out."""
+    """Return when the hour or the day of the first entry is over and it drops out."""
     if not context.sources["weather"]:
         return None
     items = _forecast(context, context.data["weather"][0])
-    end_after = hour_after if _is_hourly(context) else midnight_after
-    return earliest(context, [end_after(item["datetime"]) for item in items])
+    if not items:
+        return None
+    first = min((item["datetime"] for item in items), key=datetime.timestamp)
+    end = _end_of_hour(first) if _is_hourly(context) else midnight_after(first)
+    return earliest(context, [end])
 
 
 RENDERER = render

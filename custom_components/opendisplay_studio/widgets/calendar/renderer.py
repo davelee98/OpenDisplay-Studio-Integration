@@ -67,13 +67,17 @@ def next_change(context: WidgetContext) -> datetime | None:
     """
     Return midnight, or before it the end of an event that a list hides then.
 
-    At midnight another day is today, and another day is read.
+    At midnight another day is today, and another day is read. Without a calendar that
+    can be read a list is only a message, but the other views have dates.
     """
-    if not is_any_read(context, "calendars"):
+    if not context.sources["calendars"]:
         return None
     look = Look.of(context)
+    is_list = _is_list(above_old_data_strip(context), look)
+    if is_list and not is_any_read(context, "calendars"):
+        return None
     moments = [next_midnight(context)]
-    if context.options["hidePast"] and _is_list(above_old_data_strip(context), look):
+    if is_list and context.options["hidePast"]:
         moments += [event.end for event in collect(context, look, hide_past=True)]
     return earliest(context, moments)
 

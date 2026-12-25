@@ -46,6 +46,8 @@ class Forecast:
     step: float
     start: float
     end: float
+    # Whether there are hours whose rain is not shown yet.
+    goes_on: bool
 
     @property
     def first_end(self) -> float:
@@ -144,8 +146,7 @@ def forecast_of(
     """
     Return the next `length` hours of a forecast, from the one that `now` is in.
 
-    It is shorter when the forecast is, and None when no hour is left that says
-    anything.
+    It is shorter when the forecast is, and None when no hour is left.
     """
     hours = _hours(entries)
     steps = [after.start - before.start for before, after in pairwise(hours)]
@@ -157,12 +158,7 @@ def forecast_of(
     start = hours[0].start
     end = min(start + length * HOUR, hours[-1].start + step)
     shown = [hour for hour in hours if hour.start <= end]
-    says_nothing = all(
-        value is None
-        for hour in shown
-        for value in (hour.temperature, hour.amount, hour.chance)
-    )
-    return None if says_nothing else Forecast(shown, step, start, end)
+    return Forecast(shown, step, start, end, goes_on=hours[-1].start >= end)
 
 
 def rain_of(

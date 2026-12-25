@@ -22,6 +22,8 @@ NOON = may("04T12:00")
 MIDNIGHT = may("05T00:00")
 LUNCH = event("Lunch", "04T11:30", "04T13:00")
 TEA = event("Tea", "04T12:30", "04T12:45")
+# In the Calendar this is too small for the hours of a day.
+SMALL = {"width": 240, "height": 140}
 
 
 def night(clock: str, *, winter: bool = False) -> datetime:
@@ -71,12 +73,37 @@ def night_event(title: str, start: datetime, end: datetime) -> dict[str, Any]:
     return {**LUNCH, "summary": title, "start": start, "end": end}
 
 
-@pytest.mark.parametrize("widget_id", ["agenda", "calendar", "school-timetable"])
-def test_a_calendar_that_cannot_be_read_reports_nothing(widget_id: str) -> None:
-    context = with_calendar(widget_id)
-    assert reported(context, widget_id) == MIDNIGHT
+@pytest.mark.parametrize(
+    ("widget_id", "options", "frame", "change"),
+    [
+        ("agenda", {}, {}, None),
+        ("school-timetable", {}, {}, None),
+        ("calendar", {"view": "upcoming"}, {}, None),
+        ("calendar", {"view": "agenda"}, {}, None),
+        # These draw their dates also without a calendar.
+        ("calendar", {"view": "day"}, {}, MIDNIGHT),
+        ("calendar", {"view": "week"}, {}, MIDNIGHT),
+        ("calendar", {"view": "weeks"}, {}, MIDNIGHT),
+        ("calendar", {"view": "day"}, SMALL, None),
+    ],
+)
+def test_a_calendar_that_cannot_be_read_reports_only_a_date(
+    widget_id: str,
+    options: dict[str, Any],
+    frame: dict[str, int],
+    change: datetime | None,
+) -> None:
+    context = with_calendar(widget_id, **options)
+    context = replace(context, box=replace(context.box, **frame))
+    lost = unread(context)
+    lost = replace(
+        lost, data={"calendars": [{**lost.data["calendars"][0], "range_start": ""}]}
+    )
 
-    assert reported(unread(context), widget_id) is None
+    assert reported(context, widget_id) == MIDNIGHT
+    assert reported(lost, widget_id) == change
+    after = drawn(replace(lost, now=MIDNIGHT), widget_id)
+    assert (after == drawn(lost, widget_id)) is (change is None)
 
 
 @pytest.mark.parametrize("widget_id", ["agenda", "calendar"])
@@ -93,6 +120,13 @@ def test_one_calendar_that_can_be_read_is_enough(widget_id: str) -> None:
 
 
 class TestAgenda:
+    def test_an_event_that_ends_with_all_years_is_no_problem(self) -> None:
+        """In UTC that is a time that Python cannot write."""
+        end = datetime.fromisoformat("9999-12-31T23:59:00-05:00")
+        context = with_calendar("agenda", LUNCH, {**TEA, "end": end})
+
+        assert reported(context, "agenda") == LUNCH["end"]
+
     @pytest.mark.parametrize(
         ("count", "change"), [(1, "04T13:00"), (2, "04T12:45"), (3, "04T12:45")]
     )
@@ -131,9 +165,6 @@ class TestAgenda:
 
         assert "Summer" in shown_texts(context, "agenda")
         assert reported(context, "agenda") == summer["end"]
-
-
-SMALL = {"width": 240, "height": 140}
 
 
 class TestCalendar:
@@ -304,6 +335,17 @@ class TestTodoList:
 
         assert reported(context, "todo-list") == MIDNIGHT
 
+    def test_a_late_item_changes_no_more_when_its_date_is_hidden(self) -> None:
+        late = task(may("03T00:00"), has_time=False)
+        context = with_tasks(late, showDue=False)
+
+        assert reported(context, "todo-list") is None
+        for days in (1, 30):
+            after = replace(context, now=NOON + timedelta(days=days))
+            assert drawn(after, "todo-list") == drawn(context, "todo-list")
+        with_date = with_tasks(late, showDue=True)
+        assert reported(with_date, "todo-list") == MIDNIGHT
+
     def test_without_a_due_date_nothing_changes(self) -> None:
         assert reported(with_tasks(task(None, has_time=False)), "todo-list") is None
 
@@ -431,6 +473,44 @@ class TestWeather:
         )
         assert shown_texts(summer, "weather").count("02:00") == 2
 
+    @pytest.mark.parametrize(
+        ("moment", "change"),
+        [
+            # The clock goes from 02:00 on to 02:30, and from 02:00 back to 01:30.
+            ("2026-10-04T01:00:00+10:30", "2026-10-04T02:30:00+11:00"),
+            ("2026-04-05T01:00:00+11:00", "2026-04-05T02:00:00+10:30"),
+        ],
+    )
+    def test_an_hour_drops_out_where_the_clock_moves_by_half_an_hour(
+        self, moment: str, change: str
+    ) -> None:
+        zone = ZoneInfo("Australia/Lord_Howe")
+        first = datetime.fromisoformat(moment).astimezone(zone)
+        end = datetime.fromisoformat(change)
+        later = first.replace(hour=12)
+        context = with_forecast(
+            "weather", first, later, now=first, forecastType="hourly"
+        )
+        before = replace(context, now=(end - timedelta(seconds=1)).astimezone(zone))
+        after = replace(context, now=end.astimezone(zone))
+
+        assert reported(context, "weather") == end
+        assert drawn(before, "weather") == drawn(context, "weather")
+        assert drawn(after, "weather") != drawn(context, "weather")
+
+    @pytest.mark.parametrize(
+        ("forecast_type", "change"), [("daily", MIDNIGHT), ("hourly", may("04T13:00"))]
+    )
+    def test_an_entry_at_the_end_of_all_years_is_no_problem(
+        self, forecast_type: str, change: datetime
+    ) -> None:
+        last = datetime(9999, 12, 31, 23, tzinfo=NOON.tzinfo)
+        context = with_forecast("weather", last, NOON, forecastType=forecast_type)
+        after = replace(context, now=change)
+
+        assert reported(context, "weather") == change
+        assert drawn(after, "weather") != drawn(context, "weather")
+
     @pytest.mark.parametrize("moments", [[], [may("03T12:00")], [None]])
     def test_without_a_forecast_nothing_changes(
         self, moments: list[datetime | None]
@@ -452,6 +532,30 @@ class TestHourlyWeatherChart:
 
         assert reported(context, "hourly-weather-chart") == may(f"04T{change}:00")
 
+    @pytest.mark.parametrize(
+        ("key", "index"), [("temperature", 7), ("precipitation", 6)]
+    )
+    def test_what_is_beyond_the_hours_shown_comes_in_an_hour_later(
+        self, key: str, index: int
+    ) -> None:
+        """The curve ends with the seventh hour and the bars with the sixth."""
+        moments = [NOON + timedelta(hours=hour) for hour in range(index + 1)]
+        context = with_forecast("hourly-weather-chart", *moments, hours=6)
+        (value,) = context.data["weather"]
+        nothing = {"temperature": None, "precipitation": None}
+        without = [{**entry, **nothing} for entry in value["forecast"]]
+        without[index][key] = 5
+        value = {**value, "forecast": without}
+        context = replace(context, data={"weather": [value]})
+        message = context.t("no_hourly_forecast")
+        after = replace(context, now=may("04T13:00"))
+
+        assert message in shown_texts(context, "hourly-weather-chart")
+        assert reported(context, "hourly-weather-chart") == after.now
+        assert message not in shown_texts(after, "hourly-weather-chart")
+        never = {"weather": [{**value, "forecast": without[:6]}]}
+        assert reported(replace(context, data=never), "hourly-weather-chart") is None
+
     def test_an_entity_that_is_unavailable_reports_nothing(self) -> None:
         """It can still have a forecast, but only a message is drawn."""
         context = with_forecast("hourly-weather-chart", NOON, may("04T13:00"))
@@ -465,26 +569,39 @@ class TestHourlyWeatherChart:
 
 class TestHeroWeather:
     @pytest.mark.parametrize(
-        ("days", "change"),
+        ("days", "midnights"),
         [
-            (("04", "05"), MIDNIGHT),
-            (("04",), MIDNIGHT),
-            # The lowest and highest of tomorrow appear at midnight.
-            (("05",), MIDNIGHT),
-            (("06",), None),
-            ((), None),
+            (("04", "05"), 1),
+            (("04",), 1),
+            # The lowest and highest of another day appear when it begins.
+            (("05",), 1),
+            (("06",), 2),
         ],
     )
     def test_the_extremes_are_those_of_today(
-        self, days: tuple[str, ...], change: datetime | None
+        self, days: tuple[str, ...], midnights: int
     ) -> None:
         moments = [may(f"{day}T12:00") for day in days]
         context = with_forecast("hero-weather", *moments)
+        later = context
+
+        for number in range(1, midnights + 1):
+            assert drawn(later, "hero-weather") == drawn(context, "hero-weather")
+            change = reported(later, "hero-weather")
+            assert change == MIDNIGHT + timedelta(days=number - 1)
+            later = replace(context, now=change.astimezone(NOON.tzinfo))
+
+        assert drawn(later, "hero-weather") != drawn(context, "hero-weather")
+
+    @pytest.mark.parametrize("moments", [[], [may("03T12:00")]])
+    def test_without_a_forecast_from_today_on_nothing_changes(
+        self, moments: list[datetime]
+    ) -> None:
+        context = with_forecast("hero-weather", *moments)
         after = replace(context, now=MIDNIGHT)
 
-        assert reported(context, "hero-weather") == change
-        is_same = drawn(after, "hero-weather") == drawn(context, "hero-weather")
-        assert is_same is (change is None)
+        assert reported(context, "hero-weather") is None
+        assert drawn(after, "hero-weather") == drawn(context, "hero-weather")
 
     def test_an_entity_that_is_unavailable_reports_nothing(self) -> None:
         context = with_forecast("hero-weather", NOON)
