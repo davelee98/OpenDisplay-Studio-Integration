@@ -13,6 +13,8 @@ export interface DisplayShape {
   housing: Size;
   screen: Size;
   bezel: number;
+  /** How long one pixel of the display is. */
+  pixel: number;
 }
 
 const BEZEL_RATIO = 0.03;
@@ -54,13 +56,14 @@ export const displayShape = (
     },
     screen,
     bezel,
+    pixel: scale,
   };
 };
 
 const radians = (degrees: number): number => (degrees * Math.PI) / 180;
 
 /** The size of the smallest upright box around a box turned by `degrees`. */
-const turnedBounds = (size: Size, degrees: number): Size => {
+export const turnedBounds = (size: Size, degrees: number): Size => {
   const cos = Math.abs(Math.cos(radians(degrees)));
   const sin = Math.abs(Math.sin(radians(degrees)));
   return {
