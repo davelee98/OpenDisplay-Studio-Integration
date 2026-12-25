@@ -17,7 +17,7 @@ from custom_components.opendisplay_studio.widgets import (
 from .test_history import FETCH, plot_element, record
 from .test_images import image_element, png, primitive_item
 from .test_items import WIDTH, container, dashboard
-from .test_widgets import HELLO_MANIFEST, package, widget_item
+from .test_widgets import FRAME, HELLO_MANIFEST, package, widget_item
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine
@@ -29,8 +29,6 @@ if TYPE_CHECKING:
 
 CAMERA = "homeassistant.components.camera.async_get_image"
 IMAGE = "homeassistant.components.image.async_get_image"
-# Not the one of `widget_item`: other tests move that.
-FRAME = {"x": 40, "y": 30, "width": 200, "height": 100}
 DRAWS_BOTH = """
 def render(context):
     x, y = context.box.x, context.box.y
@@ -132,11 +130,6 @@ async def test_the_entity_of_a_picture(
     assert found == ([entity_id], {"image_failed"} if fails else set())
 
 
-def inklet(widget_type: str, **options: Any) -> dict[str, Any]:
-    """Return an Inklet with a frame that no other test can change."""
-    return widget_item(widget_type, **{"frame": dict(FRAME), **options})
-
-
 def install(
     studio: OpenDisplayStudioData, folder: Path, renderer: str, sources: str = ""
 ) -> None:
@@ -153,7 +146,7 @@ async def test_the_entities_that_an_inklet_draws_by_itself(
     """They count wherever the Inklet lies, also outside the display."""
     install(studio, tmp_path, DRAWS_BOTH)
 
-    entities, _ = await preview(call, inklet("own", frame={**FRAME, "x": x}))
+    entities, _ = await preview(call, widget_item("own", frame={**FRAME, "x": x}))
 
     assert entities == ["image.map", "sensor.inside"]
 
@@ -165,7 +158,7 @@ async def test_what_an_inklet_draws_outside_its_frame_does_not_count(
     outside = DRAWS_BOTH.replace("= context.box.x,", "= context.box.x - 30,")
     install(studio, tmp_path, outside)
 
-    assert await preview(call, inklet("own")) == ([], {"elements_dropped"})
+    assert await preview(call, widget_item("own")) == ([], {"elements_dropped"})
 
 
 async def test_the_sources_of_an_inklet_that_fails(
@@ -175,7 +168,7 @@ async def test_the_sources_of_an_inklet_that_fails(
     install(studio, tmp_path, FAILS, READINGS)
     sources = {"readings": [{"id": "sensor.door"}]}
 
-    found = await preview(call, inklet("own", sources=sources))
+    found = await preview(call, widget_item("own", sources=sources))
 
     assert found == (["sensor.door"], {"widget_failed"})
 
