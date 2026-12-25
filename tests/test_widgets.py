@@ -999,7 +999,7 @@ class TestAgenda:
         label = next(e for e in compiled.elements if e.get("value") == "Jan")
         assert label["x"] > title["x"]
 
-    async def test_only_the_first_events_up_to_the_limit_are_shown(
+    async def test_the_events_after_the_limit_are_only_counted(
         self, hass: HomeAssistant
     ) -> None:
         events = [
@@ -1014,7 +1014,7 @@ class TestAgenda:
             hass, widget_item("agenda", sources=picks, options=options)
         )
 
-        assert texts(compiled) == ["Event 0", "Event 1", "Event 2"]
+        assert texts(compiled) == ["Event 0", "Event 1", "Event 2", "+5 more"]
 
     async def test_finished_events_are_left_out(self, hass: HomeAssistant) -> None:
         serve_calendars(

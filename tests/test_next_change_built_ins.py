@@ -127,13 +127,15 @@ class TestAgenda:
 
         assert reported(context, "agenda") == LUNCH["end"]
 
-    @pytest.mark.parametrize(
-        ("count", "change"), [(1, "04T13:00"), (2, "04T12:45"), (3, "04T12:45")]
-    )
-    def test_only_the_events_on_the_list_count(self, count: int, change: str) -> None:
+    @pytest.mark.parametrize("count", [1, 2, 3])
+    def test_the_end_of_an_event_that_is_only_counted_changes_the_picture(
+        self, count: int
+    ) -> None:
         context = with_calendar("agenda", LUNCH, TEA, maxEvents=count)
+        after = replace(context, now=TEA["end"])
 
-        assert reported(context, "agenda") == may(change)
+        assert reported(context, "agenda") == TEA["end"]
+        assert drawn(after, "agenda") != drawn(context, "agenda")
 
     def test_the_days_have_other_names_at_midnight(self) -> None:
         tomorrow = event("Trip", "05T10:00", "05T11:00")

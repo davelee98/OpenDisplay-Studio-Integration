@@ -1,7 +1,8 @@
-"""Agenda: the next events of all picked calendars on one list."""
+"""Agenda: the next events of all picked calendars on one list, and how many more."""
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Any, Final
@@ -14,7 +15,9 @@ from custom_components.opendisplay_studio.sdk import (
     format_date,
     format_relative_day,
     format_time,
+    largest_size,
     line_height,
+    line_width,
     next_midnight,
     show_old_data,
     size_limit,
@@ -50,7 +53,7 @@ class Entry:
 
 @dataclass(frozen=True, slots=True)
 class Row:
-    """One line of the list: a day header, an event, or an event's location."""
+    """One line of the list: a day header, an event, its location, or the last line."""
 
     kind: str
     text: str = ""
@@ -58,7 +61,7 @@ class Row:
 
 
 def _entries(context: WidgetContext, look: Look) -> list[Entry]:
-    """Merge all calendars, drop finished events, sort, keep the first N."""
+    """Merge all calendars, drop finished events and sort."""
     # The clock shows an hour twice when summer time ends, so it cannot tell which
     # of two times is the earlier one.
     now = context.now.timestamp()
@@ -83,7 +86,7 @@ def _entries(context: WidgetContext, look: Look) -> list[Entry]:
             entry.event["start"].timestamp(),
         )
     )
-    return entries[: context.options["maxEvents"]]
+    return entries
 
 
 def _rows(context: WidgetContext, entries: list[Entry]) -> list[Row]:
@@ -102,11 +105,26 @@ def _rows(context: WidgetContext, entries: list[Entry]) -> list[Row]:
     return rows
 
 
+def _choices(context: WidgetContext, entries: list[Entry]) -> Iterator[list[Row]]:
+    """
+    Return the lists to choose from, the one with the most events first.
+
+    A list that leaves events out ends with their number. The last choice is the first
+    event alone, because an event says more than a number.
+    """
+    most = min(len(entries), context.options["maxEvents"])
+    for count in range(most, 0, -1):
+        rows = _rows(context, entries[:count])
+        if left_out := len(entries) - count:
+            rows.append(Row("counter", context.t("more", count=left_out)))
+        yield rows
+    yield _rows(context, entries[:1])
+
+
 def _fit(context: WidgetContext, entries: list[Entry]) -> tuple[list[Row], int]:
     """Show as many events as fit at a readable size, at the largest size that fits."""
     room = context.box.height - 2 * FRAME_PADDING
-    for count in range(len(entries), 0, -1):
-        rows = _rows(context, entries[:count])
+    for rows in _choices(context, entries):
         for size in range(size_limit(context.options, MAX_SIZE), MIN_SIZE - 1, -1):
             if len(rows) * _row_height(size) <= room:
                 return rows, size
@@ -209,6 +227,23 @@ def _detail_row(look: Look, row: Row, size: int, indent: int) -> dict[str, Any]:
     }
 
 
+def _counter_row(
+    context: WidgetContext, look: Look, row: Row, size: int
+) -> dict[str, Any]:
+    """Return the last line: how many events are left out, never cut."""
+    room = context.box.width - 2 * FRAME_PADDING
+    small = largest_size(
+        max(MIN_SIZE, size - 2),
+        lambda size: line_width(row.text, size) <= room,
+        MIN_SIZE,
+    )
+    return {
+        "type": "row",
+        "h": _row_height(size),
+        "children": [look.text(row.text, size=small, align="right", grow=1)],
+    }
+
+
 def _list(
     context: WidgetContext, look: Look, rows: list[Row], size: int
 ) -> dict[str, Any]:
@@ -227,6 +262,8 @@ def _list(
             children.append(_header_row(look, row, size))
         elif row.kind == "event":
             children.append(_event_row(context, look, row, size, time_width))
+        elif row.kind == "counter":
+            children.append(_counter_row(context, look, row, size))
         else:
             children.append(_detail_row(look, row, size, indent))
     return _card(look, children)
@@ -250,7 +287,8 @@ def next_change(context: WidgetContext) -> datetime | None:
     """
     Return the end of the first event to end, but at the latest midnight.
 
-    By midnight "tomorrow" has another meaning, and one more day is read.
+    That can be an event that is only counted, because then the count changes. By
+    midnight "tomorrow" has another meaning, and one more day is read.
     """
     if not is_any_read(context, "calendars"):
         return None

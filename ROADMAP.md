@@ -901,25 +901,22 @@ rendering**. The 0.9.5 widgets are reference for data handling only.
   mockups from the community). We realise them over time and as far as they fit.
   The rule is **isolate the widgets that let people build, and do not make every
   block a widget**: a block that is only a layout of other blocks is a *group*.
-  - *Widgets and options the mockups need that the catalog lacks:* **Gauge card**
-    (value as bar or ring, min/max, colour thresholds, orientation, list of several);
-    **Table** (rows of picked entities × columns of attributes, with a totals row);
-    Sensor card options — secondary text, min/max range, sparkline, colour by
-    state, strip layout; Agenda options — category icons, "+N more events" line;
-    a hero layout of Weather (large temperature, min/max, condition text).
-  - *Compositions as groups:* "hero weather + metric strip", "status card row" and
-    "agenda column" are built once as groups of primitives and widgets, then moved,
-    duplicated and copied as one (5.2, 6).
-  - *Group templates:* save a group as a named template and drop it from the
-    Library (`TEMPLATES`), stored as a document fragment with the same relative
-    coordinates; import/export as a single file so a composition can be shared
-    without code. Depends on groups (5.2) and the clipboard (phase 6).
-  - *Backgrounds:* the `image` primitive (phase 4) placed at the back of a group;
-    widgets have no background of their own.
-  - *Grid preset:* the editor offers a column grid (e.g. 12 × 8 with margin and
-    gutter) that snapping can use, as in sheet 01.
-  - *Acceptance:* the main dashboard of mockup 02 is rebuilt at 800 × 480 from
-    catalog widgets, groups and one background, with no widget created just for it.
+
+  *Done by other steps:* Gauge and Thermometer, Hero weather (9.4), Sensor chart with
+  minimum and maximum, groups and copying (5.2, 6), rows and grids (L5), backgrounds
+  (4.7).
+
+  - [x] **9.13a** Agenda says how many events it leaves out.
+  - [ ] **9.13b** Table: rows with a name and up to four entities, column titles, a
+    total.
+  - [ ] **9.13c** Sensor card: a second line and colors by state.
+  - [ ] **9.13d** Bars: a style of Gauge and an option of Sensor list.
+  - [ ] **9.13e** Column grid with margin and gap that snapping can use.
+  - [ ] **9.13f** Export a group as a file and insert it in another dashboard, with the
+    review of an import.
+  - [ ] **9.13g** Save a group as a template and drop it from the Library.
+  - [ ] **9.13h** *Acceptance:* the main dashboard of mockup 02 is rebuilt at 800 × 480
+    from catalog Inklets, groups and one background, with no Inklet created just for it.
 
 - [x] **9.14 Small sizes.** Battery, Calendar, Sensor card, Sensor chart, Sensor list,
   Waste collection and Weather lose nothing between their minimum and default size. Only
@@ -1223,6 +1220,13 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
     the approved adjustment to keep the Polish Weather comma above the next line.
     On Linux with Home Assistant 2026.10.4 all 665 fixtures matched Studio `566d811`
     exactly with layout `15a6d46`, Taffy `c99ac12` and renderer `b045241`.
+  - **Step 9.13a (PR #112).** The maintainer approved changes to 23 legacy fixtures on
+    2026-12-25, all of Agenda and all because it now counts the events it leaves out:
+    documentation 1 to 7 and 10 to 13, and `ten-events` and `two-children` at three sizes
+    in both palettes. Documentation 10 also shows another example, with up to ten events.
+    Baseline `f0c69bf` applies the count and that example to `76e9089` with released
+    libraries. On Linux with Home Assistant 2026.12.3 all 665 fixtures matched Studio
+    `157fdc4` exactly with layout `619cd17`, Taffy `01e4f08` and renderer `b045241`.
   - Thereafter require exact legacy geometry, ODL element lists, image dimensions and
     decoded pixels per platform. Ignore PNG compression and metadata. Require review
     and approval for later intentional changes. Keep new Taffy fixtures separate.
