@@ -1075,6 +1075,24 @@ async def test_displays_have_a_number_that_dashboards_refer_to(
     assert_private(report)
 
 
+async def test_margins_are_told_as_numbers_when_a_frame_hides_something(
+    hass: HomeAssistant, entry: ConfigEntry, studio: OpenDisplayStudioData
+) -> None:
+    for name in ("one", "two"):
+        add_device(hass, f"{marker()} {name}", (800, 480, ColorScheme.BWR))
+    device_id = list_display_devices(hass)[0]["id"]
+    margins = {"top": 7, "right": 13, "bottom": 21, "left": 2}
+    await studio.display_settings.async_set_margins(
+        device_id, "Hall", margins, (800, 480), 0
+    )
+
+    report = await async_get_config_entry_diagnostics(hass, entry)
+
+    told = [display.get("margins") for display in report["displays"]["list"]]
+    assert sorted(told, key=str) == [None, margins]
+    assert_private(report)
+
+
 async def test_the_versions_are_those_that_run(
     hass: HomeAssistant, entry: ConfigEntry, studio: OpenDisplayStudioData
 ) -> None:

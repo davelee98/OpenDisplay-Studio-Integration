@@ -1,5 +1,7 @@
-import type { LayoutChildRules, LayoutContainerRules } from "./layout-schema";
+import type { LayoutRules } from "./layout-controls";
 import { itemBounds, translateItem } from "./geometry";
+import { hasOwnSize } from "./layout-resize";
+import { isAutomatic } from "./tree";
 import type {
   ContainerItem,
   FreedContainer,
@@ -10,13 +12,15 @@ import type {
 /**
  * The harness's stand-in for the layout engine: enough to give the editor frames that
  * differ from the stored places and that change when a child is hidden. It knows sizes in
- * pixels and percent, `gap`, `direction` and `grow`; Grid and Masonry are rows of equal columns.
+ * pixels and percent, `gap`, `direction`, `grow`, `shrink` and smallest sizes. A row and a
+ * column have the lengths of the engine (`tests/test_full_lines.py`), except that a container
+ * with a layout in one that is too full shrinks further than its content, where the engine
+ * stops. Grid and Masonry are rows of equal columns.
  */
 
-type Rules = LayoutContainerRules & LayoutChildRules;
 type Size = { width: number; height: number };
 
-const rulesOf = (item: StudioItem): Partial<Rules> => item.layoutRules ?? {};
+const rulesOf = (item: StudioItem): LayoutRules => item.layoutRules ?? {};
 
 const pixels = (
   rule: number | string | undefined,
@@ -26,12 +30,76 @@ const pixels = (
   return rule === "auto" ? undefined : (whole * Number.parseFloat(rule)) / 100;
 };
 
-const growOf = (item: StudioItem): number => {
-  const rules = rulesOf(item);
-  return "grow" in rules ? (rules.grow ?? 0) : 0;
+/** Whether an element can be drawn in any frame, as an Inklet or a rectangle can. */
+const takesAnyFrame = (item: StudioItem): boolean =>
+  item.kind === "container" ? isAutomatic(item) : !hasOwnSize(item);
+
+/** An element along a row or column: what it asks for, and how far it can give way. */
+interface Demand {
+  basis: number;
+  minimum: number;
+  grow: number;
+  shrink: number;
+}
+
+const demandOf = (
+  item: StudioItem,
+  total: number,
+  isRow: boolean,
+  naturalSize: (item: StudioItem) => Size
+): Demand => {
+  const { w, h, min_w, min_h, grow, shrink } = rulesOf(item);
+  const natural = naturalSize(item)[isRow ? "width" : "height"];
+  const asked = pixels(isRow ? w : h, total) ?? natural;
+  // One that keeps its size gives way no further than to that, unless it asked for less.
+  const needed = takesAnyFrame(item) ? 0 : Math.min(asked, natural);
+  const minimum = pixels(isRow ? min_w : min_h, total) ?? needed;
+  return {
+    basis: Math.max(minimum, asked),
+    minimum,
+    grow: grow ?? 0,
+    shrink: shrink ?? 1,
+  };
 };
 
-/** One line of children; those that grow share what the others leave, which may be nothing. */
+const sumOf = (numbers: number[]): number =>
+  numbers.reduce((sum, number) => sum + number, 0);
+
+/**
+ * The lengths in a line that is too full, as in CSS: a longer element gives more way, and what
+ * one cannot give because of its minimum, the others do.
+ */
+const shrunkLengths = (demands: Demand[], total: number): number[] => {
+  const held = new Set<Demand>();
+  for (;;) {
+    const free = demands.filter((demand) => !held.has(demand));
+    const weight = sumOf(free.map(({ basis, shrink }) => basis * shrink));
+    const share = Math.min(1, sumOf(free.map(({ shrink }) => shrink)));
+    const used = sumOf(
+      demands.map((one) => (held.has(one) ? one.minimum : one.basis))
+    );
+    const lengthOf = (demand: Demand): number => {
+      if (held.has(demand)) return demand.minimum;
+      const { basis, shrink } = demand;
+      if (weight === 0) return basis;
+      return basis - ((used - total) * share * basis * shrink) / weight;
+    };
+    const tooShort = free.filter((demand) => lengthOf(demand) < demand.minimum);
+    if (tooShort.length === 0) return demands.map(lengthOf);
+    for (const demand of tooShort) held.add(demand);
+  }
+};
+
+const lengthsIn = (demands: Demand[], total: number): number[] => {
+  const free = total - sumOf(demands.map(({ basis }) => basis));
+  if (free < 0) return shrunkLengths(demands, total);
+  const shares = sumOf(demands.map(({ grow }) => grow));
+  return demands.map(({ basis, grow }) =>
+    shares > 0 ? basis + (free * grow) / shares : basis
+  );
+};
+
+/** One line of children. Those that grow share what is left; without room, all give way. */
 const flexFrames = (
   children: StudioItem[],
   inside: Size,
@@ -40,27 +108,20 @@ const flexFrames = (
   naturalSize: (item: StudioItem) => Size
 ): Record<string, ItemBounds> => {
   const total = isRow ? inside.width : inside.height;
-  const lengthOf = (item: StudioItem): number => {
-    if (growOf(item) > 0) return 0;
-    const { w, h } = rulesOf(item);
-    const natural = naturalSize(item);
-    return isRow
-      ? (pixels(w, total) ?? natural.width)
-      : (pixels(h, total) ?? natural.height);
-  };
-  const used = children.reduce((sum, item) => sum + lengthOf(item), 0);
-  const free = Math.max(0, total - used - gap * (children.length - 1));
-  const shares = children.reduce((sum, item) => sum + growOf(item), 0);
+  const lengths = lengthsIn(
+    children.map((item) => demandOf(item, total, isRow, naturalSize)),
+    total - gap * (children.length - 1)
+  );
   const frames: Record<string, ItemBounds> = {};
   let start = 0;
-  for (const item of children) {
-    const grown = shares > 0 ? (free * growOf(item)) / shares : 0;
-    const length = Math.round(lengthOf(item) + grown);
+  children.forEach((item, index) => {
+    const from = Math.round(start);
+    const length = Math.round(start + lengths[index]) - from;
     frames[item.id] = isRow
-      ? { x: start, y: 0, width: length, height: inside.height }
-      : { x: 0, y: start, width: inside.width, height: length };
-    start += length + gap;
-  }
+      ? { x: from, y: 0, width: length, height: inside.height }
+      : { x: 0, y: from, width: inside.width, height: length };
+    start += lengths[index] + gap;
+  });
   return frames;
 };
 
@@ -94,14 +155,12 @@ export const mockAutomaticFrames = (
 ): Record<string, ItemBounds> => {
   const rules = rulesOf(container);
   const children = container.children.filter((item) => !item.hidden);
-  const gap = "gap" in rules ? (rules.gap ?? 0) : 0;
-  if ("columns" in rules && rules.columns !== undefined) {
-    const { columns } = rules;
+  const { gap = 0, columns, direction = "row" } = rules;
+  if (columns !== undefined) {
     const count = Array.isArray(columns) ? columns.length : columns;
     return columnFrames(children, inside, gap, count);
   }
-  const isRow = !("direction" in rules) || rules.direction === "row";
-  return flexFrames(children, inside, gap, isRow, naturalSize);
+  return flexFrames(children, inside, gap, direction === "row", naturalSize);
 };
 
 /** Stores a container or an Inklet in a frame; the harness only moves a primitive to it. */

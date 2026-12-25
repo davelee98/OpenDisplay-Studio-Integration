@@ -13,16 +13,19 @@ from typing import Any, Final
 
 from aiohttp import ClientSession
 from odl_renderer import generate_image  # type: ignore[import-untyped]
+from odl_renderer.colors import ColorResolver  # type: ignore[import-untyped]
 from odl_renderer.types import DataProvider  # type: ignore[import-untyped]
 from PIL import Image, ImageChops, ImageDraw
 
 from .hanging_runs import HangingRunError, HangingRuns, RunLimit, hanging_error
 from .late_notice import with_late_notice
+from .odl import Box
 
 # Left, top, right and bottom (exclusive) of what an element draws.
 type InkBox = tuple[int, int, int, int]
 
 INK_BOX_CACHE_LIMIT = 256
+OPAQUE_WHITE: Final = (255, 255, 255, 255)
 
 # How the renderer names the element it cannot draw, counted from 1.
 FAILED_ELEMENT: Final = re.compile(r"Element (\d+)(?=:| \(type )")
@@ -89,11 +92,34 @@ def _without_margin(image: Image.Image, margin: int) -> Image.Image:
     return image.crop((margin, margin, image.width - margin, image.height - margin))
 
 
-def _encode_png(
-    image: Image.Image, rotation: int, margin: int = 0, *, show_margin: bool = False
+def _within(
+    image: Image.Image, window: Box, background: tuple[int, ...]
+) -> Image.Image:
+    """
+    Return the display with only its window drawn, and the background around it.
+
+    What hangs out of a dashboard that was made smaller must not show beside it.
+    """
+    shown = Image.new("RGBA", image.size, background)
+    corner = (window.x, window.y)
+    shown.paste(image.crop((*corner, window.right, window.bottom)), corner)
+    return shown
+
+
+def _encode_png(  # noqa: PLR0913
+    image: Image.Image,
+    rotation: int,
+    margin: int = 0,
+    *,
+    show_margin: bool = False,
+    window: Box | None = None,
+    background: tuple[int, ...] = OPAQUE_WHITE,
 ) -> bytes:
-    if margin and not show_margin:
-        image = _without_margin(image, margin)
+    if not show_margin:
+        if margin:
+            image = _without_margin(image, margin)
+        if window is not None:
+            image = _within(image, window, background)
     if rotation:
         # PIL turns counter-clockwise; the dashboard setting is clockwise.
         image = image.rotate(-rotation, expand=True)
@@ -226,12 +252,14 @@ class OdlRenderService:
         rotation: int = 0,
         margin: int = 0,
         show_margin: bool = False,
+        window: Box | None = None,
     ) -> OdlRenderResult:
         """
         Render ODL, check the size, then turn the picture clockwise by `rotation`.
 
         `width` and `height` include a `margin` drawn around the display. It is cut
-        off the PNG, unless `show_margin` keeps it for the editor to look at.
+        off the PNG, unless `show_margin` keeps it for the editor to look at. Without it
+        only the `window` of the display is drawn, if one is given.
         """
         requested_at = monotonic()
 
@@ -258,7 +286,13 @@ class OdlRenderService:
                 )
                 raise OdlRenderError(message)
             png = await asyncio.to_thread(
-                _encode_png, image, rotation, margin, show_margin=show_margin
+                _encode_png,
+                image,
+                rotation,
+                margin,
+                show_margin=show_margin,
+                window=window,
+                background=ColorResolver(accent_color).resolve(background),
             )
             completed_at = monotonic()
             return OdlRenderResult(

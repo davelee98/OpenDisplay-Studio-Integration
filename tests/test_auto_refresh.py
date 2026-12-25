@@ -1112,3 +1112,24 @@ async def test_the_picture_of_another_sender_is_not_known_to_it(
 
     assert len(uploads.displays) == 3
     assert kept.studio.widgets is kept.hass.data[DOMAIN].widgets
+
+
+async def test_the_picture_is_sent_again_when_the_frame_hides_something_else(
+    kept: Kept, uploads: Uploads
+) -> None:
+    hall = kept.home.hall
+    await kept.show(await kept.save())
+    await kept.until(3)
+    assert len(uploads.calls) == 1
+    before = uploads.pictures[hall]
+    margins = {"top": 7, "right": 13, "bottom": 21, "left": 2}
+
+    await kept.studio.display_settings.async_set_margins(
+        hall, "Hall", margins, (800, 480), 0
+    )
+    await kept.until(5)
+
+    assert len(uploads.calls) == 2
+    assert uploads.pictures[hall] != before
+    [newest, *_] = kept.studio.send_log.sends(hall)
+    assert newest.cause.kind == "margins"

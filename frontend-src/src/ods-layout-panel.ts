@@ -3,11 +3,13 @@ import { customElement, property } from "lit/decorators.js";
 import { emit, type OdsEvent } from "./events";
 import { clamp } from "./math";
 import { regionIdsOf } from "./region-splits";
+import type { SplitChoice } from "./split-room";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles } from "./studio-styles";
 import type { Dashboard, GridLayout, LayoutLimits } from "./types";
 import "./ods-layout-picker";
 import "./ods-property-field";
+import "./ods-split-tools";
 
 type GridKey = "columns" | "rows" | "gap";
 
@@ -86,6 +88,12 @@ export class OdsLayoutPanel extends LitElement {
   /** The display: its size, and its padding, the space kept free around the grid. */
   @property({ attribute: false }) public display!: Dashboard["display"];
 
+  /** The selected region, and the directions in which it can be split. */
+  @property({ attribute: false }) public splitting?: SplitChoice;
+
+  /** Whether the canvas shows the regions. It has none while the layout has no room. */
+  @property({ type: Boolean }) public showsRegions = false;
+
   private withinLimits(key: GridKey, value: number): number {
     const { minLines, maxLines, maxGap } = this.limits;
     const [low, high] = key === "gap" ? [0, maxGap] : [minLines, maxLines];
@@ -156,9 +164,16 @@ export class OdsLayoutPanel extends LitElement {
     return html`
       <div class="section">
         <h3>${strings.basic.regionsHeading}</h3>
-        <span class="count">
+        <span class="count" role="status">
           ${strings.basic.regionCount(regionIdsOf(this.layout).length)}
         </span>
+        ${
+          this.showsRegions
+            ? html`
+                <ods-split-tools .choice=${this.splitting}></ods-split-tools>
+              `
+            : nothing
+        }
         <p>${strings.basic.regionsHint}</p>
       </div>
     `;

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Studio can keep how many pixels the frame of a display hides at each edge. Every dashboard then
+  gets smaller on that display, so that nothing is behind the frame. Text stays as sharp as before.
+  The fields to enter the numbers follow in the panel.
 - Let Studio keep your displays up to date. Choose the usual dashboard of a display in the new tab
   Displays of the settings, and Studio sends it again when something in it changes. You need no
   automation. The tab shows the last update, what waits and why, and the last sends to each display,
@@ -12,6 +15,9 @@
   two regions, or select it with the Tab key and use the arrow keys. The regions show their size in
   pixels. The line is pulled to easy parts, such as a third or a half, and stops where a widget
   would become too small. On another display the proportions stay the same.
+- Split any region of a Basic dashboard in two. Select it on the Layout tab and choose "Side by side"
+  or "One above the other". The widget stays in the left or top part. Double-click a part to undo the
+  split. When a region is too small, Studio says how much room it needs.
 - Get to your first dashboard in three steps. When you have none yet, a guide lets you pick your
   display, what it shows and your own calendars and sensors, and shows the picture with your data
   before you send it. One press saves the dashboard, sends it and keeps the display up to date with
@@ -127,6 +133,10 @@
 - Drag the elements of such a container on the canvas: to another place in it, into it, out of it or
   into another one, also from the library. A line shows where the element goes, and everything else
   stays as it is until you let go. The container itself can be dragged and nudged too.
+- Resize an element in such a container with a handle on its right or lower side, where the layout
+  leaves the size to it. The container itself has all handles, and so has a group around it.
+- A size in pixels that you set by hand along a row or a column holds exactly, also when there is too
+  little space. The other elements make room.
 - Move any layer in the tree with `Alt` and an up or down arrow.
 - For authors of Inklets: `python -m scripts.widget_devkit check` says what is wrong with an
   Inklet: errors, text that is cut off, drawing outside the frame and missing translations, each

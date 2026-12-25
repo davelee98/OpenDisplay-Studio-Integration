@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyReadyMade,
   breakUpRegionIn,
+  splitRegionIn,
   mergeRegionsIn,
   moveWidget,
   placeWidget,
@@ -11,7 +12,7 @@ import {
   widgetsOf,
   withMode,
 } from "./basic-ops";
-import { rectangleBetween } from "./grid-layout";
+import { rectangleBetween } from "./test-support";
 import {
   READY_MADE_LAYOUTS,
   readyMadeById,
@@ -475,5 +476,38 @@ describe("a layout with splits", () => {
       "region-4",
       "right",
     ]);
+  });
+
+  it("leaves the widget in the first half of a region that is split", () => {
+    const dashboard = splitDashboard();
+    fillRegions(dashboard, "region-1", "lower", "region-2");
+    const before = structuredClone(dashboard.layout);
+
+    splitRegionIn(dashboard, "lower", "columns");
+
+    expect(regionsOf(dashboard)).toEqual({
+      "region-1": "region-1",
+      lower: "lower",
+      "region-2": "region-2",
+    });
+    expect(dashboard.layout?.regions).toEqual(before?.regions);
+    expect(dashboard.layout?.splits).toEqual([
+      ...(before?.splits ?? []),
+      {
+        region: "lower",
+        newRegion: "region-5",
+        direction: "columns",
+        sizes: [1, 1],
+      },
+    ]);
+  });
+
+  it("splits nothing for a region that is not there", () => {
+    const dashboard = splitDashboard();
+    const before = structuredClone(dashboard);
+
+    splitRegionIn(dashboard, "gone", "rows");
+
+    expect(dashboard).toEqual(before);
   });
 });

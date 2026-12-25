@@ -29,6 +29,9 @@ const MAX_DECIMALS = 100;
 /** The size of an element that has none yet: that of an Inklet without a known one. */
 const FALLBACK_PIXELS = 100;
 
+/** The part of a context that a share of the space needs. */
+type KnownSpace = Pick<SizeContext, "whole">;
+
 /** Where a size is measured: the frame of the element and the space around it. */
 export interface SizeContext {
   /** The layout of the container around the element. */
@@ -127,6 +130,18 @@ const pixelsOf = (
     return rounded((whole * percent) / 100);
   }
   return shownSize(key, context) || FALLBACK_PIXELS;
+};
+
+/** The pixels of a size or a limit, unless it is a share of something unknown. */
+export const knownPixels = (
+  key: SizeKey,
+  rule: SizeRule | undefined,
+  { whole }: KnownSpace
+): number | undefined => {
+  const amount = sizeAmountOf(rule);
+  if (amount === null || sizeUnitOf(rule) === "px") return amount ?? undefined;
+  const all = whole[sideOf(key)];
+  return all === undefined ? undefined : (Math.max(0, all) * amount) / 100;
 };
 
 /** The rule in another unit, for about the same size; `null` for none. */

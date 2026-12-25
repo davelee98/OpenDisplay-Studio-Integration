@@ -147,11 +147,17 @@ class DisplayRefresher:
         if version != self._version:
             was_saved = version[0] != self._version[0]
             self._version = version
-            self._state.forget_failures()
-            cause = Cause("saved" if was_saved else "reloaded")
-            self._state.note_change(dt_util.utcnow(), cause)
-            # What is being drawn is out of date already.
-            self._stop_drawing()
+            self.draw_anew(Cause("saved" if was_saved else "reloaded"))
+        else:
+            self.look_again()
+
+    @callback
+    def draw_anew(self, cause: Cause) -> None:
+        """Be due, because the user changed what the picture is made of."""
+        self._state.forget_failures()
+        self._state.note_change(dt_util.utcnow(), cause)
+        # What is being drawn is out of date already.
+        self._stop_drawing()
         self.look_again()
 
     def _note_change(self, entity_id: str) -> None:
