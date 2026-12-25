@@ -2153,9 +2153,11 @@ that display can be chosen. Studio uses Home Assistant's own triggers.
     of another size. A Draft, quiet hours, waiting and a stop of Home Assistant are none.
   - A single send that fails on a display without refreshing never makes an issue.
   - A failure counts on only if the next attempt begins within 24 hours after it, or within 7 days
-    without refreshing. Later the count begins again. Pictures that waited no longer count after
+    without refreshing. Later the count begins again. An issue that is there already stays,
+    but without refreshing it ends after those 7 days too. Pictures that waited no longer count after
     Home Assistant was off for more than an hour, and the first failure after that never makes an
-    issue.
+    issue. So a display that never wakes up is not reported if Home Assistant is off that long every
+    night.
   - Another dashboard, or turning the refreshing on or off, removes it and begins the count again.
 
 **Milestone complete when** a first-time user can send a starter with their own data and

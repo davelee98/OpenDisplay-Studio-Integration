@@ -19,11 +19,11 @@ from homeassistant.util import dt as dt_util
 from .const import DOMAIN
 from .devices import OPENDISPLAY_DOMAIN, display_name, list_known_displays
 from .schedules import Schedule
-from .send_failures import KINDS, DisplayFailures, Failing, longest_pause
+from .send_failures import KINDS, DisplayFailures, Failing
 from .send_log import harmless
 
 if TYPE_CHECKING:
-    from datetime import datetime, timedelta
+    from datetime import datetime
 
     from homeassistant.config_entries import ConfigEntry, ConfigEntryChange
     from homeassistant.core import Event, HomeAssistant
@@ -75,10 +75,8 @@ class UpdateProblems:
         for device_id, failures in list(self._failures.items()):
             failures.note_start(now, studio.delivery_times.stored_at)
             self._forget_lost(device_id)
-            is_old = not self._is_automatic(device_id) and failures.is_over(
-                now, self._pause(device_id)
-            )
-            if is_old:
+            is_automatic = self._is_automatic(device_id)
+            if not is_automatic and failures.is_over(now, is_automatic=False):
                 # Nobody asks for pictures any more, so nothing would ever end it.
                 self._forget(device_id)
             else:
@@ -87,9 +85,6 @@ class UpdateProblems:
 
     def _is_automatic(self, device_id: str) -> bool:
         return device_id in self._studio.schedules.automatic()
-
-    def _pause(self, device_id: str) -> timedelta:
-        return longest_pause(is_automatic=self._is_automatic(device_id))
 
     @callback
     @harmless
@@ -113,7 +108,11 @@ class UpdateProblems:
             return
         failures = self._failures.setdefault(device_id, DisplayFailures())
         failures.note_failure(
-            dt_util.utcnow(), begun_at, self._pause(device_id), reason, words
+            dt_util.utcnow(),
+            begun_at,
+            reason,
+            words,
+            is_automatic=self._is_automatic(device_id),
         )
         self._report(device_id, failures)
 
@@ -153,8 +152,8 @@ class UpdateProblems:
             if failures.note_waiting(
                 dt_util.utcnow(),
                 delivery.started_at,
-                self._pause(device_id),
                 delivery.expires_at,
+                is_automatic=self._is_automatic(device_id),
             ):
                 self._report(device_id, failures)
 

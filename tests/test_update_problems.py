@@ -335,6 +335,11 @@ class TestHowLongAFailureCounts:
             (True, [("failed", 0, 0), ("failed", 24.1, 24.1)], 24.1),
             (False, [("failed", 0, 0), ("failed", 7 * 24, 7 * 24)], 0),
             (False, [("failed", 0, 0), ("failed", 7 * 24 + 1, 7 * 24 + 1)], 7 * 24 + 1),
+            # What the user was told stays, but not for good without refreshing.
+            (True, [("failed", 0, 0), ("told", 0, 0), ("failed", 99, 99)], 0),
+            (True, [("failed", 0, 0), ("told", 0, 0), ("waits", 99, 99)], 0),
+            (False, [("failed", 0, 0), ("told", 0, 0), ("failed", 168, 168)], 0),
+            (False, [("failed", 0, 0), ("told", 0, 0), ("failed", 169, 169)], 169),
             # The end of the attempt does not matter, only that of the last failure.
             (True, [("failed", 0, 0), ("failed", 1, 40)], 0),
             (True, [("failed", 0, 20), ("failed", 40, 40)], 0),
@@ -357,15 +362,17 @@ class TestHowLongAFailureCounts:
         since: float | None,
     ) -> None:
         failures = send_failures.DisplayFailures()
-        pause = send_failures.longest_pause(is_automatic=is_automatic)
         for kind, begun, noticed in steps:
             begun_at, now = at(begun * HOUR), at(noticed * HOUR)
             if kind == "waits":
                 until = at((begun + 24) * HOUR)
-                failures.note_waiting(now, begun_at, pause, until)
+                failures.note_waiting(now, begun_at, until, is_automatic=is_automatic)
+            elif kind == "told":
+                assert failures.failing is not None
+                failures.failing = failures.failing._replace(is_reported=True)
             else:
                 reason = "expired" if kind == "expired" else "upload_failed"
-                failures.note_failure(now, begun_at, pause, reason)
+                failures.note_failure(now, begun_at, reason, is_automatic=is_automatic)
 
         assert send_failures.restored_failures(failures.as_dict()) == failures
         expected = None if since is None else at(since * HOUR)
@@ -380,7 +387,7 @@ class TestHowLongAFailureCounts:
         is_kept: bool,  # noqa: FBT001
     ) -> None:
         failures = send_failures.DisplayFailures()
-        failures.note_waiting(at(0), at(0), send_failures.OTHER_PAUSE, at(A_DAY))
+        failures.note_waiting(at(0), at(0), at(A_DAY), is_automatic=False)
         off_since = None if off_for is None else at((5 - off_for) * HOUR)
         failures.note_start(at(5 * HOUR), off_since)
         assert (failures.first_waiting is not None) is is_kept
@@ -397,8 +404,8 @@ class TestHowLongAFailureCounts:
             (60, "dashboard_broken"),
             (105, "dashboard_broken"),
         ]:
-            pause = send_failures.REFRESHING_PAUSE
-            failures.note_failure(at(minute), at(minute), pause, reason)
+            now = at(minute)
+            failures.note_failure(now, now, reason, is_automatic=True)
             if failures.needs_storing(at(minute)):
                 written.append(minute)
 
@@ -1008,15 +1015,17 @@ class TestAfterARestart:
         assert problems.placeholders["since"] == since
 
     @pytest.mark.usefixtures("uploads")
-    async def test_a_message_from_before_a_night_stays(
-        self, problems: Problems
+    @pytest.mark.parametrize("end", [A_DAY + 10 * HOUR, 5 * A_DAY])
+    async def test_a_message_from_before_home_assistant_was_off_stays(
+        self, problems: Problems, end: int
     ) -> None:
         await problems.kept.show(await problems.kept.save())
         await problems.until(A_DAY + 65)
-        await problems.be_off(A_DAY + 65, A_DAY + 10 * HOUR)
-        assert problems.issue() is not None
-        await problems.until(A_DAY + 13 * HOUR)
-        assert problems.issue() is not None
+        since = problems.placeholders["since"]
+        await problems.be_off(A_DAY + 65, end)
+        for hour in range(4):
+            await problems.until(end + hour * HOUR + 1)
+            assert problems.placeholders["since"] == since
 
     @pytest.mark.usefixtures("uploads")
     async def test_a_message_stays_while_the_dashboard_is_a_draft(

@@ -223,9 +223,11 @@ follows soon.
 
 A failure says nothing about the time after it. `failing` has the time of the last one, and if the
 next attempt begins more than 24 hours after it (7 days without refreshing), the count begins again.
-`storedAt` in the file tells how long Home Assistant was off. After more than an hour `waiting` is
-dropped, and the first failure makes no issue. While a display is held back, the file is written once
-an hour, or when more than the time of the last failure is new.
+What was reported stays with refreshing, and ends after the 7 days without. `storedAt` in the file
+tells how long Home Assistant was off. After more than an hour `waiting` is dropped, and the first
+failure makes no issue. So a display that never wakes up is not reported if Home Assistant is off
+that long every night. While a display is held back, the file is written once an hour, or when more
+than the time of the last failure is new.
 
 ### Deliveries
 

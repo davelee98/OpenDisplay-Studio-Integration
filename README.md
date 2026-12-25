@@ -806,10 +806,14 @@ again, when you choose another usual dashboard for the display or turn **Automat
 off. It stays while the dashboard is a Draft, because nothing is sent then. You can ignore it like
 any other message there.
 
-A short restart of Home Assistant does not begin the 24 hours again. They do begin again, and a
-message goes away until then, if no attempt was made for more than a day, for example because Home
-Assistant was off. Without automatic refreshing that takes 7 days. Pictures that waited for a
-sleeping display no longer count once Home Assistant was off for more than an hour.
+A short restart of Home Assistant does not begin the 24 hours again. They do begin again if no
+attempt was made for more than a day, for example because Home Assistant was off. A message that is
+already there stays. Without automatic refreshing the time is 7 days, and the message goes away too,
+with the next attempt after that or the next start of Home Assistant.
+
+**A limit:** pictures that waited for a sleeping display no longer count once Home Assistant was off
+for more than an hour. If it is off that long every night, you get no message about a display that
+never wakes up.
 
 ## Working with the canvas
 
