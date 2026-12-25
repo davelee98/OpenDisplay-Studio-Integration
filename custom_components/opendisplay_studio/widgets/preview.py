@@ -1,4 +1,4 @@
-"""The picture of a widget: `preview.png` in its folder, for the list of widgets."""
+"""The picture of a widget or a starter that a list shows, such as `preview.png`."""
 
 from __future__ import annotations
 
@@ -33,19 +33,23 @@ def _problem_with(data: bytes) -> str | None:
     return None
 
 
-def read_preview(directory: Path) -> str | None:
+def read_picture(path: Path) -> str | None:
     """
-    Return the preview of the widget in `directory` as a data URL.
+    Return a picture that a list shows as a data URL.
 
-    A widget without a preview, or with one that does not fit the area it is shown in,
-    has none; the widget itself still loads. Reads the disk: call it in an executor.
+    There is none when the file is missing or does not fit the area it is shown in.
+    Reads the disk: call it in an executor.
     """
-    path = directory / PREVIEW_FILE
     if not path.is_file():
         return None
     data = path.read_bytes()
     problem = _problem_with(data)
     if problem:
-        LOGGER.warning("%s/%s is not used: %s", directory.name, PREVIEW_FILE, problem)
+        LOGGER.warning("%s/%s is not used: %s", path.parent.name, path.name, problem)
         return None
     return "data:image/png;base64," + b64encode(data).decode("ascii")
+
+
+def read_preview(directory: Path) -> str | None:
+    """Return the preview of the widget in `directory`; without one it still loads."""
+    return read_picture(directory / PREVIEW_FILE)

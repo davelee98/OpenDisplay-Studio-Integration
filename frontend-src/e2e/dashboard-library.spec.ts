@@ -129,6 +129,8 @@ test("opens the same dashboard dialog from both add affordances", async ({
       dialog.getByRole("radio", { name: /Custom size/ })
     ).not.toBeChecked();
     if (index === 0) {
+      // With the pictures of the starters, which come after the dialog.
+      await expect(dialog.locator("ods-starter-picker img")).toHaveCount(8);
       await expect(dialog).toHaveScreenshot("new-dashboard-dialog.png");
     }
     await dialog.getByRole("button", { name: "Cancel" }).click();

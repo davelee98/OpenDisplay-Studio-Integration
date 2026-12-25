@@ -136,7 +136,7 @@ export const storedDashboardFile = (
  * Stands between the panel and the backend for one command, which fails or has to wait. The
  * connection breaks once with `drop`, before the backend gets the command, and with `lose`,
  * after the backend carried it out. With `late` the answer to the first one arrives after those
- * to the next, or fails then with `late-refusal`.
+ * to the next, or fails then with `late-refusal`. A `code` is what the backend refuses with.
  */
 export const onCommand = (
   page: Page,
@@ -149,6 +149,7 @@ export const onCommand = (
     | "lose"
     | "late"
     | "late-refusal"
+    | { code: string }
 ) =>
   page.evaluate(
     ([command, behaviour]) => {
@@ -163,6 +164,9 @@ export const onCommand = (
           if (lost) return hass.callWS(message);
           lost = true;
           throw { code: "save_unconfirmed", message: "save unconfirmed" };
+        }
+        if (typeof behaviour === "object") {
+          throw { ...behaviour, message: "in the words of the backend" };
         }
         if (behaviour === "refuse") {
           throw {
@@ -197,7 +201,7 @@ export const onCommand = (
       };
       panel.hass = { ...hass, callWS: answer };
     },
-    [type, how]
+    [type, how] as const
   );
 
 /** From now on a save cannot store the version it replaces, or can again. */
