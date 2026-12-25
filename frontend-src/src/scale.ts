@@ -1,6 +1,7 @@
 import { isBoxPrimitive } from "./primitive-shape";
 import { clamp } from "./math";
 import { resolveLimit } from "./primitives";
+import { MAX_WIDGET_PADDING } from "./stored-limits";
 import { isAutomatic } from "./tree";
 import type {
   ContainerItem,
@@ -109,7 +110,8 @@ const scaleOne = (item: StudioItem, context: ScaleContext): void => {
   }
   if (item.kind === "widget") {
     scaleBox(item.frame, context);
-    item.layout.padding = scaled(item.layout.padding, uniform(context), 0);
+    const padding = scaled(item.layout.padding, uniform(context), 0);
+    item.layout.padding = Math.min(padding, MAX_WIDGET_PADDING);
     return;
   }
   scaleBox(item, context);

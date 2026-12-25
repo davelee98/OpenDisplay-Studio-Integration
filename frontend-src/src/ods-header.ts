@@ -2,6 +2,7 @@ import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
 import { inputValue } from "./dom";
 import { emit, type EditorTab } from "./events";
+import { MAX_NAME_LENGTH } from "./stored-limits";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles } from "./studio-styles";
 import type { Dashboard } from "./types";
@@ -326,6 +327,7 @@ export class OdsHeader extends LitElement {
             <input
               class="dashboard-name"
               aria-label=${strings.header.name}
+              maxlength=${MAX_NAME_LENGTH}
               .value=${dashboard.name}
               @input=${this.onNameInput}
             />

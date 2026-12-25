@@ -21,6 +21,7 @@ import { emit } from "./events";
 import type { FocusSource } from "./focus-source";
 import { itemIcon } from "./item-labels";
 import { trackPointerGesture } from "./pointer-gesture";
+import { MAX_NAME_LENGTH } from "./stored-limits";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles } from "./studio-styles";
 import {
@@ -754,6 +755,7 @@ export class OdsStructure extends LitElement {
       <input
         class="rename"
         aria-label=${strings.structure.rename}
+        maxlength=${MAX_NAME_LENGTH}
         .value=${item.name}
         @click=${(event: Event) => event.stopPropagation()}
         @keydown=${(event: KeyboardEvent) => this.onRenameKeyDown(event, item)}

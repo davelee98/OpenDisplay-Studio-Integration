@@ -3,12 +3,11 @@ import {
   insertAt,
   isInLayout,
   itemOnDisplay,
-  keepInReach,
   needPlaces,
   type Places,
 } from "./automatic-children";
 import { boundingBox } from "./container-ops";
-import { itemBounds, translateItem } from "./geometry";
+import { itemBounds, keepInReach, translateItem } from "./geometry";
 import { createId } from "./ids";
 import { defaultItemName, itemType } from "./item-names";
 import {

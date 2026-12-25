@@ -5,6 +5,7 @@ import {
   circleItem,
   containerItem,
   dashboardWith,
+  primitiveDefinitions,
   primitiveItem,
   rectangleItem,
   textItem,
@@ -35,7 +36,7 @@ describe("alignInParent", () => {
   it("centres a circle on the display", () => {
     const dashboard = board();
 
-    alignInParent(dashboard, "c", "mm");
+    alignInParent(dashboard, "c", "mm", primitiveDefinitions);
 
     const centre = centreOf(itemBounds(dashboard.items[0]));
     expect(Math.abs(centre.x - 400)).toBeLessThanOrEqual(0.5);
@@ -59,7 +60,7 @@ describe("alignInParent", () => {
     places.forEach((place, index) => {
       const dashboard = board([box("r", 0, 0, 200, 50)]);
 
-      alignInParent(dashboard, "r", place);
+      alignInParent(dashboard, "r", place, primitiveDefinitions);
 
       const bounds = itemBounds(dashboard.items[0]);
       expect([bounds.x, bounds.y], place).toEqual(expected[index]);
@@ -70,7 +71,7 @@ describe("alignInParent", () => {
     const dashboard = board([textItem("t")]);
     const measured = { x: 0, y: 0, width: 100, height: 40 };
 
-    alignInParent(dashboard, "t", "rb", measured);
+    alignInParent(dashboard, "t", "rb", primitiveDefinitions, measured);
 
     const bounds = itemBounds(dashboard.items[0], measured);
     expect([bounds.x + bounds.width, bounds.y + bounds.height]).toEqual([
@@ -87,7 +88,7 @@ describe("alignInParent", () => {
     });
     const dashboard = board([group]);
 
-    alignInParent(dashboard, "r", "mm");
+    alignInParent(dashboard, "r", "mm", primitiveDefinitions);
 
     const child = group.children[0];
     const bounds = itemBounds(child);
@@ -101,8 +102,8 @@ describe("alignInParent", () => {
     const dashboard = board([polygon, locked]);
     const before = itemBounds(locked);
 
-    alignInParent(dashboard, "p", "lt");
-    alignInParent(dashboard, "l", "mm");
+    alignInParent(dashboard, "p", "lt", primitiveDefinitions);
+    alignInParent(dashboard, "l", "mm", primitiveDefinitions);
 
     expect(itemBounds(polygon)).toMatchObject({ x: 20, y: 20 });
     expect(itemBounds(locked)).toEqual(before);

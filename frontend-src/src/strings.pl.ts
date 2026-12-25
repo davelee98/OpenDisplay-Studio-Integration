@@ -28,6 +28,8 @@ export const polish: StringsOverride = {
     close: "Zamknij",
     apply: "Zastosuj",
     applying: "Stosowanie…",
+    nameTooLong: (most: number): string =>
+      `Nazwa jest za długa. Może mieć najwyżej ${most} znaków.`,
     auto: "Auto",
   },
 
@@ -874,6 +876,13 @@ export const polish: StringsOverride = {
       `Kontener ${name} jest zablokowany. Odblokuj go, żeby coś do niego dodać.`,
     tooDeep: (name: string, levels: number): string =>
       `Element ${name} nie może tam być. Kontenery mają najwyżej ${levels} poziomów.`,
+    groupTooDeep: (levels: number): string =>
+      `Nie można zgrupować tych elementów. Kontenery mają najwyżej ${levels} poziomów.`,
+    groupTooLarge:
+      "Te elementy leżą za daleko od siebie. Grupa może być najwyżej dwa razy szersza i dwa razy wyższa niż wyświetlacz.",
+    ungroupedTooFar: (name: string): string =>
+      `Element ${name} znalazłby się za daleko poza wyświetlaczem. ` +
+      "Przesuń grupę bliżej wyświetlacza, a potem ją rozgrupuj.",
     changeFailed: "Nie udało się zmienić układu",
     looksDifferent: (names: string): string =>
       `Te elementy mogą teraz wyglądać inaczej: ${names}`,

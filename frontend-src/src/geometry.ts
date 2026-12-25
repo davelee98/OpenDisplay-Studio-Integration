@@ -13,6 +13,7 @@ import {
 } from "./primitive-shape";
 import { positionRange, sizeLimit } from "./primitives";
 import { scaleChildren } from "./scale";
+import { furthest, isStorable, wayBack } from "./stored-limits";
 import type {
   Dashboard,
   ItemBounds,
@@ -110,15 +111,14 @@ export const constrainItem = (
   }
 };
 
-/** Keeps the stored place of a widget or a container where the backend accepts it. */
-export const limitStoredPlace = (
+/** Moves an element back to where the backend accepts it, as far as it has to. */
+export const keepInReach = (
   item: StudioItem,
-  display: Dashboard["display"]
+  display: Dashboard["display"],
+  definitions: PrimitiveDefinition[]
 ): void => {
-  if (item.kind === "primitive") return;
-  const box = item.kind === "widget" ? item.frame : item;
-  box.x = clamp(box.x, ...positionRange(display.width));
-  box.y = clamp(box.y, ...positionRange(display.height));
+  const { x, y } = wayBack(item, display, definitions);
+  translateItem(item, x, y);
 };
 
 /**
@@ -275,6 +275,7 @@ export type ItemGesture =
 /**
  * The item as it looks `dx`/`dy` display pixels into a gesture that started on `original`.
  * Locked items come back unchanged. Moves snap to the grid and stay inside the working area.
+ * A resize stops where the backend would refuse the item or something in it.
  */
 export const transformItem = (
   original: StudioItem,
@@ -284,13 +285,30 @@ export const transformItem = (
   dashboard: Dashboard,
   options: ResizeItemOptions
 ): StudioItem => {
-  const item = structuredClone(original);
-  if (item.locked) return item;
+  if (original.locked) return structuredClone(original);
   const offset = options.offset ?? { x: 0, y: 0 };
-  translateItem(item, offset.x, offset.y);
-  applyGesture(item, gesture, dx, dy, dashboard, options);
-  translateItem(item, -offset.x, -offset.y);
-  return item;
+  const after = (x: number, y: number): StudioItem => {
+    const item = structuredClone(original);
+    translateItem(item, offset.x, offset.y);
+    applyGesture(item, gesture, x, y, dashboard, options);
+    translateItem(item, -offset.x, -offset.y);
+    return item;
+  };
+  if (gesture.mode === "move") return after(dx, dy);
+  const { display } = dashboard;
+  const { definitions = [] } = options;
+  const isAllowed = (x: number, y: number): boolean =>
+    isStorable(after(x, y), display, definitions);
+  // One that could not be saved before can still be made smaller, or larger.
+  if (isAllowed(dx, dy) || !isStorable(original, display, definitions)) {
+    return after(dx, dy);
+  }
+  const allowedX = furthest(dx, (x) => isAllowed(x, 0));
+  const allowedY = furthest(dy, (y) => isAllowed(allowedX, y));
+  // The grid can take an edge too far even without a move.
+  return isAllowed(allowedX, allowedY)
+    ? after(allowedX, allowedY)
+    : structuredClone(original);
 };
 
 const applyGesture = (

@@ -3,11 +3,16 @@ import {
   refusedElement,
   type RefusedElement,
 } from "./becoming-automatic";
-import { reparentByDrop } from "./container-ops";
+import {
+  groupItems,
+  reparentByDrop,
+  ungroupItem,
+  type Measure,
+} from "./container-ops";
 import { moveLayer } from "./dashboard-ops";
 import { layerDestination } from "./design-policy";
 import { VISIBLE_KEY } from "./expressions";
-import { translateItem } from "./geometry";
+import { keepInReach, translateItem } from "./geometry";
 import {
   containerLayoutOf,
   customRules,
@@ -16,8 +21,7 @@ import {
   type LayoutPlan,
 } from "./layout-controls";
 import { isMisplacedRule, modeOf } from "./misplaced-rules";
-import { pointsOf } from "./polygon-points";
-import { positionRange } from "./primitives";
+import { isStorable, MAX_DEPTH } from "./stored-limits";
 import { strings } from "./strings";
 import {
   ancestors,
@@ -48,15 +52,15 @@ import type {
  * order and a size, and going out where the layout had put the element.
  */
 
-/** How deep containers can be nested; the backend refuses more (`items.py`). */
-export const MAX_DEPTH = 8;
-
 type Bounds = Record<string, ItemBounds>;
 
-/** Why a container does not take an element. */
+/** Why a container does not take an element, or elements cannot be grouped or ungrouped. */
 export type Refusal =
   | { reason: "locked"; container: string }
   | { reason: "depth"; name: string }
+  | { reason: "group-depth" }
+  | { reason: "group-size" }
+  | { reason: "ungroup"; name: string }
   | { reason: "placement"; element: RefusedElement; layout: ContainerLayout };
 
 const containerOf = (
@@ -70,6 +74,16 @@ const containerOf = (
 /** How many levels of containers an element has, itself included. */
 const levelsOf = (item: StudioItem): number =>
   isContainer(item) ? 1 + Math.max(0, ...item.children.map(levelsOf)) : 0;
+
+/** Whether elements would be nested too deep in a container, or at the top level. */
+const isTooDeep = (
+  items: StudioItem[],
+  containerId: string | undefined,
+  arriving: StudioItem
+): boolean => {
+  const above = containerId ? ancestors(items, containerId).length + 1 : 0;
+  return above + levelsOf(arriving) > MAX_DEPTH;
+};
 
 /** Why elements cannot be in a container with this layout. */
 const placementRefusal = (
@@ -100,9 +114,8 @@ export const insertionRefusal = (
   }
   const layout = containerLayoutOf(container.layoutRules ?? {});
   const refusal = placementRefusal(arriving, layout, definitions);
-  if (refusal || !isArranged) return refusal;
-  const depth = ancestors(items, container.id).length + 1;
-  const tooDeep = arriving.find((item) => depth + levelsOf(item) > MAX_DEPTH);
+  if (refusal) return refusal;
+  const tooDeep = arriving.find((item) => isTooDeep(items, container.id, item));
   return tooDeep && { reason: "depth", name: tooDeep.name };
 };
 
@@ -111,13 +124,41 @@ export const insertionRefusal = (
  * alone becomes a group itself, so it gets nothing around it.
  */
 export const groupRefusal = (
-  { items }: Dashboard,
+  dashboard: Dashboard,
   ids: string[],
+  definitions: PrimitiveDefinition[],
+  measure?: Measure
+): Refusal | undefined => {
+  const members = ids.flatMap((id) => locate(dashboard.items, id)?.item ?? []);
+  if (members.length === 1 && isContainer(members[0])) return undefined;
+  const refusal = placementRefusal(members, "absolute", definitions);
+  if (refusal) return refusal;
+  const grouped = structuredClone(dashboard);
+  const found = locate(grouped.items, groupItems(grouped, ids, measure) ?? "");
+  if (!found) return undefined;
+  const { item: group, parent } = found;
+  if (isTooDeep(grouped.items, parent?.id, group)) {
+    return { reason: "group-depth" };
+  }
+  return isStorable(group, dashboard.display, definitions)
+    ? undefined
+    : { reason: "group-size" };
+};
+
+/** Why a group cannot be dissolved: outside of it, an element would be too far away. */
+export const ungroupRefusal = (
+  dashboard: Dashboard,
+  id: string,
   definitions: PrimitiveDefinition[]
 ): Refusal | undefined => {
-  const members = ids.flatMap((id) => locate(items, id)?.item ?? []);
-  if (members.length === 1 && isContainer(members[0])) return undefined;
-  return placementRefusal(members, "absolute", definitions);
+  const ungrouped = structuredClone(dashboard);
+  const freed = ungroupItem(ungrouped, id).flatMap(
+    (child) => locate(ungrouped.items, child)?.item ?? []
+  );
+  const tooFar = freed.find(
+    (item) => !isStorable(item, dashboard.display, definitions)
+  );
+  return tooFar && { reason: "ungroup", name: tooFar.name };
 };
 
 /** What is in the way of an element. An absolute container takes a single expression. */
@@ -150,13 +191,21 @@ export const placementText = (
 };
 
 export const refusalText = (refusal: Refusal, isNew = false): string => {
-  if (refusal.reason === "locked") {
-    return strings.layoutRules.lockedContainer(refusal.container);
+  const text = strings.layoutRules;
+  switch (refusal.reason) {
+    case "locked":
+      return text.lockedContainer(refusal.container);
+    case "depth":
+      return text.tooDeep(refusal.name, MAX_DEPTH);
+    case "group-depth":
+      return text.groupTooDeep(MAX_DEPTH);
+    case "group-size":
+      return text.groupTooLarge;
+    case "ungroup":
+      return text.ungroupedTooFar(refusal.name);
+    case "placement":
+      return placementText(refusal.element, refusal.layout, isNew);
   }
-  if (refusal.reason === "depth") {
-    return strings.layoutRules.tooDeep(refusal.name, MAX_DEPTH);
-  }
-  return placementText(refusal.element, refusal.layout, isNew);
 };
 
 /** An element on its way into an automatic container. */
@@ -284,47 +333,6 @@ export const itemOnDisplay = (
   translateItem(item, origin.x, origin.y);
   return item;
 };
-
-/** The coordinates that an element stores along one side. Only these have a limit. */
-const storedCoordinates = (
-  item: StudioItem,
-  axis: "x" | "y",
-  definitions: PrimitiveDefinition[]
-): number[] => {
-  if (item.kind === "widget") return [item.frame[axis]];
-  if (item.kind === "container") return [item[axis]];
-  const { primitive } = item;
-  const values: Record<string, unknown> = { ...primitive };
-  const { fields = [] } =
-    definitions.find(({ type }) => type === primitive.type) ?? {};
-  return fields.flatMap((field) => {
-    const value = values[field.key];
-    if (field.shape === "points") {
-      return pointsOf(value).map(([x, y]) => (axis === "x" ? x : y));
-    }
-    const isOnAxis = field.shape === "coordinate" && field.axis === axis;
-    return isOnAxis && typeof value === "number" ? [value] : [];
-  });
-};
-
-/** How far to move coordinates so that the backend accepts all of them, and no farther. */
-const wayBack = (stored: number[], extent: number): number => {
-  const [first, last] = positionRange(extent);
-  const before = Math.max(0, first - Math.min(...stored));
-  return before || Math.min(0, last - Math.max(...stored));
-};
-
-/** Moves an element back to where the backend accepts it. A layout can place it anywhere. */
-export const keepInReach = (
-  item: StudioItem,
-  { width, height }: Dashboard["display"],
-  definitions: PrimitiveDefinition[]
-): void =>
-  translateItem(
-    item,
-    wayBack(storedCoordinates(item, "x", definitions), width),
-    wayBack(storedCoordinates(item, "y", definitions), height)
-  );
 
 /**
  * Leaves an item that was moved by hand in the container it was dropped on. Its place in there

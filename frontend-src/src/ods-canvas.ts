@@ -1135,7 +1135,12 @@ export class OdsCanvas extends LitElement {
     };
     const stopWatching = this.watchEscape(clear, before);
     const sticky: StickyState = {};
-    const targets = moveTargets(this.dashboard, moving, this.measure);
+    const targets = moveTargets(
+      this.dashboard,
+      moving,
+      this.measure,
+      this.primitives
+    );
     const snap = snapTargetsFor(
       this.dashboard,
       moving,

@@ -175,6 +175,7 @@
     "src/display-profiles.ts",
     "src/ids.ts",
     "src/resize.ts",
+    "src/stored-limits.ts",
     "src/scale.ts",
     "src/clipboard.ts",
     "src/nudge.ts",

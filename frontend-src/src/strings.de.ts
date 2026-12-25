@@ -13,6 +13,8 @@ export const german: StringsOverride = {
     close: "Schließen",
     apply: "Übernehmen",
     applying: "Wird übernommen…",
+    nameTooLong: (most: number): string =>
+      `Der Name ist zu lang. Er kann höchstens ${most} Zeichen haben.`,
   },
 
   commands: {
@@ -883,6 +885,14 @@ export const german: StringsOverride = {
       `${name} ist gesperrt. Entsperre den Container, um etwas hineinzulegen.`,
     tooDeep: (name: string, levels: number): string =>
       `${name} passt dort nicht hin. Container gehen höchstens ${levels} Ebenen tief.`,
+    groupTooDeep: (levels: number): string =>
+      `Diese Elemente lassen sich nicht gruppieren. ` +
+      `Container gehen höchstens ${levels} Ebenen tief.`,
+    groupTooLarge:
+      "Diese Elemente liegen zu weit auseinander. Eine Gruppe kann höchstens doppelt so breit und doppelt so hoch wie das Display sein.",
+    ungroupedTooFar: (name: string): string =>
+      `${name} läge zu weit außerhalb des Displays. ` +
+      "Schiebe die Gruppe näher an das Display und hebe die Gruppierung dann auf.",
     changeFailed: "Die Anordnung konnte nicht geändert werden",
     looksDifferent: (names: string): string =>
       `Diese Elemente können jetzt anders aussehen: ${names}`,

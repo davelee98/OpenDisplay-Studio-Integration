@@ -14,6 +14,7 @@ import { inputValue } from "./dom";
 import { PALETTE_COLORS, PALETTE_LABELS } from "./display-profiles";
 import { emit, type DashboardAction, type OdsEvent } from "./events";
 import type { ContextMenuEntry } from "./ods-context-menu";
+import { MAX_NAME_LENGTH } from "./stored-limits";
 import { strings } from "./strings";
 import {
   baseStyles,
@@ -287,6 +288,7 @@ export class OdsDashboardCard extends LitElement {
                 <input
                   class="dashboard-rename-input"
                   aria-label=${strings.gallery.renameField(name)}
+                  maxlength=${MAX_NAME_LENGTH}
                   .value=${this.draftName}
                   @input=${this.onRenameInput}
                   @keydown=${this.onRenameKeyDown}
