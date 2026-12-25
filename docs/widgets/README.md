@@ -12,9 +12,9 @@ widgets do. To write your own widget see [the widget SDK](../widget-sdk.md).
 | Option | Key | What it does |
 |---|---|---|
 | Show frame | `showFrame` | Draws the frame and the background. Turn it off to place the content straight onto the dashboard. |
-| Corner radius | `cornerRadius` | How round the corners of the frame are. |
+| Corner radius | `cornerRadius` | How round the corners of the frame are. Hidden without the frame where it changes nothing. |
 | Color | `color` | The color of everything drawn: text, icons, lines and the frame. |
-| Background | `background` | What is filled behind it. |
+| Background | `background` | What is filled behind it. Hidden without the frame where it changes nothing. |
 | Font | `font` | Any font that comes with OpenDisplay Studio or that you installed in Settings. |
 
 Colors are picked from the colors of the display, so white on black is two colors, and on
@@ -80,14 +80,14 @@ a display with red and yellow you can have yellow on red. A few widgets also hav
 
 **Presentation**
 
-| Option | Key | Values | Default |
-|---|---|---|---|
-| Group by day | `groupByDay` | on / off | on |
-| Show time | `showTime` | on / off | on |
-| Show location | `showLocation` | on / off | off |
-| Show calendar icons | `showIcons` | on / off | off |
-| Show calendar label | `showCalendarLabel` | on / off | on |
-| 24 h clock | `use24h` | on / off | on |
+| Option | Key | Values | Default | Shows only when |
+|---|---|---|---|---|
+| Group by day | `groupByDay` | on / off | on |  |
+| Show time | `showTime` | on / off | on |  |
+| Show location | `showLocation` | on / off | off |  |
+| Show calendar icons | `showIcons` | on / off | off |  |
+| Show calendar label | `showCalendarLabel` | on / off | on |  |
+| 24 h clock | `use24h` | on / off | on | `showTime` is on |
 
 **Appearance**
 
@@ -317,49 +317,49 @@ for declined invitations, and the color is that of the calendar.
 
 **Content**
 
-| Option | Key | Values | Default |
-|---|---|---|---|
-| Show times | `includeTime` | on / off | on |
-| 24 h clock | `use24h` | on / off | on |
-| Show descriptions | `includeDescription` | on / off | on |
-| Show places | `showLocation` | on / off | off |
-| Date format | `dateFormat` | one of `short`, `full`, `numeric` | `short` |
-| Hide events that have ended | `hidePast` | on / off | on |
-| Highlight today | `highlightToday` | on / off | on |
+| Option | Key | Values | Default | Shows only when |
+|---|---|---|---|---|
+| Show times | `includeTime` | on / off | on |  |
+| 24 h clock | `use24h` | on / off | on |  |
+| Show descriptions | `includeDescription` | on / off | on | `view` is `upcoming` or `agenda` or `day` or `week` |
+| Show places | `showLocation` | on / off | off | `view` is `upcoming` or `agenda` or `day` or `week` |
+| Date format | `dateFormat` | one of `short`, `full`, `numeric` | `short` | `view` is `upcoming` or `agenda` or `day` or `week` |
+| Hide events that have ended | `hidePast` | on / off | on | `view` is `upcoming` or `agenda` or `day` or `week` |
+| Highlight today | `highlightToday` | on / off | on |  |
+| Larger text | `zoom` | on / off | off |  |
+| Text size | `textSize` | number 10 to 128 | automatic |  |
 
 **Upcoming and agenda**
 
-| Option | Key | Values | Default |
-|---|---|---|---|
-| Days to show (upcoming) | `days` | number 1 to 7 | `3` |
-| Today only (upcoming) | `todayOnly` | on / off | off |
-| Days to look ahead | `lookahead` | number 1 to 60 | `14` |
-| Columns (upcoming) | `columns` | one of `auto`, `1`, `2`, `3` | `auto` |
-| Number the events (upcoming) | `showIndex` | on / off | on |
-| Show the title bar (upcoming) | `showTitleBar` | on / off | on |
-| Title bar text (empty for the default) | `titleBarText` | text | empty |
-| Vertical alignment (upcoming) | `alignment` | one of `top`, `center`, `bottom` | `top` |
-| Larger text | `zoom` | on / off | off |
-| Text size | `textSize` | number 10 to 128 | automatic |
+| Option | Key | Values | Default | Shows only when |
+|---|---|---|---|---|
+| Days to show (upcoming) | `days` | number 1 to 7 | `3` | `todayOnly` is off |
+| Today only (upcoming) | `todayOnly` | on / off | off | `view` is `upcoming` |
+| Days to look ahead | `lookahead` | number 1 to 60 | `14` | `view` is `upcoming` or `agenda` |
+| Columns (upcoming) | `columns` | one of `auto`, `1`, `2`, `3` | `auto` | `view` is `upcoming` |
+| Number the events (upcoming) | `showIndex` | on / off | on | `view` is `upcoming` |
+| Show the title bar (upcoming) | `showTitleBar` | on / off | on | `view` is `upcoming` |
+| Title bar text (empty for the default) | `titleBarText` | text | empty | `showTitleBar` is on |
+| Vertical alignment (upcoming) | `alignment` | one of `top`, `center`, `bottom` | `top` | `view` is `upcoming` |
 
 **One day or week by the hour**
 
-| Option | Key | Values | Default |
-|---|---|---|---|
-| First hour | `firstHour` | number 0 to 23 | `7` |
-| Last hour | `lastHour` | number 1 to 24 | `21` |
-| Line at the time of the last refresh | `showNow` | on / off | off |
+| Option | Key | Values | Default | Shows only when |
+|---|---|---|---|---|
+| First hour | `firstHour` | number 0 to 23 | `7` | `view` is `day` or `week` |
+| Last hour | `lastHour` | number 1 to 24 | `21` | `view` is `day` or `week` |
+| Line at the time of the last refresh | `showNow` | on / off | off | `view` is `day` or `week` |
 
 **Weeks**
 
-| Option | Key | Values | Default |
-|---|---|---|---|
-| Weeks to show | `weeks` | one of `auto`, `1`, `2`, `3`, `4`, `5`, `6` | `auto` |
-| Weeks start from | `monthMode` | one of `rolling`, `month` | `rolling` |
-| First day of the week | `firstDay` | one of `monday`, `tuesday`, `wednesday`, `thursday`, `friday`, `saturday`, `sunday` | `monday` |
-| Show week numbers | `weekNumbers` | on / off | off |
-| Show the month | `monthHeader` | on / off | off |
-| Shade weekends | `shadeWeekends` | on / off | on |
+| Option | Key | Values | Default | Shows only when |
+|---|---|---|---|---|
+| Weeks to show | `weeks` | one of `auto`, `1`, `2`, `3`, `4`, `5`, `6` | `auto` | `view` is `weeks` |
+| Weeks start from | `monthMode` | one of `rolling`, `month` | `rolling` | `view` is `weeks` |
+| First day of the week | `firstDay` | one of `monday`, `tuesday`, `wednesday`, `thursday`, `friday`, `saturday`, `sunday` | `monday` | `view` is `week` or `weeks` |
+| Show week numbers | `weekNumbers` | on / off | off | `view` is `weeks` |
+| Show the month | `monthHeader` | on / off | off | `view` is `weeks` |
+| Shade weekends | `shadeWeekends` | on / off | on | `view` is `week` or `weeks` |
 
 **Filters**
 
@@ -412,12 +412,12 @@ None. There is nothing to pick for this widget.
 
 **Shows the last refresh, not live time**
 
-| Option | Key | Values | Default |
-|---|---|---|---|
-| Show | `format` | one of `both`, `time`, `date` | `both` |
-| 24 h clock | `use24h` | on / off | on |
-| Show weekday | `showWeekday` | on / off | on |
-| Size | `size` | one of `auto`, `small`, `medium` | `auto` |
+| Option | Key | Values | Default | Shows only when |
+|---|---|---|---|---|
+| Show | `format` | one of `both`, `time`, `date` | `both` |  |
+| 24 h clock | `use24h` | on / off | on | `format` is `both` or `time` |
+| Show weekday | `showWeekday` | on / off | on | `format` is `both` or `date` |
+| Size | `size` | one of `auto`, `small`, `medium` | `auto` |  |
 
 ### Examples
 
@@ -664,15 +664,15 @@ are left out, so the dial itself is as big as it can be.
 
 **Content**
 
-| Option | Key | Values | Default |
-|---|---|---|---|
-| Show name | `showName` | on / off | on |
-| Show value | `showValue` | on / off | on |
-| Show unit | `showUnit` | on / off | on |
-| Decimals | `decimals` | one of `auto`, `0`, `1`, `2`, `3` | `1` |
-| Style | `style` | one of `needle`, `arc` | `needle` |
-| Show ticks | `showTicks` | on / off | on |
-| Show minimum and maximum | `showLimits` | on / off | on |
+| Option | Key | Values | Default | Shows only when |
+|---|---|---|---|---|
+| Show name | `showName` | on / off | on |  |
+| Show value | `showValue` | on / off | on |  |
+| Show unit | `showUnit` | on / off | on | `showValue` is on |
+| Decimals | `decimals` | one of `auto`, `0`, `1`, `2`, `3` | `1` | `showValue` is on |
+| Style | `style` | one of `needle`, `arc` | `needle` |  |
+| Show ticks | `showTicks` | on / off | on |  |
+| Show minimum and maximum | `showLimits` | on / off | on |  |
 
 **Scale**
 
@@ -838,15 +838,15 @@ Values beyond the limits remain visible.
 
 **Chart**
 
-| Option | Key | Values | Default |
-|---|---|---|---|
-| Time shown | `span` | one of `hours`, `4-weeks`, `3-months`, `12-months`, `5-years` | `hours` |
-| Hours to show | `hours` | number 1 to 168 | `24` |
-| Amounts as bars | `bars` | on / off | off |
-| Extend scale down to | `low` | number | automatic |
-| Extend scale up to | `high` | number | automatic |
-| Show legend | `showLegend` | on / off | on |
-| 24 h clock | `use24h` | on / off | on |
+| Option | Key | Values | Default | Shows only when |
+|---|---|---|---|---|
+| Time shown | `span` | one of `hours`, `4-weeks`, `3-months`, `12-months`, `5-years` | `hours` |  |
+| Hours to show | `hours` | number 1 to 168 | `24` | `span` is `hours` |
+| Amounts as bars | `bars` | on / off | off |  |
+| Extend scale down to | `low` | number | automatic |  |
+| Extend scale up to | `high` | number | automatic |  |
+| Show legend | `showLegend` | on / off | on |  |
+| 24 h clock | `use24h` | on / off | on | `span` is `hours` |
 
 ### Examples
 
@@ -910,9 +910,9 @@ or there twice, as on a clock.
 
 **Appearance**
 
-| Option | Key | Values | Default |
-|---|---|---|---|
-| Rain color | `accentColor` | color | `accent` |
+| Option | Key | Values | Default | Shows only when |
+|---|---|---|---|---|
+| Rain color | `accentColor` | color | `accent` | `rain` is `auto` or `amount` or `chance` |
 
 ### Examples
 
@@ -1031,12 +1031,12 @@ of the room or person. A time is never cut off.
 
 **Appearance**
 
-| Option | Key | Values | Default |
-|---|---|---|---|
-| Lesson in progress | `highlightColor` | color | `accent` |
-| Show grid lines | `showGrid` | on / off | on |
-| Grid line color | `gridColor` | color | automatic |
-| Show footer | `showFooter` | on / off | on |
+| Option | Key | Values | Default | Shows only when |
+|---|---|---|---|---|
+| Lesson in progress | `highlightColor` | color | `accent` |  |
+| Show grid lines | `showGrid` | on / off | on |  |
+| Grid line color | `gridColor` | color | automatic | `showGrid` is on |
+| Show footer | `showFooter` | on / off | on |  |
 
 ### Examples
 
@@ -1324,14 +1324,14 @@ unavailable, such as "+5 more, 2 active". An open door is never left out for a c
 
 **Content**
 
-| Option | Key | Values | Default |
-|---|---|---|---|
-| Show only what is active | `onlyActive` | on / off | off |
-| Text when nothing is active | `emptyText` | text | empty |
-| Columns | `columns` | one of `auto`, `1`, `2`, `3` | `auto` |
-| Show icon | `showIcon` | on / off | on |
-| Show dividers | `showDividers` | on / off | on |
-| Color when active | `activeColor` | color | `accent` |
+| Option | Key | Values | Default | Shows only when |
+|---|---|---|---|---|
+| Show only what is active | `onlyActive` | on / off | off |  |
+| Text when nothing is active | `emptyText` | text | empty | `onlyActive` is on |
+| Columns | `columns` | one of `auto`, `1`, `2`, `3` | `auto` |  |
+| Show icon | `showIcon` | on / off | on |  |
+| Show dividers | `showDividers` | on / off | on |  |
+| Color when active | `activeColor` | color | `accent` |  |
 
 **Appearance**
 
@@ -1384,12 +1384,12 @@ None. There is nothing to pick for this widget.
 
 **Shows the day of the last refresh**
 
-| Option | Key | Values | Default |
-|---|---|---|---|
-| Show | `show` | one of `both`, `sun`, `moon` | `both` |
-| Show day length | `showDayLength` | on / off | on |
-| 24 h clock | `use24h` | on / off | on |
-| Size | `size` | one of `auto`, `small`, `medium` | `auto` |
+| Option | Key | Values | Default | Shows only when |
+|---|---|---|---|---|
+| Show | `show` | one of `both`, `sun`, `moon` | `both` |  |
+| Show day length | `showDayLength` | on / off | on | `show` is `both` or `sun` |
+| 24 h clock | `use24h` | on / off | on | `show` is `both` or `sun` |
+| Size | `size` | one of `auto`, `small`, `medium` | `auto` |  |
 
 ### Examples
 
@@ -1532,15 +1532,15 @@ Home Assistant does not report that.
 
 **Content**
 
-| Option | Key | Values | Default |
-|---|---|---|---|
-| Maximum number of items | `maxItems` | number 1 to 50 | automatic |
-| Show completed items | `showCompleted` | on / off | off |
-| Show due date | `showDue` | on / off | on |
-| 24 h clock | `use24h` | on / off | on |
-| Text when nothing is left to do | `emptyText` | text | empty |
-| Overdue color | `overdueColor` | color | `accent` |
-| Show dividers | `showDividers` | on / off | on |
+| Option | Key | Values | Default | Shows only when |
+|---|---|---|---|---|
+| Maximum number of items | `maxItems` | number 1 to 50 | automatic |  |
+| Show completed items | `showCompleted` | on / off | off |  |
+| Show due date | `showDue` | on / off | on |  |
+| 24 h clock | `use24h` | on / off | on | `showDue` is on |
+| Text when nothing is left to do | `emptyText` | text | empty |  |
+| Overdue color | `overdueColor` | color | `accent` |  |
+| Show dividers | `showDividers` | on / off | on |  |
 
 **Appearance**
 

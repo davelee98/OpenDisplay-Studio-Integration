@@ -57,6 +57,7 @@ options:
         label: Corner radius
         default: 6
         selector: { number: { min: 0, max: 24, mode: box } }
+        showWhen: { showFrame: true }
       - key: color
         label: Color
         default: black
@@ -65,6 +66,7 @@ options:
         label: Background
         default: white
         selector: { opendisplay_color: {} }
+        showWhen: { showFrame: true }
       - key: font
         label: Font
         default: ppb.ttf

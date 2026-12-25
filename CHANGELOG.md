@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- See only the options that matter. An Inklet hides an option while it changes nothing: Calendar
+  shows the settings of the view you chose, and History chart asks for hours only when it shows
+  hours. A hidden option keeps its value and comes back with it. Your own widgets can do the same
+  with `showWhen` in `widget.yml`.
 - See the energy of your home at a glance. The new widget Energy overview shows solar, grid, battery
   and home, now and today. It takes the sources of Home Assistant's energy dashboard, so there is
   nothing to pick.
