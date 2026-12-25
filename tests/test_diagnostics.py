@@ -1083,7 +1083,7 @@ async def test_margins_are_told_as_numbers_when_a_frame_hides_something(
     device_id = list_display_devices(hass)[0]["id"]
     margins = {"top": 7, "right": 13, "bottom": 21, "left": 2}
     await studio.display_settings.async_set_margins(
-        device_id, "Hall", margins, (800, 480)
+        device_id, "Hall", margins, (800, 480), 0
     )
 
     report = await async_get_config_entry_diagnostics(hass, entry)

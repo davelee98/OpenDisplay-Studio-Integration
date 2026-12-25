@@ -205,6 +205,7 @@ async def test_edits_sends_and_the_media_source_share_two_places(  # noqa: PLR09
             "Hall",
             {"top": 7, "right": 13, "bottom": 21, "left": 2},
             (800, 480),
+            0,
         )
     # Studio keeps the kitchen up to date, and that begins now.
     monkeypatch.setattr(refresh_rules, "SETTLE_TIME", timedelta(0))

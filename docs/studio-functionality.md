@@ -457,8 +457,9 @@ It takes the ID of a Ready dashboard as `dashboard_id`; the automation editor li
 Optional `device_id` names one or more displays to use instead of the linked one. Any HA user can
 call it.
 
-- The dashboard is drawn once. Each display in turn gets that same picture, as **Send to device**
-  would send it.
+- The dashboard is drawn once for each different frame, always with the same data. Displays whose
+  frames hide the same pixels, or nothing, get the same picture. It goes to one display after the
+  other, as **Send to device** would send it.
 - A Draft, a broken or unknown dashboard, an empty list of displays, or no display at all is
   refused and nothing is sent.
 - An automation updates a display at most once in its minimum interval: 15 minutes on battery, solar

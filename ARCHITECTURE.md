@@ -90,7 +90,9 @@ place with the proportions of the dashboard, in the middle of what can be seen. 
 whether there is one. The display is the one a picture is sent to, and for the previews, the
 thumbnails and the Media Source the one the dashboard is linked to. There is none without a display,
 for one that was removed, when nothing is hidden, and when the picture has not the size of the
-display. OpenDisplay shrinks such a picture, and nobody can tell where it ends up.
+display. OpenDisplay shrinks such a picture, and nobody can tell where it ends up. There is none
+either when the display was replaced by one on which the margins hide more than half. `marginsError`
+says so, as it does for a damaged entry.
 
 With a `Fit`, `fit_elements.py` makes the finished elements smaller, after the layout and right
 before the drawing. A scaled picture would have gray pixels, or letters without some of their lines.
@@ -114,7 +116,7 @@ whole pixels of a picture as it is sent now. It is for administrators only. Left
 can hide at most half of the display, and so can top and bottom. Four zeros remove the entry. The
 answer is `{margins: {...}}`. The errors are `display_unknown`, `display_unavailable` (its size is
 not known), `invalid_margins` and `save_unconfirmed`. `subscribe_displays` and `list_devices` have
-the `margins` of each display. `compose_preview` answers `hidden`, the margins at the edges of the
+the `margins` of each display, and `marginsError` if they do not count. `compose_preview` answers `hidden`, the margins at the edges of the
 dashboard, and `fit` with `scale`, `x`, `y`, `width` and `height`, both only if there is a `Fit`.
 Changed margins make a display due that Studio keeps up to date.
 

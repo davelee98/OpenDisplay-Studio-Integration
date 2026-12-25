@@ -1,4 +1,4 @@
-"""Draw a dashboard once and send its picture to displays, for editor and action."""
+"""Draw a dashboard and send its picture to displays, for editor and action."""
 
 from __future__ import annotations
 
@@ -407,7 +407,9 @@ async def async_send_dashboard(
     request: SendRequest,
 ) -> SentDashboard:
     """
-    Draw a validated dashboard once and upload that picture to each display in turn.
+    Draw a validated dashboard and upload its picture to each display in turn.
+
+    It is drawn once for each different frame of the displays, with the same data.
 
     A display that may not be updated yet gets the dashboard later, see `send_rules.py`.
     One that already shows exactly this picture is skipped, unless `force` is set. It is

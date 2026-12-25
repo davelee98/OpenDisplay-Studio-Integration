@@ -13,7 +13,12 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from .const import DOMAIN
-from .devices import display_size, list_known_displays, power_source
+from .devices import (
+    configured_rotation,
+    display_size,
+    list_known_displays,
+    power_source,
+)
 from .schedule_changes import async_change_schedule
 from .schedule_store import default_minimum
 from .schedules import LONGEST_INTERVAL
@@ -75,7 +80,6 @@ def _describe_display(hass: HomeAssistant, display: dict[str, Any]) -> dict[str,
     device_id = display["deviceId"]
     schedule = studio.schedules.get(device_id)
     error = studio.schedules.error(device_id)
-    margins_error = studio.display_settings.error(device_id)
     delivered_at = studio.delivery_times.last(device_id)
     return {
         **display,
@@ -87,8 +91,7 @@ def _describe_display(hass: HomeAssistant, display: dict[str, Any]) -> dict[str,
             "longestMinutes": _minutes(LONGEST_INTERVAL),
         },
         "pending": _pending(hass, device_id),
-        "margins": studio.display_settings.margins(device_id)._asdict(),
-        **({"marginsError": margins_error} if margins_error else {}),
+        **studio.display_settings.describe(device_id),
         **({"lastDeliveredAt": delivered_at.isoformat()} if delivered_at else {}),
     }
 
@@ -198,9 +201,12 @@ async def websocket_set_display_margins(
     try:
         name = known_name(hass, device_id)
         size = display_size(hass, device_id)
-        if size is None:
+        rotation = configured_rotation(hass, device_id)
+        if size is None or rotation is None:
             raise refusal("display_unavailable", display=name)
-        await settings.async_set_margins(device_id, name, msg["margins"], size)
+        await settings.async_set_margins(
+            device_id, name, msg["margins"], size, rotation
+        )
     except ServiceValidationError as err:
         connection.send_error(msg["id"], str(err.translation_key), str(err))
     except DashboardValidationError as err:

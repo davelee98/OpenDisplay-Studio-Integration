@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import TYPE_CHECKING, Any
 
 import pytest
 from PIL import Image, ImageChops
 
-from custom_components.opendisplay_studio import compiler, contained_drawing, rendering
+from custom_components.opendisplay_studio import (
+    compiler,
+    contained_drawing,
+    display_settings,
+    rendering,
+)
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
 from custom_components.opendisplay_studio.delivery import (
     async_render_dashboard,
@@ -17,7 +23,12 @@ from custom_components.opendisplay_studio.display_settings import (
     SETTINGS_KEY,
     DisplaySettingsStore,
 )
-from custom_components.opendisplay_studio.margins import NO_MARGINS, Margins
+from custom_components.opendisplay_studio.margins import (
+    NO_MARGINS,
+    Margins,
+    check_room,
+)
+from custom_components.opendisplay_studio.websocket_displays import _describe_displays
 from custom_components.opendisplay_studio.widgets import WidgetRegistry
 
 from .test_automatic_layout import MODES, automatic, block
@@ -76,11 +87,14 @@ async def hide(
     studio: OpenDisplayStudioData,
     device_id: str,
     size: tuple[int, int] = LANDSCAPE,
+    rotation: int = 0,
     **margins: int,
 ) -> None:
     """Let the frame of a display hide something: `MARGINS` without a choice."""
     hidden = {**NOTHING, **margins} if margins else MARGINS
-    await studio.display_settings.async_set_margins(device_id, "Hall", hidden, size)
+    await studio.display_settings.async_set_margins(
+        device_id, "Hall", hidden, size, rotation
+    )
 
 
 def turned_display(rotation: int, **display: Any) -> dict[str, Any]:
@@ -233,6 +247,30 @@ class TestWhatADisplayGets:
         assert await media_picture(hass, dashboard["id"]) == expected
 
 
+async def test_margins_without_room_on_a_smaller_panel_are_told(
+    hass: HomeAssistant, studio: OpenDisplayStudioData, call: Call
+) -> None:
+    """The panel was replaced since they were saved. Its pictures leave nothing free."""
+    hall = add_display(hass, "Hall")
+    await hide(studio, hall, left=390)
+
+    async def told() -> dict[str, Any]:
+        [device] = (await call("list_devices"))["result"]["devices"]
+        assert device["margins"] == {**NOTHING, "left": 390}
+        return dict(device)
+
+    assert "marginsError" not in await told()
+    [panel] = entry_of(hass, hall).runtime_data.device_config.displays
+    panel.pixel_width, panel.pixel_height = SMALL
+    message = "Hall: left and right can hide at most 148 pixels together"
+
+    assert (await told())["marginsError"] == message
+    [display] = _describe_displays(hass)
+    assert display["marginsError"] == message
+    value = design(width=SMALL[0], height=SMALL[1], deviceId=hall)
+    assert "fit" not in (await call("compose_preview", dashboard=value))["result"]
+
+
 class TestWithoutMargins:
     async def test_nothing_is_scaled_and_the_bytes_are_the_same(
         self,
@@ -250,7 +288,7 @@ class TestWithoutMargins:
         await hide(studio, cleared)
         await hide(studio, removed)
         await studio.display_settings.async_set_margins(
-            cleared, "Cleared", NOTHING, LANDSCAPE
+            cleared, "Cleared", NOTHING, LANDSCAPE, 0
         )
         entry = hass.config_entries.async_entry_for_domain_unique_id(
             "opendisplay", "Removed"
@@ -314,7 +352,7 @@ class TestWhatIsStored:
         assert again.margins(hall) == Margins(**MARGINS)
 
         await studio.display_settings.async_set_margins(
-            hall, "Hall", NOTHING, LANDSCAPE
+            hall, "Hall", NOTHING, LANDSCAPE, 0
         )
         assert hass_storage[SETTINGS_KEY]["data"] == {"displays": {}}
 
@@ -329,7 +367,7 @@ class TestWhatIsStored:
     ) -> None:
         """OpenDisplay turns every picture clockwise by what the panel says."""
         hall = add_display(hass, "Hall", turned_by=before)
-        await hide(studio, hall)
+        await hide(studio, hall, rotation=before)
 
         def on_the_glass(turned_by: int) -> Image.Image:
             picture = Image.new("RGB", (100, 100), "black")
@@ -420,7 +458,7 @@ class TestWhatIsStored:
         await studio.display_settings.async_load()
         await hide(studio, hall)
         await studio.display_settings.async_set_margins(
-            hall, "Hall", NOTHING, LANDSCAPE
+            hall, "Hall", NOTHING, LANDSCAPE, 0
         )
 
         stored = hass_storage[SETTINGS_KEY]["data"]
@@ -441,6 +479,36 @@ class TestWhatIsStored:
 
 
 class TestTheCommand:
+    async def test_a_display_that_unloads_during_the_save_keeps_its_rotation(
+        self,
+        hass: HomeAssistant,
+        studio: OpenDisplayStudioData,
+        hass_storage: dict[str, Any],
+        call: Call,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        hall = add_display(hass, "Hall", turned_by=90)
+        reached = asyncio.Event()
+
+        def check(*arguments: Any) -> None:
+            check_room(*arguments)
+            reached.set()
+
+        monkeypatch.setattr(display_settings, "check_room", check)
+
+        # Another save is not done yet, so this one waits.
+        async with studio.display_settings._lock:
+            answer = hass.async_create_task(
+                call("set_display_margins", device_id=hall, margins=MARGINS)
+            )
+            await reached.wait()
+            del entry_of(hass, hall).runtime_data
+
+        assert (await answer)["success"]
+
+        entry = {"margins": MARGINS, "configuredRotation": 90}
+        assert hass_storage[SETTINGS_KEY]["data"] == {"displays": {hall: entry}}
+
     @pytest.mark.parametrize(
         ("name", "margins", "code"),
         [

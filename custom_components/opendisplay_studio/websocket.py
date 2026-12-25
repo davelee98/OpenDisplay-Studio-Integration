@@ -581,7 +581,7 @@ async def websocket_reload_widgets(
 def _devices_with_margins(hass: HomeAssistant) -> list[dict[str, Any]]:
     settings = hass.data[DOMAIN].display_settings
     return [
-        {**device, "margins": settings.margins(device["id"])._asdict()}
+        {**device, **settings.describe(device["id"])}
         for device in list_display_devices(hass)
     ]
 
