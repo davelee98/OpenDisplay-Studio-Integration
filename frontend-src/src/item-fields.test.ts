@@ -7,6 +7,7 @@ import {
 } from "./item-fields";
 import {
   circleItem,
+  containerItem,
   primitiveItem,
   dashboardWith,
   rectangleItem,
@@ -14,10 +15,45 @@ import {
   widgetItem,
   primitiveDefinitions,
 } from "./test-support";
-import type { PrimitiveDefinition, PrimitiveItem } from "./types";
+import type {
+  ContainerItem,
+  PrimitiveDefinition,
+  PrimitiveItem,
+} from "./types";
 
 const dashboard = dashboardWith();
 const keys = (fields: { key: string }[]) => fields.map((field) => field.key);
+
+describe("the step buttons of a container", () => {
+  // The display is 400 by 300, and both containers are at or past its edge already.
+  const box = { x: 400, y: 300, width: 400, height: 300 };
+  const limits = (container: ContainerItem) =>
+    layoutFields(container, dashboard, primitiveDefinitions).grid.map(
+      ({ key, min, max }) => [key, min, max]
+    );
+
+  it("reach as far as the backend accepts for an automatic one", () => {
+    const automatic = containerItem("row", [], {
+      ...box,
+      layoutRules: { display: "flex" },
+    });
+    expect(limits(automatic)).toEqual([
+      ["x", -400, 800],
+      ["y", -300, 600],
+      ["width", 1, 800],
+      ["height", 1, 600],
+    ]);
+  });
+
+  it("stop at the display for an absolute one, as before", () => {
+    expect(limits(containerItem("box", [], box))).toEqual([
+      ["x", -400, 400],
+      ["y", -300, 300],
+      ["width", 1, 400],
+      ["height", 1, 300],
+    ]);
+  });
+});
 
 describe("layoutFields", () => {
   it("gives widgets position, size and a separate inner padding field", () => {

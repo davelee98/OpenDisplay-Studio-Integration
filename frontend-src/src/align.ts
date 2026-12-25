@@ -1,5 +1,10 @@
 import { anchorFraction } from "./anchor";
-import { itemBounds, translateItem, workingArea } from "./geometry";
+import {
+  itemBounds,
+  limitStoredPlace,
+  translateItem,
+  workingArea,
+} from "./geometry";
 import { locate } from "./tree";
 import type { Dashboard, ItemBounds } from "./types";
 
@@ -44,4 +49,5 @@ export const alignInParent = (
     Math.round(targetX - bounds.x),
     Math.round(targetY - bounds.y)
   );
+  limitStoredPlace(found.item, dashboard.display);
 };

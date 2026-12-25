@@ -77,6 +77,8 @@
     "src/automatic-placement.ts",
     "src/design-policy.ts",
     "src/misplaced-rules.ts",
+    "src/layout-controls.ts",
+    "src/ods-layout-rules.ts",
     "src/palettes.ts",
     "src/ods-popover.ts",
     "src/ods-anchor-picker.ts",
