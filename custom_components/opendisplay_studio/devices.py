@@ -60,8 +60,13 @@ def _entry_device(
     return devices[0] if devices else None
 
 
-def _entry_name(entry: ConfigEntry, device: dr.DeviceEntry | None) -> str:
-    """Return the name of an entry's device, or the title of an entry without one."""
+def _entry_name(entry: ConfigEntry, device: Any) -> str:
+    """
+    Return the name of an entry's device, or the title of the entry if it has none.
+
+    The registry of Home Assistant 2026.10 has a second type of device with the same
+    names. Older versions do not know that type, so it is not named here.
+    """
     return str((device and (device.name_by_user or device.name)) or entry.title)
 
 
@@ -132,10 +137,9 @@ def list_unavailable_displays(hass: HomeAssistant) -> list[str]:
     return sorted(names, key=str.casefold)
 
 
-def _display_entries(
-    hass: HomeAssistant, device: dr.DeviceEntry | None
-) -> Iterator[ConfigEntry]:
+def _display_entries(hass: HomeAssistant, device_id: str) -> Iterator[ConfigEntry]:
     """Go through the entries of a device that belong to OpenDisplay."""
+    device = dr.async_get(hass).async_get(device_id)
     for entry_id in device.config_entries if device else ():
         entry = hass.config_entries.async_get_entry(entry_id)
         if entry is not None and entry.domain == OPENDISPLAY_DOMAIN:
@@ -148,9 +152,10 @@ def display_name(hass: HomeAssistant, device_id: str) -> str | None:
 
     None means that OpenDisplay has no display with this ID.
     """
-    device = dr.async_get(hass).async_get(device_id)
-    entry = next(_display_entries(hass, device), None)
-    return None if entry is None else _entry_name(entry, device)
+    entry = next(_display_entries(hass, device_id), None)
+    if entry is None:
+        return None
+    return _entry_name(entry, dr.async_get(hass).async_get(device_id))
 
 
 def loaded_display(hass: HomeAssistant, device_id: str) -> object | None:
@@ -159,8 +164,7 @@ def loaded_display(hass: HomeAssistant, device_id: str) -> object | None:
 
     It is another object after the entry was loaded again.
     """
-    device = dr.async_get(hass).async_get(device_id)
-    loaded = map(_loaded_data, _display_entries(hass, device))
+    loaded = map(_loaded_data, _display_entries(hass, device_id))
     return next((data for data in loaded if data is not None), None)
 
 
