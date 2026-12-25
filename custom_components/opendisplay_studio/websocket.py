@@ -13,12 +13,7 @@ from .basic_layout import LAYOUT_LIMITS
 from .compiler import DashboardCompileError
 from .const import DOMAIN, INTEGRATION_VERSION, LOGGER, RENDER_HTTP_PATH
 from .dashboard_files import DashboardFileError, export_file
-from .dashboard_import import (
-    Choices,
-    Installation,
-    prepare_import,
-    prepare_new,
-)
+from .dashboard_import import Choices, prepare_import, prepare_new
 from .dashboards import (
     MODES,
     Dashboard,
@@ -30,6 +25,7 @@ from .dashboards import (
 )
 from .delivery import RenderedDashboard, async_render_dashboard
 from .devices import async_send_to_device, list_display_devices
+from .display_change import Installation, change_display
 from .entity_choices import MAX_ENTITIES
 from .entity_places import entity_configs
 from .home_entities import HomeEntities, checked_config
@@ -80,6 +76,18 @@ def _widgets(hass: HomeAssistant) -> WidgetRegistry:
 def _renderer(hass: HomeAssistant) -> OdlRenderService:
     return cast("OdlRenderService", hass.data[DOMAIN].renderer)
 
+
+# The display a design is put on. Validation checks the rest of its settings.
+DISPLAY: Final = vol.Schema(
+    {
+        vol.Required("width"): int,
+        vol.Required("height"): int,
+        vol.Required("palette"): vol.In(list(PALETTE_COLORS)),
+    },
+    extra=vol.ALLOW_EXTRA,
+)
+# Which color of the palette each color that it lacks becomes.
+COLOR_MAP: Final = {str: str}
 
 # The answers both imports can give to the report of a file.
 FILE_CHOICES: Final = {
@@ -569,16 +577,9 @@ def websocket_export_broken_dashboard(
         vol.Required("type"): "opendisplay_studio/prepare_import",
         vol.Required("file"): object,
         vol.Required("mode"): vol.In(sorted(MODES)),
-        vol.Required("display"): vol.Schema(
-            {
-                vol.Required("width"): int,
-                vol.Required("height"): int,
-                vol.Required("palette"): vol.In(list(PALETTE_COLORS)),
-            },
-            extra=vol.ALLOW_EXTRA,
-        ),
+        vol.Required("display"): DISPLAY,
         vol.Optional("choices", default=dict): {
-            vol.Optional("colorMap", default=dict): {str: str},
+            vol.Optional("colorMap", default=dict): COLOR_MAP,
             **FILE_CHOICES,
         },
     }
@@ -601,6 +602,33 @@ async def websocket_prepare_import(
             installation,
         )
     except (DashboardFileError, DashboardValidationError) as err:
+        _error(connection, msg, err)
+        return
+    connection.send_result(msg["id"], result)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "opendisplay_studio/change_display",
+        vol.Required("dashboard"): dict,
+        vol.Required("display"): DISPLAY,
+        vol.Optional("colorMap", default=dict): COLOR_MAP,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def websocket_change_display(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Return the elements of the open dashboard for another display."""
+    installation = await _async_installation(hass)
+    try:
+        result = change_display(
+            msg["dashboard"], msg["display"], msg["colorMap"], installation
+        )
+    except DashboardValidationError as err:
         _error(connection, msg, err)
         return
     connection.send_result(msg["id"], result)
@@ -643,6 +671,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, websocket_export_dashboard)
     websocket_api.async_register_command(hass, websocket_export_broken_dashboard)
     websocket_api.async_register_command(hass, websocket_prepare_import)
+    websocket_api.async_register_command(hass, websocket_change_display)
     websocket_api.async_register_command(hass, websocket_read_dashboard_file)
     websocket_api.async_register_command(hass, websocket_list_icons)
     websocket_api.async_register_command(hass, websocket_list_devices)
