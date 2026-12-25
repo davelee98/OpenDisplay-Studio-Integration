@@ -11,7 +11,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, NamedTuple
 from uuid import uuid4
 
-from homeassistant.core import CALLBACK_TYPE, CoreState, HomeAssistant
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant
 from homeassistant.helpers.storage import Store
 
 from .basic_layout import apply_layout, as_advanced, in_regions, validate_layout
@@ -26,6 +26,7 @@ from .items import element_label, validate_items
 from .listeners import Listeners
 from .palette import PALETTE_COLORS
 from .primitives import DEFAULT_PRIMITIVES, PrimitiveRegistry
+from .stored_file import async_save_confirmed
 from .validation import (
     DashboardValidationError,
     ModeIsFixedError,
@@ -61,10 +62,6 @@ PALETTES = frozenset(PALETTE_COLORS)
 # Advanced: a free canvas. Basic: a grid of regions with a widget in each.
 TIME_FORMATS = ("12", "24")
 MODES = frozenset({"advanced", "basic"})
-
-
-class SaveUnconfirmedError(Exception):
-    """The dashboards file could not be verified after saving."""
 
 
 class DashboardConflictError(Exception):
@@ -542,20 +539,10 @@ class DashboardStore:
 
     async def _async_save(self, records: dict[str, _Record]) -> None:
         """Publish changes only after reading them back under the same write lock."""
-        # At shutdown Store would return a queued write without touching the disk.
-        if self._hass.state is CoreState.stopping:
-            raise SaveUnconfirmedError("Home Assistant is stopping")
         data = {
             **self._data,
             "dashboards": [record.stored for record in records.values()],
         }
-        try:
-            # Store logs some write failures without raising them.
-            await self._store.async_save(data)
-            stored = await self._store.async_load()
-        except Exception as err:
-            raise SaveUnconfirmedError("could not verify the dashboards file") from err
-        if stored != data:
-            raise SaveUnconfirmedError("the dashboards file differs from the save")
+        await async_save_confirmed(self._hass, self._store, data, "dashboards")
         self._records = records
         self._listeners.tell()

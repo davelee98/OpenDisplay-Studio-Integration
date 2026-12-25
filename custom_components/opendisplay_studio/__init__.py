@@ -11,8 +11,12 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 
-from .cache import RenderCache
+# Before any module that uses a library, see there.
 from .compat import library_problem  # noqa: F401
+
+# isort: split
+from .auto_refresh import AutoRefresh
+from .cache import RenderCache
 from .const import (
     DOMAIN,
     RENDER_CACHE_MAX_ITEMS,
@@ -29,6 +33,7 @@ from .measure import use_font_directories
 from .panel import async_register_panel
 from .pending_sends import PendingSends, async_pace_sends
 from .rendering import OdlRenderService
+from .schedule_store import ScheduleStore
 from .send_action import async_register_send_action
 from .sent_pictures import SentPictures, async_watch_other_senders
 from .thumbnails import Thumbnails
@@ -48,6 +53,8 @@ class OpenDisplayStudioData:
     widgets: WidgetRegistry
     delivery_times: DeliveryTimes
     pending_sends: PendingSends
+    schedules: ScheduleStore
+    auto_refresh: AutoRefresh
     sent_pictures: SentPictures = field(default_factory=SentPictures)
     thumbnails: Thumbnails = field(default_factory=Thumbnails)
 
@@ -70,6 +77,8 @@ async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
         concurrency=RENDER_CONCURRENCY,
         font_dirs=fonts.directories,
     )
+    schedules = ScheduleStore(hass)
+    await schedules.async_load()
     hass.data[DOMAIN] = OpenDisplayStudioData(
         cache=RenderCache(
             ttl_seconds=RENDER_CACHE_TTL_SECONDS,
@@ -81,6 +90,8 @@ async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
         widgets=widgets,
         delivery_times=DeliveryTimes(hass),
         pending_sends=PendingSends(hass),
+        schedules=schedules,
+        auto_refresh=AutoRefresh(hass),
     )
     hass.http.register_view(RenderedImageView(hass))
     hass.http.register_view(FontFileView(hass))
@@ -99,13 +110,17 @@ async def async_setup_entry(
     hass: HomeAssistant, _entry: OpenDisplayStudioConfigEntry
 ) -> bool:
     """Set up the local integration config entry."""
-    hass.data[DOMAIN].pending_sends.open()
+    studio: OpenDisplayStudioData = hass.data[DOMAIN]
+    studio.pending_sends.open()
+    studio.auto_refresh.start()
     return True
 
 
 async def async_unload_entry(
     hass: HomeAssistant, _entry: OpenDisplayStudioConfigEntry
 ) -> bool:
-    """Forget the sends that wait. Nothing else belongs to the config entry."""
-    hass.data[DOMAIN].pending_sends.close()
+    """Stop what sends by itself. Nothing else belongs to the config entry."""
+    studio: OpenDisplayStudioData = hass.data[DOMAIN]
+    studio.auto_refresh.stop()
+    studio.pending_sends.close()
     return True

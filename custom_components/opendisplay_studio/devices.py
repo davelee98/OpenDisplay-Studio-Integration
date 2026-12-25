@@ -49,6 +49,8 @@ class Drawing(NamedTuple):
     request: int = 0
     # Who sends it, as the caller says.
     origin: Origin = "automation"
+    # The number that it came in with. One that had to wait has a higher `request`.
+    asked: int = 0
 
 
 def _palette(color_scheme: Any) -> str:
@@ -166,6 +168,34 @@ def list_unavailable_displays(hass: HomeAssistant) -> list[str]:
         if display_device(entry, registry) is None
     )
     return sorted(names, key=str.casefold)
+
+
+def list_known_displays(hass: HomeAssistant) -> list[dict[str, Any]]:
+    """
+    Describe every display that OpenDisplay has set up, also one that is not loaded.
+
+    One that never was loaded has no device yet, and is left out. `width` and `height`
+    are None while a display is not loaded.
+    """
+    registry = dr.async_get(hass)
+    known = []
+    for entry in hass.config_entries.async_entries(
+        OPENDISPLAY_DOMAIN, include_ignore=False, include_disabled=False
+    ):
+        device = _entry_device(entry, registry)
+        if device is None:
+            continue
+        loaded = display_device(entry, registry)
+        known.append(
+            {
+                "deviceId": device.id,
+                "name": _entry_name(entry, device),
+                "isLoaded": loaded is not None,
+                "width": loaded and loaded["width"],
+                "height": loaded and loaded["height"],
+            }
+        )
+    return sorted(known, key=lambda display: str(display["name"]).casefold())
 
 
 def _display_entries(hass: HomeAssistant, device_id: str) -> Iterator[ConfigEntry]:

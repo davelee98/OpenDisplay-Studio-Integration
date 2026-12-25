@@ -58,19 +58,76 @@ senders have no number.
 `send_rules.py` has the one decision whether a send may go now. It is a pure function of the time,
 the origin and what is known of the display. `sending.py` asks it before drawing and again right
 before an upload. The origin is an argument of every send: `person` for the editor and the card,
-else `automation`. `pending_sends.py` keeps the latest request of an automation for each display
-that may not be updated yet, with one timer. It decides again when a delivery changes or a send by a
-person ends. What is due goes out one after the other, because a Bluetooth adapter has few
-connections. Whatever has not ended after `SENDING_LIMIT` holds nothing up any more. A request gets
-its place among those that wait when it comes in, but the number that orders the pictures only when
-it is taken up, so a picture sent in between does not make it an older one. While a person sends to
-a display, from the request on, automations wait: else one that begins during the drawing would have
-the higher number. Each `Delivery` keeps the origin of its send, so automations also wait while
-OpenDisplay holds the picture of a person for a sleeping display. The end of that wait is a change
-of the delivery like any other. Its latest end is known, so nothing waits for good.
-`delivery_times.py` stores when a picture last got to each display, in a file of its own that is
-written 10 seconds later and at a normal stop. What waits ends with the config entry of Studio or
-with Home Assistant.
+`automation` for the action, and `refresh` for Studio itself. `GOES_AFTER` in that module says whose
+sends each origin lets go first. `pending_sends.py` keeps the latest request of an automation for
+each display that may not be updated yet, with one timer. It decides again when a delivery changes
+or a send by a person ends. What is due goes out one after the other, because a Bluetooth adapter
+has few connections. The refreshes share these turns (`turns.py`). Whatever has not ended after
+`SENDING_LIMIT` holds nothing up any more. A request gets its place among those that wait when it
+comes in, but the number that orders the pictures only when it is taken up, so a picture sent in
+between does not make it an older one. While a person sends to a display, from the request on,
+automations wait: else one that begins during the drawing would have the higher number. Each
+`Delivery` keeps the origin of its send, so automations also wait while OpenDisplay holds the
+picture of a person for a sleeping display. The end of that wait is a change of the delivery like
+any other. Its latest end is known, so nothing waits for good. `delivery_times.py` stores when a
+picture last got to each display, in a file of its own that is written 10 seconds later and at a
+normal stop. What waits ends with the config entry of Studio or with Home Assistant.
+
+### Automatic refreshing
+
+`schedules.py` has what the user decides for each display: its normal dashboard, whether Studio
+keeps it up to date, the shortest and the longest interval, and quiet hours. `schedule_store.py`
+stores that in `opendisplay_studio.schedules`, and nothing else of the refreshing is stored.
+`auto_refresh.py` has one `DisplayRefresher` for each display with the switch on. It begins two
+minutes after the start of Home Assistant, because many entities come late, and ends with the config
+entry.
+
+`refresh_rules.py` is pure and says when a display is **due**: five seconds after the first change
+of an entity that its picture uses, at `next_change_at`, and at the longest interval after the last
+drawing. A display is drawn at most once a minute, also if no pixel changes. A failure is tried
+again after 1, 5, 15, 30 and then every 60 minutes. Whether a picture may go out then is up to
+`send_rules.py`, as for every other send. So a refresh stores no request. Its display stays due, and
+is drawn with the data of the moment in which it may go. Nothing waits longer than 15 minutes
+without a look at the clock.
+
+Every send reports to `auto_refresh.py`. If it was the saved normal dashboard, whoever sent it, the
+display is up to date and what waits for it is done. Another dashboard changes nothing: the normal
+one comes back when something changed, or after the longest interval.
+
+`refresh_entities.py` listens to the entities of the last picture. **No entity of OpenDisplay or
+Studio that a send itself changes may make a display due**, or it would refresh for ever and empty
+its battery. So of the entities of OpenDisplay only the SHT40 sensors, buttons and touch count, and
+none of Studio. The others, such as "Last seen", battery, chip temperature and the image, are shown
+at the next refresh. This is a list of what counts, so that a new entity is safe. Studio cannot know
+what other entities follow: a template sensor or another integration that shows the battery or "Last
+seen" can make the display due after each send, at the pace of the shortest interval. An entity that
+is `unavailable` counts after five minutes.
+
+A refresh that has not ended after 15 minutes counts as a failure. The longer and longer waits after
+failures leave the turns to the other displays when one display hangs each time. A picture for a
+sleeping display that expires or gets lost is a failure too. One that another picture replaced is
+not, so the picture of another sender stays until the next refresh.
+
+The panel gets all of this with two commands, both for administrators only:
+
+- `opendisplay_studio/subscribe_displays` sends `{displays: [...]}` now and at each change. Each has
+  `deviceId`, `name`, `isLoaded`, `width` and `height` (null while not loaded), `power`
+  (`external`, `battery` or `unknown`), `schedule` or null, `defaults` with `minimumMinutes` and
+  `longestMinutes`, and `pending` or null. `error` says why a stored schedule cannot be used, and
+  `lastDeliveredAt` when a picture last arrived. `pending` has a `reason`, the `dashboardId`, and
+  `sendAt` if a time is known. The request of an automation goes before a refresh.
+- `opendisplay_studio/set_display_schedule` takes `device_id` and any of `dashboardId`, `automatic`,
+  `minimumMinutes` (1 to 1440), `longestMinutes` (5 to 10080) and `quietHours` (`from` and `to` as
+  `HH:MM`). What is left out stays, and null means the default. The first `dashboardId` turns
+  `automatic` on unless the call says otherwise. The answer is `{schedule: {...}}`. The errors are
+  `display_unknown`, `display_unavailable`, `display_size`, `dashboard_unknown`, `dashboard_draft`,
+  `dashboard_broken`, `invalid_schedule` and `save_unconfirmed`.
+
+The `reason` is one of `minimum_interval`, `uploading`, `queued_picture`, `automation`,
+`quiet_hours`, `other_display`, `retry`, `starting`, `display_unavailable`, `display_size`,
+`dashboard_missing`, `dashboard_draft` or `dashboard_broken`.
+
+### Deliveries
 
 `sent_pictures.py` also keeps the newest picture sent to each display and the one that OpenDisplay
 from HACS still holds for a sleeping display, each as a `Delivery` (`delivery_record.py`) with its

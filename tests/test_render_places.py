@@ -6,6 +6,7 @@ import asyncio
 import sys
 import threading
 import time
+from datetime import timedelta
 from functools import wraps
 from typing import TYPE_CHECKING, Any, NamedTuple
 
@@ -14,6 +15,7 @@ import pytest
 from custom_components.opendisplay_studio import (
     compiler,
     contained_drawing,
+    refresh_rules,
     rendering,
     thumbnails,
 )
@@ -185,16 +187,22 @@ def with_missing_inklet(studio: OpenDisplayStudioData) -> dict[str, Any]:
 
 
 @pytest.mark.usefixtures("inklets")
-async def test_edits_a_send_and_the_media_source_share_two_places(
+async def test_edits_sends_and_the_media_source_share_two_places(  # noqa: PLR0913, PLR0917
     hass: HomeAssistant,
     studio: OpenDisplayStudioData,
     action: None,
     call: Call,
     jobs: Jobs,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     uploads = Uploads(hass)
-    hall = add_display(hass, "Hall")
+    hall, kitchen = add_display(hass, "Hall"), add_display(hass, "Kitchen")
     stored = await studio.dashboards.async_create(full_design(studio, deviceId=hall))
+    # Studio keeps the kitchen up to date, and that begins now.
+    monkeypatch.setattr(refresh_rules, "SETTLE_TIME", timedelta(0))
+    chosen = {"dashboardId": stored["id"]}
+    await studio.schedules.async_change(kitchen, "Kitchen", chosen)
+    studio.auto_refresh.start()
     drawn = [
         *(full_design(studio, label=f"edit {number}") for number in range(10)),
         with_missing_inklet(studio),
@@ -214,6 +222,8 @@ async def test_edits_a_send_and_the_media_source_share_two_places(
         )
         last = await call("compose_preview", dashboard=full_design(studio, "last"))
         await studio.thumbnails.async_draw(hass, stored["id"])
+        await hass.async_block_till_done(wait_background_tasks=True)
+    studio.auto_refresh.stop()
 
     assert jobs.kinds == {name for _, name in THREAD_JOBS} | {"generate_image"}
     assert jobs.most == PLACES
@@ -221,7 +231,7 @@ async def test_edits_a_send_and_the_media_source_share_two_places(
     assert last["success"]
     assert freed["success"]
     assert sent["results"] == {hall: UNCONFIRMED}
-    assert uploads.pictures[hall] == media
+    assert uploads.pictures == {hall: media, kitchen: media}
 
 
 @pytest.mark.usefixtures("inklets")

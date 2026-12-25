@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
+from typing import Any
 
 import pytest
 
+from custom_components.opendisplay_studio.schedules import QuietHours
 from custom_components.opendisplay_studio.send_rules import (
     MINIMUM_INTERVALS,
     DisplayState,
@@ -61,15 +63,15 @@ def test_when_a_send_may_go(
 @pytest.mark.parametrize(
     ("minute", "origin", "last", "since", "decision"),
     [
-        (30, "automation", None, None, Wait(at(60), "person_picture")),
-        (59, "automation", TEN, None, Wait(at(60), "person_picture")),
+        (30, "automation", None, None, Wait(at(60), "queued_picture")),
+        (59, "automation", TEN, None, Wait(at(60), "queued_picture")),
         # The clock can be ahead of the timers that end the wait.
-        (60, "automation", TEN, None, Wait(at(61), "person_picture")),
-        (59.5, "automation", TEN, None, Wait(at(60.5), "person_picture")),
-        (9999, "automation", TEN, None, Wait(at(10000), "person_picture")),
+        (60, "automation", TEN, None, Wait(at(61), "queued_picture")),
+        (59.5, "automation", TEN, None, Wait(at(60.5), "queued_picture")),
+        (9999, "automation", TEN, None, Wait(at(10000), "queued_picture")),
         # The interval of a delivery meanwhile can be longer.
-        (55, "automation", at(50), None, Wait(at(65), "person_picture")),
-        (60, "automation", at(50), None, Wait(at(65), "person_picture")),
+        (55, "automation", at(50), None, Wait(at(65), "queued_picture")),
+        (60, "automation", at(50), None, Wait(at(65), "queued_picture")),
         (30, "automation", None, at(29), Wait(at(44), "uploading")),
         (30, "person", TEN, None, Send()),
     ],
@@ -86,6 +88,49 @@ def test_the_picture_of_a_person_that_waits_until_eleven(
     decided = decide(at(minute), origin, display)
 
     assert (type(decided), decided) == (type(decision), decision)
+
+
+@pytest.mark.parametrize(
+    ("minute", "known", "decision"),
+    [
+        (0, {}, Send()),
+        (6, {"last_delivered_at": TEN}, Wait(at(15), "minimum_interval")),
+        (6, {"sending_since": at(5)}, Wait(at(20), "uploading")),
+        (6, {"queued_picture_until": at(50)}, Wait(at(50), "queued_picture")),
+        (6, {"queued_picture_until": at(60)}, Wait(at(180), "quiet_hours")),
+        # The request of an automation goes first, and then one interval passes.
+        (6, {"automation_at": at(15)}, Wait(at(30), "automation")),
+        (20, {"automation_at": at(15)}, Wait(at(35), "automation")),
+        # Its own picture for a sleeping display is replaced once in each interval.
+        (6, {"refresh_queued_at": TEN}, Wait(at(15), "minimum_interval")),
+        (15, {"refresh_queued_at": TEN}, Send()),
+        (0, {"refresh_queued_at": at(525600)}, Send()),
+        # It is quiet from eleven to one.
+        (59, {}, Send()),
+        (60, {}, Wait(at(180), "quiet_hours")),
+        (179, {}, Wait(at(180), "quiet_hours")),
+        (180, {}, Send()),
+        (50, {"last_delivered_at": at(50)}, Wait(at(180), "quiet_hours")),
+        (170, {"last_delivered_at": at(170)}, Wait(at(185), "minimum_interval")),
+    ],
+)
+def test_when_a_refresh_may_go(
+    minute: float, known: dict[str, Any], decision: Send | Wait
+) -> None:
+    quiet = QuietHours(time(11), time(13))
+    display = DisplayState(None, QUARTER, None, None, quiet_hours=quiet)
+
+    decided = decide(at(minute), "refresh", display._replace(**known))
+
+    assert (type(decided), decided) == (type(decision), decision)
+
+
+@pytest.mark.parametrize("origin", ["person", "automation"])
+def test_quiet_hours_hold_nobody_else(origin: Origin) -> None:
+    quiet = QuietHours(time(9), time(13))
+    display = DisplayState(None, QUARTER, None, None, quiet_hours=quiet)
+
+    assert isinstance(decide(TEN, origin, display), Send)
 
 
 def test_an_upload_holds_back_a_short_interval_no_longer() -> None:

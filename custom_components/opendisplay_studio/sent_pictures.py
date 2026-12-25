@@ -27,7 +27,7 @@ from .const import DOMAIN
 from .delivery_record import Delivery, as_moment
 from .devices import OPENDISPLAY_DOMAIN
 from .listeners import Listeners
-from .send_rules import LATE_NEWS_TIME, is_stuck
+from .send_rules import GOES_AFTER, LATE_NEWS_TIME, is_stuck
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Mapping
@@ -37,6 +37,7 @@ if TYPE_CHECKING:
 
     from .delivery_record import DropReason, Status
     from .devices import Drawing
+    from .send_rules import Origin
 
     # The second argument says whether the wait of the picture just ended.
     type Listener = Callable[[Delivery, bool], None]
@@ -131,10 +132,10 @@ class _Display:
     latest_request: int = 0
     # The numbers of those that wait for an upload of their picture by another request.
     joined_requests: set[int] = field(default_factory=set)
-    # When persons began to send to it who have not ended. That includes the drawing.
-    persons: list[datetime] = field(default_factory=list)
-    # The beginning of a send that never ended, once the log has told.
-    told_stuck_since: datetime | None = None
+    # Who is about to send to it, and since when. That includes the drawing.
+    senders: list[tuple[Origin, datetime]] = field(default_factory=list)
+    # The beginnings of sends that never ended, once the log has told.
+    told_stuck_since: set[datetime] = field(default_factory=set)
     waiting: list[Delivery] = field(default_factory=list)
     delivered_at: datetime | None = None
     # Events that no waiting picture explains, while an upload has no answer yet.
@@ -240,27 +241,36 @@ class SentPictures:
         return bool(display and display.open_uploads)
 
     @contextmanager
-    def person_sending(self, device_id: str) -> Iterator[None]:
-        """Note that a person sends to a display, from the request to its end."""
+    def sending(self, device_id: str, origin: Origin) -> Iterator[None]:
+        """Note that somebody sends to a display, from the request to its end."""
         display = self._displays[device_id]
-        begun_at = dt_util.utcnow()
-        display.persons.append(begun_at)
+        sender = (origin, dt_util.utcnow())
+        display.senders.append(sender)
         try:
             yield
         finally:
-            display.persons.remove(begun_at)
+            display.senders.remove(sender)
 
-    def sending_since(self, device_id: str) -> datetime | None:
-        """Return when the newest send began that is not over, or None without one."""
+    def sending_since(self, device_id: str, origin: Origin) -> datetime | None:
+        """
+        Return when the newest send began that `origin` has to wait for, or None.
+
+        Those are all uploads, and the drawings of those who go first.
+        """
         display = self._displays.get(device_id)
         if display is None:
             return None
         uploads = (upload.delivery.started_at for upload in display.open_uploads)
-        return max([*uploads, *display.persons], default=None)
+        drawings = (
+            begun_at
+            for sender, begun_at in display.senders
+            if sender in GOES_AFTER[origin]
+        )
+        return max([*uploads, *drawings], default=None)
 
-    def person_picture_until(self, device_id: str) -> datetime | None:
+    def queued_picture_until(self, device_id: str, origin: Origin) -> datetime | None:
         """
-        Return by when the wait of a person's picture for a display ends, or None.
+        Return by when the wait of a picture ends that `origin` may not replace.
 
         It ends earlier once anything tells of it. The time is over already if the clock
         jumped ahead, because OpenDisplay and Studio end the wait with timers.
@@ -268,15 +278,24 @@ class SentPictures:
         ends = (
             delivery.expires_at + EXPIRY_MARGIN
             for delivery in self.waiting(device_id)
-            if delivery.origin == "person" and delivery.expires_at is not None
+            if delivery.origin in GOES_AFTER[origin] and delivery.expires_at is not None
         )
         return max(ends, default=None)
 
+    def refresh_queued_at(self, device_id: str) -> datetime | None:
+        """Return when OpenDisplay got the picture of a refresh that still waits."""
+        moments = (
+            delivery.answered_at
+            for delivery in self.waiting(device_id)
+            if delivery.origin == "refresh" and delivery.answered_at is not None
+        )
+        return max(moments, default=None)
+
     def is_new_that_stuck(self, device_id: str, since: datetime) -> bool:
         """Return true once for each send that never ends."""
-        display = self._displays[device_id]
-        is_new = display.told_stuck_since != since
-        display.told_stuck_since = since
+        told = self._displays[device_id].told_stuck_since
+        is_new = since not in told
+        told.add(since)
         return is_new
 
     def queued(self, device_id: str, picture: str) -> Delivery | None:
@@ -336,6 +355,7 @@ class SentPictures:
             dashboard_name=drawing.dashboard_name,
             origin=drawing.origin,
             request=drawing.request,
+            asked=drawing.asked,
             loaded=loaded,
         )
         upload = Upload(delivery)

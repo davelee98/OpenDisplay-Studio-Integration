@@ -7,13 +7,19 @@ the upload. It knows nothing of Home Assistant, so it can be tested as a table.
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
-from typing import Final, Literal, NamedTuple
+from datetime import UTC, datetime, timedelta, tzinfo
+from typing import TYPE_CHECKING, Final, Literal, NamedTuple
+
+if TYPE_CHECKING:
+    from .schedules import QuietHours
 
 # Who wants to send. The caller says so, and it is never guessed later. A person is
-# somebody who presses a button in Studio; an action of Home Assistant is an automation.
-type Origin = Literal["person", "automation"]
-type WaitReason = Literal["minimum_interval", "uploading", "person_picture"]
+# somebody who presses a button in Studio; an action of Home Assistant is an automation;
+# a refresh is Studio itself, which keeps the display up to date.
+type Origin = Literal["person", "automation", "refresh"]
+type WaitReason = Literal[
+    "minimum_interval", "uploading", "queued_picture", "automation", "quiet_hours"
+]
 type Power = Literal["external", "battery", "unknown"]
 
 # How much time lies at least between a delivery and the next automatic one.
@@ -23,6 +29,13 @@ MINIMUM_INTERVALS: Final[dict[Power, timedelta]] = {
     "unknown": timedelta(minutes=15),
 }
 
+# Whose sends an origin lets go first: it waits while they draw, and while OpenDisplay
+# keeps their picture for a sleeping display.
+GOES_AFTER: Final[dict[Origin, frozenset[Origin]]] = {
+    "person": frozenset(),
+    "automation": frozenset(["person"]),
+    "refresh": frozenset(["person", "automation"]),
+}
 
 # An upload or a drawing that takes longer is taken for one that never ends. It must not
 # keep automations from its display for good.
@@ -39,16 +52,23 @@ def is_stuck(now: datetime, since: datetime) -> bool:
 
 
 class DisplayState(NamedTuple):
-    """What decides about a display."""
+    """What decides about a display, for the origin that asks."""
 
     # The last time that a picture of Studio got there, as far as Studio knows.
     last_delivered_at: datetime | None
     minimum_interval: timedelta
-    # Since when Studio uploads to it, or a person is about to.
+    # Since when Studio uploads to it, or somebody who goes first is about to.
     sending_since: datetime | None
-    # Set while a picture that a person sent waits for the display to wake up: the time
-    # by which that ends, as far as the clock goes right.
-    person_picture_until: datetime | None
+    # Set while a picture of somebody who goes first waits for the display to wake up:
+    # the time by which that ends, as far as the clock goes right.
+    queued_picture_until: datetime | None
+    # When the request of an automation that waits goes out. A refresh lets it go first.
+    automation_at: datetime | None = None
+    # When OpenDisplay got the picture of a refresh that waits for the display.
+    refresh_queued_at: datetime | None = None
+    # They hold only a refresh, in this time zone.
+    quiet_hours: QuietHours | None = None
+    zone: tzinfo = UTC
 
 
 class Send(NamedTuple):
@@ -66,19 +86,35 @@ def decide(now: datetime, origin: Origin, display: DisplayState) -> Send | Wait:
     """Return whether a send may go to a display now."""
     if origin == "person":
         return Send()
+    decision = _decide_pace(now, display)
+    if origin != "refresh" or display.quiet_hours is None:
+        return decision
+    earliest = decision.until if isinstance(decision, Wait) else now
+    quiet_until = display.quiet_hours.end_after(earliest, display.zone)
+    return decision if quiet_until is None else Wait(quiet_until, "quiet_hours")
+
+
+def _decide_pace(now: datetime, display: DisplayState) -> Send | Wait:
+    """Decide without the quiet hours."""
+    interval = display.minimum_interval
     since = display.sending_since
     if since is not None and not is_stuck(now, since):
         # The interval begins again once that picture is there. If it fails, the end of
         # the upload is the time to ask again, and if it never ends, the limit is.
-        until = min(now + display.minimum_interval, since + SENDING_LIMIT)
-        return Wait(until, "uploading")
-    last = display.last_delivered_at
-    allowed_at = now if last is None else last + display.minimum_interval
-    kept_until = display.person_picture_until
+        return Wait(min(now + interval, since + SENDING_LIMIT), "uploading")
+    counted = [
+        moment
+        for moment in (display.last_delivered_at, display.refresh_queued_at)
+        if moment is not None and moment <= now
+    ]
+    allowed_at = max(counted) + interval if counted else now
+    kept_until = display.queued_picture_until
     if kept_until is not None:
         # OpenDisplay keeps one picture only, so another one would replace it. Its
         # arrival, or whatever else ends its wait, is the time to ask again. Timers end
         # it, so a clock that jumps ahead does not.
         until = max(kept_until, allowed_at, now + LATE_NEWS_TIME)
-        return Wait(until, "person_picture")
+        return Wait(until, "queued_picture")
+    if display.automation_at is not None:
+        return Wait(max(now, display.automation_at) + interval, "automation")
     return Wait(allowed_at, "minimum_interval") if allowed_at > now else Send()
