@@ -250,6 +250,28 @@ class TestColors:
         with pytest.raises(DashboardValidationError, match="colorMap"):
             changed(value, {"red": "yellow"}, palette="bw")
 
+    def test_the_mapping_reaches_containers_inklets_and_ranges(self) -> None:
+        ranges = [{"from": None, "color": "red"}]
+        gauge = widget_item("gauge", options={"ranges": ranges})
+        box = container("box", [gauge, text(color="red")])
+        box["background"] = {"fill": "red", "outline": "black", "width": 1, "radius": 0}
+        group = container("group", grouped=True)
+        group["savedBackground"] = {**box["background"]}
+        value = advanced([box, group])
+        value["display"]["palette"] = "bwr"
+
+        assert changed(value, palette="bw")["colorsToMap"] == [
+            {"source": "red", "suggestion": "black"}
+        ]
+        mapped = changed(value, {"red": "white"}, palette="bw")
+        assert mapped["colorsToMap"] == []
+        new_box, new_group = items_of(mapped)
+        new_gauge, new_text = new_box["children"]
+        assert new_box["background"]["fill"] == "white"
+        assert new_group["savedBackground"]["fill"] == "white"
+        assert new_gauge["widget"]["options"]["ranges"][0]["color"] == "white"
+        assert new_text["primitive"]["color"] == "white"
+
 
 @pytest.mark.parametrize(
     "value",

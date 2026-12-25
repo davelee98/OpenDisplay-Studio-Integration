@@ -315,6 +315,31 @@ export const polish: StringsOverride = {
       `Za duży margines zewnętrzny dla tego wyświetlacza. Wybierz najwyżej ${largest} px.`,
   },
 
+  displayReview: {
+    title: "Na nowym wyświetlaczu",
+    subtitle:
+      "Nic się jeszcze nie zmieniło. Sprawdź to, a potem wybierz „Zastosuj” lub „Wstecz”.",
+    colors: {
+      title: "Nowy wyświetlacz ma inne kolory",
+      help: "Wybierz jego kolor dla każdego, którego nie ma. Kolory w szablonach się nie zmienią.",
+    },
+    outside: {
+      title: "Te elementy są ucięte lub już niewidoczne",
+      help: "Studio ich nie skaluje ani nie przesuwa. Możesz to zrobić po zastosowaniu zmian.",
+      helpWithMoved:
+        "Studio zmienia tylko elementy z następnej listy. Pozostałe możesz potem dostosować.",
+    },
+    cannotTell: {
+      title: "Studio nie wie, które elementy są ucięte lub już niewidoczne",
+      help: "Nie udało się narysować podglądu. Po zastosowaniu zmian sprawdź krawędzie.",
+    },
+    moved: {
+      title: "Te elementy nie mogą zachować położenia lub rozmiaru",
+      help: "Są za daleko poza nowym wyświetlaczem lub za duże: zostaną przysunięte lub zmniejszone.",
+    },
+    back: "Wstecz",
+  },
+
   displayPicker: {
     missingDevice: "Obecny wyświetlacz, niedostępny",
     otherSize: (device: string): string =>
@@ -984,6 +1009,7 @@ export const polish: StringsOverride = {
     none: "Brak",
     accent: "Akcent",
     gray: (level: number): string => `Szary ${level}`,
+    replacementFor: (color: string): string => `Zamiennik dla: ${color}`,
     names: {
       black: "Czarny",
       white: "Biały",
