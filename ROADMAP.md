@@ -2021,7 +2021,7 @@ or a Home Assistant automation of the user's own.
   - A picture counts as accepted when its upload ended without an error and no newer one
     replaced it, also when OpenDisplay does not confirm deliveries. If it does answer, only
     `delivered` counts, and only while its image entity can tell of later pictures. The
-    response still says `unconfirmed`, and `unchanged` for a skip.
+    response says `unchanged` for a skip.
   - The digest is kept in memory only. After a restart each display gets its next picture once.
   - If Studio observes that another sender changed the display, stop using the previous
     digest to skip sends until the display accepts a new Studio picture. Keep delivery history.

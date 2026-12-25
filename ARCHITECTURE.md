@@ -37,6 +37,16 @@ accepted, so that the action can skip a repeat. `async_upload` in `devices.py` k
 date for every sender in Studio. A listener for calls of OpenDisplay's own actions notices what
 other senders draw. A picture is remembered only if nothing else can still arrive after it.
 
+The same class keeps the newest upload to each display and the one that OpenDisplay from HACS
+still holds for a sleeping display, each as an `Upload` (`upload_record.py`) with its status.
+`delivery_news.py` follows a waiting one: it matches the events of OpenDisplay by the time at which
+the picture was queued, and compares the "Update pending" sensor and the loaded entry to notice
+what comes without an event. It only listens. Its timer and its listener for the sensor end with
+the wait. The command `opendisplay_studio/subscribe_delivery` (`websocket_delivery.py`) tells the
+panel the newest upload to a display and the waiting ones, now and at each change. The command
+`send_to_device` answers the state of its own upload as `delivery`. Nothing of this is stored:
+OpenDisplay forgets its queue in a restart too.
+
 A compiled dashboard also knows when its content goes out of date (`next_change_at`).
 After the sources are read, each provider is asked about its value, and after an Inklet is
 drawn, its package is asked in the same thread. `next_change.py` contains whatever they

@@ -548,13 +548,40 @@ After a restart of Home Assistant each display gets its picture once more. If so
 Home Assistant sends to the display, repeats can go out for five more minutes.
 
 With OpenDisplay from HACS, skipping needs the image entity that it has for each display. It is
-enabled unless you disabled it. A display that is asleep gets every send for now.
+enabled unless you disabled it. While a picture waits for a display that is asleep, every send goes
+out. Once it has arrived, repeats are skipped again.
 
 If sending to a display fails, Studio still tries the others. The action then fails and
-names each display whose failure was reported. Otherwise the response says `unconfirmed`
-for each display that the picture was sent to: OpenDisplay accepted the request, but has not
-confirmed that the display shows the picture. Add `continue_on_error: true` to let the automation go on
-after a failure.
+names each display whose failure was reported. Add `continue_on_error: true` to let the automation
+go on after a failure. Otherwise the response has a `status` for each display:
+
+| `status` | Meaning |
+|---|---|
+| `delivered` | OpenDisplay reported that the whole picture was sent |
+| `queued` | The display is asleep. OpenDisplay sends the picture when it wakes up, until `expires_at` at the latest |
+| `unchanged` | The display already shows this picture, so it was skipped |
+| `unconfirmed` | Nobody can tell. Home Assistant's own OpenDisplay integration never confirms a picture, and a newer one may have replaced it |
+
+The action does not wait for a display that is asleep. This automation tells you when the picture
+has to wait:
+
+```yaml
+actions:
+  - action: opendisplay_studio.send_dashboard
+    data:
+      dashboard_id: 6f1c2a54-0d0e-4f0b-9a53-1c7f0f6f2a11
+    response_variable: answer
+  - variables:
+      waiting: >
+        {{ answer.results.values() | selectattr("status", "eq", "queued") | list }}
+  - if: "{{ waiting | count > 0 }}"
+    then:
+      - action: persistent_notification.create
+        data:
+          message: >
+            The display is asleep. The picture waits until
+            {{ waiting[0].expires_at | as_datetime | as_local }}.
+```
 
 The response also has `next_change_at`: the earliest time at which a widget knows that it
 will look different, such as the end of a meeting on the Room status. It is there for skipped
