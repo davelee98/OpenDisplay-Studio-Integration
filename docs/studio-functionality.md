@@ -240,12 +240,16 @@ call it.
   not count, so such a display gets every send.
 - Another `opendisplay.upload_image` or `opendisplay.drawcustom` ends the comparison for the displays
   it names, or for all of them if it names an area or a label. So does a new picture on the image
-  entity that OpenDisplay from HACS has for a display. Studio sends nothing because of that; the next
+  entity that OpenDisplay from HACS has for a display. Without a working image entity nothing tells
+  when the picture of such a call lands, which can be after a later one of Studio. Studio then sends
+  repeats too, until the call is five minutes old. Studio sends nothing because of that; the next
   send goes out. Studio cannot see an upload from a phone or another Home Assistant, or a display that
   shows its start screen after a battery change. `force` helps there.
 - Studio keeps this in memory only. After a restart of HA each display gets its next picture once.
 - If the same picture is already on its way to a display, a second send waits for it instead of
-  starting over. Another picture, or `force`, replaces it at once.
+  starting over. If that upload fails, the second one sends. If something newer was sent to the
+  display meanwhile, the second one sends nothing and ends like the upload it waited for: with its
+  error, or as `unconfirmed`. Another picture, or `force`, replaces an upload at once.
 - Every display is tried. If one is unknown, unavailable or of another size, or its upload reports
   a failure, the action ends with an error that names each such display and why. An upload that
   stops because OpenDisplay is unloaded or reloaded counts as failed.

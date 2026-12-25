@@ -677,8 +677,12 @@ class LatestWins:
     """
     Cancels the task of an older upload and waits for it, as OpenDisplay does.
 
-    An upload lasts until `finish` lets it end. `swallows` tells whether it returns when
-    it is cancelled, as OpenDisplay does, or ends as cancelled.
+    Like OpenDisplay, it notes a new upload only after the older one has ended. Two that
+    replace the same upload do not see each other and run side by side.
+
+    An upload lasts until `finish` lets all of its display end, or `finish_one` the one
+    that began at that place. `swallows` tells whether it returns when it is cancelled,
+    as OpenDisplay does, or ends as cancelled.
     """
 
     def __init__(self, hass: HomeAssistant, *, swallows: bool = True) -> None:
@@ -687,15 +691,24 @@ class LatestWins:
         self.unload_waits = False
         # Raised once, by the next upload that ends.
         self.error: Exception | None = None
+        # Called once, by the next upload that ends, just before others hear of it.
+        self.when_one_ends: Callable[[], object] | None = None
         self.started: list[str] = []
         self._starts: asyncio.Queue[str] = asyncio.Queue()
         self.arrived: list[str] = []
-        self._ends: dict[str, asyncio.Event] = {}
+        self._finished: set[str] = set()
+        self._ends: list[asyncio.Event] = []
         self._tasks: dict[str, asyncio.Task[Any]] = {}
         hass.services.async_register("opendisplay", "upload_image", self._upload)
 
     def finish(self, device_id: str) -> None:
-        self._ends.setdefault(device_id, asyncio.Event()).set()
+        self._finished.add(device_id)
+        for started, end in zip(self.started, self._ends, strict=True):
+            if started == device_id:
+                end.set()
+
+    def finish_one(self, place: int) -> None:
+        self._ends[place].set()
 
     def cancel(self, device_id: str) -> None:
         self._tasks[device_id].cancel()
@@ -743,18 +756,28 @@ class LatestWins:
         task = asyncio.current_task()
         assert task is not None
         previous = self._tasks.get(device_id)
-        self._tasks[device_id] = task
         if previous is not None and not previous.done():
             previous.cancel()
             await asyncio.wait({previous})
+        self._tasks[device_id] = task
+        end = asyncio.Event()
+        if device_id in self._finished:
+            end.set()
         self.started.append(device_id)
+        self._ends.append(end)
         self._starts.put_nowait(device_id)
         try:
-            await self._ends.setdefault(device_id, asyncio.Event()).wait()
+            await end.wait()
         except asyncio.CancelledError:
             if self._swallows:
                 return
             raise
+        finally:
+            if self._tasks.get(device_id) is task:
+                del self._tasks[device_id]
+        if self.when_one_ends is not None:
+            asyncio.get_running_loop().call_soon(self.when_one_ends)
+            self.when_one_ends = None
         error, self.error = self.error, None
         if error is not None:
             raise error
