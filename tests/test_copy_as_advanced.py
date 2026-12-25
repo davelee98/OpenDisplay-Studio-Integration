@@ -63,6 +63,19 @@ CRAMPED = {
         region("d", 0, 7, 6, 5),
     ],
 }
+# A line of the grid that was moved, and a region that was split twice.
+MOVED_AND_SPLIT = {
+    "columns": 2,
+    "rows": 2,
+    "gap": 7,
+    "columnSizes": [2, 3],
+    "rowSizes": [5, 4],
+    "regions": [region("a", 0, 0, 2, 1), region("b", 0, 1), region("c", 1, 1)],
+    "splits": [
+        {"region": "a", "newRegion": "d", "direction": "rows", "sizes": [2, 1]},
+        {"region": "a", "newRegion": "e", "direction": "columns", "sizes": [1, 1]},
+    ],
+}
 
 
 def in_region(region_id: str, widget_type: str, **fields: Any) -> dict[str, Any]:
@@ -116,6 +129,7 @@ LAYOUTS = {
     "uneven": (UNEVEN, "abcde", {"padding": 13, "background": "yellow"}),
     "one region": (ONE_REGION, "a", {"padding": 5, "palette": "bwr"}),
     "cramped": (CRAMPED, "abcd", {"padding": 3, "palette": "grayscale4"}),
+    "moved and split": (MOVED_AND_SPLIT, "abcde", {"padding": 3}),
 }
 
 

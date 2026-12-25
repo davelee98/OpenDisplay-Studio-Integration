@@ -30,7 +30,7 @@ from .const import LOGGER
 from .dashboard_import import Installation, prepare_new
 from .fonts import BUNDLED_FONTS
 from .primitives import DEFAULT_PRIMITIVES
-from .validation import fail, integer, string
+from .validation import LayoutDoesNotFitError, fail, integer, string
 from .widgets.preview import read_picture
 
 if TYPE_CHECKING:
@@ -98,7 +98,10 @@ class Starter:
             return False
         if self.design["mode"] == "advanced":
             return all(display[side] == self.design["display"][side] for side in SIDES)
-        frames = region_frames(self.design["layout"], display)
+        try:
+            frames = region_frames(self.design["layout"], display)
+        except LayoutDoesNotFitError:
+            return False
         return all(
             _reaches(
                 frames[item["region"]],
