@@ -2,35 +2,26 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection
 from dataclasses import dataclass, field
 from typing import Any, Final
 
 from custom_components.opendisplay_studio.basic_layout import without_region
-from custom_components.opendisplay_studio.color_mapping import (
-    EVERY_PALETTE,
-    colors_to_map,
-    recolored,
-    used_colors,
-)
-from custom_components.opendisplay_studio.const import SCHEMA_VERSION
 from custom_components.opendisplay_studio.dashboard_files import (
     DashboardFile,
     DashboardFileError,
     read_file,
 )
-from custom_components.opendisplay_studio.dashboards import (
-    MODES,
-    validate_dashboard,
+from custom_components.opendisplay_studio.dashboards import MODES
+from custom_components.opendisplay_studio.display_change import (
+    Installation,
+    fitted_design,
+    validated_design,
+    with_mapped_colors,
 )
 from custom_components.opendisplay_studio.entity_choices import EntityQuestions
 from custom_components.opendisplay_studio.entity_places import EntityPlaces
-from custom_components.opendisplay_studio.home_entities import HomeEntities
 from custom_components.opendisplay_studio.import_report import import_report
-from custom_components.opendisplay_studio.item_fit import fit_items
 from custom_components.opendisplay_studio.items import element_label
-from custom_components.opendisplay_studio.palette import PALETTE_COLORS
-from custom_components.opendisplay_studio.primitives import PrimitiveRegistry
 from custom_components.opendisplay_studio.source_slots import read_slots
 from custom_components.opendisplay_studio.unknown_settings import (
     refuse_unknown_settings,
@@ -41,22 +32,11 @@ from custom_components.opendisplay_studio.web_addresses import (
     addresses_by_id,
     without_web_addresses,
 )
-from custom_components.opendisplay_studio.widgets import WidgetRegistry
 
 # What an import into the open dashboard replaces, as far as the file has it.
 REPLACED_KEYS: Final = ("language", "timeFormat", "layout", "items")
 # Validation needs a name, and the panel does not send that of the open dashboard.
 ANY_NAME: Final = "Import"
-
-
-@dataclass(frozen=True, slots=True)
-class Installation:
-    """What is installed here, which decides what a file may hold and what it misses."""
-
-    widgets: WidgetRegistry
-    primitives: PrimitiveRegistry
-    fonts: Collection[str]
-    entities: HomeEntities = field(default_factory=HomeEntities)
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,16 +54,6 @@ class Choices:
 
 
 NO_CHOICES: Final = Choices()
-
-
-def _validated(design: dict[str, Any], installation: Installation) -> dict[str, Any]:
-    """Validate a design as a whole and return only what the file said."""
-    dashboard = validate_dashboard(
-        {**design, "schemaVersion": SCHEMA_VERSION},
-        installation.widgets,
-        installation.primitives,
-    )
-    return {key: dashboard[key] for key in design if key in dashboard}
 
 
 def _in_region(items: object, place: str = "items") -> str | None:
@@ -162,7 +132,7 @@ def _with_choices(
     if not choices.entities and not choices.slots:
         return design
     items = questions.applied(design["items"], choices.entities, choices.slots)
-    return _validated({**design, "items": items}, installation)
+    return validated_design({**design, "items": items}, installation)
 
 
 def _report(
@@ -188,7 +158,7 @@ def _without_left_out(
     left_out = {found[choice] for choice in leave_out}
     reviewed = {use for use in address_uses(design["items"]) if use[0] not in left_out}
     items = without_web_addresses(design["items"], left_out)
-    design = _validated({**design, "items": items}, installation)
+    design = validated_design({**design, "items": items}, installation)
     # An option that is left out takes its default. That can be an address too: the same
     # one, or one the user was not asked about, at least not for this use.
     if not address_uses(design["items"]) <= reviewed:
@@ -221,7 +191,7 @@ def prepare_new(
     design = file.design
     if grid_lost:
         design["items"] = _without_regions(design["items"])
-    design = _validated(design, installation)
+    design = validated_design(design, installation)
     if open_mode is not None:
         refuse_unknown_settings(raw_file, design)
     questions = _questions(file, design["items"], installation)
@@ -231,15 +201,6 @@ def prepare_new(
         "report": _report(design["items"], installation, grid_lost=grid_lost),
         "entities": questions.report(),
     }
-
-
-def _checked_mapping(mapping: dict[str, str], palette: str) -> dict[str, str]:
-    """Refuse a mapping onto a color the palette does not have."""
-    allowed = set(PALETTE_COLORS[palette]) | EVERY_PALETTE
-    for source, target in mapping.items():
-        if target not in allowed:
-            fail(f"colorMap.{source}: {target} is not a color of the palette")
-    return mapping
 
 
 def _check_mode(file: DashboardFile, open_mode: str) -> None:
@@ -287,26 +248,18 @@ def prepare_import(
     """
     file = _read_for_open(raw_file, mode)
     design = file.design
-    registry, primitives = installation.widgets, installation.primitives
     source_palette = design["display"].get("palette")
-    palette = display["palette"]
-    fitted = fit_items(design["items"], display["width"], display["height"], primitives)
+    raw_items = design["items"]
+    design, fitted = fitted_design({**design, "name": ANY_NAME}, display, installation)
     # True when elements had to be made smaller or moved nearer to fit. The frames of a
     # basic dashboard always follow from its layout.
-    adjusted = mode == "advanced" and fitted != design["items"]
-    design = _validated(
-        {**design, "name": ANY_NAME, "display": display, "items": fitted}, installation
-    )
+    adjusted = mode == "advanced" and fitted != raw_items
     questions = _questions(file, design["items"], installation)
     design = _with_choices(design, questions, choices, installation)
-    to_map = colors_to_map(used_colors(design["items"], registry, primitives), palette)
-    mapping = _checked_mapping(choices.color_map, palette)
-    if mapping:
-        recolored_items = recolored(design["items"], mapping, registry, primitives)
-        design = _validated({**design, "items": recolored_items}, installation)
+    design, to_map = with_mapped_colors(design, choices.color_map, installation)
     return {
         "content": {key: design[key] for key in REPLACED_KEYS if key in design},
-        "colorsToMap": [row for row in to_map if row["source"] not in mapping],
+        "colorsToMap": to_map,
         "sourcePalette": source_palette,
         "adjusted": adjusted,
         "report": _report(design["items"], installation, grid_lost=False),

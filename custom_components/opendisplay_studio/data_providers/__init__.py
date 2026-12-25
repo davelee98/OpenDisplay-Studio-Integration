@@ -34,13 +34,14 @@ class IncompleteData:
     What a provider returns when it could read a source except for a part.
 
     `value` is shown, with `missing_key` from the last data of the source if there is
-    any. Without a `missing_key` nothing old is used. The editor shows `error` as for a
+    any. A tuple names keys that belong together, such as values and their unit.
+    Without a `missing_key` nothing old is used. The editor shows `error` as for a
     source that failed. With `is_required` the placeholder is shown when there is no
     last data for the key.
     """
 
     value: dict[str, Any]
-    missing_key: str | None
+    missing_key: str | tuple[str, ...] | None
     error: Exception
     is_required: bool = False
 
@@ -48,10 +49,21 @@ class IncompleteData:
         """Refuse a wrong value here, where it counts as a failure of the provider."""
         if not isinstance(self.value, dict):
             raise TypeError("IncompleteData: value must be a dictionary")
-        if not isinstance(self.missing_key, str | None):
-            raise TypeError("IncompleteData: missing_key must be a text or None")
+        if not all(isinstance(key, str) for key in self.missing_keys):
+            raise TypeError(
+                "IncompleteData: missing_key must be a text, a tuple or None"
+            )
         if not isinstance(self.error, Exception):
             raise TypeError("IncompleteData: error must be an exception")
+
+    @property
+    def missing_keys(self) -> tuple[str, ...]:
+        """Return the keys to take from the last data."""
+        if self.missing_key is None:
+            return ()
+        if isinstance(self.missing_key, tuple):
+            return self.missing_key
+        return (self.missing_key,)
 
 
 class DataProvider(ABC):

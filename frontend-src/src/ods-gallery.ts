@@ -1,16 +1,6 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
-import {
-  dashboardFormData,
-  dashboardFormLabel,
-  dashboardFormHelper,
-  dashboardFormSchema,
-  settingsFormFields,
-  dashboardIsValid,
-  listDashboards,
-  type DashboardFormData,
-  type DashboardSort,
-} from "./dashboards";
+import { listDashboards, type DashboardSort } from "./dashboards";
 import { focusOnce, inputValue } from "./dom";
 import {
   emit,
@@ -28,7 +18,7 @@ import "./ods-broken-card";
 import "./ods-broken-dialog";
 import "./ods-dashboard-card";
 
-/** The dashboard library: search, sort, the cards, and the settings and delete dialogs. */
+/** The dashboard library: search, sort, the cards, and the delete dialog. */
 @customElement("ods-gallery")
 export class OdsGallery extends LitElement {
   static styles = [
@@ -178,9 +168,6 @@ export class OdsGallery extends LitElement {
       .dashboard-no-results span {
         font-size: 12px;
       }
-      .dashboard-settings-content {
-        padding: 18px 22px 22px;
-      }
       .dashboard-delete-content {
         padding: 8px 22px 22px;
         color: var(--studio-muted);
@@ -217,7 +204,6 @@ export class OdsGallery extends LitElement {
     `,
   ];
 
-  @property({ attribute: false }) public dashboardLanguages: string[] = [];
   @property({ attribute: false }) public dashboards: Dashboard[] = [];
   @property({ attribute: false }) public brokenDashboards: BrokenDashboard[] =
     [];
@@ -348,12 +334,6 @@ export class OdsGallery extends LitElement {
       : `${count} · ${strings.gallery.broken.count(broken)}`;
   }
 
-  private settingsChanged(
-    event: CustomEvent<{ value: Partial<DashboardFormData> }>
-  ): void {
-    emit(this, "dashboard-settings-change", { value: event.detail.value });
-  }
-
   private renderCard(dashboard: Dashboard): TemplateResult {
     const renaming =
       this.dialog === "rename" && this.draft?.id === dashboard.id;
@@ -440,7 +420,6 @@ export class OdsGallery extends LitElement {
   /** The dashboard the open dialog is about; empty when no dialog covers the page. */
   private get dialogDashboardId(): string {
     if (this.dialog === "delete") return this.deleting?.id ?? "";
-    if (this.dialog === "settings") return this.draft?.id ?? "";
     return this.brokenDashboards.some(({ id }) => id === this.brokenDashboardId)
       ? this.brokenDashboardId
       : "";
@@ -461,50 +440,6 @@ export class OdsGallery extends LitElement {
     if (!message) return nothing;
     return html`
       <ha-alert alert-type="error">${message}</ha-alert>
-    `;
-  }
-
-  private renderSettingsDialog(): TemplateResult | typeof nothing {
-    const dashboard = this.draft;
-    if (this.dialog !== "settings" || !dashboard) return nothing;
-    return html`
-      <ha-dialog
-        .open=${true}
-        width="medium"
-        header-title=${strings.gallery.menu.settings}
-        header-subtitle=${dashboard.name}
-        @closed=${() => emit(this, "dashboard-dialog-close")}
-      >
-        <div class="dashboard-settings-content">
-          ${this.renderError(this.failureInDialog)}
-          <ha-form
-            autofocus
-            .hass=${this.hass}
-            .data=${dashboardFormData(dashboard)}
-            .schema=${dashboardFormSchema(settingsFormFields(dashboard, this.dashboardLanguages))}
-            .computeLabel=${dashboardFormLabel}
-            .computeHelper=${dashboardFormHelper(dashboard.display.rotation, dashboard.timeFormat)}
-            @value-changed=${this.settingsChanged}
-          ></ha-form>
-        </div>
-        <ha-dialog-footer slot="footer">
-          <ha-button
-            slot="secondaryAction"
-            appearance="plain"
-            @click=${() => emit(this, "dashboard-dialog-close")}
-          >
-            ${strings.common.cancel}
-          </ha-button>
-          <ha-button
-            slot="primaryAction"
-            appearance="filled"
-            .disabled=${this.saving || !dashboardIsValid(dashboard)}
-            @click=${() => emit(this, "dashboard-settings-save")}
-          >
-            ${this.saving ? strings.gallery.saving : strings.gallery.settingsSave}
-          </ha-button>
-        </ha-dialog-footer>
-      </ha-dialog>
     `;
   }
 
@@ -618,8 +553,7 @@ export class OdsGallery extends LitElement {
           }
         </section>
       </main>
-      ${this.renderSettingsDialog()} ${this.renderDeleteDialog()}
-      ${this.renderBrokenDialog()}
+      ${this.renderDeleteDialog()} ${this.renderBrokenDialog()}
     `;
   }
 }

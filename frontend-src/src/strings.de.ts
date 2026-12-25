@@ -11,6 +11,8 @@ export const german: StringsOverride = {
     decrease: "Verringern",
     cancel: "Abbrechen",
     close: "Schließen",
+    apply: "Übernehmen",
+    applying: "Wird übernommen…",
   },
 
   commands: {
@@ -241,7 +243,6 @@ export const german: StringsOverride = {
       rename: "Umbenennen",
       duplicate: "Duplizieren",
       copyAsAdvanced: "Als „Erweitert“ kopieren",
-      settings: "Dashboard-Einstellungen",
       versions: "Frühere Versionen",
       delete: "Löschen",
     },
@@ -267,8 +268,6 @@ export const german: StringsOverride = {
       "Auch die früheren Versionen werden gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.",
     deleteAction: "Dashboard löschen",
     deleting: "Wird gelöscht…",
-    settingsSave: "Änderungen speichern",
-    saving: "Wird gespeichert…",
   },
 
   newDashboard: {
@@ -296,6 +295,25 @@ export const german: StringsOverride = {
     creating: "Wird erstellt…",
   },
 
+  dashboardSettings: {
+    title: "Dashboard-Einstellungen",
+    subtitle:
+      "Übernehmen ändert das Dashboard in einem Schritt, den du rückgängig machen kannst. Speichern sichert es.",
+    display: "Display",
+    paddingTooLarge: (largest: number): string =>
+      `Der äußere Abstand lässt auf diesem Display keinen Platz. Wähle höchstens ${largest} Pixel.`,
+  },
+
+  displayPicker: {
+    missingDevice: "Das jetzige Display, nicht verfügbar",
+    otherSize: (device: string): string =>
+      `${device} hat jetzt eine andere Größe, daher passt dieses Dashboard nicht mehr darauf.`,
+    useSize: (width: number, height: number): string =>
+      `${width} × ${height} verwenden`,
+    misfit: "Dieses Dashboard passt nicht mehr auf sein Display",
+    change: "Display ändern",
+  },
+
   yamlFile: {
     invalid: (line: number): string =>
       `Das ist kein gültiges YAML. Sieh dir Zeile ${line} an.`,
@@ -318,6 +336,8 @@ export const german: StringsOverride = {
   },
 
   header: {
+    settings: (display: string): string =>
+      `Dashboard-Einstellungen: ${display}`,
     help: "Tastenkürzel",
     exportDashboard: "Exportieren",
     exportTitle: "Dieses Dashboard als Datei herunterladen",
@@ -668,8 +688,6 @@ export const german: StringsOverride = {
     description:
       "Ändere alles an diesem Dashboard. „Übernehmen“ aktualisiert den Entwurf in einem Schritt, den du rückgängig machen kannst. Gespeichert wird getrennt davon. Kommentare bleiben nicht erhalten.",
     text: "Dashboard-YAML",
-    apply: "Übernehmen",
-    applying: "Wird übernommen…",
     pending: "Deine Änderungen sind noch nicht übernommen.",
     leaveTitle: "YAML-Änderungen übernehmen?",
     leaveBody: "Deine Änderungen am YAML sind noch nicht im Dashboard.",
@@ -690,7 +708,6 @@ export const german: StringsOverride = {
     hours12: "12 Stunden",
     timeFormatHelp:
       "Bis du dich entscheidest, verwendet jedes Widget seine eigene Einstellung.",
-    rotation: "Drehung",
     resolution: "Auflösung",
     width: "Breite",
     height: "Höhe",
@@ -714,8 +731,6 @@ export const german: StringsOverride = {
   },
 
   customDisplay: { manufacturer: "Eigenes", name: "Eigenes Display" },
-
-  rotations: { 0: "0°", 90: "90°", 180: "180°", 270: "270°" },
 
   anchors: {
     lt: "Oben links",

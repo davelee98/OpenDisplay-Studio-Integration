@@ -20,10 +20,15 @@ from custom_components.opendisplay_studio.sdk import (
     truncate,
 )
 from custom_components.opendisplay_studio.sdk.charts import (
+    HOURS,
+    Marks,
+    date_marks,
     decimal_scale,
     full_hours,
     hour_label,
+    span_start,
 )
+from custom_components.opendisplay_studio.sdk.fitting import ELLIPSIS
 from custom_components.opendisplay_studio.widgets.history_chart.series import (
     Series,
     series_of,
@@ -80,9 +85,28 @@ def _label(value: float, unit: str, size: int, room: int, language: str) -> str:
     return compact if text_width(compact, size) <= room else ""
 
 
+def _legend_label(item: Series, room: int, size: int, *, is_long: bool) -> str:
+    """Return the name and what it reads now, or as much of it as there is room for."""
+    name = " ".join(item.name.split())
+    label = f"{name} {item.reading}"
+    if text_width(label, size) <= room:
+        return label
+    short = truncate(name, room, size)
+    if item.runs or not is_long:
+        return short
+    # The reading says why there is no curve, so the name gives way to it.
+    for length in range(len(short) - 1, 0, -1):
+        label = f"{name[:length].rstrip()}{ELLIPSIS} {item.reading}"
+        if text_width(label, size) <= room:
+            return label
+    return item.reading if text_width(item.reading, size) <= room else short
+
+
 def _legend(
-    series: list[Series], inner: Box, size: int, look: Look, width: int
+    context: WidgetContext, series: list[Series], inner: Box, size: int, width: int
 ) -> Iterator[dict[str, Any]]:
+    look = Look.of(context)
+    is_long = context.options["span"] != HOURS
     columns = len(series)
     if len(series) > 2 and inner.height >= 11 * size:
         columns = 2
@@ -95,29 +119,47 @@ def _legend(
         x = inner.x + index % columns * cell
         y = inner.y + size + index // columns * (line_height(size) + 4)
         yield from item.strokes([(x, y), (x + sample, y)], width)
-        name = " ".join(item.name.split())
-        label = f"{name} {item.reading}"
-        if text_width(label, size) > room:
-            label = truncate(name, room, size)
+        label = _legend_label(item, room, size, is_long=is_long)
         yield look.text(label, size=size, x=x + sample + size // 2, y=y, anchor="lm")
+
+
+def _hour_marks(chart: Chart, context: WidgetContext) -> Iterator[Marks]:
+    """Return the hours to write, from the closest marks to the widest."""
+    quarters = context.options["hours"] <= 3
+    ticks = [
+        (
+            tick.local.toordinal() * 1440 + tick.local.hour * 60 + tick.local.minute,
+            tick.moment,
+            hour_label(context, tick),
+        )
+        for tick in full_hours(
+            chart.start, chart.end, context.now.tzinfo, quarters=quarters
+        )
+    ]
+    for minutes in (15, 30, 60, 120, 180, 240, 360, 720, 1440, 2880, 4320):
+        yield [
+            (moment, label) for minute, moment, label in ticks if minute % minutes == 0
+        ]
 
 
 def _times(
     chart: Chart, context: WidgetContext, look: Look
 ) -> Iterator[dict[str, Any]]:
-    hours = context.options["hours"]
-    ticks = full_hours(chart.start, chart.end, context.now.tzinfo, quarters=hours <= 3)
+    """Write the closest marks that fit below the chart."""
+    span = context.options["span"]
+    choices = (
+        _hour_marks(chart, context)
+        if span == HOURS
+        else date_marks(
+            span, chart.start, chart.end, context.now.tzinfo, context.language
+        )
+    )
     size = chart.size
-    for minutes in (15, 30, 60, 120, 180, 240, 360, 720, 1440, 2880, 4320):
+    for marks in choices:
         labels: list[dict[str, Any]] = []
         right = context.box.x
-        for tick in ticks:
-            local = tick.local
-            minute = local.toordinal() * 1440 + local.hour * 60 + local.minute
-            if minute % minutes:
-                continue
-            label = hour_label(context, tick)
-            x = chart.x(tick.moment)
+        for moment, label in marks:
+            x = chart.x(moment)
             half = (text_width(label, size) + 1) // 2
             if x - half < context.box.x + 3 or x + half > context.box.right - 3:
                 continue
@@ -185,6 +227,15 @@ def _draw(
             yield from item.strokes(points, width)
 
 
+def _reason(span: str, series: list[Series]) -> str:
+    """Return the text that says why there is no curve at all."""
+    if span == HOURS:
+        return "no_history"
+    if any(item.failed for item in series):
+        return "unavailable"
+    return "no_long_term_statistics"
+
+
 @show_old_data
 def render(context: WidgetContext) -> list[dict[str, Any]]:
     """Draw a legend and a step chart or a message when there is no history."""
@@ -197,23 +248,30 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
     if not context.sources["entities"]:
         return compose(context, look.message(box, context.t("choose_entities")))
     end = context.now.timestamp()
-    start = end - int(context.options["hours"]) * 3600
+    span = context.options["span"]
+    start = (
+        end - int(context.options["hours"]) * 3600
+        if span == HOURS
+        else span_start(span, context.now).timestamp()
+    )
     series = series_of(context, look, start)
     groups: dict[str, list[float]] = {}
     for item in series:
-        if (item.runs or not item.missing) and (item.unit in groups or len(groups) < 2):
+        # Without long-term statistics there is never a curve that needs a scale.
+        has_scale = item.runs or (span == HOURS and not item.missing)
+        if has_scale and (item.unit in groups or len(groups) < 2):
             groups.setdefault(item.unit, []).extend(
                 value for run in item.runs for _, value in run
             )
     if not any(item.runs for item in series):
-        return compose(context, look.message(box, context.t("no_history")))
+        return compose(context, look.message(box, context.t(_reason(span, series))))
     frame = compose(context, frame_node)
     inner = box.inset(clamp(min(box.width, box.height) // 18, 4, 18))
     size = clamp(min(inner.height // 12, inner.width // 24), 10, 22)
     width = clamp(inner.height // 55, 2, 5)
     legend = []
     if context.options["showLegend"]:
-        legend = list(_legend(series, inner, size, look, width))
+        legend = list(_legend(context, series, inner, size, width))
     top = (
         max((e["y"] for e in legend if e["type"] == "text"), default=inner.y - size)
         + 2 * size

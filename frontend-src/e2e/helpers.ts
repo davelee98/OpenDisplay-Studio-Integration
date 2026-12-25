@@ -135,12 +135,20 @@ export const storedDashboardFile = (
 /**
  * Stands between the panel and the backend for one command, which fails or has to wait. The
  * connection breaks once with `drop`, before the backend gets the command, and with `lose`,
- * after the backend carried it out.
+ * after the backend carried it out. With `late` the answer to the first one arrives after those
+ * to the next, or fails then with `late-refusal`.
  */
 export const onCommand = (
   page: Page,
   type: string,
-  how: "unconfirmed" | "refuse" | "wait" | "drop" | "lose"
+  how:
+    | "unconfirmed"
+    | "refuse"
+    | "wait"
+    | "drop"
+    | "lose"
+    | "late"
+    | "late-refusal"
 ) =>
   page.evaluate(
     ([command, behaviour]) => {
@@ -168,9 +176,18 @@ export const onCommand = (
           if (behaviour === "lose") await hass.callWS(message);
           throw { code: 3, message: "Connection lost" };
         }
-        await new Promise((resolve) =>
+        const finished = new Promise((resolve) =>
           window.addEventListener("finish-commands", resolve, { once: true })
         );
+        if (behaviour === "late" || behaviour === "late-refusal") {
+          if (lost) return hass.callWS(message);
+          lost = true;
+          const found = await hass.callWS(message);
+          await finished;
+          if (behaviour === "late") return found;
+          throw { code: 3, message: "Connection lost" };
+        }
+        await finished;
         return hass.callWS(message);
       };
       panel.hass = { ...hass, callWS: answer };

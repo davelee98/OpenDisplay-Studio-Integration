@@ -56,7 +56,7 @@ display in the preview and the canvas turns with it, so a portrait display just 
 
 All your dashboards live in one list, with their size, colours and state
 (Draft or Ready). Ready dashboards get a stable image address; send them to a
-device with one click.
+device with one click, or [from an automation](#send-a-dashboard-from-an-automation).
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/gallery.webp" alt="The list of dashboards: each is drawn as its display and marked Basic or Advanced" width="900">
@@ -400,13 +400,26 @@ A dashboard stays Basic or Advanced. Its status and device are not in the text. 
 change the size of the display, Studio says that the dashboard is no longer linked to its
 device. Comments are not kept.
 
-## Move a design between dashboards
+## Change the display and other settings
 
-Open **Dashboard settings** from a dashboard's menu to change the language of
-its widgets or choose a 12- or 24-hour clock. New dashboards start with the clock
-in your Home Assistant profile. Older dashboards keep each widget's clock until
-you choose one for the dashboard. German and Polish widgets show decimal numbers
-with a comma, for example 21,5 °C.
+The button beside the name of an open dashboard shows its size and device. It opens
+**Dashboard settings**, which are also in the menu of a dashboard in the list. There you
+can move the dashboard to another device, a predefined display or a size of your own, turn
+it and choose its colours. **Apply** changes the dashboard in one step you can undo, and
+**Save** stores it.
+
+A Basic dashboard adapts its regions to the new display. In an Advanced one, elements keep
+their place, so check what is outside a smaller display.
+
+If someone turned the display or changed its size, the open dashboard says that it no longer
+fits. Select **Change display**, then the button with the new size.
+
+Dashboard settings also let you change the language of its widgets or choose a 12- or
+24-hour clock. New dashboards start with the clock in your Home Assistant profile. Older
+dashboards keep each widget's clock until you choose one for the dashboard. German and
+Polish widgets show decimal numbers with a comma, for example 21,5 °C.
+
+## Move a design between dashboards
 
 **Export** saves the open dashboard as a JSON or a YAML file. Both hold the same
 and you can import both; YAML is easier to read and to change by hand.
@@ -465,6 +478,40 @@ the entities it has. The dialog says so.
 Files from older versions still work. They do not have the grid of a Basic
 dashboard, so such a file becomes a new Advanced dashboard with every widget where
 it was.
+
+## Send a dashboard from an automation
+
+Set the dashboard to Ready. Then add the action **OpenDisplay Studio: Send dashboard** to an
+automation and pick the dashboard by its name. Studio draws it with current data and sends it to
+its own display. This one does so every morning; Home Assistant stores the ID of the dashboard:
+
+```yaml
+triggers:
+  - trigger: time
+    at: "06:30:00"
+actions:
+  - action: opendisplay_studio.send_dashboard
+    data:
+      dashboard_id: 6f1c2a54-0d0e-4f0b-9a53-1c7f0f6f2a11
+```
+
+To use other displays instead, choose one or more of the same size:
+
+```yaml
+actions:
+  - action: opendisplay_studio.send_dashboard
+    data:
+      dashboard_id: 6f1c2a54-0d0e-4f0b-9a53-1c7f0f6f2a11
+      device_id:
+        - 0b6e3f0c5d6b4f0fa1f0a7d3c1f1b111
+        - 7d1c9a2e8f3547c1b0a2d4e6f8a1c222
+```
+
+If sending to a display fails, Studio still tries the others. The action then fails and
+names each display whose failure was reported. Otherwise the response says `unconfirmed`
+for each display: OpenDisplay accepted the request, but has not confirmed that the
+display shows the picture. Add `continue_on_error: true` to let the automation go on
+after a failure.
 
 ## Working with the canvas
 

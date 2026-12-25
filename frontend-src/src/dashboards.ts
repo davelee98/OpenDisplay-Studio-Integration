@@ -5,12 +5,13 @@ import {
   PALETTE_LABELS,
   profileById,
 } from "./display-profiles";
+import { colorLabel } from "./palettes";
 import { strings } from "./strings";
 import type {
   BrokenDashboard,
   Dashboard,
   DashboardDesign,
-  DisplayDevice,
+  Display,
   DisplayProfile,
   HomeAssistant,
   PaletteId,
@@ -70,11 +71,8 @@ const rotationFrom = (value: string, current: Rotation): Rotation => {
 
 export type DashboardSort = "updated" | "name";
 
-/** The fields the create and dashboard settings forms edit. */
-export interface DashboardFormData {
-  language: string;
-  timeFormat?: Dashboard["timeFormat"];
-  name: string;
+/** The fields of the forms about the display of a dashboard. */
+export interface DisplayFormData {
   width: number;
   height: number;
   palette: PaletteId;
@@ -84,6 +82,19 @@ export interface DashboardFormData {
   snapSize: number;
   mediaAsDesigned: boolean;
 }
+
+/** The fields the forms of a new dashboard and of the dashboard settings edit. */
+export interface DashboardFormData extends DisplayFormData {
+  language: string;
+  timeFormat?: Dashboard["timeFormat"];
+  name: string;
+}
+
+/** What the user sets for a dashboard as a whole, apart from its elements. */
+export type DashboardSettings = Pick<
+  Dashboard,
+  "name" | "language" | "timeFormat" | "display"
+>;
 
 /** Match the clock selected in the Home Assistant profile. */
 export const profileTimeFormat = (
@@ -134,108 +145,86 @@ export const freshDashboard = (
   };
 };
 
-export const dashboardFormData = (dashboard: Dashboard): DashboardFormData => ({
-  name: dashboard.name,
-  language: dashboard.language,
-  timeFormat: dashboard.timeFormat,
-  width: dashboard.display.width,
-  height: dashboard.display.height,
-  palette: dashboard.display.palette,
-  background: dashboard.display.background,
-  rotation: String(dashboard.display.rotation),
-  padding: dashboard.display.padding,
-  snapSize: dashboard.display.snapSize,
-  mediaAsDesigned: dashboard.display.mediaAsDesigned,
+export const displayFormData = (display: Display): DisplayFormData => ({
+  width: display.width,
+  height: display.height,
+  palette: display.palette,
+  background: display.background,
+  rotation: String(display.rotation),
+  padding: display.padding,
+  snapSize: display.snapSize,
+  mediaAsDesigned: display.mediaAsDesigned,
 });
 
-interface DisplaySettings {
-  profileId: string;
-  deviceId: string | null;
-  width: number;
-  height: number;
-  palette: PaletteId;
-}
+export const dashboardFormData = (
+  settings: DashboardSettings
+): DashboardFormData => ({
+  name: settings.name,
+  language: settings.language,
+  timeFormat: settings.timeFormat,
+  ...displayFormData(settings.display),
+});
 
-/** A copy of the dashboard on another display; a background the palette lacks becomes white. */
-const onDisplay = (
-  dashboard: Dashboard,
-  display: DisplaySettings
-): Dashboard => {
-  const next = structuredClone(dashboard);
-  Object.assign(next.display, display);
-  if (!PALETTE_COLORS[display.palette].includes(next.display.background)) {
-    next.display.background = "white";
-  }
-  return next;
+/** The background, or white when the palette does not have it. */
+export const backgroundIn = (palette: PaletteId, background: string): string =>
+  PALETTE_COLORS[palette].includes(background) ? background : "white";
+
+/** Apply form edits to a copy of the display; a new size makes it "custom". */
+export const displayFromForm = (
+  display: Display,
+  partial: Partial<DisplayFormData>
+): Display => {
+  const value = { ...displayFormData(display), ...partial };
+  const typed = {
+    width: Math.round(Number(value.width) || 0),
+    height: Math.round(Number(value.height) || 0),
+  };
+  const isResized = !hasSameCanvas(typed, display);
+  const rotation = rotationFrom(value.rotation, display.rotation);
+  // A new size is the user's own; a new rotation keeps the display and turns its canvas.
+  const canvas = isResized
+    ? typed
+    : turnedCanvas(typed, display.rotation, rotation);
+  const palette = value.palette in PALETTE_LABELS ? value.palette : "bw";
+  return {
+    ...display,
+    ...(isResized ? { profileId: "custom", deviceId: null } : {}),
+    ...canvas,
+    rotation,
+    palette,
+    background: backgroundIn(palette, value.background),
+    padding: Math.round(Number(value.padding) || 0),
+    snapSize: Math.round(Number(value.snapSize) || 0),
+    mediaAsDesigned: value.mediaAsDesigned === true,
+  };
 };
 
-/** The dashboard sized for an OpenDisplay device: its resolution and its colors. */
-export const dashboardFromDevice = (
-  dashboard: Dashboard,
-  device: DisplayDevice
-): Dashboard =>
-  onDisplay(dashboard, {
-    profileId: "custom",
-    deviceId: device.id,
-    ...canvasSize(device, dashboard.display.rotation),
-    palette: device.palette,
-  });
-
-/** The dashboard sized for a predefined display, in one of the colors it offers. */
-export const dashboardFromProfile = (
-  dashboard: Dashboard,
-  profile: DisplayProfile,
-  palette: PaletteId = profile.defaultPalette
-): Dashboard =>
-  onDisplay(dashboard, {
-    profileId: profile.id,
-    deviceId: null,
-    ...canvasSize(profile, dashboard.display.rotation),
-    palette: profile.palettes.includes(palette)
-      ? palette
-      : profile.defaultPalette,
-  });
-
-/** Apply form edits to a copy of the dashboard; a new size makes the display "custom". */
-export const dashboardFromForm = (
-  dashboard: Dashboard,
+/** Apply form edits to a copy of the dashboard, or of its settings alone. */
+export const dashboardFromForm = <Settings extends DashboardSettings>(
+  settings: Settings,
   partial: Partial<DashboardFormData>
-): Dashboard => {
-  const value = { ...dashboardFormData(dashboard), ...partial };
-  const next = structuredClone(dashboard);
+): Settings => {
+  const value = { ...dashboardFormData(settings), ...partial };
+  const next = structuredClone(settings);
   next.name = String(value.name);
   if (value.language) next.language = value.language;
   if (value.timeFormat === "12" || value.timeFormat === "24") {
     next.timeFormat = value.timeFormat;
   }
-  const typed = {
-    width: Math.round(Number(value.width) || 0),
-    height: Math.round(Number(value.height) || 0),
-  };
-  const sizeEdited =
-    typed.width !== dashboard.display.width ||
-    typed.height !== dashboard.display.height;
-  const rotation = rotationFrom(value.rotation, dashboard.display.rotation);
-  // A new size is the user's own; a new rotation keeps the display and turns its canvas.
-  const canvas = sizeEdited
-    ? typed
-    : turnedCanvas(typed, dashboard.display.rotation, rotation);
-  if (sizeEdited) {
-    next.display.profileId = "custom";
-    next.display.deviceId = null;
-  }
-  next.display.width = canvas.width;
-  next.display.height = canvas.height;
-  next.display.rotation = rotation;
-  next.display.palette = value.palette in PALETTE_LABELS ? value.palette : "bw";
-  next.display.padding = Math.round(Number(value.padding) || 0);
-  next.display.snapSize = Math.round(Number(value.snapSize) || 0);
-  next.display.mediaAsDesigned = value.mediaAsDesigned === true;
-  const colors = PALETTE_COLORS[next.display.palette];
-  next.display.background = colors.includes(value.background)
-    ? value.background
-    : "white";
+  next.display = displayFromForm(settings.display, partial);
   return next;
+};
+
+/** The settings of a dashboard, without its elements and everything else it has. */
+export const settingsOf = (dashboard: Dashboard): DashboardSettings => {
+  const { name, language, timeFormat, display } = dashboard;
+  return {
+    name,
+    language,
+    // An older dashboard has none, and gets none until the user chooses one.
+    ...(timeFormat ? { timeFormat } : {}),
+    display,
+  };
 };
 
 export const leavesWorkingArea = (
@@ -243,16 +232,28 @@ export const leavesWorkingArea = (
   padding: number
 ): boolean => padding * 2 < Math.min(width, height);
 
-export const dashboardIsValid = (dashboard: Dashboard): boolean => {
-  const { width, height, padding, snapSize } = dashboard.display;
+/** The largest outer padding that leaves room for elements on a display of this size. */
+export const largestPadding = ({
+  width,
+  height,
+}: {
+  width: number;
+  height: number;
+}): number => Math.ceil(Math.min(width, height) / 2) - 1;
+
+export const dashboardIsValid = (
+  settings: Pick<Dashboard, "name" | "display">
+): boolean => {
+  const { name, display } = settings;
+  const { width, height, padding, snapSize } = display;
   return (
-    Boolean(dashboard.name.trim()) &&
+    Boolean(name.trim()) &&
     width >= 64 &&
     width <= 4096 &&
     height >= 64 &&
     height <= 4096 &&
     padding >= 0 &&
-    leavesWorkingArea(dashboard.display, padding) &&
+    leavesWorkingArea(display, padding) &&
     snapSize >= 1 &&
     snapSize <= 256
   );
@@ -354,15 +355,6 @@ export const dashboardFromFile = (
   name: freeName(design, all, language),
 });
 
-/** Which display fields a form offers: the size, and the palettes to pick from. */
-export interface DisplayFields {
-  languageOptions?: { label: string; value: string }[];
-  size: boolean;
-  palettes: PaletteId[];
-  /** The colors the background can be; none leaves the background out of the form. */
-  backgrounds: string[];
-}
-
 export const ALL_PALETTES: PaletteId[] =
   Object.keys(PALETTE_LABELS).filter(isPaletteId);
 
@@ -370,12 +362,6 @@ export const ALL_PALETTES: PaletteId[] =
 export const PRESET_PROFILES: DisplayProfile[] = DISPLAY_PROFILES.filter(
   (profile) => profile.id !== "custom"
 );
-
-const ALL_DISPLAY_FIELDS: DisplayFields = {
-  size: true,
-  palettes: ALL_PALETTES,
-  backgrounds: [],
-};
 
 /** Keep imported language codes selectable, even when Intl does not know them. */
 export const languageChoices = (languages: string[], current: string) =>
@@ -389,15 +375,6 @@ export const languageChoices = (languages: string[], current: string) =>
       return { value, label: value };
     }
   });
-
-export const settingsFormFields = (
-  dashboard: Dashboard,
-  languages: string[] = []
-): DisplayFields => ({
-  languageOptions: languageChoices(languages, dashboard.language),
-  ...ALL_DISPLAY_FIELDS,
-  backgrounds: PALETTE_COLORS[dashboard.display.palette],
-});
 
 const pixelField = (name: string, label: string): StudioFormSchema => ({
   name,
@@ -447,24 +424,7 @@ const backgroundFields = (colors: string[]): StudioFormSchema[] => [
         mode: "dropdown",
         options: colors.map((color) => ({
           value: color,
-          label: `${color[0].toUpperCase()}${color.slice(1)}`,
-        })),
-      },
-    },
-  },
-];
-
-const rotationFields = (): StudioFormSchema[] => [
-  {
-    name: "rotation",
-    label: strings.fields.rotation,
-    required: true,
-    selector: {
-      select: {
-        mode: "dropdown",
-        options: ROTATIONS.map((rotation) => ({
-          value: String(rotation),
-          label: strings.rotations[rotation],
+          label: colorLabel(color),
         })),
       },
     },
@@ -493,13 +453,14 @@ export const dashboardFormHelper =
       : "";
   };
 
-export const advancedFields = (): StudioFormSchema[] => [
+/** `expanded` shows the fields at once, for a mistake in one of them. */
+export const advancedFields = (expanded = false): StudioFormSchema[] => [
   {
     name: "advanced",
     type: "expandable",
     flatten: true,
     title: strings.fields.advanced,
-    expanded: false,
+    expanded,
     schema: [
       {
         name: "padding",
@@ -529,46 +490,43 @@ export const nameFields = (): StudioFormSchema[] => [
 ];
 
 const localeFields = (
-  options: DisplayFields["languageOptions"]
-): StudioFormSchema[] => {
-  if (!options) return [];
-  return [
-    {
-      name: "language",
-      label: strings.fields.language,
-      required: true,
-      selector: { select: { mode: "dropdown", options } },
-    },
-    {
-      name: "timeFormat",
-      label: strings.fields.timeFormat,
-      selector: {
-        select: {
-          mode: "dropdown",
-          options: [
-            { value: "24", label: strings.fields.hours24 },
-            { value: "12", label: strings.fields.hours12 },
-          ],
-        },
+  options: { label: string; value: string }[]
+): StudioFormSchema[] => [
+  {
+    name: "language",
+    label: strings.fields.language,
+    required: true,
+    selector: { select: { mode: "dropdown", options } },
+  },
+  {
+    name: "timeFormat",
+    label: strings.fields.timeFormat,
+    selector: {
+      select: {
+        mode: "dropdown",
+        options: [
+          { value: "24", label: strings.fields.hours24 },
+          { value: "12", label: strings.fields.hours12 },
+        ],
       },
     },
-  ];
-};
+  },
+];
 
-/** The `ha-form` schema shared by the create and settings dialogs. */
-export const dashboardFormSchema = (
-  display: DisplayFields = ALL_DISPLAY_FIELDS
+/** The settings of a dashboard that have nothing to do with its display. */
+export const generalFields = (
+  languages: string[],
+  current: string
 ): StudioFormSchema[] => [
   ...nameFields(),
-  ...(display.size ? sizeFields() : []),
-  ...(display.palettes.length > 1 ? paletteFields(display.palettes) : []),
-  ...(display.backgrounds.length > 0
-    ? backgroundFields(display.backgrounds)
-    : []),
-  ...localeFields(display.languageOptions),
-  ...rotationFields(),
+  ...localeFields(languageChoices(languages, current)),
+];
+
+/** The settings about a display that do not say which one it is. */
+export const drawingFields = (display: Display): StudioFormSchema[] => [
+  ...backgroundFields(PALETTE_COLORS[display.palette]),
   ...mediaFields(),
-  ...advancedFields(),
+  ...advancedFields(!leavesWorkingArea(display, display.padding)),
 ];
 
 export const dashboardFormLabel = (entry: StudioFormSchema): string =>

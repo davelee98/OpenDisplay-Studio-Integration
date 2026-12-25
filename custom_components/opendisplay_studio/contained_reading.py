@@ -36,6 +36,11 @@ class ReadError(Exception):
         else:
             log.write_once(key, what, str(self), self.mistake)
 
+    def log_source(self, log: FailureLog, provider_name: str, source_id: str) -> None:
+        """Log that a provider could not read a source."""
+        what = f"read {source_id or 'the home'} with {provider_name}"
+        self.log(log, ("source", provider_name, source_id), what)
+
 
 def read_error(error: BaseException) -> ReadError:
     """Return what the editor and the log are told about an error of a source."""

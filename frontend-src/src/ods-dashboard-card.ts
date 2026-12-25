@@ -52,7 +52,7 @@ const menuOf = ({ mode }: Dashboard): MenuEntry[] => [
   ...(mode === "basic" ? [COPY_AS_ADVANCED()] : []),
   {
     id: "settings",
-    label: strings.gallery.menu.settings,
+    label: strings.dashboardSettings.title,
     icon: "mdi:cog-outline",
   },
   {

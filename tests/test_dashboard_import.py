@@ -155,6 +155,21 @@ def import_into(
     return import_file(export_file(SIX_COLORS), display(palette), color_map)
 
 
+def corners_after_import(
+    kind: str, values: dict[str, Any], corners: tuple[int, ...]
+) -> tuple[int, ...]:
+    """Import an element of a display of 800 by 480 into one of 296 by 128."""
+    keys = ("x_start", "y_start", "x_end", "y_end")
+    primitive = {"type": kind, **values, **dict(zip(keys, corners, strict=True))}
+    item = {"id": "shape", "kind": "primitive", "primitive": primitive}
+    file = export_file(dashboard("bwr", [item]))
+
+    result = import_file(file, {**display("bwr"), "width": 296, "height": 128})
+
+    fitted = result["content"]["items"][0]["primitive"]
+    return tuple(fitted[key] for key in keys)
+
+
 class TestFile:
     def test_a_file_carries_the_design_and_nothing_of_the_installation(self) -> None:
         file = export_file(SIX_COLORS)
@@ -301,6 +316,50 @@ class TestOtherDisplaySize:
         assert fitted["agenda"]["frame"]["width"] == 800
         assert fitted["box"]["y"] == -400
         assert fitted["box"]["height"] == 800
+
+    @pytest.mark.parametrize(
+        ("kind", "values"),
+        [
+            ("rectangle", {"fill": "red"}),
+            ("ellipse", {"fill": "red"}),
+            ("line", {"fill": "black", "width": 1}),
+            ("progress_bar", {"progress": 50}),
+            ("plot", {"data": [{"entity": "sensor.power"}]}),
+        ],
+    )
+    @pytest.mark.parametrize(
+        ("corners", "fitted"),
+        [
+            ((10, 10, 100, 60), (10, 10, 100, 60)),
+            ((500, 100, 790, 470), (500, 100, 592, 256)),
+            ((200, 10, 700, 20), (200, 10, 592, 20)),
+            ((100, 10, 790, 470), (100, 10, 592, 256)),
+        ],
+    )
+    def test_what_is_partly_within_reach_is_cut_off_there(
+        self,
+        kind: str,
+        values: dict[str, Any],
+        corners: tuple[int, ...],
+        fitted: tuple[int, ...],
+    ) -> None:
+        assert corners_after_import(kind, values, corners) == fitted
+
+    @pytest.mark.parametrize(
+        ("corners", "fitted"),
+        [
+            ((700, 10, 790, 60), (592, 10, 592, 60)),
+            ((10, 400, 100, 470), (10, 256, 100, 256)),
+            ((20, 30, 280, 30), (20, 30, 280, 30)),
+            ((610, 20, 610, 470), (592, 20, 592, 256)),
+            ((20, 300, 280, 300), (20, 256, 280, 256)),
+        ],
+    )
+    def test_a_line_may_become_or_stay_level_or_upright(
+        self, corners: tuple[int, ...], fitted: tuple[int, ...]
+    ) -> None:
+        line = {"fill": "black", "width": 1}
+        assert corners_after_import("line", line, corners) == fitted
 
 
 class TestNewDashboard:

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import sizes from "../../tests/fixtures/display_sizes.json";
 import {
   DISPLAY_PROFILES,
   PALETTE_COLORS,
@@ -34,6 +35,15 @@ describe("display profiles", () => {
       expect(profile.height).toBeGreaterThan(0);
       expect(profile.palettes).toContain(profile.defaultPalette);
     }
+  });
+
+  it("has the sizes the starter dashboards are tested with", () => {
+    const own = DISPLAY_PROFILES.map(
+      ({ width, height }) => `${width}x${height}`
+    );
+    const tested = sizes.map(([width, height]) => `${width}x${height}`);
+
+    expect(new Set(own)).toEqual(new Set(tested));
   });
 
   it("falls back to the first known display profile", () => {

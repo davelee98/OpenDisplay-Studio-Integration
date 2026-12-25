@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -94,6 +95,23 @@ def _next_version(previous: str) -> str:
     return max(now, earliest).isoformat()
 
 
+def checked_area(display: dict[str, Any]) -> dict[str, int]:
+    """Return the size and the padding of a display that a dashboard may have."""
+    width = integer(display.get("width"), "display.width", 64, 4096)
+    height = integer(display.get("height"), "display.height", 64, 4096)
+    padding = integer(display.get("padding", 0), "display.padding", 0, 1024)
+    if padding * 2 >= min(width, height):
+        raise DashboardValidationError("display.padding leaves no working area")
+    return {"width": width, "height": height, "padding": padding}
+
+
+def checked_language(value: object) -> str:
+    """Return a language code that a dashboard may have."""
+    if not isinstance(value, str) or LANGUAGE_PATTERN.fullmatch(value) is None:
+        raise DashboardValidationError("language is invalid")
+    return value
+
+
 def validate_dashboard(
     value: object,
     registry: WidgetRegistry,
@@ -108,27 +126,22 @@ def validate_dashboard(
     display = value.get("display")
     if not isinstance(display, dict):
         raise DashboardValidationError("display must be an object")
-    width = integer(display.get("width"), "display.width", 64, 4096)
-    height = integer(display.get("height"), "display.height", 64, 4096)
+    area = checked_area(display)
     palette = display.get("palette")
     if not isinstance(palette, str) or palette not in PALETTES:
         raise DashboardValidationError("display.palette is invalid")
-    padding = integer(display.get("padding", 0), "display.padding", 0, 1024)
-    if padding * 2 >= min(width, height):
-        raise DashboardValidationError("display.padding leaves no working area")
     snap_size = integer(display.get("snapSize", 5), "display.snapSize", 1, 256)
     media_as_designed = boolean(
         display.get("mediaAsDesigned", False), "display.mediaAsDesigned"
     )
     raw_items = value.get("items", [])
     if value.get("mode") == "basic":
-        size = {"width": width, "height": height, "padding": padding}
         layout = validate_layout(value.get("layout"))
-        raw_items = in_regions(raw_items, layout, size)
-    items = validate_items(raw_items, registry, primitives, width, height)
-    language = value.get("language", "en")
-    if not isinstance(language, str) or LANGUAGE_PATTERN.fullmatch(language) is None:
-        raise DashboardValidationError("language is invalid")
+        raw_items = in_regions(raw_items, layout, area)
+    items = validate_items(
+        raw_items, registry, primitives, area["width"], area["height"]
+    )
+    language = checked_language(value.get("language", "en"))
     status = value.get("status", "draft")
     if status not in ("draft", "ready"):
         raise DashboardValidationError("status must be draft or ready")
@@ -146,13 +159,11 @@ def validate_dashboard(
             "profileId": display.get("profileId")
             if isinstance(display.get("profileId"), str)
             else None,
-            "width": width,
-            "height": height,
+            **area,
             "palette": palette,
             "background": color(
                 display.get("background", "white"), "display.background"
             ),
-            "padding": padding,
             "snapSize": snap_size,
             "rotation": rotation(display.get("rotation", 0)),
             "deviceId": device_id(display.get("deviceId")),
@@ -258,6 +269,15 @@ class DashboardStore:
         self._data: dict[str, Any] = {}
         self._records: dict[str, _Record] = {}
         self._lock = asyncio.Lock()
+        self._on_change: Callable[[], None] | None = None
+
+    def notify_on_change(self, on_change: Callable[[], None]) -> None:
+        """Call `on_change` after each save and each check of the dashboards."""
+        self._on_change = on_change
+
+    def _changed(self) -> None:
+        if self._on_change is not None:
+            self._on_change()
 
     async def async_load(self) -> None:
         """Load every stored dashboard; one that fails validation is kept as broken."""
@@ -298,6 +318,7 @@ class DashboardStore:
                     record_id,
                     record.error,
                 )
+        self._changed()
 
     def broken(self) -> list[BrokenDashboard]:
         """Return what identifies each dashboard that cannot be used, and why."""
@@ -372,7 +393,8 @@ class DashboardStore:
         the stored one raises `DashboardConflictError`, and so does a missing one,
         unless the stored record has none either. The mode never changes.
 
-        The version that is replaced is kept, unless the new one has the same content.
+        The stored version that is replaced is kept as it was, unless the new one has
+        the same content. A widget converted to its installed version is a change.
         It is kept before the new one is stored: if Home Assistant stops in between,
         both hold the same version, and none is lost.
 
@@ -400,8 +422,11 @@ class DashboardStore:
                     "updatedAt": updated_at,
                 }
             )
-            replaced = current.dashboard
-            has_changed = replaced is None or _content(replaced) != _content(dashboard)
+            # A widget may have converted the checked copy already, so only the stored
+            # record tells whether this save replaces something that is not kept yet.
+            has_changed = current.dashboard is None or (
+                _content(current.stored) != _content(dashboard)
+            )
             staged: StoredVersions = []
             if has_changed:
                 staged = await self._versions.async_keep(dashboard_id, current.stored)
@@ -511,3 +536,4 @@ class DashboardStore:
         if stored != data:
             raise SaveUnconfirmedError("the dashboards file differs from the save")
         self._records = records
+        self._changed()
