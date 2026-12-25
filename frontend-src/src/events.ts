@@ -136,6 +136,8 @@ export interface OdsEventMap {
   "send-to-device": undefined;
   /** The list of displays to send to was opened. */
   "send-menu-open": undefined;
+  /** The list was closed, and the button that opened it is gone. */
+  "send-menu-gone": undefined;
   "send-choice-change": { deviceIds: string[] };
   "send-to-displays": { targets: SendTarget[] };
   /** The hint about a sent picture was closed. */

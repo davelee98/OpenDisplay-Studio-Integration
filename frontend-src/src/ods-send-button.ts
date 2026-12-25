@@ -1,12 +1,14 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { emit } from "./events";
-import { REOPEN_GUARD_MS } from "./ods-popover";
+import { hasNoFocus } from "./floating-part";
+import { REOPEN_GUARD_MS, type OdsPopover } from "./ods-popover";
 import {
   colorsToName,
   sendControl,
   sendTargets,
   targetsAtFirst,
+  type SendControl,
   type SendTarget,
 } from "./send-targets";
 import { strings } from "./strings";
@@ -33,7 +35,7 @@ export class OdsSendButton extends LitElement {
       .others {
         width: 26px;
       }
-      .others[aria-disabled="true"] {
+      [aria-disabled="true"] {
         opacity: 0.5;
         cursor: default;
       }
@@ -86,9 +88,30 @@ export class OdsSendButton extends LitElement {
 
   /** Where the button is on screen while the menu is shown. */
   @state() private anchor?: DOMRect;
+  /** What was offered when the menu was opened. It stays until the menu is closed. */
+  private openedFrom: SendControl = "none";
   @query("input") private firstTarget?: HTMLElement;
+  @query("ods-popover") private menu?: OdsPopover;
+  @query(".send-to") private button?: HTMLElement;
 
   private closedAt = 0;
+
+  disconnectedCallback(): void {
+    this.anchor = undefined;
+    super.disconnectedCallback();
+  }
+
+  protected updated(): void {
+    // The display that had the focus in the menu may be gone.
+    if (!this.anchor || !hasNoFocus()) return;
+    (this.firstTarget ?? this.menu)?.focus();
+  }
+
+  private get control(): SendControl {
+    return this.anchor
+      ? this.openedFrom
+      : sendControl(this.dashboard.display, this.targets);
+  }
 
   private get targets(): SendTarget[] {
     return sendTargets(this.dashboard.display, this.devices, this.language);
@@ -103,6 +126,7 @@ export class OdsSendButton extends LitElement {
 
   private async open(): Promise<void> {
     if (this.sending || Date.now() - this.closedAt < REOPEN_GUARD_MS) return;
+    this.openedFrom = this.control;
     this.anchor = this.getBoundingClientRect();
     // A display may have come or gone since the dashboard was opened.
     emit(this, "send-menu-open");
@@ -113,6 +137,15 @@ export class OdsSendButton extends LitElement {
   private close(): void {
     this.closedAt = Date.now();
     this.anchor = undefined;
+    void this.keepFocus();
+  }
+
+  /** The button that opened the menu can be gone with the other displays. */
+  private async keepFocus(): Promise<void> {
+    await this.updateComplete;
+    if (!hasNoFocus()) return;
+    if (this.button) this.button.focus();
+    else emit(this, "send-menu-gone");
   }
 
   private tick(id: string, isTicked: boolean): void {
@@ -125,13 +158,13 @@ export class OdsSendButton extends LitElement {
   }
 
   private sendToOwn(): void {
-    emit(this, "send-to-device");
+    if (!this.sending) emit(this, "send-to-device");
   }
 
   private sendToTicked(): void {
     const { ticked } = this;
     if (this.sending || ticked.length === 0) return;
-    this.anchor = undefined;
+    this.close();
     const isOwnAlone =
       ticked.length === 1 && ticked[0].id === this.dashboard.display.deviceId;
     if (isOwnAlone) this.sendToOwn();
@@ -172,7 +205,13 @@ export class OdsSendButton extends LitElement {
     const text = strings.sendMenu;
     const hasOtherSizes = this.devices.length > this.targets.length;
     return html`
-      <p>${text.sameWayRound}</p>
+      ${
+        this.targets.length > 0
+          ? html`
+              <p>${text.sameWayRound}</p>
+            `
+          : nothing
+      }
       ${this.renderColors()}
       ${
         hasOtherSizes
@@ -221,11 +260,13 @@ export class OdsSendButton extends LitElement {
     press: () => void,
     opensMenu = false
   ): TemplateResult {
+    // With `disabled` it would lose the focus. A press while something is sent does nothing.
     return html`
       <ha-button
+        class="send-to"
         appearance="plain"
         aria-haspopup=${opensMenu ? "dialog" : nothing}
-        .disabled=${this.sending}
+        aria-disabled=${this.sending ? "true" : "false"}
         @click=${press}
       >
         <ha-icon slot="start" icon="mdi:send"></ha-icon>
@@ -236,7 +277,6 @@ export class OdsSendButton extends LitElement {
 
   private renderArrow(): TemplateResult {
     const label = strings.sendMenu.others;
-    // With `disabled` it would lose the focus, which returns here from the menu.
     return html`
       <button
         type="button"
@@ -252,9 +292,9 @@ export class OdsSendButton extends LitElement {
     `;
   }
 
-  protected render(): TemplateResult | typeof nothing {
+  private renderControl(): TemplateResult | typeof nothing {
     const { sendToDevice } = strings.header;
-    switch (sendControl(this.dashboard.display, this.targets)) {
+    switch (this.control) {
       case "none":
         return nothing;
       case "own":
@@ -262,14 +302,17 @@ export class OdsSendButton extends LitElement {
       case "own_and_others":
         return html`
           ${this.renderButton(sendToDevice, this.sendToOwn)}
-          ${this.renderArrow()} ${this.renderMenu()}
+          ${this.renderArrow()}
         `;
       case "others":
-        return html`
-          ${this.renderButton(strings.sendMenu.choose, this.open, true)}
-          ${this.renderMenu()}
-        `;
+        return this.renderButton(strings.sendMenu.choose, this.open, true);
     }
+  }
+
+  protected render(): TemplateResult {
+    return html`
+      ${this.renderControl()} ${this.renderMenu()}
+    `;
   }
 }
 

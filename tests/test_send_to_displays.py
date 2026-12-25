@@ -19,6 +19,7 @@ from custom_components.opendisplay_studio.sending import (
 from .test_display_margins import hide
 from .test_send_dashboard import SMALL, Uploads, add_display, design, save, send
 from .test_send_dashboard import upload_error as upload_failed
+from .test_widgets import widget_item
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine
@@ -140,6 +141,23 @@ async def test_displays_that_cannot_get_it_do_not_stop_the_others(
     assert "delivery" not in results[small]
     [refused] = studio.send_log.sends(small)
     assert (refused.cause.kind, refused.reason) == ("person", "display_size")
+
+
+@pytest.mark.parametrize("failing", [1, 2])
+async def test_it_asks_for_sources_only_where_the_picture_got(
+    hass: HomeAssistant, uploads: Uploads, call: Call, failing: int
+) -> None:
+    displays = [add_display(hass, "Hall"), add_display(hass, "Kitchen")]
+    for device_id in displays[:failing]:
+        uploads.errors[device_id] = upload_failed()
+    agenda = {**widget_item("agenda"), "name": "Family"}
+    dashboard = {**design(), "items": [agenda]}
+
+    response = await call("send_to_displays", dashboard=dashboard, device_ids=displays)
+
+    assert len(results_of(response)) == 2
+    asked = response["result"]["sourcePrompts"]
+    assert asked == ([] if failing == 2 else ["Family"])
 
 
 async def test_nothing_is_drawn_when_no_display_can_get_it(

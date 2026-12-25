@@ -202,7 +202,7 @@ import type { InsertionSlot } from "./insertion-slot";
 import { dashboardFromStarter, isMadeFor, starterFailure } from "./starters";
 import { DashboardPictures } from "./dashboard-pictures";
 import { NOTICE_MS } from "./delivery-watch";
-import { DisplayDeliveries } from "./display-deliveries";
+import { DisplayDeliveries, type DeliveryLine } from "./display-deliveries";
 import {
   planLayoutChange,
   type ContainerLayout,
@@ -260,6 +260,7 @@ import type {
   DashboardPicture,
   Display,
   DisplayDevice,
+  DisplayList,
   OfferedSettings,
   HomeAssistant,
   ImportChoices,
@@ -632,6 +633,8 @@ export class OdsApp extends LitElement {
     deviceIds: string[];
     isSavedReady: boolean;
   };
+  /** The dashboard that several displays got last. It outlives the offer about them. */
+  @state() private severalGotId = "";
   /** The displays the user ticked to send to, for the open dashboard with that display. */
   @state() private sendChoice?: {
     ownId: string | null;
@@ -725,6 +728,11 @@ export class OdsApp extends LitElement {
   @state() private unavailableDisplays: string[] = [];
   /** What the installed OpenDisplay offers for sending; `undefined` if it is not known. */
   @state() private uploadSettings?: OfferedSettings;
+  /** The last list that was read, to send to. One that cannot be read does not empty it. */
+  @state() private knownDisplays: Omit<DisplayList, "uploadSettings"> = {
+    devices: [],
+    unavailable: [],
+  };
   /** What became of dashboards whose guide is closed. It stays until the user has read it. */
   @state() private guideNews: GuideNews[] = [];
   /** How often the devices were asked for, and which of the answers is shown. */
@@ -966,21 +974,18 @@ export class OdsApp extends LitElement {
     if (!this.hass) return;
     this.devicesAsked += 1;
     const round = this.devicesAsked;
-    let devices: DisplayDevice[] = [];
-    let unavailable: string[] = [];
-    let uploadSettings: OfferedSettings | undefined;
+    let list: DisplayList | undefined;
     try {
-      ({ devices, unavailable, uploadSettings } = await api.listDevices(
-        this.hass
-      ));
+      list = await api.listDevices(this.hass);
     } catch {
       // Without the OpenDisplay integration there are the other ways to choose a display.
     }
     if (round < this.devicesShown) return;
     this.devicesShown = round;
-    this.displayDevices = devices;
-    this.unavailableDisplays = unavailable;
-    this.uploadSettings = uploadSettings;
+    this.displayDevices = list?.devices ?? [];
+    this.unavailableDisplays = list?.unavailable ?? [];
+    this.uploadSettings = list?.uploadSettings;
+    if (list) this.knownDisplays = list;
   }
 
   private onDashboardCreate(): void {
@@ -1505,6 +1510,7 @@ export class OdsApp extends LitElement {
     const isSavedReady = !this.dirty && dashboard.status === "ready";
     this.sending = true;
     this.sent = undefined;
+    this.severalGotId = "";
     this.error = "";
     const send = begin();
     try {
@@ -1513,8 +1519,10 @@ export class OdsApp extends LitElement {
       const deviceIds = sentTo(answer);
       if (send.isWanted() && deviceIds.length > 0) {
         this.sent = { dashboard, deviceIds, isSavedReady };
+        this.severalGotId = deviceIds.length > 1 ? dashboard.id : "";
       }
     } catch (error) {
+      this.deliveries.giveUpSend();
       if (!send.isWanted()) return;
       this.error = messageFrom(error, strings.app.sendFailed);
     } finally {
@@ -1999,7 +2007,8 @@ export class OdsApp extends LitElement {
 
   private get deviceName(): string {
     const deviceId = this.current?.display.deviceId;
-    return this.displayDevices.find(({ id }) => id === deviceId)?.name ?? "";
+    const { devices } = this.knownDisplays;
+    return devices.find(({ id }) => id === deviceId)?.name ?? "";
   }
 
   // --- the open dashboard: document, history, preview ------------------------
@@ -4856,18 +4865,19 @@ export class OdsApp extends LitElement {
     void this.focusPage();
   }
 
+  private get deliveryLines(): DeliveryLine[] {
+    return this.deliveries.lines(this.hass, this.deviceName);
+  }
+
   /** After a send to others than its own display: what became of each picture. */
   private renderDeliveryLines(): TemplateResult | typeof nothing {
-    const lines = this.deliveries.lines(this.hass, this.deviceName);
+    const { deliveryLines: lines } = this;
     if (lines.length === 0) return nothing;
-    const { sent } = this;
-    // Of a single display, the offer below says it.
-    const sentId = sent && sent.deviceIds.length > 1 ? sent.dashboard.id : "";
     return html`
       <ods-delivery-lines
         .hass=${this.hass}
         .lines=${lines}
-        .sentId=${sentId}
+        .sentId=${this.severalGotId}
         @delivery-status-close=${this.closeDeliveryStatus}
       ></ods-delivery-lines>
     `;
@@ -4887,6 +4897,7 @@ export class OdsApp extends LitElement {
         .hass=${this.hass}
         .sent=${sent.dashboard}
         .deviceIds=${sent.deviceIds}
+        .hasLines=${this.deliveryLines.length > 0}
         .tell=${this.tellNews}
         .canKeep=${sent.isSavedReady && sent.dashboard === current}
         @update-offer-close=${this.closeUpdateOffer}
@@ -5040,8 +5051,8 @@ export class OdsApp extends LitElement {
           .dirty=${this.dirty}
           .saving=${this.saving}
           .sending=${this.sending}
-          .devices=${this.displayDevices}
-          .unavailable=${this.unavailableDisplays}
+          .devices=${this.knownDisplays.devices}
+          .unavailable=${this.knownDisplays.unavailable}
           .sendChoice=${this.chosenDisplays}
           .language=${this.language}
           @show-dashboards=${this.showGallery}
@@ -5052,6 +5063,7 @@ export class OdsApp extends LitElement {
           @dashboard-save=${this.saveDashboard}
           @send-to-device=${this.sendToDevice}
           @send-menu-open=${this.checkDisplay}
+          @send-menu-gone=${this.focusPage}
           @send-choice-change=${this.onSendChoice}
           @send-to-displays=${this.sendToDisplays}
           @dashboard-export=${this.exportDashboard}

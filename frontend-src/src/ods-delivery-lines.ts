@@ -39,7 +39,7 @@ export class OdsDeliveryLines extends LitElement {
 
   @property({ attribute: false }) public hass?: HomeAssistant;
   @property({ attribute: false }) public lines: DeliveryLine[] = [];
-  /** The dashboard that was sent to several displays, if another one may come back there. */
+  /** The dashboard that several displays got, where another one may come back. */
   @property() public sentId = "";
 
   private readonly watch = new DisplayWatch(this);

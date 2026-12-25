@@ -3,6 +3,8 @@ import { openDashboard, openWithDashboards, storedDashboard } from "./helpers";
 
 /** The bar at the top of the editor in the space it has, with everything it can show. */
 
+/** The room for about fifteen letters of the name of a dashboard. */
+const READABLE = 110;
 const NAME = "A dashboard with quite a long name for the hall";
 
 /** Which parts of the bar lie over each other or hang out of it, in words. */
@@ -38,15 +40,18 @@ const collisions = (page: Page): Promise<string[]> =>
     return [...cut, ...covered];
   });
 
-const nameWidth = (page: Page) =>
-  page.locator("ods-header .editor-breadcrumb").evaluate((breadcrumb) => {
-    const name = breadcrumb.querySelector(".dashboard-name")!;
-    const { left, right } = name.getBoundingClientRect();
-    return Math.min(right, breadcrumb.getBoundingClientRect().right) - left;
-  });
+/** How much of a part of the breadcrumb can be seen. */
+const seen = (page: Page, selector: string) =>
+  page
+    .locator("ods-header .editor-breadcrumb")
+    .evaluate((breadcrumb, wanted) => {
+      const part = breadcrumb.querySelector(wanted)!.getBoundingClientRect();
+      const { right } = breadcrumb.getBoundingClientRect();
+      return Math.round(Math.min(part.right, right) - part.left);
+    }, selector);
 
-const open = async (page: Page, language: string) => {
-  const dashboard = storedDashboard("day", NAME, { status: "draft" });
+const open = async (page: Page, language: string, status: string) => {
+  const dashboard = storedDashboard("day", NAME, { status });
   await openWithDashboards(page, [dashboard], {
     devices: ["hallway", "kitchen"],
     address: `/?lang=${language}`,
@@ -63,22 +68,36 @@ const open = async (page: Page, language: string) => {
 };
 
 for (const language of ["en", "de", "pl"]) {
-  test(`nothing in the bar lies over its neighbor: ${language}`, async ({
-    page,
-  }) => {
-    await open(page, language);
+  for (const status of ["draft", "ready"]) {
+    test(`the bar has room for all of it: ${language}, ${status}`, async ({
+      page,
+    }) => {
+      await open(page, language, status);
 
-    for (const width of [1920, 1440, 1366, 1280, 1184, 1100, 1024, 600, 360]) {
-      await page.setViewportSize({ width, height: 800 });
-      expect(await collisions(page), `${width} px`).toEqual([]);
-      expect(await nameWidth(page), `${width} px`).toBeGreaterThan(75);
-    }
-    // The sidebar of Home Assistant takes room that a media query does not see.
-    await page.setViewportSize({ width: 1440, height: 800 });
-    await page.addStyleTag({ content: "body { padding-left: 256px; }" });
-    expect((await page.locator("ods-header").boundingBox())?.width).toBe(1184);
-    expect(await collisions(page), "beside the sidebar").toEqual([]);
-  });
+      const problems: string[] = [];
+      const note = (width: number, text: string) =>
+        problems.push(`${width} px: ${text}`);
+      const link = page.locator("ods-header .breadcrumb-link");
+      for (let width = 320; width <= 1920; width += 20) {
+        await page.setViewportSize({ width, height: 800 });
+        for (const text of await collisions(page)) note(width, text);
+        const name = await seen(page, ".dashboard-name");
+        if (name < READABLE) note(width, `the name has ${name} px`);
+        const whole = await link.evaluate((element) => element.offsetWidth);
+        if ((await seen(page, ".breadcrumb-link")) < whole) {
+          note(width, "the link is cut");
+        }
+      }
+      expect(problems).toEqual([]);
+      // The sidebar of Home Assistant takes room that a media query does not see.
+      await page.setViewportSize({ width: 1440, height: 800 });
+      await page.addStyleTag({ content: "body { padding-left: 256px; }" });
+      expect((await page.locator("ods-header").boundingBox())?.width).toBe(
+        1184
+      );
+      expect(await collisions(page), "beside the sidebar").toEqual([]);
+    });
+  }
 }
 
 test("the buttons without a text still have their names", async ({ page }) => {

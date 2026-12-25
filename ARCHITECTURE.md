@@ -221,8 +221,8 @@ entry begins with the drawing, and its end is noted in one place, in the task of
 because the caller may be stopped before. A picture that waits for a sleeping display gets its
 result from its own `Delivery`, so a late arrival never changes another entry. A send that has to
 wait after the drawing is taken out again, since it begins anew later, and so is one whose drawing
-the reload of Studio stopped. `log_refused` is for a request of an automation or an entity that is
-refused before the drawing. The log only takes notes: an error in it is logged and changes no send.
+the reload of Studio stopped. `log_refused` is for a request of an automation, an entity or, with
+`send_to_displays`, a person that is refused before the drawing. The log only takes notes: an error in it is logged and changes no send.
 
 `send_history.py` is pure. It has the causes, results and reasons, puts sends in a row together that
 did not change the display and are alike (`count`), and reads what was stored. A stored entry that

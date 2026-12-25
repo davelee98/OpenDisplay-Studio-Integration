@@ -632,7 +632,8 @@ call it.
   - After a send from the menu each display has its own line with its name in front. The lines of
     several displays appear together after the last upload, and stay until you close them. The line
     of a picture that waits says later what became of it. One other display alone has a line that
-    goes as after **Send to device**. The lines end when you send again or open another dashboard.
+    goes as after **Send to device**. A line goes earlier when another picture reached that display,
+    because it would no longer be true. All lines end when you send again or open another dashboard.
   - If a newer send to the same display had already begun, this one is left out. The hint says so,
     and names the newer dashboard if it is another one.
   - A picture that waits is shown until its wait ends, with the latest time at which it can go out.

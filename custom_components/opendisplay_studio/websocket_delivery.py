@@ -127,6 +127,11 @@ async def websocket_send_to_displays(
                 results[device_id] = describe_outcome(sent, device_id)
             except HomeAssistantError as err:
                 results[device_id] = {"error": str(err)}
+    # A display that did not get the picture asks for nothing.
+    is_anywhere = any(
+        result.get("delivery") and not result["isReplaced"]
+        for result in results.values()
+    )
     connection.send_result(
         msg["id"],
         {
@@ -134,7 +139,7 @@ async def websocket_send_to_displays(
                 {"deviceId": device_id, **results[device_id]}
                 for device_id in device_ids
             ],
-            "sourcePrompts": source_prompts(rendered),
+            "sourcePrompts": source_prompts(rendered) if is_anywhere else [],
         },
     )
 

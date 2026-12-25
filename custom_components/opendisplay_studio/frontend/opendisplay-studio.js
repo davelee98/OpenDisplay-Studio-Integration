@@ -12934,6 +12934,9 @@ var up = {
 			}
 		};
 	}
+	giveUpSend() {
+		this.endSeveral();
+	}
 	close() {
 		this.endSeveral(), this.own.close();
 	}
@@ -20053,6 +20056,9 @@ var oE = [], sE = () => {
 		let e = this.panel;
 		e && !e.matches(":popover-open") && e.showPopover(), e && e !== this.observed && (this.observed = e, this.resizeObserver.observe(e)), this.place();
 	}
+	focus(e) {
+		this.closeButton?.focus(e);
+	}
 	close() {
 		H(this, "popover-close");
 	}
@@ -20086,7 +20092,7 @@ var oE = [], sE = () => {
     ` : P;
 	}
 };
-K([L()], dE.prototype, "heading", void 0), K([L({ attribute: !1 })], dE.prototype, "anchor", void 0), K([L({ type: Number })], dE.prototype, "width", void 0), K([z(".popover")], dE.prototype, "panel", void 0), dE = K([I("ods-popover")], dE);
+K([L()], dE.prototype, "heading", void 0), K([L({ attribute: !1 })], dE.prototype, "anchor", void 0), K([L({ type: Number })], dE.prototype, "width", void 0), K([z(".popover")], dE.prototype, "panel", void 0), K([z(".close")], dE.prototype, "closeButton", void 0), dE = K([I("ods-popover")], dE);
 //#endregion
 //#region src/ods-icon-field.ts
 var fE = "mdi:", pE = -1, mE = class extends F {
@@ -24906,7 +24912,7 @@ K([L({ attribute: !1 })], AD.prototype, "hass", void 0), K([L({ attribute: !1 })
 //#region src/ods-update-offer.ts
 var jD = class extends F {
 	constructor(...e) {
-		super(...e), this.deviceIds = [], this.canKeep = !1, this.isSaving = !1, this.isAccepted = !1, this.failures = [], this.watch = new qE(this);
+		super(...e), this.deviceIds = [], this.hasLines = !1, this.canKeep = !1, this.isSaving = !1, this.isAccepted = !1, this.failures = [], this.watch = new qE(this);
 	}
 	static {
 		this.styles = [
@@ -25004,24 +25010,23 @@ var jD = class extends F {
       </div>
     `;
 	}
-	renderReplaced(e) {
-		return e.flatMap((e) => {
-			let t = Hb(e, this.sent.id);
-			return !t || Yb(e, this.sent.id) ? [] : N`
-        <p>${A.displays.offer.replaces(e.name, t)}</p>
-      `;
-		});
+	otherDashboard(e) {
+		let { returns: t, replaces: n } = A.displays.offer, r = Yb(e, this.sent.id);
+		if (r) return this.deviceIds.length > 1 && this.hasLines ? void 0 : t(e.name, r);
+		let i = Hb(e, this.sent.id);
+		return i && n(e.name, i);
 	}
 	renderOffer(e) {
-		let t = A.displays.offer, [n] = e, r = this.deviceIds.length === 1 ? Yb(n, this.sent.id) : void 0;
-		if (!r && !this.canKeep) return P;
-		let i = r ? t.returns(n.name, r) : t.ask;
+		let t = this.deviceIds.length === 1 && Yb(e[0], this.sent.id) !== void 0;
+		if (!t && !this.canKeep) return P;
+		let n = [...t ? [] : [A.displays.offer.ask], ...e.flatMap((e) => this.otherDashboard(e) ?? [])];
 		return this.renderHint("info", N`
         ${this.failures.map((e) => N`
             <p role="alert">${e}</p>
           `)}
-        <p>${i}</p>
-        ${this.renderReplaced(e)}
+        ${n.map((e) => N`
+            <p>${e}</p>
+          `)}
       `, this.canKeep ? this.renderButton(e) : P);
 	}
 	render() {
@@ -25034,7 +25039,7 @@ var jD = class extends F {
 		return this.renderHint("success", A.displays.offer.kept(n));
 	}
 };
-K([L({ attribute: !1 })], jD.prototype, "hass", void 0), K([L({ attribute: !1 })], jD.prototype, "sent", void 0), K([L({ attribute: !1 })], jD.prototype, "deviceIds", void 0), K([L({ attribute: !1 })], jD.prototype, "tell", void 0), K([L({ type: Boolean })], jD.prototype, "canKeep", void 0), K([R()], jD.prototype, "isSaving", void 0), K([R()], jD.prototype, "isAccepted", void 0), K([R()], jD.prototype, "failures", void 0), K([z(".hint-text")], jD.prototype, "text", void 0), jD = K([I("ods-update-offer")], jD);
+K([L({ attribute: !1 })], jD.prototype, "hass", void 0), K([L({ attribute: !1 })], jD.prototype, "sent", void 0), K([L({ attribute: !1 })], jD.prototype, "deviceIds", void 0), K([L({ type: Boolean })], jD.prototype, "hasLines", void 0), K([L({ attribute: !1 })], jD.prototype, "tell", void 0), K([L({ type: Boolean })], jD.prototype, "canKeep", void 0), K([R()], jD.prototype, "isSaving", void 0), K([R()], jD.prototype, "isAccepted", void 0), K([R()], jD.prototype, "failures", void 0), K([z(".hint-text")], jD.prototype, "text", void 0), jD = K([I("ods-update-offer")], jD);
 //#endregion
 //#region src/ods-layout-picker.ts
 var MD = {
@@ -26908,7 +26913,7 @@ var lO = (e, t, n = "en") => {
 	return e ? n ? "own_and_others" : "own" : n ? "others" : "none";
 }, dO = ({ deviceId: e }, t) => !e && t.length === 1 ? [t[0].id] : t.filter(({ id: t }) => t === e).map(({ id: e }) => e), fO = ({ palette: e }, t) => t.filter((t) => t.palette !== e).map((e) => `${e.name} · ${yo[e.palette]}`), pO = 300, mO = class extends F {
 	constructor(...e) {
-		super(...e), this.devices = [], this.unavailable = [], this.language = "en", this.sending = !1, this.closedAt = 0;
+		super(...e), this.devices = [], this.unavailable = [], this.language = "en", this.sending = !1, this.openedFrom = "none", this.closedAt = 0;
 	}
 	static {
 		this.styles = [
@@ -26926,7 +26931,7 @@ var lO = (e, t, n = "en") => {
       .others {
         width: 26px;
       }
-      .others[aria-disabled="true"] {
+      [aria-disabled="true"] {
         opacity: 0.5;
         cursor: default;
       }
@@ -26968,6 +26973,15 @@ var lO = (e, t, n = "en") => {
     `
 		];
 	}
+	disconnectedCallback() {
+		this.anchor = void 0, super.disconnectedCallback();
+	}
+	updated() {
+		!this.anchor || !sE() || (this.firstTarget ?? this.menu)?.focus();
+	}
+	get control() {
+		return this.anchor ? this.openedFrom : uO(this.dashboard.display, this.targets);
+	}
 	get targets() {
 		return lO(this.dashboard.display, this.devices, this.language);
 	}
@@ -26976,21 +26990,24 @@ var lO = (e, t, n = "en") => {
 		return e.filter(({ id: e }) => t.includes(e));
 	}
 	async open() {
-		this.sending || Date.now() - this.closedAt < 250 || (this.anchor = this.getBoundingClientRect(), H(this, "send-menu-open"), await this.updateComplete, this.firstTarget?.focus());
+		this.sending || Date.now() - this.closedAt < 250 || (this.openedFrom = this.control, this.anchor = this.getBoundingClientRect(), H(this, "send-menu-open"), await this.updateComplete, this.firstTarget?.focus());
 	}
 	close() {
-		this.closedAt = Date.now(), this.anchor = void 0;
+		this.closedAt = Date.now(), this.anchor = void 0, this.keepFocus();
+	}
+	async keepFocus() {
+		await this.updateComplete, sE() && (this.button ? this.button.focus() : H(this, "send-menu-gone"));
 	}
 	tick(e, t) {
 		let n = this.ticked.map((e) => e.id).filter((t) => t !== e);
 		H(this, "send-choice-change", { deviceIds: t ? [...n, e] : n });
 	}
 	sendToOwn() {
-		H(this, "send-to-device");
+		this.sending || H(this, "send-to-device");
 	}
 	sendToTicked() {
 		let { ticked: e } = this;
-		this.sending || e.length === 0 || (this.anchor = void 0, e.length === 1 && e[0].id === this.dashboard.display.deviceId ? this.sendToOwn() : H(this, "send-to-displays", { targets: e }));
+		this.sending || e.length === 0 || (this.close(), e.length === 1 && e[0].id === this.dashboard.display.deviceId ? this.sendToOwn() : H(this, "send-to-displays", { targets: e }));
 	}
 	renderTarget({ id: e, name: t }) {
 		let n = this.ticked.some((t) => t.id === e);
@@ -27019,7 +27036,9 @@ var lO = (e, t, n = "en") => {
 	renderNotes() {
 		let e = A.sendMenu, t = this.devices.length > this.targets.length;
 		return N`
-      <p>${e.sameWayRound}</p>
+      ${this.targets.length > 0 ? N`
+              <p>${e.sameWayRound}</p>
+            ` : P}
       ${this.renderColors()}
       ${t ? N`
               <p>${e.otherSizes}</p>
@@ -27056,9 +27075,10 @@ var lO = (e, t, n = "en") => {
 	renderButton(e, t, n = !1) {
 		return N`
       <ha-button
+        class="send-to"
         appearance="plain"
         aria-haspopup=${n ? "dialog" : P}
-        .disabled=${this.sending}
+        aria-disabled=${this.sending ? "true" : "false"}
         @click=${t}
       >
         <ha-icon slot="start" icon="mdi:send"></ha-icon>
@@ -27082,23 +27102,25 @@ var lO = (e, t, n = "en") => {
       </button>
     `;
 	}
-	render() {
+	renderControl() {
 		let { sendToDevice: e } = A.header;
-		switch (uO(this.dashboard.display, this.targets)) {
+		switch (this.control) {
 			case "none": return P;
 			case "own": return this.renderButton(e, this.sendToOwn);
 			case "own_and_others": return N`
           ${this.renderButton(e, this.sendToOwn)}
-          ${this.renderArrow()} ${this.renderMenu()}
+          ${this.renderArrow()}
         `;
-			case "others": return N`
-          ${this.renderButton(A.sendMenu.choose, this.open, !0)}
-          ${this.renderMenu()}
-        `;
+			case "others": return this.renderButton(A.sendMenu.choose, this.open, !0);
 		}
 	}
+	render() {
+		return N`
+      ${this.renderControl()} ${this.renderMenu()}
+    `;
+	}
 };
-K([L({ attribute: !1 })], mO.prototype, "dashboard", void 0), K([L({ attribute: !1 })], mO.prototype, "devices", void 0), K([L({ attribute: !1 })], mO.prototype, "unavailable", void 0), K([L({ attribute: !1 })], mO.prototype, "chosen", void 0), K([L()], mO.prototype, "language", void 0), K([L({ type: Boolean })], mO.prototype, "sending", void 0), K([R()], mO.prototype, "anchor", void 0), K([z("input")], mO.prototype, "firstTarget", void 0), mO = K([I("ods-send-button")], mO);
+K([L({ attribute: !1 })], mO.prototype, "dashboard", void 0), K([L({ attribute: !1 })], mO.prototype, "devices", void 0), K([L({ attribute: !1 })], mO.prototype, "unavailable", void 0), K([L({ attribute: !1 })], mO.prototype, "chosen", void 0), K([L()], mO.prototype, "language", void 0), K([L({ type: Boolean })], mO.prototype, "sending", void 0), K([R()], mO.prototype, "anchor", void 0), K([z("input")], mO.prototype, "firstTarget", void 0), K([z("ods-popover")], mO.prototype, "menu", void 0), K([z(".send-to")], mO.prototype, "button", void 0), mO = K([I("ods-send-button")], mO);
 //#endregion
 //#region src/ods-header.ts
 var hO = class extends F {
@@ -27259,13 +27281,13 @@ var hO = class extends F {
       .editor-actions .icon-button {
         flex: none;
       }
-      @container (max-width: 1300px) {
+      @container (max-width: 1420px) {
         .studio-name,
         .studio-name + .breadcrumb-divider {
           display: none;
         }
       }
-      @container (max-width: 1200px) {
+      @container (max-width: 1260px) {
         .display-button {
           flex: none;
           width: 32px;
@@ -27311,7 +27333,7 @@ var hO = class extends F {
           grid-area: actions;
         }
       }
-      @container (max-width: 600px) {
+      @container (max-width: 820px) {
         .topbar {
           grid-template-columns: minmax(0, 1fr);
           grid-template-areas: "breadcrumb" "actions" "switch";
@@ -30476,7 +30498,10 @@ var QO = (e, t) => d(e.items, t).map((e) => e.id), $O = "opendisplay_studio.clip
 	dy: t
 }, uk = ["current", "widgets"], dk = ({ of: e }, t) => e === t || JSON.stringify([e.layout, e.display]) === JSON.stringify([t.layout, t.display]), $ = class extends F {
 	constructor(...e) {
-		super(...e), this.dashboards = [], this.brokenDashboards = [], this.view = "dashboards", this.closedWarnings = [], this.itemsReplaced = !1, this.widgets = [], this.widgetErrors = [], this.notice = "", this.sending = !1, this.applyingYaml = !1, this.yamlRound = 0, this.importRound = 0, this.primitives = [], this.selection = [], this.enteredGroupId = "", this.shortcutsOpen = !1, this.renameRequestId = "", this.clipboard = ik(), this.loading = !0, this.saving = !1, this.saveAgain = !1, this.dirty = !1, this.conflictError = "", this.error = "", this.draggingCatalog = !1, this.undoCount = 0, this.redoCount = 0, this.pendingDeleteIds = [], this.refusal = "", this.layoutRound = 0, this.restoreRound = 0, this.leftCollapsed = !1, this.rightCollapsed = !1, this.inspectorWidth = 350, this.snapEnabled = !0, this.alignTo = "selection", this.viewport = Dd, this.focusSource = new vb(this), this.newDashboardOpen = !1, this.newDashboard = km("en"), this.openingRound = 0, this.displayDevices = [], this.unavailableDisplays = [], this.guideNews = [], this.devicesAsked = 0, this.devicesShown = 0, this.versionsOf = "", this.versionsNotice = "", this.versionsLostOf = /* @__PURE__ */ new Map(), this.versionsError = "", this.dashboardLanguages = [], this.asksForDraft = !1, this.basicStep = "layout", this.selectedRegionId = "", this.moveMessage = "", this.previewRequest = 0, this.hasPreviewFailed = !1, this.layoutRequest = 0, this.layoutArea = "", this.layoutKey = "", this.bootstrapStarted = !1, this.history = new Ax(), this.widgetVersions = new wC(), this.pictures = new Gy((e, t) => this.askForPicture(e, t), () => this.requestUpdate()), this.deliveries = new hb(() => this.requestUpdate()), this.guide = new Ox({
+		super(...e), this.dashboards = [], this.brokenDashboards = [], this.view = "dashboards", this.closedWarnings = [], this.itemsReplaced = !1, this.widgets = [], this.widgetErrors = [], this.notice = "", this.sending = !1, this.severalGotId = "", this.applyingYaml = !1, this.yamlRound = 0, this.importRound = 0, this.primitives = [], this.selection = [], this.enteredGroupId = "", this.shortcutsOpen = !1, this.renameRequestId = "", this.clipboard = ik(), this.loading = !0, this.saving = !1, this.saveAgain = !1, this.dirty = !1, this.conflictError = "", this.error = "", this.draggingCatalog = !1, this.undoCount = 0, this.redoCount = 0, this.pendingDeleteIds = [], this.refusal = "", this.layoutRound = 0, this.restoreRound = 0, this.leftCollapsed = !1, this.rightCollapsed = !1, this.inspectorWidth = 350, this.snapEnabled = !0, this.alignTo = "selection", this.viewport = Dd, this.focusSource = new vb(this), this.newDashboardOpen = !1, this.newDashboard = km("en"), this.openingRound = 0, this.displayDevices = [], this.unavailableDisplays = [], this.knownDisplays = {
+			devices: [],
+			unavailable: []
+		}, this.guideNews = [], this.devicesAsked = 0, this.devicesShown = 0, this.versionsOf = "", this.versionsNotice = "", this.versionsLostOf = /* @__PURE__ */ new Map(), this.versionsError = "", this.dashboardLanguages = [], this.asksForDraft = !1, this.basicStep = "layout", this.selectedRegionId = "", this.moveMessage = "", this.previewRequest = 0, this.hasPreviewFailed = !1, this.layoutRequest = 0, this.layoutArea = "", this.layoutKey = "", this.bootstrapStarted = !1, this.history = new Ax(), this.widgetVersions = new wC(), this.pictures = new Gy((e, t) => this.askForPicture(e, t), () => this.requestUpdate()), this.deliveries = new hb(() => this.requestUpdate()), this.guide = new Ox({
 			hass: () => this.hass,
 			dashboards: () => this.dashboards,
 			devices: () => this.displayDevices,
@@ -30727,11 +30752,11 @@ var QO = (e, t) => d(e.items, t).map((e) => e.id), $O = "opendisplay_studio.clip
 	async loadDisplayDevices() {
 		if (!this.hass) return;
 		this.devicesAsked += 1;
-		let e = this.devicesAsked, t = [], n = [], r;
+		let e = this.devicesAsked, t;
 		try {
-			({devices: t, unavailable: n, uploadSettings: r} = await u_(this.hass));
+			t = await u_(this.hass);
 		} catch {}
-		e < this.devicesShown || (this.devicesShown = e, this.displayDevices = t, this.unavailableDisplays = n, this.uploadSettings = r);
+		e < this.devicesShown || (this.devicesShown = e, this.displayDevices = t?.devices ?? [], this.unavailableDisplays = t?.unavailable ?? [], this.uploadSettings = t?.uploadSettings, t && (this.knownDisplays = t));
 	}
 	onDashboardCreate() {
 		this.newStarter ? this.askForSources(this.newStarter) : this.createDashboard();
@@ -31044,7 +31069,7 @@ var QO = (e, t) => d(e.items, t).map((e) => e.id), $O = "opendisplay_studio.clip
 		let { hass: r, current: i } = this;
 		if (!r || !i || this.sending) return;
 		let a = !this.dirty && i.status === "ready";
-		this.sending = !0, this.sent = void 0, this.error = "";
+		this.sending = !0, this.sent = void 0, this.severalGotId = "", this.error = "";
 		let o = e();
 		try {
 			let e = await t(r, i);
@@ -31054,9 +31079,9 @@ var QO = (e, t) => d(e.items, t).map((e) => e.id), $O = "opendisplay_studio.clip
 				dashboard: i,
 				deviceIds: s,
 				isSavedReady: a
-			});
+			}, this.severalGotId = s.length > 1 ? i.id : "");
 		} catch (e) {
-			if (!o.isWanted()) return;
+			if (this.deliveries.giveUpSend(), !o.isWanted()) return;
 			this.error = V(e, A.app.sendFailed);
 		} finally {
 			this.sending = !1;
@@ -31345,8 +31370,8 @@ var QO = (e, t) => d(e.items, t).map((e) => e.id), $O = "opendisplay_studio.clip
 		};
 	}
 	get deviceName() {
-		let e = this.current?.display.deviceId;
-		return this.displayDevices.find(({ id: t }) => t === e)?.name ?? "";
+		let e = this.current?.display.deviceId, { devices: t } = this.knownDisplays;
+		return t.find(({ id: t }) => t === e)?.name ?? "";
 	}
 	mutate(e, t = !0, n = !0) {
 		if (!this.current) return;
@@ -33088,15 +33113,16 @@ var QO = (e, t) => d(e.items, t).map((e) => e.id), $O = "opendisplay_studio.clip
 	closeDeliveryStatus() {
 		this.deliveries.close(), this.focusPage();
 	}
+	get deliveryLines() {
+		return this.deliveries.lines(this.hass, this.deviceName);
+	}
 	renderDeliveryLines() {
-		let e = this.deliveries.lines(this.hass, this.deviceName);
-		if (e.length === 0) return P;
-		let { sent: t } = this, n = t && t.deviceIds.length > 1 ? t.dashboard.id : "";
-		return N`
+		let { deliveryLines: e } = this;
+		return e.length === 0 ? P : N`
       <ods-delivery-lines
         .hass=${this.hass}
         .lines=${e}
-        .sentId=${n}
+        .sentId=${this.severalGotId}
         @delivery-status-close=${this.closeDeliveryStatus}
       ></ods-delivery-lines>
     `;
@@ -33111,6 +33137,7 @@ var QO = (e, t) => d(e.items, t).map((e) => e.id), $O = "opendisplay_studio.clip
         .hass=${this.hass}
         .sent=${e.dashboard}
         .deviceIds=${e.deviceIds}
+        .hasLines=${this.deliveryLines.length > 0}
         .tell=${this.tellNews}
         .canKeep=${e.isSavedReady && e.dashboard === t}
         @update-offer-close=${this.closeUpdateOffer}
@@ -33215,8 +33242,8 @@ var QO = (e, t) => d(e.items, t).map((e) => e.id), $O = "opendisplay_studio.clip
           .dirty=${this.dirty}
           .saving=${this.saving}
           .sending=${this.sending}
-          .devices=${this.displayDevices}
-          .unavailable=${this.unavailableDisplays}
+          .devices=${this.knownDisplays.devices}
+          .unavailable=${this.knownDisplays.unavailable}
           .sendChoice=${this.chosenDisplays}
           .language=${this.language}
           @show-dashboards=${this.showGallery}
@@ -33227,6 +33254,7 @@ var QO = (e, t) => d(e.items, t).map((e) => e.id), $O = "opendisplay_studio.clip
           @dashboard-save=${this.saveDashboard}
           @send-to-device=${this.sendToDevice}
           @send-menu-open=${this.checkDisplay}
+          @send-menu-gone=${this.focusPage}
           @send-choice-change=${this.onSendChoice}
           @send-to-displays=${this.sendToDisplays}
           @dashboard-export=${this.exportDashboard}
@@ -33259,6 +33287,6 @@ var QO = (e, t) => d(e.items, t).map((e) => e.id), $O = "opendisplay_studio.clip
 		return this.view === "dashboards" || !e ? this.renderGallery() : this.renderEditor(e);
 	}
 };
-K([L({ attribute: !1 })], $.prototype, "hass", void 0), K([R()], $.prototype, "dashboards", void 0), K([R()], $.prototype, "brokenDashboards", void 0), K([R()], $.prototype, "view", void 0), K([R()], $.prototype, "closedWarnings", void 0), K([R()], $.prototype, "widgets", void 0), K([R()], $.prototype, "widgetErrors", void 0), K([R()], $.prototype, "notice", void 0), K([R()], $.prototype, "sending", void 0), K([R()], $.prototype, "sent", void 0), K([R()], $.prototype, "sendChoice", void 0), K([R()], $.prototype, "importing", void 0), K([R()], $.prototype, "yamlDraft", void 0), K([R()], $.prototype, "yamlProblem", void 0), K([R()], $.prototype, "applyingYaml", void 0), K([R()], $.prototype, "leavingYaml", void 0), K([R()], $.prototype, "primitives", void 0), K([R()], $.prototype, "current", void 0), K([R()], $.prototype, "selection", void 0), K([R()], $.prototype, "enteredGroupId", void 0), K([R()], $.prototype, "menu", void 0), K([R()], $.prototype, "shortcutsOpen", void 0), K([R()], $.prototype, "renameRequestId", void 0), K([R()], $.prototype, "preview", void 0), K([R()], $.prototype, "loading", void 0), K([R()], $.prototype, "saving", void 0), K([R()], $.prototype, "dirty", void 0), K([R()], $.prototype, "conflict", void 0), K([R()], $.prototype, "conflictError", void 0), K([R()], $.prototype, "error", void 0), K([R()], $.prototype, "galleryFailure", void 0), K([R()], $.prototype, "draggingCatalog", void 0), K([R()], $.prototype, "undoCount", void 0), K([R()], $.prototype, "redoCount", void 0), K([R()], $.prototype, "pendingDeleteIds", void 0), K([R()], $.prototype, "pendingLayout", void 0), K([R()], $.prototype, "pendingLayoutChoice", void 0), K([R()], $.prototype, "pendingSettings", void 0), K([R()], $.prototype, "refusal", void 0), K([R()], $.prototype, "layoutNote", void 0), K([R()], $.prototype, "leftCollapsed", void 0), K([R()], $.prototype, "rightCollapsed", void 0), K([R()], $.prototype, "inspectorWidth", void 0), K([R()], $.prototype, "snapEnabled", void 0), K([R()], $.prototype, "alignTo", void 0), K([R()], $.prototype, "viewport", void 0), K([R()], $.prototype, "newDashboardOpen", void 0), K([R()], $.prototype, "newDashboard", void 0), K([R()], $.prototype, "newStarter", void 0), K([R()], $.prototype, "settingsDialog", void 0), K([R()], $.prototype, "triedDashboard", void 0), K([R()], $.prototype, "displayDevices", void 0), K([R()], $.prototype, "unavailableDisplays", void 0), K([R()], $.prototype, "uploadSettings", void 0), K([R()], $.prototype, "guideNews", void 0), K([R()], $.prototype, "dashboardDialog", void 0), K([R()], $.prototype, "dashboardDraft", void 0), K([R()], $.prototype, "deleting", void 0), K([R()], $.prototype, "versionsOf", void 0), K([R()], $.prototype, "versionsNotice", void 0), K([R()], $.prototype, "versionsLostOf", void 0), K([R()], $.prototype, "versionsError", void 0), K([R()], $.prototype, "dashboardLanguages", void 0), K([R()], $.prototype, "layoutLimits", void 0), K([R()], $.prototype, "layoutFrames", void 0), K([R()], $.prototype, "layoutDraft", void 0), K([R()], $.prototype, "basicStep", void 0), K([R()], $.prototype, "selectedRegionId", void 0), K([R()], $.prototype, "moveMessage", void 0), K([z("ods-canvas")], $.prototype, "canvas", void 0), K([z("ods-gallery")], $.prototype, "gallery", void 0), K([z("ods-header")], $.prototype, "header", void 0), K([z(".shell")], $.prototype, "editor", void 0), K([z("ods-inspector")], $.prototype, "inspector", void 0), $ = K([I("ods-app")], $);
+K([L({ attribute: !1 })], $.prototype, "hass", void 0), K([R()], $.prototype, "dashboards", void 0), K([R()], $.prototype, "brokenDashboards", void 0), K([R()], $.prototype, "view", void 0), K([R()], $.prototype, "closedWarnings", void 0), K([R()], $.prototype, "widgets", void 0), K([R()], $.prototype, "widgetErrors", void 0), K([R()], $.prototype, "notice", void 0), K([R()], $.prototype, "sending", void 0), K([R()], $.prototype, "sent", void 0), K([R()], $.prototype, "severalGotId", void 0), K([R()], $.prototype, "sendChoice", void 0), K([R()], $.prototype, "importing", void 0), K([R()], $.prototype, "yamlDraft", void 0), K([R()], $.prototype, "yamlProblem", void 0), K([R()], $.prototype, "applyingYaml", void 0), K([R()], $.prototype, "leavingYaml", void 0), K([R()], $.prototype, "primitives", void 0), K([R()], $.prototype, "current", void 0), K([R()], $.prototype, "selection", void 0), K([R()], $.prototype, "enteredGroupId", void 0), K([R()], $.prototype, "menu", void 0), K([R()], $.prototype, "shortcutsOpen", void 0), K([R()], $.prototype, "renameRequestId", void 0), K([R()], $.prototype, "preview", void 0), K([R()], $.prototype, "loading", void 0), K([R()], $.prototype, "saving", void 0), K([R()], $.prototype, "dirty", void 0), K([R()], $.prototype, "conflict", void 0), K([R()], $.prototype, "conflictError", void 0), K([R()], $.prototype, "error", void 0), K([R()], $.prototype, "galleryFailure", void 0), K([R()], $.prototype, "draggingCatalog", void 0), K([R()], $.prototype, "undoCount", void 0), K([R()], $.prototype, "redoCount", void 0), K([R()], $.prototype, "pendingDeleteIds", void 0), K([R()], $.prototype, "pendingLayout", void 0), K([R()], $.prototype, "pendingLayoutChoice", void 0), K([R()], $.prototype, "pendingSettings", void 0), K([R()], $.prototype, "refusal", void 0), K([R()], $.prototype, "layoutNote", void 0), K([R()], $.prototype, "leftCollapsed", void 0), K([R()], $.prototype, "rightCollapsed", void 0), K([R()], $.prototype, "inspectorWidth", void 0), K([R()], $.prototype, "snapEnabled", void 0), K([R()], $.prototype, "alignTo", void 0), K([R()], $.prototype, "viewport", void 0), K([R()], $.prototype, "newDashboardOpen", void 0), K([R()], $.prototype, "newDashboard", void 0), K([R()], $.prototype, "newStarter", void 0), K([R()], $.prototype, "settingsDialog", void 0), K([R()], $.prototype, "triedDashboard", void 0), K([R()], $.prototype, "displayDevices", void 0), K([R()], $.prototype, "unavailableDisplays", void 0), K([R()], $.prototype, "uploadSettings", void 0), K([R()], $.prototype, "knownDisplays", void 0), K([R()], $.prototype, "guideNews", void 0), K([R()], $.prototype, "dashboardDialog", void 0), K([R()], $.prototype, "dashboardDraft", void 0), K([R()], $.prototype, "deleting", void 0), K([R()], $.prototype, "versionsOf", void 0), K([R()], $.prototype, "versionsNotice", void 0), K([R()], $.prototype, "versionsLostOf", void 0), K([R()], $.prototype, "versionsError", void 0), K([R()], $.prototype, "dashboardLanguages", void 0), K([R()], $.prototype, "layoutLimits", void 0), K([R()], $.prototype, "layoutFrames", void 0), K([R()], $.prototype, "layoutDraft", void 0), K([R()], $.prototype, "basicStep", void 0), K([R()], $.prototype, "selectedRegionId", void 0), K([R()], $.prototype, "moveMessage", void 0), K([z("ods-canvas")], $.prototype, "canvas", void 0), K([z("ods-gallery")], $.prototype, "gallery", void 0), K([z("ods-header")], $.prototype, "header", void 0), K([z(".shell")], $.prototype, "editor", void 0), K([z("ods-inspector")], $.prototype, "inspector", void 0), $ = K([I("ods-app")], $);
 //#endregion
 export { $ as OdsApp };

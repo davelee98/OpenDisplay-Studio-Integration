@@ -167,6 +167,10 @@ test("a dashboard that cannot be drawn is told as before", async ({ page }) => {
 
   await expect(page.getByText("dashboard limit reached")).toBeVisible();
   await expect(lines(page)).toHaveCount(0);
+  const listening = (id: string) =>
+    page.evaluate((one) => window.__ODS_E2E__.deliveryListeners(one), id);
+  expect(await listening("hallway")).toBe(1);
+  await expect.poll(() => listening("kitchen")).toBe(0);
   await expect(button(page, "Send to device")).toBeEnabled();
 });
 
@@ -264,6 +268,111 @@ test("the names can be read in a dark theme", async ({ page }) => {
   );
 });
 
+test("an open menu stays when no other display is left", async ({ page }) => {
+  await open(page);
+  await expect(button(page, ARROW)).toBeVisible();
+  await page.evaluate(() =>
+    window.__ODS_E2E__.setDevices(["hallway"], ["Kitchen e-paper"])
+  );
+  await button(page, ARROW).click();
+
+  await expect(menu(page)).toContainText(
+    "Cannot be reached now: Kitchen e-paper"
+  );
+  await expect(menu(page).getByRole("checkbox")).toHaveCount(1);
+  await expect(tick(page, "Hallway display")).toBeFocused();
+
+  await page.keyboard.press("Escape");
+  await expect(menu(page)).toHaveCount(0);
+  await expect(button(page, ARROW)).toHaveCount(0);
+  await expect(button(page, "Send to device")).toBeFocused();
+
+  // It does not come back by itself once there is a display again.
+  await page.evaluate(() =>
+    window.__ODS_E2E__.resizeDevices({ hallway: [800, 480] })
+  );
+  await page.evaluate(() =>
+    window.__ODS_E2E__.setDevices(["hallway", "kitchen"], [])
+  );
+  await page.evaluate(() =>
+    window.__ODS_E2E__.resizeDevices({
+      hallway: [800, 480],
+      kitchen: [800, 480],
+    })
+  );
+  await page.locator("ods-header .display-button").click();
+  await expect(page.locator("ods-dashboard-settings")).toHaveCount(1);
+  await expect(menu(page)).toHaveCount(0);
+});
+
+test("the focus stays when the display under it is gone", async ({ page }) => {
+  await open(page);
+  await onCommand(page, "opendisplay_studio/list_devices", "wait");
+  await button(page, ARROW).click();
+  await tick(page, "Kitchen e-paper").focus();
+  await page.evaluate(() => window.__ODS_E2E__.setDevices(["hallway"], []));
+  await finishCommands(page);
+
+  await expect(menu(page).getByRole("checkbox")).toHaveCount(1);
+  await expect(tick(page, "Hallway display")).toBeFocused();
+});
+
+test("a menu without any display can be closed", async ({ page }) => {
+  await open(page, { name: "Without a display" });
+  await expect(button(page, "Send to…")).toBeVisible();
+  await page.evaluate(() =>
+    window.__ODS_E2E__.setDevices([], ["Hallway display", "Kitchen e-paper"])
+  );
+  await button(page, "Send to…").click();
+  await expect(menu(page)).toContainText(
+    "Cannot be reached now: Hallway display, Kitchen e-paper"
+  );
+  await expect(menu(page).getByRole("checkbox")).toHaveCount(0);
+  await expect(menu(page).getByRole("button", { name: "Close" })).toBeFocused();
+  await page.keyboard.press("Enter");
+
+  await expect(menu(page)).toHaveCount(0);
+  await expect(button(page, "Send to…")).toHaveCount(0);
+  await expect(page.locator(".shell")).toBeFocused();
+});
+
+test("the displays stay known when they cannot be read once", async ({
+  page,
+}) => {
+  await open(page);
+  await expect(button(page, ARROW)).toBeVisible();
+  await onCommand(page, "opendisplay_studio/list_devices", "refuse");
+  await button(page, ARROW).click();
+  await expect
+    .poll(() => page.evaluate(() => window.__ODS_E2E__.calls().length))
+    .toBeGreaterThan(0);
+
+  await expect(menu(page).getByRole("checkbox")).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  await expect(button(page, ARROW)).toBeFocused();
+});
+
+for (const [name, dashboard] of [
+  ["Send to device", "My day"],
+  ["Send to…", "Without a display"],
+]) {
+  test(`the focus stays on "${name}" after a send`, async ({ page }) => {
+    await open(page, { name: dashboard });
+    await onCommand(page, name === "Send to…" ? SEND_ALL : SEND, "wait");
+    await button(page, name).focus();
+    await page.keyboard.press("Enter");
+    if (name === "Send to…") {
+      await tick(page, "Hallway display").check();
+      await menu(page).locator("ha-button").focus();
+      await page.keyboard.press("Enter");
+    }
+
+    await expect(button(page, "Sending…")).toBeFocused();
+    await finishCommands(page);
+    await expect(button(page, name)).toBeFocused();
+  });
+}
+
 test("the ticks stay until another dashboard is opened", async ({ page }) => {
   await open(page);
   await button(page, ARROW).click();
@@ -336,6 +445,42 @@ test("both can be kept up to date with one press", async ({ page }) => {
       automatic: true,
     }))
   );
+});
+
+const RETURNS =
+  "Kitchen e-paper is kept up to date with “Weather”, which returns at the next update.";
+
+const sendWhereWeatherReturns = async (page: Page) => {
+  await open(page);
+  await changeDisplay(page, "kitchen", {
+    schedule: { ...SCHEDULE, dashboardId: "weather", automatic: true },
+  });
+  await sendToBoth(page);
+  await expect(lines(page).nth(1)).toContainText(RETURNS);
+};
+
+test("what returns is still told once the offer is closed", async ({
+  page,
+}) => {
+  await sendWhereWeatherReturns(page);
+  await offer(page).getByRole("button", { name: "Dismiss alert" }).click();
+
+  await expect(offer(page)).toHaveCount(0);
+  await expect(lines(page).nth(1)).toContainText(RETURNS);
+});
+
+test("the offer tells what returns once the lines are closed", async ({
+  page,
+}) => {
+  await sendWhereWeatherReturns(page);
+  await page
+    .locator("ods-delivery-lines")
+    .getByRole("button", { name: "Dismiss alert" })
+    .click();
+
+  await expect(lines(page)).toHaveCount(0);
+  await expect(offer(page)).toContainText(RETURNS);
+  await expect(offer(page).getByRole("button", { name: KEEP })).toBeVisible();
 });
 
 test("a display that failed is not offered", async ({ page }) => {

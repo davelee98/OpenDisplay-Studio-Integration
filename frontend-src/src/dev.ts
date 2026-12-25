@@ -259,7 +259,7 @@ if (!customElements.get("ha-button")) {
       connectedCallback(): void {
         const disabled = this.hasAttribute("disabled");
         this.setAttribute("role", "button");
-        this.setAttribute("aria-disabled", String(disabled));
+        if (disabled) this.setAttribute("aria-disabled", "true");
         this.setAttribute("tabindex", disabled ? "-1" : "0");
         this.style.cssText =
           "display:inline-flex;align-items:center;min-height:38px;padding:0 14px;border:1px solid #8a949b;border-radius:20px;background:#fff;cursor:pointer;font:500 14px Roboto,sans-serif";

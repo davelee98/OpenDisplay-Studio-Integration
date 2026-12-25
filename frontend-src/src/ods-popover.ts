@@ -87,6 +87,7 @@ export class OdsPopover extends LitElement {
   @property({ type: Number }) public width = 220;
 
   @query(".popover") private panel?: HTMLElement;
+  @query(".close") private closeButton?: HTMLElement;
 
   private readonly floating = new FloatingPart(this, () => this.close());
 
@@ -120,6 +121,11 @@ export class OdsPopover extends LitElement {
     this.floating.keepFocus();
     this.close();
   };
+
+  /** For an owner whose content has nothing left that can have the focus. */
+  public focus(options?: FocusOptions): void {
+    this.closeButton?.focus(options);
+  }
 
   private close(): void {
     emit(this, "popover-close");

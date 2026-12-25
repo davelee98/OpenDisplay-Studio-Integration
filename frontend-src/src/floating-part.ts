@@ -6,7 +6,8 @@ import { rememberFocus } from "./focus-source";
 /** The parts on the page, in the order in which they were opened. */
 const openParts: FloatingPart[] = [];
 
-const hasNoFocus = (): boolean => {
+/** Whether what had the focus is gone, so that keys do nothing. */
+export const hasNoFocus = (): boolean => {
   const focused = focusedElement();
   return focused === undefined || focused === document.body;
 };

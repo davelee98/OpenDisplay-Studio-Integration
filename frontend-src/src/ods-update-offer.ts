@@ -22,9 +22,9 @@ import { baseStyles, hintStyles } from "./studio-styles";
 import type { Dashboard, HomeAssistant, ScheduledDisplay } from "./types";
 
 /**
- * After a send from the editor: offers to keep the displays up to date with the dashboard. Of
- * a single one it says if it is kept up to date with another dashboard, which then comes back;
- * of several, that is in the line of each.
+ * After a send from the editor: offers to keep the displays up to date with the dashboard, and
+ * says which of them are kept up to date with another one, which then comes back. With several
+ * displays, that is in the line of each as long as there are lines.
  */
 @customElement("ods-update-offer")
 export class OdsUpdateOffer extends LitElement {
@@ -58,6 +58,8 @@ export class OdsUpdateOffer extends LitElement {
   @property({ attribute: false }) public sent!: Dashboard;
   /** The displays that it was sent to. */
   @property({ attribute: false }) public deviceIds: string[] = [];
+  /** Whether the page shows what became of the picture on each display. */
+  @property({ type: Boolean }) public hasLines = false;
   /** Says in the page what became of a change after this offer is gone. */
   @property({ attribute: false }) public tell?: (news: GuideNews) => void;
   /** Whether it was sent as it is stored, as Ready, and was not changed since. */
@@ -171,28 +173,29 @@ export class OdsUpdateOffer extends LitElement {
     `;
   }
 
-  /** The usual dashboards that this one takes the place of, unless they were told of. */
-  private renderReplaced(displays: ScheduledDisplay[]): TemplateResult[] {
-    return displays.flatMap((display) => {
-      const replaced = replacedDashboard(display, this.sent.id);
-      if (!replaced || returningDashboard(display, this.sent.id)) return [];
-      return html`
-        <p>${strings.displays.offer.replaces(display.name, replaced)}</p>
-      `;
-    });
+  /** What the display is kept up to date with, or would be without the button. */
+  private otherDashboard(display: ScheduledDisplay): string | undefined {
+    const { returns, replaces } = strings.displays.offer;
+    const returning = returningDashboard(display, this.sent.id);
+    if (returning) {
+      const isTold = this.deviceIds.length > 1 && this.hasLines;
+      return isTold ? undefined : returns(display.name, returning);
+    }
+    const replaced = replacedDashboard(display, this.sent.id);
+    return replaced && replaces(display.name, replaced);
   }
 
   private renderOffer(
     displays: ScheduledDisplay[]
   ): TemplateResult | typeof nothing {
-    const text = strings.displays.offer;
-    const [first] = displays;
-    const returning =
-      this.deviceIds.length === 1
-        ? returningDashboard(first, this.sent.id)
-        : undefined;
-    if (!returning && !this.canKeep) return nothing;
-    const lead = returning ? text.returns(first.name, returning) : text.ask;
+    const isSingle = this.deviceIds.length === 1;
+    const doesReturn =
+      isSingle && returningDashboard(displays[0], this.sent.id) !== undefined;
+    if (!doesReturn && !this.canKeep) return nothing;
+    const texts = [
+      ...(doesReturn ? [] : [strings.displays.offer.ask]),
+      ...displays.flatMap((display) => this.otherDashboard(display) ?? []),
+    ];
     return this.renderHint(
       "info",
       html`
@@ -201,8 +204,11 @@ export class OdsUpdateOffer extends LitElement {
             <p role="alert">${failure}</p>
           `
         )}
-        <p>${lead}</p>
-        ${this.renderReplaced(displays)}
+        ${texts.map(
+          (text) => html`
+            <p>${text}</p>
+          `
+        )}
       `,
       this.canKeep ? this.renderButton(displays) : nothing
     );

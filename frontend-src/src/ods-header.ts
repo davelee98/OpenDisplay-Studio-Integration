@@ -164,13 +164,13 @@ export class OdsHeader extends LitElement {
       .editor-actions .icon-button {
         flex: none;
       }
-      @container (max-width: 1300px) {
+      @container (max-width: 1420px) {
         .studio-name,
         .studio-name + .breadcrumb-divider {
           display: none;
         }
       }
-      @container (max-width: 1200px) {
+      @container (max-width: 1260px) {
         .display-button {
           flex: none;
           width: 32px;
@@ -216,7 +216,7 @@ export class OdsHeader extends LitElement {
           grid-area: actions;
         }
       }
-      @container (max-width: 600px) {
+      @container (max-width: 820px) {
         .topbar {
           grid-template-columns: minmax(0, 1fr);
           grid-template-areas: "breadcrumb" "actions" "switch";

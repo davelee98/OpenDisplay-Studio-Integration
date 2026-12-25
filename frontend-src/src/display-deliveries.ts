@@ -97,6 +97,11 @@ export class DisplayDeliveries {
     };
   }
 
+  /** Nothing was sent at all, so there is nothing to follow at others than its own display. */
+  public giveUpSend(): void {
+    this.endSeveral();
+  }
+
   public close(): void {
     this.endSeveral();
     this.own.close();
