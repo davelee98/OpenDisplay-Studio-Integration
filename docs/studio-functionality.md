@@ -475,7 +475,16 @@ call it.
   dashboard leaves the call too, and it goes after the interval that this send began.
 - What waits is lost when HA restarts or the Studio entry is unloaded. The time of the last update
   of each display is stored in `opendisplay_studio.deliveries`, so a restart does not shorten the
-  interval. If it cannot be read, the display may be updated at once.
+  interval. If it cannot be read, the display may be updated at once. The file is written 10
+  seconds after a result, but at most every 15 minutes, and when HA stops. A crash can lose the last
+  quarter of an hour.
+- The same file has the last 20 sends of each display: when, which dashboard, why, and how it ended.
+  Each send of Studio that is drawn is one entry, also that of a person, and so is one that is
+  refused because the display is not available or has another size, or because a dashboard that
+  waited can no longer be sent. A call that only waits, or that a later call replaced before it was
+  drawn, is none. What had not ended when HA stopped counts as lost or stopped afterwards. After a
+  crash it is not in the list, because nobody can tell whether it got there. The panel does not show
+  this yet.
 - Other displays need the size of the turned picture. The linked display is exempt. Colors may
   differ.
 - The upload has the `ditherMode` and `refreshMode` of the dashboard, for every display alike and for

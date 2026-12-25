@@ -90,14 +90,14 @@ class ShownEntities:
     def __init__(
         self,
         hass: HomeAssistant,
-        note_change: Callable[[], None],
+        note_change: Callable[[str], None],
         look_again: Callable[[], None],
     ) -> None:
         """
         Listen to nothing yet.
 
-        `note_change` hears that the picture may be out of date, and `look_again` that
-        this may become so later.
+        `note_change` hears which entity makes that the picture may be out of date, and
+        `look_again` that this may become so later.
         """
         self._hass = hass
         self._note_change = note_change
@@ -140,8 +140,9 @@ class ShownEntities:
             or entity_id in shown.entities
             or entity_id.partition(".")[0] in shown.domains
         }
-        if any(self._was_missed(state, begun_at) for state in missed):
-            self._note_change()
+        changed = (s.entity_id for s in missed if self._was_missed(s, begun_at))
+        if (entity_id := next(changed, None)) is not None:
+            self._note_change(entity_id)
 
     def _hears(self, state: State) -> bool:
         shown = self._shown
@@ -180,7 +181,7 @@ class ShownEntities:
             return
         if not _is_away(new):
             self._away_since.pop(entity_id, None)
-            self._note_change()
+            self._note_change(entity_id)
         elif not _is_away(old):
             self._away_since[entity_id] = dt_util.utcnow()
             self._look_again()
@@ -190,8 +191,8 @@ class ShownEntities:
         moments = self._away_since.values()
         return min(moments) + UNAVAILABLE_TIME if moments else None
 
-    def take_away(self, now: datetime) -> bool:
-        """Return true once for entities that have been away for long enough."""
+    def take_away(self, now: datetime) -> list[str]:
+        """Return each entity once that has been away for long enough."""
         away = [
             entity_id
             for entity_id, since in self._away_since.items()
@@ -200,4 +201,4 @@ class ShownEntities:
         ]
         for entity_id in away:
             del self._away_since[entity_id]
-        return bool(away)
+        return away
