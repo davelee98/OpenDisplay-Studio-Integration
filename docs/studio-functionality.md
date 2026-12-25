@@ -538,6 +538,20 @@ call it.
   drawn, is none. What had not ended when HA stopped counts as lost or stopped afterwards. After a
   crash it is not in the list, because nobody can tell whether it got there. The
   [card of the display](#keeping-displays-up-to-date) shows them.
+- When a display could not be updated for 24 hours, a repair issue in HA names it, the time and the
+  last reason. The time counts from the first send that failed since a picture last got there. Only
+  the time in which HA ran counts, and the same file has it, so a restart does not begin it again.
+  It does begin again if the next attempt comes more than 24 such hours after the last failure, or
+  8 days without refreshing. An issue that is there already stays, but without refreshing it ends
+  after those 8 days too. An issue comes only with a failure: an upload that fails or never ends, a
+  picture that expires, or a refresh that is due while the display is not loaded or its dashboard
+  is broken, deleted or of another size. Studio looks at a display that is held back like that
+  every 15 minutes. Without refreshing it takes more than one failure. For a display that sleeps,
+  the time in which pictures wait for it is added up, also over restarts, and 24 hours of that are
+  a failure. The time in which none waits does not count. The issue goes away when a picture gets
+  there, when the display shows the right picture already, or when it is removed, ignored or
+  disabled. Another dashboard, or turning the refreshing on or off, removes it too. It stays while
+  the dashboard is a Draft.
 - Other displays need the size of the turned picture. The linked display is exempt. Colors may
   differ.
 - The upload has the `ditherMode` and `refreshMode` of the dashboard, for every display alike and for
