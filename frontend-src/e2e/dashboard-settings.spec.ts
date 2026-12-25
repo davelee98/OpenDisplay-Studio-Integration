@@ -263,7 +263,7 @@ test("another display keeps how the picture is sent, also after undo", async ({
     .getByRole("combobox", { name: "Device" })
     .selectOption("kitchen");
   await dialog.getByRole("button", { name: "Turn 90° to the right" }).click();
-  await apply(page);
+  await applyReviewed(page);
 
   await expect
     .poll(async () => (await previewed(page)).display)
