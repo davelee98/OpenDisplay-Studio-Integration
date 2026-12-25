@@ -132,8 +132,8 @@ Full contract: [`docs/inklet-spec.md`](docs/inklet-spec.md). How to write one:
 - Describe the layout and let `sdk.compose` place it. Use the `sdk` helpers, and `sdk.Look` for the
   shared `appearance` options.
 - A broken package is reported and skipped. A missing one keeps its item and draws a placeholder.
-- Until option migrations exist (ROADMAP 8.3.4), do not remove or rename an option of a released
-  widget, or make its limits stricter.
+- Rename, remove or limit an option or source of a released widget only with a new version and a
+  migration in `migrations.py`. Never reuse an old key for another meaning.
 - Every built-in has `states.yml` (with a `missing-sources` state), `preview.yml` and English,
   German and Polish translations. After changing one, run `python -m scripts.widget_docs`.
 

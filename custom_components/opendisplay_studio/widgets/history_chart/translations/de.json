@@ -9,6 +9,7 @@
   "options.span.3-months": "Letzte 3 Monate",
   "options.span.12-months": "Letzte 12 Monate",
   "options.span.5-years": "Letzte 5 Jahre",
+  "options.bars": "Mengen als Balken",
   "options.low": "Skala nach unten erweitern bis",
   "options.high": "Skala nach oben erweitern bis",
   "options.showLegend": "Legende anzeigen",
@@ -16,5 +17,10 @@
   "runtime.no_history": "Noch kein Verlauf",
   "runtime.no_long_term_statistics": "Keine Langzeitstatistik",
   "runtime.no_statistics": "keine Statistik",
+  "runtime.per_hour": "pro Stunde",
+  "runtime.per_day": "pro Tag",
+  "runtime.per_week": "pro Woche",
+  "runtime.per_month": "pro Monat",
+  "runtime.per_year": "pro Jahr",
   "runtime.unavailable": "Nicht verfügbar"
 }
