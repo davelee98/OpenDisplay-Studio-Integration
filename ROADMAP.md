@@ -2005,8 +2005,9 @@ Finish **10.1** (gallery thumbnails) before the starter dashboards.
   Show any existing schedule changes before confirmation. Skipping send keeps a Draft without
   scheduling it. Without a display, explain how to add one and offer a size and Draft instead.
   Test both skips and compare the final preview with the sent PNG for a skipped source.
-  - Until 15.1 the confirmation saves, links and sends. The last step says that Studio sends the
-    picture once. 15.1 completes the confirmation.
+  - *(completed in 15.1)* The confirmation saves, links, selects the dashboard for the display,
+    turns refreshing on and sends. The last step names the normal dashboard that is replaced. If
+    only the selecting fails, the picture still goes out, and **Try again** repeats what failed.
   - The guide opens by itself once. After it was closed it stays closed in that browser, and the
     empty list has a large button for it. New dashboard has one too.
 
@@ -2076,14 +2077,16 @@ Schedules are stored beside the dashboards in the HA `Store`. Each display has o
 **normal dashboard**, shown when no rule applies. Only a Ready dashboard made for the size of
 that display can be chosen. Studio uses Home Assistant's own triggers.
 
-- [ ] **15.1 Automatic refreshing.** A switch per display, on when a dashboard is first chosen
+- [x] **15.1 Automatic refreshing.** A switch per display, on when a dashboard is first chosen
   for it. Connect the confirmation in 16.13 here. Test that after one initial send and a
   restart the linked Ready dashboard is still selected and a changed entity updates the display
   without further setup. Studio refreshes when an entity it uses changes, at `next_change_at`
   (14.4), and after a longest interval. Quiet hours hold only automatic content refresh.
-  - *(done in the backend)* The schedule of each display and the refreshing itself, with two
-    commands for the panel. Still open: the switch and the settings in the panel, the connection
-    with 16.13, and the trial of the intervals on hardware. Until then nobody can turn it on.
+  - The settings have a tab Displays with a card per display: the normal dashboard (called "usual
+    dashboard" in the panel), the switch, the last update, what waits and why, and under "More" the
+    intervals and quiet hours. After a send of a saved Ready dashboard the editor offers one button
+    that keeps the display up to date with it. Nothing turns on by itself.
+  - Still to do when hardware is at hand: the trial of the intervals below.
   - The longest interval is one hour, or 5 minutes to 7 days as the user chooses per display. There
     are no quiet hours until the user sets them. The normal dashboard returns after another one at
     the next refresh: after the minimum interval if something changed, at the latest after the

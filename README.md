@@ -48,8 +48,9 @@ display can fetch.
 
 The first time you open Studio, a guide takes you to your first dashboard in three steps: pick your
 display, pick what it shows, and send it. Before you send, you see the picture as your display will
-get it, with your own data. You can skip any step, or keep a draft and send nothing. To see the guide
-again, choose **Guide me** in the dialog for a new dashboard.
+get it, with your own data. From then on Studio [keeps the display up to
+date](#keep-a-display-up-to-date) with it. You can skip any step, or keep a draft and send nothing. To
+see the guide again, choose **Guide me** in the dialog for a new dashboard.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/guide.webp" alt="The last step of the guide: the picture for the display, the name of the display it goes to, and the buttons Keep as draft and Send to Hallway display" width="640">
@@ -554,7 +555,50 @@ Files from older versions still work. They do not have the grid of a Basic
 dashboard, so such a file becomes a new Advanced dashboard with every widget where
 it was.
 
+## Keep a display up to date
+
+Give each display its usual dashboard, and Studio sends it again when something in it changes, such as
+a sensor, a new event or the end of a meeting. You need no automation. There are three ways to turn
+this on, and nothing turns on by itself:
+
+- The [guide](#start-from-the-display-you-own) does it when you confirm its last step. If the display
+  has another usual dashboard, the guide names it before you confirm.
+- After you sent a saved Ready dashboard from the editor, press the button that offers to keep the
+  display up to date with it.
+- In Studio's settings, under **Displays**, choose the usual dashboard of a display. Only Ready
+  dashboards that fit the display can be chosen.
+
+**Displays** has a card for each display. It has the switch **Keep up to date**, and shows when the last
+picture arrived, what waits and why. Under **More** you find:
+
+| Setting | At first | What it does |
+|---|---|---|
+| Shortest interval | 15 minutes, or 1 minute with a cable | Studio waits at least this long between two updates. Less than 15 minutes empties a battery sooner |
+| Longest interval | 1 hour | Studio checks the dashboard after this time, even if nothing seems to have changed. Choose from 5 minutes to 7 days |
+| Quiet hours | Off | Studio does not update the display by itself then. What you or an automation send still goes out |
+
+You can still send any other dashboard to the display. The usual one comes back at the next update:
+when something in it changes, or at the latest after the longest interval. The editor tells you so.
+
+Good to know:
+
+- **These limits hold only for Studio.** Other apps, and automations that send a picture with
+  OpenDisplay itself, are not held back. Studio sends its dashboard over their picture, at the latest
+  after the longest interval, or once quiet hours are over. To show such a picture for longer, turn
+  off **Keep up to date**.
+- **An update never causes the next one**: Studio ignores what OpenDisplay reports about the display
+  itself, such as its battery or "Last seen", and shows the new values at the next update. It cannot
+  know what your other entities follow. A template sensor or another integration that takes its value
+  from the battery or "Last seen" of the display can still cause an update after each update, as often
+  as the shortest interval allows. Leave such entities out of the usual dashboard, or choose a longer
+  shortest interval.
+- After a restart of Home Assistant, Studio goes on after about two minutes.
+
 ## Send a dashboard from an automation
+
+To show the same dashboard all the time, you need no automation: Studio can
+[keep the display up to date](#keep-a-display-up-to-date). Use one to send a dashboard at a certain
+moment.
 
 Set the dashboard to Ready. Then add the action **OpenDisplay Studio: Send dashboard** to an
 automation and pick the dashboard by its name. Studio draws it with current data and sends it to
@@ -583,7 +627,8 @@ actions:
 ```
 
 Studio spares the battery of the display. After a picture got there, an automation can update it
-again only after 15 minutes, or after 1 minute if the display has a cable (USB). When you call the
+again only after 15 minutes, or after 1 minute if the display has a cable (USB). You can change this
+shortest interval in Studio's settings, under **Displays**. When you call the
 action earlier, Studio remembers it, answers `waiting`, and sends the dashboard with the data of
 that moment as soon as the time is over. Only the latest call for each display is kept. Every
 call of the action counts as an automation, also with `force` or from **Developer tools**. What

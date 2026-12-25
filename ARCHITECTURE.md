@@ -125,6 +125,11 @@ The panel gets all of this with two commands, both for administrators only:
   `display_unknown`, `display_unavailable`, `display_size`, `dashboard_unknown`, `dashboard_draft`,
   `dashboard_broken`, `invalid_schedule` and `save_unconfirmed`.
 
+In the panel, `display-watch.ts` follows the first command for every element that needs it, and
+`display-schedules.ts` is pure and says what a card offers and which change is stored.
+`schedule-changes.ts` shows a change before its answer. The elements are `ods-settings-displays` with
+`ods-display-card`, `ods-update-offer` after a send and `ods-guide-updates` in the guide.
+
 The `reason` is one of `minimum_interval`, `uploading`, `queued_picture`, `automation`,
 `quiet_hours`, `other_display`, `retry`, `starting`, `display_unavailable`, `display_size`,
 `dashboard_missing`, `dashboard_draft` or `dashboard_broken`.
