@@ -7444,7 +7444,7 @@ var po = 60, mo = 3600, ho = (e, t) => {
 			notSent: (e) => `Nicht gesendet: ${e}`,
 			samePicture: "Das Bild ist dasselbe",
 			alreadyWaiting: "Dasselbe Bild wartete schon auf das Display",
-			paused: "das Display ist pausiert",
+			paused: "Das Display ist pausiert",
 			dropped: (e) => `Nicht beim Display angekommen: ${e}`,
 			failed: (e) => `Fehlgeschlagen: ${e}`,
 			stopped: "Vor dem Senden abgebrochen",

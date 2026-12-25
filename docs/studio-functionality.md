@@ -509,7 +509,8 @@ call it.
   The answer is `paused`, with `resumes_at` if the pause has an end. Nothing is remembered, and what
   waited for the display when the pause began is dropped. An upload that has begun goes on, and a
   picture that waits in OpenDisplay may arrive. A dashboard that is being drawn is not sent. A
-  person sends as always. That neither ends the pause nor moves its end.
+  person sends as always. That neither ends the pause nor moves its end. A display that is not
+  loaded, or that the dashboard does not fit, is an error as without a pause.
 - Calls for several displays that waited go out one after the other. An upload, or the drawing of a
   send by a person, that has not ended after 15 minutes no longer holds calls back. The log names
   the display once, and the next call replaces that upload.

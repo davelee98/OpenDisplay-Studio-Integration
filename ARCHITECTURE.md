@@ -135,17 +135,18 @@ good. One timer looks at the next end, and at least every 15 minutes while any e
 
 - A refresh is not drawn. Its display stays due, and `forget_failures` lets it go right after the
   pause.
-- The request of an automation ends as `paused`. `PendingSends.remember` keeps nothing for a paused
-  display, and `look_again` drops what waits when a pause begins. Both are in the log of the last
-  sends, blocked refreshes are not.
+- The request of an automation ends as `paused`. `unfit_displays` runs before that, so a display
+  that is not loaded or has another size is still an error. `PendingSends.remember` keeps nothing
+  for a paused display, and `look_again` drops what waits when a pause begins. Both are in the log
+  of the last sends, blocked refreshes are not.
 - A drawing that goes on ends at the check before its upload. An upload goes on, and so does a
   picture that waits in OpenDisplay.
 
 `opendisplay_studio/pause_display` takes `device_id` and `minutes`, 1 to 43200 or null for no end.
 It is no time, because the clock of the browser may be wrong. `opendisplay_studio/resume_display`
 takes `device_id`. Both are for administrators only and answer `{pause: {until}}`, or
-`{pause: null}`. The errors are `display_unknown`, `invalid_pause` and `save_unconfirmed`. If the file cannot
-be read, no display counts as paused, and `subscribe_displays` has the `pausesError`
+`{pause: null}`. The errors are `display_unknown`, `invalid_pause` and `save_unconfirmed`. If the
+file cannot be read, no display counts as paused, and `subscribe_displays` has the `pausesError`
 `pauses_unreadable`.
 
 ### Automatic refreshing

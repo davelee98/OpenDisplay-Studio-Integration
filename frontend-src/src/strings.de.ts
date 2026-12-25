@@ -357,7 +357,7 @@ export const german: StringsOverride = {
       notSent: (why: string): string => `Nicht gesendet: ${why}`,
       samePicture: "Das Bild ist dasselbe",
       alreadyWaiting: "Dasselbe Bild wartete schon auf das Display",
-      paused: "das Display ist pausiert",
+      paused: "Das Display ist pausiert",
       dropped: (why: string): string => `Nicht beim Display angekommen: ${why}`,
       failed: (why: string): string => `Fehlgeschlagen: ${why}`,
       stopped: "Vor dem Senden abgebrochen",

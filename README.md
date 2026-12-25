@@ -714,7 +714,7 @@ With OpenDisplay from HACS, skipping needs the image entity that it has for each
 enabled unless you disabled it. While a picture that an automation sent waits for a display that is
 asleep, the same one is not sent again, and the answer is `queued`. A different one takes its place.
 While a picture that you sent from the editor waits, every call answers `waiting`, also one for the
-same dashboard.
+same dashboard. Only for a [paused display](#pause-a-display) the answer is `paused`.
 
 If sending to a display fails, Studio still tries the others. The action then fails and
 names each display whose failure was reported. Add `continue_on_error: true` to let the automation
@@ -833,7 +833,9 @@ hours still count.
   **Send now** in Home Assistant. The pause goes on.
 - **Automations get the answer `paused`** from the action `opendisplay_studio.send_dashboard`. It is
   no error, and what they asked for is not sent later. Last sends shows "Not sent: the display is
-  paused". A script that you start yourself counts as you, so it still sends.
+  paused". The action still fails if OpenDisplay has not loaded the display, or if the dashboard has
+  another size, as it does without a pause. A script that you start yourself counts as you, so it
+  still sends.
 - **A new choice is kept.** You and your automations can choose another dashboard or turn
   **Automatic refreshing** on. The display shows it after the pause.
 - **A picture that is already on its way can still arrive**, also when it waits for a sleeping
