@@ -73,6 +73,8 @@ def _next_event(context: WidgetContext) -> Target | NoTarget:
     calendar = context.data["calendar"][0]
     if calendar["missing"]:
         return NoTarget("calendar_missing")
+    # Times are compared in UTC, because Python compares two local ones by what the
+    # clock shows, which is wrong in the hour that comes twice.
     now = context.now.astimezone(UTC)
     today = context.now.date()
     ignored = lines_of(context.options["ignore"])
@@ -89,11 +91,10 @@ def _next_event(context: WidgetContext) -> Target | NoTarget:
         first_day = event["start"].date()
         return (
             max(first_day, today),
-            # In UTC, because Python compares two local times by what the clock shows.
             event["end"].astimezone(UTC) <= now,
             first_day < today,
             not event["all_day"],
-            event["start"],
+            event["start"].astimezone(UTC),
         )
 
     event = min(ahead, key=order)

@@ -293,7 +293,8 @@ NEXT_CHANGE = next_change
 - It gets the same `context` as your renderer, and must be as pure. Choose the events with the
   same code as the renderer (`shown_events` here), so that the time and the picture agree.
 - Return a `datetime` with a time zone, or `None` when you do not know. Never guess, and do not
-  return a time only to refresh often. When a source is missing, return `None`.
+  return a time only to refresh often. Return `None` too when your widget only draws a message
+  that time does not change, such as "Choose a calendar".
 - `earliest` picks the first moment after `context.now`, or `None`. It skips `None` and what has
   passed. `next_midnight` is for a date or a word such as "tomorrow", and `next_hour` for
   content per hour. Use them instead of adding 24 hours: a day can have 23 or 25.

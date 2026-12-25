@@ -607,7 +607,9 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
             [
                 jobs[item_id]
                 for item_id in widget_elements
-                if _on_display(Box(**item_bounds[item_id]), display)
+                # A picture or a plot that could not be read is left out by now.
+                if item_id in element_items
+                and _on_display(Box(**item_bounds[item_id]), display)
             ],
             resolver,
         ),

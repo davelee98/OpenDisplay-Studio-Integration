@@ -55,11 +55,23 @@ def next_midnight(context: WidgetContext) -> datetime:
     return midnight_after(context.now)
 
 
+def _since_full_hour(moment: datetime) -> timedelta:
+    return timedelta(
+        minutes=moment.minute, seconds=moment.second, microseconds=moment.microsecond
+    )
+
+
+def _hour_later(moment: datetime) -> datetime:
+    """Return when the hour that `moment` is in ends, if the clock does not move."""
+    # In UTC, because the hour after the next change of the clock can be the same one.
+    later = in_utc(moment) - _since_full_hour(moment) + ONE_HOUR
+    return later.astimezone(moment.tzinfo)
+
+
 def next_hour(context: WidgetContext) -> datetime:
     """Return the next full hour on the local clock, in UTC."""
-    now = context.now
-    since_full_hour = timedelta(
-        minutes=now.minute, seconds=now.second, microseconds=now.microsecond
-    )
-    # In UTC, because the hour after the next change of the clock can be the same one.
-    return in_utc(now) - since_full_hour + ONE_HOUR
+    moment = _hour_later(context.now)
+    # Where the clock moves by half an hour, it can show half past then.
+    while _since_full_hour(moment):
+        moment = _hour_later(moment)
+    return in_utc(moment)

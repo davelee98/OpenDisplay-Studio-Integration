@@ -732,12 +732,15 @@ class Pictures(DataProvider):
 ```
 
 - `NEXT_CHANGE` runs after a successful render, in the same thread and with the same `context`. It
-  has to be pure, like the renderer. It is not called for an Inklet that waits for its source.
+  has to be pure, like the renderer. It is not called for an Inklet that needs a source and has no
+  pick at all. Return `None` when the Inklet only draws a message that time does not change, for
+  example because one of several sources is missing: Studio cannot tell.
 - The provider is asked in the event loop, once per request, right after reading and before any
   Inklet sees the value. For [data about the home](#data-about-the-home) `source_id` is empty.
   It is asked about old data too, but never about a placeholder or a value with `missing: True`.
 - Only Inklets count that are drawn and lie at least partly on the display, with their providers.
-  Hidden and failed ones, those without a needed source and example data do not.
+  Hidden and failed ones, those that wait for a source and example data do not, nor an Inklet of
+  which nothing is left in the picture.
 - A time that is not later than the start of the drawing, before the sources were read, is ignored.
   The earliest of the others is rounded up to a whole second. Times are compared in UTC.
 - It is no promise that nothing changes before. States, templates (also with `now()`), weather and

@@ -25,6 +25,10 @@ from custom_components.opendisplay_studio.widgets import (
     DEFAULT_REGISTRY,
     WidgetRegistry,
 )
+from custom_components.opendisplay_studio.widgets.countdown.target import (
+    Target,
+    find_target,
+)
 from scripts.widget_devkit.scenario import (
     catalog_sizes,
     context_for,
@@ -399,6 +403,26 @@ class TestWhatCounts:
         (logged,) = failures(caplog)
         assert "next change of a from news:pages" in logged
 
+    @pytest.mark.parametrize("hook", ["renderer", "provider"])
+    async def test_an_error_that_cannot_be_looked_at_does_not_stop_the_picture(
+        self,
+        hass: HomeAssistant,
+        install: Install,
+        pages: dict[str, Any],
+        caplog: pytest.LogCaptureFixture,
+        hook: str,
+    ) -> None:
+        hidden = "property(lambda error: error.missing)"
+        body = f"raise type('Hidden', (Exception,), {{'__traceback__': {hidden}}})"
+        install(**{"provider": "return None", hook: body})
+        pages["a"] = {}
+
+        result = await compiled(hass, widget_item("news", sources=picks("a")))
+
+        assert texts(result) == ["Hi"]
+        (logged,) = failures(caplog)
+        assert "Hidden" in logged
+
     async def test_a_part_of_a_second_is_rounded_up(
         self, hass: HomeAssistant, install: Install
     ) -> None:
@@ -483,6 +507,33 @@ class TestInkletsThatDoNotCount:
         result = await compiled(hass, widget_item("news", sources=picks("a")))
 
         assert [warning.code for warning in result.warnings] == ["widget_failed"]
+        assert result.next_change_at is None
+
+    @pytest.mark.parametrize(
+        "drawn",
+        [
+            "[]",
+            "[text('Hi', x=0, y=0)]",
+            "[{'type': 'dlimg', 'url': 'no.png', 'x': 9, 'xsize': 9, 'ysize': 9}]",
+            "[{'type': 'plot', 'data': [{'entity': 'sensor.a'}], 'duration': 60}]",
+        ],
+        ids=["nothing", "outside its frame", "no picture", "no history"],
+    )
+    async def test_those_that_leave_nothing_in_the_picture(
+        self,
+        hass: HomeAssistant,
+        install: Install,
+        pages: dict[str, Any],
+        drawn: str,
+    ) -> None:
+        install(
+            renderer=HOOK, provider="return value['until']", render=f"return {drawn}"
+        )
+        pages["a"] = {"until": IN_ONE_HOUR}
+
+        result = await compiled(hass, widget_item("news", sources=picks("a")))
+
+        assert result.elements == []
         assert result.next_change_at is None
 
     async def test_those_that_the_renderer_of_odl_rejects(
@@ -617,7 +668,7 @@ class TestSourcesThatFail:
         assert asked == ["a"]
 
 
-@pytest.mark.parametrize("value", ["5", "'soon'"])
+@pytest.mark.parametrize("value", ["5", "'soon'", "None"])
 def test_an_export_that_is_no_function_is_a_load_error(
     tmp_path: Path, value: str
 ) -> None:
@@ -677,6 +728,9 @@ class TestTheSdk:
             ("Europe/Warsaw", "2026-03-29T00:30", "2026-03-29T01:00"),
             ("Asia/Kathmandu", "2026-05-04T10:00", "2026-05-04T10:15"),
             ("Asia/Kathmandu", "2026-05-04T10:15", "2026-05-04T11:15"),
+            # The clock goes from 02:00 back to 01:30, and from 02:00 on to 02:30.
+            ("Australia/Lord_Howe", "2026-04-04T14:45", "2026-04-04T15:30"),
+            ("Australia/Lord_Howe", "2026-10-03T15:15", "2026-10-03T16:00"),
         ],
     )
     def test_next_hour(self, at: Any, zone: str, moment: str, hour: str) -> None:
@@ -851,6 +905,25 @@ class TestCountdown:
         context = replace(with_events("countdown", night, ball), now=now)
 
         assert reported(context, "countdown") == end.astimezone(UTC)
+
+    def test_the_event_that_begins_first_counts_in_the_hour_that_comes_twice(
+        self,
+    ) -> None:
+        """02:40 of summer time is before 02:10 of winter time."""
+        zone = ZoneInfo("Europe/Warsaw")
+        now = datetime(2026, 10, 25, 1, 0, tzinfo=zone)
+        end = now.replace(hour=4)
+        summer = {**event("Summer", "04T00:00", "04T00:00"), "end": end}
+        summer["start"] = now.replace(hour=2, minute=40)
+        winter = {**summer, "summary": "Winter", "end": now.replace(hour=5)}
+        winter["start"] = now.replace(hour=2, minute=10, fold=1)
+        context = replace(with_events("countdown", winter, summer), now=now)
+
+        target = find_target(context)
+
+        assert isinstance(target, Target)
+        assert target.title == "Summer"
+        assert reported(context, "countdown") == end
 
 
 class TestSunAndMoon:

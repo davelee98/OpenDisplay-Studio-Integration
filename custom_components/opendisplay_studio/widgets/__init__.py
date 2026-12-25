@@ -195,7 +195,7 @@ def _load_package(
         message = f"{manifest['renderer']} must export RENDERER"
         raise WidgetPackageError(message)
     next_change = getattr(module, "NEXT_CHANGE", None)
-    if next_change is not None and not callable(next_change):
+    if hasattr(module, "NEXT_CHANGE") and not callable(next_change):
         message = f"{manifest['renderer']}: NEXT_CHANGE must be a function"
         raise WidgetPackageError(message)
     return WidgetPackage(

@@ -268,7 +268,9 @@ def _wrong_changes(
         for name, ask in hooks:
             try:
                 problem = _wrong_change(ask(), context.now)
-            except (Exception, SystemExit) as error:  # noqa: BLE001 - the author reads it
+            except KeyboardInterrupt:
+                raise
+            except BaseException as error:  # noqa: BLE001 - the author reads it
                 problem = _words(error, folder)
             if problem:
                 text = f"{name}, state {state_id}: {problem}"

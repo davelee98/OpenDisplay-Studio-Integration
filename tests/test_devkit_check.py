@@ -164,6 +164,7 @@ def test_a_next_change_that_studio_can_use_passes(check: Check) -> None:
         ("return context.now", "2026-09-30 08:30:00+02:00 is not later than now"),
         ("return 1 / 0", "ZeroDivisionError: division by zero (renderer.py, line 6)"),
         ("raise SystemExit", "it calls sys.exit()"),
+        ("from asyncio import CancelledError; raise CancelledError", "CancelledError"),
     ],
 )
 def test_a_wrong_next_change_is_found(check: Check, body: str, problem: str) -> None:
@@ -172,6 +173,11 @@ def test_a_wrong_next_change_is_found(check: Check, body: str, problem: str) -> 
     assert code == 1
     assert "renderer.py: NEXT_CHANGE, state default: " in output
     assert problem in output
+
+
+def test_a_check_can_still_be_stopped(check: Check) -> None:
+    with pytest.raises(KeyboardInterrupt):
+        check(replaced=with_next_change("raise KeyboardInterrupt"))
 
 
 PROVIDER = """
