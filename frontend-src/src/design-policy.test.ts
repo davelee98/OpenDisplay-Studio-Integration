@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { commandById, type CommandId } from "./commands";
-import { designPolicy, fieldEdit, type FieldEdit } from "./design-policy";
+import {
+  designPolicy,
+  fieldEdit,
+  ruleEdit,
+  type FieldEdit,
+} from "./design-policy";
 import { containerItem, textItem, widgetItem } from "./test-support";
 import type { StudioItem } from "./types";
 
@@ -85,14 +90,21 @@ describe("editing automatic layouts in Design", () => {
   /** What the properties panel may change of an element, by name. */
   const editsOf = (items: StudioItem[], id: string): FieldEdit[] => {
     const policy = designPolicy(items);
-    const all = ["place", "align", "size", "fields", "rules"] as const;
+    const all = [
+      "place",
+      "align",
+      "size",
+      "fields",
+      "rules",
+      "request",
+    ] as const;
     return all.filter((edit) => policy.allows(edit, [id]));
   };
   const PLACED: FieldEdit[] = ["place", "align", "size", "fields"];
   const row = (id: string, children: StudioItem[] = []): StudioItem =>
     containerItem(id, children, { layoutRules: { display: "flex" } });
 
-  it("lets the outermost container be placed and changed, not what it arranges", () => {
+  it("lets the outermost container be placed, and what it arranges ask for a size", () => {
     const items = [
       containerItem("wrapper", [
         row("outer", [
@@ -104,9 +116,10 @@ describe("editing automatic layouts in Design", () => {
     ];
     expect(editsOf(items, "wrapper")).toEqual(PLACED);
     expect(editsOf(items, "outer")).toEqual([...PLACED, "rules"]);
-    expect(editsOf(items, "label")).toEqual([]);
-    expect(editsOf(items, "nested")).toEqual(["rules"]);
-    expect(editsOf(items, "absolute")).toEqual([]);
+    expect(editsOf(items, "label")).toEqual(["fields", "request"]);
+    expect(editsOf(items, "nested")).toEqual(["fields", "rules", "request"]);
+    expect(editsOf(items, "absolute")).toEqual(["fields", "request"]);
+    // It has a place of its own again, but in a container that has none.
     expect(editsOf(items, "deep")).toEqual([]);
     // Its own place counts, but the stored size of the container around it may not.
     expect(editsOf(items, "inside")).toEqual([
@@ -132,12 +145,22 @@ describe("editing automatic layouts in Design", () => {
   });
 
   it("knows what a number of the panel changes", () => {
-    expect(["x", "y", "width", "height", "radius"].map(fieldEdit)).toEqual([
-      "place",
-      "place",
-      "size",
-      "size",
-      "fields",
-    ]);
+    const edits: Record<FieldEdit, string[]> = {
+      place: ["x", "y", "x_start", "y_end", "points", "rotation"],
+      align: [],
+      size: ["width", "height"],
+      fields: ["radius", "size", "xsize", "anchor", "padding"],
+      rules: ["display", "gap", "columns"],
+      request: ["w", "max_h", "span", "grow", "aspect_ratio"],
+    };
+    for (const [edit, keys] of Object.entries(edits)) {
+      for (const key of keys) {
+        const changes =
+          edit === "rules" || edit === "request"
+            ? ruleEdit(key)
+            : fieldEdit(key);
+        expect(changes, key).toBe(edit);
+      }
+    }
   });
 });

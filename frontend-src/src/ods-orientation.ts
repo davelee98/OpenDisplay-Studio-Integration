@@ -49,13 +49,13 @@ export class OdsOrientation extends LitElement {
         margin: 0;
         font-size: 14px;
       }
-      .start,
+      .start .hint:not(:empty) {
+        margin-top: 10px;
+      }
       .panel {
         display: grid;
         justify-items: start;
         gap: 10px;
-      }
-      .panel {
         grid-template-columns: minmax(0, 1fr);
         padding: 14px;
         border: 1px solid var(--studio-border);
@@ -206,9 +206,11 @@ export class OdsOrientation extends LitElement {
         <ha-button appearance="plain" @click=${this.open}>
           ${text.start}
         </ha-button>
-        <p class="hint" role="status">
-          ${this.step === "answered" ? text.answered : nothing}
-        </p>
+        <p
+          class="hint"
+          role="status"
+          .textContent=${this.step === "answered" ? text.answered : ""}
+        ></p>
       </div>
     `;
   }

@@ -21,10 +21,12 @@ import {
   type RuleField,
 } from "./layout-controls";
 import type { LayoutRuleValues } from "./layout-schema";
+import { isChildRule } from "./misplaced-rules";
 import { strings } from "./strings";
 import { baseStyles, settingsStyles } from "./studio-styles";
 import type { ContainerItem } from "./types";
 import "./ods-value-field";
+import "./ods-yaml-rules";
 
 type RuleKey = keyof LayoutRuleValues;
 
@@ -48,20 +50,6 @@ export class OdsLayoutRules extends LitElement {
       }
       .value-field .text-button {
         margin-top: 4px;
-      }
-      .yaml-rules {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        gap: 6px 8px;
-        margin: 10px 0 0;
-        font-size: 11px;
-        overflow-wrap: anywhere;
-      }
-      .yaml-rules h3 {
-        grid-column: span 2;
-        margin: 0;
-        color: var(--studio-muted);
-        font: inherit;
       }
     `,
   ];
@@ -109,9 +97,9 @@ export class OdsLayoutRules extends LitElement {
     this.change(key, value);
   }
 
-  private takeOut(key: RuleKey): void {
+  /** Puts the focus in the choice of the layout, once the container has changed. */
+  public focusLayout(): void {
     this.focusNext = layoutField().key;
-    this.change(key, null);
   }
 
   private onChoice(event: OdsEvent<"primitive-field-change">): void {
@@ -217,36 +205,12 @@ export class OdsLayoutRules extends LitElement {
     `;
   }
 
-  /** The settings that no control is there for. */
-  private renderYamlRules(): TemplateResult | typeof nothing {
-    const rules = customRules(this.item).filter(
-      ({ replacement }) => replacement === undefined
-    );
-    if (rules.length === 0) return nothing;
-    const text = strings.layoutRules;
-    return html`
-      <div class="yaml-rules">
-        <h3>${text.fromYaml}</h3>
-        ${rules.map(
-          ({ key, text: value }) => html`
-            <span>${text.rules[key]} ${value}</span>
-            <button
-              type="button"
-              class="text-button"
-              aria-label=${text.removeRule(text.rules[key])}
-              .disabled=${this.item.locked}
-              @click=${() => this.takeOut(key)}
-            >
-              ${text.remove}
-            </button>
-          `
-        )}
-      </div>
-    `;
-  }
-
   protected render(): TemplateResult {
     const arrangement = arrangementFields(layoutChoiceOf(this.rules));
+    // What a nested container asks of the one around it is not about its own elements.
+    const fromYaml = customRules(this.item).filter(
+      ({ key, replacement }) => replacement === undefined && !isChildRule(key)
+    );
     return html`
       <div class="value-fields">
         ${this.renderChoice()}
@@ -256,7 +220,11 @@ export class OdsLayoutRules extends LitElement {
       <div class="value-fields">
         ${arrangement.map((field) => this.renderField(field))}
       </div>
-      ${this.renderYamlRules()}
+      <ods-yaml-rules
+        .rules=${fromYaml}
+        .disabled=${this.item.locked}
+        @layout-rule-change=${this.focusLayout}
+      ></ods-yaml-rules>
     `;
   }
 }

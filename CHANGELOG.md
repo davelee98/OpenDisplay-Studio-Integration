@@ -59,6 +59,9 @@
 - Change the layout, gaps, padding, alignment and columns of such a container in its
   properties. Settings that only YAML can write are shown as custom and stay until you replace
   them, and Studio asks before another layout drops one.
+- Change the size of an element in such a container in its properties: in pixels, in percent or
+  automatically, with a smallest and a largest size. In a grid it can cover several columns and
+  rows, and in a row or a column it can fill the rest.
 - For authors of Inklets: `python -m scripts.widget_devkit check` says what is wrong with an
   Inklet: errors, text that is cut off, drawing outside the frame and missing translations, each
   with the state, size and language.
