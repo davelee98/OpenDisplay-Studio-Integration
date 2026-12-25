@@ -2396,6 +2396,12 @@ the same display.
   - Test two displays together. Queue a new picture on one, then drop it. Its last confirmed
     picture must stay in place. Pause the other and check that missing battery data raises
     no low-battery warning.
+  - [x] **15.13a** What Home Assistant knows about each display, for the panel: battery and
+    whether it is low (from 15 % down, until 20 %), whether it can be reached, signal and last
+    contact by Bluetooth, firmware and what the display has. Unknown is told as unknown.
+  - [ ] **15.13b** What was confirmed, what waits and what failed.
+  - [ ] **15.13c** An overview and the details of a display.
+  - [ ] **15.13d** The condition in both, and a way in from the list of dashboards.
 
 - [ ] **15.14 Display groups and mirroring.** On the `Displays` page, name a group of displays
   of the same size and choose one member's schedule to share. Show which displays will change
