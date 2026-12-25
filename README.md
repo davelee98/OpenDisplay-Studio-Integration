@@ -558,11 +558,12 @@ go on after a failure. Otherwise the response has a `status` for each display:
 | `status` | Meaning |
 |---|---|
 | `delivered` | OpenDisplay reported that the whole picture was sent |
-| `queued` | The display is asleep. OpenDisplay sends the picture when it wakes up, until `expires_at` at the latest |
+| `queued` | The display is asleep. OpenDisplay keeps the picture until the display wakes up, or until `expires_at` |
 | `unchanged` | The display already shows this picture, so it was skipped |
 | `unconfirmed` | Nobody can tell. Home Assistant's own OpenDisplay integration never confirms a picture, and a newer one may have replaced it |
 
-The action does not wait for a display that is asleep. This automation tells you when the picture
+The action does not wait for a display that is asleep, and says what was known when OpenDisplay
+answered. A transfer that has begun by `expires_at` can still arrive after it. This automation tells you when the picture
 has to wait:
 
 ```yaml

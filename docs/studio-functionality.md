@@ -321,16 +321,19 @@ call it.
   do not treat an unknown one as a failure.
   - `delivered`: OpenDisplay reported that the whole picture was sent.
   - `queued`: the display is asleep and OpenDisplay keeps the picture until it wakes up. `expires_at`
-    says until when, as ISO 8601 text. The action does not wait for that.
+    says when that ends, as ISO 8601 text. A transfer that has begun by then can still arrive. The
+    action does not wait, and says what was known when OpenDisplay answered for each display.
   - `unconfirmed`: OpenDisplay accepted the request without saying more. A newer picture may have
     replaced it. The OpenDisplay integration of Home Assistant itself never says more.
   - `unchanged`: the display was skipped.
 - Studio follows a queued picture until it arrives or is dropped, with the events
   `opendisplay_content_delivered` and `opendisplay_content_expired` and the binary sensor **Update
-  pending** of OpenDisplay from HACS. It works without the sensor too, but notices less. A picture
+  pending** of OpenDisplay from HACS, or its image entity if the sensor is disabled. If neither
+  tells when the picture was queued, its arrival never makes Studio skip a repeat. A picture
   is dropped when its time is over, when OpenDisplay gives up, when a newer picture takes its place,
-  or when OpenDisplay is loaded again. If there is no news a minute after its time is over, nobody
-  can tell what became of it. So far only the panel's connection offers this; the editor does not
+  when OpenDisplay is loaded again, or when the display is removed. One that still arrives after its
+  time stays dropped, and the next send goes out. If there is no news a minute after its time is
+  over, nobody can tell what became of it. So far only the panel's connection offers this; the editor does not
   show it yet.
 - OpenDisplay from HACS 4.3 keeps a waiting picture when a newer one gets through directly. The old
   one then replaces the newer when the display wakes up again. Studio notices that and does not skip
@@ -345,7 +348,7 @@ call it.
   time.
 - The error of a failed upload names the display, also when only one was chosen. For the action and
   for **Send to device** alike it repeats what OpenDisplay says if that is translated and holds no
-  web address. If OpenDisplay could not download the picture, Studio always uses its own text. The
+  web address. Bluetooth addresses are taken out, also in the log. If OpenDisplay could not download the picture, Studio always uses its own text. The
   details of errors it does not repeat are only in the HA log, without addresses.
 - Once HA is stopping, no further upload starts, and the displays left count as failed.
 
