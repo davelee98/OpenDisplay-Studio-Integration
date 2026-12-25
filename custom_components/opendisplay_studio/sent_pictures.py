@@ -119,7 +119,7 @@ class _Display:
     called_by_others_at: float = -inf
     # The newest picture, and those that OpenDisplay keeps until the display wakes up.
     latest: Delivery | None = None
-    # The number of the latest request whose upload has begun.
+    # The number of the latest request that sent the newest picture, or relies on it.
     latest_request: int = 0
     waiting: list[Delivery] = field(default_factory=list)
     delivered_at: datetime | None = None
@@ -167,11 +167,17 @@ class SentPictures:
         self._request_count += 1
         return self._request_count
 
+    def note_request(self, request: int, device_id: str) -> None:
+        """Note that the newest picture for a display is the one that is wanted."""
+        display = self._displays[device_id]
+        display.latest_request = max(display.latest_request, request)
+
     def newer_than(self, request: int, device_id: str) -> Delivery | None:
         """
-        Return the newest picture for a display if a later request sent it.
+        Return the newest picture for a display if it is that of a later request.
 
-        A later request counts once its upload has begun, however that ends. One that
+        A later request counts once its upload has begun, however that ends, or once it
+        relies on a picture that is there or on its way, see `note_request`. One that
         cannot be drawn never keeps an earlier picture away.
         """
         display = self._displays.get(device_id)
@@ -252,7 +258,7 @@ class SentPictures:
         upload = Upload(delivery)
         display.open_uploads.append(upload)
         display.latest = delivery
-        display.latest_request = max(display.latest_request, drawing.request)
+        self.note_request(drawing.request, device_id)
         self._tell(delivery)
         return upload
 

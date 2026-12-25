@@ -33,6 +33,7 @@ from .fonts import font_directories
 from .history import RecordedHistory, async_prefetch_history, plot_entities
 from .images import async_load_images, image_entities
 from .item_failures import FailureLog, ItemFailures
+from .late_notice import with_late_notice
 from .next_change import ask_next_change, first_change
 from .odl import Box, DisplayContext, WidgetContext
 from .palette import accent_color_for_palette
@@ -54,6 +55,8 @@ if TYPE_CHECKING:
 type RunJob = Callable[..., Coroutine[Any, Any, Any]]
 
 RENDER_BUDGET_SECONDS: Final = 0.2
+# How long an Inklet may draw until the log says that it holds a render place.
+LATE_SECONDS: Final = 30
 # Marks the elements with their item while elements are added and left out.
 ITEM_MARK: Final = "_studio_item"
 
@@ -331,10 +334,13 @@ async def _async_widget_elements(  # noqa: PLR0913, PLR0917
     """Return what a widget draws, or None when it has no job or fails with a warning."""
     if job is None:
         return None
+    # Laying a widget out reads font files, so it runs off the event loop.
+    run_widget = with_late_notice(
+        _run_widget, LATE_SECONDS, partial(failures.log_late, job.placed.item)
+    )
     try:
-        # Laying a widget out reads font files, so it runs off the event loop.
         rendered, found = await run_job(
-            _run_widget, job, resolver, context_parts, registry, failures
+            run_widget, job, resolver, context_parts, registry, failures
         )
     except _WidgetRunError as err:
         error = err if err.__cause__ is None else err.__cause__

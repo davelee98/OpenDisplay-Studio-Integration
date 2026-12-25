@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
+from unittest.mock import patch
 
 import pytest
 from homeassistant.exceptions import HomeAssistantError
@@ -12,7 +14,10 @@ from homeassistant.exceptions import HomeAssistantError
 from custom_components.opendisplay_studio import sending, websocket_orientation
 from custom_components.opendisplay_studio.cache import RenderCache
 from custom_components.opendisplay_studio.rendering import OdlRenderError
-from custom_components.opendisplay_studio.sent_pictures import async_watch_other_senders
+from custom_components.opendisplay_studio.sent_pictures import (
+    SentPictures,
+    async_watch_other_senders,
+)
 
 from .test_items import text
 from .test_orientation_card import SEND_CARD
@@ -34,7 +39,7 @@ from .test_unchanged_pictures import (
 from .test_widgets import widget_item
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Coroutine
+    from collections.abc import AsyncIterator, Callable, Coroutine
 
     from homeassistant.core import HomeAssistant, ServiceCall
 
@@ -120,6 +125,30 @@ class Home:
         )
         assert await self.displays.next_start() == self.hall
         return task
+
+    async def begin_drawing_for_hall(
+        self, dashboard_id: str, name: str
+    ) -> tuple[asyncio.Task[dict[str, Any]], asyncio.Event]:
+        """Send a dashboard, and return the event that its drawing waits for."""
+        drawn = self.hold(name)
+        task = self.hass.async_create_task(self.send(dashboard_id, self.hall))
+        while await self.drawings.get() != name:
+            pass
+        return task, drawn
+
+    @asynccontextmanager
+    async def one_waits(self) -> AsyncIterator[None]:
+        """End once a send has found the upload of its picture and waits for it."""
+        found = asyncio.Event()
+        running = SentPictures.running
+
+        def note(sent_pictures: SentPictures, *arguments: str) -> Any:
+            found.set()
+            return running(sent_pictures, *arguments)
+
+        with patch.object(SentPictures, "running", note):
+            yield
+            await found.wait()
 
 
 @pytest.fixture(params=[LatestWins, HacsLatestWins], ids=["core", "hacs"])
@@ -272,3 +301,86 @@ class TestADrawingTakesLong:
 
         assert await older == {home.hall: REPLACED}
         assert home.displays.started == [home.hall]
+
+    async def test_a_later_picture_that_was_there_already_stays(
+        self, hass: HomeAssistant, home: Home
+    ) -> None:
+        x, y = await home.save("X"), await home.save("Y")
+        home.displays.finish(home.hall)
+        await home.send(x, home.hall)
+        older, drawn = await home.begin_drawing_for_hall(y, "Y")
+
+        assert await home.send(x, home.hall) == {home.hall: UNCHANGED}
+        drawn.set()
+
+        assert await older == {home.hall: REPLACED}
+        assert home.displays.started == [home.hall]
+        assert home.shown[home.hall] == await media_picture(hass, x)
+
+    async def test_a_later_send_that_waits_for_the_same_picture_keeps_it(
+        self, hass: HomeAssistant, home: Home
+    ) -> None:
+        x, y = await home.save("X"), await home.save("Y")
+        first = hass.async_create_task(home.send(x, home.hall))
+        await home.displays.next_start()
+        older, drawn = await home.begin_drawing_for_hall(y, "Y")
+        async with home.one_waits():
+            newest = hass.async_create_task(home.send(x, home.hall))
+        drawn.set()
+
+        async with asyncio.timeout(5):
+            assert await older == {home.hall: REPLACED}
+        home.displays.finish(home.hall)
+        assert await first == {home.hall: SENT}
+        assert await newest == {home.hall: UNCHANGED}
+        assert home.displays.started == [home.hall]
+        assert home.shown[home.hall] == await media_picture(hass, x)
+
+    async def test_the_later_send_tries_again_if_that_picture_fails(
+        self, hass: HomeAssistant, home: Home
+    ) -> None:
+        x, y = await home.save("X"), await home.save("Y")
+        first = hass.async_create_task(home.send(x, home.hall))
+        await home.displays.next_start()
+        older, drawn = await home.begin_drawing_for_hall(y, "Y")
+        async with home.one_waits():
+            newest = hass.async_create_task(home.send(x, home.hall))
+        drawn.set()
+        async with asyncio.timeout(5):
+            await older
+        home.displays.error = upload_error()
+        home.displays.finish(home.hall)
+
+        with pytest.raises(HomeAssistantError):
+            await first
+        assert await newest == {home.hall: SENT}
+        assert home.displays.started == [home.hall] * 2
+        assert home.shown[home.hall] == await media_picture(hass, x)
+
+    @pytest.mark.parametrize("sender", ["editor", "card", "action"])
+    async def test_the_editor_hears_that_the_newest_picture_failed(
+        self, hass: HomeAssistant, home: Home, call: Call, sender: str
+    ) -> None:
+        x, y = await home.save("X"), await home.save("Y")
+        drawn = home.hold("card" if sender == "card" else "X")
+        dashboard = design("X", deviceId=home.hall)
+        senders = {
+            "editor": lambda: call("send_to_device", dashboard=dashboard),
+            "card": lambda: call(SEND_CARD, device_id=home.hall),
+            "action": lambda: home.send(x, home.hall),
+        }
+        older = hass.async_create_task(senders[sender]())
+        await home.drawings.get()
+        home.displays.error = upload_error()
+        home.displays.finish(home.hall)
+        with pytest.raises(HomeAssistantError) as failed:
+            await home.send(y, home.hall)
+        drawn.set()
+        response = await older
+
+        assert home.displays.started == [home.hall]
+        if sender == "action":
+            assert response == {home.hall: REPLACED}
+        else:
+            assert response["error"]["code"] == "send_failed"
+            assert response["error"]["message"] == str(failed.value)

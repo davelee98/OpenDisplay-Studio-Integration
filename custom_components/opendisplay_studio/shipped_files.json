@@ -51,6 +51,7 @@
   "item_failures.py",
   "item_fit.py",
   "items.py",
+  "late_notice.py",
   "layout_rules.py",
   "listeners.py",
   "long_term_statistics.py",

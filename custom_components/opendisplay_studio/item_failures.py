@@ -77,6 +77,11 @@ def _loggable(error: BaseException) -> ErrorInfo | None:
     return info
 
 
+def _name_for_log(dashboard_id: str | None, item: dict[str, Any]) -> str:
+    kind = item["widget"]["type"] if item["kind"] == "widget" else item["kind"]
+    return f"{kind} (item {item['id']} of dashboard {dashboard_id or 'unsaved'})"
+
+
 class FailureLog:
     """
     Log the traceback of each kind of failure of an item or a source once.
@@ -100,11 +105,7 @@ class FailureLog:
         action: str = "draw",
     ) -> None:
         """Log that `item` failed with `error`; copied dashboards share item ids."""
-        kind = item["widget"]["type"] if item["kind"] == "widget" else item["kind"]
-        what = (
-            f"{action} {kind} "
-            f"(item {item['id']} of dashboard {dashboard_id or 'unsaved'})"
-        )
+        what = f"{action} {_name_for_log(dashboard_id, item)}"
         self.write_once((dashboard_id, item["id"]), what, message, error)
 
     def write_once(
@@ -151,6 +152,15 @@ class ItemFailures:
             else WarningCode.ELEMENT_FAILED
         )
         self.warnings.append(item_warning(item, code, message=message))
+
+    def log_late(self, item: dict[str, Any]) -> None:
+        """Log that an Inklet still draws. Its thread cannot be stopped."""
+        LOGGER.warning(
+            "%s still draws after a long time. Until it ends, it holds one of the two "
+            "places for drawing. A second one would stop all pictures of Studio until "
+            "Home Assistant restarts",
+            _name_for_log(self.dashboard_id, item),
+        )
 
     def log_next_change(self, item: dict[str, Any], error: BaseException) -> None:
         """Log that an Inklet could not tell when it changes; its picture is right."""

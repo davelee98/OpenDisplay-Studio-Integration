@@ -6,12 +6,13 @@ import asyncio
 import re
 from dataclasses import dataclass
 from traceback import format_exception
-from typing import TYPE_CHECKING, Any, Final, Literal, NamedTuple, cast
+from typing import TYPE_CHECKING, Any, Final, Literal, cast
 
 from homeassistant.exceptions import HomeAssistantError
 
 from .const import DOMAIN, LOGGER
 from .delivery import RenderedDashboard, async_render_dashboard
+from .delivery_record import UploadFailure
 from .devices import (
     Drawing,
     async_upload,
@@ -84,13 +85,6 @@ class Shutdown:
         return self._hass.is_stopping or was_stopped
 
 
-class UploadFailure(NamedTuple):
-    """Why an upload failed: the key of a text, and what OpenDisplay said about it."""
-
-    translation_key: str
-    reason: str = ""
-
-
 HOME_ASSISTANT_STOPPED: Final = UploadFailure("home_assistant_stopped")
 
 
@@ -104,6 +98,8 @@ class Replaced:
 
     # What the display was sent instead, by the time this was found out.
     newest: Delivery
+    # Why that one failed, if it did.
+    error: HomeAssistantError | None
 
 
 # What was known about the picture when OpenDisplay answered, or why none was sent.
@@ -119,21 +115,27 @@ class SentDashboard:
     outcomes: dict[str, Outcome]
 
     def delivery_to(self, device_id: str) -> Delivery | None:
-        """
-        Return what a display was sent, None if it needed nothing, or raise.
-
-        If this picture was replaced before it was sent, that is the newer one.
-        """
-        outcome = self.outcomes[device_id]
-        if isinstance(outcome, HomeAssistantError):
-            raise outcome
-        if isinstance(outcome, Replaced):
-            return outcome.newest
-        return None if outcome == UNCHANGED else outcome
+        """Return what a display was sent, None if it needed nothing, or raise."""
+        return _delivery_of(self.outcomes[device_id])
 
     def is_replaced(self, device_id: str) -> bool:
         """Return whether a display got a newer picture, and this one never."""
         return isinstance(self.outcomes[device_id], Replaced)
+
+
+def _delivery_of(outcome: Outcome) -> Delivery | None:
+    """
+    Return what a display was sent, None if it needed nothing, or raise.
+
+    If the picture was replaced before it was sent, that is the newer one, or its error.
+    """
+    if isinstance(outcome, HomeAssistantError):
+        raise outcome
+    if isinstance(outcome, Replaced):
+        if outcome.error is not None:
+            raise outcome.error
+        return outcome.newest
+    return None if outcome == UNCHANGED else outcome
 
 
 def _sent_pictures(hass: HomeAssistant) -> SentPictures:
@@ -175,11 +177,7 @@ async def async_send_dashboard(
     outcomes: dict[str, Outcome] = {}
     for device_id in device_ids:
         try:
-            settled = (
-                None
-                if force
-                else await _async_settled(hass, device_id, drawing, shutdown)
-            )
+            settled = None if force else await _async_settled(hass, device_id, drawing)
             outcomes[device_id] = settled or await _async_upload(
                 hass, device_id, drawing, context, shutdown
             )
@@ -205,13 +203,11 @@ async def async_send_picture(
     request = _sent_pictures(hass).number_request()
     png = await draw()
     drawing = Drawing(png, png_digest(png), {}, request=request)
-    outcome = await _async_upload(hass, device_id, drawing, context, Shutdown(hass))
-    if isinstance(outcome, HomeAssistantError):
-        raise outcome
+    _delivery_of(await _async_upload(hass, device_id, drawing, context, Shutdown(hass)))
 
 
 async def _async_settled(
-    hass: HomeAssistant, device_id: str, drawing: Drawing, shutdown: Shutdown
+    hass: HomeAssistant, device_id: str, drawing: Drawing
 ) -> Outcome | None:
     """
     Return how a send ends without an upload of its own, or None if it needs one.
@@ -220,21 +216,27 @@ async def _async_settled(
     the display start over. If something newer was sent meanwhile, this must not send
     over it, and ends like the upload it waited for. The end of an upload is awaited and
     not its task, so an automation that is stopped here never stops that upload.
+
+    Both a picture that is there and one on its way count as sent by this request, so
+    that no earlier one replaces it. If the upload fails, only the latest request that
+    waited sends again.
     """
     sent_pictures = _sent_pictures(hass)
     picture = picture_key(hass, device_id, drawing)
     waited_for: Upload | None = None
     while True:
         if sent_pictures.is_shown(device_id, picture, image_states(hass, device_id)):
+            sent_pictures.note_request(drawing.request, device_id)
             return UNCHANGED
         upload = sent_pictures.running(device_id, picture)
         if upload is None:
             break
+        sent_pictures.note_request(drawing.request, device_id)
         await upload.ended.wait()
         waited_for = upload
     if waited_for is None or sent_pictures.is_newest(waited_for.delivery):
         return None
-    return _outcome_of(hass, waited_for, shutdown)
+    return _outcome_of(hass, waited_for)
 
 
 async def _async_upload(
@@ -294,17 +296,19 @@ async def _async_upload_outcome(
     """
     newest = _sent_pictures(hass).newer_than(drawing.request, device_id)
     if newest is not None:
-        return Replaced(newest)
+        failure = newest.failure
+        return Replaced(newest, failure and _error(hass, device_id, failure))
     upload = await async_upload(hass, device_id, drawing, context=context)
-    return _outcome_of(hass, upload, shutdown)
+    upload.delivery.failure = _failure_of(hass, upload, shutdown)
+    return _outcome_of(hass, upload)
 
 
-def _outcome_of(hass: HomeAssistant, upload: Upload, shutdown: Shutdown) -> Outcome:
+def _outcome_of(hass: HomeAssistant, upload: Upload) -> Outcome:
     """Return what the caller gets for an upload that ended."""
-    failure = _failure_of(hass, upload, shutdown)
-    if failure is None:
+    delivery = upload.delivery
+    if delivery.failure is None:
         return upload.outcome
-    return _error(hass, upload.delivery.device_id, failure)
+    return _error(hass, delivery.device_id, delivery.failure)
 
 
 def _failure_of(

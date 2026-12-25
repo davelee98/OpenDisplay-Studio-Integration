@@ -50,8 +50,9 @@ other senders draw. A picture is remembered only if nothing else can still arriv
 The same class numbers the requests to send as they come in, before anything is drawn. Right before
 an upload, `sending.py` asks whether a later request has already begun one to that display, and then
 sends nothing. So a slow drawing, or a slow upload to another display, never lets an older picture
-replace a newer one. A later request that cannot be drawn does not count, and other senders have no
-number.
+replace a newer one. A later request that finds its picture on the display, or waits for an upload
+of the same one, counts as well. A later request that cannot be drawn does not count, and other
+senders have no number.
 
 The same class keeps the newest picture sent to each display and the one that OpenDisplay from HACS
 still holds for a sleeping display, each as a `Delivery` (`delivery_record.py`) with its status.
@@ -112,7 +113,8 @@ and Media Source requests together. Each calculation of a picture takes one plac
 automatic layouts, the primitives, each Inklet, each placeholder, the drawing with its encoding, and
 the thumbnail (`OdlRenderService.async_run_job`). They are served in order, so a dashboard with many
 Inklets lets other pictures go on in between. No job starts another one and waits for it, because
-both places could be taken by such jobs. Providers, the recorder and the loading of pictures need no
-place. Timings cover queue wait, data
-resolution, compilation, ODL rendering, PNG encoding, and the complete
-pipeline. No separate Renderer App or browser process is involved.
+both places could be taken by such jobs. A thread cannot be stopped, so an Inklet that never returns
+keeps its place, and two such runs stop all pictures. `late_notice.py` watches the thread, so that
+the log names an Inklet that still draws after 30 seconds. Providers, the recorder and the loading
+of pictures need no place. Timings cover queue wait, data resolution, compilation, ODL rendering,
+PNG encoding, and the complete pipeline. No separate Renderer App or browser process is involved.

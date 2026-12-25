@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+import sys
 import threading
 import time
 from functools import wraps
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 import pytest
 
@@ -37,7 +38,7 @@ from .test_send_dashboard import (
 from .test_widgets import HELLO_MANIFEST, HELLO_RENDERER, package, widget_item
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Coroutine
+    from collections.abc import Callable, Coroutine, Iterator
     from pathlib import Path
 
     from homeassistant.core import HomeAssistant
@@ -65,6 +66,29 @@ def render(context):
 
 RENDERER = render
 """
+
+WAITS = """
+import threading
+
+BEGUN, END = threading.Event(), threading.Event()
+
+
+def render(context):
+    BEGUN.set()
+    END.wait(10)
+    return []
+
+
+RENDERER = render
+"""
+
+
+class SlowInklet(NamedTuple):
+    """A dashboard whose Inklet says when it begins, and ends when it is told."""
+
+    dashboard: dict[str, Any]
+    begun: threading.Event
+    end: threading.Event
 
 
 class Jobs:
@@ -249,3 +273,102 @@ async def test_another_picture_goes_on_between_the_inklets_of_a_slow_one(
         await slow
 
     assert order.count("_run_widget") == len(many["items"])
+
+
+class TestAnInkletThatDoesNotEnd:
+    @pytest.fixture
+    def drawing(
+        self,
+        studio: OpenDisplayStudioData,
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+    ) -> Iterator[SlowInklet]:
+        """An Inklet that draws until it is told to end, and a short limit."""
+        monkeypatch.setattr(compiler, "LATE_SECONDS", 0.05)
+        package(tmp_path, "slow", HELLO_MANIFEST.format(widget_id="slow"), WAITS)
+        studio.widgets = WidgetRegistry.from_directories(
+            BUILTIN_WIDGET_DIRECTORY, tmp_path
+        )
+        value = design("Slow")
+        value["items"] = [widget_item("slow", item_id="late")]
+        module = sys.modules[studio.widgets.package("slow").renderer.__module__]
+        inklet = SlowInklet(
+            validate_dashboard(value, studio.widgets), module.BEGUN, module.END
+        )
+        yield inklet
+        inklet.end.set()
+
+    @pytest.mark.parametrize("is_cancelled", [False, True])
+    async def test_the_log_names_it_once(
+        self,
+        hass: HomeAssistant,
+        drawing: SlowInklet,
+        caplog: pytest.LogCaptureFixture,
+        *,
+        is_cancelled: bool,
+    ) -> None:
+        """It holds its place also when nobody waits for the picture any more."""
+        task = hass.async_create_task(
+            async_render_dashboard(hass, drawing.dashboard, for_device=False)
+        )
+        await asyncio.to_thread(drawing.begun.wait, 5)
+        if is_cancelled:
+            task.cancel()
+        await asyncio.sleep(0.2)
+
+        [warning] = late_warnings(caplog)
+        assert "slow (item late of dashboard unsaved)" in warning
+        assert "one of the two places" in warning
+        assert "until Home Assistant restarts" in warning
+
+        drawing.end.set()
+        if not is_cancelled:
+            await task
+        await asyncio.sleep(0.2)
+        assert len(late_warnings(caplog)) == 1
+
+    @pytest.mark.parametrize("is_cancelled", [False, True])
+    async def test_nothing_is_logged_or_left_when_it_ends_in_time(
+        self,
+        hass: HomeAssistant,
+        drawing: SlowInklet,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+        *,
+        is_cancelled: bool,
+    ) -> None:
+        """A timer that is left makes the test fail in its own cleanup too."""
+        monkeypatch.setattr(compiler, "LATE_SECONDS", 1234)
+        task = hass.async_create_task(
+            async_render_dashboard(hass, drawing.dashboard, for_device=False)
+        )
+        await asyncio.to_thread(drawing.begun.wait, 5)
+        await asyncio.sleep(0)
+        assert len(timers_over(hass, 1000)) == 1
+        if is_cancelled:
+            task.cancel()
+        drawing.end.set()
+        await asyncio.wait([task])
+        await asyncio.sleep(0.1)
+
+        assert not timers_over(hass, 1000)
+        assert not late_warnings(caplog)
+
+
+def late_warnings(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [
+        record.getMessage()
+        for record in caplog.records
+        if "still draws" in record.getMessage()
+    ]
+
+
+def timers_over(hass: HomeAssistant, seconds: float) -> list[asyncio.TimerHandle]:
+    """Return the timers that wait for at least that long."""
+    latest = hass.loop.time() + seconds
+    timers: list[asyncio.TimerHandle] = hass.loop._scheduled  # type: ignore[attr-defined]
+    return [
+        timer
+        for timer in timers
+        if latest < timer.when() < latest + 300 and not timer.cancelled()
+    ]
