@@ -2,6 +2,7 @@ import { parse } from "yaml";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   callCount,
+  lastCall,
   exportAs,
   finishCommands,
   libraryItem,
@@ -56,6 +57,14 @@ const frameOf = (page: Page, id: string): Promise<number[]> =>
       Math.round((Number.parseFloat(String(part)) / 100) * Number(whole))
     )
   );
+
+/** The picture of a change is asked for a moment later, which clears an earlier message. */
+const pictureIsAskedFor = async (page: Page): Promise<void> => {
+  const items = await storedItems(page);
+  await expect
+    .poll(async () => (await lastCall(page, PREVIEW))?.dashboard)
+    .toMatchObject({ items });
+};
 
 /** Presses a key several times at once, however slow the machine is. */
 const pressAtOnce = (
@@ -472,6 +481,7 @@ test("an answer about an element that has changed since is ignored, and a failur
   await expect(status(page)).toHaveText("Clock: 2 of 3");
   await expect(row(page, "clock")).toHaveAttribute("data-depth", "1");
 
+  await pictureIsAskedFor(page);
   await onCommand(page, FREE, "drop");
   await dropRow(page, "clock", page.locator(".root-row"), "middle");
   await expect(page.getByText("The element could not be moved")).toBeVisible();
@@ -538,6 +548,7 @@ test("cut out and paste at the top level keeps the frame", async ({ page }) => {
   expect(await frameOf(page, id)).toEqual([x + 8, y + 8, width, height]);
   expect((await storedItems(page)).at(-1)).not.toHaveProperty("layoutRules");
 
+  await pictureIsAskedFor(page);
   await onCommand(page, FREE, "drop");
   await page.keyboard.press("Escape");
   await page.keyboard.press("Control+v");
