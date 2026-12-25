@@ -740,9 +740,12 @@ side: filled, striped, finely striped and outlined in the order you pick them.
   after it has ended.
 - A solid line at zero means that nothing was used. Dots mean that Home Assistant has no
   numbers. What was used in that time is part of the next bar.
-- When you replace a meter, its first reading can count as used on one day. Home Assistant
-  does the same in its energy dashboard. Correct it there under **Developer tools**,
-  **Statistics**.
+- When you replace a meter, its first reading can count as used on one day. A meter that may
+  also count down can show a large amount below zero instead. Home Assistant does the same in
+  its energy dashboard. Correct it there under **Developer tools**, **Statistics**.
+- When the chart is too narrow for the bars of all meters, the last ones are only in the
+  legend. If nothing of a unit can be drawn, its scale is left out too. Make the chart wider
+  or show a shorter time.
 
 Bars and these longer times use Home Assistant’s long-term statistics, which it keeps for
 good. Only sensors with a state class have them. Helpers, such as a number you set yourself,

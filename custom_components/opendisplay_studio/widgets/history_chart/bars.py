@@ -100,6 +100,27 @@ def fill_bar(
             yield _stripes(rest, color, (2, 8), hangs=hangs)
 
 
+def _columns_before(width: int, *, is_upward: bool = False) -> int:
+    """
+    Return how much of a line lies left of its coordinate, or above it.
+
+    An even width has no middle. The renderer puts the extra pixel on the right of a
+    line that is drawn downwards, on the left of one that is drawn upwards, and below
+    one that is drawn to the right.
+    """
+    return width // 2 if is_upward else (width - 1) // 2
+
+
+def _stroke_box(start: Point, end: Point, width: int) -> Box:
+    """Return the pixels of a line that is level or upright, and drawn to the right."""
+    if start[0] == end[0]:
+        before = _columns_before(width, is_upward=end[1] < start[1])
+        top, length = min(start[1], end[1]), abs(end[1] - start[1]) + 1
+        return Box(start[0] - before, top, width, length)
+    top = start[1] - _columns_before(width)
+    return Box(start[0], top, end[0] - start[0] + 1, width)
+
+
 def _stripes(
     bar: Box, color: str, pattern: tuple[int, int], *, hangs: bool
 ) -> dict[str, Any]:
@@ -107,7 +128,7 @@ def _stripes(
     height, space = pattern
     if bar.height <= height:
         return rectangle(bar, fill=color, outline=color)
-    middle = bar.x + bar.width // 2
+    middle = bar.x + _columns_before(bar.width, is_upward=hangs)
     ends = [(middle, bar.y), (middle, bar.bottom - 1)]
     if hangs:
         ends.reverse()
@@ -130,17 +151,16 @@ def edges_over_bars(
     """
     columns = [bar.x for bar in bars]
     for start, end in pairwise(points):
-        # The renderer draws the middle of an even width half a pixel lower.
-        around = Box(
-            min(start[0], end[0]) - width // 2 - 1,
-            min(start[1], end[1]) - width // 2 - 1,
-            abs(end[0] - start[0]) + width + 2,
-            abs(end[1] - start[1]) + width + 2,
-        )
+        stroke = _stroke_box(start, end, width)
+        around = Box(stroke.x - 1, stroke.y - 1, stroke.width + 2, stroke.height + 2)
         first = bisect_left(columns, around.x - bars[0].width + 1) if bars else 0
         for bar in bars[first : bisect_left(columns, around.right)]:
             top, bottom = max(bar.y, around.y), min(bar.bottom, around.bottom)
             if top < bottom:
                 left, right = max(bar.x, around.x), min(bar.right, around.right)
                 cleared = Box(left, top, right - left, bottom - top)
-                yield rectangle(cleared, fill=color, outline=color)
+                if cleared.width == cleared.height == 1:
+                    # The renderer leaves out a rectangle of one pixel.
+                    yield line((left, top), (left, top), color=color)
+                else:
+                    yield rectangle(cleared, fill=color, outline=color)

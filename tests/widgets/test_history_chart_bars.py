@@ -130,9 +130,16 @@ def words(drawn: list[Element]) -> list[str]:
     return [element["value"] for element in drawn if element["type"] == "text"]
 
 
+def grid_top(drawn: list[Element]) -> int:
+    """Return the row of the highest dotted line, which is where the chart begins."""
+    dots = {"width": 1, "dash_length": 1, "space_length": 4}
+    rows = [e["y_start"] for e in drawn if dots.items() <= e.items()]
+    return min(rows, default=0)
+
+
 def solid_bars(drawn: list[Element], color: str = "black") -> list[Element]:
     """Return the bars of the first meter, without the sample in the legend."""
-    top = min((e["y_start"] for e in drawn if e.get("dash_length") == 1), default=0)
+    top = grid_top(drawn)
     return [
         element
         for element in drawn
@@ -343,6 +350,97 @@ class TestSeveral:
         else:
             assert first["y_start"] == end
 
+    @pytest.mark.parametrize("hangs", [False, True])
+    @pytest.mark.parametrize("width", range(1, 11))
+    @pytest.mark.parametrize("index", [0, 1, 2, 3])
+    async def test_a_bar_covers_its_own_columns_and_rows(
+        self, index: int, width: int, *, hangs: bool
+    ) -> None:
+        """The renderer puts an even width on another side for each direction."""
+        # A bar in the chart is never lower than two pixels.
+        for bar_height in (2, 5, 8, 20, 33):
+            bar = Box(20, 10, width, bar_height)
+            drawn = list(
+                fill_bar(index, "black", bar, is_narrow=width < 4, hangs=hangs)
+            )
+            context = chart(meter([1]), frame=(60, 60))
+            image, _ = await draw(context, lambda _, drawn=drawn: drawn)
+            pixels = image.convert("L").point(lambda value: 255 * (value < 128))
+            found = pixels.getbbox()
+
+            assert found is not None
+            assert (found[0], found[2]) == (bar.x, bar.right), bar_height
+            assert bar.y <= found[1]
+            assert found[3] <= bar.bottom
+            # The value is at the top, or at the bottom of a bar below zero.
+            assert (found[3] if hangs else found[1]) == (bar.bottom if hangs else bar.y)
+
+    @pytest.mark.parametrize("sign", [1, -1])
+    @pytest.mark.parametrize(
+        ("options", "frame"),
+        [
+            ({"hours": 48}, (296, 128)),
+            ({"span": "4-weeks"}, (200, 100)),
+            ({"span": "4-weeks"}, (400, 200)),
+            ({"span": "3-months"}, (296, 128)),
+        ],
+    )
+    async def test_no_bar_touches_the_next_period(
+        self, options: dict[str, Any], frame: tuple[int, int], sign: int
+    ) -> None:
+        span, hours = options.get("span", HOURS), options.get("hours", 24)
+        periods = bar_window(span, hours, NOW).periods()
+        full = [10.0 * sign] * len(periods)
+        context = chart(
+            meter(full),
+            meter(full),
+            frame=frame,
+            colors=["red", "blue"],
+            showLegend=False,
+            **options,
+        )
+        image = await picture(context)
+        first, second = [
+            [e for e in solid_bars(elements(context), "red") if e["y_end"] < 1000],
+            [e for e in elements(context) if e.get("fill") == "blue"],
+        ]
+        assert first
+        assert second
+        # The row of the value, which each pattern has.
+        row = first[0]["y_start"] if sign > 0 else first[0]["y_end"]
+        colors = [image.getpixel((x, row)) for x in range(frame[0])]
+        red, blue = (255, 0, 0), (0, 0, 255)
+
+        assert colors.count(red) == colors.count(blue) > 0
+        assert (blue, red) not in list(pairwise(colors))
+
+    @pytest.mark.parametrize("frame", FRAMES)
+    @pytest.mark.parametrize("line_first", [True, False])
+    async def test_a_line_has_a_free_pixel_on_both_sides(
+        self, frame: tuple[int, int], *, line_first: bool
+    ) -> None:
+        zigzag = temperature(20)
+        zigzag["runs"] = [
+            [
+                {"datetime": NOW - timedelta(hours=26 - k), "value": 20 + k % 4 * 3}
+                for k in range(27)
+            ]
+        ]
+        bars = meter([30] * 24)
+        both = [zigzag, bars] if line_first else [bars, zigzag]
+        colors = ["blue", "red"] if line_first else ["red", "blue"]
+        context = chart(*both, frame=frame, colors=colors, showLegend=False)
+        image = await picture(context)
+        assert {"blue", "red"} <= {e.get("fill") for e in elements(context)}
+        red, blue = (255, 0, 0), (0, 0, 255)
+
+        for y in range(frame[1] - 1):
+            for x in range(frame[0] - 1):
+                here = image.getpixel((x, y))
+                beside = {image.getpixel((x + 1, y)), image.getpixel((x, y + 1))}
+                assert not (here == blue and red in beside), (x, y)
+                assert not (here == red and blue in beside), (x, y)
+
     @pytest.mark.parametrize("meters", [1, 2, 3, 4])
     @pytest.mark.parametrize("period", range(1, 30))
     def test_the_bars_share_a_period(self, meters: int, period: int) -> None:
@@ -367,6 +465,92 @@ class TestSeveral:
         assert "red" in fills
         assert not fills & {"green", "yellow"}
         assert_labels_fit(drawn, (200, 100))
+
+    @staticmethod
+    def units_beside(drawn: list[Element]) -> set[str]:
+        """Return the units that the numbers beside the chart have."""
+        top = grid_top(drawn)
+        return {
+            e["value"].lstrip("-0123456789.")
+            for e in drawn
+            if e.get("anchor") in {"rm", "lm"} and e["y"] >= top
+        }
+
+    def test_a_unit_without_room_for_bars_has_no_scale(self) -> None:
+        """Its scale over an empty chart would say that it did not rain."""
+        drawn = elements(
+            chart(
+                meter([1453] * 48, "Wh", "Strom"),
+                meter([3] * 48, "mm", "Regen"),
+                frame=(225, 125),
+                hours=48,
+                colors=["red", "blue"],
+            )
+        )
+
+        assert self.units_beside(drawn) == {"Wh"}
+        assert any(text.startswith("Reg") for text in words(drawn))
+        assert len(solid_bars(drawn, "red")) == 48
+        assert not solid_bars(drawn, "blue")
+
+    def test_the_room_of_a_missing_scale_is_for_the_other_bars(self) -> None:
+        values = [1453] * 48
+        drawn = elements(
+            chart(
+                meter(values, "Wh", "One"),
+                meter([3] * 48, "mm", "Rain"),
+                meter(values, "Wh", "Two"),
+                frame=(225, 125),
+                hours=48,
+                colors=["red", "blue", "green"],
+            )
+        )
+        chart_top = grid_top(drawn)
+        fills = {
+            e.get("fill")
+            for e in drawn
+            if e["type"] != "text" and e["y_start"] >= chart_top
+        }
+
+        assert {"red", "green"} <= fills
+        assert "blue" not in fills
+        assert self.units_beside(drawn) == {"Wh"}
+
+    def test_a_line_keeps_the_scale_of_bars_without_room(self) -> None:
+        drawn = elements(
+            chart(
+                meter([1453] * 48, "Wh"),
+                meter([3] * 48, "mm"),
+                temperature(2, "mm"),
+                frame=(225, 125),
+                hours=48,
+            )
+        )
+
+        assert self.units_beside(drawn) == {"Wh", "mm"}
+
+    @pytest.mark.parametrize("frame", FRAMES)
+    @pytest.mark.parametrize("hours", [24, 48, 168])
+    def test_each_unit_beside_the_chart_is_drawn(
+        self, frame: tuple[int, int], hours: int
+    ) -> None:
+        count = len(bar_window(HOURS, hours, NOW).periods())
+        for units in (("Wh", "mm"), ("Wh", "Wh", "mm"), ("Wh", "mm", "mm", "Wh")):
+            colors = ["red", "blue", "green", "yellow"]
+            drawn = elements(
+                chart(
+                    *(meter([1453] * count, unit) for unit in units),
+                    frame=frame,
+                    hours=hours,
+                    colors=colors,
+                    showLegend=False,
+                )
+            )
+            fills = {e.get("fill") for e in drawn}
+            shown = {
+                u for u, color in zip(units, colors, strict=False) if color in fills
+            }
+            assert self.units_beside(drawn) <= shown | {""}, units
 
     def test_a_third_unit_is_only_in_the_legend(self) -> None:
         drawn = elements(
@@ -466,12 +650,30 @@ class TestWords:
                 context = chart(meter([3], unit), span=span, language=language)
                 assert f"{before} {per} {text}" in words(elements(context))
 
-    def test_a_long_name_gives_way_to_the_unit(self) -> None:
-        long = meter([3], name="Heat pump of the house beside the garden")
-        [legend, *_] = words(elements(chart(long, meter([3], name="Two"))))
+    @pytest.mark.parametrize(
+        ("language", "per"), [("en", "per"), ("de", "pro"), ("pl", "na")]
+    )
+    def test_the_unit_gives_way_before_the_name(self, language: str, per: str) -> None:
+        month = {"en": "month", "de": "Monat", "pl": "miesiąc"}[language]
 
-        assert legend.startswith("H")
-        assert legend.endswith("… kWh per hour")
+        def legend(name: str, frame: tuple[int, int]) -> str:
+            two = meter([3], "m³", "Two")
+            both = chart(
+                meter([3], name=name),
+                two,
+                frame=frame,
+                span="12-months",
+                language=language,
+            )
+            return words(elements(both))[0]
+
+        assert legend("Heating", (800, 400)) == f"Heating kWh {per} {month}"
+        assert legend("Heating", (400, 200)) == f"Heating {per} {month}"
+        long = legend("Heat pump of the house", (400, 200))
+        assert long.startswith("Heat")
+        assert long.endswith(f"… {per} {month}")
+        # Not even three letters fit beside the words, so the name stands alone.
+        assert legend("Heating", (200, 100)) == "Heating"
 
     def test_two_meters_in_a_small_chart_keep_their_names(self) -> None:
         drawn = elements(
@@ -483,7 +685,7 @@ class TestWords:
             )
         )
 
-        assert words(drawn)[:2] == ["Grid", "Solar"]
+        assert words(drawn)[:2] == ["Grid per day", "Sol… per day"]
 
     @pytest.mark.parametrize(
         ("change", "beside", "alone"),

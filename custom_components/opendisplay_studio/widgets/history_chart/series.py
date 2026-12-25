@@ -37,6 +37,8 @@ class Series:
     runs: list[Run]
     # Whether it is drawn as bars, and what it counted in each period that is known.
     is_meter: bool = False
+    # What a bar means without the unit, such as "per day".
+    per_period: str = ""
     amounts: dict[int, float] = field(default_factory=dict)
 
     @property
@@ -137,19 +139,6 @@ def _reading(context: WidgetContext, data: dict[str, Any], runs: list[Run]) -> s
     return f"{number_text(value, context.language)} {unit}".strip()
 
 
-def _meter_reading(
-    context: WidgetContext,
-    data: dict[str, Any],
-    window: BarWindow,
-    amounts: dict[int, float],
-) -> str:
-    """Return what one bar means, such as "kWh per day"."""
-    if not amounts:
-        return context.t("no_statistics")
-    unit = " ".join(data.get("unit", "").split())
-    return f"{unit} {context.t(f'per_{window.period}')}".strip()
-
-
 def series_of(
     context: WidgetContext, look: Look, start: float, window: BarWindow | None
 ) -> list[Series]:
@@ -175,11 +164,13 @@ def series_of(
         )
         is_meter = window is not None and "amounts" in data
         amounts = amounts_by_period(data["amounts"], periods) if is_meter else {}
-        reading = (
-            _meter_reading(context, data, window, amounts)
-            if window and is_meter
-            else _reading(context, data, runs)
-        )
+        per_period = ""
+        reading = _reading(context, data, runs)
+        if window and is_meter:
+            reading = context.t("no_statistics")
+            if amounts:
+                per_period = context.t(f"per_{window.period}")
+                reading = f"{' '.join(unit.split())} {per_period}".strip()
         color = look.highlight(pick.get("color") or look.ink, context.display)
         result.append(
             Series(
@@ -192,6 +183,7 @@ def series_of(
                 "runs" not in data,
                 runs,
                 is_meter,
+                per_period,
                 amounts,
             )
         )

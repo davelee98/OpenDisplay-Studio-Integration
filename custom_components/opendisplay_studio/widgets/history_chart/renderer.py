@@ -1,7 +1,7 @@
 """Compare recorded values and amounts against up to two independent scales."""
 
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any
 
@@ -49,6 +49,25 @@ from custom_components.opendisplay_studio.widgets.history_chart.series import (
     series_of,
 )
 
+# Fewer letters of a name do not tell two meters apart.
+SHORTEST_NAME = 3
+
+
+def _short_meter_label(name: str, per_period: str, room: int, size: int) -> str:
+    """
+    Leave out the unit, which is beside the chart, and then the end of the name.
+
+    Return nothing when too little of the name is left to tell two meters apart.
+    """
+    label = f"{name} {per_period}"
+    if text_width(label, size) <= room:
+        return label
+    for length in range(len(name) - 1, SHORTEST_NAME - 1, -1):
+        label = f"{name[:length].rstrip()}{ELLIPSIS} {per_period}"
+        if text_width(label, size) <= room:
+            return label
+    return ""
+
 
 def _legend_label(item: Series, room: int, size: int, *, is_long: bool) -> str:
     """Return the name and what it reads now, or as much of it as there is room for."""
@@ -57,16 +76,15 @@ def _legend_label(item: Series, room: int, size: int, *, is_long: bool) -> str:
     if text_width(label, size) <= room:
         return label
     short = truncate(name, room, size)
+    if item.per_period:
+        return _short_meter_label(name, item.per_period, room, size) or short
     if not item.is_meter and (item.runs or not is_long):
         return short
-    # The reading says what a bar is or why there is no curve, so the name gives way.
+    # The reading says why there is no curve, so the name gives way to it.
     for length in range(len(short) - 1, 0, -1):
         label = f"{name[:length].rstrip()}{ELLIPSIS} {item.reading}"
         if text_width(label, size) <= room:
             return label
-    if item.is_meter:
-        # The unit is beside the chart, and nothing else tells two meters apart.
-        return short
     return item.reading if text_width(item.reading, size) <= room else short
 
 
@@ -384,6 +402,70 @@ def _samples(
         )
 
 
+@dataclass(frozen=True, slots=True)
+class Plot:
+    """What is drawn between the legend and the times."""
+
+    chart: Chart
+    scales: dict[str, Scale]
+    bars: Bars | None
+
+
+def _plot(
+    context: WidgetContext,
+    whole: Chart,
+    groups: dict[str, list[float]],
+    series: list[Series],
+    window: BarWindow | None,
+) -> Plot | None:
+    """
+    Share the room between the numbers and the chart, or return nothing without any.
+
+    A scale without its bars would say that nothing was counted. So a unit of which
+    nothing can be drawn loses its scale, and the others get its room. It never comes
+    back, although its bars could then fit, because the scale would take the room again.
+    """
+    bar_units = {item.unit for item in series if item.amounts and item.unit in groups}
+    steps = clamp((whole.area.height - 1) // (line_height(whole.size) + 3), 2, 6)
+    scales = scales_of(groups, bar_units, context, steps)
+    chart = _beside_scales(whole, scales)
+    if chart is None:
+        return None
+    bars = Bars.of(chart, scales, series, window.periods()) if window else None
+    drawn = {item.unit for item in series if item.runs}
+    if bars:
+        drawn |= {item.unit for item, _ in bars.meters}
+    if bar_units <= drawn:
+        return Plot(chart, scales, bars)
+    left = {
+        unit: values
+        for unit, values in groups.items()
+        if unit in drawn or unit not in bar_units
+    }
+    return _plot(context, whole, left, series, window)
+
+
+def _beside_scales(whole: Chart, scales: dict[str, Scale]) -> Chart | None:
+    """Return the chart without the room for the numbers, if enough is left."""
+    room, size = whole.area, whole.size
+    label_width = (room.width - 7 * size) // len(scales)
+    margins = [
+        max(
+            (
+                text_width(scale.label(value, size, label_width, whole.language), size)
+                for value in scale.ticks
+            ),
+            default=0,
+        )
+        + size // 2
+        for scale in scales.values()
+    ]
+    area = Box(room.x + margins[0], room.y, room.width - sum(margins), room.height)
+    if area.width < 12 or area.height <= line_height(size):
+        return None
+    return replace(whole, area=area, label_width=label_width)
+
+
 @show_old_data
 def render(context: WidgetContext) -> list[dict[str, Any]]:
     """Draw a legend and a step chart or a message when there is no history."""
@@ -440,33 +522,23 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
         # With a warning strip, use the spare space below the time labels
         # to keep the highest and lowest value labels apart.
         height += label_height // 3
-    steps = clamp((height - 1) // (label_height + 3), 2, 6)
-    bar_units = {item.unit for item in series if item.amounts and item.unit in groups}
-    scales = scales_of(groups, bar_units, context, steps)
-    label_width = (inner.width - 7 * size) // len(scales)
-    margins = [
-        max(
-            (
-                text_width(
-                    scale.label(value, size, label_width, context.language), size
-                )
-                for value in scale.ticks
-            ),
-            default=0,
-        )
-        + size // 2
-        for scale in scales.values()
-    ]
-    area = Box(inner.x + margins[0], top, inner.width - sum(margins), height)
-    if area.width < 12 or area.height <= label_height:
+    whole = Chart(
+        Box(inner.x, top, inner.width, height),
+        start,
+        end,
+        size,
+        inner.width,
+        context.language,
+        width,
+    )
+    plot = _plot(context, whole, groups, series, window)
+    if plot is None:
         return frame
-    chart = Chart(area, start, end, size, label_width, context.language, width)
-    bars = Bars.of(chart, scales, series, window.periods()) if window else None
     return [
         *frame,
-        *_samples(legend, width, bars),
-        *_times(chart, context, look, window),
-        *_draw(chart, scales, series, bars, look),
+        *_samples(legend, width, plot.bars),
+        *_times(plot.chart, context, look, window),
+        *_draw(plot.chart, plot.scales, series, plot.bars, look),
     ]
 
 
