@@ -215,7 +215,7 @@ calendar's label and colour. Use the SDK instead of measuring by hand:
 |---|---|
 | `compose(context, layout)` | Lay a row/column/grid/stack description out inside the box with `odl-layout`. |
 | `Look.of(context)` | The ink and paper colors, the frame and its corner radius, from the appearance options. |
-| `text`, `icon`, `rectangle`, `line`, `progress_bar` | Build single ODL elements. |
+| `text`, `icon`, `rectangle`, `line`, `progress_bar` | Build single ODL elements. `text` can have several lines. |
 | `fit_text(value, width, maximum)` | Largest font size at which `value` fits, measured with the renderer's own fonts. |
 | `fit_height(height, maximum)` | Largest font size whose line of text fits `height`. |
 | `largest_size(maximum, fits, minimum)` | Largest size for which your own test `fits(size)` is true, found with few tries. |
@@ -261,6 +261,21 @@ def render(context):
 
 `fitted.box` includes the font's ascent and descent. `fitted.shortages` reports any
 space still missing at the chosen size. A font on the element overrides the Inklet font.
+
+Several lines need no fitting. Give `sdk.text` a `max_width`, and a long text
+continues on the next line. Line breaks in the text do the same.
+
+```python
+note = sdk.text(state["name"], x=box.x, y=box.y, max_width=box.width)
+```
+
+All lines are one block, which `anchor` places at `x` and `y`: with `anchor="lb"` the last
+line ends at `y`. A text that fits `max_width` as a whole is drawn on one line, with spaces
+for its line breaks. Studio does not limit the number of lines. Use `sdk.clip` for that.
+
+To draw the history of an entity, use the provider `entity_history` and not the ODL element
+`plot`. The devkit and the example data in the editor cannot show a `plot`. The
+[specification](inklet-spec.md#the-sdk) lists its other limits.
 
 You do not have to report content that does not fit. `compose` finds it, and the editor
 shows a hint such as "Weather: the content needs 40 px more height". This also happens when

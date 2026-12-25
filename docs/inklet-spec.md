@@ -719,6 +719,9 @@ validate them; `odl-renderer` is the first to reject a wrong field. In particula
 - A text without `font` gets the font of the option `font`. A font that is not installed was
   already replaced by `ppb.ttf`, with a warning. This check covers only the option, not a font the
   renderer names in an element.
+- A `text` with several lines at a top or bottom anchor gets `exact_layout: true`, because
+  `odl-renderer` cannot draw it without. The ODL tab shows it. An older Studio does not add it and
+  draws the placeholder of a failed Inklet, but `api` stays 1.
 
 **Outside the frame.** The compiler looks at one point of each element: `x`, `y` or `x_start`,
 `y_start`. If both are integers and the point is outside the box, the element is dropped with a
@@ -848,11 +851,26 @@ finished ODL.
 
 | Export | What it does |
 |---|---|
-| `text(value, *, x, y, size=20, color="black", anchor="lt", max_width=None, truncate=False)` | A `text` element. `truncate` has an effect only with `max_width` |
+| `text(value, *, x, y, size=20, color="black", anchor="lt", max_width=None, truncate=False)` | A `text` element. `truncate` has an effect only with `max_width`. Line breaks and a `max_width` without `truncate` give several lines, and `anchor` places them as one block. A text that fits `max_width` as a whole is drawn on one line, with spaces for its line breaks |
 | `icon(name, *, x, y, size, color="black", anchor="lt")` | An `icon` element |
 | `rectangle(box, *, fill=None, outline="black", width=1, radius=0)` | A `rectangle` covering `box` |
 | `line(start, end, *, color="black", width=1)` | A `line` between two `(x, y)` points |
 | `progress_bar(box, *, progress, fill="black", background="white", outline="black")` | A bar filled from the left; `progress` is limited to 0 to 100 |
+
+An ODL type without a function here, such as `multiline`, `polygon`, `dlimg` or `plot`, can be
+returned as a plain dictionary. For the history of an entity, take the values from the provider
+`entity_history` and draw them with `line` and the helpers of [`sdk/charts.py`][sdk-charts], as the
+built-in charts do. A `plot` has limits in an Inklet:
+
+- The devkit cannot draw it, so the Inklet has no preview, no check and no pictures for its
+  documentation. The editor shows no example data for it.
+- It never shows the last known data when the history cannot be read, and it is left out when none
+  of its entities has a number. When only one of several has no recorded state at all, the whole
+  Inklet is replaced by its placeholder.
+- It ignores the font that the user chose for the Inklet. Set its `font` yourself.
+- The renderer of the Inklet does not get the values, so it cannot write the lowest one or mark a
+  limit.
+- Its labels can reach some pixels outside its corners.
 
 **Measuring text** ([`sdk/fitting.py`][fitting], [`sdk/wrapping.py`][wrapping]). All use the
 renderer's own fonts, in the font the user chose.
