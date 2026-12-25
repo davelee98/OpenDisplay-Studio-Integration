@@ -607,7 +607,12 @@ test.describe("the display settings of a dashboard", () => {
       await lastCall(page, "opendisplay_studio/update_dashboard")
     ).toMatchObject({
       dashboard: {
-        display: { rotation: 90, width: 480, height: 800, background: "black" },
+        display: {
+          rotation: 270,
+          width: 480,
+          height: 800,
+          background: "black",
+        },
       },
     });
   });
@@ -625,7 +630,7 @@ test.describe("the display settings of a dashboard", () => {
     expect(
       await lastCall(page, "opendisplay_studio/send_to_device")
     ).toMatchObject({
-      dashboard: { display: { rotation: 90, deviceId: "hallway" } },
+      dashboard: { display: { rotation: 270, deviceId: "hallway" } },
     });
   });
 
@@ -673,10 +678,10 @@ test.describe("the display preview of the new dashboard dialog", () => {
 
     await dialog.getByRole("button", { name: "Turn 90° to the right" }).click();
 
-    await expect(preview).toContainText("480 × 800 px · 90°");
-    await dialog.getByRole("button", { name: "Turn 90° to the left" }).click();
-    await dialog.getByRole("button", { name: "Turn 90° to the left" }).click();
     await expect(preview).toContainText("480 × 800 px · 270°");
+    await dialog.getByRole("button", { name: "Turn 90° to the left" }).click();
+    await dialog.getByRole("button", { name: "Turn 90° to the left" }).click();
+    await expect(preview).toContainText("480 × 800 px · 90°");
   });
 
   test("the display leans back, swings round and settles at the new angle", async ({
@@ -713,7 +718,7 @@ test.describe("the display preview of the new dashboard dialog", () => {
             (call) => call.type === "opendisplay_studio/create_dashboard"
           )?.dashboard as { display: { rotation: number } } | undefined
     );
-    expect(created?.display.rotation).toBe(90);
+    expect(created?.display.rotation).toBe(270);
   });
 
   test("a basic dashboard has no padding or snapping to set here", async ({
@@ -776,7 +781,7 @@ test.describe("the Media Source picture in the display settings", () => {
 
     const dialog = await openSettings(page, "Tall");
 
-    await expect(dialog).toContainText("set rotation to 90");
+    await expect(dialog).toContainText("set rotation to 270");
   });
 
   test("says there is nothing to give for a display that is not turned", async ({

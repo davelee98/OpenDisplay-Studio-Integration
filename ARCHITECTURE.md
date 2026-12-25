@@ -1,10 +1,14 @@
 # OpenDisplay Studio architecture
 
-The dashboard document is the only persisted source of truth. It contains display
-settings, a pixel-based working area, semantic widgets, and raw ODL primitives.
-The ordered item array is also the rendering layer order. Items may overlap and
-carry persistent visibility and position-lock flags. Beside the dashboards only the
-time of the last update of each display is stored.
+The dashboard document is the only source of truth for what is drawn. It contains the
+display settings and a tree of containers, widgets and ODL primitives, and in Basic also
+the grid of regions. The order of the items is the order in which they are drawn. Items
+may overlap and carry persistent visibility and position-lock flags.
+
+Studio stores the dashboards with their earlier versions (`versions.py`), and for each display the
+[schedule](#automatic-refreshing), the [settings](#margins), a [pause](#pause) and its end, the time
+of the last update, the [last sends](#the-last-sends) and since when
+[its updates fail](#a-display-that-cannot-be-updated).
 
 The frontend edits that document through Home Assistant WebSocket commands. It
 does not persist dashboards in `localStorage` and does not render widgets with a
@@ -26,13 +30,16 @@ something that was edited meanwhile.
 For both preview and Media Source resolution, the backend performs the same
 steps:
 
-1. validate the dashboard;
-2. collect and deduplicate widget data requirements;
-3. resolve normalized Home Assistant data;
-4. use the persisted absolute pixel frames and primitive coordinates;
-5. compile widgets and primitives into one ordered ODL element list;
-6. render the list with the pinned `odl-renderer` package;
-7. validate exact PNG dimensions and publish a short-lived token URL.
+1. validate the dashboard, which also turns the regions of Basic into frames;
+2. evaluate the expressions and find the fonts;
+3. collect what data the widgets need, each source once, and read it from Home Assistant;
+4. calculate the automatic layouts, and turn the tree with its relative coordinates into a flat
+   list with absolute ones;
+5. compile widgets and primitives into one ordered ODL element list, and load its pictures and
+   recorded history;
+6. render the list with the pinned `odl-renderer` package, with a margin around the display that
+   only the preview keeps;
+7. check the size of the picture and publish the PNG under a short-lived token URL.
 
 Sending uses the same steps. `sending.py` draws a validated dashboard once, or once for each
 different frame of the displays ([Margins](#margins)), and uploads the picture to one display after
@@ -122,6 +129,12 @@ the `margins` of each display, and `marginsError` if they do not count. `compose
 `hidden`, the margins at the edges of the dashboard, and `fit` with `scale`, `x`, `y`, `width` and
 `height`, both only if there is a `Fit`. Changed margins make a display due that Studio keeps up to
 date.
+
+In the panel, `ods-display-margins` has the fields and `margin-saves.ts` stores them.
+`display-margins.ts` is pure and turns the edges to a display as it hangs. On the canvas everything
+stays in pixels of the dashboard. Only the picture is larger, so that the dashboard in it is where
+it was, and `ods-frame-cover` draws the hidden edges (`framed-picture.ts`). After a save `ods-app`
+composes the open dashboard again.
 
 ### Pause
 
@@ -232,9 +245,10 @@ The panel gets all of this with two commands, both for administrators only:
 - `opendisplay_studio/subscribe_displays` sends `{displays: [...]}` now and at each change. Each has
   `deviceId`, `name`, `isLoaded`, `width` and `height` (null while not loaded), `power` (`external`,
   `battery` or `unknown`), `schedule` or null, `defaults` with `minimumMinutes` and
-  `longestMinutes`, `limits` with what can be chosen, `margins`, `rules`, and `pending` or null.
-  `error` says why a stored schedule cannot be used, `marginsError` why stored margins do not count,
-  and `lastDeliveredAt` when a picture last arrived.
+  `longestMinutes`, `limits` with what can be chosen (`hiddenShare` is the largest part of a side
+  that the margins may take), `margins`, `rules`, and `pending` or null. `error` says why a stored
+  schedule cannot be used, `marginsError` why stored margins do not count, and `lastDeliveredAt`
+  when a picture last arrived.
   `lastDashboardId` says whose picture was sent last, if it got there. `dashboard` has the `id`,
   `name` and `state` of the normal dashboard: `ready`, `draft`, `broken`, `other_size` or `deleted`.
   The panel relies on it, because another browser may have made or renamed the dashboard. `pending`

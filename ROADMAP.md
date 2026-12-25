@@ -61,10 +61,10 @@ Step numbers stay fixed so [FEATURES.md](FEATURES.md) and existing links keep wo
 1. [Dependable](#milestone-1--dependable) · Protect saved work and contain failures (13.2–13.11).
 2. [Everyday use](#milestone-2--everyday-use) · Set up one display and keep it current
    (16.5–16.9, 10.1, 16.12–16.13, 14.1–14.4, 14.7, 15.1, 15.4–15.5, 15.10).
-3. [Advanced capabilities](#milestone-3--advanced-capabilities) · Finish 16, 14 and 15, then
+3. [Advanced capabilities](#milestone-3--advanced-capabilities) · Finish 16 and 15, then
    work through 17–22 and the earlier steps listed there.
 
-Phase 15 starts after the milestone 2 delivery steps. Finish 14 before resuming 15.
+Phase 14 is complete. What is left of 15 can go on.
 Update the documents in 10.2 as work lands.
 An Inklet from 9 or 18 can come earlier if a step needs it.
 
@@ -159,10 +159,12 @@ text equals the ink box of the rendered PNG within 1 px.
 
 Measured on the reference designer at 1280×800. Colors from HA theme tokens only.
 
-- [ ] **2.1 Header** 48 px: brand, breadcrumb `Dashboards / <name>` (name
-  editable inline), center segmented control `Design · Code` (track 2 px padding,
-  buttons 25 px high, 11 px/500 text, 6 px radius), right: status chip,
-  `Set Ready/Draft`, `Save` (primary).
+- [x] **2.1 Header.** As high as the header of Home Assistant: brand, breadcrumb
+  `Dashboards / <name>` with the name editable inline, the button of the display (16.7), the tabs
+  `Design`, `YAML` and `ODL` in the center (19.11), and on the right the file, send, status,
+  shortcut and `Save` actions. When Studio is narrow it drops texts first and then uses more rows
+  (14.8). The measures of the reference (48 px, buttons of 25 px) gave way to those of Home
+  Assistant.
 - [x] **2.2 Library (left)** 256 px, collapsible to a rail. Search 30 px, 12 px
   text, 8 px radius. Uppercase section labels 11 px/600 with collapse chevron:
   `CONTAINERS` (Container), `TEXT` (Text, Multiline), `SHAPES` (Line, Rectangle,
@@ -173,29 +175,23 @@ Measured on the reference designer at 1280×800. Colors from HA theme tokens onl
   the current parent; drag adds at the drop point. Sections fold with a chevron (a search opens them
   and hides those with nothing found), in the order above; the primitives are sorted into them by
   their `category` (`primitiveSections`).
-- [ ] **2.3 Canvas area.** (Done: the `Pan`, `Snap` and `Grid` toggles, zoom readout, zoom bar. Open:
-  the tab row, the floating pill toolbar and the info and help buttons; the toolbar is one row
-  for now.) Tab row 29 px (single dashboard tab, name). Tool row:
-  history icon, undo, redo left; resolution chip (`800×480`, 10 px, 6 px radius)
-  and info button right. Floating pill toolbar top-left: `Pan`, `Snap`, `Grid`
-  toggles (25 px buttons, 10 px/500). Zoom % chip top-right. Bottom-centered zoom
-  bar 31 px: `−`, `0.5×`, `1×`, `2×`, `3×`, `+`, `Reset`, `Fit`. Help button
-  bottom-left. Canvas padding 16 px.
+- [x] **2.3 Canvas area.** One toolbar: size, `Try another display`, undo and redo, `Pan`, `Grid`,
+  `Snap` and the zoom in percent. In a narrow place it drops texts first (16.17). Below it the
+  arrange bar, in Advanced only. Zoom bar at the bottom right as in the reference: `−`, `0.5×`,
+  `1×`, `2×`, `3×`, `+`, `Reset`, `Fit`. Help is in the header. Left out for good: a tab row (one
+  dashboard is open at a time), a floating toolbar, an info button and a list of the undo steps.
 - [x] **2.4 Right panel** 320 px (resizable 340–560, collapsible). Top:
   **Elements** header (uppercase 11 px, info tooltip, total count badge,
   collapse chevron), search 27 px (6 px radius). Rows 30 px, 6 px radius,
   11 px name + 9 px secondary caption, selected row in primary color. Bottom:
   **Properties** (independently scrollable).
-- [ ] **2.5 Properties shell.** (Done: 38 px section headers with an arrow, 340 px minimum
-  width, `Align in Parent` in `Layout`, a `reset` link and a dot on the sections of
-  appearance and of widget options that differ from the defaults (one undo step), the
-  `Hidden` switch in the header.) Header: type icon tile, element name (13 px/600)
-  + type caption, `Hidden` switch right; padding 10 × 14 px. Sections are
-  accordions: header 38 px, uppercase 11 px/600, letter-spacing ≈ .045em, icon,
-  right-aligned `reset` link (section defaults, one undo step), dot marker when
-  non-default. Body padding 0 14 px. Order: `Layout` first, type sections from
-  the definition, `Visibility` last. With nothing selected: `Canvas` (display,
-  palette, background, padding, snap).
+- [x] **2.5 Properties shell.** Header with type icon, name and type. Sections with a 38 px header
+  and an arrow, `Layout` first for every element, with the visibility as its last field. `reset`
+  and a dot on the sections of appearance and of widget options that differ from the defaults (one
+  undo step). With nothing selected: background, padding and snap; display and colors are in
+  Dashboard settings (16.7). Left out for good: icons on the sections, `reset` for the background
+  of a container, and a `Hidden` switch, because the tree, the context menu and the keyboard hide
+  elements.
 - [x] **2.6 Field element `ods-property-field`.** Measurements:
   `docs/design/LVGL_INSPECTOR_FIELDS.md`. Done: short numbers are 28 px boxes with the
   label and the `px` unit inside (`ods-property-field`, `ods-value-field`); 10 px / 8 px grid
@@ -208,16 +204,19 @@ Measured on the reference designer at 1280×800. Colors from HA theme tokens onl
   picker with search, the `Align in Parent` position editor built on the anchor grid, the
   `reset` link and non-default dot on each section, and an `Advanced` disclosure for the
   fields a definition marks `advanced`.
-- [ ] **2.7 Selection overlay.** Drawn in display pixels on a layer above the
-  canvas, with every measure divided by the zoom so it keeps its screen size:
-  1 px `#2196f3` outline, 8 px white square handles (1 px blue border) at four
-  corners and four edge midpoints, 12 px edge hit strips and 20 px corner hit
-  areas, dashed hover outline (offset 2 px), size badge under the element
-  (`W × H`; `auto`, `W × auto`, `auto × H` for intrinsic size), live during
-  gestures. Details: `docs/design/LVGL_CANVAS_BEHAVIOUR.md`. Done: every overlay
-  measure is multiplied by `--ui` (1 / zoom) so it keeps its size on screen; 8 px handles
-  with a 20 px hit area; the hover outline is dashed, offset 2 px; the badge shows the
-  measured size, never `auto` (see Deviations).
+- [ ] **2.7 Selection overlay.** Drawn in display pixels on a layer above the canvas. Every measure
+  is multiplied by `--ui` (1 / zoom), so it keeps its size on screen. Reference:
+  `docs/design/LVGL_CANVAS_BEHAVIOUR.md`.
+  - *(done)* 2 px outline of a selected element, eight white square handles of 8 px at the corners
+    and the middles of the edges, each with an area of 20 px to press, a dashed hover outline 2 px
+    outside, and a badge with the measured size below the element, live during gestures.
+  - *(decided)* Only the eight squares resize. Strips along the edges are left out for good, because
+    small elements must stay movable (see Deviations).
+  - *(open)* A selected element of any size moves when it is dragged in its middle. Today the areas
+    of the handles cover most of a small one, so the drag resizes it. On such an element the
+    handles reach less far inside.
+  - *(open)* The white line around frame and handles and the lock badge keep their size on screen
+    too. A test covers the workspace in a dark theme.
 > **Priority.** 2.8–2.10 are important but not first: do them after the
 > element split (1.1) and the shell/properties work (2.1–2.7) are green and
 > tested. They only plug into seams the split creates (`snapping.ts`,
@@ -247,17 +246,18 @@ Measured on the reference designer at 1280×800. Colors from HA theme tokens onl
   Arrows nudge 1 px, `Shift` by the snap size (lvgl: 5 px), clamped to −size … 2×size; one burst of
   nudges is one history step (300 ms). `Esc` cancels a drag or resize in
   progress and restores the pre-gesture state.
-- [ ] **2.10 Viewport** (`viewport.ts`). Done: wheel pans, `Ctrl`/`⌘` + wheel zooms toward
-  the cursor, the `Pan` toggle, middle-button panning, `+`/`−` by 1.2, `Fit` toggles back to
-  100 %. Open: `Space` + drag, `Ctrl` + drag and touch. Zoom 0.25×–5×; wheel pans, `Ctrl`/`⌘` +
-  wheel zooms toward the cursor with exponential steps (`Pan` toggle off: wheel
-  zooms); pan with middle button, `Space` + drag or `Ctrl` + drag; touch: one
-  finger pans, two pinch; `Fit` = 95 % of the available size minus 32 px and
-  toggles back to 100 %; overlay sizes divided by zoom.
+- [ ] **2.10 Viewport** (`viewport.ts`). Done: zoom 0.25× to 5×; the wheel pans, or zooms with the
+  `Pan` toggle off; `Ctrl`/`⌘` + wheel zooms toward the cursor with exponential steps;
+  middle-button panning, `Space` + drag, `Ctrl` + drag on the empty canvas; `+`/`−` by 1.2; `Fit` is
+  95 % of the available size minus 32 px and toggles back to 100 %. Open: touch.
+  - One finger moves the view, also when it begins on an element that is not selected. On the
+    selected element it moves that element. A tap selects.
+  - Two fingers zoom around the point between them and move the view.
+  - Mouse, pen and keyboard stay as they are.
 
 **Accepted when:** Playwright visual snapshots of the workspace at 1440×900
-match the measurements above (checked by element box assertions, not only
-pixels), in HA light and dark themes.
+have the measures given above, and those of Home Assistant where a step says so (checked by
+element box assertions, not only pixels), in HA light and dark themes.
 
 ---
 
@@ -304,12 +304,14 @@ Each step: definition YAML with every documented field + `visible`, validator
 coverage, library tile and icon, correct `itemBounds`, pytest render test with
 pixel sampling, e2e add-and-edit test, row in `docs/odl-coverage.md`.
 
-- [ ] **4.1 Complete the existing 8.** Done: `text` (+`font`, `anchor`,
+- [x] **4.1 Complete the existing 8.** Done: `text` (+`font`, `anchor`,
   `max_width`, `spacing`, `stroke_width`, `stroke_fill`, `parse_colors`,
   `truncate`, `align`), `line` (+`dash_length`, `space_length`), `rectangle`
   (+`radius`, `corners`), `icon` (free `anchor`, `fill`, stroke),
-  `progress_bar` (+`font_name`). Open: percentages on root-level coordinates
-  (see `docs/odl-coverage.md`).
+  `progress_bar` (+`font_name`). Percentages such as `x: "50%"` are not offered: positions on the
+  display are whole pixels. For shares of the display, use a Row, Column or Grid as large as the
+  display, whose elements can have a size in percent (L5). 16.18 lets such a container follow the
+  display.
 - [x] **4.2 `multiline`** - `value`, `delimiter`, `x`, `y`, `offset_y`
   (required; authoring default `round(1.3 x size)`), `size`, `font`, `color`,
   `anchor`.
@@ -343,7 +345,7 @@ pixel sampling, e2e add-and-edit test, row in `docs/odl-coverage.md`.
   installed and removed from the Settings view (10.4); a font that is gone is drawn
   with `ppb.ttf` and a warning, never a failed render.
 
-Out of scope (decided): `diagram`, `mirror`/`pivot`, the flow
+Out of scope (decided): `diagram`, `mirror`/`pivot`, percentages as coordinates, the flow
 cursor (omitted `y`). Every created element has explicit coordinates. `rotation` was
 added afterwards.
 
@@ -482,7 +484,7 @@ menu on an element first selects it.
   parent, offset +8/+8 px, and selects it.
 - [x] **6.6 Order.** Bring to Front / Send to Back move to the last / first
   position among siblings; Move Up / Down swap with the next / previous sibling.
-- [x] **6.7 Keyboard shortcuts** *(zoom toward the cursor and panning with Ctrl/Space belong to the canvas work of phase 2.8–2.10 and are not done yet)* (Ctrl = ⌘ on macOS; ignored while typing in a
+- [x] **6.7 Keyboard shortcuts** (Ctrl = ⌘ on macOS; ignored while typing in a
   field and while a popover, menu or dialog is open, except Escape):
 
   | Action | Keys |
@@ -516,9 +518,15 @@ its shortcut and asserts the resulting document and PNG.
   sizes, `radius`, `size`, stroke widths rounded to ≥ 1) scale proportionally
   about the group's fixed edge; `Shift` keeps aspect ratio. Blocked (with a lock
   reason) if any descendant has an expression-driven geometry field.
-- [ ] **7.2 Responsive:** below ~900 px wide both side panels collapse to rails;
-  Properties becomes a bottom sheet with a drag handle; a floating selection bar
-  (`× · <name> · Edit · Delete`) appears at the bottom of the canvas.
+- [ ] **7.2 Responsive.** When Studio itself is narrower than 900 px, whatever the width of the
+  window, both side panels give way to one bar with tabs at the bottom. The canvas has the full
+  width. From 900 px up nothing changes.
+  - [ ] **7.2a** The bar has `Add`, `Elements` and `Properties`, in Basic `Layout`, `Widgets` and
+    `Properties`. A tab opens a sheet above the bar with the same panel as in the wide editor.
+    Selecting an element never opens the sheet or moves the canvas.
+  - [ ] **7.2b** A handle sets the height of the sheet. While the sheet is closed, a floating bar
+    for the selection (`× · <name> · Edit · Delete`) appears at the bottom of the canvas. Library
+    and tree scroll by finger.
 
 ---
 
@@ -736,13 +744,13 @@ RENDERER = render
 ### 8.5 Editor integration
 
 - [x] **8.5.1 Adding a widget** from the Library creates it at `defaultSize`.
-  Properties order: header, **Data sources** (one picker per `sources` entry,
-  multi-select as chips, drag to reorder, per-source fields in an expandable
-  row under each chip), then option sections, then `Layout`, `Visibility`.
+  Properties order: header, `Layout` with the visibility as in 2.5 (Advanced only), **Data
+  sources** (one picker per `sources` entry, multi-select as chips, drag to reorder, per-source
+  fields in an expandable row under each chip), then option sections.
   *Done with:* Home Assistant's selectors for the pickers (chips, reorder), one expandable row of per-source fields under each pick.
 - [x] **8.5.2 Resize** is limited by `minSize`; the live size badge shows it.
-- [ ] **8.5.3 Widgets are leaves** *(leaves already; inside containers with phase 5)* in the structure tree and can live inside
-  containers and groups like primitives.
+- [x] **8.5.3 Widgets are leaves** in the structure tree and can live inside containers and groups
+  like primitives.
 - [ ] **8.5.4 Convert to elements** (context menu, later step): replace a widget
   with a container holding the ODL primitives it currently produces — a static
   snapshot the user can edit freely. Confirm first; undoable.
@@ -947,10 +955,11 @@ fixture.
   dashboard, drawn by the backend with real data. Studio draws a missing picture when its card is
   seen, one at a time, and keeps it in memory only. It draws a picture again after a save or a
   reload of the widgets, and when the gallery is opened and the picture is older than 5 minutes.
-- [ ] **10.2 Keep documentation current (G23, option A).** Update the relevant sections
-  of `docs/design/DESIGN_SPECS.md`, `ARCHITECTURE.md`, `WIDGET_CONTRACT.md` and `README.md`
-  as each step lands. Remove outdated descriptions and link to the owning repository
-  for reusable APIs.
+- [x] **10.2 Keep documentation current (G23, option A).** `docs/design/DESIGN_SPECS.md`,
+  `ARCHITECTURE.md`, `WIDGET_CONTRACT.md` and `README.md` were brought up to date once at the end of
+  phases 0 to 12. From then on it is a rule for every change (`CLAUDE.md`, "Priority of
+  documents"): remove outdated descriptions and link to the owning repository for reusable APIs.
+  L6.2 checks it before the release. New pictures for the README follow in a change of their own.
 - [x] **10.3 Widget development environment.** People must be able to write a
   widget outside Home Assistant and see exactly what `odl-renderer` draws for it,
   the way TRMNL's tooling lets its developers do. Nothing here needs a running
@@ -1087,7 +1096,9 @@ display is still ODL drawn by `odl-renderer`.
 - [x] **12.3 Display preview.** One drawing of a display (`ods-display-preview`) for the
   cards and the dialog: the proportions of the resolution, the housing turned as the display
   is set up, its light and button where they are on the device. In the dialog a change of
-  rotation is animated: a lean back, a swing past and a settle (`rotation-motion.ts`).
+  rotation is animated: a lean back, a swing past and a settle (`rotation-motion.ts`). The housing
+  turns against the rotation, because a picture that is turned clockwise is upright on a display
+  that hangs turned to the left.
 - [x] **12.4 Layout tab.** The left panel has the grid (columns, rows, gap, outer padding).
   One click on a cell and one on another make a region of the cells between them; a region
   that would cut another in two is refused. A double click removes a region. Regions are
@@ -2187,7 +2198,7 @@ skipped and a failed send retries with the latest data.
 
 ## Milestone 3 — Advanced capabilities
 
-Finish the layout, delivery and scheduling steps below. Then add color and photos, more
+Finish the layout and scheduling steps below. Then add color and photos, more
 Inklets, editing tools, package support, touch and optional AI assistance.
 
 ### Phase 16 continued — Basic layout and display previews
@@ -2209,7 +2220,7 @@ Inklets, editing tools, package support, touch and optional AI assistance.
     to right. A ready-made layout has only new regions, so there every Inklet is placed in order.
   - If some do not fit, a dialog names them with the letter of their region. Cancel changes
     nothing, and a confirmed change is one undo step.
-- [ ] **16.14 Display margins.** In display settings, set the number of pixels hidden by the
+- [x] **16.14 Display margins.** In display settings, set the number of pixels hidden by the
   physical frame on the top, right, bottom and left. Each starts at zero. Show the visible area
   as the values change and refuse values that leave no room for a picture. The margins belong to
   the display and stay with its physical edges when the dashboard turns. They apply to every
@@ -2218,7 +2229,7 @@ Inklets, editing tools, package support, touch and optional AI assistance.
   Test unequal margins at all four rotations. Preview, Media Source and send must agree for the
   same display. With zero margins the pixels stay exactly as before.
   - [x] **16.14a** Keep the margins of each display, and fit every picture beside them.
-  - [ ] **16.14b** Set and show them in the panel.
+  - [x] **16.14b** Set and show them in the panel.
 - [x] **16.15 Adjustable boundaries in Basic.** In `Layout`, drag the divider between regions
   or focus it and use the arrow keys. Show the resulting sizes and offer easy stops at quarters,
   thirds and halfway. Only regions along the moved divider change size. Keep them rectangular,
@@ -2253,6 +2264,17 @@ Inklets, editing tools, package support, touch and optional AI assistance.
   - It is a dialog that only shows. It draws a copy with the user's own data, not with examples,
     as the display would get it. Colors the display lacks become the nearest ones without a
     question. To keep a display, the user chooses it in Dashboard settings.
+- [ ] **16.18 Containers as large as the display.** A container directly on the display gets the
+  switches `Full width` and `Full height`. A full side takes the display inside its outer padding
+  and follows when the dashboard gets another display, is turned or gets another padding, also in
+  the preview of 16.17. Elements in it with a size in percent or `Fill the rest` follow through the
+  layout (L5).
+  - The document keeps the switches beside the size in pixels, and the backend sets that size, as
+    it does for the regions of a Basic dashboard. Positions of elements stay whole pixels (4.1).
+  - A full side has no handles and cannot be moved or typed until its switch is off. In another
+    container or as a group the switches go off and the size stays.
+  - Studio does not name a full container as moved or cut when the display changes, but still names
+    an element in it that is.
 
 **12.7** (copy as Advanced) covers moved lines and split regions too.
 
@@ -2260,7 +2282,7 @@ Inklets, editing tools, package support, touch and optional AI assistance.
 Saving and reopening, exporting and importing, and copying as Advanced preserve the picture on
 the same display.
 
-### Phase 14 continued — Display output and multiple destinations
+### Phase 14 continued — Display output and multiple destinations (done)
 
 - **14.6** was drawing a picture without the editor's margin when nothing hangs out of the display
   or is turned. *Dropped after measuring:* the median gain is below 2 ms, 0 to 4 %. The check
@@ -2534,7 +2556,7 @@ dashboard without any setting.
 
 ### Phase 19 — Easier editing
 
-Finish the open steps in phases 2, 4, 7 and 8.5 here. Steps 19.10–19.11 are part of
+Finish the open steps in phases 2, 7 and 8.5 here. Steps 19.10–19.11 are part of
 [Lean Taffy](#milestone-0--lean-taffy). Step 19.9 depends on the [layout backlog](LAYOUT_BACKLOG.md).
 
 - [ ] **19.1 Select all and same size.** `Ctrl+A` selects all, and several elements can get the same
@@ -2672,6 +2694,12 @@ steps waiting on upstream support or a layout decision separately and leave them
 | Styles/states, Tabview, Tileview, several screens | — | No ODL equivalent |
 | Size badge says `auto` for an intrinsic size | Always the measured pixel size (`W × H`) | The backend measures every element; the real size is more useful than `auto` |
 | Elements are at least 10 px | The smallest size depends on the type (a rectangle may be 1 px, a QR code a module) | ODL drawings use 1 px dividers and the renderer sizes text and codes itself |
+| Header of 48 px with buttons of 25 px | The height and buttons of Home Assistant (2.1) | Studio lines up with the sidebar, and larger buttons are easier to press |
+| Tab row, floating toolbar, info button and list of undo steps at the canvas | One toolbar, and none of the others (2.3) | One dashboard is open at a time. Undo has its buttons, and earlier versions are kept (13.10) |
+| Properties have icons on the sections, a `Hidden` switch and `Visibility` as the last section | No icons and no switch. The visibility is the last field of `Layout` (2.5) | The tree, the context menu and the keyboard hide elements |
+| Strips along the edges resize too | Only the eight squares (2.7) | Small elements must stay movable. The size can also be typed |
+| One finger pans | It moves the selected element, and the view everywhere else (2.10, planned) | A finger has to do both, and a full display has no empty place to move the view from |
+| Side panels become rails in a small window | One bar with tabs at the bottom opens them (7.2, planned) | The canvas keeps the full width, and all panels open in the same way |
 | Shift+arrow nudges 10 px | Nudges by the dashboard snap size | Consistent with snap setting |
 | Drop from the library centres the element on the pointer | Top-left at the drop point, grid-rounded | Matches the reference designer (measured) |
 | Fixed 5 px grid | Grid step is the dashboard `snapSize`; all other thresholds as measured | Displays differ in resolution; user already sets snap size |
