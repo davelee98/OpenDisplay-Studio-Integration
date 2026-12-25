@@ -370,17 +370,7 @@ for (const [language, names, letter] of [
     const { text } = await exportAs(page, "JSON");
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto(`/?lang=${language}`);
-    const chooser = page.waitForEvent("filechooser");
-    await page
-      .getByRole("button", { name: /^(Import|Importieren|Importuj)$/ })
-      .click();
-    await (
-      await chooser
-    ).setFiles({
-      name: "dashboard.json",
-      mimeType: "application/json",
-      buffer: Buffer.from(text),
-    });
+    await importFile(page, text);
     await page.locator("ods-basic-steps").getByRole("button").first().click();
     await page.locator("ods-region-layer .cell").first().click();
     // The hint leaves the regions below it to be seen: two lines and its padding.

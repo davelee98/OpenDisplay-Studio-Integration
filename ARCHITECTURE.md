@@ -14,7 +14,8 @@ Another display for the open dashboard and an imported file go through the same
 steps in `display_change.py`: fit the elements, validate, find and map colors.
 The answer is content for the editor, and nothing is stored. For another display,
 `display-review.ts` finds what the user has to know first, from that answer and the
-item bounds of the current preview.
+item bounds of the current preview. `display-trial.ts` goes the same way with a copy, for a
+display that is only tried, and asks `preview_sending` for the picture.
 
 Only the backend converts Inklets to a new version, in `items.py`. When the packages are
 reloaded, the editor sends those of the open dashboard and its undo and redo steps to
@@ -179,7 +180,8 @@ The panel gets all of this with two commands, both for administrators only:
   `display_unavailable`, `display_size`, `dashboard_unknown`, `dashboard_draft`, `dashboard_broken`,
   `invalid_schedule` and `save_unconfirmed`.
 
-In the panel, `display-watch.ts` follows the first command for every element that needs it, and
+In the panel, `display-watch.ts` follows the first command for every element that needs it. It is a
+`LiveWatch` (`live-watch.ts`), which asks again after a refusal and ends with its element.
 `display-schedules.ts` is pure and says what a card offers and which change is stored.
 `schedule-changes.ts` shows a change before its answer. If one fails after its place in the panel is
 gone, the page says so. The elements are `ods-settings-displays` with
@@ -252,6 +254,11 @@ the list is empty. Each has:
   `render_failed` if it could not be drawn. `REASONS` in `send_history.py` has them all.
 - `words`: what OpenDisplay said, only with `display_failed`, without addresses and at most 200
   characters.
+
+In the panel, `ods-last-sends` in the card of the display follows this command with a `LiveWatch`.
+`last-sends.ts` is pure, makes the sentences and sorts the sends by the time shown, while the command
+tells them in the order in which they began. A cause, result or reason needs a type in `types.ts`
+and a text in each `strings` file. One that the page does not know leaves a plain sentence.
 
 ### A display that cannot be updated
 

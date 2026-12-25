@@ -7,9 +7,10 @@
   The fields to enter the numbers follow in the panel.
 - Let Studio keep your displays up to date. Choose the usual dashboard of a display in the new tab
   Displays of the settings, and Studio sends it again when something in it changes. You need no
-  automation. The tab shows the last update and what waits and why. You can set the shortest and the
-  longest interval and quiet hours. After you send a saved Ready dashboard, the editor offers the
-  same with one button.
+  automation. The tab shows the last update, what waits and why, and the last sends to each display,
+  with what caused them and why one did not go out. You can set the shortest and the longest interval
+  and quiet hours. After you send a saved Ready dashboard, the editor offers the same with one
+  button.
 - Give the regions of a Basic dashboard the sizes you want. On the Layout tab, drag the line between
   two regions, or select it with the Tab key and use the arrow keys. The regions show their size in
   pixels. The line is pulled to easy parts, such as a third or a half, and stops where a widget
@@ -38,6 +39,9 @@
   Everything in the dialog is one step you can undo, stored with Save. Older dashboards can be
   linked to a device this way. When a display was turned or has another size now, its dashboards
   say that they no longer fit.
+- See your dashboard on another display before you decide. "Try another display" above the canvas
+  shows it with its size, colors and rotation, with your unsaved changes. It names what would be cut
+  or moved. Nothing changes, and nothing is saved or sent.
 - Find out which way up your display hangs. Studio sends a card with a number in each corner, you
   say which one is at the top left, and Studio sets the rotation. The button is in New dashboard
   and in Dashboard settings. The card stays on the display until you send a dashboard.

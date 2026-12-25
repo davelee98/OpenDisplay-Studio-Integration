@@ -107,6 +107,10 @@ export const presetProfile = (
 ): DisplayProfile | undefined =>
   PRESET_PROFILES.find(({ id }) => id === profileId);
 
+/** What a predefined display is called, with who makes it. */
+export const profileName = ({ manufacturer, name }: DisplayProfile): string =>
+  `${manufacturer} · ${name}`;
+
 export const sourceOf = (display: Display): DashboardSource => {
   if (display.deviceId) return "device";
   return presetProfile(display.profileId) ? "preset" : "custom";

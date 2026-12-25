@@ -2145,10 +2145,12 @@ that display can be chosen. Studio uses Home Assistant's own triggers.
     A dashboard has the same name on every display, with a number if another one has that name.
   - They never make a display due themselves, but an entity that follows them can, see 15.1. A
     Device card leaves them out.
-- [ ] **15.5 Why it changed.** For each display Studio shows the last sends: when, which
+- [x] **15.5 Why it changed.** For each display Studio shows the last sends: when, which
   dashboard, what caused it, and whether it was sent, skipped or failed, with the reason.
-  - *(done in the backend)* The last 20 sends of each display, which survive a restart, a command
-    for the panel, and their numbers in the problem report. Still open: the list in the panel.
+  - The last 20 sends of each display, which survive a restart, a command for the panel, and their
+    numbers in the problem report.
+  - The card of the display lists five, and all on request, each with one sentence. An entity has its
+    name, or its ID if it is gone.
   - One entry for each send of Studio, from the drawing on, whoever asked for it. Waiting is no
     entry but the state of the display (15.1). Sends in a row that changed nothing, for the same
     reason, are one entry with a count. Other senders are not in the list.
@@ -2236,13 +2238,16 @@ Inklets, editing tools, package support, touch and optional AI assistance.
     the usual warning, and its line or Undo gives it more.
   - Clicking a part stands for its whole region: two parts of one region join it again. A double
     click takes back the last split of a part.
-- [ ] **16.17 Preview on another display.** In either editor, choose a display or a profile
+- [x] **16.17 Preview on another display.** In either editor, choose a display or a profile
   to preview the current dashboard, including unsaved edits. Show which display is being tried.
   Use its size, colors and margins (16.14) and let the user try each orientation. Apply the
   same layout rules as changing displays (16.7) to the preview alone. One click returns to
   the original view. Neither saving nor sending uses the temporary settings. Test both editors
   with a smaller monochrome display and a larger color one. On return the original pixels,
   unsaved edits, undo history and linked display must all be unchanged.
+  - It is a dialog that only shows. It draws a copy with the user's own data, not with examples,
+    as the display would get it. Colors the display lacks become the nearest ones without a
+    question. To keep a display, the user chooses it in Dashboard settings.
 
 **12.7** (copy as Advanced) covers moved lines and split regions too.
 
