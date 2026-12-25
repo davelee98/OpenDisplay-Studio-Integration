@@ -1,5 +1,6 @@
 [
   "__init__.py",
+  "absolute_layout.py",
   "automatic_layout.py",
   "basic_layout.py",
   "cache.py",
@@ -88,6 +89,7 @@
   "sent_pictures.py",
   "source_slots.py",
   "starters.py",
+  "stored_look.py",
   "template_entities.py",
   "thumbnails.py",
   "unknown_settings.py",
@@ -97,6 +99,7 @@
   "web_addresses.py",
   "web_servers.py",
   "websocket.py",
+  "websocket_automatic.py",
   "websocket_basic.py",
   "websocket_failures.py",
   "websocket_fonts.py",
