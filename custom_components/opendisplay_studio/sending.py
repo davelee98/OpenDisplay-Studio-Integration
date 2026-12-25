@@ -142,6 +142,11 @@ class SendRequest(NamedTuple):
     # The number of the request of an automation, to find the latest of those that wait.
     # The order of the pictures has another number, taken once a send really begins.
     asked: int = 0
+    # Whether it means the normal dashboard of the display, whichever that is. Then the
+    # request of an automation is void once another one is chosen.
+    is_for_usual: bool = False
+    # Asked if the send is stopped before its upload: whether it begins again later.
+    waits_again: Callable[[], bool] | None = None
     # Why Studio refreshes the display, for the log. Others are their own cause.
     cause: Cause | None = None
 
@@ -232,6 +237,16 @@ def decision_for(hass: HomeAssistant, device_id: str, origin: Origin) -> Send | 
     return decide(now, origin, state)
 
 
+def is_overridden(
+    hass: HomeAssistant, device_id: str, dashboard_id: str, request: SendRequest
+) -> bool:
+    """Return whether an automation asked for a choice that does not count any more."""
+    if request.origin != "automation" or not request.is_for_usual:
+        return False
+    schedule = _studio(hass).schedules.get(device_id)
+    return schedule is None or schedule.dashboard_id != dashboard_id
+
+
 def _postpone(
     hass: HomeAssistant, device_id: str, dashboard_id: str, request: SendRequest
 ) -> Outcome:
@@ -315,15 +330,16 @@ def log_refused(
     hass: HomeAssistant,
     device_id: str,
     error: HomeAssistantError,
-    dashboard_id: str,
-    dashboard_name: str = "",
+    dashboard: dict[str, Any],
+    cause: Cause | None = None,
 ) -> None:
-    """Log what an automation asked for and Studio refused before drawing anything."""
+    """Log what Studio refused before drawing anything. Mostly an automation asked."""
     if display_name(hass, device_id) is None:
         return
     log = _studio(hass).send_log
-    cause = Cause("automation")
-    send = log.begin(device_id, cause, dashboard_id, dashboard_name)
+    cause = cause or Cause("automation")
+    # One that was never saved has no ID, see `_async_send`.
+    send = log.begin(device_id, cause, dashboard.get("id", ""), dashboard["name"])
     _log_end(hass, send, error)
 
 
@@ -331,7 +347,7 @@ def log_refused(
 def _logged(
     hass: HomeAssistant,
     device_ids: Iterable[str],
-    cause: Cause,
+    request: SendRequest,
     dashboard_id: str = "",
     dashboard_name: str = "",
 ) -> Iterator[dict[str, LoggedSend]]:
@@ -343,7 +359,7 @@ def _logged(
     log = _studio(hass).send_log
     shutdown = Shutdown(hass)
     sends = {
-        device_id: log.begin(device_id, cause, dashboard_id, dashboard_name)
+        device_id: log.begin(device_id, request.why, dashboard_id, dashboard_name)
         for device_id in device_ids
     }
     try:
@@ -351,7 +367,11 @@ def _logged(
     except asyncio.CancelledError:
         reason = HOME_ASSISTANT_STOPPED.translation_key if shutdown.has_begun else None
         for send in sends.values():
-            if not send.is_uploading:
+            if send.is_uploading:
+                continue
+            if request.waits_again is not None and request.waits_again():
+                log.withdraw(send)
+            else:
                 log.end(send, "cancelled", reason)
         raise
     except Exception as error:
@@ -418,11 +438,11 @@ async def _async_send(
     outcomes = _postponed(hass, device_ids, dashboard_id, request)
     for device_id, outcome in outcomes.items():
         if isinstance(outcome, HomeAssistantError):
-            log_refused(hass, device_id, outcome, dashboard_id, name)
+            log_refused(hass, device_id, outcome, dashboard)
     due = [device_id for device_id in device_ids if device_id not in outcomes]
     if not due:
         return SentDashboard(None, outcomes)
-    with _logged(hass, due, request.why, dashboard_id, name) as sends:
+    with _logged(hass, due, request, dashboard_id, name) as sends:
         rendered = await _async_send_due(hass, dashboard, sends, request, outcomes)
     return SentDashboard(rendered, outcomes)
 
@@ -504,10 +524,10 @@ async def async_send_picture(
     A picture that was asked for later is never replaced.
     `cause` tells the log what it was.
     """
-    request = SendRequest("person", force=True, context=context)
+    request = SendRequest("person", force=True, context=context, cause=Cause(cause))
     with (
         _noted_sending(hass, [device_id], request.origin),
-        _logged(hass, [device_id], Cause(cause)) as sends,
+        _logged(hass, [device_id], request) as sends,
     ):
         send = sends[device_id]
         number = _sent_pictures(hass).number_request()
@@ -652,9 +672,10 @@ async def _async_upload_outcome(
     """
     device_id = send.device_id
     # An older request that had to wait began again, and so has a higher number.
-    if request.origin == "automation" and _studio(hass).pending_sends.is_outdated(
-        device_id, request.asked
-    ):
+    is_outdated = request.origin == "automation" and _studio(
+        hass
+    ).pending_sends.is_outdated(device_id, request.asked)
+    if is_outdated or is_overridden(hass, device_id, drawing.dashboard_id, request):
         return Replaced(_sent_pictures(hass).latest(device_id), None)
     newest = _sent_pictures(hass).newer_than(drawing.request, device_id)
     if newest is not None:

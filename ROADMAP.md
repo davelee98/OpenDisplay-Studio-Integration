@@ -2087,7 +2087,8 @@ that display can be chosen. Studio uses Home Assistant's own triggers.
   (14.4), and after a longest interval. Quiet hours hold only automatic content refresh.
   - *(done in the backend)* The schedule of each display and the refreshing itself, with two
     commands for the panel. Still open: the switch and the settings in the panel, the connection
-    with 16.13, and the trial of the intervals on hardware. Until then nobody can turn it on.
+    with 16.13, and the trial of the intervals on hardware. Until then only the entities of 15.4
+    turn it on.
   - The longest interval is one hour, or 5 minutes to 7 days as the user chooses per display. There
     are no quiet hours until the user sets them. The normal dashboard returns after another one at
     the next refresh: after the minimum interval if something changed, at the latest after the
@@ -2095,8 +2096,8 @@ that display can be chosen. Studio uses Home Assistant's own triggers.
   - Entities of OpenDisplay and Studio that a send itself can change never cause a refresh. Of
     OpenDisplay only its SHT40 sensors, buttons and touch do. Battery and chip temperature are shown
     at the next refresh. This does not cover a template sensor or another integration that follows
-    the battery or "Last seen". Such an entity can cause refreshes at the pace of the minimum
-    interval.
+    the battery, "Last seen" or "Last update". Such an entity can cause refreshes at the pace of the
+    minimum interval.
   - **Minimum refresh interval.** Set it per physical display, even within groups. Trial
     defaults are 15 minutes on battery or unknown power and one minute on external power.
     Validate them on hardware. Warn about frequent battery refreshes. Explain that both
@@ -2121,10 +2122,18 @@ that display can be chosen. Studio uses Home Assistant's own triggers.
     I/O. Test ten rapid edits during a scheduled refresh and a Media Source request.
     Verify that the latest preview, scheduled refresh and Media Source request all
     finish and that no more than two CPU jobs run at once.
-- [ ] **15.4 Entities.** On the device of each display: a `select` for the dashboard, a button to
+- [x] **15.4 Entities.** On the device of each display: a `select` for the dashboard, a button to
   send now, a switch for automatic refreshing and a sensor with the time of the last update, so
   that dashboards, automations and voice can use them. Choosing a dashboard with the `select`
   changes the normal dashboard.
+  - It sends that dashboard too. A person sends at once and an automation waits for its interval.
+    An action with a user and without a parent context is by a person. Programs with their own
+    token and scripts that a person started count as a person, and a voice satellite, which has no
+    user, as an automation. A request that waits is dropped when another dashboard is chosen.
+  - They are on the device of OpenDisplay, also while that is not loaded, and go with the display.
+    A dashboard has the same name on every display, with a number if another one has that name.
+  - They never make a display due themselves, but an entity that follows them can, see 15.1. A
+    Device card leaves them out.
 - [ ] **15.5 Why it changed.** For each display Studio shows the last sends: when, which
   dashboard, what caused it, and whether it was sent, skipped or failed, with the reason.
   - *(done in the backend)* The last 20 sends of each display, which survive a restart, a command
@@ -2182,12 +2191,19 @@ Inklets, editing tools, package support, touch and optional AI assistance.
   without stretching it or changing its saved positions, padding or the size of the output PNG.
   Test unequal margins at all four rotations. Preview, Media Source and send must agree for the
   same display. With zero margins the pixels stay exactly as before.
-- [ ] **16.15 Adjustable boundaries in Basic.** In `Layout`, drag the divider between regions
+- [x] **16.15 Adjustable boundaries in Basic.** In `Layout`, drag the divider between regions
   or focus it and use the arrow keys. Show the resulting sizes and offer easy stops at quarters,
   thirds and halfway. Only regions along the moved divider change size. Keep them rectangular,
   keep the gap and leave each Inklet in its region. Stop before a region would collapse.
   Save the proportions so they carry over to another display size. The backend supplies the
   frames as in 12.1. One drag is one undo step. Test that old grids still give the same pixels.
+  - A line of the grid moves as a whole, also where a merged region interrupts it. That region keeps
+    its size. A region that was split (16.16) has a line of its own.
+  - Dragging stops at the smallest size of an Inklet, or at 24 px, and says why. What is smaller
+    already can grow, but not shrink.
+  - An arrow key moves the line by 1 px, and with Shift to the next stop, or after the last one to
+    the limit. The place in an equal grid is a stop too. The picture is drawn again when the line is
+    let go.
 - [ ] **16.16 Split any Basic region.** In `Layout`, select a region, even a single cell,
   and choose `Side by side` or `One above the other`. Start with two equal parts separated by
   the usual gap. The left or top part keeps the original region's id and Inklet. The other starts

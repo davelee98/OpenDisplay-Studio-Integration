@@ -11,6 +11,28 @@
       "single_instance_allowed": "OpenDisplay Studio is already configured"
     }
   },
+  "entity": {
+    "button": {
+      "send_now": {
+        "name": "Send now"
+      }
+    },
+    "select": {
+      "dashboard": {
+        "name": "Dashboard"
+      }
+    },
+    "sensor": {
+      "last_update": {
+        "name": "Last update"
+      }
+    },
+    "switch": {
+      "automatic_refreshing": {
+        "name": "Automatic refreshing"
+      }
+    }
+  },
   "exceptions": {
     "dashboard_broken": {
       "message": "This dashboard is broken and cannot be shown. It is kept as it was. Open OpenDisplay Studio to see what is wrong and what you can do."
@@ -22,7 +44,7 @@
       "message": "There is no dashboard with the ID {dashboard_id}. It may have been deleted. Pick another one in the action."
     },
     "dashboard_draft": {
-      "message": "The dashboard \"{dashboard}\" is a Draft. Open it in OpenDisplay Studio and set it to Ready to send it with an action."
+      "message": "The dashboard \"{dashboard}\" is a Draft. Open it in OpenDisplay Studio and set it to Ready first."
     },
     "no_own_display": {
       "message": "The dashboard \"{dashboard}\" is not made for a display. Choose at least one display in the action."
@@ -59,6 +81,12 @@
     },
     "not_loaded": {
       "message": "The display \"{display}\" was updated a short time ago, and OpenDisplay Studio is not loaded, so this cannot be sent later. Enable OpenDisplay Studio again under Devices & services."
+    },
+    "no_dashboard_chosen": {
+      "message": "No dashboard is chosen for this display. Choose a dashboard first."
+    },
+    "schedule_not_saved": {
+      "message": "The settings of the display \"{display}\" could not be saved: {reason}"
     }
   },
   "issues": {

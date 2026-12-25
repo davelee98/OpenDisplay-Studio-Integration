@@ -11,6 +11,28 @@
       "single_instance_allowed": "OpenDisplay Studio jest już skonfigurowane"
     }
   },
+  "entity": {
+    "button": {
+      "send_now": {
+        "name": "Wyślij teraz"
+      }
+    },
+    "select": {
+      "dashboard": {
+        "name": "Dashboard"
+      }
+    },
+    "sensor": {
+      "last_update": {
+        "name": "Ostatnia aktualizacja"
+      }
+    },
+    "switch": {
+      "automatic_refreshing": {
+        "name": "Automatyczne odświeżanie"
+      }
+    }
+  },
   "exceptions": {
     "dashboard_broken": {
       "message": "Ten dashboard jest uszkodzony i nie można go wyświetlić. Pozostaje zapisany bez zmian. Otwórz OpenDisplay Studio, aby zobaczyć, co jest nie tak i co możesz zrobić."
@@ -22,7 +44,7 @@
       "message": "Nie ma dashboardu o identyfikatorze {dashboard_id}. Mógł zostać usunięty. Wybierz inny w akcji."
     },
     "dashboard_draft": {
-      "message": "Dashboard „{dashboard}” jest wersją roboczą (Draft). Otwórz go w OpenDisplay Studio i ustaw stan Ready, aby wysłać go akcją."
+      "message": "Dashboard „{dashboard}” jest wersją roboczą (Draft). Najpierw otwórz go w OpenDisplay Studio i ustaw stan Ready."
     },
     "no_own_display": {
       "message": "Dashboard „{dashboard}” nie jest przypisany do wyświetlacza. Wybierz w akcji co najmniej jeden wyświetlacz."
@@ -59,6 +81,12 @@
     },
     "not_loaded": {
       "message": "Wyświetlacz „{display}” został niedawno zaktualizowany, a OpenDisplay Studio nie jest załadowane, więc nie można wysłać tego później. Włącz ponownie OpenDisplay Studio w sekcji Urządzenia oraz usługi."
+    },
+    "no_dashboard_chosen": {
+      "message": "Dla tego wyświetlacza nie wybrano dashboardu. Najpierw wybierz dashboard."
+    },
+    "schedule_not_saved": {
+      "message": "Nie udało się zapisać ustawień wyświetlacza „{display}”: {reason}"
     }
   },
   "issues": {
