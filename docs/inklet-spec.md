@@ -780,7 +780,7 @@ class Pictures(DataProvider):
 | Room status | The end of the busy time that runs, or the start of the next one, but at the latest midnight. With titles also each start and end within the busy time |
 | Countdown | Midnight, or before it the end of the event that is counted to |
 | Sun and moon | Midnight, from its provider |
-| Agenda | The end of an event on the list, but at the latest midnight |
+| Agenda | The end of an event, also of one that is only counted, but at the latest midnight |
 | Calendar | Midnight. Where events are a list and **Hide events that have ended** is on, also the end of an event before it. The day and the week by the hour are a list in a frame too small for the hours. The views with dates report midnight also when no calendar can be read |
 | School timetable | The start or end of a lesson, but at the latest midnight |
 | To-do list | Right after the time at which an item of today is due, or midnight. Nothing when no item has a due date, or when due dates are hidden and every open item is late already |
