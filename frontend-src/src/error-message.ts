@@ -33,5 +33,9 @@ export const messageFrom = (error: unknown, fallback: string): string => {
   return textOf(error) ?? fallback;
 };
 
+/** Whether no answer came: the backend gives each of its own a code in words. */
+export const isUnanswered = (error: unknown): boolean =>
+  codeFrom(error) === undefined;
+
 export const isSaveUnconfirmed = (error: unknown): boolean =>
   codeFrom(error) === "save_unconfirmed";

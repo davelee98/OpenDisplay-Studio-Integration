@@ -126,15 +126,17 @@ const withDefaults = (
   installed: MockInstallation
 ): StudioItem[] =>
   items.map((entry) => {
-    const { id, locked, hidden, name, ...body } = entry;
+    // A file written by hand, such as a starter, can leave these out.
+    const { id, locked = false, hidden = false, name, ...body } = entry;
     const item = { id, locked, hidden, name, ...body } as StudioItem;
     if (item.kind === "container") {
       return { ...item, children: withDefaults(item.children, installed) };
     }
     if (item.kind !== "widget") return item;
     const { widget } = item;
+    const { sources = {} } = widget;
     const options = { ...installed.defaults[widget.type], ...widget.options };
-    return { ...item, widget: { ...widget, options } };
+    return { ...item, widget: { ...widget, sources, options } };
   });
 
 const checkedAddresses = (items: StudioItem[]): WebAddress[] => {

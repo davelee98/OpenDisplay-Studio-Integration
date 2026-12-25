@@ -111,6 +111,10 @@ export const german: StringsOverride = {
     loading: "OpenDisplay Studio wird geladen…",
     loadFailed: "OpenDisplay Studio konnte nicht geladen werden",
     createFailed: "Das Dashboard konnte nicht erstellt werden",
+    mayBeCreated:
+      "Es kam keine Antwort. Das Dashboard ist vielleicht schon in der Liste. Schließe dies und sieh dort nach, bevor du es erneut versuchst.",
+    mayBeCreatedListOld:
+      "Es kam keine Antwort. Das Dashboard ist vielleicht schon gespeichert, und die Liste konnte nicht geladen werden. Lade die Seite neu und sieh dort nach, bevor du es erneut versuchst.",
     sendFailed: "Das Dashboard konnte nicht an das Gerät gesendet werden",
     saveUnconfirmed:
       "Speichern konnte nicht bestätigt werden. Deine Änderungen sind noch da. Versuche es erneut.",
@@ -343,6 +347,23 @@ export const german: StringsOverride = {
     turnLeft: "Um 90° nach links drehen",
     turnRight: "Um 90° nach rechts drehen",
     creating: "Wird erstellt…",
+  },
+
+  starters: {
+    title: "Inhalt",
+    empty: "Leeres Dashboard",
+    emptyHint: "Füge alles selbst hinzu.",
+    nothingFits: "Für dieses Display gibt es kein fertiges Dashboard.",
+    failed:
+      "Die fertigen Dashboards konnten nicht geladen werden. Du kannst mit einem leeren beginnen.",
+    gone: (name: string): string => `„${name}“ passt nicht auf dieses Display.`,
+    nameHint: (name: string): string =>
+      `Ohne eigenen Namen heißt es „${name}“.`,
+    chooseSources: "Wähle deine Quellen",
+    sourceDoesNotFit:
+      "Eine gewählte Entität passt nicht zu allem, was sie verwendet. Wähle eine andere.",
+    sourceNotHere:
+      "Eine gewählte Entität gibt es nicht mehr in Home Assistant. Wähle eine andere.",
   },
 
   dashboardSettings: {

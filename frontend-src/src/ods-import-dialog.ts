@@ -32,8 +32,9 @@ type Step = "report" | "entities";
  * is replaced and what the user has to know first. When the file uses colors the dashboard's
  * palette does not have, it lists each of them with a picker for the color of the palette it
  * becomes. Each web address the file would load can be left out. After that comes a second step
- * with the entities of the file, when it has any. The dialog changes nothing in the file: it
- * reports the choices with `import-confirm`, and the backend applies them.
+ * with the entities of the file, when it has any. A starter has only that step. The dialog
+ * changes nothing in the file: it reports the choices with `import-confirm`, and the backend
+ * applies them.
  */
 @customElement("ods-import-dialog")
 export class OdsImportDialog extends LitElement {
@@ -77,6 +78,8 @@ export class OdsImportDialog extends LitElement {
   @property({ type: Boolean }) public busy = false;
   /** It asks about the edited YAML of the open dashboard, not about a file. */
   @property({ type: Boolean }) public reviewsYaml = false;
+  /** It asks for the sources of a new dashboard that begins with a starter. */
+  @property({ type: Boolean }) public forStarter = false;
   /** Elements were made smaller or moved nearer so that they fit this display. */
   @property({ type: Boolean }) public adjusted = false;
   /** The display of the open dashboard; a new one brings its own and maps no colors. */
@@ -272,6 +275,7 @@ export class OdsImportDialog extends LitElement {
         .missingWidgets=${this.report?.missingWidgets ?? []}
         .entities=${this.chosenEntities}
         .slots=${this.chosenSlots}
+        .busy=${this.busy}
         @import-entity-choose=${this.onChooseEntity}
         @import-slot-choose=${this.onChooseForSlot}
       ></ods-import-entities>
@@ -302,8 +306,9 @@ export class OdsImportDialog extends LitElement {
         this.showStep("entities")
       );
     }
-    const label = this.reviewsYaml ? strings.common.apply : text.confirm;
-    const confirm = this.renderButton(label, "filled", () => this.confirm());
+    const confirm = this.renderButton(this.confirmLabel, "filled", () =>
+      this.confirm()
+    );
     if (this.step === "report") return confirm;
     return html`
       ${
@@ -322,9 +327,23 @@ export class OdsImportDialog extends LitElement {
     `;
   }
 
+  private get confirmLabel(): string {
+    if (this.reviewsYaml) return strings.common.apply;
+    if (this.forStarter) return strings.newDashboard.create;
+    return strings.importDialog.confirm;
+  }
+
+  /** What the dialog is part of. */
+  private get eyebrow(): string {
+    if (this.reviewsYaml) return strings.yaml.title;
+    if (this.forStarter) return strings.newDashboard.title;
+    return strings.importDialog.eyebrow;
+  }
+
   private get heading(): string {
     const { heading, entities } = strings.importDialog;
     if (this.reviewsYaml) return strings.yaml.reviewTitle;
+    if (this.forStarter) return strings.starters.chooseSources;
     if (this.step === "report") return heading;
     return this.offersEntities ? entities.heading : entities.nothingToChoose;
   }
@@ -335,13 +354,7 @@ export class OdsImportDialog extends LitElement {
         <section class="dialog">
           <header>
             <div>
-              <span class="eyebrow">
-                ${
-                  this.reviewsYaml
-                    ? strings.yaml.title
-                    : strings.importDialog.eyebrow
-                }
-              </span>
+              <span class="eyebrow">${this.eyebrow}</span>
               <h2 id="import-title" tabindex="-1">${this.heading}</h2>
             </div>
             <button

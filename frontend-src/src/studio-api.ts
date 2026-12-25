@@ -20,6 +20,8 @@ import type {
   OfferedSettings,
   MigratedWidget,
   ReloadWidgetsResponse,
+  Starter,
+  StarterRequest,
   StoredDashboard,
   WidgetConfig,
 } from "./types";
@@ -309,6 +311,18 @@ export const readDashboardFile = (
     ...(mode && { mode }),
     ...(applicable && { choices: applicable }),
   });
+};
+
+/** The starters that fit a display, each with its file for that display and language. */
+export const listStarters = async (
+  hass: HomeAssistant,
+  request: StarterRequest
+): Promise<Starter[]> => {
+  const result = await hass.callWS<{ starters: Starter[] }>({
+    type: "opendisplay_studio/list_starters",
+    ...request,
+  });
+  return result.starters;
 };
 
 let iconCatalog: Promise<IconCatalog> | undefined;

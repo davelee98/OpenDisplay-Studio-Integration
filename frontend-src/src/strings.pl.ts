@@ -126,6 +126,10 @@ export const polish: StringsOverride = {
     loading: "Ładowanie OpenDisplay Studio…",
     loadFailed: "Nie udało się załadować OpenDisplay Studio",
     createFailed: "Nie udało się utworzyć dashboardu",
+    mayBeCreated:
+      "Nie było odpowiedzi, więc dashboard może już być na liście. Zamknij to okno i sprawdź listę, zanim spróbujesz ponownie.",
+    mayBeCreatedListOld:
+      "Nie było odpowiedzi, więc dashboard może już być zapisany, a listy nie udało się wczytać. Odśwież stronę i sprawdź listę, zanim spróbujesz ponownie.",
     sendFailed: "Nie udało się wysłać dashboardu na urządzenie",
     saveUnconfirmed:
       "Nie udało się potwierdzić zapisu. Twoje zmiany nadal są tutaj. Spróbuj ponownie.",
@@ -348,6 +352,23 @@ export const polish: StringsOverride = {
     turnLeft: "Obróć o 90° w lewo",
     turnRight: "Obróć o 90° w prawo",
     creating: "Tworzenie…",
+  },
+
+  starters: {
+    title: "Zawartość",
+    empty: "Pusty dashboard",
+    emptyHint: "Dodaj wszystko samodzielnie.",
+    nothingFits: "Żaden gotowy dashboard nie pasuje do tego wyświetlacza.",
+    failed:
+      "Nie udało się wczytać gotowych dashboardów. Możesz zacząć od pustego.",
+    gone: (name: string): string =>
+      `„${name}” nie pasuje do tego wyświetlacza.`,
+    nameHint: (name: string): string =>
+      `Bez własnej nazwy będzie się nazywać „${name}”.`,
+    chooseSources: "Wybierz swoje źródła",
+    sourceDoesNotFit:
+      "Wybrana encja nie pasuje do wszystkiego, co jej używa. Wybierz inną.",
+    sourceNotHere: "Wybranej encji nie ma już w Home Assistant. Wybierz inną.",
   },
 
   dashboardSettings: {

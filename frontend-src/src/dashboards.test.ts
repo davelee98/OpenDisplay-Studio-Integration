@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  advancedIsWrong,
   copyName,
   dashboardAccent,
   dashboardDate,
@@ -7,6 +8,7 @@ import {
   draftCopy,
   freeName,
   hasSameContent,
+  paddingProblem,
   dashboardFormData,
   dashboardFormHelper,
   dashboardFormLabel,
@@ -477,5 +479,20 @@ describe("which way up a display hangs", () => {
     [4, 270],
   ] as const)("the number %i at the top left means %i°", (number, rotation) => {
     expect(rotationForNumber(number)).toBe(rotation);
+  });
+});
+
+describe("what is wrong with a display", () => {
+  const display = { ...freshDashboard("en").display, width: 296, height: 128 };
+
+  it.each([
+    { wrong: { padding: 64 }, isWrong: true, says: true },
+    { wrong: { snapSize: 0 }, isWrong: true, says: false },
+    { wrong: { padding: 63 }, isWrong: false, says: false },
+    { wrong: { width: 6, padding: 10 }, isWrong: false, says: true },
+  ])("is told apart for $wrong", ({ wrong, isWrong, says }) => {
+    const changed = { ...display, ...wrong };
+    expect(advancedIsWrong(changed)).toBe(isWrong);
+    expect(paddingProblem(changed) !== "").toBe(says);
   });
 });
