@@ -1329,7 +1329,7 @@ export const strings = {
     gap: "Gap",
     regionsHeading: "Regions",
     regionsHint:
-      "Click one cell, then another, to join the cells between them into a region. Double-click a region to remove it.",
+      "Click one cell, then another, to join the cells between them into a region. Double-click a region to remove it. Drag a line between regions to change their size.",
     joinStarted: "Click a second cell to finish the region.",
     joinInvalid: "That would cut a region in two.",
     cancelJoin: "Cancel",
@@ -1339,6 +1339,22 @@ export const strings = {
       `Cell in row ${row} and column ${column}`,
     regionSize: (columns: number, rows: number): string =>
       `${columns}×${rows} region`,
+    regionPixels: (width: number, height: number): string =>
+      `${width}×${height} px`,
+    betweenColumns: (first: number, second: number): string =>
+      `Line between columns ${first} and ${second}`,
+    betweenRows: (first: number, second: number): string =>
+      `Line between rows ${first} and ${second}`,
+    betweenRegions: (first: string, second: string): string =>
+      `Line between regions ${first} and ${second}`,
+    leftAndRight: (left: number, right: number): string =>
+      `Left ${left} px, right ${right} px`,
+    aboveAndBelow: (above: number, below: number): string =>
+      `Above ${above} px, below ${below} px`,
+    widgetNeeds: (name: string, pixels: number): string =>
+      `${name} needs at least ${pixels} px`,
+    partNeeds: (pixels: number): string =>
+      `Every part needs at least ${pixels} px`,
     region: (name: string): string => `Region ${name}`,
     emptyRegion: "Empty region",
     emptyRegionHint: "Pick a widget from the list.",

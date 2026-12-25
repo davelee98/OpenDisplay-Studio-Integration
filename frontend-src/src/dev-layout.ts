@@ -1,3 +1,4 @@
+import { roundHalfEven, sumOf } from "./math";
 import { isAdjusted, lineSizes } from "./region-splits";
 import type {
   CutDirection,
@@ -16,14 +17,6 @@ import type {
  * `tests/fixtures/basic_frames.json` holds both to the same ones.
  */
 
-/** Python rounds halves to the even number; so does the backend's split. */
-const roundHalfEven = (value: number): number => {
-  const floor = Math.floor(value);
-  const difference = value - floor;
-  if (difference !== 0.5) return Math.round(value);
-  return floor % 2 === 0 ? floor : floor + 1;
-};
-
 const splitLine = (
   total: number,
   sizes: number[],
@@ -31,7 +24,7 @@ const splitLine = (
 ): Array<{ offset: number; length: number }> => {
   const count = sizes.length;
   const available = Math.max(count, total - gap * (count - 1));
-  const sizeSum = sizes.reduce((sum, size) => sum + size, 0);
+  const sizeSum = sumOf(sizes);
   const spans: Array<{ offset: number; length: number }> = [];
   let used = 0;
   let start = 0;
@@ -85,7 +78,7 @@ const sharedPlace = (
 ): Pick<LayoutDivider, "direction" | "start" | "available"> => ({
   direction,
   start: direction === "columns" ? parts[0].x : parts[0].y,
-  available: parts.reduce((sum, part) => sum + lengthOf(part, direction), 0),
+  available: sumOf(parts.map((part) => lengthOf(part, direction))),
 });
 
 /** Whether parts have, with the gaps between them, the length that they were cut from. */

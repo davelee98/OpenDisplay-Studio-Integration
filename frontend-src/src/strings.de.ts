@@ -1323,7 +1323,7 @@ export const german: StringsOverride = {
     gap: "Abstand",
     regionsHeading: "Bereiche",
     regionsHint:
-      "Klicke eine Zelle und dann eine zweite, um die Zellen dazwischen zu einem Bereich zu verbinden. Klicke einen Bereich doppelt an, um ihn zu entfernen.",
+      "Klicke eine Zelle und dann eine zweite, um die Zellen dazwischen zu einem Bereich zu verbinden. Klicke einen Bereich doppelt an, um ihn zu entfernen. Ziehe eine Linie zwischen Bereichen, um ihre Größe zu ändern.",
     joinStarted: "Klicke eine zweite Zelle, um den Bereich abzuschließen.",
     joinInvalid: "Das würde einen Bereich zerschneiden.",
     cancelJoin: "Abbrechen",
@@ -1333,6 +1333,22 @@ export const german: StringsOverride = {
       `Zelle in Zeile ${row} und Spalte ${column}`,
     regionSize: (columns: number, rows: number): string =>
       `Bereich ${columns}×${rows}`,
+    regionPixels: (width: number, height: number): string =>
+      `${width}×${height} px`,
+    betweenColumns: (first: number, second: number): string =>
+      `Linie zwischen Spalte ${first} und ${second}`,
+    betweenRows: (first: number, second: number): string =>
+      `Linie zwischen Zeile ${first} und ${second}`,
+    betweenRegions: (first: string, second: string): string =>
+      `Linie zwischen Bereich ${first} und ${second}`,
+    leftAndRight: (left: number, right: number): string =>
+      `Links ${left} px, rechts ${right} px`,
+    aboveAndBelow: (above: number, below: number): string =>
+      `Oben ${above} px, unten ${below} px`,
+    widgetNeeds: (name: string, pixels: number): string =>
+      `${name} braucht mindestens ${pixels} px`,
+    partNeeds: (pixels: number): string =>
+      `Jeder Teil braucht mindestens ${pixels} px`,
     region: (name: string): string => `Bereich ${name}`,
     emptyRegion: "Leerer Bereich",
     emptyRegionHint: "Wähle ein Widget aus der Liste.",

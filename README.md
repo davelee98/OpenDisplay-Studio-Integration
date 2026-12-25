@@ -119,6 +119,14 @@ region. A region that would be cut in two is refused. Double-click a region to r
   <img src="docs/images/basic-regions.webp" alt="Two joined regions, one of them selected" width="900">
 </p>
 
+Drag the line between two regions to give them other sizes. All regions along the line change
+together. It is pulled to easy parts, such as a quarter or a third, and stops where a widget would
+become too small. Hold <kbd>Alt</kbd> to place it freely.
+
+<p align="center">
+  <img src="docs/images/basic-divider.webp" alt="The line between the first two columns dragged to a quarter; every region shows its size in pixels" width="900">
+</p>
+
 **3. Fill them with widgets.** On the *Widgets* tab drag a widget into a region, or select
 a region and click a widget. Selecting a widget shows its properties on the right; with no
 tree and no alignment tools there is more room for them.
@@ -748,6 +756,7 @@ browser Home Assistant knows you, and the picture goes out at once.
 | <kbd>Shift</kbd> or <kbd>Ctrl</kbd> / <kbd>⌘</kbd> + click | Add to the selection; click an element again to take it out |
 | Arrow keys, <kbd>Shift</kbd> + arrow | Nudge by 1 px, or by the grid size |
 | Arrow keys in Basic, on the *Widgets* tab | Move the widget to the next region, or swap the two |
+| Arrow keys on a line between regions, on the *Layout* tab in Basic | Move the line by 1 px, or with <kbd>Shift</kbd> to the next easy part or the end |
 | Arrow keys on an element in a container that arranges its elements | Move it earlier or later in the order |
 | Drag an element in, into or out of such a container | Move it to where the line is, or to where you let go outside |
 | <kbd>Ctrl</kbd> + <kbd>G</kbd> | Group the selection |

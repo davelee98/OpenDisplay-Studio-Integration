@@ -1,3 +1,4 @@
+import { sumOf } from "./math";
 import type { GridLayout, GridRegion, RegionSplit } from "./types";
 
 /**
@@ -91,7 +92,7 @@ export const lineSizes = (
 
 /** The shares at which the lines begin, and the end of the last one. */
 const lineEdges = (sizes: number[]): number[] => {
-  const total = sizes.reduce((sum, size) => sum + size, 0);
+  const total = sumOf(sizes);
   let used = 0;
   return [0, ...sizes.map((size) => (used += size) / total)];
 };

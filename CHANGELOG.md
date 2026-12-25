@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Give the regions of a Basic dashboard the sizes you want. On the Layout tab, drag the line between
+  two regions, or select it with the Tab key and use the arrow keys. The regions show their size in
+  pixels. The line is pulled to easy parts, such as a third or a half, and stops where a widget
+  would become too small. On another display the proportions stay the same.
 - Get to your first dashboard in three steps. When you have none yet, a guide lets you pick your
   display, what it shows and your own calendars and sensors, and shows the picture with your data
   before you send it. One press saves the dashboard and sends it. You can skip any step or keep a
