@@ -859,6 +859,7 @@ Home Assistant ends that wait, and the time goes on with the next picture.
 | Mouse wheel | Pan |
 | <kbd>Ctrl</kbd> / <kbd>⌘</kbd> + wheel | Zoom toward the pointer |
 | Middle button, or <kbd>Space</kbd> + drag | Move the view |
+| <kbd>Ctrl</kbd> / <kbd>⌘</kbd> + drag on the empty canvas | Move the view |
 | <kbd>Shift</kbd> or <kbd>Ctrl</kbd> / <kbd>⌘</kbd> + click | Add to the selection; click an element again to take it out |
 | Arrow keys, <kbd>Shift</kbd> + arrow | Nudge by 1 px, or by the grid size |
 | Arrow keys in Basic, on the *Widgets* tab | Move the widget to the next region, or swap the two |

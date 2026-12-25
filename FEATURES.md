@@ -1,7 +1,7 @@
 # Studio features: current and target
 
-Last changed 23 December 2026. This file ranks below the [vision](VISION.md) and above the
-[roadmap](ROADMAP.md). "Current" describes Studio 0.3.0 at `6b03815`; the
+Last changed 25 December 2026. This file ranks below the [vision](VISION.md) and above the
+[roadmap](ROADMAP.md). "Current" describes the `studio_v2` branch after Studio 0.3.0; the
 [functionality inventory](docs/studio-functionality.md) has the details. "Target" is what we want
 Studio to do, not a promise or a date.
 
@@ -153,7 +153,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Rotating | Primitives only | Also Inklets and containers with everything in them, in Advanced. Quarter turns come first: one click turns by 90 degrees, and dragging snaps to them. Any other angle is possible too (R 19.7) |
 | Selecting and sizing | Shift or Ctrl and click, or a selection box | Also select all, and make widths or heights equal (R 19.1) |
 | Editing several elements at once | Only their position and size | Also the settings they share, such as color or font (R 19.2) |
-| Narrow screens | Below 900 px the library and properties panels are hidden | Side panels fold away and properties open from the bottom (R 7.2) |
+| Narrow screens | Below 900 px the library and properties panels are hidden | A bar at the bottom has a tab for each panel, which opens from there, in both editors (R 7.2) |
 | ODL tab | Read-only ODL YAML with absolute coordinates. With an automatic layout, a notice says that the positions reflect the current layout | Keep read-only. Clipping needs a decision on nested output (B10, B24) |
 | Dashboard YAML | Dashboard files can be exported and imported as YAML. The YAML tab edits the complete dashboard, unsaved changes included. Apply validates it, asks about new web addresses and updates Design in one undo step. Cancel discards the draft, and leaving with changes asks first. Reloading the page asks too, but the Home Assistant sidebar does not. A mistake is shown with its line, or its element and field, and an unknown setting is refused | Keep. Preserve settings the inspector does not show in visual layout editing (L 5) |
 | Languages | Panel in English, German and Polish. Dashboard settings let you change the language of the Inklets at any time | Keep |
