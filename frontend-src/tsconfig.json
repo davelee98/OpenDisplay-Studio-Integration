@@ -92,6 +92,8 @@
     "src/canvas-frames.test.ts",
     "src/drop-place.ts",
     "src/drop-place.test.ts",
+    "src/layout-resize.ts",
+    "src/layout-resize.test.ts",
     "src/insertion-slot.ts",
     "src/insertion-slot.test.ts",
     "src/automatic-placement.ts",

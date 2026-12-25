@@ -3645,6 +3645,16 @@ export class OdsApp extends LitElement {
     this.dropElement(itemId, place, by);
   }
 
+  private onLayoutResize(event: OdsEvent<"layout-resize">): void {
+    const { itemId, size } = event.detail;
+    if (!this.policy.allows("resize", [itemId])) return;
+    if (!size) {
+      this.explainUnknownPlace();
+      return;
+    }
+    this.mutate((next) => changeLayoutRule(next, itemId, size.key, size.value));
+  }
+
   /** Takes an element to where it was let go on the canvas, `by` pixels from where it was. */
   private dropElement(itemId: string, place: DropPlace, by: Offset): void {
     if (!this.current || place.kind === "nothing") return;
@@ -4408,6 +4418,7 @@ export class OdsApp extends LitElement {
         @items-transform=${this.onItemsTransform}
         @item-transform-end=${this.onItemTransformEnd}
         @item-drop=${this.onItemDrop}
+        @layout-resize=${this.onLayoutResize}
         @gesture-cancel=${this.onGestureCancel}
         @primitive-field-change=${this.onPrimitiveFieldChange}
         @snap-toggle=${this.toggleSnap}

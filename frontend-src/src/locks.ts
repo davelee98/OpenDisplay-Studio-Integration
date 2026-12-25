@@ -3,7 +3,7 @@ import { isBoxPrimitive } from "./primitive-shape";
 import { definitionFor } from "./item-fields";
 import { RESIZE_HANDLES, type ResizeHandle } from "./resize";
 import { ROTATION_KEY } from "./rotation";
-import { allItems, isContainer } from "./tree";
+import { isAutomatic, isContainer } from "./tree";
 import type {
   ContainerItem,
   PrimitiveDefinition,
@@ -101,6 +101,13 @@ const drivesGeometry = (
   return locks.position.length > 0 || locks.handles.length > 0;
 };
 
+/** Every element that scaling a group rewrites; a layout in it arranges its own again. */
+const scaledItems = (items: StudioItem[]): StudioItem[] =>
+  items.flatMap((item) => {
+    if (!isContainer(item)) return [item];
+    return isAutomatic(item) ? [] : scaledItems(item.children);
+  });
+
 /**
  * A group is scaled by resizing it, which rewrites every position and size in it: an
  * expression-driven one would be overwritten, so the group cannot be resized.
@@ -109,8 +116,8 @@ const groupLocks = (
   group: ContainerItem,
   definitions: PrimitiveDefinition[]
 ): ItemLocks => {
-  const blockers = allItems(group.children).filter(
-    (item) => !isContainer(item) && drivesGeometry(item, definitions)
+  const blockers = scaledItems(group.children).filter((item) =>
+    drivesGeometry(item, definitions)
   );
   return {
     position: [],

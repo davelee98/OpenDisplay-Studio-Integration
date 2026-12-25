@@ -448,13 +448,12 @@ test("an element that gets a size back can be clicked again", async ({
   await expect(page.locator(".selection-size")).toHaveText("200 × 60");
 });
 
-test("arranged elements are not nudged by pixels, resized or grouped", async ({
+test("arranged elements are not nudged by pixels or grouped", async ({
   page,
 }) => {
   const wide = outline(page, "wide");
   await wide.click();
   const before = await callCount(page, PREVIEW);
-  await expect(page.locator(".resize-handle")).toHaveCount(0);
   await page.keyboard.press("Shift+ArrowRight");
   await page.keyboard.press("Control+g");
   await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
@@ -810,9 +809,10 @@ test.describe("the layout of a container", () => {
     expect(await storedItems(page)).toEqual([
       { ...structuredClone(sensors.items[0]), x: 40, width: 250 },
     ]);
-    await expect(page.locator(".resize-handle")).toHaveCount(0);
+    await expect(page.locator(".resize-handle")).toHaveCount(8);
 
     await button(page, "Lock Sensors").click();
+    await expect(page.locator(".resize-handle")).toHaveCount(0);
     await expect(number("x")).toBeDisabled();
     await expect(field(page, "Gap")).toBeDisabled();
     await expect(layout(page)).toBeDisabled();

@@ -21,11 +21,21 @@ import {
 import { canvasFrames } from "./canvas-frames";
 import { isPictureOf } from "./dashboards";
 import { isAdditiveClick, isMacPlatform, leaveTree, usesSpace } from "./dom";
-import { dropPlaceAt, type DropPlace } from "./drop-place";
+import { dropPlaceAt, isPictured, type DropPlace } from "./drop-place";
 import { emit, type BasicStep, type OdsEvent } from "./events";
 import type { FocusSource } from "./focus-source";
-import { outwardRange, snapToGrid, workingArea } from "./geometry";
+import {
+  outwardRange,
+  resizeConstraints,
+  snapToGrid,
+  workingArea,
+} from "./geometry";
 import type { Marker } from "./insertion-slot";
+import {
+  layoutHandles,
+  resizedInLayout,
+  type LayoutHandle,
+} from "./layout-resize";
 import {
   boxBetween,
   marqueeSelection,
@@ -42,6 +52,7 @@ import {
 import {
   countItems,
   findItem,
+  isAutomatic,
   isContainer,
   locate,
   selectionTarget,
@@ -406,6 +417,14 @@ export class OdsCanvas extends LitElement {
         min-width: calc(12px * var(--ui, 1));
         transform: translateY(-50%);
       }
+      .layout-handles {
+        position: absolute;
+        z-index: 7;
+        pointer-events: none;
+      }
+      .layout-handles .resize-handle {
+        pointer-events: auto;
+      }
       .drag-ghost {
         position: absolute;
         z-index: 7;
@@ -730,8 +749,10 @@ export class OdsCanvas extends LitElement {
   @state() private marker?: Marker;
   /** An element of a layout that is dragged. It stays in its place; its outline moves. */
   @state() private ghost?: { itemId: string; by: Offset };
-  /** The dashboard as it was when the drag of such an element began. */
-  private ghostStart?: Dashboard;
+  /** An element of a layout whose handle is dragged, as large as it is going to be. */
+  @state() private layoutSize?: { itemId: string; frame: ItemBounds };
+  /** The dashboard as it was when a drag of such an element or its handle began. */
+  private layoutDragStart?: Dashboard;
   /** Shows again what letting go of the dragged element would do. */
   private updateDropPlace?: () => void;
   /** The box being dragged out on empty canvas, on the display. */
@@ -762,9 +783,9 @@ export class OdsCanvas extends LitElement {
   }
 
   protected willUpdate(changed: PropertyValues<this>): void {
-    if (this.ghostStart && changed.has("dashboard")) {
+    if (this.layoutDragStart && changed.has("dashboard")) {
       // Something else changed it, so the element may not even be there any more.
-      if (!isPictureOf(this.ghostStart, this.dashboard)) this.cancelDrag();
+      if (!isPictureOf(this.layoutDragStart, this.dashboard)) this.cancelDrag();
     }
     // The elements can be somewhere else now, under a pointer that does not move.
     if (changed.has("preview")) this.updateDropPlace?.();
@@ -1075,6 +1096,18 @@ export class OdsCanvas extends LitElement {
     this.beginResize(event, item, handle);
   }
 
+  private onLayoutHandlePointerDown(
+    event: PointerEvent,
+    item: StudioItem,
+    handle: LayoutHandle
+  ): void {
+    if (this.startsViewDrag(event)) return;
+    event.stopPropagation();
+    event.preventDefault();
+    emit(this, "item-select", { itemId: item.id });
+    this.beginResizeInLayout(event, item, handle);
+  }
+
   private beginMove(
     event: PointerEvent,
     target: StudioItem,
@@ -1155,9 +1188,9 @@ export class OdsCanvas extends LitElement {
    */
   private beginDragInLayout(event: PointerEvent, item: StudioItem): void {
     this.stopGesture?.();
-    this.ghostStart = this.dashboard;
+    this.layoutDragStart = this.dashboard;
     const clear = (): void => {
-      this.ghostStart = undefined;
+      this.layoutDragStart = undefined;
       this.ghost = undefined;
       this.updateDropPlace = undefined;
       this.showDropPlace();
@@ -1259,6 +1292,73 @@ export class OdsCanvas extends LitElement {
     };
   }
 
+  /**
+   * Resizes an element that an automatic layout has placed. Only its outline and the size on it
+   * follow the pointer; the layout arranges everything again once the handle is let go.
+   */
+  private beginResizeInLayout(
+    event: PointerEvent,
+    item: StudioItem,
+    handle: LayoutHandle
+  ): void {
+    this.stopGesture?.();
+    const frame = this.measure(item, true);
+    if (!frame) return;
+    this.layoutDragStart = this.dashboard;
+    const isKnown = isPictured(this, item.id);
+    const { minimumWidth, minimumHeight } = resizeConstraints(
+      item,
+      this.packageMinSize(item)
+    );
+    const start = {
+      item,
+      frame,
+      minimum: { width: minimumWidth, height: minimumHeight },
+      display: this.dashboard.display,
+    };
+    const resizedAt = (move: PointerEvent) => {
+      const { dx, dy } = this.displayDelta(event, move);
+      return resizedInLayout(start, handle, dx, dy);
+    };
+    const clear = (): void => {
+      this.layoutDragStart = undefined;
+      this.layoutSize = undefined;
+    };
+    const stopWatching = this.watchEscape(clear);
+    const stopTracking = trackPointerGesture({
+      origin: event,
+      threshold: GESTURE_THRESHOLD,
+      onMove: (move) => {
+        if (!isKnown) return;
+        this.layoutSize = { itemId: item.id, frame: resizedAt(move).frame };
+      },
+      onEnd: (end, activated) => {
+        stopWatching();
+        clear();
+        if (!activated) return;
+        const { size } = resizedAt(end);
+        // Without a picture of the layout as it is, the size it began with is not known.
+        if (!isKnown) emit(this, "layout-resize", { itemId: item.id });
+        else if (size) emit(this, "layout-resize", { itemId: item.id, size });
+      },
+      onCancel: this.cancelChange,
+    });
+    this.stopGesture = () => {
+      stopTracking();
+      stopWatching();
+      clear();
+    };
+  }
+
+  /** The smallest size of an Inklet, which its package gives. */
+  private packageMinSize(
+    item: StudioItem
+  ): { width: number; height: number } | undefined {
+    if (item.kind !== "widget") return undefined;
+    return this.widgets.find(({ id }) => id === item.widget.type)?.layout
+      .minSize;
+  }
+
   private beginResize(
     event: PointerEvent,
     item: StudioItem,
@@ -1280,11 +1380,7 @@ export class OdsCanvas extends LitElement {
       item.id,
       this.measure
     );
-    const minSize =
-      item.kind === "widget"
-        ? this.widgets.find((widget) => widget.id === item.widget.type)?.layout
-            .minSize
-        : undefined;
+    const minSize = this.packageMinSize(item);
     const stopTracking = trackPointerGesture({
       origin: event,
       threshold: GESTURE_THRESHOLD,
@@ -1598,17 +1694,69 @@ export class OdsCanvas extends LitElement {
     if (item.kind === "primitive" && item.primitive.type === "line") return [];
     const disabled = itemLocks(item, this.primitives).handles;
     return RESIZE_HANDLES.filter((handle) => !disabled.includes(handle)).map(
-      (handle) => html`
-        <button
-          data-resize-handle=${handle}
-          class=${`resize-handle resize-${handle}`}
-          tabindex="-1"
-          aria-label=${this.resizeHandleLabel(item, handle)}
-          @pointerdown=${(event: PointerEvent) =>
-            this.onHandlePointerDown(event, item, handle)}
-        ></button>
-      `
+      (handle) =>
+        this.renderResizeHandle(item, handle, (event) =>
+          this.onHandlePointerDown(event, item, handle)
+        )
     );
+  }
+
+  /**
+   * The handles of an element that an automatic layout has placed. They are not in its outline,
+   * because the next element can begin where it ends and would cover them.
+   */
+  private renderLayoutHandles(placed: Placed): TemplateResult | typeof nothing {
+    const { item, parent } = placed;
+    if (!parent || !isAutomatic(parent)) return nothing;
+    const box = this.boxOf(placed);
+    if (!this.showsHandles(item) || !box || isZeroSized(placed, box)) {
+      return nothing;
+    }
+    return html`
+      <div
+        class="layout-handles"
+        style=${styleMap(percentBox(box, this.dashboard.display))}
+        @contextmenu=${(event: MouseEvent) =>
+          this.onItemContextMenu(event, item)}
+      >
+        ${layoutHandles(item, parent).map((handle) =>
+          this.renderResizeHandle(item, handle, (event) =>
+            this.onLayoutHandlePointerDown(event, item, handle)
+          )
+        )}
+      </div>
+    `;
+  }
+
+  private renderResizeHandle(
+    item: StudioItem,
+    handle: ResizeHandle,
+    onPointerDown: (event: PointerEvent) => void
+  ): TemplateResult {
+    return html`
+      <button
+        data-resize-handle=${handle}
+        class=${`resize-handle resize-${handle}`}
+        tabindex="-1"
+        aria-label=${this.resizeHandleLabel(item, handle)}
+        @pointerdown=${onPointerDown}
+      ></button>
+    `;
+  }
+
+  /** Everything around a selected element that changes its size, its turn or its points. */
+  private renderControls(
+    placed: Placed,
+    box: ItemBounds
+  ): TemplateResult | typeof nothing {
+    const { item, parent } = placed;
+    if (!this.showsHandles(item) || (parent && isAutomatic(parent))) {
+      return nothing;
+    }
+    return html`
+      ${this.renderHandles(item)} ${this.renderRotateHandle(item)}
+      ${this.renderPointHandles(placed, box)}
+    `;
   }
 
   /** A primitive the renderer turns, whose turn no expression drives. */
@@ -1839,10 +1987,9 @@ export class OdsCanvas extends LitElement {
   }
 
   /** Several items have no shared handles; a group scales what is in it. */
-  private showsHandles(item: StudioItem, selected: boolean): boolean {
-    if (!selected || item.locked || this.selectedItemIds.length !== 1) {
-      return false;
-    }
+  private showsHandles(item: StudioItem): boolean {
+    const [only, ...others] = this.selectedItemIds;
+    if (only !== item.id || item.locked || others.length > 0) return false;
     return this.policy.allows("resize", [item.id]);
   }
 
@@ -1884,9 +2031,17 @@ export class OdsCanvas extends LitElement {
     };
   }
 
+  /** Where the outline of an item is, also while one of its handles is dragged. */
+  private boxOf(placed: Placed): ItemBounds | undefined {
+    const { layoutSize } = this;
+    return layoutSize?.itemId === placed.item.id
+      ? layoutSize.frame
+      : placedBox(placed, this.measure);
+  }
+
   private renderPlaced(placed: Placed): TemplateResult | typeof nothing {
     const { item } = placed;
-    const box = placedBox(placed, this.measure);
+    const box = this.boxOf(placed);
     if (!box) return nothing;
     const selected = this.selectedItemIds.includes(item.id);
     if (isZeroSized(placed, box)) {
@@ -1910,13 +2065,7 @@ export class OdsCanvas extends LitElement {
         ${this.renderBadges(item)}
         ${selected && single ? this.renderSelectionSize(box, rotationOf(item)) : nothing}
         ${this.showsGroupHint(item, selected) ? this.renderGroupHint() : nothing}
-        ${this.showsHandles(item, selected) ? this.renderHandles(item) : nothing}
-        ${this.showsHandles(item, selected) ? this.renderRotateHandle(item) : nothing}
-        ${
-          this.showsHandles(item, selected)
-            ? this.renderPointHandles(placed, box)
-            : nothing
-        }
+        ${this.renderControls(placed, box)}
       </div>
     `;
   }
@@ -2315,6 +2464,7 @@ export class OdsCanvas extends LitElement {
   /** The elements of an advanced dashboard, with their handles and guides. */
   private renderItems(): TemplateResult {
     const dashboard = this.dashboard;
+    const placedItems = withOffsets(dashboard.items);
     const workingAreaStyle = styleMap({
       ...percentBox(workingArea(dashboard), dashboard.display),
       "--snap-size": `${dashboard.display.snapSize * this.viewport.zoom}px`,
@@ -2325,10 +2475,11 @@ export class OdsCanvas extends LitElement {
         aria-hidden="true"
         style=${workingAreaStyle}
       ></div>
-      ${withOffsets(dashboard.items).map((placed) => this.renderPlaced(placed))}
+      ${placedItems.map((placed) => this.renderPlaced(placed))}
       ${this.renderSelectionBox()} ${this.renderMarquee()}
       ${this.guides.map((guide) => this.renderGuide(guide))}
       ${this.spacing.map((mark) => this.renderSpacing(mark))}
+      ${placedItems.map((placed) => this.renderLayoutHandles(placed))}
       ${this.renderGhost()} ${this.renderMarker()}
     `;
   }

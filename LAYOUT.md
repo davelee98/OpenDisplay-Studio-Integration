@@ -294,11 +294,20 @@ nothing then and says that the picture is late, or that it could not be drawn, w
 again. One from the library goes to the end, and screen readers hear its place. The 8 screen pixels
 at the sides of a nested container belong to the layout around it. An element dragged out keeps
 its frame, moved by as much as the pointer. The outermost automatic container, and an absolute
-one around it, move live with everything in them. Neither has handles, because another size of a
-group would scale the elements. Everything a drag does with a layout, the keyboard can do too,
+one around it, move live with everything in them. Everything a drag does with a layout, the keyboard can do too,
 with the keys of L5.2a and cut and paste. Inklet settings, visibility and names stay editable. An element
 without a frame can still be selected, moved, copied and deleted in the tree. A zero-sized
 placement has a frame and keeps the same protections as any other placed element.
+
+An element of a layout has a handle on the right for its `w` and one at the bottom for its `h`
+(L5.2c, `layout-resize.ts`). In Masonry, where the columns decide the width, there is only the one
+at the bottom. There is none along a row or column for an element with `grow`, and none for a text,
+an icon, a QR code, a line or a polygon, which keep their size in any frame. During the drag only
+the outline and the size on it change, without snapping. Then one rule is written in whole pixels,
+also in place of a percentage. The size starts from the frame of the last picture. While a new
+picture is on its way, the drag changes nothing and says so, as a drop does. The outermost
+automatic container has all handles, and its elements are arranged again after the drag. A group
+scales the box of an automatic container in it, but not its rules and elements.
 
 The panel sets one rule at a time and leaves the others as they were written. Choosing the
 value that applies anyway, or emptying a field, removes the rule. Only Columns, which a Grid
@@ -488,8 +497,8 @@ The table defines the visual subset for new Advanced containers. Track and
 area designers, drag-to-span and interactive gap resizing are outside this scope.
 
 Follow [L5.1 and L5.2](ROADMAP.md#milestone-0--lean-taffy) for inspector and canvas
-behavior. The controls of L5.1, the commands, keys and tree of L5.2a and dragging on the canvas
-(L5.2b) are there; resizing on the canvas follows. In automatic containers, edit child order and supported sizing
+behavior. The controls of L5.1, the commands, keys and tree of L5.2a and dragging and resizing on
+the canvas (L5.2b, L5.2c) are there. In automatic containers, edit child order and supported sizing
 rules.
 Use the backend's resolved positions for the overlay. An insertion marker shows
 the place during a drag. The backend computes the new frames on drop.

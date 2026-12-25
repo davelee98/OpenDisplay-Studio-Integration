@@ -134,6 +134,20 @@ describe("a group", () => {
     expect(locks(group).scalingBlockedBy).toEqual(["c"]);
   });
 
+  it("is not blocked by an element that a layout in it places and measures", () => {
+    const driven = withExpressions(textItem("t"), { size: "{{ 20 }}" });
+    const row = containerItem("row", [driven], {
+      layoutRules: { display: "flex" },
+    });
+    const group = containerItem("g", [row], { grouped: true });
+
+    expect(locks(group)).toEqual({
+      position: [],
+      handles: [],
+      scalingBlockedBy: [],
+    });
+  });
+
   it("is not blocked by an expression that only changes how an element looks", () => {
     const styled = withExpressions(textItem("t"), { color: "{{ 'red' }}" });
     const group = containerItem("g", [styled], { grouped: true });
