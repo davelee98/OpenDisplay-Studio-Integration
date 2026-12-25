@@ -370,8 +370,9 @@ call it.
 - Studio keeps this in memory only. After a restart of HA each display gets its next picture once.
 - If the same picture is already on its way to a display, a second send waits for it instead of
   starting over. If that upload fails, the second one sends. If several wait, only the one that came
-  in last sends, and the others end as `replaced` and are not sent again. If something newer was
-  sent to the display meanwhile, the second one sends nothing and ends like the upload it waited
+  in last sends, and the others end as `replaced`, or as `unchanged` if they waited for that new
+  attempt too. One whose automation was stopped while it waited does not count. If something newer
+  was sent to the display meanwhile, the second one sends nothing and ends like the upload it waited
   for: with its error, or with its status. Another picture, or `force`, replaces an upload at once.
 - An earlier send never replaces the picture of a later one. If a later send from Studio has begun its
   upload to a display while this dashboard was drawn or went to another display, that display does

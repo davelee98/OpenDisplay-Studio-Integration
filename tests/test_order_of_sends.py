@@ -136,6 +136,18 @@ class Home:
             pass
         return task, drawn
 
+    async def begin_waiting(self, dashboard_id: str) -> asyncio.Task[dict[str, Any]]:
+        """Send a picture that is on its way to the hall already."""
+        async with self.one_waits():
+            return self.hass.async_create_task(self.send(dashboard_id, self.hall))
+
+    async def fail(self, sender: asyncio.Task[dict[str, Any]]) -> None:
+        """Let the only upload to the hall fail, and the next ones arrive."""
+        self.displays.error = upload_error()
+        self.displays.finish(self.hall)
+        with pytest.raises(HomeAssistantError):
+            await sender
+
     @asynccontextmanager
     async def one_waits(self) -> AsyncIterator[None]:
         """End once a send has found the upload of its picture and waits for it."""
@@ -149,6 +161,13 @@ class Home:
         with patch.object(SentPictures, "running", note):
             yield
             await found.wait()
+
+
+async def stop(sender: asyncio.Task[dict[str, Any]]) -> None:
+    """Stop the automation that sends."""
+    sender.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await sender
 
 
 @pytest.fixture(params=[LatestWins, HacsLatestWins], ids=["core", "hacs"])
@@ -357,6 +376,21 @@ class TestADrawingTakesLong:
         assert home.displays.started == [home.hall] * 2
         assert home.shown[home.hall] == await media_picture(hass, x)
 
+    async def test_a_later_send_that_was_stopped_while_it_waited_does_not_count(
+        self, hass: HomeAssistant, home: Home
+    ) -> None:
+        x, y = await home.save("X"), await home.save("Y")
+        first = hass.async_create_task(home.send(x, home.hall))
+        await home.displays.next_start()
+        older, drawn = await home.begin_drawing_for_hall(y, "Y")
+        await stop(await home.begin_waiting(x))
+        await home.fail(first)
+        drawn.set()
+
+        assert await older == {home.hall: SENT}
+        assert home.displays.started == [home.hall] * 2
+        assert home.shown[home.hall] == await media_picture(hass, y)
+
     @pytest.mark.parametrize("sender", ["editor", "card", "action"])
     async def test_the_editor_hears_that_the_newest_picture_failed(
         self, hass: HomeAssistant, home: Home, call: Call, sender: str
@@ -384,3 +418,53 @@ class TestADrawingTakesLong:
         else:
             assert response["error"]["code"] == "send_failed"
             assert response["error"]["message"] == str(failed.value)
+
+
+class TestSeveralWaitForTheSamePicture:
+    async def test_only_the_latest_sends_if_that_picture_fails(
+        self, hass: HomeAssistant, home: Home
+    ) -> None:
+        x = await home.save("X")
+        first = hass.async_create_task(home.send(x, home.hall))
+        await home.displays.next_start()
+        others = [await home.begin_waiting(x) for _ in range(3)]
+        await home.fail(first)
+
+        assert [(await other)[home.hall] for other in others] == [
+            REPLACED,
+            REPLACED,
+            SENT,
+        ]
+        assert home.displays.started == [home.hall] * 2
+
+    async def test_the_one_before_sends_if_the_latest_was_stopped(
+        self, hass: HomeAssistant, home: Home
+    ) -> None:
+        x = await home.save("X")
+        first = hass.async_create_task(home.send(x, home.hall))
+        await home.displays.next_start()
+        second = await home.begin_waiting(x)
+        await stop(await home.begin_waiting(x))
+        await home.fail(first)
+
+        assert await second == {home.hall: SENT}
+        assert home.displays.started == [home.hall] * 2
+        assert home.shown[home.hall] == await media_picture(hass, x)
+
+    async def test_one_that_joins_the_new_attempt_is_unchanged(
+        self, hass: HomeAssistant, home: Home
+    ) -> None:
+        """The later send began to wait first, so it is also the first to go on."""
+        x = await home.save("X")
+        first = hass.async_create_task(home.send(x, home.hall))
+        await home.displays.next_start()
+        second, drawn = await home.begin_drawing_for_hall(x, "X")
+        del home.held["X"]
+        third = await home.begin_waiting(x)
+        async with home.one_waits():
+            drawn.set()
+        await home.fail(first)
+
+        assert await third == {home.hall: SENT}
+        assert await second == {home.hall: UNCHANGED}
+        assert home.displays.started == [home.hall] * 2

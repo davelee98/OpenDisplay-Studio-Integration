@@ -219,7 +219,7 @@ async def _async_settled(
 
     Both a picture that is there and one on its way count as sent by this request, so
     that no earlier one replaces it. If the upload fails, only the latest request that
-    waited sends again.
+    still waited sends again.
     """
     sent_pictures = _sent_pictures(hass)
     picture = picture_key(hass, device_id, drawing)
@@ -231,8 +231,10 @@ async def _async_settled(
         upload = sent_pictures.running(device_id, picture)
         if upload is None:
             break
+        with sent_pictures.joined(drawing.request, device_id):
+            await upload.ended.wait()
+        # Whoever got here was not stopped, and sends again if that is needed.
         sent_pictures.note_request(drawing.request, device_id)
-        await upload.ended.wait()
         waited_for = upload
     if waited_for is None or sent_pictures.is_newest(waited_for.delivery):
         return None

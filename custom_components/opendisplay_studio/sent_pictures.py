@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import defaultdict
+from contextlib import contextmanager
 from copy import copy
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -29,7 +30,7 @@ from .devices import OPENDISPLAY_DOMAIN
 from .listeners import Listeners
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping
+    from collections.abc import Callable, Iterator, Mapping
     from datetime import datetime
 
     from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant
@@ -121,6 +122,8 @@ class _Display:
     latest: Delivery | None = None
     # The number of the latest request that sent the newest picture, or relies on it.
     latest_request: int = 0
+    # The numbers of those that wait for an upload of their picture by another request.
+    joined_requests: set[int] = field(default_factory=set)
     waiting: list[Delivery] = field(default_factory=list)
     delivered_at: datetime | None = None
     # Events that no waiting picture explains, while an upload has no answer yet.
@@ -172,18 +175,33 @@ class SentPictures:
         display = self._displays[device_id]
         display.latest_request = max(display.latest_request, request)
 
+    @contextmanager
+    def joined(self, request: int, device_id: str) -> Iterator[None]:
+        """
+        Count a request as begun only while it waits for the upload of another one.
+
+        If it is stopped meanwhile and that upload fails, an earlier one has to send.
+        """
+        requests = self._displays[device_id].joined_requests
+        requests.add(request)
+        try:
+            yield
+        finally:
+            requests.discard(request)
+
     def newer_than(self, request: int, device_id: str) -> Delivery | None:
         """
         Return the newest picture for a display if it is that of a later request.
 
         A later request counts once its upload has begun, however that ends, or once it
-        relies on a picture that is there or on its way, see `note_request`. One that
-        cannot be drawn never keeps an earlier picture away.
+        relies on a picture that is there or on its way, see `note_request` and
+        `joined`. One that cannot be drawn never keeps an earlier picture away.
         """
         display = self._displays.get(device_id)
-        if display is None or display.latest_request <= request:
+        if display is None:
             return None
-        return display.latest
+        newest = max({display.latest_request, *display.joined_requests})
+        return display.latest if newest > request else None
 
     def latest(self, device_id: str) -> Delivery | None:
         """Return the newest picture sent to a display."""
