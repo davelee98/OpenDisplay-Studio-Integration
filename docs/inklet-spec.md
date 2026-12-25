@@ -1497,7 +1497,7 @@ Related: R 13.2, R 13.3, R 14.4, L 1, L 2, L 3
 
 _To be written._
 
-Related: R 8.3.2, R 13.3, L 1, L 2, L 3, B11, B32
+Related: R 13.3, L 1, L 2, L 3, B11, B32
 
 ### Failure behaviour
 
