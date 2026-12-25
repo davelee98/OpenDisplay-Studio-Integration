@@ -41,9 +41,13 @@ export class OdsPopover extends LitElement {
         padding: 10px 12px 12px;
         border: 1px solid var(--studio-border);
         border-radius: 12px;
+        /* The browser gives a part in the top layer its own black. */
+        color: var(--studio-text);
         background: var(--studio-surface);
         box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
         user-select: none;
+        /* The bar with the button may keep its own texts in one line. */
+        white-space: normal;
       }
       header {
         display: flex;

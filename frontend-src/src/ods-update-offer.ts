@@ -22,8 +22,9 @@ import { baseStyles, hintStyles } from "./studio-styles";
 import type { Dashboard, HomeAssistant, ScheduledDisplay } from "./types";
 
 /**
- * After a send from the editor: offers to keep the display up to date with the dashboard, and
- * says so if it is kept up to date with another one, which then comes back.
+ * After a send from the editor: offers to keep the displays up to date with the dashboard. Of
+ * a single one it says if it is kept up to date with another dashboard, which then comes back;
+ * of several, that is in the line of each.
  */
 @customElement("ods-update-offer")
 export class OdsUpdateOffer extends LitElement {
@@ -55,6 +56,8 @@ export class OdsUpdateOffer extends LitElement {
   @property({ attribute: false }) public hass?: HomeAssistant;
   /** The dashboard as it was sent. */
   @property({ attribute: false }) public sent!: Dashboard;
+  /** The displays that it was sent to. */
+  @property({ attribute: false }) public deviceIds: string[] = [];
   /** Says in the page what became of a change after this offer is gone. */
   @property({ attribute: false }) public tell?: (news: GuideNews) => void;
   /** Whether it was sent as it is stored, as Ready, and was not changed since. */
@@ -62,7 +65,8 @@ export class OdsUpdateOffer extends LitElement {
 
   @state() private isSaving = false;
   @state() private isAccepted = false;
-  @state() private failure = "";
+  /** Why it was not stored for some of the displays. */
+  @state() private failures: string[] = [];
 
   @query(".hint-text") private text?: HTMLElement;
 
@@ -72,36 +76,56 @@ export class OdsUpdateOffer extends LitElement {
     if (!changed.has("sent")) return;
     this.isSaving = false;
     this.isAccepted = false;
-    this.failure = "";
+    this.failures = [];
+  }
+
+  /** Those that Home Assistant knows. */
+  private get displays(): ScheduledDisplay[] {
+    return this.deviceIds.flatMap((id) => this.watch.find(id) ?? []);
   }
 
   private close(): void {
     emit(this, "update-offer-close");
   }
 
+  /** Why the display is not kept up to date, if that failed. */
+  private async keepOne(
+    hass: HomeAssistant,
+    { deviceId, name }: ScheduledDisplay
+  ): Promise<{ name: string; reason: string } | undefined> {
+    try {
+      const changes = { dashboardId: this.sent.id, automatic: true };
+      await api.setDisplaySchedule(hass, deviceId, changes);
+      return undefined;
+    } catch (error) {
+      return { name, reason: scheduleFailure(error) };
+    }
+  }
+
   private async keep(): Promise<void> {
     const { hass, sent } = this;
-    const { deviceId } = sent.display;
-    const name = this.watch.find(deviceId)?.name ?? "";
-    if (!hass || !deviceId || this.isSaving) return;
+    const displays = this.displays.filter(
+      (display) => !isKeptWith(display, sent.id)
+    );
+    if (!hass || displays.length === 0 || this.isSaving) return;
     this.isSaving = true;
     this.isAccepted = true;
-    this.failure = "";
-    let failure = "";
-    try {
-      const changes = { dashboardId: sent.id, automatic: true };
-      await api.setDisplaySchedule(hass, deviceId, changes);
-    } catch (error) {
-      failure = scheduleFailure(error);
-    }
+    this.failures = [];
+    const answers = await Promise.all(
+      displays.map((display) => this.keepOne(hass, display))
+    );
+    const failed = answers.filter((answer) => answer !== undefined);
+    const named = failed.map(({ name, reason }) =>
+      strings.displays.about(name, reason)
+    );
     // The editor was left, or another picture was sent meanwhile.
     if (sent !== this.sent || !this.isConnected) {
-      const text = strings.displays.about(name, failure);
-      if (failure) this.tell?.({ type: "warning", text });
+      for (const text of named) this.tell?.({ type: "warning", text });
       return;
     }
     this.isSaving = false;
-    this.failure = failure;
+    this.failures =
+      displays.length > 1 ? named : failed.map(({ reason }) => reason);
     await this.keepFocus();
   }
 
@@ -130,7 +154,8 @@ export class OdsUpdateOffer extends LitElement {
     `;
   }
 
-  private renderButton(display: ScheduledDisplay): TemplateResult {
+  private renderButton(displays: ScheduledDisplay[]): TemplateResult {
+    const { keep, keepSeveral } = strings.displays.offer;
     return html`
       <div class="actions">
         <ha-button
@@ -139,57 +164,61 @@ export class OdsUpdateOffer extends LitElement {
           @click=${this.keep}
         >
           <span class="label">
-            ${strings.displays.offer.keep(display.name)}
+            ${displays.length > 1 ? keepSeveral : keep(displays[0].name)}
           </span>
         </ha-button>
       </div>
     `;
   }
 
+  /** The usual dashboards that this one takes the place of, unless they were told of. */
+  private renderReplaced(displays: ScheduledDisplay[]): TemplateResult[] {
+    return displays.flatMap((display) => {
+      const replaced = replacedDashboard(display, this.sent.id);
+      if (!replaced || returningDashboard(display, this.sent.id)) return [];
+      return html`
+        <p>${strings.displays.offer.replaces(display.name, replaced)}</p>
+      `;
+    });
+  }
+
   private renderOffer(
-    display: ScheduledDisplay
+    displays: ScheduledDisplay[]
   ): TemplateResult | typeof nothing {
     const text = strings.displays.offer;
-    const { sent, failure } = this;
-    const returning = returningDashboard(display, sent.id);
-    const replaced = replacedDashboard(display, sent.id);
+    const [first] = displays;
+    const returning =
+      this.deviceIds.length === 1
+        ? returningDashboard(first, this.sent.id)
+        : undefined;
     if (!returning && !this.canKeep) return nothing;
-    const lead = returning ? text.returns(display.name, returning) : text.ask;
+    const lead = returning ? text.returns(first.name, returning) : text.ask;
     return this.renderHint(
       "info",
       html`
-        ${
-          failure
-            ? html`
-                <p role="alert">${failure}</p>
-              `
-            : nothing
-        }
+        ${this.failures.map(
+          (failure) => html`
+            <p role="alert">${failure}</p>
+          `
+        )}
         <p>${lead}</p>
-        ${
-          replaced && !returning
-            ? html`
-                <p>${text.replaces(display.name, replaced)}</p>
-              `
-            : nothing
-        }
+        ${this.renderReplaced(displays)}
       `,
-      this.canKeep ? this.renderButton(display) : nothing
+      this.canKeep ? this.renderButton(displays) : nothing
     );
   }
 
   protected render(): TemplateResult | typeof nothing {
-    const display = this.watch.find(this.sent.display.deviceId);
-    if (!display || this.watch.news?.error) return nothing;
-    const isKept = isKeptWith(display, this.sent.id);
-    const isDone = isKept && this.isAccepted && !this.isSaving;
-    if (isDone) {
-      return this.renderHint(
-        "success",
-        strings.displays.offer.kept(display.name)
-      );
-    }
-    return isKept && !this.isSaving ? nothing : this.renderOffer(display);
+    const { displays } = this;
+    if (displays.length === 0 || this.watch.news?.error) return nothing;
+    // While it is being stored, the offer stays as it was.
+    const open = this.isSaving
+      ? displays
+      : displays.filter((display) => !isKeptWith(display, this.sent.id));
+    if (open.length > 0) return this.renderOffer(open);
+    if (!this.isAccepted) return nothing;
+    const names = displays.map(({ name }) => name).join(", ");
+    return this.renderHint("success", strings.displays.offer.kept(names));
   }
 }
 

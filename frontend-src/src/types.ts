@@ -1017,6 +1017,27 @@ export interface SentDashboard {
   isReplaced: boolean;
 }
 
+/** What became of the picture for one of several displays, or why it was not sent. */
+export type DisplaySendResult =
+  | {
+      deviceId: string;
+      delivery: Delivery;
+      isReplaced: boolean;
+      error?: undefined;
+    }
+  | {
+      deviceId: string;
+      delivery?: undefined;
+      isReplaced?: undefined;
+      error: string;
+    };
+
+/** The answer to a send to several displays, one result for each in the order asked. */
+export interface SentToDisplays {
+  results: DisplaySendResult[];
+  sourcePrompts: string[];
+}
+
 /** The time of each day in which a display is not updated by itself, such as `22:00`. */
 export interface QuietHours {
   from: string;

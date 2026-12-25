@@ -70,6 +70,7 @@ import type {
   RenderWarning,
   SavedDashboard,
   StarterRequest,
+  SentToDisplays,
 } from "./types";
 
 const primitiveDefinitions = loadPrimitiveDefinitions();
@@ -1470,7 +1471,27 @@ const subscribeMessage: HomeAssistant["connection"]["subscribeMessage"] = (
   return source(callback, message, options);
 };
 
-let sendsAreRefused = false;
+/** The displays that no picture gets to, or all of them. */
+let refusedDisplays: string[] | "all" = [];
+const refusesSend = (deviceId: unknown): boolean =>
+  refusedDisplays === "all" || refusedDisplays.includes(String(deviceId));
+const REFUSED = "The display refused it";
+
+/** What the backend answers to a send: one result for each display, and what it asks for. */
+const sentTo = (dashboard: Dashboard, deviceIds: string[]): SentToDisplays => ({
+  results: deviceIds.map((deviceId) => {
+    if (refusesSend(deviceId)) return { deviceId, error: REFUSED };
+    const delivery = deliveries.send(deviceId, {
+      dashboardId: dashboard.id,
+      dashboardName: dashboard.name,
+    });
+    return { deviceId, delivery, isReplaced: false };
+  }),
+  sourcePrompts: widgetsAwaitingSources(
+    dashboard.items,
+    installedWidgets(hass.language)
+  ).map((item) => item.name),
+});
 
 const hass: HomeAssistant = {
   language,
@@ -1552,23 +1573,19 @@ const hass: HomeAssistant = {
       } as T;
     }
     if (message.type === "opendisplay_studio/send_to_device") {
-      if (sendsAreRefused) {
-        return refuse("send_failed", "The display refused it");
-      }
       const dashboard = message.dashboard as Dashboard;
-      const prompts = widgetsAwaitingSources(
-        dashboard.items,
-        installedWidgets(hass.language)
-      );
-      const delivery = deliveries.send(String(dashboard.display.deviceId), {
-        dashboardId: dashboard.id,
-        dashboardName: dashboard.name,
-      });
-      return {
-        sourcePrompts: prompts.map((item) => item.name),
-        isReplaced: false,
-        delivery,
-      } as T;
+      const { results, sourcePrompts } = sentTo(dashboard, [
+        String(dashboard.display.deviceId),
+      ]);
+      const [{ delivery, isReplaced, error }] = results;
+      if (error) return refuse("send_failed", error);
+      return { sourcePrompts, delivery, isReplaced } as T;
+    }
+    if (message.type === "opendisplay_studio/send_to_displays") {
+      return sentTo(
+        message.dashboard as Dashboard,
+        message.device_ids as string[]
+      ) as T;
     }
     if (message.type === "opendisplay_studio/send_orientation_card") {
       if (!displayDevices.some(({ id }) => id === message.device_id)) {
@@ -1818,7 +1835,8 @@ declare global {
       /** Another window sends a dashboard of this name to the display. */
       sendElsewhere: (deviceId: string, name: string) => void;
       /** From now on every send to a display fails. */
-      refuseSends: () => void;
+      /** From now on these displays get no picture, or none does. */
+      refuseSends: (deviceIds?: string[]) => void;
       acceptSends: () => void;
       deliveryListeners: (deviceId: string) => number;
       /** What the backend knows about the displays and what they show by themselves. */
@@ -1881,11 +1899,11 @@ window.__ODS_E2E__ = {
     deliveries.end(deviceId, "dropped", reason),
   sendElsewhere: (deviceId, name) =>
     void deliveries.send(deviceId, { dashboardId: name, dashboardName: name }),
-  refuseSends: () => {
-    sendsAreRefused = true;
+  refuseSends: (deviceIds) => {
+    refusedDisplays = deviceIds ?? "all";
   },
   acceptSends: () => {
-    sendsAreRefused = false;
+    refusedDisplays = [];
   },
   deliveryListeners: (deviceId) => deliveries.listening(deviceId),
   displays,

@@ -201,7 +201,8 @@ import {
 import type { InsertionSlot } from "./insertion-slot";
 import { dashboardFromStarter, isMadeFor, starterFailure } from "./starters";
 import { DashboardPictures } from "./dashboard-pictures";
-import { DeliveryWatch, NOTICE_MS } from "./delivery-watch";
+import { NOTICE_MS } from "./delivery-watch";
+import { DisplayDeliveries } from "./display-deliveries";
 import {
   planLayoutChange,
   type ContainerLayout,
@@ -301,6 +302,7 @@ import "./ods-code-view";
 import "./ods-yaml-view";
 import "./ods-confirm-dialog";
 import "./ods-dashboard-settings";
+import "./ods-delivery-lines";
 import "./ods-delivery-status";
 import "./ods-conflict-dialog";
 import "./ods-versions-dialog";
@@ -624,8 +626,17 @@ export class OdsApp extends LitElement {
   @state() private widgetErrors: WidgetLoadError[] = [];
   @state() private notice = "";
   @state() private sending = false;
-  /** The picture sent last from the editor, and whether its dashboard was saved and Ready. */
-  @state() private sent?: { dashboard: Dashboard; isSavedReady: boolean };
+  /** What was sent last from the editor, where to, and whether it was saved and Ready. */
+  @state() private sent?: {
+    dashboard: Dashboard;
+    deviceIds: string[];
+    isSavedReady: boolean;
+  };
+  /** The displays the user ticked to send to, for the open dashboard with that display. */
+  @state() private sendChoice?: {
+    ownId: string | null;
+    deviceIds: string[];
+  };
   /** A dashboard file waiting for the user to confirm its import. */
   @state() private importing?: PendingImport;
   /** The edited YAML of the open dashboard, until it is applied or discarded. */
@@ -769,7 +780,9 @@ export class OdsApp extends LitElement {
     (dashboardId, draw) => this.askForPicture(dashboardId, draw),
     () => this.requestUpdate()
   );
-  private readonly deliveries = new DeliveryWatch(() => this.requestUpdate());
+  private readonly deliveries = new DisplayDeliveries(() =>
+    this.requestUpdate()
+  );
   private readonly guide = new GuideSession({
     hass: () => this.hass,
     dashboards: () => this.dashboards,
@@ -1456,18 +1469,51 @@ export class OdsApp extends LitElement {
   }
 
   private async sendToDevice(): Promise<void> {
+    const deviceId = this.current?.display.deviceId;
+    await this.sendCurrent(
+      () => this.deliveries.beginSend(),
+      api.sendToDevice,
+      ({ isReplaced }) => (deviceId && !isReplaced ? [deviceId] : [])
+    );
+  }
+  private async sendToDisplays(
+    event: OdsEvent<"send-to-displays">
+  ): Promise<void> {
+    const { targets } = event.detail;
+    const deviceIds = targets.map(({ id }) => id);
+    await this.sendCurrent(
+      () => this.deliveries.beginSendTo(targets),
+      (hass, dashboard) => api.sendToDisplays(hass, dashboard, deviceIds),
+      ({ results }) =>
+        results
+          .filter(({ delivery, isReplaced }) => delivery && !isReplaced)
+          .map(({ deviceId }) => deviceId)
+    );
+  }
+  /** Sends the open dashboard as it is now, saved or not; `sentTo` says where it went. */
+  private async sendCurrent<Answer>(
+    begin: () => {
+      isWanted: () => boolean;
+      answer: (answer: Answer) => void;
+    },
+    ask: (hass: HomeAssistant, dashboard: Dashboard) => Promise<Answer>,
+    sentTo: (answer: Answer) => string[]
+  ): Promise<void> {
     const { hass, current: dashboard } = this;
-    if (!hass || !dashboard) return;
+    // A second press can come before the button is disabled.
+    if (!hass || !dashboard || this.sending) return;
     const isSavedReady = !this.dirty && dashboard.status === "ready";
     this.sending = true;
     this.sent = undefined;
     this.error = "";
-    const send = this.deliveries.beginSend();
+    const send = begin();
     try {
-      const answer = await api.sendToDevice(hass, dashboard);
+      const answer = await ask(hass, dashboard);
       send.answer(answer);
-      const isWanted = send.isWanted() && !answer.isReplaced;
-      if (isWanted) this.sent = { dashboard, isSavedReady };
+      const deviceIds = sentTo(answer);
+      if (send.isWanted() && deviceIds.length > 0) {
+        this.sent = { dashboard, deviceIds, isSavedReady };
+      }
     } catch (error) {
       if (!send.isWanted()) return;
       this.error = messageFrom(error, strings.app.sendFailed);
@@ -1500,6 +1546,7 @@ export class OdsApp extends LitElement {
   private loadDashboard(dashboard: Dashboard): void {
     this.leaveCurrentItems();
     this.current = structuredClone(dashboard);
+    this.sendChoice = undefined;
     this.basicStep = widgetsOf(dashboard).length > 0 ? "widgets" : "layout";
     this.dirty = false;
     this.clearHistory();
@@ -1507,9 +1554,12 @@ export class OdsApp extends LitElement {
     this.checkDisplay();
     void this.composePreview();
   }
-  /** The display may have another size since the dashboard was made for it. */
+  /**
+   * Its display may have another size since the dashboard was made for it, and there may be
+   * others that it can be sent to.
+   */
   private checkDisplay(): void {
-    if (this.current?.display.deviceId) void this.loadDisplayDevices();
+    void this.loadDisplayDevices();
   }
   /**
    * Before other items take their place: a drag ends and puts back what it moved, and an open
@@ -1932,6 +1982,19 @@ export class OdsApp extends LitElement {
         </ha-button>
       </ha-alert>
     `;
+  }
+
+  /** What the user ticked, unless the dashboard has another display since. */
+  private get chosenDisplays(): string[] | undefined {
+    const { sendChoice, current } = this;
+    return sendChoice?.ownId === current?.display.deviceId
+      ? sendChoice?.deviceIds
+      : undefined;
+  }
+
+  private onSendChoice(event: OdsEvent<"send-choice-change">): void {
+    const ownId = this.current?.display.deviceId ?? null;
+    this.sendChoice = { ownId, deviceIds: event.detail.deviceIds };
   }
 
   private get deviceName(): string {
@@ -4793,6 +4856,23 @@ export class OdsApp extends LitElement {
     void this.focusPage();
   }
 
+  /** After a send to others than its own display: what became of each picture. */
+  private renderDeliveryLines(): TemplateResult | typeof nothing {
+    const lines = this.deliveries.lines(this.hass, this.deviceName);
+    if (lines.length === 0) return nothing;
+    const { sent } = this;
+    // Of a single display, the offer below says it.
+    const sentId = sent && sent.deviceIds.length > 1 ? sent.dashboard.id : "";
+    return html`
+      <ods-delivery-lines
+        .hass=${this.hass}
+        .lines=${lines}
+        .sentId=${sentId}
+        @delivery-status-close=${this.closeDeliveryStatus}
+      ></ods-delivery-lines>
+    `;
+  }
+
   private closeUpdateOffer(): void {
     this.sent = undefined;
     void this.focusPage();
@@ -4806,6 +4886,7 @@ export class OdsApp extends LitElement {
       <ods-update-offer
         .hass=${this.hass}
         .sent=${sent.dashboard}
+        .deviceIds=${sent.deviceIds}
         .tell=${this.tellNews}
         .canKeep=${sent.isSavedReady && sent.dashboard === current}
         @update-offer-close=${this.closeUpdateOffer}
@@ -4922,7 +5003,7 @@ export class OdsApp extends LitElement {
           .message=${this.deliveries.message(this.hass)}
           @delivery-status-close=${this.closeDeliveryStatus}
         ></ods-delivery-status>
-        ${this.renderUpdateOffer()}
+        ${this.renderDeliveryLines()} ${this.renderUpdateOffer()}
         ${this.guideNews.map((news) => this.renderGuideHint(news))}
         ${this.renderRefusal()} ${this.renderLayoutNote()}
         ${this.renderNarrowWarning()}
@@ -4959,6 +5040,10 @@ export class OdsApp extends LitElement {
           .dirty=${this.dirty}
           .saving=${this.saving}
           .sending=${this.sending}
+          .devices=${this.displayDevices}
+          .unavailable=${this.unavailableDisplays}
+          .sendChoice=${this.chosenDisplays}
+          .language=${this.language}
           @show-dashboards=${this.showGallery}
           @dashboard-name-change=${this.onNameChange}
           @dashboard-settings-open=${this.openDashboardSettings}
@@ -4966,6 +5051,9 @@ export class OdsApp extends LitElement {
           @toggle-ready=${this.toggleReady}
           @dashboard-save=${this.saveDashboard}
           @send-to-device=${this.sendToDevice}
+          @send-menu-open=${this.checkDisplay}
+          @send-choice-change=${this.onSendChoice}
+          @send-to-displays=${this.sendToDisplays}
           @dashboard-export=${this.exportDashboard}
           @dashboard-import=${this.onImport}
           @help-open=${() => {

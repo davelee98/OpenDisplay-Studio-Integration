@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Send the open dashboard to several displays at once. When other displays have the same size, a
+  small arrow beside "Send to device" opens a list of them. Tick those you want, and Studio tells the
+  result for each. A dashboard without a display can be sent this way too.
+- The buttons at the top of the editor no longer cover the tabs in a window of medium width. Export
+  and Import are icons now, and on a phone every button is on the screen.
 - Studio can keep how many pixels the frame of a display hides at each edge. Every dashboard then
   gets smaller on that display, so that nothing is behind the frame. Text stays as sharp as before.
   The fields to enter the numbers follow in the panel.

@@ -16,6 +16,7 @@ import type {
   SavedDashboard,
   SendingPreview,
   SentDashboard,
+  SentToDisplays,
   IconCatalog,
   GridLayout,
   ImportChoices,
@@ -253,6 +254,18 @@ export const sendToDevice = (
   hass.callWS<SentDashboard>({
     type: "opendisplay_studio/send_to_device",
     dashboard: structuredClone(dashboard),
+  });
+
+/** Draws the dashboard once and uploads it to these displays, one after another. */
+export const sendToDisplays = (
+  hass: HomeAssistant,
+  dashboard: Dashboard,
+  deviceIds: string[]
+): Promise<SentToDisplays> =>
+  hass.callWS<SentToDisplays>({
+    type: "opendisplay_studio/send_to_displays",
+    dashboard: structuredClone(dashboard),
+    device_ids: deviceIds,
   });
 
 /**
