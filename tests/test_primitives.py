@@ -99,6 +99,24 @@ def test_defaults_alone_make_a_valid_primitive(primitive_type: str) -> None:
         assert field["key"] in normalized
 
 
+@pytest.mark.parametrize("angle", [30, 30.5, -359.75])
+def test_an_arc_begins_and_ends_at_any_part_of_a_degree(angle: float) -> None:
+    arc = {"type": "arc", "x": 50, "y": 50, "start_angle": angle, "end_angle": angle}
+
+    normalized = normalize(arc)
+
+    assert (normalized["start_angle"], normalized["end_angle"]) == (angle, angle)
+    assert isinstance(normalized["start_angle"], type(angle))
+
+
+@pytest.mark.parametrize("angle", [720.5, float("nan"), "30.5"])
+def test_an_arc_keeps_its_angles_within_two_turns(angle: object) -> None:
+    arc = {"type": "arc", "x": 50, "y": 50, "end_angle": angle}
+
+    with pytest.raises(DashboardValidationError, match="end_angle"):
+        normalize(arc)
+
+
 def test_text_keeps_the_documented_field_order_and_fills_defaults() -> None:
     normalized = normalize({"type": "text", "value": " Hello ", "x": 5, "y": 6})
 

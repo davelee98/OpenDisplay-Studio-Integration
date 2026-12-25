@@ -36,10 +36,12 @@ class _Failed(Exception):  # noqa: N818
     """One expression did not produce a usable value."""
 
 
-def _coerce(shape: str, value: object) -> object:
-    """Bring a rendered value to what its field's shape accepts."""
+def _coerce(definition: dict[str, Any], value: object) -> object:
+    """Bring a rendered value to what its field accepts."""
+    shape = definition["shape"]
     if shape in _NUMERIC_SHAPES and isinstance(value, float):
-        return round(value)
+        keeps_fraction = definition.get("decimal", False) and not value.is_integer()
+        return value if keeps_fraction else round(value)
     if shape in _TEXT_SHAPES and isinstance(value, int | float):
         return str(value)
     return value
@@ -131,12 +133,12 @@ class _Resolver:
         self, primitive_type: str, key: str, template: str, *, relative: bool
     ) -> object:
         value = self._render(template)
-        shape = self._primitives.field(primitive_type, key)["shape"]
+        definition = self._primitives.field(primitive_type, key)
         try:
             return self._primitives.normalize_field(
                 primitive_type,
                 key,
-                _coerce(shape, value),
+                _coerce(definition, value),
                 (self._width, self._height),
                 relative=relative,
             )

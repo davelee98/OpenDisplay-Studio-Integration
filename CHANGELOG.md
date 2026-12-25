@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The start and end angle of an arc can have a fraction, such as 22.5 degrees, also from a template.
 - Keep dashboards clear of the frame around a display. Enter how many pixels the frame hides at each
   edge, in the settings under Displays, and every dashboard on that display gets a little smaller, so
   that nothing is behind the frame. Text stays as sharp as before. The editor shows the hidden edges
@@ -17,7 +18,8 @@
   reached, firmware and what it has. What Home Assistant does not know is told as unknown, and never
   as a warning. The page that shows it follows in the panel.
 - The buttons at the top of the editor no longer cover the tabs in a window of medium width. Export
-  and Import are icons now, and on a phone every button is on the screen.
+  and Import are icons now, and on a phone the buttons no longer run off the screen. There Export is
+  not offered.
 - Agenda says how many events it leaves out, with "+3 more" as its last line. It counts the events
   that have no room and those after "Number of events", within the days that Agenda looks ahead. An
   Agenda that already leaves out events gets this line too, so its text can become smaller, or the

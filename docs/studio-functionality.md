@@ -3,9 +3,9 @@
 Studio turns one dashboard into one e-paper image at a chosen resolution. An administrator
 designs the dashboard in Home Assistant (HA). The backend reads live data, compiles OpenDisplay
 Language (ODL) elements and draws a PNG with `odl-renderer`. The same design can be previewed,
-sent once to a device or published as a dynamic HA Media Source.
+sent to a display, kept up to date there or published as a dynamic HA Media Source.
 
-This inventory covers the implementation at `6b03815` (Studio 0.3.0). It follows the source and
+This inventory covers the `studio_v2` branch after Studio 0.3.0. It follows the source and
 existing behavior tests. It does not measure hardware performance or verify a live installation.
 The [roadmap](../ROADMAP.md) describes intended behavior and future work. The
 [layout plan](../LAYOUT.md) coordinates Studio with the layout and rendering libraries.
@@ -362,7 +362,9 @@ immediately and names the widgets whose source prompts appear in the sent pictur
 
 The [widget catalog](widgets/README.md) gives sizes, options and pictured examples for the
 built-in widgets. Widgets combine source selections with presentation options. Shared controls
-include frame visibility, corner radius, foreground, background and font.
+include frame visibility, corner radius, foreground, background and font. The panel shows an option
+only when it matters. A hidden one keeps its value, and
+[`showWhen`](inklet-spec.md#options) says when it shows.
 
 | Widget | Input and result |
 |---|---|
@@ -902,8 +904,9 @@ See [rendering](../custom_components/opendisplay_studio/delivery.py),
 ### Keeping displays up to date
 
 The tab **Displays** of the settings has a card for each display that Home Assistant has reached at
-least once. A change is stored at once. If that fails, the card shows the stored value again and says
-why. The cards follow every change, whoever makes it.
+least once. A change is stored at once, except the pixels under **Hidden by the frame**. If that
+fails, the card shows the stored value again and says why. The cards follow every change, whoever
+makes it.
 
 | On the card | What it says or does |
 |---|---|
@@ -995,8 +998,7 @@ See the [rules of the cards](../frontend-src/src/display-schedules.ts) and the
   and the number of items.
 - Schema version 1 has no migrations. Records that fail validation are kept as
   [broken dashboards](#setup-and-dashboard-management). Keep HA backups before upgrades.
-  Multiple screens per dashboard and resizing elements of automatic layouts on the canvas remain
-  outside this implementation.
+  Multiple screens per dashboard remain outside this implementation.
 
 The [widget SDK](widget-sdk.md) covers manifests, translations, optional providers and pure
 renderers. The SDK provides layout, text fitting, dial, formatting and ODL helpers. Run
