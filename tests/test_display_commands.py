@@ -15,6 +15,7 @@ from custom_components.opendisplay_studio.schedule_store import (
     ScheduleStore,
 )
 from custom_components.opendisplay_studio.stored_file import SaveUnconfirmedError
+from custom_components.opendisplay_studio.validation import DashboardValidationError
 
 from . import test_paced_sends as paced
 from .test_paced_sends import at
@@ -110,6 +111,23 @@ async def test_every_display_and_each_change(
     _, hall = await panel.newest()
     assert hall["lastDeliveredAt"] == at(0.2).isoformat()
     home.studio.auto_refresh.stop()
+
+
+async def test_nothing_is_told_after_the_panel_was_closed(
+    hass: HomeAssistant, home: Home, panel: Panel, call: Call
+) -> None:
+    listeners = hass.bus.async_listeners()
+    await panel.subscribe()
+    assert hass.bus.async_listeners() != listeners
+    await panel.client.send_json_auto_id(
+        {"type": "unsubscribe_events", "subscription": 1}
+    )
+    assert (await panel.client.receive_json())["success"]
+
+    assert (await call(SET, device_id=home.hall, minimumMinutes=5))["success"]
+
+    assert await panel.newest() == []
+    assert hass.bus.async_listeners() == listeners
 
 
 async def test_why_a_picture_waits(
@@ -339,3 +357,12 @@ class TestTheFile:
         quarter = timedelta(minutes=15)
         assert store.minimum_interval("hall") == quarter
         assert store.longest_interval("hall") == quarter
+        # So the user can still change something else, but not choose this one again.
+        await store.async_change("hall", "Hall", {"automatic": False})
+        await store.async_change("hall", "Hall", {"dashboardId": "another"})
+        schedule = store.get("hall")
+        assert schedule is not None
+        assert (schedule.dashboard_id, schedule.is_automatic) == ("another", False)
+        for changes in ({"longestMinutes": 5}, {"minimumMinutes": None}):
+            with pytest.raises(DashboardValidationError, match=r"\(15\)"):
+                await store.async_change("hall", "Hall", changes)

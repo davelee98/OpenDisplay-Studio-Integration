@@ -137,7 +137,9 @@ class ScheduleStore:
             displays = self._data["displays"]
             entry = with_changes(displays.get(device_id), changes)
             schedule = parse_schedule(name, entry)
-            if schedule.minimum_minutes is None:
+            # The default can grow. The user can still change everything else then.
+            is_changed = "minimumMinutes" in changes or "longestMinutes" in changes
+            if is_changed and schedule.minimum_minutes is None:
                 minimum = default_minimum(self._hass, device_id)
                 check_longest(name, schedule, minimum)
             entry |= schedule.as_dict()
