@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { settleDrop } from "./automatic-children";
 import {
   backgroundFormData,
   backgroundFromForm,
@@ -8,7 +9,6 @@ import {
   insertOnDisplay,
   reparentByDrop,
   setContainerBackground,
-  settleDrop,
 } from "./container-ops";
 import { moveLayer, renameItem, setItemNumber } from "./dashboard-ops";
 import {

@@ -1,4 +1,3 @@
-import { displayOrigin, keepInReach } from "./automatic-children";
 import { defaultItemName } from "./item-names";
 import { createId } from "./ids";
 import { itemBounds, translateItem } from "./geometry";
@@ -6,6 +5,7 @@ import {
   allItems,
   ancestors,
   commonParent,
+  displayOrigin,
   inDrawingOrder,
   insertItem,
   isAutomatic,
@@ -18,7 +18,6 @@ import type {
   ContainerItem,
   Dashboard,
   ItemBounds,
-  PrimitiveDefinition,
   StudioItem,
 } from "./types";
 
@@ -201,21 +200,6 @@ export const reparentByDrop = (
   placed.siblings.splice(placed.index, 1);
   const at = locate(dashboard.items, leaving.id);
   at?.siblings.splice((at?.index ?? 0) + 1, 0, placed.item);
-};
-
-/**
- * Leaves an item that was moved by hand in the container it was dropped on. Its place in there
- * can be too far away to be stored, and then it comes back as far as it has to.
- */
-export const settleDrop = (
-  dashboard: Dashboard,
-  id: string,
-  parentId: string | undefined,
-  definitions: PrimitiveDefinition[]
-): void => {
-  reparentByDrop(dashboard, id, parentId);
-  const item = locate(dashboard.items, id)?.item;
-  if (item) keepInReach(item, dashboard.display, definitions);
 };
 
 /** The item at the top level that contains `id`, when `id` is inside a container. */

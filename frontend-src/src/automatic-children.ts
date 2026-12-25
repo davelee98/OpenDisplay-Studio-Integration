@@ -3,6 +3,7 @@ import {
   refusedElement,
   type RefusedElement,
 } from "./becoming-automatic";
+import { reparentByDrop } from "./container-ops";
 import { moveLayer } from "./dashboard-ops";
 import { layerDestination } from "./design-policy";
 import { translateItem } from "./geometry";
@@ -18,6 +19,7 @@ import { positionRange } from "./primitives";
 import { strings } from "./strings";
 import {
   ancestors,
+  displayOrigin,
   insertItem,
   isAutomatic,
   isContainer,
@@ -213,22 +215,6 @@ export const askForPlaces = async (
   return drawn && { bounds: drawn.itemBounds, freed };
 };
 
-/** Where on the display the places in a container begin; those of the top level at 0, 0. */
-export const displayOrigin = (
-  items: StudioItem[],
-  containerId: string | undefined,
-  bounds: Bounds
-): Offset => {
-  const found = containerId ? locate(items, containerId) : undefined;
-  if (!found || !isContainer(found.item)) return { x: 0, y: 0 };
-  const frame = isArranged(items, found.item.id)
-    ? bounds[found.item.id]
-    : undefined;
-  if (frame) return { x: frame.x, y: frame.y };
-  const { x, y } = displayOrigin(items, found.parent?.id, bounds);
-  return { x: x + found.item.x, y: y + found.item.y };
-};
-
 /** A copy of an element that stores where it is on the display. */
 export const itemOnDisplay = (
   items: StudioItem[],
@@ -287,6 +273,21 @@ export const keepInReach = (
     wayBack(storedCoordinates(item, "x", definitions), width),
     wayBack(storedCoordinates(item, "y", definitions), height)
   );
+
+/**
+ * Leaves an item that was moved by hand in the container it was dropped on. Its place in there
+ * can be too far away to be stored, and then it comes back as far as it has to.
+ */
+export const settleDrop = (
+  dashboard: Dashboard,
+  id: string,
+  parentId: string | undefined,
+  definitions: PrimitiveDefinition[]
+): void => {
+  reparentByDrop(dashboard, id, parentId);
+  const item = locate(dashboard.items, id)?.item;
+  if (item) keepInReach(item, dashboard.display, definitions);
+};
 
 // --- moving in the tree ------------------------------------------------------------------
 

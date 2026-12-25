@@ -1,5 +1,4 @@
 import {
-  displayOrigin,
   insertAt,
   isInLayout,
   itemOnDisplay,
@@ -12,6 +11,7 @@ import { itemBounds, translateItem } from "./geometry";
 import { createId } from "./ids";
 import { defaultItemName, itemType } from "./item-names";
 import {
+  displayOrigin,
   absoluteBox,
   allItems,
   ancestors,

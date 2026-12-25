@@ -17,6 +17,7 @@ import {
   refusalText,
   rulesLostBy,
   rulesLostIn,
+  settleDrop,
   type Places,
   type Refusal,
   type TreeMove,
@@ -50,7 +51,6 @@ import {
   groupItems,
   insertOnDisplay,
   setContainerBackground,
-  settleDrop,
   ungroupItem,
 } from "./container-ops";
 import {

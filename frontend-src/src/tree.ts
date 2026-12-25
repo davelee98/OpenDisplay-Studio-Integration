@@ -327,6 +327,22 @@ export const arrangedBox = (
 ): ItemBounds | undefined =>
   placed.concealed ? undefined : measure(placed.item, true);
 
+/** Where on the display the places in a container begin; those of the top level at 0, 0. */
+export const displayOrigin = (
+  items: StudioItem[],
+  containerId: string | undefined,
+  bounds: Record<string, ItemBounds>
+): Offset => {
+  const found = containerId ? locate(items, containerId) : undefined;
+  if (!found || !isContainer(found.item)) return { x: 0, y: 0 };
+  const frame = ancestors(items, found.item.id).some(isAutomatic)
+    ? bounds[found.item.id]
+    : undefined;
+  if (frame) return { x: frame.x, y: frame.y };
+  const { x, y } = displayOrigin(items, found.parent?.id, bounds);
+  return { x: x + found.item.x, y: y + found.item.y };
+};
+
 /** A container's box on the display. */
 const containerBox = (
   placed: Placed,
