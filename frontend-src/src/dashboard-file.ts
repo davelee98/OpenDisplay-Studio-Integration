@@ -1,7 +1,7 @@
 /** The file a dashboard is exported to and imported from: the parts the panel handles. */
 
 import { readYaml, writeYaml } from "./dashboard-yaml";
-import { MAX_NAME_LENGTH } from "./dashboards";
+import { isNameTooLong } from "./stored-limits";
 import { codeFrom, messageFrom } from "./error-message";
 import { fileSizeLabel } from "./font-file";
 import { strings } from "./strings";
@@ -131,7 +131,7 @@ const elementLabel = (item: Record<string, unknown>, place: string): string => {
     .filter((name) => typeof name === "string")
     .map((name) => name.trim());
   const isUsable = (name: string): boolean =>
-    name !== "" && [...name].length <= MAX_NAME_LENGTH;
+    name !== "" && !isNameTooLong(name);
   return names.find(isUsable) ?? place;
 };
 
