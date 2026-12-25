@@ -1216,3 +1216,247 @@ test.describe("what the new display lacks", () => {
     expect(overflow).toBe(0);
   });
 });
+
+test.describe("how the dashboard is sent", () => {
+  /** The section is collapsed until it is opened. */
+  const openSending = async (page: Page): Promise<Locator> => {
+    const dialog = await openSettings(page);
+    await expect(dithering(dialog)).toBeHidden();
+    await dialog.getByText("Sending", { exact: true }).click();
+    await expect(dithering(dialog)).toBeVisible();
+    return dialog;
+  };
+
+  const dithering = (dialog: Locator) =>
+    dialog.getByRole("combobox", { name: "Dithering" });
+
+  const refresh = (dialog: Locator) =>
+    dialog.getByRole("combobox", { name: "Refresh mode" });
+
+  const chooseBoth = async (dialog: Locator) => {
+    await dithering(dialog).selectOption({ label: "Atkinson" });
+    await refresh(dialog).selectOption({ label: "Fast" });
+  };
+
+  const both = { ditherMode: "atkinson", refreshMode: "fast" };
+
+  const sentDisplay = async (page: Page) => {
+    await button(page, "Send to device").click();
+    await expect(page.getByText("Sent to the device")).toBeVisible();
+    const sent = (await lastCall(page, SEND))?.dashboard as {
+      display: Record<string, unknown>;
+    };
+    return sent.display;
+  };
+
+  test("is chosen in one step, stored, sent and shown as text", async ({
+    page,
+  }) => {
+    await openKitchen(page);
+    const before = await previewed(page);
+    expect(before.display).not.toHaveProperty("ditherMode");
+    const dialog = await openSending(page);
+    await expect(dithering(dialog)).toHaveValue("default");
+    await expect(refresh(dialog)).toHaveValue("default");
+    await expect(dialog).toContainText("The preview does not show it.");
+    await expect(dialog).toContainText("has its own settings");
+    await chooseBoth(dialog);
+    await apply(page);
+
+    await expect
+      .poll(async () => previewed(page))
+      .toMatchObject({
+        display: both,
+      });
+    expect(await callCount(page, CHANGE)).toBe(0);
+    await button(page, "Undo").click();
+    await expect.poll(() => previewed(page)).toEqual(before);
+    await expect(button(page, "Undo")).toBeDisabled();
+    await button(page, "Redo").click();
+    await expect
+      .poll(async () => previewed(page))
+      .toMatchObject({
+        display: both,
+      });
+
+    await saveButton(page).click();
+    await expect(saveButton(page)).toBeDisabled();
+    await button(page, "Dashboards").click();
+    // Another one in between, or the editor goes on with what it has.
+    await openDashboard(page, "Office status");
+    await button(page, "Dashboards").click();
+    await openDashboard(page, "Kitchen display");
+    await expect(button(page, "Undo")).toBeDisabled();
+    expect(await sentDisplay(page)).toMatchObject(both);
+    await tab(page, "YAML").click();
+    await expect(
+      page.getByRole("textbox", { name: "Dashboard YAML" })
+    ).toHaveValue(/ditherMode: atkinson\n +refreshMode: fast/);
+  });
+
+  test("goes back to the default of OpenDisplay", async ({ page }) => {
+    await openKitchen(page);
+    const before = await previewed(page);
+    await chooseBoth(await openSending(page));
+    await apply(page);
+    const dialog = await openSending(page);
+    await expect(dithering(dialog)).toHaveValue("atkinson");
+    await expect(refresh(dialog)).toHaveValue("fast");
+    await dithering(dialog).selectOption({ label: "Default of OpenDisplay" });
+    await apply(page);
+
+    const display = await sentDisplay(page);
+    expect(display).not.toHaveProperty("ditherMode");
+    expect(display).toMatchObject({ refreshMode: "fast" });
+    const again = await openSending(page);
+    await refresh(again).selectOption({ label: "Default of OpenDisplay" });
+    await apply(page);
+    // Nothing is left of the settings, so the display is as it was stored.
+    expect(await sentDisplay(page)).toEqual(before.display);
+  });
+
+  test("stays as it was after Cancel, and when nothing changed", async ({
+    page,
+  }) => {
+    await openKitchen(page);
+    await chooseBoth(await openSending(page));
+    await cancel(page);
+    await expect(saveButton(page)).toBeDisabled();
+
+    const dialog = await openSending(page);
+    await expect(dithering(dialog)).toHaveValue("default");
+    await chooseBoth(dialog);
+    await dithering(dialog).selectOption("default");
+    await refresh(dialog).selectOption("default");
+    await apply(page);
+    await expect(saveButton(page)).toBeDisabled();
+    await expect(button(page, "Undo")).toBeDisabled();
+  });
+
+  test("is part of the step that also changes the display", async ({
+    page,
+  }) => {
+    await openKitchen(page);
+    const before = await previewed(page);
+    const dialog = await openSending(page);
+    await chooseBoth(dialog);
+    await dialog
+      .getByRole("combobox", { name: "Device" })
+      .selectOption("kitchen");
+    await settings(page)
+      .getByRole("button", { name: "Apply", exact: true })
+      .click();
+    await review(page)
+      .getByRole("button", { name: "Back", exact: true })
+      .click();
+    await settings(page).getByText("Sending", { exact: true }).click();
+    await expect(dithering(settings(page))).toHaveValue("atkinson");
+    await applyReviewed(page);
+
+    await expect
+      .poll(async () => previewed(page))
+      .toMatchObject({
+        display: { ...both, deviceId: "kitchen", width: 296 },
+      });
+    await button(page, "Undo").click();
+    await expect.poll(() => previewed(page)).toEqual(before);
+  });
+
+  test("offers what the installed OpenDisplay has, and keeps another value", async ({
+    page,
+  }) => {
+    await openKitchen(page);
+    await tab(page, "YAML").click();
+    const text = page.getByRole("textbox", { name: "Dashboard YAML" });
+    const yaml = await text.inputValue();
+    await text.fill(
+      yaml.replace(/^( +)mediaAsDesigned: false$/m, "$&\n$1ditherMode: dizzy")
+    );
+    await button(page, "Apply").click();
+    const dialog = await openSending(page);
+    await expect(dithering(dialog).locator("option:checked")).toHaveText(
+      "Dizzy (not offered by your OpenDisplay)"
+    );
+    await expect(refresh(dialog).locator("option")).toHaveText([
+      "Default of OpenDisplay",
+      "Full",
+      "Fast",
+    ]);
+    await refresh(dialog).selectOption("full");
+    await apply(page);
+
+    await expect
+      .poll(async () => previewed(page))
+      .toMatchObject({
+        display: { ditherMode: "dizzy", refreshMode: "full" },
+      });
+  });
+
+  test("offers everything when Studio cannot ask OpenDisplay", async ({
+    page,
+  }) => {
+    await openKitchen(page);
+    await onCommand(page, DEVICES, "refuse");
+    const dialog = await openSending(page);
+
+    await expect(dithering(dialog).locator("option")).toHaveCount(11);
+    await expect(refresh(dialog).locator("option")).toHaveText([
+      "Default of OpenDisplay",
+      "Full",
+      "Fast",
+      "Partial",
+    ]);
+  });
+
+  test("is not asked for a new dashboard", async ({ page }) => {
+    await openGallery(page);
+    await button(page, "New dashboard").click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByLabel("Dashboard name")).toBeVisible();
+
+    await expect(dialog.getByText("Sending", { exact: true })).toHaveCount(0);
+  });
+
+  for (const [language, open, title, sending, choices] of [
+    [
+      "de",
+      /Kitchen display.*öffnen/,
+      /^Dashboard-Einstellungen/,
+      "Senden",
+      ["Standard von OpenDisplay", "Vollständig", "Schnell"],
+    ],
+    [
+      "pl",
+      /Otwórz.*Kitchen display/,
+      /^Ustawienia dashboardu/,
+      "Wysyłanie",
+      ["Ustawienie domyślne OpenDisplay", "Pełny", "Szybki"],
+    ],
+  ] as const) {
+    test(`fits a phone in another language: ${language}`, async ({ page }) => {
+      await page.setViewportSize({ width: 360, height: 740 });
+      await openGallery(page);
+      await page.evaluate((wanted) => {
+        const panel = document.querySelector("ods-app") as HTMLElement & {
+          hass: { language: string };
+        };
+        panel.hass = { ...panel.hass, language: wanted };
+      }, language);
+      await page.getByRole("button", { name: open }).click();
+      await page
+        .locator("ods-header")
+        .getByRole("button", { name: title })
+        .click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByText(sending, { exact: true }).click();
+
+      const lists = dialog.locator("details[open]").getByRole("combobox");
+      await expect(lists).toHaveCount(2);
+      await expect(lists.last().locator("option")).toHaveText([...choices]);
+      const overflow = await dialog.evaluate(
+        (element) => element.scrollWidth - element.clientWidth
+      );
+      expect(overflow).toBe(0);
+    });
+  }
+});

@@ -145,6 +145,7 @@
     "src/clipboard.ts",
     "src/nudge.ts",
     "src/selection-gesture.ts",
+    "src/sending-settings.ts",
     "src/test-support.ts",
     "src/catalog.ts",
     "src/commands.ts",

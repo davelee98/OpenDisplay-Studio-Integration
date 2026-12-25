@@ -2001,7 +2001,7 @@ it without help.
 Studio makes sending a dashboard simple and cheap for the battery. **When** to send is phase 15,
 or a Home Assistant automation of the user's own.
 
-- [ ] **14.1 Dithering and refresh mode.** Two optional display settings of a dashboard, with
+- [x] **14.1 Dithering and refresh mode.** Two optional display settings of a dashboard, with
   the choices of `opendisplay.upload_image`. Left unset, the defaults of that action apply,
   as today. Sending passes them on. Once Studio dithers itself
   ([color spec](docs/color-spec.md)), it applies the dithering method and passes on only the

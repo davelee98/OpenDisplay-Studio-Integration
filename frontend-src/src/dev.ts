@@ -50,6 +50,7 @@ import type {
   Dashboard,
   Display,
   DisplayDevice,
+  OfferedSettings,
   FontInfo,
   LeafItem,
   Primitive,
@@ -109,6 +110,22 @@ let displayDevices: DisplayDevice[] = [
     colors: ["black", "white"],
   },
 ];
+
+/** The values that the OpenDisplay integration of Home Assistant itself offers. */
+const uploadSettings: OfferedSettings = {
+  ditherMode: [
+    "none",
+    "burkes",
+    "ordered",
+    "floyd_steinberg",
+    "atkinson",
+    "stucki",
+    "sierra",
+    "sierra_lite",
+    "jarvis_judice_ninke",
+  ],
+  refreshMode: ["full", "fast"],
+};
 
 /** A primitive as the panel creates it, with the given fields changed. */
 const primitiveOf = (
@@ -330,7 +347,7 @@ const defineForm = (): void => {
       private formSchema: DemoFormSchema[] = [];
       private labelFor?: (entry: DemoFormSchema) => string;
       private helperFor?: (entry: DemoFormSchema) => string;
-      private openSections = new Set<string>();
+      private openSections = new Set<string | undefined>();
       private hassValue: unknown;
       constructor() {
         super();
@@ -368,6 +385,12 @@ const defineForm = (): void => {
       }
       private draw(): void {
         if (!this.isConnected) return;
+        // Read here, because the event of a section comes only after the next drawing.
+        this.openSections = new Set(
+          [...this.querySelectorAll<HTMLElement>("details[open]")].map(
+            ({ dataset }) => dataset.section
+          )
+        );
         const fragment = document.createDocumentFragment();
         this.renderFields(this.formSchema, fragment);
         this.replaceChildren(fragment);
@@ -386,6 +409,7 @@ const defineForm = (): void => {
           } else if (entry.type === "expandable" && entry.schema) {
             const details = document.createElement("details");
             const key = entry.name ?? entry.title ?? entry.label ?? "advanced";
+            details.dataset.section = key;
             details.open =
               Boolean(entry.expanded) || this.openSections.has(key);
             details.style.cssText =
@@ -402,13 +426,10 @@ const defineForm = (): void => {
             details.append(summary);
             const content = document.createElement("div");
             content.style.cssText = "padding-top:12px";
+            const description = this.helperFor?.(entry);
+            if (description) content.append(this.renderHelper(description));
             this.renderFields(entry.schema, content);
             details.append(content);
-            details.addEventListener("toggle", () =>
-              details.open
-                ? this.openSections.add(key)
-                : this.openSections.delete(key)
-            );
             target.append(details);
           } else if (entry.name && entry.selector) {
             target.append(this.renderField(entry));
@@ -1487,7 +1508,7 @@ const hass: HomeAssistant = {
       ) as T;
     }
     if (message.type === "opendisplay_studio/list_devices") {
-      return { devices: displayDevices } as T;
+      return { devices: displayDevices, uploadSettings } as T;
     }
     if (message.type === "opendisplay_studio/reload_widgets") {
       loadedPackages = new Set(installedPackages);

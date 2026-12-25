@@ -315,6 +315,22 @@ export const polish: StringsOverride = {
       `Za duży margines zewnętrzny dla tego wyświetlacza. Wybierz najwyżej ${largest} px.`,
   },
 
+  sending: {
+    title: "Wysyłanie",
+    help: "Obowiązuje, gdy Studio wysyła dashboard. Automatyzacja, która przesyła Media Source, ma własne ustawienia.",
+    byDefault: "Ustawienie domyślne OpenDisplay",
+    notOffered: (name: string): string =>
+      `${name} (nieoferowane przez Twój OpenDisplay)`,
+    ditherMode: "Dithering",
+    ditherModeHelp:
+      "Jak z kropek powstają kolory, których wyświetlacz nie ma. „Brak” używa najbliższego koloru. Podgląd tego nie pokazuje.",
+    ditherModes: { none: "Brak", ordered: "Uporządkowany" },
+    refreshMode: "Tryb odświeżania",
+    refreshModeHelp:
+      "„Pełny” usuwa wszystkie ślady starego obrazu. „Szybki” i „Częściowy” mniej migają, ale mogą zostawiać ślady i nie każdy wyświetlacz je obsługuje.",
+    refreshModes: { full: "Pełny", fast: "Szybki", partial: "Częściowy" },
+  },
+
   displayReview: {
     title: "Na nowym wyświetlaczu",
     subtitle:
