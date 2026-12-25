@@ -24,6 +24,7 @@ from .devices import (
     picture_key,
     png_digest,
 )
+from .send_history import REASONS, Cause
 from .send_rules import (
     SENDING_LIMIT,
     DisplayState,
@@ -42,6 +43,7 @@ if TYPE_CHECKING:
 
     from . import OpenDisplayStudioData
     from .delivery_record import Delivery
+    from .send_history import CauseKind, LoggedSend
     from .send_rules import Origin
     from .sent_pictures import SentPictures, Upload
 
@@ -140,6 +142,20 @@ class SendRequest(NamedTuple):
     # The number of the request of an automation, to find the latest of those that wait.
     # The order of the pictures has another number, taken once a send really begins.
     asked: int = 0
+    # Whether it means the normal dashboard of the display, whichever that is. Then the
+    # request of an automation is void once another one is chosen.
+    is_for_usual: bool = False
+    # Asked if the send is stopped before its upload: whether it begins again later.
+    waits_again: Callable[[], bool] | None = None
+    # Why Studio refreshes the display, for the log. Others are their own cause.
+    cause: Cause | None = None
+
+    @property
+    def why(self) -> Cause:
+        """Return what the log says about the cause."""
+        return self.cause or Cause(
+            "person" if self.origin == "person" else "automation"
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -220,6 +236,16 @@ def decision_for(hass: HomeAssistant, device_id: str, origin: Origin) -> Send | 
     return decide(now, origin, state)
 
 
+def is_overridden(
+    hass: HomeAssistant, device_id: str, dashboard_id: str, request: SendRequest
+) -> bool:
+    """Return whether an automation asked for a choice that does not count any more."""
+    if request.origin != "automation" or not request.is_for_usual:
+        return False
+    schedule = _studio(hass).schedules.get(device_id)
+    return schedule is None or schedule.dashboard_id != dashboard_id
+
+
 def _postpone(
     hass: HomeAssistant, device_id: str, dashboard_id: str, request: SendRequest
 ) -> Outcome:
@@ -270,6 +296,87 @@ def _postponed(
         for device_id, outcome in outcomes.items()
         if outcome is not None
     }
+
+
+def _reason_of(error: BaseException) -> tuple[str, str | None]:
+    """Return why something failed, for the log: a key, and what OpenDisplay said."""
+    key = error.translation_key if isinstance(error, HomeAssistantError) else None
+    if key not in REASONS:
+        return "render_failed", None
+    said = getattr(error, "translation_placeholders", None) or {}
+    return key, said.get("reason") if key == "display_failed" else None
+
+
+def _log_end(hass: HomeAssistant, send: LoggedSend, outcome: Outcome) -> None:
+    """Note the result of a send, unless its upload did that already."""
+    log = _studio(hass).send_log
+    if isinstance(outcome, Postponed):
+        log.withdraw(send)
+    elif isinstance(outcome, Replaced):
+        log.end(send, "replaced")
+    elif isinstance(outcome, HomeAssistantError):
+        log.end(send, "failed", *_reason_of(outcome))
+    elif outcome == UNCHANGED:
+        log.end(send, "unchanged")
+    elif outcome.status == "queued":
+        # The picture of an earlier send waits, and this one was not handed over.
+        log.end(send, "unchanged", "already_waiting")
+    else:
+        log.end(send, outcome.status, outcome.reason)
+
+
+def log_refused(
+    hass: HomeAssistant,
+    device_id: str,
+    error: HomeAssistantError,
+    dashboard: dict[str, Any],
+    cause: Cause | None = None,
+) -> None:
+    """Log what Studio refused before drawing anything. Mostly an automation asked."""
+    if display_name(hass, device_id) is None:
+        return
+    log = _studio(hass).send_log
+    cause = cause or Cause("automation")
+    # One that was never saved has no ID, see `_async_send`.
+    send = log.begin(device_id, cause, dashboard.get("id", ""), dashboard["name"])
+    _log_end(hass, send, error)
+
+
+@contextmanager
+def _logged(
+    hass: HomeAssistant,
+    device_ids: Iterable[str],
+    request: SendRequest,
+    dashboard_id: str = "",
+    dashboard_name: str = "",
+) -> Iterator[dict[str, LoggedSend]]:
+    """
+    Log a send to each display from the drawing on, by device ID.
+
+    An upload that has begun ends by itself, also if whoever asked for it is stopped.
+    """
+    log = _studio(hass).send_log
+    shutdown = Shutdown(hass)
+    sends = {
+        device_id: log.begin(device_id, request.why, dashboard_id, dashboard_name)
+        for device_id in device_ids
+    }
+    try:
+        yield sends
+    except asyncio.CancelledError:
+        reason = HOME_ASSISTANT_STOPPED.translation_key if shutdown.has_begun else None
+        for send in sends.values():
+            if send.is_uploading:
+                continue
+            if request.waits_again is not None and request.waits_again():
+                log.withdraw(send)
+            else:
+                log.end(send, "cancelled", reason)
+        raise
+    except Exception as error:
+        for send in sends.values():
+            log.end(send, "failed", *_reason_of(error))
+        raise
 
 
 @contextmanager
@@ -326,10 +433,27 @@ async def _async_send(
     """Draw and upload the dashboard for the displays that may be updated now."""
     # One that was never saved has no ID yet.
     dashboard_id = dashboard.get("id", "")
+    name = dashboard["name"]
     outcomes = _postponed(hass, device_ids, dashboard_id, request)
+    for device_id, outcome in outcomes.items():
+        if isinstance(outcome, HomeAssistantError):
+            log_refused(hass, device_id, outcome, dashboard)
     due = [device_id for device_id in device_ids if device_id not in outcomes]
     if not due:
         return SentDashboard(None, outcomes)
+    with _logged(hass, due, request, dashboard_id, name) as sends:
+        rendered = await _async_send_due(hass, dashboard, sends, request, outcomes)
+    return SentDashboard(rendered, outcomes)
+
+
+async def _async_send_due(
+    hass: HomeAssistant,
+    dashboard: dict[str, Any],
+    sends: dict[str, LoggedSend],
+    request: SendRequest,
+    outcomes: dict[str, Outcome],
+) -> RenderedDashboard:
+    """Draw the dashboard, upload it and add how that ended to `outcomes`."""
     begun_at = dt_util.utcnow()
     number = _sent_pictures(hass).number_request()
     shutdown = Shutdown(hass)
@@ -340,13 +464,13 @@ async def _async_send(
         png,
         png_digest(png),
         settings,
-        dashboard_id,
+        dashboard.get("id", ""),
         dashboard["name"],
         number,
         request.origin,
         request.asked,
     )
-    for device_id in due:
+    for device_id, send in sends.items():
         try:
             settled = (
                 None
@@ -355,7 +479,7 @@ async def _async_send(
             )
             if settled is None:
                 outcomes[device_id] = await _async_upload(
-                    hass, device_id, drawing, request, shutdown
+                    hass, send, drawing, request, shutdown
                 )
             else:
                 outcomes[device_id] = settled
@@ -364,10 +488,11 @@ async def _async_send(
             # Something in Studio itself failed. The next displays still get it.
             name = display_name(hass, device_id) or device_id
             outcomes[device_id] = _error(hass, device_id, _failure(error, name))
+        _log_end(hass, send, outcomes[device_id])
         _studio(hass).auto_refresh.note_sent(
             device_id, dashboard, rendered.compiled, begun_at, outcomes[device_id]
         )
-    return SentDashboard(rendered, outcomes)
+    return rendered
 
 
 def _is_on_its_way(outcome: Outcome) -> bool:
@@ -388,6 +513,7 @@ async def async_send_picture(
     device_id: str,
     draw: Callable[[], Awaitable[bytes]],
     context: Context,
+    cause: CauseKind,
 ) -> None:
     """
     Draw and upload a picture that a person asked for, or raise what went wrong.
@@ -395,17 +521,22 @@ async def async_send_picture(
     It is not of a dashboard. It replaces what the display shows, so the next send of a
     dashboard always goes out.
     A picture that was asked for later is never replaced.
+    `cause` tells the log what it was.
     """
-    request = SendRequest("person", force=True, context=context)
-    with _noted_sending(hass, [device_id], request.origin):
+    request = SendRequest("person", force=True, context=context, cause=Cause(cause))
+    with (
+        _noted_sending(hass, [device_id], request.origin),
+        _logged(hass, [device_id], request) as sends,
+    ):
+        send = sends[device_id]
         number = _sent_pictures(hass).number_request()
         png = await draw()
         drawing = Drawing(
             png, png_digest(png), {}, request=number, origin=request.origin
         )
-        _delivery_of(
-            await _async_upload(hass, device_id, drawing, request, Shutdown(hass))
-        )
+        outcome = await _async_upload(hass, send, drawing, request, Shutdown(hass))
+        _log_end(hass, send, outcome)
+        _delivery_of(outcome)
 
 
 async def _async_settled(
@@ -452,7 +583,7 @@ async def _async_settled(
 
 async def _async_upload(
     hass: HomeAssistant,
-    device_id: str,
+    send: LoggedSend,
     drawing: Drawing,
     request: SendRequest,
     shutdown: Shutdown,
@@ -466,10 +597,12 @@ async def _async_upload(
     swallows a cancellation: awaiting the task itself would lose the stop of an
     automation, and the next displays would still get the picture.
     """
+    device_id = send.device_id
     if shutdown.has_begun:
         return _error(hass, device_id, HOME_ASSISTANT_STOPPED)
+    send.is_uploading = True
     task = hass.async_create_task(
-        _async_upload_outcome(hass, device_id, drawing, request, shutdown),
+        _async_logged_upload(hass, send, drawing, request, shutdown),
         f"Send an OpenDisplay Studio dashboard to {device_id}",
     )
     await asyncio.wait([task])
@@ -509,9 +642,22 @@ def _may_follow(request: SendRequest, drawing: Drawing, newest: Delivery) -> boo
     return newest.request > drawing.request and newest.asked < request.asked
 
 
+async def _async_logged_upload(
+    hass: HomeAssistant,
+    send: LoggedSend,
+    drawing: Drawing,
+    request: SendRequest,
+    shutdown: Shutdown,
+) -> Outcome:
+    """Upload the picture and log its end here, because the caller may be gone then."""
+    outcome = await _async_upload_outcome(hass, send, drawing, request, shutdown)
+    _log_end(hass, send, outcome)
+    return outcome
+
+
 async def _async_upload_outcome(
     hass: HomeAssistant,
-    device_id: str,
+    send: LoggedSend,
     drawing: Drawing,
     request: SendRequest,
     shutdown: Shutdown,
@@ -523,10 +669,12 @@ async def _async_upload_outcome(
     This never raises. OpenDisplay waits for this task when it unloads, and an error
     would make that unload fail. After a stop of the automation nobody would read it.
     """
+    device_id = send.device_id
     # An older request that had to wait began again, and so has a higher number.
-    if request.origin == "automation" and _studio(hass).pending_sends.is_outdated(
-        device_id, request.asked
-    ):
+    is_outdated = request.origin == "automation" and _studio(
+        hass
+    ).pending_sends.is_outdated(device_id, request.asked)
+    if is_outdated or is_overridden(hass, device_id, drawing.dashboard_id, request):
         return Replaced(_sent_pictures(hass).latest(device_id), None)
     newest = _sent_pictures(hass).newer_than(drawing.request, device_id)
     if newest is not None:
@@ -543,6 +691,7 @@ async def _async_upload_outcome(
         return postponed
     upload = await async_upload(hass, device_id, drawing, context=request.context)
     upload.delivery.failure = _failure_of(hass, upload, shutdown)
+    _studio(hass).send_log.follow(send, upload.delivery)
     outcome = _outcome_of(hass, upload)
     # At once, so that no older request gets there before the caller goes on.
     _note_served(hass, device_id, request, outcome)

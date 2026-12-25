@@ -1,0 +1,348 @@
+import { css, html, LitElement, nothing, type TemplateResult } from "lit";
+import { customElement, property } from "lit/decorators.js";
+import { live } from "lit/directives/live.js";
+import {
+  dashboardChoices,
+  durationText,
+  isHardOnBattery,
+  longestChoices,
+  nextUpdateText,
+  scheduleOf,
+  shortestChoices,
+  type Choice,
+} from "./display-schedules";
+import { inputValue } from "./dom";
+import { emit, type OdsEvent } from "./events";
+import { clockOf, momentText } from "./moment-text";
+import { strings } from "./strings";
+import { baseStyles, fieldStyles, settingsStyles } from "./studio-styles";
+import type {
+  Dashboard,
+  HomeAssistant,
+  PrimitiveField,
+  ScheduledDisplay,
+} from "./types";
+import "./ods-quiet-hours";
+import "./ods-value-field";
+
+/** Stands for "not chosen", which a list cannot show. It is never stored. */
+const DEFAULT = "default";
+
+/** One display: its usual dashboard, whether Studio keeps it up to date, and what waits. */
+@customElement("ods-display-card")
+export class OdsDisplayCard extends LitElement {
+  static styles = [
+    baseStyles,
+    fieldStyles,
+    settingsStyles,
+    css`
+      :host {
+        display: grid;
+        align-content: start;
+        gap: 12px;
+        min-width: 0;
+        padding: 14px 16px 16px;
+        border: 1px solid var(--studio-border);
+        border-radius: 13px;
+        background: var(--studio-surface);
+      }
+      h2,
+      p,
+      dl,
+      dd {
+        margin: 0;
+      }
+      h2 {
+        overflow-wrap: anywhere;
+        font-size: 15px;
+      }
+      header p {
+        margin-top: 3px;
+        color: var(--studio-muted);
+        font-size: 12px;
+      }
+      dl {
+        display: grid;
+        gap: 8px;
+        font-size: 12px;
+        line-height: 1.45;
+      }
+      dt {
+        color: var(--studio-muted);
+        font-size: 11px;
+      }
+      dd {
+        overflow-wrap: anywhere;
+      }
+      .more {
+        display: grid;
+        gap: 10px;
+        margin-top: 10px;
+      }
+      /* Two beside each other only where the longest choice can be read. */
+      .value-fields {
+        grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+        margin: 0;
+      }
+      .only {
+        display: inline-block;
+        margin-inline-end: 4px;
+        padding: 1px 7px;
+        border-radius: 999px;
+        background: var(--studio-accent-soft);
+        color: var(--studio-text);
+        font-weight: 700;
+      }
+      ha-alert {
+        display: block;
+      }
+    `,
+  ];
+
+  @property({ attribute: false }) public hass!: HomeAssistant;
+  @property({ attribute: false }) public display!: ScheduledDisplay;
+  @property({ attribute: false }) public dashboards: Dashboard[] = [];
+  /** Why the last change was not stored. */
+  @property() public failure = "";
+
+  private onDashboard(event: Event): void {
+    const dashboardId = inputValue(event);
+    emit(this, "schedule-change", { changes: { dashboardId } });
+    // It shows the stored one again if the new one is refused.
+    this.requestUpdate();
+  }
+
+  private onAutomatic(event: OdsEvent<"primitive-field-change">): void {
+    event.stopPropagation();
+    const automatic = Boolean(event.detail.value);
+    emit(this, "schedule-change", { changes: { automatic } });
+  }
+
+  private onInterval(
+    key: "minimumMinutes" | "longestMinutes",
+    event: OdsEvent<"primitive-field-change">
+  ): void {
+    event.stopPropagation();
+    const { value } = event.detail;
+    const minutes = value === DEFAULT ? null : Number(value);
+    emit(this, "schedule-change", { changes: { [key]: minutes } });
+  }
+
+  private onQuietHours(event: OdsEvent<"quiet-hours-change">): void {
+    event.stopPropagation();
+    const quietHours = event.detail.hours;
+    emit(this, "schedule-change", { changes: { quietHours } });
+  }
+
+  private renderHeader(): TemplateResult {
+    const { name, isLoaded, width, height, power } = this.display;
+    const facts =
+      isLoaded && width !== null && height !== null
+        ? [strings.common.sizeInPixels(width, height)]
+        : [strings.displays.unreachable];
+    return html`
+      <header>
+        <h2>${name}</h2>
+        <p>${[...facts, strings.displays.power[power]].join(" · ")}</p>
+      </header>
+    `;
+  }
+
+  private renderAlerts(): TemplateResult {
+    const { display, failure } = this;
+    return html`
+      ${
+        failure
+          ? html`
+              <ha-alert alert-type="error">${failure}</ha-alert>
+            `
+          : nothing
+      }
+      ${
+        display.error
+          ? html`
+              <ha-alert alert-type="warning">
+                ${strings.displays.damaged}
+              </ha-alert>
+            `
+          : nothing
+      }
+    `;
+  }
+
+  private renderDashboard(): TemplateResult {
+    const text = strings.displays;
+    const choices = dashboardChoices(this.display, this.dashboards);
+    if (choices.length === 0) {
+      return html`
+        <p class="field-help">
+          ${this.display.width === null ? text.sizeUnknown : text.noneFits}
+        </p>
+      `;
+    }
+    const chosen = scheduleOf(this.display).dashboardId ?? "";
+    const isChosen = (value: string) => live(value === chosen);
+    return html`
+      <label>
+        <span class="field-label">${text.dashboard}</span>
+        <span class="box">
+          <select @change=${this.onDashboard}>
+            ${
+              chosen
+                ? nothing
+                : html`
+                    <option value="" disabled .selected=${isChosen("")}>
+                      ${text.choose}
+                    </option>
+                  `
+            }
+            ${choices.map(
+              ({ value, label }) => html`
+                <option value=${value} .selected=${isChosen(value)}>
+                  ${label}
+                </option>
+              `
+            )}
+          </select>
+        </span>
+      </label>
+    `;
+  }
+
+  private renderAutomatic(): TemplateResult {
+    const { automatic, dashboardId } = scheduleOf(this.display);
+    const field: PrimitiveField = {
+      key: "automatic",
+      label: strings.displays.automatic,
+      shape: "boolean",
+      section: "layout",
+    };
+    return html`
+      <ods-value-field
+        .field=${field}
+        .value=${automatic}
+        .disabled=${dashboardId === null}
+        @primitive-field-change=${this.onAutomatic}
+      ></ods-value-field>
+    `;
+  }
+
+  private renderTimes(): TemplateResult {
+    const text = strings.displays;
+    const clock = clockOf(this.hass);
+    const last = momentText(this.display.lastDeliveredAt, clock);
+    const next = nextUpdateText(this.display, this.dashboards, clock);
+    return html`
+      <dl>
+        <div class="last">
+          <dt>${text.lastUpdate}</dt>
+          <dd>${last || text.never}</dd>
+        </div>
+        ${
+          next
+            ? html`
+                <div class="next">
+                  <dt>${text.next}</dt>
+                  <dd>${next}</dd>
+                </div>
+              `
+            : nothing
+        }
+      </dl>
+    `;
+  }
+
+  private renderInterval(
+    key: "minimumMinutes" | "longestMinutes",
+    label: string,
+    choices: Array<Choice<number | null>>
+  ): TemplateResult {
+    const labels = choices.map(
+      (choice) => [String(choice.value ?? DEFAULT), choice.label] as const
+    );
+    const field: PrimitiveField = {
+      key,
+      label,
+      shape: "enum",
+      section: "layout",
+      options: labels.map(([value]) => value),
+      optionLabels: Object.fromEntries(labels),
+    };
+    return html`
+      <ods-value-field
+        class="value-field"
+        .field=${field}
+        .value=${String(scheduleOf(this.display)[key] ?? DEFAULT)}
+        @primitive-field-change=${(event: OdsEvent<"primitive-field-change">) =>
+          this.onInterval(key, event)}
+      ></ods-value-field>
+    `;
+  }
+
+  private renderBatteryWarning(): TemplateResult | typeof nothing {
+    if (!isHardOnBattery(this.display)) return nothing;
+    const { power, limits } = this.display;
+    const { batteryWarning, maybeBatteryWarning } = strings.displays;
+    const textFor = power === "battery" ? batteryWarning : maybeBatteryWarning;
+    return html`
+      <ha-alert alert-type="warning">
+        ${textFor(durationText(limits.batteryMinutes, this.hass.language))}
+      </ha-alert>
+    `;
+  }
+
+  private renderIntervals(): TemplateResult {
+    const { display } = this;
+    const { language } = this.hass;
+    const text = strings.displays;
+    return html`
+      <div class="value-fields">
+        ${this.renderInterval(
+          "minimumMinutes",
+          text.shortest,
+          shortestChoices(display, language)
+        )}
+        ${this.renderInterval(
+          "longestMinutes",
+          text.longest,
+          longestChoices(display, language)
+        )}
+      </div>
+      ${this.renderBatteryWarning()}
+      <p class="field-help">${text.intervalHelp}</p>
+    `;
+  }
+
+  private renderMore(): TemplateResult {
+    const text = strings.displays;
+    return html`
+      <details class="disclosure">
+        <summary>${text.more}</summary>
+        <div class="more">
+          ${this.renderIntervals()}
+          <ods-quiet-hours
+            .hours=${scheduleOf(this.display).quietHours}
+            @quiet-hours-change=${this.onQuietHours}
+          ></ods-quiet-hours>
+          <p class="field-help">
+            <span class="only">${text.studioOnly}</span>
+            ${text.studioOnlyHelp}
+          </p>
+        </div>
+      </details>
+    `;
+  }
+
+  protected render(): TemplateResult {
+    return html`
+      ${this.renderHeader()} ${this.renderAlerts()} ${this.renderDashboard()}
+      ${this.renderAutomatic()} ${this.renderTimes()} ${this.renderMore()}
+    `;
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "ods-display-card": OdsDisplayCard;
+  }
+}

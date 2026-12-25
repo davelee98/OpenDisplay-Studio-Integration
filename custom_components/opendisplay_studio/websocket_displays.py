@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import TYPE_CHECKING, Any, Final, cast
 
 import voluptuous as vol
@@ -13,17 +14,20 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from .const import DOMAIN
-from .devices import display_name, list_known_displays, power_source
+from .devices import list_known_displays, power_source
+from .schedule_changes import async_change_schedule
 from .schedule_store import default_minimum
-from .schedules import LONGEST_INTERVAL
-from .send_checks import check_choice, ready_dashboard, refusal
+from .schedules import LONGEST_INTERVAL, LONGEST_MINUTES, MINIMUM_MINUTES
+from .send_checks import check_choice, ready_dashboard
+from .send_rules import MINIMUM_INTERVALS
 from .stored_file import SaveUnconfirmedError
 from .validation import DashboardValidationError
 
 if TYPE_CHECKING:
-    from datetime import datetime, timedelta
+    from datetime import datetime
 
     from . import OpenDisplayStudioData
+    from .schedules import Schedule
 
 # What a user can change of a schedule. Its values are checked where they are stored.
 SCHEDULE_KEYS: Final = (
@@ -37,13 +41,27 @@ SCHEDULE_FIELDS: Final[dict[Any, object]] = {
     vol.Optional(key): object for key in SCHEDULE_KEYS
 }
 
+# What the user can choose, and the shortest interval that spares a battery.
+LIMITS: Final = {
+    "minimumMinutes": MINIMUM_MINUTES,
+    "longestMinutes": LONGEST_MINUTES,
+    "batteryMinutes": MINIMUM_INTERVALS["battery"] // timedelta(minutes=1),
+}
+# What is wrong with a usual dashboard, by the reason why it could not be chosen now.
+STATES: Final = {
+    "dashboard_unknown": "deleted",
+    "dashboard_draft": "draft",
+    "dashboard_broken": "broken",
+    "display_size": "other_size",
+}
+
 
 def _studio(hass: HomeAssistant) -> OpenDisplayStudioData:
     return cast("OpenDisplayStudioData", hass.data[DOMAIN])
 
 
 def _minutes(interval: timedelta) -> int:
-    return int(interval.total_seconds() / 60)
+    return interval // timedelta(minutes=1)
 
 
 def _pending(hass: HomeAssistant, device_id: str) -> dict[str, Any] | None:
@@ -68,24 +86,57 @@ def _describe(
     return {**told, "sendAt": send_at.isoformat()}
 
 
+def _usual_dashboard(
+    hass: HomeAssistant, device_id: str, schedule: Schedule | None
+) -> dict[str, Any] | None:
+    """Return the dashboard that a display shows by itself, and its state."""
+    if schedule is None or schedule.dashboard_id is None:
+        return None
+    dashboard_id = schedule.dashboard_id
+    store = _studio(hass).dashboards
+    dashboard = store.broken_entry(dashboard_id) or store.get(dashboard_id)
+    state = "ready"
+    try:
+        check_choice(hass, ready_dashboard(store, dashboard_id), device_id)
+    except ServiceValidationError as err:
+        # Nobody knows whether it fits a display that is out of reach.
+        state = STATES.get(str(err.translation_key), state)
+    name = dashboard["name"] if dashboard else None
+    return {"id": dashboard_id, "name": name, "state": state}
+
+
+def _last_sent(hass: HomeAssistant, device_id: str) -> dict[str, Any]:
+    """Return when a picture last arrived, and of which dashboard if that is known."""
+    studio = _studio(hass)
+    told: dict[str, Any] = {}
+    delivered_at = studio.delivery_times.last(device_id)
+    if delivered_at is not None:
+        told["lastDeliveredAt"] = delivered_at.isoformat()
+    latest = studio.sent_pictures.latest(device_id)
+    if latest is not None and latest.counts_from is not None:
+        told["lastDashboardId"] = latest.dashboard_id
+    return told
+
+
 def _describe_display(hass: HomeAssistant, display: dict[str, Any]) -> dict[str, Any]:
     """Return what the panel is told about a display."""
     studio = _studio(hass)
     device_id = display["deviceId"]
     schedule = studio.schedules.get(device_id)
     error = studio.schedules.error(device_id)
-    delivered_at = studio.delivery_times.last(device_id)
     return {
         **display,
         "power": power_source(hass, device_id),
         "schedule": schedule and schedule.as_dict(),
         **({"error": error} if error else {}),
+        "dashboard": _usual_dashboard(hass, device_id, schedule),
         "defaults": {
             "minimumMinutes": _minutes(default_minimum(hass, device_id)),
             "longestMinutes": _minutes(LONGEST_INTERVAL),
         },
+        "limits": LIMITS,
         "pending": _pending(hass, device_id),
-        **({"lastDeliveredAt": delivered_at.isoformat()} if delivered_at else {}),
+        **_last_sent(hass, device_id),
     }
 
 
@@ -114,11 +165,15 @@ def websocket_subscribe_displays(
         if displays == told:
             return
         told = displays
-        message = websocket_api.event_message(msg["id"], {"displays": displays})
+        event: dict[str, Any] = {"displays": displays}
+        if not studio.schedules.is_readable:
+            event["error"] = "schedules_unreadable"
+        message = websocket_api.event_message(msg["id"], event)
         connection.send_message(message)
 
     stops = [
         studio.schedules.async_listen(tell),
+        studio.dashboards.notify_on_change(tell),
         studio.auto_refresh.async_listen(tell),
         studio.pending_sends.async_listen(tell),
         # Studio itself listens since its start, so the new time is known by now.
@@ -160,8 +215,7 @@ async def websocket_set_display_schedule(
     device_id = msg["device_id"]
     changes: dict[str, Any] = {key: msg[key] for key in SCHEDULE_KEYS if key in msg}
     try:
-        name = _checked_name(hass, device_id, changes)
-        await _studio(hass).schedules.async_change(device_id, name, changes)
+        await async_change_schedule(hass, device_id, changes)
     except ServiceValidationError as err:
         connection.send_error(msg["id"], str(err.translation_key), str(err))
     except DashboardValidationError as err:
@@ -171,18 +225,6 @@ async def websocket_set_display_schedule(
     else:
         schedule = _studio(hass).schedules.get(device_id)
         connection.send_result(msg["id"], {"schedule": schedule and schedule.as_dict()})
-
-
-def _checked_name(hass: HomeAssistant, device_id: str, changes: dict[str, Any]) -> str:
-    """Return the name of the display, or raise why it cannot show the dashboard."""
-    name = display_name(hass, device_id)
-    if name is None:
-        raise refusal("display_unknown", device_id=device_id)
-    dashboard_id = changes.get("dashboardId")
-    if isinstance(dashboard_id, str):
-        dashboard = ready_dashboard(_studio(hass).dashboards, dashboard_id)
-        check_choice(hass, dashboard, device_id)
-    return name
 
 
 def async_register_display_commands(hass: HomeAssistant) -> None:

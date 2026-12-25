@@ -544,6 +544,8 @@ the place during a drag. The backend computes the new frames on drop.
       Test them together in Studio before publication (L6.0). After approval, each
       owner verifies the hashes and publishes those same files without rebuilding.
       Verify published installs before updating pins and rerunning Studio checks.
+      [Taffy 0.1.0](#taffy-010) was published before this joint test. The test of the
+      complete set and the layout and renderer releases are still open.
 
 - [ ] Publish the acceptance dashboards as tested YAML examples and verify the
       documentation links across all four repositories (R 10.2 and L6.2). Compare
@@ -589,12 +591,15 @@ Check loaded capabilities once at Studio setup (G27).
 Test candidate and published packages with Studio alone, with both OpenDisplay startup
 orders and after an upgrade and restart (L6.0–L6.1). Keep the compatibility record in Studio.
 
-### Taffy 0.1.0 candidate
+### Taffy 0.1.0
 
-The first standalone [release candidate][taffy-pr] uses version `0.1.0` at commit
-`eaaa6326aac7a7e39b96945377f5a1883ca19ec3`. Publication awaits PyPI Trusted Publishing
-and release approval. Use the [temporary local setup](README.md#testing-the-taffy-candidate-locally)
-for development testing. Studio's production requirements are unchanged.
+The first standalone release of `odl-taffy` was published on [PyPI][taffy-pypi] on 2026-12-25.
+The maintainer chose to publish it before the joint test of the release set in L6.0. New versions
+of `odl-layout` and `odl-renderer` are not published, and Studio's production requirements
+are unchanged. The README shows how to [try the wheel](README.md#trying-the-published-taffy-wheel).
+
+Tested before publication, as the candidate at commit
+`eaaa6326aac7a7e39b96945377f5a1883ca19ec3`:
 
 - All 26 jobs in [candidate run 51638581269][taffy-run] passed. The six wheels and
   source archive matched the [recorded SHA-256 hashes](docs/odl-taffy-0.1.0.sha256).
@@ -607,11 +612,40 @@ for development testing. Studio's production requirements are unchanged.
   required `odl-taffy==0.1.0`. Its SHA-256 is
   `387dbaf8fee4a87c39fcb7e7376bbe8e342c98daefcfe5e9d4f27533e90b63fb`.
 
-The GitHub artifact expires on 2027-03-24. L6.0 still requires verification of the
-complete release set. If the artifact expires, rebuild and repeat verification and
-approval. L6.1 verifies the published wheels before Studio changes its pins.
+Publication:
 
+- [Pull request 3][taffy-pr] merged the candidate as
+  `c4569a913d94ec0334e971ba4f0d35ab5cbfc8d4` with the same source tree. The tag
+  `odl-taffy-v0.1.0` points at that commit.
+- [Publish run 51805798379][taffy-publish] uploaded the tested files through Trusted
+  Publishing. All seven SHA-256 hashes on PyPI equal the recorded ones.
+- On Linux x86-64 with glibc 2.39 and Python 3.14.6, the wheel from PyPI was installed in
+  a clean environment and its native module loaded. The other platforms have not been
+  tested with the files from PyPI.
+
+Development on `studio_v2`:
+
+- `odl-layout` now requires exactly `odl-taffy==0.1.0` and installs it from PyPI, without
+  the earlier Git source. `studio_v2` of `odl-taffy` has the same version. A later version
+  has to change in both repositories together, or pip refuses to combine them.
+- [Taffy pull request 4][taffy-sync] merged as `01e4f084078f92123b4f9f603a56960b88642910`
+  and [layout pull request 16][layout-pin] directly after it as
+  `619cd171dd3404a86ab6df8f2156c581572326da`. Their source trees are the ones tested here.
+- On Linux x86-64 the layout library passed its tests with the wheel from PyPI on Python
+  3.11 to 3.14: 1,310 passed and 262 were skipped, because they need the unpublished
+  renderer. With renderer `b045241` all 1,572 passed on Python 3.14.
+- Studio `3bd0b0d` was tested with wheels built from both changed libraries. All 13,033
+  tests passed on Home Assistant 2026.7.0 and 2026.10.4. On 2026.12.3 all 665 approved
+  fixtures matched exactly, and all five starts of the missing wheel test passed.
+
+L6.0 still requires the layout and renderer candidates and the joint verification of the
+complete set. L6.1 verifies the published wheels before Studio changes its pins.
+
+[layout-pin]: https://github.com/OpenDisplay/odl-layout/pull/16
+[taffy-pypi]: https://pypi.org/project/odl-taffy/0.1.0/
 [taffy-pr]: https://github.com/OpenDisplay/odl-taffy/pull/3
+[taffy-publish]: https://github.com/OpenDisplay/odl-taffy/actions/runs/51805798379
+[taffy-sync]: https://github.com/OpenDisplay/odl-taffy/pull/4
 [taffy-run]: https://github.com/OpenDisplay/odl-taffy/actions/runs/51638581269
 
 ### Testing

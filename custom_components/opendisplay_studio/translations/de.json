@@ -11,6 +11,28 @@
       "single_instance_allowed": "OpenDisplay Studio ist bereits eingerichtet"
     }
   },
+  "entity": {
+    "button": {
+      "send_now": {
+        "name": "Jetzt senden"
+      }
+    },
+    "select": {
+      "dashboard": {
+        "name": "Dashboard"
+      }
+    },
+    "sensor": {
+      "last_update": {
+        "name": "Letzte Aktualisierung"
+      }
+    },
+    "switch": {
+      "automatic_refreshing": {
+        "name": "Automatisch aktualisieren"
+      }
+    }
+  },
   "exceptions": {
     "dashboard_broken": {
       "message": "Dieses Dashboard ist defekt und kann nicht angezeigt werden. Es bleibt unverändert gespeichert. Öffne OpenDisplay Studio, um zu sehen, was nicht stimmt und was du tun kannst."
@@ -22,7 +44,7 @@
       "message": "Es gibt kein Dashboard mit der ID {dashboard_id}. Vielleicht wurde es gelöscht. Wähle in der Aktion ein anderes aus."
     },
     "dashboard_draft": {
-      "message": "Das Dashboard „{dashboard}“ ist ein Entwurf (Draft). Öffne es in OpenDisplay Studio und setze es auf Ready, um es mit einer Aktion zu senden."
+      "message": "Das Dashboard „{dashboard}“ ist ein Entwurf (Draft). Öffne es in OpenDisplay Studio und setze es zuerst auf Ready."
     },
     "no_own_display": {
       "message": "Das Dashboard „{dashboard}“ ist keinem Display zugeordnet. Wähle in der Aktion mindestens ein Display aus."
@@ -59,6 +81,12 @@
     },
     "not_loaded": {
       "message": "Das Display „{display}“ wurde vor Kurzem aktualisiert. OpenDisplay Studio ist nicht geladen und kann das Dashboard deshalb auch nicht später senden. Aktiviere OpenDisplay Studio wieder unter Geräte & Dienste."
+    },
+    "no_dashboard_chosen": {
+      "message": "Für dieses Display ist kein Dashboard ausgewählt. Wähle zuerst ein Dashboard aus."
+    },
+    "schedule_not_saved": {
+      "message": "Die Einstellungen des Displays „{display}“ konnten nicht gespeichert werden: {reason}"
     }
   },
   "services": {

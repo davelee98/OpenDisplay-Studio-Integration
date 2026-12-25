@@ -233,6 +233,139 @@ export const german: StringsOverride = {
     },
   },
 
+  displays: {
+    none: "Studio hat kein Display gefunden. Füge deins in Home Assistant hinzu. Displays in der Nähe erscheinen dort von selbst. Es steht hier, sobald Home Assistant es einmal erreicht hat.",
+    openIntegrations: "Integrationen öffnen",
+    loading: "Displays werden geladen…",
+    loadFailed:
+      "Home Assistant sagt Studio gerade nichts über die Displays. Studio fragt von selbst erneut.",
+    unreadable:
+      "Studio kann seine Datei mit den Einstellungen der Displays nicht lesen. Deshalb hält es keins aktuell, und hier lässt sich nichts ändern. Die Datei bleibt, wie sie ist. Stelle opendisplay_studio.schedules aus einem Backup wieder her und starte Home Assistant neu.",
+    damaged:
+      "Die gespeicherten Einstellungen dieses Displays sind unbrauchbar. Deshalb hält Studio es nicht aktuell. Wähle sie neu.",
+    unreachable: "Gerade nicht erreichbar",
+    power: {
+      battery: "Batterie",
+      external: "Kabel",
+      unknown: "Stromquelle unbekannt",
+    },
+    dashboard: "Übliches Dashboard",
+    choose: "Dashboard wählen",
+    noneFits:
+      "Noch passt kein Dashboard zu diesem Display. Erstelle eins dafür, markiere es als fertig und speichere es.",
+    sizeUnknown:
+      "Home Assistant muss das Display erst erreichen. Dann kennt Studio seine Größe und weiß, welche Dashboards passen.",
+    draft: (name: string): string => `${name} (Entwurf)`,
+    broken: (name: string): string => `${name} (defekt)`,
+    otherSize: (name: string): string => `${name} (andere Größe)`,
+    deleted: "Ein gelöschtes Dashboard",
+    automatic: "Aktuell halten",
+    lastUpdate: "Letzte Aktualisierung",
+    never: "Noch keine von Studio",
+    next: "Nächste Aktualisierung",
+    whenNeeded: (longest: string): string =>
+      `Wenn sich im Dashboard etwas ändert. Längster Abstand: ${longest}.`,
+    more: "Mehr",
+    shortest: "Kürzester Abstand",
+    longest: "Längster Abstand",
+    byDefault: (duration: string): string => `Standard (${duration})`,
+    intervalHelp:
+      "Zwischen zwei Aktualisierungen wartet Studio mindestens den kürzesten Abstand. Nach dem längsten prüft es das Dashboard auch dann, wenn sich scheinbar nichts geändert hat. Dasselbe Bild wird nicht noch einmal gesendet.",
+    batteryWarning: (sparing: string): string =>
+      `Ein kürzester Abstand unter ${sparing} leert die Batterie schneller.`,
+    maybeBatteryWarning: (sparing: string): string =>
+      "Home Assistant weiß nicht, woher dieses Display seinen Strom hat. " +
+      `Ein kürzester Abstand unter ${sparing} leert eine Batterie schneller.`,
+    quietHours: "Ruhezeit",
+    quietFrom: "Von",
+    quietTo: "Bis",
+    quietHelp:
+      "In dieser Zeit aktualisiert Studio das Display nicht von selbst. Was du oder eine Automation sendet, geht trotzdem hinaus.",
+    quietSame: "Wähle ein Ende, das nicht dem Beginn gleicht.",
+    studioOnly: "Nur Studio",
+    studioOnlyHelp:
+      "Diese Grenzen gelten nur für Studio. Andere Apps und Automationen, die ein Bild mit OpenDisplay senden, hält das nicht auf. Studio sendet spätestens nach dem längsten Abstand über deren Bild.",
+    waiting: {
+      other: (name: string): string => `„${name}“ wartet auf dieses Display.`,
+      at: (time: string): string => `Etwa ${time}.`,
+      minimum_interval: (shortest: string): string =>
+        `Das Display wurde vor kurzem aktualisiert. Kürzester Abstand: ${shortest}.`,
+      uploading: "Ein anderes Bild ist gerade auf dem Weg zum Display.",
+      queued_picture:
+        "Das Display schläft, und ein früher gesendetes Bild wartet darauf. Das geht zuerst.",
+      automation: "Zuerst geht ein Bild, das eine Automation angefordert hat.",
+      quiet_hours: "Das Display hat gerade Ruhezeit.",
+      other_display: "Studio aktualisiert zuerst ein anderes Display.",
+      retry:
+        "Der letzte Versuch ist fehlgeschlagen. Studio versucht es erneut.",
+      starting:
+        "Home Assistant ist gerade gestartet. Studio wartet, bis alles da ist.",
+      display_unavailable:
+        "Home Assistant erreicht das Display nicht. Studio macht weiter, sobald es wieder da ist.",
+      display_size:
+        "Das Dashboard passt nicht mehr: Das Display wurde gedreht oder hat eine andere Größe. Ändere das Dashboard oder wähle ein anderes.",
+      dashboard_missing:
+        "Das Dashboard wurde gelöscht. Das Display behält sein Bild, bis du ein anderes wählst.",
+      dashboard_draft:
+        "Das Dashboard ist ein Entwurf. Markiere es als fertig und speichere es, dann macht Studio weiter.",
+      dashboard_broken:
+        "Das Dashboard ist defekt. In der Liste der Dashboards steht, was damit nicht stimmt.",
+      unknown: "Eine Aktualisierung wartet.",
+    },
+    failures: {
+      display_unknown: "OpenDisplay kennt dieses Display nicht mehr.",
+      display_unavailable:
+        "Home Assistant erreicht das Display gerade nicht. Deshalb kann Studio nicht sagen, ob das Dashboard passt. Versuche es erneut, sobald es wieder da ist.",
+      display_size:
+        "Das Dashboard hat eine andere Größe als das Display. Wähle eins, das dafür gemacht ist.",
+      dashboard_unknown: "Dieses Dashboard wurde gelöscht.",
+      dashboard_draft:
+        "Dieses Dashboard ist ein Entwurf. Markiere es zuerst als fertig.",
+      dashboard_broken:
+        "Dieses Dashboard ist defekt und kann nicht gezeigt werden.",
+      invalid_schedule:
+        "Diese Einstellungen passen nicht zusammen. Es wurde nichts geändert.",
+      save_unconfirmed:
+        "Studio konnte nicht prüfen, ob das gespeichert wurde. Lade die Seite neu, um zu sehen, was gespeichert ist.",
+    },
+    changeFailed:
+      "Die Einstellungen des Displays konnten nicht geändert werden",
+    noAnswer:
+      "Es kam keine Antwort. Deshalb weiß Studio nicht, ob das gespeichert wurde. Sobald Home Assistant wieder da ist, steht in den Einstellungen unter Displays, was gespeichert ist.",
+    noAnswerOnCard:
+      "Es kam keine Antwort. Deshalb weiß Studio nicht, ob das gespeichert wurde. Diese Karte zeigt, was gespeichert ist, sobald Home Assistant wieder da ist.",
+    about: (display: string, text: string): string =>
+      `Einstellungen von ${display}: ${text}`,
+    offer: {
+      replaces: (display: string, name: string): string =>
+        `Das übliche Dashboard von ${display} ist „${name}“. ` +
+        "Der Knopf setzt dieses hier an seine Stelle.",
+      keep: (display: string): string =>
+        `${display} mit diesem Dashboard aktuell halten`,
+      ask: "Studio kann dieses Dashboard erneut senden, sobald sich darin etwas ändert.",
+      returns: (display: string, name: string): string =>
+        `${display} wird mit „${name}“ aktuell gehalten. ` +
+        "Das kommt bei der nächsten Aktualisierung zurück.",
+      kept: (display: string): string =>
+        `Studio hält ${display} jetzt mit diesem Dashboard aktuell. ` +
+        "Ändern kannst du das in den Einstellungen unter Displays.",
+    },
+    guide: {
+      willKeep: (display: string): string =>
+        `Wenn du es sendest, hält Studio ${display} damit auch aktuell: ` +
+        "Es sendet das Dashboard erneut, wenn sich darin etwas ändert.",
+      replaces: (display: string, name: string): string =>
+        `Das übliche Dashboard von ${display} ist „${name}“. Dieses hier tritt an seine Stelle.`,
+      mayReplace: (display: string): string =>
+        `Wenn ${display} ein anderes übliches Dashboard hat, tritt dieses hier an seine Stelle.`,
+      kept: (display: string): string =>
+        `Studio hält ${display} mit diesem Dashboard aktuell. ` +
+        "Ändern kannst du das in den Einstellungen unter Displays.",
+      notKept: (display: string, reason: string): string =>
+        `Studio hält ${display} noch nicht mit diesem Dashboard aktuell. ${reason}`,
+    },
+  },
+
   versions: {
     title: "Frühere Versionen",
     hint: "Studio behält die letzten 10 gespeicherten Versionen. Wenn du zurückkehrst, wird das als neue Version gespeichert, es geht also nichts verloren. Die Bilder zeigen die Daten von jetzt, nicht die von damals.",
@@ -417,8 +550,6 @@ export const german: StringsOverride = {
       "Es wird dann als Entwurf gespeichert. Sobald du ein Display hast, öffne das Dashboard, wähle das Display in den Dashboard-Einstellungen und drücke „An Gerät senden“.",
     withoutSource: (names: string): string =>
       `Ohne Quelle, daher bitten sie auf dem Display darum: ${names}`,
-    refreshing:
-      "Studio sendet dieses Bild einmal. Um es zu aktualisieren, öffne das Dashboard und sende es erneut.",
     drawing: "Dein Dashboard wird mit deinen Daten gezeichnet…",
     storing: "Wird gespeichert…",
     sending: (device: string): string =>
@@ -1047,18 +1178,22 @@ export const german: StringsOverride = {
 
   settings: {
     title: "Einstellungen",
-    subtitle: "Schriftarten, Widgets und ein Blick auf Ihre Dashboards",
+    subtitle:
+      "Displays, Schriftarten, Widgets und ein Blick auf deine Dashboards",
     open: "Einstellungen öffnen",
     back: "Zurück zu den Dashboards",
     sections: "Bereiche der Einstellungen",
     tabs: {
       overview: "Übersicht",
+      displays: "Displays",
       fonts: "Schriftarten",
       widgets: "Widgets",
     },
     soon: "Demnächst",
     about: {
       overview: "Ein Blick auf das, was Sie bisher gebaut haben.",
+      displays:
+        "Deine Displays und das Dashboard, das Studio auf jedem aktuell hält. Studio sendet es erneut, wenn sich darin etwas ändert. Änderungen werden hier sofort gespeichert.",
       fonts:
         "Schriftarten bestimmen, wie jeder Text gezeichnet wird. Installieren Sie eine Schriftart einmal und wählen Sie sie dann im Feld Schriftart eines Elements oder Widgets.",
       widgets:
@@ -1323,7 +1458,7 @@ export const german: StringsOverride = {
     gap: "Abstand",
     regionsHeading: "Bereiche",
     regionsHint:
-      "Klicke eine Zelle und dann eine zweite, um die Zellen dazwischen zu einem Bereich zu verbinden. Klicke einen Bereich doppelt an, um ihn zu entfernen.",
+      "Klicke eine Zelle und dann eine zweite, um die Zellen dazwischen zu einem Bereich zu verbinden. Klicke einen Bereich doppelt an, um ihn zu entfernen. Ziehe eine Linie zwischen Bereichen, um ihre Größe zu ändern.",
     joinStarted: "Klicke eine zweite Zelle, um den Bereich abzuschließen.",
     joinInvalid: "Das würde einen Bereich zerschneiden.",
     cancelJoin: "Abbrechen",
@@ -1333,6 +1468,22 @@ export const german: StringsOverride = {
       `Zelle in Zeile ${row} und Spalte ${column}`,
     regionSize: (columns: number, rows: number): string =>
       `Bereich ${columns}×${rows}`,
+    regionPixels: (width: number, height: number): string =>
+      `${width}×${height} px`,
+    betweenColumns: (first: number, second: number): string =>
+      `Linie zwischen Spalte ${first} und ${second}`,
+    betweenRows: (first: number, second: number): string =>
+      `Linie zwischen Zeile ${first} und ${second}`,
+    betweenRegions: (first: string, second: string): string =>
+      `Linie zwischen Bereich ${first} und ${second}`,
+    leftAndRight: (left: number, right: number): string =>
+      `Links ${left} px, rechts ${right} px`,
+    aboveAndBelow: (above: number, below: number): string =>
+      `Oben ${above} px, unten ${below} px`,
+    widgetNeeds: (name: string, pixels: number): string =>
+      `${name} braucht mindestens ${pixels} px`,
+    partNeeds: (pixels: number): string =>
+      `Jeder Teil braucht mindestens ${pixels} px`,
     region: (name: string): string => `Bereich ${name}`,
     emptyRegion: "Leerer Bereich",
     emptyRegionHint: "Wähle ein Widget aus der Liste.",

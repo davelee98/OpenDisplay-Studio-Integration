@@ -95,7 +95,13 @@ async def test_every_display_and_each_change(
         "height": 480,
         "power": "unknown",
         "schedule": None,
+        "dashboard": None,
         "defaults": {"minimumMinutes": 15, "longestMinutes": 60},
+        "limits": {
+            "minimumMinutes": [1, 1440],
+            "longestMinutes": [5, 10080],
+            "batteryMinutes": 15,
+        },
         "pending": None,
     }
 
@@ -105,13 +111,76 @@ async def test_every_display_and_each_change(
     _, hall = await panel.next()
     assert hall["schedule"] == answer["result"]["schedule"]
     assert "lastDeliveredAt" not in hall
+    assert "lastDashboardId" not in hall
 
     home.clock.move_to(at(0.2))
     home.studio.auto_refresh._look_at_all()
     await home.settle()
     _, hall = await panel.newest()
     assert hall["lastDeliveredAt"] == at(0.2).isoformat()
+    assert hall["lastDashboardId"] == x["id"]
     home.studio.auto_refresh.stop()
+
+
+async def test_the_usual_dashboard_is_told_with_each_change_of_it(
+    hass: HomeAssistant,
+    home: Home,
+    panel: Panel,
+    call: Call,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def usual() -> Any:
+        [hall] = await panel.next()
+        return hall["dashboard"]
+
+    dashboards = home.studio.dashboards
+    x = await home.save("X")
+    x_id = x["id"]
+    await panel.subscribe()
+    await call(SET, device_id=home.hall, dashboardId=x_id)
+    assert await usual() == {"id": x_id, "name": "X", "state": "ready"}
+
+    x = (await dashboards.async_update(x_id, {**x, "name": "Y"})).dashboard
+    assert await usual() == {"id": x_id, "name": "Y", "state": "ready"}
+    small = {**x["display"], "width": 296, "height": 128, "deviceId": None}
+    x = (await dashboards.async_update(x_id, {**x, "display": small})).dashboard
+    assert await usual() == {"id": x_id, "name": "Y", "state": "other_size"}
+    x = (await dashboards.async_update(x_id, {**x, "status": "draft"})).dashboard
+    assert await usual() == {"id": x_id, "name": "Y", "state": "draft"}
+    with monkeypatch.context() as patch:
+        break_dashboard(home.studio, patch)
+        assert await usual() == {"id": x_id, "name": "Y", "state": "broken"}
+    await dashboards.async_delete(x_id)
+    [hall] = await panel.newest()
+    assert hall["dashboard"] == {"id": x_id, "name": None, "state": "deleted"}
+
+
+async def test_the_usual_dashboard_of_a_display_out_of_reach_is_not_called_unfit(
+    hass: HomeAssistant, home: Home, panel: Panel
+) -> None:
+    attic = add_display(hass, "Attic", loaded=False)
+    x = await home.save("X")
+    changes = {"dashboardId": x["id"]}
+    await home.studio.schedules.async_change(attic, "Attic", changes)
+
+    told, _ = await panel.subscribe()
+
+    assert told["dashboard"] == {"id": x["id"], "name": "X", "state": "ready"}
+
+
+async def test_a_file_that_cannot_be_read_is_told_apart_from_no_schedule(
+    home: Home, panel: Panel, hass_storage: dict[str, Any]
+) -> None:
+    hass_storage[SCHEDULES_KEY] = {"version": 1, "data": {"displays": 1}}
+    await home.studio.schedules.async_load()
+    client = panel.client
+
+    await client.send_json_auto_id({"type": "opendisplay_studio/subscribe_displays"})
+    assert (await client.receive_json())["success"]
+    event = (await client.receive_json())["event"]
+
+    assert event["error"] == "schedules_unreadable"
+    assert [display["schedule"] for display in event["displays"]] == [None]
 
 
 async def test_nothing_is_told_after_the_panel_was_closed(
@@ -318,9 +387,36 @@ class TestTheFile:
         await store.async_change("kitchen", "Kitchen", {"automatic": False})
         stored = hass_storage[SCHEDULES_KEY]["data"]["displays"]
         assert (stored["hall"], stored["den"]) == (damaged, 3)
-        await store.async_change("hall", "Hall", {"longestMinutes": 60})
+
+    @pytest.mark.parametrize(
+        "damage",
+        [
+            {"longestMinutes": 2},
+            {"quietHours": {"from": "late"}},
+            {"automatic": "yes"},
+            {"dashboardId": 3},
+        ],
+    )
+    async def test_a_change_of_a_damaged_entry_starts_from_the_defaults(
+        self, hass: HomeAssistant, hass_storage: dict[str, Any], damage: dict[str, Any]
+    ) -> None:
+        displays = {"hall": {**self.GOOD, "minimumMinutes": 5, **damage}}
+        hass_storage[SCHEDULES_KEY] = {"version": 1, "data": {"displays": displays}}
+        store = await self.load(hass)
+
+        with pytest.raises(DashboardValidationError, match="automatic"):
+            await store.async_change("hall", "Hall", {"automatic": True})
+        assert store.error("hall")
+        await store.async_change("hall", "Hall", {"dashboardId": "new"})
+
         assert store.error("hall") is None
-        assert list(store.automatic()) == ["hall"]
+        new = {**self.GOOD, "dashboardId": "new"}
+        assert hass_storage[SCHEDULES_KEY]["data"]["displays"] == {"hall": new}
+        # The next change is one like any other.
+        await store.async_change("hall", "Hall", {"minimumMinutes": 30})
+        schedule = store.get("hall")
+        assert schedule is not None
+        assert schedule.as_dict() == {**new, "minimumMinutes": 30}
 
     @pytest.mark.parametrize(
         "stored",

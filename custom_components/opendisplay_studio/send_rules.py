@@ -11,11 +11,14 @@ from datetime import UTC, datetime, timedelta, tzinfo
 from typing import TYPE_CHECKING, Final, Literal, NamedTuple
 
 if TYPE_CHECKING:
+    from homeassistant.core import Context
+
     from .schedules import QuietHours
 
 # Who wants to send. The caller says so, and it is never guessed later. A person is
-# somebody who presses a button in Studio; an action of Home Assistant is an automation;
-# a refresh is Studio itself, which keeps the display up to date.
+# somebody who presses a button in Studio, or uses its entities, see `origin_of`; the
+# action of Studio is an automation; a refresh is Studio itself, which keeps the display
+# up to date.
 type Origin = Literal["person", "automation", "refresh"]
 type WaitReason = Literal[
     "minimum_interval", "uploading", "queued_picture", "automation", "quiet_hours"
@@ -43,6 +46,22 @@ SENDING_LIMIT: Final = timedelta(minutes=15)
 
 # How long after the end of a wait OpenDisplay may still tell of it.
 LATE_NEWS_TIME: Final = timedelta(minutes=1)
+
+
+def origin_of(context: Context | None) -> Origin:
+    """
+    Return who uses an entity of Studio.
+
+    Home Assistant names the user for what somebody does, and begins a context without
+    one for each run of an automation. A program with a token of its own, such as
+    Node-RED, and a script that somebody started count as a person.
+    """
+    is_person = (
+        context is not None
+        and context.user_id is not None
+        and context.parent_id is None
+    )
+    return "person" if is_person else "automation"
 
 
 def is_stuck(now: datetime, since: datetime) -> bool:

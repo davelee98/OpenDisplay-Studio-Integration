@@ -265,8 +265,8 @@ import type {
   WebAddress,
   GridLayout,
   ItemBounds,
-  LayoutFrames,
   LayoutLimits,
+  PlacedLayout,
   PrimitiveDefinition,
   RenderWarning,
   Starter,
@@ -306,6 +306,7 @@ import "./ods-shortcuts-dialog";
 import "./ods-basic-steps";
 import "./ods-gallery";
 import "./ods-guide-dialog";
+import "./ods-update-offer";
 import "./ods-layout-panel";
 import "./ods-settings";
 import "./ods-header";
@@ -427,6 +428,20 @@ interface LayoutChange {
   /** The cell whose region is selected afterwards; without it the selection stays. */
   selectAt?: CellPosition;
 }
+
+/** What a dragged divider would make of the layout of a dashboard. */
+interface LayoutDraft {
+  layout: GridLayout;
+  of: Dashboard;
+  /** What was on the canvas before. */
+  placed?: PlacedLayout;
+}
+
+/** Whether the dashboard still has the layout and the display that a draft began with. */
+const isDraftOf = ({ of }: LayoutDraft, dashboard: Dashboard): boolean =>
+  of === dashboard ||
+  JSON.stringify([of.layout, of.display]) ===
+    JSON.stringify([dashboard.layout, dashboard.display]);
 
 /** The same while the user is asked about the widgets that it leaves out. */
 interface PendingLayout extends LayoutChange {
@@ -610,6 +625,8 @@ export class OdsApp extends LitElement {
   @state() private widgetErrors: WidgetLoadError[] = [];
   @state() private notice = "";
   @state() private sending = false;
+  /** The picture sent last from the editor, and whether its dashboard was saved and Ready. */
+  @state() private sent?: { dashboard: Dashboard; isSavedReady: boolean };
   /** A dashboard file waiting for the user to confirm its import. */
   @state() private importing?: PendingImport;
   /** The edited YAML of the open dashboard, until it is applied or discarded. */
@@ -713,7 +730,11 @@ export class OdsApp extends LitElement {
   @state() private dashboardLanguages: string[] = [];
   @state() private layoutLimits?: LayoutLimits;
   /** Where the cells and regions of the open basic dashboard are on its display. */
-  @state() private layoutFrames?: LayoutFrames;
+  @state() private layoutFrames?: PlacedLayout;
+  /** A layout to look at while a divider is dragged; the dashboard has its own until then. */
+  @state() private layoutDraft?: LayoutDraft;
+  /** While a draft is with the backend the next one waits, and only the latest is asked. */
+  private asksForDraft = false;
   @state() private basicStep: BasicStep = "layout";
   @state() private selectedRegionId = "";
   /** Where the widget moved last went, for a screen reader. */
@@ -757,12 +778,15 @@ export class OdsApp extends LitElement {
     store: (dashboard) => this.addNew(dashboard),
     edit: (dashboard) => this.openDashboard(dashboard),
     startEmpty: (display) => void this.openNewDashboard(display),
-    tell: (news) => {
-      this.guideNews = [...this.guideNews, news];
-    },
+    tell: (news) => this.tellNews(news),
     closed: () => void this.keepFocus(),
     changed: () => this.requestUpdate(),
   });
+
+  /** Says in the page what became of something once its own place is gone. */
+  private readonly tellNews = (news: GuideNews): void => {
+    this.guideNews = [...this.guideNews, news];
+  };
 
   private get selectedItemId(): string {
     return this.selection.at(-1) ?? "";
@@ -1431,12 +1455,18 @@ export class OdsApp extends LitElement {
   }
 
   private async sendToDevice(): Promise<void> {
-    if (!this.hass || !this.current) return;
+    const { hass, current: dashboard } = this;
+    if (!hass || !dashboard) return;
+    const isSavedReady = !this.dirty && dashboard.status === "ready";
     this.sending = true;
+    this.sent = undefined;
     this.error = "";
     const send = this.deliveries.beginSend();
     try {
-      send.answer(await api.sendToDevice(this.hass, this.current));
+      const answer = await api.sendToDevice(hass, dashboard);
+      send.answer(answer);
+      const isWanted = send.isWanted() && !answer.isReplaced;
+      if (isWanted) this.sent = { dashboard, isSavedReady };
     } catch (error) {
       if (!send.isWanted()) return;
       this.error = messageFrom(error, strings.app.sendFailed);
@@ -2421,16 +2451,20 @@ export class OdsApp extends LitElement {
   /** The last change of a burst of key presses, and the dashboard that it left. */
   private burst?: { name: string; at: number; left: Dashboard };
 
-  /** A burst of key presses is one undo step: only its first change is recorded. */
+  /**
+   * A burst of key presses is one undo step: only its first change is recorded. A key that is
+   * held down is one burst, although it waits a moment before it repeats.
+   */
   private mutateInBurst(
     name: string,
-    mutator: (dashboard: Dashboard) => void
+    mutator: (dashboard: Dashboard) => void,
+    isHeld = false
   ): void {
     const { burst, current: before } = this;
     const isGoingOn =
       burst?.name === name &&
       burst.left === before &&
-      Date.now() - burst.at <= NUDGE_BURST_MS;
+      (isHeld || Date.now() - burst.at <= NUDGE_BURST_MS);
     this.mutate(mutator, true, !isGoingOn);
     const { current: left } = this;
     if (left && left !== before) this.burst = { name, at: Date.now(), left };
@@ -3082,15 +3116,22 @@ export class OdsApp extends LitElement {
   /** Asks the backend where the cells and regions are, whenever the grid or display changes. */
   private async refreshLayoutFrames(): Promise<void> {
     const dashboard = this.current;
-    const layout = dashboard?.layout;
-    if (!this.hass || !dashboard || !layout) {
+    const own = dashboard?.layout;
+    if (!this.hass || !dashboard || !own) {
       this.layoutFrames = undefined;
       this.layoutKey = "";
       return;
     }
     const { width, height, padding } = dashboard.display;
+    if (this.layoutDraft && !isDraftOf(this.layoutDraft, dashboard)) {
+      this.layoutDraft = undefined;
+    }
+    const draft = this.layoutDraft?.layout;
+    if (draft && this.asksForDraft) return;
+    const layout = draft ?? own;
     const key = JSON.stringify([width, height, padding, layout]);
     if (key === this.layoutKey || dashboard === this.layoutFailedFor) return;
+    this.asksForDraft = draft !== undefined;
     this.layoutKey = key;
     this.layoutFailedFor = undefined;
     const request = (this.layoutRequest += 1);
@@ -3104,13 +3145,66 @@ export class OdsApp extends LitElement {
         dashboard.display,
         layout
       );
-      if (request === this.layoutRequest) this.layoutFrames = frames;
+      if (request === this.layoutRequest) {
+        this.layoutFrames = { ...frames, layout };
+      }
     } catch (error) {
       if (request !== this.layoutRequest) return;
-      this.layoutFrames = undefined;
       this.layoutKey = "";
+      // The drag goes on with the regions as they were. What is dropped is asked for again.
+      if (this.layoutDraft) return;
+      this.layoutFrames = undefined;
       this.layoutFailedFor = this.current;
       this.error = messageFrom(error, strings.app.previewFailed);
+    } finally {
+      if (draft) {
+        this.asksForDraft = false;
+        if (this.layoutDraft?.layout !== draft) void this.refreshLayoutFrames();
+      }
+    }
+  }
+
+  private onDividerDrag(event: OdsEvent<"divider-drag">): void {
+    const { layout } = event.detail;
+    const { layoutDraft: before, current } = this;
+    if (layout && current) {
+      const placed = before ? before.placed : this.layoutFrames;
+      if (!before) this.endDraftWithPress();
+      this.layoutDraft = { layout, of: current, placed };
+      return;
+    }
+    this.dropLayoutDraft();
+  }
+
+  private dropLayoutDraft(): void {
+    if (!this.layoutDraft) return;
+    this.layoutFrames = this.layoutDraft.placed;
+    this.layoutDraft = undefined;
+  }
+
+  /** Also when the dividers left the page during the drag, so that nobody hears them. */
+  private endDraftWithPress(): void {
+    const press = new AbortController();
+    const end = (): void => {
+      press.abort();
+      this.dropLayoutDraft();
+    };
+    for (const type of ["pointerup", "pointercancel"]) {
+      window.addEventListener(type, end, { signal: press.signal });
+    }
+  }
+
+  /** The regions stay as the last draft had them until the backend has placed the new layout. */
+  private onDividerMove(event: OdsEvent<"divider-move">): void {
+    const { layout, press } = event.detail;
+    this.layoutDraft = undefined;
+    const change = (next: Dashboard): void => {
+      next.layout = layout;
+    };
+    if (press) {
+      this.mutateInBurst(`divider ${press.divider}`, change, press.isHeld);
+    } else {
+      this.mutate(change);
     }
   }
 
@@ -3463,7 +3557,10 @@ export class OdsApp extends LitElement {
     this.closeYaml();
     this.dropSettings();
     this.pictures.leave();
-    if (view === "dashboards" || view === "settings") this.dropLayoutChange();
+    if (view === "dashboards" || view === "settings") {
+      this.dropLayoutChange();
+      this.sent = undefined;
+    }
     this.view = view;
   }
 
@@ -4307,6 +4404,7 @@ export class OdsApp extends LitElement {
         .devices=${this.displayDevices}
         .unavailable=${this.unavailableDisplays}
         @guide-action=${this.onGuideAction}
+        @guide-kept=${() => this.guide.noteKept()}
         @guide-close=${this.closeGuide}
         @display-change=${this.onGuideDisplay}
         @starter-pick=${this.onGuideStarter}
@@ -4355,9 +4453,11 @@ export class OdsApp extends LitElement {
 
   private renderSettings(): TemplateResult {
     return html`
+      ${this.renderGuideNews()}
       <ods-settings
         .hass=${this.hass}
         .dashboards=${this.dashboards}
+        .tell=${this.tellNews}
         .widgets=${this.widgets}
         .widgetErrors=${this.widgetErrors}
         @settings-close=${this.showGallery}
@@ -4411,6 +4511,7 @@ export class OdsApp extends LitElement {
         .viewport=${this.viewport}
         .focusSource=${this.focusSource}
         .layoutFrames=${this.layoutFrames}
+        .layoutLimits=${this.layoutLimits}
         .basicStep=${this.basicStep}
         .selectedRegionId=${this.selectedRegionId}
         .moveMessage=${this.moveMessage}
@@ -4427,6 +4528,8 @@ export class OdsApp extends LitElement {
         @region-move=${this.onRegionMove}
         @regions-merge=${this.onRegionsMerge}
         @region-break-up=${this.onRegionBreakUp}
+        @divider-drag=${this.onDividerDrag}
+        @divider-move=${this.onDividerMove}
       ></ods-canvas>
     `;
   }
@@ -4619,6 +4722,26 @@ export class OdsApp extends LitElement {
     void this.focusPage();
   }
 
+  private closeUpdateOffer(): void {
+    this.sent = undefined;
+    void this.focusPage();
+  }
+
+  /** After a send: what the display shows from now on. */
+  private renderUpdateOffer(): TemplateResult | typeof nothing {
+    const { sent, current } = this;
+    if (!sent || sent.dashboard.id !== current?.id) return nothing;
+    return html`
+      <ods-update-offer
+        .hass=${this.hass}
+        .sent=${sent.dashboard}
+        .tell=${this.tellNews}
+        .canKeep=${sent.isSavedReady && sent.dashboard === current}
+        @update-offer-close=${this.closeUpdateOffer}
+      ></ods-update-offer>
+    `;
+  }
+
   private closeLayoutNote(): void {
     this.layoutNote = undefined;
     void this.focusPage();
@@ -4728,6 +4851,7 @@ export class OdsApp extends LitElement {
           .message=${this.deliveries.message(this.hass)}
           @delivery-status-close=${this.closeDeliveryStatus}
         ></ods-delivery-status>
+        ${this.renderUpdateOffer()}
         ${this.guideNews.map((news) => this.renderGuideHint(news))}
         ${this.renderRefusal()} ${this.renderLayoutNote()}
         ${this.renderNarrowWarning()}

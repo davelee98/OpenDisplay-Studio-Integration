@@ -239,6 +239,134 @@ export const polish: StringsOverride = {
     },
   },
 
+  displays: {
+    none: "Studio nie znalazło wyświetlacza. Dodaj swój w Home Assistant, gdzie wyświetlacze w pobliżu pojawiają się same. Będzie tutaj, gdy tylko Home Assistant raz się z nim połączy.",
+    openIntegrations: "Otwórz integracje",
+    loading: "Wczytywanie wyświetlaczy…",
+    loadFailed:
+      "Home Assistant nie podaje teraz Studio informacji o wyświetlaczach. Studio zapyta ponownie samo.",
+    unreadable:
+      "Studio nie może odczytać swojego pliku z ustawieniami wyświetlaczy. Dlatego żadnego nie aktualizuje i niczego nie można tu zmienić. Plik pozostaje bez zmian. Przywróć opendisplay_studio.schedules z kopii zapasowej i uruchom ponownie Home Assistant.",
+    damaged:
+      "Zapisanych ustawień tego wyświetlacza nie da się użyć, dlatego Studio go nie aktualizuje. Wybierz je ponownie.",
+    unreachable: "Teraz bez połączenia",
+    power: {
+      battery: "Bateria",
+      external: "Kabel",
+      unknown: "Nieznane źródło zasilania",
+    },
+    dashboard: "Stały dashboard",
+    choose: "Wybierz dashboard",
+    noneFits:
+      "Żaden dashboard nie pasuje jeszcze do tego wyświetlacza. Utwórz dla niego dashboard, ustaw go jako gotowy i zapisz.",
+    sizeUnknown:
+      "Home Assistant musi najpierw połączyć się z wyświetlaczem. Wtedy Studio pozna jego rozmiar i będzie wiedzieć, które dashboardy pasują.",
+    draft: (name: string): string => `${name} (szkic)`,
+    broken: (name: string): string => `${name} (uszkodzony)`,
+    otherSize: (name: string): string => `${name} (inny rozmiar)`,
+    deleted: "Usunięty dashboard",
+    automatic: "Aktualizuj automatycznie",
+    lastUpdate: "Ostatnia aktualizacja",
+    never: "Jeszcze żadnej ze Studio",
+    next: "Następna aktualizacja",
+    whenNeeded: (longest: string): string =>
+      `Gdy coś się zmieni na dashboardzie. Najdłuższy odstęp: ${longest}.`,
+    more: "Więcej",
+    shortest: "Najkrótszy odstęp",
+    longest: "Najdłuższy odstęp",
+    byDefault: (duration: string): string => `Domyślnie (${duration})`,
+    intervalHelp:
+      "Między dwiema aktualizacjami Studio czeka co najmniej najkrótszy odstęp. Po najdłuższym sprawdza dashboard, nawet jeśli wydaje się, że nic się nie zmieniło. Ten sam obraz nie jest wysyłany ponownie.",
+    batteryWarning: (sparing: string): string =>
+      `Najkrótszy odstęp poniżej ${sparing} szybciej wyczerpuje baterię.`,
+    maybeBatteryWarning: (sparing: string): string =>
+      "Home Assistant nie wie, skąd ten wyświetlacz ma zasilanie. " +
+      `Najkrótszy odstęp poniżej ${sparing} szybciej wyczerpuje baterię.`,
+    quietHours: "Cicha pora",
+    quietFrom: "Od",
+    quietTo: "Do",
+    quietHelp:
+      "W tym czasie Studio samo nie aktualizuje wyświetlacza. To, co wyślesz Ty lub automatyzacja, i tak zostanie wysłane.",
+    quietSame: "Wybierz koniec inny niż początek.",
+    studioOnly: "Tylko Studio",
+    studioOnlyHelp:
+      "Te ograniczenia dotyczą tylko Studio. Nie wstrzymują innych aplikacji i automatyzacji, które wysyłają obraz przez OpenDisplay. Najpóźniej po najdłuższym odstępie Studio zastąpi ich obraz swoim.",
+    waiting: {
+      other: (name: string): string => `„${name}” czeka na ten wyświetlacz.`,
+      at: (time: string): string => `Około ${time}.`,
+      minimum_interval: (shortest: string): string =>
+        `Wyświetlacz był niedawno aktualizowany. Najkrótszy odstęp: ${shortest}.`,
+      uploading: "Inny obraz jest właśnie w drodze na wyświetlacz.",
+      queued_picture:
+        "Wyświetlacz śpi, a czeka na niego obraz wysłany wcześniej. Ten trafi tam najpierw.",
+      automation: "Najpierw trafi tam obraz zlecony przez automatyzację.",
+      quiet_hours: "Na wyświetlaczu trwa cicha pora.",
+      other_display: "Studio najpierw aktualizuje inny wyświetlacz.",
+      retry: "Ostatnia próba się nie powiodła. Studio spróbuje ponownie.",
+      starting:
+        "Home Assistant dopiero się uruchomił. Studio czeka, aż wszystko będzie gotowe.",
+      display_unavailable:
+        "Home Assistant nie ma połączenia z wyświetlaczem. Studio wznowi aktualizacje, gdy połączenie wróci.",
+      display_size:
+        "Dashboard już nie pasuje: wyświetlacz został obrócony lub ma inny rozmiar. Zmień dashboard albo wybierz inny.",
+      dashboard_missing:
+        "Dashboard został usunięty. Wyświetlacz zachowa swój obraz, dopóki nie wybierzesz innego.",
+      dashboard_draft:
+        "Dashboard jest szkicem. Ustaw go jako gotowy i zapisz, a Studio wznowi aktualizacje.",
+      dashboard_broken:
+        "Dashboard jest uszkodzony. Na liście dashboardów jest napisane, co jest nie tak.",
+      unknown: "Aktualizacja czeka.",
+    },
+    failures: {
+      display_unknown: "OpenDisplay nie zna już tego wyświetlacza.",
+      display_unavailable:
+        "Home Assistant nie ma teraz połączenia z wyświetlaczem, więc Studio nie wie, czy dashboard pasuje. Spróbuj ponownie, gdy połączenie wróci.",
+      display_size:
+        "Dashboard ma inny rozmiar niż wyświetlacz. Wybierz taki, który jest dla niego zrobiony.",
+      dashboard_unknown: "Ten dashboard został usunięty.",
+      dashboard_draft:
+        "Ten dashboard jest szkicem. Najpierw ustaw go jako gotowy.",
+      dashboard_broken: "Ten dashboard jest uszkodzony i nie można go pokazać.",
+      invalid_schedule:
+        "Te ustawienia do siebie nie pasują. Nic nie zostało zmienione.",
+      save_unconfirmed:
+        "Studio nie mogło sprawdzić, czy to zostało zapisane. Odśwież stronę, aby zobaczyć, co jest zapisane.",
+    },
+    changeFailed: "Nie udało się zmienić ustawień wyświetlacza",
+    noAnswer:
+      "Nie było odpowiedzi, więc Studio nie wie, czy to zostało zapisane. Gdy Home Assistant znów będzie dostępny, zobaczysz to w ustawieniach, w części Wyświetlacze.",
+    noAnswerOnCard:
+      "Nie było odpowiedzi, więc Studio nie wie, czy to zostało zapisane. Gdy Home Assistant znów będzie dostępny, ta karta pokaże, co jest zapisane.",
+    about: (display: string, text: string): string =>
+      `Ustawienia ${display}: ${text}`,
+    offer: {
+      replaces: (display: string, name: string): string =>
+        `Stały dashboard dla ${display} to „${name}”. Przycisk ustawi ten na jego miejsce.`,
+      keep: (display: string): string =>
+        `Aktualizuj ${display} tym dashboardem`,
+      ask: "Studio może wysyłać ten dashboard ponownie, gdy coś się na nim zmieni.",
+      returns: (display: string, name: string): string =>
+        `Stały dashboard dla ${display} to „${name}”. Wróci przy następnej aktualizacji.`,
+      kept: (display: string): string =>
+        `Studio aktualizuje teraz ${display} tym dashboardem. ` +
+        "Możesz to zmienić w ustawieniach, w części Wyświetlacze.",
+    },
+    guide: {
+      willKeep: (display: string): string =>
+        `Gdy go wyślesz, Studio będzie też aktualizować ${display}: ` +
+        "wyśle dashboard ponownie, gdy coś się na nim zmieni.",
+      replaces: (display: string, name: string): string =>
+        `Stały dashboard dla ${display} to „${name}”. Ten zajmie jego miejsce.`,
+      mayReplace: (display: string): string =>
+        `Jeśli ${display} ma inny stały dashboard, ten zajmie jego miejsce.`,
+      kept: (display: string): string =>
+        `Studio aktualizuje ${display} tym dashboardem. ` +
+        "Możesz to zmienić w ustawieniach, w części Wyświetlacze.",
+      notKept: (display: string, reason: string): string =>
+        `Studio nie aktualizuje jeszcze ${display} tym dashboardem. ${reason}`,
+    },
+  },
+
   versions: {
     title: "Wcześniejsze wersje",
     hint: "Studio przechowuje 10 ostatnich zapisanych wersji. Powrót zapisuje się jako nowa wersja, więc nic nie przepada. Obrazy pokazują dane z tej chwili, a nie z tamtego czasu.",
@@ -421,8 +549,6 @@ export const polish: StringsOverride = {
       "Zostanie zapisany jako szkic. Gdy będziesz mieć wyświetlacz, otwórz dashboard, wybierz wyświetlacz w ustawieniach dashboardu i naciśnij „Wyślij na urządzenie”.",
     withoutSource: (names: string): string =>
       `Nie mają jeszcze źródła i poproszą o nie na wyświetlaczu: ${names}`,
-    refreshing:
-      "Studio wysyła ten obraz jeden raz. Aby go zaktualizować, otwórz dashboard i wyślij go ponownie.",
     drawing: "Rysowanie dashboardu z Twoimi danymi…",
     storing: "Zapisywanie…",
     sending: (device: string): string =>
@@ -1039,18 +1165,21 @@ export const polish: StringsOverride = {
 
   settings: {
     title: "Ustawienia",
-    subtitle: "Czcionki, widgety i przegląd Twoich dashboardów",
+    subtitle: "Wyświetlacze, czcionki, widgety i przegląd Twoich dashboardów",
     open: "Otwórz ustawienia",
     back: "Wróć do dashboardów",
     sections: "Sekcje ustawień",
     tabs: {
       overview: "Przegląd",
+      displays: "Wyświetlacze",
       fonts: "Czcionki",
       widgets: "Widgety",
     },
     soon: "Wkrótce",
     about: {
       overview: "Rzut oka na to, co już zbudowano.",
+      displays:
+        "Twoje wyświetlacze i dashboard, który Studio na każdym z nich aktualizuje. Studio wysyła go ponownie, gdy coś się na nim zmieni. Zmiany tutaj są zapisywane od razu.",
       fonts:
         "Czcionki decydują, jak rysowany jest każdy tekst. Zainstaluj czcionkę raz, a potem wybierz ją w polu Czcionka dowolnego elementu lub widgetu.",
       widgets:
@@ -1312,7 +1441,7 @@ export const polish: StringsOverride = {
     gap: "Odstęp",
     regionsHeading: "Regiony",
     regionsHint:
-      "Kliknij jedną komórkę, potem drugą, aby połączyć komórki między nimi w region. Kliknij region dwukrotnie, aby go usunąć.",
+      "Kliknij jedną komórkę, potem drugą, aby połączyć komórki między nimi w region. Kliknij region dwukrotnie, aby go usunąć. Przeciągnij linię między regionami, aby zmienić ich rozmiar.",
     joinStarted: "Kliknij drugą komórkę, aby zakończyć region.",
     joinInvalid: "To przecięłoby region na pół.",
     cancelJoin: "Anuluj",
@@ -1322,6 +1451,22 @@ export const polish: StringsOverride = {
       `Komórka w wierszu ${row} i kolumnie ${column}`,
     regionSize: (columns: number, rows: number): string =>
       `region ${columns}×${rows}`,
+    regionPixels: (width: number, height: number): string =>
+      `${width}×${height} px`,
+    betweenColumns: (first: number, second: number): string =>
+      `Linia między kolumnami ${first} i ${second}`,
+    betweenRows: (first: number, second: number): string =>
+      `Linia między wierszami ${first} i ${second}`,
+    betweenRegions: (first: string, second: string): string =>
+      `Linia między regionami ${first} i ${second}`,
+    leftAndRight: (left: number, right: number): string =>
+      `Z lewej ${left} px, z prawej ${right} px`,
+    aboveAndBelow: (above: number, below: number): string =>
+      `U góry ${above} px, u dołu ${below} px`,
+    widgetNeeds: (name: string, pixels: number): string =>
+      `${name}: potrzeba co najmniej ${pixels} px`,
+    partNeeds: (pixels: number): string =>
+      `Każda część potrzebuje co najmniej ${pixels} px`,
     region: (name: string): string => `Region ${name}`,
     emptyRegion: "Pusty region",
     emptyRegionHint: "Wybierz widżet z listy.",
