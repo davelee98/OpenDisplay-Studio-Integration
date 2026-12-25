@@ -197,6 +197,10 @@ homeData:
 `context.data["sky"]` is then a list with one entry. The location of a home is private: let
 the provider return what follows from it, and not the location.
 
+The shared provider `home_energy` works the same way. It gives your widget the power now and the
+energy today of what the energy dashboard has: solar, grid, battery and home. The
+[specification](inklet-spec.md#shared-providers) lists its keys.
+
 ## 3. Draw inside the box
 
 ```python

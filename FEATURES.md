@@ -69,7 +69,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Writing a template | A plain text box | Entities are suggested while typing (R 19.4) |
 | Result of a template | Only the drawn picture, or a warning | The result is shown next to the field while editing (R 19.5) |
 | Rules instead of templates | Only alert colors in some Inklets; anything else needs a template | Simple rules, such as "red above 25" or "show only when the door is open" (R 19.6) |
-| Data for Inklets | Entity state, entity history, devices and their entities, calendars, to-do lists and weather | Keep |
+| Data for Inklets | Entity state, entity history, devices and their entities, calendars, to-do lists, weather and the energy of the home | Keep |
 | Attributes | Sensor Inklets show only the main value of an entity | They can also show an attribute, such as the target temperature of a thermostat (R 18.2) |
 | Long-term charts | History chart also shows 4 weeks, 3 months, 12 months or 5 years from Home Assistant's long-term statistics, for sensors with a state class. Sensor chart and plots use recorded history, which Home Assistant deletes after 10 days by default | Keep |
 | Example data | Both editors label examples until a source is chosen. The display shows a prompt. After sending, Studio names the Inklets that need sources | Keep |
@@ -80,7 +80,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Room or person status | Free or busy, until when, and what is next, from a calendar. Titles are hidden by default. Also for a home office door | Keep |
 | Weather | One Inklet with current conditions and a forecast, and a large one with the temperature, the condition and today's lowest and highest | Place conditions and forecast separately ([reusable parts](LAYOUT_BACKLOG.md#make-inklets-work-together)) |
 | Hourly weather chart | The temperature of the next 6 to 48 hours as a curve, with the amount or the chance of rain as bars below it | Keep |
-| Energy overview | Single values only | Solar, grid, battery and home, now and today (R 18.9) |
+| Energy overview | Solar, grid, battery and home, now and today, from the sources of Home Assistant's energy dashboard, without anything to pick | Keep |
 | Photo frame | An Image element shows one fixed picture | A picture from a media folder, changed daily or at another interval (R 17.11) |
 | Headings and time | Section title, with plain text. Clock and date, with the time of the last refresh | Keep |
 | Countdown | Days until a date the user enters, which can repeat every year, or until the next event of a calendar | Keep |
