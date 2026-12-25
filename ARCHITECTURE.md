@@ -70,8 +70,9 @@ automations wait: else one that begins during the drawing would have the higher 
 `Delivery` keeps the origin of its send, so automations also wait while OpenDisplay holds the
 picture of a person for a sleeping display. The end of that wait is a change of the delivery like
 any other. Its latest end is known, so nothing waits for good. `delivery_times.py` stores when a
-picture last got to each display, in a file of its own that is written 10 seconds later and at a
-normal stop. What waits ends with the config entry of Studio or with Home Assistant.
+picture last got to each display, together with its last sends, in a file of its own. That is
+written 10 seconds after a result, at most every 15 minutes, and at a normal stop. What waits ends
+with the config entry of Studio or with Home Assistant.
 
 ### Automatic refreshing
 
@@ -126,6 +127,45 @@ The panel gets all of this with two commands, both for administrators only:
 The `reason` is one of `minimum_interval`, `uploading`, `queued_picture`, `automation`,
 `quiet_hours`, `other_display`, `retry`, `starting`, `display_unavailable`, `display_size`,
 `dashboard_missing`, `dashboard_draft` or `dashboard_broken`.
+
+### The last sends
+
+`send_log.py` keeps the last 20 sends of each display. `sending.py` feeds it, not its callers: an
+entry begins with the drawing, and its end is noted in one place, in the task of the upload itself,
+because the caller may be stopped before. A picture that waits for a sleeping display gets its
+result from its own `Delivery`, so a late arrival never changes another entry. A send that has to
+wait after the drawing is taken out again, since it begins anew later. `log_refused` is for a
+request of an automation that is refused before the drawing. The log only takes notes: an error in
+it is logged and changes no send.
+
+`send_history.py` is pure. It has the causes, results and reasons, puts sends in a row together that
+did not change the display and are alike (`count`), and reads what was stored. A stored entry that
+is damaged is left out, and the log of Home Assistant says so. While Home Assistant runs, the file
+has only sends with a final result: after a crash nobody could tell whether an open one got to the
+display. At a normal stop it gets the open ones too. The next start turns `queued` into `dropped`
+with the reason `lost`, and `sending` into `failed` with `home_assistant_stopped`. Why a refresh happens is worked out by `refresh_rules.py` (`why`).
+
+The command `opendisplay_studio/subscribe_sends {device_id}`, for administrators only, sends
+`{sends: [...]}` now and at each change, the newest first. For a display that Studio does not know,
+the list is empty. Each has:
+
+- `id`, which stays the same as long as the entry is there
+- `at` and `endedAt`: when it began and when it ended (null while it is open). With a `count` above
+  1 these are the first beginning and the last end.
+- `dashboardId` and `dashboardName`, the name as it was then. Both are empty for the card with the
+  four numbers, the ID for a dashboard that was never saved, the name for one that was deleted
+  while it waited.
+- `cause`: `person`, `orientation_card`, `automation`, or for a refresh `entity`, `content_time`,
+  `longest_interval`, `saved`, `reloaded` (the Inklets), `start`, `chosen`, `returned` (after
+  another picture of Studio) or `retry`. `detail` is the entity ID for `entity`, else null.
+- `result`: `sending` and `queued` are not final. The others are `delivered`, `unconfirmed`,
+  `unchanged`, `replaced`, `dropped`, `failed` and `cancelled`.
+- `reason`, or null. For `unchanged`: `already_waiting`. For `dropped`: `expired`, `not_delivered`,
+  `replaced` or `lost`. For `cancelled`: `home_assistant_stopped`. For `failed`, the key of the
+  error that the user gets, such as `display_failed`, `upload_failed` or `display_size`, and
+  `render_failed` if it could not be drawn. `REASONS` in `send_history.py` has them all.
+- `words`: what OpenDisplay said, only with `display_failed`, without addresses and at most 200
+  characters.
 
 ### Deliveries
 

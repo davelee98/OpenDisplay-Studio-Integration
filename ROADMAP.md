@@ -1279,8 +1279,8 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
     `main`. In each of the two repositories a maintainer first has to create the protected
     environment `pypi` and name it in PyPI's trusted publisher. The other maintainers of
     `odl-layout` also have to agree to the compiled package before `main`. L6.0 tests the
-    workflows and publishes `odl-renderer` first. The missing wheel was not tested in Home
-    Assistant's own Alpine container, on musl or on aarch64; L6.1 does that.
+    workflows and publishes `odl-renderer` before `odl-layout`. The missing wheel was not
+    tested in Home Assistant's own Alpine container, on musl or on aarch64; L6.1 does that.
 - [x] **L0.3 Studio-owned integration CI (G09, option A).** Keep each repository's
   pull request checks and run its own tests on pushes to `studio_v2`. Include Python
   3.14 in the layout library tests. Studio owns the combined GitHub Actions workflow.
@@ -1532,8 +1532,9 @@ Legacy layout payloads still produce identical ODL.
     transitive binding wheel and recovery after a restart for upgrades and new installs.
     Binding PR 1 merged into `main` as `6767c68`. Layout PR 15 merged as `15a6d46`
     and binding PR 2 synced `main` to `studio_v2` as `c99ac12`. Studio CI now tracks
-    `studio_v2` for all three libraries again. At L6.0 replace
-    the development binding pin and Git source with the approved release dependency.
+    `studio_v2` for all three libraries again.
+    The published [Taffy 0.1.0](LAYOUT.md#taffy-010) has since replaced the development
+    binding pin and Git source.
 
 - [x] **L3.3b Dashboard compiler.** In Studio, resolve data before calling
   `resolve_layout()` for Flexbox, Grid and Masonry. Keep measurement
@@ -1818,11 +1819,11 @@ Verify backend previews, selection bounds and undo without requiring hand-writte
   across the L0.2 matrix without source builds. Run the L0.3 Studio suite against
   that set, including the G27 startup tests in L6.1. Record revisions, artifact hashes
   and results in Studio. Repeat verification for any changed artifact.
-  - **In progress.** The [Taffy 0.1.0 candidate](LAYOUT.md#taffy-010-candidate) passed
-    standalone checks and a Linux Studio run with a test build of the layout library.
-    While Trusted Publishing is delayed, use the
-    [local workaround](README.md#testing-the-taffy-candidate-locally). Verify the final
-    layout candidate with the approved binding before completing this step.
+  - **In progress.** [Taffy 0.1.0](LAYOUT.md#taffy-010) passed standalone checks and a
+    Linux Studio run with a test build of the layout library. The maintainer then chose to
+    publish it before the joint test of the complete set. That test and the releases of
+    `odl-renderer` and `odl-layout` are still open. Verify the final layout candidate with
+    the published binding before completing this step.
   - After all checks pass, obtain explicit release approval for the tested revisions,
     workflow runs and hashes. Each owning repository retrieves the approved files,
     verifies their hashes again and publishes them without rebuilding. Publish in
@@ -2126,6 +2127,11 @@ that display can be chosen. Studio uses Home Assistant's own triggers.
   changes the normal dashboard.
 - [ ] **15.5 Why it changed.** For each display Studio shows the last sends: when, which
   dashboard, what caused it, and whether it was sent, skipped or failed, with the reason.
+  - *(done in the backend)* The last 20 sends of each display, which survive a restart, a command
+    for the panel, and their numbers in the problem report. Still open: the list in the panel.
+  - One entry for each send of Studio, from the drawing on, whoever asked for it. Waiting is no
+    entry but the state of the display (15.1). Sends in a row that changed nothing, for the same
+    reason, are one entry with a count. Other senders are not in the list.
 - [ ] **15.10 A display that cannot be updated.** When sends to a display have failed for 24 hours,
   a repair issue in Home Assistant names the display and the reason. It goes away after the next
   send that works. Test both transitions with simulated time.

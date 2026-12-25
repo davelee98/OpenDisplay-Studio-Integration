@@ -17,6 +17,7 @@ from .const import DOMAIN
 from .devices import OPENDISPLAY_DOMAIN, display_name
 from .display_refresher import DisplayRefresher, Waiting
 from .listeners import Listeners
+from .send_history import Cause
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -28,6 +29,7 @@ if TYPE_CHECKING:
     from .compiler import CompiledDashboard
     from .dashboards import Dashboard
     from .delivery_record import Delivery
+    from .send_history import CauseKind
     from .sending import Outcome
 
 # Many entities are not there yet when Home Assistant has started.
@@ -78,7 +80,7 @@ class AutoRefresh:
         """Begin once Home Assistant has started and its entities had time to come."""
         studio = self._studio
         self._stops = [
-            studio.schedules.async_listen(self._note_schedules),
+            studio.schedules.async_listen(self._note_choice),
             studio.dashboards.notify_on_change(self._note_dashboards),
             studio.sent_pictures.async_listen(self._note_delivery),
             studio.pending_sends.async_listen(self._look_again),
@@ -147,8 +149,17 @@ class AutoRefresh:
             refresher.note_sent(compiled, begun_at, outcome)
 
     @callback
-    def _note_schedules(self) -> None:
-        """Have a refresher for each display that is there and wants one."""
+    def _note_choice(self) -> None:
+        """Take in what the user changed for a display."""
+        self._note_schedules("chosen")
+
+    @callback
+    def _note_schedules(self, cause: CauseKind = "start") -> None:
+        """
+        Have a refresher for each display that is there and wants one.
+
+        `cause` is why a new one draws at first.
+        """
         if not self._is_ready:
             return
         wanted = {
@@ -163,7 +174,7 @@ class AutoRefresh:
         for device_id, schedule in wanted.items():
             if device_id not in self._refreshers:
                 refresher = DisplayRefresher(
-                    self._hass, device_id, schedule, self._listeners.tell
+                    self._hass, device_id, schedule, Cause(cause), self._listeners.tell
                 )
                 refresher.drawn_at = self._drawn_at.pop(device_id, None)
                 self._refreshers[device_id] = refresher
