@@ -162,24 +162,28 @@ def _check_frame(
 
 
 def apply_layout(
-    items: list[dict[str, Any]], layout: Layout, display: dict[str, int]
+    items: list[dict[str, Any]],
+    labels: list[str],
+    layout: Layout,
+    display: dict[str, int],
 ) -> None:
     """
     Put each widget of a basic dashboard in the frame of its region.
 
     A basic dashboard holds widgets only, each in a region of its own. The frame a
     client sent is replaced: the layout is the one place that says where a widget is.
+    `labels` are what an error calls the items.
     """
     frames = _frames(layout, display)
     taken: set[str] = set()
-    for item in items:
+    for item, label in zip(items, labels, strict=True):
         if item["kind"] != "widget":
-            fail("a basic dashboard holds widgets only")
+            fail(f"{label}.kind must be widget: a basic dashboard holds widgets only")
         region_id = item.get("region")
         if not isinstance(region_id, str) or region_id not in frames:
-            fail(f"{item['id']} needs a region of the layout")
+            fail(f"{label}.region: the widget needs a region of the layout")
         if region_id in taken:
-            fail("a region holds one widget")
+            fail(f"{label}.region has a widget already: a region holds one widget")
         taken.add(region_id)
         # `in_regions` misses an id that only the validation of the items cleaned up.
         _check_frame(frames[region_id], layout, display)

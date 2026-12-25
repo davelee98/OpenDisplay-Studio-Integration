@@ -317,7 +317,7 @@ source and the user has chosen none. Put a useful example first, with a pick for
 required source and one reading per pick. Studio prefers states matching the provider
 parameters and then English examples. It draws with the state's time and the dashboard's
 options and language. Keep drawing a clear prompt with no picks. That is what appears on
-the display, in the Media Source and in Code view. Reload widgets after editing the file
+the display, in the Media Source and in the ODL tab. Reload widgets after editing the file
 to refresh the examples in Studio.
 
 A widget looks different with ten calendar entries, with two and with none. Put those

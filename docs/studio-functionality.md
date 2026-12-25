@@ -149,7 +149,7 @@ and [field coverage](odl-coverage.md).
 ## Widgets and live data
 
 Both editors mark widgets showing **Example data** on the canvas and in their properties.
-A widget with a required source can show an example until the first pick. The Code view,
+A widget with a required source can show an example until the first pick. The ODL tab,
 earlier versions, Media Source and device use the widget's own source prompt. Sending proceeds
 immediately and names the widgets whose source prompts appear in the sent picture.
 
@@ -217,7 +217,8 @@ See [compiler](../custom_components/opendisplay_studio/compiler.py),
 | Design | Working PNG with a margin of 40% of the shorter side, capped at 256 px |
 | Send to device | Current design, including unsaved edits or a Draft, sent to the linked display |
 | Save as Ready | Browsable image rendered from saved content and live data on each request |
-| Code | Read-only ODL YAML with absolute coordinates, primitive templates and expanded widgets |
+| YAML | The dashboard as an editable text, without identity, status and device. Apply puts it in the open dashboard as one undo step |
+| ODL | Read-only ODL YAML with absolute coordinates, primitive templates and expanded widgets |
 | Export | Version 2 file, as JSON or YAML, with name, mode, language, optional time format, display settings (device ID omitted), item tree and, in Basic, the whole grid |
 
 For periodic delivery, use an HA automation to request the Ready Media Source at
@@ -247,7 +248,7 @@ status and display. Save separately.
 are not installed. The widgets keep their settings and draw a placeholder; the text is drawn in
 another font. The list leaves out a font that an expression chooses, and of a widget of your own
 it knows only the option named `font`. The gallery asks only when there is something to tell.
-Generated YAML cannot restore the editable design.
+Generated ODL cannot restore the editable design.
 
 **The dialog lists every web address.** Studio loads what an Image element points to, so an
 imported dashboard could contact someone else's server, and a template in the address could send
@@ -385,8 +386,8 @@ See [rendering](../custom_components/opendisplay_studio/delivery.py),
   one display length beyond either edge. Templates allow 2,048 characters.
 - Schema version 1 has no migrations. Records that fail validation are kept as
   [broken dashboards](#setup-and-dashboard-management). Keep HA backups before upgrades.
-  Gallery cards depict the display housing. Rendered dashboard thumbnails, editable YAML,
-  multiple screens per dashboard and general Flexbox layout remain outside this implementation.
+  Gallery cards depict the display housing. Rendered dashboard thumbnails, multiple screens per
+  dashboard and visual controls for automatic layouts remain outside this implementation.
 
 The [widget SDK](widget-sdk.md) covers manifests, translations, optional providers and pure
 renderers. The SDK provides layout, text fitting, dial, formatting and ODL helpers. Run

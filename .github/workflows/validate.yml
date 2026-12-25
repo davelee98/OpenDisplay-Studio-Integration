@@ -17,6 +17,12 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  # A new push to a pull request replaces its older run. Every other run finishes,
+  # including the one a release starts.
+  group: validate-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   quality:
     # On studio_v2, integration.yml does this with the development libraries.

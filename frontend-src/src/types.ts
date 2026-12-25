@@ -568,6 +568,11 @@ export interface WebAddress {
   serverUnknown: boolean;
   /** Home Assistant fills in values when it is loaded; the address is as it is written. */
   template: boolean;
+  /**
+   * What it is used for: by an Image, as a template, or in which setting of which widget. The
+   * same text can load something only in another use.
+   */
+  uses: string[];
   /** The names of the Images and of the widgets that use it. */
   images: string[];
   widgets: string[];

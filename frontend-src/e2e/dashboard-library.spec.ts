@@ -397,7 +397,7 @@ test("switches between Design and read-only Code without losing editor state", a
     name: "Dashboard view",
   });
 
-  await viewNavigation.getByRole("button", { name: "Code" }).click();
+  await viewNavigation.getByRole("button", { name: "ODL" }).click();
   const code = page.getByRole("textbox", { name: "Generated ODL YAML" });
   await expect(code).toHaveJSProperty("readOnly", true);
   await expect(code).toHaveValue(

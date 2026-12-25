@@ -323,7 +323,7 @@ class TestConverting:
         assert converted(item, registry)["options"] == {"headline": "Hi"}
         item["widget"]["options"] = {"message": "Hi"}
         assert refusal(item, registry) == (
-            "widget.options.message is not an option of notice"
+            "notice_7.widget.options.message is not an option of notice"
         )
 
     def test_results_do_not_share_what_a_migration_returns(
@@ -383,12 +383,12 @@ class TestNewerThanInstalled:
         message = refusal(notice("3.0.0"), registry_with(tmp_path, "2.0.0"))
 
         assert message == (
-            "notice_7: made with notice 3.0.0, which is newer than the installed "
-            "2.0.0: widget.options.title is not an option of notice"
+            "notice_7.widget: made with notice 3.0.0, which is newer than the "
+            "installed 2.0.0: widget.options.title is not an option of notice"
         )
 
 
-NOT_CONVERTED = "notice_7: notice was not converted from 1.0.0 to 2.0.0: "
+NOT_CONVERTED = "notice_7.widget: notice was not converted from 1.0.0 to 2.0.0: "
 NO_CONFIG = "ValueError: it must return config, with options and sources"
 FAILURES = {
     "raises": (
@@ -785,6 +785,77 @@ class TestFiles:
         widget = widget_of(response["result"]["content"])
         assert widget["version"] == "2.0.0"
         assert widget["sources"] == {"subject": [{"id": "sensor.door"}]}
+
+    @pytest.mark.usefixtures("storage")
+    async def test_the_edited_yaml_of_the_open_dashboard_gets_the_new_form(
+        self, hass: HomeAssistant, call: Call
+    ) -> None:
+        await install(hass, "2.0.0")
+        await restart(hass)
+
+        applied = await call("read_dashboard_file", file=self.file(), mode="advanced")
+        imported = await call("read_dashboard_file", file=self.file())
+
+        assert applied["success"], applied
+        assert applied["result"] == imported["result"]
+        widget = widget_of(applied["result"]["design"])
+        assert widget["version"] == "2.0.0"
+        assert widget["options"] == {"headline": "Door open"}
+
+    @pytest.mark.usefixtures("storage")
+    @pytest.mark.parametrize(
+        ("version", "options", "reason"),
+        [
+            (
+                "1.0.0",
+                {"message": "Hi", "sizee": 1},
+                (
+                    "notice was not converted from 1.0.0 to 2.0.0: "
+                    "widget.options.sizee is not an option of notice"
+                ),
+            ),
+            (
+                "3.0.0",
+                {"title": "Hi"},
+                (
+                    "made with notice 3.0.0, which is newer than the installed 2.0.0: "
+                    "widget.options.title is not an option of notice"
+                ),
+            ),
+        ],
+        ids=["a wrong option beside old ones", "too new"],
+    )
+    async def test_edited_yaml_is_refused_like_an_import(
+        self,
+        hass: HomeAssistant,
+        call: Call,
+        version: str,
+        options: dict[str, Any],
+        reason: str,
+    ) -> None:
+        await install(hass, "2.0.0")
+        await restart(hass)
+        item = {**notice(version, **options), "name": "Door"}
+        file = with_items("version-2-advanced", [item])
+
+        applied = await call("read_dashboard_file", file=file, mode="advanced")
+        imported = await call("read_dashboard_file", file=file)
+
+        assert applied["error"] == imported["error"]
+        assert applied["error"]["message"] == f"Door.widget: {reason}"
+
+    @pytest.mark.usefixtures("storage")
+    async def test_an_unknown_setting_beside_old_options_is_still_refused(
+        self, hass: HomeAssistant, call: Call
+    ) -> None:
+        await install(hass, "2.0.0")
+        await restart(hass)
+        file = self.file()
+        file["dashboard"]["items"][0]["widget"]["option"] = {}
+
+        response = await call("read_dashboard_file", file=file, mode="advanced")
+
+        assert response["error"]["message"].startswith("w.widget.option is not a")
 
     def test_an_address_that_a_migration_moves_is_still_asked_about(
         self, tmp_path: Path

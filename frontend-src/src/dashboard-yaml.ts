@@ -98,6 +98,16 @@ export const writeYaml = (content: unknown): string => {
   return text.replace(HIDDEN_CHARACTERS, escaped);
 };
 
+/** What is wrong with a text, and the line it is on. */
+export class YamlLineError extends Error {
+  public readonly line: number;
+
+  public constructor(message: string, line: number) {
+    super(message);
+    this.line = line;
+  }
+}
+
 type Refuse = (message: (line: number) => string, node: Node) => never;
 
 const mapValue = (map: YAMLMap, refuse: Refuse): Record<string, unknown> => {
@@ -179,7 +189,10 @@ export const readYaml = (text: string): unknown => {
     const isOpenQuote = OPEN_QUOTE.test(problem.message);
     const line = lineAt(isOpenQuote ? openQuote : problem.pos[0]);
     const hasTemplate = !isOpenQuote && hasOpenTemplate(line);
-    throw new Error(syntaxMessage(problem.code, line, hasTemplate));
+    throw new YamlLineError(
+      syntaxMessage(problem.code, line, hasTemplate),
+      line
+    );
   }
   if (document.directives.yaml.version !== YAML_VERSION) {
     throw new Error(strings.yamlFile.otherVersion);
@@ -188,8 +201,9 @@ export const readYaml = (text: string): unknown => {
     const line = lineAt(node.range?.[0] ?? 0);
     const isTemplate =
       message === strings.yamlFile.keyIsNotText && hasOpenTemplate(line);
-    throw new Error(
-      isTemplate ? strings.yamlFile.templateWithoutQuotes(line) : message(line)
+    throw new YamlLineError(
+      isTemplate ? strings.yamlFile.templateWithoutQuotes(line) : message(line),
+      line
     );
   });
 };

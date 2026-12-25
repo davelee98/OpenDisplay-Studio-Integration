@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Edit the whole dashboard as text in the new YAML tab. Apply checks it and updates Design in one
+  step you can undo, and Cancel discards it. Studio shows the line of a mistake, or its element and
+  field, and asks about new web addresses first. The Code view is now called ODL.
 - Choose the language and a 12- or 24-hour clock for all widgets in Dashboard settings.
   New dashboards start with the clock in your Home Assistant profile. German and Polish
   dashboards use a comma for decimals.
@@ -15,9 +18,9 @@
 - Compare up to four entities in History chart. Temperature and humidity can share the same
   hours with a scale on each side. Different line styles work on black and white displays.
 - Draw containers that arrange their elements themselves, in a row, a column, a grid or a
-  masonry. For now they come from a dashboard file that you import; there are no controls for
-  them in the editor yet. A hidden element makes room for the others, and a hint names what
-  does not fit.
+  masonry. For now they come from the YAML tab or a dashboard file that you import; there are no
+  controls for them in the editor yet. A hidden element makes room for the others, and a hint
+  names what does not fit.
 - For authors of Inklets: `python -m scripts.widget_devkit check` says what is wrong with an
   Inklet: errors, text that is cut off, drawing outside the frame and missing translations, each
   with the state, size and language.

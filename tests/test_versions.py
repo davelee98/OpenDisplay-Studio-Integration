@@ -22,7 +22,6 @@ from custom_components.opendisplay_studio.versions import VersionStore, storage_
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
 
 from .test_broken_dashboards import (
-    REMOVED_OPTION,
     hello_dashboard,
     install_hello,
     library,
@@ -245,6 +244,9 @@ async def test_unknown_dashboards_and_versions_have_stable_codes(
     assert refused["error"]["code"] == "not_found"
 
 
+GONE_OPTION = "Hello.widget.options.greeting is not an option of hello"
+
+
 async def test_the_stored_form_is_read(
     hass: HomeAssistant, call: Call, storage: dict[str, Any]
 ) -> None:
@@ -261,12 +263,12 @@ async def test_the_stored_form_is_read(
 
     assert [(entry["name"], entry["error"]) for entry in entries] == [
         ("Newest", ""),
-        ("Gone option", REMOVED_OPTION),
+        ("Gone option", GONE_OPTION),
         ("Later form", "schemaVersion must be 1"),
         ("Oldest", ""),
     ]
     assert refused["error"]["code"] == "invalid_dashboard"
-    assert refused["error"]["message"] == REMOVED_OPTION
+    assert refused["error"]["message"] == GONE_OPTION
     assert oldest["result"]["dashboard"]["mode"] == "advanced"
     written = storage[KEY]
     for key in ("version", "minor_version", "key"):

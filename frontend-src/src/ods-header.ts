@@ -1,13 +1,13 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { inputValue } from "./dom";
-import { emit } from "./events";
+import { emit, type EditorTab } from "./events";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles } from "./studio-styles";
 import type { Dashboard } from "./types";
 import "./ods-export-button";
 
-/** The editor's top bar: breadcrumb, Design/Code switch, status and save. */
+/** The editor's top bar: breadcrumb, the tabs of the editor, status and save. */
 @customElement("ods-header")
 export class OdsHeader extends LitElement {
   static styles = [
@@ -159,7 +159,7 @@ export class OdsHeader extends LitElement {
   ];
 
   @property({ attribute: false }) public dashboard!: Dashboard;
-  @property() public view: "design" | "code" = "design";
+  @property() public view: EditorTab = "design";
   @property({ type: Boolean }) public dirty = false;
   @property({ type: Boolean }) public saving = false;
   @property({ type: Boolean }) public sending = false;
@@ -207,6 +207,20 @@ export class OdsHeader extends LitElement {
     `;
   }
 
+  private renderTab(tab: EditorTab, icon: string): TemplateResult {
+    const isActive = this.view === tab;
+    return html`
+      <button
+        class=${isActive ? "active" : ""}
+        aria-pressed=${isActive}
+        @click=${() => emit(this, "view-change", { view: tab })}
+      >
+        <ha-icon icon=${icon}></ha-icon>
+        ${strings.header[tab]}
+      </button>
+    `;
+  }
+
   protected render(): TemplateResult {
     const dashboard = this.dashboard;
     return html`
@@ -229,22 +243,9 @@ export class OdsHeader extends LitElement {
           />
         </div>
         <nav class="view-switch" aria-label=${strings.header.view}>
-          <button
-            class=${this.view === "design" ? "active" : ""}
-            aria-pressed=${this.view === "design"}
-            @click=${() => emit(this, "view-change", { view: "design" })}
-          >
-            <ha-icon icon="mdi:tools"></ha-icon>
-            ${strings.header.design}
-          </button>
-          <button
-            class=${this.view === "code" ? "active" : ""}
-            aria-pressed=${this.view === "code"}
-            @click=${() => emit(this, "view-change", { view: "code" })}
-          >
-            <ha-icon icon="mdi:code-tags"></ha-icon>
-            ${strings.header.code}
-          </button>
+          ${this.renderTab("design", "mdi:tools")}
+          ${this.renderTab("yaml", "mdi:file-document-edit-outline")}
+          ${this.renderTab("code", "mdi:code-tags")}
         </nav>
         <div class="editor-actions">
           ${this.renderFileButtons()} ${this.renderSendButton()}

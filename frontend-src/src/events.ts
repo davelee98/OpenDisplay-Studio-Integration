@@ -15,7 +15,9 @@ import type {
 } from "./types";
 import type { Viewport } from "./viewport";
 
-export type EditorView = "dashboards" | "design" | "code" | "settings";
+/** The tabs of the editor: visual, the whole dashboard as text, and its generated ODL. */
+export type EditorTab = "design" | "yaml" | "code";
+export type EditorView = "dashboards" | EditorTab | "settings";
 /** The two tabs of the basic editor: cut the screen into regions, then fill them. */
 export type BasicStep = "layout" | "widgets";
 export type DashboardAction =
@@ -79,7 +81,7 @@ export interface OdsEventMap {
   // header
   "show-dashboards": undefined;
   "dashboard-name-change": { name: string };
-  "view-change": { view: "design" | "code" };
+  "view-change": { view: EditorTab };
   "toggle-ready": undefined;
   "dashboard-save": undefined;
   "popover-close": undefined;
@@ -101,6 +103,10 @@ export interface OdsEventMap {
   /** The user's entities for a slot of the file; none leaves it empty. */
   "import-slot-choose": { id: string; chosen: string[] };
   "import-cancel": undefined;
+  // the YAML tab
+  "yaml-change": { text: string };
+  "yaml-apply": undefined;
+  "yaml-cancel": undefined;
   // saving
   "conflict-choose": { choice: ConflictChoice };
   "conflict-cancel": undefined;
@@ -179,6 +185,7 @@ export interface OdsEventMap {
   // confirm dialog
   "confirm-accept": undefined;
   "confirm-cancel": undefined;
+  "confirm-discard": undefined;
   // small controls
   "field-change": { key: string; value: string };
   "menu-select": { id: string };

@@ -12,6 +12,7 @@ Nothing is loaded or evaluated: a template is listed as it is written.
 from __future__ import annotations
 
 from collections.abc import Collection, Iterator
+from dataclasses import dataclass, field
 from hashlib import sha256
 from typing import Any, Final
 
@@ -31,6 +32,8 @@ IMAGE_FIELD: Final = "url"
 # The most different addresses a file may have. Nobody can judge more of them, and every
 # one takes time to read. An Inklet's text counts once for each address in it.
 MAX_WEB_ADDRESSES: Final = 100
+# How much of the hash of a setting's place names it; it only has to differ from others.
+USE_LENGTH: Final = 16
 
 
 class _LeftOut:
@@ -59,24 +62,37 @@ def _image_sources(item: dict[str, Any]) -> list[tuple[str, bool]]:
     return sources
 
 
-def _texts(value: object) -> Iterator[str]:
-    """Yield every text in the settings of an Inklet, which can have any shape."""
+def _inner_place(place: str, key: str) -> str:
+    """Return a short name for a setting inside another, whose keys can be very long."""
+    return sha256(f"{place}.{key}".encode()).hexdigest()[:USE_LENGTH]
+
+
+def _texts(value: object, place: str) -> Iterator[tuple[str, str]]:
+    """
+    Yield every text in the settings of an Inklet, which can have any shape.
+
+    Each comes with its place in them. The entries of a list have the same one, because
+    they mean the same and can be moved.
+    """
     if isinstance(value, str):
-        yield value
+        yield value, place
     elif isinstance(value, dict):
         for key, entry in value.items():
-            yield key
-            yield from _texts(entry)
+            inner = _inner_place(place, key)
+            yield key, inner
+            yield from _texts(entry, inner)
     elif isinstance(value, list):
         for entry in value:
-            yield from _texts(entry)
+            yield from _texts(entry, place)
 
 
-def _widget_sources(item: dict[str, Any]) -> list[tuple[str, bool]]:
+def _widget_sources(item: dict[str, Any]) -> list[tuple[str, str]]:
+    """Return the texts of an Inklet with an address in them, and their places."""
     widget = item["widget"]
     return [
-        (text, has_template(text))
-        for text in _texts([widget["options"], widget["sources"]])
+        (text, place)
+        for part in ("options", "sources")
+        for text, place in _texts(widget[part], _inner_place(widget["type"], part))
         if ADDRESS_IN_TEXT.search(text)
     ]
 
@@ -93,28 +109,52 @@ def leaving_out(item: dict[str, Any]) -> tuple[str, ...]:
     return tuple(address_id(address) for address, _ in _image_sources(item))
 
 
-def _users(items: list[dict[str, Any]]) -> Iterator[tuple[str, bool, str, str]]:
-    """Yield each use of an address: whether it is a template, by what kind and name."""
+@dataclass(frozen=True, slots=True)
+class _Use:
+    """One use of an address by an element."""
+
+    address: str
+    template: bool
+    # The kind of the element: `images` or `widgets`.
+    users: str
+    # The name of the element.
+    name: str
+    # What the address is used for.
+    purpose: str
+
+
+@dataclass(slots=True)
+class _Uses:
+    """Everything that uses one address."""
+
+    # The names of the elements, by their kind and whether the address is a template.
+    names: dict[tuple[str, bool], dict[str, None]] = field(default_factory=dict)
+    purposes: dict[str, None] = field(default_factory=dict)
+
+    def add(self, use: _Use) -> None:
+        self.names.setdefault((use.users, use.template), {})[use.name] = None
+        self.purposes[use.purpose] = None
+
+
+def _each_use(items: list[dict[str, Any]]) -> Iterator[_Use]:
     for item in every_item(items):
+        name = item["name"]
         if item["kind"] == "primitive":
             for address, template in _image_sources(item):
-                yield address, template, "images", item["name"]
+                purpose = "imageTemplate" if template else "image"
+                yield _Use(address, template, "images", name, purpose)
         elif item["kind"] == "widget":
-            for address, template in _widget_sources(item):
-                yield address, template, "widgets", item["name"]
+            for address, place in _widget_sources(item):
+                purpose = f"widget:{place}"
+                yield _Use(address, has_template(address), "widgets", name, purpose)
 
 
-def _uses_by_address(
-    items: list[dict[str, Any]],
-) -> dict[str, dict[tuple[str, bool], dict[str, None]]]:
-    """
-    Return the names of the elements that use each address, by kind and template.
-
-    Too many addresses are refused.
-    """
-    found: dict[str, dict[tuple[str, bool], dict[str, None]]] = {}
+def _uses_by_address(items: list[dict[str, Any]]) -> dict[str, _Uses]:
+    """Return what uses each address. Too many addresses are refused."""
+    found: dict[str, _Uses] = {}
     count = 0
-    for address, template, users, name in _users(items):
+    for use in _each_use(items):
+        address = use.address
         if address not in found:
             count += max(1, len(authorities_in_text(address)))
             if count > MAX_WEB_ADDRESSES:
@@ -122,7 +162,7 @@ def _uses_by_address(
                     "too_many_addresses",
                     f"The file has more than {MAX_WEB_ADDRESSES} web addresses",
                 )
-        found.setdefault(address, {}).setdefault((users, template), {})[name] = None
+        found.setdefault(address, _Uses()).add(use)
     return found
 
 
@@ -131,25 +171,33 @@ def addresses_by_id(items: list[dict[str, Any]]) -> dict[str, str]:
     return {address_id(address): address for address in _uses_by_address(items)}
 
 
+def address_uses(items: list[dict[str, Any]]) -> set[tuple[str, str]]:
+    """Return each address of validated elements with each purpose it is used for."""
+    return {
+        (address, purpose)
+        for address, uses in _uses_by_address(items).items()
+        for purpose in uses.purposes
+    }
+
+
 def web_addresses(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """
     Return each address of validated elements once, in the order of the elements.
 
     `images` and `widgets` name the elements that use it, `servers` whom it contacts.
-    With `serverUnknown` that can be another server as well.
+    With `serverUnknown` that can be another server as well. `uses` tells what for:
+    the same text can load something only as a template or in another setting.
     """
     return [
         _described(address, uses) for address, uses in _uses_by_address(items).items()
     ]
 
 
-def _described(
-    address: str, uses: dict[tuple[str, bool], dict[str, None]]
-) -> dict[str, Any]:
+def _described(address: str, uses: _Uses) -> dict[str, Any]:
     names: dict[str, dict[str, None]] = {"images": {}, "widgets": {}}
     servers: dict[str, None] = {}
     unknown = False
-    for (users, template), users_names in uses.items():
+    for (users, template), users_names in uses.names.items():
         names[users].update(users_names)
         contacted = (
             image_server(address, template=template)
@@ -163,7 +211,8 @@ def _described(
         "address": address,
         "servers": list(servers),
         "serverUnknown": unknown,
-        "template": any(template for _, template in uses),
+        "template": any(template for _, template in uses.names),
+        "uses": list(uses.purposes),
         **{users: list(found) for users, found in names.items()},
     }
 

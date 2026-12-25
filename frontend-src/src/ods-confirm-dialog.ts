@@ -5,7 +5,10 @@ import { dialogStyles, ModalDialog, modalStyles } from "./modal-dialog";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles } from "./studio-styles";
 
-/** A modal asking the user to confirm an action; clicking outside it cancels. */
+/**
+ * A modal asking the user to confirm an action; clicking outside it cancels. With a
+ * `discardLabel` there is a third way out, and that one loses something, not confirming.
+ */
 @customElement("ods-confirm-dialog")
 export class OdsConfirmDialog extends LitElement {
   static styles = [
@@ -51,6 +54,8 @@ export class OdsConfirmDialog extends LitElement {
   @property() public heading = "";
   @property() public body = "";
   @property() public confirmLabel = "";
+  @property() public discardLabel = "";
+  @property() public cancelLabel = "";
   /** What the action is about, one line each. */
   @property({ attribute: false }) public names: string[] = [];
 
@@ -62,6 +67,19 @@ export class OdsConfirmDialog extends LitElement {
 
   private accept(): void {
     emit(this, "confirm-accept");
+  }
+
+  private discard(): void {
+    emit(this, "confirm-discard");
+  }
+
+  private renderDiscard(): TemplateResult | typeof nothing {
+    if (!this.discardLabel) return nothing;
+    return html`
+      <ha-button variant="danger" appearance="plain" @click=${this.discard}>
+        ${this.discardLabel}
+      </ha-button>
+    `;
   }
 
   private renderNames(): TemplateResult | typeof nothing {
@@ -105,10 +123,11 @@ export class OdsConfirmDialog extends LitElement {
           </div>
           <footer>
             <ha-button appearance="plain" @click=${this.cancel}>
-              ${strings.common.cancel}
+              ${this.cancelLabel || strings.common.cancel}
             </ha-button>
+            ${this.renderDiscard()}
             <ha-button
-              variant="danger"
+              variant=${this.discardLabel ? "brand" : "danger"}
               appearance="filled"
               @click=${this.accept}
             >
