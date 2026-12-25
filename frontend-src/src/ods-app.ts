@@ -760,12 +760,15 @@ export class OdsApp extends LitElement {
     store: (dashboard) => this.addNew(dashboard),
     edit: (dashboard) => this.openDashboard(dashboard),
     startEmpty: (display) => void this.openNewDashboard(display),
-    tell: (news) => {
-      this.guideNews = [...this.guideNews, news];
-    },
+    tell: (news) => this.tellNews(news),
     closed: () => void this.keepFocus(),
     changed: () => this.requestUpdate(),
   });
+
+  /** Says in the page what became of something once its own place is gone. */
+  private readonly tellNews = (news: GuideNews): void => {
+    this.guideNews = [...this.guideNews, news];
+  };
 
   private get selectedItemId(): string {
     return this.selection.at(-1) ?? "";
@@ -3472,7 +3475,10 @@ export class OdsApp extends LitElement {
     this.closeYaml();
     this.dropSettings();
     this.pictures.leave();
-    if (view === "dashboards" || view === "settings") this.dropLayoutChange();
+    if (view === "dashboards" || view === "settings") {
+      this.dropLayoutChange();
+      this.sent = undefined;
+    }
     this.view = view;
   }
 
@@ -4305,9 +4311,8 @@ export class OdsApp extends LitElement {
         .guide=${guide}
         .devices=${this.displayDevices}
         .unavailable=${this.unavailableDisplays}
-        .dashboards=${this.dashboards}
-        .broken=${this.brokenDashboards}
         @guide-action=${this.onGuideAction}
+        @guide-kept=${() => this.guide.noteKept()}
         @guide-close=${this.closeGuide}
         @display-change=${this.onGuideDisplay}
         @starter-pick=${this.onGuideStarter}
@@ -4356,10 +4361,11 @@ export class OdsApp extends LitElement {
 
   private renderSettings(): TemplateResult {
     return html`
+      ${this.renderGuideNews()}
       <ods-settings
         .hass=${this.hass}
         .dashboards=${this.dashboards}
-        .brokenDashboards=${this.brokenDashboards}
+        .tell=${this.tellNews}
         .widgets=${this.widgets}
         .widgetErrors=${this.widgetErrors}
         @settings-close=${this.showGallery}
@@ -4633,7 +4639,7 @@ export class OdsApp extends LitElement {
       <ods-update-offer
         .hass=${this.hass}
         .sent=${sent.dashboard}
-        .dashboards=${this.dashboards}
+        .tell=${this.tellNews}
         .canKeep=${sent.isSavedReady && sent.dashboard === current}
         @update-offer-close=${this.closeUpdateOffer}
       ></ods-update-offer>

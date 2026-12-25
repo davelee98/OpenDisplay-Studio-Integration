@@ -259,6 +259,8 @@ export const polish: StringsOverride = {
     choose: "Wybierz dashboard",
     noneFits:
       "Żaden dashboard nie pasuje jeszcze do tego wyświetlacza. Utwórz dla niego dashboard, ustaw go jako gotowy i zapisz.",
+    sizeUnknown:
+      "Home Assistant musi najpierw połączyć się z wyświetlaczem. Wtedy Studio pozna jego rozmiar i będzie wiedzieć, które dashboardy pasują.",
     draft: (name: string): string => `${name} (szkic)`,
     broken: (name: string): string => `${name} (uszkodzony)`,
     otherSize: (name: string): string => `${name} (inny rozmiar)`,
@@ -275,10 +277,11 @@ export const polish: StringsOverride = {
     byDefault: (duration: string): string => `Domyślnie (${duration})`,
     intervalHelp:
       "Między dwiema aktualizacjami Studio czeka co najmniej najkrótszy odstęp. Po najdłuższym sprawdza dashboard, nawet jeśli wydaje się, że nic się nie zmieniło. Ten sam obraz nie jest wysyłany ponownie.",
-    batteryWarning:
-      "Aktualizacje częstsze niż co 15 minut szybciej wyczerpują baterię.",
-    maybeBatteryWarning:
-      "Home Assistant nie wie, skąd ten wyświetlacz ma zasilanie. Jeśli z baterii, aktualizacje częstsze niż co 15 minut szybciej ją wyczerpią.",
+    batteryWarning: (sparing: string): string =>
+      `Najkrótszy odstęp poniżej ${sparing} szybciej wyczerpuje baterię.`,
+    maybeBatteryWarning: (sparing: string): string =>
+      "Home Assistant nie wie, skąd ten wyświetlacz ma zasilanie. " +
+      `Najkrótszy odstęp poniżej ${sparing} szybciej wyczerpuje baterię.`,
     quietHours: "Cicha pora",
     quietFrom: "Od",
     quietTo: "Do",
@@ -332,7 +335,13 @@ export const polish: StringsOverride = {
     changeFailed: "Nie udało się zmienić ustawień wyświetlacza",
     noAnswer:
       "Nie było odpowiedzi, więc Studio nie wie, czy to zostało zapisane. Gdy Home Assistant znów będzie dostępny, zobaczysz to w ustawieniach, w części Wyświetlacze.",
+    noAnswerOnCard:
+      "Nie było odpowiedzi, więc Studio nie wie, czy to zostało zapisane. Gdy Home Assistant znów będzie dostępny, ta karta pokaże, co jest zapisane.",
+    about: (display: string, text: string): string =>
+      `Ustawienia ${display}: ${text}`,
     offer: {
+      replaces: (display: string, name: string): string =>
+        `Stały dashboard dla ${display} to „${name}”. Przycisk ustawi ten na jego miejsce.`,
       keep: (display: string): string =>
         `Aktualizuj ${display} tym dashboardem`,
       ask: "Studio może wysyłać ten dashboard ponownie, gdy coś się na nim zmieni.",

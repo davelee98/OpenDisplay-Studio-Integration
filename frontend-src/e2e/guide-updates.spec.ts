@@ -152,6 +152,36 @@ test("the picture goes out although the display is not kept, and only that is tr
   expect(await callCount(page, CREATE)).toBe(1);
 });
 
+test("a lost answer does not hide that the display is kept", async ({
+  page,
+}) => {
+  await showSending(page);
+  await onCommand(page, SET, "lose");
+  await send(page);
+
+  await expect(guide(page)).toContainText("The picture is on the display");
+  await expect(updates(page).getByRole("status")).toContainText(
+    "Studio keeps Hallway display up to date with this dashboard."
+  );
+  await expect(updates(page).getByRole("alert")).toHaveCount(0);
+  await expect(button(page, "Try again")).toHaveCount(0);
+});
+
+test("a failure still names what the next try replaces", async ({ page }) => {
+  await showSending(page);
+  await changeDisplay(page, "hallway", {
+    schedule: { ...SCHEDULE, dashboardId: "elsewhere" },
+    dashboard: { id: "elsewhere", name: "New here", state: "ready" },
+  });
+  await onCommand(page, SET, "unconfirmed");
+  await send(page);
+
+  await expect(updates(page).getByRole("alert")).toBeVisible();
+  await expect(updates(page)).toContainText(
+    "The usual dashboard of Hallway display is “New here”. This one takes its place."
+  );
+});
+
 test("a send that failed is tried again without selecting twice", async ({
   page,
 }) => {

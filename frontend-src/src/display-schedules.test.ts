@@ -7,10 +7,10 @@ import {
   isHardOnBattery,
   longestChoices,
   nextUpdateText,
+  replacedDashboard,
   returningDashboard,
   scheduleFailure,
   shortestChoices,
-  type StoredDashboards,
 } from "./display-schedules";
 import { applyLanguage } from "./i18n";
 import type { Clock } from "./moment-text";
@@ -22,6 +22,7 @@ import type {
   DisplaySchedule,
   ScheduledDisplay,
   ScheduleErrorCode,
+  UsualDashboard,
   WaitingReason,
 } from "./types";
 
@@ -32,6 +33,10 @@ const SCHEDULE: DisplaySchedule = {
   longestMinutes: null,
   quietHours: null,
 };
+const usual = (
+  state: UsualDashboard["state"] = "ready",
+  name: string | null = "The weather"
+): UsualDashboard => ({ id: "weather", name, state });
 const displayWith = (
   schedule: Partial<DisplaySchedule> | null = {},
   values: Partial<ScheduledDisplay> = {}
@@ -43,7 +48,13 @@ const displayWith = (
   height: 480,
   power: "battery",
   schedule: schedule && { ...SCHEDULE, ...schedule },
+  dashboard: schedule && usual(),
   defaults: { minimumMinutes: 15, longestMinutes: 60 },
+  limits: {
+    minimumMinutes: [1, 1440],
+    longestMinutes: [5, 10_080],
+    batteryMinutes: 15,
+  },
   pending: null,
   ...values,
 });
@@ -63,11 +74,7 @@ const dashboard = (
     ...values,
   };
 };
-const stored = (
-  dashboards: Dashboard[],
-  broken: StoredDashboards["broken"] = []
-): StoredDashboards => ({ dashboards, broken });
-const WEATHER = stored([dashboard("weather")]);
+const WEATHER = [dashboard("weather")];
 
 const CLOCK: Clock = {
   language: "en",
@@ -144,6 +151,25 @@ describe("what the user can choose", () => {
     ).toEqual({ value: null, label: "Default (2 hours)" });
   });
 
+  it("stays within the limits that the backend tells", () => {
+    const { limits } = displayWith();
+    const display = displayWith(
+      {},
+      {
+        limits: {
+          ...limits,
+          minimumMinutes: [5, 10],
+          longestMinutes: [20, 30],
+        },
+      }
+    );
+    const valuesOf = (choices: Array<{ value: number | null }>) =>
+      choices.map(({ value }) => value);
+
+    expect(valuesOf(shortestChoices(display, "en"))).toEqual([null, 5, 10]);
+    expect(valuesOf(longestChoices(display, "en"))).toEqual([null, 20, 30]);
+  });
+
   it("shows a value that something else set, in its place", () => {
     const values = shortestChoices(displayWith({ minimumMinutes: 7 }), "en");
 
@@ -198,15 +224,6 @@ describe("a change", () => {
       longestMinutes: 15,
     });
   });
-
-  it("replaces a schedule that cannot be used as a whole", () => {
-    const damaged = displayWith(null, { error: "Hall: longestMinutes" });
-
-    expect(changesToStore(damaged, { dashboardId: "weather" })).toEqual({
-      ...SCHEDULE,
-      dashboardId: "weather",
-    });
-  });
 });
 
 describe("the intervals", () => {
@@ -236,18 +253,18 @@ describe("the intervals", () => {
 describe("the dashboards of a display", () => {
   const labels = (
     display: ScheduledDisplay,
-    dashboards: StoredDashboards
+    dashboards: Dashboard[]
   ): string[] =>
     dashboardChoices(display, dashboards).map(({ label }) => label);
 
   it("are those that are Ready and fit, also turned", () => {
-    const all = stored([
+    const all = [
       dashboard("draft", {}, { status: "draft" }),
       dashboard("fits"),
       dashboard("turned", { width: 480, height: 800, rotation: 90 }),
       dashboard("small", { width: 296, height: 128 }),
       dashboard("own", { width: 296, height: 128, deviceId: "hall" }),
-    ]);
+    ];
 
     expect(labels(displayWith(null), all)).toEqual([
       "The fits",
@@ -262,33 +279,32 @@ describe("the dashboards of a display", () => {
       width: null,
       height: null,
     });
-    const all = stored([
-      dashboard("other"),
-      dashboard("own", { deviceId: "hall" }),
-    ]);
+    const all = [dashboard("other"), dashboard("own", { deviceId: "hall" })];
 
     expect(labels(away, all)).toEqual(["The own"]);
   });
 
   it.each([
-    ["is gone", stored([]), "A deleted dashboard"],
+    ["is gone", usual("deleted", null), "A deleted dashboard"],
+    ["is broken", usual("broken"), "The weather (broken)"],
     [
-      "is broken",
-      stored([], [{ id: "weather", name: "Weather" }]),
-      "Weather (broken)",
+      "is broken and lost its name",
+      usual("broken", ""),
+      "Dashboard without a name (broken)",
     ],
-    [
-      "is a draft",
-      stored([dashboard("weather", {}, { status: "draft" })]),
-      "The weather (draft)",
-    ],
-    [
-      "does not fit any more",
-      stored([dashboard("weather", { width: 200 })]),
-      "The weather (other size)",
-    ],
-  ])("still show the chosen one when it %s", (_name, dashboards, label) => {
-    expect(labels(displayWith(), dashboards)).toEqual([label]);
+    ["is a draft", usual("draft"), "The weather (draft)"],
+    ["does not fit", usual("other_size"), "The weather (other size)"],
+    ["was made in another browser", usual("ready", "New"), "New"],
+  ])("still show the chosen one when it %s", (_name, chosen, label) => {
+    const display = displayWith({}, { dashboard: chosen });
+
+    expect(labels(display, [])).toEqual([label]);
+  });
+
+  it("show one that was just chosen by the name it has in the list", () => {
+    const display = displayWith({ dashboardId: "day" });
+
+    expect(labels(display, [dashboard("day")])).toEqual(["The day"]);
   });
 });
 
@@ -325,7 +341,7 @@ describe("the next update", () => {
   });
 
   it("names the dashboard that an automation asked for", () => {
-    const all = stored([dashboard("weather"), dashboard("alarm")]);
+    const all = [dashboard("weather"), dashboard("alarm")];
     const pending = { reason: "uploading", dashboardId: "alarm" } as const;
 
     expect(nextUpdateText(displayWith({}, { pending }), all, CLOCK)).toContain(
@@ -353,23 +369,45 @@ describe("the next update", () => {
 });
 
 describe("the dashboard that comes back", () => {
-  it("is the usual one, unless that was sent or cannot be shown", () => {
-    const { dashboards } = WEATHER;
-    const isDraft = [dashboard("weather", {}, { status: "draft" })];
+  it("is the usual one until it is on the display again", () => {
+    expect(returningDashboard(displayWith(), "day")).toBe("The weather");
+    const isBack = displayWith({}, { lastDashboardId: "weather" });
+    expect(returningDashboard(isBack, "day")).toBeUndefined();
+    const isNot = displayWith({}, { lastDashboardId: "day" });
+    expect(returningDashboard(isNot, "day")).toBe("The weather");
+  });
 
-    expect(returningDashboard(displayWith(), "day", dashboards)).toBe(
-      "The weather"
-    );
-    expect(
-      returningDashboard(displayWith(), "weather", dashboards)
-    ).toBeUndefined();
-    expect(returningDashboard(displayWith(), "day", isDraft)).toBeUndefined();
-    expect(
-      returningDashboard(displayWith({ automatic: false }), "day", dashboards)
-    ).toBeUndefined();
-    expect(
-      returningDashboard(displayWith(null), "day", dashboards)
-    ).toBeUndefined();
+  it("is none if that was sent, or nothing goes out by itself", () => {
+    expect(returningDashboard(displayWith(), "weather")).toBeUndefined();
+    const isOff = displayWith({ automatic: false });
+    expect(returningDashboard(isOff, "day")).toBeUndefined();
+    expect(returningDashboard(displayWith(null), "day")).toBeUndefined();
+  });
+
+  it.each(["draft", "broken", "other_size", "deleted"] as const)(
+    "is not promised when it is %s",
+    (state) => {
+      const display = displayWith({}, { dashboard: usual(state) });
+
+      expect(returningDashboard(display, "day")).toBeUndefined();
+    }
+  );
+});
+
+describe("the dashboard that another one takes the place of", () => {
+  it("is named, also when its switch is off or it is a draft", () => {
+    const isOff = displayWith({ automatic: false });
+
+    expect(replacedDashboard(isOff, "day")).toBe("The weather");
+    const isDraft = displayWith({}, { dashboard: usual("draft") });
+    expect(replacedDashboard(isDraft, "day")).toBe("The weather");
+  });
+
+  it("is none if it is the same, was deleted, or there is none", () => {
+    expect(replacedDashboard(displayWith(), "weather")).toBeUndefined();
+    const isGone = displayWith({}, { dashboard: usual("deleted", null) });
+    expect(replacedDashboard(isGone, "day")).toBeUndefined();
+    expect(replacedDashboard(displayWith(null), "day")).toBeUndefined();
   });
 });
 

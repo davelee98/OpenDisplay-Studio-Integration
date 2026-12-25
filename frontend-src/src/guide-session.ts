@@ -243,6 +243,11 @@ export class GuideSession {
     }
   }
 
+  /** No answer came to that, but the backend tells that it is stored. */
+  public noteKept(): void {
+    if (this.guide?.keepError) this.change({ isKept: true, keepError: "" });
+  }
+
   public useDisplay(display: Display): void {
     if (this.guide) this.guide = withDisplay(this.guide, display);
     this.go({});

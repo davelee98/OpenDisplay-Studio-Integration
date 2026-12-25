@@ -2,10 +2,10 @@ import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { emit } from "./events";
 import { loadFonts } from "./font-catalog";
+import type { GuideNews } from "./guide-session";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles } from "./studio-styles";
 import type {
-  BrokenDashboard,
   Dashboard,
   HomeAssistant,
   WidgetDefinition,
@@ -188,8 +188,7 @@ export class OdsSettings extends LitElement {
 
   @property({ attribute: false }) public hass?: HomeAssistant;
   @property({ attribute: false }) public dashboards: Dashboard[] = [];
-  @property({ attribute: false }) public brokenDashboards: BrokenDashboard[] =
-    [];
+  @property({ attribute: false }) public tell?: (news: GuideNews) => void;
   @property({ attribute: false }) public widgets: WidgetDefinition[] = [];
   @property({ attribute: false }) public widgetErrors: WidgetLoadError[] = [];
 
@@ -272,7 +271,7 @@ export class OdsSettings extends LitElement {
         <ods-settings-displays
           .hass=${this.hass}
           .dashboards=${this.dashboards}
-          .broken=${this.brokenDashboards}
+          .tell=${this.tell}
         ></ods-settings-displays>
       `;
     }

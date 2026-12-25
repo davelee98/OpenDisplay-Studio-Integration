@@ -253,6 +253,8 @@ export const german: StringsOverride = {
     choose: "Dashboard wählen",
     noneFits:
       "Noch passt kein Dashboard zu diesem Display. Erstelle eins dafür, markiere es als fertig und speichere es.",
+    sizeUnknown:
+      "Home Assistant muss das Display erst erreichen. Dann kennt Studio seine Größe und weiß, welche Dashboards passen.",
     draft: (name: string): string => `${name} (Entwurf)`,
     broken: (name: string): string => `${name} (defekt)`,
     otherSize: (name: string): string => `${name} (andere Größe)`,
@@ -269,10 +271,11 @@ export const german: StringsOverride = {
     byDefault: (duration: string): string => `Standard (${duration})`,
     intervalHelp:
       "Zwischen zwei Aktualisierungen wartet Studio mindestens den kürzesten Abstand. Nach dem längsten prüft es das Dashboard auch dann, wenn sich scheinbar nichts geändert hat. Dasselbe Bild wird nicht noch einmal gesendet.",
-    batteryWarning:
-      "Häufigere Aktualisierungen als alle 15 Minuten leeren die Batterie schneller.",
-    maybeBatteryWarning:
-      "Home Assistant weiß nicht, woher dieses Display seinen Strom hat. Eine Batterie wird schneller leer, wenn es häufiger als alle 15 Minuten aktualisiert wird.",
+    batteryWarning: (sparing: string): string =>
+      `Ein kürzester Abstand unter ${sparing} leert die Batterie schneller.`,
+    maybeBatteryWarning: (sparing: string): string =>
+      "Home Assistant weiß nicht, woher dieses Display seinen Strom hat. " +
+      `Ein kürzester Abstand unter ${sparing} leert eine Batterie schneller.`,
     quietHours: "Ruhezeit",
     quietFrom: "Von",
     quietTo: "Bis",
@@ -329,7 +332,14 @@ export const german: StringsOverride = {
       "Die Einstellungen des Displays konnten nicht geändert werden",
     noAnswer:
       "Es kam keine Antwort. Deshalb weiß Studio nicht, ob das gespeichert wurde. Sobald Home Assistant wieder da ist, steht in den Einstellungen unter Displays, was gespeichert ist.",
+    noAnswerOnCard:
+      "Es kam keine Antwort. Deshalb weiß Studio nicht, ob das gespeichert wurde. Diese Karte zeigt, was gespeichert ist, sobald Home Assistant wieder da ist.",
+    about: (display: string, text: string): string =>
+      `Einstellungen von ${display}: ${text}`,
     offer: {
+      replaces: (display: string, name: string): string =>
+        `Das übliche Dashboard von ${display} ist „${name}“. ` +
+        "Der Knopf setzt dieses hier an seine Stelle.",
       keep: (display: string): string =>
         `${display} mit diesem Dashboard aktuell halten`,
       ask: "Studio kann dieses Dashboard erneut senden, sobald sich darin etwas ändert.",
@@ -1169,7 +1179,7 @@ export const german: StringsOverride = {
   settings: {
     title: "Einstellungen",
     subtitle:
-      "Displays, Schriftarten, Widgets und ein Blick auf Ihre Dashboards",
+      "Displays, Schriftarten, Widgets und ein Blick auf deine Dashboards",
     open: "Einstellungen öffnen",
     back: "Zurück zu den Dashboards",
     sections: "Bereiche der Einstellungen",

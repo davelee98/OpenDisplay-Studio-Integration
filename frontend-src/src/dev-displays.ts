@@ -6,6 +6,7 @@ import type {
   DisplaysNews,
   HomeAssistant,
   ScheduledDisplay,
+  UsualDashboard,
 } from "./types";
 
 type Tell = (news: DisplaysNews) => void;
@@ -86,6 +87,9 @@ export class MockDisplays {
       ...(isFirst && { automatic: true }),
       ...changes,
     };
+    if (schedule.automatic && !schedule.dashboardId) {
+      throw refusal("invalid_schedule", "automatic needs a dashboardId");
+    }
     const { minimumMinutes, longestMinutes } = schedule;
     const shortest = minimumMinutes ?? display.defaults.minimumMinutes;
     if (longestMinutes !== null && longestMinutes < shortest) {
@@ -93,6 +97,24 @@ export class MockDisplays {
     }
     this.change(deviceId, { schedule, error: undefined });
     return { schedule };
+  }
+
+  /** A test can say itself what another browser made of the dashboard. */
+  private usual(
+    known: Partial<ScheduledDisplay>,
+    device: DisplayDevice
+  ): UsualDashboard | null {
+    const id = known.schedule?.dashboardId;
+    if (!id) return null;
+    if (known.dashboard?.id === id) return known.dashboard;
+    const stored = this.dashboards().find((one) => one.id === id);
+    if (!stored) return { id, name: null, state: "deleted" };
+    const { name, status, display } = stored;
+    if (status !== "ready") return { id, name, state: "draft" };
+    const isFitting =
+      display.deviceId === device.id ||
+      (display.width === device.width && display.height === device.height);
+    return { id, name, state: isFitting ? "ready" : "other_size" };
   }
 
   private check(dashboardId: string): void {
@@ -104,28 +126,40 @@ export class MockDisplays {
   }
 
   private news(): DisplaysNews {
-    const displays = this.devices().map(
-      ({ id, name, width, height }): ScheduledDisplay => ({
-        deviceId: id,
-        name,
+    const displays = this.devices().map((device): ScheduledDisplay => {
+      const known = this.known.get(device.id) ?? {};
+      return {
+        deviceId: device.id,
+        name: device.name,
         isLoaded: true,
-        width,
-        height,
+        width: device.width,
+        height: device.height,
         power: "battery",
         schedule: null,
         defaults: { minimumMinutes: 15, longestMinutes: 60 },
+        limits: {
+          minimumMinutes: [1, 1440],
+          longestMinutes: [5, 10_080],
+          batteryMinutes: 15,
+        },
         pending: null,
-        ...this.known.get(id),
-      })
-    );
+        ...known,
+        dashboard: this.usual(known, device),
+      };
+    });
     if (!this.isUnreadable) return { displays };
     return {
-      displays: displays.map((display) => ({ ...display, schedule: null })),
+      displays: displays.map((display) => ({
+        ...display,
+        schedule: null,
+        dashboard: null,
+      })),
       error: "schedules_unreadable",
     };
   }
 
-  private tell(): void {
+  /** Tells how everything is now, as after a change of a dashboard. */
+  public tell(): void {
     for (const tell of this.listeners) tell(structuredClone(this.news()));
   }
 }

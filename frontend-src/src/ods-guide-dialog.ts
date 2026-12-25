@@ -18,12 +18,7 @@ import { INTEGRATIONS_PAGE } from "./integrations-page";
 import { dialogStyles, ModalDialog, modalStyles } from "./modal-dialog";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles } from "./studio-styles";
-import type {
-  BrokenDashboard,
-  Dashboard,
-  DisplayDevice,
-  HomeAssistant,
-} from "./types";
+import type { DisplayDevice, HomeAssistant } from "./types";
 import "./ods-display-picker";
 import "./ods-display-preview";
 import "./ods-guide-updates";
@@ -158,8 +153,6 @@ export class OdsGuideDialog extends LitElement {
   @property({ attribute: false }) public devices: DisplayDevice[] = [];
   /** The names of the displays that are set up and cannot be reached. */
   @property({ attribute: false }) public unavailable: string[] = [];
-  @property({ attribute: false }) public dashboards: Dashboard[] = [];
-  @property({ attribute: false }) public broken: BrokenDashboard[] = [];
 
   protected readonly modal = new ModalDialog(this, () => this.close(), {
     staysOnClickBeside: true,
@@ -369,7 +362,6 @@ export class OdsGuideDialog extends LitElement {
         .hass=${this.hass}
         .deviceId=${draft.display.deviceId}
         .deviceName=${this.deviceName}
-        .stored=${{ dashboards: this.dashboards, broken: this.broken }}
         .dashboardId=${stored?.id ?? ""}
         .isKept=${Boolean(isKept)}
         .failure=${keepError ?? ""}

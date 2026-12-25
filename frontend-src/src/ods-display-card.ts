@@ -3,20 +3,25 @@ import { customElement, property } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import {
   dashboardChoices,
+  durationText,
   isHardOnBattery,
   longestChoices,
   nextUpdateText,
   scheduleOf,
   shortestChoices,
   type Choice,
-  type StoredDashboards,
 } from "./display-schedules";
 import { inputValue } from "./dom";
 import { emit, type OdsEvent } from "./events";
 import { clockOf, momentText } from "./moment-text";
 import { strings } from "./strings";
 import { baseStyles, fieldStyles, settingsStyles } from "./studio-styles";
-import type { HomeAssistant, PrimitiveField, ScheduledDisplay } from "./types";
+import type {
+  Dashboard,
+  HomeAssistant,
+  PrimitiveField,
+  ScheduledDisplay,
+} from "./types";
 import "./ods-quiet-hours";
 import "./ods-value-field";
 
@@ -74,7 +79,9 @@ export class OdsDisplayCard extends LitElement {
         gap: 10px;
         margin-top: 10px;
       }
+      /* Two beside each other only where the longest choice can be read. */
       .value-fields {
+        grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
         margin: 0;
       }
       .only {
@@ -94,7 +101,7 @@ export class OdsDisplayCard extends LitElement {
 
   @property({ attribute: false }) public hass!: HomeAssistant;
   @property({ attribute: false }) public display!: ScheduledDisplay;
-  @property({ attribute: false }) public stored!: StoredDashboards;
+  @property({ attribute: false }) public dashboards: Dashboard[] = [];
   /** Why the last change was not stored. */
   @property() public failure = "";
 
@@ -165,10 +172,12 @@ export class OdsDisplayCard extends LitElement {
 
   private renderDashboard(): TemplateResult {
     const text = strings.displays;
-    const choices = dashboardChoices(this.display, this.stored);
+    const choices = dashboardChoices(this.display, this.dashboards);
     if (choices.length === 0) {
       return html`
-        <p class="field-help">${text.noneFits}</p>
+        <p class="field-help">
+          ${this.display.width === null ? text.sizeUnknown : text.noneFits}
+        </p>
       `;
     }
     const chosen = scheduleOf(this.display).dashboardId ?? "";
@@ -222,7 +231,7 @@ export class OdsDisplayCard extends LitElement {
     const text = strings.displays;
     const clock = clockOf(this.hass);
     const last = momentText(this.display.lastDeliveredAt, clock);
-    const next = nextUpdateText(this.display, this.stored, clock);
+    const next = nextUpdateText(this.display, this.dashboards, clock);
     return html`
       <dl>
         <div class="last">
@@ -272,10 +281,12 @@ export class OdsDisplayCard extends LitElement {
 
   private renderBatteryWarning(): TemplateResult | typeof nothing {
     if (!isHardOnBattery(this.display)) return nothing;
+    const { power, limits } = this.display;
     const { batteryWarning, maybeBatteryWarning } = strings.displays;
+    const textFor = power === "battery" ? batteryWarning : maybeBatteryWarning;
     return html`
       <ha-alert alert-type="warning">
-        ${this.display.power === "battery" ? batteryWarning : maybeBatteryWarning}
+        ${textFor(durationText(limits.batteryMinutes, this.hass.language))}
       </ha-alert>
     `;
   }

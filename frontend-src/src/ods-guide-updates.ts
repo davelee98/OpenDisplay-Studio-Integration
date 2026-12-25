@@ -1,7 +1,8 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { nameOf, scheduleOf, type StoredDashboards } from "./display-schedules";
+import { isKeptWith, replacedDashboard } from "./display-schedules";
 import { DisplayWatch } from "./display-watch";
+import { emit } from "./events";
 import { strings } from "./strings";
 import { baseStyles } from "./studio-styles";
 import type { HomeAssistant } from "./types";
@@ -24,15 +25,18 @@ export class OdsGuideUpdates extends LitElement {
       p.replaces {
         color: var(--studio-text);
       }
+      p:empty {
+        position: absolute;
+      }
     `,
   ];
 
   @property({ attribute: false }) public hass?: HomeAssistant;
   @property() public deviceId = "";
   @property() public deviceName = "";
-  @property({ attribute: false }) public stored!: StoredDashboards;
   /** The dashboard of the guide, once it is stored. */
   @property() public dashboardId = "";
+  /** Whether the backend said so when it was stored. The news know more. */
   @property({ type: Boolean }) public isKept = false;
   /** Why the display is not kept up to date with it. */
   @property() public failure = "";
@@ -45,42 +49,50 @@ export class OdsGuideUpdates extends LitElement {
     `;
   }
 
-  /** One that is deleted needs no words, and before the answer nobody knows. */
-  private get replacesText(): string {
-    const { replaces, mayReplace } = strings.displays.guide;
-    const display = this.watch.find(this.deviceId);
-    if (!display) return mayReplace(this.deviceName);
-    const { dashboardId } = scheduleOf(display);
-    if (dashboardId === this.dashboardId) return "";
-    const name = nameOf(this.stored, dashboardId);
-    return name ? replaces(this.deviceName, name) : "";
+  protected updated(): void {
+    if (this.failure && this.isKeptNow) emit(this, "guide-kept");
   }
 
-  private renderPlan(): TemplateResult {
-    const { replacesText } = this;
+  /** What counts is what the backend tells, whoever changed it. */
+  private get isKeptNow(): boolean {
+    const display = this.watch.find(this.deviceId);
+    return display ? isKeptWith(display, this.dashboardId) : this.isKept;
+  }
+
+  /** One that is deleted needs no words, and before the answer nobody knows. */
+  private renderReplaced(): TemplateResult | typeof nothing {
+    const { replaces, mayReplace } = strings.displays.guide;
+    const display = this.watch.find(this.deviceId);
+    const name = display && replacedDashboard(display, this.dashboardId);
+    if (display && !name) return nothing;
     return html`
-      <p>${strings.displays.guide.willKeep(this.deviceName)}</p>
-      ${
-        replacesText
-          ? html`
-              <p class="replaces">${replacesText}</p>
-            `
-          : nothing
-      }
+      <p class="replaces">
+        ${name ? replaces(this.deviceName, name) : mayReplace(this.deviceName)}
+      </p>
+    `;
+  }
+
+  private renderPlan(): TemplateResult | typeof nothing {
+    const { guide, unreadable } = strings.displays;
+    if (this.watch.news?.error) return this.renderAlert(unreadable);
+    // Somebody chose another one since.
+    if (this.isKept) return nothing;
+    const plan = this.failure
+      ? this.renderAlert(guide.notKept(this.deviceName, this.failure))
+      : html`
+          <p>${guide.willKeep(this.deviceName)}</p>
+        `;
+    return html`
+      ${plan} ${this.renderReplaced()}
     `;
   }
 
   protected render(): TemplateResult {
-    const text = strings.displays;
-    if (this.watch.news?.error) return this.renderAlert(text.unreadable);
-    if (this.failure) {
-      return this.renderAlert(
-        text.guide.notKept(this.deviceName, this.failure)
-      );
-    }
-    if (!this.isKept) return this.renderPlan();
+    const { isKeptNow } = this;
+    const kept = strings.displays.guide.kept(this.deviceName);
     return html`
-      <p>${text.guide.kept(this.deviceName)}</p>
+      <p role="status" .textContent=${isKeptNow ? kept : ""}></p>
+      ${isKeptNow ? nothing : this.renderPlan()}
     `;
   }
 }

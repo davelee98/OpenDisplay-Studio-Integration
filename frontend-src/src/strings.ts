@@ -258,6 +258,8 @@ export const strings = {
     choose: "Choose a dashboard",
     noneFits:
       "No dashboard fits this display yet. Make one for it, set it to Ready and save it.",
+    sizeUnknown:
+      "Home Assistant has to reach the display first. Studio then knows its size, and which dashboards fit it.",
     draft: (name: string): string => `${name} (draft)`,
     broken: (name: string): string => `${name} (broken)`,
     otherSize: (name: string): string => `${name} (other size)`,
@@ -274,10 +276,11 @@ export const strings = {
     byDefault: (duration: string): string => `Default (${duration})`,
     intervalHelp:
       "Studio waits at least the shortest interval between two updates. After the longest one it checks the dashboard even if nothing seems to have changed. The same picture is not sent again.",
-    batteryWarning:
-      "Updates more often than every 15 minutes empty the battery sooner.",
-    maybeBatteryWarning:
-      "Home Assistant does not know how this display gets its power. On a battery, updates more often than every 15 minutes empty it sooner.",
+    batteryWarning: (sparing: string): string =>
+      `A shortest interval below ${sparing} empties the battery sooner.`,
+    maybeBatteryWarning: (sparing: string): string =>
+      "Home Assistant does not know how this display gets its power. " +
+      `A shortest interval below ${sparing} empties a battery sooner.`,
     quietHours: "Quiet hours",
     quietFrom: "From",
     quietTo: "To",
@@ -329,8 +332,14 @@ export const strings = {
     changeFailed: "Could not change the settings of the display",
     noAnswer:
       "No answer came, so Studio does not know whether this was saved. Once Home Assistant is back, what is stored shows in the settings, under Displays.",
+    noAnswerOnCard:
+      "No answer came, so Studio does not know whether this was saved. This card shows what is stored once Home Assistant is back.",
+    about: (display: string, text: string): string =>
+      `Settings of ${display}: ${text}`,
     /** After a send from the editor. */
     offer: {
+      replaces: (display: string, name: string): string =>
+        `The usual dashboard of ${display} is “${name}”. The button puts this one in its place.`,
       keep: (display: string): string =>
         `Keep ${display} up to date with this dashboard`,
       ask: "Studio can send this dashboard again whenever something in it changes.",

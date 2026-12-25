@@ -281,7 +281,7 @@ test.describe("under More", () => {
     await expect(card(page).getByRole("alert")).toHaveCount(0);
     await interval(page, "Shortest").selectOption("5 minutes");
     await expect(card(page).getByRole("alert")).toHaveText(
-      "Updates more often than every 15 minutes empty the battery sooner."
+      "A shortest interval below 15 minutes empties the battery sooner."
     );
     await changeDisplay(page, "hallway", { power: "unknown" });
     await expect(card(page).getByRole("alert")).toContainText(
@@ -422,14 +422,19 @@ test.describe("when something is wrong", () => {
     await expect(card(page).getByRole("alert")).toHaveText(
       "The stored settings of this display cannot be used, so Studio does not keep it up to date. Choose them again."
     );
+    await card(page).getByText("More", { exact: true }).click();
+    await onCommand(page, SET, "wait");
     await dashboardField(page).selectOption("My day");
-
+    await interval(page, "Shortest").selectOption("30 minutes");
+    await expect(chosen(dashboardField(page))).toHaveText("My day");
     await expect(card(page).getByRole("alert")).toHaveCount(0);
-    expect(await lastCall(page, SET)).toEqual({
-      type: SET,
-      device_id: "hallway",
-      ...KEPT,
-    });
+    await finishCommands(page);
+
+    await expect.poll(() => callCount(page, SET)).toBe(2);
+    await expect(chosen(dashboardField(page))).toHaveText("My day");
+    await expect(chosen(interval(page, "Shortest"))).toHaveText("30 minutes");
+    await expect(automatic(page)).toBeChecked();
+    await expect(card(page).getByRole("alert")).toHaveCount(0);
   });
 
   test("a file that cannot be read is not taken for no settings", async ({
@@ -469,6 +474,73 @@ test.describe("when something is wrong", () => {
   });
 });
 
+test("a dashboard of another browser is named, and followed", async ({
+  page,
+}) => {
+  await openDisplays(page);
+  await changeDisplay(page, "hallway", {
+    schedule: { ...KEPT, dashboardId: "elsewhere" },
+    dashboard: { id: "elsewhere", name: "New here", state: "ready" },
+  });
+  await expect(chosen(dashboardField(page))).toHaveText("New here");
+  await changeDisplay(page, "hallway", {
+    dashboard: { id: "elsewhere", name: "Renamed", state: "draft" },
+  });
+
+  await expect(chosen(dashboardField(page))).toHaveText("Renamed (draft)");
+});
+
+test("a display of unknown size asks for no dashboard to be made", async ({
+  page,
+}) => {
+  const other = { ...WEATHER.display, deviceId: "other" };
+  await openDisplays(page, { dashboards: [{ ...WEATHER, display: other }] });
+  await changeDisplay(page, "hallway", {
+    isLoaded: false,
+    width: null,
+    height: null,
+  });
+
+  await expect(card(page)).toContainText(
+    "Home Assistant has to reach the display first."
+  );
+  await expect(card(page)).not.toContainText("Make one for it");
+});
+
+test("a lost answer is forgotten once the change turns out to be stored", async ({
+  page,
+}) => {
+  await openDisplays(page);
+  await changeDisplay(page, "hallway", { schedule: KEPT });
+  await onCommand(page, SET, "lose");
+  await automatic(page).click();
+
+  await expect.poll(() => callCount(page, SET)).toBe(1);
+  await expect(automatic(page)).not.toBeChecked();
+  await expect(card(page).getByRole("alert")).toHaveCount(0);
+});
+
+for (const place of ["Fonts", "Back to dashboards"]) {
+  test(`a change that fails after the press on ${place} is told there`, async ({
+    page,
+  }) => {
+    await openDisplays(page);
+    await changeDisplay(page, "hallway", { schedule: KEPT });
+    await onCommand(page, SET, { code: "save_unconfirmed" });
+    await onCommand(page, SET, "wait");
+    await automatic(page).click();
+    await page
+      .getByRole(place === "Fonts" ? "tab" : "button", { name: place })
+      .click();
+    await expect(page.locator("ods-display-card")).toHaveCount(0);
+    await finishCommands(page);
+
+    await expect(page.locator("ods-app .guide-news")).toContainText(
+      "Settings of Hallway display: Studio could not check that this was saved."
+    );
+  });
+}
+
 test("nobody listens once the tab is left", async ({ page }) => {
   const listening = () =>
     page.evaluate(() => window.__ODS_E2E__.displays.listening);
@@ -506,5 +578,20 @@ for (const [language, tab, settings, more] of [
       await body.evaluate((part) => part.scrollWidth - part.clientWidth)
     ).toBe(0);
     await expect(page.getByRole("tab", { name: tab })).toBeInViewport();
+    const cutOff = await page
+      .locator("ods-display-card select")
+      .evaluateAll((lists) => {
+        const pen = document.createElement("canvas").getContext("2d")!;
+        return lists
+          .filter((list): list is HTMLSelectElement => "options" in list)
+          .filter((list) => {
+            pen.font = getComputedStyle(list).font;
+            const text = list.selectedOptions[0].label;
+            // The arrow of the list needs about 20 px.
+            return pen.measureText(text).width > list.clientWidth - 20;
+          })
+          .map((list) => list.selectedOptions[0].label);
+      });
+    expect(cutOff).toEqual([]);
   });
 }

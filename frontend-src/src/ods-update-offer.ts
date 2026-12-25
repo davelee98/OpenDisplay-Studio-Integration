@@ -9,11 +9,13 @@ import {
 import { customElement, property, query, state } from "lit/decorators.js";
 import {
   isKeptWith,
+  replacedDashboard,
   returningDashboard,
   scheduleFailure,
 } from "./display-schedules";
 import { DisplayWatch } from "./display-watch";
 import { emit } from "./events";
+import type { GuideNews } from "./guide-session";
 import { strings } from "./strings";
 import * as api from "./studio-api";
 import { baseStyles, hintStyles } from "./studio-styles";
@@ -53,7 +55,8 @@ export class OdsUpdateOffer extends LitElement {
   @property({ attribute: false }) public hass?: HomeAssistant;
   /** The dashboard as it was sent. */
   @property({ attribute: false }) public sent!: Dashboard;
-  @property({ attribute: false }) public dashboards: Dashboard[] = [];
+  /** Says in the page what became of a change after this offer is gone. */
+  @property({ attribute: false }) public tell?: (news: GuideNews) => void;
   /** Whether it was sent as it is stored, as Ready, and was not changed since. */
   @property({ type: Boolean }) public canKeep = false;
 
@@ -79,6 +82,7 @@ export class OdsUpdateOffer extends LitElement {
   private async keep(): Promise<void> {
     const { hass, sent } = this;
     const { deviceId } = sent.display;
+    const name = this.watch.find(deviceId)?.name ?? "";
     if (!hass || !deviceId || this.isSaving) return;
     this.isSaving = true;
     this.isAccepted = true;
@@ -90,8 +94,12 @@ export class OdsUpdateOffer extends LitElement {
     } catch (error) {
       failure = scheduleFailure(error);
     }
-    // Another picture was sent meanwhile.
-    if (sent !== this.sent) return;
+    // The editor was left, or another picture was sent meanwhile.
+    if (sent !== this.sent || !this.isConnected) {
+      const text = strings.displays.about(name, failure);
+      if (failure) this.tell?.({ type: "warning", text });
+      return;
+    }
     this.isSaving = false;
     this.failure = failure;
     await this.keepFocus();
@@ -142,8 +150,9 @@ export class OdsUpdateOffer extends LitElement {
     display: ScheduledDisplay
   ): TemplateResult | typeof nothing {
     const text = strings.displays.offer;
-    const { sent, dashboards, failure } = this;
-    const returning = returningDashboard(display, sent.id, dashboards);
+    const { sent, failure } = this;
+    const returning = returningDashboard(display, sent.id);
+    const replaced = replacedDashboard(display, sent.id);
     if (!returning && !this.canKeep) return nothing;
     const lead = returning ? text.returns(display.name, returning) : text.ask;
     return this.renderHint(
@@ -157,6 +166,13 @@ export class OdsUpdateOffer extends LitElement {
             : nothing
         }
         <p>${lead}</p>
+        ${
+          replaced && !returning
+            ? html`
+                <p>${text.replaces(display.name, replaced)}</p>
+              `
+            : nothing
+        }
       `,
       this.canKeep ? this.renderButton(display) : nothing
     );

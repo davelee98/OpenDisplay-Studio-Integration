@@ -3,17 +3,13 @@ import { customElement, property } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { DisplayWatch } from "./display-watch";
 import type { OdsEvent } from "./events";
+import type { GuideNews } from "./guide-session";
 import { INTEGRATIONS_PAGE } from "./integrations-page";
 import "./ods-display-card";
 import { ScheduleChanges } from "./schedule-changes";
 import { strings } from "./strings";
 import { baseStyles } from "./studio-styles";
-import type {
-  BrokenDashboard,
-  Dashboard,
-  HomeAssistant,
-  ScheduledDisplay,
-} from "./types";
+import type { Dashboard, HomeAssistant, ScheduledDisplay } from "./types";
 
 /** Every display with the dashboard that Studio keeps up to date on it. */
 @customElement("ods-settings-displays")
@@ -52,18 +48,26 @@ export class OdsSettingsDisplays extends LitElement {
 
   @property({ attribute: false }) public hass?: HomeAssistant;
   @property({ attribute: false }) public dashboards: Dashboard[] = [];
-  @property({ attribute: false }) public broken: BrokenDashboard[] = [];
+  /** Says in the page what became of a change after the tab was left. */
+  @property({ attribute: false }) public tell?: (news: GuideNews) => void;
 
   private readonly watch = new DisplayWatch(this);
   private readonly changes = new ScheduleChanges(() => this.requestUpdate());
 
-  private onChange(
+  protected willUpdate(): void {
+    this.changes.noteDisplays(this.watch.news?.displays ?? []);
+  }
+
+  private async onChange(
     display: ScheduledDisplay,
     event: OdsEvent<"schedule-change">
-  ): void {
-    if (this.hass) {
-      void this.changes.send(this.hass, display, event.detail.changes);
-    }
+  ): Promise<void> {
+    const { hass, changes } = this;
+    if (!hass) return;
+    const failure = await changes.send(hass, display, event.detail.changes);
+    if (!failure || this.isConnected) return;
+    const text = strings.displays.about(display.name, failure);
+    this.tell?.({ type: "warning", text });
   }
 
   private renderRefused(): TemplateResult | typeof nothing {
@@ -89,7 +93,7 @@ export class OdsSettingsDisplays extends LitElement {
           data-display=${display.deviceId}
           .hass=${this.hass}
           .display=${this.changes.applyTo(display)}
-          .stored=${{ dashboards: this.dashboards, broken: this.broken }}
+          .dashboards=${this.dashboards}
           .failure=${this.changes.failureOf(display.deviceId)}
           @schedule-change=${(event: OdsEvent<"schedule-change">) =>
             this.onChange(display, event)}

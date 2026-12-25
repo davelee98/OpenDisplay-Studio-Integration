@@ -126,6 +126,91 @@ test("the editor says that the usual dashboard comes back", async ({
   await expect(offer(page)).not.toContainText("Weather");
 });
 
+test("it no longer says so once that one is back", async ({ page }) => {
+  await open(page, "draft");
+  await keepWeather(page);
+  await send(page);
+  await expect(offer(page)).toContainText(RETURNS);
+  // The picture that was sent wakes up a sleeping display and arrives.
+  await changeDisplay(page, "hallway", {
+    lastDeliveredAt: "2126-12-25T10:00:00+00:00",
+    lastDashboardId: "day",
+  });
+  await expect(offer(page)).toContainText(RETURNS);
+  await changeDisplay(page, "hallway", { lastDashboardId: "weather" });
+
+  await expect(offer(page)).toHaveCount(0);
+});
+
+test("the offer does not come back with the editor", async ({ page }) => {
+  await open(page);
+  await send(page);
+  await expect(keep(page)).toBeVisible();
+  await page.getByRole("button", { name: "Dashboards", exact: true }).click();
+  await openDashboard(page, "My day");
+  await expect(page.locator("ods-canvas img").first()).toBeVisible();
+
+  await expect(offer(page)).toHaveCount(0);
+});
+
+test("the one that is replaced is named although its switch is off", async ({
+  page,
+}) => {
+  await open(page);
+  await changeDisplay(page, "hallway", {
+    schedule: { ...SCHEDULE, dashboardId: "elsewhere" },
+    dashboard: { id: "elsewhere", name: "New here", state: "ready" },
+  });
+  await send(page);
+
+  await expect(offer(page)).toContainText(
+    "The usual dashboard of Hallway display is “New here”. The button puts this one in its place."
+  );
+  await expect(offer(page)).not.toContainText("returns");
+});
+
+test("one of another size is not promised to return", async ({ page }) => {
+  await open(page);
+  await changeDisplay(page, "hallway", {
+    schedule: { ...SCHEDULE, dashboardId: "badge", automatic: true },
+    dashboard: { id: "badge", name: "Badge", state: "other_size" },
+  });
+  await send(page);
+
+  await expect(offer(page)).toContainText("is “Badge”");
+  await expect(offer(page)).not.toContainText("returns");
+});
+
+test("damaged settings of the display do not stop the button", async ({
+  page,
+}) => {
+  await open(page);
+  await changeDisplay(page, "hallway", {
+    schedule: null,
+    error: "Hallway display: longestMinutes",
+  });
+  await send(page);
+  await keep(page).click();
+
+  await expect(offer(page)).toContainText("Studio now keeps Hallway display");
+});
+
+test("a failure after the editor was left is told in the list", async ({
+  page,
+}) => {
+  await open(page);
+  await send(page);
+  await onCommand(page, SET, { code: "display_unknown" });
+  await onCommand(page, SET, "wait");
+  await keep(page).click();
+  await page.getByRole("button", { name: "Dashboards", exact: true }).click();
+  await finishCommands(page);
+
+  await expect(page.locator("ods-app .guide-news")).toContainText(
+    "Settings of Hallway display: OpenDisplay does not know this display any more."
+  );
+});
+
 test("it says so for a draft too, without the button", async ({ page }) => {
   await open(page, "draft");
   await keepWeather(page);

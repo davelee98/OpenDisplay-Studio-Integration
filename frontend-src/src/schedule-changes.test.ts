@@ -10,7 +10,13 @@ const DISPLAY: ScheduledDisplay = {
   height: 480,
   power: "battery",
   schedule: null,
+  dashboard: null,
   defaults: { minimumMinutes: 15, longestMinutes: 60 },
+  limits: {
+    minimumMinutes: [1, 1440],
+    longestMinutes: [5, 10_080],
+    batteryMinutes: 15,
+  },
   pending: null,
 };
 
@@ -84,6 +90,51 @@ describe("the changes of a schedule", () => {
     expect(changes.failureOf("hall")).toContain("draft");
     expect(changes.failureOf("kitchen")).toBe("");
     void changes.send(hass, DISPLAY, { minimumMinutes: 30 });
+    expect(changes.failureOf("hall")).toBe("");
+  });
+
+  it("keep the first of two quick ones for settings that are damaged", () => {
+    const damaged = { ...DISPLAY, error: "Hall: longestMinutes" };
+    void changes.send(hass, damaged, { dashboardId: "weather" });
+    void changes.send(hass, damaged, { minimumMinutes: 30 });
+
+    expect(commands.map(({ message }) => message)).toEqual([
+      expect.objectContaining({ dashboardId: "weather", automatic: true }),
+      {
+        type: "opendisplay_studio/set_display_schedule",
+        device_id: "hall",
+        minimumMinutes: 30,
+      },
+    ]);
+    const shown = changes.applyTo(damaged);
+    expect(shown.error).toBeUndefined();
+    expect(shown.schedule).toMatchObject({
+      dashboardId: "weather",
+      minimumMinutes: 30,
+    });
+  });
+
+  it("are doubted without an answer until the backend tells them", async () => {
+    const quietHours = { from: "22:00", to: "06:00" };
+    const sending = changes.send(hass, DISPLAY, { quietHours });
+    commands[0].fail({ code: 3, message: "Connection lost" });
+
+    expect(await sending).toContain("under Displays");
+    expect(changes.failureOf("hall")).toContain("This card shows");
+    changes.noteDisplays([DISPLAY]);
+    expect(changes.failureOf("hall")).not.toBe("");
+    changes.noteDisplays([
+      {
+        ...DISPLAY,
+        schedule: {
+          dashboardId: null,
+          automatic: false,
+          minimumMinutes: null,
+          longestMinutes: null,
+          quietHours,
+        },
+      },
+    ]);
     expect(changes.failureOf("hall")).toBe("");
   });
 });

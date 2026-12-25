@@ -111,6 +111,8 @@ export interface OdsEventMap {
   // the guided start
   "guide-open": undefined;
   "guide-close": undefined;
+  /** The display is kept up to date after all, although no answer said so. */
+  "guide-kept": undefined;
   "guide-action": { action: GuideAction };
   // header
   "show-dashboards": undefined;

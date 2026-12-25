@@ -772,10 +772,11 @@ why. The cards follow every change, whoever makes it.
 After **Send to device** the editor offers to keep the display up to date with the dashboard, in one
 button. It is there only while the open dashboard is Ready, saved and exactly what was sent. If the
 display is kept up to date with another dashboard, the editor says that this one returns at the next
-update, also after a send of a Draft.
+update, also after a send of a Draft, until it is back. Otherwise it names the usual dashboard that the
+button replaces.
 
-If the stored settings of a display cannot be used, its card says so, and the first change replaces
-them. If the whole file cannot be read, the tab says so instead of showing displays without settings,
+If the stored settings of a display cannot be used, its card says so, and the first change starts
+from the defaults. If the whole file cannot be read, the tab says so instead of showing displays without settings,
 and nothing can be changed. The file `.storage/opendisplay_studio.schedules` is left as it is.
 
 A change of an entity in the dashboard, a time that a widget knows, and the longest interval make an

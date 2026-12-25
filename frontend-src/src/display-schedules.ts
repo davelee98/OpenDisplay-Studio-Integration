@@ -3,11 +3,12 @@ import { codeFrom, isUnanswered, messageFrom } from "./error-message";
 import { momentText, type Clock } from "./moment-text";
 import { strings } from "./strings";
 import type {
-  BrokenDashboard,
   Dashboard,
   DisplaySchedule,
+  MinuteRange,
   ScheduledDisplay,
   ScheduleErrorCode,
+  UsualDashboard,
   WaitingReason,
 } from "./types";
 
@@ -27,7 +28,7 @@ const NO_SCHEDULE: DisplaySchedule = {
 
 const HOUR = 60;
 const DAY = 24 * HOUR;
-/** What is offered, in minutes. The backend takes anything between the first and the last. */
+/** What is offered, in minutes, as far as the backend takes it. */
 const SHORTEST_CHOICES = [1, 2, 5, 10, 15, 20, 30, 45].concat(
   [1, 2, 3, 4, 6, 8, 12, 24].map((hours) => hours * HOUR)
 );
@@ -35,8 +36,6 @@ const LONGEST_CHOICES = [5, 10, 15, 20, 30, 45].concat(
   [1, 2, 3, 4, 6, 8, 12].map((hours) => hours * HOUR),
   [1, 2, 3, 4, 5, 6, 7].map((days) => days * DAY)
 );
-/** More updates than this are many for a battery. */
-const BATTERY_MINUTES = 15;
 
 export const scheduleOf = ({ schedule }: ScheduledDisplay): DisplaySchedule =>
   schedule ?? NO_SCHEDULE;
@@ -54,19 +53,19 @@ export const intervalsOf = (
 /** Whether a battery may have to give more pictures than it should. */
 export const isHardOnBattery = (display: ScheduledDisplay): boolean =>
   display.power !== "external" &&
-  intervalsOf(display).shortest < BATTERY_MINUTES;
+  intervalsOf(display).shortest < display.limits.batteryMinutes;
 
 /**
  * What to store for a change of the user, so that the settings fit together:
  * the first dashboard turns the updates on, and the longest interval is never the shorter
- * one. A schedule that cannot be used is replaced as a whole by what the panel shows.
+ * one. The backend starts from the defaults if it cannot use what is stored.
  */
 export const changesToStore = (
   display: ScheduledDisplay,
   change: Partial<DisplaySchedule>
 ): Partial<DisplaySchedule> => {
   const before = scheduleOf(display);
-  const changes = { ...(display.error && NO_SCHEDULE), ...change };
+  const changes = { ...change };
   if (change.dashboardId && before.dashboardId === null) {
     changes.automatic = true;
   }
@@ -101,11 +100,14 @@ export interface Choice<Value> {
 /** The default comes first; `null` stands for it. A value that is set is always there. */
 const intervalChoices = (
   offered: number[],
+  [first, last]: MinuteRange,
   chosen: number | null,
   byDefault: number,
   language: string
 ): Array<Choice<number | null>> => {
-  const values = new Set(offered);
+  const values = new Set(
+    offered.filter((minutes) => minutes >= first && minutes <= last)
+  );
   if (chosen !== null) values.add(chosen);
   const sorted = [...values].toSorted((one, other) => one - other);
   const label = strings.displays.byDefault(durationText(byDefault, language));
@@ -121,6 +123,7 @@ export const shortestChoices = (
 ): Array<Choice<number | null>> =>
   intervalChoices(
     SHORTEST_CHOICES,
+    display.limits.minimumMinutes,
     scheduleOf(display).minimumMinutes,
     display.defaults.minimumMinutes,
     language
@@ -132,26 +135,43 @@ export const longestChoices = (
   language: string
 ): Array<Choice<number | null>> => {
   const { shortest } = intervalsOf(display);
+  const [first, last] = display.limits.longestMinutes;
   return intervalChoices(
-    LONGEST_CHOICES.filter((minutes) => minutes >= shortest),
+    LONGEST_CHOICES,
+    [Math.max(first, shortest), last],
     scheduleOf(display).longestMinutes,
     Math.max(shortest, display.defaults.longestMinutes),
     language
   );
 };
 
-/** All dashboards that are stored, also those that no longer validate. */
-export interface StoredDashboards {
-  dashboards: Dashboard[];
-  broken: Array<Pick<BrokenDashboard, "id" | "name">>;
-}
+const labelOf = (name: string | null): string =>
+  name || strings.gallery.broken.unnamed;
 
-/** The name of a dashboard, if it still exists. */
-export const nameOf = (
-  { dashboards, broken }: StoredDashboards,
-  dashboardId: string | null
+/** The usual dashboard of a display. One that was just chosen here is known from the list. */
+const usualOf = (
+  display: ScheduledDisplay,
+  dashboards: Dashboard[]
+): UsualDashboard | null => {
+  const { dashboardId } = scheduleOf(display);
+  if (dashboardId === null) return null;
+  if (display.dashboard?.id === dashboardId) return display.dashboard;
+  const chosen = dashboards.find(({ id }) => id === dashboardId);
+  return {
+    id: dashboardId,
+    name: chosen?.name ?? null,
+    state: chosen ? "ready" : "deleted",
+  };
+};
+
+/** The usual dashboard that another one would take the place of. */
+export const replacedDashboard = (
+  { dashboard }: ScheduledDisplay,
+  newId: string
 ): string | undefined =>
-  [...dashboards, ...broken].find(({ id }) => id === dashboardId)?.name;
+  dashboard && dashboard.id !== newId && dashboard.state !== "deleted"
+    ? labelOf(dashboard.name)
+    : undefined;
 
 /** As the backend decides: the display a dashboard is made for always fits. */
 const fits = (
@@ -167,38 +187,35 @@ const fits = (
 };
 
 /** The one that is chosen, with what is wrong with it. */
-const chosenLabel = (
-  display: ScheduledDisplay,
-  stored: StoredDashboards,
-  chosen: string
-): string => {
-  const text = strings.displays;
-  const name = nameOf(stored, chosen);
-  if (name === undefined) return text.deleted;
-  const dashboard = stored.dashboards.find(({ id }) => id === chosen);
-  if (!dashboard) return text.broken(name);
-  if (dashboard.status !== "ready") return text.draft(name);
-  const isKnownMisfit = display.width !== null && !fits(dashboard, display);
-  return isKnownMisfit ? text.otherSize(name) : name;
+const chosenLabel = ({ name, state }: UsualDashboard): string => {
+  const { deleted, draft, broken, otherSize } = strings.displays;
+  const known = labelOf(name);
+  const labels: Record<UsualDashboard["state"], string> = {
+    ready: known,
+    draft: draft(known),
+    broken: broken(known),
+    other_size: otherSize(known),
+    deleted,
+  };
+  return labels[state];
 };
 
 /** The dashboards that the display can show, and the one it has. */
 export const dashboardChoices = (
   display: ScheduledDisplay,
-  stored: StoredDashboards
+  dashboards: Dashboard[]
 ): Array<Choice<string>> => {
-  const { dashboardId } = scheduleOf(display);
-  const choices = stored.dashboards
+  const usual = usualOf(display, dashboards);
+  const choices = dashboards
     .filter(
       (dashboard) =>
-        dashboard.id !== dashboardId &&
+        dashboard.id !== usual?.id &&
         dashboard.status === "ready" &&
         fits(dashboard, display)
     )
     .map(({ id, name }) => ({ value: id, label: name }));
-  if (dashboardId === null) return choices;
-  const label = chosenLabel(display, stored, dashboardId);
-  return [{ value: dashboardId, label }, ...choices];
+  if (!usual) return choices;
+  return [{ value: usual.id, label: chosenLabel(usual) }, ...choices];
 };
 
 /** Reasons that end when somebody does something, or at a time that nobody knows. */
@@ -214,7 +231,7 @@ const reasonText = (reason: WaitingReason, shortest: string): string => {
 /** When the display is updated next, or what it waits for and why. */
 export const nextUpdateText = (
   display: ScheduledDisplay,
-  stored: StoredDashboards,
+  dashboards: Dashboard[],
   clock: Clock
 ): string | undefined => {
   const { pending } = display;
@@ -233,7 +250,7 @@ export const nextUpdateText = (
   const other =
     pending.dashboardId === dashboardId
       ? undefined
-      : nameOf(stored, pending.dashboardId);
+      : dashboards.find(({ id }) => id === pending.dashboardId)?.name;
   return [
     ...(time ? [waiting.at(time)] : []),
     ...(other ? [waiting.other(other)] : []),
@@ -241,17 +258,17 @@ export const nextUpdateText = (
   ].join(" ");
 };
 
-/** The dashboard that comes back by itself after another one was sent. */
+/** The dashboard that comes back by itself after another one was sent, until it is back. */
 export const returningDashboard = (
   display: ScheduledDisplay,
-  sentId: string,
-  dashboards: Dashboard[]
+  sentId: string
 ): string | undefined => {
-  const { automatic, dashboardId } = scheduleOf(display);
-  if (!automatic || dashboardId === sentId) return undefined;
-  return dashboards.find(
-    ({ id, status }) => id === dashboardId && status === "ready"
-  )?.name;
+  const { dashboard, lastDashboardId } = display;
+  const isBack = dashboard?.id === lastDashboardId;
+  if (dashboard?.state !== "ready" || isBack) return undefined;
+  return scheduleOf(display).automatic
+    ? replacedDashboard(display, sentId)
+    : undefined;
 };
 
 export const isKeptWith = (

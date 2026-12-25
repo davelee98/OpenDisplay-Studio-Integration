@@ -1127,6 +1127,7 @@ const versionErrors = new Map<string, string>();
 const removeStored = (dashboardId: string): void => {
   versionsOf.delete(dashboardId);
   dashboards = dashboards.filter(({ id }) => id !== dashboardId);
+  displays.tell();
 };
 
 const storedDashboard = (dashboardId: string): Dashboard => {
@@ -1182,6 +1183,7 @@ const storeUpdate = (
   if (hasChanged(stored, saved) && !versionLost) keepVersion(stored);
   dashboards = dashboards.map((item) => (item.id === saved.id ? saved : item));
   dashboardErrors.delete(saved.id);
+  displays.tell();
   return { dashboard: saved, versionLost };
 };
 

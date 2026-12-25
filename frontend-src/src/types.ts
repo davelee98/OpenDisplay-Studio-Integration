@@ -1057,6 +1057,17 @@ export type ScheduleErrorCode =
   | "save_unconfirmed";
 
 /** What the backend tells about a display and about keeping it up to date. */
+/** The dashboard that a display shows by itself, as it is stored now. */
+export interface UsualDashboard {
+  id: string;
+  /** Unknown once it is deleted. */
+  name: string | null;
+  state: "ready" | "draft" | "broken" | "other_size" | "deleted";
+}
+
+/** The first and the last number of minutes that can be chosen. */
+export type MinuteRange = [first: number, last: number];
+
 export interface ScheduledDisplay {
   deviceId: string;
   name: string;
@@ -1068,7 +1079,14 @@ export interface ScheduledDisplay {
   schedule: DisplaySchedule | null;
   /** Why the stored schedule cannot be used; then there is none here. */
   error?: string;
+  dashboard: UsualDashboard | null;
   defaults: { minimumMinutes: number; longestMinutes: number };
+  limits: {
+    minimumMinutes: MinuteRange;
+    longestMinutes: MinuteRange;
+    /** More updates than this are many for a battery. */
+    batteryMinutes: number;
+  };
   pending: {
     reason: WaitingReason;
     dashboardId: string;
@@ -1076,6 +1094,8 @@ export interface ScheduledDisplay {
   } | null;
   /** When a picture of Studio last got there. */
   lastDeliveredAt?: string;
+  /** Whose picture was sent last, if it got there and that is known. */
+  lastDashboardId?: string;
 }
 
 /** All displays, told at first and at each change. */
