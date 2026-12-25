@@ -71,6 +71,7 @@ import {
 import { optionsFromForm } from "./widget-fields";
 import {
   CLOCK_REFRESH_MS,
+  PREVIEW_DELAY_MS,
   STATE_REFRESH_DELAY_MS,
   dependenciesChanged,
 } from "./preview-refresh";
@@ -295,6 +296,7 @@ import type { OdsCanvas } from "./ods-canvas";
 import type { OdsGallery } from "./ods-gallery";
 import type { OdsHeader } from "./ods-header";
 import "./ods-canvas";
+import "./ods-display-trial";
 import "./ods-code-view";
 import "./ods-yaml-view";
 import "./ods-confirm-dialog";
@@ -379,7 +381,6 @@ const nudgeVector = (
 /** After a change of these, the open dashboard can have widgets of an older version. */
 const CONVERSION_TRIGGERS: PropertyKey[] = ["current", "widgets"];
 
-const PREVIEW_DELAY_MS = 220;
 /** A dashboard file for a new dashboard, whose report the user has to see first. */
 interface NewImport {
   into: "new";
@@ -700,6 +701,8 @@ export class OdsApp extends LitElement {
   /** The layout of the new dashboard, kept while the user looks at the advanced editor. */
   private newDashboardLayout?: GridLayout;
   @state() private settingsDialog?: SettingsDialog;
+  /** The dashboard as it was when the user asked to try it on another display. */
+  @state() private triedDashboard?: Dashboard;
   /**
    * Counts the times a dialog with the devices was asked for, or the settings were closed.
    * An opening from before that is void. The view and the elements cannot be replaced
@@ -1801,6 +1804,7 @@ export class OdsApp extends LitElement {
   private dropSettings(): void {
     this.openingRound += 1;
     this.settingsDialog = undefined;
+    this.triedDashboard = undefined;
   }
 
   private async closeDashboardSettings(): Promise<void> {
@@ -1808,6 +1812,21 @@ export class OdsApp extends LitElement {
     this.dropSettings();
     await this.updateComplete;
     this.header?.focusSettings();
+  }
+
+  /** Nothing is ever taken back from the dialog, which gets a copy of the dashboard. */
+  private async openDisplayTrial(): Promise<void> {
+    if (!(await this.readyToOpen()) || !this.current) return;
+    this.triedDashboard = structuredClone(this.current);
+  }
+
+  private readonly drawForTrial = async (
+    dashboard: Dashboard
+  ): Promise<ComposePreviewResponse | undefined> =>
+    this.hass && this.pictureOf(this.hass, dashboard);
+
+  private closeDisplayTrial(): void {
+    this.triedDashboard = undefined;
   }
 
   /** The picture of a dashboard as it is now; `undefined` when it cannot be drawn. */
@@ -1881,6 +1900,20 @@ export class OdsApp extends LitElement {
         @dashboard-settings-apply=${this.applySettings}
         @dashboard-settings-close=${this.closeDashboardSettings}
       ></ods-dashboard-settings>
+    `;
+  }
+
+  private renderDisplayTrial(): TemplateResult | typeof nothing {
+    const { hass, triedDashboard } = this;
+    if (!hass || !triedDashboard) return nothing;
+    return html`
+      <ods-display-trial
+        .hass=${hass}
+        .dashboard=${triedDashboard}
+        .devices=${this.displayDevices}
+        .draw=${this.drawForTrial}
+        @display-trial-close=${this.closeDisplayTrial}
+      ></ods-display-trial>
     `;
   }
 
@@ -2008,6 +2041,7 @@ export class OdsApp extends LitElement {
     },
     save: () => void this.saveDashboard(),
     toggleCode: () => this.changeTab(this.view === "code" ? "design" : "code"),
+    tryDisplay: () => void this.openDisplayTrial(),
     zoom: (how) => this.zoom(how),
     nudge: (itemIds, direction, snapped) =>
       this.nudge(itemIds, direction, snapped),
@@ -2287,8 +2321,9 @@ export class OdsApp extends LitElement {
     const placed = await this.placedForPaste(data, target);
     // The undo step of a drag, and Escape, go back to where the drag began.
     await this.canvas?.changeEnded;
-    // Settings that were asked for before the paste can have opened since then.
-    if (round !== this.openingRound || this.settingsDialog) {
+    // A dialog that was asked for before the paste can have opened since then.
+    const isBehindDialog = Boolean(this.settingsDialog ?? this.triedDashboard);
+    if (round !== this.openingRound || isBehindDialog) {
       // Nobody waits for a paste in a dashboard that was left.
       const isSameEditing = asked.round === this.layoutRound;
       if (isSameEditing && this.isBeingEdited(dashboard.id)) {
@@ -4941,6 +4976,7 @@ export class OdsApp extends LitElement {
         ${this.renderMisfit(dashboard)} ${this.renderTab(dashboard)}
         ${this.renderHints()} ${this.renderImportDialog()}
         ${this.renderShortcutsDialog()} ${this.renderSettingsDialog()}
+        ${this.renderDisplayTrial()}
       </div>
     `;
   }

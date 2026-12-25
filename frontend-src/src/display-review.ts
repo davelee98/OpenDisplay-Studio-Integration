@@ -163,9 +163,18 @@ export const startMapping = (
   return { ...suggestedMapping(colors), ...Object.fromEntries(kept) };
 };
 
+/** How the names of a review are told. */
+interface ReviewText {
+  outside: Pick<Note, "title" | "help"> & { helpWithMoved: string };
+  cannotTell: Pick<Note, "title" | "help">;
+  moved: Pick<Note, "title" | "help">;
+}
+
 /** The names a review tells, in the order the dialog shows them. */
-export const reviewNotes = ({ outside, moved }: DisplayReview): Note[] => {
-  const text = strings.displayReview;
+export const reviewNotes = (
+  { outside, moved }: DisplayReview,
+  text: ReviewText = strings.displayReview
+): Note[] => {
   const notes: Note[] = [];
   if (!outside) notes.push({ ...text.cannotTell, names: [] });
   else if (outside.length > 0) {

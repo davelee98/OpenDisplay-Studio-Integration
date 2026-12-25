@@ -2221,13 +2221,16 @@ Inklets, editing tools, package support, touch and optional AI assistance.
     the usual warning, and its line or Undo gives it more.
   - Clicking a part stands for its whole region: two parts of one region join it again. A double
     click takes back the last split of a part.
-- [ ] **16.17 Preview on another display.** In either editor, choose a display or a profile
+- [x] **16.17 Preview on another display.** In either editor, choose a display or a profile
   to preview the current dashboard, including unsaved edits. Show which display is being tried.
   Use its size, colors and margins (16.14) and let the user try each orientation. Apply the
   same layout rules as changing displays (16.7) to the preview alone. One click returns to
   the original view. Neither saving nor sending uses the temporary settings. Test both editors
   with a smaller monochrome display and a larger color one. On return the original pixels,
   unsaved edits, undo history and linked display must all be unchanged.
+  - It is a dialog that only shows. It draws a copy with the user's own data, not with examples,
+    as the display would get it. Colors the display lacks become the nearest ones without a
+    question. To keep a display, the user chooses it in Dashboard settings.
 
 **12.7** (copy as Advanced) covers moved lines and split regions too.
 

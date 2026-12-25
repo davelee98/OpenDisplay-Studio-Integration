@@ -34,6 +34,7 @@ const actions = (): CommandActions => ({
   rename: vi.fn(),
   save: vi.fn(),
   toggleCode: vi.fn(),
+  tryDisplay: vi.fn(),
   zoom: vi.fn(),
   nudge: vi.fn(),
   showShortcuts: vi.fn(),

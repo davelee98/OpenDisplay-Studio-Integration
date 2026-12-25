@@ -29,6 +29,7 @@ export const german: StringsOverride = {
     rename: "Umbenennen",
     save: "Dashboard speichern",
     toggleCode: "Zwischen Entwurf und ODL wechseln",
+    tryDisplay: "Anderes Display testen",
     zoomIn: "Vergrößern",
     zoomOut: "Verkleinern",
     zoomReset: "Zoom zurücksetzen",
@@ -635,6 +636,34 @@ export const german: StringsOverride = {
       `${width} × ${height} verwenden`,
     misfit: "Dieses Dashboard passt nicht mehr auf sein Display",
     change: "Display ändern",
+  },
+
+  displayTrial: {
+    title: "Auf einem anderen Display testen",
+    hint: "Nur eine Vorschau. Dein Dashboard ändert sich nicht.",
+    keep: "Um ein Display zu behalten, wähle es in den Dashboard-Einstellungen.",
+    drawing: "Wird gezeichnet…",
+    wrongSize: "Gib eine Breite und eine Höhe von 64 bis 4096 Pixeln ein.",
+    colors: {
+      title: "Farben, die diesem Display fehlen, siehst du als die ähnlichsten",
+      help: "Farben in Vorlagen bleiben, wie sie sind.",
+    },
+    outside: {
+      title:
+        "Diese Elemente sind auf diesem Display abgeschnitten oder nicht zu sehen",
+      help: "Studio skaliert und verschiebt sie nicht.",
+      helpWithMoved: "Studio ändert nur die Elemente der nächsten Liste.",
+    },
+    cannotTell: {
+      title:
+        "Studio weiß nicht, welche Elemente abgeschnitten oder nicht zu sehen sind",
+      help: "Sieh dir die Ränder des Bildes an.",
+    },
+    moved: {
+      title:
+        "Diese Elemente können auf diesem Display Position oder Größe nicht behalten",
+      help: "Sie liegen zu weit außerhalb oder sind zu groß und erscheinen näher oder kleiner.",
+    },
   },
 
   orientation: {

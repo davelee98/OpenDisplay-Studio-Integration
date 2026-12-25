@@ -176,6 +176,35 @@ class TestWhatADisplayGets:
         result = (await call("preview_sending", dashboard=dashboard))["result"]
         assert same_picture(shown_picture(studio, result), seen)
 
+    @pytest.mark.parametrize("rotation", [0, 90])
+    async def test_a_display_that_is_only_tried_shows_its_own(
+        self,
+        hass: HomeAssistant,
+        studio: OpenDisplayStudioData,
+        uploads: Uploads,
+        call: Call,
+        rotation: int,
+    ) -> None:
+        hall, door = add_display(hass, "Hall"), add_display(hass, "Door", SMALL)
+        await hide(studio, door, SMALL)
+        dashboard = black_dashboard(0, deviceId=hall)
+        width, height = SMALL if rotation == 0 else reversed(SMALL)
+        size = {"width": width, "height": height, "rotation": rotation}
+        display = {**dashboard["display"], **size, "deviceId": door}
+        changed = await call("change_display", dashboard=dashboard, display=display)
+        tried = {**dashboard, "display": display, **changed["result"]["content"]}
+
+        result = (await call("preview_sending", dashboard=tried))["result"]
+        shown = shown_picture(studio, result).rotate(-rotation, expand=True)
+        assert uploads.pictures == {}
+        await call("send_to_device", dashboard=tried)
+
+        assert same_picture(shown, as_picture(uploads.pictures[door]))
+        left, top, right, bottom = ImageChops.invert(shown).getbbox() or (0,) * 4
+        assert (left >= MARGINS["left"], top >= MARGINS["top"]) == (True, True)
+        assert right <= SMALL[0] - MARGINS["right"]
+        assert bottom <= SMALL[1] - MARGINS["bottom"]
+
     async def test_it_counts_for_the_display_that_gets_it(
         self,
         hass: HomeAssistant,

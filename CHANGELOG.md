@@ -38,6 +38,9 @@
   Everything in the dialog is one step you can undo, stored with Save. Older dashboards can be
   linked to a device this way. When a display was turned or has another size now, its dashboards
   say that they no longer fit.
+- See your dashboard on another display before you decide. "Try another display" above the canvas
+  shows it with its size, colors and rotation, with your unsaved changes. It names what would be cut
+  or moved. Nothing changes, and nothing is saved or sent.
 - Find out which way up your display hangs. Studio sends a card with a number in each corner, you
   say which one is at the top left, and Studio sets the rotation. The button is in New dashboard
   and in Dashboard settings. The card stays on the display until you send a dashboard.
