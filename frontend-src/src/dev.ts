@@ -22,11 +22,13 @@ import {
   withFullSides,
 } from "./dev-dashboard-file";
 import { MockPictures } from "./dev-dashboard-pictures";
+import { MockConnection } from "./dev-connection";
 import { MockDeliveries } from "./dev-delivery";
 import { MockDisplays } from "./dev-displays";
 import { framedAnswer, framedPicture } from "./dev-margins";
 import { refusal } from "./dev-refusal";
 import { MockTemplates } from "./dev-group-templates";
+import { MockPackages, type MockPackage } from "./dev-packages";
 import { MockSends } from "./dev-sends";
 import "./dev-entity-picker";
 import {
@@ -59,6 +61,7 @@ import type {
   BrokenDashboard,
   DashboardVersion,
   Delivery,
+  WidgetCatalog,
   WidgetDefinition,
   WidgetLoadError,
   HomeAssistant,
@@ -1281,10 +1284,7 @@ const mockLibrary = () => ({
   ),
 });
 
-/** Packages an e2e test "installs" in the user folder; a reload picks them up. */
-type MockPackage = "hello" | "broken" | "rooms" | "notice" | "notice-2";
-const installedPackages = new Set<MockPackage>();
-let loadedPackages = new Set<MockPackage>();
+const packages = new MockPackages(() => pictures.reload());
 
 const helloWidget = (): WidgetDefinition => ({
   ...sensorCardDefinition,
@@ -1312,23 +1312,21 @@ const roomsWidget = (): WidgetDefinition => ({
 });
 
 const noticeWidgets = (): WidgetDefinition[] => {
-  if (loadedPackages.has("notice-2")) {
+  if (packages.has("notice-2")) {
     return [noticeWidget(helloWidget(), "2.0.0")];
   }
-  return loadedPackages.has("notice")
-    ? [noticeWidget(helloWidget(), "1.0.0")]
-    : [];
+  return packages.has("notice") ? [noticeWidget(helloWidget(), "1.0.0")] : [];
 };
 
 const installedWidgets = (language: string): WidgetDefinition[] => [
   ...loadWidgetDefinitions(language),
-  ...(loadedPackages.has("hello") ? [helloWidget()] : []),
-  ...(loadedPackages.has("rooms") ? [roomsWidget()] : []),
+  ...(packages.has("hello") ? [helloWidget()] : []),
+  ...(packages.has("rooms") ? [roomsWidget()] : []),
   ...noticeWidgets(),
 ];
 
 const widgetErrors = (): WidgetLoadError[] =>
-  loadedPackages.has("broken")
+  packages.has("broken")
     ? [
         {
           folder: "broken",
@@ -1336,6 +1334,14 @@ const widgetErrors = (): WidgetLoadError[] =>
         },
       ]
     : [];
+
+/** What a reload answers, and `list_widgets` after it. */
+const widgetCatalog = (): WidgetCatalog => ({
+  widgetsRevision: packages.revision,
+  widgets: installedWidgets(hass.language),
+  widgetErrors: widgetErrors(),
+  ...mockLibrary(),
+});
 
 /** The entities the backend would report for the templates of a dashboard. */
 const expressionEntities = (dashboard: Dashboard): string[] => [
@@ -1548,12 +1554,14 @@ const drawnOnDisplay = (dashboard: Dashboard) => {
   if (!framed) return { imageUrl };
   return { imageUrl: framedPicture(imageUrl, display, framed.fit), ...framed };
 };
+const connection = new MockConnection();
 const lastSends = new MockSends();
 const templates = new MockTemplates();
 const subscriptions = new Map([
   ["opendisplay_studio/subscribe_displays", displays.subscribe],
   ["opendisplay_studio/subscribe_sends", lastSends.subscribe],
   ["opendisplay_studio/subscribe_group_templates", templates.subscribe],
+  ["opendisplay_studio/subscribe_widgets", packages.subscribe],
 ]);
 const subscribeMessage: HomeAssistant["connection"]["subscribeMessage"] = (
   callback,
@@ -1610,8 +1618,8 @@ const resend = (
 const hass: HomeAssistant = {
   language,
   connection: {
-    addEventListener: deliveries.addEventListener,
-    removeEventListener: deliveries.removeEventListener,
+    addEventListener: connection.addEventListener,
+    removeEventListener: connection.removeEventListener,
     subscribeMessage,
   },
   fetchWithAuth: fetchMockFile,
@@ -1645,9 +1653,7 @@ const hass: HomeAssistant = {
       await new Promise((resolve) => window.setTimeout(resolve, 60));
       return {
         version: "0.3.0",
-        ...mockLibrary(),
-        widgets: installedWidgets(hass.language),
-        widgetErrors: widgetErrors(),
+        ...widgetCatalog(),
         primitives: primitiveDefinitions,
         fonts: describeFonts(),
         layoutLimits: LAYOUT_LIMITS,
@@ -1805,13 +1811,11 @@ const hass: HomeAssistant = {
       return displays.changePause(message) as T;
     }
     if (message.type === "opendisplay_studio/reload_widgets") {
-      loadedPackages = new Set(installedPackages);
-      pictures.reload();
-      return {
-        widgets: installedWidgets(hass.language),
-        widgetErrors: widgetErrors(),
-        ...mockLibrary(),
-      } as T;
+      packages.reload();
+      return widgetCatalog() as T;
+    }
+    if (message.type === "opendisplay_studio/list_widgets") {
+      return widgetCatalog() as T;
     }
     if (message.type === "opendisplay_studio/migrate_widgets") {
       const widgets = (message.widgets as WidgetConfig[]).map((widget) =>
@@ -2019,6 +2023,8 @@ declare global {
         MockDisplays,
         "change" | "loseSchedules" | "refuse" | "listening"
       >;
+      /** The connection to Home Assistant breaks, or is there again. */
+      connection: Pick<MockConnection, "lose" | "restore">;
       /** The group templates that are stored. */
       templates: Pick<MockTemplates, "set" | "lose" | "listening">;
       /** What the backend remembers of the last sends to each display. */
@@ -2034,10 +2040,10 @@ window.__ODS_E2E__ = {
   dashboards: () => cloneData(dashboards),
   replaceHass: assignFreshHass,
   installPackage: (name) => {
-    installedPackages.add(name);
+    packages.install(name);
   },
   uninstallPackage: (name) => {
-    installedPackages.delete(name);
+    packages.uninstall(name);
   },
   breakDashboard: (dashboardId, error) => {
     if (error === undefined) dashboardErrors.delete(dashboardId);
@@ -2089,6 +2095,7 @@ window.__ODS_E2E__ = {
   },
   deliveryListeners: (deviceId) => deliveries.listening(deviceId),
   displays,
+  connection,
   templates,
   lastSends,
 };

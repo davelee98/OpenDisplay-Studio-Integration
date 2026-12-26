@@ -47,6 +47,14 @@ export const isFilledSearch = (event: Event): boolean => {
   );
 };
 
+const TEXT_FIELD =
+  "textarea, input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'])";
+
+/** Whether somebody types text there, and does not only press or drag it. */
+export const isTextField = (target: EventTarget | undefined): boolean =>
+  target instanceof HTMLElement &&
+  (target.matches(TEXT_FIELD) || target.isContentEditable);
+
 const POPUPS = [
   "dialog",
   "[role='dialog']",
@@ -63,6 +71,13 @@ export const isInPopup = (event: Event): boolean =>
   event
     .composedPath()
     .some((target) => target instanceof HTMLElement && target.matches(POPUPS));
+
+/** Whether an element is in such a part, also as the content of a web component. */
+export const isInDialog = (element: Element): boolean => {
+  let shown: Element | null = element;
+  while (shown && !shown.matches(POPUPS)) shown = shownIn(shown);
+  return shown !== null;
+};
 
 const PRESSED_WITH_ENTER = ["button", "summary", "[role='button']"];
 const PRESSED_WITH_SPACE = [
@@ -185,16 +200,20 @@ export const focusedElement = (): HTMLElement | undefined => {
   return focused instanceof HTMLElement ? focused : undefined;
 };
 
+/** What an element is shown in, also as the content of a web component. */
+const shownIn = (element: Element): Element | null => {
+  const root: Node = element.getRootNode();
+  return (
+    element.assignedSlot ??
+    element.parentElement ??
+    (root instanceof ShadowRoot ? root.host : null)
+  );
+};
+
 /** Whether an element is shown in another one, also as the content of a web component. */
 export const isInside = (container: Element, element: Element): boolean => {
   let shown: Element | null = element;
-  while (shown && shown !== container) {
-    const root: Node = shown.getRootNode();
-    shown =
-      shown.assignedSlot ??
-      shown.parentElement ??
-      (root instanceof ShadowRoot ? root.host : null);
-  }
+  while (shown && shown !== container) shown = shownIn(shown);
   return shown !== null;
 };
 

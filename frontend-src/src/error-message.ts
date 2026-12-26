@@ -15,6 +15,7 @@ export const codeFrom = (error: unknown): string | undefined => {
 const KNOWN_FAILURES = new Map<string, () => string>([
   ["layout_does_not_fit", () => strings.app.layoutDoesNotFit],
   ["mode_is_fixed", () => strings.app.modeIsFixed],
+  ["reload_failed", () => strings.library.reloadFailed],
   ["save_unconfirmed", () => strings.app.saveUnconfirmed],
 ]);
 

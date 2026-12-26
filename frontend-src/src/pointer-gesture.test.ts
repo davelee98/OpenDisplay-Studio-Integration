@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   gesturesEnded,
+  isGestureUnderWay,
   trackPointerGesture,
   type GestureTarget,
 } from "./pointer-gesture";
@@ -46,7 +47,9 @@ describe("gesturesEnded", () => {
     const target = new FakeTarget();
     let hasEnded = false;
     await gesturesEnded();
+    expect(isGestureUnderWay()).toBe(false);
     trackPointerGesture({ origin: pointer(0, 0), target });
+    expect(isGestureUnderWay()).toBe(true);
     const dispose = trackPointerGesture({
       origin: pointer(0, 0),
       target: new FakeTarget(),

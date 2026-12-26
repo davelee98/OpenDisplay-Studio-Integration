@@ -50,7 +50,7 @@ export class LiveWatch<News> implements ReactiveController {
     this.subscription.stop();
   }
 
-  private onNews(news: News): void {
+  protected onNews(news: News): void {
     this.isRefused = false;
     this.news = news;
     this.host.requestUpdate();
