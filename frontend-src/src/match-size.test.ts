@@ -209,6 +209,39 @@ describe("an element that cannot have every size", () => {
     });
   });
 
+  it.each([
+    [3, 12],
+    [3, null],
+    [7, 5],
+    [2, 0],
+  ])("gets the nearest for %i icons with a spacing of %s", (count, spacing) => {
+    const sequence = (values: Record<string, unknown>): StudioItem =>
+      primitiveItem("icon_sequence", "a", {
+        x: 5,
+        y: 6,
+        size: 24,
+        spacing,
+        icons: Array.from({ length: count }, () => "home"),
+        ...values,
+      });
+    const widths = Array.from({ length: 90 }, (_, index) => {
+      const size = index + 8;
+      const scaled = spacing && Math.round((spacing * size) / 24);
+      return itemBounds(sequence({ size, spacing: scaled })).width;
+    });
+
+    for (let wanted = widths[0]; wanted <= 300; wanted += 1) {
+      const items = [first(wanted), sequence({})];
+      const { a = itemBounds(items[1]) } = matched("width", items);
+      const nearest = Math.min(
+        ...widths.map((width) => Math.abs(width - wanted))
+      );
+      expect(Math.abs(a.width - wanted), `${wanted}`).toBeLessThanOrEqual(
+        nearest
+      );
+    }
+  });
+
   it.each(["right", "down"])(
     "gets there at once for icons that go %s",
     (direction) => {
@@ -285,6 +318,49 @@ describe("an element that is left as it is", () => {
     expect(matched("width", [first, target])).toMatchObject({
       a: { width: 120 },
     });
+  });
+
+  it.each([
+    ["spacing", "{{ 10 }}"],
+    ["icons", "{{ ['home'] }}"],
+  ])(
+    "as icons with a template for their %s, whose size is the measured one",
+    (field, template) => {
+      const icons: StudioItem = {
+        ...primitiveItem("icon_sequence", "icons", {
+          x: 5,
+          y: 6,
+          size: 20,
+          spacing: 0,
+        }),
+        expressions: { [field]: template },
+      };
+      const pictured = { icons: { x: 5, y: 6, width: 80, height: 20 } };
+
+      expect(matched("width", [clock, icons], pictured)).toEqual({});
+      expect(matched("width", [icons, target], pictured)).toMatchObject({
+        a: { width: 80 },
+      });
+      expect(matchingOf(board([icons, target]))).toBeUndefined();
+    }
+  );
+
+  it("as a line, which never gets another direction", () => {
+    const line = (id: string, x_end: number, y_end: number): StudioItem =>
+      primitiveItem("line", id, { x_start: 20, y_start: 20, x_end, y_end });
+
+    expect(
+      matched("height", [line("flat", 90, 20), line("a", 20, 100)])
+    ).toEqual({ a: { x: 20, y: 20, width: 1, height: 2 } });
+    expect(
+      matched("width", [line("tall", 20, 90), line("a", 100, 20)])
+    ).toEqual({ a: { x: 20, y: 20, width: 2, height: 1 } });
+    expect(
+      matched("height", [line("flat", 90, 20), line("a", 60, 60)])
+    ).toEqual({ a: { x: 20, y: 20, width: 41, height: 2 } });
+    expect(
+      matched("height", [line("flat", 90, 20), line("a", 20, 21)])
+    ).toEqual({});
   });
 
   it("because its side fills the display, but not the other side", () => {

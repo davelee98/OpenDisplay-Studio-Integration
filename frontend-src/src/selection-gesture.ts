@@ -431,7 +431,7 @@ const selectable = (
     : undefined;
   const level = entered && isContainer(entered) ? entered.id : undefined;
   return withOffsets(items).filter(
-    ({ item, parent }) => parent?.id === level && !item.hidden
+    ({ parent, concealed }) => parent?.id === level && !concealed
   );
 };
 

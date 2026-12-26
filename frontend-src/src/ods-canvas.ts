@@ -2466,6 +2466,12 @@ export class OdsCanvas extends LitElement {
     `;
   }
 
+  /** Whether the others in the selection can get their size from this one. */
+  private isFirstOfSeveral({ id }: StudioItem): boolean {
+    const [first, ...others] = this.selectedItemIds;
+    return first === id && others.length > 0;
+  }
+
   private itemClasses(placed: Placed): Record<string, boolean> {
     const { item } = placed;
     const selected = this.selectedItemIds.includes(item.id);
@@ -2477,8 +2483,7 @@ export class OdsCanvas extends LitElement {
     return {
       selection: true,
       selected,
-      model:
-        this.selectedItemIds.length > 1 && this.selectedItemIds[0] === item.id,
+      model: this.isFirstOfSeveral(item),
       container: isContainer(item),
       group: isContainer(item) && item.grouped,
       entered: item.id === this.enteredGroupId,
@@ -2532,10 +2537,16 @@ export class OdsCanvas extends LitElement {
   /** Shows where a selected item without a size is; there is nothing to point at. */
   private renderZeroSized(item: StudioItem, box: ItemBounds): TemplateResult {
     const single = this.selectedItemIds.length === 1;
+    const classes = classMap({
+      selection: true,
+      selected: true,
+      model: this.isFirstOfSeveral(item),
+      "zero-sized": true,
+    });
     return html`
       <div
         data-item-id=${item.id}
-        class="selection selected zero-sized"
+        class=${classes}
         style=${styleMap(percentBox(box, this.dashboard.display))}
       >
         ${single ? this.renderSelectionSize(box) : nothing}

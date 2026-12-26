@@ -6,7 +6,7 @@ import {
   container,
   outline as frame,
   placeOf,
-  row,
+  row as layerRow,
 } from "./layout-helpers";
 import { PHONE, settle } from "./narrow-helpers";
 import type { PrimitiveItem, StudioItem } from "../src/types";
@@ -203,9 +203,9 @@ test.describe("the same size", () => {
     page,
   }) => {
     await openBoxes(page);
-    await row(page, "tall").click();
-    await row(page, "wide").click({ modifiers: ["Control"] });
-    await row(page, "pair").click({ modifiers: ["Control"] });
+    await layerRow(page, "tall").click();
+    await layerRow(page, "wide").click({ modifiers: ["Control"] });
+    await layerRow(page, "pair").click({ modifiers: ["Control"] });
     await expect(frame(page, "tall")).toHaveClass(/model/);
     await expect(page.locator(".selection.model")).toHaveCount(1);
 
@@ -227,6 +227,22 @@ test.describe("the same size", () => {
     await expect(button(page, "Undo")).toBeDisabled();
   });
 
+  test("marks the first one also when a layout left it no room", async ({
+    page,
+  }) => {
+    const row = container("row", "row", 20, { display: "flex" }, [
+      { ...box("squeezed", [0, 0, 40, 40]), layoutRules: { w: 0, h: 40 } },
+    ]);
+    const dashboard = board("Squeezed", [row, box("other", [40, 120, 60, 40])]);
+    await openBoxes(page, "en", dashboard);
+
+    await layerRow(page, "squeezed").click();
+    await layerRow(page, "other").click({ modifiers: ["Control"] });
+
+    await expect(frame(page, "squeezed")).toHaveClass(/zero-sized/);
+    await expect(frame(page, "squeezed")).toHaveClass(/model/);
+  });
+
   test("names the lowest layer after Select all and keeps a locked one", async ({
     page,
   }) => {
@@ -246,7 +262,7 @@ test.describe("the same size", () => {
     const width = arrangeButton(page, "Same width");
     await expect(width).toBeDisabled();
 
-    await row(page, "tall").click();
+    await layerRow(page, "tall").click();
 
     await expect(width).toBeDisabled();
     await expect(width).toHaveAttribute("title", "Same width");

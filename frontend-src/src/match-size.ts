@@ -41,13 +41,23 @@ const SIDES = {
 } as const;
 
 /**
+ * Whether a template decides how large an element is, or where. The spacing and the list of an
+ * icon sequence count too: they lock no handle, but they make it longer.
+ */
+const isDriven = (scene: MatchScene, item: StudioItem): boolean => {
+  if (drivesGeometry(item, scene.primitives)) return true;
+  if (item.kind !== "primitive") return false;
+  const { icons, spacing } = item.expressions ?? {};
+  return item.primitive.type === "icon_sequence" && Boolean(icons ?? spacing);
+};
+
+/**
  * Whether the size of an element is known. Only the backend knows that of a text or a QR code, and
  * of one that a template drives.
  */
 const hasKnownSize = (scene: MatchScene, item: StudioItem): boolean => {
   if (item.kind !== "primitive") return true;
-  const isLeftToBackend =
-    isMeasured(item.primitive) || drivesGeometry(item, scene.primitives);
+  const isLeftToBackend = isMeasured(item.primitive) || isDriven(scene, item);
   return !isLeftToBackend || measuredBox(scene, item) !== undefined;
 };
 
@@ -56,9 +66,13 @@ const modelBox = (scene: MatchScene, id: string): ItemBounds | undefined => {
     ({ item }) => item.id === id
   );
   if (!placed || !hasKnownSize(scene, placed.item)) return undefined;
-  return placedBox(placed, (item, arranged) =>
-    measuredBox(scene, item, arranged)
-  );
+  return placedBox(placed, (item, arranged) => {
+    const measured = measuredBox(scene, item, arranged);
+    // The fields of a driven one say nothing about its size.
+    return measured && isDriven(scene, item)
+      ? { ...measured, absolute: true }
+      : measured;
+  });
 };
 
 /** A text is as large as its letters, and the box of a turned element is not what one sees. */
@@ -85,10 +99,14 @@ const canMatch = (
   // Resizing what is around the first one could resize that too.
   !isWithin(scene.dashboard.items, modelId, item.id) &&
   !scene.policy.isArranged(item.id) &&
-  !drivesGeometry(item, scene.primitives) &&
+  !isDriven(scene, item) &&
   hasMatchableShape(item) &&
   hasKnownSize(scene, item) &&
   !isStraightAcross(item, side);
+
+/** A line of one pixel along a side would go straight along the other one. */
+const shortest = (item: StudioItem): number =>
+  item.kind === "primitive" && item.primitive.type === "line" ? 2 : 0;
 
 /** How long an element is on one side. */
 const lengthOf = (
@@ -129,7 +147,7 @@ const dragged = (
   );
 };
 
-/** The pixels from one size that an element can have to the next. */
+/** The pixels from one size that an element can have to the next, more or less. */
 const stepOf = (
   item: StudioItem,
   side: MatchedSide,
@@ -138,14 +156,15 @@ const stepOf = (
   if (item.kind !== "primitive") return 1;
   const { primitive } = item;
   if (primitive.type === "qrcode") return length / primitive.boxsize;
+  if (primitive.type === "icon_sequence") return length / primitive.size;
   if (primitive.type !== "rectangle_pattern") return 1;
   return side === "width" ? primitive.x_repeat : primitive.y_repeat;
 };
 
 /**
  * The element with the size nearest to `size` that it can have, or nothing if it has that already.
- * A drag never goes beyond the pointer, so the next larger size is tried as well. Each round
- * comes closer, and the last one leaves nothing for another press of the button.
+ * A drag can end up beside it, so the sizes before and after are tried as well. Each round comes
+ * closer, and the last one leaves nothing for another press of the button.
  */
 const resized = (
   scene: MatchScene,
@@ -158,13 +177,10 @@ const resized = (
   const nearest = (first: StudioItem, second: StudioItem): StudioItem =>
     distance(second) < distance(first) ? second : first;
 
-  const before = lengthOf(scene, item, side);
-  const reached = dragged(scene, item, side, size);
-  const beyond = lengthOf(scene, reached, side) + stepOf(item, side, before);
-  const best = [reached, dragged(scene, item, side, beyond)].reduce(
-    nearest,
-    item
-  );
+  const step = stepOf(item, side, lengthOf(scene, item, side));
+  const best = [size, size + step, size - step]
+    .map((wanted) => dragged(scene, item, side, wanted))
+    .reduce(nearest, item);
   if (best === item) return undefined;
   return resized(scene, best, side, size) ?? best;
 };
@@ -188,7 +204,8 @@ export const sizeMatching = (
   /** Planned once for a side: the button and its tooltip both ask for it. */
   const plan = (side: MatchedSide): StudioItem[] =>
     (plans[side] ??= candidates(side).flatMap(
-      (item) => resized(scene, item, side, box[side]) ?? []
+      (item) =>
+        resized(scene, item, side, Math.max(box[side], shortest(item))) ?? []
     ));
   return {
     modelName: model.name,

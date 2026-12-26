@@ -258,6 +258,21 @@ describe("selectableIds", () => {
     ]);
   });
 
+  it("are none in a group that is hidden, itself or with what is around it", () => {
+    const group = (hidden: boolean): StudioItem =>
+      containerItem("group", [rectangleItem("one")], { grouped: true, hidden });
+    const around = containerItem("around", [group(false)], { hidden: true });
+
+    for (const item of [group(true), around]) {
+      const dashboard = dashboardWith([item]);
+      expect(selectableIds(dashboard, "group")).toEqual([]);
+      const everywhere = { x: 0, y: 0, width: 400, height: 300 };
+      expect(
+        marqueeSelection(dashboard, everywhere, "group", nothingMeasured)
+      ).toEqual([]);
+    }
+  });
+
   it("are none on an empty display", () => {
     expect(selectableIds(dashboardWith(), undefined)).toEqual([]);
   });
